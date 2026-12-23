@@ -1396,6 +1396,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-sim"
+version = "0.0.0"
+dependencies = [
+ "ecad-kicad",
+ "ecad-model",
+ "i_overlay",
+ "rayon",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
