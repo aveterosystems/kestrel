@@ -1,0 +1,96 @@
+//! A run that drives the window by itself and prints how long its frames take: `--measure`.
+
+use std::{cell::RefCell, rc::Rc, time::Instant};
+
+use gpui::{Entity, Window, point, px};
+
+use crate::{
+    layout::{Dock, Gap, Side},
+    widgets::ms,
+    workspace::Workspace,
+};
+
+const FRAMES: usize = 300;
+
+fn report(what: &str, mut list: Vec<f64>) {
+    list.sort_by(f64::total_cmp);
+    if let Some(last) = list.last() {
+        let at = |p: f64| list[((list.len() - 1) as f64 * p) as usize];
+        println!(
+            "{what}: median {:.2} ms, 95th {:.2} ms, 99th {:.2} ms, worst {last:.2} ms, {} frames",
+            at(0.5),
+            at(0.95),
+            at(0.99),
+            list.len()
+        );
+    }
+}
+
+/// Calls `each` with the time through the run on every frame, then prints both how long the work of
+/// a frame took and how far apart the frames came.
+async fn frames(
+    what: &str,
+    view: &Entity<Workspace>,
+    cx: &mut gpui::AsyncWindowContext,
+    each: impl Fn(&mut Workspace, f32, &mut Window) + 'static,
+) {
+    let work = Rc::new(RefCell::new(vec![]));
+    let ends = Rc::new(RefCell::new(vec![]));
+    let (w, e) = (work.clone(), ends.clone());
+    let begun = Instant::now();
+    let each = Rc::new(each);
+    let _ = view.update_in(cx, |this, window, cx| {
+        this.probe = Some(Rc::new(move |began| {
+            w.borrow_mut().push(began.elapsed().as_secs_f64() * 1000.);
+            e.borrow_mut().push(Instant::now());
+        }));
+        step(each, begun, window, cx);
+    });
+    while ends.borrow().len() < FRAMES && begun.elapsed().as_secs() < 20 {
+        cx.background_executor().timer(ms(50)).await;
+    }
+    let _ = view.update_in(cx, |this, _, _| this.probe = None);
+    // The first few frames hold the change of table or layout itself.
+    report(&format!("{what}, work in a frame"), work.borrow()[5.min(work.borrow().len())..].to_vec());
+    let ends = ends.borrow();
+    let apart = ends.windows(2).skip(5).map(|p| (p[1] - p[0]).as_secs_f64() * 1000.);
+    report(&format!("{what}, between frames"), apart.collect());
+}
+
+fn step(
+    each: Rc<dyn Fn(&mut Workspace, f32, &mut Window)>,
+    begun: Instant,
+    window: &mut Window,
+    cx: &mut gpui::Context<Workspace>,
+) {
+    cx.on_next_frame(window, move |this, window, cx| {
+        if this.probe.is_some() {
+            each(this, begun.elapsed().as_secs_f32(), window);
+            cx.notify();
+            step(each, begun, window, cx);
+        }
+    });
+}
+
+pub fn run(view: Entity<Workspace>, window: &mut Window, cx: &mut gpui::App) {
+    window
+        .spawn(cx, async move |cx| {
+            cx.background_executor().timer(ms(1500)).await;
+            let _ = view.update_in(cx, |this, window, cx| this.show_dock(Dock::Tracks, window, cx));
+            cx.background_executor().timer(ms(1500)).await;
+            let start = view.update_in(cx, |this, _, _| (this.set.layout.clone(), this.frame.clone()));
+            let Ok((layout, frame)) = start else { return };
+            let back = layout.clone();
+            frames("Dragging the left gap", &view, cx, move |this, t, _| {
+                this.set.layout = layout.resized(Gap::Side(Side::Left), &frame, 90. * (t * 3.).sin(), 0.);
+            })
+            .await;
+            let _ = view.update_in(cx, |this, _, _| this.set.layout = back);
+            frames("Scrolling the table of tracks", &view, cx, |this, t, _| {
+                this.dock.scroll_to(point(px(0.), px(-3000. * t)));
+            })
+            .await;
+            let _ = view.update_in(cx, |_, _, cx| cx.quit());
+        })
+        .detach();
+}

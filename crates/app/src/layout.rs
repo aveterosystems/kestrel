@@ -242,7 +242,7 @@ impl Layout {
                 take_list(from, to);
             }
         }
-        let mut set = |key: &str, to: &mut BTreeSet<Panel>| {
+        let set = |key: &str, to: &mut BTreeSet<Panel>| {
             if let Some(list) = v.get(key) {
                 let mut found = vec![];
                 take_list(list, &mut found);

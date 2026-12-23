@@ -124,7 +124,7 @@ pub struct Theme {
     pub link: Hsla,
     pub gold: Hsla,
     pub gold_text: Hsla,
-    pub ok: Hsla,
+    pub err: Hsla,
     pub silk: Hsla,
 }
 
@@ -211,7 +211,7 @@ impl Theme {
                 link: hex(0x93c3e8),
                 gold: hex(0xf0b93a),
                 gold_text: hex(0xf0c766),
-                ok: hex(0x74d19b),
+                err: hex(0xff7f6b),
                 silk: hex(0xd5d9db),
             }
         } else {
@@ -239,7 +239,7 @@ impl Theme {
                 link: hex(0x155a91),
                 gold: hex(0xe0a21a),
                 gold_text: hex(0x7a5200),
-                ok: hex(0x1d6b45),
+                err: hex(0xb3261e),
                 silk: hex(0x5b646c),
             }
         }

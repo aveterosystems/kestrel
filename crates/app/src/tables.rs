@@ -389,19 +389,9 @@ pub fn stack_name(s: &ecad_model::StackLayer) -> &str {
     }
 }
 
-/// The net behind a row, for selecting it.
-pub fn net_at(d: &Design, dock: Dock, row: usize) -> Option<NetId> {
-    match dock {
-        Dock::Nets => d.facts.net_list.get(row).copied(),
-        Dock::Tracks => d.board.tracks.get(row).map(|t| t.net),
-        Dock::Vias => d.board.vias.get(row).map(|v| v.net),
-        _ => None,
-    }
-}
-
 /// Copper areas a net fills, by layer.
 pub fn areas(d: &Design, net: NetId) -> LayerSet {
-    let mine = d.board.zones.iter().filter(|z| z.net == net && z.keepout.is_none());
+    let mine = d.board.zones.iter().filter(|z| z.net == net && z.keepout.is_none() && !z.teardrop);
     mine.flat_map(|z| z.layers.iter()).collect()
 }
 
