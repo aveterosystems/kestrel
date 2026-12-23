@@ -1,0 +1,16 @@
+[package]
+name = "ecad-nets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ecad-model = { path = "../model" }
+rstar = "0.14"
+
+[dev-dependencies]
+ecad-kicad = { path = "../kicad" }
+
+[lints]
+workspace = true

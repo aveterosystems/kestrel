@@ -8,7 +8,8 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 |---|---|---|
 | `crates/model` | Board, sheets, geometry. The shape every other crate agrees on. | nothing here |
 | `crates/kicad` | Reading and writing KiCad files without losing anything | model |
-| `crates/render` | Drawing on the GPU with wgpu, 2D and 3D | model |
+| `crates/nets` | What joins what in a schematic, and what its texts say | model |
+| `crates/render` | Drawing on the GPU with wgpu, 2D and 3D | model, nets |
 | `crates/sim` | Power, heat and later signals | model |
 | `crates/app` | The window. The only crate that may import GPUI. | all |
 
