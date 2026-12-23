@@ -9,7 +9,7 @@ use std::{
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::{NAME, keys::KeySet, layout::Layout, theme::Looks};
+use crate::{NAME, keys::KeySet, layout::Layout, theme::Looks, workspace::Others};
 
 /// Puts the value saved under `key` in `to`, if there is one and it is the right kind.
 pub fn take<T: DeserializeOwned>(v: &Value, key: &str, to: &mut T) {
@@ -57,6 +57,8 @@ pub struct Settings {
     pub layout: Layout,
     /// Layouts the user named.
     pub layouts: BTreeMap<String, Layout>,
+    /// Views of the board the user named.
+    pub views: BTreeMap<String, BoardView>,
     pub looks: Looks,
     pub key_set: KeySet,
     /// Shortcuts the user changed, by command. Several are split by `|`.
@@ -65,6 +67,17 @@ pub struct Settings {
     pub recent: Vec<PathBuf>,
     /// Left, top, width and height of the window.
     pub window: Option<[f32; 4]>,
+}
+
+/// What the board shows, saved under a name.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BoardView {
+    pub layer: usize,
+    pub seen: Vec<bool>,
+    pub others: Others,
+    pub extras: Vec<String>,
+    pub strength: [f32; 5],
+    pub flipped: bool,
 }
 
 const RECENT: usize = 10;
@@ -77,6 +90,10 @@ impl Settings {
         }
         if let Some(all) = v.get("layouts").and_then(Value::as_object) {
             s.layouts = all.iter().map(|(k, l)| (k.clone(), Layout::read(l))).collect();
+        }
+        if let Some(all) = v.get("views").and_then(Value::as_object) {
+            let good = |(k, v): (&String, &Value)| Some((k.clone(), BoardView::deserialize(v).ok()?));
+            s.views = all.iter().filter_map(good).collect();
         }
         if let Some(l) = v.get("looks") {
             s.looks = Looks::read(l);

@@ -3,8 +3,8 @@
 use ecad_model::StackKind;
 use gpui::{
     AnyElement, Bounds, Context, Div, ElementId, FontWeight, Hsla, IntoElement, KeyDownEvent, MouseButton,
-    MouseDownEvent, ParentElement, Role, ScrollHandle, ScrollStrategy, SharedString, Stateful, Styled,
-    Window, canvas, div, fill, point, prelude::*, px, size, uniform_list,
+    MouseDownEvent, ParentElement, Role, ScrollHandle, ScrollStrategy, SharedString, Stateful, Styled, Window, canvas,
+    div, fill, point, prelude::*, px, size, uniform_list,
 };
 use gpui_base::Scrollbar;
 
@@ -15,7 +15,7 @@ use crate::{
     theme::{Theme, hex},
     widgets::{
         EASE, Seg, choice, eased, field, glide, glide_row, icon, icon_button, icons, ms, opens, plate, press, quiet,
-        seg, tip, turned, underline, wash,
+        ring, seg, tip, turned, underline, wash,
     },
     workspace::{Drag, List, Others, View, Workspace, panel_id, place},
 };
@@ -78,7 +78,14 @@ pub fn scroller(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement)
         .relative()
         .flex_1()
         .min_h_0()
-        .child(div().id(id).size_full().overflow_y_scroll().track_scroll(scroll).child(body))
+        .child(
+            div()
+                .id(id)
+                .size_full()
+                .overflow_y_scroll()
+                .track_scroll(scroll)
+                .child(body),
+        )
         .child(div().absolute().inset_0().child(Scrollbar::vertical(scroll)))
 }
 
@@ -135,13 +142,7 @@ impl Workspace {
             .children(heads)
             .when(!folded, |s| s.child(div().flex_none().h(px(8.))))
             .children(body)
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .rounded(px(self.radius()))
-                    .shadow(t.edge()),
-            )
+            .child(div().absolute().inset_0().rounded(px(self.radius())).shadow(t.edge()))
             .into_any_element()
     }
 
@@ -165,7 +166,7 @@ impl Workspace {
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |this, e: &MouseDownEvent, window, cx| {
-                    let at = Rect::new(e.position.x.into(), f32::from(e.position.y) - 6., 0., 0.);
+                    let at = Rect::new(e.position.x.into(), f32::from(e.position.y) - 4., 0., 0.);
                     this.panel_menu(p, at, window, cx);
                 }),
             )
@@ -191,21 +192,16 @@ impl Workspace {
             true,
             t,
         );
-        opens(button, cx, move |this, at, window, cx| this.panel_menu(p, at, window, cx))
-            .opacity(0.55)
-            .group_hover("panel", |s| s.opacity(1.))
-            .tooltip(tip(t, "Panel options", String::new()))
+        opens(button, cx, move |this, at, window, cx| {
+            this.panel_menu(p, at, window, cx)
+        })
+        .opacity(0.55)
+        .group_hover("panel", |s| s.opacity(1.))
+        .tooltip(tip(t, "Panel options", String::new()))
     }
 
     /// The tabs of panels that share a place.
-    fn strip(
-        &mut self,
-        p: Panel,
-        tabs: &[Panel],
-        folded: bool,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn strip(&mut self, p: Panel, tabs: &[Panel], folded: bool, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = self.t.clone();
         let on = tabs.iter().position(|x| *x == p);
         let list = glide(("strip", tabs[0] as usize), on, plate(&t, t.thumb, 6., true))
@@ -243,7 +239,10 @@ impl Workspace {
                         cx.notify();
                     }))
             }));
-        self.bar(p, !folded, cx).child(list).child(self.dots(p, cx)).into_any_element()
+        self.bar(p, !folded, cx)
+            .child(list)
+            .child(self.dots(p, cx))
+            .into_any_element()
     }
 
     fn head_of(
@@ -294,7 +293,9 @@ impl Workspace {
         let view = cx.entity().downgrade();
         let known = self.natural.get(&p).copied();
         body.on_children_prepainted(move |b, _, cx| {
-            let (Some(first), Some(last)) = (b.first(), b.last()) else { return };
+            let (Some(first), Some(last)) = (b.first(), b.last()) else {
+                return;
+            };
             let high = HEAD + 8. + f32::from(last.bottom() - first.top()).ceil() + 8.;
             if known.is_some_and(|k| (k - high).abs() < 1.) {
                 return;
@@ -333,7 +334,8 @@ impl Workspace {
             c.tip = Some((about.into(), keys.clone()));
             c
         });
-        let view = quiet("view", "View", false, &t).tooltip(tip(&t, "What the board shows", self.keys.text("viewopts")));
+        let view =
+            quiet("view", "View", false, &t).tooltip(tip(&t, "What the board shows", self.keys.text("viewopts")));
         let mode = div()
             .flex()
             .items_center()
@@ -479,7 +481,10 @@ impl Workspace {
                     })
                     .when(on, |s| s.font_weight(FontWeight::MEDIUM))
                     .tooltip(tip(t, "Click to work on it. Hold to see it alone.", String::new()))
-                    .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| this.hold_layer(i, cx)))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _, cx| this.hold_layer(i, cx)),
+                    )
                     .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| this.let_go(cx)))
                     .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, cx| this.let_go(cx)))
                     .on_click(cx.listener(move |this, _, _, cx| this.set_layer(i, cx))),
@@ -572,8 +577,15 @@ impl Workspace {
                     .child(name)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.list = list;
-                        let ask = if list == List::Parts { "Filter parts" } else { "Filter nets" };
-                        this.inputs.browse.clone().update(cx, |i, cx| i.set_placeholder(ask, window, cx));
+                        let ask = if list == List::Parts {
+                            "Filter parts"
+                        } else {
+                            "Filter nets"
+                        };
+                        this.inputs
+                            .browse
+                            .clone()
+                            .update(cx, |i, cx| i.set_placeholder(ask, window, cx));
                         this.fill_list(cx);
                     }))
             }))
@@ -587,7 +599,7 @@ impl Workspace {
             return scroller("sheets", &scroll, div().px(px(6.)).pb(px(6.)).children(rows)).into_any_element();
         }
         let n = self.rows.len();
-        let (scroll, high, focus) = (self.list_scroll.clone(), self.row(), t.act);
+        let (scroll, high, focus) = (self.list_scroll.clone(), self.row(), ring(&t));
         let list = uniform_list(
             "list",
             n,
@@ -623,9 +635,11 @@ impl Workspace {
                     .rounded(px(8.))
                     .track_focus(&self.list_focus)
                     .tab_index(0)
-                    .focus_visible(move |s| s.border_1().border_color(focus))
+                    .focus_visible(move |s| s.shadow(focus))
                     .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
-                        let Some(to) = step(this.list_row(), this.rows.len(), e) else { return };
+                        let Some(to) = step(this.list_row(), this.rows.len(), e) else {
+                            return;
+                        };
                         cx.stop_propagation();
                         this.list_scroll.scroll_to_item(to, ScrollStrategy::Nearest);
                         this.list_pick(to, false, window, cx);
@@ -650,7 +664,11 @@ impl Workspace {
             List::Nets => {
                 let n = *d.facts.net_list.get(i)?;
                 let long = d.net(n).length;
-                let small = if long > 0. { self.unit().show(long, 1) } else { String::new() };
+                let small = if long > 0. {
+                    self.unit().show(long, 1)
+                } else {
+                    String::new()
+                };
                 (d.net_name(n), small, self.picked_net() == Some(n), ("net", i))
             }
             _ => {
@@ -752,13 +770,7 @@ impl Workspace {
                             })),
                     )
                     .when(!note.is_empty(), |s| {
-                        s.child(
-                            div()
-                                .pr(px(14.))
-                                .text_size(px(12.))
-                                .text_color(t.ink3)
-                                .child(note),
-                        )
+                        s.child(div().pr(px(14.)).text_size(px(12.)).text_color(t.ink3).child(note))
                     }),
             )
             .child(gpui_base::motion::MotionReveal::new(

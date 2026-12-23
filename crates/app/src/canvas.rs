@@ -8,7 +8,7 @@ use gpui::{
 use crate::{
     layout::{Panel, Rect},
     overlays::{Item, What},
-    widgets::{Seg, chooser, choice, opens, press, seg, swatch, tip, wash},
+    widgets::{Seg, choice, chooser, opens, press, seg, swatch, tip, wash},
     workspace::{Drag, Others, View, Workspace, place},
 };
 
@@ -40,9 +40,13 @@ impl Workspace {
             .flex_col()
             .items_center()
             .justify_center()
+            .px(px(16.))
+            .text_center()
             .text_color(self.t.ink3)
             .child(text)
-            .when(what != Drawing::Signals, |s| s.child("The drawing is not connected yet."))
+            .when(what != Drawing::Signals, |s| {
+                s.child("The drawing is not connected yet.")
+            })
             .into_any_element()
     }
 
@@ -110,13 +114,7 @@ impl Workspace {
                     )
                     .child(drawing),
             )
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .rounded(px(self.radius()))
-                    .shadow(t.edge()),
-            )
+            .child(div().absolute().inset_0().rounded(px(self.radius())).shadow(t.edge()))
             .when(split, |s| s.child(self.chip(i, what, cx)))
             .when(bar, |s| s.child(self.layer_bar(cx)))
             .into_any_element()
@@ -171,21 +169,25 @@ impl Workspace {
                         }
                     })),
             )
-            .when(what == Drawing::Schematic && !self.design.schematic.instances.is_empty(), |s| {
-                let button = chooser("sheet", "Sheet", self.design.sheet_name(self.sheet).to_owned(), t)
-                    .h(px(26.))
-                    .pr(px(6.))
-                    .text_color(t.ink2);
-                s.child(opens(button, cx, |this, at, window, cx| {
-                    let sheets = 0..this.design.schematic.instances.len();
-                    let list = sheets.map(|k| {
-                        let item = Item::new(this.design.sheet_name(k).to_owned(), move |this, _, _| this.sheet = k);
-                        Some(item.on(k == this.sheet))
-                    });
-                    let list = list.collect();
-                    this.open_over(What::Menu(list, None), at, window, cx);
-                }))
-            })
+            .when(
+                what == Drawing::Schematic && !self.design.schematic.instances.is_empty(),
+                |s| {
+                    let button = chooser("sheet", "Sheet", self.design.sheet_name(self.sheet).to_owned(), t)
+                        .h(px(26.))
+                        .pr(px(6.))
+                        .text_color(t.ink2);
+                    s.child(opens(button, cx, |this, at, window, cx| {
+                        let sheets = 0..this.design.schematic.instances.len();
+                        let list = sheets.map(|k| {
+                            let item =
+                                Item::new(this.design.sheet_name(k).to_owned(), move |this, _, _| this.sheet = k);
+                            Some(item.on(k == this.sheet))
+                        });
+                        let list = list.collect();
+                        this.open_over(What::Menu(list, None), at, window, cx);
+                    }))
+                },
+            )
     }
 
     /// The layer controls on the drawing, for when the Layers panel is out of the way.

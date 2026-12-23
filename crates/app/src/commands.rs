@@ -173,7 +173,7 @@ pub const COMMANDS: &[Command] = &[
     cmd("open", "Open", "Ctrl+O"),
     cmd("recent", "Open recent", "").quiet(),
     cmd("csv", "Save this table as CSV", ""),
-    cmd("quit", "Quit", "").quiet(),
+    cmd("quit", "Quit", "Ctrl+Q").quiet(),
     cmd("new", "New project", "").later(),
     cmd("import", "Import from Altium, KiCad, OrCAD or Eagle", "").later(),
     cmd("save", "Save", "Ctrl+S").later(),

@@ -13,7 +13,7 @@ use crate::{
     overlays::{Item, Pop, What},
     settings::Unit,
     widgets::{
-        POP, Seg, chooser, choice, eased, glide, icon, icon_button, icons, ms, opens, plate, press, seg, tip, wash,
+        POP, Seg, choice, chooser, eased, glide, icon, icon_button, icons, ms, opens, plate, press, seg, tip, wash,
     },
     workspace::{Drag, FILTERS, GRIDS, Sim, View, Workspace, place},
 };
@@ -101,7 +101,7 @@ impl Workspace {
                     .items_center()
                     .gap(px(8.))
                     .when(self.own_menus, |s| s.child(self.menu_bar(cx)))
-                    .when(!self.own_menus || wide > 1400., |s| {
+                    .when(!self.own_menus || wide > 1600., |s| {
                         s.min_w_0()
                             .child(
                                 div()
@@ -138,15 +138,18 @@ impl Workspace {
                             .child(wash(t.raised, 8.))
                             .child(icon(icons::SEARCH))
                             .when(!short_find, |s| {
-                                s.flex_shrink_1().w(px(270.)).min_w_0().child(
-                                    div()
-                                        .relative()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .truncate()
-                                        .child("Search or run a command"),
-                                )
-                                .child(div().relative().child(self.keys.text("find")))
+                                s.flex_shrink_1()
+                                    .w(px(270.))
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .relative()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .truncate()
+                                            .child("Search or run a command"),
+                                    )
+                                    .child(div().relative().child(self.keys.text("find")))
                             })
                             .when(short_find, |s| {
                                 s.tooltip(tip(&t, "Search or run a command", self.keys.text("find")))
@@ -240,7 +243,11 @@ impl Workspace {
             })
             .tooltip(tip(
                 t,
-                if ready { name.to_owned() } else { format!("{name}, not built yet") },
+                if ready {
+                    name.to_owned()
+                } else {
+                    format!("{name}, not built yet")
+                },
                 self.keys.text(id),
             ))
             .on_click(cx.listener(move |this, _, window, cx| this.run(id, window, cx)))
@@ -263,24 +270,30 @@ impl Workspace {
 
         let tools = if self.view == View::Simulate {
             let on = SIMS.iter().position(|s| s.0 == self.sim);
-            glide("modes", on, plate(&t, t.thumb, 8., true)).children(SIMS.iter().enumerate().map(|(i, (mode, name))| {
-                let (me, mode, over) = (on == Some(i), *mode, t.ink);
-                press(i, *name, &t)
-                    .h(px(30.))
-                    .px(px(if narrow { 8. } else { 13. }))
-                    .rounded(px(8.))
-                    .text_color(if me { t.ink } else { t.ink2 })
-                    .when(me, |s| s.font_weight(FontWeight::MEDIUM))
-                    .hover(move |s| s.text_color(over))
-                    .when(!me, |s| s.child(wash(t.raised, 8.)))
-                    .child(div().relative().child(*name))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.sim = mode;
-                        cx.notify();
-                    }))
-            }))
+            glide("modes", on, plate(&t, t.thumb, 8., true)).children(SIMS.iter().enumerate().map(
+                |(i, (mode, name))| {
+                    let (me, mode, over) = (on == Some(i), *mode, t.ink);
+                    press(i, *name, &t)
+                        .h(px(30.))
+                        .px(px(if narrow { 8. } else { 13. }))
+                        .rounded(px(8.))
+                        .text_color(if me { t.ink } else { t.ink2 })
+                        .when(me, |s| s.font_weight(FontWeight::MEDIUM))
+                        .hover(move |s| s.text_color(over))
+                        .when(!me, |s| s.child(wash(t.raised, 8.)))
+                        .child(div().relative().child(*name))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.sim = mode;
+                            cx.notify();
+                        }))
+                },
+            ))
         } else {
-            let set = if self.view == View::Schematic { SHEET_TOOLS } else { BOARD_TOOLS };
+            let set = if self.view == View::Schematic {
+                SHEET_TOOLS
+            } else {
+                BOARD_TOOLS
+            };
             let list: Vec<_> = set
                 .into_iter()
                 .filter(|id| *id == self.tool || !self.set.layout.hidden_tools.contains(*id))
@@ -456,18 +469,22 @@ impl Workspace {
             .text_color(t.ink2)
             .whitespace_nowrap()
             .child(
-                item("checks", "Checks: none run yet", matches!(open, Some(Dock::Drc | Dock::Erc)))
-                    .child(
-                        div()
-                            .relative()
-                            .size(px(8.))
-                            .mr(px(7.))
-                            .rounded(px(4.))
-                            .border_2()
-                            .border_color(t.ink3),
-                    )
-                    .child(div().relative().child("No checks run"))
-                    .on_click(cx.listener(|this, _, window, cx| this.toggle_dock(Dock::Drc, window, cx))),
+                item(
+                    "checks",
+                    "Checks: none run yet",
+                    matches!(open, Some(Dock::Drc | Dock::Erc)),
+                )
+                .child(
+                    div()
+                        .relative()
+                        .size(px(8.))
+                        .mr(px(7.))
+                        .rounded(px(4.))
+                        .border_2()
+                        .border_color(t.ink3),
+                )
+                .child(div().relative().child("No checks run"))
+                .on_click(cx.listener(|this, _, window, cx| this.toggle_dock(Dock::Drc, window, cx))),
             )
             .child(div().w(px(4.)))
             .children(docks.map(|(d, name)| {
@@ -485,7 +502,9 @@ impl Workspace {
                             .iter()
                             .map(|g| {
                                 let v = *g;
-                                Some(Item::new(shown(v), move |this, _, _| this.shows.grid = v).on(v == this.shows.grid))
+                                Some(
+                                    Item::new(shown(v), move |this, _, _| this.shows.grid = v).on(v == this.shows.grid),
+                                )
                             })
                             .collect();
                         this.open_over(What::Menu(list, None), at, window, cx);
@@ -585,7 +604,11 @@ impl Workspace {
                         if a <= 0. {
                             return;
                         }
-                        let s = if tall { size(px(3.), px(long)) } else { size(px(long), px(3.)) };
+                        let s = if tall {
+                            size(px(3.), px(long))
+                        } else {
+                            size(px(long), px(3.))
+                        };
                         let bar = Bounds::new(b.center() - point(s.width / 2., s.height / 2.), s);
                         let ink = if held { act } else { grip };
                         window.paint_quad(fill(bar, ink.opacity(a)).corner_radii(px(3.)));
@@ -673,7 +696,10 @@ fn window_buttons(t: &crate::theme::Theme) -> impl IntoElement + use<> {
             one("maximise", "Maximise", icons::MAXIMISE, WindowControlArea::Max)
                 .on_click(|_, window, _| window.zoom_window()),
         )
-        .child(one("close", "Close", icons::CLOSE, WindowControlArea::Close).on_click(|_, window, _| window.remove_window()))
+        .child(
+            one("close", "Close", icons::CLOSE, WindowControlArea::Close)
+                .on_click(|_, window, _| window.remove_window()),
+        )
 }
 
 #[cfg(target_os = "macos")]

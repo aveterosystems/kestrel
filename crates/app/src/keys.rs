@@ -87,7 +87,7 @@ impl KeySet {
 const MAC: bool = cfg!(target_os = "macos");
 /// On a Mac these go with Command, as every Mac app has them. The rest keep Control, so they
 /// cannot hide a system shortcut such as Command W.
-const COMMAND_KEYS: [&str; 9] = ["K", "Z", "A", "Y", "X", "C", "V", "S", "O"];
+const COMMAND_KEYS: [&str; 10] = ["K", "Z", "A", "Y", "X", "C", "V", "S", "O", "Q"];
 
 /// The keys of every command, worked out from a set and the user's own changes.
 pub struct Keys {

@@ -2,12 +2,12 @@
 
 use ecad_model::{Footprint, LayerKind, NetId, Nm, PadKind, PadShape, Point, Rect as Area, ShapeKind, Side, StackKind};
 use gpui::{
-    AnyElement, Context, Div, ElementId, FontWeight, IntoElement, ParentElement, PathBuilder, SharedString, Stateful,
-    Styled, Window, canvas, div, fill, point, prelude::*, px, relative,
+    AnyElement, App, Context, Div, ElementId, FontWeight, IntoElement, ParentElement, PathBuilder, SharedString,
+    Stateful, Styled, Window, canvas, div, fill, point, prelude::*, px, relative,
 };
 
 use crate::{
-    design::length,
+    design::{length, unbarred},
     layout::{Dock, Panel},
     panels::{list_line, scroller},
     tables::{areas, stack_name, widths},
@@ -110,7 +110,12 @@ impl Workspace {
     }
 
     /// The name of the thing, a line about it, and what can be done with it.
-    fn heading(&self, title: impl Into<SharedString>, about: impl Into<SharedString>, buttons: Vec<Stateful<Div>>) -> AnyElement {
+    fn heading(
+        &self,
+        title: impl Into<SharedString>,
+        about: impl Into<SharedString>,
+        buttons: Vec<Stateful<Div>>,
+    ) -> AnyElement {
         let about = about.into();
         div()
             .px(px(14.))
@@ -135,7 +140,11 @@ impl Workspace {
     /// A button that runs a command, grey while there is nothing behind it.
     fn act(&self, id: &'static str, name: &'static str, cx: &mut Context<Self>) -> Stateful<Div> {
         let ready = self.available(id);
-        let about = if ready { name.to_owned() } else { format!("{name}, not built yet") };
+        let about = if ready {
+            name.to_owned()
+        } else {
+            format!("{name}, not built yet")
+        };
         button(id, name, &self.t)
             .when(!ready, |s| s.aria_description("Not available"))
             .when(!ready, |s| s.opacity(0.5))
@@ -182,7 +191,7 @@ impl Workspace {
 
     /// Rows that reach the edges of the panel, as a list does.
     fn wide(rows: Vec<Stateful<Div>>) -> AnyElement {
-        div().mx(px(-8.)).children(rows).into_any_element()
+        div().mx(px(-9.)).children(rows).into_any_element()
     }
 
     fn rules_link(&self, name: &'static str, cx: &mut Context<Self>) -> AnyElement {
@@ -204,7 +213,11 @@ impl Workspace {
             Sim::Heat => "Heat",
             Sim::Signals => "Signals",
         };
-        vec![self.heading(title, "Not solved yet. The solver is not connected, so there are no figures to show.", vec![])]
+        vec![self.heading(
+            title,
+            "Not solved yet. The solver is not connected, so there are no figures to show.",
+            vec![],
+        )]
     }
 
     fn board_props(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -222,7 +235,7 @@ impl Workspace {
             }
         }
         let mut out = vec![self.heading("Board", about, vec![])];
-        let unknown = div().text_color(t.ink3).child("Not known").into_any_element();
+        let unknown = div().text_color(t.ink3).child("–").into_any_element();
         let routing = pairs_two(
             &t,
             vec![
@@ -240,7 +253,12 @@ impl Workspace {
         let show = |v: Option<Nm>| text(v.map_or("–".to_owned(), |v| u.show(v as f64, 3)));
         let mut classes = vec![
             self.rules_link("All rules", cx),
-            cells(vec![(0., grey("Class")), (-74., grey("Width")), (-74., grey("Clearance"))]).into_any_element(),
+            cells(vec![
+                (0., grey("Class")),
+                (-74., grey("Width")),
+                (-74., grey("Clearance")),
+            ])
+            .into_any_element(),
         ];
         classes.extend(d.board.classes.iter().map(|c| {
             cells(vec![
@@ -312,7 +330,10 @@ impl Workspace {
             self.part_rows(&parts, cx)
         };
         out.push(self.section("Parts", parts.len().to_string(), body, window, cx));
-        let say = div().text_color(t.ink2).child("No checks have been run.").into_any_element();
+        let say = div()
+            .text_color(t.ink2)
+            .child("No checks have been run.")
+            .into_any_element();
         out.push(self.section("Checks", "", vec![say], window, cx));
         out
     }
@@ -343,7 +364,9 @@ impl Workspace {
 
     fn part_props(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let (t, d, u) = (self.t.clone(), self.design.clone(), self.unit());
-        let Some(f) = d.board.footprints.get(i) else { return vec![] };
+        let Some(f) = d.board.footprints.get(i) else {
+            return vec![];
+        };
         let mut buttons = vec![self.act("rotate", "Rotate", cx)];
         if self.view == View::Schematic {
             buttons.push(self.act("mirror", "Mirror", cx));
@@ -392,16 +415,20 @@ impl Workspace {
         let mut pads: Vec<_> = f.pads.iter().filter(|p| !p.number.is_empty()).collect();
         pads.sort_by(|a, b| crate::design::by_name(&a.number, &b.number));
         pads.dedup_by(|a, b| a.number == b.number);
-        let shown = if self.all_pins || pads.len() <= 18 { pads.len() } else { 18 };
+        let shown = if self.all_pins || pads.len() <= 18 {
+            pads.len()
+        } else {
+            18
+        };
         let mut pins: Vec<AnyElement> = pads[..shown]
             .iter()
             .enumerate()
             .map(|(k, p)| {
                 let number = div().text_color(t.ink3).child(p.number.to_string()).into_any_element();
                 let name = p.function.as_deref().filter(|n| **n != *p.number).unwrap_or_default();
+                let name = unbarred(name);
                 let net = div().flex().justify_end().child(self.net_link(("pin", k), p.net, cx));
-                cells(vec![(36., number), (0., text(name.to_owned())), (-110., net.into_any_element())])
-                    .into_any_element()
+                cells(vec![(36., number), (0., text(name)), (-110., net.into_any_element())]).into_any_element()
             })
             .collect();
         if shown < pads.len() {
@@ -411,10 +438,12 @@ impl Workspace {
                     .mb(px(6.))
                     .flex()
                     .child(
-                        link("allpins", format!("Show all {}", pads.len()), &t).on_click(cx.listener(|this, _, _, cx| {
-                            this.all_pins = true;
-                            cx.notify();
-                        })),
+                        link("allpins", format!("Show all {}", pads.len()), &t).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.all_pins = true;
+                                cx.notify();
+                            },
+                        )),
                     )
                     .into_any_element(),
             );
@@ -489,13 +518,18 @@ impl Workspace {
         }
 
         let areas: Vec<_> = areas(&d, n).iter().map(|l| d.layer_name(l)).collect();
-        let areas = if areas.is_empty() { "None".to_owned() } else { areas.join(", ") };
+        let areas = if areas.is_empty() {
+            "None".to_owned()
+        } else {
+            areas.join(", ")
+        };
         let mut rows = vec![row("Length", u.full(net.length, 2)), row("Vias", net.vias.to_string())];
         if net.tracks > 0 {
             rows.push(row("Width", widths(net.width, u)));
         }
         rows.push(row("Areas", areas));
-        let body = vec![pairs_two(&t, rows), self.layer_bars(&net.by)];
+        let bars = div().mt(px(7.)).child(self.layer_bars(&net.by)).into_any_element();
+        let body = vec![pairs_two(&t, rows), bars];
         out.push(self.section("Routing", "", body, window, cx));
 
         if let Some(sheets) = d.facts.sheets_of.get(&n).filter(|s| !s.is_empty()) {
@@ -596,7 +630,11 @@ impl Workspace {
                 });
                 let rows = vec![Self::wide(rows.collect())];
                 sections.push(self.section("Parts", l.len().to_string(), rows, window, cx));
-                (l.len(), "parts", vec![self.act("rotate", "Rotate", cx), self.act("lock", "Lock", cx)])
+                (
+                    l.len(),
+                    "parts",
+                    vec![self.act("rotate", "Rotate", cx), self.act("lock", "Lock", cx)],
+                )
             }
             Pick::Tracks(l) => {
                 let tracks: Vec<_> = l.iter().filter_map(|i| d.board.tracks.get(*i)).collect();
@@ -606,7 +644,9 @@ impl Workspace {
                 };
                 let width = one(tracks.iter().map(|t| t.width).collect());
                 let layer = one(tracks.iter().map(|t| i64::from(t.layer.0)).collect());
-                let layer = layer.and_then(|_| tracks.first()).map(|t| d.layer_name(t.layer).to_owned());
+                let layer = layer
+                    .and_then(|_| tracks.first())
+                    .map(|t| d.layer_name(t.layer).to_owned());
                 let rows = vec![
                     row("Width", width.map_or("Mixed".into(), |w| u.show(w as f64, 3))),
                     row("Layer", layer.unwrap_or("Mixed".into())),
@@ -624,8 +664,15 @@ impl Workspace {
         };
         if !on_nets.is_empty() {
             let rows = on_nets.iter().take(SOME).map(|&(n, count)| {
-                list_line(("net", n.0 as usize), d.net_name(n), count.to_string(), false, self.row(), &t)
-                    .on_click(cx.listener(move |this, _, _, cx| this.select(Pick::Net(n), false, cx)))
+                list_line(
+                    ("net", n.0 as usize),
+                    d.net_name(n),
+                    count.to_string(),
+                    false,
+                    self.row(),
+                    &t,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| this.select(Pick::Net(n), false, cx)))
             });
             let mut rows = vec![Self::wide(rows.collect())];
             rows.extend(self.more(on_nets.len()));
@@ -653,8 +700,8 @@ impl Workspace {
             .child(
                 canvas(
                     |_, _, _| {},
-                    move |b, (), window, _| {
-                        picture(&d.board.footprints[i], &d.board, b, copper, &t, window);
+                    move |b, (), window, cx| {
+                        picture(&d.board.footprints[i], &d.board, b, copper, &t, window, cx);
                     },
                 )
                 .size_full(),
@@ -681,7 +728,10 @@ fn pad_outline(f: &Footprint, p: &ecad_model::Pad) -> Vec<Point> {
         for s in 0..=steps {
             let a = (k as f64 + f64::from(s) / f64::from(steps.max(1))) * std::f64::consts::FRAC_PI_2;
             let (x, y) = if r > 0. { (r * a.cos(), r * a.sin()) } else { (0., 0.) };
-            let local = Point::new((sx * (w - r) + x) as Nm + p.offset.x, (sy * (h - r) + y) as Nm + p.offset.y);
+            let local = Point::new(
+                (sx * (w - r) + x) as Nm + p.offset.x,
+                (sy * (h - r) + y) as Nm + p.offset.y,
+            );
             let turned = local.rotated(p.angle);
             out.push(Point::new(at.x + turned.x, at.y + turned.y));
         }
@@ -697,6 +747,7 @@ fn picture(
     copper: gpui::Hsla,
     t: &Theme,
     window: &mut Window,
+    cx: &mut App,
 ) {
     let pads: Vec<_> = f
         .pads
@@ -738,9 +789,7 @@ fn picture(
     let scale = ((f32::from(b.size.width) - 20.) / w).min((f32::from(b.size.height) - 16.) / h);
     let (mx, my) = ((area.min.x + area.max.x) / 2, (area.min.y + area.max.y) / 2);
     let flip = if f.side == Side::Bottom { -1. } else { 1. };
-    let to = |p: &Point| {
-        b.center() + point(px((p.x - mx) as f32 * scale * flip), px((p.y - my) as f32 * scale))
-    };
+    let to = |p: &Point| b.center() + point(px((p.x - mx) as f32 * scale * flip), px((p.y - my) as f32 * scale));
     let mut draw = |mut path: PathBuilder, points: &[Point], close: bool, ink: gpui::Hsla| {
         let points: Vec<_> = points.iter().map(to).collect();
         path.add_polygon(&points, close);
@@ -763,5 +812,32 @@ fn picture(
             let hole = gpui::Bounds::centered_at(to(&f.place.apply(p.at)), gpui::size(r * 2., r * 2.));
             window.paint_quad(fill(hole, t.ground).corner_radii(r));
         }
+    }
+    for (p, outline) in &pads {
+        let area = Area::around(outline.iter().copied());
+        let (w, h) = (
+            (area.max.x - area.min.x) as f32 * scale,
+            (area.max.y - area.min.y) as f32 * scale,
+        );
+        let long = p.number.chars().count() as f32;
+        let size = (h * 0.7).min(w * 1.4 / long).min(14.);
+        if long == 0. || size < 7. || p.drill.is_some() {
+            continue;
+        }
+        let run = gpui::TextRun {
+            len: p.number.len(),
+            font: gpui::Font {
+                weight: gpui::FontWeight::SEMIBOLD,
+                ..gpui::font("IBM Plex Sans Condensed")
+            },
+            color: t.ground,
+            ..Default::default()
+        };
+        let line = window
+            .text_system()
+            .shape_line(p.number.to_string().into(), px(size), &[run], None);
+        let at = to(&f.place.apply(p.at)) - point(line.width / 2., px(size / 2.));
+        // A number that cannot be drawn is only left out.
+        let _ = line.paint(at, px(size), gpui::TextAlign::Left, None, window, cx);
     }
 }

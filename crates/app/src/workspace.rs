@@ -19,6 +19,7 @@ use gpui_base::{
     input::{InputAccessibility, InputEvent, InputState},
     motion::Easing,
 };
+use serde::{Deserialize, Serialize};
 
 use crate::{
     commands::{COMMANDS, Command, MENUS, Place, index, menu_items},
@@ -28,9 +29,9 @@ use crate::{
     layout::{BUILT_IN, Dock, Drop, Frame, Gap, Layout, Move, Panel, Panes, Rect, Side, built_in},
     overlays::{Capture, Kind, Over, Pop, What},
     panels::Solo,
-    settings::{self, Settings, Unit},
+    settings::{self, BoardView, Settings, Unit},
     theme::{Mode, Theme},
-    widgets::{EASE, SWAP, ms, progress},
+    widgets::{EASE, Pressed, SWAP, ms, progress},
 };
 
 /// Runs a command by name. Menus and shortcuts both send this.
@@ -63,7 +64,7 @@ pub enum Sim {
 }
 
 /// What happens to the layers other than the one being worked on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Others {
     Show,
     Dim,
@@ -134,6 +135,35 @@ impl Shows {
             grid: 0.1,
         }
     }
+
+    pub fn save(&self) -> BoardView {
+        BoardView {
+            layer: self.layer,
+            seen: self.seen.clone(),
+            others: self.others,
+            extras: self.extras.iter().map(|e| (*e).to_owned()).collect(),
+            strength: self.strength,
+            flipped: self.flipped,
+        }
+    }
+
+    /// Goes back to a saved view, which may be of a board with more or fewer layers.
+    pub fn load(&mut self, v: &BoardView) {
+        let count = self.seen.len();
+        self.seen = (0..count).map(|i| v.seen.get(i).copied().unwrap_or(true)).collect();
+        self.layer = v.layer.min(count.saturating_sub(1));
+        if let Some(on) = self.seen.get_mut(self.layer) {
+            *on = true;
+        }
+        self.others = v.others;
+        self.extras = SHOWS
+            .iter()
+            .map(|s| s.0)
+            .filter(|id| v.extras.iter().any(|e| e == id))
+            .collect();
+        self.strength = v.strength.map(|s| if s.is_finite() { s.clamp(0., 1.) } else { 1. });
+        self.flipped = v.flipped;
+    }
 }
 
 /// Everything that slides when the layout changes, where it was last drawn.
@@ -185,6 +215,7 @@ pub struct Inputs {
     pub palette: Entity<InputState>,
     pub keys: Entity<InputState>,
     pub layout: Entity<InputState>,
+    pub view: Entity<InputState>,
 }
 
 pub struct Workspace {
@@ -275,6 +306,7 @@ impl Workspace {
             palette: input("Search or run a command"),
             keys: input("Search by name or key"),
             layout: input("Name this layout"),
+            view: input("Name this view"),
         };
         let weak = cx.weak_entity();
         let _subs = vec![
@@ -299,6 +331,11 @@ impl Workspace {
             cx.subscribe_in(&inputs.layout, window, |this, _, e: &InputEvent, window, cx| {
                 if matches!(e, InputEvent::PressEnter { .. }) {
                     this.save_layout(window, cx);
+                }
+            }),
+            cx.subscribe_in(&inputs.view, window, |this, _, e: &InputEvent, window, cx| {
+                if matches!(e, InputEvent::PressEnter { .. }) {
+                    this.save_view(window, cx);
                 }
             }),
             cx.intercept_keystrokes(move |e, window, cx| {
@@ -563,10 +600,7 @@ impl Workspace {
 
     pub fn toggle_side(&mut self, side: Side, cx: &mut Context<Self>) {
         if self.set.layout.groups(side).is_empty() {
-            self.flash(
-                "No panels there. Drag one over, or pick one from the Window menu.",
-                cx,
-            );
+            self.flash("No panels there. Drag one over, or pick one from the Window menu.", cx);
             return;
         }
         self.relay(cx, |l| l.off[side as usize] = !l.off[side as usize]);
@@ -584,17 +618,33 @@ impl Workspace {
         });
     }
 
-    pub fn save_layout(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let input = self.inputs.layout.clone();
+    /// The name typed in a box, which is then emptied. With no name yet, the box is ready for one.
+    fn name_from(input: &Entity<InputState>, window: &mut Window, cx: &mut App) -> Option<String> {
         let name = input.read(cx).value().trim().to_owned();
-        if name.is_empty() {
-            input.update(cx, |i, cx| i.focus(window, cx));
-            return;
+        input.update(cx, |i, cx| {
+            if name.is_empty() {
+                i.focus(window, cx);
+            } else {
+                i.set_value("", window, cx);
+            }
+        });
+        (!name.is_empty()).then_some(name)
+    }
+
+    pub fn save_layout(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(name) = Self::name_from(&self.inputs.layout, window, cx) {
+            self.set.layouts.insert(name.clone(), self.set.layout.clone());
+            self.keep(cx);
+            self.flash(format!("Saved the layout {name}."), cx);
         }
-        input.update(cx, |i, cx| i.set_value("", window, cx));
-        self.set.layouts.insert(name.clone(), self.set.layout.clone());
-        self.keep(cx);
-        self.flash(format!("Saved the layout {name}."), cx);
+    }
+
+    pub fn save_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(name) = Self::name_from(&self.inputs.view, window, cx) {
+            self.set.views.insert(name.clone(), self.shows.save());
+            self.keep(cx);
+            self.flash(format!("Saved the view {name}."), cx);
+        }
     }
 
     pub fn show_dock(&mut self, dock: Dock, window: &mut Window, cx: &mut Context<Self>) {
@@ -658,7 +708,11 @@ impl Workspace {
         let l = (self.shows.layer as isize + by).rem_euclid(n as isize) as usize;
         self.set_layer(l, cx);
         let d = &self.design;
-        let note = format!("{}, {}.", d.layer_name(d.facts.copper[l]), d.facts.role[l].to_lowercase());
+        let note = format!(
+            "{}, {}.",
+            d.layer_name(d.facts.copper[l]),
+            d.facts.role[l].to_lowercase()
+        );
         self.flash(note, cx);
     }
 
@@ -721,13 +775,18 @@ impl Workspace {
             }
             None => parts.push(i),
         }
-        let pick = if parts.is_empty() { Pick::Nothing } else { Pick::Parts(parts) };
+        let pick = if parts.is_empty() {
+            Pick::Nothing
+        } else {
+            Pick::Parts(parts)
+        };
         self.select(pick, true, cx);
     }
 
     fn select_similar(&mut self, cx: &mut Context<Self>) {
         let b = &self.design.board;
-        let alike = |n: usize, same: &mut dyn FnMut(usize) -> bool| -> Vec<usize> { (0..n).filter(|i| same(*i)).collect() };
+        let alike =
+            |n: usize, same: &mut dyn FnMut(usize) -> bool| -> Vec<usize> { (0..n).filter(|i| same(*i)).collect() };
         let (pick, what) = match &self.pick {
             Pick::Parts(p) => {
                 let me = &b.footprints[p[0]];
@@ -745,7 +804,10 @@ impl Workspace {
             }
             Pick::Vias(v) => {
                 let me = b.vias[v[0]];
-                (Pick::Vias(alike(b.vias.len(), &mut |i| b.vias[i].size == me.size)), "same size")
+                (
+                    Pick::Vias(alike(b.vias.len(), &mut |i| b.vias[i].size == me.size)),
+                    "same size",
+                )
             }
             _ => {
                 self.flash("Select a part, track or via first.", cx);
@@ -757,7 +819,11 @@ impl Workspace {
             _ => 0,
         };
         self.select(pick, false, cx);
-        let note = if n > 1 { format!("{n} alike: {what}.") } else { "Nothing else like it.".into() };
+        let note = if n > 1 {
+            format!("{n} alike: {what}.")
+        } else {
+            "Nothing else like it.".into()
+        };
         self.flash(note, cx);
     }
 
@@ -833,7 +899,9 @@ impl Workspace {
         let asked = cx.prompt_for_new_path(&folder, Some(&name));
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(path))) = asked.await else { return };
-            let done = cx.background_spawn(async move { std::fs::write(&path, text).map(|()| path) }).await;
+            let done = cx
+                .background_spawn(async move { std::fs::write(&path, text).map(|()| path) })
+                .await;
             let _ = this.update(cx, |this, cx| match done {
                 Ok(p) => {
                     let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
@@ -858,10 +926,7 @@ impl Workspace {
     }
 
     pub fn available(&self, id: &str) -> bool {
-        let has_table = !matches!(
-            self.set.layout.dock,
-            None | Some(Dock::Rules | Dock::Drc | Dock::Erc)
-        );
+        let has_table = !matches!(self.set.layout.dock, None | Some(Dock::Rules | Dock::Drc | Dock::Erc));
         index(id).is_some_and(|i| COMMANDS[i].ready)
             && match id {
                 "csv" => has_table,
@@ -891,15 +956,14 @@ impl Workspace {
             "simsig" => sim(Sim::Signals),
             "sideleft" => !l.off[0],
             "sideright" => !l.off[1],
-            _ => id
-                .strip_prefix("panel-")
-                .and_then(panel)
-                .is_some_and(|p| l.is_on(p)),
+            _ => id.strip_prefix("panel-").and_then(panel).is_some_and(|p| l.is_on(p)),
         }
     }
 
     pub fn run(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(c) = index(id).map(|i| &COMMANDS[i]) else { return };
+        let Some(c) = index(id).map(|i| &COMMANDS[i]) else {
+            return;
+        };
         self.held = None;
         self.close(window, cx);
         if !c.ready {
@@ -924,7 +988,8 @@ impl Workspace {
             "d2" => self.three_d = false,
             "d3" => {
                 self.three_d = true;
-                if self.view == View::Schematic || self.signals() || (self.view == View::Split && self.set.layout.twin) {
+                if self.view == View::Schematic || self.signals() || (self.view == View::Split && self.set.layout.twin)
+                {
                     self.set_view(View::Board, cx);
                 }
             }
@@ -1079,7 +1144,11 @@ impl Workspace {
             Changed::Lost(l) => {
                 let more = l.len().saturating_sub(2);
                 let names = l.iter().take(2).copied().collect::<Vec<_>>().join(" and ");
-                let more = if more > 0 { format!(" and {more} more") } else { String::new() };
+                let more = if more > 0 {
+                    format!(" and {more} more")
+                } else {
+                    String::new()
+                };
                 let keys = if l.len() > 1 { "their keys" } else { "its key" };
                 format!("Set. {names}{more} lost {keys}.")
             }
@@ -1107,10 +1176,7 @@ impl Workspace {
         }
         self.menu_stamp = stamp;
         let menus = MENUS.iter().enumerate().map(|(m, (name, _))| {
-            let mut items: Vec<MenuItem> = menu_items(m, schematic)
-                .iter()
-                .map(|id| self.native_item(id))
-                .collect();
+            let mut items: Vec<MenuItem> = menu_items(m, schematic).iter().map(|id| self.native_item(id)).collect();
             if m == 0 && cfg!(target_os = "macos") {
                 let services = MenuItem::os_submenu("Services", gpui::SystemMenuType::Services);
                 let at = items.len().saturating_sub(1);
@@ -1136,9 +1202,7 @@ impl Workspace {
         // The system can only show a key it can press itself, so pairs and plain letters go in the
         // name.
         let first = self.keys.of(id).first();
-        let native = first.is_some_and(|k| {
-            self.keys.native().iter().any(|(i, _)| *i == id) && !k.contains(' ')
-        });
+        let native = first.is_some_and(|k| self.keys.native().iter().any(|(i, _)| *i == id) && !k.contains(' '));
         let name = match first {
             Some(k) if !native => format!("{}   ({})", c.title, show(k)),
             _ => c.title.to_owned(),
@@ -1221,9 +1285,7 @@ impl Workspace {
                 }
             }
             Some(Drag::Pane {
-                second,
-                at: Some(at),
-                ..
+                second, at: Some(at), ..
             }) if land => {
                 let other = self.shown.panes[usize::from(!second)];
                 if other.contains(at.x.into(), at.y.into()) {
@@ -1248,7 +1310,11 @@ impl Workspace {
                     Gap::Split => self.set.layout.stack,
                 };
                 (
-                    if flat { CursorStyle::ResizeUpDown } else { CursorStyle::ResizeLeftRight },
+                    if flat {
+                        CursorStyle::ResizeUpDown
+                    } else {
+                        CursorStyle::ResizeLeftRight
+                    },
                     true,
                 )
             }
@@ -1429,7 +1495,13 @@ impl Render for Workspace {
                     }
                 }
                 if fade < 1. {
-                    leaving.extend(m.from.panels.iter().filter(|f| self.frame.panel(f.0).is_none()).cloned());
+                    leaving.extend(
+                        m.from
+                            .panels
+                            .iter()
+                            .filter(|f| self.frame.panel(f.0).is_none())
+                            .cloned(),
+                    );
                 }
                 now.bar = m.from.bar.mix(&now.bar, k);
                 for (r, f) in now.panes.iter_mut().zip(&m.from.panes) {
@@ -1468,6 +1540,7 @@ impl Render for Workspace {
             .id("window")
             .key_context("Workspace")
             .track_focus(&self.focus)
+            .capture_any_mouse_down(|e, _, cx| cx.set_global(Pressed(e.position)))
             .on_action(cx.listener(|this, a: &Run, window, cx| this.run(a.id, window, cx)))
             .on_action(cx.listener(|this, a: &OpenRecent, _, cx| this.open(a.path.clone(), cx)))
             .size_full()
@@ -1487,8 +1560,8 @@ impl Render for Workspace {
             .child(self.status(window, cx))
             .children(self.carried(window, cx))
             .children(self.hint_bar(window, cx))
-            .children(self.toast_view(window, cx))
             .children(self.over_view(window, cx))
+            .children(self.toast_view(window, cx))
             .children(self.drag_layer(cx))
             .child(
                 div()

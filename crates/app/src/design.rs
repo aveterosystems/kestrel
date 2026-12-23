@@ -227,9 +227,13 @@ pub fn net_short(n: &str) -> String {
     let n = n
         .strip_prefix('/')
         .map_or(n, |r| r.split_once('/').map_or(r, |(_, r)| r));
+    unbarred(&n.replace("{slash}", "/"))
+}
+
+/// KiCad writes a bar over RESET as ~{RESET}. This leaves only the name.
+pub fn unbarred(n: &str) -> String {
     let mut out = String::with_capacity(n.len());
-    let mut rest = n.replace("{slash}", "/");
-    // KiCad writes a bar over RESET as ~{RESET}.
+    let mut rest = n.to_owned();
     while let Some(i) = rest.find("~{") {
         out += &rest[..i];
         let tail = rest.split_off(i + 2);

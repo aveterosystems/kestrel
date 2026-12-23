@@ -3,10 +3,10 @@
 use std::{cell::Cell, rc::Rc, time::Duration, time::Instant};
 
 use gpui::{
-    AnyView, App, AppContext, Bounds, BoxShadow, Canvas, Context, Div, ElementId, Entity, FontWeight, Half,
-    HitboxBehavior, Hsla, InteractiveElement, IntoElement, ParentElement, Pixels, Render, Role, SharedString,
-    Stateful, StatefulInteractiveElement, Styled, Toggled, TransformationMatrix, Window, canvas, div, fill, point, prelude::*, px,
-    radians, size,
+    AnyView, App, AppContext, Bounds, BoxShadow, Canvas, Context, Div, ElementId, Entity, FontWeight, Global, Half,
+    HitboxBehavior, Hsla, InteractiveElement, IntoElement, ParentElement, Pixels, Point, Render, Role, SharedString,
+    Stateful, StatefulInteractiveElement, Styled, Toggled, TransformationMatrix, Window, canvas, div, fill, point,
+    prelude::*, px, radians, size,
 };
 use gpui_base::{
     input::{Input, InputState},
@@ -77,9 +77,7 @@ pub mod icons {
                 r#"<path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M8 5.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4"/>"#
             }
             "zone" => r#"<path d="M2.5 5 8 2.5 13.5 6l-2 7.5H4zM5 7l5 5M7.5 5.5l4 4"/>"#,
-            "part" => {
-                r#"<path d="M5 3.5h6v9H5zM2.5 5.5H5M2.5 8H5M2.5 10.5H5M11 5.5h2.5M11 8h2.5M11 10.5h2.5"/>"#
-            }
+            "part" => r#"<path d="M5 3.5h6v9H5zM2.5 5.5H5M2.5 8H5M2.5 10.5H5M11 5.5h2.5M11 8h2.5M11 10.5h2.5"/>"#,
             "measure" => r#"<path d="M2 10.5 10.5 2 14 5.5 5.5 14zM5 7.5l1.5 1.5M7.5 5 9 6.5"/>"#,
             "wire" => r#"<path d="M2 12.5h6v-9h6"/>"#,
             "bus" => r#"<path d="M2 13h5V4h7M2 11h3V2h9"/>"#,
@@ -93,17 +91,11 @@ pub mod icons {
 
     pub const ALIGN: [(&str, &str); 8] = [
         ("al-left", r#"<path d="M2.5 2v12M5 4.5h8v2.5H5zM5 9.5h5V12H5z"/>"#),
-        (
-            "al-centre",
-            r#"<path d="M8 2v12M3.5 4.5h9V7h-9zM5 9.5h6V12H5z"/>"#,
-        ),
+        ("al-centre", r#"<path d="M8 2v12M3.5 4.5h9V7h-9zM5 9.5h6V12H5z"/>"#),
         ("al-right", r#"<path d="M13.5 2v12M3 4.5h8V7H3zM6 9.5h5V12H6z"/>"#),
         ("al-top", r#"<path d="M2 2.5h12M4.5 5v8H7V5zM9.5 5v5H12V5z"/>"#),
         ("al-middle", r#"<path d="M2 8h12M4.5 3.5v9H7v-9zM9.5 5v6H12V5z"/>"#),
-        (
-            "al-bottom",
-            r#"<path d="M2 13.5h12M4.5 3v8H7V3zM9.5 6v5H12V6z"/>"#,
-        ),
+        ("al-bottom", r#"<path d="M2 13.5h12M4.5 3v8H7V3zM9.5 6v5H12V6z"/>"#),
         ("al-across", r#"<path d="M2.5 2v12M13.5 2v12M6.5 5h3v6h-3z"/>"#),
         ("al-down", r#"<path d="M2 2.5h12M2 13.5h12M5 6.5h6v3H5z"/>"#),
     ];
@@ -135,9 +127,10 @@ pub fn turned(body: &'static str, by: f32) -> Canvas<()> {
     .flex_none()
 }
 
-pub fn ring(t: &Theme, inside: bool) -> Vec<BoxShadow> {
-    let r = BoxShadow::new(px(0.), px(0.), t.act).spread_radius(px(2.));
-    vec![if inside { r.inset() } else { r }]
+/// Shows where the keyboard is. It is drawn inside, as a shadow outside would also fill whatever has
+/// no colour of its own.
+pub fn ring(t: &Theme) -> Vec<BoxShadow> {
+    vec![BoxShadow::new(px(0.), px(0.), t.act).spread_radius(px(2.)).inset()]
 }
 
 /// The colour that fades in behind something under the pointer.
@@ -158,7 +151,7 @@ pub fn wash(colour: Hsla, radius: f32) -> impl IntoElement {
 
 /// A thing to press, with a name for screen readers. The caller adds the contents and `on_click`.
 pub fn press(id: impl Into<ElementId>, name: impl Into<SharedString>, t: &Theme) -> Stateful<Div> {
-    let shadow = ring(t, false);
+    let shadow = ring(t);
     div()
         .id(id)
         .role(Role::Button)
@@ -459,8 +452,9 @@ pub fn tick(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool, t
                     let fade = k.clamp(0., 1.);
                     window.paint_quad(fill(b, track.blend(act.opacity(fade))).corner_radii(px(8.)));
                     let knob = Bounds::new(b.origin + point(px(2. + 10. * k), px(2.)), size(px(12.), px(12.)));
-                    window
-                        .paint_quad(fill(knob, if on { knob_on } else { knob_off }).corner_radii(knob.size.width.half()));
+                    window.paint_quad(
+                        fill(knob, if on { knob_on } else { knob_off }).corner_radii(knob.size.width.half()),
+                    );
                 },
             )
             .flex_none()
@@ -469,11 +463,13 @@ pub fn tick(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool, t
         )
 }
 
-/// A slider from 0 to 1. It moves by drag, by click, and by the arrow keys.
+/// A slider from 0 to 1. It moves by drag, by click, and by the arrow keys. `fills` is for a value
+/// that is an amount, and not for one such as a hue.
 pub fn slider<V: 'static>(
     id: impl Into<ElementId>,
     name: &'static str,
     value: f32,
+    fills: bool,
     t: &Theme,
     cx: &mut Context<V>,
     set: impl Fn(&mut V, f32, &mut Window, &mut Context<V>) + 'static + Clone,
@@ -482,7 +478,7 @@ pub fn slider<V: 'static>(
     let view = cx.entity();
     let held = Rc::new(Cell::new(false));
     let by_key = set.clone();
-    let shadow = ring(t, false);
+    let shadow = ring(t);
     div()
         .id(id)
         .role(Role::Slider)
@@ -511,16 +507,13 @@ pub fn slider<V: 'static>(
                 |b, window, _| window.insert_hitbox(b, HitboxBehavior::Normal),
                 move |b, hit, window, cx| {
                     // Kept between frames, as every change of value draws a new slider.
-                    let held = window
-                        .use_keyed_state("held", cx, |_, _| held)
-                        .read(cx)
-                        .clone();
+                    let held = window.use_keyed_state("held", cx, |_, _| held).read(cx).clone();
                     let room = b.size.width - px(14.);
-                    let line = |w: Pixels| {
-                        Bounds::new(point(b.left(), b.center().y - px(2.)), size(w, px(4.)))
-                    };
+                    let line = |w: Pixels| Bounds::new(point(b.left(), b.center().y - px(2.)), size(w, px(4.)));
                     window.paint_quad(fill(line(b.size.width), off).corner_radii(px(4.)));
-                    window.paint_quad(fill(line(room * value + px(7.)), on).corner_radii(px(4.)));
+                    if fills {
+                        window.paint_quad(fill(line(room * value + px(7.)), on).corner_radii(px(4.)));
+                    }
                     let grown = eased(
                         "knob",
                         if hit.is_hovered(window) || held.get() { 8. } else { 7. },
@@ -561,9 +554,19 @@ struct Tip {
     keys: String,
 }
 
+/// Where the mouse was last pressed.
+#[derive(Default)]
+pub struct Pressed(pub Point<Pixels>);
+
+impl Global for Pressed {}
+
 impl Render for Tip {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = &self.theme;
+        // A button that was just pressed needs no more explaining, and may have opened a menu here.
+        if cx.default_global::<Pressed>().0 == window.mouse_position() {
+            return div();
+        }
         div().pt(px(6.)).pl(px(2.)).child(
             div()
                 .flex()
@@ -585,7 +588,11 @@ impl Render for Tip {
     }
 }
 
-pub fn tip(t: &Theme, text: impl Into<SharedString>, keys: String) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+pub fn tip(
+    t: &Theme,
+    text: impl Into<SharedString>,
+    keys: String,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let (theme, text) = (t.clone(), text.into());
     move |_, cx| {
         let (theme, text, keys) = (theme.clone(), text.clone(), keys.clone());
@@ -619,12 +626,21 @@ pub fn opens<V: 'static>(
     let spot = Rc::new(Cell::new(Rect::default()));
     let seen = spot.clone();
     button
-        .child(canvas(move |b, _, _| seen.set(rect(b)), |_, _, _, _| {}).absolute().inset_0())
+        .child(
+            canvas(move |b, _, _| seen.set(rect(b)), |_, _, _, _| {})
+                .absolute()
+                .inset_0(),
+        )
         .on_click(cx.listener(move |this, _, window, cx| open(this, spot.get(), window, cx)))
 }
 
 pub fn rect(b: Bounds<Pixels>) -> Rect {
-    Rect::new(b.origin.x.into(), b.origin.y.into(), b.size.width.into(), b.size.height.into())
+    Rect::new(
+        b.origin.x.into(),
+        b.origin.y.into(),
+        b.size.width.into(),
+        b.size.height.into(),
+    )
 }
 
 /// A button that shows a value and opens the list to choose it from.

@@ -16,7 +16,7 @@ use crate::{
     panels::{list_line, scroller},
     settings::Unit,
     tables::{TABS, Table, Tone},
-    widgets::{glide, icon_button, icons, field, plate, press, quiet, swatch, tip, underline, wash},
+    widgets::{field, glide, icon_button, icons, plate, press, quiet, ring, swatch, tip, underline, wash},
     workspace::{Pick, Workspace},
 };
 
@@ -145,7 +145,11 @@ impl Workspace {
             (Dock::Vias, Pick::Vias(v)) => v.contains(&row),
             (Dock::Stack, _) => {
                 let at = self.design.board.stackup.get(row).map(|s| s.kind);
-                let on = f.copper.get(self.shows.layer).copied().map(ecad_model::StackKind::Copper);
+                let on = f
+                    .copper
+                    .get(self.shows.layer)
+                    .copied()
+                    .map(ecad_model::StackKind::Copper);
                 at.is_some() && at == on
             }
             _ => false,
@@ -308,7 +312,7 @@ impl Workspace {
                 )
             }));
         let busy = self.dock.task.is_some() && n == 0 && self.dock.ask(dock).is_empty();
-        let focus = t.act;
+        let focus = ring(&t);
         let list = uniform_list(
             "rows",
             n,
@@ -334,7 +338,11 @@ impl Workspace {
                         .flex_col()
                         .child(head)
                         .when(n == 0, |s| {
-                            s.child(empty(if busy { "Working…" } else { "No rows match the filter." }))
+                            s.child(empty(if busy {
+                                "Working…"
+                            } else {
+                                "No rows match the filter."
+                            }))
                         })
                         .child(
                             div()
@@ -346,7 +354,7 @@ impl Workspace {
                                 .flex_1()
                                 .min_h_0()
                                 .rounded(px(8.))
-                                .focus_visible(move |s| s.border_1().border_color(focus))
+                                .focus_visible(move |s| s.shadow(focus))
                                 .on_key_down(cx.listener(move |this, e: &KeyDownEvent, _, cx| {
                                     let n = this.dock.rows.len();
                                     let at = this.dock.rows.iter().position(|r| this.row_on(dock, *r as usize));
@@ -438,7 +446,13 @@ impl Workspace {
             ("Hole to copper", l.hole_clearance),
             ("Copper to edge", l.edge_clearance),
         ];
-        let count = [b.classes.len(), 0, areas.len(), 0, limits.iter().filter(|l| l.1.is_some()).count()];
+        let count = [
+            b.classes.len(),
+            0,
+            areas.len(),
+            0,
+            limits.iter().filter(|l| l.1.is_some()).count(),
+        ];
 
         let nav = glide("rulenav", Some(self.rule_tab), plate(&t, t.pick, 7., false))
             .role(Role::TabList)
@@ -453,7 +467,11 @@ impl Workspace {
             .border_color(t.line)
             .children(RULES.iter().enumerate().map(|(i, name)| {
                 let on = i == self.rule_tab;
-                let n = if count[i] > 0 { count[i].to_string() } else { String::new() };
+                let n = if count[i] > 0 {
+                    count[i].to_string()
+                } else {
+                    String::new()
+                };
                 list_line(i, *name, n, on, self.row(), &t)
                     .role(Role::Tab)
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -513,7 +531,14 @@ impl Workspace {
                 }
                 let rows = b.classes.iter().zip(sizes).map(|(c, n)| {
                     let mut row = vec![c.name.to_string(), n.to_string()];
-                    let own = [c.clearance, c.track_width, c.via_size, c.via_drill, c.pair_width, c.pair_gap];
+                    let own = [
+                        c.clearance,
+                        c.track_width,
+                        c.via_size,
+                        c.via_drill,
+                        c.pair_width,
+                        c.pair_gap,
+                    ];
                     row.extend(own.map(show));
                     row
                 });
@@ -557,14 +582,23 @@ impl Workspace {
                     let k = z.keepout.unwrap_or_default();
                     let no = |v| if v { "No".to_owned() } else { "Allowed".to_owned() };
                     let name = z.name.as_deref().unwrap_or("Unnamed").to_owned();
-                    vec![name, no(k.tracks), no(k.vias), no(k.pads), no(k.copper), no(k.footprints)]
+                    vec![
+                        name,
+                        no(k.tracks),
+                        no(k.vias),
+                        no(k.pads),
+                        no(k.copper),
+                        no(k.footprints),
+                    ]
                 });
                 vec![grid(
                     heads(&["Name", "Tracks", "Vias", "Pads", "Areas", "Parts"]),
                     rows.collect(),
                 )]
             }
-            3 => vec![note("Length targets and pair matching are not read from the design yet.")],
+            3 => vec![note(
+                "Length targets and pair matching are not read from the design yet.",
+            )],
             _ => {
                 let rows = limits.iter().map(|(n, v)| vec![(*n).to_owned(), show(*v)]);
                 vec![
@@ -577,13 +611,16 @@ impl Workspace {
         scroller(
             "rules",
             &scroll,
-            div()
-                .px(px(6.))
-                .pb(px(6.))
-                .flex()
-                .gap(px(14.))
-                .child(nav)
-                .child(div().id("rulebox").flex_1().min_w_0().overflow_x_scroll().pt(px(2.)).pb(px(10.)).children(body)),
+            div().px(px(6.)).pb(px(6.)).flex().gap(px(14.)).child(nav).child(
+                div()
+                    .id("rulebox")
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_x_scroll()
+                    .pt(px(2.))
+                    .pb(px(10.))
+                    .children(body),
+            ),
         )
         .into_any_element()
     }

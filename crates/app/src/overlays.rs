@@ -4,11 +4,11 @@ use std::{rc::Rc, time::Instant};
 
 use ecad_model::NetId;
 use gpui::{
-    Anchor, AnyElement, Bounds, Context, Div, FocusHandle, FontWeight, IntoElement, Keystroke, MouseButton,
-    Role, ScrollStrategy, SharedString, Styled, Task, UniformListScrollHandle, Window, anchored, canvas, div, fill,
-    linear_color_stop, linear_gradient, point, prelude::*, px, size, uniform_list,
+    Anchor, AnyElement, App, Bounds, ClickEvent, Context, Div, Entity, FocusHandle, FontWeight, IntoElement, Keystroke,
+    MouseButton, Role, ScrollStrategy, SharedString, Styled, Task, UniformListScrollHandle, Window, anchored, canvas,
+    div, fill, linear_color_stop, linear_gradient, point, prelude::*, px, size, uniform_list,
 };
-use gpui_base::{FocusTrapElement, Scrollbar, motion::Easing};
+use gpui_base::{FocusTrapElement, Scrollbar, input::InputState, motion::Easing};
 
 use crate::{
     NAME,
@@ -181,7 +181,7 @@ impl Workspace {
 
     pub fn open_pop(&mut self, pop: Pop, at: Option<Rect>, window: &mut Window, cx: &mut Context<Self>) {
         let mid = f32::from(window.viewport_size().width) / 2. - 126.;
-        self.open_over(What::Pop(pop), at.unwrap_or(Rect::new(mid, 56., 0., 0.)), window, cx);
+        self.open_over(What::Pop(pop), at.unwrap_or(Rect::new(mid, 62., 0., 0.)), window, cx);
     }
 
     /// Which menu of the bar is open.
@@ -197,7 +197,9 @@ impl Workspace {
     }
 
     pub fn open_menu_bar(&mut self, menu: usize, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
-        let list = menu_items(menu, self.sheet_active()).iter().map(|id| self.command_item(id));
+        let list = menu_items(menu, self.sheet_active())
+            .iter()
+            .map(|id| self.command_item(id));
         let list = list.collect();
         self.open_over(What::Menu(list, Some(menu)), at, window, cx);
     }
@@ -227,7 +229,7 @@ impl Workspace {
     }
 
     pub fn open_at(&mut self, list: Vec<Option<Item>>, x: f32, y: f32, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_over(What::Menu(list, None), Rect::new(x, y - 6., 0., 0.), window, cx);
+        self.open_over(What::Menu(list, None), Rect::new(x, y - 4., 0., 0.), window, cx);
     }
 
     // ---- right-click menus ----
@@ -242,7 +244,9 @@ impl Workspace {
                 this.set_view(View::Split, cx);
                 this.select(Pick::Net(net), false, cx);
             })),
-            Some(Item::new("Copy net name", move |this, _, cx| this.copy(name.clone(), cx))),
+            Some(Item::new("Copy net name", move |this, _, cx| {
+                this.copy(name.clone(), cx)
+            })),
         ]
     }
 
@@ -257,7 +261,9 @@ impl Workspace {
             Some(Item::new("Show in both views", move |this, _, cx| {
                 this.set_view(View::Split, cx);
             })),
-            Some(Item::new("Copy part name", move |this, _, cx| this.copy(name.clone(), cx))),
+            Some(Item::new("Copy part name", move |this, _, cx| {
+                this.copy(name.clone(), cx)
+            })),
         ]
     }
 
@@ -274,7 +280,12 @@ impl Workspace {
             (_, Some(n)) => self.net_menu(n),
             _ => ids
                 .iter()
-                .map(|id| COMMANDS.iter().find(|c| c.id == *id).and_then(|c| self.command_item(c.id)))
+                .map(|id| {
+                    COMMANDS
+                        .iter()
+                        .find(|c| c.id == *id)
+                        .and_then(|c| self.command_item(c.id))
+                })
                 .collect(),
         };
         self.open_at(list, x, y, window, cx);
@@ -455,7 +466,9 @@ impl Workspace {
                 font,
                 ..Default::default()
             };
-            let line = window.text_system().shape_line(name.to_owned().into(), px(12.5), &[run], None);
+            let line = window
+                .text_system()
+                .shape_line(name.to_owned().into(), px(12.5), &[run], None);
             f32::from(line.width) + 14.
         };
         let start = if cfg!(target_os = "macos") { 86. } else { 8. };
@@ -616,12 +629,20 @@ impl Workspace {
                 div()
                     .relative()
                     .h(px(high))
-                    .p(px(7.))
+                    .px(px(7.))
                     .id("results")
                     .role(Role::ListBox)
                     .aria_label("Results")
                     .when(n == 0, |s| {
-                        s.child(div().h(px(32.)).px(px(13.)).flex().items_center().child("No match"))
+                        s.child(
+                            div()
+                                .h(px(32.))
+                                .mt(px(7.))
+                                .px(px(13.))
+                                .flex()
+                                .items_center()
+                                .child("No match"),
+                        )
                     })
                     .when(n > 0, |s| {
                         s.child(
@@ -633,6 +654,7 @@ impl Workspace {
                                 }),
                             )
                             .track_scroll(&scroll)
+                            .py(px(7.))
                             .size_full(),
                         )
                         .child(div().absolute().inset_0().child(Scrollbar::vertical(&scroll)))
@@ -728,7 +750,7 @@ impl Workspace {
                     .flex_none()
                     .items_center()
                     .h(px(28.))
-                    .pl(px(6.))
+                    .pl(px(12.))
                     .pr(px(10.))
                     .rounded(px(7.))
                     .whitespace_nowrap()
@@ -767,7 +789,7 @@ impl Workspace {
     fn pop_view(&mut self, pop: Pop, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let t = self.t.clone();
         let list: Vec<AnyElement> = match pop {
-            Pop::View => self.view_pop(cx),
+            Pop::View => self.view_pop(window, cx),
             Pop::Filter => self.filter_pop(cx),
             Pop::Layout => self.layout_pop(window, cx),
             Pop::Looks => self.looks_pop(cx),
@@ -810,7 +832,58 @@ impl Workspace {
             .child(name)
     }
 
-    fn view_pop(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    /// Something the user saved under a name, to use again or delete.
+    fn saved_row(
+        &self,
+        i: usize,
+        what: &str,
+        name: String,
+        again: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+        delete: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> AnyElement {
+        let t = &self.t;
+        div()
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .child(
+                press(("mine", i), format!("Use the {what} {name}"), t)
+                    .flex_1()
+                    .min_w_0()
+                    .h(px(25.))
+                    .px(px(9.))
+                    .rounded(px(8.))
+                    .hover(|s| s)
+                    .child(wash(t.raised, 8.))
+                    .child(div().relative().min_w_0().truncate().child(name.clone()))
+                    .on_click(again),
+            )
+            .child(
+                quiet(("forget", i), "Delete", false, t)
+                    .aria_label(format!("Delete the {what} {name}"))
+                    .on_click(delete),
+            )
+            .into_any_element()
+    }
+
+    /// A box for a name, and a button to save under it.
+    fn save_row(
+        &self,
+        name: &Entity<InputState>,
+        save: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+        window: &Window,
+        cx: &App,
+    ) -> AnyElement {
+        div()
+            .flex()
+            .gap(px(4.))
+            .mt(px(6.))
+            .child(field(name, &self.t, window, cx).flex_1().min_w_0())
+            .child(button("save", "Save", &self.t).on_click(save))
+            .into_any_element()
+    }
+
+    fn view_pop(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let t = &self.t;
         let count = self.shows.seen.len();
         let mut out = vec![self.head("Layers").into_any_element()];
@@ -847,13 +920,34 @@ impl Workspace {
                 }))
                 .into_any_element(),
         );
+        for (i, name) in self.set.views.keys().cloned().enumerate() {
+            let (mine, gone) = (name.clone(), name.clone());
+            out.push(self.saved_row(
+                i,
+                "view",
+                name,
+                cx.listener(move |this, _, _, cx| {
+                    if let Some(v) = this.set.views.get(&mine) {
+                        this.shows.load(v);
+                    }
+                    cx.notify();
+                }),
+                cx.listener(move |this, _, _, cx| {
+                    this.set.views.remove(&gone);
+                    this.keep(cx);
+                    cx.notify();
+                }),
+            ));
+        }
+        let save = cx.listener(|this, _, window, cx| this.save_view(window, cx));
+        out.push(self.save_row(&self.inputs.view, save, window, cx));
         out.push(self.head("Strength").into_any_element());
         for (i, name) in STRENGTHS.into_iter().enumerate() {
             let v = self.shows.strength[i];
             out.push(
                 slide_row(
                     name,
-                    slider(("strength", i), name, v, t, cx, move |this, v, _, cx| {
+                    slider(("strength", i), name, v, true, t, cx, move |this, v, _, cx| {
                         this.shows.strength[i] = v;
                         cx.notify();
                     }),
@@ -893,10 +987,12 @@ impl Workspace {
                             cx.notify();
                         })),
                     )
-                    .child(quiet(("only", i), "Only", false, t).on_click(cx.listener(move |this, _, _, cx| {
-                        this.shows.filter = std::array::from_fn(|k| k == i);
-                        cx.notify();
-                    })))
+                    .child(
+                        quiet(("only", i), "Only", false, t).on_click(cx.listener(move |this, _, _, cx| {
+                            this.shows.filter = std::array::from_fn(|k| k == i);
+                            cx.notify();
+                        })),
+                    )
                     .into_any_element(),
             );
         }
@@ -940,51 +1036,24 @@ impl Workspace {
         );
         for (i, name) in self.set.layouts.keys().cloned().enumerate() {
             let (mine, gone) = (name.clone(), name.clone());
-            out.push(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .child(
-                        press(("mine", i), format!("Use the layout {name}"), &t)
-                            .flex_1()
-                            .min_w_0()
-                            .h(px(25.))
-                            .px(px(9.))
-                            .rounded(px(8.))
-                            .hover(|s| s)
-                            .child(wash(t.raised, 8.))
-                            .child(div().relative().min_w_0().truncate().child(name.clone()))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Some(l) = this.set.layouts.get(&mine).cloned() {
-                                    this.use_layout(l, cx);
-                                }
-                            })),
-                    )
-                    .child(
-                        quiet(("forget", i), "Delete", false, &t)
-                            .aria_label(format!("Delete the layout {name}"))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.set.layouts.remove(&gone);
-                                this.keep(cx);
-                                cx.notify();
-                            })),
-                    )
-                    .into_any_element(),
-            );
+            out.push(self.saved_row(
+                i,
+                "layout",
+                name,
+                cx.listener(move |this, _, _, cx| {
+                    if let Some(l) = this.set.layouts.get(&mine).cloned() {
+                        this.use_layout(l, cx);
+                    }
+                }),
+                cx.listener(move |this, _, _, cx| {
+                    this.set.layouts.remove(&gone);
+                    this.keep(cx);
+                    cx.notify();
+                }),
+            ));
         }
-        out.push(
-            div()
-                .flex()
-                .gap(px(4.))
-                .mt(px(6.))
-                .child(field(&self.inputs.layout, &t, window, cx).flex_1().min_w_0())
-                .child(
-                    button("save", "Save", &t)
-                        .on_click(cx.listener(|this, _, window, cx| this.save_layout(window, cx))),
-                )
-                .into_any_element(),
-        );
+        let save = cx.listener(|this, _, window, cx| this.save_layout(window, cx));
+        out.push(self.save_row(&self.inputs.layout, save, window, cx));
         out.push(self.head("Panels").into_any_element());
         for p in Panel::ALL {
             let on = self.set.layout.is_on(p);
@@ -1106,8 +1175,15 @@ impl Workspace {
                         .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
                         .size(px(22.))
                         .rounded(px(11.))
-                        .bg(linear_gradient(135., linear_color_stop(a, 0.49), linear_color_stop(b, 0.51)))
-                        .when(on, |s| s.shadow(halo(t)))
+                        .bg(linear_gradient(
+                            135.,
+                            linear_color_stop(a, 0.49),
+                            linear_color_stop(b, 0.51),
+                        ))
+                        .when(on, |s| {
+                            let ring = div().absolute().inset(px(-4.)).rounded(px(15.)).border_2();
+                            s.child(ring.border_color(t.ink))
+                        })
                         .tooltip(crate::widgets::tip(t, name, String::new()))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.restyle(cx, |l| {
@@ -1129,7 +1205,7 @@ impl Workspace {
         out.push(
             slide_row(
                 "Tint",
-                slider("tint", "Tint", s.hue / 360., t, cx, move |this, v, _, cx| {
+                slider("tint", "Tint", s.hue / 360., false, t, cx, move |this, v, _, cx| {
                     own(this, cx, &|s| s.hue = v * 360.);
                 }),
             )
@@ -1138,28 +1214,35 @@ impl Workspace {
         out.push(
             slide_row(
                 "Strength",
-                slider("chroma", "Strength", s.chroma / 50., t, cx, move |this, v, _, cx| {
-                    own(this, cx, &|s| s.chroma = v * 50.);
-                }),
+                slider(
+                    "chroma",
+                    "Strength",
+                    s.chroma / 50.,
+                    false,
+                    t,
+                    cx,
+                    move |this, v, _, cx| {
+                        own(this, cx, &|s| s.chroma = v * 50.);
+                    },
+                ),
             )
             .into_any_element(),
         );
-        out.push(self.colour_row("Accent".into(), Paint::Accent, s.accent, cx).into_any_element());
+        out.push(
+            self.colour_row("Accent".into(), Paint::Accent, s.accent, cx)
+                .into_any_element(),
+        );
         if paint == Some(Paint::Accent) {
             out.push(self.colour_editor(Paint::Accent, s.accent, cx).into_any_element());
         }
 
-        let mine = match looks.mode {
-            Mode::Dark => &looks.dark_layers,
-            Mode::Light => &looks.light_layers,
-        };
         out.push(
             self.head("Layer colours")
-                .when(!mine.is_empty(), |s| {
-                    s.child(quiet("reset", "Reset", false, t).font_weight(FontWeight::NORMAL).on_click(
-                        cx.listener(|this, _, _, cx| this.restyle(cx, |l| l.my_layers().clear())),
-                    ))
-                })
+                .child(
+                    quiet("reset", "Reset", false, t)
+                        .font_weight(FontWeight::NORMAL)
+                        .on_click(cx.listener(|this, _, _, cx| this.restyle(cx, |l| l.my_layers().clear()))),
+                )
                 .into_any_element(),
         );
         let d = &self.design;
@@ -1179,13 +1262,22 @@ impl Workspace {
             if let Some(Paint::Layer(i)) = paint
                 && pair.contains(&i)
             {
-                out.push(self.colour_editor(Paint::Layer(i), looks.layer(i, count), cx).into_any_element());
+                out.push(
+                    self.colour_editor(Paint::Layer(i), looks.layer(i, count), cx)
+                        .into_any_element(),
+                );
             }
         }
         out
     }
 
-    fn colour_row(&self, name: SharedString, what: Paint, colour: u32, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn colour_row(
+        &self,
+        name: SharedString,
+        what: Paint,
+        colour: u32,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let t = &self.t;
         let open = self.over.as_ref().is_some_and(|o| o.paint == Some(what));
         let id = match what {
@@ -1242,24 +1334,37 @@ impl Workspace {
             .bg(t.field)
             .child(slide_row(
                 "Light",
-                slider("light", "Lightness", l, t, cx, move |this, v, _, cx| {
+                slider("light", "Lightness", l, true, t, cx, move |this, v, _, cx| {
                     set(this, cx, mix(v.clamp(0.05, 0.98), c, h));
                 }),
             ))
             .child(slide_row(
                 "Colour",
-                slider("vivid", "Strength of colour", (c / 0.3).min(1.), t, cx, move |this, v, _, cx| {
-                    // Never quite grey, or the hue would be lost with it.
-                    set(this, cx, mix(l, (v * 0.3).max(0.004), h));
-                }),
+                slider(
+                    "vivid",
+                    "Strength of colour",
+                    (c / 0.3).min(1.),
+                    true,
+                    t,
+                    cx,
+                    move |this, v, _, cx| {
+                        // Never quite grey, or the hue would be lost with it.
+                        set(this, cx, mix(l, (v * 0.3).max(0.004), h));
+                    },
+                ),
             ))
             .child(slide_row(
                 "Hue",
-                slider("hue", "Hue", h / 360., t, cx, move |this, v, _, cx| {
+                slider("hue", "Hue", h / 360., false, t, cx, move |this, v, _, cx| {
                     set(this, cx, mix(l, c, (v * 360.).min(359.9)));
                 }),
             ))
-            .child(div().text_color(t.ink3).text_size(px(12.)).child(format!("#{colour:06x}")))
+            .child(
+                div()
+                    .text_color(t.ink3)
+                    .text_size(px(12.))
+                    .child(format!("#{colour:06x}")),
+            )
     }
 
     // ---- shortcuts and about ----
@@ -1286,14 +1391,20 @@ impl Workspace {
         let t = self.t.clone();
         let ask = self.inputs.keys.read(cx).value().trim().to_lowercase();
         let screen = window.viewport_size();
-        let (w, h) = (
-            f32::from(screen.width).min(892.) - 32.,
-            f32::from(screen.height) * 0.86,
-        );
+        let (w, h) = (f32::from(screen.width).min(892.) - 32., f32::from(screen.height) * 0.86);
         let columns = (((w - 52.) + 20.) / 250.).floor().max(1.) as usize;
 
         let mut seen = std::collections::BTreeSet::new();
-        let mut body = div().id("shortcuts").flex_1().min_h_0().overflow_y_scroll().pr(px(4.));
+        let mut body = div()
+            .id("shortcuts")
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            // Room for the key buttons, which start a little to the left of the text.
+            .ml(px(-7.))
+            .pl(px(7.))
+            .pr(px(4.))
+            .pb(px(24.));
         let mut any = false;
         let groups = MENUS
             .iter()
@@ -1308,9 +1419,11 @@ impl Workspace {
                 .filter(|c| {
                     ask.is_empty()
                         || c.title.to_lowercase().contains(&ask)
-                        || self.keys.of(c.id).iter().any(|k| {
-                            k.to_lowercase().starts_with(&ask) || show(k).to_lowercase() == ask
-                        })
+                        || self
+                            .keys
+                            .of(c.id)
+                            .iter()
+                            .any(|k| k.to_lowercase().starts_with(&ask) || show(k).to_lowercase() == ask)
                 })
                 .collect();
             if list.is_empty() {
@@ -1362,7 +1475,6 @@ impl Workspace {
             .pt(px(22.))
             .pl(px(26.))
             .pr(px(22.))
-            .pb(px(12.))
             .rounded(px(14.))
             .bg(t.float)
             .shadow(t.lift())
@@ -1378,11 +1490,13 @@ impl Workspace {
                     .child(div().text_color(t.ink3).child("Keys from"))
                     .child(sets)
                     .when(own, |s| {
-                        s.child(button("resetkeys", "Reset all", &t).on_click(cx.listener(|this, _, _, cx| {
-                            this.keys.reset_all();
-                            this.keys_changed(cx);
-                            this.flash("All shortcuts are back to the set you chose.", cx);
-                        })))
+                        s.child(
+                            button("resetkeys", "Reset all", &t).on_click(cx.listener(|this, _, _, cx| {
+                                this.keys.reset_all();
+                                this.keys_changed(cx);
+                                this.flash("All shortcuts are back to the set you chose.", cx);
+                            })),
+                        )
                     }),
             )
             .child(div().text_color(t.ink2).child(format!(
@@ -1411,26 +1525,34 @@ impl Workspace {
             .line_height(px(19.))
             .child(
                 div().w(px(104.)).flex_none().child(
-                    press(("key", index(id).unwrap_or(0)), format!("Keys for {}: {text}", c.title), t)
-                        .max_w_full()
-                        .w_auto()
-                        .ml(px(-7.))
-                        .px(px(7.))
-                        .rounded(px(6.))
-                        .font_weight(if unset { FontWeight::NORMAL } else { FontWeight::SEMIBOLD })
-                        .when(unset, |s| s.text_color(t.ink3))
-                        .when(wait, |s| s.bg(t.raised).text_color(t.gold_text))
-                        .hover(move |s| s.text_color(over))
-                        .child(wash(t.raised, 6.))
-                        .child(div().relative().child(if unset { "Set".to_owned() } else { text }))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.capture = Some(Capture {
-                                id,
-                                got: vec![],
-                                timer: None,
-                            });
-                            cx.notify();
-                        })),
+                    press(
+                        ("key", index(id).unwrap_or(0)),
+                        format!("Keys for {}: {text}", c.title),
+                        t,
+                    )
+                    .max_w_full()
+                    .w_auto()
+                    .ml(px(-7.))
+                    .px(px(7.))
+                    .rounded(px(6.))
+                    .font_weight(if unset {
+                        FontWeight::NORMAL
+                    } else {
+                        FontWeight::SEMIBOLD
+                    })
+                    .when(unset, |s| s.text_color(t.ink3))
+                    .when(wait, |s| s.bg(t.raised).text_color(t.gold_text))
+                    .hover(move |s| s.text_color(over))
+                    .child(wash(t.raised, 6.))
+                    .child(div().relative().child(if unset { "Set".to_owned() } else { text }))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.capture = Some(Capture {
+                            id,
+                            got: vec![],
+                            timer: None,
+                        });
+                        cx.notify();
+                    })),
                 ),
             )
             .child(
@@ -1439,7 +1561,7 @@ impl Workspace {
                     .min_w_0()
                     .flex()
                     .text_color(t.ink2)
-                    .child(div().min_w_0().truncate().child(c.title))
+                    .child(div().min_w_0().child(c.title))
                     .when(self.keys.own().contains_key(id), |s| {
                         s.child(
                             quiet(("unkey", index(id).unwrap_or(0)), "Reset", false, t)
@@ -1511,7 +1633,8 @@ impl Workspace {
             ))
             .child(
                 div().mt(px(12.)).flex().child(
-                    link("toKeys", "Shortcuts", t).on_click(cx.listener(|this, _, window, cx| this.run("keys", window, cx))),
+                    link("toKeys", "Shortcuts", t)
+                        .on_click(cx.listener(|this, _, window, cx| this.run("keys", window, cx))),
                 ),
             )
     }
@@ -1520,7 +1643,10 @@ impl Workspace {
 
     pub fn over_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let o = self.over.as_ref()?;
-        let (mut seen, mut rise) = (progress(o.since, 200, window, cx), POP.sample(progress(o.since, 300, window, cx)));
+        let (mut seen, mut rise) = (
+            progress(o.since, 200, window, cx),
+            POP.sample(progress(o.since, 300, window, cx)),
+        );
         if let Some(at) = o.closing {
             let p = progress(at, 130, window, cx);
             if p >= 1. {
@@ -1561,6 +1687,9 @@ impl Workspace {
             .track_focus(&focus)
             .occlude()
             .opacity(seen)
+            // Said again here, as what is drawn last does not take these from the window.
+            .text_size(px(12.5))
+            .line_height(px(17.5))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(body);
         let body = body.focus_trap("trap", &focus);
@@ -1590,10 +1719,11 @@ impl Workspace {
         } else {
             // Near the foot of the window there is only room above the button.
             let up = at.y > high * 0.6;
+            let gap = if pop.is_some() { 6. } else { 4. };
             let (corner, y, shift) = if up {
-                (Anchor::BottomLeft, at.y - 6., -shift)
+                (Anchor::BottomLeft, at.y - gap, -shift)
             } else {
-                (Anchor::TopLeft, at.bottom() + 6., shift)
+                (Anchor::TopLeft, at.bottom() + gap, shift)
             };
             layer.child(gpui::deferred(
                 anchored()
@@ -1630,7 +1760,9 @@ impl Workspace {
             .shadow(t.lift())
             .child(div().px(px(8.)).font_weight(FontWeight::SEMIBOLD).child(show(first)))
             .children(list.into_iter().map(|(key, c)| {
+                let can = self.available(c.id);
                 press(c.id, c.title, t)
+                    .when(!can, |s| s.text_color(t.ink3).aria_description("Not available"))
                     .h(px(28.))
                     .px(px(10.))
                     .gap(px(7.))
@@ -1640,7 +1772,7 @@ impl Workspace {
                     .child(
                         div()
                             .relative()
-                            .text_color(t.gold_text)
+                            .when(can, |s| s.text_color(t.gold_text))
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(show(&key)),
                     )
@@ -1698,14 +1830,6 @@ fn slide_row(name: &'static str, slider: impl IntoElement) -> Div {
         .min_h(px(26.))
         .child(div().w(px(74.)).flex_none().child(name))
         .child(slider)
-}
-
-/// The ring round the scheme in use.
-fn halo(t: &crate::theme::Theme) -> Vec<gpui::BoxShadow> {
-    vec![
-        gpui::BoxShadow::new(px(0.), px(0.), t.ink).spread_radius(px(4.)),
-        gpui::BoxShadow::new(px(0.), px(0.), t.float).spread_radius(px(2.)),
-    ]
 }
 
 /// A small picture of a layout: the drawings in the middle and the sides round them.

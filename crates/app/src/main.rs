@@ -57,9 +57,10 @@ fn asked() -> Asked {
             "--run" => out.run = args.next().unwrap_or_default().split(',').map(str::to_owned).collect(),
             "--big" => out.big = args.next().and_then(|n| n.parse().ok()),
             "--size" => {
-                out.size = args
-                    .next()
-                    .and_then(|s| s.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))));
+                out.size = args.next().and_then(|s| {
+                    s.split_once('x')
+                        .and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?)))
+                });
             }
             "--menubar" => out.menubar = true,
             "--measure" => out.measure = true,

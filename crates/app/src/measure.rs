@@ -51,7 +51,10 @@ async fn frames(
     }
     let _ = view.update_in(cx, |this, _, _| this.probe = None);
     // The first few frames hold the change of table or layout itself.
-    report(&format!("{what}, work in a frame"), work.borrow()[5.min(work.borrow().len())..].to_vec());
+    report(
+        &format!("{what}, work in a frame"),
+        work.borrow()[5.min(work.borrow().len())..].to_vec(),
+    );
     let ends = ends.borrow();
     let apart = ends.windows(2).skip(5).map(|p| (p[1] - p[0]).as_secs_f64() * 1000.);
     report(&format!("{what}, between frames"), apart.collect());

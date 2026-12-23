@@ -391,7 +391,11 @@ pub fn stack_name(s: &ecad_model::StackLayer) -> &str {
 
 /// Copper areas a net fills, by layer.
 pub fn areas(d: &Design, net: NetId) -> LayerSet {
-    let mine = d.board.zones.iter().filter(|z| z.net == net && z.keepout.is_none() && !z.teardrop);
+    let mine = d
+        .board
+        .zones
+        .iter()
+        .filter(|z| z.net == net && z.keepout.is_none() && !z.teardrop);
     mine.flat_map(|z| z.layers.iter()).collect()
 }
 
