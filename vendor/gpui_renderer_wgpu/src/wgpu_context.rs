@@ -460,8 +460,11 @@ impl WgpuContext {
         let color_atlas_texture_format = Self::select_color_texture_format(adapter)?;
         let base_limits = if Self::requires_texture_instance_data(adapter) {
             wgpu::Limits::downlevel_webgl2_defaults()
-        } else {
+        } else if cfg!(target_family = "wasm") {
             wgpu::Limits::downlevel_defaults()
+        } else {
+            // The app draws its external textures on this device too.
+            adapter.limits()
         };
         let required_limits = base_limits
             .using_resolution(adapter.limits())

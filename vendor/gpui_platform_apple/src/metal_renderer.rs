@@ -26,8 +26,8 @@ use objc2_metal::{
     MTLDepthStencilDescriptor, MTLDepthStencilState, MTLDevice, MTLDrawable, MTLGPUFamily,
     MTLLibrary, MTLLoadAction, MTLPixelFormat, MTLPrimitiveType, MTLRenderCommandEncoder,
     MTLRenderPassDescriptor, MTLRenderPipelineDescriptor, MTLRenderPipelineState,
-    MTLResourceOptions, MTLStorageMode, MTLStoreAction, MTLTexture, MTLTextureDescriptor,
-    MTLTextureUsage, MTLViewport,
+    MTLResourceOptions, MTLSharedEvent, MTLStorageMode, MTLStoreAction, MTLTexture,
+    MTLTextureDescriptor, MTLTextureUsage, MTLViewport,
 };
 #[cfg(any(test, feature = "bench-support", feature = "test-support"))]
 use objc2_metal::{MTLBlitCommandEncoder, MTLOrigin, MTLRegion, MTLSize};
@@ -36,7 +36,17 @@ use parking_lot::Mutex;
 
 #[cfg(feature = "bench-support")]
 use std::collections::VecDeque;
-use std::{cell::Cell, mem, mem::MaybeUninit, ops::Range, ptr, slice, sync::Arc};
+use std::{
+    cell::Cell,
+    mem,
+    mem::MaybeUninit,
+    ops::Range,
+    ptr, slice,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+};
 
 #[cfg(not(feature = "runtime_shaders"))]
 const SHADERS_METALLIB: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/shaders.metallib"));
@@ -70,6 +80,21 @@ impl Default for InstanceBufferPool {
         }
     }
 }
+
+/// What a [`gpui::ExternalTexture`] holds for this renderer.
+pub struct SharedTexture {
+    pub texture: Retained<ProtocolObject<dyn MTLTexture>>,
+    /// Orders the texture's use across command queues. Each user in turn waits
+    /// for `value` on the GPU, and signals `value + 1` when it is done.
+    pub event: Retained<ProtocolObject<dyn MTLSharedEvent>>,
+    /// The value the last committed use signals.
+    pub value: AtomicU64,
+}
+
+// SAFETY: Metal textures and events may be used and released on any thread.
+unsafe impl Send for SharedTexture {}
+// SAFETY: As above, and `value` is atomic.
+unsafe impl Sync for SharedTexture {}
 
 struct InstanceBuffer {
     metal_buffer: Retained<ProtocolObject<dyn MTLBuffer>>,
@@ -532,17 +557,30 @@ impl MetalRenderer {
             )
         })?;
         let mut surface_textures = Vec::new();
+        let external = self.sprite_atlas.external.in_scene(scene);
         let command_buffer = self.draw_primitives_to_texture(
             scene,
             &instance_bindings,
             texture,
             viewport_size,
             &mut surface_textures,
+            &external,
         )?;
+        for shared in external
+            .iter()
+            .filter_map(|texture| texture.native::<SharedTexture>())
+        {
+            let value = shared.value.fetch_add(1, Ordering::Relaxed) + 1;
+            command_buffer.encodeSignalEvent_value(shared.event.as_ref(), value);
+        }
 
         let instance_buffer_pool = self.instance_buffer_pool.clone();
         let atlas_frame = self.sprite_atlas.begin_frame();
-        let frame_resources = Cell::new(Some((writer.finish(), surface_textures, atlas_frame)));
+        let frame_resources = Cell::new(Some((
+            writer.finish(),
+            (surface_textures, external),
+            atlas_frame,
+        )));
         let block = RcBlock::new(
             move |_: ptr::NonNull<ProtocolObject<dyn MTLCommandBuffer>>| {
                 if let Some((instance_buffer, _surface_textures, atlas_frame)) =
@@ -710,11 +748,19 @@ impl MetalRenderer {
         texture: &ProtocolObject<dyn MTLTexture>,
         viewport_size: Size<DevicePixels>,
         surface_textures: &mut Vec<CFRetained<CVMetalTexture>>,
+        external: &[Arc<gpui::ExternalTexture>],
     ) -> Result<Retained<ProtocolObject<dyn MTLCommandBuffer>>> {
         let command_queue = self.command_queue.clone();
         let command_buffer = command_queue
             .commandBuffer()
             .context("creating command buffer")?;
+        for shared in external
+            .iter()
+            .filter_map(|texture| texture.native::<SharedTexture>())
+        {
+            let value = shared.value.load(Ordering::Relaxed);
+            command_buffer.encodeWaitForEvent_value(shared.event.as_ref(), value);
+        }
         let alpha = if self.opaque { 1. } else { 0. };
         let depth_texture = self.depth_texture_matching(texture)?;
 

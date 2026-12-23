@@ -225,6 +225,7 @@ features = [
     "MTLDepthStencil",
     "MTLDevice",
     "MTLDrawable",
+    "MTLEvent",
     "MTLLibrary",
     "MTLPixelFormat",
     "MTLRenderCommandEncoder",

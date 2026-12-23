@@ -1,0 +1,5 @@
+# GPUI 0.3.0 does not build with 1.99.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

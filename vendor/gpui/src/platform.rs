@@ -69,14 +69,15 @@ use std::io::Cursor;
 use std::ops;
 use std::time::Duration;
 use std::{
+    any::Any,
     ffi::OsString,
     fmt::{self, Debug},
     ops::Range,
     path::{Path, PathBuf},
     rc::Rc,
     sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
+        Arc, Weak,
+        atomic::{AtomicBool, AtomicU32, Ordering},
     },
 };
 use strum::EnumIter;
@@ -1934,9 +1935,89 @@ pub trait PlatformAtlas {
     /// since the last call.
     fn take_glyphs_invalidated(&self) -> bool;
 
+    /// The device this atlas's textures live on, see [`Window::gpu_device`](crate::Window::gpu_device).
+    fn gpu_device(&self) -> Option<Box<dyn Any>> {
+        None
+    }
+
+    /// Lets sprites refer to a texture the application drew.
+    fn insert_external(&self, _texture: &Arc<ExternalTexture>) {}
+
     #[cfg(any(test, feature = "test-support", feature = "bench-support"))]
     fn contains(&self, _key: &AtlasKey) -> bool {
         false
+    }
+}
+
+/// A texture the application draws itself, on the device from
+/// [`Window::gpu_device`](crate::Window::gpu_device), and shows with
+/// [`Window::paint_external_texture`](crate::Window::paint_external_texture).
+///
+/// GPUI holds it weakly between frames: once the application drops it, scenes
+/// that still refer to it skip it.
+pub struct ExternalTexture {
+    pub(crate) id: AtlasTextureId,
+    pub(crate) size: Size<DevicePixels>,
+    native: Box<dyn Any + Send + Sync>,
+}
+
+impl ExternalTexture {
+    /// External textures are drawn as polychrome sprites, with ids no atlas reaches.
+    const FIRST_INDEX: u32 = 1 << 31;
+
+    /// Wraps the texture type of the window's renderer: `SharedTexture` from
+    /// `gpui_platform_apple` or `gpui_renderer_d3d11`, or a `wgpu::TextureView`.
+    /// The texture holds sRGB-encoded colour with straight alpha.
+    pub fn new(size: Size<DevicePixels>, native: impl Any + Send + Sync) -> Arc<Self> {
+        static NEXT_INDEX: AtomicU32 = AtomicU32::new(0);
+        Arc::new(Self {
+            id: AtlasTextureId {
+                index: NEXT_INDEX.fetch_add(1, Ordering::Relaxed) | Self::FIRST_INDEX,
+                kind: AtlasTextureKind::Polychrome,
+            },
+            size,
+            native: Box::new(native),
+        })
+    }
+
+    /// The renderer's texture, if it is a `T`.
+    pub fn native<T: 'static>(&self) -> Option<&T> {
+        self.native.downcast_ref()
+    }
+}
+
+/// The external textures an atlas knows about.
+#[doc(hidden)]
+#[derive(Default)]
+pub struct ExternalTextures(parking_lot::Mutex<FxHashMap<AtlasTextureId, Weak<ExternalTexture>>>);
+
+impl ExternalTextures {
+    pub fn insert(&self, texture: &Arc<ExternalTexture>) {
+        let mut textures = self.0.lock();
+        textures.retain(|_, texture| texture.strong_count() > 0);
+        textures.insert(texture.id, Arc::downgrade(texture));
+    }
+
+    pub fn get(&self, id: AtlasTextureId) -> Option<Arc<ExternalTexture>> {
+        self.0.lock().get(&id)?.upgrade()
+    }
+
+    pub fn clear(&self) {
+        self.0.lock().clear();
+    }
+
+    /// The external textures `scene` draws, each once.
+    pub fn in_scene(&self, scene: &Scene) -> Vec<Arc<ExternalTexture>> {
+        let mut found = Vec::<Arc<ExternalTexture>>::new();
+        for sprite in &scene.polychrome_sprites {
+            let id = sprite.tile.texture_id;
+            if id.index >= ExternalTexture::FIRST_INDEX
+                && !found.iter().any(|texture| texture.id == id)
+            {
+                found.extend(self.get(id));
+            }
+        }
+        found
     }
 }
 

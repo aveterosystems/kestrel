@@ -13,8 +13,11 @@ use windows::Win32::Graphics::{
 
 use gpui::{
     AtlasBackend, AtlasInvalidationFlag, AtlasKey, AtlasState, AtlasTextureId, AtlasTextureKind,
-    AtlasTextureList, AtlasTile, Bounds, DevicePixels, PlatformAtlas, Point, Size,
+    AtlasTextureList, AtlasTile, Bounds, DevicePixels, ExternalTexture, ExternalTextures,
+    PlatformAtlas, Point, Size,
 };
+
+use crate::SharedTexture;
 
 const DEFAULT_ATLAS_SIZE: Size<DevicePixels> = Size {
     width: DevicePixels(1024),
@@ -36,6 +39,7 @@ fn is_dedicated_size(size: Size<DevicePixels>) -> bool {
 pub(crate) struct DirectXAtlas {
     state: Mutex<AtlasState<DirectXAtlasTextures>>,
     glyphs_invalidated: AtlasInvalidationFlag,
+    pub(crate) external: ExternalTextures,
 }
 
 struct DirectXAtlasTextures {
@@ -71,6 +75,7 @@ impl DirectXAtlas {
         DirectXAtlas {
             state: Mutex::new(state),
             glyphs_invalidated,
+            external: ExternalTextures::default(),
         }
     }
 
@@ -82,6 +87,9 @@ impl DirectXAtlas {
         &self,
         id: AtlasTextureId,
     ) -> Option<[Option<ID3D11ShaderResourceView>; 1]> {
+        if let Some(external) = self.external.get(id) {
+            return Some([Some(external.native::<SharedTexture>()?.view.clone())]);
+        }
         let lock = self.state.lock();
         let texture = lock.backend.texture(id)?;
         Some(texture.view.clone())
@@ -92,6 +100,7 @@ impl DirectXAtlas {
         device: &ID3D11Device,
         device_context: &ID3D11DeviceContext,
     ) {
+        self.external.clear();
         self.state.lock().clear(|textures| {
             textures.device = device.clone();
             textures.device_context = device_context.clone();
@@ -127,6 +136,14 @@ impl PlatformAtlas for DirectXAtlas {
 
     fn take_glyphs_invalidated(&self) -> bool {
         self.glyphs_invalidated.take()
+    }
+
+    fn gpu_device(&self) -> Option<Box<dyn std::any::Any>> {
+        Some(Box::new(self.state.lock().backend.device.clone()))
+    }
+
+    fn insert_external(&self, texture: &std::sync::Arc<ExternalTexture>) {
+        self.external.insert(texture);
     }
 }
 

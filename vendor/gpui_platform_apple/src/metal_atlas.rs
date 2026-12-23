@@ -2,7 +2,8 @@ use anyhow::{Context as _, Result, ensure};
 use etagere::AtlasAllocator;
 use gpui::{
     AtlasBackend, AtlasInvalidationFlag, AtlasKey, AtlasState, AtlasTextureId, AtlasTextureKind,
-    AtlasTextureList, AtlasTile, Bounds, DevicePixels, PlatformAtlas, Point, Size, TileId,
+    AtlasTextureList, AtlasTile, Bounds, DevicePixels, ExternalTexture, ExternalTextures,
+    PlatformAtlas, Point, Size, TileId,
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_metal::{
@@ -10,7 +11,9 @@ use objc2_metal::{
     MTLTexture, MTLTextureDescriptor, MTLTextureUsage,
 };
 use parking_lot::Mutex;
-use std::{borrow::Cow, ptr::NonNull, sync::Arc};
+use std::{any::Any, borrow::Cow, ptr::NonNull, sync::Arc};
+
+use crate::metal_renderer::SharedTexture;
 
 const DEFAULT_ATLAS_SIZE: Size<DevicePixels> = Size {
     width: DevicePixels(1024),
@@ -43,6 +46,7 @@ impl Drop for MetalAtlasFrameGuard {
 pub struct MetalAtlas {
     state: Mutex<AtlasState<MetalAtlasTextures>>,
     glyphs_invalidated: AtlasInvalidationFlag,
+    pub(crate) external: ExternalTextures,
 }
 
 impl MetalAtlas {
@@ -64,6 +68,7 @@ impl MetalAtlas {
         MetalAtlas {
             state: Mutex::new(state),
             glyphs_invalidated,
+            external: ExternalTextures::default(),
         }
     }
 
@@ -93,6 +98,9 @@ impl MetalAtlas {
         &self,
         id: AtlasTextureId,
     ) -> Option<Retained<ProtocolObject<dyn MTLTexture>>> {
+        if let Some(external) = self.external.get(id) {
+            return Some(external.native::<SharedTexture>()?.texture.clone());
+        }
         Some(self.state.lock().backend.texture(id)?.metal_texture.clone())
     }
 }
@@ -138,6 +146,14 @@ impl PlatformAtlas for MetalAtlas {
 
     fn take_glyphs_invalidated(&self) -> bool {
         self.glyphs_invalidated.take()
+    }
+
+    fn gpu_device(&self) -> Option<Box<dyn Any>> {
+        Some(Box::new(self.state.lock().backend.device.clone()))
+    }
+
+    fn insert_external(&self, texture: &Arc<ExternalTexture>) {
+        self.external.insert(texture);
     }
 }
 

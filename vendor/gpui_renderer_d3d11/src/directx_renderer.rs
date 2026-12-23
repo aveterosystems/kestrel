@@ -3,7 +3,7 @@ use std::{
     slice,
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
 };
 
@@ -40,9 +40,10 @@ use windows::{
                 D3D11_STENCIL_OP_KEEP, D3D11_TEXTURE_ADDRESS_CLAMP, D3D11_TEXTURE2D_DESC,
                 D3D11_USAGE_DEFAULT, D3D11_USAGE_DYNAMIC, D3D11_VIEWPORT, ID3D11BlendState,
                 ID3D11Buffer, ID3D11DepthStencilState, ID3D11DepthStencilView, ID3D11Device,
-                ID3D11DeviceContext, ID3D11DeviceContext1, ID3D11PixelShader,
-                ID3D11RenderTargetView, ID3D11SamplerState, ID3D11ShaderResourceView,
-                ID3D11Texture2D, ID3D11VertexShader, ID3DUserDefinedAnnotation,
+                ID3D11DeviceContext, ID3D11DeviceContext1, ID3D11DeviceContext4, ID3D11Fence,
+                ID3D11PixelShader, ID3D11RenderTargetView, ID3D11SamplerState,
+                ID3D11ShaderResourceView, ID3D11Texture2D, ID3D11VertexShader,
+                ID3DUserDefinedAnnotation,
             },
             DirectComposition::{
                 DCompositionCreateDevice, IDCompositionDevice, IDCompositionTarget,
@@ -70,6 +71,16 @@ use crate::directx_renderer::shader_resources::{ShaderModule, ShaderStage, shade
 
 const RENDER_TARGET_FORMAT: DXGI_FORMAT = DXGI_FORMAT_B8G8R8A8_UNORM;
 const MAX_INSTANCE_BUFFER_SIZE: usize = 256 * 1024 * 1024;
+
+/// What a [`gpui::ExternalTexture`] holds for this renderer.
+pub struct SharedTexture {
+    pub view: ID3D11ShaderResourceView,
+    /// Orders the texture's use across devices. Each user in turn waits for
+    /// `value` on the GPU, and signals `value + 1` when it is done.
+    pub fence: ID3D11Fence,
+    /// The value the last submitted use signals.
+    pub value: AtomicU64,
+}
 
 /// Renders GPUI scenes into a window using Direct3D 11.
 pub struct D3D11Renderer {
@@ -430,6 +441,26 @@ impl D3D11Renderer {
         )?;
         self.upload_scene_buffers(scene)?;
 
+        let external = self.atlas.external.in_scene(scene);
+        let shared = || {
+            external
+                .iter()
+                .filter_map(|texture| texture.native::<SharedTexture>())
+        };
+        let fence_context: Option<ID3D11DeviceContext4> = match external.is_empty() {
+            true => None,
+            false => {
+                let devices = self.devices.as_ref().context("devices missing")?;
+                Some(devices.device_context.cast()?)
+            }
+        };
+        if let Some(context) = &fence_context {
+            for shared in shared() {
+                // SAFETY: the fence and the context belong to the same live device.
+                unsafe { context.Wait(&shared.fence, shared.value.load(Ordering::Relaxed)) }?;
+            }
+        }
+
         let annotation = self
             .devices
             .as_ref()
@@ -506,6 +537,14 @@ impl D3D11Renderer {
             })?;
         }
         self.discard_depth_buffer();
+        if let Some(context) = &fence_context {
+            for shared in shared() {
+                let value = shared.value.load(Ordering::Relaxed) + 1;
+                // SAFETY: the fence and the context belong to the same live device.
+                unsafe { context.Signal(&shared.fence, value) }?;
+                shared.value.store(value, Ordering::Relaxed);
+            }
+        }
         Ok(())
     }
 

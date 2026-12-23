@@ -2,7 +2,8 @@ use anyhow::{Context as _, Result};
 use etagere::{AtlasAllocator, size2};
 use gpui::{
     AtlasBackend, AtlasInvalidationFlag, AtlasKey, AtlasState, AtlasTextureId, AtlasTextureKind,
-    AtlasTextureList, AtlasTile, Bounds, DevicePixels, PlatformAtlas, Point, Size, TileId,
+    AtlasTextureList, AtlasTile, Bounds, DevicePixels, ExternalTexture, ExternalTextures,
+    PlatformAtlas, Point, Size, TileId,
 };
 use gpui_util::collections::FxHashMap;
 use parking_lot::Mutex;
@@ -49,6 +50,7 @@ struct ReclaimPollState {
 pub struct WgpuAtlas {
     state: Mutex<AtlasState<WgpuAtlasTextures>>,
     glyphs_invalidated: AtlasInvalidationFlag,
+    external: ExternalTextures,
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -107,6 +109,7 @@ impl WgpuAtlas {
         WgpuAtlas {
             state: Mutex::new(state),
             glyphs_invalidated,
+            external: ExternalTextures::default(),
         }
     }
 
@@ -234,6 +237,12 @@ impl WgpuAtlas {
     /// replays a paint from before the image was dropped, so callers must skip
     /// those sprites rather than assume the texture exists.
     pub fn get_texture_info(&self, id: AtlasTextureId) -> Option<WgpuTextureInfo> {
+        if let Some(external) = self.external.get(id) {
+            return Some(WgpuTextureInfo {
+                view: external.native::<wgpu::TextureView>()?.clone(),
+                generation: 0,
+            });
+        }
         let lock = self.state.lock();
         let texture = lock.backend.storage.get(id)?;
         Some(WgpuTextureInfo {
@@ -255,6 +264,7 @@ impl WgpuAtlas {
     /// Handles device lost by clearing all textures and cached tiles.
     /// The atlas will lazily recreate textures as needed on subsequent frames.
     pub fn handle_device_lost(&self, context: &WgpuContext) {
+        self.external.clear();
         self.state.lock().clear(|textures| {
             textures.device = context.device.clone();
             textures.queue = context.queue.clone();
@@ -338,6 +348,17 @@ impl PlatformAtlas for WgpuAtlas {
 
     fn take_glyphs_invalidated(&self) -> bool {
         self.glyphs_invalidated.take()
+    }
+
+    fn gpu_device(&self) -> Option<Box<dyn std::any::Any>> {
+        let lock = self.state.lock();
+        let device = wgpu::Device::clone(&lock.backend.device);
+        let queue = wgpu::Queue::clone(&lock.backend.queue);
+        Some(Box::new((device, queue)))
+    }
+
+    fn insert_external(&self, texture: &Arc<ExternalTexture>) {
+        self.external.insert(texture);
     }
 }
 
