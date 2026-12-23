@@ -84,9 +84,10 @@ pub fn kicad(args: &[&str]) -> bool {
         path
     });
     let mut command = std::process::Command::new(program);
-    command.env("KICAD_CONFIG_HOME", &*SETTINGS);
-    let done = command.args(args).output().unwrap();
-    done.status.success()
+    command.env("KICAD_CONFIG_HOME", &*SETTINGS).args(args);
+    // KiCad 10.0.0 crashes now and then, on `issue24044.kicad_sch` in most runs. Only a crash gives no code.
+    let ended = (0..40).find_map(|_| command.output().unwrap().status.code());
+    ended == Some(0)
 }
 
 /// A copy of a board in a folder of its own, with what KiCad reads beside it. The corpus is never written to.
