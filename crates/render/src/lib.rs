@@ -11,6 +11,7 @@ mod pick;
 mod render;
 mod scene;
 mod text;
+pub mod three;
 mod view;
 
 pub use light::Light;

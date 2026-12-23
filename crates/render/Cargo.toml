@@ -8,6 +8,8 @@ publish.workspace = true
 [dependencies]
 bytemuck = { version = "1.25", features = ["derive"] }
 ecad-model = { path = "../model" }
+ecad-step = { path = "../step" }
+glam = { version = "0.33", features = ["bytemuck"] }
 i_overlay = "9.4"
 i_triangle = "0.53"
 rayon = "1.12"

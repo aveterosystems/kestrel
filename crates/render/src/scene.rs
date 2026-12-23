@@ -609,7 +609,7 @@ pub fn extent(strokes: &[Vec<[f64; 2]>]) -> Option<([f64; 2], [f64; 2])> {
 }
 
 /// Joins the loose lines and arcs of the board's edge into closed rings. What does not close is left out.
-fn edge_rings(board: &Board) -> Polygon {
+pub fn edge_rings(board: &Board) -> Polygon {
     let mut left: Vec<Vec<Point>> = vec![];
     let mut take = |s: &Shape, place: &Placement| {
         if !is_edge(board, s.layer) {
