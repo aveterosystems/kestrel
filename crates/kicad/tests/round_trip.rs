@@ -52,21 +52,6 @@ fn every_file_comes_back_byte_for_byte() {
     }
 }
 
-/// A list without the layout KiCad gave it, as an editor would build it.
-fn on_one_line(text: &str) -> String {
-    let (mut out, mut quoted, mut slash) = (String::new(), false, false);
-    for c in text.chars() {
-        if quoted || !c.is_whitespace() {
-            out.push(c);
-        } else if !out.ends_with(' ') {
-            out.push(' ');
-        }
-        quoted ^= c == '"' && !slash;
-        slash = c == '\\' && !slash;
-    }
-    out
-}
-
 #[test]
 #[ignore = "needs the corpus"]
 fn edited_text_is_laid_out_as_kicad_does() {
@@ -105,5 +90,5 @@ fn edited_text_is_laid_out_as_kicad_does() {
     });
     let off = off.into_inner().unwrap();
     println!("{checked:?} lists rewritten, {} files off", off.len());
-    off.iter().for_each(|o| println!("{o}"));
+    assert_eq!(off, Vec::<String>::new());
 }

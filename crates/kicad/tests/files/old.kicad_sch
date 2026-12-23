@@ -1,0 +1,91 @@
+(kicad_sch (version 20211123) (generator eeschema)
+
+  (uuid 20000000-0000-0000-0000-000000000001)
+
+  (paper "A4")
+
+  (lib_symbols
+    (symbol "Old:Coil" (pin_numbers hide) (pin_names (offset 1.016) hide) (in_bom yes) (on_board yes)
+      (property "Reference" "L" (id 0) (at -1.27 0 90)
+        (effects (font (size 1.27 1.27)))
+      )
+      (property "Value" "Coil" (id 1) (at 1.905 0 90)
+        (effects (font (size 1.27 1.27)))
+      )
+      (symbol "Coil_0_1"
+        (arc (start 0 -2.54) (mid 0.635 -1.905) (end 0 -1.27)
+          (stroke (width 0) (type default) (color 0 0 0 0))
+          (fill (type none))
+        )
+      )
+      (symbol "Coil_1_1"
+        (pin passive line (at 0 3.81 270) (length 1.27)
+          (name "1" (effects (font (size 1.27 1.27))))
+          (number "1" (effects (font (size 1.27 1.27))))
+        )
+        (pin passive line (at 0 -3.81 90) (length 1.27)
+          (name "2" (effects (font (size 1.27 1.27))))
+          (number "2" (effects (font (size 1.27 1.27))))
+        )
+      )
+    )
+    (symbol "Old:VCC" (power) (pin_names (offset 0)) (in_bom yes) (on_board yes)
+      (property "Reference" "#PWR" (id 0) (at 0 -3.81 0)
+        (effects (font (size 1.27 1.27)) hide)
+      )
+      (property "Value" "VCC" (id 1) (at 0 3.81 0)
+        (effects (font (size 1.27 1.27)))
+      )
+      (symbol "VCC_1_1"
+        (pin power_in line (at 0 0 90) (length 0) hide
+          (name "VCC" (effects (font (size 1.27 1.27))))
+          (number "1" (effects (font (size 1.27 1.27))))
+        )
+      )
+    )
+  )
+
+  (wire (pts (xy 50.8 46.99) (xy 50.8 40.64))
+    (stroke (width 0) (type default) (color 0 0 0 0))
+    (uuid 20000000-0000-0000-0000-000000000002)
+  )
+
+  (symbol (lib_id "Old:Coil") (at 50.8 50.8 0) (unit 1)
+    (in_bom yes) (on_board yes) (fields_autoplaced)
+    (uuid 20000000-0000-0000-0000-000000000003)
+    (property "Reference" "L?" (id 0) (at 52.07 49.53 0)
+      (effects (font (size 1.27 1.27)) (justify left))
+    )
+    (property "Value" "Coil" (id 1) (at 52.07 52.07 0)
+      (effects (font (size 1.27 1.27)) (justify left))
+    )
+    (property "Footprint" "" (id 2) (at 50.8 50.8 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+    (pin "1" (uuid 20000000-0000-0000-0000-000000000004))
+    (pin "2" (uuid 20000000-0000-0000-0000-000000000005))
+  )
+
+  (symbol (lib_id "Old:VCC") (at 50.8 40.64 0) (unit 1)
+    (in_bom yes) (on_board yes)
+    (uuid 20000000-0000-0000-0000-000000000006)
+    (property "Reference" "#PWR01" (id 0) (at 50.8 44.45 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+    (property "Value" "+5V" (id 1) (at 50.8 36.83 0))
+    (pin "1" (uuid 20000000-0000-0000-0000-000000000007))
+  )
+
+  (sheet_instances
+    (path "/" (page "7"))
+  )
+
+  (symbol_instances
+    (path "/20000000-0000-0000-0000-000000000006"
+      (reference "#PWR01") (unit 1) (value "+5V") (footprint "")
+    )
+    (path "/20000000-0000-0000-0000-000000000003"
+      (reference "L4") (unit 1) (value "10uH") (footprint "Small:L")
+    )
+  )
+)

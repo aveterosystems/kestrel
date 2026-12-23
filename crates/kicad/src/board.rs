@@ -198,13 +198,16 @@ fn layer_kind(name: &str, usage: &[u8]) -> (LayerKind, Side) {
     (kind, side)
 }
 
+/// A line of the layer table: the layer's name, its use and the user's own name for it.
+type LayerLine<'a> = (Arc<str>, &'a [u8], Option<Arc<str>>);
+
 /// The board's layers, copper first and from the top down, and what each name in the file means.
 fn layers<'a>(
     table: Option<Node<'a>>,
     version: u32,
     notes: &mut Notes<'a>,
 ) -> (Vec<Layer>, HashMap<Vec<u8>, LayerSet>) {
-    let mut copper: Vec<(Arc<str>, &[u8], Option<Arc<str>>)> = Vec::new();
+    let mut copper: Vec<LayerLine> = Vec::new();
     let mut others = Vec::new();
     for l in table.into_iter().flat_map(Node::args) {
         // The number in front has changed between versions, so only the name and the order count.
