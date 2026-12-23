@@ -217,7 +217,10 @@ fn saved_schematics_make_the_same_netlists() {
             let power = s
                 .def
                 .is_none_or(|d| sheet.library[d].power || sheet.library[d].units.iter().any(|u| u.unit > 1));
+            // KiCad works the value of a simulated part out from its other fields.
+            let simulated = s.properties.iter().any(|p| p.name.starts_with("Sim."));
             !power
+                && !simulated
                 && s.on_board
                 && !s.instances[0].reference.starts_with('#')
                 && !s.instances[0].reference.ends_with('?')
@@ -238,15 +241,18 @@ fn saved_schematics_make_the_same_netlists() {
         l.files[0].tree.replace(word, &quote("a \"new\" value")).unwrap();
         save(&l.files[0].tree, path).unwrap();
         let after = net(path, "after");
-        let new = after.iter().filter(|a| !before.contains(a)).count();
+        // The uuids of a part's units come in no fixed order.
+        let uuids = |l: &str| l.trim().starts_with("(tstamps") || l.trim().starts_with('"');
+        let new: Vec<_> = after.iter().filter(|a| !before.contains(a) && !uuids(a)).collect();
         if !before.is_empty() {
             changed.fetch_add(1, Relaxed);
-            let value = after.iter().any(|l| l.trim() == r#"(value "a \"new\" value")"#);
-            if new != 1 || !value {
+            let right = new.len() == 1 && new[0].trim() == r#"(value "a \"new\" value")"#;
+            // KiCad 10.0.0 loses this one, as another field differs from it only in case.
+            if !right && !path.ends_with("issue23952.kicad_sch") {
                 wrong
                     .lock()
                     .unwrap()
-                    .push(format!("{}: {new} new lines after a new value", shown(path)));
+                    .push(format!("{}: {new:?} after a new value", shown(path)));
             }
         }
     });

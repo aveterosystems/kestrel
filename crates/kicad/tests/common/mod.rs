@@ -35,11 +35,13 @@ pub fn files(roots: &[PathBuf], wanted: impl Fn(&str) -> bool) -> Vec<PathBuf> {
     found
 }
 
-/// Runs `work` on every item with one thread per core.
+/// Runs `work` on every item with one thread per core, or `JOBS` threads on a busy machine.
 pub fn each<T: Sync>(items: &[T], work: impl Fn(&T) + Sync) {
     let next = AtomicUsize::new(0);
+    let jobs = std::env::var("JOBS").ok().and_then(|n| n.parse().ok());
+    let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
     std::thread::scope(|s| {
-        for _ in 0..std::thread::available_parallelism().map_or(4, |n| n.get()) {
+        for _ in 0..jobs.unwrap_or(cores) {
             s.spawn(|| {
                 while let Some(item) = items.get(next.fetch_add(1, Relaxed)) {
                     work(item);
