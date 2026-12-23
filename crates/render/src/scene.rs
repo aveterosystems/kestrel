@@ -342,7 +342,7 @@ impl Sink {
     }
 
     fn text(&mut self, t: &Text, part: Option<&Footprint>, board: &Board) {
-        if !t.visible {
+        if !t.visible || !exists(board, t.layer) {
             return;
         }
         let layer = t.layer.0 as usize;
@@ -448,7 +448,7 @@ impl Sink {
     }
 
     fn zone(&mut self, z: &Zone, at: (u32, bool), place: &Placement, board: &Board) {
-        for (i, f) in z.fills.iter().enumerate() {
+        for (i, f) in z.fills.iter().enumerate().filter(|(_, f)| exists(board, f.layer)) {
             let class = if is_copper(board, f.layer) {
                 Class::Area
             } else {
@@ -528,7 +528,7 @@ impl Sink {
     fn part(&mut self, i: u32, f: &Footprint, board: &Board) {
         f.shapes
             .iter()
-            .filter(|s| !is_edge(board, s.layer))
+            .filter(|s| exists(board, s.layer) && !is_edge(board, s.layer))
             .for_each(|s| self.shape(s, &f.place));
         f.pads.iter().for_each(|p| self.pad(p, &f.place, board));
         let text = |t: &Text| Text {
@@ -578,6 +578,11 @@ pub fn is_copper(board: &Board, l: LayerId) -> bool {
         .layers
         .get(l.0 as usize)
         .is_some_and(|l| matches!(l.kind, LayerKind::Copper(_)))
+}
+
+/// Whether a layer exists. A damaged file can name one that does not.
+fn exists(board: &Board, l: LayerId) -> bool {
+    (l.0 as usize) < board.layers.len().min(THROUGH)
 }
 
 pub fn is_edge(board: &Board, l: LayerId) -> bool {
@@ -889,7 +894,7 @@ impl Scene {
         let new = || Sink::new(origin);
         let here = Placement::default();
         let mut first = new();
-        for t in board.tracks.iter() {
+        for t in board.tracks.iter().filter(|t| exists(board, t.layer)) {
             first.add(&geo::track(t), Class::Track, t.layer.0 as usize, u32::MAX);
         }
         board.vias.iter().for_each(|v| first.via(v, board));
@@ -901,7 +906,7 @@ impl Scene {
         board
             .shapes
             .iter()
-            .filter(|s| !is_edge(board, s.layer))
+            .filter(|s| exists(board, s.layer) && !is_edge(board, s.layer))
             .for_each(|s| first.shape(s, &here));
         first.edge(board.shapes.iter(), &here, board);
         board.texts.iter().for_each(|t| first.text(t, None, board));

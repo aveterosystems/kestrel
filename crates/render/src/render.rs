@@ -13,7 +13,7 @@ use crate::{
     geo::{self, Solid},
     labels::Letter,
     light::Light,
-    mesh::Vertex,
+    mesh::{self, Local, Vertex, local},
     pick::solids,
     scene::{
         BOARD, Chunk, Class, Ink, Item, LAYERS, LIT, PALETTE, Palette, Prim, Scene, THROUGH, VIAS, copper_mask,
@@ -1212,6 +1212,13 @@ fn around(scene: &Scene, item: Item, colour: Palette, off: f32, width: f32, out:
             r: 0.0,
             angle: 0.0,
         }];
+    }
+    if shapes.iter().any(|s| matches!(s, Solid::Poly(_))) {
+        // Odd shapes are made of several, and what shows is the edge of them all together.
+        let rings = shapes.iter().filter_map(|s| s.outline(geo::TOLERANCE).into_iter().next());
+        let rings = mesh::join(rings.map(|r| r.iter().map(|&p| local(p, scene.origin)).collect()));
+        let back = |p: Local| scene.origin + Point::new(p[0] as Nm, p[1] as Nm);
+        shapes = vec![Solid::Poly(rings.iter().map(|r| r.iter().map(|&p| back(p)).collect()).collect())];
     }
     for s in &shapes {
         if let Solid::Poly(rings) = s {

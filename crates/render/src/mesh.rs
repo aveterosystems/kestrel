@@ -70,6 +70,19 @@ fn clean(rings: &[Vec<Local>], cut: &[Vec<Local>]) -> Vec<Vec<Ring>> {
     Overlay::from_subj_and_clip(&subject, &clip).overlay(rule, fill)
 }
 
+/// The outline of several shapes as one. They may overlap, and any holes in them are left out.
+pub fn join(rings: impl Iterator<Item = Vec<Local>>) -> Vec<Vec<Local>> {
+    let turn = |r: &Ring| -> f64 {
+        let next = r.iter().cycle().skip(1);
+        r.iter().zip(next).map(|(a, b)| a.x as f64 * b.y as f64 - b.x as f64 * a.y as f64).sum()
+    };
+    let mut all: Vec<Ring> = rings.map(|r| r.iter().map(|p| IntPoint::new(p[0], p[1])).collect()).collect();
+    all.iter_mut().filter(|r| turn(r) < 0.0).for_each(|r| r.reverse());
+    let shapes = Overlay::from_subj_and_clip(&all, &Vec::<Ring>::new()).overlay(OverlayRule::Subject, FillRule::NonZero);
+    let outer = shapes.into_iter().filter_map(|s| s.into_iter().next());
+    outer.map(|r| r.iter().map(|p| [p.x, p.y]).collect()).collect()
+}
+
 /// Drops corners that stray less than `tolerance` from a straight line. Ported idea: Douglas and Peucker, 1973.
 pub fn thin(points: &[Local], tolerance: f64) -> Vec<Local> {
     let n = points.len();
@@ -283,6 +296,12 @@ mod tests {
             .ok()
             .unwrap();
         assert_eq!(area(&m), 10_000.0 - 100.0 - 100.0);
+    }
+
+    #[test]
+    fn shapes_join_whichever_way_they_turn() {
+        let joined = join([vec![[0, 0], [10, 0], [10, 10], [0, 10]], vec![[5, 5], [5, 15], [15, 15], [15, 5]]].into_iter());
+        assert_eq!(joined.iter().map(|r| r.len()).collect::<Vec<_>>(), [8]);
     }
 
     #[test]

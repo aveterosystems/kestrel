@@ -139,8 +139,13 @@ fn cover(vertex: u32, prim: Prim, grow: f32, s: f32, least: f32) -> Shape {
         out.b = px(b);
         var r = prim.r * g.scale;
         if kind == LINE {
-            alpha *= faint(r, least);
-            r = max(r, least);
+            // A line without any width, like a zone's border, is one pixel as the user counts them.
+            if prim.r == 0.0 {
+                r = least * g.ratio;
+            } else {
+                alpha *= faint(r, least);
+                r = max(r, least);
+            }
             if prim.e > 0.0 {
                 alpha *= smoothstep(1.8 * g.ratio, 3.6 * g.ratio, prim.e * g.scale);
             }
@@ -350,9 +355,6 @@ fn ink_vertex(@builtin(vertex_index) vertex: u32, prim: Prim, ink: Ink) -> Shape
     }
     // A line with no width of its own is as wide as its pixels say.
     var out = cover(vertex, prim, ink.grow + ink.line, s, select(0.5, 0.0, prim.r == 0.0));
-    if prim.r == 0.0 {
-        out.more.w = s;
-    }
     out.more.z = ink.grow;
     out.paint = vec4f(f32(ink.colour), ink.line, ink.dash, 0.0);
     return out;

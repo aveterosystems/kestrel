@@ -130,7 +130,7 @@ impl Default for Strengths {
             pads: 1.0,
             vias: 1.0,
             areas: 0.24,
-            outlines: 0.6,
+            outlines: 0.5,
         }
     }
 }

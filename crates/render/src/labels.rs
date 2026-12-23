@@ -249,7 +249,9 @@ impl Labels {
                     continue;
                 }
                 let area = |r: Rect| (r.max.x - r.min.x) as f64 * (r.max.y - r.min.y) as f64;
-                let centre = geo::pad_centre(p, &f.place);
+                // The number goes in the hole, which need not be in the middle.
+                let hole = geo::pad_hole(p, &f.place).map(|h| h.bounds()).filter(|b| !b.is_empty());
+                let centre = hole.map_or_else(|| geo::pad_centre(p, &f.place), |b| Point::new(b.min.x.midpoint(b.max.x), b.min.y.midpoint(b.max.y)));
                 // Holes under a chip share its large pad's number, so one label does for the pile.
                 let hidden = same[&*p.number].iter().any(|&o| {
                     let shared = f.pads[o].layers.0 & p.layers.0 != 0;
@@ -354,9 +356,11 @@ impl Labels {
         let is_lit = |net: u32| lit.is_some_and(|l| l.nets.contains(&NetId(net)));
 
         let mut set = |word: &Word, at: [f32; 2], turn: [f32; 2], px: f32, colour: Palette, halo: f32| {
+            // A bar needs room above the letters, so they get smaller and move down.
+            let (px, bar) = if word.bars.is_empty() { (px, 0.0) } else { (px * 0.8, 0.14) };
             let along = [turn[0] * px, turn[1] * px];
             // The row is centred on its place: half its width back, and capitals are 20/21 high.
-            let (back, down) = (word.width / 2.0, 10.0 / 21.0);
+            let (back, down) = (word.width / 2.0, 10.0 / 21.0 + bar);
             let start = [
                 at[0] - along[0] * back - along[1] * down,
                 at[1] - along[1] * back + along[0] * down,
