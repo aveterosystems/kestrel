@@ -123,7 +123,7 @@ pub struct ChildSheet {
 #[derive(Clone, Debug, PartialEq)]
 pub struct SchShape {
     pub kind: ShapeKind,
-    /// Zero takes the usual width.
+    /// Zero takes the usual width, and less than zero means no line.
     pub width: Nm,
     pub style: LineStyle,
     pub fill: SchFill,
@@ -150,7 +150,7 @@ pub struct SchText {
     pub angle: f64,
     pub style: TextStyle,
     pub visible: bool,
-    /// Width and height of a text box.
+    /// Width and height of a text box, whose top left corner is then `at`.
     pub boxed: Option<(Nm, Nm)>,
     pub src: Source,
 }
@@ -272,13 +272,14 @@ pub struct SymbolInstance {
 }
 
 impl Symbol {
-    /// From the symbol's own coordinates to the sheet: mirrored first, then turned, then moved.
+    /// From the symbol's own coordinates to the sheet: turned first, then mirrored, then moved.
     pub fn apply(&self, p: Point) -> Point {
+        let p = p.rotated(self.place.angle);
         let p = match self.mirror {
             Mirror::None => p,
             Mirror::X => Point::new(p.x, -p.y),
             Mirror::Y => Point::new(-p.x, p.y),
         };
-        self.place.apply(p)
+        p + self.place.at
     }
 }

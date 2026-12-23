@@ -1334,6 +1334,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-kicad"
+version = "0.0.0"
+dependencies = [
+ "ecad-model",
+ "regex",
+ "serde_json",
+]
+
+[[package]]
 name = "ecad-model"
 version = "0.0.0"
 

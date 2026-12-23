@@ -372,6 +372,7 @@ pub struct Footprint {
     pub pads: Vec<Pad>,
     pub shapes: Vec<Shape>,
     pub texts: Vec<Text>,
+    /// These are where they are on the board, not in the footprint's own coordinates.
     pub zones: Vec<Arc<Zone>>,
     pub models: Vec<Model3d>,
     /// Pad numbers that are meant to touch, for net ties.
