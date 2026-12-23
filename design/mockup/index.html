@@ -11,47 +11,66 @@
 </head>
 <body>
 
+<nav class="menubar" id="menubar" role="menubar" aria-label="Menus"></nav>
 <header class="top">
-  <button class="ibtn only-narrow" id="toggleLeft" aria-label="Show layers and nets" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg></button>
-  <div class="project"><strong>RoyalBlue54L Feather</strong><span id="saveState">Saved</span></div>
-  <nav class="views" aria-label="Views"><button data-view="sch">Schematic</button><button data-view="split">Split</button><button data-view="board">Board</button><button data-view="sim">Simulate</button></nav>
-  <div class="end"><button class="exp" id="exportBtn">Export</button><button class="find" id="openPalette"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.500"/><path d="m10.500 10.500 3.500 3.500"/></svg><span>Search or run a command</span><kbd id="palKey"></kbd></button>
-  <button class="ibtn" id="themeBtn" aria-label="Switch between dark and light" title="Dark or light"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.500"/><path d="M8 2.500v11A5.500 5.500 0 0 0 8 2.500z" fill="currentColor"/></svg></button>
-  <button class="ibtn" id="helpBtn" aria-label="About this mockup and shortcuts" title="About this mockup"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 6a2 2 0 1 1 2.600 1.900c-.4.200-.6.500-.6.900v.7M8 12v.1"/></svg></button></div>
+  <div class="project"><i class="lights" aria-hidden="true"><b></b><b></b><b></b></i><button class="ibtn only-narrow" id="toggleLeft" aria-label="Show layers and nets" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg></button><strong>RoyalBlue54L Feather</strong><span id="saveState">Saved</span></div>
+  <nav class="views seg big" id="views" aria-label="Views"><button data-view="sch">Schematic</button><button data-view="split">Split</button><button data-view="board">Board</button><button data-view="sim">Simulate</button></nav>
+  <div class="end"><button class="find" id="openPalette"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg><span>Search or run a command</span><kbd id="palKey"></kbd></button></div>
 </header>
 
 <main class="work" id="work" data-view="split">
-  <aside class="left" id="left" aria-label="Layers and lists">
-    <div id="context"></div>
-    <div class="lists"><div class="tabs" id="listTabs" role="tablist" aria-label="Lists"></div><input id="listFilter" type="search" autocomplete="off"><div class="list" id="list"></div></div>
-  </aside>
+  <div class="zone" id="left" data-zone="left"></div>
+  <div class="gut v" data-gut="left" role="separator" aria-orientation="vertical" aria-label="Resize left side" tabindex="0"></div>
 
   <section class="stage" id="stage">
-    <div class="bar"><div class="tools" id="tools" role="toolbar" aria-label="Tools"></div><div class="ctx" id="ctx"></div>
-      <div class="viewctl" id="viewctl"><label class="spread" id="spreadBox" hidden><span>Separate layers</span><input type="range" id="spread" min="0" max="100" value="0"></label>
-        <div class="seg" role="group" aria-label="Board view"><button data-dim="2" title="2D (2)">2D</button><button data-dim="3" title="3D (3)">3D</button></div>
-        <button class="ibtn" id="flipBtn" title="Flip board (F)" aria-label="Flip board"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M6 5 2.500 8 6 11zM10 5l3.500 3L10 11z"/></svg></button><button class="ibtn" id="fitBtn" title="Fit (Home)" aria-label="Fit to view"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.500 6V2.500H6M10 2.500h3.500V6M13.500 10v3.500H10M6 13.500H2.500V10"/></svg></button></div></div>
+    <div class="bar"><button class="ibtn" data-cmd="sideleft" aria-label="Show or hide the left side" title="Left side"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3zM6.5 3v10"/></svg></button>
+      <div class="tools" id="tools" role="toolbar" aria-label="Tools"></div><div class="ctx" id="ctx"></div>
+      <div class="viewctl" id="viewctl"><div class="seg" id="dims" role="group" aria-label="Board view"><button data-dim="2" title="2D (2)">2D</button><button data-dim="3" title="3D (3)">3D</button></div>
+        <button class="ibtn" id="flipBtn" title="Flip board" aria-label="Flip board"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M6 5 2.5 8 6 11zM10 5l3.5 3L10 11z"/></svg></button><button class="ibtn" id="fitBtn" title="Fit (Home)" aria-label="Fit to view"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"/></svg></button></div>
+      <button class="ibtn" data-cmd="sideright" aria-label="Show or hide the right side" title="Right side"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3zM9.5 3v10"/></svg></button></div>
     <div class="panes" id="panes">
-      <div class="pane" id="schPane" aria-label="Schematic"><canvas id="schCanvas" tabindex="0" aria-label="Schematic drawing. Arrow keys pan, Page Up and Page Down zoom, Shift F10 opens the menu."></canvas><select class="sheetSel" id="sheetSel" aria-label="Sheet"></select></div>
-      <div class="pane" id="boardPane" aria-label="Board"><canvas id="boardCanvas" tabindex="0" aria-label="Board drawing. Arrow keys pan, Page Up and Page Down zoom, Shift F10 opens the menu."></canvas><div class="gl" id="gl"></div><div class="gltags" id="gltags" aria-hidden="true"></div><div class="legend" id="legend" hidden></div></div>
+      <div class="pane" id="schPane" aria-label="Schematic"><canvas id="schCanvas" tabindex="0" aria-label="Schematic drawing. Arrow keys pan, Page Up and Page Down zoom, Shift F10 opens the menu."></canvas><div class="chip" data-chip="sch"><button data-side="3d" title="Drag to swap sides. Click to show the board in 3D here instead.">Schematic</button><select id="sheetSel" aria-label="Sheet"></select></div></div>
+      <div class="pane" id="glPane" aria-label="Board in 3D"><div class="chip" data-chip="3d"><button data-side="sch" title="Drag to swap sides. Click to show the schematic here instead.">3D</button></div></div>
+      <div class="gut v" data-gut="split" role="separator" aria-orientation="vertical" aria-label="Resize the two views" tabindex="0"></div>
+      <div class="pane" id="boardPane" aria-label="Board"><canvas id="boardCanvas" tabindex="0" aria-label="Board drawing. Arrow keys pan, Page Up and Page Down zoom, Shift F10 opens the menu."></canvas>
+        <div class="glbox" id="glbox"><div class="gl" id="gl"></div><div class="gltags" id="gltags" aria-hidden="true"></div>
+          <div class="cubebox" id="cubebox"><div class="cube" id="cube" role="group" aria-label="Turn the board"><button data-face="top">Top</button><button data-face="bottom">Bottom</button><button data-face="front">Front</button><button data-face="back">Back</button><button data-face="left">Left</button><button data-face="right">Right</button></div></div>
+          <div class="hud" id="hud"></div></div>
+        <div class="chip only-split" data-chip="board"><button title="Drag to swap sides">Board</button></div><div class="layerbar" id="layerBar" hidden></div><div class="legend" id="legend" hidden></div></div>
       <div class="pane signals" id="sigBody" aria-label="Signals"></div>
     </div>
-    <section class="dock" id="dock" aria-label="Tables" hidden><div class="grip" id="grip" role="separator" aria-orientation="horizontal" aria-label="Resize tables" tabindex="0"></div><div class="dhead" id="dockHead"></div><div class="scroll" id="dockBody"></div></section>
+    <div class="gut h" data-gut="bottom" role="separator" aria-orientation="horizontal" aria-label="Resize bottom" tabindex="0"></div>
+    <div class="zone wide-zone" id="bottom" data-zone="bottom"></div>
   </section>
 
-  <aside class="right" id="right" aria-label="Properties"></aside>
+  <div class="gut v" data-gut="right" role="separator" aria-orientation="vertical" aria-label="Resize right side" tabindex="0"></div>
+  <div class="zone" id="rightZone" data-zone="right"></div>
 </main>
+<div id="pool" hidden>
+  <section class="panel" id="p-layers" data-panel="layers" aria-label="Layers"><header class="ph"><h2><button data-fold="layers" aria-expanded="true">Layers</button></h2><button class="ibtn sm" data-panelmenu="layers" aria-label="Layers panel options" title="Panel options"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h.01M8 8h.01M12 8h.01" stroke-width="2"/></svg></button></header><div class="pb" id="context"></div></section>
+  <section class="panel" id="p-browse" data-panel="browse" aria-label="Nets, parts and sheets"><header class="ph"><div class="tabs" id="listTabs" role="tablist" aria-label="Lists"></div><button class="ibtn sm" data-panelmenu="browse" aria-label="List panel options" title="Panel options"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h.01M8 8h.01M12 8h.01" stroke-width="2"/></svg></button></header><input id="listFilter" type="search" autocomplete="off"><div class="list pb" id="list"></div></section>
+  <section class="panel" id="p-props" data-panel="props" aria-label="Properties"><header class="ph"><h2><button data-fold="props" aria-expanded="true">Properties</button></h2><button class="ibtn sm" data-panelmenu="props" aria-label="Properties panel options" title="Panel options"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h.01M8 8h.01M12 8h.01" stroke-width="2"/></svg></button></header><div class="pb scrolls" id="right"></div></section>
+  <section class="panel" id="p-health" data-panel="health" aria-label="Health"><header class="ph"><h2><button data-fold="health" aria-expanded="true">Health</button></h2><button class="ibtn sm" data-panelmenu="health" aria-label="Health panel options" title="Panel options"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h.01M8 8h.01M12 8h.01" stroke-width="2"/></svg></button></header><div class="pb scrolls" id="health"></div></section>
+  <section class="panel" id="p-history" data-panel="history" aria-label="History"><header class="ph"><h2><button data-fold="history" aria-expanded="true">History</button></h2><button class="ibtn sm" data-panelmenu="history" aria-label="History panel options" title="Panel options"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h.01M8 8h.01M12 8h.01" stroke-width="2"/></svg></button></header><div class="pb list" id="history"></div></section>
+  <section class="panel" id="p-tables" data-panel="tables" aria-label="Tables"><header class="ph" id="dockHead"></header><div class="pb scroll" id="dockBody"></div></section>
+</div>
 
 <footer class="status">
   <button id="issuesBtn" data-dock="drc"></button><span class="sep"></span>
-  <button data-dock="nets">Nets and rules</button><button data-dock="parts">Parts</button><button data-dock="tracks">Tracks</button><button data-dock="vias">Vias</button>
-  <span id="hoverText" class="grow"></span><span id="coords" class="wide"></span>
-  <label class="wide">Grid <select id="gridSel"></select></label><button id="unitBtn" title="Switch units (U)">mm</button><span id="zoomText"></span>
+  <button data-dock="nets">Nets</button><button data-dock="rules">Rules</button><button data-dock="parts">Parts</button><button data-dock="tracks">Tracks</button><button data-dock="vias">Vias</button>
+  <span class="grow"></span><span id="coords" class="wide"></span>
+  <label class="wide">Grid <select id="gridSel"></select></label><button id="unitBtn" title="Switch units">mm</button><span id="zoomText"></span>
 </footer>
+<div id="hoverText" class="toast" aria-hidden="true"></div>
+<div id="drop" class="drop" hidden></div><div id="carry" class="carry" hidden></div>
 <div id="tip" class="tip" aria-hidden="true" hidden></div>
 <div id="hint" class="hint" role="status" hidden></div>
+<div id="namePop" class="pop name" popover aria-label="Net name"><input id="labelName" placeholder="Net name, then Enter" aria-label="Net name" autocomplete="off"></div>
 <div id="menu" class="pop menu" popover role="menu" aria-label="Actions"></div>
 <div id="viewPop" class="pop" popover aria-label="What the board shows"></div>
+<div id="layoutPop" class="pop" popover aria-label="Layout and panels"></div>
+<div id="themePop" class="pop" popover aria-label="Appearance"></div>
+<div id="toolsPop" class="pop" popover aria-label="Tools on the toolbar"></div>
 <div id="filterPop" class="pop" popover aria-label="Selection filter"></div>
 
 <dialog id="palette" aria-label="Search or run a command">
@@ -66,30 +85,50 @@
 
 <dialog id="export" aria-labelledby="exportTitle"><form method="dialog">
   <h1 id="exportTitle">Export</h1><div id="exportBody"></div>
-  <div class="btns end"><button class="btn" value="cancel">Cancel</button><button class="btn main" value="go">Export files</button></div>
+  <div class="btns end"><button class="btn" type="button" data-close>Cancel</button><button class="btn main" value="go">Export files</button></div>
 </form></dialog>
 
-<dialog id="help" aria-labelledby="helpTitle">
+<dialog id="review" aria-labelledby="reviewTitle"><form method="dialog">
+  <h1 id="reviewTitle">Update board from schematic</h1><div id="reviewBody"></div>
+  <div class="btns end"><button class="btn" type="button" data-close>Cancel</button><button class="btn main" value="go">Make changes</button></div>
+</form></dialog>
+
+<dialog id="shortcuts" class="sheet" aria-labelledby="keysTitle">
+  <form method="dialog"><button class="ibtn" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></form>
+  <h1 id="keysTitle">Shortcuts</h1>
+  <div class="keybar"><input id="keyFind" type="search" placeholder="Search by name or key" aria-label="Search shortcuts" autocomplete="off"><label class="field"><span>Keys from</span><select id="keyset"><option value="altium">Altium Designer</option><option value="orcad">OrCAD</option><option value="kicad">KiCad</option></select></label><button type="button" class="btn" id="keyReset" hidden>Reset all</button></div>
+  <p>Click a shortcut to change it. Press the first key of a pair, such as P, and Via lists what can follow.</p>
+  <div id="keyList"></div>
+</dialog>
+
+<dialog id="help" class="sheet" aria-labelledby="helpTitle">
   <form method="dialog"><button class="ibtn" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></form>
   <h1 id="helpTitle">About this mockup</h1>
   <p>This is a design for Via's interface, running in a browser. The board, schematic, rules and rule-check results are real: they come from an open-source KiCad project and KiCad's own checker.</p>
   <h2>Things to try</h2>
   <ul class="try">
     <li><button data-try="net">Follow a net</button> Click any track or wire. It lights up outward from where you clicked, in both views.</li>
-    <li>Drag a box to select several things, then align, rotate or resize them on the right. Right-click anything for its actions. Pan with the right button or two fingers.</li>
-    <li><button data-try="3d">Tilt into 3D</button> Press 3 on the board, then drag Separate layers.</li>
-    <li><button data-try="route">Route a track</button> Press P then T and start on a pad. Press + to drop a via and change layer. Get too close to another net to see the rule that stops you.</li>
+    <li><button data-try="only">See one layer at a time</button> Choose Only above the layers, then click a layer or press + and −. Or hold the mouse on any layer to see it alone until you let go.</li>
+    <li><button data-try="layout">Rearrange the window</button> Drag a panel by its header to move it. Drag the gaps to resize. Click the two side buttons to hide a whole side. Save the result as a layout.</li>
+    <li><button data-try="looks">Make your own colours</button> Pick a scheme or set your own tint, accent and layer colours.</li>
+    <li><button data-try="3d">Tilt into 3D</button> Press 3 on the board. Click the cube to turn it, drag Separate to pull the layers apart, and drag Cut to slice through.</li>
+    <li><button data-try="twin">See 2D and 3D together</button> Move a part on the board and it moves in 3D.</li>
+    <li><button data-try="route">Route a track</button> Press P then T and start on a pad. It finds a way round what is there. Press + to drop a via and change layer.</li>
+    <li><button data-try="rules">Set the rules</button> Net classes, a clearance between two classes, and areas with their own values. Every change is checked at once.</li>
+    <li><button data-try="zone">Pour copper</button> Click the corners, press Enter, and it fills round everything else. It refills as you work.</li>
+    <li><button data-try="wire">Draw a wire</button> Press P then W in the schematic, then click from pin to pin.</li>
+    <li>Drag a track or via to slide it. It stops at other copper. In the schematic, drag any symbol and its wires follow.</li>
+    <li>Place a part in the schematic, wire it up, then press D then U, look over the changes, and send them to the board.</li>
+    <li>Drag a part and its tracks follow. Drag a box to select several things, then align or rotate them on the right. Right-click anything for its actions.</li>
     <li><button data-try="issues">Read the violations</button> They are grouped on the right. Click one to go there and see the full table.</li>
     <li><button data-try="drop">Simulate power</button> See voltage lost across the real copper. Change a load and it solves again.</li>
     <li><button data-try="heat">Simulate heat</button> Then press 3 to see it on the 3D board.</li>
     <li><button data-try="signals">Check the USB pair</button> Impedance along the pair, linked to the board.</li>
   </ul>
-  <h2>Shortcuts</h2>
-  <label class="field"><span>Use the keys from</span><select id="keyset"><option value="altium">Altium Designer</option><option value="orcad">OrCAD</option><option value="kicad">KiCad</option></select></label>
-  <p>Press the first key of a pair, such as P, and Via lists what can follow.</p>
-  <dl class="keys" id="keyList"></dl>
   <h2>What works and what does not</h2>
-  <p>Selecting, moving, aligning, routing with collision checks and vias, live unrouted connections, undo, search, tables, CSV export and layers work. The power and heat views run a small real solver on this board's copper, with example loads; treat the numbers as illustrative. Copper areas do not refill, moved parts do not drag their tracks, the listed checks came from KiCad and do not run again, and nothing is saved. A tool that is not built says so when you pick it.</p>
+  <p>These work: selecting, moving, aligning, routing one track or a pair, tuning length, vias, copper areas, rules, moving a part to the other side, editing the schematic, sending new and deleted parts to the board, undo and history, search, tables, CSV export, layouts, colours and shortcuts. Clearance, holes, rings, track width and distance to the edge are checked again after each change. You can allow an error and say why. Layouts, colours and shortcuts are kept. The board itself is not.</p>
+  <p>The power and heat views run a small real solver on this board's copper, with example loads, so treat the numbers as illustrative. Copper areas you draw refill. The ones that came with the board only open up around what you add. Updating the board adds and removes parts and connects, moves or disconnects pins to match the schematic. The other listed checks are results from KiCad and do not run again. Menu items in grey are planned and not built here.</p>
+  <p>The menus sit in the system menu bar on a Mac, and in the title bar on Windows and Linux.</p>
   <p class="fine">Board: RoyalBlue54L Feather by Lord's Boards, CERN-OHL-P v2, from the KiCad 10 demo projects.</p>
 </dialog>
 
@@ -102,12 +141,17 @@
 <script src="parts3d.js"></script>
 <script src="core.js"></script>
 <script src="board.js"></script>
+<script src="route.js"></script>
 <script src="schematic.js"></script>
 <script src="sim.js"></script>
 <script src="view3d.js"></script>
 <script src="signals.js"></script>
 <script src="panels.js"></script>
 <script src="commands.js"></script>
+<script src="layout.js"></script>
+<script src="rules.js"></script>
+<script src="edit.js"></script>
+<script src="nets.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
