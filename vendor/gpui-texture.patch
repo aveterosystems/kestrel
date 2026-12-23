@@ -1,0 +1,696 @@
+diff --git a/vendor/gpui/src/platform.rs b/vendor/gpui/src/platform.rs
+index 5607135..9860ce7 100644
+--- a/vendor/gpui/src/platform.rs
++++ b/vendor/gpui/src/platform.rs
+@@ -69,14 +69,15 @@ use std::io::Cursor;
+ use std::ops;
+ use std::time::Duration;
+ use std::{
++    any::Any,
+     ffi::OsString,
+     fmt::{self, Debug},
+     ops::Range,
+     path::{Path, PathBuf},
+     rc::Rc,
+     sync::{
+-        Arc,
+-        atomic::{AtomicBool, Ordering},
++        Arc, Weak,
++        atomic::{AtomicBool, AtomicU32, Ordering},
+     },
+ };
+ use strum::EnumIter;
+@@ -1934,12 +1935,92 @@ pub trait PlatformAtlas {
+     /// since the last call.
+     fn take_glyphs_invalidated(&self) -> bool;
+ 
++    /// The device this atlas's textures live on, see [`Window::gpu_device`](crate::Window::gpu_device).
++    fn gpu_device(&self) -> Option<Box<dyn Any>> {
++        None
++    }
++
++    /// Lets sprites refer to a texture the application drew.
++    fn insert_external(&self, _texture: &Arc<ExternalTexture>) {}
++
+     #[cfg(any(test, feature = "test-support", feature = "bench-support"))]
+     fn contains(&self, _key: &AtlasKey) -> bool {
+         false
+     }
+ }
+ 
++/// A texture the application draws itself, on the device from
++/// [`Window::gpu_device`](crate::Window::gpu_device), and shows with
++/// [`Window::paint_external_texture`](crate::Window::paint_external_texture).
++///
++/// GPUI holds it weakly between frames: once the application drops it, scenes
++/// that still refer to it skip it.
++pub struct ExternalTexture {
++    pub(crate) id: AtlasTextureId,
++    pub(crate) size: Size<DevicePixels>,
++    native: Box<dyn Any + Send + Sync>,
++}
++
++impl ExternalTexture {
++    /// External textures are drawn as polychrome sprites, with ids no atlas reaches.
++    const FIRST_INDEX: u32 = 1 << 31;
++
++    /// Wraps the texture type of the window's renderer: `SharedTexture` from
++    /// `gpui_platform_apple` or `gpui_renderer_d3d11`, or a `wgpu::TextureView`.
++    /// The texture holds sRGB-encoded colour with straight alpha.
++    pub fn new(size: Size<DevicePixels>, native: impl Any + Send + Sync) -> Arc<Self> {
++        static NEXT_INDEX: AtomicU32 = AtomicU32::new(0);
++        Arc::new(Self {
++            id: AtlasTextureId {
++                index: NEXT_INDEX.fetch_add(1, Ordering::Relaxed) | Self::FIRST_INDEX,
++                kind: AtlasTextureKind::Polychrome,
++            },
++            size,
++            native: Box::new(native),
++        })
++    }
++
++    /// The renderer's texture, if it is a `T`.
++    pub fn native<T: 'static>(&self) -> Option<&T> {
++        self.native.downcast_ref()
++    }
++}
++
++/// The external textures an atlas knows about.
++#[doc(hidden)]
++#[derive(Default)]
++pub struct ExternalTextures(parking_lot::Mutex<FxHashMap<AtlasTextureId, Weak<ExternalTexture>>>);
++
++impl ExternalTextures {
++    pub fn insert(&self, texture: &Arc<ExternalTexture>) {
++        let mut textures = self.0.lock();
++        textures.retain(|_, texture| texture.strong_count() > 0);
++        textures.insert(texture.id, Arc::downgrade(texture));
++    }
++
++    pub fn get(&self, id: AtlasTextureId) -> Option<Arc<ExternalTexture>> {
++        self.0.lock().get(&id)?.upgrade()
++    }
++
++    pub fn clear(&self) {
++        self.0.lock().clear();
++    }
++
++    /// The external textures `scene` draws, each once.
++    pub fn in_scene(&self, scene: &Scene) -> Vec<Arc<ExternalTexture>> {
++        let mut found = Vec::<Arc<ExternalTexture>>::new();
++        for sprite in &scene.polychrome_sprites {
++            let id = sprite.tile.texture_id;
++            if id.index >= ExternalTexture::FIRST_INDEX
++                && !found.iter().any(|texture| texture.id == id)
++            {
++                found.extend(self.get(id));
++            }
++        }
++        found
++    }
++}
++
+ #[doc(hidden)]
+ pub trait AtlasBackend {
+     fn insert(
+diff --git a/vendor/gpui/src/window.rs b/vendor/gpui/src/window.rs
+index 1e993e6..65dccce 100644
+--- a/vendor/gpui/src/window.rs
++++ b/vendor/gpui/src/window.rs
+@@ -11,21 +11,21 @@ use crate::{
+     AsyncWindowContext, AtlasKey, AtlasTextureId, AtlasTile, AvailableSpace, Background,
+     BorderStyle, Bounds, BoxShadow, Capslock, Context, Corners, CursorHideMode, CursorStyle,
+     Decorations, DevicePixels, DispatchActionListener, DispatchNodeId, DispatchTree, DisplayId,
+-    Edges, Effect, Entity, EntityId, EventEmitter, FileDropEvent, FontId, Global, GlobalElementId,
+-    GlyphId, GpuSpecs, Hsla, ImageId, InputHandler, InputPreference, IsZero, KeyBinding,
+-    KeyContext, KeyDownEvent, KeyEvent, Keystroke, KeystrokeEvent, LayoutId, LineLayoutIndex,
+-    Modifiers, ModifiersChangedEvent, MonochromeSprite, MouseButton, MouseEvent, MouseMoveEvent,
+-    MouseUpEvent, PaintedPath, Path, PathHash, Pixels, PlatformAtlas, PlatformDisplay,
+-    PlatformInput, PlatformInputHandler, PlatformWindow, Point, PolychromeSprite, Priority,
+-    PromptButton, PromptLevel, Quad, Render, RenderGlyphParams, RenderImage, RenderImageParams,
+-    RenderSvgParams, Replay, ResizeEdge, SMOOTH_SVG_SCALE_FACTOR, SUBPIXEL_VARIANTS_X,
+-    SUBPIXEL_VARIANTS_Y, ScaledPixels, Scene, Shadow, SharedString, Size, SpriteAnimation,
+-    SpriteAnimationId, StrikethroughStyle, Style, SubpixelSprite, Subscription, SystemWindowTab,
+-    SystemWindowTabController, TabStopMap, Task, TextInputConfiguration, TextInputStateChange,
+-    TextRenderingMode, TextStyle, TextStyleRefinement, ThermalState, TransformationMatrix,
+-    Underline, UnderlineStyle, WindowAppearance, WindowBackgroundAppearance, WindowBounds,
+-    WindowControls, WindowDecorations, WindowInsets, WindowOptions, WindowParams, WindowTextSystem,
+-    WindowVisibility, point, prelude::*, px, rems, size, transparent_black,
++    Edges, Effect, Entity, EntityId, EventEmitter, ExternalTexture, FileDropEvent, FontId, Global,
++    GlobalElementId, GlyphId, GpuSpecs, Hsla, ImageId, InputHandler, InputPreference, IsZero,
++    KeyBinding, KeyContext, KeyDownEvent, KeyEvent, Keystroke, KeystrokeEvent, LayoutId,
++    LineLayoutIndex, Modifiers, ModifiersChangedEvent, MonochromeSprite, MouseButton, MouseEvent,
++    MouseMoveEvent, MouseUpEvent, PaintedPath, Path, PathHash, Pixels, PlatformAtlas,
++    PlatformDisplay, PlatformInput, PlatformInputHandler, PlatformWindow, Point, PolychromeSprite,
++    Priority, PromptButton, PromptLevel, Quad, Render, RenderGlyphParams, RenderImage,
++    RenderImageParams, RenderSvgParams, Replay, ResizeEdge, SMOOTH_SVG_SCALE_FACTOR,
++    SUBPIXEL_VARIANTS_X, SUBPIXEL_VARIANTS_Y, ScaledPixels, Scene, Shadow, SharedString, Size,
++    SpriteAnimation, SpriteAnimationId, StrikethroughStyle, Style, SubpixelSprite, Subscription,
++    SystemWindowTab, SystemWindowTabController, TabStopMap, Task, TextInputConfiguration,
++    TextInputStateChange, TextRenderingMode, TextStyle, TextStyleRefinement, ThermalState, TileId,
++    TransformationMatrix, Underline, UnderlineStyle, WindowAppearance, WindowBackgroundAppearance,
++    WindowBounds, WindowControls, WindowDecorations, WindowInsets, WindowOptions, WindowParams,
++    WindowTextSystem, WindowVisibility, point, prelude::*, px, rems, size, transparent_black,
+ };
+ 
+ use crate::gestures::{GestureTuning, RecognizedTouchGesture, TouchGestureRecognizer};
+@@ -4017,8 +4017,9 @@ impl Window {
+         }
+     }
+ 
++    /// Returns the device pixels GPUI covers when it paints `bounds`.
+     #[inline]
+-    fn snap_bounds(&self, bounds: Bounds<Pixels>) -> Bounds<ScaledPixels> {
++    pub fn snap_bounds(&self, bounds: Bounds<Pixels>) -> Bounds<ScaledPixels> {
+         let scale_factor = self.scale_factor();
+         let left = round_to_device_pixel(bounds.left().0, scale_factor);
+         let top = round_to_device_pixel(bounds.top().0, scale_factor);
+@@ -6028,6 +6029,62 @@ impl Window {
+         Ok(())
+     }
+ 
++    /// Returns the GPU device this window draws with, so that an application can
++    /// draw on the same GPU and share textures with it. It is an `MTLDevice`
++    /// (`Retained<ProtocolObject<dyn MTLDevice>>`), an `ID3D11Device` or a
++    /// `(wgpu::Device, wgpu::Queue)`, depending on the renderer.
++    ///
++    /// A different device means that GPUI recovered from losing the previous one.
++    pub fn gpu_device(&self) -> Option<Box<dyn Any>> {
++        self.sprite_atlas.gpu_device()
++    }
++
++    /// Paint a texture the application drew at the current z-index. The texture's
++    /// top left corner goes to that of `bounds`. It is cropped to `bounds`, never scaled.
++    ///
++    /// This method should only be called as part of the paint phase of element drawing.
++    pub fn paint_external_texture(
++        &mut self,
++        bounds: Bounds<Pixels>,
++        corner_radii: Corners<Pixels>,
++        texture: &Arc<ExternalTexture>,
++    ) {
++        self.invalidator.debug_assert_paint();
++
++        let snapped = self.snap_bounds(bounds);
++        let size = snapped.size.map(DevicePixels::from).min(&texture.size);
++        if size.width.0 <= 0 || size.height.0 <= 0 {
++            return;
++        }
++        self.sprite_atlas.insert_external(texture);
++        let content_mask = self.snapped_content_mask();
++        let corner_radii = corner_radii
++            .clamp_radii_for_quad_size(bounds.size)
++            .scale(self.scale_factor());
++        let opacity = self.element_opacity();
++        self.next_frame.scene.insert_primitive(PolychromeSprite {
++            order: 0,
++            pad: 0,
++            grayscale: false.into(),
++            bounds: Bounds {
++                origin: snapped.origin,
++                size: size.map(ScaledPixels::from),
++            },
++            content_mask,
++            corner_radii,
++            tile: AtlasTile {
++                texture_id: texture.id,
++                tile_id: TileId(0),
++                padding: 0,
++                bounds: Bounds {
++                    origin: Point::default(),
++                    size,
++                },
++            },
++            opacity,
++        });
++    }
++
+     /// Paint a surface into the scene for the next frame at the current z-index.
+     ///
+     /// This method should only be called as part of the paint phase of element drawing.
+diff --git a/vendor/gpui_platform_apple/Cargo.toml b/vendor/gpui_platform_apple/Cargo.toml
+index c283a92..ebf319c 100644
+--- a/vendor/gpui_platform_apple/Cargo.toml
++++ b/vendor/gpui_platform_apple/Cargo.toml
+@@ -225,6 +225,7 @@ features = [
+     "MTLDepthStencil",
+     "MTLDevice",
+     "MTLDrawable",
++    "MTLEvent",
+     "MTLLibrary",
+     "MTLPixelFormat",
+     "MTLRenderCommandEncoder",
+diff --git a/vendor/gpui_platform_apple/src/metal_atlas.rs b/vendor/gpui_platform_apple/src/metal_atlas.rs
+index 05950d6..c982d38 100644
+--- a/vendor/gpui_platform_apple/src/metal_atlas.rs
++++ b/vendor/gpui_platform_apple/src/metal_atlas.rs
+@@ -2,7 +2,8 @@ use anyhow::{Context as _, Result, ensure};
+ use etagere::AtlasAllocator;
+ use gpui::{
+     AtlasBackend, AtlasInvalidationFlag, AtlasKey, AtlasState, AtlasTextureId, AtlasTextureKind,
+-    AtlasTextureList, AtlasTile, Bounds, DevicePixels, PlatformAtlas, Point, Size, TileId,
++    AtlasTextureList, AtlasTile, Bounds, DevicePixels, ExternalTexture, ExternalTextures,
++    PlatformAtlas, Point, Size, TileId,
+ };
+ use objc2::{rc::Retained, runtime::ProtocolObject};
+ use objc2_metal::{
+@@ -10,7 +11,9 @@ use objc2_metal::{
+     MTLTexture, MTLTextureDescriptor, MTLTextureUsage,
+ };
+ use parking_lot::Mutex;
+-use std::{borrow::Cow, ptr::NonNull, sync::Arc};
++use std::{any::Any, borrow::Cow, ptr::NonNull, sync::Arc};
++
++use crate::metal_renderer::SharedTexture;
+ 
+ const DEFAULT_ATLAS_SIZE: Size<DevicePixels> = Size {
+     width: DevicePixels(1024),
+@@ -43,6 +46,7 @@ impl Drop for MetalAtlasFrameGuard {
+ pub struct MetalAtlas {
+     state: Mutex<AtlasState<MetalAtlasTextures>>,
+     glyphs_invalidated: AtlasInvalidationFlag,
++    pub(crate) external: ExternalTextures,
+ }
+ 
+ impl MetalAtlas {
+@@ -64,6 +68,7 @@ impl MetalAtlas {
+         MetalAtlas {
+             state: Mutex::new(state),
+             glyphs_invalidated,
++            external: ExternalTextures::default(),
+         }
+     }
+ 
+@@ -93,6 +98,9 @@ impl MetalAtlas {
+         &self,
+         id: AtlasTextureId,
+     ) -> Option<Retained<ProtocolObject<dyn MTLTexture>>> {
++        if let Some(external) = self.external.get(id) {
++            return Some(external.native::<SharedTexture>()?.texture.clone());
++        }
+         Some(self.state.lock().backend.texture(id)?.metal_texture.clone())
+     }
+ }
+@@ -139,6 +147,14 @@ impl PlatformAtlas for MetalAtlas {
+     fn take_glyphs_invalidated(&self) -> bool {
+         self.glyphs_invalidated.take()
+     }
++
++    fn gpu_device(&self) -> Option<Box<dyn Any>> {
++        Some(Box::new(self.state.lock().backend.device.clone()))
++    }
++
++    fn insert_external(&self, texture: &Arc<ExternalTexture>) {
++        self.external.insert(texture);
++    }
+ }
+ 
+ impl AtlasBackend for MetalAtlasTextures {
+diff --git a/vendor/gpui_platform_apple/src/metal_renderer.rs b/vendor/gpui_platform_apple/src/metal_renderer.rs
+index 72f4643..4f2f757 100644
+--- a/vendor/gpui_platform_apple/src/metal_renderer.rs
++++ b/vendor/gpui_platform_apple/src/metal_renderer.rs
+@@ -26,8 +26,8 @@ use objc2_metal::{
+     MTLDepthStencilDescriptor, MTLDepthStencilState, MTLDevice, MTLDrawable, MTLGPUFamily,
+     MTLLibrary, MTLLoadAction, MTLPixelFormat, MTLPrimitiveType, MTLRenderCommandEncoder,
+     MTLRenderPassDescriptor, MTLRenderPipelineDescriptor, MTLRenderPipelineState,
+-    MTLResourceOptions, MTLStorageMode, MTLStoreAction, MTLTexture, MTLTextureDescriptor,
+-    MTLTextureUsage, MTLViewport,
++    MTLResourceOptions, MTLSharedEvent, MTLStorageMode, MTLStoreAction, MTLTexture,
++    MTLTextureDescriptor, MTLTextureUsage, MTLViewport,
+ };
+ #[cfg(any(test, feature = "bench-support", feature = "test-support"))]
+ use objc2_metal::{MTLBlitCommandEncoder, MTLOrigin, MTLRegion, MTLSize};
+@@ -36,7 +36,17 @@ use parking_lot::Mutex;
+ 
+ #[cfg(feature = "bench-support")]
+ use std::collections::VecDeque;
+-use std::{cell::Cell, mem, mem::MaybeUninit, ops::Range, ptr, slice, sync::Arc};
++use std::{
++    cell::Cell,
++    mem,
++    mem::MaybeUninit,
++    ops::Range,
++    ptr, slice,
++    sync::{
++        Arc,
++        atomic::{AtomicU64, Ordering},
++    },
++};
+ 
+ #[cfg(not(feature = "runtime_shaders"))]
+ const SHADERS_METALLIB: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/shaders.metallib"));
+@@ -71,6 +81,21 @@ impl Default for InstanceBufferPool {
+     }
+ }
+ 
++/// What a [`gpui::ExternalTexture`] holds for this renderer.
++pub struct SharedTexture {
++    pub texture: Retained<ProtocolObject<dyn MTLTexture>>,
++    /// Orders the texture's use across command queues. Each user in turn waits
++    /// for `value` on the GPU, and signals `value + 1` when it is done.
++    pub event: Retained<ProtocolObject<dyn MTLSharedEvent>>,
++    /// The value the last committed use signals.
++    pub value: AtomicU64,
++}
++
++// SAFETY: Metal textures and events may be used and released on any thread.
++unsafe impl Send for SharedTexture {}
++// SAFETY: As above, and `value` is atomic.
++unsafe impl Sync for SharedTexture {}
++
+ struct InstanceBuffer {
+     metal_buffer: Retained<ProtocolObject<dyn MTLBuffer>>,
+     size: usize,
+@@ -532,17 +557,30 @@ impl MetalRenderer {
+             )
+         })?;
+         let mut surface_textures = Vec::new();
++        let external = self.sprite_atlas.external.in_scene(scene);
+         let command_buffer = self.draw_primitives_to_texture(
+             scene,
+             &instance_bindings,
+             texture,
+             viewport_size,
+             &mut surface_textures,
++            &external,
+         )?;
++        for shared in external
++            .iter()
++            .filter_map(|texture| texture.native::<SharedTexture>())
++        {
++            let value = shared.value.fetch_add(1, Ordering::Relaxed) + 1;
++            command_buffer.encodeSignalEvent_value(shared.event.as_ref(), value);
++        }
+ 
+         let instance_buffer_pool = self.instance_buffer_pool.clone();
+         let atlas_frame = self.sprite_atlas.begin_frame();
+-        let frame_resources = Cell::new(Some((writer.finish(), surface_textures, atlas_frame)));
++        let frame_resources = Cell::new(Some((
++            writer.finish(),
++            (surface_textures, external),
++            atlas_frame,
++        )));
+         let block = RcBlock::new(
+             move |_: ptr::NonNull<ProtocolObject<dyn MTLCommandBuffer>>| {
+                 if let Some((instance_buffer, _surface_textures, atlas_frame)) =
+@@ -710,11 +748,19 @@ impl MetalRenderer {
+         texture: &ProtocolObject<dyn MTLTexture>,
+         viewport_size: Size<DevicePixels>,
+         surface_textures: &mut Vec<CFRetained<CVMetalTexture>>,
++        external: &[Arc<gpui::ExternalTexture>],
+     ) -> Result<Retained<ProtocolObject<dyn MTLCommandBuffer>>> {
+         let command_queue = self.command_queue.clone();
+         let command_buffer = command_queue
+             .commandBuffer()
+             .context("creating command buffer")?;
++        for shared in external
++            .iter()
++            .filter_map(|texture| texture.native::<SharedTexture>())
++        {
++            let value = shared.value.load(Ordering::Relaxed);
++            command_buffer.encodeWaitForEvent_value(shared.event.as_ref(), value);
++        }
+         let alpha = if self.opaque { 1. } else { 0. };
+         let depth_texture = self.depth_texture_matching(texture)?;
+ 
+diff --git a/vendor/gpui_renderer_d3d11/src/directx_atlas.rs b/vendor/gpui_renderer_d3d11/src/directx_atlas.rs
+index 0bb1efb..f8bbde8 100644
+--- a/vendor/gpui_renderer_d3d11/src/directx_atlas.rs
++++ b/vendor/gpui_renderer_d3d11/src/directx_atlas.rs
+@@ -13,9 +13,12 @@ use windows::Win32::Graphics::{
+ 
+ use gpui::{
+     AtlasBackend, AtlasInvalidationFlag, AtlasKey, AtlasState, AtlasTextureId, AtlasTextureKind,
+-    AtlasTextureList, AtlasTile, Bounds, DevicePixels, PlatformAtlas, Point, Size,
++    AtlasTextureList, AtlasTile, Bounds, DevicePixels, ExternalTexture, ExternalTextures,
++    PlatformAtlas, Point, Size,
+ };
+ 
++use crate::SharedTexture;
++
+ const DEFAULT_ATLAS_SIZE: Size<DevicePixels> = Size {
+     width: DevicePixels(1024),
+     height: DevicePixels(1024),
+@@ -36,6 +39,7 @@ fn is_dedicated_size(size: Size<DevicePixels>) -> bool {
+ pub(crate) struct DirectXAtlas {
+     state: Mutex<AtlasState<DirectXAtlasTextures>>,
+     glyphs_invalidated: AtlasInvalidationFlag,
++    pub(crate) external: ExternalTextures,
+ }
+ 
+ struct DirectXAtlasTextures {
+@@ -71,6 +75,7 @@ impl DirectXAtlas {
+         DirectXAtlas {
+             state: Mutex::new(state),
+             glyphs_invalidated,
++            external: ExternalTextures::default(),
+         }
+     }
+ 
+@@ -82,6 +87,9 @@ impl DirectXAtlas {
+         &self,
+         id: AtlasTextureId,
+     ) -> Option<[Option<ID3D11ShaderResourceView>; 1]> {
++        if let Some(external) = self.external.get(id) {
++            return Some([Some(external.native::<SharedTexture>()?.view.clone())]);
++        }
+         let lock = self.state.lock();
+         let texture = lock.backend.texture(id)?;
+         Some(texture.view.clone())
+@@ -92,6 +100,7 @@ impl DirectXAtlas {
+         device: &ID3D11Device,
+         device_context: &ID3D11DeviceContext,
+     ) {
++        self.external.clear();
+         self.state.lock().clear(|textures| {
+             textures.device = device.clone();
+             textures.device_context = device_context.clone();
+@@ -128,6 +137,14 @@ impl PlatformAtlas for DirectXAtlas {
+     fn take_glyphs_invalidated(&self) -> bool {
+         self.glyphs_invalidated.take()
+     }
++
++    fn gpu_device(&self) -> Option<Box<dyn std::any::Any>> {
++        Some(Box::new(self.state.lock().backend.device.clone()))
++    }
++
++    fn insert_external(&self, texture: &std::sync::Arc<ExternalTexture>) {
++        self.external.insert(texture);
++    }
+ }
+ 
+ impl AtlasBackend for DirectXAtlasTextures {
+diff --git a/vendor/gpui_renderer_d3d11/src/directx_devices.rs b/vendor/gpui_renderer_d3d11/src/directx_devices.rs
+index b198e88..94dc9fd 100644
+--- a/vendor/gpui_renderer_d3d11/src/directx_devices.rs
++++ b/vendor/gpui_renderer_d3d11/src/directx_devices.rs
+@@ -14,8 +14,8 @@ use windows::Win32::{
+             D3D11_SDK_VERSION, D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext,
+         },
+         Dxgi::{
+-            CreateDXGIFactory2, DXGI_CREATE_FACTORY_DEBUG, DXGI_CREATE_FACTORY_FLAGS,
+-            IDXGIAdapter1, IDXGIFactory6,
++            CreateDXGIFactory2, DXGI_ADAPTER_FLAG_SOFTWARE, DXGI_CREATE_FACTORY_DEBUG,
++            DXGI_CREATE_FACTORY_FLAGS, IDXGIAdapter1, IDXGIFactory6,
+         },
+     },
+ };
+@@ -118,6 +118,12 @@ fn get_adapter(
+             let gpu_name = String::from_utf16_lossy(&desc.Description)
+                 .trim_matches(char::from(0))
+                 .to_string();
++            // Without a GPU, Windows lists its software renderer twice, once posing as
++            // hardware. wgpu skips that one, and the two cannot share textures.
++            let is_software = desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0;
++            if gpu_name == "Microsoft Basic Render Driver" && !is_software {
++                continue;
++            }
+             log::info!("Using GPU: {}", gpu_name);
+         }
+         // Check to see whether the adapter supports Direct3D 11 and create
+diff --git a/vendor/gpui_renderer_d3d11/src/directx_renderer.rs b/vendor/gpui_renderer_d3d11/src/directx_renderer.rs
+index 56c05c8..aa7fbdc 100644
+--- a/vendor/gpui_renderer_d3d11/src/directx_renderer.rs
++++ b/vendor/gpui_renderer_d3d11/src/directx_renderer.rs
+@@ -3,7 +3,7 @@ use std::{
+     slice,
+     sync::{
+         Arc,
+-        atomic::{AtomicBool, Ordering},
++        atomic::{AtomicBool, AtomicU64, Ordering},
+     },
+ };
+ 
+@@ -40,9 +40,10 @@ use windows::{
+                 D3D11_STENCIL_OP_KEEP, D3D11_TEXTURE_ADDRESS_CLAMP, D3D11_TEXTURE2D_DESC,
+                 D3D11_USAGE_DEFAULT, D3D11_USAGE_DYNAMIC, D3D11_VIEWPORT, ID3D11BlendState,
+                 ID3D11Buffer, ID3D11DepthStencilState, ID3D11DepthStencilView, ID3D11Device,
+-                ID3D11DeviceContext, ID3D11DeviceContext1, ID3D11PixelShader,
+-                ID3D11RenderTargetView, ID3D11SamplerState, ID3D11ShaderResourceView,
+-                ID3D11Texture2D, ID3D11VertexShader, ID3DUserDefinedAnnotation,
++                ID3D11DeviceContext, ID3D11DeviceContext1, ID3D11DeviceContext4, ID3D11Fence,
++                ID3D11PixelShader, ID3D11RenderTargetView, ID3D11SamplerState,
++                ID3D11ShaderResourceView, ID3D11Texture2D, ID3D11VertexShader,
++                ID3DUserDefinedAnnotation,
+             },
+             DirectComposition::{
+                 DCompositionCreateDevice, IDCompositionDevice, IDCompositionTarget,
+@@ -71,6 +72,16 @@ use crate::directx_renderer::shader_resources::{ShaderModule, ShaderStage, shade
+ const RENDER_TARGET_FORMAT: DXGI_FORMAT = DXGI_FORMAT_B8G8R8A8_UNORM;
+ const MAX_INSTANCE_BUFFER_SIZE: usize = 256 * 1024 * 1024;
+ 
++/// What a [`gpui::ExternalTexture`] holds for this renderer.
++pub struct SharedTexture {
++    pub view: ID3D11ShaderResourceView,
++    /// Orders the texture's use across devices. Each user in turn waits for
++    /// `value` on the GPU, and signals `value + 1` when it is done.
++    pub fence: ID3D11Fence,
++    /// The value the last submitted use signals.
++    pub value: AtomicU64,
++}
++
+ /// Renders GPUI scenes into a window using Direct3D 11.
+ pub struct D3D11Renderer {
+     hwnd: HWND,
+@@ -430,6 +441,26 @@ impl D3D11Renderer {
+         )?;
+         self.upload_scene_buffers(scene)?;
+ 
++        let external = self.atlas.external.in_scene(scene);
++        let shared = || {
++            external
++                .iter()
++                .filter_map(|texture| texture.native::<SharedTexture>())
++        };
++        let fence_context: Option<ID3D11DeviceContext4> = match external.is_empty() {
++            true => None,
++            false => {
++                let devices = self.devices.as_ref().context("devices missing")?;
++                Some(devices.device_context.cast()?)
++            }
++        };
++        if let Some(context) = &fence_context {
++            for shared in shared() {
++                // SAFETY: the fence and the context belong to the same live device.
++                unsafe { context.Wait(&shared.fence, shared.value.load(Ordering::Relaxed)) }?;
++            }
++        }
++
+         let annotation = self
+             .devices
+             .as_ref()
+@@ -506,6 +537,14 @@ impl D3D11Renderer {
+             })?;
+         }
+         self.discard_depth_buffer();
++        if let Some(context) = &fence_context {
++            for shared in shared() {
++                let value = shared.value.load(Ordering::Relaxed) + 1;
++                // SAFETY: the fence and the context belong to the same live device.
++                unsafe { context.Signal(&shared.fence, value) }?;
++                shared.value.store(value, Ordering::Relaxed);
++            }
++        }
+         Ok(())
+     }
+ 
+diff --git a/vendor/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs b/vendor/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs
+index ae8cac6..ed1b53a 100644
+--- a/vendor/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs
++++ b/vendor/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs
+@@ -14,7 +14,7 @@ use anyhow::{Context, Result};
+ use windows::Win32::Foundation::HWND;
+ 
+ use directx_devices::{DirectXDevices, try_to_recover_from_device_lost};
+-pub use directx_renderer::D3D11Renderer;
++pub use directx_renderer::{D3D11Renderer, SharedTexture};
+ 
+ /// Text rendering preferences used by the D3D11 glyph shaders.
+ #[derive(Clone, Copy)]
+diff --git a/vendor/gpui_renderer_wgpu/src/wgpu_atlas.rs b/vendor/gpui_renderer_wgpu/src/wgpu_atlas.rs
+index 29fe202..bea143c 100644
+--- a/vendor/gpui_renderer_wgpu/src/wgpu_atlas.rs
++++ b/vendor/gpui_renderer_wgpu/src/wgpu_atlas.rs
+@@ -2,7 +2,8 @@ use anyhow::{Context as _, Result};
+ use etagere::{AtlasAllocator, size2};
+ use gpui::{
+     AtlasBackend, AtlasInvalidationFlag, AtlasKey, AtlasState, AtlasTextureId, AtlasTextureKind,
+-    AtlasTextureList, AtlasTile, Bounds, DevicePixels, PlatformAtlas, Point, Size, TileId,
++    AtlasTextureList, AtlasTile, Bounds, DevicePixels, ExternalTexture, ExternalTextures,
++    PlatformAtlas, Point, Size, TileId,
+ };
+ use gpui_util::collections::FxHashMap;
+ use parking_lot::Mutex;
+@@ -49,6 +50,7 @@ struct ReclaimPollState {
+ pub struct WgpuAtlas {
+     state: Mutex<AtlasState<WgpuAtlasTextures>>,
+     glyphs_invalidated: AtlasInvalidationFlag,
++    external: ExternalTextures,
+ }
+ 
+ #[cfg(not(target_family = "wasm"))]
+@@ -107,6 +109,7 @@ impl WgpuAtlas {
+         WgpuAtlas {
+             state: Mutex::new(state),
+             glyphs_invalidated,
++            external: ExternalTextures::default(),
+         }
+     }
+ 
+@@ -234,6 +237,12 @@ impl WgpuAtlas {
+     /// replays a paint from before the image was dropped, so callers must skip
+     /// those sprites rather than assume the texture exists.
+     pub fn get_texture_info(&self, id: AtlasTextureId) -> Option<WgpuTextureInfo> {
++        if let Some(external) = self.external.get(id) {
++            return Some(WgpuTextureInfo {
++                view: external.native::<wgpu::TextureView>()?.clone(),
++                generation: 0,
++            });
++        }
+         let lock = self.state.lock();
+         let texture = lock.backend.storage.get(id)?;
+         Some(WgpuTextureInfo {
+@@ -255,6 +264,7 @@ impl WgpuAtlas {
+     /// Handles device lost by clearing all textures and cached tiles.
+     /// The atlas will lazily recreate textures as needed on subsequent frames.
+     pub fn handle_device_lost(&self, context: &WgpuContext) {
++        self.external.clear();
+         self.state.lock().clear(|textures| {
+             textures.device = context.device.clone();
+             textures.queue = context.queue.clone();
+@@ -339,6 +349,17 @@ impl PlatformAtlas for WgpuAtlas {
+     fn take_glyphs_invalidated(&self) -> bool {
+         self.glyphs_invalidated.take()
+     }
++
++    fn gpu_device(&self) -> Option<Box<dyn std::any::Any>> {
++        let lock = self.state.lock();
++        let device = wgpu::Device::clone(&lock.backend.device);
++        let queue = wgpu::Queue::clone(&lock.backend.queue);
++        Some(Box::new((device, queue)))
++    }
++
++    fn insert_external(&self, texture: &Arc<ExternalTexture>) {
++        self.external.insert(texture);
++    }
+ }
+ 
+ impl AtlasBackend for WgpuAtlasTextures {
+diff --git a/vendor/gpui_renderer_wgpu/src/wgpu_context.rs b/vendor/gpui_renderer_wgpu/src/wgpu_context.rs
+index a8642f8..131067e 100644
+--- a/vendor/gpui_renderer_wgpu/src/wgpu_context.rs
++++ b/vendor/gpui_renderer_wgpu/src/wgpu_context.rs
+@@ -460,8 +460,11 @@ impl WgpuContext {
+         let color_atlas_texture_format = Self::select_color_texture_format(adapter)?;
+         let base_limits = if Self::requires_texture_instance_data(adapter) {
+             wgpu::Limits::downlevel_webgl2_defaults()
+-        } else {
++        } else if cfg!(target_family = "wasm") {
+             wgpu::Limits::downlevel_defaults()
++        } else {
++            // The app draws its external textures on this device too.
++            adapter.limits()
+         };
+         let required_limits = base_limits
+             .using_resolution(adapter.limits())
