@@ -14,8 +14,8 @@ use crate::{
     overlays::Pop,
     theme::{Theme, hex},
     widgets::{
-        EASE, Seg, choice, eased, field, glide, glide_row, icon, icon_button, icons, ms, opens, plate, press, quiet,
-        ring, seg, tip, turned, underline, wash,
+        EASE, Seg, choice, eased, field, follows, glide, glide_row, icon, icon_button, icons, ms, opens, plate, press,
+        quiet, ring, seg, tip, turned, underline, wash,
     },
     workspace::{Drag, List, Others, View, Workspace, panel_id, place},
 };
@@ -78,14 +78,7 @@ pub fn scroller(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement)
         .relative()
         .flex_1()
         .min_h_0()
-        .child(
-            div()
-                .id(id)
-                .size_full()
-                .overflow_y_scroll()
-                .track_scroll(scroll)
-                .child(body),
-        )
+        .child(follows(div().id(id).size_full().overflow_y_scroll(), scroll, body))
         .child(div().absolute().inset_0().child(Scrollbar::vertical(scroll)))
 }
 

@@ -12,6 +12,9 @@ use crate::{
 
 const FRAMES: usize = 300;
 
+/// What to change on a frame, given the time through the run.
+type Each = Rc<dyn Fn(&mut Workspace, f32, &mut Window)>;
+
 fn report(what: &str, mut list: Vec<f64>) {
     list.sort_by(f64::total_cmp);
     if let Some(last) = list.last() {
@@ -38,7 +41,7 @@ async fn frames(
     let ends = Rc::new(RefCell::new(vec![]));
     let (w, e) = (work.clone(), ends.clone());
     let begun = Instant::now();
-    let each = Rc::new(each);
+    let each: Each = Rc::new(each);
     let _ = view.update_in(cx, |this, window, cx| {
         this.probe = Some(Rc::new(move |began| {
             w.borrow_mut().push(began.elapsed().as_secs_f64() * 1000.);
@@ -60,12 +63,7 @@ async fn frames(
     report(&format!("{what}, between frames"), apart.collect());
 }
 
-fn step(
-    each: Rc<dyn Fn(&mut Workspace, f32, &mut Window)>,
-    begun: Instant,
-    window: &mut Window,
-    cx: &mut gpui::Context<Workspace>,
-) {
+fn step(each: Each, begun: Instant, window: &mut Window, cx: &mut gpui::Context<Workspace>) {
     cx.on_next_frame(window, move |this, window, cx| {
         if this.probe.is_some() {
             each(this, begun.elapsed().as_secs_f32(), window);

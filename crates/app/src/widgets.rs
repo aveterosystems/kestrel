@@ -4,9 +4,9 @@ use std::{cell::Cell, rc::Rc, time::Duration, time::Instant};
 
 use gpui::{
     AnyView, App, AppContext, Bounds, BoxShadow, Canvas, Context, Div, ElementId, Entity, FontWeight, Global, Half,
-    HitboxBehavior, Hsla, InteractiveElement, IntoElement, ParentElement, Pixels, Point, Render, Role, SharedString,
-    Stateful, StatefulInteractiveElement, Styled, Toggled, TransformationMatrix, Window, canvas, div, fill, point,
-    prelude::*, px, radians, size,
+    HitboxBehavior, Hsla, InteractiveElement, IntoElement, ParentElement, Pixels, Point, Render, Role, ScrollHandle,
+    SharedString, Stateful, StatefulInteractiveElement, Styled, Toggled, TransformationMatrix, Window, canvas, div,
+    fill, point, prelude::*, px, radians, size,
 };
 use gpui_base::{
     input::{Input, InputState},
@@ -164,7 +164,70 @@ pub fn press(id: impl Into<ElementId>, name: impl Into<SharedString>, t: &Theme)
         .whitespace_nowrap()
         .cursor_pointer()
         .active(|s| s.opacity(0.8))
-        .focus_visible(move |s| s.shadow(shadow))
+        .focus_visible(move |s| s.shadow(shadow).text_bg(gpui::transparent_black()))
+        .child(asks_for_sight())
+}
+
+/// Asks what it scrolls in to show its parent once the keyboard gets there. The clear text
+/// background is how the parent says so, as GPUI tells children nothing else of it.
+fn asks_for_sight() -> impl IntoElement {
+    canvas(
+        |b, window, _| {
+            if window.text_style().background_color.is_some() {
+                window.request_autoscroll(b);
+            }
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .inset_0()
+}
+
+/// Fills something that scrolls, and moves it when the keyboard goes to a control out of sight.
+pub fn follows(outer: Stateful<Div>, scroll: &ScrollHandle, body: impl IntoElement) -> Stateful<Div> {
+    let own = scroll.clone();
+    let drop_older = canvas(|_, window, _| _ = window.take_autoscroll(), |_, _, _, _| {});
+    let follow = canvas(
+        move |_, window, cx| {
+            let last = window.use_keyed_state("in sight", cx, |_, _| None::<Point<Pixels>>);
+            let wanted = window.take_autoscroll();
+            let (room, at, most) = (own.bounds(), own.offset(), own.max_offset());
+            let place = wanted.map(|b| b.origin - at);
+            // Only on the way there, so that the wheel can still take it out of sight.
+            if place == *last.read(cx) {
+                return;
+            }
+            last.update(cx, |l, _| *l = place);
+            let Some(b) = wanted else { return };
+            let edge = px(8.);
+            let by = |low: Pixels, high: Pixels, first: Pixels, end: Pixels| {
+                if low < first {
+                    first - low + edge
+                } else if high > end {
+                    end - high - edge
+                } else {
+                    px(0.)
+                }
+            };
+            let mut to = at;
+            if most.x > px(0.) {
+                to.x += by(b.left(), b.right(), room.left(), room.right());
+            }
+            if most.y > px(0.) {
+                to.y += by(b.top(), b.bottom(), room.top(), room.bottom());
+            }
+            if to != at {
+                own.set_offset(to);
+                window.request_animation_frame();
+            }
+        },
+        |_, _, _, _| {},
+    );
+    outer
+        .track_scroll(scroll)
+        .child(drop_older.absolute())
+        .child(body)
+        .child(follow.absolute())
 }
 
 pub fn icon_button(
@@ -440,6 +503,9 @@ pub fn tick(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool, t
         .aria_toggled(if on { Toggled::True } else { Toggled::False })
         .flex_1()
         .min_h(px(26.))
+        // The ring that shows the keyboard is here then clears the text.
+        .mx(px(-6.))
+        .px(px(6.))
         .gap(px(9.))
         .justify_between()
         .rounded(px(6.))
@@ -492,7 +558,8 @@ pub fn slider<V: 'static>(
         .h(px(18.))
         .rounded(px(6.))
         .cursor_pointer()
-        .focus_visible(move |s| s.shadow(shadow))
+        .focus_visible(move |s| s.shadow(shadow).text_bg(gpui::transparent_black()))
+        .child(asks_for_sight().into_any_element())
         .on_key_down(cx.listener(move |this, e: &gpui::KeyDownEvent, window, cx| {
             let d = match e.keystroke.key.as_str() {
                 "left" | "down" => -0.02,

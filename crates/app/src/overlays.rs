@@ -18,8 +18,8 @@ use crate::{
     layout::{BUILT_IN, Layout, Panel, Rect, built_in},
     theme::{Mode, SCHEMES, Scheme, hex, oklch, to_hex, to_oklch},
     widgets::{
-        POP, Seg, button, choice, field, icon, icon_button, icons, link, ms, press, progress, quiet, seg, slider, tick,
-        wash,
+        POP, Seg, button, choice, field, follows, icon, icon_button, icons, link, ms, press, progress, quiet, seg,
+        slider, tick, wash,
     },
     workspace::{FILTERS, Pick, SHOWS, STRENGTHS, View, Workspace, panel_id},
 };
@@ -147,6 +147,8 @@ impl Workspace {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let menu = matches!(what, What::Menu(..));
+        self.scrolls.remove("pop");
+        self.scrolls.remove("shortcuts");
         self.over = Some(Over {
             what,
             at,
@@ -803,7 +805,7 @@ impl Workspace {
             Pop::Tools => "Tools on the toolbar",
         };
         let high = f32::from(window.viewport_size().height) - 60.;
-        div().child(
+        div().child(follows(
             div()
                 .id("pop")
                 .role(Role::Dialog)
@@ -816,9 +818,10 @@ impl Workspace {
                 .pb(px(14.))
                 .rounded(px(12.))
                 .bg(t.float)
-                .shadow(t.lift())
-                .children(list),
-        )
+                .shadow(t.lift()),
+            &self.scroll("pop"),
+            div().children(list),
+        ))
     }
 
     fn head(&self, name: &'static str) -> Div {
@@ -887,7 +890,9 @@ impl Workspace {
         let t = &self.t;
         let count = self.shows.seen.len();
         let mut out = vec![self.head("Layers").into_any_element()];
-        let presets: [(&str, fn(&str, bool) -> bool); 4] = [
+        /// Whether a layer shows, given its role and whether it is on the outside.
+        type Keep = fn(&str, bool) -> bool;
+        let presets: [(&str, Keep); 4] = [
             ("All", |_, _| true),
             ("Signals", |role, _| !role.contains("Ground")),
             ("Ground", |role, _| role.contains("Ground")),
@@ -1395,16 +1400,8 @@ impl Workspace {
         let columns = (((w - 52.) + 20.) / 250.).floor().max(1.) as usize;
 
         let mut seen = std::collections::BTreeSet::new();
-        let mut body = div()
-            .id("shortcuts")
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll()
-            // Room for the key buttons, which start a little to the left of the text.
-            .ml(px(-7.))
-            .pl(px(7.))
-            .pr(px(4.))
-            .pb(px(24.));
+        // Room at the left for the key buttons, which start a little before the text.
+        let mut body = div().pl(px(7.)).pr(px(4.)).pb(px(24.));
         let mut any = false;
         let groups = MENUS
             .iter()
@@ -1503,7 +1500,11 @@ impl Workspace {
                 "Click a shortcut to change it, and Backspace to clear it. Press the first key of a pair, such as P, \
                  and {NAME} lists what can follow."
             )))
-            .child(body)
+            .child(follows(
+                div().id("shortcuts").flex_1().min_h_0().overflow_y_scroll().ml(px(-7.)),
+                &self.scroll("shortcuts"),
+                body,
+            ))
     }
 
     fn key_row(&self, c: &'static Command, cx: &mut Context<Self>) -> Div {
@@ -1653,7 +1654,7 @@ impl Workspace {
                 self.over = None;
                 return None;
             }
-            seen = (1. - p) * seen;
+            seen *= 1. - p;
             rise = 1.;
         }
         let seen = Easing::EaseOut.sample(seen);

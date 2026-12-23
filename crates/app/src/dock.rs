@@ -16,7 +16,7 @@ use crate::{
     panels::{list_line, scroller},
     settings::Unit,
     tables::{TABS, Table, Tone},
-    widgets::{field, glide, icon_button, icons, plate, press, quiet, ring, swatch, tip, underline, wash},
+    widgets::{field, follows, glide, icon_button, icons, plate, press, quiet, ring, swatch, tip, underline, wash},
     workspace::{Pick, Workspace},
 };
 
@@ -219,15 +219,12 @@ impl Workspace {
             }));
         let scroll = self.scroll("docktabs");
         let mut out = vec![
-            div()
-                .id("tabscroll")
-                .track_scroll(&scroll)
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .overflow_x_scroll()
-                .child(tabs)
-                .into_any_element(),
+            follows(
+                div().id("tabscroll").flex_1().min_w_0().h_full().overflow_x_scroll(),
+                &scroll,
+                tabs,
+            )
+            .into_any_element(),
         ];
         let table = dock.is_some_and(|d| !self.table(&self.design, d).columns().is_empty());
         if table {

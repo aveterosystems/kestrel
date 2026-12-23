@@ -13,7 +13,8 @@ use crate::{
     overlays::{Item, Pop, What},
     settings::Unit,
     widgets::{
-        POP, Seg, choice, chooser, eased, glide, icon, icon_button, icons, ms, opens, plate, press, seg, tip, wash,
+        POP, Seg, choice, chooser, eased, follows, glide, icon, icon_button, icons, ms, opens, plate, press, seg, tip,
+        wash,
     },
     workspace::{Drag, FILTERS, GRIDS, Sim, View, Workspace, place},
 };
@@ -359,29 +360,39 @@ impl Workspace {
             .whitespace_nowrap()
             .child(side("sideleft", Side::Left, icons::LEFT, self, cx))
             .child(
-                tools
-                    .role(Role::Toolbar)
-                    .aria_label("Tools")
-                    .flex()
-                    .flex_none()
-                    .gap(px(1.))
-                    .bg(t.panel)
-                    .shadow(t.edge())
-                    .rounded(px(8.))
-                    .on_mouse_down(
-                        MouseButton::Right,
-                        cx.listener(|this, e: &MouseDownEvent, window, cx| {
-                            let at = Rect::new(e.position.x.into(), e.position.y.into(), 0., 0.);
-                            this.open_pop(Pop::Tools, Some(at), window, cx);
-                        }),
-                    ),
+                // In a narrow window the tools scroll, so what is right of them stays in reach.
+                follows(
+                    div()
+                        .id("strip")
+                        .flex()
+                        .flex_shrink_1()
+                        .min_w_0()
+                        .overflow_x_scroll()
+                        .bg(t.panel)
+                        .shadow(t.edge())
+                        .rounded(px(8.)),
+                    &self.scroll("tools"),
+                    tools
+                        .role(Role::Toolbar)
+                        .aria_label("Tools")
+                        .flex()
+                        .flex_none()
+                        .gap(px(1.)),
+                )
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(|this, e: &MouseDownEvent, window, cx| {
+                        let at = Rect::new(e.position.x.into(), e.position.y.into(), 0., 0.);
+                        this.open_pop(Pop::Tools, Some(at), window, cx);
+                    }),
+                ),
             )
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .h(px(30.))
-                    .px(px(8.))
+                    .when(!note.is_empty(), |s| s.px(px(8.)))
                     .flex()
                     .items_center()
                     .text_color(t.ink2)

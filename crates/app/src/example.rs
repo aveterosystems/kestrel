@@ -459,7 +459,8 @@ const CLASSES: [(&str, f64, f64, f64, f64, f64, f64); 3] = [
 ];
 
 /// Name, thickness in micrometres, material, permittivity, loss.
-const STACK: [(&str, f64, &str, Option<f64>, Option<f64>); 15] = [
+type Ply = (&'static str, f64, &'static str, Option<f64>, Option<f64>);
+const STACK: [Ply; 15] = [
     ("F.Cu", 35., "Copper", None, None),
     ("", 100., "FR4", Some(4.5), Some(0.02)),
     ("In1.Cu", 35., "Copper", None, None),
