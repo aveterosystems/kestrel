@@ -854,7 +854,7 @@ pub struct Heat {
     /// Watts that leave by the top, the bottom, the edges and the cases of parts.
     pub out: [f64; 4],
     /// Estimated error of the temperature rise, as a share of it: an average over the board, from the
-    /// squares. The slices of laminate add up to about 1 % near small hot pads.
+    /// squares. The slices of laminate add up to about 2 % near small hot pads.
     pub error: f64,
     /// Heat in minus heat out, as a share. Checked on every solve.
     pub imbalance: f64,
