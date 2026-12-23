@@ -56,3 +56,41 @@ pub(crate) fn radiated(air: &Air, celsius: f64) -> f64 {
     let (t, a) = (celsius + ZERO_C, air.ambient_c + ZERO_C);
     air.emissivity * RADIATION * (t * t + a * a) * (t + a)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn near(got: f64, want: f64) {
+        assert!((got / want - 1.0).abs() < 0.02, "{got} W/m²K, not {want}");
+    }
+
+    /// Incropera and DeWitt, example 9.3: a long duct 0.75 m wide and 0.3 m high at 45 °C, in air
+    /// at 15 °C.
+    #[test]
+    fn still_air_cools_like_the_textbook_duct() {
+        let mut air = Air {
+            ambient_c: 15.0,
+            ..Air::default()
+        };
+        // For a long face, its area over its girth is half its width.
+        let [top, bottom, _] = films(&air, 45.0, 0.3, 0.375, 1.0);
+        near(top, 5.47);
+        near(bottom, 2.07);
+        let [cold_top, cold_bottom, _] = films(&air, -15.0, 0.3, 0.375, 1.0);
+        assert!(cold_top < cold_bottom);
+        air.board = Standing::Upright;
+        near(films(&air, 45.0, 0.3, 0.375, 1.0)[0], 4.23);
+    }
+
+    /// Half a metre of plate in air of 27 °C at 5 m/s: 0.664 √157 300 ∛0.707 × 0.0263 / 0.5.
+    #[test]
+    fn moving_air_follows_the_flat_plate() {
+        let air = Air {
+            ambient_c: 27.0,
+            speed: 5.0,
+            ..Air::default()
+        };
+        near(films(&air, 27.0, 0.5, 0.25, 2.0)[0], 12.34);
+    }
+}
