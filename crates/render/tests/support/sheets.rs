@@ -52,7 +52,7 @@ fn library() -> String {
         format!("(polyline (pts (xy -5.08 1.27) (xy -2.54 3.81)) {LINE})"),
         format!("(arc (start 2.54 -1.27) (mid 3.438 -1.642) (end 3.81 -2.54) {LINE})"),
         "(circle (center 3.81 2.54) (radius 0.5) (stroke (width 0) (type default)) (fill (type outline)))".into(),
-        format!("(text \"Ab\" (at 0 0.3 0) (effects (font (size 1.8 1.8)) (justify left bottom)))"),
+        "(text \"Ab\" (at 0 0.3 0) (effects (font (size 1.8 1.8)) (justify left bottom)))".into(),
         pin("input", "inverted", (-7.62, 0.0, 0), "A", "1"),
         pin("output", "line", (7.62, 0.0, 180), "Q", "2"),
         pin("input", "clock", (0.0, 6.35, 270), "~{R}", "3"),

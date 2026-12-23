@@ -89,6 +89,25 @@ fn light_on_its_way_and_arrived() {
 }
 
 #[test]
+fn light_stays_on_its_own_sheet() {
+    with_gpu(|gpu| {
+        let (lit, other) = (
+            gpu.upload_sheet(scene(&sheets::net())),
+            gpu.upload_sheet(scene(&sheets::child())),
+        );
+        let mut view = SheetView::new(Camera::fit(lit.scene.page, [200, 160], 0.0, false));
+        view.time = Some(9.0);
+        let net = lit.scene.nets.named("/IN").unwrap();
+        view.light = Some(Arc::new(lit.scene.light(&[net], None)));
+        gpu.draw_sheet(&lit, &view, [200, 160]);
+        view.light = None;
+        let after = gpu.draw_sheet(&other, &view, [200, 160]);
+        let fresh = gpu.draw_sheet(&other, &SheetView { time: None, ..view }, [200, 160]);
+        assert!(after.data == fresh.data);
+    });
+}
+
+#[test]
 fn a_click_finds_what_was_meant() {
     let scene = scene(&sheets::net());
     let view = SheetView::new(Camera::fit(scene.page, [1600, 1200], 0.0, false));

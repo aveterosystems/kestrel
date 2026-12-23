@@ -30,17 +30,25 @@ fn copy(from: &Path, to: &Path) {
         if path.is_dir() {
             copy(&path, &to);
         } else if is("kicad_pro") {
-            // Frames of one's own are not read yet, so KiCad uses its usual one too.
+            // These settings are not read yet, so KiCad draws with its usual ones too.
+            let usual = [
+                ("page_layout_descr_file", "\"\""),
+                ("text_offset_ratio", "0.15"),
+                ("label_size_ratio", "0.375"),
+                ("overbar_offset_ratio", "1.23"),
+                ("pin_symbol_size", "25.0"),
+                ("default_line_thickness", "6.0"),
+                ("junction_size_choice", "3"),
+            ];
             let text = String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned();
-            let lines = text.lines().map(|l| {
-                if l.contains("\"page_layout_descr_file\"") {
-                    "\"page_layout_descr_file\": \"\","
-                } else {
-                    l
-                }
-            });
-            // The last of a list has no comma.
-            let joined = lines.collect::<Vec<_>>().join("\n");
+            let line = |l: &str| {
+                let set = usual
+                    .iter()
+                    .find(|u| l.trim_start().starts_with(&format!("\"{}\":", u.0)));
+                let end = if l.trim_end().ends_with(',') { "," } else { "" };
+                set.map_or(l.to_owned(), |(name, value)| format!("\"{name}\": {value}{end}"))
+            };
+            let joined = text.lines().map(line).collect::<Vec<_>>().join("\n");
             std::fs::write(&to, joined).unwrap();
         } else if is("kicad_sch") || is("kicad_sym") {
             std::fs::copy(&path, &to).unwrap();
@@ -143,7 +151,7 @@ fn project(gpu: &mut gpu::Gpu, name: &str, top: &Path, out: &mut Vec<Share>) {
     for i in 0..schematic.instances.len() {
         let path = Page::new(&schematic, i).unwrap().path();
         let path = path.trim_end_matches('/');
-        let svg = folder.join(format!("{stem}{}.svg", path.replace(['/', ' ', '&', '.'], "-")));
+        let svg = folder.join(format!("{stem}{}.svg", path.replace('/', "-")));
         let scene = SheetScene::build(&schematic, i, &nets).unwrap();
         let (w, h) = (scene.page.max.x as f64 / 1e6, scene.page.max.y as f64 / 1e6);
         let scale = (8000.0 / w.max(h)).min(20.0);
@@ -210,4 +218,6 @@ fn real_sheets_look_as_in_kicad() {
     }
     let middle = out.get(out.len() / 2).map_or(0.0, |s| s.all);
     println!("{} sheets, the middle one {:.4} %", out.len(), middle * 100.0);
+    // Text in outline fonts, other functions of a pin and parts that are not fitted make up the most of what is left.
+    assert!(out.first().is_some_and(|s| s.all < 0.015) && middle < 0.0005);
 }

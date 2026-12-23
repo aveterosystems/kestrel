@@ -66,6 +66,8 @@ impl GpuSheet {
 
 struct Lit {
     light: Arc<SheetLight>,
+    /// The sheet it is on.
+    scene: Arc<SheetScene>,
     /// When it was first drawn.
     from: Option<f64>,
     around: GpuDrawing,
@@ -108,7 +110,12 @@ impl SheetRenderer {
     }
 
     /// Moves the light on by the time since the last frame, and says how far it has come, from 0 to 1.
-    fn settle(&mut self, device: &wgpu::Device, view: &SheetView) -> (f32, bool) {
+    fn settle(&mut self, device: &wgpu::Device, scene: &Arc<SheetScene>, view: &SheetView) -> (f32, bool) {
+        // What was lit on another sheet has no place on this one.
+        if self.lit.as_ref().is_some_and(|l| !Arc::ptr_eq(&l.scene, scene)) {
+            self.lit = None;
+            self.lit_by = if view.light.is_some() { self.lit_by } else { 0.0 };
+        }
         let step = match (self.last, view.time) {
             (Some(a), Some(b)) => (1.0 - (-(b - a).max(0.0) / SETTLE).exp()) as f32,
             _ => 1.0,
@@ -130,6 +137,7 @@ impl SheetRenderer {
                 gold: GpuDrawing::new(device, &light.gold),
                 glow: buffer(device, &light.glow, wgpu::BufferUsages::VERTEX),
                 light: light.clone(),
+                scene: scene.clone(),
             });
         }
         let front = match (self.lit.as_ref().and_then(|l| l.from), view.time) {
@@ -154,7 +162,7 @@ impl SheetRenderer {
         if size.contains(&0) {
             return false;
         }
-        let (front, busy) = self.settle(device, view);
+        let (front, busy) = self.settle(device, &gpu.scene, view);
         let scene = &*gpu.scene;
         let seen = Seen::new(scene, view, size);
         let globals = self.globals(scene, view, size);

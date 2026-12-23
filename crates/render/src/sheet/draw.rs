@@ -21,8 +21,11 @@ use crate::{
 pub const MIL: Nm = 25_400;
 /// The usual width of lines and letters.
 const PEN: Nm = 6 * MIL;
-/// The space between a pin and its number or name.
+/// The space between a pin and its number or name, as in KiCad's window. Its drawings leave 4 mils less before 10.0.9.
 const PIN_GAP: Nm = 8 * MIL + PEN;
+
+/// The usual radius of the marks on a pin.
+const PIN_MARK: Nm = 25 * MIL;
 
 /// How thin each kind of line may get on screen. The renderer fills in how many pixels each stands for.
 pub const WIRE: Class = Class::Track;
@@ -611,7 +614,8 @@ pub fn symbol(p: &mut Painter, page: &Page, i: usize) {
     let mut whole = body;
     for (k, pin) in pins(sheet, s, unit).enumerate() {
         let (from, to) = pin_ends(s, pin);
-        whole = whole.union(Rect::around([from, to]));
+        // The circle that shows an open end is part of a pin.
+        whole = whole.union(Rect::around([from, to]).grown(15 * MIL));
         if pin.visible {
             pin_lines(p, pin, from, to, faded);
             if let Some(def) = def {
@@ -682,28 +686,22 @@ fn pin_lines(p: &mut Painter, pin: &PinDef, at: Point, end: Point, faded: u32) {
         let side = if out.y == 0 { Point::new(0, 1) } else { Point::new(1, 0) };
         end + Point::new(out.x * along + side.x * across, out.y * along + side.y * across)
     };
-    let outer = pin.number_size / 2;
-    let inner = if pin.name_size != 0 {
-        pin.name_size
-    } else {
-        pin.number_size
-    } / 2;
     let mut lines: Vec<Vec<Point>> = vec![];
     let start = match pin.shape {
         PinShape::Inverted | PinShape::InvertedClock => {
-            let c = place(outer, 0);
-            let off = Point::new(outer, 0);
+            let c = place(PIN_MARK, 0);
+            let off = Point::new(PIN_MARK, 0);
             let ring = Arc3 {
                 start: c + off,
                 mid: c - off,
                 end: c + off,
             };
             p.add(Level::Line, LINE, colour, 0, &Solid::arc(&ring, PEN as f64 / 2.0));
-            2 * outer
+            2 * PIN_MARK
         }
         PinShape::EdgeClockHigh => {
-            lines.push(vec![place(0, inner), place(2 * inner, 0), place(0, -inner)]);
-            2 * inner
+            lines.push(vec![place(0, PIN_MARK), place(2 * PIN_MARK, 0), place(0, -PIN_MARK)]);
+            2 * PIN_MARK
         }
         _ => 0,
     };
@@ -712,16 +710,16 @@ fn pin_lines(p: &mut Painter, pin: &PinDef, at: Point, end: Point, faded: u32) {
         pin.shape,
         PinShape::Clock | PinShape::InvertedClock | PinShape::ClockLow
     ) {
-        lines.push(vec![place(0, inner), place(-2 * inner, 0), place(0, -inner)]);
+        lines.push(vec![place(0, PIN_MARK), place(-2 * PIN_MARK, 0), place(0, -PIN_MARK)]);
     }
     match pin.shape {
         PinShape::InputLow | PinShape::ClockLow => {
-            lines.push(vec![place(2 * outer, 0), place(2 * outer, -2 * outer), end]);
+            lines.push(vec![place(2 * PIN_MARK, 0), place(2 * PIN_MARK, -2 * PIN_MARK), end]);
         }
-        PinShape::OutputLow => lines.push(vec![place(0, -2 * outer), place(2 * outer, 0)]),
+        PinShape::OutputLow => lines.push(vec![place(0, -2 * PIN_MARK), place(2 * PIN_MARK, 0)]),
         PinShape::NonLogic => {
-            for across in [outer, -outer] {
-                lines.push(vec![place(-outer, -across), place(outer, across)]);
+            for across in [PIN_MARK, -PIN_MARK] {
+                lines.push(vec![place(-PIN_MARK, -across), place(PIN_MARK, across)]);
             }
         }
         _ => {}
@@ -868,8 +866,11 @@ fn port(p: &mut Painter, l: &Label, words: &str, kind: LabelKind, colour: u32, i
         LabelKind::Global(shape) => {
             let margin = high * 3 / 8;
             let half = half + margin;
-            let wide = text::width(words, &l.style) as Nm + 3 * pen + 2 * margin + pen + 300;
-            let y = half + pen + 300;
+            // Room for a line as thick as suits the letters, however thick it is drawn.
+            let usual = high / if l.style.bold { 5 } else { 8 };
+            let thick = l.style.thickness.filter(|&t| t > 1).unwrap_or(usual);
+            let wide = text::width(words, &l.style) as Nm + 4 * thick + 2 * margin + 300;
+            let y = half + thick + 300;
             let (near, far) = match shape {
                 PortShape::Input => (half, 0),
                 PortShape::Output => (0, half),
@@ -1076,13 +1077,16 @@ pub fn frame(p: &mut Painter, page: &Page) {
             p.words(Shade::Zone as u32, &letter, at(x, y), 0.0, &zone(HAlign::Centre));
         }
     }
+    // In a text this is the name of the project's file, but here that of the sheet's own.
+    let file = &page.sheet().file;
+    let file = format!("File: {}", file.rsplit('/').next().unwrap_or(file));
     for (x, y, text) in [
         (87.0, 6.9, "Date: ${ISSUE_DATE}"),
         (24.0, 6.9, "Rev: ${REVISION}"),
         (109.0, 6.9, "Size: ${PAPER}"),
         (24.0, 4.1, "Id: ${#}/${##}"),
         (109.0, 10.7, "Title: ${TITLE}"),
-        (109.0, 14.3, "File: ${FILENAME}"),
+        (109.0, 14.3, &file),
         (109.0, 17.0, "Sheet: ${SHEETPATH}"),
         (109.0, 20.0, "${COMPANY}"),
         (109.0, 23.0, "${COMMENT1}"),
