@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Via interface mockup</title>
+<meta name="claude:search" content="Interactive mockup of Via, a desktop electronics design tool. It shows a real circuit board and its schematic side by side, with layers, nets, parts, rule checks, a routing tool, a 3D view, and simulations of voltage drop, current, heat and signals. People click nets and parts to see them highlighted in every view. Dark and light themes.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<header class="top">
+  <button class="ibtn only-narrow" id="toggleLeft" aria-label="Show layers and nets" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg></button>
+  <div class="project"><strong>RoyalBlue54L Feather</strong><span id="saveState">Saved</span></div>
+  <nav class="views" aria-label="Views"><button data-view="sch">Schematic</button><button data-view="split">Split</button><button data-view="board">Board</button><button data-view="sim">Simulate</button></nav>
+  <div class="end"><button class="exp" id="exportBtn">Export</button><button class="find" id="openPalette"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.500"/><path d="m10.500 10.500 3.500 3.500"/></svg><span>Search or run a command</span><kbd id="palKey"></kbd></button>
+  <button class="ibtn" id="themeBtn" aria-label="Switch between dark and light" title="Dark or light"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.500"/><path d="M8 2.500v11A5.500 5.500 0 0 0 8 2.500z" fill="currentColor"/></svg></button>
+  <button class="ibtn" id="helpBtn" aria-label="About this mockup and shortcuts" title="About this mockup"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 6a2 2 0 1 1 2.600 1.900c-.4.200-.6.500-.6.900v.7M8 12v.1"/></svg></button></div>
+</header>
+
+<main class="work" id="work" data-view="split">
+  <aside class="left" id="left" aria-label="Layers and lists">
+    <div id="context"></div>
+    <div class="lists"><div class="tabs" id="listTabs" role="tablist" aria-label="Lists"></div><input id="listFilter" type="search" autocomplete="off"><div class="list" id="list"></div></div>
+  </aside>
+
+  <section class="stage" id="stage">
+    <div class="bar"><div class="tools" id="tools" role="toolbar" aria-label="Tools"></div><div class="ctx" id="ctx"></div>
+      <div class="viewctl" id="viewctl"><label class="spread" id="spreadBox" hidden><span>Separate layers</span><input type="range" id="spread" min="0" max="100" value="0"></label>
+        <div class="seg" role="group" aria-label="Board view"><button data-dim="2" title="2D (2)">2D</button><button data-dim="3" title="3D (3)">3D</button></div>
+        <button class="ibtn" id="flipBtn" title="Flip board (F)" aria-label="Flip board"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M6 5 2.500 8 6 11zM10 5l3.500 3L10 11z"/></svg></button><button class="ibtn" id="fitBtn" title="Fit (Home)" aria-label="Fit to view"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.500 6V2.500H6M10 2.500h3.500V6M13.500 10v3.500H10M6 13.500H2.500V10"/></svg></button></div></div>
+    <div class="panes" id="panes">
+      <div class="pane" id="schPane" aria-label="Schematic"><canvas id="schCanvas" tabindex="0" aria-label="Schematic drawing. Arrow keys pan, Page Up and Page Down zoom, Shift F10 opens the menu."></canvas><select class="sheetSel" id="sheetSel" aria-label="Sheet"></select></div>
+      <div class="pane" id="boardPane" aria-label="Board"><canvas id="boardCanvas" tabindex="0" aria-label="Board drawing. Arrow keys pan, Page Up and Page Down zoom, Shift F10 opens the menu."></canvas><div class="gl" id="gl"></div><div class="gltags" id="gltags" aria-hidden="true"></div><div class="legend" id="legend" hidden></div></div>
+      <div class="pane signals" id="sigBody" aria-label="Signals"></div>
+    </div>
+    <section class="dock" id="dock" aria-label="Tables" hidden><div class="grip" id="grip" role="separator" aria-orientation="horizontal" aria-label="Resize tables" tabindex="0"></div><div class="dhead" id="dockHead"></div><div class="scroll" id="dockBody"></div></section>
+  </section>
+
+  <aside class="right" id="right" aria-label="Properties"></aside>
+</main>
+
+<footer class="status">
+  <button id="issuesBtn" data-dock="drc"></button><span class="sep"></span>
+  <button data-dock="nets">Nets and rules</button><button data-dock="parts">Parts</button><button data-dock="tracks">Tracks</button><button data-dock="vias">Vias</button>
+  <span id="hoverText" class="grow"></span><span id="coords" class="wide"></span>
+  <label class="wide">Grid <select id="gridSel"></select></label><button id="unitBtn" title="Switch units (U)">mm</button><span id="zoomText"></span>
+</footer>
+<div id="tip" class="tip" aria-hidden="true" hidden></div>
+<div id="hint" class="hint" role="status" hidden></div>
+<div id="menu" class="pop menu" popover role="menu" aria-label="Actions"></div>
+<div id="viewPop" class="pop" popover aria-label="What the board shows"></div>
+<div id="filterPop" class="pop" popover aria-label="Selection filter"></div>
+
+<dialog id="palette" aria-label="Search or run a command">
+  <input id="palInput" type="text" autocomplete="off" spellcheck="false" placeholder="Search or run a command" aria-label="Search or run a command" role="combobox" aria-expanded="true" aria-controls="palList">
+  <ul id="palList" role="listbox" aria-label="Results"></ul>
+</dialog>
+
+<dialog id="library" aria-label="Place a part">
+  <input id="libInput" type="text" autocomplete="off" spellcheck="false" placeholder="Search parts by value, footprint or description" aria-label="Search parts">
+  <div class="lib"><div id="libList" role="listbox" aria-label="Parts"></div><div id="libShow"></div></div>
+</dialog>
+
+<dialog id="export" aria-labelledby="exportTitle"><form method="dialog">
+  <h1 id="exportTitle">Export</h1><div id="exportBody"></div>
+  <div class="btns end"><button class="btn" value="cancel">Cancel</button><button class="btn main" value="go">Export files</button></div>
+</form></dialog>
+
+<dialog id="help" aria-labelledby="helpTitle">
+  <form method="dialog"><button class="ibtn" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></form>
+  <h1 id="helpTitle">About this mockup</h1>
+  <p>This is a design for Via's interface, running in a browser. The board, schematic, rules and rule-check results are real: they come from an open-source KiCad project and KiCad's own checker.</p>
+  <h2>Things to try</h2>
+  <ul class="try">
+    <li><button data-try="net">Follow a net</button> Click any track or wire. It lights up outward from where you clicked, in both views.</li>
+    <li>Drag a box to select several things, then align, rotate or resize them on the right. Right-click anything for its actions. Pan with the right button or two fingers.</li>
+    <li><button data-try="3d">Tilt into 3D</button> Press 3 on the board, then drag Separate layers.</li>
+    <li><button data-try="route">Route a track</button> Press P then T and start on a pad. Press + to drop a via and change layer. Get too close to another net to see the rule that stops you.</li>
+    <li><button data-try="issues">Read the violations</button> They are grouped on the right. Click one to go there and see the full table.</li>
+    <li><button data-try="drop">Simulate power</button> See voltage lost across the real copper. Change a load and it solves again.</li>
+    <li><button data-try="heat">Simulate heat</button> Then press 3 to see it on the 3D board.</li>
+    <li><button data-try="signals">Check the USB pair</button> Impedance along the pair, linked to the board.</li>
+  </ul>
+  <h2>Shortcuts</h2>
+  <label class="field"><span>Use the keys from</span><select id="keyset"><option value="altium">Altium Designer</option><option value="orcad">OrCAD</option><option value="kicad">KiCad</option></select></label>
+  <p>Press the first key of a pair, such as P, and Via lists what can follow.</p>
+  <dl class="keys" id="keyList"></dl>
+  <h2>What works and what does not</h2>
+  <p>Selecting, moving, aligning, routing with collision checks and vias, live unrouted connections, undo, search, tables, CSV export and layers work. The power and heat views run a small real solver on this board's copper, with example loads; treat the numbers as illustrative. Copper areas do not refill, moved parts do not drag their tracks, the listed checks came from KiCad and do not run again, and nothing is saved. A tool that is not built says so when you pick it.</p>
+  <p class="fine">Board: RoyalBlue54L Feather by Lord's Boards, CERN-OHL-P v2, from the KiCad 10 demo projects.</p>
+</dialog>
+
+<div id="live" class="sr" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="data.js"></script>
+<script src="parts3d.js"></script>
+<script src="core.js"></script>
+<script src="board.js"></script>
+<script src="schematic.js"></script>
+<script src="sim.js"></script>
+<script src="view3d.js"></script>
+<script src="signals.js"></script>
+<script src="panels.js"></script>
+<script src="commands.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

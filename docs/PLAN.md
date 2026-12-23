@@ -1,0 +1,320 @@
+# Via: plan
+
+Written 2026-12-23. Items marked **[decide]** are Matt's call. Performance numbers are targets, not measurements.
+
+## What Via is
+
+A fast, clean, cross-platform ECAD tool in Rust. It should match KiCad, feel closer to Altium Designer, and treat simulation of power, heat and signals as a core part of the product.
+
+**Status:** design stage. The [interface mockup](../design/mockup/) is waiting for Matt's approval. No application code is written until then.
+
+**The way in:** Via opens an existing KiCad project, edits it in place, and saves it so that a teammate on KiCad can carry on. Nobody has to migrate. It also means Via is useful before it is finished, because KiCad can do whatever Via cannot do yet.
+
+**What "at least match KiCad" means here:** the parity table below. The baseline is KiCad 10, with KiCad 11 features added. KiCad 11 is at release candidate, and its developers have estimated a final release around February 2027.
+
+## The landscape
+
+- **KiCad** is the bar and is still moving. Version 10 added design variants, time-domain tuning and a graphical rule editor. Version 11 adds geometric constraints, via stitching, visual diff and merge, and a headless API server.
+- **Signex** is the closest competitor: a Rust and wgpu schematic and PCB editor started in April 2026. It already has push routing, differential pairs, DRC and Gerber output. ODB++, IPC-2581, STEP export, simulation and plugins are still on its roadmap. Three people account for nearly all of its roughly 3,500 commits.
+  - Its licence (FSL) forbids commercial competing use, so do not copy from it.
+  - Its KiCad import is one-way. Via's in-place editing is the main difference.
+- **LibrePCB and Horizon** are established open-source C++ tools with their own file formats.
+
+"Rust and GPU-accelerated" is therefore not enough to stand out. In-place KiCad editing, a better interface, and simulation built into the editor are.
+
+## Decisions
+
+### 1. Licence [decide]
+
+This matters most, because it sets how the hardest parts get built.
+
+| | GPL-3.0-or-later (recommended) | Permissive, source-available or closed |
+|---|---|---|
+| KiCad source (GPLv3+) | Can be ported: router, DRC, zone fill, importers | Must not be read or ported; build from docs and published papers |
+| Speed to parity | Much faster | Much slower, mainly the router and importers |
+| Business model | Services, hosting, support, paid builds | Also allows closed paid editions |
+| Reversible? | Not once KiCad code is in | Can move to GPL later |
+
+GPL fits the parity goal and matches Seam (AGPL) and Porchlight (GPL). Choose the other column only if a closed commercial edition is a real aim. Until this is decided, nobody working on Via, people or agents, should port KiCad code.
+
+### 2. File format: KiCad's own files
+
+- Read and write `.kicad_pro`, `.kicad_sch`, `.kicad_pcb`, `.kicad_sym`, `.kicad_mod` and `.kicad_dru` directly.
+- Keep every token Via does not understand and write it back unchanged.
+- Recover from damaged files, and say what was repaired. KiCad's own `RoyalBlue54L-Feather` demo board has 349 lines with a missing bracket, and KiCad opens it anyway.
+- Refuse to save over a file from a newer format version than Via knows. Open it read-only instead.
+- Data KiCad cannot hold, such as SI setups, goes in a `.via` sidecar file next to the project.
+- Via's internal model is its own. A native format can come later if the sidecar gets painful.
+
+### 3. Interface toolkit: GPUI
+
+GPUI 0.3 runs on macOS, Windows, Linux and the web, and `gpui-component` adds docking, tables, charts and over 75 components. Both are Apache-2.0.
+
+**The one gap** is the board canvas. Via needs to draw millions of shapes, and 3D, with its own shaders inside a GPUI window. Checked in the GPUI source on 2026-12-23:
+
+- GPUI has three renderers: Metal on macOS, D3D11 on Windows, wgpu on Linux and the web.
+- Its call for showing an externally drawn surface exists on Apple platforms only. Embedding a native view works on macOS only, with a [Windows version open for review](https://github.com/zed-industries/gpui/pull/407).
+- [Sharing a texture with a host app](https://github.com/zed-industries/gpui/issues/11) is an open request.
+
+**So the first job in phase 0** is a small GPUI patch that paints a texture Via drew itself, tested on macOS, Windows and Linux with the 85 MB board. Offer it upstream, since others want it too.
+
+**If the patch does not work out**, egui 0.38 already supports custom drawing on every platform, at the cost of more styling work. Only the app crate may import the toolkit, so this choice never reaches the engine.
+
+### 4. Name [open]
+
+"Via" is a working name. It is a basic PCB term, so it is hard to search for, and other tools use it too. Until the name is settled it appears in one place in the code, and crates are called `ecad-*`.
+
+## Architecture
+
+```
+via-app (GPUI shell)     via-cli (headless)     scripts / plugins / agents
+        \                      |                      /
+         +------------ commands (one catalogue) -----+
+                               |
+                 via-core: model, undo, rules, nets
+                 /        |         |          \
+          via-kicad   via-check  via-route   via-fab
+          (files)     (ERC, DRC,  (router)   (Gerber, drill,
+                       zone fill)             BOM, PDF, STEP)
+                 \             |            /
+        via-sim (power, heat, signals)   via-render (GPU canvas, 2D and 3D)
+                      both read snapshots
+```
+
+Create each crate in the phase that first needs it, not up front.
+
+Rules that are expensive to add later, so they hold from the start:
+
+1. **Every edit is a command** with typed parameters. Menus, shortcuts, the palette, the CLI, plugins and agents all use the same catalogue. One command is one undo step.
+2. **The document has cheap snapshots.** DRC, zone fill and routing read a snapshot on background threads, so the interface never waits for them.
+3. **Integer nanometres, real arcs.** Coordinates are `i64` nm. Arcs stay arcs and are only flattened at the edges (fill, triangulation).
+4. **One rules engine.** The router, DRC and zone fill ask the same function for a clearance, so they cannot disagree.
+5. **Derived data is incremental.** Connectivity, ratsnest, DRC and fills update for the changed area only.
+6. **Simulation reads the live board.** A solver takes a snapshot, runs in the background, and its result goes stale visibly when the copper it used changes. There is no export or separate simulation project.
+7. **No interface code in the engine.** Everything must run headless, which is also how it is tested.
+
+### What the model must hold from the start
+
+These are cheap now and painful to retrofit:
+
+- The stackup is physical: thickness, dielectric constant, loss tangent and copper roughness for each layer.
+- A **signal** is separate from a net: a pin-to-pin path that can pass through series parts (Altium calls these xSignals). Length and delay rules attach to signals.
+- Parts can carry model references: SPICE, IBIS, Touchstone.
+- Rules can express time as well as length.
+- A project can hold more than one board.
+
+- Nets can have sources and loads, and parts can have power and thermal figures. KiCad files have no place for these, so they go in the `.via` sidecar.
+
+### Building blocks
+
+| Need | Use | Watch out for |
+|---|---|---|
+| Interface | `gpui`, `gpui-component` | Pre-1.0: pin versions and expect breaking changes |
+| GPU canvas | wgpu | Must share textures with GPUI's Metal and D3D11 renderers; see decision 3 |
+| Polygon operations | `i_overlay` or `clipper2-rust`; compare in phase 2 | |
+| Spatial index | `rstar` | |
+| PDF | `krilla` | |
+| Sparse maths for the solvers | `faer` | |
+| Plugins | `wasmtime` (sandboxed) | |
+| STEP and solids | OpenCASCADE through `opencascade` | Large C++ build, LGPL. Keep it in an optional crate. |
+| Circuit simulation | ngspice | Mostly BSD, with some LGPL and GPL files |
+| Full-wave EM | Palace (Apache-2.0); openEMS (GPL-3) | Run as separate programs |
+| Autorouting | Freerouting, through DSN and SES files | GPL-3, Java, separate program |
+| Router | Our own | Topola (Rust, MIT) is worth watching but is work in progress |
+
+KiCad's libraries are CC-BY-SA. Via starts by reading the user's installed copy. If we ship them, it must be as a separate package with the same licence and attribution.
+
+## Interface
+
+The reference is the [mockup](../design/mockup/): open `index.html` in a browser. It shows a real KiCad board and schematic, and its power and heat views run a small real solver.
+
+The feel comes from Altium rather than KiCad:
+
+- **Nets light up from where you click**, spreading along the wires and tracks, in the schematic and on the board together.
+- **2 and 3 tilt the same view** between flat and 3D. Everything selected stays selected.
+- **The layer stack pulls apart** to show how a net moves between layers.
+- **The layer panel is the board's real cross-section**, with its thicknesses and materials.
+- **Results are painted on the board**, in 2D or 3D, never in a separate report window.
+
+The aim is simpler to approach than Altium and just as capable. Its users are professional PCB designers and electrical engineers, so simplicity never removes a function: it decides when the function appears.
+
+Rules for every screen:
+
+- **What you need follows what you are doing.** Selecting, routing and simulating each fill the right side with their own facts and controls. Nothing else is permanently on screen.
+- **Two clicks at most** to any fact about the selection. Right-click offers its actions everywhere: canvas, lists and tables.
+- **The health of the board is one list**: work left to route, checks, and simulated power, heat and signals against their limits.
+
+- **One window.** Schematic, board, simulation and library share a selection, and can be split side by side or moved to a second screen.
+- **The canvas comes first.** Every panel can collapse, and one key hides them all.
+- **One inspector instead of property dialogs.** It edits the selection live, including many items at once, and accepts expressions such as `2.54*3`.
+- **Everything is in the command palette**, with its shortcut shown. Altium Designer shortcuts are the default, with OrCAD and KiCad sets to choose from. After the first key of a pair, such as P, Via lists what can follow, so the keys teach themselves.
+- **Errors appear as you work**, on the canvas, with the rule that caused them and a suggested fix.
+- **Light and dark themes** from one set of design tokens. Status never relies on colour alone.
+
+## Performance targets
+
+Benchmarks are KiCad's two largest demo boards, `jetson-agx-thor-baseboard` (85 MB) and `vme-wren` (70 MB). Record KiCad's own figures on the same machine first.
+
+| | Target |
+|---|---|
+| Pan and zoom | Never misses a frame: 120 Hz on an M4 Pro, 60 Hz on integrated graphics |
+| Open the 85 MB board | Under 2 s to first view |
+| Start the app | Under 0.5 s |
+| Click to highlighted net | Next frame |
+| DRC after one edit | Under 100 ms |
+| Full DRC and refill | Faster than KiCad on the same board |
+| Voltage drop after changing a load | Under 100 ms on a small board. The mockup's single-threaded JavaScript takes about 1 s for 44,000 cells |
+
+CI fails when a benchmark regresses.
+
+## Simulation
+
+Simulation is the main reason to choose Via over KiCad, so it starts in the first release. Voltage drop and heat only need to *read* a board, which makes them possible long before the editor is finished.
+
+| Stage | What it answers | Method | Phase |
+|---|---|---|---|
+| DC power | How much voltage reaches each part? Where is current crowding? Which vias are overloaded? | Finite volume on the real copper, all layers, including the ground return | 1 |
+| Heat | How hot does each area get, and what does copper or a via array change? | Heat spreading through the layers, with cooling from both faces | 1 |
+| Power and heat together | Copper resistance rises with temperature; lost power becomes heat | Repeat the two above until they agree | 1 |
+| Impedance | What width and gap give 50 or 90 ohms on this stackup? | 2D field solver on the cross-section | 3 |
+| Circuits | Does the circuit work? | ngspice | 4 |
+| Signals | Reflections, crosstalk, eye diagrams | Lossy line models with IBIS drivers | 5 |
+| Power network AC | Are there enough capacitors, in the right places? | Plane and capacitor impedance against a target | 5 |
+| Full-wave | What do vias and connectors do at high frequency? | Palace or openEMS | 7 |
+
+Every solver must pass these before users see its results:
+
+1. **Exact cases:** a straight strip, a ring, a uniform heated plate, where the answer is known on paper.
+2. **Grid check:** halving the cell size moves the answer by less than a stated amount.
+3. **Published or measured cases**, with the error written down.
+
+Each result shows its assumptions beside it. A confident wrong answer is worse than none.
+
+## Phases
+
+Each phase ends with a test, not a date. For scale, Signex took about eight months, with three main committers, to reach a routable board without STEP, IPC-2581, ODB++ or simulation.
+
+The board comes before the schematic because KiCad can still edit schematics on the same project in the meantime. That puts the riskiest work first.
+
+### Phase 0: prove the foundations
+
+Build: KiCad parser and writer, core model, the GPUI texture patch and board canvas, the mockup's main window rebuilt in GPUI, CI on macOS, Windows and Linux.
+
+Done when:
+- Every KiCad demo and every installed symbol and footprint (about 15,400 footprints) loads and saves with no loss.
+- `kicad-cli` produces the same Gerbers and netlists from the original and the re-saved files, ignoring timestamps.
+- The 85 MB board meets the pan and zoom target.
+- The canvas works inside GPUI on all three systems. If not, switch to egui here, before anything depends on it.
+- Matt compares the real window with the mockup and says it feels right.
+
+### Phase 1: viewer with power and heat simulation (first release)
+
+Schematic and board viewing, layers, search, net highlight, cross-probing, measuring, command palette, visual comparison of two git versions, the 3D board, and the power and heat solvers.
+
+Done when: Via is the nicer way to open and review a KiCad project, and answers power and heat questions KiCad cannot. It never writes to KiCad files, so it is a safe first release.
+
+### Phase 2: board editor
+
+Place, move, rotate, align, group. Route with collision highlighting and walk-around. Vias, zones and fill, net classes, KiCad custom rules, live DRC, update from schematic. Footprint editor. Gerber, drill, position and BOM output.
+
+Done when: a real board is laid out in Via, manufactured, and works. DRC results match `kicad-cli pcb drc` on the test boards, with every difference explained.
+
+### Phase 3: serious routing
+
+Push and shove, dragging, differential pairs, length, skew and delay tuning, teardrops, via stitching, multichannel layout, Freerouting exchange. The 2D impedance solver sets widths and gaps from the stackup.
+
+Done when: a DDR or USB 3 class board is comfortable to route from start to finish.
+
+### Phase 4: schematic editor
+
+Wires, buses, labels, hierarchy, annotation, symbol editor and libraries, fields table, ERC, variants, design blocks, two-way sync with the board, PDF, circuit simulation with ngspice.
+
+Done when: a full project goes from blank to Gerbers without opening KiCad. This is the first version that can replace it.
+
+### Phase 5: manufacturing and signal integrity
+
+Signal and power-network analysis, STEP import and export, IPC-2581, ODB++, IPC-D-356, job sets, panel output, Gerber viewer, database and HTTP libraries.
+
+### Phase 6: close the parity gap
+
+Importers (Altium and Eagle first), calculators, stable plugin API and package manager, everything else in the table.
+
+Done when: every row in the parity table is done or deliberately dropped, with the reason written down.
+
+### Phase 7: towards Altium
+
+1. **Full-wave simulation**: extract vias and connectors to S-parameters through Palace or openEMS.
+2. **System design**: rigid-flex, multi-board assemblies, harnesses.
+3. **Lifecycle**: live supplier data, review, releases, collaboration.
+
+## Parity table
+
+This lists areas. When a phase starts, expand its rows from the matching chapters of the KiCad manual.
+
+| Area | Includes | Phase |
+|---|---|---|
+| Files | Project, board, schematic, symbols, footprints, rules, worksheets, embedded files | 0 |
+| Viewing | Layers, presets, net colours, selection filter, lasso, cross-probe, ratsnest | 1 |
+| Compare and merge | Visual diff, git merge tool (v11) | 1 view, 6 merge |
+| Board editing | Move, align, distribute, arrays, groups, locking, swap, geometric constraints (v11) | 2; constraints 6 |
+| Graphics | Shapes, booleans, text, tables, dimensions, barcodes, images, DXF and SVG import | 2 basics, 6 rest |
+| Zones | Priorities, thermals, hatched fill, islands, rule areas | 2 |
+| Vias and holes | Through, blind, buried, micro, padstacks, backdrill, post-machining, IPC-4761 | 2 basics, 5 rest |
+| Router | Highlight, walk-around, shove, posture, drag, finish, optimise | 2 and 3 |
+| High speed | Pairs, length, skew, delay, tuning profiles | 3 |
+| Reuse | Multichannel, design blocks | 3 and 4 |
+| DRC | Electrical, manufacturing, courtyard, silkscreen, mask, schematic match, creepage, custom rules, exclusions, suggested fixes | 2, creepage 5 |
+| Rule editor | Graphical and text | 2 text, 4 graphical |
+| Footprints | Editor, wizards, custom pads, net ties, library manager, compare with library | 2, wizards 6 |
+| Schematic | Hierarchy, buses, net classes, directives, multi-unit, alternate pins, power symbols | 4 |
+| ERC | Pin matrix, severities, exclusions, reports | 4 |
+| Symbols | Editor, derived symbols, alternate bodies, database and HTTP libraries | 4, remote 5 |
+| Variants and BOM | Variants, fields table, presets, exports | 4 |
+| Sync | Schematic to board and back, pin and gate swap, re-annotation | 2 forward, 4 back |
+| Fabrication | Gerber, drill, position, IPC-2581, ODB++, IPC-D-356, GenCAD, job sets | 2 and 5 |
+| Documents | PDF, SVG, DXF, printing, drawing sheet editor | 4, editor 6 |
+| 3D | Viewer, ray-traced images, STEP, GLB, STL, VRML, IDF, 3D PDF | 1 viewer, 5 export, rare formats 6 |
+| Gerber viewer | X2 attributes, compare, measure | 5 |
+| Simulation | SPICE analyses, plots, tuning, S-parameter Smith chart (v11) | 4, Smith chart 5 |
+| Import | Altium, Eagle, Allegro, PADS, CADSTAR, P-CAD, EasyEDA, gEDA, Fabmaster, OrCAD (v11), DipTrace (v11) | 6; use `kicad-cli pcb import` until then |
+| Calculators | Track width, via, impedance, spacing, regulators, attenuators | 6 |
+| Automation | CLI, API, plugins, package manager | CLI from 0, API 6 |
+| Projects | Templates, archive, local history, git, translations | 6 |
+
+## How we know it is right
+
+- **KiCad is the referee.** CI runs `kicad-cli` on the same files and compares DRC, ERC, netlists and rendered Gerbers with Via's.
+- **Fuzz the parser**, and test every command as do, undo, compare.
+- **Image tests** for the canvas and the interface.
+- **Real boards.** From phase 2, each phase ships with a board that was actually made.
+- Fetch KiCad's demo projects in CI rather than copying them into the repo, because their licences vary.
+
+## Main risks
+
+| Risk | Response |
+|---|---|
+| Push-and-shove routing is the hardest single part | The GPL route allows a port. Walk-around alone is already useful. |
+| Saving damages someone's KiCad project | Phase 0 round-trip gate, preserved unknown data, atomic saves with a backup |
+| KiCad 11 changes the format | Support 10 first; open newer files read-only until 11 is final and tested |
+| GPUI cannot host the canvas on every system | Tested first in phase 0, with egui as the fallback |
+| GPUI is pre-1.0 and changes often | Pin it, keep our patch small, and keep it out of the engine |
+| Scope | One phase at a time. The parity table is the only place to add features. |
+| Wrong simulation results | Exact, grid and measured checks before release, with assumptions shown next to every result |
+
+## Not in the plan
+
+A web version, mobile versions, real-time collaboration, a native file format, and an AI assistant. Agents can already drive Via through the command catalogue.
+
+## Next step
+
+1. Matt reviews the mockup. Changes are cheap here and expensive later.
+2. Decide the licence.
+3. Start phase 0 on two tracks at once: the KiCad parser with its round-trip test, and the GPUI canvas patch. They do not depend on each other.
+
+## Sources
+
+- [KiCad 10 release](https://www.kicad.org/blog/2026/03/Version-10.0.0-Released/), [KiCad 11 RC1](https://www.kicad.org/blog/2026/12/KiCad-Version-11.0.0-Release-Candidate-1-Available/), [v11 feature thread](https://forum.kicad.info/t/post-v10-new-features-and-development-news/66611)
+- [KiCad PCB manual](https://docs.kicad.org/10.0/en/pcbnew/pcbnew.html), [schematic manual](https://docs.kicad.org/10.0/en/eeschema/eeschema.html), [file formats](https://dev-docs.kicad.org/en/file-formats/)
+- [KiCad library licence](https://www.kicad.org/libraries/license/), [KiCad source licences](https://github.com/KiCad/kicad-source-mirror/blob/master/LICENSE.README)
+- [Signex](https://github.com/alplabai/signex), [GPUI](https://github.com/zed-industries/gpui), [egui](https://github.com/emilk/egui), [Topola](https://codeberg.org/topola/topola), [Palace](https://github.com/awslabs/palace), [openEMS](https://github.com/thliebig/openEMS), [ngspice](https://github.com/ngspice/ngspice)
+- [Altium Power Analyzer](https://www.altium.com/products/extensions/power-analyzer). The rest of the Altium list is from general knowledge; check it against Altium's documentation before relying on it.
