@@ -16,7 +16,11 @@ fn main() {
     let get = |key: &str| args.iter().skip(2).find_map(|a| a.strip_prefix(key)?.strip_prefix('='));
     let has = |key: &str| args.iter().any(|a| a == key);
     let number = |v: &str| v.parse::<f64>().expect("a number");
-    let pair = |key: &str| get(key).and_then(|v| v.split_once(',')).map(|(x, y)| (number(x), number(y)));
+    let pair = |key: &str| {
+        get(key)
+            .and_then(|v| v.split_once(','))
+            .map(|(x, y)| (number(x), number(y)))
+    };
 
     let path = Path::new(&args[0]);
     let loaded = ecad_kicad::load_board(path).expect("a board");
@@ -43,7 +47,12 @@ fn main() {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     let done = on_card.progress();
-    println!("{} models in {:?}, {} failed", done.loaded, start.elapsed(), done.failed.len());
+    println!(
+        "{} models in {:?}, {} failed",
+        done.loaded,
+        start.elapsed(),
+        done.failed.len()
+    );
     done.failed.iter().take(5).for_each(|f| println!("  {f}"));
 
     let size = pair("size").map_or([1600, 1000], |(w, h)| [w as u32, h as u32]);
@@ -73,7 +82,11 @@ fn main() {
     let mut view = View::new(&scene, camera);
     view.pixel_ratio = get("ratio").map_or(1.0, |r| number(r) as f32);
     let layer = |name: &str| {
-        let i = board.layers.iter().position(|l| &*l.name == name).expect("no such layer");
+        let i = board
+            .layers
+            .iter()
+            .position(|l| &*l.name == name)
+            .expect("no such layer");
         LayerId(i as u8)
     };
     if let Some(l) = get("layer") {
@@ -102,7 +115,13 @@ fn main() {
     if has("low") {
         view.quality = Quality::Low;
     }
-    let named = |r: &str| board.footprints.iter().position(|f| f.reference() == r).map(|i| Item::Footprint(i as u32));
+    let named = |r: &str| {
+        board
+            .footprints
+            .iter()
+            .position(|f| f.reference() == r)
+            .map(|i| Item::Footprint(i as u32))
+    };
     if let Some(s) = get("select") {
         view.selected = Arc::new(s.split(',').filter_map(named).collect());
     }
@@ -113,5 +132,6 @@ fn main() {
         view.light = Some(Arc::new(scene.flat.light(&[NetId(net as u32)], from)));
     }
     let mut renderer = gpu.renderer_3d();
-    gpu.draw_3d(&mut renderer, &on_card, &view, size).save(Path::new(&args[1]));
+    gpu.draw_3d(&mut renderer, &on_card, &view, size)
+        .save(Path::new(&args[1]));
 }

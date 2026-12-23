@@ -99,7 +99,7 @@ impl Scene {
         let mut models: Vec<(Arc<str>, u32)> = vec![];
         let mut known: HashMap<Arc<str>, u32> = HashMap::new();
         let mut placed = vec![];
-        let surface = stack.faces()[0];
+        let surface = stack.lands();
         for (i, f) in board.footprints.iter().enumerate() {
             for m in f.models.iter().filter(|m| m.visible && m.opacity > 0.0) {
                 let model = *known.entry(m.path.clone()).or_insert_with(|| {

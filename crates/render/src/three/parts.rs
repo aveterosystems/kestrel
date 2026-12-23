@@ -35,8 +35,8 @@ pub struct Placed {
     pub opacity: f32,
 }
 
-/// Where a model stands. `surface` is how far the board's face is from its middle, in millimetres.
-pub fn place(part: &Footprint, model: &Model3d, origin: Point, surface: f64) -> DAffine3 {
+/// Where a model stands. `lands` are the heights of what it can stand on, above and below, in millimetres.
+pub fn place(part: &Footprint, model: &Model3d, origin: Point, lands: [f64; 2]) -> DAffine3 {
     let turn = |angle: f64, axis: fn(f64) -> DMat3| DAffine3::from_mat3(axis(angle.to_radians()));
     let d = part.place.at - origin;
     // KiCad turns with y pointing up, and here it points down.
@@ -47,7 +47,7 @@ pub fn place(part: &Footprint, model: &Model3d, origin: Point, surface: f64) -> 
     } else {
         DAffine3::IDENTITY
     };
-    let z = if below { -surface } else { surface };
+    let z = lands[below as usize];
     let [rx, ry, rz] = model.rotate;
     DAffine3::from_translation(DVec3::new(to_mm(d.x), to_mm(d.y), z))
         * flip

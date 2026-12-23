@@ -58,11 +58,11 @@ pub struct Slot {
     pub paint: [f32; 4],
     pub kinds: [f32; 8],
     pub z: f32,
-    pub soft: f32,
     pub grow: f32,
     pub copper: u32,
     pub plane: f32,
     pub near: f32,
+    pub pad: f32,
     pub from: [f32; 2],
 }
 
@@ -76,7 +76,7 @@ pub struct Face {
     pub layer: u32,
     /// Copper, mask openings, printing, holes.
     pub a: [u8; 4],
-    /// Copper at its foot, soft copper, paste, covered holes.
+    /// Copper at its foot, copper whose rounded edge shows, paste, covered holes.
     pub b: [u8; 4],
     /// Lit copper here, lit copper below, lit barrels.
     pub c: [u8; 4],
@@ -161,7 +161,13 @@ pub struct Frame<'a> {
 }
 
 fn linear([r, g, b, a]: Colour) -> [f32; 4] {
-    let one = |c: f32| if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) };
+    let one = |c: f32| {
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
     [one(r), one(g), one(b), a]
 }
 
@@ -202,7 +208,9 @@ impl<'a> Frame<'a> {
         let only = view.mode == LayerMode::Only;
         let n = stack.copper.len();
         let spread = if only { 0.0 } else { view.spread.max(0.0) / unit };
-        let moved: Vec<f64> = (0..n.max(1)).map(|i| ((n.max(1) - 1) as f64 / 2.0 - i as f64) * spread).collect();
+        let moved: Vec<f64> = (0..n.max(1))
+            .map(|i| ((n.max(1) - 1) as f64 / 2.0 - i as f64) * spread)
+            .collect();
         let whole = !only && spread == 0.0;
         let apart = if only { 1.0 } else { (spread / APART).min(1.0) };
         let [first, last] = [moved[0], moved[moved.len() - 1]];
@@ -210,8 +218,16 @@ impl<'a> Frame<'a> {
         // Depth runs from one at what is nearest to zero at what is furthest.
         let r = scene.flat.bounds;
         let place = |x: Nm, o: Nm| (x - o) as f64 / unit;
-        let low = DVec3::new(place(r.min.x, origin.x) - 5.0, place(r.min.y, origin.y) - 5.0, tall[0] + last - 0.5);
-        let high = DVec3::new(place(r.max.x, origin.x) + 5.0, place(r.max.y, origin.y) + 5.0, tall[1] + first + 0.5);
+        let low = DVec3::new(
+            place(r.min.x, origin.x) - 5.0,
+            place(r.min.y, origin.y) - 5.0,
+            tall[0] + last - 0.5,
+        );
+        let high = DVec3::new(
+            place(r.max.x, origin.x) + 5.0,
+            place(r.max.y, origin.y) + 5.0,
+            tall[1] + first + 0.5,
+        );
         let corners = (0..8).map(|k| {
             let pick = |i: usize| if k >> i & 1 == 0 { low[i] } else { high[i] };
             (DVec3::new(pick(0), pick(1), pick(2)) - centre).dot(towards)
@@ -248,7 +264,7 @@ impl<'a> Frame<'a> {
         let theme = &view.theme;
         let mask = |i: usize| linear(view.mask.unwrap_or(stack.mask[i]));
         let finish = match stack.finish {
-            Finish::Gold => [0.96, 0.71, 0.31, 0.26],
+            Finish::Gold => [0.97, 0.65, 0.25, 0.24],
             Finish::Tin => [0.80, 0.80, 0.79, 0.34],
             Finish::Silver => [0.93, 0.92, 0.89, 0.22],
             Finish::Copper => [0.93, 0.55, 0.38, 0.30],
@@ -265,7 +281,9 @@ impl<'a> Frame<'a> {
             layers[0] = colour(view.active);
         }
         let masked = scene.flat.board.layers.iter().enumerate().take(128);
-        let masked = masked.clone().any(|(i, l)| l.kind == LayerKind::Mask && view.visible.contains(LayerId(i as u8)));
+        let masked = masked
+            .clone()
+            .any(|(i, l)| l.kind == LayerKind::Mask && view.visible.contains(LayerId(i as u8)));
 
         // The half nearer to the viewer goes. Level with the board or straight above it, the picture's lower edge is nearer.
         let round = towards * up.z - up * towards.z;
@@ -308,7 +326,7 @@ impl<'a> Frame<'a> {
                 linear(stack.silk[1]),
                 finish,
                 [0.93, 0.55, 0.38, 0.30],
-                linear(crate::view::rgb(0xb0a572)),
+                linear(crate::view::rgb(0xb9ac82)),
                 linear(theme.gold),
                 linear(theme.action),
                 linear(theme.ink),
@@ -322,7 +340,11 @@ impl<'a> Frame<'a> {
 
         let mut frame = Self {
             globals,
-            seen: Seen { min: [i64::MIN / 4; 2], max: [i64::MAX / 4; 2], small: 0.0 },
+            seen: Seen {
+                min: [i64::MIN / 4; 2],
+                max: [i64::MAX / 4; 2],
+                small: 0.0,
+            },
             detail: 0,
             whole,
             barrels: !only && !scene.holes.is_empty(),
@@ -350,7 +372,13 @@ impl<'a> Frame<'a> {
             for k in 0..4 {
                 // A few pixels more, for soft edges and lines drawn wider than they are.
                 let slack = 4.0 * self.view.pixel_ratio.max(1.0) as f64;
-                let to = |i: usize| if k >> i & 1 == 0 { -half[i] - slack } else { half[i] + slack };
+                let to = |i: usize| {
+                    if k >> i & 1 == 0 {
+                        -half[i] - slack
+                    } else {
+                        half[i] + slack
+                    }
+                };
                 match self.on([to(0), to(1)], z) {
                     Some(p) => (0..2).for_each(|i| (min[i], max[i]) = (min[i].min(p[i]), max[i].max(p[i]))),
                     None => open = true,
@@ -443,7 +471,10 @@ impl<'a> Frame<'a> {
             ..Default::default()
         };
         let layer = self.scene.stack.copper[i].0 as usize;
-        (slot, vec![Cover::Layer(layer), Cover::Layer(THROUGH), Cover::Layer(VIAS)])
+        (
+            slot,
+            vec![Cover::Layer(layer), Cover::Layer(THROUGH), Cover::Layer(VIAS)],
+        )
     }
 
     /// Lit copper of one layer, if the net has any there.
@@ -455,7 +486,10 @@ impl<'a> Frame<'a> {
         if !areas_here && !light.runs.iter().any(own) {
             return None;
         }
-        let plane = light.field.as_ref().and_then(|f| f.layers.iter().position(|l| *l == id));
+        let plane = light
+            .field
+            .as_ref()
+            .and_then(|f| f.layers.iter().position(|l| *l == id));
         let slot = Slot {
             kinds: [1.0, 1.0, 1.0, areas, 0.0, 0.0, 0.0, 0.0],
             z: self.z(z),
@@ -490,12 +524,19 @@ impl<'a> Frame<'a> {
         }
         for i in 0..n {
             let visible = self.view.visible.contains(stack.copper[i]);
-            let outer = if i == 0 { Some(Side::Top) } else { (i + 1 == n).then_some(Side::Bottom) };
+            let outer = if i == 0 {
+                Some(Side::Top)
+            } else {
+                (i + 1 == n).then_some(Side::Bottom)
+            };
             let z = stack.copper_at(i)[if i + 1 == n && n > 1 { 1 } else { 0 }] + self.moved[i];
             let copper = if visible {
                 let (slot, what) = self.copper(i, z, AREAS[0]);
                 let id = plan.one(slot, what);
-                let bore = Slot { kinds: holes(1.0, 1.0), ..slot };
+                let bore = Slot {
+                    kinds: holes(1.0, 1.0),
+                    ..slot
+                };
                 plan.job(id, bore, vec![Cover::Bore]);
                 id
             } else {
@@ -573,7 +614,9 @@ impl<'a> Frame<'a> {
         let mut c = [NONE; 4];
         let open = self.layer(LayerKind::Mask, side);
         a[1] = open.map_or(NONE, |l| self.drawing(plan, l, z));
-        a[2] = self.layer(LayerKind::Silk, side).map_or(NONE, |l| self.drawing(plan, l, z));
+        a[2] = self
+            .layer(LayerKind::Silk, side)
+            .map_or(NONE, |l| self.drawing(plan, l, z));
         a[3] = plan.one(through, vec![Cover::Holes]);
         if n > 0 && self.view.visible.contains(stack.copper[i]) {
             let (slot, what) = self.copper(i, z, 1.0);
@@ -582,15 +625,19 @@ impl<'a> Frame<'a> {
             let [t, b0] = stack.copper_at(i);
             let slant = (1.0 - self.axes[2].z.powi(2)).max(0.0).sqrt();
             if fine && (t - b0) * self.near * slant > 0.5 {
-                let foot = Slot { z: self.z(if up { b0 } else { t }), ..slot };
-                b[0] = plan.one(foot, what.clone());
+                let foot = Slot {
+                    z: self.z(if up { b0 } else { t }),
+                    ..slot
+                };
+                b[0] = plan.one(foot, what);
             }
-            const SOFT: f64 = 0.06;
-            if fine && SOFT * self.near > 1.5 {
-                let soft = Slot { soft: SOFT as f32, ..slot };
-                b[1] = plan.one(soft, what);
+            if fine {
+                b[1] = a[0];
             }
-            let covered = Slot { kinds: holes(0.0, 1.0), ..through };
+            let covered = Slot {
+                kinds: holes(0.0, 1.0),
+                ..through
+            };
             if open.is_some() {
                 b[3] = plan.one(covered, vec![Cover::Holes]);
             } else {
@@ -624,7 +671,9 @@ impl<'a> Frame<'a> {
             for k in 0..RINGS {
                 let at = top + (bottom - top) * k as f64 / (RINGS - 1) as f64;
                 let above = (0..n).rev().find(|i| stack.copper_at(*i)[0] >= at).unwrap_or(0);
-                let below = (0..n).find(|i| stack.copper_at(*i)[1] <= at).unwrap_or(n.saturating_sub(1));
+                let below = (0..n)
+                    .find(|i| stack.copper_at(*i)[1] <= at)
+                    .unwrap_or(n.saturating_sub(1));
                 let ring = Slot {
                     kinds: holes(1.0, 1.0),
                     z: self.z(at),
@@ -650,7 +699,9 @@ impl<'a> Frame<'a> {
     fn single(&self, plan: &mut Plan, light: Option<&Light>) {
         let stack = &self.scene.stack;
         let board = &self.scene.flat.board;
-        let Some(layer) = board.layers.get(self.view.active.0 as usize) else { return };
+        let Some(layer) = board.layers.get(self.view.active.0 as usize) else {
+            return;
+        };
         let index = stack.copper.iter().take(32).position(|l| *l == self.view.active);
         let z = match (index, layer.side) {
             (Some(i), _) => stack.copper_at(i)[(i + 1 == stack.copper.len() && i > 0) as usize],
@@ -662,7 +713,14 @@ impl<'a> Frame<'a> {
             Some(i) => {
                 let (slot, what) = self.copper(i, z, AREAS[1]);
                 a[0] = plan.one(slot, what);
-                plan.job(a[0], Slot { kinds: holes(1.0, 1.0), ..slot }, vec![Cover::Bore]);
+                plan.job(
+                    a[0],
+                    Slot {
+                        kinds: holes(1.0, 1.0),
+                        ..slot
+                    },
+                    vec![Cover::Bore],
+                );
                 if let Some((slot, what)) = light.and_then(|l| self.lit(l, i, z, 0.6)) {
                     c[0] = plan.one(slot, what);
                 }
@@ -691,7 +749,11 @@ impl<'a> Frame<'a> {
         let k = (axis == Axis::X) as usize;
         let o = self.scene.flat.origin;
         let r = self.scene.flat.outline;
-        let span = if k == 1 { [r.min.y - o.y, r.max.y - o.y] } else { [r.min.x - o.x, r.max.x - o.x] };
+        let span = if k == 1 {
+            [r.min.y - o.y, r.max.y - o.y]
+        } else {
+            [r.min.x - o.x, r.max.x - o.x]
+        };
         let [mut from, mut to] = [to_mm(span[0]) - 0.1, to_mm(span[1]) + 0.1];
         if let Some([a, b]) = self.along(axis, at) {
             // Only what is in view, so that a close look gets sharp rows.
@@ -747,7 +809,15 @@ impl<'a> Frame<'a> {
         job(2 * n, 0, Slot::default(), vec![Cover::Face]);
         for (channel, side) in [(1, Side::Top), (2, Side::Bottom)] {
             if let Some(l) = self.layer(LayerKind::Mask, side) {
-                job(2 * n, channel, Slot { kinds: kinds(1.0), ..Default::default() }, vec![Cover::Layer(l)]);
+                job(
+                    2 * n,
+                    channel,
+                    Slot {
+                        kinds: kinds(1.0),
+                        ..Default::default()
+                    },
+                    vec![Cover::Layer(l)],
+                );
             }
         }
         let nm = |v: f64| (v * MM as f64) as i64;
@@ -779,7 +849,11 @@ impl<'a> Frame<'a> {
             } else {
                 (through + towards * 1e4, -towards)
             };
-            let (f, w) = if axis == Axis::X { (from.x, way.x) } else { (from.y, way.y) };
+            let (f, w) = if axis == Axis::X {
+                (from.x, way.x)
+            } else {
+                (from.y, way.y)
+            };
             let t = (at - f) / w;
             if w.abs() < 1e-9 || t <= 0.0 {
                 return None;
@@ -809,7 +883,11 @@ impl<'a> Frame<'a> {
         let i = match copper {
             0 => {
                 let last = side == Side::Bottom;
-                return self.z(if last { bottom + self.moved[self.moved.len() - 1] } else { top + self.moved[0] });
+                return self.z(if last {
+                    bottom + self.moved[self.moved.len() - 1]
+                } else {
+                    top + self.moved[0]
+                });
             }
             c if up => c.trailing_zeros() as usize,
             c => 31 - c.leading_zeros() as usize,

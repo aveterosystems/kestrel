@@ -80,12 +80,19 @@ impl Gpu {
         let target = self.target(size);
         let mut encoder = self.device.create_command_encoder(&Default::default());
         let to = target.create_view(&Default::default());
-        self.renderer.draw(&self.device, &self.queue, &mut encoder, &to, size, scene, view);
+        self.renderer
+            .draw(&self.device, &self.queue, &mut encoder, &to, size, scene, view);
         self.read(encoder, &target)
     }
 
     /// The same for the 3D view.
-    pub fn draw_3d(&self, r: &mut three::Renderer, scene: &three::GpuScene, view: &three::View, size: [u32; 2]) -> Picture {
+    pub fn draw_3d(
+        &self,
+        r: &mut three::Renderer,
+        scene: &three::GpuScene,
+        view: &three::View,
+        size: [u32; 2],
+    ) -> Picture {
         let target = self.target(size);
         let mut encoder = self.device.create_command_encoder(&Default::default());
         let to = target.create_view(&Default::default());

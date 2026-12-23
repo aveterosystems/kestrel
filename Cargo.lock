@@ -1384,6 +1384,7 @@ dependencies = [
  "rayon",
  "resvg 0.51.0",
  "rstar",
+ "serde_json",
  "wgpu",
 ]
 

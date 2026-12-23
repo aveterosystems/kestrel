@@ -108,8 +108,6 @@ struct Slot {
     // How strongly each kind of copper shows.
     kinds: array<vec4f, 2>,
     z: f32,
-    // Edges are this wide where that is more than a pixel.
-    soft: f32,
     grow: f32,
     // The copper layers this is about.
     copper: u32,
@@ -163,7 +161,7 @@ fn kind_strength(bits: u32) -> f32 {
 // How far triangles stop short of an edge. The edge itself is drawn softly on top.
 fn inset(p: vec2f) -> f32 {
     let f = foot(moves(p, slot.z));
-    return min(f.x, 2.5 * f.y) * 0.75 + slot.soft * 0.5 + 24e-6;
+    return min(f.x, 2.5 * f.y) * 0.75 + 24e-6;
 }
 
 fn cover(vertex: u32, prim: Prim, s: f32) -> Shape {
@@ -196,14 +194,14 @@ fn cover(vertex: u32, prim: Prim, s: f32) -> Shape {
         if kind == EDGE && long <= 1e-7 {
             strength = 0.0;
         }
-        let across = r + slot.soft + select(ends.x, ends.y, corner.x > 0.0) * 1.5;
+        let across = r + select(ends.x, ends.y, corner.x > 0.0) * 1.5;
         at = select(out.a, out.b, corner.x > 0.0) + u * corner.x * across + vec2f(-u.y, u.x) * corner.y * across;
         out.more = vec3f(r, 0.0, strength);
     } else if kind == ARC {
         let radius = f32(prim.b.x) * 1e-6;
         let mid = bitcast<f32>(prim.b.y);
         let r = prim.r * 1e-6 + slot.grow;
-        let e = r + slot.soft + foot(moves(out.a, slot.z)).x * 2.0;
+        let e = r + foot(moves(out.a, slot.z)).x * 2.0;
         let low = select(-radius, radius * cos(prim.e), prim.e < 1.5707963) - e;
         let side = select(radius, radius * sin(prim.e), prim.e < 1.5707963) + e;
         out.b = vec2f(radius, mid);
@@ -212,7 +210,7 @@ fn cover(vertex: u32, prim: Prim, s: f32) -> Shape {
     } else {
         out.b = vec2f(prim.b) * 1e-6 + slot.grow;
         out.more = vec3f(prim.r * 1e-6 + select(0.0, slot.grow, prim.r > 0.0), prim.e, strength);
-        at = out.a + turn(corner * (out.b + slot.soft + foot(moves(out.a, slot.z)).x * 1.5), prim.e);
+        at = out.a + turn(corner * (out.b + foot(moves(out.a, slot.z)).x * 1.5), prim.e);
     }
     if strength > 0.0 {
         out.pos = clip(vec3f(at, slot.z));
@@ -294,9 +292,8 @@ fn ndc(pos: vec2f) -> vec2f {
 // How much of a pixel is covered: a pixel sees a stretch of the board, and a thin line may only fill part of that.
 fn covered(s: Shape, m: Gap, shift: mat2x2f) -> f32 {
     let wide = max(length(m.out * shift), 1e-9);
-    let edge = max(wide, slot.soft);
     let thin = select(1.0, 2.0 * s.more.x / wide, (s.bits & 3u) < BOX);
-    return clamp(min(0.5 - m.d / edge, thin), 0.0, 1.0);
+    return clamp(min(0.5 - m.d / wide, thin), 0.0, 1.0);
 }
 
 @vertex
@@ -440,16 +437,18 @@ struct Stuff {
 // What light comes from one way, as a surface this rough sees it. No picture, only a sky and two soft lamps.
 fn sky(d: vec3f, rough: f32) -> vec3f {
     let up = smoothstep(-0.55 - rough * 0.4, 0.75 + rough * 0.4, d.z);
-    let base = mix(vec3f(0.10, 0.10, 0.105), vec3f(0.62, 0.65, 0.69), up);
+    let base = mix(vec3f(0.10, 0.10, 0.105), vec3f(0.66, 0.68, 0.71), up);
+    // A wide window behind the board makes flat faces change a little from one end to the other.
+    let window = smoothstep(-0.25, 0.95, dot(d, vec3f(-0.21, -0.72, 0.66))) * 0.16;
     let tight = mix(60.0, 2.5, sqrt(rough));
     let key = exp(tight * (dot(d, KEY) - 1.0)) * mix(2.6, 0.75, sqrt(rough));
     let fill = exp(tight * 0.6 * (dot(d, FILL) - 1.0)) * mix(0.9, 0.3, sqrt(rough));
-    return base + vec3f(1.0, 0.975, 0.93) * key + vec3f(0.90, 0.95, 1.0) * fill;
+    return base + window + vec3f(1.0, 0.975, 0.93) * key + vec3f(0.90, 0.95, 1.0) * fill;
 }
 
 fn glow(n: vec3f, shade: vec2f) -> vec3f {
-    let open = mix(vec3f(0.27, 0.27, 0.28), vec3f(0.52, 0.54, 0.57), n.z * 0.5 + 0.5) * shade.x;
-    let key = vec3f(0.62, 0.60, 0.57) * max(dot(n, KEY), 0.0) * shade.y;
+    let open = mix(vec3f(0.24, 0.24, 0.25), vec3f(0.46, 0.475, 0.50), n.z * 0.5 + 0.5) * shade.x;
+    let key = vec3f(0.56, 0.545, 0.52) * max(dot(n, KEY), 0.0) * shade.y;
     let fill = vec3f(0.10, 0.105, 0.11) * max(dot(n, FILL), 0.0) * shade.x;
     return open + key + fill;
 }
@@ -493,7 +492,7 @@ fn lit(s: Stuff, p: vec3f, side: f32, shadow: vec2f) -> vec3f {
     let n = s.normal * up;
     let nv = clamp(dot(n, v), 0.0, 1.0);
     let base = mix(vec3f(0.04), s.colour, s.metal);
-    let edge = pow(1.0 - nv, 5.0) * (1.0 - s.rough) * 0.8;
+    let edge = pow(1.0 - nv, 5.0) * (1.0 - s.rough) * 0.6;
     let mirror = sky(reflect(-v, n), s.rough) * (base + (1.0 - base) * edge);
     let deep = mix(1.0, shadow.x * mix(1.0, shadow.y, 0.5), 0.9);
     return s.colour * (1.0 - s.metal) * glow(n, shadow) + mirror * deep;
@@ -526,7 +525,7 @@ struct Face {
     @location(4) layer: u32,
     // Copper, mask openings, printing, holes.
     @location(5) a: vec4u,
-    // Copper at its foot, soft copper, paste, covered holes.
+    // Copper at its foot, copper whose rounded edge shows, paste, covered holes.
     @location(6) b: vec4u,
     // Lit copper here, lit copper below, lit barrels.
     @location(7) c: vec4u,
@@ -560,11 +559,18 @@ fn read(px: vec2i, id: u32) -> f32 {
     return textureLoad(slots, px, i32(id / 4u), 0)[id % 4u];
 }
 
-fn slope(px: vec2i, id: u32) -> vec2f {
-    let x = read(px + vec2i(1, 0), id) - read(px - vec2i(1, 0), id);
-    let y = read(px + vec2i(0, 1), id) - read(px - vec2i(0, 1), id);
-    return vec2f(x, y) * 0.5;
+// Which way copper falls off around a pixel, one long at a straight edge and nothing `r` pixels away from it.
+fn slope(px: vec2i, id: u32, r: f32) -> vec2f {
+    var sum = vec2f(0.0);
+    for (var i = 0; i < 8; i++) {
+        let a = f32(i) * PI / 4.0;
+        let d = vec2f(cos(a), sin(a));
+        sum += d * (read(px + vec2i(round(d * r)), id) + read(px + vec2i(round(d * r * 0.5)), id));
+    }
+    return sum / 4.83;
 }
+
+const RELIEF = 0.32;
 
 @fragment
 fn face_fragment(b: Board) -> @location(0) vec4f {
@@ -588,15 +594,16 @@ fn face_fragment(b: Board) -> @location(0) vec4f {
     let shadow = shade(b.at, vec3f(0.0), side);
     let up = vec3f(0.0, 0.0, side);
 
-    // Copper pushes the mask up, and its edge catches the light. A picture of slopes stands in for that.
+    // Copper pushes the mask up, and its rounded edge catches the light.
     var n = up;
     if b.b.y != 255u {
         let m = spot(ndc(b.pos.xy), b.at.z).shift;
-        let s = slope(px, b.b.y);
-        let det = determinant(m);
+        // The edge is 30 um wide, or as wide as the pixels around this one that are looked at.
+        let r = 0.03 / foot(m).x;
+        let s = slope(px, b.b.y, clamp(r, 1.0, 8.0));
+        let steep = length(s) * RELIEF * smoothstep(0.5, 1.5, r);
         // From pixels back to the board. Pictures count down, so y turns over.
-        let t = vec2f(s.x * m[1].y + s.y * m[0].y, -s.x * m[1].x - s.y * m[0].x) / det;
-        let steep = min(length(t) * 0.035, 0.9);
+        let t = vec2f(s.x * m[1].y + s.y * m[0].y, -s.x * m[1].x - s.y * m[0].x) * sign(determinant(m));
         n = normalize(vec3f(-t / max(length(t), 1e-9) * steep, side));
     }
 
@@ -618,7 +625,7 @@ fn face_fragment(b: Board) -> @location(0) vec4f {
     }
     // A covered hole is a dimple in the mask.
     let dimple = read(px, b.b.w);
-    colour = mix(colour, coat * 0.42, dimple * (1.0 - bare));
+    colour = mix(colour, coat * 0.55, dimple * (1.0 - bare));
     colour = mix(colour, lit(Stuff(g.paints[SILK_TOP + under].rgb, 0.0, 0.8, n), b.at, side, shadow), silk);
 
     // Pulled apart, what is not copper turns to glass and each layer takes the colour it has in 2D.
@@ -972,7 +979,7 @@ fn section_fragment(s: Section) -> @location(0) vec4f {
             let bundles = max(round((slab.x - slab.y) / 0.11), 1.0);
             let glass = smoothstep(0.55, 0.95, abs(sin(at * bundles * PI)));
             let fade = clamp(0.055 / tall - 0.4, 0.0, 1.0);
-            let tint = select(0.90, 1.0, slab.z == 2.0) * (1.0 + 0.16 * glass * fade - 0.05 * fade);
+            let tint = select(0.90, 1.0, slab.z == 2.0) * (1.0 + 0.07 * glass * fade - 0.03 * fade);
             here = vec4f(mix(laminate * tint, copper, r.y), 1.0 - r.z);
         }
         sum += vec4f(here.rgb * here.a, here.a) * share * (1.0 - sum.a * step(0.999, sum.a));

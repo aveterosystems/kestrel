@@ -149,7 +149,7 @@ pub(super) fn block_place(scene: &Scene, part: u32) -> Option<DAffine3> {
     let [x, y] = [to_mm(r.min.x - origin.x), to_mm(r.min.y - origin.y)];
     let wide = [to_mm(r.max.x - r.min.x), to_mm(r.max.y - r.min.y)];
     let tall = (wide[0].min(wide[1]) * 0.4).clamp(0.4, 4.0);
-    let [top, bottom] = scene.stack.faces();
+    let [top, bottom] = scene.stack.lands();
     let z = if f.side == Side::Bottom { bottom - tall } else { top };
     Some(DAffine3::from_scale_rotation_translation(
         DVec3::new(wide[0], wide[1], tall),
@@ -162,7 +162,10 @@ fn standing(gpu: &GpuScene, shapes: &[Option<Arc<GpuShape>>]) -> Vec<Standing> {
     let scene = &*gpu.scene;
     let board = &scene.flat.board;
     let one = |part: u32, shape: &Arc<GpuShape>, to: &DAffine3, solid: f32, group: usize, block: bool| {
-        let (min, max) = (Vec3::from(shape.shape.min).as_dvec3(), Vec3::from(shape.shape.max).as_dvec3());
+        let (min, max) = (
+            Vec3::from(shape.shape.min).as_dvec3(),
+            Vec3::from(shape.shape.max).as_dvec3(),
+        );
         let boxed = *to * DAffine3::from_scale_rotation_translation(max - min, glam::DQuat::IDENTITY, min);
         // Across a surface directions scale the other way from places.
         let normals = to.matrix3.inverse().transpose();
@@ -173,7 +176,14 @@ fn standing(gpu: &GpuScene, shapes: &[Option<Arc<GpuShape>>]) -> Vec<Standing> {
         };
         let side = board.footprints[part as usize].side;
         let ends = [solid, 0.0, if side == Side::Bottom { -1.0 } else { 1.0 }];
-        let normal = |i: usize| [normals.x_axis[i] as f32, normals.y_axis[i] as f32, normals.z_axis[i] as f32, ends[i]];
+        let normal = |i: usize| {
+            [
+                normals.x_axis[i] as f32,
+                normals.y_axis[i] as f32,
+                normals.z_axis[i] as f32,
+                ends[i],
+            ]
+        };
         Standing {
             part,
             side,
@@ -334,7 +344,10 @@ const CORNERS: &[wgpu::VertexAttribute] = &wgpu::vertex_attr_array![0 => Unorm16
 const INSTANCES: &[wgpu::VertexAttribute] = &wgpu::vertex_attr_array![3 => Float32x4, 4 => Float32x4, 5 => Float32x4,
     6 => Float32x4, 7 => Float32x4, 8 => Float32x4];
 
-fn layout_of<T>(each: wgpu::VertexStepMode, attributes: &[wgpu::VertexAttribute]) -> Option<wgpu::VertexBufferLayout<'_>> {
+fn layout_of<T>(
+    each: wgpu::VertexStepMode,
+    attributes: &[wgpu::VertexAttribute],
+) -> Option<wgpu::VertexBufferLayout<'_>> {
     Some(wgpu::VertexBufferLayout {
         array_stride: size_of::<T>() as u64,
         step_mode: each,
@@ -379,7 +392,11 @@ impl Renderer {
             globals_binding(7, size_of::<Last>() as u64, false),
         ]);
 
-        let max = blend(wgpu::BlendFactor::One, wgpu::BlendFactor::One, wgpu::BlendOperation::Max);
+        let max = blend(
+            wgpu::BlendFactor::One,
+            wgpu::BlendFactor::One,
+            wgpu::BlendOperation::Max,
+        );
         // Takes away from each channel by itself.
         let less = wgpu::BlendState {
             color: wgpu::BlendComponent {
@@ -405,7 +422,10 @@ impl Renderer {
                 bind_group_layouts: &[Some(&globals_layout), Some(second)],
                 immediate_size: 0,
             });
-            let strip = matches!(names[0], "cover_vertex" | "drill_vertex" | "lit_vertex" | "section_vertex");
+            let strip = matches!(
+                names[0],
+                "cover_vertex" | "drill_vertex" | "lit_vertex" | "section_vertex"
+            );
             let constants: &[(&str, f64)] = if cut { &[("CUT", 1.0)] } else { &[] };
             let options = wgpu::PipelineCompilationOptions {
                 constants,
@@ -414,7 +434,11 @@ impl Renderer {
             let targets = [Some(wgpu::ColorTargetState {
                 format: target.map_or(PICTURE, |t| t.0),
                 blend: target.and_then(|t| t.1),
-                write_mask: if target.is_some() { wgpu::ColorWrites::ALL } else { wgpu::ColorWrites::empty() },
+                write_mask: if target.is_some() {
+                    wgpu::ColorWrites::ALL
+                } else {
+                    wgpu::ColorWrites::empty()
+                },
             })];
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(names[1]),
@@ -465,7 +489,10 @@ impl Renderer {
         let places = [layout_of::<[f32; 2]>(Every, PLACES)];
         let faces = [layout_of::<[f32; 2]>(Every, PLACES), layout_of::<Face>(Each, FACES)];
         let walls = [layout_of::<Wall>(Every, WALLS)];
-        let parts = [layout_of::<Corner>(Every, CORNERS), layout_of::<Instance>(Each, INSTANCES)];
+        let parts = [
+            layout_of::<Corner>(Every, CORNERS),
+            layout_of::<Instance>(Each, INSTANCES),
+        ];
         let cover = Some((COVER, Some(max)));
         let solid = [false, true].map(|cut| {
             let main = |names, buffers: &[_], blend, deep| {
@@ -478,7 +505,14 @@ impl Renderer {
                 lit_tube: main(["lit_tube_vertex", "tube_fragment"], &holes, None, Deep::Write),
                 part: main(["part_vertex", "part_fragment"], &parts, None, Deep::Write),
                 glass: main(["part_vertex", "clear_fragment"], &parts, Some(over), Deep::Read),
-                hidden: pipeline(["part_vertex", "hidden_fragment"], &parts, &main_layout, None, Deep::Write, cut),
+                hidden: pipeline(
+                    ["part_vertex", "hidden_fragment"],
+                    &parts,
+                    &main_layout,
+                    None,
+                    Deep::Write,
+                    cut,
+                ),
                 ghost: main(["part_vertex", "clear_fragment"], &parts, Some(over), Deep::Same),
                 section: main(["section_vertex", "section_fragment"], &[], Some(over), Deep::Write),
                 picked: pipeline(
@@ -491,7 +525,8 @@ impl Renderer {
                 ),
             }
         });
-        let flat = |names, buffers: &[_], second, target| pipeline(names, buffers, second, Some(target), Deep::No, false);
+        let flat =
+            |names, buffers: &[_], second, target| pipeline(names, buffers, second, Some(target), Deep::No, false);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
@@ -509,22 +544,68 @@ impl Renderer {
         let globals = [0; 2].map(|_| uniform(size_of::<Globals>() as u64));
         let slots = uniform(SLOT * 4);
         let blank = picture(device, queue, [1, 1, 1], &[0]);
-        let binds = [0, 1].map(|i| {
-            Self::bind_globals(device, &globals_layout, &globals[i], &sampler, &array_view(&blank))
-        });
+        let binds =
+            [0, 1].map(|i| Self::bind_globals(device, &globals_layout, &globals[i], &sampler, &array_view(&blank)));
         Self {
             encode: format.remove_srgb_suffix() == format,
-            cover: flat(["cover_vertex", "cover_fragment"], &prims, &slot_layout, (COVER, Some(max))),
-            area: flat(["area_vertex", "area_fragment"], &areas, &slot_layout, (COVER, Some(max))),
-            drill: flat(["drill_vertex", "cover_fragment"], &holes, &slot_layout, (COVER, Some(max))),
-            bore: flat(["drill_vertex", "cover_fragment"], &holes, &slot_layout, (COVER, Some(less))),
-            mark: flat(["cover_vertex", "cover_fragment"], &prims, &slot_layout, (PICKED, Some(max))),
+            cover: flat(
+                ["cover_vertex", "cover_fragment"],
+                &prims,
+                &slot_layout,
+                (COVER, Some(max)),
+            ),
+            area: flat(
+                ["area_vertex", "area_fragment"],
+                &areas,
+                &slot_layout,
+                (COVER, Some(max)),
+            ),
+            drill: flat(
+                ["drill_vertex", "cover_fragment"],
+                &holes,
+                &slot_layout,
+                (COVER, Some(max)),
+            ),
+            bore: flat(
+                ["drill_vertex", "cover_fragment"],
+                &holes,
+                &slot_layout,
+                (COVER, Some(less)),
+            ),
+            mark: flat(
+                ["cover_vertex", "cover_fragment"],
+                &prims,
+                &slot_layout,
+                (PICKED, Some(max)),
+            ),
             lit: flat(["lit_vertex", "lit_fragment"], &prims, &slot_layout, (COVER, Some(max))),
-            lit_area: flat(["area_vertex", "lit_area_fragment"], &areas, &slot_layout, (COVER, Some(max))),
-            outline: pipeline(["face_cover_vertex", "face_cover_fragment"], &places, &slot_layout, cover, Deep::No, false),
-            tall: flat(["tall_vertex", "tall_fragment"], &parts, &slot_layout, (HEIGHT, Some(max))),
+            lit_area: flat(
+                ["area_vertex", "lit_area_fragment"],
+                &areas,
+                &slot_layout,
+                (COVER, Some(max)),
+            ),
+            outline: pipeline(
+                ["face_cover_vertex", "face_cover_fragment"],
+                &places,
+                &slot_layout,
+                cover,
+                Deep::No,
+                false,
+            ),
+            tall: flat(
+                ["tall_vertex", "tall_fragment"],
+                &parts,
+                &slot_layout,
+                (HEIGHT, Some(max)),
+            ),
             halve: flat(["whole_vertex", "half_fragment"], &[], &halve_layout, (HEIGHT, None)),
-            last: flat(["whole_vertex", "last_fragment"], &[], &last_layout, (format, Some(over))),
+            last: flat(
+                ["whole_vertex", "last_fragment"],
+                &[],
+                &last_layout,
+                (format, Some(over)),
+            ),
             solid,
             slot_bind: Self::bind_slots(device, &slot_layout, &slots),
             slots,
@@ -601,7 +682,10 @@ impl Renderer {
 
     /// Bytes of its own pictures on the graphics card. They grow with the canvas.
     pub fn bytes(&self) -> u64 {
-        let map = self.map.as_ref().map_or(0, |m| m.size[0] as u64 * m.size[1] as u64 * 2 * 2 * 4 / 3);
+        let map = self
+            .map
+            .as_ref()
+            .map_or(0, |m| m.size[0] as u64 * m.size[1] as u64 * 2 * 2 * 4 / 3);
         let rows = self.rows.as_ref().map_or(0, |r| r.0 as u64 * ALONG as u64 * 4);
         let room = self.room.as_ref().map_or(0, |r| {
             let one = r.size[0] as u64 * r.size[1] as u64;
@@ -729,7 +813,12 @@ impl Renderer {
         if let Some(light) = view.light.as_ref().filter(new) {
             let field = light.field.as_ref().filter(|f| !f.data.is_empty());
             let field = match field {
-                Some(f) => picture(device, queue, [f.size[0] as u32, f.size[1] as u32, f.layers.len() as u32], &f.data),
+                Some(f) => picture(
+                    device,
+                    queue,
+                    [f.size[0] as u32, f.size[1] as u32, f.layers.len() as u32],
+                    &f.data,
+                ),
                 None => picture(device, queue, [1, 1, 1], &[0]),
             };
             let field = array_view(&field);
@@ -743,9 +832,8 @@ impl Renderer {
                 indices: buffer(device, &light.indices, wgpu::BufferUsages::INDEX),
                 holes: buffer(device, &holes, vertex),
                 count: holes.len() as u32,
-                binds: [0, 1].map(|i| {
-                    Self::bind_globals(device, &self.globals_layout, &self.globals[i], &self.sampler, &field)
-                }),
+                binds: [0, 1]
+                    .map(|i| Self::bind_globals(device, &self.globals_layout, &self.globals[i], &self.sampler, &field)),
                 light: light.clone(),
             });
         }
@@ -779,7 +867,11 @@ impl Renderer {
         let busy = self.settle(device, queue, scene, view);
         let front = self.front(view);
         // Low quality draws fewer pixels where the screen has some to spare.
-        let share = if view.quality == Quality::Low && view.pixel_ratio >= 1.5 { 2 } else { 1 };
+        let share = if view.quality == Quality::Low && view.pixel_ratio >= 1.5 {
+            2
+        } else {
+            1
+        };
         let inner = size.map(|s| s.div_ceil(share));
         // Parts, once more when new ones have arrived.
         let key = (Arc::as_ptr(&gpu.scene) as usize, gpu.shapes.loaded() + 1);
@@ -797,7 +889,11 @@ impl Renderer {
         self.instances.write(device, queue, &instances);
         self.write_map(device, queue, encoder, gpu, view, &mut frame, key);
         // Shadows go as the parts that throw them do.
-        let shade = if view.quality == Quality::Low || !frame.whole { 0.0 } else { self.parts };
+        let shade = if view.quality == Quality::Low || !frame.whole {
+            0.0
+        } else {
+            self.parts
+        };
         frame.globals.more = [frame.globals.more[0], shade, front, self.lit_by];
         if let Some(f) = self.light.as_ref().and_then(|l| l.light.field.as_ref()) {
             let wide = f.size.map(|n| f.square as f64 * n as f64);
@@ -897,7 +993,9 @@ impl Renderer {
             levels.iter_mut().for_each(Vec::clear);
             for s in group {
                 let middle = s.middle + DVec3::new(0.0, 0.0, frame.lift(s.side));
-                let Some(scale) = frame.sees(middle, s.reach) else { continue };
+                let Some(scale) = frame.sees(middle, s.reach) else {
+                    continue;
+                };
                 // Too small to make out.
                 if s.reach * 2.0 * scale < 0.8 {
                     continue;
@@ -960,7 +1058,9 @@ impl Renderer {
                 Item::Footprint(i) | Item::Pad(i, _) | Item::Property(i, _) | Item::PartText(i, _) => Some(i),
                 _ => None,
             };
-            let below = part.and_then(|i| board.footprints.get(i as usize)).is_some_and(|f| f.side == Side::Bottom);
+            let below = part
+                .and_then(|i| board.footprints.get(i as usize))
+                .is_some_and(|f| f.side == Side::Bottom);
             let to = prims.entry((scene.flat.copper_of(item), below, selected)).or_default();
             let origin = scene.flat.origin;
             for s in solids(board, item) {
@@ -1003,9 +1103,16 @@ impl Renderer {
             let origin = gpu.scene.flat.origin;
             const EDGE: f64 = 4.0;
             let min = [to_mm(r.min.x - origin.x) - EDGE, to_mm(r.min.y - origin.y) - EDGE];
-            let wide = [to_mm(r.max.x - r.min.x) + 2.0 * EDGE, to_mm(r.max.y - r.min.y) + 2.0 * EDGE];
+            let wide = [
+                to_mm(r.max.x - r.min.x) + 2.0 * EDGE,
+                to_mm(r.max.y - r.min.y) + 2.0 * EDGE,
+            ];
             let texel = (wide[0].max(wide[1]) / MAP as f64).max(0.04);
-            let size = wide.map(|w| ((w / texel).ceil() as u32).next_multiple_of(1 << (HALVES - 1)).max(1 << HALVES));
+            let size = wide.map(|w| {
+                ((w / texel).ceil() as u32)
+                    .next_multiple_of(1 << (HALVES - 1))
+                    .max(1 << HALVES)
+            });
             let map = map_texture(device, size, HALVES);
             let view_of = |layer, level| {
                 map.create_view(&wgpu::TextureViewDescriptor {
@@ -1019,7 +1126,12 @@ impl Renderer {
             };
             // It is drawn with globals of its own, long before the frame's are written.
             let mut globals = frame.globals;
-            globals.map = [min[0] as f32, min[1] as f32, (1.0 / wide[0]) as f32, (1.0 / wide[1]) as f32];
+            globals.map = [
+                min[0] as f32,
+                min[1] as f32,
+                (1.0 / wide[0]) as f32,
+                (1.0 / wide[1]) as f32,
+            ];
             globals.lift = [0.0; 4];
             let [top, bottom] = gpu.scene.stack.faces();
             (globals.faces[0], globals.faces[1]) = (top as f32, bottom as f32);
@@ -1028,7 +1140,10 @@ impl Renderer {
             let bind = Self::bind_globals(device, &self.globals_layout, &own, &self.sampler, &field);
             let mut slots = vec![0u8; 2 * SLOT as usize];
             for (i, z) in [1.0, -1.0].into_iter().enumerate() {
-                let slot = Slot { z, ..Default::default() };
+                let slot = Slot {
+                    z,
+                    ..Default::default()
+                };
                 slots[i * SLOT as usize..][..size_of::<Slot>()].copy_from_slice(bytes_of(&slot));
             }
             let slots = buffer(device, &slots, wgpu::BufferUsages::UNIFORM);
@@ -1037,7 +1152,11 @@ impl Renderer {
             let instances = buffer(device, &all, wgpu::BufferUsages::VERTEX);
             for layer in 0..2 {
                 {
-                    let mut pass = begin(encoder, &view_of(layer, 0), wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT));
+                    let mut pass = begin(
+                        encoder,
+                        &view_of(layer, 0),
+                        wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    );
                     pass.set_pipeline(&self.tall);
                     pass.set_bind_group(0, &bind, &[]);
                     pass.set_bind_group(1, &slots, &[layer * SLOT as u32]);
@@ -1064,7 +1183,11 @@ impl Renderer {
                             resource: wgpu::BindingResource::TextureView(&view_of(layer, level - 1)),
                         }],
                     });
-                    let mut pass = begin(encoder, &view_of(layer, level), wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT));
+                    let mut pass = begin(
+                        encoder,
+                        &view_of(layer, level),
+                        wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    );
                     pass.set_pipeline(&self.halve);
                     pass.set_bind_group(0, &bind, &[]);
                     pass.set_bind_group(1, &from, &[]);
@@ -1103,7 +1226,11 @@ impl Renderer {
         all.push(frame.tubes());
         for (copper, side, selected, _) in self.marked.iter().flat_map(|m| &m.flat) {
             all.push(Slot {
-                paint: if *selected { [1.0, 0.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0, 0.0] },
+                paint: if *selected {
+                    [1.0, 0.0, 0.0, 0.0]
+                } else {
+                    [0.0, 1.0, 0.0, 0.0]
+                },
                 kinds: [1.0; 8],
                 z: frame.mark_height(*copper, *side),
                 ..Default::default()
@@ -1130,13 +1257,14 @@ impl Renderer {
     /// Draws one thing into the channel or row that is bound.
     fn cover(&self, pass: &mut wgpu::RenderPass, gpu: &GpuScene, frame: &Frame, seen: &Seen, what: &Cover) {
         let (scene, flat) = (&gpu.scene.flat, &*gpu.flat);
-        let areas = |pass: &mut wgpu::RenderPass, vertices: &wgpu::Buffer, indices: &wgpu::Buffer, runs: &[Range<u32>]| {
-            if !runs.is_empty() {
-                pass.set_vertex_buffer(0, vertices.slice(..));
-                pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
-                runs.iter().for_each(|r| pass.draw_indexed(r.clone(), 0, 0..1));
-            }
-        };
+        let areas =
+            |pass: &mut wgpu::RenderPass, vertices: &wgpu::Buffer, indices: &wgpu::Buffer, runs: &[Range<u32>]| {
+                if !runs.is_empty() {
+                    pass.set_vertex_buffer(0, vertices.slice(..));
+                    pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
+                    runs.iter().for_each(|r| pass.draw_indexed(r.clone(), 0, 0..1));
+                }
+            };
         match what {
             Cover::Layer(l) => {
                 let Draws { prims, corners } = seen.layer(scene, *l, frame.detail, true);
@@ -1147,7 +1275,11 @@ impl Renderer {
                 prims.iter().for_each(|r| pass.draw(0..4, r.clone()));
             }
             Cover::Holes | Cover::Bore => {
-                pass.set_pipeline(if matches!(what, Cover::Bore) { &self.bore } else { &self.drill });
+                pass.set_pipeline(if matches!(what, Cover::Bore) {
+                    &self.bore
+                } else {
+                    &self.drill
+                });
                 pass.set_vertex_buffer(0, gpu.holes.slice(..));
                 pass.draw(0..4, 0..gpu.scene.holes.len() as u32);
             }
@@ -1172,7 +1304,11 @@ impl Renderer {
                 pass.set_vertex_buffer(0, flat.prims.slice(..));
                 fills().for_each(|f| pass.draw(0..4, f.edges[frame.detail].clone()));
                 pass.set_vertex_buffer(0, light.prims.slice(..));
-                for r in l.runs.iter().filter(|r| r.1 & bit != 0 && (r.0 == LIT || r.0 == layer.0 as usize)) {
+                for r in l
+                    .runs
+                    .iter()
+                    .filter(|r| r.1 & bit != 0 && (r.0 == LIT || r.0 == layer.0 as usize))
+                {
                     pass.draw(0..4, r.2.clone());
                 }
             }
@@ -1190,7 +1326,8 @@ impl Renderer {
             pass.set_bind_group(0, self.globals_bind(0), &[]);
             for (k, (_, _, what)) in plan.jobs.iter().enumerate().filter(|(_, s)| s.0 == i) {
                 pass.set_bind_group(1, &self.slot_bind, &[(k as u64 * SLOT) as u32]);
-                what.iter().for_each(|w| self.cover(&mut pass, gpu, frame, &frame.seen, w));
+                what.iter()
+                    .for_each(|w| self.cover(&mut pass, gpu, frame, &frame.seen, w));
             }
         }
     }
@@ -1270,7 +1407,11 @@ impl Renderer {
         if frame.barrels {
             pass.set_pipeline(&pipes.tube);
             pass.set_vertex_buffer(0, gpu.holes.slice(..));
-            let count = if frame.whole && !cut { gpu.scene.open } else { gpu.scene.holes.len() as u32 };
+            let count = if frame.whole && !cut {
+                gpu.scene.open
+            } else {
+                gpu.scene.holes.len() as u32
+            };
             pass.draw(0..CORNERS, 0..count);
             if let Some(light) = &self.light {
                 pass.set_pipeline(&pipes.lit_tube);

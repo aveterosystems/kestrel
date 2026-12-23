@@ -166,7 +166,15 @@ impl Stack {
         [top, inner.next_back().map_or(-top, |s| s.bottom)]
     }
 
-    /// The faces of the board where there is copper under the mask: where parts stand.
+    /// Where parts stand: on the outer copper of either side.
+    pub fn lands(&self) -> [f64; 2] {
+        if self.copper.is_empty() {
+            return self.faces();
+        }
+        [self.copper_at(0)[0], self.copper_at(self.copper.len() - 1)[1]]
+    }
+
+    /// The faces of the board where there is copper under the mask.
     pub fn faces(&self) -> [f64; 2] {
         let of = |s: Option<&Slab>, f: fn(&Slab) -> f64| s.map_or(0.0, f);
         [of(self.slabs.first(), |s| s.top), of(self.slabs.last(), |s| s.bottom)]
