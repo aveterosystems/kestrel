@@ -5,6 +5,7 @@ use std::{cell::RefCell, rc::Rc, time::Instant};
 use gpui::{Entity, Window, point, px};
 
 use crate::{
+    drawing::On,
     layout::{Dock, Gap, Side},
     widgets::ms,
     workspace::Workspace,
@@ -99,13 +100,33 @@ pub fn run(view: Entity<Workspace>, window: &mut Window, cx: &mut gpui::App) {
                 times
                     .borrow_mut()
                     .push(this.board.read(cx).gpu_time().as_secs_f64() * 1000.);
-                this.board(cx, |b| {
+                this.move_view(On::Board, cx, |b| {
                     b.pan([8. * f64::from((t * 2.).cos()), 5. * f64::from((t * 3.).cos())]);
                     b.zoom_at([500., 300.], 1. + 0.03 * f64::from((t * 1.5).cos()));
                 });
             })
             .await;
             report("Moving over the board, GPU for a picture", gpu.take());
+            let _ = view.update_in(cx, |this, window, cx| {
+                let sheets = this.design.facts.sheet_list.iter();
+                if let Some(l) = sheets.max_by_key(|l| l.parts) {
+                    this.set_sheet(l.at, cx);
+                }
+                this.run("vsch", window, cx);
+            });
+            cx.background_executor().timer(ms(1500)).await;
+            let times = gpu.clone();
+            frames("Moving over a sheet", &view, cx, move |this, t, cx| {
+                times
+                    .borrow_mut()
+                    .push(this.paper.read(cx).gpu_time().as_secs_f64() * 1000.);
+                this.move_view(On::Sheet, cx, |b| {
+                    b.pan([8. * f64::from((t * 2.).cos()), 5. * f64::from((t * 3.).cos())]);
+                    b.zoom_at([500., 300.], 1. + 0.03 * f64::from((t * 1.5).cos()));
+                });
+            })
+            .await;
+            report("Moving over a sheet, GPU for a picture", gpu.take());
             let _ = view.update_in(cx, |_, _, cx| cx.quit());
         })
         .detach();

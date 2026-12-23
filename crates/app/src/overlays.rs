@@ -271,7 +271,7 @@ impl Workspace {
 
     pub fn canvas_menu(&mut self, x: f32, y: f32, window: &mut Window, cx: &mut Context<Self>) {
         let ids: &[&str] = if self.sheet_active() {
-            &["symbol", "wire", "label", "power", "", "fit"]
+            &["symbol", "wire", "label", "power", "", "fit", "upsheet"]
         } else {
             &[
                 "route", "via", "part", "measure", "", "fit", "flip", "d3", "", "viewopts", "filter", "all",
@@ -541,7 +541,7 @@ impl Workspace {
             }));
         }
         if want(Kind::Sheet) {
-            all.extend((0..d.schematic.instances.len()).map(|i| Found {
+            all.extend(d.facts.sheet_list.iter().map(|l| l.at).map(|i| Found {
                 name: d.sheet_name(i).into(),
                 sub: String::new(),
                 keys: String::new(),
@@ -592,10 +592,7 @@ impl Workspace {
                 self.select(Pick::Net(n), false, cx);
             }
             Go::Sheet(i) => {
-                if matches!(self.view, View::Board | View::Simulate) {
-                    self.set_view(View::Schematic, cx);
-                }
-                self.sheet = i;
+                self.show_sheet(i, cx);
             }
         }
         cx.notify();

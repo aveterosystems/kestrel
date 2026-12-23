@@ -234,7 +234,7 @@ impl Table<'_> {
                     0 => text(f.reference()),
                     1 => text(f.value()),
                     2 => text(footprint_name(&f.library)),
-                    3 => text(d.facts.sheet_of.get(f.reference()).map_or("", |s| d.sheet_name(*s))),
+                    3 => text(d.sheet_of(f.reference()).map_or("", |s| d.sheet_name(s))),
                     _ => {
                         let mut names: Vec<&str> =
                             f.pads.iter().map(|p| &*p.number).filter(|n| !n.is_empty()).collect();

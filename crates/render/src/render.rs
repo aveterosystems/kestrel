@@ -81,7 +81,7 @@ impl fmt::Display for TooLarge {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "This board needs {} MB in one piece on the graphics card, which allows {} MB.",
+            "This drawing needs {} MB in one piece on the graphics card, which allows {} MB.",
             self.bytes >> 20,
             self.limit >> 20
         )

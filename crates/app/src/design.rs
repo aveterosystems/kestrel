@@ -9,9 +9,12 @@ use std::{
 };
 
 use ecad_model::{
-    Board, CopperUse, LayerId, LayerKind, NetId, Nm, Rect, Schematic, ShapeKind, StackKind, Track, TrackShape,
+    Board, CopperUse, Footprint, FootprintFlags, LayerId, LayerKind, LayerSet, Net, NetId, Nm, Pad, PadKind, PadShape,
+    Placement, Point, Property, Rect, Schematic, ShapeKind, Side, StackKind, Symbol, Track, TrackShape, WireKind,
 };
-use ecad_render::Scene;
+use ecad_nets::{Item, Nets, Page, pins, property, stacked};
+use ecad_render::{Scene, SheetScene};
+use rayon::prelude::*;
 
 /// Copper resistivity at 20 °C, in ohm metres.
 const COPPER: f64 = 1.72e-8;
@@ -21,11 +24,19 @@ const OUNCE: Nm = 35_000;
 #[derive(Clone)]
 pub struct Design {
     pub name: String,
+    /// The board, with the nets that are only on the schematic so far. Without a board file it holds the schematic's
+    /// parts as well, so that lists, tables and selection work the same for both.
     pub board: Board,
+    /// There is a board to look at.
+    pub has_board: bool,
     pub schematic: Schematic,
+    /// The nets of the schematic. Those of the board go by the same names.
+    pub nets: Arc<Nets>,
     pub facts: Facts,
     /// The board ready to draw.
     pub scene: Arc<Scene>,
+    /// Every use of a sheet ready to draw.
+    pub sheets: Vec<Option<Arc<SheetScene>>>,
     /// Something to tell the user once it is open, such as that a file was damaged.
     pub note: Option<String>,
 }
@@ -120,6 +131,15 @@ pub struct Bom {
     pub about: String,
 }
 
+/// A use of a sheet, as a tree of them is written down.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SheetLine {
+    /// A place in [`Schematic::instances`].
+    pub at: usize,
+    pub deep: usize,
+    pub parts: usize,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Facts {
     pub copper: Vec<LayerId>,
@@ -131,10 +151,16 @@ pub struct Facts {
     /// Footprints that are parts, in reference order.
     pub part_list: Vec<usize>,
     pub bom: Vec<Bom>,
-    /// Which sheet each reference is drawn on.
-    pub sheet_of: HashMap<Arc<str>, usize>,
-    /// The sheets each net is on, by the parts it reaches.
+    /// The symbols of each reference: the use of the sheet, and the symbol's place on it.
+    pub symbols: HashMap<Arc<str>, Vec<(usize, u32)>>,
+    /// The first part of each reference.
+    pub part_of: HashMap<Arc<str>, usize>,
+    /// Every use of a sheet under its parent, in page order.
+    pub sheet_list: Vec<SheetLine>,
+    /// The sheets each net is on.
     pub sheets_of: HashMap<NetId, Vec<usize>>,
+    /// The board's name for each net of the schematic, by its number there.
+    pub net_of: Vec<NetId>,
     /// Width and height of the outline.
     pub size: Option<(Nm, Nm)>,
 }
@@ -146,12 +172,24 @@ impl Design {
         } else {
             &board.title.title
         };
+        let name = name.to_owned();
+        let has_board = board.is_drawn();
+        let nets = Arc::new(Nets::build(&schematic));
+        let board = joined(board, &schematic, &nets);
+        let one = |i| SheetScene::build(&schematic, i, &nets).map(Arc::new);
+        let (scene, sheets) = rayon::join(
+            || Arc::new(Scene::build(&board)),
+            || (0..schematic.instances.len()).into_par_iter().map(one).collect(),
+        );
         Self {
-            name: name.to_owned(),
-            facts: Facts::new(&board, &schematic),
-            scene: Arc::new(Scene::build(&board)),
+            name,
+            facts: Facts::new(&board, &schematic, &nets),
+            scene,
+            sheets,
             board,
+            has_board,
             schematic,
+            nets,
             note: None,
         }
     }
@@ -240,9 +278,130 @@ impl Design {
         Some(lo as Nm)
     }
 
-    /// Loops drawn on the sheet the net's parts are on.
+    /// The first sheet a part is drawn on.
+    pub fn sheet_of(&self, reference: &str) -> Option<usize> {
+        self.facts.symbols.get(reference).map(|l| l[0].0)
+    }
+
+    /// The use of a sheet that a child sheet stands for.
+    pub fn child(&self, at: usize, child: u32) -> Option<usize> {
+        let all = &self.schematic.instances;
+        let here = all.get(at)?;
+        let c = self.schematic.sheets.get(here.sheet)?.children.get(child as usize)?;
+        let path = format!("{}/{}", here.path, c.uuid);
+        all.iter().position(|i| *i.path == *path)
+    }
+
     pub fn sheet_name(&self, i: usize) -> &str {
         self.schematic.instances.get(i).map_or("", |s| &s.name)
+    }
+}
+
+/// Adds the nets that the board does not have yet, and the parts as well if there is no board.
+fn joined(mut board: Board, s: &Schematic, nets: &Nets) -> Board {
+    let all = Arc::make_mut(&mut board.nets);
+    if all.is_empty() {
+        all.push(Net::default());
+    }
+    let mut known: HashMap<Arc<str>, NetId> = (0..).map(NetId).zip(&*all).map(|(i, n)| (n.name.clone(), i)).collect();
+    for n in nets.all().filter(|n| !nets.name(*n).is_empty() && !is_bus(s, nets, *n)) {
+        let name: Arc<str> = nets.name(n).into();
+        known.entry(name.clone()).or_insert_with(|| {
+            all.push(Net { name, class: 0 });
+            NetId(all.len() as u32 - 1)
+        });
+    }
+    if !board.is_drawn() {
+        let mut parts: Vec<Footprint> = vec![];
+        let mut at: HashMap<&str, usize> = HashMap::new();
+        for page in (0..s.instances.len()).filter_map(|i| Page::new(s, i)) {
+            for (i, y) in (0..).zip(page.sheet().symbols.iter()) {
+                let name = page.reference(y);
+                if name.starts_with('#') {
+                    continue;
+                }
+                let k = *at.entry(name).or_insert_with(|| {
+                    parts.push(part(name, y));
+                    parts.len() - 1
+                });
+                for (k2, pin) in (0..).zip(pins(page.sheet(), y, page.unit(y))) {
+                    let net = nets.net(page.instance, Item::Pin(i, k2)).map(|n| nets.name(n));
+                    let net = net.and_then(|n| known.get(n)).copied().unwrap_or(NetId::NONE);
+                    let numbers = stacked(&pin.number).unwrap_or_else(|| vec![pin.number.to_string()]);
+                    parts[k].pads.extend(numbers.iter().map(|n| pad(n, &pin.name, net)));
+                }
+            }
+        }
+        board.footprints = Arc::new(parts.into_iter().map(Arc::new).collect());
+    }
+    board
+}
+
+fn is_bus(s: &Schematic, nets: &Nets, n: ecad_nets::Net) -> bool {
+    let bus = |&(at, item): &(u32, Item)| {
+        let Item::Wire(i) = item else { return false };
+        let sheet = s.instances.get(at as usize).and_then(|p| s.sheets.get(p.sheet));
+        sheet
+            .and_then(|s| s.wires.get(i as usize))
+            .is_some_and(|w| w.kind == WireKind::Bus)
+    };
+    !nets.members(n).is_empty() || nets.items(n).iter().any(bus)
+}
+
+/// A part known only from its symbol, without a place on a board.
+fn part(reference: &str, y: &Symbol) -> Footprint {
+    let text = |name| property(&y.properties, name).unwrap_or("");
+    let property = |name: &str, value: &str| Property {
+        name: name.into(),
+        value: value.into(),
+        text: None,
+    };
+    Footprint {
+        library: text("Footprint").into(),
+        uuid: y.uuid.clone(),
+        place: Placement {
+            at: Point::ZERO,
+            angle: 0.,
+        },
+        side: Side::Top,
+        locked: false,
+        properties: vec![property("Reference", reference), property("Value", text("Value"))],
+        description: Some(text("Description").into()),
+        path: None,
+        flags: FootprintFlags {
+            not_in_bom: !y.in_bom,
+            do_not_fit: y.do_not_fit,
+            ..Default::default()
+        },
+        pads: vec![],
+        shapes: vec![],
+        texts: vec![],
+        zones: vec![],
+        models: vec![],
+        net_ties: vec![],
+        clearance: None,
+        src: None,
+    }
+}
+
+fn pad(number: &str, name: &Arc<str>, net: NetId) -> Pad {
+    Pad {
+        number: number.into(),
+        kind: PadKind::Smd,
+        shape: PadShape::Rect,
+        at: Point::ZERO,
+        angle: 0.,
+        size: (0, 0),
+        offset: Point::ZERO,
+        drill: None,
+        layers: LayerSet::default(),
+        net,
+        function: Some(name.clone()),
+        mask_margin: None,
+        paste_margin: None,
+        paste_ratio: None,
+        clearance: None,
+        src: None,
     }
 }
 
@@ -285,6 +444,9 @@ pub fn length(t: &Track) -> f64 {
 
 /// A name as people write it: no sheet path, and KiCad's marks taken out.
 pub fn net_short(n: &str) -> String {
+    if n.starts_with("unconnected-(") {
+        return "Not connected".to_owned();
+    }
     let n = n
         .strip_prefix('/')
         .map_or(n, |r| r.split_once('/').map_or(r, |(_, r)| r));
@@ -340,7 +502,7 @@ pub fn footprint_name(library: &str) -> &str {
 }
 
 impl Facts {
-    pub fn new(b: &Board, s: &Schematic) -> Self {
+    pub fn new(b: &Board, s: &Schematic, drawn: &Nets) -> Self {
         // KiCad numbers its copper from the front, the back, then inwards, so the order to show
         // comes from the stack where there is one.
         let mut copper: Vec<LayerId> = b
@@ -438,33 +600,59 @@ impl Facts {
             .collect();
         bom.sort_by(|x, y| by_name(&x.refs, &y.refs));
 
-        let mut sheet_of = HashMap::new();
-        for (i, place) in s.instances.iter().enumerate() {
-            let Some(sheet) = s.sheets.get(place.sheet) else {
-                continue;
-            };
-            for y in sheet.symbols.iter() {
-                let mine = y.instances.iter().find(|n| n.path == place.path);
-                let drawn = || {
-                    y.properties
-                        .iter()
-                        .find(|p| &*p.name == "Reference")
-                        .map(|p| p.text.text.clone())
-                };
-                if let Some(r) = mine.map(|n| n.reference.clone()).or_else(drawn) {
-                    sheet_of.entry(r).or_insert(i);
+        let mut symbols: HashMap<Arc<str>, Vec<(usize, u32)>> = HashMap::new();
+        for page in (0..s.instances.len()).filter_map(|i| Page::new(s, i)) {
+            for (i, y) in (0..).zip(page.sheet().symbols.iter()) {
+                let name = page.reference(y);
+                // Power symbols and the like are not parts.
+                if !name.starts_with('#') {
+                    symbols.entry(name.into()).or_default().push((page.instance, i));
                 }
             }
         }
-        let mut sheets_of: HashMap<NetId, Vec<usize>> = HashMap::new();
-        for &n in &net_list {
-            let on = nets[n.0 as usize].pins.iter();
-            let mut on: Vec<usize> = on
-                .filter_map(|(p, _)| sheet_of.get(b.footprints[*p].reference()).copied())
-                .collect();
+        let mut parts = vec![0; s.instances.len()];
+        for uses in symbols.values() {
+            let mut on: Vec<usize> = uses.iter().map(|u| u.0).collect();
+            on.dedup();
+            on.into_iter().for_each(|i| parts[i] += 1);
+        }
+        let mut below: HashMap<Option<usize>, Vec<usize>> = HashMap::new();
+        for (i, p) in s.instances.iter().enumerate() {
+            below.entry(p.parent).or_default().push(i);
+        }
+        let mut sheet_list = vec![];
+        let mut todo = vec![(None, 0)];
+        while let Some((at, deep)) = todo.pop() {
+            if let Some(at) = at {
+                sheet_list.push(SheetLine {
+                    at,
+                    deep: deep - 1,
+                    parts: parts[at],
+                });
+            }
+            let mut next = below.remove(&at).unwrap_or_default();
+            next.sort_by(|a, b| by_name(&s.instances[*a].page, &s.instances[*b].page));
+            todo.extend(next.into_iter().rev().map(|i| (Some(i), deep + 1)));
+        }
+        let mut part_of = HashMap::new();
+        for (i, f) in b.footprints.iter().enumerate() {
+            part_of.entry(f.reference().into()).or_insert(i);
+        }
+        let by_name: HashMap<&str, NetId> = (1..)
+            .map(NetId)
+            .zip(b.nets.iter().skip(1))
+            .map(|(i, n)| (&*n.name, i))
+            .collect();
+        let net_of: Vec<NetId> = drawn
+            .all()
+            .map(|n| by_name.get(drawn.name(n)).copied().unwrap_or(NetId::NONE))
+            .collect();
+        let mut sheets_of = HashMap::new();
+        for (n, &net) in drawn.all().zip(&net_of).filter(|(_, net)| **net != NetId::NONE) {
+            let mut on: Vec<usize> = drawn.items(n).iter().map(|i| i.0 as usize).collect();
             on.sort_unstable();
             on.dedup();
-            sheets_of.insert(n, on);
+            sheets_of.insert(net, on);
         }
 
         let mut edge = Rect::EMPTY;
@@ -486,15 +674,17 @@ impl Facts {
             net_list,
             part_list,
             bom,
-            sheet_of,
+            symbols,
+            part_of,
+            sheet_list,
             sheets_of,
+            net_of,
             size,
         }
     }
 }
 
-fn corners(k: &ShapeKind) -> Vec<ecad_model::Point> {
-    use ecad_model::Point;
+fn corners(k: &ShapeKind) -> Vec<Point> {
     match k {
         ShapeKind::Line { start, end } => vec![*start, *end],
         ShapeKind::Arc(a) => a.flatten(10_000),
@@ -579,6 +769,7 @@ mod tests {
         assert_eq!(net_short("/Debugger/~{RESET}{slash}EN"), "RESET/EN");
         assert_eq!(net_short("/VBUS"), "VBUS");
         assert_eq!(net_short("~{OPEN"), "OPEN");
+        assert_eq!(net_short("unconnected-(U5-P3-Pad15)"), "Not connected");
     }
 
     #[test]
@@ -594,6 +785,32 @@ mod tests {
         );
         assert_eq!(d.facts.size, Some((mm(58.4), mm(22.9))));
         assert_eq!(d.facts.role[..3], ["Top", "Ground", "Power"]);
+    }
+
+    #[test]
+    fn sheets_are_listed_under_their_parents_in_page_order() {
+        let place = |parent, page: &str| ecad_model::SheetInstance {
+            sheet: 0,
+            parent,
+            name: page.into(),
+            path: page.into(),
+            page: page.into(),
+        };
+        let s = Schematic {
+            sheets: Arc::new(vec![Arc::default()]),
+            // In the order files are read: everything on one level before the next.
+            instances: Arc::new(vec![
+                place(None, "1"),
+                place(Some(0), "10"),
+                place(Some(0), "2"),
+                place(Some(2), "4"),
+                place(Some(1), "11"),
+                place(Some(2), "3"),
+            ]),
+        };
+        let list = Design::new(Board::default(), s).facts.sheet_list;
+        let list: Vec<_> = list.iter().map(|l| (l.at, l.deep)).collect();
+        assert_eq!(list, [(0, 0), (2, 1), (5, 2), (3, 2), (1, 1), (4, 2)]);
     }
 
     #[test]

@@ -1328,10 +1328,12 @@ dependencies = [
  "ecad-canvas",
  "ecad-kicad",
  "ecad-model",
+ "ecad-nets",
  "ecad-render",
  "gpui",
  "gpui-base",
  "gpui_platform",
+ "rayon",
  "serde",
  "serde_json",
 ]
