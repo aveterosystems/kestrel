@@ -72,14 +72,14 @@ fn main() {
         );
         let start = Instant::now();
         std::hint::black_box(scene.pick(&view, at, 5.0));
-        picks.push(start.elapsed().as_secs_f64() * 1e3);
+        picks.push(start.elapsed().as_secs_f64() * 1e6);
         let start = Instant::now();
         std::hint::black_box(scene.pick_box(Rect::around([middle, at]), i % 2 == 0));
-        boxes.push(start.elapsed().as_secs_f64() * 1e3);
+        boxes.push(start.elapsed().as_secs_f64() * 1e6);
     }
     println!("                                  middle /  99th / worst");
-    println!("pick a point                    {}", spread(picks));
-    println!("pick a box                      {}", spread(boxes));
+    println!("pick a point                    {}", spread(picks).replace("ms", "µs"));
+    println!("pick a box                      {}", spread(boxes).replace("ms", "µs"));
 
     let start = Instant::now();
     let sheet = gpu.upload_sheet(scene);
