@@ -87,7 +87,8 @@ impl<'a> Model<'a> {
         if !start.windows(12).any(|w| w == b"ISO-10303-21") {
             return Err(Error::WrongKind);
         }
-        let file = File::new(data);
+        let mut file = File::new(data);
+        file.angle = tree::angle(&file);
         let (bodies, colours) = tree::bodies(&file);
         if bodies.is_empty() {
             return Err(Error::Empty);

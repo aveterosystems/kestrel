@@ -100,6 +100,24 @@ fn unit(file: &File, context: Option<u32>) -> f64 {
     find().filter(|u| *u > 0.0).unwrap_or(1.0)
 }
 
+/// Radians in one unit of an angle. Some programs count in degrees.
+pub fn angle(file: &File) -> f64 {
+    let context = file.all(|n| n == "GLOBAL_UNIT_ASSIGNED_CONTEXT");
+    let units = context
+        .iter()
+        .filter_map(|&c| file.get(c, "GLOBAL_UNIT_ASSIGNED_CONTEXT")?.first().cloned());
+    let one = |u: u32| {
+        let factor = file.get(u, "CONVERSION_BASED_UNIT")?.get(1)?.id()?;
+        file.any(factor).first()?.number()
+    };
+    let units: Vec<u32> = units.flat_map(|v| v.ids().collect::<Vec<_>>()).collect();
+    let found = units
+        .into_iter()
+        .find(|&u| file.is(u, "PLANE_ANGLE_UNIT"))
+        .and_then(one);
+    found.filter(|a| *a > 0.0).unwrap_or(1.0)
+}
+
 fn length(file: &File, id: u32, depth: usize) -> Option<f64> {
     if let Some(v) = file.get(id, "SI_UNIT") {
         let Some(Value::Word(b"METRE")) = v.last() else {

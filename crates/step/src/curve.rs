@@ -59,12 +59,16 @@ pub struct Knots {
 
 impl Knots {
     pub fn new(degree: Option<f64>, count: usize, often: &Value, at: &Value) -> Option<Self> {
-        let degree = degree.filter(|d| (1.0..=DEGREE as f64).contains(d))? as usize;
         let mut all: Vec<f64> = vec![];
         for (n, k) in often.list().iter().zip(at.list()) {
             let n = n.number().filter(|n| (1.0..=(DEGREE + 1) as f64).contains(n))?;
             all.extend(std::iter::repeat_n(k.number()?, n as usize));
         }
+        Self::sound(degree, count, all)
+    }
+
+    fn sound(degree: Option<f64>, count: usize, all: Vec<f64>) -> Option<Self> {
+        let degree = degree.filter(|d| (1.0..=DEGREE as f64).contains(d))? as usize;
         let ordered = all.windows(2).all(|w| w[0] <= w[1]);
         (ordered && count > degree && all.len() == count + degree + 1).then_some(Self { degree, at: all, count })
     }
@@ -111,6 +115,36 @@ impl Knots {
             n[d] = saved;
         }
         (span - p, [n, slope])
+    }
+}
+
+/// How far apart the knots of a spline are.
+pub enum Spacing<'a> {
+    /// Written in the file: how often each counts, then where they are.
+    Given(Vec<Value<'a>>),
+    /// All one apart, with both ends counted as often as makes the spline start and end on its outer points.
+    Quasi,
+    Even,
+    /// Pieces that each have points of their own.
+    Bezier,
+}
+
+impl Spacing<'_> {
+    /// `often` and `at` are places in what the file gives.
+    pub fn knots(&self, degree: Option<f64>, count: usize, often: usize, at: usize) -> Option<Knots> {
+        let p = degree.filter(|d| (1.0..=DEGREE as f64).contains(d))? as usize;
+        let inner = count.checked_sub(p + 1)?;
+        let all: Vec<f64> = match self {
+            Self::Given(v) => return Knots::new(degree, count, v.get(often)?, v.get(at)?),
+            Self::Quasi => (0..count + p + 1)
+                .map(|i| i.saturating_sub(p).min(inner + 1) as f64)
+                .collect(),
+            Self::Even => (0..count + p + 1).map(|i| i as f64 - p as f64).collect(),
+            Self::Bezier => (0..count + p + 1)
+                .map(|i| (i.saturating_sub(1) / p).min((count - 1) / p) as f64)
+                .collect(),
+        };
+        Knots::sound(degree, count, all)
     }
 }
 
@@ -175,6 +209,24 @@ impl File<'_> {
         ))
     }
 
+    /// A spline whose knots go without saying: degrees and points, and how the knots lie. `kind` is CURVE or SURFACE.
+    pub fn plain_spline(&self, id: u32, kind: &str) -> Option<(Vec<Value<'_>>, Spacing<'_>)> {
+        let kinds = [
+            ("QUASI_UNIFORM", Spacing::Quasi),
+            ("UNIFORM", Spacing::Even),
+            ("BEZIER", Spacing::Bezier),
+        ];
+        let (v, spacing) = kinds
+            .into_iter()
+            .find_map(|(n, s)| Some((self.get(id, &format!("{n}_{kind}"))?, s)))?;
+        let shape = if v.len() > 2 {
+            v[1..].to_vec()
+        } else {
+            self.get(id, &format!("B_SPLINE_{kind}"))?
+        };
+        Some((shape, spacing))
+    }
+
     pub fn curve(&self, id: u32) -> Option<Curve> {
         self.curve_in(id, 0)
     }
@@ -212,18 +264,19 @@ impl File<'_> {
             }
             _ => {
                 // Written as one record, or as several with the name left to the first of them.
-                let (shape, knots) = if let Some(v) = self.get(id, "B_SPLINE_CURVE_WITH_KNOTS").filter(|v| v.len() > 7)
-                {
-                    (v[1..3].to_vec(), v[6..8].to_vec())
+                let (shape, spacing) = if let Some(plain) = self.plain_spline(id, "CURVE") {
+                    plain
                 } else {
-                    (
-                        self.get(id, "B_SPLINE_CURVE")?,
-                        self.get(id, "B_SPLINE_CURVE_WITH_KNOTS")?,
-                    )
+                    let v = self.get(id, "B_SPLINE_CURVE_WITH_KNOTS")?;
+                    if v.len() > 7 {
+                        (v[1..3].to_vec(), Spacing::Given(v[6..8].to_vec()))
+                    } else {
+                        (self.get(id, "B_SPLINE_CURVE")?, Spacing::Given(v))
+                    }
                 };
                 let points: Option<Vec<_>> = shape.get(1)?.ids().map(|p| self.point(p)).collect();
                 let points = points?;
-                let knots = Knots::new(shape[0].number(), points.len(), knots.first()?, knots.get(1)?)?;
+                let knots = spacing.knots(shape.first()?.number(), points.len(), 0, 1)?;
                 let weights = self.get(id, "RATIONAL_B_SPLINE_CURVE");
                 Curve::Spline(knots, weighted(&points, weights.as_ref().and_then(|w| w.first()))?)
             }
@@ -391,4 +444,24 @@ fn lowest(f: &impl Fn(f64) -> f64, mut a: f64, mut b: f64) -> f64 {
 /// The angle of a place in a plane, or `None` in the very middle.
 pub fn angle(p: DVec2) -> Option<f64> {
     (p.length() > 1e-7).then(|| p.y.atan2(p.x))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn knots_that_go_without_saying() {
+        let at = |s: Spacing, degree: f64, count| s.knots(Some(degree), count, 0, 0).map(|k| k.at);
+        assert_eq!(
+            at(Spacing::Quasi, 2.0, 5).unwrap(),
+            [0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 3.0, 3.0]
+        );
+        assert_eq!(
+            at(Spacing::Bezier, 2.0, 5).unwrap(),
+            [0.0, 0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 2.0]
+        );
+        assert_eq!(at(Spacing::Even, 1.0, 3).unwrap(), [-1.0, 0.0, 1.0, 2.0, 3.0]);
+        assert_eq!(at(Spacing::Quasi, 3.0, 3), None);
+    }
 }

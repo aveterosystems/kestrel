@@ -5,7 +5,7 @@ use std::f64::consts::TAU;
 use glam::{DVec2, DVec3, DVec4};
 
 use crate::{
-    curve::{Curve, Frame, Knots, angle, divide, step, weighted},
+    curve::{Curve, Frame, Knots, Spacing, angle, divide, step, weighted},
     parse::{File, Value},
 };
 
@@ -49,8 +49,7 @@ impl File<'_> {
         Some(match self.name(id) {
             "PLANE" => Surface::Plane(self.frame(to(1)?)?),
             "CYLINDRICAL_SURFACE" => Surface::Cone(self.frame(to(1)?)?, n(2)?, 0.0),
-            // shortcut: the angle is taken to be in radians, as in every file seen; read the file's unit if one ever is not
-            "CONICAL_SURFACE" => Surface::Cone(self.frame(to(1)?)?, n(2)?, n(3)?.tan()),
+            "CONICAL_SURFACE" => Surface::Cone(self.frame(to(1)?)?, n(2)?, (n(3)? * self.angle).tan()),
             "SPHERICAL_SURFACE" => Surface::Sphere(self.frame(to(1)?)?, n(2)?),
             "TOROIDAL_SURFACE" | "DEGENERATE_TOROIDAL_SURFACE" => Surface::Torus(self.frame(to(1)?)?, n(2)?, n(3)?),
             "SURFACE_OF_LINEAR_EXTRUSION" => {
@@ -65,18 +64,22 @@ impl File<'_> {
                 self.surface_in(to(1)?, depth + 1)?
             }
             _ => {
-                let whole = self.get(id, "B_SPLINE_SURFACE_WITH_KNOTS")?;
-                let (shape, knots) = if whole.len() > 11 {
-                    (whole[1..4].to_vec(), whole[8..12].to_vec())
+                let (shape, spacing) = if let Some(plain) = self.plain_spline(id, "SURFACE") {
+                    plain
                 } else {
-                    (self.get(id, "B_SPLINE_SURFACE")?, whole)
+                    let whole = self.get(id, "B_SPLINE_SURFACE_WITH_KNOTS")?;
+                    if whole.len() > 11 {
+                        (whole[1..4].to_vec(), Spacing::Given(whole[8..12].to_vec()))
+                    } else {
+                        (self.get(id, "B_SPLINE_SURFACE")?, Spacing::Given(whole))
+                    }
                 };
                 let rows = shape.get(2)?.list();
                 let points: Option<Vec<_>> = rows.iter().flat_map(Value::ids).map(|p| self.point(p)).collect();
                 let points = points?;
                 let across = points.len() / rows.len().max(1);
-                let u = Knots::new(shape[0].number(), rows.len(), knots.first()?, knots.get(2)?)?;
-                let v = Knots::new(shape[1].number(), across, knots.get(1)?, knots.get(3)?)?;
+                let u = spacing.knots(shape.first()?.number(), rows.len(), 0, 2)?;
+                let v = spacing.knots(shape.get(1)?.number(), across, 1, 3)?;
                 if points.len() != u.count * v.count {
                     return None;
                 }

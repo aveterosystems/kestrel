@@ -53,6 +53,8 @@ pub struct File<'a> {
     data: &'a [u8],
     records: HashMap<u32, Range<usize>>,
     parts: Vec<(&'a [u8], usize)>,
+    /// Radians in one unit of an angle.
+    pub angle: f64,
 }
 
 fn is_name(c: u8) -> bool {
@@ -138,6 +140,7 @@ impl<'a> File<'a> {
             data,
             records: HashMap::new(),
             parts: vec![],
+            angle: 1.0,
         };
         let mut i = data.windows(5).position(|w| w == b"DATA;").map_or(0, |p| p + 5);
         loop {

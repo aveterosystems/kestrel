@@ -91,6 +91,32 @@ fn a_can_is_as_large_as_it_should_be() {
 }
 
 #[test]
+fn angles_in_degrees_and_splines_without_knots_are_understood() {
+    // The can opens to 5 at its top, and its seam is a spline.
+    let text = file(CAN)
+        .replace(
+            "#12=CARTESIAN_POINT('',(2.,0.,3.))",
+            "#12=CARTESIAN_POINT('',(5.,0.,3.))",
+        )
+        .replace("#22=CIRCLE('',#6,2.)", "#22=CIRCLE('',#6,5.)")
+        .replace(
+            "#25=LINE('',#10,#24)",
+            "#25=QUASI_UNIFORM_CURVE('',1,(#10,#12),.UNSPECIFIED.,.F.,.U.)",
+        )
+        .replace(
+            "#36=CYLINDRICAL_SURFACE('',#4,2.);",
+            "#36=CONICAL_SURFACE('',#4,2.,45.);\n#80=(NAMED_UNIT(*)PLANE_ANGLE_UNIT()SI_UNIT($,.RADIAN.));\n\
+             #81=PLANE_ANGLE_MEASURE_WITH_UNIT(PLANE_ANGLE_MEASURE(0.0174532925),#80);\n\
+             #82=(CONVERSION_BASED_UNIT('DEGREE',#81)NAMED_UNIT(#83)PLANE_ANGLE_UNIT());\n\
+             #84=(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNIT_ASSIGNED_CONTEXT((#82)));",
+        );
+    let mesh = Model::new(text.as_bytes()).unwrap().mesh(0.001);
+    assert_eq!(mesh.failed, 0);
+    let s = size(&mesh);
+    assert!((s.volume / (39.0 * PI) - 1.0).abs() < 2e-3, "{}", s.volume);
+}
+
+#[test]
 fn a_ball_without_edges_is_whole() {
     let text = file(BALL);
     let s = size(&Model::new(text.as_bytes()).unwrap().mesh(0.01));
