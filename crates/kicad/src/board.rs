@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use ecad_model::*;
 
 use crate::common::*;
-use crate::notes::{Note, Notes};
+use crate::notes::{Note, NoteKind, Notes};
 use crate::project::Project;
 use crate::{BOARD_VERSION, Error, Node, Tree};
 
@@ -42,7 +42,7 @@ pub fn load_board(path: &Path) -> Result<LoadedBoard, Error> {
     let (board, mut notes) = read_board(&tree, project);
     if bad {
         let what = "the project file, which cannot be read".into();
-        let kind = crate::NoteKind::Problem;
+        let kind = NoteKind::Problem;
         notes.insert(
             0,
             Note {
@@ -297,7 +297,7 @@ impl<'a> Reader<'a> {
         let found = node.and_then(|n| self.named.get(unquoted(n.arg(0)?.raw())));
         let layer = found.and_then(|set| set.iter().next());
         if layer.is_none() {
-            notes.problem("an item on a layer the board does not have", item);
+            notes.add(NoteKind::LeftOut, b"an item on a layer the board does not use", item);
         }
         layer
     }
@@ -471,7 +471,7 @@ impl<'a> Reader<'a> {
             notes.problem("a track without both ends", node);
             return;
         };
-        let arc = mid.map(|mid| Arc3 { start, mid, end }).filter(|a| a.sweep().is_some());
+        let arc = mid.and_then(|mid| settled(Arc3 { start, mid, end }));
         let shape = arc.map_or(TrackShape::Line { start, end }, TrackShape::Arc);
         let Some(layer) = layer.filter(|&l| self.is_copper(l)) else {
             notes.problem("a track that is not on copper", node);
@@ -504,7 +504,7 @@ impl<'a> Reader<'a> {
 
     fn via(&self, node: Node<'a>, out: &mut Out<'a>) {
         let notes = &mut out.notes;
-        let (mut at, mut size, mut drill, mut net, mut locked) = (None, 0, 0, NetId::NONE, false);
+        let (mut at, mut size, mut drill, mut net, mut locked) = (None, None, 0, NetId::NONE, false);
         let (mut kind, mut ends, mut rings) = (ViaKind::Through, LayerSet::default(), Rings::default());
         for c in node.args() {
             match c.word() {
@@ -512,7 +512,7 @@ impl<'a> Reader<'a> {
                 b"buried" => kind = ViaKind::Buried,
                 b"micro" => kind = ViaKind::Micro,
                 b"at" => at = point(c),
-                b"size" => size = first_length(c).unwrap_or(0),
+                b"size" => size = first_length(c),
                 b"drill" => drill = first_length(c).unwrap_or(0),
                 b"layers" => ends = self.layer_set(c),
                 b"net" => net = self.nets.find(c, notes),
@@ -531,8 +531,8 @@ impl<'a> Reader<'a> {
                 _ => self.ring(c, &mut rings, notes),
             }
         }
-        let Some(at) = at else {
-            notes.problem("a via without a place", node);
+        let (Some(at), Some(size)) = (at, size) else {
+            notes.problem("a via without a place or size", node);
             return;
         };
         let copper = self.copper();
@@ -650,7 +650,7 @@ impl<'a> Reader<'a> {
             }
         };
         let (mut at, mut angle, mut size, mut offset) = (Point::ZERO, 0.0, (0, 0), Point::ZERO);
-        let (mut drill, mut slot, mut set, mut net) = (None, false, LayerSet::default(), NetId::NONE);
+        let (mut drill, mut set, mut net) = (None, LayerSet::default(), NetId::NONE);
         let (mut function, mut own, mut clearance) = (None, Margins::default(), None);
         let (mut ratio, mut chamfer, mut corners, mut delta) = (0.25, 0.0, [false; 4], Point::ZERO);
         let (mut rect, mut primitives, mut rings) = (false, None, Rings::default());
@@ -660,11 +660,11 @@ impl<'a> Reader<'a> {
                     at = point(c).unwrap_or_default();
                     angle = c.arg(2).and_then(Node::number).unwrap_or(0.0);
                 }
-                b"size" => size = pair(c).unwrap_or((0, 0)),
+                // Boards from other programs may have a height below zero.
+                b"size" => size = pair(c).map_or((0, 0), |(w, h)| (w.abs(), h.abs())),
                 b"rect_delta" => delta = point(c).unwrap_or_default(),
                 b"drill" => {
                     let mut sizes = c.args().filter_map(Node::length);
-                    slot = c.has("oval");
                     let first = sizes.next();
                     drill = first.map(|w| (w, sizes.next().unwrap_or(w)));
                     offset = c.get("offset").and_then(point).unwrap_or_default();
@@ -722,8 +722,9 @@ impl<'a> Reader<'a> {
         let copper = self.copper();
         // A hole as large as its pad leaves no copper.
         if let (PadKind::Unplated, Some(d), true) = (kind, drill, offset == Point::ZERO)
-            && ((word(2) == b"circle" && !slot && d.0 >= size.0)
-                || (word(2) == b"oval" && slot && d.0 >= size.0 && d.1 >= size.1))
+            && matches!(word(2), b"circle" | b"oval")
+            && d.0 >= size.0
+            && (d.1 >= size.1 || word(2) == b"circle")
         {
             set.0 &= !copper.0;
         }
@@ -1386,16 +1387,10 @@ pub(crate) fn read_board(tree: &Tree, project: Option<Project>) -> (Board, Vec<N
             class: project.class_of(name),
         })
         .collect();
-    // Vias that give no size take it from their net.
-    for (via, _) in all.vias.iter_mut().filter(|(v, _)| v.size == 0 || v.drill == 0) {
+    // Vias that give no hole size take it from their net.
+    for (via, _) in all.vias.iter_mut().filter(|(v, _)| v.drill == 0) {
         let class = &project.classes[nets[via.net.0 as usize].class as usize];
-        let usual = &project.classes[0];
-        if via.size == 0 {
-            via.size = class.via_size.or(usual.via_size).unwrap_or(600_000);
-        }
-        if via.drill == 0 {
-            via.drill = class.via_drill.or(usual.via_drill).unwrap_or(300_000);
-        }
+        via.drill = class.via_drill.or(project.classes[0].via_drill).unwrap_or(300_000);
     }
     let board = Board {
         thickness: header.thickness,
@@ -1462,137 +1457,183 @@ fn read_items<'a>(reader: &Reader<'a>, items: &[Node<'a>]) -> Out<'a> {
 
 /// A via or pad that may lose its ring on some layers.
 struct Loose {
-    /// The via, or the footprint and pad.
-    owner: (usize, Option<usize>),
-    at: Point,
-    reach: Nm,
-    net: NetId,
-    /// Layers where the ring only stays if something joins it.
-    unsure: LayerSet,
+    owner: Owner,
+    part: Part,
     joined: LayerSet,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Owner {
+    Track,
+    Via(usize),
+    /// The footprint and the pad.
+    Pad(usize, usize),
+}
+
+/// What KiCad looks at to tell whether two things on copper touch.
+struct Part {
+    net: NetId,
+    /// Half as wide as the copper, and the layers where there certainly is some.
+    ring: (Nm, LayerSet),
+    /// Half as wide as the hole, and the layers where the ring is in question. Only the hole counts there.
+    hole: (Nm, LayerSet),
+}
+
+impl Part {
+    fn touches(&self, other: &Part, distance: f64) -> bool {
+        [self.ring, self.hole].into_iter().any(|(a, on)| {
+            [other.ring, other.hole]
+                .into_iter()
+                .any(|(b, layers)| on.0 & layers.0 != 0 && distance < (a + b) as f64)
+        })
+    }
 }
 
 impl Out<'_> {
     /// Takes away the rings KiCad would not draw: those that nothing but a hole passes through.
     ///
-    /// Ported from `FlashLayer` in KiCad's `pcbnew/pcb_track.cpp` and `pcbnew/pad.cpp`.
+    /// Ported from `FlashLayer` in KiCad's `pcbnew/pcb_track.cpp` and `pcbnew/pad.cpp`, and from
+    /// `CN_VISITOR` in `pcbnew/connectivity/connectivity_algo.cpp`.
     fn settle_rings(&mut self, reader: &Reader) {
         let copper = reader.copper();
         let last = copper.iter().last().unwrap_or(LayerId(0));
-        let mut loose = Vec::new();
-        let unsure = |pads: LayerSet, ends: (LayerId, LayerId), rings: &Rings| {
-            let ends = LayerSet(1 << ends.0.0 | 1 << ends.1.0);
-            let kept = if rings.keep_ends { ends.0 } else { 0 } | rings.zones.0;
-            (ends, LayerSet(pads.0 & copper.0 & !kept))
-        };
-        for (n, (via, rings)) in self.vias.iter_mut().enumerate() {
-            let (ends, unsure) = unsure(via.pads, via.span, rings);
-            if rings.ends_only {
-                via.pads.0 &= ends.0;
-            } else if rings.remove {
-                loose.push(Loose {
-                    owner: (n, None),
-                    at: via.at,
-                    reach: via.size / 2,
-                    net: via.net,
-                    unsure,
-                    joined: LayerSet::default(),
-                });
+        let part = |net, layers: LayerSet, ends: (LayerId, LayerId), rings: &Rings, ring: Nm, hole: Nm| {
+            let ends = 1 << ends.0.0 | 1 << ends.1.0;
+            let kept = if rings.keep_ends { ends } else { 0 } | rings.zones.0;
+            let on = layers.0 & copper.0;
+            let sure = if rings.remove && !rings.ends_only {
+                kept
+            } else {
+                u128::MAX
+            };
+            Part {
+                net,
+                ring: (ring, LayerSet(on & sure)),
+                hole: (hole, LayerSet(on & !sure)),
             }
+        };
+        let (mut joints, mut loose) = (Vec::new(), Vec::new());
+        for (n, (via, rings)) in self.vias.iter_mut().enumerate() {
+            if rings.ends_only {
+                via.pads.0 &= 1 << via.span.0.0 | 1 << via.span.1.0;
+            }
+            let part = part(via.net, via.pads, via.span, rings, via.size / 2, via.drill / 2);
+            joints.push((Owner::Via(n), via.at, part));
         }
         for (n, (f, rings)) in self.footprints.iter_mut().enumerate() {
             for (p, (pad, rings)) in f.pads.iter_mut().zip(rings).enumerate() {
-                if pad.kind != PadKind::Through {
-                    continue;
+                let through = pad.kind == PadKind::Through;
+                if through && rings.ends_only {
+                    pad.layers.0 &= 1 | 1 << last.0 | !copper.0;
                 }
-                let (ends, unsure) = unsure(pad.layers, (LayerId(0), last), rings);
-                if rings.ends_only {
-                    pad.layers.0 &= ends.0 | !copper.0;
-                } else if rings.remove {
-                    loose.push(Loose {
-                        owner: (n, Some(p)),
-                        at: f.place.apply(pad.at),
-                        reach: pad.size.0.min(pad.size.1) / 2,
-                        net: pad.net,
-                        unsure,
+                let rings = if through { *rings } else { Rings::default() };
+                let hole = pad.drill.map_or(0, |(w, h)| w.min(h) / 2);
+                let ring = pad.size.0.min(pad.size.1) / 2;
+                let part = part(pad.net, pad.layers, (LayerId(0), last), &rings, ring, hole);
+                joints.push((Owner::Pad(n, p), f.place.apply(pad.at), part));
+            }
+        }
+        // shortcut: pads count as round, measure their real outline if a ring is ever found wrong.
+        for (owner, at, part) in &joints {
+            if part.hole.1 != LayerSet::default() {
+                loose.push((
+                    *at,
+                    Loose {
+                        owner: *owner,
+                        part: Part { ..*part },
                         joined: LayerSet::default(),
-                    });
-                }
+                    },
+                ));
             }
         }
         if loose.is_empty() {
             return;
         }
-        self.find_joined(&mut loose);
-        for l in loose {
-            let gone = l.unsure.0 & !l.joined.0;
+        self.find_joined(&mut loose, &joints);
+        for (_, l) in loose {
+            let gone = l.part.hole.1.0 & !l.joined.0;
             match l.owner {
-                (n, None) => self.vias[n].0.pads.0 &= !gone,
-                (n, Some(p)) => self.footprints[n].0.pads[p].layers.0 &= !gone,
+                Owner::Via(n) => self.vias[n].0.pads.0 &= !gone,
+                Owner::Pad(n, p) => self.footprints[n].0.pads[p].layers.0 &= !gone,
+                Owner::Track => {}
             }
         }
     }
 
-    /// Finds the layers where a track, via or pad of the same net touches each loose ring.
-    fn find_joined(&self, loose: &mut [Loose]) {
-        let widest = self.tracks.iter().map(|t| t.width / 2).max().unwrap_or(0);
-        let cell = loose.iter().map(|l| l.reach).max().unwrap_or(0) + widest.max(MM / 2);
+    /// Finds the layers of the tracks, vias and pads of the same net that touch each loose ring.
+    fn find_joined(&self, loose: &mut [(Point, Loose)], joints: &[(Owner, Point, Part)]) {
+        let widest = |sizes: &mut dyn Iterator<Item = Nm>| sizes.max().unwrap_or(0);
+        let cell = widest(&mut loose.iter().map(|(_, l)| l.part.ring.0.max(l.part.hole.0)))
+            + widest(&mut self.tracks.iter().map(|t| t.width / 2)).max(MM / 2);
         let key = |p: Point| (p.x.div_euclid(cell), p.y.div_euclid(cell));
         let mut grid: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
-        for (n, l) in loose.iter().enumerate() {
-            grid.entry(key(l.at)).or_default().push(n);
+        for (n, (at, _)) in loose.iter().enumerate() {
+            grid.entry(key(*at)).or_default().push(n);
         }
-        let mut touch =
-            |a: Point, b: Point, half: Nm, net: NetId, layers: LayerSet, owner: Option<(usize, Option<usize>)>| {
-                // Steps of a cell with a look at the cells around each cannot miss a ring in reach.
-                let steps = (a.distance(b) / cell as f64).ceil().max(1.0) as i64;
-                let mut last = None;
-                for s in 0..=steps {
-                    let at = Point::new(a.x + (b.x - a.x) * s / steps, a.y + (b.y - a.y) * s / steps);
-                    let (x, y) = key(at);
-                    if last.replace((x, y)) == Some((x, y)) {
-                        continue;
-                    }
-                    for near in (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (x + dx, y + dy))) {
-                        for &n in grid.get(&near).into_iter().flatten() {
-                            let l = &mut loose[n];
-                            let own_part = owner == Some(l.owner)
-                                || matches!((owner, l.owner), (Some((a, Some(_))), (b, Some(_))) if a == b);
-                            if l.net == net && !own_part && distance_to_line(l.at, a, b) <= (l.reach + half) as f64 {
-                                l.joined.0 |= layers.0;
-                            }
+        let mut touch = |a: Point, b: Point, part: &Part, owner: Owner| {
+            // Steps of a cell with a look at the cells around each cannot miss a ring in reach.
+            let steps = (a.distance(b) / cell as f64).ceil().max(1.0) as i64;
+            let mut last = None;
+            for s in 0..=steps {
+                let at = Point::new(a.x + (b.x - a.x) * s / steps, a.y + (b.y - a.y) * s / steps);
+                let (x, y) = key(at);
+                if last.replace((x, y)) == Some((x, y)) {
+                    continue;
+                }
+                for near in (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (x + dx, y + dy))) {
+                    for &n in grid.get(&near).into_iter().flatten() {
+                        let (at, l) = &mut loose[n];
+                        let own = match (owner, l.owner) {
+                            // Two pads that may both lose their rings do not keep each other's.
+                            (Owner::Pad(a, _), Owner::Pad(b, _)) => a == b || part.hole.1 != LayerSet::default(),
+                            (a, b) => a == b,
+                        };
+                        if l.part.net == part.net && !own && l.part.touches(part, distance_to_line(*at, a, b)) {
+                            l.joined.0 |= part.ring.1.0 | part.hole.1.0;
                         }
                     }
                 }
-            };
+            }
+        };
         for t in &self.tracks {
-            let on = LayerSet(1 << t.layer.0);
+            let part = Part {
+                net: t.net,
+                ring: (t.width / 2, LayerSet(1 << t.layer.0)),
+                hole: (0, LayerSet::default()),
+            };
             match t.shape {
-                TrackShape::Line { start, end } => touch(start, end, t.width / 2, t.net, on, None),
+                TrackShape::Line { start, end } => touch(start, end, &part, Owner::Track),
                 TrackShape::Arc(arc) => {
-                    for w in arc.flatten(CURVE).windows(2) {
-                        touch(w[0], w[1], t.width / 2, t.net, on, None);
-                    }
+                    let points = arc.flatten(CURVE);
+                    points.windows(2).for_each(|w| touch(w[0], w[1], &part, Owner::Track));
                 }
             }
         }
-        for (n, (v, _)) in self.vias.iter().enumerate() {
-            touch(v.at, v.at, v.size / 2, v.net, v.pads, Some((n, None)));
-        }
-        for (n, (f, _)) in self.footprints.iter().enumerate() {
-            for (p, pad) in f.pads.iter().enumerate() {
-                let at = f.place.apply(pad.at);
-                touch(
-                    at,
-                    at,
-                    pad.size.0.min(pad.size.1) / 2,
-                    pad.net,
-                    pad.layers,
-                    Some((n, Some(p))),
-                );
-            }
+        for (owner, at, part) in joints {
+            touch(*at, *at, part, *owner);
         }
     }
+}
+
+/// The arc KiCad makes of three points. `None` for a straight one.
+///
+/// When the middle lies past one of the ends, KiCad still takes the short way between the ends.
+/// Ported from `PCB_ARC::GetAngle` in KiCad's `pcbnew/pcb_track.cpp`.
+fn settled(arc: Arc3) -> Option<Arc3> {
+    let s = arc.sweep()?;
+    let turn = std::f64::consts::TAU;
+    let to_mid = (arc.mid.y as f64 - s.cy).atan2(arc.mid.x as f64 - s.cx) - s.from;
+    let near = |angle: f64| angle - (angle / turn).round() * turn;
+    let by = near(to_mid) + near(s.by - to_mid);
+    if (by - s.by).abs() < 1.0 {
+        return Some(arc);
+    }
+    let (sin, cos) = (s.from + by / 2.0).sin_cos();
+    let mid = Point::new(
+        (s.cx + s.radius * cos).round() as Nm,
+        (s.cy + s.radius * sin).round() as Nm,
+    );
+    Some(Arc3 { mid, ..arc })
 }
 
 fn distance_to_line(p: Point, a: Point, b: Point) -> f64 {
