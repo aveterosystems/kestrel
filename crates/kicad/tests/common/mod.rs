@@ -150,3 +150,41 @@ pub fn off_by(strokes: &[Point], at: Point, angle: f64, style: &TextStyle) -> f6
     };
     (across as f64 / w).abs().max((down as f64 / h).abs())
 }
+
+/// A copy of every file of the corpus that KiCad reads with a schematic, so that the corpus is never written to.
+pub fn copied_sheets() -> (Folder, Vec<PathBuf>) {
+    let folder = Folder::new("sheets");
+    for part in ["demos", "qa/data"] {
+        let from = corpus().join(part);
+        let wanted = |n: &str| {
+            [".kicad_sch", ".kicad_pro", ".kicad_sym", ".kicad_wks", "-lib-table"]
+                .iter()
+                .any(|e| n.ends_with(e))
+        };
+        for path in files(std::slice::from_ref(&from), wanted) {
+            let to = folder.0.join(part).join(path.strip_prefix(&from).unwrap());
+            std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+            std::fs::copy(path, to).unwrap();
+        }
+    }
+    let only = std::env::var("ONLY").unwrap_or_default();
+    let sheets = files(std::slice::from_ref(&folder.0), |n| {
+        n.ends_with(".kicad_sch") && n.contains(&only)
+    });
+    (folder, sheets)
+}
+
+/// A list without the layout KiCad gave it, as an editor would build it.
+pub fn on_one_line(text: &str) -> String {
+    let (mut out, mut quoted, mut slash) = (String::new(), false, false);
+    for c in text.chars() {
+        if quoted || !c.is_whitespace() {
+            out.push(c);
+        } else if !out.ends_with(' ') {
+            out.push(' ');
+        }
+        quoted ^= c == '"' && !slash;
+        slash = c == '\\' && !slash;
+    }
+    out
+}
