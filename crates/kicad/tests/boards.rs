@@ -488,7 +488,13 @@ fn compare_copper(loaded: &LoadedBoard, folder: &Path) -> Vec<String> {
             };
             mine.push(line(a, b, middle, t.width, net(t.net)));
         }
-        for s in board.shapes.iter().filter(|s| s.layer == id && s.net != NetId::NONE) {
+        let drawn = |s: &&Shape| s.fill == Fill::None || !matches!(s.kind, ShapeKind::Polygon(_));
+        for s in board
+            .shapes
+            .iter()
+            .filter(|s| s.layer == id && s.net != NetId::NONE)
+            .filter(drawn)
+        {
             let lines = shape_lines(&s.kind).into_iter();
             mine.extend(lines.map(|(a, b, middle)| line(a, b, middle, s.width, net(s.net))));
         }
