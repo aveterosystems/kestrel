@@ -721,7 +721,11 @@ impl Renderer {
                 texture_binding_view_dimension: None,
             })
         };
-        let (read, none) = (wgpu::TextureUsages::TEXTURE_BINDING, wgpu::TextureUsages::empty());
+        // Chips that draw in tiles need no memory for what does not outlive the pass.
+        let (read, brief) = (
+            wgpu::TextureUsages::TEXTURE_BINDING,
+            wgpu::TextureUsages::TRANSIENT_ATTACHMENT,
+        );
         let slots = texture(COVER, channels, 1, read);
         let view = |t: &wgpu::Texture| t.create_view(&Default::default());
         let layer = |i| {
@@ -773,8 +777,8 @@ impl Renderer {
             size,
             channels,
             slots: (0..channels).map(layer).collect(),
-            colour: view(&texture(PICTURE, 1, SAMPLES, none)),
-            depth: view(&texture(DEPTH, 1, SAMPLES, none)),
+            colour: view(&texture(PICTURE, 1, SAMPLES, brief)),
+            depth: view(&texture(DEPTH, 1, SAMPLES, brief)),
             picture,
             picked,
             main,

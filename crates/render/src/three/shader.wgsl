@@ -99,7 +99,9 @@ fn foot(m: mat2x2f) -> vec2f {
     let a = dot(m[0], m[0]) + dot(m[1], m[1]);
     let d = abs(determinant(m));
     let long = sqrt(max((a + sqrt(max(a * a - 4.0 * d * d, 0.0))) * 0.5, 1e-20));
-    return vec2f(long, d / long);
+    let short = d / long;
+    // Nearly level with the viewer it would have no end.
+    return vec2f(min(long, 16.0 * short), short);
 }
 
 struct Slot {
@@ -366,6 +368,9 @@ fn reached(far: f32) -> f32 {
 }
 
 fn field_far(pos: vec4f) -> f32 {
+    if g.more.z >= 1.0 {
+        return 0.0;
+    }
     let p = spot(ndc(pos.xy - slot.corner), slot.z).at;
     return textureSampleLevel(field, smooth_sampler, p * g.field.zw + g.field.xy, i32(slot.plane), 0.0).x;
 }
@@ -591,46 +596,49 @@ fn face_fragment(b: Board) -> @location(0) vec4f {
     // Printing on what is to be soldered is left out when boards are made.
     let silk = read(px, b.a.z) * (1.0 - open);
     let mask = g.paints[MASK_TOP + under].rgb;
-    let shadow = shade(b.at, vec3f(0.0), side);
-    let up = vec3f(0.0, 0.0, side);
-
-    // Copper pushes the mask up, and its rounded edge catches the light.
-    var n = up;
-    if b.b.y != 255u {
-        let m = spot(ndc(b.pos.xy), b.at.z).shift;
-        // The edge is 30 um wide, or as wide as the pixels around this one that are looked at.
-        let r = 0.03 / foot(m).x;
-        let s = slope(px, b.b.y, clamp(r, 1.0, 8.0));
-        let steep = length(s) * RELIEF * smoothstep(0.5, 1.5, r);
-        // From pixels back to the board. Pictures count down, so y turns over.
-        let t = vec2f(s.x * m[1].y + s.y * m[0].y, -s.x * m[1].x - s.y * m[0].x) * sign(determinant(m));
-        n = normalize(vec3f(-t / max(length(t), 1e-9) * steep, side));
-    }
-
     let laminate = g.paints[LAMINATE].rgb;
-    let finish = g.paints[FINISH];
-    // Mask over laminate, and over copper where it looks brighter.
-    let over = mask * mix(0.62, 1.16, copper);
-    let coat = lit(Stuff(over, 0.0, 0.34, n), b.at, side, shadow);
-    let metal = lit(Stuff(finish.rgb, 1.0, finish.a, n), b.at, side, shadow);
-    let board = lit(Stuff(laminate, 0.0, 0.7, up), b.at, side, shadow);
-    // Where the side of a pad shows, it is darker than its top.
-    let foot = read(px, b.b.x) * (1.0 - copper);
-    let plain = mix(board, metal, copper);
-    var colour = mix(coat, mix(plain, metal * 0.45, foot * step(0.5, bare)), bare);
-    let paste = read(px, b.b.z);
-    if paste > 0.0 {
-        let grain = fract(sin(dot(floor((b.at.xy + mm_centre()) * 22.0), vec2f(12.99, 78.23))) * 43758.5);
-        colour = mix(colour, lit(Stuff(vec3f(0.40, 0.41, 0.42) * (0.92 + 0.16 * grain), 0.35, 0.65, up), b.at, side, shadow), paste);
+    let up = vec3f(0.0, 0.0, side);
+    let apart = g.counts.z;
+    var n = up;
+    var colour = vec3f(0.0);
+    if apart < 1.0 {
+        let shadow = shade(b.at, vec3f(0.0), side);
+
+        // Copper pushes the mask up, and its rounded edge catches the light.
+        if b.b.y != 255u {
+            let m = spot(ndc(b.pos.xy), b.at.z).shift;
+            // The edge is 30 um wide, or as wide as the pixels around this one that are looked at.
+            let r = 0.03 / foot(m).x;
+            let s = slope(px, b.b.y, clamp(r, 1.0, 8.0));
+            let steep = length(s) * RELIEF * smoothstep(0.5, 1.5, r);
+            // From pixels back to the board. Pictures count down, so y turns over.
+            let t = vec2f(s.x * m[1].y + s.y * m[0].y, -s.x * m[1].x - s.y * m[0].x) * sign(determinant(m));
+            n = normalize(vec3f(-t / max(length(t), 1e-9) * steep, side));
+        }
+
+        let finish = g.paints[FINISH];
+        // Mask over laminate, and over copper where it looks brighter.
+        let over = mask * mix(0.62, 1.16, copper);
+        let coat = lit(Stuff(over, 0.0, 0.34, n), b.at, side, shadow);
+        let metal = lit(Stuff(finish.rgb, 1.0, finish.a, n), b.at, side, shadow);
+        let board = lit(Stuff(laminate, 0.0, 0.7, up), b.at, side, shadow);
+        // Where the side of a pad shows, it is darker than its top.
+        let foot = read(px, b.b.x) * (1.0 - copper);
+        let plain = mix(board, metal, copper);
+        colour = mix(coat, mix(plain, metal * 0.45, foot * step(0.5, bare)), bare);
+        let paste = read(px, b.b.z);
+        if paste > 0.0 {
+            let grain = fract(sin(dot(floor((b.at.xy + mm_centre()) * 22.0), vec2f(12.99, 78.23))) * 43758.5);
+            colour = mix(colour, lit(Stuff(vec3f(0.40, 0.41, 0.42) * (0.92 + 0.16 * grain), 0.35, 0.65, up), b.at, side, shadow), paste);
+        }
+        // A covered hole is a dimple in the mask.
+        let dimple = read(px, b.b.w);
+        colour = mix(colour, coat * 0.55, dimple * (1.0 - bare));
+        colour = mix(colour, lit(Stuff(g.paints[SILK_TOP + under].rgb, 0.0, 0.8, n), b.at, side, shadow), silk);
     }
-    // A covered hole is a dimple in the mask.
-    let dimple = read(px, b.b.w);
-    colour = mix(colour, coat * 0.55, dimple * (1.0 - bare));
-    colour = mix(colour, lit(Stuff(g.paints[SILK_TOP + under].rgb, 0.0, 0.8, n), b.at, side, shadow), silk);
 
     // Pulled apart, what is not copper turns to glass and each layer takes the colour it has in 2D.
     var alpha = 1.0;
-    let apart = g.counts.z;
     if apart > 0.0 {
         let own = g.layers[u32(b.look.z)];
         let sheet = lit(Stuff(own.rgb, 0.0, 0.5, n), b.at, side, vec2f(1.0));
@@ -959,21 +967,18 @@ fn section_fragment(s: Section) -> @location(0) vec4f {
             var fill = vec4f(laminate * 0.92, 1.0);
             if outer {
                 let up = which == 0u;
-                let deep = select(z - slab.y, slab.x - z, up);
-                let low = select(slab.x - z, z - slab.y, up);
                 let open = max(select(board.z, board.y, up), 1.0 - g.counts.w);
-                fill = vec4f(g.paints[select(1u, 0u, up)].rgb, 0.0);
-                fill.a = (1.0 - open) * clamp((0.012 - low) / tall + 0.5, 0.0, 1.0) * select(1.0, 0.0, deep < 0.0);
+                // It is as high here as over copper, since the face of the board is drawn flat too.
+                fill = vec4f(g.paints[select(1u, 0u, up)].rgb * 1.1, 1.0 - open);
             }
             let c = max(r.x, r.y) * (1.0 - r.z);
             here = mix(fill, vec4f(copper, 1.0), c);
             here.a *= 1.0 - r.z;
         } else if slab.z == 0.0 {
-            // Mask lies on copper only here, and closes the holes of vias.
+            // Mask closes the holes of vias.
             let up = i == 0u;
-            let r = row(s.along, select(layers - 1u, 0u, up));
             let open = max(select(board.z, board.y, up), 1.0 - g.counts.w);
-            here = vec4f(g.paints[select(1u, 0u, up)].rgb * 1.1, max(r.x, r.y) * (1.0 - open));
+            here = vec4f(g.paints[select(1u, 0u, up)].rgb * 1.1, 1.0 - open);
         } else {
             let r = row(s.along, layers + which);
             // Bundles of glass show as faint lines, a little more in a core.

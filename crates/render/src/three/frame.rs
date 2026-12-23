@@ -265,8 +265,8 @@ impl<'a> Frame<'a> {
         let mask = |i: usize| linear(view.mask.unwrap_or(stack.mask[i]));
         let finish = match stack.finish {
             Finish::Gold => [0.97, 0.65, 0.25, 0.24],
-            Finish::Tin => [0.80, 0.80, 0.79, 0.34],
-            Finish::Silver => [0.93, 0.92, 0.89, 0.22],
+            Finish::Tin => [0.58, 0.585, 0.59, 0.38],
+            Finish::Silver => [0.74, 0.73, 0.70, 0.30],
             Finish::Copper => [0.93, 0.55, 0.38, 0.30],
         };
         let mut layers = [[0.0; 4]; 32];
