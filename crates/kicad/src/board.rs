@@ -1163,12 +1163,18 @@ fn model<'a>(node: Node<'a>, notes: &mut Notes<'a>) -> Model3d {
     m
 }
 
-fn stackup<'a>(node: Node<'a>, layers: &[Layer], notes: &mut Notes<'a>) -> Vec<StackLayer> {
+fn stackup<'a>(
+    node: Node<'a>,
+    layers: &[Layer],
+    finish: &mut Option<Arc<str>>,
+    notes: &mut Notes<'a>,
+) -> Vec<StackLayer> {
     let mut stack: Vec<StackLayer> = Vec::new();
     for c in node.args() {
         if c.head() != b"layer" {
             match c.head() {
-                b"copper_finish" | b"edge_plating" | b"dielectric_constraints" | b"edge_connector" => notes.left_out(c),
+                b"copper_finish" => *finish = c.arg(0).map(arc_str),
+                b"edge_plating" | b"dielectric_constraints" | b"edge_connector" => notes.left_out(c),
                 b"castellated_pads" => {}
                 _ => notes.unknown(c),
             }
@@ -1230,6 +1236,7 @@ struct Header {
     title: Title,
     limits: Limits,
     stackup: Vec<StackLayer>,
+    finish: Option<Arc<str>>,
 }
 
 fn setup<'a>(node: Node<'a>, project: &mut Project, header: &mut Header, layers: &[Layer], notes: &mut Notes<'a>) {
@@ -1239,7 +1246,7 @@ fn setup<'a>(node: Node<'a>, project: &mut Project, header: &mut Header, layers:
     for c in node.args() {
         let old = |slot: &mut Option<Nm>| *slot = slot.or_else(|| first_length(c));
         match c.head() {
-            b"stackup" => header.stackup = stackup(c, layers, notes),
+            b"stackup" => header.stackup = stackup(c, layers, &mut header.finish, notes),
             b"pad_to_mask_clearance" => limits.mask_margin = first_length(c).unwrap_or(0),
             b"solder_mask_min_width" => limits.mask_min_width = first_length(c).unwrap_or(0),
             b"pad_to_paste_clearance" => limits.paste_margin = first_length(c).unwrap_or(0),
@@ -1386,6 +1393,7 @@ pub(crate) fn read_board(tree: &Tree, project: Option<Project>) -> (Board, Vec<N
         title: header.title,
         layers: Arc::new(reader.layers),
         stackup: Arc::new(header.stackup),
+        finish: header.finish,
         limits: Arc::new(header.limits),
         classes: Arc::new(project.classes),
         nets: Arc::new(nets),

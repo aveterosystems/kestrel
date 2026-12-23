@@ -972,3 +972,22 @@ fn texts_are_where_kicad_draws_them() {
     });
     println!("{checked:?} texts, off by up to {worst:?} thousandths of a letter");
 }
+
+#[test]
+#[ignore = "needs the corpus"]
+fn models_inside_a_board_come_out_whole() {
+    let path = corpus().join("demos/vme-wren/vme-wren.kicad_pcb");
+    let loaded = load_board(&path).unwrap();
+    let models = loaded.models();
+    let used = loaded.board.footprints.iter().flat_map(|f| &f.models);
+    let used: HashSet<&str> = used.filter_map(|m| m.path.strip_prefix("kicad-embed://")).collect();
+    assert_eq!(used.len(), 33);
+    for name in used {
+        let data = models.get(name).unwrap_or_else(|| panic!("{name} is missing"));
+        let text = String::from_utf8_lossy(data);
+        assert!(
+            text.starts_with("ISO-10303-21") && text.trim_end().ends_with("END-ISO-10303-21;"),
+            "{name}"
+        );
+    }
+}

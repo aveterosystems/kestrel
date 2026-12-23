@@ -7,6 +7,7 @@
 mod board;
 mod common;
 mod drawn;
+mod embedded;
 mod format;
 mod notes;
 mod project;

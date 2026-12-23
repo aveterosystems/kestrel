@@ -485,6 +485,8 @@ pub struct Board {
     pub layers: Arc<Vec<Layer>>,
     /// Empty when the file has no physical stack.
     pub stackup: Arc<Vec<StackLayer>>,
+    /// What covers bare copper, such as "ENIG", as the maker is told.
+    pub finish: Option<Arc<str>>,
     pub limits: Arc<Limits>,
     pub classes: Arc<Vec<NetClass>>,
     pub nets: Arc<Vec<Net>>,
