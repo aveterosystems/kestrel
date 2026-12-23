@@ -85,7 +85,7 @@ pub(crate) fn assumptions(setup: &Setup, study: Study) -> Vec<String> {
 }
 
 pub(crate) fn left_out(setup: &Setup, study: Study) -> Vec<String> {
-    let mut out = Vec::new();
+    let mut out = vec!["The estimated error is that of the mesh alone, not of the assumptions.".to_string()];
     if study != Study::Heat {
         out.push("Only steady current is worked out: no switching, ripple or start-up.".into());
         out.push("Tracks are as wide as drawn. Etching makes real ones slightly narrower.".into());
@@ -93,6 +93,9 @@ pub(crate) fn left_out(setup: &Setup, study: Study) -> Vec<String> {
     if study != Study::Power {
         out.push("Enclosures, heatsinks, neighbouring boards and heat that leaves by cables are not included.".into());
         out.push("Parts do not block the air or radiate, unless they have a junction-to-case figure.".into());
+        if setup.air.film.is_none() {
+            out.push("Air cools each face evenly, so a single hot spot on a cool board can read too hot.".into());
+        }
         let heated = |part: &str| setup.parts.iter().any(|p| p.part == part);
         let mut cold: Vec<&str> = Vec::new();
         if study == Study::Both {
