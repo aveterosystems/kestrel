@@ -26,7 +26,8 @@ const FAR_BELOW: f64 = 0.01;
 pub struct Aim {
     /// Estimated error of the voltage drops and temperature rises, as a share of them.
     pub error: f64,
-    /// Stops refining once the mesh is this large, whatever the error.
+    /// Stops refining once a mesh would pass this, whatever the error. Power and heat each have
+    /// their own.
     pub squares: usize,
     /// Divides every square of the first mesh by two this many times. For checking the mesh itself.
     pub halvings: u32,
@@ -154,24 +155,22 @@ impl Solver {
             let (heat, heat_split) = heat.unzip();
             let (power_split, heat_split) = (power_split.unwrap_or_default(), heat_split.unwrap_or_default());
             control.now("Reading the results")?;
-            let mut squares = self
-                .power
-                .as_ref()
-                .filter(|_| power.is_some())
-                .map_or(0, |k| k.ready.model.squares());
-            squares += self
-                .heat
-                .as_ref()
-                .filter(|_| heat.is_some())
-                .map_or(0, |k| k.model.squares());
+            let of_power = self.power.as_ref().filter(|_| power.is_some());
+            let of_heat = self.heat.as_ref().filter(|_| heat.is_some());
+            let squares = [
+                of_power.map_or(0, |k| k.ready.model.squares()),
+                of_heat.map_or(0, |k| k.model.squares()),
+            ];
             let errors = [
                 power.as_ref().map_or(0.0, |p| p.error),
                 heat.as_ref().map_or(0.0, |h| h.error),
             ];
             let split = [!power_split.is_empty(), heat_split.iter().any(|s| !s.is_empty())];
             // Stops once two rounds of splitting take less than three tenths off the error.
-            let more = [0, 1].map(|i| errors[i] > aim.error && split[i] && errors[i] <= 0.7 * before[0][i]);
-            let last = !(more[0] || more[1]) || squares * 2 > aim.squares;
+            let more = [0, 1].map(|i| {
+                errors[i] > aim.error && split[i] && errors[i] <= 0.7 * before[0][i] && squares[i] * 2 <= aim.squares
+            });
+            let last = !(more[0] || more[1]);
             before = [before[1], errors];
             let mut left_out = notes::left_out(setup, study);
             left_out.extend(
@@ -186,7 +185,7 @@ impl Solver {
                 heat: heat.map(Arc::new),
                 assumptions: notes::assumptions(setup, study),
                 left_out,
-                squares,
+                squares: squares.iter().sum(),
                 seconds: start.elapsed().as_secs_f64(),
             };
             each(&results);

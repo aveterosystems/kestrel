@@ -335,6 +335,7 @@ impl Model {
             // Copper to the laminate it lies on, or to the air.
             let (corners, pieces) = contacts(s, &whole);
             for (plane, way) in near {
+                control.check()?;
                 let Some(plane) = plane else {
                     let own = lumps(s, None).into_iter().zip(*first as u32..);
                     own.for_each(|(m2, i)| face(i, m2, 0.0, way));
@@ -400,6 +401,7 @@ impl Model {
             }
         }
 
+        control.check()?;
         // Plated holes, with a value of their own on every layer whose copper they meet.
         let plating = setup.copper.plating_um * 1e-6;
         let mut crowds: Vec<HashMap<usize, f64>> = vec![HashMap::new(); layers + 1];
@@ -470,6 +472,7 @@ impl Model {
             }
         }
 
+        control.check()?;
         let mut parts = Vec::new();
         for p in &setup.parts {
             let pads = part_pads(board, stack, &p.part);
@@ -543,6 +546,7 @@ impl Model {
         }
         control.check()?;
         entries.extend(loose);
+        control.check()?;
         let base = Csr::from_entries(size, &entries);
         let face_m2: f64 = everywhere.iter().sum();
         Ok(Self {
