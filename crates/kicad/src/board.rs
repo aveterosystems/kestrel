@@ -41,18 +41,7 @@ pub fn load_board(path: &Path) -> Result<LoadedBoard, Error> {
     };
     let (board, mut notes) = read_board(&tree, project);
     if bad {
-        let what = "the project file, which cannot be read".into();
-        let kind = NoteKind::Problem;
-        notes.insert(
-            0,
-            Note {
-                kind,
-                what,
-                count: 1,
-                line: 0,
-                file: 0,
-            },
-        );
+        notes.insert(0, Note::of_project());
     }
     Ok(LoadedBoard { board, tree, notes })
 }

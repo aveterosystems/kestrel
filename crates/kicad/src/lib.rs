@@ -11,6 +11,7 @@ mod format;
 mod notes;
 mod project;
 mod save;
+mod schematic;
 mod tree;
 
 use std::fmt;
@@ -20,6 +21,7 @@ pub use board::{LoadedBoard, load_board};
 pub use format::{length, number, quote};
 pub use notes::{Note, NoteKind};
 pub use save::{Lock, Saved, lock_on, save};
+pub use schematic::{LoadedSchematic, LoadedSymbols, SheetFile, load_schematic, load_symbols};
 pub use tree::{Children, Node, Repair, RepairKind, Tree};
 
 /// The newest formats this crate knows, from KiCad 10.0.

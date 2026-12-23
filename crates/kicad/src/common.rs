@@ -71,6 +71,7 @@ pub(crate) fn points<'a>(pts: Node<'a>, notes: &mut Notes<'a>) -> Vec<Point> {
     out
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct Stroke {
     pub width: Nm,
     pub style: Option<LineStyle>,

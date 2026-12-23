@@ -24,10 +24,22 @@ pub struct Note {
     /// The word KiCad's file uses, or a short description.
     pub what: String,
     pub count: usize,
-    /// Where the first one is, from 1.
+    /// Where the first one is, from 1. 0 when it is not in one place.
     pub line: usize,
     /// For a schematic, a place in [`crate::LoadedSchematic::files`]. For a board, 0.
     pub file: usize,
+}
+
+impl Note {
+    pub(crate) fn of_project() -> Self {
+        Self {
+            kind: NoteKind::Problem,
+            what: "the project file, which cannot be read".into(),
+            count: 1,
+            line: 0,
+            file: 0,
+        }
+    }
 }
 
 impl fmt::Display for Note {
@@ -38,7 +50,12 @@ impl fmt::Display for Note {
             NoteKind::LeftOut => "Not used",
             NoteKind::Approximate => "Not shown exactly",
         };
-        write!(f, "{kind}: {} (line {}", self.what, self.line)?;
+        write!(f, "{kind}: {}", self.what)?;
+        // What belongs to no one place has no line.
+        if self.line == 0 {
+            return Ok(());
+        }
+        write!(f, " (line {}", self.line)?;
         match self.count {
             0 | 1 => write!(f, ")"),
             n => write!(f, " and {} more)", n - 1),
