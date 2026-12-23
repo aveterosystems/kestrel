@@ -23,7 +23,7 @@ const NOTHING: f64 = 1e-7;
 /// The drop left in tying a ring of copper to its hole, in squares. Far below any real error.
 const RING: f64 = 1e-4;
 /// Error left in the energy by the equation solver, far below that of the mesh.
-const GOAL: f64 = 1e-7;
+const GOAL: f64 = 1e-6;
 /// Squares are never smaller than this, in nanometres.
 const FINEST: f64 = 8000.0;
 

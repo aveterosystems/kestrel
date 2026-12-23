@@ -16,8 +16,10 @@ use crate::{Failure, Problem};
 
 /// Current or heat may be this far out of balance, as a share, before an answer is thrown away.
 const BALANCE: f64 = 1e-4;
-/// Power and heat agree once the loss moves by less than this share.
+/// Power and heat agree once the loss moves by less than this share, or by less than this share of
+/// what the mesh gets wrong anyway.
 const AGREED: f64 = 1e-4;
+const FAR_BELOW: f64 = 0.01;
 
 /// When an answer is good enough.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -304,10 +306,10 @@ impl Solver {
                 return Err(Failure::NotSolved);
             };
             let cooling = kept.model.solve(setup, copper, &mut kept.state, control)?;
-            if let Some(now) = solved.as_ref().map(|s| s.power.loss)
-                && (now - loss).abs() > AGREED * now
+            if let Some(p) = solved.as_ref().map(|s| &s.power)
+                && (p.loss - loss).abs() > AGREED.max(FAR_BELOW * p.error) * p.loss
             {
-                loss = now;
+                loss = p.loss;
                 continue;
             }
             let (heat, split) = kept.model.results(setup, shape, copper, &cooling, &kept.state);

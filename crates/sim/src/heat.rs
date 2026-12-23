@@ -33,7 +33,9 @@ const SLICE: f64 = 0.4e-3;
 const SOLDER: f64 = 58.0;
 /// Squares are never smaller than this, in nanometres.
 const FINEST: f64 = 8000.0;
-const GOAL: f64 = 1e-7;
+const GOAL: f64 = 1e-6;
+/// The share by which the board is warmed to see how its cooling follows.
+const STEP: f64 = 0.01;
 
 /// For the laminate, where nothing changes quickly.
 const BOARD: Sizes = Sizes {
@@ -779,9 +781,16 @@ impl Model {
                     "Nothing cools this board. Set some air flow, cooling or emissivity, then run again.",
                 )]));
             }
+            // Air and radiation carry more for each degree the warmer the board is. With that slope in
+            // the equations two or three turns are enough.
+            let warmer: Vec<f64> = state.rise.iter().map(|t| t * (1.0 + STEP)).collect();
+            let warmer = self.cooling(setup, &warmer);
             let mut matrix = self.base.clone();
-            for (f, &g) in self.faces.iter().zip(&cooling) {
-                matrix.add_diagonal(f.value as usize, g);
+            let mut b = b.clone();
+            for ((f, &g), more) in self.faces.iter().zip(&cooling).zip(warmer) {
+                let slope = (more - g).max(0.0) / STEP;
+                matrix.add_diagonal(f.value as usize, g + slope);
+                b[f.value as usize] += slope * state.rise[f.value as usize];
             }
             // The mesh sets how hard the equations are, not the cooling, so one multigrid serves all.
             let grid = match state.grid.take() {
