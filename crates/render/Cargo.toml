@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 bytemuck = { version = "1.25", features = ["derive"] }
 ecad-model = { path = "../model" }
+ecad-nets = { path = "../nets" }
 i_overlay = "9.4"
 i_triangle = "0.53"
 rayon = "1.12"
@@ -15,6 +16,7 @@ rstar = "0.14"
 wgpu = "31"
 
 [dev-dependencies]
+ecad-kicad = { path = "../kicad" }
 png = "0.18"
 pollster = "1.0"
 resvg = { version = "0.51", default-features = false }

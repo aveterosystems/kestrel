@@ -1360,7 +1360,9 @@ name = "ecad-render"
 version = "0.0.0"
 dependencies = [
  "bytemuck",
+ "ecad-kicad",
  "ecad-model",
+ "ecad-nets",
  "i_overlay",
  "i_triangle",
  "png",
