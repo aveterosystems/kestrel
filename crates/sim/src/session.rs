@@ -169,8 +169,8 @@ impl Solver {
                 heat.as_ref().map_or(0.0, |h| h.error),
             ];
             let split = [!power_split.is_empty(), heat_split.iter().any(|s| !s.is_empty())];
-            // Stops once two rounds of splitting take less than a fifth off the error.
-            let more = [0, 1].map(|i| errors[i] > aim.error && split[i] && errors[i] <= 0.8 * before[0][i]);
+            // Stops once two rounds of splitting take less than three tenths off the error.
+            let more = [0, 1].map(|i| errors[i] > aim.error && split[i] && errors[i] <= 0.7 * before[0][i]);
             let last = !(more[0] || more[1]) || squares * 2 > aim.squares;
             before = [before[1], errors];
             let mut left_out = notes::left_out(setup, study);
@@ -354,7 +354,7 @@ impl Solver {
             ready.known = ohms;
             let squares = ready.model.squares();
             let error = solved.power.error;
-            let stuck = solved.split.is_empty() || error > 0.8 * before[0];
+            let stuck = solved.split.is_empty() || error > 0.7 * before[0];
             before = [before[1], error];
             if error <= aim.error || squares * 2 > aim.squares || stuck {
                 return Ok(Resistance { ohms, error, squares });

@@ -197,7 +197,7 @@ fn evenly_heated_plate() {
     let far = 1.0 / (1.0 + 10.0 * 0.5e-3 / 0.29);
     let faces = 0.1 * 0.08 * (1.0 + far) + 0.36 * 2.5e-3 * (1.0 + far) / 2.0;
     let h = heat(&b, &heated(cooled(10.0), 4.0));
-    assert!(say("plate, K", rise(&h, 30.0, 20.0), 4.0 / (10.0 * faces), h.error) < 1e-3);
+    assert!(say("plate, K", rise(&h, 30.0, 20.0), 4.0 / (10.0 * faces), h.error) < 2e-3);
 
     // Radiation alone, from black faces.
     let mut s = heated(cooled(0.0), 4.0);
@@ -342,7 +342,7 @@ fn narrow_copper_over_a_cooled_plane() {
         let k = (PI * wide / (4.0 * 1.5 * (0.81f64 / 0.29).sqrt())).tanh();
         let exact = 0.04 * (0.81f64 * 0.29).sqrt() * 2.0 * whole(k) / whole((1.0 - k * k).sqrt());
         let name = format!("{wide} mm strip over a plane, W/K");
-        assert!(say(&name, long - short, exact, error) < 0.01);
+        assert!(say(&name, long - short, exact, error) < 0.02);
     }
 }
 

@@ -63,6 +63,7 @@ struct Planes {
 }
 
 /// A piece of surface that loses heat.
+#[derive(Clone, Copy)]
 struct Face {
     value: u32,
     m2: f64,
@@ -311,9 +312,8 @@ impl Model {
         }
         drop(once);
 
-        let mut faces: Vec<Face> = Vec::new();
-        let mut face = |value: u32, m2: f64, inner: f64, way: usize| faces.push(Face { value, m2, inner, way });
-        let mut tie = |a: u32, b: u32, g: f64| entries.extend([(a, a, g), (b, b, g), (a, b, -g), (b, a, -g)]);
+        let tied = |a: u32, b: u32, g: f64| [(a, a, g), (b, b, g), (a, b, -g), (b, a, -g)];
+        let mut tie = |a: u32, b: u32, g: f64| entries.extend(tied(a, b, g));
         let everywhere = lumps(&whole, None);
         // Within a slab of several planes.
         let touching: HashSet<usize> = planes.below.iter().flatten().copied().collect();
@@ -326,8 +326,11 @@ impl Model {
                     .for_each(|(m2, i)| tie(laminate(p - 1, i), laminate(p, i), g * m2));
             }
         }
-        let mut loose: Vec<Entry> = Vec::new();
-        for (l, (s, first)) in copper.iter().enumerate() {
+        let touch = |(l, (s, first)): (usize, &(Sheet, usize))| {
+            control.check()?;
+            let mut loose: Vec<Entry> = Vec::new();
+            let mut faces: Vec<Face> = Vec::new();
+            let mut face = |value: u32, m2: f64, inner: f64, way: usize| faces.push(Face { value, m2, inner, way });
             let near = [(planes.above[l], TOP), (planes.below[l], BOTTOM)];
             // Copper to the laminate it lies on, or to the air.
             let (corners, pieces) = contacts(s, &whole);
@@ -340,7 +343,7 @@ impl Model {
                 let half = planes.all[plane].half;
                 // Laminate that conducts better sideways acts like thicker, even laminate.
                 let fringe = fringe(s, &shape.copper[l], half * (along / k).sqrt());
-                let (mut corners, mut pieces) = (corners.clone(), pieces.clone());
+                let (mut edges, mut pieces) = (no_lumps(s), pieces.clone());
                 for (i, m2, at) in fringe {
                     let (cell, under) = (&s.cells[i as usize], whole.near(at));
                     let sq = s.square(cell);
@@ -350,9 +353,10 @@ impl Model {
                     }
                     let weights = corner_weights(sq.local(at).map(|v| v.clamp(0.0, 1.0)));
                     for (&n, w) in cell.nodes.iter().zip(weights) {
-                        corners[n as usize].1 += m2 * w;
+                        gather(&mut edges[n as usize], m2 * w, at);
                     }
                 }
+                let corners = [&corners[..], &edges].concat();
                 loose.extend(
                     bond(s, &whole, &corners, &pieces, k / half)
                         .into_iter()
@@ -369,14 +373,23 @@ impl Model {
                 match (planes.above[l], planes.below[l]) {
                     (Some(a), Some(b)) => {
                         let far = planes.all[a].half + planes.all[b].half + stack.copper[l].thickness;
-                        tie(laminate(a, i), laminate(b, i), k / far * bare);
+                        loose.extend(tied(laminate(a, i), laminate(b, i), k / far * bare));
                     }
                     (Some(p), None) => face(laminate(p, i), bare, planes.all[p].half / k, BOTTOM),
                     (None, Some(p)) => face(laminate(p, i), bare, planes.all[p].half / k, TOP),
                     (None, None) => {}
                 }
             }
-        }
+            Ok((loose, faces))
+        };
+        let touched: Vec<_> = copper
+            .par_iter()
+            .enumerate()
+            .map(touch)
+            .collect::<Result<_, Failure>>()?;
+        let (loose, faces): (Vec<_>, Vec<_>) = touched.into_iter().unzip();
+        let (mut loose, mut faces) = (loose.concat(), faces.concat());
+        let mut face = |value: u32, m2: f64, inner: f64, way: usize| faces.push(Face { value, m2, inner, way });
         for (bare, plane, way) in [
             (stack.bare[0], 0, TOP),
             (stack.bare[1], planes.all.len().max(1) - 1, BOTTOM),
@@ -582,11 +595,24 @@ fn merge(shares: &mut Vec<(u32, f64)>) {
 /// Square metres of copper at a place, for one of its corners or squares.
 type Lump = (u32, f64, Xy);
 
-/// Where copper touches the laminate: at each of its corners, and, for squares that lie on smaller
-/// ones, at the corners of pieces as small as those. Large squares would touch them in a few points
-/// only.
+/// An empty lump for each corner.
+fn no_lumps(sheet: &Sheet) -> Vec<Lump> {
+    (0..sheet.nodes() as u32).map(|n| (n, 0.0, [0.0; 2])).collect()
+}
+
+/// Adds some copper to a lump, which lies at the middle of all it holds.
+fn gather(lump: &mut Lump, m2: f64, at: Xy) {
+    lump.1 += m2;
+    if lump.1 != 0.0 {
+        (0..2).for_each(|k| lump.2[k] += (at[k] - lump.2[k]) * m2 / lump.1);
+    }
+}
+
+/// Where copper touches the laminate: the share of each of its corners, and, for squares that lie on
+/// smaller ones, the corners of pieces as small as those. Large squares would touch them in a few
+/// points only.
 fn contacts(copper: &Sheet, plane: &Sheet) -> (Vec<Lump>, Vec<Lump>) {
-    let mut corners: Vec<Lump> = (0..copper.nodes() as u32).map(|n| (n, 0.0, [0.0; 2])).collect();
+    let mut corners = no_lumps(copper);
     let mut pieces = Vec::new();
     let least = plane
         .cells
@@ -604,7 +630,6 @@ fn contacts(copper: &Sheet, plane: &Sheet) -> (Vec<Lump>, Vec<Lump>) {
     };
     for (i, c) in (0..).zip(&copper.cells) {
         let whole = copper.square(c);
-        (0..4).for_each(|a| corners[c.nodes[a] as usize].2 = whole.corner(a));
         let mut todo = vec![(whole, c.clip.as_deref().cloned())];
         while let Some((sq, clip)) = todo.pop() {
             if finer(sq) {
@@ -616,16 +641,15 @@ fn contacts(copper: &Sheet, plane: &Sheet) -> (Vec<Lump>, Vec<Lump>) {
                 todo.extend(parts.into_iter().enumerate().map(|(i, part)| (square(i), part)));
                 continue;
             }
-            let mut own = [0.0; 4];
             for (p, w) in quadrature_or_full(clip.as_ref(), sq) {
-                let n = corner_weights(p);
-                (0..4).for_each(|a| own[a] += w * n[a] * (sq.side * 1e-9).powi(2));
-            }
-            for (a, m2) in own.into_iter().enumerate() {
-                if sq.side == whole.side {
-                    corners[c.nodes[a] as usize].1 += m2;
-                } else if m2 != 0.0 {
-                    pieces.push((i, m2, sq.corner(a)));
+                let m2 = w * (sq.side * 1e-9).powi(2);
+                let at = [0, 1].map(|k| sq.min[k] + p[k] * sq.side);
+                if sq.side < whole.side {
+                    pieces.push((i, m2, at));
+                    continue;
+                }
+                for (&n, w) in c.nodes.iter().zip(corner_weights(p)) {
+                    gather(&mut corners[n as usize], m2 * w, at);
                 }
             }
         }
@@ -673,7 +697,7 @@ fn fringe(sheet: &Sheet, rings: &Outlines, apart: f64) -> Vec<Lump> {
 /// A value of the copper (true) or of the laminate (false).
 type Side = (bool, u32);
 
-/// Ties copper to a plane of laminate where they touch, `g` W/K for each square metre. Each corner is
+/// Ties copper to a plane of laminate where they touch, `g` W/K for each square metre. Each lump is
 /// tied to what the plane has at that very place. Ties to the plane's own corners around it would
 /// carry heat sideways as well.
 fn bond(copper: &Sheet, plane: &Sheet, corners: &[Lump], pieces: &[Lump], g: f64) -> Vec<(Side, Side, f64)> {
@@ -907,6 +931,8 @@ impl Model {
             state.rise.fill((watts / (2.0 * self.face_m2) / 12.0).min(200.0));
         }
         let mut known: f64 = b.iter().zip(&state.rise).map(|(b, t)| b * t).sum();
+        // The first turns only need to be as good as the cooling they start from.
+        let mut goal = 1e-2;
         for _ in 0..40 {
             let cooling = self.cooling(setup, &state.rise);
             if cooling.iter().all(|&g| g <= 0.0) {
@@ -931,7 +957,7 @@ impl Model {
                 None => Multigrid::new(&matrix, control)?,
             };
             let before = state.rise.clone();
-            let done = solve::solve(&matrix, &grid, &b, &mut state.rise, GOAL, known, control);
+            let done = solve::solve(&matrix, &grid, &b, &mut state.rise, goal, known, control);
             state.grid = Some(grid);
             known = known.max(done?.energy);
             let top = state.rise.iter().fold(0.0f64, |m, v| m.max(v.abs()));
@@ -941,9 +967,10 @@ impl Model {
                 state.rise.fill(0.0);
                 return Err(too_hot());
             }
-            if moved <= 1e-5 * top || watts == 0.0 {
+            if goal == GOAL && moved <= 1e-5 * top || watts == 0.0 {
                 return Ok(cooling);
             }
+            goal = GOAL.max(goal * 1e-2);
         }
         Err(Failure::NotSolved)
     }

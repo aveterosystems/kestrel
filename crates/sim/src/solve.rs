@@ -521,7 +521,7 @@ pub(crate) fn solve(
     control: &Control,
 ) -> Result<Solved, Failure> {
     const LIMIT: usize = 500;
-    const MISSING: f64 = 2e-5;
+    const MISSING: f64 = 20.0;
     let given: f64 = b.iter().map(|v| v.abs()).sum();
     let mut r = b.to_vec();
     apply(a, x, &mut r, |b, v| b - v);
@@ -532,7 +532,7 @@ pub(crate) fn solve(
     let mut q = vec![0.0; b.len()];
     let settled = |rz: f64, r: &[f64], energy: f64| {
         (0.0..=goal * goal * known.max(energy)).contains(&rz)
-            && r.iter().map(|r| r.abs()).sum::<f64>() <= MISSING * given
+            && r.iter().map(|r| r.abs()).sum::<f64>() <= MISSING * goal * given
     };
     while rz != 0.0 && !settled(rz, &r, out.energy) {
         control.check()?;
