@@ -126,7 +126,7 @@ const TRACKS: &str = r#"
     (segment (start 2 2) (end 14 2) (width 1) (layer "F.Cu") (net 1))
     (arc (start 14 2) (mid 17.5355 3.4645) (end 19 7) (width 1) (layer "F.Cu") (net 1))
     (segment (start 19 7) (end 19 14) (width 1) (layer "F.Cu") (net 1))
-    (arc (start 24 10) (mid 30 4) (end 24 4) (width 0.6) (layer "F.Cu") (net 2))
+    (arc (start 24 10) (mid 31.242641 7) (end 24 4) (width 0.6) (layer "F.Cu") (net 2))
     (segment (start 4 6) (end 14 16) (width 0.4) (layer "In1.Cu") (net 2))
     (segment (start 14 6) (end 4 16) (width 1.4) (layer "B.Cu") (net 1))
     (via (at 19 14) (size 3) (drill 1.5) (layers "F.Cu" "B.Cu") (net 1))

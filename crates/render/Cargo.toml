@@ -15,6 +15,7 @@ rstar = "0.14"
 wgpu = "31"
 
 [dev-dependencies]
+ecad-kicad = { path = "../kicad" }
 png = "0.18"
 pollster = "1.0"
 resvg = { version = "0.51", default-features = false }
