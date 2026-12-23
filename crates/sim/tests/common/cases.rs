@@ -1,7 +1,24 @@
 //! Power nets on KiCad's demo boards. The currents are made up: the boards do not say.
 #![allow(dead_code)]
 
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use ecad_model::Board;
 use ecad_sim::*;
+
+/// A board of the corpus.
+pub fn read(file: &str) -> Board {
+    let corpus = std::env::var_os("ECAD_CORPUS").map(PathBuf::from);
+    let corpus = corpus.unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/ecad-corpus"));
+    let path = corpus.join("kicad/demos").join(file);
+    let mut board = ecad_kicad::load_board(&path).unwrap().board;
+    // One of the boards has vias with a hole of a hundred-thousandth of a millimetre.
+    for v in Arc::make_mut(&mut board.vias).iter_mut().filter(|v| v.drill < 50_000) {
+        v.drill = 200_000;
+    }
+    board
+}
 
 pub struct Case {
     pub name: &'static str,

@@ -3,8 +3,6 @@
 
 #[path = "../tests/common/cases.rs"]
 mod cases;
-#[path = "../tests/common/throwaway_reader.rs"]
-mod throwaway_reader;
 use ecad_sim::*;
 use std::time::Instant;
 
@@ -17,7 +15,7 @@ fn main() {
     };
     let word = args.next().unwrap_or_default();
     for case in cases::all().into_iter().filter(|c| c.name.contains(&word)) {
-        let board = throwaway_reader::read(&throwaway_reader::demo(case.file));
+        let board = cases::read(case.file);
         let mut setup = case.setup;
         let mut solver = Solver::new(&board);
         println!("{}", case.name);

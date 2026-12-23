@@ -1,0 +1,549 @@
+//! The open design, with the figures its panels show worked out once.
+
+use std::{
+    cmp::Ordering,
+    collections::{BTreeMap, HashMap},
+    path::Path,
+    sync::Arc,
+};
+
+use ecad_model::{
+    Board, CopperUse, LayerId, LayerKind, NetId, Nm, Rect, Schematic, ShapeKind, StackKind, Track, TrackShape,
+};
+
+/// Copper resistivity at 20 °C, in ohm metres.
+const COPPER: f64 = 1.72e-8;
+/// One ounce, for boards whose file gives no copper thickness.
+const OUNCE: Nm = 35_000;
+
+#[derive(Clone, Debug, Default)]
+pub struct Design {
+    pub name: String,
+    pub board: Board,
+    pub schematic: Schematic,
+    pub facts: Facts,
+}
+
+/// Reads a design. This is the one place files come in: it runs off the interface thread, and an
+/// error is shown to the user as it stands.
+pub fn open_design(path: &Path) -> Result<Design, String> {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    if !path.exists() {
+        return Err(format!("{name} is not there any more."));
+    }
+    Err(format!(
+        "{name} cannot be opened yet. The file reader is not connected."
+    ))
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct NetFacts {
+    pub length: f64,
+    pub tracks: usize,
+    pub vias: usize,
+    pub width: (Nm, Nm),
+    /// Length and number of tracks on each copper layer, from the top.
+    pub by: Vec<(f64, usize)>,
+    /// The part and pad behind each pin, one per pad number.
+    pub pins: Vec<(usize, usize)>,
+    /// The least any of its tracks can carry for a 10 °C rise.
+    pub amps: Option<f64>,
+}
+
+/// Parts that share a value and a footprint.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Bom {
+    pub parts: Vec<usize>,
+    pub refs: String,
+    pub value: String,
+    pub footprint: String,
+    pub about: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Facts {
+    pub copper: Vec<LayerId>,
+    /// What each copper layer is for, in a word.
+    pub role: Vec<String>,
+    pub nets: Vec<NetFacts>,
+    /// The nets worth listing, in name order: no loose pins.
+    pub net_list: Vec<NetId>,
+    /// Footprints that are parts, in reference order.
+    pub part_list: Vec<usize>,
+    pub bom: Vec<Bom>,
+    /// Which sheet each reference is drawn on.
+    pub sheet_of: HashMap<Arc<str>, usize>,
+    /// The sheets each net is on, by the parts it reaches.
+    pub sheets_of: HashMap<NetId, Vec<usize>>,
+    /// Width and height of the outline.
+    pub size: Option<(Nm, Nm)>,
+}
+
+impl Design {
+    pub fn new(board: Board, schematic: Schematic) -> Self {
+        let name = if board.title.title.is_empty() {
+            "Untitled"
+        } else {
+            &board.title.title
+        };
+        let facts = Facts::new(&board, &schematic);
+        Self {
+            name: name.to_owned(),
+            board,
+            schematic,
+            facts,
+        }
+    }
+
+    pub fn net_name(&self, n: NetId) -> String {
+        self.board
+            .nets
+            .get(n.0 as usize)
+            .filter(|_| n != NetId::NONE)
+            .map_or_else(|| "No net".to_owned(), |net| net_short(&net.name))
+    }
+
+    pub fn class_name(&self, n: NetId) -> String {
+        let class = self.board.nets.get(n.0 as usize).map_or(0, |n| n.class);
+        self.board
+            .classes
+            .get(class as usize)
+            .map_or("Default".to_owned(), |c| c.name.to_string())
+    }
+
+    pub fn net(&self, n: NetId) -> &NetFacts {
+        const NONE: &NetFacts = &NetFacts {
+            length: 0.,
+            tracks: 0,
+            vias: 0,
+            width: (0, 0),
+            by: vec![],
+            pins: vec![],
+            amps: None,
+        };
+        self.facts.nets.get(n.0 as usize).unwrap_or(NONE)
+    }
+
+    pub fn layer_name(&self, l: LayerId) -> &str {
+        self.board.layers.get(l.0 as usize).map_or("", |l| &l.name)
+    }
+
+    /// Where a layer sits among the copper ones.
+    pub fn copper_at(&self, l: LayerId) -> Option<usize> {
+        self.facts.copper.iter().position(|c| *c == l)
+    }
+
+    /// Thickness of a copper layer.
+    pub fn foil(&self, l: LayerId) -> Nm {
+        foil(&self.board, l)
+    }
+
+    pub fn amps(&self, t: &Track) -> f64 {
+        ampacity(t.width, self.foil(t.layer), self.outer(t.layer))
+    }
+
+    pub fn outer(&self, l: LayerId) -> bool {
+        self.facts.copper.first() == Some(&l) || self.facts.copper.last() == Some(&l)
+    }
+
+    /// The width that gives a surface track this impedance over the next copper layer, or `None`
+    /// on inner layers and where the file does not say enough.
+    pub fn width_for(&self, ohms: f64, l: LayerId) -> Option<Nm> {
+        if !self.outer(l) || self.facts.copper.len() < 2 {
+            return None;
+        }
+        let stack = &self.board.stackup;
+        let at = stack.iter().position(|s| s.kind == StackKind::Copper(l))?;
+        let is_copper = |k: StackKind| matches!(k, StackKind::Copper(_));
+        let walk: Vec<usize> = if self.facts.copper.first() == Some(&l) {
+            (at + 1..stack.len()).collect()
+        } else {
+            (0..at).rev().collect()
+        };
+        let between: Vec<_> = walk
+            .into_iter()
+            .map(|i| &stack[i])
+            .take_while(|s| !is_copper(s.kind))
+            .collect();
+        let height: Nm = between.iter().map(|s| s.thickness).sum();
+        let er = between.iter().find_map(|s| s.permittivity)?;
+        let z = |w: f64| microstrip(w, height as f64, self.foil(l) as f64, er);
+        let (mut lo, mut hi) = (30_000f64, 3_000_000f64);
+        if height == 0 || z(lo) <= ohms {
+            return None;
+        }
+        for _ in 0..40 {
+            let m = (lo + hi) / 2.;
+            if z(m) > ohms { lo = m } else { hi = m }
+        }
+        Some(lo as Nm)
+    }
+
+    /// Loops drawn on the sheet the net's parts are on.
+    pub fn sheet_name(&self, i: usize) -> &str {
+        self.schematic.instances.get(i).map_or("", |s| &s.name)
+    }
+}
+
+/// IPC-2141 for a track on the surface.
+fn microstrip(w: f64, h: f64, t: f64, er: f64) -> f64 {
+    87. / (er + 1.41).sqrt() * (5.98 * h / (0.8 * w + t)).ln()
+}
+
+/// IPC-2221: the current that warms a track by 10 °C. Outer layers cool better than inner ones.
+pub fn ampacity(width: Nm, thick: Nm, outer: bool) -> f64 {
+    let mil = |v: Nm| v as f64 / 25_400.;
+    let k = if outer { 0.048 } else { 0.024 };
+    k * 10f64.powf(0.44) * (mil(width) * mil(thick)).max(0.).powf(0.725)
+}
+
+pub fn ohms(length: f64, width: Nm, thick: Nm) -> f64 {
+    let area = width as f64 * thick as f64 * 1e-18;
+    if area > 0. {
+        COPPER * length * 1e-9 / area
+    } else {
+        f64::INFINITY
+    }
+}
+
+fn foil(board: &Board, l: LayerId) -> Nm {
+    let found = board
+        .stackup
+        .iter()
+        .find(|s| s.kind == StackKind::Copper(l))
+        .map(|s| s.thickness);
+    found.filter(|t| *t > 0).unwrap_or(OUNCE)
+}
+
+pub fn length(t: &Track) -> f64 {
+    match &t.shape {
+        TrackShape::Line { start, end } => start.distance(*end),
+        TrackShape::Arc(a) => a.length(),
+    }
+}
+
+/// A name as people write it: no sheet path, and KiCad's marks taken out.
+pub fn net_short(n: &str) -> String {
+    let n = n
+        .strip_prefix('/')
+        .map_or(n, |r| r.split_once('/').map_or(r, |(_, r)| r));
+    unbarred(&n.replace("{slash}", "/"))
+}
+
+/// KiCad writes a bar over RESET as ~{RESET}. This leaves only the name.
+pub fn unbarred(n: &str) -> String {
+    let mut out = String::with_capacity(n.len());
+    let mut rest = n.to_owned();
+    while let Some(i) = rest.find("~{") {
+        out += &rest[..i];
+        let tail = rest.split_off(i + 2);
+        match tail.split_once('}') {
+            Some((name, more)) => {
+                out += name;
+                rest = more.to_owned();
+            }
+            None => rest = tail,
+        }
+    }
+    out + &rest
+}
+
+/// Orders names the way people do, with C2 before C10.
+pub fn by_name(a: &str, b: &str) -> Ordering {
+    let (mut x, mut y) = (a, b);
+    loop {
+        let (Some(c), Some(d)) = (x.chars().next(), y.chars().next()) else {
+            return x.len().cmp(&y.len()).then_with(|| a.cmp(b));
+        };
+        if c.is_ascii_digit() && d.is_ascii_digit() {
+            let run = |s: &str| s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
+            let ((p, x2), (q, y2)) = (x.split_at(run(x)), y.split_at(run(y)));
+            let (p, q) = (p.trim_start_matches('0'), q.trim_start_matches('0'));
+            let order = p.len().cmp(&q.len()).then_with(|| p.cmp(q));
+            if order.is_ne() {
+                return order;
+            }
+            (x, y) = (x2, y2);
+        } else {
+            let order = c.to_lowercase().cmp(d.to_lowercase());
+            if order.is_ne() {
+                return order;
+            }
+            (x, y) = (&x[c.len_utf8()..], &y[d.len_utf8()..]);
+        }
+    }
+}
+
+pub fn footprint_name(library: &str) -> &str {
+    library.split_once(':').map_or(library, |(_, n)| n)
+}
+
+impl Facts {
+    pub fn new(b: &Board, s: &Schematic) -> Self {
+        // KiCad numbers its copper from the front, the back, then inwards, so the order to show
+        // comes from the stack where there is one.
+        let mut copper: Vec<LayerId> = b
+            .stackup
+            .iter()
+            .filter_map(|s| {
+                if let StackKind::Copper(l) = s.kind {
+                    Some(l)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        if copper.is_empty() {
+            copper = b.copper().collect();
+            copper.sort_by_key(|l| (b.layers[l.0 as usize].side as u8, l.0));
+        }
+
+        let mut nets = vec![
+            NetFacts {
+                by: vec![(0., 0); copper.len()],
+                ..Default::default()
+            };
+            b.nets.len()
+        ];
+        for t in b.tracks.iter() {
+            let Some(n) = nets.get_mut(t.net.0 as usize) else {
+                continue;
+            };
+            let long = length(t);
+            let outer = copper.first() == Some(&t.layer) || copper.last() == Some(&t.layer);
+            let amps = ampacity(t.width, foil(b, t.layer), outer);
+            n.width = if n.tracks == 0 {
+                (t.width, t.width)
+            } else {
+                (n.width.0.min(t.width), n.width.1.max(t.width))
+            };
+            n.length += long;
+            n.tracks += 1;
+            n.amps = Some(n.amps.map_or(amps, |a| a.min(amps)));
+            if let Some(i) = copper.iter().position(|c| *c == t.layer) {
+                n.by[i].0 += long;
+                n.by[i].1 += 1;
+            }
+        }
+        for v in b.vias.iter() {
+            if let Some(n) = nets.get_mut(v.net.0 as usize) {
+                n.vias += 1;
+            }
+        }
+        for (i, f) in b.footprints.iter().enumerate() {
+            let mut seen: Vec<(&str, NetId)> = vec![];
+            for (k, p) in f.pads.iter().enumerate() {
+                if p.net != NetId::NONE && !seen.contains(&(&*p.number, p.net)) {
+                    seen.push((&p.number, p.net));
+                    if let Some(n) = nets.get_mut(p.net.0 as usize) {
+                        n.pins.push((i, k));
+                    }
+                }
+            }
+        }
+
+        let short: Vec<String> = b.nets.iter().map(|n| net_short(&n.name)).collect();
+        let mut net_list: Vec<NetId> = (1..b.nets.len() as u32)
+            .map(NetId)
+            .filter(|n| !b.nets[n.0 as usize].name.starts_with("unconnected-"))
+            .collect();
+        net_list.sort_by(|x, y| by_name(&short[x.0 as usize], &short[y.0 as usize]));
+
+        let mut part_list: Vec<usize> = (0..b.footprints.len())
+            .filter(|&i| !b.footprints[i].pads.is_empty() && !b.footprints[i].reference().is_empty())
+            .collect();
+        part_list.sort_by(|x, y| by_name(b.footprints[*x].reference(), b.footprints[*y].reference()));
+
+        let mut groups: BTreeMap<(&str, &str), Vec<usize>> = BTreeMap::new();
+        for &i in part_list.iter().filter(|&&i| !b.footprints[i].flags.not_in_bom) {
+            groups
+                .entry((b.footprints[i].value(), &b.footprints[i].library))
+                .or_default()
+                .push(i);
+        }
+        let mut bom: Vec<Bom> = groups
+            .into_iter()
+            .map(|((value, library), parts)| Bom {
+                refs: parts
+                    .iter()
+                    .map(|i| b.footprints[*i].reference())
+                    .collect::<Vec<_>>()
+                    .join(" "),
+                value: value.to_owned(),
+                footprint: footprint_name(library).to_owned(),
+                about: b.footprints[parts[0]].description.as_deref().unwrap_or("").to_owned(),
+                parts,
+            })
+            .collect();
+        bom.sort_by(|x, y| by_name(&x.refs, &y.refs));
+
+        let mut sheet_of = HashMap::new();
+        for (i, place) in s.instances.iter().enumerate() {
+            let Some(sheet) = s.sheets.get(place.sheet) else {
+                continue;
+            };
+            for y in sheet.symbols.iter() {
+                let mine = y.instances.iter().find(|n| n.path == place.path);
+                let drawn = || {
+                    y.properties
+                        .iter()
+                        .find(|p| &*p.name == "Reference")
+                        .map(|p| p.text.text.clone())
+                };
+                if let Some(r) = mine.map(|n| n.reference.clone()).or_else(drawn) {
+                    sheet_of.entry(r).or_insert(i);
+                }
+            }
+        }
+        let mut sheets_of: HashMap<NetId, Vec<usize>> = HashMap::new();
+        for &n in &net_list {
+            let on = nets[n.0 as usize].pins.iter();
+            let mut on: Vec<usize> = on
+                .filter_map(|(p, _)| sheet_of.get(b.footprints[*p].reference()).copied())
+                .collect();
+            on.sort_unstable();
+            on.dedup();
+            sheets_of.insert(n, on);
+        }
+
+        let mut edge = Rect::EMPTY;
+        for x in b.shapes.iter() {
+            let on = b
+                .layers
+                .get(x.layer.0 as usize)
+                .is_some_and(|l| l.kind == LayerKind::Edge);
+            if on {
+                corners(&x.kind).into_iter().for_each(|p| edge.add(p));
+            }
+        }
+        let size = (!edge.is_empty()).then(|| (edge.max.x - edge.min.x, edge.max.y - edge.min.y));
+        let role = roles(b, &copper);
+        Self {
+            copper,
+            role,
+            nets,
+            net_list,
+            part_list,
+            bom,
+            sheet_of,
+            sheets_of,
+            size,
+        }
+    }
+}
+
+fn corners(k: &ShapeKind) -> Vec<ecad_model::Point> {
+    use ecad_model::Point;
+    match k {
+        ShapeKind::Line { start, end } => vec![*start, *end],
+        ShapeKind::Arc(a) => a.flatten(10_000),
+        ShapeKind::Circle { centre: c, radius: r } => {
+            vec![Point::new(c.x - r, c.y - r), Point::new(c.x + r, c.y + r)]
+        }
+        ShapeKind::Rect { a, b, .. } => vec![*a, *b],
+        ShapeKind::Polygon(p) => p.concat(),
+        ShapeKind::Bezier(p) => p.to_vec(),
+    }
+}
+
+/// The outer layers are named for where they are, and the inner ones for what they carry: the
+/// user's own title, else ground or power by the areas poured there.
+fn roles(b: &Board, copper: &[LayerId]) -> Vec<String> {
+    let one = |(i, l): (usize, &LayerId)| {
+        if i == 0 {
+            return "Top".to_owned();
+        }
+        if i + 1 == copper.len() {
+            return "Bottom".to_owned();
+        }
+        let Some(layer) = b.layers.get(l.0 as usize) else {
+            return String::new();
+        };
+        if let Some(t) = &layer.title {
+            return t.to_string();
+        }
+        let poured = |ground: bool| {
+            b.zones.iter().any(|z| {
+                let name = b
+                    .nets
+                    .get(z.net.0 as usize)
+                    .map_or(String::new(), |n| n.name.to_uppercase());
+                z.keepout.is_none()
+                    && z.net != NetId::NONE
+                    && z.layers.contains(*l)
+                    && (name.contains("GND") || name.contains("VSS")) == ground
+            })
+        };
+        let word = if poured(true) {
+            "Ground"
+        } else if poured(false) || layer.kind == LayerKind::Copper(CopperUse::Power) {
+            "Power"
+        } else {
+            "Signal"
+        };
+        word.to_owned()
+    };
+    copper.iter().enumerate().map(one).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ecad_model::mm;
+
+    #[test]
+    fn current_matches_the_ipc_2221_chart() {
+        // 10 mil of 35 µm copper on an outer layer carries 0.885 A for a 10 °C rise.
+        assert!((ampacity(254_000, 35_000, true) - 0.885).abs() < 0.01);
+        assert!((ampacity(254_000, 35_000, false) - 0.4425).abs() < 0.005);
+        // A square of one ounce copper is about half a milliohm.
+        assert!((ohms(1e6, 1_000_000, 35_000) - 0.000491).abs() < 1e-5);
+    }
+
+    #[test]
+    fn widths_for_an_impedance_solve_the_formula() {
+        let d = crate::example::design();
+        let top = d.facts.copper[0];
+        let w = d.width_for(50., top).expect("the top layer has a plane under it");
+        assert!((microstrip(w as f64, 100_000., d.foil(top) as f64, 4.5) - 50.).abs() < 0.01);
+        assert_eq!(d.width_for(50., d.facts.copper[1]), None);
+        assert_eq!(d.width_for(5000., top), None);
+    }
+
+    #[test]
+    fn names_sort_and_read_the_way_people_write_them() {
+        let mut v = vec!["C10", "c2", "C1", "C02", "R1", "+3V3", "C", ""];
+        v.sort_by(|a, b| by_name(a, b));
+        assert_eq!(v, ["", "+3V3", "C", "C1", "C02", "c2", "C10", "R1"]);
+        assert_eq!(net_short("/Debugger/~{RESET}{slash}EN"), "RESET/EN");
+        assert_eq!(net_short("/VBUS"), "VBUS");
+        assert_eq!(net_short("~{OPEN"), "OPEN");
+    }
+
+    #[test]
+    fn figures_add_up() {
+        let d = crate::example::design();
+        let all: f64 = d.facts.nets.iter().map(|n| n.length).sum();
+        let direct: f64 = d.board.tracks.iter().map(length).sum();
+        assert!((all - direct).abs() < 1.);
+        assert_eq!(d.facts.nets.iter().map(|n| n.vias).sum::<usize>(), d.board.vias.len());
+        assert_eq!(
+            d.facts.bom.iter().map(|g| g.parts.len()).sum::<usize>(),
+            d.facts.part_list.len()
+        );
+        assert_eq!(d.facts.size, Some((mm(58.4), mm(22.9))));
+        assert_eq!(d.facts.role[..3], ["Top", "Ground", "Power"]);
+    }
+
+    #[test]
+    fn an_empty_or_odd_board_is_no_trouble() {
+        let d = Design::new(Board::default(), Schematic::default());
+        assert_eq!((d.facts.copper.len(), d.net_name(NetId(9)).as_str()), (0, "No net"));
+        // A track on a net and a layer that do not exist.
+        let mut b = crate::example::design().board;
+        let tracks = Arc::make_mut(&mut b.tracks);
+        tracks[0].net = NetId(9999);
+        tracks[1].layer = LayerId(120);
+        assert_eq!(Design::new(b, Schematic::default()).facts.role.len(), 8);
+    }
+}

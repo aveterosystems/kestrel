@@ -8,17 +8,17 @@ use crate::{Arc3, Nm, Placement, Point, Source};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct LayerId(pub u8);
 
-/// Which layers something is on.
+/// Which layers something is on. It has room for 128, and one past those is never in it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct LayerSet(pub u128);
 
 impl LayerSet {
     pub fn contains(self, l: LayerId) -> bool {
-        self.0 >> l.0 & 1 == 1
+        l.0 < 128 && self.0 >> l.0 & 1 == 1
     }
 
     pub fn insert(&mut self, l: LayerId) {
-        self.0 |= 1 << l.0;
+        self.0 |= 1u128.checked_shl(l.0.into()).unwrap_or(0);
     }
 
     pub fn iter(self) -> impl Iterator<Item = LayerId> {
@@ -372,6 +372,7 @@ pub struct Footprint {
     pub pads: Vec<Pad>,
     pub shapes: Vec<Shape>,
     pub texts: Vec<Text>,
+    /// These are where they are on the board, not in the footprint's own coordinates.
     pub zones: Vec<Arc<Zone>>,
     pub models: Vec<Model3d>,
     /// Pad numbers that are meant to touch, for net ties.

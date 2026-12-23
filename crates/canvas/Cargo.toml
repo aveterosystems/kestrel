@@ -1,0 +1,40 @@
+[package]
+name = "ecad-canvas"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = "1"
+gpui = "=0.3.0"
+log = "0.4"
+wgpu = "31"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Shaders are compiled at startup, because Xcode no longer brings the Metal compiler.
+gpui_platform_apple = { version = "=0.3.0", features = ["runtime_shaders"] }
+objc2 = "0.6"
+objc2-metal = { version = "0.3", features = ["MTLBlitCommandEncoder", "MTLEvent"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+gpui_renderer_d3d11 = "=0.3.0"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Direct3D12",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Security",
+] }
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false }
+gpui = { version = "=0.3.0", features = ["test-support"] }
+gpui_platform = { version = "=0.3.0", features = ["font-kit", "test-support", "wayland", "x11"] }
+
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+gpui_renderer_d3d11 = { version = "=0.3.0", features = ["test-support"] }
+windows = { version = "0.62", features = ["Win32_UI_WindowsAndMessaging"] }

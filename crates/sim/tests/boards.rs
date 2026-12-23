@@ -3,14 +3,8 @@
 
 #[path = "common/cases.rs"]
 mod cases;
-#[path = "common/throwaway_reader.rs"]
-mod throwaway_reader;
-use ecad_model::Board;
+use cases::read;
 use ecad_sim::*;
-
-fn read(file: &str) -> Board {
-    throwaway_reader::read(&throwaway_reader::demo(file))
-}
 
 fn pads(part: &str, net: &str) -> Spot {
     Spot::Pins(Pins {
