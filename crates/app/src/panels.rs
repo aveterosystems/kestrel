@@ -448,7 +448,7 @@ impl Workspace {
     fn eye(&self, id: ElementId, name: &str, on: bool) -> Stateful<Div> {
         let t = &self.t;
         let over = t.ink;
-        press(id, format!("Show {}", name.to_lowercase()), t)
+        press(id, format!("Show {name}"), t)
             .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
             .w(px(26.))
             .h_full()

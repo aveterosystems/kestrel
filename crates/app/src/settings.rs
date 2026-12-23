@@ -188,6 +188,15 @@ mod tests {
         s.keys.insert("route".into(), "X|P T".into());
         s.looks.dark_layers.insert(2, 0x123456);
         s.window = Some([1., 2., 900., 700.]);
+        let view = BoardView {
+            layer: 3,
+            seen: vec![true, false],
+            others: Others::Hide,
+            extras: vec!["silk".into()],
+            strength: [0.5; 5],
+            flipped: true,
+        };
+        s.views.insert("Power".into(), view);
         s.opened(Path::new("/a b/board.kicad_pcb"));
         s.save(&file).expect("a temporary folder can be written");
         assert_eq!(Settings::load(&file), (s, None));

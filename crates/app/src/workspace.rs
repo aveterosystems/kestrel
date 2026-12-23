@@ -12,8 +12,8 @@ use ecad_model::{LayerId, NetId, Side as BoardSide};
 use gpui::{
     Action, App, AppContext, ClipboardItem, Context, CursorStyle, Entity, ExternalPaths, FocusHandle, Focusable,
     FontFeatures, HitboxBehavior, IntoElement, KeyBinding, KeystrokeEvent, Menu, MenuItem, MouseButton, MouseMoveEvent,
-    MouseUpEvent, ParentElement, PathPromptOptions, Pixels, Point, Render, ScrollHandle, ScrollStrategy, SharedString,
-    Styled, Subscription, Task, UniformListScrollHandle, Window, canvas, div, prelude::*, px,
+    MouseUpEvent, ParentElement, PathPromptOptions, Pixels, Point, Render, Role, ScrollHandle, ScrollStrategy,
+    SharedString, Styled, Subscription, Task, UniformListScrollHandle, Window, canvas, div, prelude::*, px,
 };
 use gpui_base::{
     input::{InputAccessibility, InputEvent, InputState},
@@ -39,6 +39,14 @@ use crate::{
 #[action(namespace = app, no_json)]
 pub struct Run {
     pub id: &'static str,
+}
+
+/// Stands in for a command that cannot be used now. The Mac menu bar greys out what nothing
+/// answers, and only that.
+#[derive(Clone, Debug, PartialEq, Action)]
+#[action(namespace = app, no_json)]
+struct Unready {
+    id: &'static str,
 }
 
 #[derive(Clone, Debug, PartialEq, Action)]
@@ -293,7 +301,7 @@ impl Workspace {
             cx.new(|cx| {
                 let mut s = InputState::new(window, cx).placeholder(label);
                 s.set_accessibility(
-                    InputAccessibility::new(None)
+                    InputAccessibility::new(Some(Role::TextInput))
                         .with_label(Some(label.into()))
                         .with_placeholder(Some(label.into())),
                 );
@@ -872,6 +880,7 @@ impl Workspace {
     }
 
     pub fn set_design(&mut self, d: Design, file: Option<PathBuf>, cx: &mut Context<Self>) {
+        self.solo = None;
         self.shows = Shows::new(&d);
         self.design = Arc::new(d);
         self.edition += 1;
@@ -1202,7 +1211,8 @@ impl Workspace {
         // The system can only show a key it can press itself, so pairs and plain letters go in the
         // name.
         let first = self.keys.of(id).first();
-        let native = first.is_some_and(|k| self.keys.native().iter().any(|(i, _)| *i == id) && !k.contains(' '));
+        let can = self.available(id);
+        let native = can && first.is_some_and(|k| self.keys.native().iter().any(|(i, _)| *i == id) && !k.contains(' '));
         let name = match first {
             Some(k) if !native => format!("{}   ({})", c.title, show(k)),
             _ => c.title.to_owned(),
@@ -1212,9 +1222,12 @@ impl Workspace {
         } else {
             name
         };
-        MenuItem::action(name, Run { id })
-            .checked(self.ticked(id))
-            .disabled(!self.available(id))
+        let item = if can {
+            MenuItem::action(name, Run { id })
+        } else {
+            MenuItem::action(name, Unready { id })
+        };
+        item.checked(self.ticked(id)).disabled(!can)
     }
 
     // ---- dragging ----
@@ -1578,5 +1591,114 @@ impl Render for Workspace {
             .when_some(probe, |s, probe| {
                 s.child(canvas(|_, _, _| {}, move |_, _, _, _| probe(began)))
             })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ecad_model::{Board, Schematic};
+    use gpui::{Modifiers, TestAppContext, VisualTestContext, point, size};
+
+    fn open(d: Design, cx: &mut TestAppContext) -> (Entity<Workspace>, &mut VisualTestContext) {
+        cx.update(gpui_base::init);
+        cx.add_window_view(|window, cx| {
+            let mut w = Workspace::new(d, (Settings::default(), None), true, window, cx);
+            // So that no test writes to the settings of whoever runs it.
+            w.store = None;
+            w
+        })
+    }
+
+    /// A board of nothing, a schematic with no board and a full design must all be shown.
+    #[gpui::test]
+    fn every_command_draws_with_any_design(cx: &mut TestAppContext) {
+        let full = crate::example::design();
+        let only_sheets = Design::new(Board::default(), full.schematic.clone());
+        let only_board = Design::new(full.board.clone(), Schematic::default());
+        let nothing = Design::new(Board::default(), Schematic::default());
+        let (view, cx) = open(nothing, cx);
+        for (n, d) in [None, Some(only_sheets), Some(only_board), Some(full)]
+            .into_iter()
+            .enumerate()
+        {
+            if let Some(d) = d {
+                view.update(cx, |this, cx| this.set_design(d, None, cx));
+            }
+            for wide in [900., 1480.] {
+                cx.simulate_resize(size(px(wide), px(560.)));
+                for start in ["vsch", "vsplit", "vboard", "simdrop"] {
+                    for c in COMMANDS.iter().filter(|c| !["quit", "open", "csv"].contains(&c.id)) {
+                        view.update_in(cx, |this, window, cx| {
+                            this.run(start, window, cx);
+                            this.run(c.id, window, cx);
+                        });
+                        cx.run_until_parked();
+                    }
+                }
+            }
+            if n == 3 {
+                for pick in [
+                    Pick::Net(NetId(1)),
+                    Pick::Tracks(vec![0, 1]),
+                    Pick::Vias(vec![0]),
+                    Pick::Parts(vec![0]),
+                    Pick::Parts(vec![0, 1]),
+                ] {
+                    view.update(cx, |this, cx| this.select(pick, false, cx));
+                    cx.run_until_parked();
+                }
+            }
+        }
+    }
+
+    #[gpui::test]
+    fn a_header_dragged_across_moves_its_panel(cx: &mut TestAppContext) {
+        let (view, cx) = open(crate::example::design(), cx);
+        cx.simulate_resize(size(px(1480.), px(872.)));
+        let at = |x: f32, y: f32| point(px(x), px(y));
+        let left = MouseButton::Left;
+        cx.simulate_mouse_down(at(60., 59.), left, Modifiers::default());
+        cx.simulate_mouse_move(at(700., 300.), left, Modifiers::default());
+        cx.simulate_mouse_move(at(1300., 500.), left, Modifiers::default());
+        cx.simulate_mouse_up(at(1300., 500.), left, Modifiers::default());
+        view.update(cx, |this, _| {
+            assert_eq!(this.set.layout.side_of(Panel::Layers), Side::Right)
+        });
+    }
+
+    #[gpui::test]
+    fn keys_go_to_commands_or_to_what_is_being_typed(cx: &mut TestAppContext) {
+        let (view, cx) = open(crate::example::design(), cx);
+        cx.simulate_keystrokes("p t");
+        view.update(cx, |this, _| assert_eq!(this.tool, "route"));
+        cx.simulate_keystrokes("escape");
+        view.update(cx, |this, _| assert_eq!(this.tool, "select"));
+
+        view.update_in(cx, |this, window, cx| {
+            this.inputs.browse.update(cx, |i, cx| i.focus(window, cx))
+        });
+        cx.simulate_input("pt");
+        view.update(cx, |this, cx| {
+            assert_eq!(this.tool, "select");
+            assert_eq!(this.inputs.browse.read(cx).value().as_ref(), "pt");
+        });
+    }
+
+    #[test]
+    fn a_saved_view_fits_a_board_with_other_layers() {
+        let mut shows = Shows::new(&crate::example::design());
+        let mut saved = shows.save();
+        saved.layer = 5;
+        saved.seen = vec![false; 2];
+        saved.strength[0] = f32::NAN;
+        saved.extras = vec!["fab".into(), "gone".into()];
+        shows.load(&saved);
+        assert_eq!(shows.seen, [false, false, true, true, true, true, true, true]);
+        assert_eq!((shows.layer, shows.strength[0]), (5, 1.));
+        assert_eq!(shows.extras, BTreeSet::from(["fab"]));
+        let mut none = Shows::new(&Design::new(Board::default(), Schematic::default()));
+        none.load(&saved);
+        assert_eq!((none.layer, none.seen.len()), (0, 0));
     }
 }
