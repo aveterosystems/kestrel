@@ -1,3 +1,4 @@
+mod board;
 mod canvas;
 mod chrome;
 mod commands;
@@ -41,6 +42,8 @@ struct Asked {
     file: Option<PathBuf>,
     /// Commands to run once the window is up.
     run: Vec<String>,
+    /// A net or part to select once the design is open.
+    select: Option<String>,
     /// Rows in a large made-up design.
     big: Option<u32>,
     size: Option<(f32, f32)>,
@@ -55,6 +58,7 @@ fn asked() -> Asked {
     while let Some(a) = args.next() {
         match a.as_str() {
             "--run" => out.run = args.next().unwrap_or_default().split(',').map(str::to_owned).collect(),
+            "--select" => out.select = args.next(),
             "--big" => out.big = args.next().and_then(|n| n.parse().ok()),
             "--size" => {
                 out.size = args.next().and_then(|s| {
@@ -121,8 +125,12 @@ fn main() {
                 measure::run(view.clone(), window, cx);
             }
             view.update(cx, |this, cx| {
-                if let Some(f) = asked.file {
-                    this.open(f, cx);
+                match asked.file {
+                    Some(f) => {
+                        this.to_select = asked.select;
+                        this.open(f, cx);
+                    }
+                    None => this.select_named(asked.select, cx),
                 }
                 for i in asked.run.iter().filter_map(|id| commands::index(id)) {
                     this.run(commands::COMMANDS[i].id, window, cx);

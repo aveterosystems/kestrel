@@ -16,6 +16,9 @@ use ecad_model::*;
 /// A round dot, or with no radius a corner. Shapes are compared by the outline round their dots.
 type Dot = (Point, f64);
 
+/// The place of a pad, how far it reaches each way, and its net.
+type Copper = (Point, [f64; 16], String);
+
 /// How far dots reach in 16 directions.
 fn reach(dots: &[Dot]) -> [f64; 16] {
     std::array::from_fn(|n| {
@@ -225,8 +228,10 @@ fn aperture(kind: &str, v: &[f64], macros: &HashMap<String, Vec<String>>) -> Vec
                         let by = n[n.len() - 1];
                         dots.extend(
                             n[3..n.len() - 1]
-                                .chunks_exact(2)
-                                .map(|p| turn(dot(p[0], p[1], 0.0), by)),
+                                .as_chunks()
+                                .0
+                                .iter()
+                                .map(|&[x, y]| turn(dot(x, y, 0.0), by)),
                         );
                     }
                     20 => dots.extend([dot(n[3], n[4], 0.0), dot(n[5], n[6], 0.0)].map(|d| turn(d, n[7]))),
@@ -389,7 +394,7 @@ fn compare_copper(loaded: &LoadedBoard, folder: &Path) -> Vec<String> {
         let mut say = |what: String| wrong.push(format!("{name}: {what}"));
 
         // Pads, by reference and number.
-        let mut theirs: HashMap<(String, String), Vec<(Point, [f64; 16], String)>> = HashMap::new();
+        let mut theirs: HashMap<(String, String), Vec<Copper>> = HashMap::new();
         for f in g.flashes.iter().filter(|f| f.pad.is_some()) {
             let moved: Vec<Dot> = f.dots.iter().map(|(p, r)| (*p + f.at.0, *r)).collect();
             theirs
@@ -412,7 +417,7 @@ fn compare_copper(loaded: &LoadedBoard, folder: &Path) -> Vec<String> {
                 let number = if inner { String::new() } else { pad.number.to_string() };
                 let key = (f.reference().to_owned(), number);
                 let same = theirs.get_mut(&key).and_then(|list| {
-                    let close = |(_, r, n): &(Point, [f64; 16], String)| {
+                    let close = |(_, r, n): &Copper| {
                         (*n == net(pad.net) || n.is_empty()) && mine.iter().zip(r).all(|(a, b)| (a - b).abs() < 5500.0)
                     };
                     let n = list.iter().position(close)?;

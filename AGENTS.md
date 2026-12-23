@@ -11,7 +11,8 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/step` | Turning the solids in STEP files into coloured triangles | nothing here |
 | `crates/render` | Drawing on the GPU with wgpu, 2D and 3D | model, step |
 | `crates/sim` | Power, heat and later signals | model |
-| `crates/app` | The window. The only crate that may import GPUI. | all |
+| `crates/canvas` | Showing wgpu pictures inside a GPUI window. Knows nothing about boards. | GPUI |
+| `crates/app` | The window. Only this crate and `canvas` may import GPUI. | all |
 
 Change `crates/model` only when your own work cannot go on without it, keep the change small, and say so in your report: other people build on it at the same time.
 

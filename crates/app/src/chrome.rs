@@ -465,6 +465,16 @@ impl Workspace {
         let grid = self.shows.grid;
         let unit = self.unit();
         let shown = move |g: f32| unit.show(f64::from(g) * 1e6, 3);
+        let flat = !self.three_d && !self.signals() && self.view != View::Schematic && self.design.board.is_drawn();
+        let zoom = self.board.read(cx).drawer().zoom().filter(|_| flat);
+        // Where the pointer is, and how far that is from the last click.
+        let pair = |p: ecad_model::Point| format!("{}, {}", unit.show(p.x as f64, 2), unit.show(p.y as f64, 2));
+        let place = self.pointer.filter(|_| flat).map(|p| {
+            div().flex().gap(px(10.)).mr(px(14.)).child(pair(p)).children(
+                self.mark
+                    .map(|m| div().text_color(t.ink3).child(format!("Δ {}", pair(p - m)))),
+            )
+        });
         div()
             .id("status")
             .absolute()
@@ -504,6 +514,7 @@ impl Workspace {
                     .on_click(cx.listener(move |this, _, window, cx| this.toggle_dock(d, window, cx)))
             }))
             .child(div().flex_1())
+            .when(wide > 900., |s| s.children(place))
             .when(wide > 760., |s| {
                 s.child(div().mr(px(6.)).child("Grid")).child(opens(
                     chooser("grid", "Grid", shown(grid), &t).h(px(24.)),
@@ -529,6 +540,7 @@ impl Workspace {
                     .tooltip(tip(&t, "Switch units", self.keys.text("units")))
                     .on_click(cx.listener(|this, _, window, cx| this.run("units", window, cx))),
             )
+            .children(zoom.map(|z| div().min_w(px(44.)).text_right().child(format!("{:.0}%", z * 100.))))
     }
 
     fn toggle_dock(&mut self, d: Dock, window: &mut Window, cx: &mut Context<Self>) {

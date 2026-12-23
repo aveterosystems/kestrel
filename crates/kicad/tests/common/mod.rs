@@ -35,11 +35,13 @@ pub fn files(roots: &[PathBuf], wanted: impl Fn(&str) -> bool) -> Vec<PathBuf> {
     found
 }
 
-/// Runs `work` on every item with one thread per core.
+/// Runs `work` on every item with one thread per core, or `JOBS` threads on a busy machine.
 pub fn each<T: Sync>(items: &[T], work: impl Fn(&T) + Sync) {
     let next = AtomicUsize::new(0);
+    let jobs = std::env::var("JOBS").ok().and_then(|n| n.parse().ok());
+    let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
     std::thread::scope(|s| {
-        for _ in 0..std::thread::available_parallelism().map_or(4, |n| n.get()) {
+        for _ in 0..jobs.unwrap_or(cores) {
             s.spawn(|| {
                 while let Some(item) = items.get(next.fetch_add(1, Relaxed)) {
                     work(item);
@@ -82,9 +84,10 @@ pub fn kicad(args: &[&str]) -> bool {
         path
     });
     let mut command = std::process::Command::new(program);
-    command.env("KICAD_CONFIG_HOME", &*SETTINGS);
-    let done = command.args(args).output().unwrap();
-    done.status.success()
+    command.env("KICAD_CONFIG_HOME", &*SETTINGS).args(args);
+    // KiCad 10.0.0 crashes now and then, on `issue24044.kicad_sch` in most runs. Only a crash gives no code.
+    let ended = (0..40).find_map(|_| command.output().unwrap().status.code());
+    ended == Some(0)
 }
 
 /// A copy of a board in a folder of its own, with what KiCad reads beside it. The corpus is never written to.
@@ -149,4 +152,42 @@ pub fn off_by(strokes: &[Point], at: Point, angle: f64, style: &TextStyle) -> f6
         VAlign::Bottom => r.max.y,
     };
     (across as f64 / w).abs().max((down as f64 / h).abs())
+}
+
+/// A copy of every file of the corpus that KiCad reads with a schematic, so that the corpus is never written to.
+pub fn copied_sheets() -> (Folder, Vec<PathBuf>) {
+    let folder = Folder::new("sheets");
+    for part in ["demos", "qa/data"] {
+        let from = corpus().join(part);
+        let wanted = |n: &str| {
+            [".kicad_sch", ".kicad_pro", ".kicad_sym", ".kicad_wks", "-lib-table"]
+                .iter()
+                .any(|e| n.ends_with(e))
+        };
+        for path in files(std::slice::from_ref(&from), wanted) {
+            let to = folder.0.join(part).join(path.strip_prefix(&from).unwrap());
+            std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+            std::fs::copy(path, to).unwrap();
+        }
+    }
+    let only = std::env::var("ONLY").unwrap_or_default();
+    let sheets = files(std::slice::from_ref(&folder.0), |n| {
+        n.ends_with(".kicad_sch") && n.contains(&only)
+    });
+    (folder, sheets)
+}
+
+/// A list without the layout KiCad gave it, as an editor would build it.
+pub fn on_one_line(text: &str) -> String {
+    let (mut out, mut quoted, mut slash) = (String::new(), false, false);
+    for c in text.chars() {
+        if quoted || !c.is_whitespace() {
+            out.push(c);
+        } else if !out.ends_with(' ') {
+            out.push(' ');
+        }
+        quoted ^= c == '"' && !slash;
+        slash = c == '\\' && !slash;
+    }
+    out
 }

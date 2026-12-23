@@ -2,7 +2,7 @@
 
 use gpui::{
     AnyElement, Context, Div, FontWeight, IntoElement, MouseButton, MouseDownEvent, ParentElement, Role, Stateful,
-    Styled, Window, div, prelude::*, px,
+    Styled, div, prelude::*, px,
 };
 
 use crate::{
@@ -23,14 +23,13 @@ pub enum Drawing {
 impl Workspace {
     /// The contents of one drawing area, which fill it.
     ///
-    /// This is the one place to put the real canvases. What to show is in `self.design`,
-    /// `self.sheet`, `self.shows`, `self.pick`, `self.tool`, `self.sim`, `self.t` and
-    /// `self.layer_colour`; clicks report back through `self.select`. An element here has to round
-    /// its own corners by `self.radius()`, as clipping is always to a plain rectangle.
-    fn drawing(&self, what: Drawing, _: &mut Window, _: &mut Context<Self>) -> AnyElement {
+    /// This is the one place to put the canvases. An element here has to round its own corners by
+    /// `self.radius()`, as clipping is always to a plain rectangle.
+    fn drawing(&self, what: Drawing, cx: &mut Context<Self>) -> AnyElement {
         let text = match what {
+            Drawing::Board if self.design.board.is_drawn() => return self.board_view(cx),
+            Drawing::Board => "There is no board in this design.",
             Drawing::Schematic => "The schematic is drawn here.",
-            Drawing::Board => "The board is drawn here.",
             Drawing::Board3d => "The board in 3D is drawn here.",
             Drawing::Signals => "Signal results appear here once the solver is connected.",
         };
@@ -44,13 +43,13 @@ impl Workspace {
             .text_center()
             .text_color(self.t.ink3)
             .child(text)
-            .when(what != Drawing::Signals, |s| {
+            .when(matches!(what, Drawing::Schematic | Drawing::Board3d), |s| {
                 s.child("The drawing is not connected yet.")
             })
             .into_any_element()
     }
 
-    pub fn drawings(&mut self, panes: [Rect; 2], window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub fn drawings(&mut self, panes: [Rect; 2], cx: &mut Context<Self>) -> Vec<AnyElement> {
         let twin = self.set.layout.twin && self.view != View::Schematic;
         let what = [
             if twin { Drawing::Board3d } else { Drawing::Schematic },
@@ -63,13 +62,13 @@ impl Workspace {
         let mut out = vec![];
         for (i, r) in panes.into_iter().enumerate() {
             if r.w > 1. && r.h > 1. {
-                out.push(self.pane(i, what[i], r, window, cx));
+                out.push(self.pane(i, what[i], r, cx));
             }
         }
         out
     }
 
-    fn pane(&mut self, i: usize, what: Drawing, r: Rect, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn pane(&mut self, i: usize, what: Drawing, r: Rect, cx: &mut Context<Self>) -> AnyElement {
         let t = self.t.clone();
         let split = self.view == View::Split;
         let name = match what {
@@ -83,7 +82,7 @@ impl Workspace {
             && !self.set.layout.is_seen(Panel::Layers)
             && self.view != View::Schematic;
         let ring = t.act;
-        let drawing = self.drawing(what, window, cx);
+        let drawing = self.drawing(what, cx);
         place(r)
             .id(("pane", i))
             .rounded(px(self.radius()))
@@ -106,12 +105,15 @@ impl Workspace {
                         this.panes_focus[i].focus(window, cx);
                         cx.notify();
                     }))
-                    .on_mouse_down(
-                        MouseButton::Right,
-                        cx.listener(|this, e: &MouseDownEvent, window, cx| {
-                            this.canvas_menu(e.position.x.into(), e.position.y.into(), window, cx);
-                        }),
-                    )
+                    // The board has its own, as dragging with that button moves it.
+                    .when(what != Drawing::Board, |s| {
+                        s.on_mouse_down(
+                            MouseButton::Right,
+                            cx.listener(|this, e: &MouseDownEvent, window, cx| {
+                                this.canvas_menu(e.position.x.into(), e.position.y.into(), window, cx);
+                            }),
+                        )
+                    })
                     .child(drawing),
             )
             .child(div().absolute().inset_0().rounded(px(self.radius())).shadow(t.edge()))

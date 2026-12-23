@@ -5,35 +5,95 @@ use std::{
     collections::{BTreeMap, HashMap},
     path::Path,
     sync::Arc,
+    thread,
 };
 
 use ecad_model::{
     Board, CopperUse, LayerId, LayerKind, NetId, Nm, Rect, Schematic, ShapeKind, StackKind, Track, TrackShape,
 };
+use ecad_render::Scene;
 
 /// Copper resistivity at 20 °C, in ohm metres.
 const COPPER: f64 = 1.72e-8;
 /// One ounce, for boards whose file gives no copper thickness.
 const OUNCE: Nm = 35_000;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone)]
 pub struct Design {
     pub name: String,
     pub board: Board,
     pub schematic: Schematic,
     pub facts: Facts,
+    /// The board ready to draw.
+    pub scene: Arc<Scene>,
+    /// Something to tell the user once it is open, such as that a file was damaged.
+    pub note: Option<String>,
 }
 
-/// Reads a design. This is the one place files come in: it runs off the interface thread, and an
-/// error is shown to the user as it stands.
+/// Reads a KiCad project from any one of its files. This is the one place files come in: it runs off
+/// the interface thread, and an error is shown to the user as it stands.
 pub fn open_design(path: &Path) -> Result<Design, String> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     if !path.exists() {
         return Err(format!("{name} is not there any more."));
     }
-    Err(format!(
-        "{name} cannot be opened yet. The file reader is not connected."
-    ))
+    let kind = path.extension().unwrap_or_default().to_string_lossy();
+    if !["kicad_pro", "kicad_pcb", "kicad_sch"].contains(&&*kind) {
+        return Err(format!("{name} is not a KiCad project, board or schematic."));
+    }
+    let beside = |kind: &str| Some(path.with_extension(kind)).filter(|p| p.exists());
+    let (board, sheets) = thread::scope(|s| {
+        let sheets = s.spawn(|| beside("kicad_sch").map(|p| ecad_kicad::load_schematic(&p)));
+        let board = beside("kicad_pcb").map(|p| ecad_kicad::load_board(&p));
+        (board, sheets.join())
+    });
+    let Ok(sheets) = sheets else {
+        return Err(format!("The schematic of {name} could not be read."));
+    };
+    let mut notes = vec![];
+    let (mut repairs, mut newer) = (0, false);
+    // The file that was asked for has to open. The one beside it may fail.
+    let mut part = |asked: bool, what: &str, e: ecad_kicad::Error| {
+        if asked {
+            return Err(e.to_string());
+        }
+        notes.push(format!("The {what} could not be read. {e}"));
+        Ok(())
+    };
+    let board = match board {
+        Some(Ok(b)) => {
+            repairs += b.tree.repairs().len();
+            newer |= b.tree.version() > ecad_kicad::BOARD_VERSION;
+            Some(b.board)
+        }
+        Some(Err(e)) => part(kind == "kicad_pcb" || sheets.is_none(), "board", e).map(|()| None)?,
+        None => None,
+    };
+    let schematic = match sheets {
+        Some(Ok(s)) => {
+            repairs += s.files.iter().map(|f| f.tree.repairs().len()).sum::<usize>();
+            newer |= s.files.iter().any(|f| f.tree.version() > ecad_kicad::SCHEMATIC_VERSION);
+            Some(s.schematic)
+        }
+        Some(Err(e)) => part(kind == "kicad_sch" || board.is_none(), "schematic", e).map(|()| None)?,
+        None => None,
+    };
+    if board.is_none() && schematic.is_none() {
+        return Err(format!("There is no board or schematic beside {name}."));
+    }
+    if repairs > 0 {
+        let places = if repairs == 1 { "place" } else { "places" };
+        notes.push(format!(
+            "Damaged in {repairs} {places}, which were put right to show it. The file is as it was."
+        ));
+    }
+    if newer {
+        notes.push("Made by a newer KiCad, so some of it may be missing here.".into());
+    }
+    let mut design = Design::new(board.unwrap_or_default(), schematic.unwrap_or_default());
+    design.name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    design.note = (!notes.is_empty()).then(|| notes.join(" "));
+    Ok(design)
 }
 
 #[derive(Clone, Debug, Default)]
@@ -86,12 +146,13 @@ impl Design {
         } else {
             &board.title.title
         };
-        let facts = Facts::new(&board, &schematic);
         Self {
             name: name.to_owned(),
+            facts: Facts::new(&board, &schematic),
+            scene: Arc::new(Scene::build(&board)),
             board,
             schematic,
-            facts,
+            note: None,
         }
     }
 

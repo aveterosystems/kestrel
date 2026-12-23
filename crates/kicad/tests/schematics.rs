@@ -131,29 +131,6 @@ fn pins_of_turned_and_mirrored_symbols_meet_their_wires() {
     }
 }
 
-/// A copy of every file of the corpus that KiCad reads with a schematic, so that the corpus is never written to.
-fn copied_sheets() -> (Folder, Vec<PathBuf>) {
-    let folder = Folder::new("sheets");
-    for part in ["demos", "qa/data"] {
-        let from = corpus().join(part);
-        let wanted = |n: &str| {
-            [".kicad_sch", ".kicad_pro", ".kicad_sym", ".kicad_wks", "-lib-table"]
-                .iter()
-                .any(|e| n.ends_with(e))
-        };
-        for path in files(std::slice::from_ref(&from), wanted) {
-            let to = folder.0.join(part).join(path.strip_prefix(&from).unwrap());
-            std::fs::create_dir_all(to.parent().unwrap()).unwrap();
-            std::fs::copy(path, to).unwrap();
-        }
-    }
-    let only = std::env::var("ONLY").unwrap_or_default();
-    let sheets = files(std::slice::from_ref(&folder.0), |n| {
-        n.ends_with(".kicad_sch") && n.contains(&only)
-    });
-    (folder, sheets)
-}
-
 /// The numbers of a pin: `[1-3,5]` stands for four pins on one spot.
 fn numbers(number: &str) -> Vec<String> {
     let Some(list) = number.strip_prefix('[').and_then(|n| n.strip_suffix(']')) else {
@@ -276,8 +253,7 @@ fn symbols_are_what_kicad_lists() {
             "-o",
             to.to_str().unwrap(),
         ];
-        // It sometimes fails when many copies start at once.
-        let done = (0..3).any(|_| kicad(&[&args[..], &[path.to_str().unwrap()]].concat()) && to.exists());
+        let done = kicad(&[&args[..], &[path.to_str().unwrap()]].concat()) && to.exists();
         if !done {
             refused.lock().unwrap().push(name);
             return;
@@ -426,7 +402,11 @@ impl Plotted {
                     );
                     found.points.extend([a, b, mid].map(coarse));
                 } else {
-                    let points = numbers.chunks_exact(2).map(|n| coarse(Point::new(nm(n[0]), nm(n[1]))));
+                    let points = numbers
+                        .as_chunks()
+                        .0
+                        .iter()
+                        .map(|[x, y]| coarse(Point::new(nm(x), nm(y))));
                     found.points.extend(points);
                 }
             }
@@ -483,7 +463,7 @@ fn sheets_look_as_kicad_plots_them() {
             to.to_str().unwrap(),
         ];
         let svg = to.join(path.with_extension("svg").file_name().unwrap());
-        let done = (0..3).any(|_| kicad(&[&args[..], &[path.to_str().unwrap()]].concat()) && svg.exists());
+        let done = kicad(&[&args[..], &[path.to_str().unwrap()]].concat()) && svg.exists();
         if !done {
             return;
         }
