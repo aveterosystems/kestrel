@@ -209,7 +209,8 @@ impl Pen<'_> {
 /// The strokes of a text around its own anchor, before it is mirrored or turned.
 pub fn strokes(text: &str, style: &TextStyle) -> Vec<Vec<[f64; 2]>> {
     let mut out = vec![];
-    let lines: Vec<&str> = text.split('\n').collect();
+    // As in KiCad, an empty line at the very end does not count.
+    let lines: Vec<&str> = text.strip_suffix('\n').unwrap_or(text).split('\n').collect();
     let height = style.size.1 as f64;
     let pitch = (height * 1.68 * 0.9583) as i64;
     let tall = (height * 1.17) as i64 + pitch * (lines.len() as i64 - 1);
@@ -377,6 +378,7 @@ mod tests {
         };
         assert!(x(HAlign::Left) > 0.0 && x(HAlign::Centre) < 0.0 && x(HAlign::Right) < x(HAlign::Centre));
         let y = |v| strokes("H\nH", &TextStyle { v, ..style() })[0][0][1];
+        assert_eq!(strokes("H\n", &style()), strokes("H", &style()));
         assert!(y(VAlign::Top) > y(VAlign::Middle) && y(VAlign::Middle) > y(VAlign::Bottom));
     }
 

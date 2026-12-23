@@ -249,9 +249,24 @@ impl Labels {
                     continue;
                 }
                 let area = |r: Rect| (r.max.x - r.min.x) as f64 * (r.max.y - r.min.y) as f64;
-                // The number goes in the hole, which need not be in the middle.
-                let hole = geo::pad_hole(p, &f.place).map(|h| h.bounds()).filter(|b| !b.is_empty());
-                let centre = hole.map_or_else(|| geo::pad_centre(p, &f.place), |b| Point::new(b.min.x.midpoint(b.max.x), b.min.y.midpoint(b.max.y)));
+                // The number goes in the hole, which need not be in the middle, and may belong to
+                // another pad of the same number under this one.
+                let middle = geo::pad_centre(p, &f.place);
+                let drilled = |k: usize| {
+                    let hole = geo::pad_hole(&f.pads[k], &f.place)?.bounds();
+                    (!hole.is_empty()).then_some(hole)
+                };
+                let hole = drilled(k).or_else(|| {
+                    let under = same[&*p.number].iter().filter_map(|&o| drilled(o));
+                    // A hole that is small beside the pad leaves room to write on the copper.
+                    under
+                        .filter(|h| h.contains(middle) && area(*h) > 0.05 * area(r))
+                        .max_by(|a, b| area(*a).total_cmp(&area(*b)))
+                });
+                let centre = hole.map_or_else(
+                    || middle,
+                    |b| Point::new(b.min.x.midpoint(b.max.x), b.min.y.midpoint(b.max.y)),
+                );
                 // Holes under a chip share its large pad's number, so one label does for the pile.
                 let hidden = same[&*p.number].iter().any(|&o| {
                     let shared = f.pads[o].layers.0 & p.layers.0 != 0;
@@ -263,7 +278,7 @@ impl Labels {
                 pads.push(PadName {
                     at: local(centre, origin),
                     size: [(r.max.x - r.min.x) as f32, (r.max.y - r.min.y) as f32],
-                    hole: p.drill.map_or(0.0, |d| d.0.min(d.1) as f32),
+                    hole: hole.map_or(0.0, |h| (h.max.x - h.min.x).min(h.max.y - h.min.y) as f32),
                     layers: p.layers,
                     number: word(&p.number),
                     net: p.net.0,
@@ -357,7 +372,11 @@ impl Labels {
 
         let mut set = |word: &Word, at: [f32; 2], turn: [f32; 2], px: f32, colour: Palette, halo: f32| {
             // A bar needs room above the letters, so they get smaller and move down.
-            let (px, bar) = if word.bars.is_empty() { (px, 0.0) } else { (px * 0.8, 0.14) };
+            let (px, bar) = if word.bars.is_empty() {
+                (px, 0.0)
+            } else {
+                (px * 0.8, 0.14)
+            };
             let along = [turn[0] * px, turn[1] * px];
             // The row is centred on its place: half its width back, and capitals are 20/21 high.
             let (back, down) = (word.width / 2.0, 10.0 / 21.0 + bar);
@@ -537,7 +556,7 @@ impl Labels {
                 }
                 set(number, shift(-off), turn, px, colour, 0.0);
                 let px = (short * 0.3).min(long * 0.88 / name.width.max(0.1)).min(most);
-                if two && px >= least {
+                if two && px >= least && taken.take(shift(off), turn, name.width * px, px) {
                     set(name, shift(off), turn, px, colour, 0.0);
                 }
             }

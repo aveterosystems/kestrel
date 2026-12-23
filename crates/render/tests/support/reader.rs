@@ -530,6 +530,7 @@ pub fn parse_board(text: &str) -> Board {
         thickness: mm(1.6),
         ..Default::default()
     };
+    let mut thinned = vec![];
     let (mut tracks, mut vias, mut zones, mut footprints, mut shapes, mut texts) =
         (vec![], vec![], vec![], vec![], vec![], vec![]);
     if let Some(t) = root.get("title_block") {
@@ -594,6 +595,17 @@ pub fn parse_board(text: &str) -> Board {
                     .map(|i| LayerId(i as u8))
                     .collect();
                 let whole = Some(&a) == copper.first() && Some(&b) == copper.last();
+                if n.yes("remove_unused_layers") {
+                    // Kept where a zone joins it. Track ends are added once all of them are known.
+                    let mut kept = n
+                        .get("zone_layer_connections")
+                        .map_or(LayerSet::default(), |l| r.layers(l));
+                    if n.yes("keep_end_layers") {
+                        kept.insert(a);
+                        kept.insert(b);
+                    }
+                    thinned.push((vias.len(), kept));
+                }
                 vias.push(Via {
                     at: n.at("at"),
                     size: n.len("size").unwrap_or(0),
@@ -617,6 +629,21 @@ pub fn parse_board(text: &str) -> Board {
             k if k.starts_with("gr_") => shapes.extend(r.shape(n)),
             _ => {}
         }
+    }
+    let ends: std::collections::HashSet<(Point, LayerId)> = tracks
+        .iter()
+        .flat_map(|t| {
+            let ends = match t.shape {
+                TrackShape::Line { start, end } => [start, end],
+                TrackShape::Arc(a) => [a.start, a.end],
+            };
+            ends.map(|p| (p, t.layer))
+        })
+        .collect();
+    for (i, kept) in thinned {
+        let at = vias[i].at;
+        let used = |l: &LayerId| kept.contains(*l) || ends.contains(&(at, *l));
+        vias[i].pads = vias[i].pads.iter().filter(used).collect();
     }
     Board {
         layers: Arc::new(r.layers),

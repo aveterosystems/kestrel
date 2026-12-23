@@ -23,7 +23,9 @@ const LAYERS: &str = r#"(layers (0 "F.Cu" signal) (4 "In1.Cu" signal) (6 "In2.Cu
 
 fn board(items: &str) -> Board {
     let nets = r#"(net 0 "") (net 1 "GND") (net 2 "~{RST}")"#;
-    reader::parse_board(&format!(r#"(kicad_pcb (version 20241229) {LAYERS} {nets} (title_block (rev "C")) {items})"#))
+    reader::parse_board(&format!(
+        r#"(kicad_pcb (version 20241229) {LAYERS} {nets} (title_block (rev "C")) {items})"#
+    ))
 }
 
 /// One card for all tests, since some drivers dislike many at once.
@@ -42,7 +44,10 @@ fn view(scene: &Scene, size: [u32; 2], flipped: bool) -> View {
 
 /// Cards round differently, so a pixel may differ a little anywhere, and a lot in a few places along edges.
 fn compare(name: &str, new: &Picture) {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/pictures").join(name).with_extension("png");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/pictures")
+        .join(name)
+        .with_extension("png");
     if std::env::var("PICTURES").is_ok_and(|v| v == "write") {
         new.save(&path);
         return;
@@ -50,12 +55,24 @@ fn compare(name: &str, new: &Picture) {
     let old = Picture::load(&path).unwrap_or_else(|| panic!("{} is missing", path.display()));
     assert_eq!(old.size, new.size, "{name}");
     let far = |(a, b): (&[u8; 4], &[u8; 4])| a.iter().zip(b).map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0);
-    let all: Vec<u8> = old.data.as_chunks().0.iter().zip(new.data.as_chunks().0).map(far).collect();
+    let all: Vec<u8> = old
+        .data
+        .as_chunks()
+        .0
+        .iter()
+        .zip(new.data.as_chunks().0)
+        .map(far)
+        .collect();
     let share = |least: u8| all.iter().filter(|&&d| d > least).count() as f64 / all.len() as f64;
     if share(8) > 0.01 || share(48) > 0.001 {
         let out = std::env::temp_dir().join(format!("{name}.png"));
         new.save(&out);
-        panic!("{name}: {:.2}% of pixels differ, {:.2}% by a lot. The new one is {}", share(8) * 100.0, share(48) * 100.0, out.display());
+        panic!(
+            "{name}: {:.2}% of pixels differ, {:.2}% by a lot. The new one is {}",
+            share(8) * 100.0,
+            share(48) * 100.0,
+            out.display()
+        );
     }
 }
 
@@ -99,7 +116,9 @@ fn every_pad_shape() {
 
 #[test]
 fn pads_seen_from_below() {
-    check("pads-below", PADS, [320, 200], |scene, v| *v = view(scene, [320, 200], true));
+    check("pads-below", PADS, [320, 200], |scene, v| {
+        *v = view(scene, [320, 200], true)
+    });
 }
 
 const TRACKS: &str = r#"
@@ -118,7 +137,11 @@ const TRACKS: &str = r#"
 #[test]
 fn arcs_vias_and_every_layer_mode() {
     let size = [320, 170];
-    for (name, mode) in [("tracks-all", LayerMode::All), ("tracks-dim", LayerMode::Dim(0.26)), ("tracks-only", LayerMode::Only)] {
+    for (name, mode) in [
+        ("tracks-all", LayerMode::All),
+        ("tracks-dim", LayerMode::Dim(0.26)),
+        ("tracks-only", LayerMode::Only),
+    ] {
         check(name, TRACKS, size, |_, v| v.mode = mode);
     }
     check("tracks-below", TRACKS, size, |scene, v| *v = view(scene, size, true));
@@ -137,7 +160,9 @@ const TEXT: &str = r#"
 #[test]
 fn text_of_every_kind() {
     check("text", TEXT, [360, 220], |scene, v| {
-        v.visible.insert(LayerId(scene.board.layers.iter().position(|l| &*l.name == "B.SilkS").unwrap() as u8));
+        v.visible.insert(LayerId(
+            scene.board.layers.iter().position(|l| &*l.name == "B.SilkS").unwrap() as u8,
+        ));
         v.mode = LayerMode::All;
     });
 }
@@ -169,7 +194,11 @@ fn zone(net: u32, layer: &str, points: &str) -> String {
 fn planes() -> String {
     let edge = r#"(gr_rect (start 0 0) (end 40 24) (stroke (width 0.1) (type solid)) (fill no) (layer "Edge.Cuts"))"#;
     // The first holds a hole joined to its outside by a cut, the way KiCad writes them.
-    let first = zone(1, "F.Cu", "(xy 2 2) (xy 26 2) (xy 26 22) (xy 2 22) (xy 2 12) (xy 6 12) (xy 6 18) (xy 12 18) (xy 12 6) (xy 6 6) (xy 6 12) (xy 2 12)");
+    let first = zone(
+        1,
+        "F.Cu",
+        "(xy 2 2) (xy 26 2) (xy 26 22) (xy 2 22) (xy 2 12) (xy 6 12) (xy 6 18) (xy 12 18) (xy 12 6) (xy 6 6) (xy 6 12) (xy 2 12)",
+    );
     let second = zone(2, "F.Cu", "(xy 18 4) (xy 38 4) (xy 38 20) (xy 18 20)");
     let below = zone(1, "B.Cu", "(xy 10 1) (xy 30 1) (xy 30 23) (xy 10 23)");
     let keepout = r#"(zone (net 0) (net_name "") (layer "F.Cu") (hatch full 0.5) (keepout (tracks not_allowed) (vias not_allowed) (pads allowed) (copperpour allowed) (footprints allowed))
@@ -218,7 +247,11 @@ fn light_on_its_way_and_arrived() {
 
 #[test]
 fn marks_grid_and_names() {
-    let items = [PADS, r#"(segment (start 2 22.5) (end 34 22.5) (width 1.4) (layer "F.Cu") (net 2))"#].concat();
+    let items = [
+        PADS,
+        r#"(segment (start 2 22.5) (end 34 22.5) (width 1.4) (layer "F.Cu") (net 2))"#,
+    ]
+    .concat();
     check("marks", &items, [480, 300], |_, v| {
         v.grid = Some(Grid {
             step: MM,
@@ -259,10 +292,20 @@ fn lines_are_exact_at_the_closest_zoom_and_never_vanish_at_the_furthest() {
         // 200 nm is 50 pixels, or 52.08 straight down through the slant.
         for x in [0, 128, 255] {
             let middle = 128.0 + (x as f64 + 0.5 - 128.0) * 140.0 / 480.0;
-            let covered: f64 = (0..256).map(|y| (red(&p, x, y) as f64 - red(&p, x, 0).min(red(&p, x, 255)) as f64) / (0xe2 as f64 - 0x12 as f64)).sum();
-            let weighed: f64 = (0..256).map(|y| (red(&p, x, y) as f64 - 0x12 as f64) / (0xe2 as f64 - 0x12 as f64) * (y as f64 + 0.5)).sum();
+            let covered: f64 = (0..256)
+                .map(|y| {
+                    (red(&p, x, y) as f64 - red(&p, x, 0).min(red(&p, x, 255)) as f64) / (0xe2 as f64 - 0x12 as f64)
+                })
+                .sum();
+            let weighed: f64 = (0..256)
+                .map(|y| (red(&p, x, y) as f64 - 0x12 as f64) / (0xe2 as f64 - 0x12 as f64) * (y as f64 + 0.5))
+                .sum();
             assert!((covered - 52.08).abs() < 0.5, "{covered} pixels at {x}");
-            assert!((weighed / covered - middle).abs() < 0.5, "{} is not {middle}", weighed / covered);
+            assert!(
+                (weighed / covered - middle).abs() < 0.5,
+                "{} is not {middle}",
+                weighed / covered
+            );
         }
         // Far enough away that the track is a thousandth of a pixel wide, every column still has some of it.
         v.camera = Camera::fit(scene.scene.bounds, size, 0.0, false);

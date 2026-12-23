@@ -45,7 +45,9 @@ fn light_follows_the_copper_and_not_the_air() {
 fn light_goes_round_a_gap_in_a_plane() {
     // A U: the ends of its arms are 6 mm apart, but the copper goes 18 mm down and back.
     let zone = |points: &str| {
-        format!(r#"(zone (net 1) (net_name "A") (layer "F.Cu") (hatch edge 0.5) (polygon (pts {points})) (filled_polygon (layer "F.Cu") (pts {points})))"#)
+        format!(
+            r#"(zone (net 1) (net_name "A") (layer "F.Cu") (hatch edge 0.5) (polygon (pts {points})) (filled_polygon (layer "F.Cu") (pts {points})))"#
+        )
     };
     let u = zone("(xy 0 0) (xy 2 0) (xy 2 18) (xy 6 18) (xy 6 0) (xy 8 0) (xy 8 20) (xy 0 20)");
     let scene = Scene::build(&board(&u));
@@ -112,13 +114,13 @@ fn an_empty_or_broken_board_is_no_trouble() {
     assert!(scene.pick(&view(&scene), Point::ZERO, 5.0).is_empty());
     // Layers, nets and sizes that make no sense.
     let mut b = board(r#"(segment (start 0 0) (end 0 0) (width 0) (layer "F.Cu") (net 1))"#);
-    let usual = b.tracks[0].clone();
+    let usual = b.tracks[0];
     let tracks = Arc::make_mut(&mut b.tracks);
     tracks.push(Track {
         layer: LayerId(250),
         net: NetId(9999),
         width: -5,
-        ..usual.clone()
+        ..usual
     });
     tracks.push(Track {
         shape: TrackShape::Line {
