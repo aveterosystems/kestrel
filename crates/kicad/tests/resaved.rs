@@ -64,7 +64,7 @@ fn export(kind: &[&str], out: &Path, path: &Path) -> bool {
     std::fs::create_dir_all(out).unwrap();
     let out = format!("{}/", out.display());
     let args = [kind, &["-o", &out, path.to_str().unwrap()]].concat();
-    (0..3).any(|_| kicad(&args))
+    kicad(&args)
 }
 
 fn first_difference(a: &BTreeMap<String, String>, b: &BTreeMap<String, String>) -> Option<String> {
@@ -184,7 +184,9 @@ fn saved_schematics_make_the_same_netlists() {
             "-o",
             to.to_str().unwrap(),
         ];
-        (0..3).any(|_| kicad(&[&args[..], &[path.to_str().unwrap()]].concat()) && to.exists());
+        if !kicad(&[&args[..], &[path.to_str().unwrap()]].concat()) {
+            return Vec::new();
+        }
         let text = std::fs::read_to_string(to).unwrap_or_default();
         let lines = text.lines().filter(|l| !l.contains("(date") && !l.contains("(source"));
         lines.map(str::to_owned).collect::<Vec<_>>()

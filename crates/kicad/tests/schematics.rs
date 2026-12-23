@@ -253,8 +253,7 @@ fn symbols_are_what_kicad_lists() {
             "-o",
             to.to_str().unwrap(),
         ];
-        // It sometimes fails when many copies start at once.
-        let done = (0..3).any(|_| kicad(&[&args[..], &[path.to_str().unwrap()]].concat()) && to.exists());
+        let done = kicad(&[&args[..], &[path.to_str().unwrap()]].concat()) && to.exists();
         if !done {
             refused.lock().unwrap().push(name);
             return;
@@ -464,7 +463,7 @@ fn sheets_look_as_kicad_plots_them() {
             to.to_str().unwrap(),
         ];
         let svg = to.join(path.with_extension("svg").file_name().unwrap());
-        let done = (0..3).any(|_| kicad(&[&args[..], &[path.to_str().unwrap()]].concat()) && svg.exists());
+        let done = kicad(&[&args[..], &[path.to_str().unwrap()]].concat()) && svg.exists();
         if !done {
             return;
         }
