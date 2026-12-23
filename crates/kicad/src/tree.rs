@@ -176,9 +176,12 @@ pub(crate) fn head_and_version(text: &[u8]) -> (&[u8], u32) {
     (&text[head], 0)
 }
 
+/// A byte position and what is wrong there.
+type Fault = (usize, &'static str);
+
 /// Reads undamaged text. Also gives the place where the file ends early, if other text follows, which
-/// KiCad ignores. The error is a byte position and what is wrong there.
-fn scan(text: &[u8]) -> Result<(Vec<Slot>, Option<usize>), (usize, &'static str)> {
+/// KiCad ignores.
+fn scan(text: &[u8]) -> Result<(Vec<Slot>, Option<usize>), Fault> {
     if text.len() >= LIST as usize {
         return Err((0, "the file is larger than 2 GB"));
     }
@@ -252,10 +255,8 @@ fn repair(text: &[u8], resync: bool) -> (Vec<u8>, Vec<Repair>) {
         let mut close = false;
         match kind {
             Token::End => {
-                for _ in 0..depth {
-                    note(RepairKind::AddedClosing);
-                    out.push(b')');
-                }
+                (0..depth).for_each(|_| note(RepairKind::AddedClosing));
+                out.resize(out.len() + depth, b')');
                 out.extend_from_slice(gap);
                 return (out, repairs);
             }
@@ -266,10 +267,8 @@ fn repair(text: &[u8], resync: bool) -> (Vec<u8>, Vec<Repair>) {
                     if first {
                         indent = Some(start);
                     } else if resync && depth > 1 && indent == Some(start) && is_top_item(&text[head]) {
-                        for _ in 1..depth {
-                            note(RepairKind::AddedClosing);
-                            out.push(b')');
-                        }
+                        (1..depth).for_each(|_| note(RepairKind::AddedClosing));
+                        out.resize(out.len() + depth - 1, b')');
                         depth = 1;
                     }
                 }
@@ -851,9 +850,12 @@ mod tests {
         assert_eq!((t.top().count(), t.version()), (2, 1));
     }
 
+    /// Damaged text, the same put right, and the repairs with their lines.
+    type Case = (&'static str, &'static str, &'static [(usize, RepairKind)]);
+
     #[test]
     fn damage_is_put_right_and_reported() {
-        let cases: &[(&str, &str, &[(usize, RepairKind)])] = &[
+        let cases: &[Case] = &[
             (
                 "(a\n (b no)c 0.9)\n)",
                 "(a\n (b no)(c 0.9)\n)",
@@ -926,12 +928,7 @@ mod tests {
     fn a_comment_does_not_swallow_what_follows_a_removal() {
         let mut t = tree(BOARD);
         t.remove(t.root().get("net").unwrap().id()).unwrap();
-        assert_eq!(
-            after(&t),
-            BOARD
-                .replace("\t(net 0 \"\")\n", "\n")
-                .replace("\n\n\t(seg", "\n\n\t(seg")
-        );
+        assert_eq!(after(&t), BOARD.replace("\t(net 0 \"\")\n", "\n"));
         Tree::parse(after(&t).into()).unwrap();
     }
 

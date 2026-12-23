@@ -403,7 +403,11 @@ impl Plotted {
                     );
                     found.points.extend([a, b, mid].map(coarse));
                 } else {
-                    let points = numbers.chunks_exact(2).map(|n| coarse(Point::new(nm(n[0]), nm(n[1]))));
+                    let points = numbers
+                        .as_chunks()
+                        .0
+                        .iter()
+                        .map(|[x, y]| coarse(Point::new(nm(x), nm(y))));
                     found.points.extend(points);
                 }
             }
