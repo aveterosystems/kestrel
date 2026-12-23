@@ -12,30 +12,39 @@ const LAYER_COLORS = {
 const LAYER_ROLE = ['Top', 'Ground', 'Power', 'Ground', 'Power', 'Ground', 'Ground', 'Bottom'];
 const S = {
   view: 'split', dim: 2, theme: 'dark', unit: 'mm', grid: 0.1, list: 'nets', dock: null, shut: new Set(['Copper by layer', 'Stackup', 'Library', 'Rules', 'Method']),
-  layer: 0, vis: B.layers.map(() => true), show: { silk: true, courtyard: false, fab: false, refs: true, names: true }, others: 'dim',
+  layer: 0, vis: B.layers.map(() => true), show: { silk: true, courtyard: false, fab: false, mask: false, paste: false, refs: true, names: true, marks: true }, others: 'dim', dimTo: 0.26, peek: null, // others: show, dim or hide
+  op: { tracks: 1, pads: 1, vias: 1, areas: 1 }, d3: { parts: true, mask: true, body: true, flat: false, color: 'blue', cut: 0 }, hide3: new Set(), side: 'sch',
   sel: null,        // {kind:'net',net,origin} | {kind:'part',ref} | {kind:'track'|'via',i} | {kind:'issue',issue}
-  hover: null, tool: 'select', route: null, measure: null, sheet: 2, undo: [],
+  hover: null, tool: 'select', route: null, measure: null, sheet: 2,
   filter: { parts: true, pads: true, tracks: true, vias: true, areas: true }, box: null, ghost: null, bom: false, keys: 'altium',
 };
+// The file's net classes still hold KiCad's untouched 0.8 mm via. Every via on this board is 0.35 to 0.45 mm, so the mockup starts from that.
+for (const c of B.classes) Object.assign(c, { via: 0.45, drill: 0.2, z: c.name === 'USB_DIFF' ? 90 : 100, skew: 0.5 });
+// The file lost its via hole sizes. They are taken as 0.2 mm, so the first list of errors is about the design and not the file.
+for (const v of B.vias) v[3] = v[3] || 0.2;
+Object.assign(B, { lengths: [], between: {}, areas: [], allowed: {}, limits: { track: 0.1, hole: 0.2, ring: 0.05, edge: 0.127 } });
 // {kind:'multi', items} holds parts, tracks and vias together; single selections read the same way.
-const itemsOf = s => s?.kind === 'multi' ? s.items : ['part', 'track', 'via'].includes(s?.kind) ? [s] : [];
+const itemsOf = s => s?.kind === 'multi' ? s.items : ['part', 'track', 'via', 'wire', 'pwr', 'label'].includes(s?.kind) ? [s] : [];
 const itemKey = x => x.kind + (x.ref ?? x.i);
 const FONT = '"IBM Plex Sans Condensed", system-ui, sans-serif';
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const lc = i => LAYER_COLORS[S.theme][i];
+const MYCOLORS = { dark: {}, light: {} }; // layer colours the user changed
+const lc = i => MYCOLORS[S.theme][i] || LAYER_COLORS[S.theme][i];
+const seen = l => S.peek !== null ? l === S.peek : S.vis[l] && (S.others !== 'hide' || l === S.layer);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // KiCad writes active-low names as ~{RESET}.
 const nameHtml = s => esc(s).replace(/~\{([^}]*)\}/g, '<span class="over">$1</span>').replace(/_\{([^}]*)\}/g, '<sub>$1</sub>').replace(/\^\{([^}]*)\}/g, '<sup>$1</sup>');
 const namePlain = s => String(s).replace('^{2}', '²').replace(/[~_^]\{([^}]*)\}/g, '$1');
 const netShort = n => n.replace(/^\/[^/]*\//, '').replace(/^\//, '') || 'No net';
 // KiCad writes a slash inside a name as {slash}, and names loose pins unconnected-(U5-Pad21).
+const netWord = i => i ? namePlain(netName(i)) : 'a loose pad'; // for messages about what is in the way
 const netName = i => B.nets[i] ? netShort(B.nets[i]).replace(/\{slash\}/g, '/').replace(/^unconnected-\((\w+)-(?:.*-)?Pad(\w+)\)$/, '$1 pin $2') : 'No net';
 const netIndex = name => B.nets.indexOf(name);
 const fmt = (mm, d = 2) => S.unit === 'mm' ? mm.toFixed(d) : (mm / 0.0254).toFixed(d > 2 ? 1 : 0);
 const fmtU = (mm, d = 2) => fmt(mm, d) + ' ' + S.unit;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const classOf = net => B.classes.find(c => c.name === (B.assign[B.nets[net]] || 'Default'));
-const clearance = (a, b) => Math.max(classOf(a).clearance, classOf(b).clearance);
+const clearance = (a, b) => { const p = classOf(a), q = classOf(b); return B.between[[p.name, q.name].sort().join('|')] ?? Math.max(p.clearance, q.clearance); };
 const partByRef = new Map(B.parts.map(p => [p.ref, p]));
 const say = t => { $('#live').textContent = t; };
 
@@ -75,6 +84,7 @@ class Camera {
     const s = Math.min((this.w - pad * 2) / (b[2] - b[0]), (this.h - pad * 2) / (b[3] - b[1]));
     return { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, s: clamp(s, 1, 400) };
   }
+  get away() { return this.canvas.getBoundingClientRect().width < 1; }
   fit() { this.home = this.target(); Object.assign(this, this.home); }
   toWorld(px, py) { return [(px - this.w / 2) / (this.s * this.fx) + this.x, (py - this.h / 2) / this.s + this.y]; }
   toScreen(x, y) { return [(x - this.x) * this.s * this.fx + this.w / 2, (y - this.y) * this.s + this.h / 2]; }
@@ -88,6 +98,7 @@ class Camera {
   }
   fly(to, redraw, ms = 420) {
     cancelAnimationFrame(this.raf);
+    if (this.away) return; // out of sight it has no size to aim with, and is fitted when it shows
     if (REDUCED.matches || !this.w) { Object.assign(this, to); redraw(); return; }
     const a = { x: this.x, y: this.y, s: this.s }, t0 = performance.now();
     const step = t => {

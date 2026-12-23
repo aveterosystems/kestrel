@@ -88,7 +88,7 @@ Rules that are expensive to add later, so they hold from the start:
 1. **Every edit is a command** with typed parameters. Menus, shortcuts, the palette, the CLI, plugins and agents all use the same catalogue. One command is one undo step.
 2. **The document has cheap snapshots.** DRC, zone fill and routing read a snapshot on background threads, so the interface never waits for them.
 3. **Integer nanometres, real arcs.** Coordinates are `i64` nm. Arcs stay arcs and are only flattened at the edges (fill, triangulation).
-4. **One rules engine.** The router, DRC and zone fill ask the same function for a clearance, so they cannot disagree.
+4. **One rules engine.** The router, DRC and zone fill ask the same function for a clearance, so they cannot disagree. A rule area wins, then a value between two classes, then the larger class value.
 5. **Derived data is incremental.** Connectivity, ratsnest, DRC and fills update for the changed area only.
 6. **Simulation reads the live board.** A solver takes a snapshot, runs in the background, and its result goes stale visibly when the copper it used changes. There is no export or separate simulation project.
 7. **No interface code in the engine.** Everything must run headless, which is also how it is tested.
@@ -144,10 +144,15 @@ Rules for every screen:
 - **Two clicks at most** to any fact about the selection. Right-click offers its actions everywhere: canvas, lists and tables.
 - **The health of the board is one list**: work left to route, checks, and simulated power, heat and signals against their limits.
 
-- **One window.** Schematic, board, simulation and library share a selection, and can be split side by side or moved to a second screen.
-- **The canvas comes first.** Every panel can collapse, and one key hides them all.
+- **One window.** Schematic, board, simulation and library share a selection, and can be split side by side or moved to a second screen (phase 1).
+- **The window is the user's to arrange.** Rounded panels sit apart with small gaps. Drag a panel to another side, drop it on another to make tabs, drag a gap to resize, fold or hide it. Layouts can be named and saved.
+- **The canvas comes first.** One key hides both sides.
+- **Commands live in the menu bar**: the system's own on macOS, the title bar on Windows and Linux. The toolbar holds only drawing tools, and the user picks which.
+- **One layer at a time without unticking anything.** All, Dim and Only sit above the layer list, and holding a layer shows it alone until let go.
+- **Every change of state moves**: panels slide, menus grow from their button, nets light up along the copper. Nothing takes longer than about 300 ms, and the system's reduced-motion setting turns it off.
+- **Colours belong to the user**: built-in schemes, or their own tint, accent and layer colours.
 - **One inspector instead of property dialogs.** It edits the selection live, including many items at once, and accepts expressions such as `2.54*3`.
-- **Everything is in the command palette**, with its shortcut shown. Altium Designer shortcuts are the default, with OrCAD and KiCad sets to choose from. After the first key of a pair, such as P, Via lists what can follow, so the keys teach themselves.
+- **Everything is in the command palette**, with its shortcut shown. Altium Designer shortcuts are the default, with OrCAD and KiCad sets to choose from, and any of them can be changed. After the first key of a pair, such as P, Via lists what can follow, so the keys teach themselves.
 - **Errors appear as you work**, on the canvas, with the rule that caused them and a suggested fix.
 - **Light and dark themes** from one set of design tokens. Status never relies on colour alone.
 
@@ -209,13 +214,13 @@ Done when:
 
 ### Phase 1: viewer with power and heat simulation (first release)
 
-Schematic and board viewing, layers, search, net highlight, cross-probing, measuring, command palette, visual comparison of two git versions, the 3D board, and the power and heat solvers.
+Schematic and board viewing, layers, search, net highlight, cross-probing, measuring, command palette, menu bar, layouts, colour schemes and shortcut editing, visual comparison of two git versions, the 3D board with cross-section and separated layers, a second window, and the power and heat solvers.
 
 Done when: Via is the nicer way to open and review a KiCad project, and answers power and heat questions KiCad cannot. It never writes to KiCad files, so it is a safe first release.
 
 ### Phase 2: board editor
 
-Place, move, rotate, align, group. Route with collision highlighting and walk-around. Vias, zones and fill, net classes, KiCad custom rules, live DRC, update from schematic. Footprint editor. Gerber, drill, position and BOM output.
+Place, move, rotate, align, group. Route with collision highlighting and walk-around. Vias, zones and fill, net classes, clearance between classes, rule areas, KiCad custom rules, live DRC, allowed errors with a reason, stackup editing, update from schematic with a list of changes to accept. Footprint editor. Gerber, drill, position and BOM output.
 
 Done when: a real board is laid out in Via, manufactured, and works. DRC results match `kicad-cli pcb drc` on the test boards, with every difference explained.
 
@@ -249,7 +254,7 @@ Done when: every row in the parity table is done or deliberately dropped, with t
 
 ## Parity table
 
-This lists areas. When a phase starts, expand its rows from the matching chapters of the KiCad manual.
+This lists areas. [PARITY.md](PARITY.md) goes through 165 capabilities one by one, against Altium, KiCad and the mockup. When a phase starts, expand its rows from the matching chapters of the KiCad manual.
 
 | Area | Includes | Phase |
 |---|---|---|

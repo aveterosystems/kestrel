@@ -1,5 +1,7 @@
 // Schematic: drawing, hit testing, sheet navigation, net highlight.
 'use strict';
+// The drawn body of a symbol, without its pins.
+function bodyOf(y, g = 0) { const b = [1e9, 1e9, -1e9, -1e9]; for (const q of y.g) for (let i = 1; i < q.length; i += 2) { b[0] = Math.min(b[0], q[i]); b[1] = Math.min(b[1], q[i + 1]); b[2] = Math.max(b[2], q[i]); b[3] = Math.max(b[3], q[i + 1]); } return [b[0] - g, b[1] - g, b[2] + g, b[3] + g]; }
 const schem = {
   cam: null, hl: null,
   get sh() { return SCH.sheets[S.sheet]; },
@@ -24,11 +26,15 @@ const schem = {
     this.hl = { name, segs, sp: spreadFrom(segs.map(s => s.slice(0, 4)), [], o), t0: performance.now() };
     const tick = () => { this.draw(); if (this.hl && this.front() < 1) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
   },
+  // The lit net changed shape: light it again without running the animation.
+  relight() { if (!this.hl) return; const t0 = this.hl.t0; this.light(this.hl.name); this.hl.t0 = t0; },
   // Zoom so every place the net appears on this sheet is in view, and no closer than reads comfortably.
   frame(name) {
     let b = [1e9, 1e9, -1e9, -1e9]; const add = (x, y) => { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); };
     for (const w of this.sh.wires) if (w[4] === name) { add(w[0], w[1]); add(w[2], w[3]); } for (const y of this.sh.syms) for (const p of y.pins) if (p[6] === name) add(p[0], p[1]);
-    if (b[0] > b[2] || !this.cam.w) return; const t = this.cam.target([b[0] - 6, b[1] - 6, b[2] + 6, b[3] + 6], 36), f = this.cam.target(); this.cam.fly({ ...t, s: clamp(t.s, f.s, 7) }, () => this.draw());
+    if (b[0] > b[2] || !this.cam.w) return; let t = this.cam.target([b[0] - 6, b[1] - 6, b[2] + 6, b[3] + 6], 36); const f = this.cam.target();
+    // Too spread out to read: go to where most of it is.
+    if (t.s < 3.4) { const pts = this.sh.syms.flatMap(y => y.pins.filter(p => p[6] === name).map(p => [p[0], p[1]])), R = Math.min(this.cam.w, this.cam.h) / 3.4 / 2.4, near = c => pts.filter(p => Math.hypot(p[0] - c[0], p[1] - c[1]) < R), best = pts.map(near).sort((a, b) => b.length - a.length)[0]; if (best?.length) t = { x: best.reduce((q, p) => q + p[0], 0) / best.length, y: best.reduce((q, p) => q + p[1], 0) / best.length, s: 3.4 }; } this.cam.fly({ ...t, s: clamp(t.s, f.s, 7) }, () => this.draw());
   },
   front() { return REDUCED.matches ? 1 : clamp((performance.now() - this.hl.t0) / 620, 0, 1); },
   text(c, s, x, y, ang, size, align, base = 'middle', weight = 400) {
@@ -38,7 +44,7 @@ const schem = {
     c.restore();
   },
   draw() {
-    const cam = this.cam, c = cam.ctx; if (!cam.w || S.view === 'board' || S.view === 'sim') return; const sh = this.sh, px = 1 / cam.s;
+    if (S.view === 'sch') zoomText(); const cam = this.cam, c = cam.ctx; if (!cam.w || S.view === 'board' || S.view === 'sim') return; const sh = this.sh, px = 1 / cam.s;
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = css('--ground'); c.fillRect(0, 0, c.canvas.width, c.canvas.height); cam.apply();
     const v = n => css(n), wire = v('--wire'), bus = v('--bus'), sym = v('--sym'), line = v('--symline'), ink = v('--ink'), ink2 = v('--ink2'), gold = v('--gold');
     const H = this.hl, dim = H ? 1 - 0.45 * Math.min(1, this.front() * 3) : 1, small = cam.s > 3.2;
@@ -62,7 +68,7 @@ const schem = {
     const picked = new Set(itemsOf(S.sel).map(x => x.ref)); if (picked.size) for (const y of sh.syms) if (!y.pw && picked.has(y.ref)) { const b = this.symBox(y); c.strokeStyle = gold; c.lineWidth = 2 * px; c.strokeRect(b[0] - 0.6, b[1] - 0.6, b[2] - b[0] + 1.2, b[3] - b[1] + 1.2); }
     if (S.hover?.part) for (const y of sh.syms) if (y.ref === S.hover.part) { const b = this.symBox(y); c.strokeStyle = ink2; c.lineWidth = 1.2 * px; c.strokeRect(b[0] - 0.6, b[1] - 0.6, b[2] - b[0] + 1.2, b[3] - b[1] + 1.2); }
     if (S.sel?.kind === 'issue' && S.sel.issue[4] && S.sel.issue[4] !== 1) for (const it of S.sel.issue[3]) { c.strokeStyle = v('--err'); c.lineWidth = 2.5 * px; c.beginPath(); c.arc(it[1], it[2], Math.max(2, 12 * px), 0, 7); c.stroke(); }
-    if (S.box?.sch) paintBox(c, px);
+    paintPicked(c, px); paintGhost(c, { sym, line, ink, ink2, small, px }); if (S.box?.sch) paintBox(c, px); paintWire(c, px);
   },
   // Paper, zone border and title block.
   sheet(c, sh, px) {
@@ -96,13 +102,15 @@ const schem = {
   },
   hit(x, y) {
     const tol = 5 / this.cam.s, sh = this.sh, inb = b => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
+    for (const s of sh.syms) if (!s.pw && s.g.length && inb(bodyOf(s, 0.4))) return { part: s.ref };
     for (const s of sh.syms) for (const p of s.pins) if (p[6] && segDist(x, y, p[0], p[1], p[2], p[3]) < tol * 0.7) return { netName: p[6], pin: p, part: s.pw ? undefined : s.ref };
     let best = null, bd = tol; for (const w of sh.wires) { const d = segDist(x, y, w[0], w[1], w[2], w[3]); if (d < bd) { bd = d; best = w; } } if (best) return { netName: best[4], wire: best };
-    for (const s of sh.syms) if (inb(this.symBox(s))) return s.pw ? { netName: s.pins[0]?.[6] || s.val } : { part: s.ref };
-    for (const l of sh.labels) if (Math.abs(x - l[1]) < 8 && Math.abs(y - l[2]) < 1.4 && l[6]) return { netName: l[6] };
+    for (const s of sh.syms) if (inb(this.symBox(s))) return s.pw ? { netName: s.pins[0]?.[6] || s.val, sym: s } : { part: s.ref };
+    for (const l of sh.labels) if (Math.abs(x - l[1]) < 8 && Math.abs(y - l[2]) < 1.4 && (l[6] || !l[4])) return { netName: l[6], label: l };
     for (const s of sh.sheets) if (inb([s.x, s.y - 3, s.x + s.w, s.y + s.h])) return { sheet: s.name };
     return {};
   },
+  sheetsOf(name) { return SCH.sheets.flatMap((s, i) => s.wires.some(w => w[4] === name) || s.syms.some(y => y.pins.some(p => p[6] === name)) ? [i] : []); },
   findPart(ref) { return SCH.sheets.findIndex(s => s.syms.some(y => y.ref === ref)); },
   findNet(name) { const has = s => s.wires.some(w => w[4] === name) || s.syms.some(y => y.pins.some(p => p[6] === name)); return has(this.sh) ? S.sheet : SCH.sheets.findIndex(has); },
 };
