@@ -981,8 +981,9 @@ pub(crate) fn ring_ties(sheet: &Sheet, first: usize, hole: &Hole, crowd: f64) ->
     {
         return Some(patch.sorted());
     }
-    // No pad of its own on this layer: only copper that reaches the wall counts.
-    try_at(r * 1.02, r * 1.02).map(|(_, patch)| patch.sorted())
+    // Hardly a pad of its own on this layer: only copper that reaches the wall counts.
+    let near = if far > r { (r + far) / 2.0 } else { f64::MAX }.min(r * 1.02);
+    try_at(near, near).map(|(_, patch)| patch.sorted())
 }
 
 /// Ties the copper under a pad to the pad's own value through the solder.
@@ -1231,13 +1232,13 @@ impl Model {
         let wrong: f64 = sheets.iter().flat_map(|s| &s.errors).sum();
         let all = total + power.hole_loss;
         power.error = if all > 0.0 { CAUTION * wrong / all } else { 0.0 };
-        let parts: Vec<(&Sheet, &[f64])> = self
+        let parts: Vec<(&Sheet, &[f64], f64)> = self
             .sheets
             .iter()
             .zip(&sheets)
-            .map(|(s, r)| (&*s.sheet, &r.errors[..]))
+            .map(|(s, r)| (&*s.sheet, &r.errors[..], FINEST))
             .collect();
-        let marks = worst_squares(&parts, FINEST);
+        let marks = worst_squares(&parts);
         let split = self
             .sheets
             .iter()

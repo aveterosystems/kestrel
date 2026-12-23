@@ -22,17 +22,20 @@ use crate::power::{Hole, SIZES, find_part, holes, ring_ties};
 use crate::setup::Setup;
 use crate::solve::{self, Csr, Entry, Multigrid};
 use crate::stack::{Stack, odd_holes, unfilled};
-use crate::tree::{CAUTION, Hint, Key, Sheet, Sizes, Xy, corner_weights, quadrature_or_full, stiffness, worst_squares};
+use crate::tree::{
+    CAUTION, Hint, Key, Sheet, Sizes, Square, Xy, corner_weights, quadrature_or_full, stiffness, worst_squares,
+};
 use crate::{Failure, Problem};
 
 /// W/mK. Foil and plating are slightly below pure copper's 401.
 const COPPER: f64 = 390.0;
 /// Laminate thicker than this gets more than one plane, in metres.
-const SLICE: f64 = 0.4e-3;
+const SLICE: f64 = 0.25e-3;
 /// W/mK of tin and silver solder.
 const SOLDER: f64 = 58.0;
-/// Squares are never smaller than this, in nanometres.
-const FINEST: f64 = 8000.0;
+/// Squares are never smaller than this, in nanometres: of copper, and of laminate, where the
+/// distance between planes blurs anything smaller.
+const FINEST: [f64; 2] = [8e3, 1e5];
 const GOAL: f64 = 1e-6;
 /// The share by which the board is warmed to see how its cooling follows.
 const STEP: f64 = 0.01;
@@ -48,6 +51,8 @@ const BOARD: Sizes = Sizes {
 struct Plane {
     /// Metres from it to either face of its slab.
     half: f64,
+    /// Metres down, as in [`crate::stack::CopperLayer`].
+    depth: f64,
 }
 
 /// Laminate planes from top to bottom, and those next to each copper layer.
@@ -183,16 +188,19 @@ fn planes(stack: &Stack, slice: f64) -> Planes {
         above: vec![],
         below: vec![],
     };
-    let slab = |all: &mut Vec<Plane>, thickness: f64| {
+    let slab = |all: &mut Vec<Plane>, top: f64, thickness: f64| {
         let n = (thickness / slice).ceil() as usize;
         let half = thickness / n as f64 / 2.0;
-        all.extend(std::iter::repeat_n(Plane { half }, n));
+        let depth = |i: usize| top + (2 * i + 1) as f64 * half;
+        all.extend((0..n).map(|i| Plane { half, depth: depth(i) }));
     };
-    slab(&mut out.all, stack.bare[0]);
-    for l in 0..stack.copper.len() {
+    let first = stack.copper.first().map_or(0.0, |c| c.depth - c.thickness / 2.0);
+    slab(&mut out.all, first - stack.bare[0], stack.bare[0]);
+    for (l, c) in stack.copper.iter().enumerate() {
         out.above.push(out.all.len().checked_sub(1));
         let from = out.all.len();
-        slab(&mut out.all, stack.gaps.get(l).copied().unwrap_or(stack.bare[1]));
+        let thickness = stack.gaps.get(l).copied().unwrap_or(stack.bare[1]);
+        slab(&mut out.all, c.depth + c.thickness / 2.0, thickness);
         out.below.push((out.all.len() > from).then_some(from));
     }
     out
@@ -248,7 +256,7 @@ impl Model {
                         })
                     };
                     // The temperature bends within a heated pad, more so the larger it is.
-                    hint(layer, (short / 16.0).max(2.5e5).min(short / 4.0).max(FINEST));
+                    hint(layer, (short / 16.0).max(2.5e5).min(short / 4.0).max(FINEST[0]));
                     hint(layers, short.clamp(3e5, 2e6));
                 }
             }
@@ -322,17 +330,31 @@ impl Model {
         for (l, (s, first)) in copper.iter().enumerate() {
             let near = [(planes.above[l], TOP), (planes.below[l], BOTTOM)];
             // Copper to the laminate it lies on, or to the air.
-            let corners = corners(s);
+            let (corners, pieces) = contacts(s, &whole);
             for (plane, way) in near {
                 let Some(plane) = plane else {
-                    for (corner, m2, _) in &corners {
-                        let shares = shares(s, *corner).into_iter();
-                        shares.for_each(|(i, w)| face(*first as u32 + i, m2 * w, 0.0, way));
-                    }
+                    let own = lumps(s, None).into_iter().zip(*first as u32..);
+                    own.for_each(|(m2, i)| face(i, m2, 0.0, way));
                     continue;
                 };
+                let half = planes.all[plane].half;
+                // Laminate that conducts better sideways acts like thicker, even laminate.
+                let fringe = fringe(s, &shape.copper[l], half * (along / k).sqrt());
+                let (mut corners, mut pieces) = (corners.clone(), pieces.clone());
+                for (i, m2, at) in fringe {
+                    let (cell, under) = (&s.cells[i as usize], whole.near(at));
+                    let sq = s.square(cell);
+                    if under.is_some_and(|c| whole.square(&whole.cells[c]).side < sq.side) {
+                        pieces.push((i, m2, at));
+                        continue;
+                    }
+                    let weights = corner_weights(sq.local(at).map(|v| v.clamp(0.0, 1.0)));
+                    for (&n, w) in cell.nodes.iter().zip(weights) {
+                        corners[n as usize].1 += m2 * w;
+                    }
+                }
                 loose.extend(
-                    bond(s, &whole, &corners, k / planes.all[plane].half)
+                    bond(s, &whole, &corners, &pieces, k / half)
                         .into_iter()
                         .map(|(i, j, g)| {
                             let real = |(own, i): (bool, u32)| if own { *first as u32 + i } else { laminate(plane, i) };
@@ -370,31 +392,38 @@ impl Model {
 
         // Plated holes, with a value of their own on every layer whose copper they meet.
         let plating = setup.copper.plating_um * 1e-6;
-        let mut crowds: Vec<HashMap<usize, f64>> = vec![HashMap::new(); layers];
+        let mut crowds: Vec<HashMap<usize, f64>> = vec![HashMap::new(); layers + 1];
         for h in &shape.holes {
+            if let Some(cell) = whole.beneath(h.middle()) {
+                *crowds[layers].entry(cell).or_default() += 1.0;
+            }
             for l in h.layers.clone() {
                 if let Some(cell) = copper[l].0.beneath(h.middle()) {
                     *crowds[l].entry(cell).or_default() += 1.0;
                 }
             }
         }
-        let met: Vec<Vec<(usize, Vec<Entry>)>> = shape
+        let ring = |h: &Hole, l: usize, s: &Sheet, first: usize| {
+            let own = s.beneath(h.middle()).and_then(|c| crowds[l].get(&c));
+            ring_ties(s, first, h, own.copied().unwrap_or(1.0))
+        };
+        // For each hole, its ties to the copper it meets and to one plane of laminate.
+        type Met = (Vec<(usize, Vec<Entry>)>, Vec<Entry>);
+        let met: Vec<Met> = shape
             .holes
             .par_iter()
             .map(|h| {
-                let on = |l: usize| {
-                    let (s, first) = &copper[l];
-                    let crowd = s
-                        .beneath(h.middle())
-                        .and_then(|c| crowds[l].get(&c))
-                        .copied()
-                        .unwrap_or(1.0);
-                    Some((l, ring_ties(s, *first, h, crowd)?))
+                let on = |l: usize| Some((l, ring(h, l, &copper[l].0, copper[l].1)?));
+                let met: Vec<_> = h.layers.clone().filter_map(on).collect();
+                let wall = if met.len() > 1 {
+                    ring(h, layers, &whole, first)
+                } else {
+                    None
                 };
-                h.layers.clone().filter_map(on).collect()
+                (met, wall.unwrap_or_default())
             })
             .collect();
-        for (h, met) in shape.holes.iter().zip(met).filter(|h| h.1.len() > 1) {
+        for (h, (met, wall)) in shape.holes.iter().zip(met).filter(|h| h.1.0.len() > 1) {
             let radius = h.drill * 1e-9 / 2.0;
             let fill = if h.via { 0.0 } else { SOLDER * PI * radius * radius };
             let conduct = COPPER * h.section(plating) + fill;
@@ -405,12 +434,28 @@ impl Model {
                 let real = |i: u32| if i == u32::MAX { node } else { i };
                 let sheet = COPPER * stack.copper[layer].thickness;
                 loose.extend(ring.into_iter().map(|(i, j, g)| (real(i), real(j), g * sheet)));
-                if let Some(above) = above.replace(layer) {
-                    tie(
-                        node - 1,
-                        node,
-                        conduct / (stack.copper[layer].depth - stack.copper[above].depth),
-                    );
+                let Some(above) = above.replace(layer) else { continue };
+                let (top, bottom) = (stack.copper[above].depth, stack.copper[layer].depth);
+                tie(node - 1, node, conduct / (bottom - top));
+                // The wall also warms the laminate it goes through. Its temperature there lies
+                // between those at the two layers.
+                for (p, plane) in planes.all.iter().enumerate() {
+                    let low = (plane.depth - top) / (bottom - top);
+                    if !(0.0..1.0).contains(&low) {
+                        continue;
+                    }
+                    let down = (p * whole.free) as u32;
+                    let real = |i: u32| match i {
+                        u32::MAX => [(node - 1, 1.0 - low), (node, low)],
+                        i => [(i + down, 1.0), (i + down, 0.0)],
+                    };
+                    for &(i, j, g) in &wall {
+                        let g = g * along * 2.0 * plane.half;
+                        for (i, v) in real(i) {
+                            let pairs = real(j).map(|(j, w)| (i, j, g * v * w));
+                            loose.extend(pairs.into_iter().filter(|e| e.2 != 0.0));
+                        }
+                    }
                 }
             }
         }
@@ -534,36 +579,111 @@ fn merge(shares: &mut Vec<(u32, f64)>) {
     });
 }
 
-/// Every corner that has copper of its own: how many square metres, and its place.
-fn corners(sheet: &Sheet) -> Vec<(u32, f64, Xy)> {
-    let mut out: Vec<(u32, f64, Xy)> = (0..sheet.nodes() as u32).map(|n| (n, 0.0, [0.0; 2])).collect();
-    for c in &sheet.cells {
-        let sq = sheet.square(c);
-        let m2 = (sq.side * 1e-9).powi(2);
-        for (p, w) in quadrature_or_full(c.clip.as_deref(), sq) {
-            let n = corner_weights(p);
-            (0..4).for_each(|a| out[c.nodes[a] as usize].1 += w * n[a] * m2);
+/// Square metres of copper at a place, for one of its corners or squares.
+type Lump = (u32, f64, Xy);
+
+/// Where copper touches the laminate: at each of its corners, and, for squares that lie on smaller
+/// ones, at the corners of pieces as small as those. Large squares would touch them in a few points
+/// only.
+fn contacts(copper: &Sheet, plane: &Sheet) -> (Vec<Lump>, Vec<Lump>) {
+    let mut corners: Vec<Lump> = (0..copper.nodes() as u32).map(|n| (n, 0.0, [0.0; 2])).collect();
+    let mut pieces = Vec::new();
+    let least = plane
+        .cells
+        .iter()
+        .map(|c| plane.square(c).side)
+        .fold(f64::MAX, f64::min);
+    let finer = |sq: Square| {
+        let quarter = |i| [0, 1].map(|k| (sq.corner(i)[k] + sq.mid()[k]) / 2.0);
+        let side = |i| {
+            plane
+                .near(quarter(i))
+                .map_or(f64::MAX, |c| plane.square(&plane.cells[c]).side)
+        };
+        sq.side > 1.5 * least && (0..4).any(|i| sq.side > 1.5 * side(i))
+    };
+    for (i, c) in (0..).zip(&copper.cells) {
+        let whole = copper.square(c);
+        (0..4).for_each(|a| corners[c.nodes[a] as usize].2 = whole.corner(a));
+        let mut todo = vec![(whole, c.clip.as_deref().cloned())];
+        while let Some((sq, clip)) = todo.pop() {
+            if finer(sq) {
+                let parts = clip.map_or([const { None }; 4], |c| c.quarters(sq.mid()).map(Some));
+                let square = |i: usize| Square {
+                    min: [0, 1].map(|k| (sq.min[k] + sq.corner(i)[k]) / 2.0),
+                    side: sq.side / 2.0,
+                };
+                todo.extend(parts.into_iter().enumerate().map(|(i, part)| (square(i), part)));
+                continue;
+            }
+            let mut own = [0.0; 4];
+            for (p, w) in quadrature_or_full(clip.as_ref(), sq) {
+                let n = corner_weights(p);
+                (0..4).for_each(|a| own[a] += w * n[a] * (sq.side * 1e-9).powi(2));
+            }
+            for (a, m2) in own.into_iter().enumerate() {
+                if sq.side == whole.side {
+                    corners[c.nodes[a] as usize].1 += m2;
+                } else if m2 != 0.0 {
+                    pieces.push((i, m2, sq.corner(a)));
+                }
+            }
         }
-        (0..4).for_each(|a| out[c.nodes[a] as usize].2 = sq.corner(a));
     }
-    out
+    (corners, pieces)
+}
+
+/// Heat fans out from the edges of copper into the laminate, which squares and planes this coarse
+/// cannot show. This much of the distance to the plane, added to the copper at each edge, makes a
+/// strip agree within 4 % with the exact answer from half as wide as that distance upwards.
+const FRINGE: f64 = 0.55;
+
+/// Square metres that adds, along the edges of a sheet. Copper close by gets its share of the gap.
+fn fringe(sheet: &Sheet, rings: &Outlines, apart: f64) -> Vec<Lump> {
+    let reach = FRINGE * apart * 1e9;
+    let one = |ring: &Vec<Point>| {
+        let mut out = Vec::new();
+        for (i, &a) in ring.iter().enumerate() {
+            let b = ring[(i + 1) % ring.len()];
+            let (along, length) = ([(b.x - a.x) as f64, (b.y - a.y) as f64], a.distance(b));
+            let n = (length / reach.max(1e5)).ceil() as usize;
+            for s in 0..n {
+                let t = (s as f64 + 0.5) / n as f64;
+                let away = |d: f64| {
+                    [
+                        a.x as f64 + t * along[0] + d * along[1] / length,
+                        a.y as f64 + t * along[1] - d * along[0] / length,
+                    ]
+                };
+                let inside = |side: f64| sheet.find(away(side * 2e3));
+                let Some((cell, out_there)) = inside(-1.0).map(|c| (c, 1.0)).or(inside(1.0).map(|c| (c, -1.0))) else {
+                    continue;
+                };
+                let mut steps = (1..=12).map(|k| reach * k as f64 / 3.0);
+                let gap = steps.find(|&d| sheet.find(away(out_there * d)).is_some());
+                let wide = gap.map_or(reach, |g| reach * (g / (2.0 * reach)).tanh());
+                out.push((cell as u32, length / n as f64 * wide * 1e-18, away(0.0)));
+            }
+        }
+        out
+    };
+    rings.par_iter().flat_map_iter(one).collect()
 }
 
 /// A value of the copper (true) or of the laminate (false).
 type Side = (bool, u32);
 
-/// Ties copper to a plane of laminate, `g` W/K for each square metre. Each corner is tied to what the
-/// plane has at that very place. Ties to the plane's own corners around it would carry heat
-/// sideways as well.
-fn bond(copper: &Sheet, plane: &Sheet, corners: &[(u32, f64, Xy)], g: f64) -> Vec<(Side, Side, f64)> {
+/// Ties copper to a plane of laminate where they touch, `g` W/K for each square metre. Each corner is
+/// tied to what the plane has at that very place. Ties to the plane's own corners around it would
+/// carry heat sideways as well.
+fn bond(copper: &Sheet, plane: &Sheet, corners: &[Lump], pieces: &[Lump], g: f64) -> Vec<(Side, Side, f64)> {
     let mut out = Vec::with_capacity(corners.len() * 10);
     let mut under: BTreeMap<usize, [[f64; 4]; 4]> = BTreeMap::new();
-    for &(corner, m2, at) in corners {
-        let Some(cell) = plane.near(at) else { continue };
+    let mut tie = |own: &[(u32, f64)], m2: f64, at: Xy| {
+        let Some(cell) = plane.near(at) else { return };
         let square = plane.square(&plane.cells[cell]);
         let weights = corner_weights(square.local(at).map(|v| v.clamp(0.0, 1.0)));
         let g = g * m2;
-        let own = copper.ties(corner);
         for &(i, w) in own {
             out.extend(own.iter().map(|&(j, v)| ((true, i), (true, j), g * w * v)));
             for (&n, m) in plane.cells[cell].nodes.iter().zip(weights) {
@@ -575,6 +695,18 @@ fn bond(copper: &Sheet, plane: &Sheet, corners: &[(u32, f64, Xy)], g: f64) -> Ve
         }
         let sum = under.entry(cell).or_default();
         (0..4).for_each(|a| (0..4).for_each(|b| sum[a][b] += g * weights[a] * weights[b]));
+    };
+    for &(corner, m2, at) in corners.iter().filter(|c| c.1 != 0.0) {
+        tie(copper.ties(corner), m2, at);
+    }
+    for &(i, m2, at) in pieces {
+        let cell = &copper.cells[i as usize];
+        let weights = corner_weights(copper.square(cell).local(at));
+        let mut own: Vec<_> = (cell.nodes.iter().zip(weights))
+            .flat_map(|(&n, w)| copper.ties(n).iter().map(move |&(j, v)| (j, v * w)))
+            .collect();
+        merge(&mut own);
+        tie(&own, m2, at);
     }
     for (cell, k) in under {
         plane.scatter(&plane.cells[cell].nodes, &k, |i, j, v| {
@@ -740,21 +872,22 @@ impl Model {
             sum += f.m2 * rise[f.value as usize];
             all += f.m2;
         }
+        // The formulas are for the mean over a whole face. Taking them place by place would cool hot
+        // spots better than published measurements show.
         let film = films(air, air.ambient_c + sum / all, self.length, self.face_m2, self.girth);
-        let film = [film[0], film[1], film[2], film[0]];
         let one = |f: &Face| {
             let rise = rise[f.value as usize];
             // The surface is a little cooler than the value inside.
             let mut surface = rise;
             let mut each = 0.0;
             for _ in 0..3 {
-                let h = film[f.way] + radiated(air, air.ambient_c + surface);
+                let h = film[f.way % CASE] + radiated(air, air.ambient_c + surface);
                 each = h / (1.0 + h * f.inner);
                 surface = rise / (1.0 + h * f.inner);
             }
             each * f.m2
         };
-        self.faces.iter().map(one).collect()
+        self.faces.par_iter().map(one).collect()
     }
 
     /// Solves for the temperature rise. The cooling depends on the temperature, so it repeats.
@@ -887,9 +1020,10 @@ impl Model {
         if work > 0.0 {
             heat.error = CAUTION * errors.iter().flatten().sum::<f64>() / work;
         }
-        let meshes = self.copper.iter().chain([&self.board]);
-        let meshes: Vec<(&Sheet, &[f64])> = meshes.zip(&errors).map(|(s, e)| (&*s.0, &e[..])).collect();
-        let split = worst_squares(&meshes, FINEST);
+        let foils = self.copper.iter().map(|s| (&*s.0, FINEST[0]));
+        let meshes = foils.chain([(&*self.board.0, FINEST[1])]).zip(&errors);
+        let meshes: Vec<_> = meshes.map(|((s, finest), e)| (s, &e[..], finest)).collect();
+        let split = worst_squares(&meshes);
 
         for (l, (s, _)) in self.copper.iter().enumerate() {
             let id = shape.stack.copper[l].id;

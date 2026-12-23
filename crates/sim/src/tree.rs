@@ -182,7 +182,7 @@ impl Clip {
         out
     }
 
-    fn quarters(&self, mid: Xy) -> [Self; 4] {
+    pub(crate) fn quarters(&self, mid: Xy) -> [Self; 4] {
         let (left, right) = (self.half(0, mid[0], false), self.half(0, mid[0], true));
         [
             left.half(1, mid[1], false),
@@ -1090,10 +1090,10 @@ impl Sheet {
 }
 
 /// The squares that hold most of the error, for each of some meshes, and those inside them that
-/// should be split as well.
-pub(crate) fn worst_squares(sheets: &[(&Sheet, &[f64])], finest: f64) -> Vec<HashSet<Key>> {
+/// should be split as well. Each mesh comes with its errors and its smallest side.
+pub(crate) fn worst_squares(sheets: &[(&Sheet, &[f64], f64)]) -> Vec<HashSet<Key>> {
     let mut all: Vec<(f64, usize, usize)> = Vec::new();
-    for (s, (_, errors)) in sheets.iter().enumerate() {
+    for (s, (_, errors, _)) in sheets.iter().enumerate() {
         all.extend(errors.iter().enumerate().map(|(i, &e)| (e, s, i)));
     }
     all.par_sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
@@ -1108,7 +1108,7 @@ pub(crate) fn worst_squares(sheets: &[(&Sheet, &[f64])], finest: f64) -> Vec<Has
         return out;
     };
     for &(e, s, i) in &all[..most] {
-        let sheet = sheets[s].0;
+        let (sheet, _, finest) = sheets[s];
         let cell = &sheet.cells[i];
         // Halving a square divides its error by about four, so the worst are split several times
         // at once.

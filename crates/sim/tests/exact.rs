@@ -315,6 +315,37 @@ fn heat_through_a_layered_stack() {
     assert!(say("junction to board, K", inside, 20.0, h.error) < 1e-6);
 }
 
+/// A strip above a cooled plane sheds more than its own width would, as heat fans out at its edges.
+#[test]
+fn narrow_copper_over_a_cooled_plane() {
+    let watts_per_kelvin = |wide: f64, long: f64| {
+        let mut b = board(2, 35.0, 1.5);
+        edge(&mut b, slab(-60.0, -15.0, 60.0, 15.0));
+        copper(&mut b, A, LayerId(1), vec![slab(-60.0, -15.0, 60.0, 15.0)]);
+        let strip = smd("1", Point::ZERO, PadShape::Rect, long, wide, A, F);
+        add(&mut b, part("X", Point::ZERO, vec![strip]));
+        let mut s = heated(cooled(0.0), 1.0);
+        s.air.film = Some([0.0, 1e6]);
+        let h = heat(&b, &s);
+        (1.0 / (h.parts[0].board - 20.0), h.error)
+    };
+    // Complete elliptic integral of the first kind, by the arithmetic-geometric mean.
+    let whole = |k: f64| {
+        let (mut a, mut g) = (1.0, (1.0 - k * k).sqrt());
+        (0..40).for_each(|_| (a, g) = ((a + g) / 2.0, (a * g).sqrt()));
+        PI / 2.0 / a
+    };
+    for wide in [0.2, 0.5, 2.0] {
+        // The ends cancel between a long strip and a short one.
+        let ((long, error), (short, _)) = (watts_per_kelvin(wide, 80.0), watts_per_kelvin(wide, 40.0));
+        // 0.81 W/mK along and 0.29 through act like an even laminate that much thicker.
+        let k = (PI * wide / (4.0 * 1.5 * (0.81f64 / 0.29).sqrt())).tanh();
+        let exact = 0.04 * (0.81f64 * 0.29).sqrt() * 2.0 * whole(k) / whole((1.0 - k * k).sqrt());
+        let name = format!("{wide} mm strip over a plane, W/K");
+        assert!(say(&name, long - short, exact, error) < 0.01);
+    }
+}
+
 /// Thermal vias under a pad: the heat goes through the plating and the laminate side by side.
 #[test]
 fn heat_through_vias() {
@@ -356,6 +387,27 @@ fn heat_through_vias() {
     let bottom = h.out[1] / (500.0 * 4e-4);
     let got = h.parts[0].board - 20.0 - bottom;
     assert!(say("400 vias, top to bottom, K", got, through / conduct, h.error) < 0.03);
+}
+
+/// A single via gives its heat to the laminate it goes through, like a fin that ends at the far side.
+#[test]
+fn via_warms_the_laminate_around_it() {
+    let mut b = board(2, 35.0, 4.0);
+    edge(&mut b, round(0.0, 0.0, 60.0, 256));
+    via(&mut b, A, Point::ZERO, 1.02, 1.0);
+    let pad = smd("1", Point::ZERO, PadShape::Circle, 1.02, 1.02, A, F);
+    add(&mut b, part("X", Point::ZERO, vec![pad]));
+    let mut s = heated(cooled(20.0), 0.1);
+    s.copper.plating_um = 200.0;
+    let h = heat(&b, &s);
+    // The laminate is a plate cooled on both faces, a little warmer inside than on them.
+    let film: f64 = 1.0 / (1.0 / 20.0 + 4e-3 / 6.0 / 0.29);
+    let mr = (2.0 * film / (0.81 * 4e-3)).sqrt() * 0.5e-3;
+    let sideways = TAU * 0.81 * mr * bessel(mr).1 / bessel(mr).0;
+    let along = K * PI * 0.2e-3 * 1.2e-3;
+    let shed = (sideways * along).sqrt() * ((sideways / along).sqrt() * 4e-3).tanh();
+    let got = h.parts[0].board - 20.0;
+    assert!(say("via in a disc of laminate, K", got, 0.1 / shed, h.error) < 0.02);
 }
 
 fn warm_strip(amps: f64) -> (Board, Setup) {

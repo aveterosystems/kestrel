@@ -147,7 +147,7 @@ impl Solver {
                 ..Self::new(&self.board)
             };
         }
-        let mut before = [f64::MAX; 2];
+        let mut before = [[f64::MAX; 2]; 2];
         loop {
             let (power, heat) = self.agree(setup, study, aim, control)?;
             let (power, power_split) = power.unzip();
@@ -169,10 +169,10 @@ impl Solver {
                 heat.as_ref().map_or(0.0, |h| h.error),
             ];
             let split = [!power_split.is_empty(), heat_split.iter().any(|s| !s.is_empty())];
-            // Splitting that no longer helps has reached the smallest squares.
-            let more = [0, 1].map(|i| errors[i] > aim.error && split[i] && errors[i] <= 0.95 * before[i]);
+            // Stops once two rounds of splitting take less than a fifth off the error.
+            let more = [0, 1].map(|i| errors[i] > aim.error && split[i] && errors[i] <= 0.8 * before[0][i]);
             let last = !(more[0] || more[1]) || squares * 2 > aim.squares;
-            before = errors;
+            before = [before[1], errors];
             let mut left_out = notes::left_out(setup, study);
             left_out.extend(
                 self.shape
@@ -343,7 +343,7 @@ impl Solver {
         let job = Job::Between(a, b);
         let mut splits = HashMap::new();
         let mut old = None;
-        let mut before = f64::MAX;
+        let mut before = [f64::MAX; 2];
         loop {
             let sizes = power::SIZES.times(aim.half());
             let model = Model::new(&self.board, &setup, &job, &mut self.copper, &splits, sizes, control)?;
@@ -354,8 +354,8 @@ impl Solver {
             ready.known = ohms;
             let squares = ready.model.squares();
             let error = solved.power.error;
-            let stuck = solved.split.is_empty() || error > 0.95 * before;
-            before = error;
+            let stuck = solved.split.is_empty() || error > 0.8 * before[0];
+            before = [before[1], error];
             if error <= aim.error || squares * 2 > aim.squares || stuck {
                 return Ok(Resistance { ohms, error, squares });
             }
