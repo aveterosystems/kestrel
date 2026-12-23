@@ -1325,7 +1325,10 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 name = "ecad-app"
 version = "0.0.0"
 dependencies = [
+ "ecad-canvas",
+ "ecad-kicad",
  "ecad-model",
+ "ecad-render",
  "gpui",
  "gpui-base",
  "gpui_platform",

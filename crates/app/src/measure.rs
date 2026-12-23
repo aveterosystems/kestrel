@@ -13,7 +13,7 @@ use crate::{
 const FRAMES: usize = 300;
 
 /// What to change on a frame, given the time through the run.
-type Each = Rc<dyn Fn(&mut Workspace, f32, &mut Window)>;
+type Each = Rc<dyn Fn(&mut Workspace, f32, &mut gpui::Context<Workspace>)>;
 
 fn report(what: &str, mut list: Vec<f64>) {
     list.sort_by(f64::total_cmp);
@@ -35,7 +35,7 @@ async fn frames(
     what: &str,
     view: &Entity<Workspace>,
     cx: &mut gpui::AsyncWindowContext,
-    each: impl Fn(&mut Workspace, f32, &mut Window) + 'static,
+    each: impl Fn(&mut Workspace, f32, &mut gpui::Context<Workspace>) + 'static,
 ) {
     let work = Rc::new(RefCell::new(vec![]));
     let ends = Rc::new(RefCell::new(vec![]));
@@ -66,7 +66,7 @@ async fn frames(
 fn step(each: Each, begun: Instant, window: &mut Window, cx: &mut gpui::Context<Workspace>) {
     cx.on_next_frame(window, move |this, window, cx| {
         if this.probe.is_some() {
-            each(this, begun.elapsed().as_secs_f32(), window);
+            each(this, begun.elapsed().as_secs_f32(), cx);
             cx.notify();
             step(each, begun, window, cx);
         }
@@ -91,6 +91,21 @@ pub fn run(view: Entity<Workspace>, window: &mut Window, cx: &mut gpui::App) {
                 this.dock.scroll_to(point(px(0.), px(-3000. * t)));
             })
             .await;
+            let _ = view.update_in(cx, |this, window, cx| this.run("vboard", window, cx));
+            cx.background_executor().timer(ms(1500)).await;
+            let gpu = Rc::new(RefCell::new(vec![]));
+            let times = gpu.clone();
+            frames("Moving over the board", &view, cx, move |this, t, cx| {
+                times
+                    .borrow_mut()
+                    .push(this.board.read(cx).gpu_time().as_secs_f64() * 1000.);
+                this.board(cx, |b| {
+                    b.pan([8. * f64::from((t * 2.).cos()), 5. * f64::from((t * 3.).cos())]);
+                    b.zoom_at([500., 300.], 1. + 0.03 * f64::from((t * 1.5).cos()));
+                });
+            })
+            .await;
+            report("Moving over the board, GPU for a picture", gpu.take());
             let _ = view.update_in(cx, |_, _, cx| cx.quit());
         })
         .detach();

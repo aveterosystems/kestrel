@@ -505,6 +505,11 @@ impl Board {
             .map(|i| LayerId(i as u8))
     }
 
+    /// Whether there is anything to look at.
+    pub fn is_drawn(&self) -> bool {
+        !(self.footprints.is_empty() && self.tracks.is_empty() && self.shapes.is_empty() && self.zones.is_empty())
+    }
+
     /// Copper layers from top to bottom, which is the order they have in `layers`.
     pub fn copper(&self) -> impl Iterator<Item = LayerId> + '_ {
         self.layers

@@ -8,7 +8,9 @@ use std::{
     time::Instant,
 };
 
-use ecad_model::{LayerId, NetId, Side as BoardSide};
+use ecad_canvas::Canvas;
+use ecad_model::{LayerId, NetId, Point as Spot, Side as BoardSide};
+use ecad_render::Item as Thing;
 use gpui::{
     Action, App, AppContext, ClipboardItem, Context, CursorStyle, Entity, ExternalPaths, FocusHandle, Focusable,
     FontFeatures, HitboxBehavior, IntoElement, KeyBinding, KeystrokeEvent, Menu, MenuItem, MouseButton, MouseMoveEvent,
@@ -22,6 +24,7 @@ use gpui_base::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    board::{self, BoardDraw},
     commands::{COMMANDS, Command, MENUS, Place, index, menu_items},
     design::{Design, footprint_name, open_design},
     dock::DockView,
@@ -124,8 +127,6 @@ pub struct Shows {
     pub strength: [f32; 5],
     pub filter: [bool; 5],
     pub flipped: bool,
-    /// Goes up by one each time the user asks to fit the drawing to its view.
-    pub fits: u32,
     pub grid: f32,
 }
 
@@ -139,7 +140,6 @@ impl Shows {
             strength: [1., 1., 1., 1., 0.26],
             filter: [true; 5],
             flipped: false,
-            fits: 0,
             grid: 0.1,
         }
     }
@@ -208,6 +208,24 @@ pub enum Drag {
         from: Point<Pixels>,
         at: Option<Point<Pixels>>,
     },
+    /// A press on the board, with whether it adds to the selection or means the net and not the part.
+    Board {
+        button: MouseButton,
+        from: Point<Pixels>,
+        last: Point<Pixels>,
+        moved: bool,
+        add: bool,
+        net: bool,
+    },
+}
+
+impl Drag {
+    fn button(&self) -> MouseButton {
+        match self {
+            Self::Board { button, .. } => *button,
+            _ => MouseButton::Left,
+        }
+    }
 }
 
 pub struct Toast {
@@ -248,6 +266,21 @@ pub struct Workspace {
     pub sheet: usize,
     /// The schematic was the last drawing clicked in, so its keys come first.
     pub on_sheet: bool,
+
+    pub board: Entity<Canvas<BoardDraw>>,
+    /// What the pointer is over on the board, where on the board, and where in the window.
+    pub hovered: Option<Thing>,
+    pub pointer: Option<Spot>,
+    pub pointer_at: Point<Pixels>,
+    /// Where a selection being made was clicked, which its net lights up from.
+    pub clicked: Option<Spot>,
+    /// Where the last click was, which the status bar measures from.
+    pub mark: Option<Spot>,
+    /// The start of a measurement, and its end once that is placed.
+    pub measure: Option<(Spot, Option<Spot>)>,
+    pub lighting: Option<Task<()>>,
+    /// A net or part to select when the design being opened is ready.
+    pub to_select: Option<String>,
 
     pub list: List,
     pub rows: Vec<u32>,
@@ -374,6 +407,15 @@ impl Workspace {
         let base_keys = cx.key_bindings().borrow().bindings().cloned().collect();
         let mut this = Self {
             shows: Shows::new(&design),
+            board: board::canvas(design.scene.clone(), cx),
+            hovered: None,
+            pointer: None,
+            pointer_at: Point::default(),
+            clicked: None,
+            mark: None,
+            measure: None,
+            lighting: None,
+            to_select: None,
             design: Arc::new(design),
             edition: 0,
             file: None,
@@ -699,12 +741,20 @@ impl Workspace {
             self.set_view(View::Board, cx);
         }
         self.tool = id;
+        self.measure = None;
         let sheet = place == Some(Place::Schematic);
         if id != "select" {
             self.on_sheet = sheet;
             self.three_d &= sheet;
         }
         self.panes_focus[usize::from(!self.sheet_active())].focus(window, cx);
+        cx.notify();
+    }
+
+    /// Puts the tool in hand away.
+    pub fn set_select(&mut self, cx: &mut Context<Self>) {
+        self.tool = "select";
+        self.measure = None;
         cx.notify();
     }
 
@@ -743,6 +793,8 @@ impl Workspace {
 
     /// Selects something. `here` is set when it was clicked in a list, which then keeps its place.
     pub fn select(&mut self, pick: Pick, here: bool, cx: &mut Context<Self>) {
+        let from = self.clicked.take();
+        self.mark = from.or(self.mark);
         if pick == self.pick {
             return;
         }
@@ -771,7 +823,26 @@ impl Workspace {
         if !here && let Some(row) = self.list_row() {
             self.list_scroll.scroll_to_item(row, ScrollStrategy::Nearest);
         }
+        self.show_pick(from, cx);
         cx.notify();
+    }
+
+    pub fn select_named(&mut self, name: Option<String>, cx: &mut Context<Self>) {
+        let Some(name) = name else { return };
+        let f = &self.design.facts;
+        let part = |i: &&usize| self.design.board.footprints[**i].reference() == name;
+        let pick = match f.part_list.iter().find(part) {
+            Some(i) => Some(Pick::Parts(vec![*i])),
+            None => f
+                .net_list
+                .iter()
+                .find(|n| self.design.net_name(**n) == name)
+                .map(|n| Pick::Net(*n)),
+        };
+        match pick {
+            Some(p) => self.select(p, false, cx),
+            None => self.flash(format!("There is no net or part called {name}."), cx),
+        }
     }
 
     /// Adds a part to the selection, or takes it out.
@@ -860,6 +931,8 @@ impl Workspace {
     }
 
     pub fn open(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        self.flash(format!("Opening {name}."), cx);
         let read = {
             let path = path.clone();
             cx.background_spawn(async move { open_design(&path) })
@@ -871,7 +944,13 @@ impl Workspace {
                     this.set.opened(&path);
                     this.menu_stamp.clear();
                     this.keep(cx);
+                    match d.note.clone() {
+                        Some(note) => this.flash(note, cx),
+                        None => this.toast = None,
+                    }
                     this.set_design(d, Some(path), cx);
+                    let name = this.to_select.take();
+                    this.select_named(name, cx);
                 }
                 Err(e) => this.flash(e, cx),
             });
@@ -888,6 +967,8 @@ impl Workspace {
         self.pick = Pick::Nothing;
         self.sheet = 0;
         self.tool = "select";
+        self.mark = None;
+        self.board_opened(cx);
         self.fill_list(cx);
         cx.notify();
     }
@@ -1002,12 +1083,8 @@ impl Workspace {
                     self.set_view(View::Board, cx);
                 }
             }
-            "fit" => self.shows.fits += 1,
-            "flip" => {
-                self.shows.flipped = !self.shows.flipped;
-                let last = self.shows.seen.len().saturating_sub(1);
-                self.set_layer(if self.shows.flipped { last } else { 0 }, cx);
-            }
+            "fit" => self.board(cx, BoardDraw::fit),
+            "flip" => self.turn_over(cx),
             "others" => {
                 self.shows.others = match self.shows.others {
                     Others::Show => Others::Dim,
@@ -1088,7 +1165,7 @@ impl Workspace {
             return true;
         }
         if self.drag.is_some() && k.key == "escape" {
-            self.end_drag(false, cx);
+            self.end_drag(false, window, cx);
             return true;
         }
         if self.over.as_ref().is_some_and(|o| o.closing.is_none()) {
@@ -1126,7 +1203,7 @@ impl Workspace {
             Press::Cancel => {}
             Press::Nothing if chord == "Escape" => {
                 if self.tool != "select" {
-                    self.tool = "select";
+                    self.set_select(cx);
                 } else {
                     self.select(Pick::Nothing, true, cx);
                 }
@@ -1135,6 +1212,7 @@ impl Workspace {
                 let at = self.shown.panes[usize::from(!self.sheet_active())];
                 self.canvas_menu(at.x + at.w / 2., at.y + at.h / 2., window, cx);
             }
+            Press::Nothing if self.panes_focus[1].is_focused(window) && self.board_key(&chord, cx) => {}
             Press::Nothing => return false,
         }
         cx.notify();
@@ -1267,12 +1345,13 @@ impl Workspace {
                 }
                 *now = Some(at);
             }
+            Some(Drag::Board { .. }) => return self.board_drag(at, cx),
             None => return,
         }
         cx.notify();
     }
 
-    pub fn end_drag(&mut self, land: bool, cx: &mut Context<Self>) {
+    pub fn end_drag(&mut self, land: bool, window: &mut Window, cx: &mut Context<Self>) {
         match self.drag.take() {
             Some(Drag::Gap { layout, .. }) => {
                 if !land {
@@ -1308,6 +1387,7 @@ impl Workspace {
                     });
                 }
             }
+            Some(d @ Drag::Board { .. }) if land => self.board_up(d, window, cx),
             _ => {}
         }
         cx.notify();
@@ -1315,7 +1395,12 @@ impl Workspace {
 
     /// Follows the pointer anywhere in the window while something is dragged.
     fn drag_layer(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let held = self.drag.as_ref()?.button();
         let (style, block) = match self.drag.as_ref()? {
+            Drag::Board { button, moved, .. } => {
+                let pans = *moved && *button != MouseButton::Left;
+                (CursorStyle::ClosedHand, pans)
+            }
             Drag::Gap { gap, .. } => {
                 let flat = match gap {
                     Gap::Side(s) => *s == Side::Bottom,
@@ -1343,21 +1428,21 @@ impl Workspace {
                         window.set_window_cursor_style(style);
                     }
                     let up = view.clone();
-                    window.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| {
+                    window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
                         if phase.capture() {
                             view.update(cx, |this, cx| {
-                                if e.pressed_button == Some(MouseButton::Left) {
+                                if e.pressed_button == Some(held) {
                                     this.drag_to(e.position, cx);
                                 } else {
                                     // The button came up outside the window.
-                                    this.end_drag(false, cx);
+                                    this.end_drag(false, window, cx);
                                 }
                             });
                         }
                     });
-                    window.on_mouse_event(move |e: &MouseUpEvent, phase, _, cx| {
-                        if phase.capture() && e.button == MouseButton::Left {
-                            up.update(cx, |this, cx| this.end_drag(true, cx));
+                    window.on_mouse_event(move |e: &MouseUpEvent, phase, window, cx| {
+                        if phase.capture() && e.button == held {
+                            up.update(cx, |this, cx| this.end_drag(true, window, cx));
                         }
                     });
                 },
@@ -1566,7 +1651,7 @@ impl Render for Workspace {
             .text_size(px(12.5))
             .line_height(px(17.5))
             .child(self.title_bar(window, cx))
-            .children(self.drawings(now.panes, window, cx))
+            .children(self.drawings(now.panes, cx))
             .child(bar)
             .children(panels)
             .children(gaps)
@@ -1594,21 +1679,23 @@ impl Render for Workspace {
     }
 }
 
+/// A window for tests.
+#[cfg(test)]
+pub fn open(d: Design, cx: &mut gpui::TestAppContext) -> (Entity<Workspace>, &mut gpui::VisualTestContext) {
+    cx.update(gpui_base::init);
+    cx.add_window_view(|window, cx| {
+        let mut w = Workspace::new(d, (Settings::default(), None), true, window, cx);
+        // So that no test writes to the settings of whoever runs it.
+        w.store = None;
+        w
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use ecad_model::{Board, Schematic};
-    use gpui::{Modifiers, TestAppContext, VisualTestContext, point, size};
-
-    fn open(d: Design, cx: &mut TestAppContext) -> (Entity<Workspace>, &mut VisualTestContext) {
-        cx.update(gpui_base::init);
-        cx.add_window_view(|window, cx| {
-            let mut w = Workspace::new(d, (Settings::default(), None), true, window, cx);
-            // So that no test writes to the settings of whoever runs it.
-            w.store = None;
-            w
-        })
-    }
+    use gpui::{Modifiers, TestAppContext, point, size};
 
     /// A board of nothing, a schematic with no board and a full design must all be shown.
     #[gpui::test]
@@ -1670,8 +1757,8 @@ mod tests {
     #[gpui::test]
     fn keys_go_to_commands_or_to_what_is_being_typed(cx: &mut TestAppContext) {
         let (view, cx) = open(crate::example::design(), cx);
-        cx.simulate_keystrokes("p t");
-        view.update(cx, |this, _| assert_eq!(this.tool, "route"));
+        cx.simulate_keystrokes("r m");
+        view.update(cx, |this, _| assert_eq!(this.tool, "measure"));
         cx.simulate_keystrokes("escape");
         view.update(cx, |this, _| assert_eq!(this.tool, "select"));
 

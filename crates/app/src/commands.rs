@@ -67,11 +67,11 @@ impl Command {
 }
 
 pub const COMMANDS: &[Command] = &[
-    cmd("route", "Route a track", "P T|Ctrl+W").board(),
-    cmd("pair", "Route a differential pair", "P I").board(),
-    cmd("via", "Place a via", "P V").board(),
+    cmd("route", "Route a track", "P T|Ctrl+W").board().later(),
+    cmd("pair", "Route a differential pair", "P I").board().later(),
+    cmd("via", "Place a via", "P V").board().later(),
     cmd("part", "Place a part", "P C").board().later(),
-    cmd("tune", "Tune track length", "U R").board(),
+    cmd("tune", "Tune track length", "U R").board().later(),
     cmd("symbol", "Place a part", "P P").sch().later(),
     cmd("power", "Power symbol", "P O").sch().later(),
     cmd("mirror", "Mirror left to right", "X").sch().later(),
@@ -133,12 +133,12 @@ pub const COMMANDS: &[Command] = &[
     cmd("erc", "Schematic checks", ""),
     cmd("nets", "Table of nets", ""),
     cmd("rules", "Rules", "D R"),
-    cmd("zone", "Copper area", "P G").board(),
-    cmd("rulearea", "Rule area", "").board(),
+    cmd("zone", "Copper area", "P G").board().later(),
+    cmd("rulearea", "Rule area", "").board().later(),
     cmd("side", "Move to the other side", "").board().later(),
-    cmd("wire", "Wire", "P W").sch(),
-    cmd("label", "Net label", "P N").sch(),
-    cmd("nc", "No-connect mark", "").sch(),
+    cmd("wire", "Wire", "P W").sch().later(),
+    cmd("label", "Net label", "P N").sch().later(),
+    cmd("nc", "No-connect mark", "").sch().later(),
     cmd("parts", "Table of parts", ""),
     cmd("tracks", "Table of tracks", ""),
     cmd("vias", "Table of vias", ""),
@@ -209,7 +209,7 @@ pub const COMMANDS: &[Command] = &[
     cmd("enclosure", "Add an enclosure", "").board().later(),
     cmd("window2", "Move view to a new window", "").later(),
     cmd("script", "Scripts and plug-ins", "").later(),
-    cmd("bus", "Bus", "P B").sch(),
+    cmd("bus", "Bus", "P B").sch().later(),
     cmd("sheet", "Sheet", "P S").sch().later(),
 ];
 

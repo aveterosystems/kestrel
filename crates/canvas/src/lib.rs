@@ -97,6 +97,11 @@ impl<D: Draw> Canvas<D> {
         self
     }
 
+    /// The same for a canvas that is already in use. It takes effect when the canvas is next painted.
+    pub fn set_radius(&mut self, radius: Pixels) {
+        self.radius = radius;
+    }
+
     pub fn drawer(&self) -> &D {
         &self.drawer
     }

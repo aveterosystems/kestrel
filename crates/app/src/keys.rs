@@ -430,14 +430,14 @@ mod tests {
         // Q was the only key for units.
         assert_eq!(k.set("route", "Q"), Changed::Lost(vec!["Switch units"]));
         assert_eq!(k.press(None, "Q", board), Press::Run("route"));
-        // P alone would block every P pair. Those with another shortcut keep it.
-        let Changed::Lost(lost) = k.set("measure", "P") else {
-            panic!("P pairs should be lost")
+        // R alone would block every R pair. Those with another shortcut keep it.
+        let Changed::Lost(lost) = k.set("theme", "R") else {
+            panic!("R pairs should be lost")
         };
-        assert!(lost.contains(&"Place a via") && !lost.contains(&"Route a track"));
-        assert_eq!(k.set("via", "P V"), Changed::Blocked);
-        assert_eq!(k.set("measure", ""), Changed::Cleared);
-        assert_eq!(k.press(None, "P", board), Press::Wait("P".into()));
+        assert!(lost.contains(&"Bill of materials") && !lost.contains(&"Measure"));
+        assert_eq!(k.set("bom", "R I"), Changed::Blocked);
+        assert_eq!(k.set("theme", ""), Changed::Cleared);
+        assert_eq!(k.press(None, "R", board), Press::Wait("R".into()));
         k.reset("route");
         assert_eq!(k.of("route"), ["P T", "Ctrl+W"]);
         k.reset_all();
