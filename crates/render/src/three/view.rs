@@ -101,4 +101,21 @@ impl View {
             time: None,
         }
     }
+
+    /// Which way of the cut is taken away: the way along its axis, as a sign.
+    pub(super) fn cut_side(&self) -> Option<(Axis, f64)> {
+        let [_, up, to] = self.camera.axes();
+        // The viewer's way round the board, which is there even straight above it.
+        let round = [0, 1].map(|i| to[i] * up[2] - up[i] * to[2]);
+        self.cut.map(|c| {
+            (
+                c.axis,
+                if round[(c.axis == Axis::Y) as usize] < -1e-6 {
+                    -1.0
+                } else {
+                    1.0
+                },
+            )
+        })
+    }
 }

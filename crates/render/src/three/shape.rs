@@ -128,10 +128,6 @@ impl Shape {
         [0, 1, 2].map(|i| self.min[i] + (self.max[i] - self.min[i]) * c.at[i] as f32 / 65535.0)
     }
 
-    pub fn bytes(&self) -> usize {
-        size_of_val(&*self.corners) + size_of_val(&*self.indices)
-    }
-
     /// Adds a mesh as one level. With `join` above zero, corners in one cell of that size become one.
     fn add(&mut self, level: usize, mesh: &ecad_step::Mesh, join: f32) {
         let mut known: HashMap<Corner, u32> = HashMap::new();

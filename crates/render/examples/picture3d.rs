@@ -1,7 +1,7 @@
 //! Draws a board in 3D to a PNG: `picture3d board.kicad_pcb out.png [key=value]...`
 //! Keys: from=top|bottom|front|back|left|right|corner, turn=azimuth,tilt (degrees), at=x,y (mm), width=mm, flat,
 //! cut=x|y,mm, spread=mm, layer=F.Cu, only, show=layer,layer, net=name, start=x,y, light-theme, mask=rrggbb,
-//! parts=0..1, blocks, paste, low, select=R1,R2, hover=R3, size=w,h, ratio, cache=folder, every (parts of the frame).
+//! parts=0..1, blocks, paste, low, select=R1,R2, hover=R3, size=w,h, ratio, cache=folder.
 
 use std::{path::Path, sync::Arc, time::Instant};
 

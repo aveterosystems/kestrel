@@ -197,6 +197,11 @@ impl Camera {
         )
     }
 
+    /// Pixels for each nanometre at a place.
+    pub fn scale_at(&self, p: [f64; 3], size: [u32; 2]) -> f64 {
+        self.scale / self.project(p, size).1.max(1e-3)
+    }
+
     /// `None` for what is behind the viewer.
     pub fn to_pixel(&self, p: [f64; 3], size: [u32; 2]) -> Option<[f64; 2]> {
         let (at, w) = self.project(p, size);

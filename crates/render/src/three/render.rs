@@ -64,6 +64,7 @@ struct Last {
     encode: f32,
     picked: f32,
     line: f32,
+    whole: [f32; 4],
 }
 
 /// A scene copied to the graphics card, with its parts as they arrive.
@@ -943,6 +944,7 @@ impl Renderer {
             encode: self.encode as u8 as f32,
             picked: picked as u8 as f32,
             line: 2.0 * view.pixel_ratio / share as f32,
+            whole: [(inner[0] * share) as f32, (inner[1] * share) as f32, 0.0, 0.0],
         };
         queue.write_buffer(&self.lasts, 0, bytes_of(&last));
 

@@ -285,11 +285,9 @@ impl<'a> Frame<'a> {
             .clone()
             .any(|(i, l)| l.kind == LayerKind::Mask && view.visible.contains(LayerId(i as u8)));
 
-        // The half nearer to the viewer goes. Level with the board or straight above it, the picture's lower edge is nearer.
-        let round = towards * up.z - up * towards.z;
-        let cut = view.cut.map(|c| match c.axis {
-            Axis::X => (c.axis, place(c.at, origin.x), if round.x < -1e-6 { -1.0 } else { 1.0 }),
-            Axis::Y => (c.axis, place(c.at, origin.y), if round.y < -1e-6 { -1.0 } else { 1.0 }),
+        let cut = view.cut_side().zip(view.cut).map(|((axis, side), c)| match axis {
+            Axis::X => (axis, place(c.at, origin.x), side),
+            Axis::Y => (axis, place(c.at, origin.y), side),
         });
         let cut_row = cut.map_or([0.0; 4], |(axis, at, side)| match axis {
             Axis::X => [side as f32, 0.0, 0.0, (side * (at - centre.x)) as f32],

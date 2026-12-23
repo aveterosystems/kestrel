@@ -680,14 +680,16 @@ fn wall_fragment(s: Side) -> @location(0) vec4f {
         discard;
     }
     let z = s.at.z + g.height;
+    let tall = max(fwidth(s.at.z), 1e-6);
     let deep = clamp((g.faces.x - z) / 0.9, 0.0, 1.0);
-    // Milled laminate is matt, with the faintest trace of its layers of glass.
-    let weave = 1.0 + 0.05 * sin(z * 55.0);
-    var stuff = Stuff(g.paints[LAMINATE].rgb * weave * mix(1.0, 0.86, deep), 0.0, 0.85, normalize(s.normal));
-    if z > g.faces.z || z < g.faces.w {
-        stuff.colour = g.paints[select(1u, 0u, z > 0.0)].rgb;
-        stuff.rough = 0.4;
-    }
+    // Milled laminate is matt, with the faintest trace of its layers of glass where they are large enough to see.
+    let weave = 1.0 + 0.05 * sin(z * 55.0) * clamp(0.055 / tall - 0.4, 0.0, 1.0);
+    let laminate = g.paints[LAMINATE].rgb * weave * mix(1.0, 0.86, deep);
+    // The rim of the mask may be thinner than a pixel.
+    let up = z > 0.0;
+    let past = select(g.faces.w - z, z - g.faces.z, up);
+    let rim = clamp(past / tall + 0.5, 0.0, 1.0);
+    var stuff = Stuff(mix(laminate, g.paints[select(1u, 0u, up)].rgb, rim), 0.0, mix(0.85, 0.4, rim), normalize(s.normal));
     if s.plated > 0.5 {
         let finish = g.paints[FINISH];
         stuff = Stuff(finish.rgb, 1.0, finish.a, normalize(s.normal));
@@ -1009,6 +1011,8 @@ struct Last {
     encode: f32,
     picked: f32,
     line: f32,
+    // The size of the target, which has more pixels than the picture in low quality.
+    whole: vec4f,
 }
 
 @group(1) @binding(5) var picture: texture_2d<f32>;
@@ -1021,7 +1025,7 @@ fn encoded(c: vec3f) -> vec3f {
 
 @fragment
 fn last_fragment(@builtin(position) pos: vec4f) -> @location(0) vec4f {
-    let uv = pos.xy / (g.half * 2.0);
+    let uv = pos.xy / last.whole.xy;
     var c = textureSampleLevel(picture, smooth_sampler, uv, 0.0).rgb;
     if last.picked > 0.0 {
         let one = 1.0 / vec2f(textureDimensions(picked));
