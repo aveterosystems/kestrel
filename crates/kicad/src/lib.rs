@@ -4,14 +4,21 @@
 //! model from trees and hand the trees back, so an edit goes through [`Tree::replace`],
 //! [`Tree::insert`] and [`Tree::remove`] with the `src` number of the item, then [`save`].
 
+mod board;
+mod common;
+mod drawn;
 mod format;
+mod notes;
+mod project;
 mod save;
 mod tree;
 
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+pub use board::{LoadedBoard, load_board};
 pub use format::{length, number, quote};
+pub use notes::{Note, NoteKind};
 pub use save::{Lock, Saved, lock_on, save};
 pub use tree::{Children, Node, Repair, RepairKind, Tree};
 

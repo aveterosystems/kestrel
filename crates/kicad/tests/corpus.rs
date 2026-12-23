@@ -113,8 +113,13 @@ fn on_one_line(text: &str) -> String {
 #[test]
 #[ignore = "needs the corpus"]
 fn edited_text_is_laid_out_as_kicad_does() {
-    let all = files(&[corpus().join("demos")], |n| n.ends_with(".kicad_pcb") || n.ends_with(".kicad_sch"));
-    let (checked, off) = (std::sync::atomic::AtomicUsize::new(0), std::sync::Mutex::new(Vec::new()));
+    let all = files(&[corpus().join("demos")], |n| {
+        n.ends_with(".kicad_pcb") || n.ends_with(".kicad_sch")
+    });
+    let (checked, off) = (
+        std::sync::atomic::AtomicUsize::new(0),
+        std::sync::Mutex::new(Vec::new()),
+    );
     each(&all, |path| {
         let mut tree = Tree::read(path).unwrap();
         let before = tree.to_bytes().into_owned();
@@ -122,7 +127,12 @@ fn edited_text_is_laid_out_as_kicad_does() {
             return;
         }
         let text = String::from_utf8(before.clone()).unwrap();
-        let items: Vec<_> = tree.root().args().filter(|n| n.is_list()).map(|n| (n.id(), n.span())).collect();
+        let items: Vec<_> = tree
+            .root()
+            .args()
+            .filter(|n| n.is_list())
+            .map(|n| (n.id(), n.span()))
+            .collect();
         for pair in items.windows(2).step_by((items.len() / 100).max(1)) {
             let (ahead, (id, span)) = (pair[0].0, pair[1].clone());
             let flat = on_one_line(&text[span]);
@@ -132,7 +142,9 @@ fn edited_text_is_laid_out_as_kicad_does() {
             other.insert(0, Some(ahead), &flat).unwrap();
             checked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             if *tree.to_bytes() != before || *other.to_bytes() != before {
-                off.lock().unwrap().push(format!("{}:{}", shown(path), tree.node(id).unwrap().line()));
+                off.lock()
+                    .unwrap()
+                    .push(format!("{}:{}", shown(path), tree.node(id).unwrap().line()));
                 return;
             }
         }

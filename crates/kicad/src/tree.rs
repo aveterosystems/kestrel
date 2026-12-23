@@ -685,6 +685,19 @@ impl<'a> Node<'a> {
         self.children().next().map_or(&[], Node::raw)
     }
 
+    /// A word itself, or the first word of a list. KiCad writes `hide` in some places and
+    /// `(hide yes)` in others.
+    #[inline]
+    pub fn word(self) -> &'a [u8] {
+        if self.is_list() { self.head() } else { self.raw() }
+    }
+
+    /// Whether a setting that may stand alone, such as `hide` or `(hide yes)`, is on.
+    pub fn is_on(self) -> bool {
+        let value = self.arg(0).map(Node::raw);
+        !matches!(value, Some(b"no" | b"false"))
+    }
+
     /// What follows the first word of a list.
     #[inline]
     pub fn args(self) -> Children<'a> {
