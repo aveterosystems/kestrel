@@ -6,7 +6,7 @@ Written 2026-12-23. Items marked **[decide]** are Matt's call. Performance numbe
 
 A fast, clean, cross-platform ECAD tool in Rust. It should match KiCad, feel closer to Altium Designer, and treat simulation of power, heat and signals as a core part of the product.
 
-**Status:** design stage. The [interface mockup](../design/mockup/) is waiting for Matt's approval. No application code is written until then.
+**Status:** phase 0 is under way. Matt approved the [interface mockup](../design/mockup/) on 2026-12-23.
 
 **The way in:** Via opens an existing KiCad project, edits it in place, and saves it so that a teammate on KiCad can carry on. Nobody has to migrate. It also means Via is useful before it is finished, because KiCad can do whatever Via cannot do yet.
 
@@ -24,9 +24,9 @@ A fast, clean, cross-platform ECAD tool in Rust. It should match KiCad, feel clo
 
 ## Decisions
 
-### 1. Licence [decide]
+### 1. Licence: GPL-3.0-or-later
 
-This matters most, because it sets how the hardest parts get built.
+Decided 2026-12-23. This mattered most, because it sets how the hardest parts get built.
 
 | | GPL-3.0-or-later (recommended) | Permissive, source-available or closed |
 |---|---|---|
@@ -35,7 +35,7 @@ This matters most, because it sets how the hardest parts get built.
 | Business model | Services, hosting, support, paid builds | Also allows closed paid editions |
 | Reversible? | Not once KiCad code is in | Can move to GPL later |
 
-GPL fits the parity goal and matches Seam (AGPL) and Porchlight (GPL). Choose the other column only if a closed commercial edition is a real aim. Until this is decided, nobody working on Via, people or agents, should port KiCad code.
+GPL fits the parity goal and matches Seam (AGPL) and Porchlight (GPL). KiCad code (GPLv3 or later) can now be ported: say in the file which KiCad file it came from and keep its copyright line. Signex's licence still forbids copying from it.
 
 ### 2. File format: KiCad's own files
 
@@ -67,17 +67,17 @@ GPUI 0.3 runs on macOS, Windows, Linux and the web, and `gpui-component` adds do
 ## Architecture
 
 ```
-via-app (GPUI shell)     via-cli (headless)     scripts / plugins / agents
+app (GPUI shell)         cli (headless)         scripts / plugins / agents
         \                      |                      /
          +------------ commands (one catalogue) -----+
                                |
-                 via-core: model, undo, rules, nets
+                   model: board, sheets, nets, rules
                  /        |         |          \
-          via-kicad   via-check  via-route   via-fab
+            kicad       check      route       fab
           (files)     (ERC, DRC,  (router)   (Gerber, drill,
                        zone fill)             BOM, PDF, STEP)
                  \             |            /
-        via-sim (power, heat, signals)   via-render (GPU canvas, 2D and 3D)
+            sim (power, heat, signals)     render (GPU canvas, 2D and 3D)
                       both read snapshots
 ```
 
@@ -312,9 +312,7 @@ A web version, mobile versions, real-time collaboration, a native file format, a
 
 ## Next step
 
-1. Matt reviews the mockup. Changes are cheap here and expensive later.
-2. Decide the licence.
-3. Start phase 0 on two tracks at once: the KiCad parser with its round-trip test, and the GPUI canvas patch. They do not depend on each other.
+Phase 0, on tracks that do not depend on each other: the KiCad parser with its round-trip test, the GPUI texture patch, the board canvas, the main window, and an early start on the power and heat solvers.
 
 ## Sources
 
