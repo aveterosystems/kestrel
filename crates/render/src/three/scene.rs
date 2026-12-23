@@ -71,8 +71,6 @@ pub struct Scene {
     pub(crate) placed: Vec<Placed>,
     /// Paths as written, and the first part that uses each.
     pub(crate) models: Vec<(Arc<str>, u32)>,
-    /// Around the parts and the board, in millimetres from the scene's origin.
-    pub(crate) reach: f32,
 }
 
 type Ring = Vec<IntPoint<i32>>;
@@ -119,8 +117,6 @@ impl Scene {
                 }
             }
         }
-        let far = |p: Point| to_mm(p.x - origin.x).hypot(to_mm(p.y - origin.y));
-        let reach = geo::corners(&flat.bounds).into_iter().map(far).fold(1.0, f64::max) as f32;
         Self {
             stack,
             face,
@@ -129,7 +125,6 @@ impl Scene {
             open,
             placed,
             models,
-            reach,
             flat,
         }
     }

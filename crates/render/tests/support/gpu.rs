@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use ecad_render::{GpuScene, Renderer, Scene, View};
+use ecad_render::{GpuScene, Renderer, Scene, View, three};
 
 pub struct Gpu {
     pub device: wgpu::Device,
@@ -79,15 +79,26 @@ impl Gpu {
     pub fn draw(&mut self, scene: &GpuScene, view: &View, size: [u32; 2]) -> Picture {
         let target = self.target(size);
         let mut encoder = self.device.create_command_encoder(&Default::default());
-        self.renderer.draw(
-            &self.device,
-            &self.queue,
-            &mut encoder,
-            &target.create_view(&Default::default()),
-            size,
-            scene,
-            view,
-        );
+        let to = target.create_view(&Default::default());
+        self.renderer.draw(&self.device, &self.queue, &mut encoder, &to, size, scene, view);
+        self.read(encoder, &target)
+    }
+
+    /// The same for the 3D view.
+    pub fn draw_3d(&self, r: &mut three::Renderer, scene: &three::GpuScene, view: &three::View, size: [u32; 2]) -> Picture {
+        let target = self.target(size);
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        let to = target.create_view(&Default::default());
+        r.draw(&self.device, &self.queue, &mut encoder, &to, size, scene, view);
+        self.read(encoder, &target)
+    }
+
+    pub fn renderer_3d(&self) -> three::Renderer {
+        three::Renderer::new(&self.device, &self.queue, FORMAT)
+    }
+
+    fn read(&self, mut encoder: wgpu::CommandEncoder, target: &wgpu::Texture) -> Picture {
+        let size = [target.width(), target.height()];
         let row = (size[0] * 4).next_multiple_of(256);
         let out = self.device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
