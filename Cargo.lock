@@ -1363,6 +1363,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-step"
+version = "0.0.0"
+dependencies = [
+ "glam",
+ "i_overlay",
+ "i_triangle",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1967,6 +1976,12 @@ dependencies = [
  "log",
  "xml-rs",
 ]
+
+[[package]]
+name = "glam"
+version = "0.33.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "37bfe73dc8ec21f54d181e5a60554327ec3f1c600c455a75ccbfc65d2106a6c4"
 
 [[package]]
 name = "glow"
