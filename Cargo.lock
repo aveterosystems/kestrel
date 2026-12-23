@@ -1367,12 +1367,22 @@ name = "ecad-model"
 version = "0.0.0"
 
 [[package]]
+name = "ecad-nets"
+version = "0.0.0"
+dependencies = [
+ "ecad-kicad",
+ "ecad-model",
+ "rstar",
+]
+
+[[package]]
 name = "ecad-render"
 version = "0.0.0"
 dependencies = [
  "bytemuck",
  "ecad-kicad",
  "ecad-model",
+ "ecad-nets",
  "i_overlay",
  "i_triangle",
  "png",

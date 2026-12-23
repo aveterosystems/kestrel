@@ -3,6 +3,8 @@
 //! Each layer is first drawn as plain strength into one channel of a mask picture, where overlaps keep
 //! the strongest value. One pass then puts all the layers together in their colours, lowest first.
 
+pub(crate) mod sheet;
+
 use std::{collections::BTreeSet, fmt, num::NonZeroU64, ops::Range, sync::Arc};
 
 use bytemuck::{Pod, Zeroable, bytes_of, cast_slice};
@@ -19,7 +21,7 @@ use crate::{
         BOARD, Chunk, Class, Ink, Item, LAYERS, LIT, PALETTE, Palette, Prim, Scene, THROUGH, VIAS, copper_mask,
         is_copper, is_edge,
     },
-    view::{Colour, LayerMode, Mark, Tone, View},
+    view::{Camera, Colour, Grid, LayerMode, Mark, Tone, View},
 };
 
 const MASK: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -50,7 +52,7 @@ struct Globals {
     halo: f32,
     field_from: [f32; 2],
     linear: f32,
-    pad: f32,
+    fade: f32,
     classes: [f32; 8],
     layers: [[f32; 4]; LAYERS],
     palette: [Colour; PALETTE],
@@ -231,6 +233,8 @@ pub struct Renderer {
     lit_area: wgpu::RenderPipeline,
     ink: wgpu::RenderPipeline,
     letter: wgpu::RenderPipeline,
+    page: wgpu::RenderPipeline,
+    page_area: wgpu::RenderPipeline,
     sheet: wgpu::RenderPipeline,
     globals_layout: wgpu::BindGroupLayout,
     letters_layout: wgpu::BindGroupLayout,
@@ -354,7 +358,7 @@ impl Renderer {
             alpha: strongest,
         };
         let over = wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING;
-        let pipeline = |vertex,
+        let pipeline = |vertex: &str,
                         fragment,
                         buffers: &[Option<wgpu::VertexBufferLayout>],
                         second: Option<&wgpu::BindGroupLayout>,
@@ -366,7 +370,7 @@ impl Renderer {
                 bind_group_layouts: &groups,
                 immediate_size: 0,
             });
-            let topology = if vertex == "area_vertex" {
+            let topology = if vertex.ends_with("area_vertex") {
                 wgpu::PrimitiveTopology::TriangleList
             } else {
                 wgpu::PrimitiveTopology::TriangleStrip
@@ -425,6 +429,8 @@ impl Renderer {
             glow: pipeline("glow_vertex", "lit_fragment", &prims, None, mask),
             lit_area: pipeline("area_vertex", "lit_area_fragment", &corners, None, mask),
             ink: pipeline("ink_vertex", "ink_fragment", &inks, None, screen),
+            page: pipeline("page_vertex", "page_fragment", &inks, None, screen),
+            page_area: pipeline("page_area_vertex", "page_area_fragment", &corners, None, screen),
             letter: pipeline(
                 "letter_vertex",
                 "letter_fragment",
@@ -664,7 +670,7 @@ impl Renderer {
         self.write_marks(device, queue, scene, view);
         let (mut letters, mut inks) = (vec![], vec![]);
         scene.labels.frame(scene, view, size, &mut letters, &mut inks);
-        marks(view, scene.origin, &mut inks);
+        marks(&view.marks, view.pixel_ratio, scene.origin, &mut inks);
         self.letters.write(device, queue, &letters);
         self.moving.write(device, queue, &inks);
         if self.letters_bind.as_ref().is_none_or(|b| b.0 != gpu.letters) {
@@ -899,7 +905,7 @@ impl Renderer {
             halo: 1.2 * view.pixel_ratio,
             field_from: [0.0; 2],
             linear: if self.linear { 1.0 } else { 0.0 },
-            pad: 0.0,
+            fade: 1.0,
             classes: [s.tracks, s.pads, s.vias, 1.0, 1.0, s.outlines, 1.0, 1.0],
             layers,
             palette: palette(view),
@@ -1125,8 +1131,14 @@ fn base_sheet(view: &View, g: &Globals, base: &[(usize, Draws)], batch: usize) -
             *to = g.palette[*l];
         }
     }
-    if let Some(grid) = view.grid.filter(|grid| batch == 0 && grid.step > 0) {
-        let (scale, ratio) = (view.camera.scale, view.pixel_ratio as f64);
+    let grid = view.grid.filter(|_| batch == 0);
+    set_grid(&mut sheet, grid, &view.camera, view.pixel_ratio, view.theme.grid);
+    sheet
+}
+
+fn set_grid(sheet: &mut Sheet, grid: Option<Grid>, camera: &Camera, ratio: f32, colour: Colour) {
+    if let Some(grid) = grid.filter(|grid| grid.step > 0) {
+        let (scale, ratio) = (camera.scale, ratio as f64);
         // Tens of steps stand in for single ones once those are too close to tell apart.
         let mut step = grid.step as f64;
         while step * scale < 6.0 * ratio {
@@ -1135,8 +1147,8 @@ fn base_sheet(view: &View, g: &Globals, base: &[(usize, Draws)], batch: usize) -
         let near = |step: f64| {
             let off = |origin: Nm, centre: f64| (((origin as f64 - centre).rem_euclid(step)) * scale) as f32;
             [
-                off(grid.origin.x, view.camera.centre[0]),
-                off(grid.origin.y, view.camera.centre[1]),
+                off(grid.origin.x, camera.centre[0]),
+                off(grid.origin.y, camera.centre[1]),
             ]
         };
         let (fine, clear) = (near(step), near(step * 10.0));
@@ -1148,10 +1160,9 @@ fn base_sheet(view: &View, g: &Globals, base: &[(usize, Draws)], batch: usize) -
             0.0,
         ];
         sheet.grid_at = [fine[0], fine[1], clear[0], clear[1]];
-        sheet.grid_colour = view.theme.grid;
+        sheet.grid_colour = colour;
         sheet.counts[1] = grid.lines as u32;
     }
-    sheet
 }
 
 fn lit_globals(base: Globals, gpu: &GpuLight, scene: &Scene, view: &View, lit: &[usize], front: f32) -> Globals {
@@ -1242,15 +1253,14 @@ fn around(scene: &Scene, item: Item, colour: Palette, off: f32, width: f32, out:
 }
 
 /// Things in progress, over everything else.
-fn marks(view: &View, origin: Point, out: &mut Vec<Ink>) {
-    let ratio = view.pixel_ratio;
+fn marks(all: &[Mark], ratio: f32, origin: Point, out: &mut Vec<Ink>) {
     let tone = |t: Tone| match t {
         Tone::Ink => Palette::Ink,
         Tone::Gold => Palette::Gold,
         Tone::Error => Palette::Error,
     };
     let disc = |at: Point, r: f64| Prim::new(&Solid::disc(at, r), Class::Graphic, 0, origin);
-    for m in &view.marks {
+    for m in all {
         match *m {
             Mark::Line(a, b, t) => line(a, b, origin, tone(t), 1.5 * ratio, 0.0, out),
             Mark::Measure(a, b) => {

@@ -3,14 +3,11 @@
 //! `PICTURES=write cargo test -p ecad-render --test pictures` stores new ones. Look at them before committing.
 //! Without a graphics card these tests say so and pass.
 
-use std::{
-    path::Path,
-    sync::{Arc, Mutex, PoisonError},
-};
+use std::sync::Arc;
 
 use ecad_model::*;
 use ecad_render::*;
-use gpu::{Gpu, Picture};
+use gpu::{Picture, compare, with_gpu};
 
 #[path = "support/gpu.rs"]
 mod gpu;
@@ -28,52 +25,8 @@ fn board(items: &str) -> Board {
     ))
 }
 
-/// One card for all tests, since some drivers dislike many at once.
-fn with_gpu(f: impl FnOnce(&mut Gpu)) {
-    static GPU: Mutex<Option<Option<Gpu>>> = Mutex::new(None);
-    let mut gpu = GPU.lock().unwrap_or_else(PoisonError::into_inner);
-    match gpu.get_or_insert_with(Gpu::open) {
-        Some(gpu) => f(gpu),
-        None => eprintln!("There is no graphics card here, so nothing was drawn."),
-    }
-}
-
 fn view(scene: &Scene, size: [u32; 2], flipped: bool) -> View {
     View::new(&scene.board, Camera::fit(scene.outline, size, 6.0, flipped))
-}
-
-/// Cards round differently, so a pixel may differ a little anywhere, and a lot in a few places along edges.
-fn compare(name: &str, new: &Picture) {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/pictures")
-        .join(name)
-        .with_extension("png");
-    if std::env::var("PICTURES").is_ok_and(|v| v == "write") {
-        new.save(&path);
-        return;
-    }
-    let old = Picture::load(&path).unwrap_or_else(|| panic!("{} is missing", path.display()));
-    assert_eq!(old.size, new.size, "{name}");
-    let far = |(a, b): (&[u8; 4], &[u8; 4])| a.iter().zip(b).map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0);
-    let all: Vec<u8> = old
-        .data
-        .as_chunks()
-        .0
-        .iter()
-        .zip(new.data.as_chunks().0)
-        .map(far)
-        .collect();
-    let share = |least: u8| all.iter().filter(|&&d| d > least).count() as f64 / all.len() as f64;
-    if share(8) > 0.01 || share(48) > 0.001 {
-        let out = std::env::temp_dir().join(format!("{name}.png"));
-        new.save(&out);
-        panic!(
-            "{name}: {:.2}% of pixels differ, {:.2}% by a lot. The new one is {}",
-            share(8) * 100.0,
-            share(48) * 100.0,
-            out.display()
-        );
-    }
 }
 
 fn check(name: &str, items: &str, size: [u32; 2], change: impl FnOnce(&Scene, &mut View)) {
