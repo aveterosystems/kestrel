@@ -8,7 +8,7 @@ GPUI crates come from crates.io as usual.
 |---|---|
 | `gpui` | `Window::gpu_device`, `Window::paint_external_texture` and `ExternalTexture` |
 | `gpui_platform_apple` | Metal looks up external textures and waits for them |
-| `gpui_renderer_d3d11` | The same for Direct3D 11 |
+| `gpui_renderer_d3d11` | The same for Direct3D 11, and on a machine without a GPU the software renderer wgpu also picks |
 | `gpui_renderer_wgpu` | The same for wgpu, and a device with the adapter's full limits |
 
 GPUI 0.3.0 cannot show a texture an application drew on the GPU
