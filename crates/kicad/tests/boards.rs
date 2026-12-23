@@ -1,197 +1,17 @@
-//! Checks against KiCad's own files and KiCad's own answers.
+//! Boards in the model against what KiCad makes of the same files.
 //!
 //! `scripts/corpus.sh` fetches the files. Run with `cargo test --release -- --ignored`.
+
+mod common;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
-use ecad_kicad::{Tree, load_board};
+use common::*;
+use ecad_kicad::{LoadedBoard, load_board};
 use ecad_model::*;
-
-fn corpus() -> PathBuf {
-    let set = std::env::var_os("ECAD_CORPUS").map(PathBuf::from);
-    set.unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/ecad-corpus"))
-        .join("kicad")
-}
-
-fn installed() -> PathBuf {
-    "/Applications/KiCad/KiCad.app/Contents/SharedSupport".into()
-}
-
-/// Every file under `roots` that `wanted` accepts by its name, in a fixed order.
-fn files(roots: &[PathBuf], wanted: impl Fn(&str) -> bool) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let mut folders = roots.to_vec();
-    while let Some(folder) = folders.pop() {
-        for entry in std::fs::read_dir(&folder).unwrap_or_else(|e| panic!("{}: {e}", folder.display())) {
-            let entry = entry.unwrap();
-            let path = entry.path();
-            if entry.file_type().unwrap().is_dir() {
-                folders.push(path);
-            } else if wanted(&entry.file_name().to_string_lossy()) {
-                found.push(path);
-            }
-        }
-    }
-    found.sort();
-    found
-}
-
-/// Runs `work` on every item with one thread per core.
-fn each<T: Sync>(items: &[T], work: impl Fn(&T) + Sync) {
-    let next = AtomicUsize::new(0);
-    std::thread::scope(|s| {
-        for _ in 0..std::thread::available_parallelism().map_or(4, |n| n.get()) {
-            s.spawn(|| {
-                while let Some(item) = items.get(next.fetch_add(1, Relaxed)) {
-                    work(item);
-                }
-            });
-        }
-    });
-}
-
-fn is_kicad(name: &str) -> bool {
-    const ENDINGS: &str = ".kicad_pcb .kicad_sch .kicad_sym .kicad_mod .kicad_dru .kicad_wks lib-table";
-    ENDINGS.split(' ').any(|e| name.ends_with(e))
-}
-
-fn shown(path: &Path) -> String {
-    path.display().to_string()
-}
-
-#[test]
-#[ignore = "needs the corpus"]
-fn every_file_comes_back_byte_for_byte() {
-    let c = corpus();
-    let all = files(
-        &[
-            c.join("demos"),
-            c.join("qa/data"),
-            installed().join("symbols"),
-            installed().join("footprints"),
-        ],
-        is_kicad,
-    );
-    let odd = Mutex::new(Vec::new());
-    each(&all, |path| {
-        let bytes = std::fs::read(path).unwrap();
-        match Tree::parse(bytes.clone()) {
-            Ok(tree) => {
-                assert!(tree.to_bytes() == bytes, "{} changed", path.display());
-                if !tree.repairs().is_empty() {
-                    odd.lock().unwrap().push(format!(
-                        "{}: {} repairs, first {}",
-                        shown(path),
-                        tree.repairs().len(),
-                        tree.repairs()[0]
-                    ));
-                }
-            }
-            Err(e) => odd.lock().unwrap().push(format!("{}: {e}", shown(path))),
-        }
-    });
-    println!("{} files", all.len());
-    for line in odd.into_inner().unwrap() {
-        println!("{line}");
-    }
-}
-
-/// A list without the layout KiCad gave it, as an editor would build it.
-fn on_one_line(text: &str) -> String {
-    let (mut out, mut quoted, mut slash) = (String::new(), false, false);
-    for c in text.chars() {
-        if quoted || !c.is_whitespace() {
-            out.push(c);
-        } else if !out.ends_with(' ') {
-            out.push(' ');
-        }
-        quoted ^= c == '"' && !slash;
-        slash = c == '\\' && !slash;
-    }
-    out
-}
-
-#[test]
-#[ignore = "needs the corpus"]
-fn edited_text_is_laid_out_as_kicad_does() {
-    let all = files(&[corpus().join("demos")], |n| {
-        n.ends_with(".kicad_pcb") || n.ends_with(".kicad_sch")
-    });
-    let (checked, off) = (AtomicUsize::new(0), Mutex::new(Vec::new()));
-    each(&all, |path| {
-        let mut tree = Tree::read(path).unwrap();
-        let before = tree.to_bytes().into_owned();
-        if tree.version() < 20250101 || !tree.repairs().is_empty() {
-            return;
-        }
-        let text = String::from_utf8(before.clone()).unwrap();
-        let items: Vec<_> = tree
-            .root()
-            .args()
-            .filter(|n| n.is_list())
-            .map(|n| (n.id(), n.span()))
-            .collect();
-        for pair in items.windows(2).step_by((items.len() / 100).max(1)) {
-            let (ahead, (id, span)) = (pair[0].0, pair[1].clone());
-            let flat = on_one_line(&text[span]);
-            let mut other = tree.clone();
-            tree.replace(id, &flat).unwrap();
-            other.remove(id).unwrap();
-            other.insert(0, Some(ahead), &flat).unwrap();
-            checked.fetch_add(1, Relaxed);
-            if *tree.to_bytes() != before || *other.to_bytes() != before {
-                off.lock()
-                    .unwrap()
-                    .push(format!("{}:{}", shown(path), tree.node(id).unwrap().line()));
-                return;
-            }
-        }
-    });
-    let off = off.into_inner().unwrap();
-    println!("{checked:?} lists rewritten, {} files off", off.len());
-    off.iter().for_each(|o| println!("{o}"));
-}
-
-/// A temporary folder that goes when the test does.
-struct Folder(PathBuf);
-
-impl Folder {
-    fn new(name: &str) -> Self {
-        static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let n = NEXT.fetch_add(1, Relaxed);
-        let path = std::env::temp_dir().join(format!("ecad-kicad-{}-{n}-{name}", std::process::id()));
-        std::fs::create_dir_all(&path).unwrap();
-        Self(path)
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-
-/// Runs KiCad's own program. Says whether it was happy.
-fn kicad(args: &[&str]) -> bool {
-    let program = "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli";
-    let done = std::process::Command::new(program).args(args).output().unwrap();
-    done.status.success()
-}
-
-/// A copy of a board in a folder of its own, with what KiCad reads beside it. The corpus is never written to.
-fn copy_of(path: &Path) -> (Folder, PathBuf) {
-    let folder = Folder::new("copy");
-    let to = folder.0.join("a.x").with_extension(path.extension().unwrap());
-    std::fs::copy(path, &to).unwrap();
-    let project = path.with_extension("kicad_pro");
-    if project.exists() {
-        std::fs::copy(project, to.with_extension("kicad_pro")).unwrap();
-    }
-    (folder, to)
-}
 
 /// A round dot, or with no radius a corner. Shapes are compared by the outline round their dots.
 type Dot = (Point, f64);
@@ -235,6 +55,16 @@ fn area(p: &[Point]) -> f64 {
 }
 
 impl Gerber {
+    fn lines_of_no_pad(&self) -> Vec<Line> {
+        let lines = self.lines.iter().filter(|l| l.pad.is_none());
+        lines
+            .map(|l| {
+                let width = (l.dots[0].1 * 2.0).round() as i64;
+                line(l.at.0, l.at.1, Some(l.at.2), width, l.net.clone())
+            })
+            .collect()
+    }
+
     fn read(path: &Path) -> Self {
         let text = std::fs::read_to_string(path).unwrap();
         let mut out = Self::default();
@@ -312,14 +142,21 @@ impl Gerber {
                     let from = ((at - centre).y as f64).atan2((at - centre).x as f64);
                     let by = ((to - centre).y as f64).atan2((to - centre).x as f64) - from;
                     let tau = std::f64::consts::TAU;
-                    let by = if clockwise {
-                        by.rem_euclid(tau)
-                    } else {
-                        by.rem_euclid(tau) - tau
+                    let by = match clockwise {
+                        true => by.rem_euclid(tau),
+                        false => by.rem_euclid(tau) - tau,
                     };
                     let r = at.distance(centre);
                     let (s, c) = (from + by / 2.0).sin_cos();
                     middle = centre + Point::new((c * r).round() as i64, (s * r).round() as i64);
+                    if let Some(points) = &mut region {
+                        let arc = Arc3 {
+                            start: at,
+                            mid: middle,
+                            end: to,
+                        };
+                        points.extend(arc.flatten(1000));
+                    }
                 }
                 let drawn = |at: (Point, Point, Point), dots: &[Dot]| Drawn {
                     net: net.clone(),
@@ -480,8 +317,57 @@ fn pad_dots(pad: &Pad) -> Vec<Dot> {
         .collect()
 }
 
+/// Net, width, both ends and the middle. Sorted lists of these are searched by [`find`].
+type Line = (String, i64, Point, Point, Point);
+
+fn line(a: Point, b: Point, middle: Option<Point>, width: i64, net: String) -> Line {
+    let straight = Point::new((a.x + b.x) / 2, (a.y + b.y) / 2);
+    (net, width, a.min(b), a.max(b), middle.unwrap_or(straight))
+}
+
+fn half(a: &Arc3) -> Option<Point> {
+    let s = a.sweep()?;
+    let (y, x) = (s.from + s.by / 2.0).sin_cos();
+    Some(Point::new((s.cx + s.radius * x) as i64, (s.cy + s.radius * y) as i64))
+}
+
+/// Whether a line is in a sorted list, whichever way round.
+fn find(one: &Line, list: &[Line]) -> bool {
+    // KiCad works the ends of an arc out again, which moves them a little.
+    const NEAR: i64 = 200;
+    let near = |a: Point, b: Point, by: i64| (a - b).x.abs() < by && (a - b).y.abs() < by;
+    let before = |x: i64| list.partition_point(|o| (&o.0, o.1, o.2.x) < (&one.0, one.1, x));
+    // The two ends of an upright arc may change places.
+    let ends = |o: &Line| {
+        (near(o.2, one.2, NEAR) && near(o.3, one.3, NEAR)) || (near(o.2, one.3, NEAR) && near(o.3, one.2, NEAR))
+    };
+    list[before(one.2.x - NEAR)..before(one.2.x + NEAR)]
+        .iter()
+        .any(|o| ends(o) && near(o.4, one.4, 2000))
+}
+
+/// The lines and arcs of an outline. Rounded corners and curves are left out.
+fn shape_lines(kind: &ShapeKind) -> Vec<(Point, Point, Option<Point>)> {
+    let round = |p: &[Point]| (0..p.len()).map(|n| (p[n], p[(n + 1) % p.len()], None)).collect();
+    match kind {
+        ShapeKind::Line { start, end } => vec![(*start, *end, None)],
+        ShapeKind::Arc(a) => vec![(a.start, a.end, half(a))],
+        ShapeKind::Rect { a, b, radius: 0 } => round(&[*a, Point::new(b.x, a.y), *b, Point::new(a.x, b.y)]),
+        ShapeKind::Polygon(p) => round(&p[0]),
+        ShapeKind::Circle { centre, radius } => {
+            let at = |x, y| *centre + Point::new(x * radius, y * radius);
+            vec![
+                (at(-1, 0), at(1, 0), Some(at(0, 1))),
+                (at(-1, 0), at(1, 0), Some(at(0, -1))),
+            ]
+        }
+        ShapeKind::Rect { .. } | ShapeKind::Bezier(_) => Vec::new(),
+    }
+}
+
 /// What stands in the way of calling a board and its Gerber files the same.
-fn compare_copper(board: &Board, folder: &Path) -> Vec<String> {
+fn compare_copper(loaded: &LoadedBoard, folder: &Path) -> Vec<String> {
+    let board = &loaded.board;
     let mut wrong = Vec::new();
     for id in board.copper() {
         let n = id.0 as usize + 1;
@@ -592,17 +478,6 @@ fn compare_copper(board: &Board, folder: &Path) -> Vec<String> {
         differ(&mut mine, &mut theirs, "vias", &mut say);
 
         // Tracks are the drawn lines with a net. The line may run either way.
-        type Line = (String, i64, Point, Point, Point);
-        let key = |a: Point, b: Point, middle: Option<Point>, w: i64, net: String| -> Line {
-            let straight = Point::new((a.x + b.x) / 2, (a.y + b.y) / 2);
-            (net, w, a.min(b), a.max(b), middle.unwrap_or(straight))
-        };
-        let half = |a: &Arc3| {
-            a.sweep().map(|s| {
-                let (y, x) = (s.from + s.by / 2.0).sin_cos();
-                Point::new((s.cx + s.radius * x) as i64, (s.cy + s.radius * y) as i64)
-            })
-        };
         // KiCad draws a track without length as a round filled in with short lines.
         let mut mine = Vec::new();
         for t in board.tracks.iter().filter(|t| t.layer == id) {
@@ -611,47 +486,15 @@ fn compare_copper(board: &Board, folder: &Path) -> Vec<String> {
                 TrackShape::Line { start, end } => (start, end, None),
                 TrackShape::Arc(a) => (a.start, a.end, half(&a)),
             };
-            mine.push(key(a, b, middle, t.width, net(t.net)));
+            mine.push(line(a, b, middle, t.width, net(t.net)));
         }
         for s in board.shapes.iter().filter(|s| s.layer == id && s.net != NetId::NONE) {
-            let mut line = |a, b, middle| mine.push(key(a, b, middle, s.width, net(s.net)));
-            match &s.kind {
-                ShapeKind::Line { start, end } => line(*start, *end, None),
-                ShapeKind::Arc(a) => line(a.start, a.end, half(a)),
-                ShapeKind::Rect { a, b, .. } => {
-                    let c = [*a, Point::new(b.x, a.y), *b, Point::new(a.x, b.y)];
-                    (0..4).for_each(|n| line(c[n], c[(n + 1) % 4], None));
-                }
-                _ => {}
-            }
+            let lines = shape_lines(&s.kind).into_iter();
+            mine.extend(lines.map(|(a, b, middle)| line(a, b, middle, s.width, net(s.net))));
         }
-        let theirs = g.lines.iter().filter(|l| l.pad.is_none());
-        let mut theirs: Vec<Line> = theirs
-            .map(|l| {
-                key(
-                    l.at.0,
-                    l.at.1,
-                    Some(l.at.2),
-                    (l.dots[0].1 * 2.0).round() as i64,
-                    l.net.clone(),
-                )
-            })
-            .collect();
-        // KiCad works the ends of an arc out again, which moves them a little.
-        const NEAR: i64 = 200;
-        let near = |a: Point, b: Point, by: i64| (a - b).x.abs() < by && (a - b).y.abs() < by;
+        let mut theirs = g.lines_of_no_pad();
         mine.sort();
         theirs.sort();
-        let find = |one: &Line, list: &[Line]| {
-            let before = |x: i64| list.partition_point(|o| (&o.0, o.1, o.2.x) < (&one.0, one.1, x));
-            // The two ends of an upright arc may change places.
-            let ends = |o: &Line| {
-                (near(o.2, one.2, NEAR) && near(o.3, one.3, NEAR)) || (near(o.2, one.3, NEAR) && near(o.3, one.2, NEAR))
-            };
-            list[before(one.2.x - NEAR)..before(one.2.x + NEAR)]
-                .iter()
-                .any(|o| ends(o) && near(o.4, one.4, 2000))
-        };
         let extra: Vec<_> = mine.iter().filter(|m| !find(m, &theirs)).collect();
         // Lines without a net may be text.
         let missing: Vec<_> = theirs
@@ -723,9 +566,9 @@ fn differ<T: Ord + std::fmt::Debug>(mine: &mut Vec<T>, theirs: &mut Vec<T>, what
     }
 }
 
-#[test]
-#[ignore = "needs the corpus and KiCad"]
-fn copper_is_where_kicad_plots_it() {
+/// Compares every board in the corpus with what KiCad exports from it. `export` holds what follows
+/// `kicad-cli pcb export`, and `{}` in it is a folder to write to. Boards in `known` may differ.
+fn compare(export: &[&str], known: &[&str], check: impl Fn(&LoadedBoard, &Path) -> Vec<String> + Sync) {
     let c = corpus();
     let only = std::env::var("ONLY").unwrap_or_default();
     let all = files(&[c.join("demos"), c.join("qa/data/pcbnew")], |n| {
@@ -736,30 +579,39 @@ fn copper_is_where_kicad_plots_it() {
         let Ok(loaded) = load_board(path) else { return };
         let (folder, copy) = copy_of(path);
         let out = folder.0.join("out");
-        if !kicad(&[
-            "pcb",
-            "export",
-            "gerbers",
-            copy.to_str().unwrap(),
-            "-o",
-            out.to_str().unwrap(),
-        ]) {
-            off.lock()
-                .unwrap()
-                .push((shown(path), vec!["KiCad cannot plot it".into()]));
-            return;
-        }
-        checked.fetch_add(1, Relaxed);
-        let wrong = compare_copper(&loaded.board, &out);
+        std::fs::create_dir(&out).unwrap();
+        let mut args = vec!["pcb".to_owned(), "export".into()];
+        args.extend(export.iter().map(|a| a.replace("{}", out.to_str().unwrap())));
+        args.push(copy.to_str().unwrap().into());
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let wrong = if kicad(&args) {
+            checked.fetch_add(1, Relaxed);
+            check(&loaded, &out)
+        } else {
+            vec!["KiCad cannot read it".into()]
+        };
         if !wrong.is_empty() {
             off.lock().unwrap().push((shown(path), wrong));
         }
     });
     let off = off.into_inner().unwrap();
     println!("{} boards compared, {} differ", checked.into_inner(), off.len());
+    for (path, wrong) in &off {
+        println!("{path}: {}", wrong.len());
+        for w in wrong.iter().take(6) {
+            println!("    {}", w.chars().take(420).collect::<String>());
+        }
+    }
+    let new = off.iter().filter(|(path, _)| !known.iter().any(|k| path.contains(k)));
+    assert_eq!(new.count(), 0, "boards differ from KiCad");
+}
+
+#[test]
+#[ignore = "needs the corpus and KiCad"]
+fn copper_is_where_kicad_plots_it() {
     // KiCad refuses the first. The model has one size for all layers of a pad or via, which the next
     // four need. KiCad gives new nets to copper that touches a pad of another net, as in the last two.
-    const KNOWN: [&str; 6] = [
+    let known = [
         "c4_motherboard",
         "issue24758",
         "padstacks_complex",
@@ -767,12 +619,402 @@ fn copper_is_where_kicad_plots_it() {
         "8851_HW-U1-VCU118",
         "issue25670",
     ];
-    for (path, wrong) in &off {
-        println!("{path}: {}", wrong.len());
-        for w in wrong.iter().take(6) {
-            println!("    {}", w.chars().take(420).collect::<String>());
+    compare(&["gerbers", "-o", "{}"], &known, compare_copper);
+}
+
+/// The name KiCad gives a layer in a file name.
+fn in_file_name(layer: &Layer) -> String {
+    let name = layer.title.as_deref().unwrap_or(&layer.name);
+    let name = match name {
+        "Dwgs.User" => "User_Drawings",
+        "Cmts.User" => "User_Comments",
+        "Eco1.User" => "User_Eco1",
+        "Eco2.User" => "User_Eco2",
+        other => other,
+    };
+    name.replace("Adhes", "Adhesive")
+        .replace("SilkS", "Silkscreen")
+        .replace("CrtYd", "Courtyard")
+        .replace(['.', ' ', '/'], "_")
+}
+
+/// The file for a layer, such as `a-F_Fab.gbr`.
+fn layer_file(folder: &Path, layer: &Layer) -> Option<PathBuf> {
+    // Old boards that name a layer after itself keep that name.
+    let names = [in_file_name(layer), layer.name.replace('.', "_")];
+    let is = |f: &str| names.iter().any(|n| f.starts_with(&format!("a-{n}.")));
+    files(&[folder.to_owned()], is).pop()
+}
+
+fn compare_drawings(loaded: &LoadedBoard, folder: &Path, checked: &AtomicUsize) -> Vec<String> {
+    let board = &loaded.board;
+    let mut wrong = Vec::new();
+    for (n, layer) in board.layers.iter().enumerate() {
+        let shapes = board.shapes.iter().map(|s| (None, s));
+        let inside = board
+            .footprints
+            .iter()
+            .flat_map(|f| f.shapes.iter().map(move |s| (Some(f.place), s)));
+        let on: Vec<_> = shapes.chain(inside).filter(|(_, s)| s.layer.0 as usize == n).collect();
+        if on.is_empty() || matches!(layer.kind, LayerKind::Copper(_)) {
+            continue;
+        }
+        // KiCad joins all openings in the mask when it has a smallest width.
+        if layer.kind == LayerKind::Mask && board.limits.mask_min_width > 0 {
+            continue;
+        }
+        // Not every board has every layer switched on for plotting.
+        let Some(file) = layer_file(folder, layer) else {
+            continue;
+        };
+        checked.fetch_add(on.len(), Relaxed);
+        let g = Gerber::read(&file);
+        let mut theirs: Vec<Line> = g.lines_of_no_pad();
+        // Drawings name their footprint, as pads do.
+        theirs.extend(g.lines.iter().filter(|l| l.pad.is_some()).map(|l| {
+            let width = (l.dots[0].1 * 2.0).round() as i64;
+            line(l.at.0, l.at.1, Some(l.at.2), width, String::new())
+        }));
+        theirs.iter_mut().for_each(|l| l.0.clear());
+        theirs.sort();
+        let areas: Vec<_> = g.regions.iter().map(|(r, a)| (reach(&r.dots), a)).collect();
+        for (place, s) in on {
+            let put = |p: Point| place.map_or(p, |place| place.apply(p));
+            let mut lines = shape_lines(&s.kind);
+            if s.fill != Fill::None
+                && let ShapeKind::Polygon(p) = &s.kind
+            {
+                let mine: Vec<Dot> = p[0].iter().map(|p| (put(*p), 0.0)).collect();
+                let mine = (reach(&mine), area(&p[0]));
+                if mine.1 < 1e-4 {
+                    continue;
+                }
+                let same = |(r, a): &([f64; 16], &f64)| {
+                    (mine.1 - **a).abs() < 1e-4 + mine.1 * 1e-2
+                        && r.iter().zip(mine.0).all(|(a, b)| (a - b).abs() < 6000.0)
+                };
+                if s.fill == Fill::Solid && !areas.iter().any(same) {
+                    wrong.push(format!("{}: area at {:?} {}", layer.name, put(p[0][0]), mine.1));
+                }
+            }
+            // KiCad joins the sides of a filled outline anew, so only its area is compared. The lines of
+            // a dimension stop at its text.
+            let whole = matches!(s.kind, ShapeKind::Circle { .. } | ShapeKind::Polygon(_));
+            let measure = |src| loaded.tree.node(src).is_some_and(|n| n.head() == b"dimension");
+            if (whole && s.fill != Fill::None)
+                || s.src.is_some_and(measure)
+                || s.width == 0
+                || s.style != LineStyle::Solid
+            {
+                lines.clear();
+            }
+            for (a, b, middle) in lines {
+                let one = match (&s.kind, middle) {
+                    // KiCad always starts circles at their left and right.
+                    (ShapeKind::Circle { centre, .. }, Some(m)) => {
+                        let by = put(*centre) - *centre;
+                        line(a + by, b + by, Some(m + by), s.width, String::new())
+                    }
+                    _ => line(put(a), put(b), middle.map(put), s.width, String::new()),
+                };
+                if a.distance(b) > 100.0 && !find(&one, &theirs) {
+                    wrong.push(format!("{}: {one:?} of {:?}", layer.name, s.kind));
+                }
+            }
         }
     }
-    let new = off.iter().filter(|(path, _)| !KNOWN.iter().any(|k| path.contains(k)));
-    assert_eq!(new.count(), 0, "boards differ from KiCad");
+    wrong
+}
+
+#[test]
+#[ignore = "needs the corpus and KiCad"]
+fn drawings_are_where_kicad_plots_them() {
+    let checked = AtomicUsize::new(0);
+    // KiCad refuses the first. The second has an outline with a curved side, which the model holds as
+    // short lines. The third takes the mask openings out of the silkscreen when it is plotted.
+    let known = ["c4_motherboard", "api_kitchen_sink", "issue22475"];
+    compare(&["gerbers", "-o", "{}"], &known, |b, f| {
+        compare_drawings(b, f, &checked)
+    });
+    println!("{checked:?} shapes");
+}
+
+/// The lines of a CSV file without its first, cut into fields.
+fn rows(path: &Path) -> Vec<Vec<String>> {
+    let text = std::fs::read_to_string(path).unwrap();
+    let mut rows = vec![vec![String::new()]];
+    let mut quoted = false;
+    for c in text.chars() {
+        match c {
+            '"' => quoted = !quoted,
+            ',' if !quoted => rows.last_mut().unwrap().push(String::new()),
+            '\n' if !quoted => rows.push(vec![String::new()]),
+            c => rows.last_mut().unwrap().last_mut().unwrap().push(c),
+        }
+    }
+    rows.retain(|r| r.len() > 1);
+    rows.remove(0);
+    rows
+}
+
+fn nm(mm: &str) -> i64 {
+    (mm.parse::<f64>().unwrap() * 1e6).round() as i64
+}
+
+fn compare_places(loaded: &LoadedBoard, folder: &Path) -> Vec<String> {
+    let mut mine: Vec<_> = loaded
+        .board
+        .footprints
+        .iter()
+        .filter(|f| !f.flags.not_in_positions)
+        .map(|f| {
+            let turned = (f.place.angle * 1e3).round() as i64;
+            let side = if f.side == Side::Bottom { "bottom" } else { "top" };
+            let name = f.library.split_once(':').map_or(&*f.library, |(_, n)| n);
+            let plain = |s: &str| s.replace(['"', '\n'], "");
+            (
+                plain(f.reference()),
+                plain(f.value()),
+                name.to_owned(),
+                f.place.at,
+                turned.rem_euclid(360_000),
+                side,
+            )
+        })
+        .collect();
+    let theirs = rows(&folder.join("a.csv"));
+    let mut theirs: Vec<_> = theirs
+        .iter()
+        .map(|r| {
+            let turned = (r[5].parse::<f64>().unwrap() * 1e3).round() as i64;
+            let side = if r[6] == "bottom" { "bottom" } else { "top" };
+            (
+                r[0].clone(),
+                r[1].clone(),
+                r[2].clone(),
+                Point::new(nm(&r[3]), -nm(&r[4])),
+                turned.rem_euclid(360_000),
+                side,
+            )
+        })
+        .collect();
+    let mut wrong = Vec::new();
+    differ(&mut mine, &mut theirs, "footprints", &mut |w| wrong.push(w));
+    wrong
+}
+
+#[test]
+#[ignore = "needs the corpus and KiCad"]
+fn footprints_are_where_kicad_says() {
+    let export = [
+        "pos", "--format", "csv", "--units", "mm", "--side", "both", "-o", "{}/a.csv",
+    ];
+    compare(&export, &["c4_motherboard"], compare_places);
+}
+
+fn compare_holes(loaded: &LoadedBoard, folder: &Path) -> Vec<String> {
+    type Hole = (bool, Nm, Point, Point);
+    let (board, mut wrong) = (&loaded.board, Vec::new());
+    let mut mine: Vec<Hole> = Vec::new();
+    for v in board.vias.iter() {
+        mine.push((true, v.drill, v.at, v.at));
+    }
+    for f in board.footprints.iter() {
+        for p in f.pads.iter() {
+            let Some((w, h)) = p.drill else { continue };
+            let half = Point::new((w - h).max(0) / 2, (h - w).max(0) / 2).rotated(p.angle);
+            let at = f.place.apply(p.at);
+            let (a, b) = (at + half, at - half);
+            mine.push((p.kind != PadKind::Unplated, w.min(h), a.min(b), a.max(b)));
+        }
+    }
+    let mut theirs: Vec<Hole> = Vec::new();
+    for file in files(&[folder.to_owned()], |n| n.ends_with(".drl")) {
+        let plated = !shown(&file).contains("NPTH");
+        let (mut sizes, mut size) = (HashMap::new(), 0);
+        for line in std::fs::read_to_string(&file).unwrap().lines() {
+            let place = |t: &str| {
+                let (x, y) = t[1..].split_once('Y').unwrap();
+                Point::new(nm(x), -nm(y))
+            };
+            if let Some((tool, d)) = line.split_once('C').filter(|_| line.starts_with('T')) {
+                sizes.insert(tool.to_owned(), nm(d));
+            } else if line.starts_with('T') {
+                size = sizes.get(line).copied().unwrap_or(0);
+            } else if let Some((a, b)) = line.split_once("G85") {
+                let (a, b) = (place(a), place(b));
+                theirs.push((plated, size, a.min(b), a.max(b)));
+            } else if line.starts_with('X') {
+                theirs.push((plated, size, place(line), place(line)));
+            }
+        }
+    }
+    // The files give hundredths of a millimetre for sizes and thousandths for places.
+    let near = |a: &Hole, b: &Hole| {
+        a.0 == b.0
+            && (a.1 - b.1).abs() < 1000
+            && [a.2 - b.2, a.3 - b.3]
+                .iter()
+                .all(|d| d.x.abs() < 1100 && d.y.abs() < 1100)
+    };
+    // KiCad also lists plated pads that have no hole.
+    theirs.retain(|h| h.1 > 0);
+    mine.retain(|h| h.1 > 1000);
+    let mut left = theirs.clone();
+    left.sort_by_key(|h| h.2);
+    for m in &mine {
+        let from = left.partition_point(|h| h.2.x < m.2.x - 1100);
+        match left[from..]
+            .iter()
+            .take_while(|h| h.2.x <= m.2.x + 1100)
+            .position(|t| near(m, t))
+        {
+            Some(n) => {
+                left.remove(from + n);
+            }
+            None => wrong.push(format!("hole {m:?} is not in KiCad's file")),
+        }
+    }
+    if let Some(one) = left.first() {
+        wrong.push(format!(
+            "{} of {} holes are missing, such as {one:?}",
+            left.len(),
+            theirs.len()
+        ));
+    }
+    wrong
+}
+
+#[test]
+#[ignore = "needs the corpus and KiCad"]
+fn holes_are_where_kicad_drills_them() {
+    let export = ["drill", "--excellon-separate-th", "-o", "{}/"];
+    // The model has no place for a second hole drilled from the back.
+    compare(&export, &["c4_motherboard", "backdrill"], compare_holes);
+}
+
+/// Texts with the ends of their strokes, from a drawing KiCad exported.
+fn svg_texts(path: &Path) -> Vec<(String, Vec<Point>)> {
+    let svg = std::fs::read_to_string(path).unwrap();
+    let mut texts = Vec::new();
+    for group in svg.split("<g class=\"stroked-text\"><desc>").skip(1) {
+        let (text, rest) = group.split_once("</desc>").unwrap();
+        let strokes = rest.split_once("</g>").map_or(rest, |(s, _)| s);
+        let mut points = Vec::new();
+        for path in strokes.split("d=\"").skip(1) {
+            let path = path.split('"').next().unwrap();
+            for p in path.split(['M', 'L', '\n']) {
+                if let Some((x, y)) = p.trim().split_once(' ') {
+                    points.push(Point::new(nm(x), nm(y)));
+                }
+            }
+        }
+        let text = text
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&amp;", "&");
+        texts.push((text, points));
+    }
+    texts
+}
+
+/// How far strokes are from where a text of this place, size and alignment has them, in letters.
+/// Letters do not fill their boxes, so half a letter is nothing.
+fn off_by(strokes: &[Point], at: Point, angle: f64, style: &TextStyle) -> f64 {
+    let turned = strokes.iter().map(|p| {
+        let p = (*p - at).rotated(-angle);
+        Point::new(if style.mirrored { -p.x } else { p.x }, p.y)
+    });
+    let r = Rect::around(turned);
+    let (w, h) = (style.size.0 as f64, style.size.1 as f64);
+    let across = match style.h {
+        HAlign::Left => r.min.x,
+        HAlign::Centre => (r.min.x + r.max.x) / 2,
+        HAlign::Right => r.max.x,
+    };
+    let down = match style.v {
+        VAlign::Top => r.min.y,
+        VAlign::Middle => (r.min.y + r.max.y) / 2,
+        VAlign::Bottom => r.max.y,
+    };
+    (across as f64 / w).abs().max((down as f64 / h).abs())
+}
+
+fn compare_texts(loaded: &LoadedBoard, folder: &Path, checked: &AtomicUsize, worst: &AtomicUsize) -> Vec<String> {
+    // KiCad works the text of a dimension out again, always with a full stop and one space.
+    let plain = |s: &str| s.replace(',', ".").replace("  ", " ");
+    let (board, mut wrong) = (&loaded.board, Vec::new());
+    for (n, layer) in board.layers.iter().enumerate() {
+        let of_board = board.texts.iter().map(|t| (None, t));
+        let of_footprints = board.footprints.iter().flat_map(|f| {
+            let own = f.properties.iter().filter_map(|p| p.text.as_ref());
+            own.chain(&f.texts).map(move |t| (Some(f), t))
+        });
+        let on = of_board.chain(of_footprints);
+        let on: Vec<_> = on
+            .filter(|(_, t)| t.layer.0 as usize == n && t.visible && !t.knockout && t.style.face.is_none())
+            .collect();
+        let svg = files(&[folder.to_owned()], |f| {
+            f == format!("a-{}.svg", in_file_name(layer)) || f == format!("a-{}.svg", layer.name.replace('.', "_"))
+        });
+        let Some(svg) = svg.first() else { continue };
+        let theirs = svg_texts(svg);
+        for (f, t) in on {
+            let (mut text, mut at) = (t.text.to_string(), t.at);
+            if let Some(f) = f {
+                at = f.place.apply(at);
+                text = text
+                    .replace("${REFERENCE}", f.reference())
+                    .replace("${VALUE}", f.value());
+            }
+            if text.contains("${") || text.contains('\n') || text.trim().is_empty() || text.ends_with(' ') {
+                continue;
+            }
+            checked.fetch_add(1, Relaxed);
+            let same = theirs.iter().filter(|(s, _)| plain(s) == plain(&text));
+            let same = same.map(|(_, p)| off_by(p, at, t.angle, &t.style));
+            match same.min_by(f64::total_cmp) {
+                Some(by) if by < 0.7 => {
+                    worst.fetch_max((by * 1000.0) as usize, Relaxed);
+                }
+                _ => {
+                    let there: Vec<_> = theirs
+                        .iter()
+                        .filter(|(s, _)| *s == text)
+                        .map(|(_, p)| Rect::around(p.iter().copied()))
+                        .take(2)
+                        .collect();
+                    wrong.push(format!(
+                        "{}: {text:?} at {at:?} {} {:?} but {there:?}",
+                        layer.name, t.angle, t.style
+                    ));
+                }
+            }
+        }
+    }
+    wrong
+}
+
+#[test]
+#[ignore = "needs the corpus and KiCad"]
+fn texts_are_where_kicad_draws_them() {
+    let layers = "F.SilkS,B.SilkS,F.Fab,B.Fab,F.Cu,B.Cu,Cmts.User,Dwgs.User,Edge.Cuts,User.1,User.2,F.CrtYd,B.CrtYd,F.Mask,B.Mask";
+    let export = [
+        "svg",
+        "--mode-multi",
+        "--page-size-mode",
+        "0",
+        "--exclude-drawing-sheet",
+        "-l",
+        layers,
+        "-o",
+        "{}/",
+    ];
+    let (checked, worst) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    // The second has a text box, whose lines are not broken here.
+    compare(&export, &["c4_motherboard", "topology_mismatch"], |b, f| {
+        compare_texts(b, f, &checked, &worst)
+    });
+    println!("{checked:?} texts, off by up to {worst:?} thousandths of a letter");
 }
