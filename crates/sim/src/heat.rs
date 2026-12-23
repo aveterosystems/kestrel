@@ -357,14 +357,8 @@ impl Model {
                     }
                 }
                 let corners = [&corners[..], &edges].concat();
-                loose.extend(
-                    bond(s, &whole, &corners, &pieces, k / half)
-                        .into_iter()
-                        .map(|(i, j, g)| {
-                            let real = |(own, i): (bool, u32)| if own { *first as u32 + i } else { laminate(plane, i) };
-                            (real(i), real(j), g)
-                        }),
-                );
+                let firsts = [*first as u32, laminate(plane, 0)];
+                bond(s, &whole, firsts, &corners, &pieces, k / half, &mut loose);
             }
             // Laminate to laminate, or to the air, where there is no copper.
             let covered = lumps(&whole, Some(&shape.copper[l]));
@@ -387,8 +381,11 @@ impl Model {
             .enumerate()
             .map(touch)
             .collect::<Result<_, Failure>>()?;
-        let (loose, faces): (Vec<_>, Vec<_>) = touched.into_iter().unzip();
-        let (mut loose, mut faces) = (loose.concat(), faces.concat());
+        let (mut loose, mut faces) = (Vec::new(), Vec::new());
+        for (ties, open) in touched {
+            loose.extend(ties);
+            faces.extend(open);
+        }
         let mut face = |value: u32, m2: f64, inner: f64, way: usize| faces.push(Face { value, m2, inner, way });
         for (bare, plane, way) in [
             (stack.bare[0], 0, TOP),
@@ -694,50 +691,72 @@ fn fringe(sheet: &Sheet, rings: &Outlines, apart: f64) -> Vec<Lump> {
     rings.par_iter().flat_map_iter(one).collect()
 }
 
-/// A value of the copper (true) or of the laminate (false).
-type Side = (bool, u32);
-
 /// Ties copper to a plane of laminate where they touch, `g` W/K for each square metre. Each lump is
 /// tied to what the plane has at that very place. Ties to the plane's own corners around it would
-/// carry heat sideways as well.
-fn bond(copper: &Sheet, plane: &Sheet, corners: &[Lump], pieces: &[Lump], g: f64) -> Vec<(Side, Side, f64)> {
-    let mut out = Vec::with_capacity(corners.len() * 10);
+/// carry heat sideways as well. `first` is where the values of the copper and of the plane start.
+fn bond(
+    copper: &Sheet,
+    plane: &Sheet,
+    first: [u32; 2],
+    corners: &[Lump],
+    pieces: &[Lump],
+    g: f64,
+    out: &mut Vec<Entry>,
+) {
     let mut under: BTreeMap<usize, [[f64; 4]; 4]> = BTreeMap::new();
-    let mut tie = |own: &[(u32, f64)], m2: f64, at: Xy| {
-        let Some(cell) = plane.near(at) else { return };
-        let square = plane.square(&plane.cells[cell]);
-        let weights = corner_weights(square.local(at).map(|v| v.clamp(0.0, 1.0)));
-        let g = g * m2;
+    let below = |at: Xy| {
+        let cell = plane.near(at)?;
+        let local = plane.square(&plane.cells[cell]).local(at);
+        Some((cell, corner_weights(local.map(|v| v.clamp(0.0, 1.0)))))
+    };
+    let add = |k: &mut [[f64; 4]; 4], g: f64, a: [f64; 4], b: [f64; 4]| {
+        (0..4).for_each(|i| (0..4).for_each(|j| k[i][j] += g * a[i] * b[j]));
+    };
+    // What one corner of the copper has to do with one of the plane.
+    let cross = |out: &mut Vec<Entry>, own: u32, n: u32, g: f64| {
+        for &(i, w) in copper.ties(own) {
+            for &(j, v) in plane.ties(n) {
+                let (i, j, g) = (first[0] + i, first[1] + j, -g * w * v);
+                out.extend([(i, j, g), (j, i, g)]);
+            }
+        }
+    };
+    for &(corner, m2, at) in corners.iter().filter(|c| c.1 != 0.0) {
+        let Some((cell, weights)) = below(at) else { continue };
+        let own = copper.ties(corner);
         for &(i, w) in own {
-            out.extend(own.iter().map(|&(j, v)| ((true, i), (true, j), g * w * v)));
-            for (&n, m) in plane.cells[cell].nodes.iter().zip(weights) {
-                for &(j, v) in plane.ties(n) {
-                    let v = -g * w * m * v;
-                    out.extend([((true, i), (false, j), v), ((false, j), (true, i), v)]);
+            out.extend(own.iter().map(|&(j, v)| (first[0] + i, first[0] + j, g * m2 * w * v)));
+        }
+        for (&n, w) in plane.cells[cell].nodes.iter().zip(weights) {
+            cross(out, corner, n, g * m2 * w);
+        }
+        add(under.entry(cell).or_default(), g * m2, weights, weights);
+    }
+    for run in pieces.chunk_by(|a, b| a.0 == b.0) {
+        let cell = &copper.cells[run[0].0 as usize];
+        let mut own = [[0.0; 4]; 4];
+        let mut met: BTreeMap<usize, [[f64; 4]; 4]> = BTreeMap::new();
+        for &(_, m2, at) in run {
+            let Some((there, weights)) = below(at) else { continue };
+            let here = corner_weights(copper.square(cell).local(at));
+            add(&mut own, g * m2, here, here);
+            add(met.entry(there).or_default(), g * m2, here, weights);
+            add(under.entry(there).or_default(), g * m2, weights, weights);
+        }
+        copper.scatter(&cell.nodes, &own, |i, j, v| out.push((first[0] + i, first[0] + j, v)));
+        for (there, k) in met {
+            for (&a, row) in cell.nodes.iter().zip(k) {
+                for (&b, g) in plane.cells[there].nodes.iter().zip(row) {
+                    cross(out, a, b, g);
                 }
             }
         }
-        let sum = under.entry(cell).or_default();
-        (0..4).for_each(|a| (0..4).for_each(|b| sum[a][b] += g * weights[a] * weights[b]));
-    };
-    for &(corner, m2, at) in corners.iter().filter(|c| c.1 != 0.0) {
-        tie(copper.ties(corner), m2, at);
-    }
-    for &(i, m2, at) in pieces {
-        let cell = &copper.cells[i as usize];
-        let weights = corner_weights(copper.square(cell).local(at));
-        let mut own: Vec<_> = (cell.nodes.iter().zip(weights))
-            .flat_map(|(&n, w)| copper.ties(n).iter().map(move |&(j, v)| (j, v * w)))
-            .collect();
-        merge(&mut own);
-        tie(&own, m2, at);
     }
     for (cell, k) in under {
         plane.scatter(&plane.cells[cell].nodes, &k, |i, j, v| {
-            out.push(((false, i), (false, j), v))
+            out.push((first[1] + i, first[1] + j, v))
         });
     }
-    out
 }
 
 /// The copper outlines of a part's pads, by layer.
