@@ -38,6 +38,8 @@ pub struct Look {
 pub struct BoardDraw {
     scene: Arc<Scene>,
     look: Look,
+    /// What it changes to once the board has turned half way over.
+    coming: Option<Look>,
     light: Option<Arc<Light>>,
     pub eye: Eye,
     gpu: Option<Gpu<Renderer, Scene, GpuScene>>,
@@ -65,6 +67,7 @@ impl BoardDraw {
         Self {
             scene,
             look,
+            coming: None,
             light: None,
             eye,
             gpu: None,
@@ -78,15 +81,33 @@ impl BoardDraw {
     }
 
     fn look_at(&mut self, look: Look) {
-        self.eye.flip(look.flipped);
         self.eye.still = look.still;
-        self.look = look;
+        let turns = look.flipped != self.eye.camera().flipped;
+        if turns && (self.coming.is_some() || self.eye.turn_over()) {
+            self.coming = Some(look);
+        } else {
+            self.eye.flip(look.flipped);
+            (self.look, self.coming) = (look, None);
+        }
+    }
+
+    /// Moves on to the next picture. True while anything is still on its way.
+    fn next(&mut self, size: [u32; 2], ratio: f64) -> bool {
+        let moving = self.eye.next(size, ratio);
+        if self.eye.turned().is_none_or(|k| k >= 0.5)
+            && let Some(look) = self.coming.take()
+        {
+            self.eye.flip(look.flipped);
+            self.look = look;
+        }
+        moving
     }
 
     fn view(&self) -> View {
         let l = &self.look;
         View {
             camera: self.eye.camera(),
+            width: self.eye.width(),
             pixel_ratio: self.eye.ratio() as f32,
             visible: l.visible,
             active: l.active,
@@ -117,7 +138,7 @@ impl Draw for BoardDraw {
 
     fn draw(&mut self, frame: &mut Frame) -> bool {
         let size = [frame.width, frame.height];
-        let flying = self.eye.next(size, frame.scale.into());
+        let flying = self.next(size, frame.scale.into());
         let view = self.view();
         let Some(gpu) = &mut self.gpu else { return false };
         let waiting = gpu.load(&self.scene, &mut self.failed, GpuScene::new);
@@ -473,6 +494,44 @@ mod tests {
     use super::*;
     use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext, point, size};
     use std::time::Instant;
+
+    #[test]
+    fn a_board_turning_over_changes_sides_half_way() {
+        let mut b = BoardDraw::new(crate::example::design().scene);
+        let size = [800, 600];
+        b.next(size, 1.);
+        let below = |b: &BoardDraw| Look {
+            flipped: true,
+            active: LayerId(3),
+            ..b.look.clone()
+        };
+        let look = below(&b);
+        b.look_at(look.clone());
+        assert!(b.next(size, 1.));
+        assert_eq!((b.view().active, b.view().camera.flipped), (LayerId(0), false));
+        // It is drawn again on the way, and even so it gets there.
+        let from = Instant::now();
+        let mut last = 1.;
+        while !b.view().camera.flipped {
+            assert!(from.elapsed().as_secs() < 5 && b.view().width <= last);
+            last = b.view().width;
+            b.look_at(look.clone());
+            b.next(size, 1.);
+        }
+        assert_eq!(b.view().active, LayerId(3));
+        while b.next(size, 1.) {
+            assert!(from.elapsed().as_secs() < 5);
+            b.look_at(look.clone());
+        }
+        assert_eq!((b.view().width, b.view().camera.flipped), (1., true));
+        // With reduced motion it is over at once.
+        b.look_at(Look {
+            flipped: false,
+            still: true,
+            ..look
+        });
+        assert_eq!((b.view().width, b.view().camera.flipped), (1., false));
+    }
 
     #[gpui::test]
     fn the_pointer_selects_moves_and_measures(cx: &mut TestAppContext) {

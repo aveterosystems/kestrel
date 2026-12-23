@@ -100,6 +100,32 @@ fn arcs_vias_and_every_layer_mode() {
     check("tracks-below", TRACKS, size, |scene, v| *v = view(scene, size, true));
 }
 
+#[test]
+fn a_board_turning_over_is_the_flat_picture_made_narrower() {
+    let size = [320, 170];
+    with_gpu(|gpu| {
+        let scene = gpu.upload(Scene::build(&board(TRACKS)));
+        for flipped in [false, true] {
+            let mut v = view(&scene.scene, size, flipped);
+            v.names = true;
+            v.light = Some(Arc::new(scene.scene.light(&[NetId(1)], None)));
+            let flat = gpu.draw(&scene, &v, size);
+            v.width = 0.5;
+            let turning = gpu.draw(&scene, &v, size);
+            let at = |p: &Picture, x: u32, y: u32| f32::from(p.data[((y * size[0] + x) * 4 + 1) as usize]);
+            let mut off = 0.0;
+            for y in 0..size[1] {
+                for x in 80..240 {
+                    let wide = (x - 80) * 2;
+                    off += (at(&turning, x, y) - (at(&flat, wide, y) + at(&flat, wide + 1, y)) / 2.0).abs();
+                }
+            }
+            off /= (160 * size[1]) as f32;
+            assert!(off < 1.5, "{off} of 255 apart on average, flipped: {flipped}");
+        }
+    });
+}
+
 const TEXT: &str = r#"
     (gr_rect (start 0 0) (end 44 26) (stroke (width 0.1) (type solid)) (fill no) (layer "Edge.Cuts"))
     (gr_text "Ωμ ~{RST}_{2}^{n} äg" (at 2 4 0) (layer "F.SilkS") (effects (font (size 3 3) (thickness 0.4)) (justify left)))

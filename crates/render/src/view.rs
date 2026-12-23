@@ -282,6 +282,8 @@ pub enum Tone {
 #[derive(Clone, Debug)]
 pub struct View {
     pub camera: Camera,
+    /// How wide the board looks as it turns over like a card: 1 when it lies flat, and never 0.
+    pub width: f32,
     /// Real pixels for each one the user counts in, for line widths and letters.
     pub pixel_ratio: f32,
     pub visible: LayerSet,
@@ -320,6 +322,7 @@ impl View {
         };
         Self {
             camera,
+            width: 1.0,
             pixel_ratio: 1.0,
             visible: board.layers.iter().take(128).enumerate().filter_map(show).collect(),
             active: copper.unwrap_or(LayerId(0)),

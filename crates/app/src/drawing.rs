@@ -6,7 +6,7 @@ use std::{
         Arc,
         mpsc::{Receiver, TryRecvError, channel},
     },
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use ecad_canvas::{Frame, wgpu};
@@ -29,6 +29,8 @@ const LIFE_SIZE: f64 = 96. / 25.4;
 /// How long the view takes to fly somewhere, and to follow one notch of a wheel, in seconds.
 const FLY: f64 = 0.42;
 const NOTCH: f64 = 0.14;
+/// And how long the board takes to turn over.
+const TURN: f64 = 0.34;
 
 /// Which of the two drawings something is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,6 +61,8 @@ pub struct Eye {
     /// All of it is in view, and stays so when the canvas changes size, until the user moves it.
     fitted: bool,
     flight: Option<Flight>,
+    /// When it began to turn over, if it is doing so.
+    turning: Option<Instant>,
     size: [u32; 2],
     /// Device pixels per interface pixel.
     ratio: f64,
@@ -76,6 +80,7 @@ impl Eye {
             all,
             fitted: true,
             flight: None,
+            turning: None,
             size: [0; 2],
             ratio: 1.,
             still: false,
@@ -102,6 +107,37 @@ impl Eye {
         (self.size[0] > 0).then(|| self.camera.scale * 1e6 / self.ratio / LIFE_SIZE)
     }
 
+    /// How far it has turned over, from 0 to 1.
+    pub fn turned(&self) -> Option<f64> {
+        self.turning.map(|t| (t.elapsed().as_secs_f64() / TURN).min(1.))
+    }
+
+    /// How wide the drawing looks as it turns over like a card. It is thinnest half way, when the sides change places.
+    pub fn width(&self) -> f32 {
+        let k = self.turned().unwrap_or(1.);
+        let eased = if k < 0.5 {
+            2. * k * k
+        } else {
+            1. - 2. * (1. - k).powi(2)
+        };
+        (std::f64::consts::PI * eased).cos().abs().max(0.03) as f32
+    }
+
+    /// Starts to turn over, or goes back if it is past half way. False if it should happen at once.
+    pub fn turn_over(&mut self) -> bool {
+        if self.still || self.size[0] == 0 {
+            self.turning = None;
+            return false;
+        }
+        let done = match self.turned() {
+            Some(k) if k < 0.5 => k,
+            Some(k) => 1. - k,
+            None => 0.,
+        };
+        self.turning = Instant::now().checked_sub(Duration::from_secs_f64(done * TURN));
+        self.turning.is_some()
+    }
+
     /// Takes a canvas's size and moves on to the next picture. True while the view is on its way somewhere.
     pub fn next(&mut self, size: [u32; 2], ratio: f64) -> bool {
         if self.ratio != ratio {
@@ -122,13 +158,17 @@ impl Eye {
         self.clock += self.drawn.elapsed().as_secs_f64().min(1. / 30.);
         self.drawn = Instant::now();
 
-        let Some(f) = &self.flight else { return false };
+        if self.turned() == Some(1.) {
+            self.turning = None;
+        }
+        let turning = self.turning.is_some();
+        let Some(f) = &self.flight else { return turning };
         let t = (f.at.elapsed().as_secs_f64() / f.time).min(1.);
         self.camera = between(&f.from, &f.to, 1. - (1. - t).powi(3));
         if t >= 1. {
             self.flight = None;
         }
-        t < 1.
+        t < 1. || turning
     }
 
     /// Looks at the other side, or back.
@@ -683,5 +723,25 @@ mod tests {
         e.reveal(Rect::around([Point::mm(200., 10.), Point::mm(201., 11.)]), 60.);
         assert_eq!(e.camera.centre, [200.5e6, 10.5e6]);
         assert!((e.camera.scale - 60. * 2. / 1e6).abs() < 1e-12);
+    }
+
+    #[test]
+    fn turning_over_can_be_taken_back_on_the_way() {
+        let mut e = Eye::new(Rect::around([Point::ZERO, Point::mm(100., 50.)]));
+        assert!(!e.turn_over(), "there is nothing to see yet");
+        e.next([1000, 600], 2.);
+        let gone = |e: &mut Eye, k: f64| e.turning = Instant::now().checked_sub(Duration::from_secs_f64(k * TURN));
+        assert_eq!(e.width(), 1.);
+        assert!(e.turn_over() && e.next([1000, 600], 2.));
+        gone(&mut e, 0.5);
+        assert!(e.width() < 0.1);
+        // Past half way it goes back from where it is.
+        gone(&mut e, 0.8);
+        let was = e.width();
+        assert!(e.turn_over() && (e.width() - was).abs() < 0.05 && e.turned().is_some_and(|k| k < 0.3));
+        gone(&mut e, 1.);
+        assert!(!e.next([1000, 600], 2.) && e.width() == 1.);
+        e.still = true;
+        assert!(!e.turn_over());
     }
 }

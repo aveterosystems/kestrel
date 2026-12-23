@@ -890,7 +890,7 @@ impl Renderer {
         }
         Globals {
             half: [size[0] as f32 / 2.0, size[1] as f32 / 2.0],
-            flip: if c.flipped { -1.0 } else { 1.0 },
+            flip: if c.flipped { -view.width } else { view.width },
             scale: c.scale as f32,
             centre: at.map(|v| v.floor() as i32),
             part: at.map(|v| (v - v.floor()) as f32),
@@ -978,7 +978,10 @@ impl Seen {
     fn new(scene: &Scene, view: &View, size: [u32; 2]) -> Self {
         // A few pixels more, for soft edges and lines drawn wider than they are.
         let slack = (4.0 * view.pixel_ratio.max(1.0) as f64 / view.camera.scale) as Nm;
-        let r = view.camera.area(size).grown(slack);
+        let mut r = view.camera.area(size).grown(slack);
+        // More fits in sideways while the board turns over.
+        let more = ((r.max.x - r.min.x) as f32 / 2.0 * (1.0 / view.width - 1.0)) as Nm;
+        (r.min.x, r.max.x) = (r.min.x - more, r.max.x + more);
         Self {
             min: [r.min.x - scene.origin.x, r.min.y - scene.origin.y],
             max: [r.max.x - scene.origin.x, r.max.y - scene.origin.y],

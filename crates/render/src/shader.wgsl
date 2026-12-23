@@ -4,6 +4,7 @@
 
 struct Globals {
     half: vec2f,
+    // Below zero from the other side, and between -1 and 1 while the board turns over.
     flip: f32,
     // Pixels for each nanometre.
     scale: f32,
@@ -192,7 +193,7 @@ fn cover(vertex: u32, prim: Prim, grow: f32, s: f32, least: f32) -> Shape {
 
 // Distance to the edge in pixels, below zero inside, and how far along a line or arc this is.
 fn measure(s: Shape) -> vec2f {
-    let p = (s.pos.xy - g.half) * vec2f(g.flip, 1.0) - s.a;
+    let p = (s.pos.xy - g.half) / vec2f(g.flip, 1.0) - s.a;
     let kind = s.bits & 3u;
     if kind == ARC {
         // Turned so the middle of the arc points along x.
@@ -289,7 +290,7 @@ fn reached(far: f32) -> f32 {
 }
 
 fn field_far(pos: vec2f, layer: f32) -> f32 {
-    let p = (pos - g.half) * vec2f(g.flip, 1.0);
+    let p = (pos - g.half) / vec2f(g.flip, 1.0);
     let size = vec2f(textureDimensions(field));
     return textureSampleLevel(field, smooth_sampler, (p * g.field_scale + g.field_from) / size, i32(layer), 0.0).x;
 }
@@ -470,7 +471,7 @@ fn letter_vertex(@builtin(vertex_index) vertex: u32, l: Letter) -> Glyph {
     let cell = vec4f(l.cell);
     let em = corner * cell.zw / EM - vec2f(0.35, 1.4);
     let p = l.at + l.along * em.x + vec2f(-l.along.y, l.along.x) * em.y;
-    out.pos = vec4f(p.x / g.half.x, -p.y / g.half.y, 0.0, 1.0);
+    out.pos = vec4f(p.x * abs(g.flip) / g.half.x, -p.y / g.half.y, 0.0, 1.0);
     out.at = (cell.xy + corner * cell.zw) / vec2f(textureDimensions(letters));
     out.colour = l.colour;
     out.size = vec2f(length(l.along), l.halo);
@@ -550,7 +551,7 @@ fn sheet_fragment(@builtin(position) pos: vec4f) -> @location(0) vec4f {
         out = vec4f(mix(out.rgb, sheet.board.rgb, edge), 1.0);
     }
     if sheet.grid_colour.a > 0.0 {
-        let p = (pos.xy - g.half) * vec2f(g.flip, 1.0);
+        let p = (pos.xy - g.half) / vec2f(g.flip, 1.0);
         let dots = max(grid_at(p, sheet.grid.x, sheet.grid_at.xy) * sheet.grid.z, grid_at(p, sheet.grid.y, sheet.grid_at.zw));
         out = mix(out, vec4f(sheet.grid_colour.rgb, 1.0), dots * sheet.grid_colour.a);
     }

@@ -2,6 +2,7 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashSet},
+    panic::{AssertUnwindSafe, catch_unwind},
     path::{Path, PathBuf},
     rc::Rc,
     sync::Arc,
@@ -1002,7 +1003,11 @@ impl Workspace {
         self.flash(format!("Opening {name}."), cx);
         let read = {
             let path = path.clone();
-            cx.background_spawn(async move { open_design(&path) })
+            let failed = format!("{name} could not be opened, because of a fault in this program.");
+            // A fault while reading must not take down what is already open.
+            cx.background_spawn(
+                async move { catch_unwind(AssertUnwindSafe(|| open_design(&path))).unwrap_or(Err(failed)) },
+            )
         };
         cx.spawn(async move |this, cx| {
             let found = read.await;
