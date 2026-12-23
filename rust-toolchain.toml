@@ -1,4 +1,4 @@
-# GPUI 0.3.0 does not build with 1.99.
+# GPUI 0.3 needs at least 1.100.
 [toolchain]
 channel = "1.100.1"
 profile = "minimal"
