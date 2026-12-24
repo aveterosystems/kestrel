@@ -11,8 +11,8 @@ use crate::{
     layout::{Rect, Side},
     overlays::Pop,
     shell::title_bar::SIMS,
-    widgets::{Seg, choice, follows, glide, icon, icon_button, icons, opens, plate, press, seg, tip, wash},
-    workspace::{View, Workspace, place},
+    widgets::{Seg, choice, follows, glide, icon, icon_button, icons, opens, place, plate, press, seg, tip, wash},
+    workspace::{View, Workspace},
 };
 
 pub const BOARD_TOOLS: [&str; 8] = ["select", "route", "pair", "tune", "via", "zone", "part", "measure"];

@@ -18,7 +18,8 @@ use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Role, Styled, W
 
 use crate::{
     layout::{Panel, Rect, arrange::HEAD},
-    workspace::{Drag, Workspace, place},
+    widgets::place,
+    workspace::{Drag, Workspace},
 };
 
 pub use layers::Solo;

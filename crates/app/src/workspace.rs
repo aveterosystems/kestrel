@@ -992,11 +992,6 @@ impl Workspace {
     // ---- lists ----
 }
 
-/// Puts something at a place in the window.
-pub fn place(r: Rect) -> gpui::Div {
-    div().absolute().left(px(r.x)).top(px(r.y)).w(px(r.w)).h(px(r.h))
-}
-
 impl Focusable for Workspace {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()

@@ -9,8 +9,8 @@ use crate::{
     drawings::shows::Others,
     layout::{Panel, Rect},
     overlays::{Item, What},
-    widgets::{Seg, choice, chooser, opens, press, seg, swatch, tip, wash},
-    workspace::{Drag, View, Workspace, place},
+    widgets::{Seg, choice, chooser, opens, place, press, seg, swatch, tip, wash},
+    workspace::{Drag, View, Workspace},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

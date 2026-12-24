@@ -4,8 +4,8 @@ use gpui::{Bounds, Context, Div, FontWeight, ParentElement, Styled, Window, div,
 use gpui_base::motion::{Transition, transition};
 
 use crate::{
-    widgets::ms,
-    workspace::{Drag, Workspace, place},
+    widgets::{ms, place},
+    workspace::{Drag, Workspace},
 };
 
 impl Workspace {

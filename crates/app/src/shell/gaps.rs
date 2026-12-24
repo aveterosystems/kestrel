@@ -8,8 +8,8 @@ use gpui_base::motion::Easing;
 
 use crate::{
     layout::{Gap, Rect},
-    widgets::{POP, eased},
-    workspace::{Drag, Workspace, place},
+    widgets::{POP, eased, place},
+    workspace::{Drag, Workspace},
 };
 
 impl Workspace {

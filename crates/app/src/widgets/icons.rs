@@ -1,0 +1,85 @@
+//! Every icon, as the inside of an SVG drawing 16 units wide.
+
+use gpui::{Canvas, Styled, TransformationMatrix, canvas, px, radians};
+
+pub const DOTS: &str = r#"<path d="M4 8h.01M8 8h.01M12 8h.01" stroke-width="2"/>"#;
+pub const CLOSE: &str = r#"<path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/>"#;
+pub const SEARCH: &str = r#"<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/>"#;
+pub const LEFT: &str = r#"<path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3zM6.5 3v10"/>"#;
+pub const RIGHT: &str = r#"<path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3zM9.5 3v10"/>"#;
+pub const FLIP: &str = r#"<path d="M8 2v12M6 5 2.5 8 6 11zM10 5l3.5 3L10 11z"/>"#;
+pub const FIT: &str = r#"<path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"/>"#;
+pub const FILTER: &str = r#"<path d="M2.5 3h11L9.5 8v5l-3-1.5V8z"/>"#;
+
+pub const EYE: &str =
+    r#"<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="1.9"/>"#;
+pub const EYE_OFF: &str =
+    r#"<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><path d="M3 13 13 3"/>"#;
+/// Drawn pointing down, and turned for a closed section.
+pub const CARET: &str = r#"<path d="M5.2 6.6 8 9.4l2.8-2.8" stroke-width="1.5"/>"#;
+pub const TICK: &str = r#"<path d="M4 8.2l2.8 2.8L12 5.4" stroke-width="1.6"/>"#;
+#[cfg(not(target_os = "macos"))]
+pub const MINIMISE: &str = r#"<path d="M4 8h8"/>"#;
+#[cfg(not(target_os = "macos"))]
+pub const MAXIMISE: &str = r#"<path d="M4.5 4.5h7v7h-7z"/>"#;
+
+pub fn tool(id: &str) -> &'static str {
+    match id {
+        "select" => r#"<path d="M4 2.5v10l2.6-2.4 1.7 3.7 1.7-.8-1.7-3.6H12z"/>"#,
+        "route" => {
+            r#"<path d="M3.5 12.5H7l4-4v-5M2 12.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0M9.5 3.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0"/>"#
+        }
+        "pair" => r#"<path d="M2 10h4l4-4V2M2 14h5.5L14 7.5V2"/>"#,
+        "tune" => r#"<path d="M1.5 8h2V4h2.5v8h2.5V4H11v4h3.5"/>"#,
+        "via" => {
+            r#"<path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M8 5.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4"/>"#
+        }
+        "zone" => r#"<path d="M2.5 5 8 2.5 13.5 6l-2 7.5H4zM5 7l5 5M7.5 5.5l4 4"/>"#,
+        "part" => r#"<path d="M5 3.5h6v9H5zM2.5 5.5H5M2.5 8H5M2.5 10.5H5M11 5.5h2.5M11 8h2.5M11 10.5h2.5"/>"#,
+        "measure" => r#"<path d="M2 10.5 10.5 2 14 5.5 5.5 14zM5 7.5l1.5 1.5M7.5 5 9 6.5"/>"#,
+        "wire" => r#"<path d="M2 12.5h6v-9h6"/>"#,
+        "bus" => r#"<path d="M2 13h5V4h7M2 11h3V2h9"/>"#,
+        "label" => r#"<path d="M2.5 5h7l4 3-4 3h-7z"/>"#,
+        "symbol" => r#"<path d="M4.5 3.5h7v9h-7zM2 6h2.5M2 10h2.5M11.5 8H14"/>"#,
+        "power" => r#"<path d="M8 13V5M4.5 6.5 8 3l3.5 3.5"/>"#,
+        "nc" => r#"<path d="m4 4 8 8M12 4l-8 8"/>"#,
+        _ => r#"<path d="M2.5 3h11v10h-11zM2.5 6h11"/>"#,
+    }
+}
+
+pub const ALIGN: [(&str, &str); 8] = [
+    ("al-left", r#"<path d="M2.5 2v12M5 4.5h8v2.5H5zM5 9.5h5V12H5z"/>"#),
+    ("al-centre", r#"<path d="M8 2v12M3.5 4.5h9V7h-9zM5 9.5h6V12H5z"/>"#),
+    ("al-right", r#"<path d="M13.5 2v12M3 4.5h8V7H3zM6 9.5h5V12H6z"/>"#),
+    ("al-top", r#"<path d="M2 2.5h12M4.5 5v8H7V5zM9.5 5v5H12V5z"/>"#),
+    ("al-middle", r#"<path d="M2 8h12M4.5 3.5v9H7v-9zM9.5 5v6H12V5z"/>"#),
+    ("al-bottom", r#"<path d="M2 13.5h12M4.5 3v8H7V3zM9.5 6v5H12V6z"/>"#),
+    ("al-across", r#"<path d="M2.5 2v12M13.5 2v12M6.5 5h3v6h-3z"/>"#),
+    ("al-down", r#"<path d="M2 2.5h12M2 13.5h12M5 6.5h6v3H5z"/>"#),
+];
+
+/// Takes the text colour of wherever it is put, which GPUI's own `svg` does not.
+pub fn icon(body: &'static str) -> Canvas<()> {
+    turned(body, 0.)
+}
+
+/// An icon turned about its middle, in degrees.
+pub fn turned(body: &'static str, by: f32) -> Canvas<()> {
+    canvas(
+        |_, _, _| {},
+        move |b, (), window, cx| {
+            let whole = format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round">{body}</svg>"##
+            );
+            let (ink, scale) = (window.text_style().color, window.scale_factor());
+            let turn = TransformationMatrix::unit()
+                .translate(b.center().scale(scale))
+                .rotate(radians(by.to_radians()))
+                .translate(b.center().scale(-scale));
+            // The bodies are our own, so one that fails to draw is only missing from the picture.
+            let _ = window.paint_svg(b, body.into(), Some(whole.as_bytes()), turn, ink, cx);
+        },
+    )
+    .size(px(16.))
+    .flex_none()
+}
