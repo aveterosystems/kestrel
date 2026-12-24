@@ -8,10 +8,6 @@ use ecad_sim::{
     impedance::{AlongNet, Piece, Return},
 };
 
-/// Of a line's length, how much may be outside its tolerance. The rest is pins, vias and places where it has to
-/// squeeze through.
-pub(in crate::simulate) const MOST_OUTSIDE: f64 = 0.1;
-
 /// Two places closer than this, in nanometres, on the two tracks of a pair are one.
 const SAME_PLACE: f64 = 1e6;
 
@@ -71,8 +67,14 @@ pub(in crate::simulate) struct Judged {
 }
 
 impl Judged {
-    pub(in crate::simulate) fn good(&self) -> bool {
-        self.missing == 0. && self.outside <= MOST_OUTSIDE && self.usual.is_some()
+    /// The share of its length that has to be allowed outside the tolerance for the line to pass. Infinite if it
+    /// never does.
+    pub(in crate::simulate) fn passes_from(&self) -> f64 {
+        if self.missing == 0. && self.usual.is_some() {
+            self.outside
+        } else {
+            f64::INFINITY
+        }
     }
 }
 

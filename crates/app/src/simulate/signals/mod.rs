@@ -32,7 +32,7 @@ use gpui::Task;
 
 pub(super) use asking::USUAL_TOLERANCE;
 pub(super) use follow::{Followed, Look};
-pub(super) use judge::{Fault, Judged, MOST_OUTSIDE, Place, ohms};
+pub(super) use judge::{Fault, Judged, Place, ohms};
 pub(super) use pairs::{Signal, signal_name, signal_of, signals};
 pub(super) use width::{Calculator, Question, Worked};
 
@@ -52,8 +52,8 @@ pub(crate) struct Lines {
     pub(super) look: Option<Look>,
     /// Where the user clicked on the line, to be looked at closely once it has been followed.
     clicked: Option<Point>,
-    /// The usual ohms, the target and whether it is met, for each line with a target that was followed.
-    pub(super) verdicts: HashMap<Signal, (Option<f64>, f64, bool)>,
+    /// The usual ohms, the target and from what limit on it passes, for each line with a target that was followed.
+    pub(super) verdicts: HashMap<Signal, (Option<f64>, f64, f64)>,
     pub(super) calculator: Calculator,
 }
 

@@ -9,7 +9,7 @@ use crate::{
         Figure,
         fields::figure_of,
         panel::remark,
-        signals::{Followed, Judged, Look, MOST_OUTSIDE, Signal, USUAL_TOLERANCE, signal_name},
+        signals::{Followed, Judged, Look, Signal, USUAL_TOLERANCE, signal_name},
     },
     workspace::Workspace,
 };
@@ -54,6 +54,10 @@ impl Workspace {
             let label = format!("Tolerance of {name} in per cent");
             let share = self.figure_field(Figure::Tolerance(net), label, share, window, cx);
             rows.push(("Within, %".into(), share.w(px(76.)).into_any_element()));
+            let most = |this: &Self| plain(this.simulation.setup.signals.most_outside * 100.);
+            let label = "Per cent of the length of any line that may be out of tolerance";
+            let most = self.figure_field(Figure::Outside, label, most, window, cx);
+            rows.push(("May be outside, %".into(), most.w(px(76.)).into_any_element()));
         }
         let judged = &self.simulation.lines.judged;
         if let Some([low, high]) = judged.range {
@@ -64,12 +68,12 @@ impl Workspace {
             let why = match (judged.missing > 0., judged.usual) {
                 (true, _) => "no return path".to_owned(),
                 (_, None) => "no figure".to_owned(),
-                _ => format!("{:.0} % within", within(judged)),
+                _ => format!("{} % within", within(judged)),
             };
             let verdict = div()
                 .flex()
                 .gap(px(7.))
-                .child(self.verdict(judged.good()))
+                .child(self.verdict(judged.passes_from() <= self.simulation.setup.signals.most_outside))
                 .child(div().text_color(self.theme.ink3).child(why));
             rows.push(("Result".into(), verdict.into_any_element()));
         }
@@ -79,10 +83,9 @@ impl Workspace {
                      for 100 or 85 Ω. The data sheet says."
                     .to_owned()
             }
-            Some(_) => format!(
-                "A line passes with a return path everywhere and at most {:.0} % of its length out of tolerance.",
-                MOST_OUTSIDE * 100.
-            ),
+            Some(_) => "A line passes with a return path everywhere, and no more of its length out of tolerance than \
+                        may be. Some always is, near pins and vias. That limit holds for every line of the project."
+                .to_owned(),
         };
         let mut body = vec![pairs(&self.theme, rows)];
         body.extend(self.unfilled_areas());
@@ -259,9 +262,10 @@ fn noise(look: &Look, loud: usize) -> Option<Noise> {
     })
 }
 
-/// Per cent of the length that is within the tolerance, never rounded up to all of it.
-pub(super) fn within(judged: &Judged) -> f64 {
-    ((1. - judged.outside) * 100.).floor()
+/// Per cent of the length that is within the tolerance, never rounded up.
+pub(super) fn within(judged: &Judged) -> String {
+    // What is left of adding up lengths must not turn 95 into 94.9.
+    plain(((1. - judged.outside) * 1000. + 1e-6).floor() / 10.)
 }
 
 /// A figure as it is typed, without needless noughts.

@@ -92,7 +92,7 @@ impl Workspace {
         let wanted = format!("{} Ω ± {} %", target.ohms, plain(target.tolerance * 100.));
         match judged.usual {
             None => "None of it could be worked out.".into(),
-            Some(_) => format!("{:.0} % of its length is within {wanted}.", within(judged)),
+            Some(_) => format!("{} % of its length is within {wanted}.", within(judged)),
         }
     }
 }

@@ -188,7 +188,7 @@ A stop took at most 36 ms on the three smaller boards, 0.25 s on Video and 2.1 s
 ### In the app
 
 - Two nets are a pair when their names say so, by KiCad's rule: `+`/`-` or `P`/`N` near the end.
-- A line passes when it has a return path all along and at most 10 % of its length is outside the tolerance, as every line leaves its width near pins and vias. Without a target it gets figures and no verdict.
+- A line passes when it has a return path all along and no more of its length is outside the tolerance than the project allows. That is 10 % unless it is changed, as every line leaves its width near pins and vias. The panel shows the exact share. Without a target it gets figures and no verdict.
 - The target and tolerance of each line and the frequency for loss are kept in `<project>.simulation.json` with the rest of the setup.
 - Crosstalk is worked out at the place whose cross-section is shown, with the nearest neighbour on the same layer. Neighbours on other layers are not looked at.
 - Copper is taken as smooth, as its roughness is not read from the board yet. Real loss is higher.

@@ -66,19 +66,22 @@ fn a_line_is_held_against_its_target() {
     ohms[3] = Some(56.);
     let good = judge(&[line(NET, &ohms, 0)], Some(&target(50.)));
     assert_eq!((good.usual, good.range), (Some(50.), Some([50., 56.])));
-    assert!((good.outside - 0.05).abs() < 1e-9 && good.good());
+    assert!((good.outside - 0.05).abs() < 1e-9 && good.passes_from() == good.outside);
     // Three of twenty are too many, and it is one place if they touch.
     (ohms[4], ohms[5]) = (Some(60.), Some(56.));
     ohms[10] = Some(40.);
     let bad = judge(&[line(NET, &ohms, 0)], Some(&target(50.)));
-    assert!(!bad.good());
+    assert!((bad.passes_from() - 0.2).abs() < 1e-9);
     let places: Vec<_> = bad.places.iter().map(|p| (p.fault, p.length, p.ohms)).collect();
     assert_eq!(places, [(Fault::High, 3e6, Some(60.)), (Fault::Low, 1e6, Some(40.))]);
     // A place without a way back comes first, and is never good.
     ohms = vec![Some(50.); 20];
     ohms[7] = None;
     let open = judge(&[line(NET, &ohms, 0)], Some(&target(50.)));
-    assert_eq!((open.missing, open.outside, open.good()), (1e6, 0., false));
+    assert_eq!(
+        (open.missing, open.outside, open.passes_from()),
+        (1e6, 0., f64::INFINITY)
+    );
     assert_eq!(open.places[0].fault, Fault::Missing);
     // A short partial one that hardly shows is not as bad as a long way far off.
     let mut mixed = line(NET, &[&[Some(50.); 20][..], &[Some(60.); 3]].concat(), 0);
@@ -206,6 +209,11 @@ fn the_example_shows_its_pair_and_holds_it_against_a_target(cx: &mut TestAppCont
         let found = w.target_of(usb).cloned().unwrap();
         assert_eq!((found.net.as_str(), found.tolerance), ("USB.D+", 0.15));
         assert!(w.simulation.lines.verdicts.contains_key(&usb));
+        // The limit is the project's, and only a share can be one.
+        w.figure_typed(Figure::Outside, "120", cx);
+        assert_eq!(w.simulation.setup.signals.most_outside, 0.1);
+        w.figure_typed(Figure::Outside, "2.5 %", cx);
+        assert_eq!(w.simulation.setup.signals.most_outside, 0.025);
         // The question for the width goes by the target.
         assert_eq!(w.width_question().map(|q| (q.paired, q.ohms)), Some((true, usual)));
     });

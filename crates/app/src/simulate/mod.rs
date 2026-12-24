@@ -65,6 +65,8 @@ enum Figure {
     /// Ohms a line should have, and how many per cent it may be off.
     Target(NetId),
     Tolerance(NetId),
+    /// How many per cent of the length of any line may be further off than that.
+    Outside,
     /// The frequency for the loss.
     Hertz,
     /// What the calculator works with while this line is on show.

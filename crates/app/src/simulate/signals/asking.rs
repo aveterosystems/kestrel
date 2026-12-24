@@ -228,7 +228,7 @@ impl Workspace {
         let judged = judge(&found.along, self.target_of(found.signal));
         let verdict = self
             .target_of(found.signal)
-            .map(|t| (judged.usual, t.ohms, judged.good()));
+            .map(|t| (judged.usual, t.ohms, judged.passes_from()));
         let lines = &mut self.simulation.lines;
         lines.judged = judged;
         match verdict {
@@ -292,6 +292,13 @@ impl Workspace {
                 let share = figure(typed.trim_end_matches('%')).filter(|v| (0.1..=100.).contains(v));
                 if let Some(share) = share {
                     self.set_target(signal, |t| Some((t?.ohms, share / 100.)), cx);
+                }
+                share.is_some()
+            }
+            (Figure::Outside, _) => {
+                let share = figure(typed.trim_end_matches('%')).filter(|v| (0. ..=100.).contains(v));
+                if let Some(share) = share {
+                    self.change_signals(cx, |s| s.most_outside = share / 100.);
                 }
                 share.is_some()
             }

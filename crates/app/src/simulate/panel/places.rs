@@ -88,7 +88,7 @@ impl Workspace {
             &self.theme,
         )
         .when(on, |s| s.bg(self.theme.pick))
-        .children(known.map(|(_, _, good)| self.verdict(*good)))
+        .children(known.map(|(_, _, from)| self.verdict(*from <= self.simulation.setup.signals.most_outside)))
         .on_click(cx.listener(move |this, _, _, cx| this.show_signal(signal, cx)))
     }
 
