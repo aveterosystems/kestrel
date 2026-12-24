@@ -10,7 +10,7 @@ use std::sync::Arc;
 use ecad_model::{DesignSettings, FootprintDetails, PadDetails, PadJoin, PadUse, Tented, ZoneWishes};
 
 use super::Accepted;
-use crate::common::{arc_str, first_length, first_str};
+use crate::values::{first_length, first_text, shared_text};
 use crate::{Node, Tree};
 
 pub(super) fn read(tree: &Tree, settings: &mut DesignSettings, accepted: &[Accepted]) {
@@ -23,7 +23,7 @@ pub(super) fn read(tree: &Tree, settings: &mut DesignSettings, accepted: &[Accep
         .is_some_and(Node::is_on);
     for property in root.all("property") {
         if let (Some(name), Some(value)) = (property.arg(0), property.arg(1)) {
-            settings.variables.insert(arc_str(name), arc_str(value));
+            settings.variables.insert(shared_text(name), shared_text(value));
         }
     }
     for item in root.args() {
@@ -64,7 +64,7 @@ fn footprint(node: Node, settings: &mut DesignSettings) {
         own.mask_bridges = attributes.has("allow_soldermask_bridges");
     }
     if let Some(classes) = node.get("component_classes") {
-        own.classes = classes.all("class").map(first_str).collect();
+        own.classes = classes.all("class").map(first_text).collect();
     }
     if own != FootprintDetails::default() {
         settings.footprints.insert(node.id(), own);
@@ -73,7 +73,7 @@ fn footprint(node: Node, settings: &mut DesignSettings) {
         let own = PadDetails {
             zones: zone_wishes(pad),
             used_as: pad.get("property").map_or(PadUse::Plain, pad_use),
-            pin_type: pad.get("pintype").map(first_str).unwrap_or_default(),
+            pin_type: pad.get("pintype").map(first_text).unwrap_or_default(),
         };
         if own != PadDetails::default() {
             settings.pads.insert(pad.id(), own);
@@ -154,7 +154,7 @@ fn group(node: Node) -> Option<GroupNode> {
         .or_else(|| node.get("name")?.arg(0));
     Some(GroupNode {
         id: node.id(),
-        name: name.map(arc_str).unwrap_or_default(),
+        name: name.map(shared_text).unwrap_or_default(),
         members: node.get("members").into_iter().flat_map(Node::args).collect(),
         is_tuning: node
             .get("type")

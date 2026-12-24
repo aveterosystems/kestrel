@@ -1,8 +1,8 @@
 //! Solves power nets of KiCad's demo boards, with made-up loads, and prints accuracy against time.
 //! Run with `cargo run --release -p ecad-sim --example boards [power|heat|both] [word]`.
 
-#[path = "../tests/common/cases.rs"]
-mod cases;
+#[path = "../tests/demo_boards/mod.rs"]
+mod demo_boards;
 use ecad_sim::*;
 use std::time::Instant;
 
@@ -14,8 +14,8 @@ fn main() {
         _ => Study::Power,
     };
     let word = args.next().unwrap_or_default();
-    for case in cases::all().into_iter().filter(|c| c.name.contains(&word)) {
-        let board = cases::read(case.file);
+    for case in demo_boards::all().into_iter().filter(|c| c.name.contains(&word)) {
+        let board = demo_boards::read(case.file);
         let mut setup = case.setup;
         let mut solver = Solver::new(&board);
         println!("{}", case.name);

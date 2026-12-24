@@ -1,6 +1,6 @@
 //! What is joined on one use of a sheet. A net is made of such groups.
 
-use crate::{Item, Net, Nets};
+use crate::{Item, Net};
 
 /// Things that touch on one use of a sheet, or share a name there.
 #[derive(Clone, Debug)]
@@ -19,17 +19,6 @@ pub struct Group {
     pub bus: bool,
     /// What the nets of a bus are called on this sheet.
     pub members: Vec<String>,
-    /// The buses on this sheet that carry it, as places in [`Nets::groups`].
+    /// The buses on this sheet that carry it, as places in [`Nets::groups`](crate::Nets::groups).
     pub buses: Vec<u32>,
-}
-
-impl Nets {
-    pub fn groups(&self) -> &[Group] {
-        &self.groups
-    }
-
-    /// The groups a net is made of, as places in [`Nets::groups`].
-    pub fn groups_of(&self, net: Net) -> &[u32] {
-        self.nets.get(net.0 as usize).map_or(&[], |n| &n.groups)
-    }
 }

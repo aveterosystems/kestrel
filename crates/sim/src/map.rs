@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ecad_model::{LayerId, NetId, Point};
 
-use crate::tree::{Sheet, corner_weights};
+use crate::mesh::{Sheet, corner_weights};
 
 /// A value over one layer: volts for a net, or °C for the whole board.
 #[derive(Clone, Debug)]

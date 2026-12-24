@@ -6,7 +6,7 @@ use super::fragment::Fragment;
 use super::motion::Motion;
 use super::names::alike;
 use super::{UNSAVED, Writer};
-use crate::common::point;
+use crate::values::point;
 use crate::{Error, Node};
 
 impl Writer<'_> {

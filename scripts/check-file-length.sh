@@ -5,20 +5,7 @@ cd "$(dirname "$0")/.."
 limit=500
 
 # Files still to be split, and tables of data. Take a file off when it is short enough.
-allowed="
-crates/kicad/src/board.rs
-crates/kicad/src/schematic.rs
-crates/kicad/src/tree.rs
-crates/kicad/tests/boards.rs
-crates/kicad/tests/schematics.rs
-crates/model/src/board.rs
-crates/nets/src/graph.rs
-crates/sim/src/heat.rs
-crates/sim/src/power.rs
-crates/sim/src/solve.rs
-crates/sim/src/tree.rs
-crates/step/src/face.rs
-"
+allowed=""
 
 long=$(find crates -name '*.rs' -type f -exec awk -v limit="$limit" \
     'END { if (NR > limit) print FILENAME " has " NR " lines" }' {} \; | while read -r file rest; do

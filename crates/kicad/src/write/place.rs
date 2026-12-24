@@ -1,7 +1,8 @@
 //! Where new items go in the file: after the others of their kind, in the order KiCad has the kinds in.
 
 use super::Writer;
-use crate::{Error, Node, Tree, format::prettify};
+use crate::layout::prettify;
+use crate::{Error, Node, Tree};
 
 /// Where a list with this first word stands among the others in a file.
 pub(super) fn rank(head: &[u8]) -> u8 {
