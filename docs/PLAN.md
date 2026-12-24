@@ -152,9 +152,23 @@ Rules for every screen:
 - **Every change of state moves**: panels slide, menus grow from their button, nets light up along the copper. Nothing takes longer than about 300 ms, and the system's reduced-motion setting turns it off.
 - **Colours belong to the user**: built-in schemes, or their own tint, accent and layer colours.
 - **One inspector instead of property dialogs.** It edits the selection live, including many items at once, and accepts expressions such as `2.54*3`.
+- **Whole features can be switched off.** The assistant, simulation and each checking tool have a switch in settings. Off means gone: no panel, button, menu item, shortcut or background work. Everything else works the same without them.
+- **A setup can be shared.** Layout, toolbar, shortcuts, colours and switches are saved together under a name, and can be exported as one file for a colleague or another computer.
 - **Everything is in the command palette**, with its shortcut shown. Altium Designer shortcuts are the default, with OrCAD and KiCad sets to choose from, and any of them can be changed. After the first key of a pair, such as P, Via lists what can follow, so the keys teach themselves.
 - **Errors appear as you work**, on the canvas, with the rule that caused them and a suggested fix.
 - **Light and dark themes** from one set of design tokens. Status never relies on colour alone.
+
+## Assistant
+
+An optional helper that runs on the user's own AI account. The app is complete without it.
+
+- **Off until switched on**, by one switch in settings. While it is off, nothing starts, nothing is sent, and no trace of it is on screen.
+- **The user's own agent.** Via starts the Claude Code, Codex or other agent installed on the computer, through the Agent Client Protocol. Signing in happens in that agent. Via never asks for, sees or stores its login. Check each provider's terms again before a release.
+- **It works through the command catalogue**, like a menu or a shortcut does. It reads the design, runs the real checks and simulations, and proposes edits. It has no way of its own to change a board.
+- **Nothing changes unseen.** A proposed edit is drawn on the board to accept or reject, is one undo step, and is checked again afterwards.
+- **It says what it shares** before the first message in each project, and a project can be kept private for good.
+- **It can arrange the window too**: "give me a layout for routing" uses the same layout, toolbar and colour commands as the user, and is undone the same way.
+- **One crate, `crates/assist`.** Only the app knows it, and no engine crate does, so it can be left out of a build.
 
 ## Performance targets
 
@@ -224,6 +238,8 @@ Place, move, rotate, align, group. Route with collision highlighting and walk-ar
 
 Done when: a real board is laid out in Via, manufactured, and works. DRC results match `kicad-cli pcb drc` on the test boards, with every difference explained.
 
+Then the assistant: first answering questions about the open design, then proposing edits.
+
 ### Phase 3: serious routing
 
 Push and shove, dragging, differential pairs, length, skew and delay tuning, teardrops, via stitching, multichannel layout, Freerouting exchange. The 2D impedance solver sets widths and gaps from the stackup.
@@ -284,6 +300,7 @@ This lists areas. [PARITY.md](PARITY.md) goes through 165 capabilities one by on
 | Import | Altium, Eagle, Allegro, PADS, CADSTAR, P-CAD, EasyEDA, gEDA, Fabmaster, OrCAD (v11), DipTrace (v11) | 6; use `kicad-cli pcb import` until then |
 | Calculators | Track width, via, impedance, spacing, regulators, attenuators | 6 |
 | Automation | CLI, API, plugins, package manager | CLI from 0, API 6 |
+| Assistant | Optional, on the user's own AI account | end of 2 |
 | Projects | Templates, archive, local history, git, translations | 6 |
 
 ## How we know it is right
@@ -308,7 +325,7 @@ This lists areas. [PARITY.md](PARITY.md) goes through 165 capabilities one by on
 
 ## Not in the plan
 
-A web version, mobile versions, real-time collaboration, a native file format, and an AI assistant. Agents can already drive Via through the command catalogue.
+A web version, mobile versions, real-time collaboration and a native file format.
 
 ## Next step
 

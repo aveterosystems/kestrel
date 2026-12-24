@@ -1,1 +1,36 @@
 //! Which copper on a board is joined, and the ratsnest of what is not.
+//!
+//! [`Connectivity::new`] works it out for a whole board, and [`Connectivity::update`] for what has
+//! changed since. In reading order:
+//!
+//! - `connectivity`: the state, how it is kept up, and what can be asked of it
+//! - `item`: one piece of copper, from the board to its shape on each layer
+//! - `solid`: shapes, and whether two of them touch
+//! - `pour`: the same for the filled pieces of zones, which are much larger
+//! - `items`: all copper, and what touches what
+//! - `kept`, `places`: what changed between two boards
+//! - `carried`: which net each item counts as
+//! - `clusters`: the pieces a net is in
+//! - `ratsnest`: the lines that would join them
+//! - `loose`: tracks and vias that lead nowhere
+//! - `shorts`: nets that touch
+//! - `length`: how long the copper of a net, or between two pads, is
+
+mod carried;
+mod clusters;
+mod connectivity;
+mod item;
+mod items;
+mod kept;
+mod length;
+mod loose;
+mod places;
+mod pour;
+mod ratsnest;
+mod shorts;
+mod solid;
+
+pub use connectivity::{Connectivity, End, Line};
+pub use item::ItemId;
+pub use length::Length;
+pub use shorts::Short;
