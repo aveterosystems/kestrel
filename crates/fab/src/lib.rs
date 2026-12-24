@@ -4,6 +4,23 @@
 //! [`export`] writes them all into a folder or a zip file, and tells what it wrote and what is not in
 //! the files as it was meant. [`make`] gives the same files in memory.
 //!
+//! ```no_run
+//! use ecad_fab::{Options, Program, Target, export};
+//!
+//! # fn run(board: &ecad_model::Board) -> std::io::Result<()> {
+//! let program = Program {
+//!     vendor: "Example".into(),
+//!     name: "Example".into(),
+//!     version: "1.0".into(),
+//! };
+//! let report = export(board, &Options::new("amplifier", program), &Target::Folder("fab".into()))?;
+//! for finding in &report.findings {
+//!     println!("{finding}");
+//! }
+//! # Ok(())
+//! # }
+//! ```
+//!
 //! In reading order:
 //! - `options`: what the caller chooses.
 //! - `finding`: what the caller should tell the user.

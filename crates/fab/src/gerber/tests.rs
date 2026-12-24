@@ -82,11 +82,25 @@ fn attributes_are_set_once_and_taken_back() {
         ("%TO.P,R1,1*%", 1),
         ("%TO.P,R1,2*%", 1),
         ("%TO.N,GND*%", 1),
-        ("%TO.C,R1*%", 1),
+        ("%TO.C", 0),
     ] {
         assert_eq!(text.matches(what).count(), count, "{what}");
     }
-    assert!(text.contains("%TD.P*%\n%TD.N*%\n%TD.C*%\nG36*\n"), "{text}");
+    assert!(text.contains("%TD.P*%\n%TD.N*%\nG36*\n"), "{text}");
+}
+
+#[test]
+fn a_hole_that_meets_the_outside_at_a_corner_opens_there() {
+    let ring = |corners: &[(Nm, Nm)]| corners.iter().map(|&(x, y)| Point::new(x, y)).collect();
+    let notched = ring(&[(1000, 0), (3000, 0), (3000, 3000), (0, 3000), (0, 1000), (1000, 1000)]);
+    let hole = ring(&[(1000, 1000), (2000, 1000), (2000, 2000), (1000, 2000)]);
+    let text = body(&[mark(Ink::Region(vec![notched, hole]))]);
+    let mut places: Vec<&str> = text.lines().filter_map(|l| l.strip_suffix("D01*")).collect();
+    let count = places.len();
+    places.sort();
+    places.dedup();
+    // The hole opens to the outside there, by a few nanometres.
+    assert_eq!((places.len(), text.matches("G36").count()), (count, 1), "{text}");
 }
 
 #[test]

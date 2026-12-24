@@ -102,41 +102,10 @@ pub fn make(board: &Board, options: &Options) -> Set {
         set.findings.push(note(FindingKind::NoOutline, ""));
     }
     let layers = add_layers(&mut set, board, options, &name);
-    set.add(
-        format!("{name}-job.gbrjob"),
-        "Job file".into(),
-        job::document(board, &layers, options),
-    );
-    for pass in drill::passes(board) {
-        let (file, about) = (format!("{name}-{}", pass.name()), pass.about());
-        let map = drill::drawing(board, &pass, options);
-        set.add(
-            format!("{file}.drl"),
-            about.clone(),
-            drill::document(board, &pass, options),
-        );
-        set.add(
-            format!("{file}-map.gbr"),
-            format!("Map of {}", about.to_lowercase()),
-            map,
-        );
-    }
-    let positions = Positions::new(board, options);
-    set.add(
-        format!("{name}-positions.csv"),
-        "Part positions".into(),
-        positions.csv(),
-    );
-    set.add(
-        format!("{name}-positions.pos"),
-        "Part positions as KiCad writes them".into(),
-        positions.ascii(options),
-    );
-    set.add(
-        format!("{name}-parts.csv"),
-        "Parts list".into(),
-        list(board, &options.columns),
-    );
+    let job = job::document(board, &layers, options);
+    set.add(format!("{name}-job.gbrjob"), "Job file", job);
+    add_drills(&mut set, board, options, &name);
+    add_assembly(&mut set, board, options, &name);
     // The same copper area can be unfilled on many layers.
     let mut seen = HashSet::new();
     set.findings.retain(|f| {
@@ -144,6 +113,25 @@ pub fn make(board: &Board, options: &Options) -> Set {
         seen.insert((f.kind, f.what.clone(), place))
     });
     set
+}
+
+fn add_drills(set: &mut Set, board: &Board, options: &Options, name: &str) {
+    for pass in drill::passes(board) {
+        let (file, about) = (format!("{name}-{}", pass.name()), pass.about());
+        let map = drill::drawing(board, &pass, options);
+        set.add(format!("{file}.drl"), &about, drill::document(board, &pass, options));
+        let about = format!("Map of {}", about.to_lowercase());
+        set.add(format!("{file}-map.gbr"), &about, map);
+    }
+}
+
+fn add_assembly(set: &mut Set, board: &Board, options: &Options, name: &str) {
+    let positions = Positions::new(board, options);
+    set.add(format!("{name}-positions.csv"), "Part positions", positions.csv());
+    let about = "Part positions as KiCad writes them";
+    set.add(format!("{name}-positions.pos"), about, positions.ascii(options));
+    let parts = list(board, &options.columns);
+    set.add(format!("{name}-parts.csv"), "Parts list", parts);
 }
 
 /// Adds the Gerber files, and gives the layers that have one with its name.
@@ -164,7 +152,7 @@ fn add_layers(set: &mut Set, board: &Board, options: &Options, name: &str) -> Ve
         let file = format!("{name}-{}.gbr", names::layer(layer));
         let title = layer.title.as_deref().filter(|t| **t != *layer.name);
         let about = title.map_or(layer.name.to_string(), |t| format!("{} ({t})", layer.name));
-        set.add(file.clone(), about, made.text);
+        set.add(file.clone(), &about, made.text);
         out.push((id, file));
     }
     out
@@ -189,8 +177,12 @@ fn is_always_made(kind: LayerKind) -> bool {
 }
 
 impl Set {
-    fn add(&mut self, name: String, about: String, contents: String) {
-        self.files.push(File { name, about, contents });
+    fn add(&mut self, name: String, about: &str, contents: String) {
+        self.files.push(File {
+            name,
+            about: about.to_owned(),
+            contents,
+        });
     }
 }
 

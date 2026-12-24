@@ -20,7 +20,7 @@ mod texts;
 use ecad_model::{Arc3, Nm, Point, Polygon};
 
 pub(crate) use aperture::{Aperture, Disc, tangents};
-pub(crate) use areas::{TOLERANCE, twice_area, union};
+pub(crate) use areas::{TOLERANCE, offset, twice_area, union};
 pub(crate) use dashes::on_circle;
 pub(crate) use layer::marks;
 pub(crate) use shapes::circle;

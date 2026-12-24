@@ -12,6 +12,7 @@ mod attributes;
 mod contour;
 mod frame;
 
+use std::collections::HashSet;
 use std::f64::consts::PI;
 use std::fmt::Write;
 
@@ -155,8 +156,10 @@ impl<'a> Writer<'a> {
             // `N/C` is a word of the standard, and every other name is free text.
             self.attribute("N", old.net.is_some(), new.net.map(field));
         }
-        if old.part != new.part {
-            self.attribute("C", old.part.is_some(), new.part.map(field));
+        // A pin already names its part.
+        let part = |o: Owner<'a>| o.part.filter(|_| o.pin.is_none());
+        if part(old) != part(new) {
+            self.attribute("C", part(old).is_some(), part(new).map(field));
         }
     }
 
@@ -257,7 +260,11 @@ impl<'a> Writer<'a> {
 
     /// Fills an area. Joining it with itself first leaves edges that never touch, as the standard asks.
     fn region(&mut self, mark: &Mark<'a>, rings: &Polygon) -> Result<(), Point> {
-        let areas = image::union(std::slice::from_ref(rings));
+        let mut areas = image::union(std::slice::from_ref(rings));
+        // An edge may not touch itself, so squares that meet at a corner have to part.
+        if areas.iter().any(meets_itself) {
+            areas = image::offset(&areas, -2 * self.frame.unit);
+        }
         let spots = |ring: &Vec<Point>| ring.iter().map(|&p| self.spot(p)).collect::<Result<Vec<_>, _>>();
         let areas = areas.iter().map(|rings| rings.iter().map(spots).collect());
         let areas: Vec<Vec<Vec<Spot>>> = areas.collect::<Result<_, _>>()?;
@@ -275,6 +282,11 @@ impl<'a> Writer<'a> {
         }
         Ok(())
     }
+}
+
+fn meets_itself(area: &Polygon) -> bool {
+    let mut seen = HashSet::new();
+    area.iter().flatten().any(|p| !seen.insert((p.x, p.y)))
 }
 
 #[cfg(test)]

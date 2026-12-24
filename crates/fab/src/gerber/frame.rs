@@ -13,7 +13,7 @@ pub(crate) type Spot = (i64, i64);
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Frame {
     origin: Point,
-    unit: Nm,
+    pub unit: Nm,
     pub decimals: u32,
 }
 
