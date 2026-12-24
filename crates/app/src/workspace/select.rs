@@ -16,10 +16,12 @@ impl Workspace {
         let from = self.pointer.clicked.take();
         self.pointer.last_click = from.or(self.pointer.last_click);
         if pick == self.selection {
-            return;
+            // It may be the only thing in a group that was gone into.
+            return self.find_groups();
         }
         let design = self.design.clone();
         self.selection = pick;
+        self.find_groups();
         self.selected_at = Instant::now();
         self.all_pins = false;
         self.scroll("props").set_offset(Point::default());

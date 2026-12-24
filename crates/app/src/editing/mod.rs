@@ -6,6 +6,7 @@
 //! - `catch_up`: drawing the changed board at once, and working the rest out again in the background
 //! - `carry`: things that go with the pointer, from the drawing or off the clipboard; `carried`: what they are, and
 //!   the board with them on it; `places`: the grid they keep to
+//! - `groups`: selecting a group as one, and going inside
 //! - `commands`: the commands that edit, when they can run and what they do
 //! - `saving`: writing the board to its file, and asking before changes are lost; `recovery`: a copy for when the
 //!   program stops before that
@@ -17,6 +18,7 @@ mod carried;
 mod carry;
 mod catch_up;
 mod commands;
+mod groups;
 mod places;
 pub(crate) mod recovery;
 mod saving;
@@ -33,6 +35,7 @@ use gpui::Task;
 use crate::design::{Design, board_file::Stamp};
 use boxes::Boxes;
 use carried::Carried;
+use groups::Grouped;
 use recovery::Recovery;
 pub(crate) use recovery::RecoveryCopy;
 pub(crate) use saving::Then;
@@ -48,6 +51,7 @@ pub(crate) struct Editing {
     /// Goes up with every change, and whenever what is carried is another thing or turned.
     pub version: u64,
     pub carried: Option<Carried>,
+    grouped: Grouped,
     /// How far the connections being pulled along were last from where they were worked out.
     pub pulled: Point,
     /// What was cut or copied. It stays when another design is opened, to paste it there.
@@ -77,6 +81,7 @@ impl Editing {
             revision: 0,
             version: 0,
             carried: None,
+            grouped: Grouped::default(),
             pulled: Point::ZERO,
             clipboard: None,
             patching: None,

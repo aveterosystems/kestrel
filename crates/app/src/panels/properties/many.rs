@@ -125,6 +125,13 @@ impl Workspace {
         }
         let delete = if kinds.all_copper() { "Delete copper" } else { "Delete" };
         buttons.push(self.command_button("delete", delete, cx));
+        if let Some(name) = self.group_name() {
+            buttons.push(self.command_button("ungroup", "Ungroup", cx));
+            return self.heading(name, kinds.in_words(), buttons);
+        }
+        if things.len() > 1 {
+            buttons.push(self.command_button("group", "Group", cx));
+        }
         match things {
             [Item::Text(n)] => {
                 let words = self.design.board.texts.get(*n as usize).map_or("", |t| &*t.text);

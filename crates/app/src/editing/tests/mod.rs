@@ -3,9 +3,11 @@
 //! This file holds the window and the hand that works in it.
 //!
 //! - `moving`: dragging, and giving it up; `changing`: figures in the panel, copying and deleting
+//! - `grouping`: groups that go as one, and going inside them
 //! - `keeping`: saving, and asking before anything is lost; `recovery`: what is kept when the program stops
 
 mod changing;
+mod grouping;
 mod keeping;
 mod moving;
 mod recovery;
@@ -43,7 +45,16 @@ const LEFT: MouseButton = MouseButton::Left;
 struct Copy(PathBuf);
 
 impl Copy {
+    /// Without the group that R1 is in, so that everything is by itself.
     fn new() -> Self {
+        let copy = Self::with_group();
+        let text = copy.text();
+        let (start, end) = (text.find("\t(group").unwrap(), text.rfind("\t(embedded").unwrap());
+        fs::write(copy.path(), text[..start].to_owned() + &text[end..]).unwrap();
+        copy
+    }
+
+    fn with_group() -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
         let folder = std::env::temp_dir().join(format!("ecad-editing-{}-{number}", std::process::id()));

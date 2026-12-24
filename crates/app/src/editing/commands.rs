@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use ecad_edit::{Axis, Clipboard, Command, Edge, Item, Pivot, grip};
+use ecad_edit::{Axis, Clipboard, Command, Edge, Groups, Item, Pivot, grip};
 use ecad_model::{Point, Rect, mm};
 use gpui::{Context, SharedString};
 
@@ -14,7 +14,7 @@ use crate::{
 };
 
 /// The commands that change something about what is selected.
-const ON_SELECTION: [&str; 17] = [
+const ON_SELECTION: [&str; 19] = [
     "cut",
     "copy",
     "delete",
@@ -24,6 +24,8 @@ const ON_SELECTION: [&str; 17] = [
     "rotateback",
     "side",
     "lock",
+    "group",
+    "ungroup",
     "al-left",
     "al-right",
     "al-top",
@@ -64,12 +66,17 @@ impl Workspace {
             }
             let least = match id {
                 "al-across" | "al-down" => 3,
+                "group" => 2,
                 _ if id.starts_with("al-") => 2,
                 _ => 1,
             };
             let what = ["something", "two or more things", "three or more things"][least - 1];
             let too_few = self.selection.things().len() < least;
-            return too_few.then(|| format!("Select {what} on the board first."));
+            return match id {
+                "group" if self.is_group() => Some("That is a group already.".into()),
+                "ungroup" if !self.has_groups() => Some("Select a group on the board first.".into()),
+                _ => too_few.then(|| format!("Select {what} on the board first.")),
+            };
         }
         match id {
             "undo" if self.editing.history.to_undo().is_none() => Some("There is nothing to undo.".into()),
@@ -122,6 +129,8 @@ impl Workspace {
                 self.edit(&Command::TurnOver { items, about }, cx);
             }
             "lock" => self.lock_things(cx),
+            "group" => drop(self.edit(&Command::Group { items }, cx)),
+            "ungroup" => drop(self.edit(&Command::Ungroup { items }, cx)),
             "al-across" | "al-down" => {
                 let along = if id == "al-across" { Axis::X } else { Axis::Y };
                 self.edit(&Command::Space { items, along }, cx);
@@ -234,7 +243,9 @@ impl Workspace {
         let name = super::steps::name_of(&self.design, items[0]);
         if self.edit(&Command::Lock { items, locked }, cx).is_some() {
             let what = if locked { "locked" } else { "unlocked" };
-            let note = if n == 1 {
+            let note = if self.is_group() {
+                format!("The group is {what}.")
+            } else if n == 1 {
                 format!("{name} is {what}.")
             } else {
                 format!("{n} things {what}.")
@@ -246,7 +257,8 @@ impl Workspace {
     /// Whether all that is selected is locked already.
     pub(crate) fn all_locked(&self) -> bool {
         let things = self.selection.things();
-        !things.is_empty() && things.iter().all(|i| i.is_locked(&self.design.board))
+        let groups = Groups::on(&self.design.board);
+        !things.is_empty() && things.iter().all(|i| groups.is_locked(*i))
     }
 }
 

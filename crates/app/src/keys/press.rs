@@ -79,10 +79,11 @@ impl Workspace {
             Press::Nothing if chord == "Escape" => {
                 if self.tool != "select" {
                     self.put_tool_away(cx);
-                } else {
+                } else if !self.go_outside(cx) {
                     self.select(Selection::Nothing, true, cx);
                 }
             }
+            Press::Nothing if chord == "Enter" && self.go_inside(cx) => {}
             Press::Nothing if chord == "Shift+F10" || chord == "Contextmenu" => {
                 let at = self.sliding.drawn.panes[usize::from(!self.sheet_active())];
                 self.canvas_menu(at.x + at.w / 2., at.y + at.h / 2., window, cx);

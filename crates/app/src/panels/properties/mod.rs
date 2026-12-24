@@ -37,6 +37,7 @@ impl Workspace {
         let p = self.settled(window, cx);
         let list = match (&self.selection, self.view) {
             (_, View::Simulate) => self.results_properties(window, cx),
+            _ if self.is_group() => self.many_properties(window, cx),
             (Selection::Parts(l), _) if l.len() == 1 => self.part_properties(l[0], window, cx),
             (Selection::Parts(l) | Selection::Tracks(l) | Selection::Vias(l), _) if l.len() > 1 => {
                 self.many_properties(window, cx)

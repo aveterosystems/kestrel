@@ -53,6 +53,11 @@ impl<'a> Groups<'a> {
         }
     }
 
+    /// Whether a thing is locked by itself or with a group around it. Quicker for many than [`Item::is_locked`].
+    pub fn is_locked(&self, item: Item) -> bool {
+        item.is_locked_alone(self.board) || self.around(item).iter().any(|g| self.by_number[g].locked)
+    }
+
     /// Things with all that is in a group with any of them. Inside of a group that was gone into, only the groups in
     /// there count.
     pub fn whole_around(&self, items: Vec<Item>, inside: Option<u32>) -> Vec<Item> {
@@ -114,14 +119,4 @@ fn all(board: &Board) -> impl Iterator<Item = Item> {
         .chain(numbered(&board.footprints, Item::Footprint))
         .chain(numbered(&board.shapes, Item::Shape))
         .chain(numbered(&board.texts, Item::Text))
-}
-
-/// Whether a group around the thing with this number is locked as a whole.
-pub(crate) fn is_in_locked(board: &Board, number: u32) -> bool {
-    if !board.groups.iter().any(|g| g.locked) {
-        return false;
-    }
-    let groups = Groups::on(board);
-    let above = groups.above(number);
-    above.iter().any(|&g| groups.get(g).is_some_and(|g| g.locked))
 }

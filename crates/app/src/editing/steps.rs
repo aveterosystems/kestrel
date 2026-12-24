@@ -52,6 +52,7 @@ impl Workspace {
         } else {
             Selection::of(change.added.iter().copied())
         };
+        self.find_groups();
         self.pointer.over = None;
         self.editing.revision += 1;
         self.editing.version += 1;
@@ -73,6 +74,7 @@ impl Workspace {
     pub(super) fn say_locked(&mut self, locked: &[Item], others: bool, cx: &mut Context<Self>) {
         let note = match locked {
             [] => return,
+            _ if self.is_group() => "This group is locked.".to_owned(),
             [one] => {
                 let name = name_of(&self.design, *one);
                 let stayed = if others { ", so it stayed" } else { "" };

@@ -37,6 +37,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "side",
             "lock",
             "group",
+            "ungroup",
             "",
             "props",
             "find",
