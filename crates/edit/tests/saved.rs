@@ -96,6 +96,21 @@ fn deleting_a_part_takes_it_out_of_its_group() {
     assert!(!new.contains("(group"));
 }
 
+/// KiCad does not open a file that has these the other way around.
+#[test]
+fn old_files_have_a_word_for_locked_but_a_list_in_properties() {
+    let folder = Folder::new("old");
+    let path = folder.0.join("a.kicad_pcb");
+    let text = std::fs::read_to_string(small()).unwrap();
+    std::fs::write(&path, text.replace("(version 20260206)", "(version 20230620)")).unwrap();
+    let loaded = load(&path);
+    let items = vec![Item::Track(0), Item::Property(0, 0)];
+    let new = written(&loaded, &edited(&loaded, &[Command::Lock { items, locked: true }]));
+    let count = |text: &str, what: &str| text.matches(what).count();
+    assert_eq!(count(&new, "(locked yes)"), count(&text, "(locked yes)") + 1);
+    assert_eq!(count(&new, "(segment locked"), 1);
+}
+
 #[test]
 fn a_copy_has_everything_but_the_names() {
     let loaded = load(&small());

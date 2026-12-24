@@ -219,7 +219,12 @@ impl<'a> Names<'a> {
             let first = if node.head() == b"fp_text" { 1 } else { 0 };
             return fragment.insert_after(node, node.children().nth(first), name);
         }
-        fragment.insert(node, after, &self.flag_text(name))
+        // KiCad wants a list for the texts of a part's properties even in the files that have words elsewhere.
+        let text = match node.head() {
+            b"property" => format!("({name} yes)"),
+            _ => self.flag_text(name),
+        };
+        fragment.insert(node, after, &text)
     }
 
     /// The list that names an item.
