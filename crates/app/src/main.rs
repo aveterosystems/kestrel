@@ -14,7 +14,7 @@
 //! - `layout`, `panels`: where the panels go, and what is in them
 //! - `drawings`: the board, the schematic and the board in 3D
 //! - `checks`: what is wrong with the board and the schematic
-//! - `simulate`: voltage drop, current and heat over the board
+//! - `simulate`: voltage drop, current and heat over the board, and the impedance of its tracks
 //! - `overlays`: menus, the palette, shortcuts and small windows
 //! - `widgets`: the small pieces all of these are made of
 //!

@@ -203,7 +203,7 @@ impl Workspace {
     /// Turning the board, seeing it in 3D, and fitting it to the view.
     fn view_buttons(&self, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
-        let flat = self.view == View::Schematic || self.showing_signals();
+        let flat = self.view == View::Schematic;
         div()
             .flex()
             .flex_none()

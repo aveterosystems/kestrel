@@ -53,9 +53,15 @@ pub struct Painting {
     pub(crate) layers: Vec<Painted>,
     /// From one contour line to the next, as a share of the ramp. Zero for none.
     pub(crate) contour: f32,
+    pub(crate) ramp: [Colour; 5],
 }
 
 impl Painting {
+    /// The same squares in other colours than [`RAMP`].
+    pub fn in_colours(self, ramp: [Colour; 5]) -> Self {
+        Self { ramp, ..self }
+    }
+
     /// Whether it covers the whole board, so that there is nothing left to dim.
     pub(crate) fn covers(&self) -> bool {
         self.layers.iter().any(|l| l.1 == Through::Board)
@@ -90,6 +96,7 @@ impl Scene {
             tiles,
             layers: runs,
             contour,
+            ramp: RAMP,
         }
     }
 }

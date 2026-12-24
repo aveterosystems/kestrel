@@ -215,6 +215,14 @@ fn results_show_only_on_the_copper_they_belong_to() {
             near(at(&picture, 30.0, 16.5), at(&picture, 30.0, 5.0)),
             "a pad of an odd shape"
         );
+        // Results can bring colours of their own.
+        let turned = std::array::from_fn(|i| RAMP[4 - i]);
+        let layers = vec![(LayerId(0), Through::Nets, across())];
+        let plan = scene.scene.paint(&[NetId(1)], layers, 0.0).in_colours(turned);
+        let mut other = v.clone();
+        other.painting = Some(Arc::new(plan));
+        let is = at(&gpu.draw(&scene, &other, size), 10.0, 5.0);
+        assert!(near(is, [RAMP[3][0], RAMP[3][1], RAMP[3][2]]), "{is:?}");
         // The other net, and the same net on a layer without results, are only dimmed.
         for y in [10.0, 15.0] {
             let (was, is) = (at(&plain, 20.0, y), at(&picture, 20.0, y));

@@ -205,7 +205,8 @@ mod tests {
             ("$é$é", "$é$é"),
             ("$", "$"),
         ] {
-            assert_eq!(places.expand(text), path);
+            // As paths, since Windows puts its own kind of slash between folders and takes both.
+            assert_eq!(Path::new(&places.expand(text)), Path::new(path));
         }
     }
 }

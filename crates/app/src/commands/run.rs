@@ -103,10 +103,7 @@ impl Workspace {
             "d2" => self.split_in_3d = false,
             "d3" => {
                 self.split_in_3d = true;
-                if self.view == View::Schematic
-                    || self.showing_signals()
-                    || (self.view == View::Split && self.settings.layout.twin)
-                {
+                if self.view == View::Schematic || (self.view == View::Split && self.settings.layout.twin) {
                     self.set_view(View::Board, cx);
                 }
             }

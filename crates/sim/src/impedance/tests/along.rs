@@ -315,3 +315,52 @@ fn demo_boards_have_sensible_impedances() {
         assert!((70.0..130.0).contains(&(weighed / whole)));
     }
 }
+
+#[test]
+fn a_closer_look_gives_the_same_figure_and_names_the_neighbour() {
+    let mut board = sheets();
+    board.zones = Arc::new(vec![area(GROUND, SECOND, (-20.0, -20.0), (40.0, 20.0))]);
+    let nets = Arc::make_mut(&mut board.nets);
+    let near = NetId(nets.len() as u32);
+    nets.extend(["NEAR", "FAR"].map(|name| Net {
+        name: name.into(),
+        class: 0,
+    }));
+    // A pair with a neighbour on each side. The nearer one is on the side of the partner.
+    let at = |net, y: f64| track(net, TOP, (0.0, y), (10.0, y));
+    let far = NetId(near.0 + 1);
+    board.tracks = Arc::new(vec![at(SIGNAL, 0.0), at(OTHER, 0.3), at(near, 0.7), at(far, -0.5)]);
+    for turned in [false, true] {
+        if turned {
+            // The same as its mirror image, which the solver turns back.
+            for (t, y) in Arc::make_mut(&mut board.tracks).iter_mut().zip([0.0, -0.3, -0.7, 0.5]) {
+                *t = at(t.net, y);
+            }
+        }
+        let stack = Stackup::new(&board).unwrap();
+        let mut follower = Follower::new(stack.clone());
+        let along = follower
+            .along_net(&board, SIGNAL, Some(OTHER), &Control::default())
+            .unwrap();
+        let longest = along
+            .pieces
+            .iter()
+            .max_by_key(|p| p.from.distance(p.to) as i64)
+            .unwrap();
+        let cross = follower
+            .cross_sections(&board, Some(OTHER), &[*longest])
+            .remove(0)
+            .unwrap();
+        let (place, net, gap) = cross.neighbour.unwrap();
+        assert_eq!((cross.section.tracks.len(), cross.has_partner, net), (4, true, near));
+        assert!((gap - mm(0.25)).abs() < mm(0.005), "{gap}");
+        let answer = solve(&stack, &cross.section).unwrap();
+        let z = &answer.impedance;
+        let pair = z[0][0] + z[1][1] - z[0][1] - z[1][0];
+        compare("A pair looked at closely", longest.differential.unwrap(), pair, 0.5);
+        // It hears more from the nearer one, and on its nearer track.
+        let noise = |quiet, loud| answer.crosstalk(quiet, loud).unwrap().near;
+        let other = 5 - place;
+        assert!(noise(1, place) > noise(0, other) && noise(1, place) > noise(0, place));
+    }
+}
