@@ -97,7 +97,9 @@ impl Eye {
 
     /// How far it has turned over, from 0 to 1.
     pub(crate) fn turned(&self) -> Option<f64> {
-        self.turning.map(|t| (t.elapsed().as_secs_f64() / TURN).min(1.))
+        // By the time of the picture, or the side it shows and how wide it is could be of two moments.
+        let since = |t| self.drawn.duration_since(t).as_secs_f64();
+        self.turning.map(|t| (since(t) / TURN).min(1.))
     }
 
     /// How wide the drawing looks as it turns over like a card. It is thinnest half way, when the sides change places.
