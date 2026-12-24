@@ -128,6 +128,13 @@ fn views(board: &Board, base: &View, light: Arc<Light>) -> Vec<(&'static str, Vi
             },
         ),
         (
+            "twenty thousand marks of errors",
+            View {
+                flags: Arc::new(flags(base)),
+                ..base.clone()
+            },
+        ),
+        (
             "all layers alike",
             View {
                 mode: LayerMode::All,
@@ -162,6 +169,20 @@ fn views(board: &Board, base: &View, light: Arc<Light>) -> Vec<(&'static str, Vi
             },
         ),
     ]
+}
+
+/// Marks all over the picture, half of them warnings.
+fn flags(base: &View) -> Flags {
+    let across = 3000.0 / base.camera.scale;
+    let part = |i: usize, by: usize| ((i * by % 10_007) as f64 / 10_007.0 - 0.5) * across;
+    let place = |i: usize| {
+        let [x, y] = base.camera.centre;
+        Point::new((x + part(i, 7919)) as Nm, (y + part(i, 104_729) * 0.6) as Nm)
+    };
+    Flags {
+        errors: (0..10_000).map(place).collect(),
+        warnings: (10_000..20_000).map(place).collect(),
+    }
 }
 
 /// Lines all over the picture, each up to a tenth of it long.

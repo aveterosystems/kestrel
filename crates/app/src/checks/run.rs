@@ -132,6 +132,7 @@ impl Workspace {
                 let note = "The libraries could not be read, because of a fault in this program.";
                 (None, vec![note.to_owned()])
             });
+            missed.extend(schematic::not_built(&settings));
             let work = move || schematic::check(&design, &settings, libraries.as_ref());
             let Ok(found) = this.update(cx, |_, cx| in_background(work, cx)) else {
                 return;

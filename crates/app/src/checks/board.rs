@@ -49,7 +49,9 @@ pub(super) fn check(design: &Design, settings: &DesignSettings, last: Option<Che
             let differences = compare(&design.schematic, &design.nets, &design.board, Match::References);
             all.extend(differences.iter().filter_map(|d| from_difference(d, design, settings)));
         }
-        (Findings::new(all), unread_rules(checked.rules()))
+        let mut missed = unread_rules(checked.rules());
+        missed.extend(not_built(settings));
+        (Findings::new(all), missed)
     });
     Outcome { checked, found }
 }
@@ -65,6 +67,22 @@ fn unread_rules(rules: &Rules) -> Vec<String> {
         );
     }
     out
+}
+
+/// Names the checks that KiCad has and this program does not, unless the project does not want them.
+fn not_built(settings: &DesignSettings) -> Option<String> {
+    let severity = |kind: &drc::Kind| {
+        settings
+            .severities
+            .get(kind.key())
+            .copied()
+            .unwrap_or(kind.usual_severity())
+    };
+    let wanted = drc::Kind::NOT_BUILT
+        .iter()
+        .filter(|kind| severity(kind) != Severity::Ignore);
+    let titles: Vec<&str> = wanted.map(|kind| kind.title()).collect();
+    (!titles.is_empty()).then(|| format!("These checks are not built yet: {}.", titles.join("; ").to_lowercase()))
 }
 
 /// The strokes of a text, with what it stands for filled in.

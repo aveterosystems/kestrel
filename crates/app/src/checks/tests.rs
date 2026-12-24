@@ -173,10 +173,12 @@ fn compare_with_engine(this: &Workspace, name: &str) {
     let window = found(this, Set::Board);
     assert_eq!(window.all.len(), engine.len() - to_route + differ, "{name}");
     let missing = this.connections.as_ref().unwrap().missing;
-    let sheet = found(this, Set::Schematic);
+    // One finding for each pair of islands that is not joined, as the ratsnest has one line.
+    println!("{name}: {to_route} findings of things that are not joined, {missing} lines to route");
+    let sheet = this.checks.of(Set::Schematic).findings.clone().unwrap_or_default();
     println!(
         "{name}: engine {} on the board and {differ} differences; window {} errors, {} warnings, {} accepted; \
-         {to_route} findings of loose ends and {missing} to route; schematic {} errors, {} warnings, {} accepted",
+         schematic {} errors, {} warnings, {} accepted",
         engine.len(),
         window.errors,
         window.warnings,
@@ -392,7 +394,14 @@ fn a_design_counts_as_free_of_errors_only_when_all_was_checked(cx: &mut TestAppC
     board.footprints = Arc::default();
     let demands = design.demands.clone();
     design = Design::new(board, ecad_model::Schematic::default());
-    design.demands = demands.clone();
+    // KiCad has more checks than this program, so only a project that does not want those is ever free of errors.
+    let mut demands = (*demands).clone();
+    let wanted = demands.board.as_mut().unwrap();
+    let unwanted = drc::Kind::NOT_BUILT
+        .iter()
+        .map(|kind| (kind.key().into(), Severity::Ignore));
+    wanted.severities.extend(unwanted);
+    design.demands = Arc::new(demands.clone());
     let (view, cx) = open(design, cx);
     cx.run_until_parked();
     view.update(cx, |this, cx| {
@@ -403,7 +412,6 @@ fn a_design_counts_as_free_of_errors_only_when_all_was_checked(cx: &mut TestAppC
             found(this, Set::Board).all
         );
         let mut design = Design::new(this.design.board.clone(), ecad_model::Schematic::default());
-        let mut demands = (*demands).clone();
         demands.unread.push("Board: something was not read.".to_owned());
         design.demands = Arc::new(demands);
         this.set_design(design, None, cx);
@@ -434,4 +442,38 @@ fn marks_can_be_hidden(cx: &mut TestAppContext) {
         this.show_extra("marks", cx);
         assert!(this.flags_on(DrawingId::Board).is_empty() && this.flags_on(DrawingId::Sheet).is_empty());
     });
+}
+
+/// The counts of the window against those of the engine, which is itself compared with KiCad in its own tests.
+#[gpui::test]
+#[ignore = "needs the corpus, run with --release --nocapture"]
+fn real_boards_have_as_many_findings_as_the_engine_says(cx: &mut TestAppContext) {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let corpus = std::env::var("ECAD_CORPUS").unwrap_or(format!("{home}/.cache/ecad-corpus"));
+    let (view, cx) = open(faulty("corpus", false), cx);
+    for name in [
+        "royalblue54L_feather/RoyalBlue54L-Feather",
+        "video/video",
+        "vme-wren/vme-wren",
+        "jetson-agx-thor-baseboard/jetson-agx-thor-baseboard",
+    ] {
+        let file = PathBuf::from(format!("{corpus}/kicad/demos/{name}.kicad_pro"));
+        let design = open_design(&file).unwrap();
+        view.update(cx, |this, cx| this.set_design(design, None, cx));
+        let begun = std::time::Instant::now();
+        cx.run_until_parked();
+        println!("{name}: found after {:.1?}", begun.elapsed());
+        view.update(cx, |this, _| {
+            compare_with_engine(this, name);
+            let settings = this.design.demands.schematic.as_ref().unwrap();
+            let (libraries, _) = super::schematic::libraries(&this.design);
+            let engine = erc::check(&this.design.schematic, &this.design.nets, settings, libraries.as_ref());
+            assert_eq!(found(this, Set::Schematic).all.len(), engine.len(), "{name}");
+            println!(
+                "  not checked: {:?} {:?}",
+                this.not_checked(Set::Board),
+                this.not_checked(Set::Schematic)
+            );
+        });
+    }
 }

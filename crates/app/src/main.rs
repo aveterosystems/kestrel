@@ -81,7 +81,7 @@ fn open_window(arguments: Arguments, start: Instant, cx: &mut App) {
             window.on_next_frame(move |_, _| {
                 println!("First frame {:.0} ms after main", start.elapsed().as_secs_f64() * 1000.);
             });
-            measure::run(view.clone(), window, cx);
+            measure::run(view.clone(), arguments.file.is_some(), window, cx);
         }
         view.update(cx, |workspace, cx| follow(workspace, arguments, window, cx));
         cx.new(|cx| gpui_base::Root::new(view, window, cx))

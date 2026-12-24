@@ -16,6 +16,19 @@ macro_rules! kinds {
         impl Kind {
             pub const ALL: &'static [Self] = &[$(Self::$name),*];
 
+            /// Those that nothing here looks for yet, so that nobody takes silence for an answer.
+            pub const NOT_BUILT: &'static [Self] = &[
+                Self::DisabledLayer,
+                Self::DanglingVia,
+                Self::DanglingTrack,
+                Self::LibraryMissing,
+                Self::LibraryMismatch,
+                Self::Creepage,
+                Self::MissingTuningProfile,
+                Self::TuningProfileTracks,
+                Self::PostMachinedLayer,
+            ];
+
             /// KiCad's name for it, as in project files.
             pub fn key(self) -> &'static str {
                 match self {

@@ -2,7 +2,7 @@
 
 use ecad_check::erc;
 use ecad_kicad::{KicadFolders, load_libraries};
-use ecad_model::{ErcSettings, Libraries, Library, NetId};
+use ecad_model::{ErcSettings, Libraries, Library, NetId, Severity};
 
 use super::{
     finding::{Finding, Findings, Kind, Place},
@@ -36,6 +36,13 @@ pub(super) fn libraries(design: &Design) -> (Option<Libraries>, Vec<String>) {
     let notes = unread.map(|name| format!("The library {name} could not be read, so nothing was compared with it."));
     let notes = notes.collect();
     (Some(libraries), notes)
+}
+
+/// Says so when the project asks for the one check that is not built.
+pub(super) fn not_built(settings: &ErcSettings) -> Option<String> {
+    let kind = erc::Kind::SimulationModelIssue;
+    let severity = settings.severities.get(kind.key()).copied().unwrap_or(kind.usual());
+    (severity != Severity::Ignore).then(|| "The models of the circuit simulation are not checked yet.".to_owned())
 }
 
 pub(super) fn check(design: &Design, settings: &ErcSettings, libraries: Option<&Libraries>) -> Findings {
