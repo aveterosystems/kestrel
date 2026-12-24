@@ -3,6 +3,7 @@
 use ecad_model::{Limits, MoreLimits, Nm};
 
 /// What the project says, or else what KiCad's `include/board_design_settings.h` does.
+/// Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct BoardLimits {
     pub clearance: Nm,

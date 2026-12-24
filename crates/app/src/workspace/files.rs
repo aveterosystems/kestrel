@@ -97,6 +97,7 @@ impl Workspace {
             self.flash(format!("The last simulation setup could not be saved: {e}"), cx);
         }
         self.forget_checks(cx);
+        self.forget_refilling(cx);
         self.editing.open(&design);
         self.export.open(&design);
         self.simulation = Simulation::new(&design);

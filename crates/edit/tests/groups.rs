@@ -209,6 +209,24 @@ fn a_group_with_an_image_stays_where_it_is() {
 }
 
 #[test]
+fn a_copy_of_a_thing_without_a_name_stays_in_its_group() {
+    let folder = Folder::new("nameless");
+    let path = folder.0.join("a.kicad_pcb");
+    let text = std::fs::read_to_string(small()).unwrap();
+    let name = "\t\t(uuid \"50000000-0000-4000-8000-000000000001\")\n";
+    assert_eq!(text.matches(name).count(), 1);
+    std::fs::write(&path, text.replace(name, "")).unwrap();
+    let loaded = load(&path);
+    let copy = Command::Duplicate {
+        items: vec![Item::Zone(0)],
+        by: Point::mm(40.0, 0.0),
+    };
+    let copied = Item::Zone(loaded.board.zones.len() as u32);
+    let board = edited(&loaded, &[copy, group(&[LOOSE, copied])]);
+    assert_eq!(saved(&loaded, &board)[1], [LOOSE, copied]);
+}
+
+#[test]
 fn tracks_that_were_made_together_say_where_they_are() {
     let folder = Folder::new("generated");
     let path = folder.0.join("a.kicad_pcb");

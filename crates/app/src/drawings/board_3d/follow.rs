@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use ecad_canvas::Frame;
+use ecad_canvas::{Fade, Frame};
 use ecad_edit::{Change, Item as Edited};
 use ecad_render::{
     Item, Scene,
@@ -63,7 +63,7 @@ impl Board3dDraw {
     }
 
     /// Takes over the next board once it is there with all its models. True while it is on its way.
-    pub(super) fn settle(&mut self, frame: &Frame) -> bool {
+    pub(super) fn settle(&mut self, frame: &mut Frame) -> bool {
         let Some(next) = &mut self.next else { return false };
         let whole = match on_card(&mut next.loaded, &next.scene, &self.library, &self.shared, frame) {
             Ok(made) => made.poll(),
@@ -71,6 +71,9 @@ impl Board3dDraw {
         };
         if whole && let Some(next) = self.next.take() {
             self.take(next);
+            if !self.look.still {
+                frame.fade = Fade::Begin;
+            }
         }
         !whole
     }

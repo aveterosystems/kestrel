@@ -1,6 +1,7 @@
 //! A board that a command is working on, and what it has touched so far.
 
 use std::collections::BTreeSet;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use ecad_model::*;
@@ -158,7 +159,10 @@ impl Draft {
         let item = match new {
             New::Track(t) => Item::Track(push(&mut board.tracks, t)),
             New::Via(v) => Item::Via(push(&mut board.vias, v)),
-            New::Zone(z) => Item::Zone(push(&mut board.zones, z)),
+            New::Zone(mut z) => {
+                Arc::make_mut(&mut z).uuid = new_uuid(board, z.src);
+                Item::Zone(push(&mut board.zones, z))
+            }
             New::Footprint(f) => Item::Footprint(push(&mut board.footprints, f)),
             New::Shape(s) => Item::Shape(push(&mut board.shapes, s)),
             New::Text(t) => Item::Text(push(&mut board.texts, t)),
@@ -203,6 +207,20 @@ impl Draft {
             locked,
         }
     }
+}
+
+/// A name for a new area, as it settles which of two alike areas is filled first. The same edit gives the same
+/// one again.
+fn new_uuid(board: &Board, src: Source) -> u128 {
+    let half = |attempt: u32, part: u8| {
+        let mut hasher = DefaultHasher::new();
+        (src, attempt, part).hash(&mut hasher);
+        hasher.finish()
+    };
+    let is_new = |uuid: &u128| board.zones.iter().all(|z| z.uuid != *uuid);
+    // Marked as a random one, which is what KiCad makes.
+    let made = |n| u128::from(half(n, 0) & !0xf000 | 0x4000) << 64 | u128::from(half(n, 1) >> 2 | 1 << 63);
+    (0..).map(made).find(is_new).unwrap_or_default()
 }
 
 fn differs(old: &Board, new: &Board, item: Item) -> bool {

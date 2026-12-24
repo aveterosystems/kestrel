@@ -103,6 +103,7 @@ fn is_copper(shape: PadShape, x: f64, y: f64) -> bool {
         paste_margin: None,
         paste_ratio: None,
         clearance: None,
+        joining: Default::default(),
         src: None,
     };
     let place = Placement {

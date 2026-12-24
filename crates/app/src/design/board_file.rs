@@ -35,6 +35,8 @@ pub(crate) struct BoardFile {
     pub stamp: Stamp,
     /// The board was read from a recovery copy, so it is not what the file holds.
     pub is_restored: bool,
+    /// Its copper areas were out of date when that copy was written.
+    pub has_old_areas: bool,
     /// How many places were damaged and put right to read it.
     pub repairs: usize,
     loaded: LoadedBoard,
@@ -57,6 +59,7 @@ impl BoardFile {
             path,
             stamp,
             is_restored: false,
+            has_old_areas: false,
             repairs: loaded.tree.repairs().len(),
             loaded,
         }

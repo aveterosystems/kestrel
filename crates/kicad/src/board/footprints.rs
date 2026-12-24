@@ -9,6 +9,7 @@ use super::layers::LayerTable;
 use super::margins::Margins;
 use super::models::read_model;
 use super::nets::NetTable;
+use super::pours::read_join;
 use super::reader::{Frame, Reader};
 use crate::Node;
 use crate::notes::Notes;
@@ -66,7 +67,8 @@ impl<'a> Reader<'a> {
     /// The footprint before anything in it is read.
     fn placed_footprint(&self, node: Node<'a>) -> Footprint {
         let at = node.get("at");
-        let layer = node.get("layer").and_then(|layer| self.layers.only_in(layer));
+        // KiCad goes by the last where a file has more than one.
+        let layer = node.all("layer").last().and_then(|layer| self.layers.only_in(layer));
         let on_bottom = layer.is_some_and(|layer| self.layers.is_bottom(layer));
         Footprint {
             library: node
@@ -92,6 +94,7 @@ impl<'a> Reader<'a> {
             models: Vec::new(),
             net_ties: Vec::new(),
             clearance: None,
+            pad_join: None,
             template: None,
             src: Some(node.id()),
         }
@@ -109,6 +112,7 @@ impl<'a> Reader<'a> {
             b"sheetfile" => set_property(footprint, "Sheetfile", first_text(word), None),
             b"fp_text" => self.footprint_text(word, footprint, frame, notes),
             b"clearance" => footprint.clearance = self.own_value(first_length(word)),
+            b"zone_connect" => footprint.pad_join = read_join(word),
             b"attr" => read_flags(word, &mut footprint.flags, notes),
             b"net_tie_pad_groups" => footprint.net_ties.extend(word.args().map(|group| {
                 let names = group.text();
@@ -122,7 +126,6 @@ impl<'a> Reader<'a> {
             | b"private_layers"
             | b"duplicate_pad_numbers_are_jumpers"
             | b"jumper_pad_groups"
-            | b"zone_connect"
             | b"thermal_width"
             | b"thermal_gap"
             | b"group"

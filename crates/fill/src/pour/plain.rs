@@ -8,7 +8,7 @@ use super::knockouts::cut_out_letters;
 use super::{Site, hatch};
 use crate::outline::{Ring, TOLERANCE};
 use crate::region::{Corner, Region};
-use crate::settings::Style;
+use ecad_model::PourStyle;
 
 pub(super) fn poured(site: &Site, start: &Region) -> Region {
     let mut holes: Vec<Ring> = cut_out_letters(&site.items(), site.layer);
@@ -20,7 +20,7 @@ pub(super) fn poured(site: &Site, start: &Region) -> Region {
     if let Some(half) = half {
         fill = fill.grown(-half, Corner::Cut, TOLERANCE);
     }
-    if let Style::Hatched(hatch) = &site.area.pour.style {
+    if let PourStyle::Hatched(hatch) = &site.area.zone.pour.style {
         fill = hatch::hatched(site, hatch, fill, &Region::default());
     }
     half.map_or_else(|| fill.clone(), |half| fill.grown_tidy(half, TOLERANCE))

@@ -3,10 +3,11 @@
 //! The names and values are those KiCad 10 registers in `pcbnew/pcb_track.cpp`, `pcbnew/pad.cpp`,
 //! `pcbnew/zone.cpp`, `pcbnew/footprint.cpp`, `pcbnew/pcb_shape.cpp`, `common/eda_shape.cpp` and
 //! `common/eda_text.cpp`.
+//! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
 use ecad_model::{
-    Arc3, Footprint, HAlign, Nm, Pad, PadShape, Point, Rect, Shape, ShapeKind, Text, TrackShape, VAlign, Via, Zone,
-    ZoneWishes,
+    Arc3, Footprint, HAlign, Nm, Pad, PadJoin, PadShape, Point, Rect, Shape, ShapeKind, Text, TrackShape, VAlign, Via,
+    Zone,
 };
 
 use super::{Value, names};
@@ -254,9 +255,9 @@ impl Property {
             Self::MaskMarginOverride => own(p.mask_margin.map(|c| c as f64)),
             Self::PasteMarginOverride => own(p.paste_margin.map(|c| c as f64)),
             Self::PasteRatioOverride => own(p.paste_ratio),
-            Self::ReliefSpokeWidth => own(details.zones.spoke_width.map(|w| w as f64)),
-            Self::ReliefGap => own(details.zones.spoke_gap.map(|w| w as f64)),
-            Self::ZoneConnectionStyle => join_value(&details.zones),
+            Self::ReliefSpokeWidth => own(p.joining.spoke_width.map(|w| w as f64)),
+            Self::ReliefGap => own(p.joining.gap.map(|w| w as f64)),
+            Self::ZoneConnectionStyle => join_value(p.joining.join),
             _ => return None,
         })
     }
@@ -347,7 +348,7 @@ impl Property {
             Self::DoNotPopulate => Value::from(f.flags.do_not_fit),
             Self::NoCourtyard => Value::from(facts.footprint_details(f).no_courtyard),
             Self::ClearanceOverride => own(f.clearance.map(|c| c as f64)),
-            Self::ZoneConnectionStyle => join_value(&facts.footprint_details(f).zones),
+            Self::ZoneConnectionStyle => join_value(f.pad_join),
             _ => return None,
         })
     }
@@ -382,6 +383,6 @@ fn centre_of(arc: &Arc3) -> Option<Point> {
     Some(Point::new(sweep.cx.round() as Nm, sweep.cy.round() as Nm))
 }
 
-fn join_value(wishes: &ZoneWishes) -> Value {
-    Value::text(wishes.join.map_or("Inherited", names::join))
+fn join_value(own: Option<PadJoin>) -> Value {
+    Value::text(own.map_or("Inherited", names::join))
 }

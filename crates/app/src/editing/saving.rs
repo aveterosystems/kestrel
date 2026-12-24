@@ -135,6 +135,9 @@ impl Workspace {
     /// `over` is for a file that another program has written meanwhile.
     fn write(&mut self, then: Then, over: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(file) = self.design.file.clone() else { return };
+        if self.has_old_areas_to_save() {
+            return self.fill_and_save(move |this, window, cx| this.save(then, window, cx), window, cx);
+        }
         // One after the other, or the older board could be the one that stays.
         let before = self.editing.saving.take();
         self.editing.saving = Some(cx.spawn_in(window, async move |this, cx| {
@@ -144,10 +147,21 @@ impl Workspace {
             let now = this.update(cx, |this, _| {
                 let editing = &this.editing;
                 let known = editing.known.filter(|_| !over);
-                (editing.history.board().clone(), editing.history.version(), known)
+                let now = (editing.history.board().clone(), editing.history.version(), known);
+                // There may have been another edit while the last one was written.
+                (!this.has_old_areas_to_save()).then_some(now)
             });
-            // The window may be gone by now.
-            let Ok((board, version, known)) = now else { return };
+            let (board, version, known) = match now {
+                Ok(Some(now)) => now,
+                Ok(None) => {
+                    let _ = this.update_in(cx, |this, window, cx| {
+                        this.fill_and_save(move |this, window, cx| this.save(then, window, cx), window, cx);
+                    });
+                    return;
+                }
+                // The window may be gone by now.
+                Err(_) => return,
+            };
             let work = move || file.save(&board, known);
             let done = cx
                 .background_spawn(async move { catch_unwind(AssertUnwindSafe(work)) })

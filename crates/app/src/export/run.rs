@@ -7,7 +7,7 @@ use gpui::{AsyncWindowContext, Context, PathPromptOptions, PromptButton, PromptL
 
 use super::{Outcome, Stage, Working, places::name_of, warnings::counted};
 use crate::{
-    checks::{in_background, on_few_cores},
+    background::{in_background, on_few_cores},
     layout::Rect,
     overlays::OverlayContent,
     workspace::Workspace,

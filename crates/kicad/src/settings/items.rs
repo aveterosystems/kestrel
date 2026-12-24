@@ -7,20 +7,24 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use ecad_model::{DesignSettings, FootprintDetails, PadDetails, PadJoin, PadUse, Tented, UnusedRings, ZoneWishes};
+use ecad_model::{DesignSettings, FootprintDetails, PadDetails, PadUse, Tented, UnusedRings};
 
 use super::Accepted;
+use crate::board::hatch_offsets;
 use crate::values::{first_length, first_text, shared_text};
-use crate::{Node, Tree};
+use crate::{LoadedBoard, Node};
 
-pub(super) fn read(tree: &Tree, settings: &mut DesignSettings, accepted: &[Accepted]) {
-    let root = tree.root();
+pub(super) fn read(loaded: &LoadedBoard, settings: &mut DesignSettings, accepted: &[Accepted]) {
+    let root = loaded.tree.root();
     let setup = root.get("setup");
     let usual = setup.and_then(|s| s.get("tenting"));
     settings.tented = usual.map_or(Tented::default(), |t| tented(t, Tented::default()));
     settings.mask_bridges_in_footprints = setup
         .and_then(|s| s.get("allow_soldermask_bridges_in_footprints"))
         .is_some_and(Node::is_on);
+    let layer_of = |layer: Node| loaded.board.layer(&first_text(layer));
+    let zones = setup.and_then(|s| s.get("zone_defaults"));
+    settings.hatch_offsets = zones.map(|z| hatch_offsets(z, layer_of)).unwrap_or_default();
     for property in root.all("property") {
         if let (Some(name), Some(value)) = (property.arg(0), property.arg(1)) {
             settings.variables.insert(shared_text(name), shared_text(value));
@@ -56,10 +60,7 @@ fn tented(node: Node, usual: Tented) -> Tented {
 }
 
 pub(crate) fn footprint(node: Node, settings: &mut DesignSettings) {
-    let mut own = FootprintDetails {
-        zones: zone_wishes(node),
-        ..Default::default()
-    };
+    let mut own = FootprintDetails::default();
     if let Some(attributes) = node.get("attr") {
         own.no_courtyard = attributes.has("allow_missing_courtyard");
         own.mask_bridges = attributes.has("allow_soldermask_bridges");
@@ -74,7 +75,6 @@ pub(crate) fn footprint(node: Node, settings: &mut DesignSettings) {
     for pad in node.all("pad") {
         settings.has_machined_holes |= is_machined(pad);
         let own = PadDetails {
-            zones: zone_wishes(pad),
             used_as: pad.get("property").map_or(PadUse::Plain, pad_use),
             pin_type: pad.get("pintype").map(first_text).unwrap_or_default(),
             die_length: pad.get("die_length").and_then(first_length).unwrap_or(0),
@@ -102,22 +102,6 @@ fn unused_rings(pad: Node) -> UnusedRings {
         (false, _) => UnusedRings::Keep,
         (true, false) => UnusedRings::Remove,
         (true, true) => UnusedRings::KeepEnds,
-    }
-}
-
-fn zone_wishes(node: Node) -> ZoneWishes {
-    let join = node.get("zone_connect").and_then(|z| z.arg(0)?.integer());
-    let above_zero = |name: &str| node.get(name).and_then(first_length).filter(|&l| l > 0);
-    ZoneWishes {
-        join: join.and_then(|join| match join {
-            0 => Some(PadJoin::None),
-            1 => Some(PadJoin::Spokes),
-            2 => Some(PadJoin::Solid),
-            3 => Some(PadJoin::SpokesOnHoles),
-            _ => None,
-        }),
-        spoke_width: above_zero("thermal_bridge_width").or_else(|| above_zero("thermal_width")),
-        spoke_gap: above_zero("thermal_gap"),
     }
 }
 
@@ -215,12 +199,19 @@ fn group_names(groups: &[GroupNode], by_uuid: &HashMap<String, u32>) -> HashMap<
 
 #[cfg(test)]
 mod tests {
+    use ecad_model::Board;
+
     use super::*;
+    use crate::Tree;
 
     fn settings(board: &str) -> DesignSettings {
-        let tree = Tree::parse(board.as_bytes().to_vec()).unwrap();
+        let loaded = LoadedBoard {
+            board: Board::default(),
+            tree: Tree::parse(board.as_bytes().to_vec()).unwrap(),
+            notes: Vec::new(),
+        };
         let mut settings = DesignSettings::default();
-        read(&tree, &mut settings, &[]);
+        read(&loaded, &mut settings, &[]);
         settings
     }
 
@@ -228,22 +219,19 @@ mod tests {
     fn pads_and_footprints_keep_what_they_ask_for() {
         let s = settings(
             r#"(kicad_pcb (setup (tenting front))
-                (footprint "a" (attr smd allow_missing_courtyard) (zone_connect 2)
+                (footprint "a" (attr smd allow_missing_courtyard)
                     (component_classes (class "Hot"))
-                    (pad "1" smd rect (property pad_prop_heatsink) (thermal_gap 0.3) (pintype "free"))
+                    (pad "1" smd rect (property pad_prop_heatsink) (pintype "free"))
                     (pad "2" smd rect))
                 (via (backdrill (size 0.5)) (tenting (front no))))"#,
         );
         assert!(s.has_machined_holes);
         let footprint = s.footprints.values().next().unwrap();
         assert!(footprint.no_courtyard && !footprint.mask_bridges);
-        assert_eq!(
-            (footprint.zones.join, &*footprint.classes[0]),
-            (Some(PadJoin::Solid), "Hot")
-        );
+        assert_eq!(&*footprint.classes[0], "Hot");
         assert_eq!(s.pads.len(), 1);
         let pad = s.pads.values().next().unwrap();
-        assert_eq!((pad.used_as, pad.zones.spoke_gap), (PadUse::Heatsink, Some(300_000)));
+        assert_eq!(pad.used_as, PadUse::Heatsink);
         assert_eq!(&*pad.pin_type, "free");
         assert_eq!((s.tented.top, s.tented.bottom), (true, false));
         let via = s.vias.values().next().unwrap();

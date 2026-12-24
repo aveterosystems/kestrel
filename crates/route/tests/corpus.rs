@@ -13,7 +13,7 @@ use std::sync::atomic::AtomicBool;
 
 use ecad_connect::Line;
 use ecad_model::*;
-use ecad_route::*;
+use ecad_route::{Corners, *};
 use replay::pointer::{Places, Went, follow};
 use replay::report::Report;
 use replay::*;

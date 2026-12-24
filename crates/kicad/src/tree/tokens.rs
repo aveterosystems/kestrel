@@ -1,4 +1,5 @@
 //! Splits text into brackets, words and strings, by the rules of KiCad's `common/dsnlexer.cpp`.
+//! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
 use std::ops::Range;
 

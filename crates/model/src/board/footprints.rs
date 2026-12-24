@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::{Nm, Pad, Placement, Shape, Side, Source, Text, Zone};
+use crate::{Nm, Pad, PadJoin, Placement, Shape, Side, Source, Text, Zone};
 
 /// A part on the board.
 #[derive(Clone, Debug, PartialEq)]
@@ -30,6 +30,8 @@ pub struct Footprint {
     /// Pad numbers that are meant to touch, for net ties.
     pub net_ties: Vec<Vec<Arc<str>>>,
     pub clearance: Option<Nm>,
+    /// How its pads are joined to areas where they do not say so themselves.
+    pub pad_join: Option<PadJoin>,
     /// What it was made from, for a part that got its footprint in the app.
     pub template: Option<Arc<Template>>,
     pub src: Source,

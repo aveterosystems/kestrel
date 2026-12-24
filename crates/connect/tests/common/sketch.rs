@@ -82,6 +82,7 @@ pub fn pad(net: u32, place: At) -> Pad {
         paste_margin: None,
         paste_ratio: None,
         clearance: None,
+        joining: Default::default(),
         src: None,
     }
 }
@@ -107,6 +108,7 @@ pub fn part(place: At, pads: Vec<Pad>) -> Footprint {
         models: Vec::new(),
         net_ties: Vec::new(),
         clearance: None,
+        pad_join: None,
         template: None,
         src: None,
     }
@@ -131,9 +133,11 @@ pub fn zone(net: u32, layer: u8, fills: &[(At, At)]) -> Zone {
         join: PadJoin::Spokes,
         spoke_gap: 0,
         spoke_width: 0,
+        pour: Default::default(),
         keepout: None,
         teardrop: false,
         locked: false,
+        uuid: 0,
         src: None,
     }
 }

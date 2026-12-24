@@ -9,6 +9,7 @@ use crate::{
     checks::Set,
     drawings::DrawingId,
     layout::{Gap, Side, TableTab},
+    refilling::Wanted,
     widgets::ms,
     workspace::{Selection, Workspace},
 };
@@ -76,6 +77,13 @@ fn step(each: Each, begun: Instant, window: &mut Window, cx: &mut gpui::Context<
     });
 }
 
+fn wander(this: &mut Workspace, t: f32, cx: &mut gpui::Context<Workspace>) {
+    this.move_view(DrawingId::Board, cx, |b| {
+        b.pan([8. * f64::from((t * 2.).cos()), 5. * f64::from((t * 3.).cos())]);
+        b.zoom_at([500., 300.], 1. + 0.03 * f64::from((t * 1.5).cos()));
+    });
+}
+
 /// Drags the free part whose number of pads is the closest to `pads`, drops it and undoes that.
 async fn drag_part(what: &str, pads: usize, view: &Entity<Workspace>, cx: &mut gpui::AsyncWindowContext) {
     let begun = view.update_in(cx, |this, window, cx| {
@@ -109,6 +117,11 @@ async fn drag_part(what: &str, pads: usize, view: &Entity<Workspace>, cx: &mut g
             _ => this.run("undo", window, cx),
         });
         let held = from.elapsed().as_secs_f64() * 1000.;
+        while view.read_with(cx, |this, _| this.will_refill()) && from.elapsed().as_secs() < 20 {
+            cx.background_executor().timer(ms(2)).await;
+        }
+        let filled = from.elapsed().as_secs_f64() * 1000.;
+        println!("{name} {what}: the copper has followed after {filled:.0} ms");
         while view.read_with(cx, |this, _| this.editing.is_behind()) && from.elapsed().as_secs() < 20 {
             cx.background_executor().timer(ms(5)).await;
         }
@@ -197,13 +210,35 @@ pub(crate) fn run(view: Entity<Workspace>, has_file: bool, window: &mut Window, 
                 times
                     .borrow_mut()
                     .push(this.board_canvas.read(cx).gpu_time().as_secs_f64() * 1000.);
-                this.move_view(DrawingId::Board, cx, |b| {
-                    b.pan([8. * f64::from((t * 2.).cos()), 5. * f64::from((t * 3.).cos())]);
-                    b.zoom_at([500., 300.], 1. + 0.03 * f64::from((t * 1.5).cos()));
-                });
+                wander(this, t, cx);
             })
             .await;
             report("Moving over the board, GPU for a picture", gpu.take());
+            let fills = Rc::new(RefCell::new(vec![]));
+            let (times, begun) = (fills.clone(), RefCell::new(Instant::now()));
+            frames(
+                "Moving over the board while all areas are filled",
+                &view,
+                cx,
+                move |this, t, cx| {
+                    if !this.will_refill() {
+                        let last = begun.replace(Instant::now());
+                        times.borrow_mut().push(last.elapsed().as_secs_f64() * 1000.);
+                        this.refill(Wanted::All, cx);
+                    }
+                    wander(this, t, cx);
+                },
+            )
+            .await;
+            // The first of them only started it.
+            report(
+                "Filling all areas",
+                fills.borrow().get(1..).unwrap_or_default().to_vec(),
+            );
+            // What is still on its way would become a step after the first drop.
+            while view.read_with(cx, |this, _| this.will_refill()) {
+                cx.background_executor().timer(ms(5)).await;
+            }
             drag_part("a part with eight pads", 8, &view, cx).await;
             drag_part("the part with the most pads", usize::MAX, &view, cx).await;
             let _ = view.update_in(cx, |this, window, cx| this.run("d3", window, cx));

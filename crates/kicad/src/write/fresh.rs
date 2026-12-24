@@ -10,8 +10,10 @@ use ecad_model::*;
 
 use super::place::rank;
 use super::points::{at, pts};
+use super::pour::{fill_settings, hatch_offsets, join_word};
 use super::text::{justify, outlines};
 use super::thing::Thing;
+use super::uuid::uuid_text;
 use super::{UNSAVED, Writer};
 use crate::{Error, length, number, quote};
 
@@ -113,7 +115,11 @@ impl Writer<'_> {
             " {} {} {}",
             self.lock(z.locked),
             self.names.layers(z.layers, false),
-            name()
+            if z.uuid == 0 {
+                name()
+            } else {
+                self.names.uuid(&uuid_text(z.uuid))
+            }
         );
         if let Some(name) = &z.name {
             let _ = write!(out, " (name {})", quote(name));
@@ -125,12 +131,7 @@ impl Writer<'_> {
         if z.teardrop {
             out.push_str(" (attr (teardrop (type padvia)))");
         }
-        let join = match z.join {
-            PadJoin::Spokes => "",
-            PadJoin::Solid => " yes",
-            PadJoin::None => " no",
-            PadJoin::SpokesOnHoles => " thru_hole_only",
-        };
+        let join = join_word(z.join);
         let (clearance, width) = (length(z.clearance), length(z.min_width));
         let _ = write!(
             out,
@@ -141,12 +142,7 @@ impl Writer<'_> {
             out.push_str(" (filled_areas_thickness no)");
         }
         out.push_str(&z.keepout.map_or(String::new(), keepout));
-        let yes = if z.fills.is_empty() { "" } else { " yes" };
-        let (gap, spoke) = (length(z.spoke_gap), length(z.spoke_width));
-        let _ = write!(
-            out,
-            " (fill{yes} (thermal_gap {gap}) (thermal_bridge_width {spoke}) (island_removal_mode 0))"
-        );
+        let _ = write!(out, " {}{}", fill_settings(z), hatch_offsets(self.names, z));
         z.outline
             .iter()
             .for_each(|ring| out += &format!(" (polygon {})", pts(ring)));

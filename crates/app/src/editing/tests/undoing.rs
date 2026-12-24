@@ -2,7 +2,10 @@
 
 use std::time::Duration;
 
-use super::*;
+use super::{
+    refilling::{copper, with_area},
+    *,
+};
 use crate::layout::{Panel, arrange::HEAD};
 
 fn steps(view: &Entity<Workspace>, cx: &VisualTestContext) -> (Vec<String>, usize) {
@@ -34,6 +37,25 @@ fn quick_nudges_are_one_step(cx: &mut TestAppContext) {
     assert_eq!(part(&view, cx, "R1"), (110., 100., 0.));
     view.read_with(cx, |this, _| assert!(!this.has_changes()));
     all_has_caught_up(&view, cx);
+}
+
+#[gpui::test]
+fn quick_nudges_are_one_step_when_areas_follow_each_of_them(cx: &mut TestAppContext) {
+    let file = with_area();
+    let (view, cx) = window(&file, cx);
+    let first = copper(&view, cx);
+    click(&view, cx, 130., 100.);
+    for _ in 0..3 {
+        cx.simulate_keystrokes("ctrl-right");
+        cx.run_until_parked();
+        view.read_with(cx, |this, _| assert!(!this.areas_are_old()));
+    }
+    assert_eq!(part(&view, cx, "J1").0, 133.);
+    assert!(copper(&view, cx) != first);
+    assert_eq!(steps(&view, cx), (vec!["Move J1".to_owned()], 1));
+    run(&view, cx, "undo");
+    assert_eq!((part(&view, cx, "J1").0, copper(&view, cx)), (130., first));
+    view.read_with(cx, |this, _| assert!(!this.has_changes()));
 }
 
 #[gpui::test]

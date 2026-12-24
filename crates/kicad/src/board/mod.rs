@@ -15,6 +15,7 @@
 //! Items the model has a type for:
 //! - [`tracks`], [`vias`], [`zones`], [`shapes`] and [`texts`]
 //! - [`footprints`], with [`pads`], [`margins`] and [`models`]
+//! - [`pours`]: how a zone is filled, and how pads ask to be joined to it
 //! - [`rings`]: which layers a via or pad keeps its ring on
 //!
 //! Items that become the lines and texts KiCad draws for them:
@@ -30,6 +31,7 @@ mod margins;
 mod models;
 mod nets;
 mod pads;
+mod pours;
 mod reader;
 mod rings;
 mod shapes;
@@ -43,6 +45,7 @@ mod vias;
 mod zones;
 
 pub(crate) use footprints::read_footprint;
+pub(crate) use pours::hatch_offsets;
 
 use std::path::Path;
 

@@ -132,6 +132,7 @@ fn part(reference: &str, symbol: &Symbol) -> Footprint {
         models: vec![],
         net_ties: vec![],
         clearance: None,
+        pad_join: None,
         template: None,
         src: None,
     }
@@ -154,6 +155,7 @@ fn pad(number: &str, name: &Arc<str>, net: NetId) -> Pad {
         paste_margin: None,
         paste_ratio: None,
         clearance: None,
+        joining: Default::default(),
         src: None,
     }
 }

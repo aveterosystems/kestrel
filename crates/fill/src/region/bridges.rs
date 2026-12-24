@@ -69,6 +69,15 @@ impl<'a> Corners<'a> {
             .any(|(n, &p)| p != a && p != b && p != c && inside(p) && self.turn_at((spot.0, n)) <= 0.0)
     }
 
+    /// Whether the copper itself already joins two corners, as there is no dent between them on one of the ways round.
+    fn are_at_one_end(&self, spot: Spot, other: Spot) -> bool {
+        let count = self.region.rings[spot.0].len() as isize;
+        [1, -1].into_iter().any(|by| {
+            let mut way = (1..count).map(|n| self.step(spot, n * by));
+            way.find(|&corner| corner == other || self.turn_at(corner) < 0.0) == Some(other)
+        })
+    }
+
     /// The nearest corner closer than `reach` where copper sticks out.
     fn nearest(&self, spot: Spot, reach: Nm) -> Option<Spot> {
         let p = self.at(spot);
@@ -106,7 +115,10 @@ impl Region {
                 if used[other.0][other.1] {
                     continue;
                 }
-                bridges.insert(spot, corners.at(other));
+                // Such a line would only leave the end uneven, as every corner on it is made round by itself.
+                if !corners.are_at_one_end(spot, other) {
+                    bridges.insert(spot, corners.at(other));
+                }
                 // One bridge is enough in one place.
                 for middle in [spot, other] {
                     for (r, n) in (-2..=2).map(|by| corners.step(middle, by)) {

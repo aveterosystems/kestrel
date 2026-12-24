@@ -60,7 +60,8 @@ fn parts_of(classes: &[NetClass], n: usize) -> Vec<usize> {
 fn resolve(parts: &[Part], default: &Part) -> ClassFacts {
     // Ported from `NET_SETTINGS::makeEffectiveNetclass` and `addMissingDefaults` in KiCad's
     // `common/project/net_settings.cpp`, with the values of `common/netclass.cpp` for a default class
-    // that says nothing.
+    // that says nothing. Copyright The KiCad Developers, see AUTHORS.txt for contributors.
+    // GPL-3.0-or-later.
     let needs_default = std::cell::Cell::new(false);
     let given = |of: fn(&Part) -> Option<Nm>, usual: Nm| {
         let own = parts.iter().find_map(|p| Some(Given { value: of(p)?, by: p.0 }));

@@ -78,16 +78,16 @@ impl Header {
                 b"solder_mask_min_width" => limits.mask_min_width = first_length(word).unwrap_or(0),
                 b"pad_to_paste_clearance" => limits.paste_margin = first_length(word).unwrap_or(0),
                 b"pad_to_paste_clearance_ratio" => limits.paste_ratio = first_number(word).unwrap_or(0.0),
+                // The settings that go with a board have the last one.
                 // Those that matter for files to make are read by [`crate::plotting`].
-                b"pcbplotparams" | b"tenting" | b"aux_axis_origin" => {}
+                b"pcbplotparams" | b"tenting" | b"aux_axis_origin" | b"zone_defaults" => {}
                 b"covering" | b"plugging" | b"filling" | b"capping" if !says_for_a_side(word, b"yes") => {}
                 b"allow_soldermask_bridges_in_footprints"
                 | b"covering"
                 | b"plugging"
                 | b"capping"
                 | b"filling"
-                | b"grid_origin"
-                | b"zone_defaults" => notes.left_out(word),
+                | b"grid_origin" => notes.left_out(word),
                 name if is_for_new_items(name) => {}
                 _ => notes.unknown(word),
             }

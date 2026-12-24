@@ -43,6 +43,7 @@ impl Workspace {
                 "erc" => self.can_check(Set::Schematic),
                 "nextfound" | "prevfound" => self.has_findings(),
                 "stopchecks" => Set::ALL.iter().any(|set| self.checks.of(*set).is_running()),
+                "stoprefill" => self.will_refill(),
                 "upsheet" => self.parent_sheet().is_some(),
                 _ => true,
             }
@@ -70,6 +71,7 @@ impl Workspace {
             "d3" => self.split_in_3d,
             "ortho" => !self.board_3d.options.flat,
             "bodies" => self.board_3d.options.parts,
+            "autorefill" => self.settings.refill,
             "lall" => self.board_shows.others == OtherLayers::Show,
             "ldim" => self.board_shows.others == OtherLayers::Dim,
             "lonly" => self.board_shows.others == OtherLayers::Hide,
@@ -181,6 +183,8 @@ impl Workspace {
             "nextfound" => self.step_finding(true, cx),
             "prevfound" => self.step_finding(false, cx),
             "stopchecks" => self.stop_checks(cx),
+            "autorefill" => self.switch_refilling(cx),
+            "stoprefill" => self.stop_refilling(cx),
             "nets" => {
                 self.tables.to_route = false;
                 self.show_table(TableTab::Nets, window, cx);

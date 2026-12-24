@@ -42,7 +42,7 @@ pub(super) fn check(
         None => {
             let mut settings = settings.clone();
             settings.library_footprints = libraries::read(design, &settings, files, progress);
-            let checked = Checked::new(Rules::new(&design.board, &settings, draw), progress);
+            let checked = Checked::new(Rules::new(&design.board, &settings, strokes_of), progress);
             let is_done = checked.is_some();
             (checked, is_done)
         }
@@ -85,7 +85,7 @@ fn not_built(rules: &Rules) -> Option<String> {
 }
 
 /// The strokes of a text, with what it stands for filled in.
-pub(super) fn draw(board: &Board, text: &Text, footprint: Option<&Footprint>) -> Strokes {
+pub(crate) fn strokes_of(board: &Board, text: &Text, footprint: Option<&Footprint>) -> Strokes {
     let words = ecad_text::fill_in(&text.text, text.layer, footprint, board).text;
     let place = |line: &Vec<[f64; 2]>| line.iter().map(|&at| ecad_text::place(text, at)).collect();
     Strokes {

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::{LayerId, LayerSet, NetId, Nm, Point, Polygon, Source};
+use crate::{LayerId, LayerSet, NetId, Nm, Point, Polygon, Pour, Source};
 
 /// An area to fill with copper, or a rule area.
 #[derive(Clone, Debug, PartialEq)]
@@ -19,10 +19,13 @@ pub struct Zone {
     pub join: PadJoin,
     pub spoke_gap: Nm,
     pub spoke_width: Nm,
+    pub pour: Pour,
     /// `Some` makes this a rule area with no copper of its own.
     pub keepout: Option<Keepout>,
     pub teardrop: bool,
     pub locked: bool,
+    /// Between two areas of the same priority the one with the greater uuid is filled first. 0 when it has none.
+    pub uuid: u128,
     pub src: Source,
 }
 

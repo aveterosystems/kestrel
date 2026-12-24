@@ -83,6 +83,7 @@ fn pads_have_the_area_of_their_shape() {
         paste_margin: None,
         paste_ratio: None,
         clearance: None,
+        joining: Default::default(),
         src: None,
     };
     let cases = [

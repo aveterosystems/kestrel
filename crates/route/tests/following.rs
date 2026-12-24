@@ -5,7 +5,7 @@ mod common;
 use common::sketch::{at, pad, track, via};
 use common::*;
 use ecad_model::*;
-use ecad_route::*;
+use ecad_route::{Corners, *};
 
 #[test]
 fn it_starts_in_the_middle_of_a_pad_with_its_net_and_the_width_of_its_class() {

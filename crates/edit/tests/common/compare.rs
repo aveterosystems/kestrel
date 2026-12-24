@@ -36,7 +36,14 @@ const NEAR: Nm = 3;
 /// What is different between a board that was read from a file and the one it was written from, apart from
 /// the numbers and names of things and rounding.
 pub fn difference_but_names(read: &Board, made: &Board) -> Option<String> {
-    let (a, b) = (plain(read), plain(made));
+    // An area without a name gets one in the file when it is grouped.
+    let mut read = read.clone();
+    for zone in Arc::make_mut(&mut read.zones) {
+        if made.zones.iter().all(|z| z.uuid != zone.uuid) {
+            Arc::make_mut(zone).uuid = 0;
+        }
+    }
+    let (a, b) = (plain(&read), plain(made));
     macro_rules! compare {
         ($list:ident) => {
             if let Some(at) = unmatched(a.$list, b.$list) {
@@ -232,7 +239,13 @@ fn part_words(b: &Board, f: &Footprint) -> (Footprint, Vec<Arc<str>>, Vec<bool>)
         .iter_mut()
         .filter_map(|p| p.text.as_mut())
         .for_each(|t| t.src = None);
-    f.zones.iter_mut().for_each(|z| *z = Arc::new(without_numbers(z)));
+    for z in &mut f.zones {
+        // One in a copied part gets its own only when it is saved.
+        *z = Arc::new(Zone {
+            uuid: 0,
+            ..without_numbers(z)
+        });
+    }
     (f, nets, marks)
 }
 

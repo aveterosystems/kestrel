@@ -19,6 +19,7 @@ impl Workspace {
         let is_old = self.is_out_of_date(set);
         let state = match &checking.state {
             _ if !self.can_check(set) => format!("There is no {subject} to check."),
+            _ if set == Set::Board && self.will_refill() => "Waiting until the copper areas are filled.".to_owned(),
             State::Never => "No checks have been run.".to_owned(),
             State::Running(running) => match running.percent {
                 0 => "Checking…".to_owned(),
@@ -54,7 +55,10 @@ impl Workspace {
             .unread
             .iter()
             .filter(|note| !note.starts_with(others));
-        checking.missed.iter().chain(unread).map(String::as_str).collect()
+        let old = "Copper areas are out of date, so what was found about them may be wrong.";
+        let old = (set == Set::Board && self.areas_are_old() && !self.will_refill()).then_some(old);
+        let known = checking.missed.iter().chain(unread).map(String::as_str);
+        old.into_iter().chain(known).collect()
     }
 
     /// The part of the health panel about one set.

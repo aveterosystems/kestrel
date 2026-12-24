@@ -3,13 +3,13 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use ecad_model::{LayerSet, Nm, Rect, Zone};
+use ecad_model::{LayerSet, Rect};
+use ecad_rules::{Change, Item, ItemId, Rules};
 
-use super::{Changed, Filled, Island, Kept, PartId};
-use crate::areas::Area;
+use super::{Filled, Island, Kept, PartId};
+use crate::items::Nearby;
 use crate::pour::{Scene, Site};
 use crate::region::Region;
-use crate::settings::AreaId;
 
 /// The parts of the last fill that an edit has not touched, under the names their areas have now.
 #[derive(Default)]
@@ -17,49 +17,23 @@ pub(super) struct Reuse<'a> {
     kept: HashMap<PartId, &'a Kept>,
 }
 
-/// Whether two areas ask for the same copper. Their old copper and their place in the file do not
-/// matter.
-fn same(a: &Zone, b: &Zone) -> bool {
-    let bare = |z: &Zone| Zone {
-        name: None,
-        layers: z.layers,
-        outline: Vec::new(),
-        fills: Vec::new(),
-        locked: false,
-        src: None,
-        ..*z
-    };
-    a.outline == b.outline && bare(a) == bare(b)
-}
-
 impl<'a> Reuse<'a> {
-    pub fn new(scene: &Scene, previous: &'a Filled, changed: &[Changed], reach: Nm) -> Self {
-        let mut changed = changed.to_vec();
-        let Some(matched) = matched(scene, previous, &mut changed) else {
-            return Self::default();
-        };
-        match (&scene.edge, &previous.edge) {
-            (Some(now), Some(before)) if now != before => {
-                changed.push(on_every_layer(now.without(&before.rings).bounds()));
-                changed.push(on_every_layer(before.without(&now.rings).bounds()));
-            }
-            (None, None) | (Some(_), Some(_)) => {}
-            // With an edge that opens or closes, every area has another shape.
-            _ => return Self::default(),
-        }
-        let mut kept = HashMap::new();
-        for area in &scene.areas.list {
-            let Some(&before) = matched.get(&area.id) else { continue };
-            let bounds = area.bounds.grown(reach);
-            let near = changed.iter().filter(|c| c.bounds.intersects(&bounds));
-            let touched = LayerSet(near.fold(0, |all, c| all | c.layers.0));
-            for layer in area.zone.layers.iter().filter(|&l| !touched.contains(l)) {
-                if let Some(part) = previous.parts.get(&(before, layer)) {
-                    kept.insert((area.id, layer), part);
-                }
-            }
-        }
-        Self { kept }
+    /// `change` is from the board of the last fill to that of this one.
+    pub fn new(scene: &Scene, previous: &'a Filled, change: &Change) -> Self {
+        let changed = places(&previous.rules, scene.rules, change);
+        let areas = scene.areas.list.iter();
+        let touched = areas.map(|area| {
+            let bounds = area.bounds.grown(scene.reach);
+            let near = changed.iter().filter(|(place, _)| place.intersects(&bounds));
+            (area.id, LayerSet(near.fold(0, |all, (_, layers)| all | layers.0)))
+        });
+        let touched: HashMap<ItemId, LayerSet> = touched.collect();
+        let kept = previous.parts.iter().filter_map(|(&(before, layer), part)| {
+            let now = change.now(before)?;
+            let is_touched = touched.get(&now)?.contains(layer);
+            (!is_touched).then_some(((now, layer), part))
+        });
+        Self { kept: kept.collect() }
     }
 
     pub fn poured(&self, site: &Site) -> Option<Arc<Region>> {
@@ -67,13 +41,9 @@ impl<'a> Reuse<'a> {
     }
 
     /// The copper after giving way, if nothing this part gives way to is in `renewed`.
-    pub fn first(&self, site: &Site, renewed: &HashSet<PartId>, reach: Nm) -> Option<Arc<Region>> {
+    pub fn first(&self, site: &Site, renewed: &HashSet<PartId>) -> Option<Arc<Region>> {
         let kept = self.kept.get(&site.part())?;
-        let near = site
-            .scene
-            .areas
-            .others(site.area, site.layer, site.area.bounds.grown(reach));
-        let mut before = near.filter(|o| o.goes_before(site.area));
+        let mut before = site.others().filter(|o| o.goes_before(site.area));
         let stale = before.any(|o| renewed.contains(&(o.id, site.layer)));
         (!stale).then(|| kept.first.clone())
     }
@@ -85,41 +55,27 @@ impl<'a> Reuse<'a> {
     }
 }
 
-/// Pads lose or get back their rings, and the edge is the same, on more layers than an area's own.
-fn on_every_layer(bounds: Rect) -> Changed {
-    Changed {
-        bounds,
-        layers: LayerSet(u128::MAX),
-    }
+/// Where something is not as it was, on which layers. The copper of the areas does not count.
+fn places(old: &Rules, new: &Rules, change: &Change) -> Vec<(Rect, LayerSet)> {
+    let is_area = |id: &ItemId| matches!(id, ItemId::Zone(_) | ItemId::FootprintZone(..));
+    let areas = change.went.iter().filter(|id| is_area(id));
+    let filled_again: HashSet<ItemId> = areas.filter_map(|&id| change.now(id)).collect();
+    let went = change
+        .went
+        .iter()
+        .filter(|id| !is_area(id) || change.now(**id).is_none());
+    let came = change.came.iter().filter(|id| !filled_again.contains(id));
+    let went = went.filter_map(|&id| place(old, id));
+    went.chain(came.filter_map(|&id| place(new, id))).collect()
 }
 
-/// Which area each one was before. Areas that are new, gone or different count as changes.
-///
-/// `None` when they stand in another order, because that settles which goes first.
-fn matched(scene: &Scene, previous: &Filled, changed: &mut Vec<Changed>) -> Option<HashMap<AreaId, AreaId>> {
-    let settings = scene.job.settings;
-    if settings.outside_fillets != previous.outside_fillets {
-        return None;
+fn place(rules: &Rules, id: ItemId) -> Option<(Rect, LayerSet)> {
+    match id.find(rules.board())? {
+        // Pads lose or get back their rings on more layers than an area's own.
+        Item::Zone(zone, _) => Some((
+            Rect::around(zone.outline.iter().flatten().copied()),
+            LayerSet(u128::MAX),
+        )),
+        _ => Nearby::place(rules, id),
     }
-    let mut left: Vec<Option<&(AreaId, Zone, crate::settings::Pour)>> = previous.areas.iter().map(Some).collect();
-    let mut found = HashMap::new();
-    let mut last = None;
-    let equal = |area: &Area, before: &(AreaId, Zone, crate::settings::Pour)| {
-        same(area.zone, &before.1) && *area.pour == before.2
-    };
-    for area in &scene.areas.list {
-        let place = left.iter().position(|b| b.is_some_and(|b| equal(area, b)));
-        let Some((place, before)) = place.and_then(|n| Some((n, left[n].take()?))) else {
-            changed.push(on_every_layer(area.bounds));
-            continue;
-        };
-        if last.is_some_and(|last| place < last) {
-            return None;
-        }
-        last = Some(place);
-        found.insert(area.id, before.0);
-    }
-    let gone = left.into_iter().flatten();
-    changed.extend(gone.map(|(_, zone, _)| on_every_layer(Rect::around(zone.outline.iter().flatten().copied()))));
-    Some(found)
 }

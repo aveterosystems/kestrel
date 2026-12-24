@@ -97,6 +97,21 @@ fn a_neck_just_wide_enough_is_kept() {
 }
 
 #[test]
+fn a_blunt_end_is_not_bridged_to_itself() {
+    let blunt = [
+        (-1_000_000, 0),
+        (0, -10_000),
+        (6_000, -5_000),
+        (6_000, 5_000),
+        (0, 10_000),
+    ];
+    let region = Region {
+        rings: vec![blunt.map(|(x, y)| Point::new(x, y)).to_vec()],
+    };
+    assert_eq!(region.bridged(100_000).rings, region.rings);
+}
+
+#[test]
 fn smoothing_takes_the_right_area_off() {
     let start = Region::union(&[square(0, 0, 10_000_000)]);
     assert_eq!(start.chamfered(1_000_000).area(), 1e14 - 2e12);

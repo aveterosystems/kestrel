@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 
 use clipper2_rust::ClipType;
-use ecad_fill::AreaId;
 use ecad_model::{LayerId, LayerKind, ZoneFill};
+use ecad_rules::ItemId;
 use support::compare::{Difference, combine, difference, paths};
 use support::faults::{Faults, check, faults, with_our_copper};
 use support::holes::poured_over;
@@ -17,18 +17,15 @@ use support::spacing::too_close;
 use support::{Case, refilled_boards};
 
 /// The fills of every area by layer: whose they are, and what KiCad and we make of it.
-fn by_part(case: &Case) -> BTreeMap<(AreaId, u8), (Vec<ZoneFill>, Vec<ZoneFill>)> {
+fn by_part(case: &Case) -> BTreeMap<(ItemId, u8), (Vec<ZoneFill>, Vec<ZoneFill>)> {
     let filled = case.fill();
     let mut parts: BTreeMap<_, (Vec<ZoneFill>, Vec<ZoneFill>)> = BTreeMap::new();
     let on_board = case.board.zones.iter().enumerate();
-    let on_board = on_board.map(|(n, z)| (AreaId::on_board(n), z));
+    let on_board = on_board.map(|(n, z)| (ItemId::Zone(n as u32), z));
     let inside = case.board.footprints.iter().enumerate().flat_map(|(f, footprint)| {
         let areas = footprint.zones.iter().enumerate();
         areas.map(move |(n, z)| {
-            let id = AreaId {
-                footprint: Some(f as u32),
-                index: n as u32,
-            };
+            let id = ItemId::FootprintZone(f as u32, n as u32);
             (id, z)
         })
     });
@@ -47,7 +44,7 @@ fn by_part(case: &Case) -> BTreeMap<(AreaId, u8), (Vec<ZoneFill>, Vec<ZoneFill>)
 }
 
 /// Which area this is, how far the two fills of it are apart, and where most.
-fn describe(case: &Case, id: AreaId, layer: u8, d: &Difference) -> String {
+fn describe(case: &Case, id: ItemId, layer: u8, d: &Difference) -> String {
     let zone = case.zone(id);
     let share = 100.0 * d.apart / d.theirs.max(d.ours).max(1.0);
     let [theirs, ours] = [d.theirs, d.ours].map(|area| area / 1e12);

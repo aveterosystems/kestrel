@@ -1,10 +1,10 @@
 //! What a project asks of a board, beyond what [`Board`](crate::Board) itself holds: its custom
-//! rules, how strict its checks are, and the settings single pads and zones have for themselves.
+//! rules, how strict its checks are, and settings of single pads, vias and footprints.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::{LibraryFootprints, Nm, PadJoin, Point, Source};
+use crate::{LayerId, LibraryFootprints, Nm, Point, Source};
 
 /// How much a broken rule matters.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -67,17 +67,8 @@ pub enum PadUse {
     PressFit,
 }
 
-/// How a pad or footprint asks to be joined to zones. `None` leaves it to the zone.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct ZoneWishes {
-    pub join: Option<PadJoin>,
-    pub spoke_width: Option<Nm>,
-    pub spoke_gap: Option<Nm>,
-}
-
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PadDetails {
-    pub zones: ZoneWishes,
     pub used_as: PadUse,
     /// The kind of pin in the schematic, in KiCad's words.
     pub pin_type: Arc<str>,
@@ -98,7 +89,6 @@ pub enum UnusedRings {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FootprintDetails {
-    pub zones: ZoneWishes,
     pub no_courtyard: bool,
     pub mask_bridges: bool,
     pub classes: Vec<Arc<str>>,
@@ -163,6 +153,10 @@ pub struct DesignSettings {
     /// One opening in the solder mask may join pads of one footprint.
     pub mask_bridges_in_footprints: bool,
     pub tented: Tented,
+    /// Fillets may add copper in the inner corners of an area, a little outside its outline.
+    pub fillets_go_outside: bool,
+    /// Moves the grid of every hatched area on a layer that does not say so itself.
+    pub hatch_offsets: BTreeMap<LayerId, Point>,
     pub pads: HashMap<u32, PadDetails>,
     pub footprints: HashMap<u32, FootprintDetails>,
     /// Only vias that differ from `tented`.

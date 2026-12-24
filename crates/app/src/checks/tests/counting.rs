@@ -14,7 +14,7 @@ pub(super) fn compare_with_engine(this: &Workspace, name: &str) {
     let design = &this.design;
     // With what the window has read of the libraries.
     let settings = this.checks.checked.as_ref().unwrap().rules().settings();
-    let rules = Rules::new(&design.board, settings, board::draw);
+    let rules = Rules::new(&design.board, settings, strokes_of);
     let engine = drc::Checked::new(rules, &drc::Progress::default()).unwrap().findings();
     let differences = parity::compare(
         &design.schematic,

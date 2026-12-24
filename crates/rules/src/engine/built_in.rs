@@ -159,11 +159,15 @@ fn of_via(question: &Question, limits: &BoardLimits) -> Answer {
 pub(super) fn largest(facts: &Facts, constraint: Constraint) -> Nm {
     let limits = &facts.limits;
     let own = |f: &ecad_model::Footprint| f.pads.iter().filter_map(|p| p.clearance).chain(f.clearance).max();
+    let zones = || {
+        let in_footprints = facts.board.footprints.iter().flat_map(|f| &f.zones);
+        facts.board.zones.iter().chain(in_footprints)
+    };
     let of_footprints = || facts.board.footprints.iter().filter_map(|f| own(f)).max().unwrap_or(0);
     match constraint {
         Constraint::Clearance => {
             let classes = facts.classes().iter().map(|c| c.clearance.value).max().unwrap_or(0);
-            let zones = facts.board.zones.iter().map(|z| z.clearance).max().unwrap_or(0);
+            let zones = zones().map(|z| z.clearance).max().unwrap_or(0);
             classes.max(zones).max(of_footprints()).max(limits.clearance)
         }
         Constraint::HoleClearance => limits.hole_clearance.max(of_footprints()),
@@ -171,7 +175,7 @@ pub(super) fn largest(facts: &Facts, constraint: Constraint) -> Nm {
         Constraint::HoleToHole => limits.hole_to_hole,
         Constraint::SilkClearance => limits.silk_clearance,
         Constraint::ConnectionWidth => limits.connection_width,
-        Constraint::SpokeGap => facts.board.zones.iter().map(|z| z.spoke_gap).max().unwrap_or(0),
+        Constraint::SpokeGap => zones().map(|z| z.spoke_gap).max().unwrap_or(0),
         _ => 0,
     }
 }

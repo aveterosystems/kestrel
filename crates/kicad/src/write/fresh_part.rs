@@ -13,6 +13,7 @@ use super::Writer;
 use super::fresh::On;
 use super::part::flag_words;
 use super::points::at;
+use super::pour::{joining, zone_connect};
 use crate::{Error, length, number, quote};
 
 impl Writer<'_> {
@@ -51,6 +52,7 @@ impl Writer<'_> {
         if let Some(clearance) = f.clearance {
             let _ = write!(out, " (clearance {})", length(clearance));
         }
+        out.push_str(&zone_connect(f.pad_join));
         out.push_str(&attributes(&f.flags));
         if !f.net_ties.is_empty() {
             let groups: Vec<_> = f.net_ties.iter().map(|g| quote(&g.join(","))).collect();
@@ -140,9 +142,11 @@ impl Writer<'_> {
         if let Some(ratio) = p.paste_ratio {
             let _ = write!(out, " (solder_paste_margin_ratio {})", number(ratio));
         }
+        out.push_str(&joining(&p.joining));
         if let PadShape::Custom { rect, parts } = &p.shape {
+            let clearance = if p.joining.hull { "convexhull" } else { "outline" };
             let anchor = if *rect { "rect" } else { "circle" };
-            let _ = write!(out, " (options (clearance outline) (anchor {anchor})) (primitives");
+            let _ = write!(out, " (options (clearance {clearance}) (anchor {anchor})) (primitives");
             for s in parts {
                 let _ = write!(out, " {}", self.fresh_shape(s, On::Pad, "", name)?);
             }

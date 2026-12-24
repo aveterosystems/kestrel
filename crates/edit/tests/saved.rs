@@ -75,6 +75,23 @@ fn a_part_turned_over_keeps_what_is_not_understood() {
 }
 
 #[test]
+fn a_part_that_names_its_layer_twice_is_turned_over_by_the_last() {
+    let folder = Folder::new("two-layers");
+    let path = folder.0.join("a.kicad_pcb");
+    let text = std::fs::read_to_string(small()).unwrap();
+    let uuid = "(uuid \"10000000-0000-4000-8000-000000000001\")";
+    std::fs::write(&path, text.replacen(uuid, &format!("{uuid}\n\t\t(layer \"F.Cu\")"), 1)).unwrap();
+    let loaded = load(&path);
+    let over = Command::TurnOver {
+        items: vec![R1],
+        about: Pivot::Each,
+    };
+    let board = edited(&loaded, &[over]);
+    let read = again(&write_board(&loaded, &board).unwrap(), &path);
+    assert_eq!(part(&read, "R1").side, Side::Bottom);
+}
+
+#[test]
 fn deleting_a_part_takes_it_out_of_its_group() {
     let loaded = load(&small());
     let delete = |items| Command::Delete { items };
@@ -144,6 +161,105 @@ fn new_items_are_written_as_kicad_does() {
     let lines = "\t(segment\n\t\t(start 1 2)\n\t\t(end 3 2.5)\n\t\t(width 0.25)\n\t\t(locked yes)\n\t\t(layer \"In1.Cu\")\n\t\t(net \"GND\")\n\t\t(uuid \"";
     assert!(new.contains(lines), "{new}");
     assert_same_but_names(&again(&write_board(&loaded, &board).unwrap(), &small()), &board);
+}
+
+/// Every setting of an area, changed where it stands, in a copy and in one that is new to the file.
+#[test]
+fn the_settings_of_an_area_are_read_back() {
+    let loaded = load(&small());
+    let offsets = [(LayerId(0), Point::mm(0.25, -0.5))].into_iter().collect();
+    let hatch = Hatch {
+        width: MM / 2,
+        gap: MM,
+        angle: 30.0,
+        smoothing: Smoothing::FineFillet,
+        smoothed: 0.2,
+        smallest_hole: 0.15,
+        offsets,
+    };
+    let pours = [
+        (PourStyle::Solid, Corners::Chamfer(MM), Islands::Keep),
+        (
+            PourStyle::Hatched(hatch),
+            Corners::Fillet(MM / 3),
+            Islands::RemoveBelow(2.5e12),
+        ),
+        (PourStyle::Solid, Corners::Sharp, Islands::Remove),
+    ];
+    for (n, (style, corners, islands)) in pours.into_iter().enumerate() {
+        let mut zone = (*loaded.board.zones[0]).clone();
+        zone.pour = Pour {
+            style,
+            corners,
+            islands,
+        };
+        zone.name = (n > 0).then(|| "Heat".into());
+        (zone.priority, zone.clearance, zone.min_width) = (n as u32, MM / 7, MM / 3);
+        (zone.join, zone.spoke_gap, zone.spoke_width) = (PadJoin::SpokesOnHoles, MM / 4, MM / 5);
+        let add = Command::Add(vec![New::Zone(zone.clone().into())]);
+        let added = edited(&loaded, &[add]);
+        assert_same_but_names(&again(&write_board(&loaded, &added).unwrap(), &small()), &added);
+        // In a file, a grid is only moved as KiCad wrote it.
+        if n != 1 {
+            let mut board = loaded.board.clone();
+            std::sync::Arc::make_mut(&mut board.zones)[0] = zone.into();
+            assert_same_but_names(&again(&write_board(&loaded, &board).unwrap(), &small()), &board);
+        }
+    }
+}
+
+#[test]
+fn the_pieces_of_an_area_stay_in_their_order() {
+    let loaded = load(&small());
+    let mut board = loaded.board.clone();
+    let zone = std::sync::Arc::make_mut(&mut std::sync::Arc::make_mut(&mut board.zones)[0]);
+    let piece = |n: i64| ZoneFill {
+        layer: LayerId(0),
+        outline: [(0, 0), (1, 0), (0, 1)]
+            .map(|(x, y)| Point::new(n * MM + x, y))
+            .to_vec(),
+        island: n == 2,
+    };
+    zone.fills = (1..4).map(piece).collect();
+    let saved = again(&write_board(&loaded, &board).unwrap(), &small());
+    assert_eq!(saved.zones[0].fills, board.zones[0].fills);
+}
+
+#[test]
+fn a_copied_area_has_a_name_of_its_own_that_the_file_keeps() {
+    let loaded = load(&small());
+    let copy = |by| Command::Duplicate {
+        items: vec![Item::Zone(0)],
+        by: Point::mm(by, 0.0),
+    };
+    let board = edited(&loaded, &[copy(30.0), copy(60.0)]);
+    let names = |b: &Board| b.zones.iter().map(|z| z.uuid).collect::<Vec<_>>();
+    let mut made = names(&board);
+    assert_eq!(names(&again(&write_board(&loaded, &board).unwrap(), &small())), made);
+    made.sort_unstable();
+    made.dedup();
+    assert!(made.len() == board.zones.len() && made[0] != 0);
+}
+
+#[test]
+fn a_copy_of_an_area_without_a_name_keeps_its_own() {
+    let folder = Folder::new("nameless-area");
+    let path = folder.0.join("a.kicad_pcb");
+    let text = std::fs::read_to_string(small()).unwrap();
+    let zone = text.find("(zone").unwrap();
+    let name = zone + text[zone..].find("(uuid").unwrap();
+    let end = name + text[name..].find(')').unwrap() + 1;
+    std::fs::write(&path, [&text[..name], &text[end..]].concat()).unwrap();
+    let loaded = load(&path);
+    assert_eq!(loaded.board.zones[0].uuid, 0);
+    let copy = Command::Duplicate {
+        items: vec![Item::Zone(0)],
+        by: Point::mm(30.0, 0.0),
+    };
+    let board = edited(&loaded, &[copy]);
+    let saved = again(&write_board(&loaded, &board).unwrap(), &path);
+    let names = |b: &Board| b.zones.iter().map(|z| z.uuid).collect::<Vec<_>>();
+    assert_eq!(names(&saved), names(&board));
 }
 
 #[test]
@@ -293,7 +409,20 @@ fn is_known(tree: &Tree, done: &[Command], difference: &str) -> bool {
     // KiCad has no way to say that a target is locked.
     let lock = |c: &Command| matches!(c, Command::Lock { .. });
     let target = |n: ecad_kicad::Node| n.head() == b"target";
+    // A whole circle in an outline has no direction in the file, so once turned over it is read the other way round.
+    let circle = |a: ecad_kicad::Node| {
+        let at = |word| {
+            a.get(word)
+                .map(|p| p.args().map(|n| n.raw().to_vec()).collect::<Vec<_>>())
+        };
+        a.head() == b"arc" && at("start") == at("end")
+    };
+    let round = |n: ecad_kicad::Node| {
+        let mut rings = n.all("polygon").filter_map(|p| p.get("pts"));
+        n.head() == b"zone" && rings.any(|r| r.args().any(circle))
+    };
     difference.starts_with("shapes") && done.iter().any(lock) && has(&target)
+        || difference.starts_with("zones") && done.iter().any(over) && has(&round)
         || difference.starts_with("shapes") && done.iter().any(odd) && has(&upright)
         || difference.starts_with("texts") && done.iter().any(over) && has(&boxed)
 }

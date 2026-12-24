@@ -5,6 +5,7 @@
 //! Copyright (C) 2014-2017 CERN. Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 //! Author: Tomasz Włostowski. GPL-3.0-or-later.
 //!
+//! - `distances`: how far to stay from each thing, by the design rules
 //! - `joins`: which pads are joined to the area, and how
 //! - `knockouts`: what is cut out round everything that is not
 //! - `spokes`: the bridges from a pad to the copper round it
@@ -12,6 +13,7 @@
 //! - `yields`: giving way to other areas
 //! - `plain`: areas on layers without copper
 
+mod distances;
 mod hatch;
 mod joins;
 mod knockouts;
@@ -21,16 +23,15 @@ mod yields;
 
 pub(crate) use yields::{Round, yielded};
 
-use ecad_model::{LayerId, LayerKind, Nm};
+use ecad_model::{LayerId, LayerKind, Nm, PourStyle};
+use ecad_rules::{ItemId, Rules};
 
 use crate::areas::{Area, Areas, extent};
 use crate::control::Control;
 use crate::edge::board_edge;
 use crate::items::{Entry, Nearby};
-use crate::job::Job;
 use crate::outline::{Ring, TOLERANCE};
 use crate::region::{Corner, Region};
-use crate::settings::{AreaId, Style};
 use joins::Joins;
 
 /// Added to every clearance, so that rounding never leaves one a little too small.
@@ -41,24 +42,32 @@ const SLACK: Nm = 1_000;
 
 /// What every pour of a board needs to know.
 pub(crate) struct Scene<'a> {
-    pub job: &'a Job<'a>,
+    pub rules: &'a Rules,
     pub control: &'a Control<'a>,
     pub areas: Areas<'a>,
     pub nearby: Nearby<'a>,
     /// The board's own shape, if its edge closes.
     pub edge: Option<Region>,
+    /// Nothing further from an area than this can matter to it.
+    pub reach: Nm,
 }
 
 impl<'a> Scene<'a> {
-    pub fn new(job: &'a Job<'a>, control: &'a Control<'a>) -> Self {
+    pub fn new(rules: &'a Rules, control: &'a Control<'a>) -> Self {
         Self {
-            job,
+            rules,
             control,
-            areas: Areas::new(job.board, job.settings),
-            nearby: Nearby::new(job.board, job.strokes),
-            edge: board_edge(job.board),
+            areas: Areas::new(rules.board(), distances::go_by_place(rules)),
+            nearby: Nearby::new(rules),
+            edge: board_edge(rules.board()),
+            reach: reach(rules),
         }
     }
+}
+
+/// Nothing further from an area than this can matter to it.
+pub(crate) fn reach(rules: &Rules) -> Nm {
+    distances::largest(rules) + MARGIN + TOLERANCE
 }
 
 /// One area on one layer.
@@ -70,19 +79,25 @@ pub(crate) struct Site<'a> {
 }
 
 impl<'a> Site<'a> {
-    pub fn part(&self) -> (AreaId, LayerId) {
+    pub fn part(&self) -> (ItemId, LayerId) {
         (self.area.id, self.layer)
     }
 
     fn on_copper(&self) -> bool {
-        let layer = self.scene.job.board.layers.get(self.layer.0 as usize);
+        let layer = self.scene.rules.board().layers.get(self.layer.0 as usize);
         layer.is_some_and(|l| matches!(l.kind, LayerKind::Copper(_)))
     }
 
     /// Everything on the layer that may be near enough to matter.
     fn items(&self) -> Vec<&'a Entry<'a>> {
-        let reach = self.scene.job.largest + MARGIN;
-        self.scene.nearby.within(&self.area.bounds.grown(reach), self.layer)
+        let reached = self.area.bounds.grown(self.scene.reach);
+        self.scene.nearby.within(&reached, self.layer)
+    }
+
+    /// The other areas near enough to matter.
+    pub fn others(&self) -> impl Iterator<Item = &'a Area<'a>> {
+        let reached = self.area.bounds.grown(self.scene.reach);
+        self.scene.areas.others(self.area, self.layer, reached)
     }
 
     /// How much is taken off every side to find copper that is too thin. `None` for hardly any.
@@ -96,7 +111,7 @@ pub(crate) fn poured(site: &Site) -> Option<Region> {
     let scene = site.scene;
     let go_on = || (!scene.control.stopped()).then_some(());
     go_on()?;
-    let outside = scene.job.settings.outside_fillets;
+    let outside = scene.rules.settings().fillets_go_outside;
     let extent = extent(site.area, &scene.areas, site.layer, scene.edge.as_ref(), outside);
     if !site.on_copper() {
         return Some(plain::poured(site, &extent.start));
@@ -105,7 +120,7 @@ pub(crate) fn poured(site: &Site) -> Option<Region> {
     let joins = Joins::new(site, &items, &extent.start);
     let mut copper = extent.start.without(&joins.gaps);
     let mut rings = Region::default();
-    if let Style::Hatched(_) = site.area.pour.style {
+    if let PourStyle::Hatched(_) = site.area.zone.pour.style {
         rings = hatch::rings(site, &joins, &extent.start);
         copper = copper.with(&rings);
     }
@@ -127,10 +142,10 @@ fn widened(site: &Site, copper: Region, rings: Region, holes: &Region) -> Region
     let shrunk = |r: Region| half.map_or_else(|| r.clone(), |half| r.grown(-half, Corner::Cut, TOLERANCE));
     let copper = shrunk(copper).without_specks(zone.min_width);
     let rings = shrunk(rings);
-    let copper = match &site.area.pour.style {
-        Style::Hatched(hatch) => hatch::hatched(site, hatch, copper, &rings.with(holes)),
-        Style::Solid if half.is_some() => copper.bridged(zone.min_width),
-        Style::Solid => copper,
+    let copper = match &site.area.zone.pour.style {
+        PourStyle::Hatched(hatch) => hatch::hatched(site, hatch, copper, &rings.with(holes)),
+        PourStyle::Solid if half.is_some() => copper.bridged(zone.min_width),
+        PourStyle::Solid => copper,
     };
     let copper = half.map_or_else(|| copper.clone(), |half| copper.grown_tidy(half, TOLERANCE));
     copper.with(&rings)

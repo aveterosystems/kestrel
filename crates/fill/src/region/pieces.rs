@@ -3,6 +3,7 @@
 //! The copper just left of a hole's leftmost corner is part of the same piece as the hole, so
 //! the nearest edge to the left tells both which piece that is and where to cut to it. KiCad's
 //! `fractureSingle` in `libs/kimath/src/geometry/shape_poly_set.cpp` cuts at the same places.
+//! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
 use ecad_model::{Nm, Point, Rect};
 

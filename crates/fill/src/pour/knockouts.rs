@@ -6,18 +6,18 @@
 
 use std::collections::HashSet;
 
-use ecad_model::{Footprint, LayerId, Nm, Pad, PadKind, Rect, Shape, Text, Track, Via};
+use ecad_model::{Footprint, LayerId, NetId, Nm, Pad, PadKind, Shape, Side, Text, Track, Via};
+use ecad_rules::shape::Core;
+use ecad_rules::{Item, ItemId};
 
 use super::joins::{Joins, shape_in_area, via_has_ring};
 use super::{MARGIN, Site};
 use crate::items::{
-    EdgeLine, Entry, Item, drawing_outline, hole_outline, letters, pad_outline, place_of, text_box, track_outline,
+    EdgeLine, Entry, drawing_outline, hole_outline, letters, pad_outline, place_of, text_box, track_outline,
     via_hole_outline, via_outline,
 };
-use crate::job::{Ask, Part};
-use crate::outline::Ring;
-use crate::region::Region;
-use crate::settings::PadId;
+use crate::outline::{Ring, TOLERANCE};
+use crate::region::{Corner, Region};
 
 /// Everything cut out round other nets, holes and the board's edge.
 pub(super) fn knockouts(site: &Site, items: &[&Entry], joins: &Joins) -> Region {
@@ -28,12 +28,13 @@ pub(super) fn knockouts(site: &Site, items: &[&Entry], joins: &Joins) -> Region 
     };
     for entry in items {
         match entry.item {
-            Item::Pad(footprint, pad, id) => cutter.pad(entry, footprint, pad, id),
+            Item::Pad(footprint, pad) => cutter.pad(entry, footprint, pad),
             Item::Track(track) => cutter.track(entry, track),
             Item::Via(via) => cutter.via(entry, via),
-            Item::Shape(footprint, shape) => cutter.shape(entry, footprint, shape),
-            Item::Text(footprint, text) => cutter.text(entry, footprint, text),
-            Item::Area(_) => {}
+            Item::Shape(shape, footprint) => cutter.shape(entry, shape, footprint),
+            Item::Text(text, footprint) => cutter.text(entry, text, footprint),
+            Item::Footprint(footprint) => cutter.footprint(entry, footprint),
+            Item::Zone(..) | Item::ViaHole(_) | Item::PadHole(..) => {}
         }
     }
     Region::union(&cutter.rings)
@@ -41,113 +42,112 @@ pub(super) fn knockouts(site: &Site, items: &[&Entry], joins: &Joins) -> Region 
 
 struct Cutter<'a> {
     site: &'a Site<'a>,
-    apart: HashSet<PadId>,
+    apart: HashSet<ItemId>,
     rings: Vec<Ring>,
 }
 
 impl Cutter<'_> {
-    /// The clearance the rules ask for, with the margin on top.
-    fn gap(&self, entry: &Entry, part: Part) -> Option<Nm> {
-        let ask = Ask {
-            area: self.site.area.zone,
-            item: entry.item,
-            part,
-            layer: self.site.layer,
-        };
-        (self.site.scene.job.clearance)(&ask).map(|gap| gap + MARGIN)
+    /// Cuts out an outline grown by a gap, with the margin on top. Nothing if no gap is asked for.
+    fn cut(&mut self, gap: Option<Nm>, outline: impl FnOnce(Nm) -> Vec<Ring>) {
+        if let Some(gap) = gap {
+            self.rings.extend(outline(gap + MARGIN));
+        }
     }
 
-    fn pad(&mut self, entry: &Entry, footprint: &Footprint, pad: &Pad, id: PadId) {
-        if !self.apart.contains(&id) {
+    fn pad(&mut self, entry: &Entry, footprint: &Footprint, pad: &Pad) {
+        if !self.apart.contains(&entry.id) {
             return;
         }
         let ring = pad.layers.contains(self.site.layer);
         let plated = pad.kind == PadKind::Through && pad.drill.is_some();
-        let copper = (ring || plated).then(|| self.gap(entry, Part::Copper)).flatten();
-        if let Some(gap) = copper.filter(|_| ring) {
-            let own = self.site.scene.job.settings.pads.get(&id).copied().unwrap_or_default();
-            self.rings.extend(shape_in_area(pad_outline(footprint, pad, gap), &own));
+        let gap = match ring || plated {
+            true => self.site.gap_to_other_net(entry.item),
+            false => self.site.gap_to_any(entry.item),
+        };
+        if ring {
+            self.cut(gap, |gap| shape_in_area(pad_outline(footprint, pad, gap), &pad.joining));
         }
         if pad.drill.is_some() {
-            let hole = self.gap(entry, Part::Hole);
             // A hole without copper in it is only as far away as a hole has to be.
-            let gap = if plated { copper.max(hole) } else { hole };
-            self.rings
-                .extend(gap.into_iter().flat_map(|gap| hole_outline(footprint, pad, gap)));
+            let gap = match pad.kind {
+                PadKind::Unplated => self.site.gap_to_any(entry.item),
+                _ => gap,
+            };
+            let gap = gap.max(self.site.gap_to_hole_of_other_net(entry.item));
+            self.cut(gap, |gap| hole_outline(footprint, pad, gap));
         }
     }
 
     fn track(&mut self, entry: &Entry, track: &Track) {
-        if self.site.area.joins(track.net) {
-            return;
-        }
-        let gap = self.gap(entry, Part::Copper);
-        self.rings
-            .extend(gap.into_iter().flat_map(|gap| track_outline(track, gap)));
+        let gap = match self.site.area.joins(track.net) {
+            true => self.site.gap_to_any(entry.item),
+            false => self.site.gap_to_other_net(entry.item),
+        };
+        self.cut(gap.filter(|&gap| gap > 0), |gap| track_outline(track, gap));
     }
 
     fn via(&mut self, entry: &Entry, via: &Via) {
-        if self.site.area.joins(via.net) && via_has_ring(self.site, via) {
-            return;
-        }
-        let copper = self.gap(entry, Part::Copper);
-        if via.pads.contains(self.site.layer) {
-            self.rings
-                .extend(copper.into_iter().flat_map(|gap| via_outline(via, gap)));
-        }
-        let gap = copper.max(self.gap(entry, Part::Hole));
-        self.rings
-            .extend(gap.into_iter().flat_map(|gap| via_hole_outline(via, gap)));
-    }
-
-    fn shape(&mut self, entry: &Entry, footprint: Option<&Footprint>, shape: &Shape) {
-        let part = if entry.edge.is_some() { Part::Edge } else { Part::Copper };
-        if part == Part::Copper {
-            let ties = || footprint.is_some_and(|f| self.is_net_tie(entry, f, shape));
-            if self.site.area.joins(shape.net) || ties() {
-                return;
-            }
-        }
-        let thin = entry.edge == Some(EdgeLine::Cut);
-        let Some(gap) = self.gap(entry, part) else { return };
-        self.rings
-            .extend(drawing_outline(shape, &place_of(footprint), gap, thin));
-    }
-
-    /// Whether a shape is the copper that ties this area's net to another on purpose.
-    fn is_net_tie(&self, entry: &Entry, footprint: &Footprint, shape: &Shape) -> bool {
-        if footprint.net_ties.is_empty() {
-            return false;
-        }
-        let area = self.site.area;
-        let own: Vec<&Pad> = footprint.pads.iter().filter(|p| area.joins(p.net)).collect();
-        let tied = |pad: &&Pad| {
-            let groups = footprint.net_ties.iter().filter(|g| g.contains(&pad.number));
-            let mut groups = groups.filter(|g| own.iter().any(|p| g.contains(&p.number)));
-            own.iter().any(|p| std::ptr::eq(*p, *pad)) || groups.next().is_some()
+        let (site, item) = (self.site, entry.item);
+        let (copper, hole) = match site.area.joins(via.net) && via_has_ring(site, via) {
+            true => (site.gap_to_any(item), site.gap_to_any_hole(item)),
+            false => (site.gap_to_other_net(item), site.gap_to_hole_of_other_net(item)),
         };
-        let drawn = Region::union(&drawing_outline(shape, &footprint.place, 0, false));
-        let pads = footprint.pads.iter().filter(|p| p.layers.contains(self.site.layer));
-        pads.filter(tied).any(|pad| {
-            let rings = pad_outline(footprint, pad, 0);
-            Rect::around(rings.iter().flatten().copied()).intersects(&entry.bounds)
-                && !drawn.within(&Region::union(&rings)).is_empty()
-        })
+        let wanted = |gap: Option<Nm>| gap.filter(|&gap| gap > 0);
+        if via.pads.contains(site.layer) {
+            self.cut(wanted(copper), |gap| via_outline(via, gap));
+        }
+        self.cut(wanted(copper.max(hole)), |gap| via_hole_outline(via, gap));
     }
 
-    fn text(&mut self, entry: &Entry, footprint: Option<&Footprint>, text: &Text) {
+    fn shape(&mut self, entry: &Entry, shape: &Shape, footprint: Option<&Footprint>) {
+        let (site, item) = (self.site, entry.item);
+        let net = site.area.zone.net;
+        let gap = match entry.edge {
+            Some(_) => site.gap_to_edge(item),
+            None if site.area.joins(shape.net) => site.gap_to_any(item),
+            // Copper that ties the area's net to another on purpose.
+            None if net != NetId::NONE && site.scene.rules.is_tied(item, net) => None,
+            None => site.gap_to_other_net(item),
+        };
+        let thin = entry.edge == Some(EdgeLine::Cut);
+        self.cut(gap, |gap| drawing_outline(shape, &place_of(footprint), gap, thin));
+    }
+
+    fn text(&mut self, entry: &Entry, text: &Text, footprint: Option<&Footprint>) {
         if text.knockout {
             self.rings.extend(letters(text, &entry.strokes, footprint));
-        } else if let Some(gap) = self.gap(entry, Part::Copper) {
-            self.rings.extend(text_box(text, &entry.strokes, footprint, gap));
+        } else {
+            let gap = self.site.gap_to_other_net(entry.item);
+            self.cut(gap, |gap| text_box(text, &entry.strokes, footprint, gap));
         }
+    }
+
+    /// The space of a whole footprint, where a rule keeps areas out of it. As in KiCad, that on the
+    /// top counts for the inner layers too.
+    fn footprint(&mut self, entry: &Entry, footprint: &Footprint) {
+        let site = self.site;
+        let courtyards = site.scene.rules.courtyards(footprint);
+        let bottom = site.scene.rules.board().copper().last();
+        let side = match Some(site.layer) == bottom {
+            true => Side::Bottom,
+            false => Side::Top,
+        };
+        let Some(outline) = courtyards.on(side) else { return };
+        let areas = outline.parts.iter().filter_map(|part| match &part.core {
+            Core::Area(area) => Some(area.rings().to_vec()),
+            _ => None,
+        });
+        let space = Region::alternating(&areas.flatten().collect::<Vec<Ring>>());
+        self.cut(site.gap_to_any(entry.item), |gap| {
+            space.grown(gap, Corner::Round, TOLERANCE).rings
+        });
     }
 }
 
 /// The letters cut out of an area on a layer without copper.
 pub(super) fn cut_out_letters(items: &[&Entry], layer: LayerId) -> Vec<Ring> {
     let rings = items.iter().filter_map(|entry| match entry.item {
-        Item::Text(footprint, text) if text.knockout && text.layer == layer => {
+        Item::Text(text, footprint) if text.knockout && text.layer == layer => {
             Some(letters(text, &entry.strokes, footprint))
         }
         _ => None,

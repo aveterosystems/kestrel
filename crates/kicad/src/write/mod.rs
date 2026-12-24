@@ -6,7 +6,7 @@
 //!
 //! In reading order: `mod` compares the two boards, `thing` sorts what is on them by its place in the file,
 //! `fragment` changes the text of one item, `names` knows what layers and nets are called in the file,
-//! `motion` finds how something was moved and `points` writes outlines. `copper`, `zone`, `shape`, `text`,
+//! `motion` finds how something was moved, `points` writes outlines and `pour` how zones are filled. `copper`, `zone`, `shape`, `text`,
 //! `part` and `pad` change items of their kind, and `carried` moves the ones the model has only as lines and
 //! texts. `fresh` and `fresh_part` write new items, `template` writes parts from their library's file, `place`
 //! puts them in, `uuid` names them, `groups` says who is with whom, and `marks` reads what the model keeps by number.
@@ -24,6 +24,7 @@ mod pad;
 mod part;
 mod place;
 mod points;
+mod pour;
 mod shape;
 mod template;
 mod text;
@@ -101,6 +102,13 @@ impl<'a> Writer<'a> {
         let (before, after) = (Things::on(self.old), Things::on(self.new));
         let grouped = self.newly_grouped();
         let is_nameless = |src: u32, node: Node| grouped.contains(&src) && groups::name(node).is_none();
+        let name_if_grouped = |fragment: &mut Fragment, src: u32, node: Node| {
+            if !is_nameless(src, node) {
+                return Ok(());
+            }
+            let name = self.names.uuid(&self.uuids.make(src, 0));
+            fragment.insert(node, &["layer", "layers"], &name)
+        };
         for &src in &before.order {
             let node = self.node(src)?;
             let after = after.by_src.get(&src);
@@ -114,10 +122,7 @@ impl<'a> Writer<'a> {
                 (old, Some(new)) => {
                     let mut fragment = Fragment::of(self.tree, node)?;
                     self.change(&mut fragment, node, old, new, None)?;
-                    if is_nameless(src, node) {
-                        let name = self.names.uuid(&self.uuids.make(src, 0));
-                        fragment.insert(node, &["layer", "layers"], &name)?;
-                    }
+                    name_if_grouped(&mut fragment, src, node)?;
                     tree.edit(node.span(), fragment.finish()?)?;
                 }
             }
@@ -137,7 +142,12 @@ impl<'a> Writer<'a> {
                     let old = before.by_src.get(&origin).ok_or(UNSAVED)?;
                     let mut fragment = Fragment::of(self.tree, node)?;
                     self.change(&mut fragment, node, old, thing, None)?;
-                    added.push((place::rank(node.head()), self.rename(fragment.finish()?, src)?));
+                    // A copied area has its name already, also where what it is a copy of has none to put it in.
+                    if !groups::has_name(node) && (grouped.contains(&src) || !thing.zones.is_empty()) {
+                        fragment.insert(node, &["layer", "layers"], &self.names.uuid(&self.uuids.make(src, 0)))?;
+                    }
+                    let own = thing.zones.first().map(|zone| uuid::uuid_text(zone.uuid));
+                    added.push((place::rank(node.head()), self.rename(fragment.finish()?, src, own)?));
                 }
                 (None, None) => added.extend(self.fresh(thing, src)?),
             }

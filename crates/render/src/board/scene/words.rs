@@ -41,6 +41,7 @@ impl Collected {
         };
         let r = ecad_text::pen(&t.style) as f64 / 2.0;
         // GetKnockoutTextMargin in KiCad's include/gr_text.h.
+        // Copyright The KiCad Developers, see AUTHORS.txt for contributors.
         let by = r + r.max((t.style.size.1 as f64 / 9.0).round());
         let frame = [
             [min[0] - by, min[1] - by],

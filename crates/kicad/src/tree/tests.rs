@@ -135,6 +135,14 @@ fn inserted_text_follows_the_layout_around_it() {
         after(&one_line),
         "(kicad_pcb\n\t(layer \"F.Cu\"\n\t\t(hide yes)\n\t)\n)"
     );
+    // The areas of teardrops in files of KiCad 9 are less indented than the lists round them.
+    let mut flat = tree("(kicad_pcb\n(zone\n\t(net 1)\n)\n)");
+    let zone = flat.root().get("zone").unwrap().id();
+    flat.insert(zone, None, "(fill (a b))").unwrap();
+    assert_eq!(
+        after(&flat),
+        "(kicad_pcb\n(zone\n\t(net 1)\n\t(fill\n\t\t(a b)\n\t)\n)\n)"
+    );
     let mut old = tree("(module a\r\n  (at 1 2)\r\n  (pad 1 (at 0 0))\r\n)");
     let (root, pad) = (old.root().id(), old.root().get("pad").unwrap().id());
     old.insert(pad, None, "(size 1 1)").unwrap();

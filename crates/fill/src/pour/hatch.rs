@@ -9,10 +9,12 @@ use ecad_model::{MM, Nm, Point, Rect};
 
 use super::joins::Joins;
 use super::{SLACK, Site};
-use crate::items::{Item, pad_middle, pad_outline};
+use ecad_rules::Item;
+
+use crate::items::{pad_middle, pad_outline};
 use crate::outline::{Ring, TOLERANCE, circle, circle_inside};
 use crate::region::{Corner, Locator, Region, ring_area, turned_out};
-use crate::settings::{Hatch, Smoothing};
+use ecad_model::{Hatch, Smoothing};
 
 /// Smoothing below this cannot be seen, and below the other only a chamfer is worth its points.
 const SMALLEST_SMOOTHING: Nm = MM / 50;
@@ -30,10 +32,10 @@ pub(super) fn rings(site: &Site, joins: &Joins, start: &Region) -> Region {
         };
         let band = match spoked.entry.item {
             Item::Via(via) => round(via.at, via.size / 2),
-            Item::Pad(footprint, pad, _) if super::spokes::is_round(pad) => {
+            Item::Pad(footprint, pad) if super::spokes::is_round(pad) => {
                 round(pad_middle(footprint, pad), pad.size.0 / 2)
             }
-            Item::Pad(footprint, pad, _) => {
+            Item::Pad(footprint, pad) => {
                 Region::union(&pad_outline(footprint, pad, outer)).without(&pad_outline(footprint, pad, inner))
             }
             _ => continue,
@@ -56,7 +58,8 @@ pub(super) fn hatched(site: &Site, hatch: &Hatch, copper: Region, protected: &Re
     let whole = square(hatch.gap + min_width);
     let smallest = ring_area(&whole) * hatch.smallest_hole;
     let (hole, tolerance) = smoothed_hole(hatch, whole, min_width);
-    let shift = hatch.offsets.get(&site.layer).copied().unwrap_or_default();
+    let usual = site.scene.rules.settings().hatch_offsets.get(&site.layer);
+    let shift = hatch.offsets.get(&site.layer).or(usual).copied().unwrap_or_default();
     let holes = Region::union(&grid(&copper, hatch.angle, step, &hole, shift));
     // The copper is already shrunk by half the smallest width, so only the rest is left to do.
     let web = (hatch.width - min_width).max(tolerance * 2);

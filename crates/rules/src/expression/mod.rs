@@ -29,7 +29,7 @@ use function::Function;
 use property::Property;
 use value::Value;
 
-pub(crate) use places::meets_keepout;
+pub(crate) use places::meets_area;
 pub(crate) use value::matches_wildcard;
 
 /// What the expression is about: one of the two items, or the layer.

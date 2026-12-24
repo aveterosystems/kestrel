@@ -1,14 +1,13 @@
 //! What to know before files are made, and the way to each.
 
-use std::sync::Arc;
-
-use ecad_model::{Board, Severity};
+use ecad_model::Severity;
 use gpui::{Context, Window};
 
 use crate::{
     checks::{Set, State},
     editing::Then,
     panels::tables::found::Show,
+    refilling::Wanted,
     workspace::Workspace,
 };
 
@@ -59,7 +58,8 @@ impl Workspace {
             warn(Severity::Warning, words, Some((name, lead)));
         }
         if let Some(words) = self.unfilled() {
-            let lead = self.is_available("refill").then_some(("Refill", Lead::Refill));
+            let can = !self.will_refill() && self.is_available("refill");
+            let lead = can.then_some(("Refill", Lead::Refill));
             warn(Severity::Warning, words, lead);
         }
         if self.has_changes() {
@@ -107,9 +107,13 @@ impl Workspace {
 
     /// What is wrong with the copper areas, if they are empty or older than what is around them.
     fn unfilled(&self) -> Option<String> {
-        let board = &self.design.board;
-        let areas = || board.zones.iter().filter(|zone| zone.keepout.is_none());
-        let empty = areas().filter(|zone| zone.fills.is_empty()).count();
+        if self.will_refill() {
+            return Some(
+                "The copper areas are being filled. Files made before that is done have their old copper.".into(),
+            );
+        }
+        let areas = self.design.board.zones.iter().filter(|zone| zone.keepout.is_none());
+        let empty = areas.filter(|zone| zone.fills.is_empty()).count();
         if empty > 0 {
             let words = match empty {
                 1 => "One copper area is not filled".to_owned(),
@@ -117,9 +121,7 @@ impl Workspace {
             };
             return Some(words + ", and will be missing.");
         }
-        // shortcut: any change to copper counts, ask which areas are old once the app keeps track of that
-        let is_old = self.editing.history().version() != 0 && !has_same_copper(board, &self.export.opened);
-        (is_old && areas().next().is_some())
+        self.areas_are_old()
             .then(|| "Copper areas were not filled again since the board has changed.".to_owned())
     }
 
@@ -127,10 +129,10 @@ impl Workspace {
         match lead {
             Lead::Check => self.run_checks(Set::Board, cx),
             Lead::Save => self.save(Then::Nothing, window, cx),
+            Lead::Refill => self.refill(Wanted::All, cx),
             Lead::Unread => self.export.lists_unread = !self.export.lists_unread,
             // These close the window first, as what they show is under it.
             Lead::ToRoute => self.run("toroute", window, cx),
-            Lead::Refill => self.run("refill", window, cx),
             Lead::Errors => {
                 self.close_overlay(window, cx);
                 self.list_findings(Set::Board, Show::Errors, window, cx);
@@ -142,17 +144,6 @@ impl Workspace {
         }
         cx.notify();
     }
-}
-
-/// Whether nothing has changed that copper areas are filled by. Lists that nobody changed are shared, so this costs
-/// nothing.
-fn has_same_copper(a: &Board, b: &Board) -> bool {
-    Arc::ptr_eq(&a.tracks, &b.tracks)
-        && Arc::ptr_eq(&a.vias, &b.vias)
-        && Arc::ptr_eq(&a.zones, &b.zones)
-        && Arc::ptr_eq(&a.footprints, &b.footprints)
-        && Arc::ptr_eq(&a.shapes, &b.shapes)
-        && Arc::ptr_eq(&a.texts, &b.texts)
 }
 
 pub(super) fn counted(count: usize, name: &str) -> String {

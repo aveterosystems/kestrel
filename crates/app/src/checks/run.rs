@@ -1,16 +1,15 @@
 //! Starting and stopping the checks, and taking over what they found.
 
-use std::{
-    panic::{AssertUnwindSafe, catch_unwind},
-    sync::Arc,
-    time::Duration,
-};
+use std::{sync::Arc, time::Duration};
 
 use ecad_check::drc::{Checked, Progress};
-use gpui::{AppContext, Context, Priority, Task};
+use gpui::{AppContext, Context, Task};
 
 use super::{Running, Set, State, board, finding::Findings, marks::Marked, schematic};
-use crate::workspace::Workspace;
+use crate::{
+    background::{in_background, on_few_cores},
+    workspace::Workspace,
+};
 
 const FAULT: &str = "They came to no end, because of a fault in this program.";
 
@@ -42,6 +41,10 @@ impl Workspace {
         if !self.can_check(set) {
             return;
         }
+        if set == Set::Board && self.will_refill() {
+            self.refilling.check_after = true;
+            return;
+        }
         match set {
             // Only what has changed since is checked, if something has and the last run is there to go on from.
             Set::Board if self.is_out_of_date(set) => {
@@ -60,10 +63,10 @@ impl Workspace {
         board.is_some_and(|board| !board::is_same(board, &self.design.board))
     }
 
-    /// Checks the board again after an edit. A run on its way goes on to its end first, and one that was stopped or
+    /// Checks the board again after an edit, once its areas are filled again. A run on its way goes on to its end first, and one that was stopped or
     /// failed stays so until someone asks for it.
     pub(crate) fn check_changes(&mut self, cx: &mut Context<Self>) {
-        let is_done = matches!(self.checks.of(Set::Board).state, State::Done);
+        let is_done = matches!(self.checks.of(Set::Board).state, State::Done) && !self.will_refill();
         if is_done && self.is_out_of_date(Set::Board) {
             self.run_checks(Set::Board, cx);
         }
@@ -200,6 +203,9 @@ impl Workspace {
             Err(why) => checking.state = State::Failed(why),
         }
         self.follow_chosen(set, old, cx);
+        if set == Set::Board {
+            self.refill_next(cx);
+        }
         let found = self
             .checks
             .sets
@@ -207,23 +213,5 @@ impl Workspace {
             .filter_map(|checking| checking.findings.as_ref());
         self.checks.marked = Marked::new(found.flat_map(|findings| &findings.all));
         cx.notify();
-    }
-}
-
-/// Does something slow behind everything else. `None` if it hit a fault, which must not take down the design.
-pub(crate) fn in_background<T: Send + 'static>(
-    work: impl FnOnce() -> T + Send + 'static,
-    cx: &Context<Workspace>,
-) -> Task<Option<T>> {
-    let guarded = async move { catch_unwind(AssertUnwindSafe(work)).ok() };
-    cx.background_executor().spawn_with_priority(Priority::Low, guarded)
-}
-
-/// Leaves cores for the window and for whatever else the user is doing.
-pub(crate) fn on_few_cores<T: Send>(work: impl FnOnce() -> T + Send) -> T {
-    let threads = rayon::current_num_threads().saturating_sub(2).max(1);
-    match rayon::ThreadPoolBuilder::new().num_threads(threads).build() {
-        Ok(pool) => pool.install(work),
-        Err(_) => work(),
     }
 }

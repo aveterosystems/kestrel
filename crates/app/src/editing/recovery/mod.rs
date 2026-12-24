@@ -110,9 +110,10 @@ impl Workspace {
     fn recovery_to_write(&self) -> Option<(u64, impl FnOnce() -> Result<(), String> + Send + use<>)> {
         let (file, copy) = (self.design.file.clone()?, self.editing.recovery.copy.clone()?);
         let board = self.editing.history.board().clone();
+        let has_old_areas = self.areas_are_old();
         let write = move || {
             let text = file.text(&board)?;
-            copy.write(&text).map_err(|e| e.to_string())
+            copy.write(&text, has_old_areas).map_err(|e| e.to_string())
         };
         // A fault in this must not take down the board that it is a copy of.
         let write = || catch_unwind(AssertUnwindSafe(write)).unwrap_or(Err("There is a fault in this program.".into()));
@@ -139,6 +140,7 @@ impl Workspace {
         if let Some(copy) = copy {
             self.editing.recovery.copy = Some(Arc::new(copy));
             self.flash("Restored. Save it to keep the changes.", cx);
+            self.refill_changes(&[], cx);
             return;
         }
         let (Some(root), Some(file)) = (self.editing.recovery.root.clone(), self.design.file.clone()) else {

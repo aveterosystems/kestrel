@@ -9,36 +9,35 @@
 //! - `islands`: copper that no pad reaches
 //! - `settling`: removing islands, and using the room that leaves
 //! - `reuse`: what is still good from the fill before
+//! - `strays`: old copper that new copper could come too close to
 
 mod islands;
 mod reuse;
 mod settling;
 mod steps;
+mod strays;
 mod waves;
 mod wiring;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
-use ecad_model::{Board, LayerId, LayerSet, Rect, Zone, ZoneFill};
+use ecad_model::{Board, LayerId, ZoneFill};
+use ecad_rules::{Change, Item, ItemId, Rules};
 
 use crate::control::Control;
-use crate::job::Job;
 use crate::region::{Piece, Region, cut_open};
-use crate::settings::{AreaId, Pour};
 use settling::Second;
 
 /// One layer of one area.
-pub(crate) type PartId = (AreaId, LayerId);
+pub(crate) type PartId = (ItemId, LayerId);
 
 /// The copper of a board's areas, and what the next fill can use again.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone)]
 pub struct Filled {
     parts: HashMap<PartId, Kept>,
-    /// The areas as they were, in the order of the board.
-    areas: Vec<(AreaId, Zone, Pour)>,
-    outside_fillets: bool,
-    edge: Option<Region>,
+    /// Those of the board that was filled.
+    rules: Arc<Rules>,
 }
 
 #[derive(Clone, Debug)]
@@ -59,32 +58,33 @@ struct Island {
     alone: bool,
 }
 
-/// A place where something is different since the last fill.
-#[derive(Clone, Copy, Debug)]
-pub struct Changed {
-    /// Round the whole item, its hole included.
-    pub bounds: Rect,
-    /// The layers it is on: every one for things with a hole, and for the edge of the board.
-    pub layers: LayerSet,
+/// Fills every area of the board that the rules are of. `None` when it was stopped.
+pub fn fill(rules: Rules, control: &Control) -> Option<Filled> {
+    steps::run(Arc::new(rules), None, control)
 }
 
-/// Fills every area. `None` when it was stopped.
-pub fn fill(job: &Job, control: &Control) -> Option<Filled> {
-    steps::run(job, None, control)
-}
-
-/// Fills again after an edit, keeping what the edit cannot have touched.
-///
-/// `changed` holds every item that was added, moved, changed or removed, both where it was and
-/// where it is now. Areas may be left out: they are compared with those in `previous`.
-/// After a change of the design rules, use [`fill`].
-pub fn refill(job: &Job, previous: &Filled, changed: &[Changed], control: &Control) -> Option<Filled> {
-    steps::run(job, Some((previous, changed)), control)
+/// Fills again after an edit, by the same rules, keeping what the edit cannot have touched. The
+/// copper is just what [`fill`] would give.
+pub fn refill(previous: &Filled, board: &Board, control: &Control) -> Option<Filled> {
+    let rules = previous.rules.after(board);
+    let change = Change::between(previous.board(), board);
+    let change = change.filter(|change| !rules.depend_on_ways() && !change.counts_elsewhere(&previous.rules, &rules));
+    let kept = change.as_ref().map(|change| (previous, change));
+    steps::run(Arc::new(rules), kept, control)
 }
 
 impl Filled {
+    /// The board that this is the copper of. Its own areas may hold other copper.
+    pub fn board(&self) -> &Board {
+        self.rules.board()
+    }
+
+    pub fn rules(&self) -> &Rules {
+        &self.rules
+    }
+
     /// The copper of an area as the board model holds it, layer by layer.
-    pub fn fills(&self, area: AreaId) -> Vec<ZoneFill> {
+    pub fn fills(&self, area: ItemId) -> Vec<ZoneFill> {
         let mut parts: Vec<_> = self.parts.iter().filter(|(id, _)| id.0 == area).collect();
         parts.sort_by_key(|(id, _)| id.1);
         let fills = parts.into_iter().flat_map(|(&(_, layer), kept)| {
@@ -97,25 +97,62 @@ impl Filled {
         fills.collect()
     }
 
-    /// Puts the copper into the areas of the board it was made for.
-    pub fn put_into(&self, board: &mut Board) {
-        let on_board = |n: usize| self.fills(AreaId::on_board(n));
-        for (n, zone) in Arc::make_mut(&mut board.zones).iter_mut().enumerate() {
-            Arc::make_mut(zone).fills = on_board(n);
+    /// Every area that has been filled, in the order of the board.
+    pub fn areas(&self) -> Vec<ItemId> {
+        let areas: BTreeSet<ItemId> = self.parts.keys().map(|(id, _)| *id).collect();
+        areas.into_iter().collect()
+    }
+
+    /// The areas of `board`, which is the one this is the copper of, that need it. `had` is the board of `before`
+    /// with the copper its areas really had then. The areas that still have that copper, and would get what they
+    /// would have got then, may keep it: it can be from another program and differ a little from ours.
+    pub fn needed(&self, before: &Self, had: &Board, board: &Board) -> Vec<ItemId> {
+        let Some(change) = Change::between(had, board) else {
+            return self.areas();
+        };
+        let olds = before.areas().into_iter();
+        let was: HashMap<ItemId, ItemId> = olds.filter_map(|old| Some((change.now(old)?, old))).collect();
+        let keeps = |id: ItemId| {
+            let Some(&old) = was.get(&id) else { return false };
+            let has_same = match (old.find(had), id.find(board)) {
+                (Some(Item::Zone(old, _)), Some(Item::Zone(new, _))) => {
+                    std::ptr::eq(old, new) || old.fills == new.fills
+                }
+                _ => false,
+            };
+            has_same && self.pieces(id) == before.pieces(old)
+        };
+        self.areas().into_iter().filter(|&id| !keeps(id)).collect()
+    }
+
+    fn pieces(&self, area: ItemId) -> BTreeMap<LayerId, &Vec<Island>> {
+        let parts = self.parts.iter().filter(|(id, _)| id.0 == area);
+        parts.map(|(id, kept)| (id.1, &*kept.pieces)).collect()
+    }
+
+    /// Puts the copper of some areas into a board that is the one it was made for.
+    pub fn put_into(&self, board: &mut Board, areas: &[ItemId]) {
+        for &id in areas {
+            put(board, id, self.fills(id));
         }
-        let with_areas = |f: &ecad_model::Footprint| !f.zones.is_empty();
-        if !board.footprints.iter().any(|f| with_areas(f)) {
-            return;
+    }
+}
+
+/// Leaves everything alone that already has just this copper.
+fn put(board: &mut Board, id: ItemId, fills: Vec<ZoneFill>) {
+    match id.find(board) {
+        Some(Item::Zone(zone, _)) if zone.fills != fills => {}
+        _ => return,
+    }
+    let zone = match id {
+        ItemId::Zone(n) => Arc::make_mut(&mut board.zones).get_mut(n as usize),
+        ItemId::FootprintZone(f, n) => {
+            let footprint = Arc::make_mut(&mut board.footprints).get_mut(f as usize);
+            footprint.and_then(|f| Arc::make_mut(f).zones.get_mut(n as usize))
         }
-        let footprints = Arc::make_mut(&mut board.footprints).iter_mut().enumerate();
-        for (f, footprint) in footprints.filter(|(_, f)| with_areas(f)) {
-            for (n, zone) in Arc::make_mut(footprint).zones.iter_mut().enumerate() {
-                let id = AreaId {
-                    footprint: Some(f as u32),
-                    index: n as u32,
-                };
-                Arc::make_mut(zone).fills = self.fills(id);
-            }
-        }
+        _ => None,
+    };
+    if let Some(zone) = zone {
+        Arc::make_mut(zone).fills = fills;
     }
 }

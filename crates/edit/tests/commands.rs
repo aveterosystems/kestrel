@@ -202,6 +202,10 @@ fn settings_change_what_has_them() {
     set(Item::Via(0), Setting::ViaSize(MM));
     set(Item::Via(0), Setting::ViaDrill(MM / 2));
     set(Item::Zone(0), Setting::Net(NetId(2)));
+    set(Item::Zone(0), Setting::Area(AreaSetting::Clearance(MM / 5)));
+    set(Item::Zone(0), Setting::Area(AreaSetting::Join(PadJoin::Solid)));
+    set(Item::Zone(0), Setting::Area(AreaSetting::Priority(3)));
+    set(Item::Zone(0), Setting::Area(AreaSetting::Corners(Corners::Fillet(MM))));
     let b = h.board();
     let r = part(b, "R7");
     assert_eq!(
@@ -211,7 +215,9 @@ fn settings_change_what_has_them() {
     assert_eq!(&*r.properties[0].text.as_ref().unwrap().text, "R7");
     assert_eq!((b.tracks[0].width, b.tracks[0].layer), (MM / 2, LayerId(2)));
     assert_eq!((b.vias[0].size, b.vias[0].drill), (MM, MM / 2));
-    assert_eq!(b.zones[0].net, NetId(2));
+    let zone = &b.zones[0];
+    assert_eq!((zone.net, zone.clearance, zone.priority), (NetId(2), MM / 5, 3));
+    assert_eq!((zone.join, zone.pour.corners), (PadJoin::Solid, Corners::Fillet(MM)));
 }
 
 #[test]
@@ -225,6 +231,10 @@ fn what_cannot_be_is_refused_and_changes_nothing() {
         set(Item::Track(0), Setting::Layer(before.layer("F.SilkS").unwrap())),
         set(Item::Track(0), Setting::Layer(LayerId(99))),
         set(Item::Track(0), Setting::Net(NetId(99))),
+        // The spokes of that area are 0.3 mm wide.
+        set(Item::Zone(0), Setting::Area(AreaSetting::SmallestWidth(MM / 2))),
+        set(Item::Zone(0), Setting::Area(AreaSetting::Clearance(-1))),
+        set(Item::Track(0), Setting::Area(AreaSetting::Priority(1))),
         set(R1, Setting::Angle(f64::NAN)),
         set(R1, Setting::ViaSize(MM)),
         Command::Move {

@@ -81,17 +81,20 @@ impl Tree {
     fn list_after(&self, previous: Node, parent: Node, text: &str) -> String {
         let newline = self.newline();
         let is_library_table = parent.head().ends_with(b"lib_table");
-        let depth = self.depth(parent.id) + 1;
+        // Follow the list before it, or else the one after it.
+        let next = parent.children().find(|c| c.id > previous.id);
+        let sibling = [Some(previous), next].into_iter().flatten().find(|n| n.is_list());
+        let indent = sibling.and_then(|sibling| self.indent_of(sibling));
+        // KiCad 9 did not indent the areas of teardrops, so counting lists is not enough.
+        let tabs = indent.as_ref().filter(|indent| indent.bytes().all(|b| b == b'\t'));
+        let depth = tabs.map_or_else(|| self.depth(parent.id) + 1, String::len);
         let text = if self.has_tabs() && !is_library_table {
             self.laid_out(text, depth)
         } else {
             text.to_owned()
         };
-        // Follow the list before it, or else the one after it.
-        let next = parent.children().find(|c| c.id > previous.id);
-        let sibling = [Some(previous), next].into_iter().flatten().find(|n| n.is_list());
-        if let Some(sibling) = sibling {
-            return match self.indent_of(sibling) {
+        if sibling.is_some() {
+            return match indent {
                 Some(indent) => format!("{newline}{indent}{text}"),
                 None => format!(" {text}"),
             };

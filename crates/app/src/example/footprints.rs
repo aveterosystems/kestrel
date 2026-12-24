@@ -58,6 +58,7 @@ fn footprint(reference: &str, value: &str, library: &str, about: &str, at: (f64,
         models: vec![],
         net_ties: vec![],
         clearance: None,
+        pad_join: None,
         template: None,
         src: None,
     }
@@ -126,6 +127,7 @@ fn pad(number: usize, function: &str, net: NetId, at: (f64, f64), size: (f64, f6
         paste_margin: None,
         paste_ratio: None,
         clearance: None,
+        joining: Default::default(),
         src: None,
     }
 }

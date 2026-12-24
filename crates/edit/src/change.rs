@@ -19,10 +19,27 @@ pub struct Change {
     pub added: Vec<Item>,
     /// Groups were made, broken up or locked, or have other things in them.
     pub regrouped: bool,
+    /// Areas, and footprints with areas, that only have other copper, in order, with the numbers they have now.
+    pub refilled: Vec<Item>,
     /// Around what changed or went, as it was, texts included. Empty when nothing was there.
     pub before: Rect,
     /// Around what changed or came, as it is now.
     pub after: Rect,
+}
+
+impl Default for Change {
+    /// Nothing at all.
+    fn default() -> Self {
+        Self {
+            changed: vec![],
+            removed: vec![],
+            added: vec![],
+            regrouped: false,
+            refilled: vec![],
+            before: Rect::EMPTY,
+            after: Rect::EMPTY,
+        }
+    }
 }
 
 impl Change {
@@ -35,10 +52,16 @@ impl Change {
             changed,
             removed,
             added,
+            refilled: vec![],
         }
     }
 
     pub fn is_empty(&self) -> bool {
+        self.is_only_copper() && self.refilled.is_empty()
+    }
+
+    /// Whether nothing is different but the copper of areas, which follows from the rest.
+    pub fn is_only_copper(&self) -> bool {
         self.changed.is_empty() && self.removed.is_empty() && self.added.is_empty() && !self.regrouped
     }
 
@@ -78,6 +101,16 @@ impl Change {
         Self::between(old, new, changed, removed, added)
     }
 
+    /// The numbers that the areas with other copper had before.
+    fn refilled_before(&self) -> impl Iterator<Item = Item> {
+        let back = Self {
+            removed: self.added.clone(),
+            added: self.removed.clone(),
+            ..Self::default()
+        };
+        self.refilled.iter().filter_map(move |&item| back.follow(item))
+    }
+
     /// The change of going back.
     pub fn reversed(&self) -> Self {
         Self {
@@ -85,6 +118,7 @@ impl Change {
             removed: self.added.clone(),
             added: self.removed.clone(),
             regrouped: self.regrouped,
+            refilled: self.refilled_before().collect(),
             before: self.after,
             after: self.before,
         }
@@ -106,13 +140,14 @@ impl Touched {
         let mut after = BTreeSet::new();
         for c in changes {
             after = after.into_iter().filter_map(|i| c.follow(i)).collect();
-            after.extend(c.changed.iter().chain(&c.added));
+            after.extend(c.changed.iter().chain(&c.added).chain(&c.refilled));
         }
         let mut before = BTreeSet::new();
         for c in changes.iter().rev() {
             let back = c.reversed();
             before = before.into_iter().filter_map(|i| back.follow(i)).collect();
             before.extend(c.changed.iter().chain(&c.removed));
+            before.extend(c.refilled_before());
         }
         Self {
             before: before.into_iter().collect(),
@@ -142,10 +177,7 @@ mod tests {
         let change = Change {
             changed: vec![],
             removed: vec![Item::Track(1), Item::Track(3), Item::Footprint(0)],
-            added: vec![],
-            regrouped: false,
-            before: Rect::EMPTY,
-            after: Rect::EMPTY,
+            ..Change::default()
         };
         let kept = [
             (Item::Track(0), Item::Track(0)),
@@ -169,9 +201,7 @@ mod tests {
             changed: changed.to_vec(),
             removed: removed.to_vec(),
             added: added.to_vec(),
-            regrouped: false,
-            before: Rect::EMPTY,
-            after: Rect::EMPTY,
+            ..Change::default()
         };
         let [t0, t1, t2, t3, t4] = [0, 1, 2, 3, 4].map(Item::Track);
         // Of four tracks the last is moved, the second deleted, one added at the end and moved as well.

@@ -5,10 +5,11 @@ use std::sync::Arc;
 use ecad_model::{Keepout, LayerSet, MM, NetId, PadJoin, Zone, ZoneFill};
 
 use super::items::Items;
+use super::pours::{hatch_offsets, read_pour};
 use super::reader::Reader;
 use crate::Node;
 use crate::notes::Notes;
-use crate::values::{first_length, points, shared_text, unquoted};
+use crate::values::{first_length, first_raw, first_text, points, shared_text, unquoted};
 
 impl<'a> Reader<'a> {
     pub fn zone(&self, node: Node<'a>, items: &mut Items<'a>) {
@@ -16,6 +17,9 @@ impl<'a> Reader<'a> {
         let mut zone = usual_zone(node);
         for word in node.args() {
             self.zone_word(word, &mut zone, notes);
+        }
+        if let Some(fill) = node.get("fill") {
+            zone.pour = read_pour(fill, hatch_offsets(node, |layer| self.layers.only_in(layer)));
         }
         if zone.outline.is_empty() {
             notes.problem("a zone without an outline", node);
@@ -58,10 +62,11 @@ impl<'a> Reader<'a> {
                 }
             }
             b"filled_polygon" => self.zone_copper(word, zone, notes),
-            b"fill_segments" | b"property" => notes.left_out(word),
+            b"fill_segments" => notes.left_out(word),
+            b"uuid" | b"tstamp" => zone.uuid = uuid_number(&first_text(word)),
             b"attr" => zone.teardrop = word.get("teardrop").is_some(),
             // How the outline is hatched on screen, and words that are read together later.
-            b"hatch" | b"net_name" | b"filled_areas_thickness" => {}
+            b"hatch" | b"property" | b"net_name" | b"filled_areas_thickness" => {}
             _ => notes.unknown(word),
         }
     }
@@ -98,11 +103,19 @@ fn usual_zone(node: Node) -> Zone {
         join: PadJoin::Spokes,
         spoke_gap: MM / 2,
         spoke_width: MM / 2,
+        pour: Default::default(),
         keepout: None,
         teardrop: false,
         locked: false,
+        uuid: 0,
         src: Some(node.id()),
     }
+}
+
+/// Before KiCad 6 items had a time instead, which is the end of the number.
+fn uuid_number(text: &str) -> u128 {
+    let digits: String = text.chars().filter(|&c| c != '-').collect();
+    u128::from_str_radix(&digits, 16).unwrap_or(0)
 }
 
 fn read_pad_joins<'a>(node: Node<'a>, zone: &mut Zone, notes: &mut Notes<'a>) {
@@ -123,19 +136,21 @@ fn read_fill_settings<'a>(node: Node<'a>, zone: &mut Zone, notes: &mut Notes<'a>
             b"yes" | b"no" | b"arc_segments" => {}
             b"thermal_gap" => zone.spoke_gap = first_length(word).unwrap_or(zone.spoke_gap),
             b"thermal_bridge_width" => zone.spoke_width = first_length(word).unwrap_or(zone.spoke_width),
-            // The fill itself is in the file, so these only matter for filling again.
+            // Only `hatch_thickness` is known to be used, which is how every hatch is filled here.
+            b"hatch_border_algorithm" if first_raw(word) != b"hatch_thickness" => notes.left_out(word),
+            b"hatch_border_algorithm" => {}
+            // Read together, as they belong to each other.
             b"mode"
             | b"hatch_thickness"
             | b"hatch_gap"
             | b"hatch_orientation"
             | b"hatch_smoothing_level"
             | b"hatch_smoothing_value"
-            | b"hatch_border_algorithm"
             | b"hatch_min_hole_area"
             | b"smoothing"
             | b"radius"
             | b"island_removal_mode"
-            | b"island_area_min" => notes.left_out(word),
+            | b"island_area_min" => {}
             _ => notes.unknown(word),
         }
     }

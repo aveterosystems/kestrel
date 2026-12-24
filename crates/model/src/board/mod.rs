@@ -8,6 +8,7 @@ mod footprints;
 mod layers;
 mod nets;
 mod pads;
+mod pours;
 mod tracks;
 mod zones;
 
@@ -21,6 +22,7 @@ pub use footprints::*;
 pub use layers::*;
 pub use nets::*;
 pub use pads::*;
+pub use pours::*;
 pub use tracks::*;
 pub use zones::*;
 

@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 #[derive(Default)]
 pub struct Control<'a> {
     pub stop: Option<&'a AtomicBool>,
-    /// Told how many areas are done and how many there are, one for each layer of each area.
+    /// Told how many steps are done and how many there are.
     pub progress: Option<&'a (dyn Fn(usize, usize) + Sync)>,
 }
 

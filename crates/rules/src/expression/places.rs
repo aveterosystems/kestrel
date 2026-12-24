@@ -30,13 +30,10 @@ pub(super) fn whole_shape(item: Item, question: &Question) -> Outline {
     }
 }
 
-/// Whether an item is in an area, where a zone counts with what is filled.
-pub(crate) fn meets_keepout(item: Item, area: &AreaFacts, question: &Question) -> bool {
-    meets_area(item, area, question, true)
-}
-
+/// Whether an item reaches into an area. A zone counts with its copper, so before it is filled it reaches nowhere.
+///
 /// Ported from `doIntersectsAreaFunc` and `collidesWithArea`.
-pub(super) fn meets_area(item: Item, area: &AreaFacts, question: &Question, for_keepout: bool) -> bool {
+pub(crate) fn meets_area(item: Item, area: &AreaFacts, question: &Question) -> bool {
     let facts = question.facts;
     let mut on = area.zone.layers;
     if question.constraint == Constraint::SilkClearance
@@ -55,9 +52,6 @@ pub(super) fn meets_area(item: Item, area: &AreaFacts, question: &Question, for_
         Item::PadHole(..) => area.shrunk.touches(&facts.outline(item, layer)),
         Item::ViaHole(_) => common.contains(layer) && area.shrunk.touches(&facts.outline(item, layer)),
         Item::Footprint(f) => courtyard_meets(f, area, on, question),
-        Item::Zone(z, _) if !for_keepout => area
-            .shrunk
-            .touches(&Outline::new(vec![shape::Part::area(z.outline.clone(), 0.0)])),
         Item::Zone(..) => area.shrunk.touches(&facts.outline(item, layer)),
         _ => on.contains(layer) && area.shrunk.touches(&facts.outline(item, layer)),
     })

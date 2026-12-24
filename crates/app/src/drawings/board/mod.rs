@@ -14,12 +14,12 @@ mod tests;
 
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
-use ecad_canvas::{Canvas, Draw, FORMAT, Frame, wgpu};
+use ecad_canvas::{Canvas, Draw, FORMAT, Fade, Frame, wgpu};
 use ecad_edit::Change;
 use ecad_model::{LayerId, LayerSet, Point, Rect};
 use ecad_render::{
-    Flags, GpuScene, Grid, Item, LayerMode, Light, Mark, Painting, Ratsnest, Renderer, Scene, Strengths, Theme, View,
-    three,
+    Camera, Flags, GpuScene, Grid, Item, LayerMode, Light, Mark, Painting, Ratsnest, Renderer, Scene, Strengths, Theme,
+    View, three,
 };
 use gpui::{App, AppContext, Entity};
 
@@ -122,6 +122,8 @@ pub(crate) struct BoardDraw {
     /// Results over the copper, while they are looked at.
     pub painting: Option<Of<Painting>>,
     pub eye: Eye,
+    /// Where the last picture was drawn from.
+    seen_from: Option<Camera>,
     renderer: Option<Renderer>,
     loaded: SharedBoardOnCard,
 }
@@ -155,6 +157,7 @@ impl BoardDraw {
             light: None,
             painting: None,
             eye,
+            seen_from: None,
             renderer: None,
             loaded,
         }
@@ -260,6 +263,10 @@ impl Draw for BoardDraw {
         let size = [frame.width, frame.height];
         let flying = self.next(size, frame.scale.into());
         let waiting = self.shown.settle(frame, &self.loaded);
+        let from = Some(self.eye.camera());
+        if self.look.still || std::mem::replace(&mut self.seen_from, from) != from {
+            frame.fade = Fade::End;
+        }
         let mut view = self.view();
         (view.selected, view.hovered) = self.shown.mark(self.look.version, (view.selected, view.hovered));
         let (Some(renderer), Some(scene)) = (&mut self.renderer, self.shown.scene()) else {

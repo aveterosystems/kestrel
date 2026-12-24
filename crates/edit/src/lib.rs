@@ -9,11 +9,15 @@
 //! the selection. When an undo brings it back it has its old number again and stands in [`Change::added`], so
 //! that is what to select then.
 //!
-//! In reading order: `item`, `groups`, `command`, `motion`, `bounds`, `change`, `label`, `history`.
+//! The copper of areas follows from the rest of the board. [`History::follow`] takes it over once it is worked out,
+//! and it then comes and goes with the step before it.
+//!
+//! In reading order: `item`, `groups`, `command`, `motion`, `bounds`, `change`, `copper`, `label`, `history`.
 
 mod bounds;
 mod change;
 mod command;
+mod copper;
 mod groups;
 mod history;
 mod item;
@@ -23,7 +27,7 @@ mod motion;
 pub use bounds::{around, body, grip};
 pub use change::{Change, Touched};
 pub use command::{
-    Clipboard, Command, Edge, Error, New, Outcome, PadUpdate, PartUpdate, Pivot, Setting, Update, movable,
+    AreaSetting, Clipboard, Command, Edge, Error, New, Outcome, PadUpdate, PartUpdate, Pivot, Setting, Update, movable,
 };
 pub use groups::Groups;
 pub use history::History;

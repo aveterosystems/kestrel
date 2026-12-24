@@ -32,11 +32,12 @@ KiCad files → kicad → model → nets ─→ render → canvas → app
 - `connect` takes the board from `model`, and what it finds goes to `app` in the background once a design is open.
 - An edit goes from `app` to `edit`, which gives back the board as it is then and a `Change` that says what was touched. `kicad` writes the difference into the file.
 - `check` goes by what `rules` says the project asks for. The app runs it in the background once what is joined is known, and keeps the checked board, so that after a change only what is near it is checked again.
+- `fill` works out the copper of areas by what the same `rules` ask for. The app runs it in the background after each edit, and keeps the last result, so that only the areas an edit touches are filled again.
 - Updating the board from its schematic goes from `check`, which finds what differs, to `update`, which makes a list to accept from it and one command of `edit` out of what was accepted.
 - `fab` makes a whole set of files in memory from the board as it was when they were asked for, and only then writes them. The app keeps the sums of what it wrote, so that it asks before it replaces a file that is not from an export.
-- The app does not use `fill` and `route` yet.
+- The app does not use `route` yet.
 - Engine crates know nothing of the window, so each can be tested without one. Only `app` and `canvas` import GPUI.
-- Long work (opening, building a scene, solving, painting results, sorting long tables, finding what is joined, checking, exporting) runs away from the interface thread, and the window takes in the answer when it comes.
+- Long work (opening, building a scene, solving, painting results, sorting long tables, finding what is joined, filling areas, checking, exporting) runs away from the interface thread, and the window takes in the answer when it comes.
 
 ## Inside the app
 
@@ -51,10 +52,22 @@ Menus, the toolbar, the palette and shortcuts all run a **command** by its id. `
 1. The design gets the new board at once, and the selection, the lists and the panels go over to its numbers by `Change::follow`.
 2. The drawing keeps the scene it has, without what has changed. A small scene of that, a **patch**, goes over it. The same is done for what is being dragged, whose patch only gets another place for each step of the pointer.
 3. In the background the facts, the whole scene and the connections to route are worked out again. When nothing has changed meanwhile they take over, and the patch goes.
-4. Then the checks of the board go on from their last run, and look again only at what is near the change.
-5. Answers of the solver are dropped.
+4. Copper areas are filled again, by themselves unless the user has switched that off. Their new copper is a change of its own that goes through the first three steps as well, but no step to undo.
+5. Then the checks of the board go on from their last run, and look again only at what is near the change.
+6. Answers of the solver are dropped.
 
-Whatever has to follow edits one day, such as refilled areas, can start from the same `Change`.
+### How copper areas stay up to date
+
+The copper of areas follows from the rest of the board, so it is not part of what a step did. `History` keeps it with each **state** of the board: `follow` hands in what was filled for the state as it is now, and an undo or redo brings back the copper of the state it leads to, at once. `is_filled` says whether that state has any of its own. A refill that someone asks for is a step, through `refill`.
+
+`refilling/` sees to it that there is some:
+
+- What a fill can be gone on from is worked out once after a design has opened, when its checks are done. From then on `ecad_fill::refill` looks only at the areas near an edit. An area that no edit has touched keeps the copper it has in the file, to the digit.
+- Another edit starts the refill over, and what is dragged or carried holds it up until it has landed.
+- The checks of the board and saving wait until nothing is to be filled any more. If areas are left as they were, because filling is off, was stopped or cannot be done, the status bar and the health panel say so, and saving asks first.
+- Copper that was in the file and is old itself is filled again where new copper beside it could come too close to it (`filling/strays.rs`), so that an edit adds no clash with it.
+- Copies of the project ask as saving does. A recovery copy is written with the copper as it is and a note when that is old, and then the areas are filled once it has been restored.
+- Areas are never filled when the project's rules or parts of the board could not be read, as the copper could then touch what it should not.
 
 ### How the history works
 
@@ -102,7 +115,9 @@ All paths are below `crates/app/src`.
 | Dragging, pasting, the grid | `editing/carry.rs`, `editing/places.rs` |
 | When a command that edits can run, and what it does | `editing/commands.rs` |
 | Figures typed in the panel, with units and sums | `editing/boxes.rs`, `editing/amount.rs` |
+| Filling copper areas after each edit | `refilling/run.rs`, `refilling/work.rs` |
 | Saving, and asking before changes are lost | `editing/saving.rs`, `design/board_file.rs` |
+| Asking before old copper is saved | `editing/areas.rs` |
 | **Updating the board from its schematic** | |
 | Finding what differs, and the window that lists it | `board_update/look.rs`, `board_update/view.rs` |
 | What each change means, why one cannot be made, and where new parts go | `sentences.rs`, `obstacle.rs` and `packing.rs` in `crates/update/src` |
@@ -121,7 +136,7 @@ All paths are below `crates/app/src`.
 | **Panels** | |
 | Layers; nets, parts and sheets; health | `panels/layers.rs`, `panels/browse.rs`, `panels/health.rs` |
 | How much is left to route, in the panels and the status bar | `panels/routing.rs` |
-| Properties of what is selected | `panels/properties/` |
+| Properties of what is selected | `panels/properties/`, with copper areas in `area.rs` |
 | Tables, saving one as CSV, the rules page | `panels/tables/` |
 | **Export** | |
 | The Export window, its folded choices, and what was written | `export/view.rs`, `export/more.rs`, `export/outcome.rs` |

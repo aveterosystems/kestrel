@@ -4,13 +4,13 @@
 //! Copyright (C) 2014-2017 CERN. Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 //! GPL-3.0-or-later.
 
-use ecad_model::{Nm, Pad, PadJoin, PadKind};
+use ecad_model::{Footprint, Nm, Pad, PadJoin, PadJoining, PadKind, PourStyle};
+use ecad_rules::{Item, ItemId};
 
 use super::Site;
-use crate::items::{Entry, Item, hole_outline, pad_outline, via_outline};
+use crate::items::{Entry, hole_outline, pad_outline, via_outline};
 use crate::outline::{Ring, TOLERANCE};
 use crate::region::{Locator, Region, turned_out};
-use crate::settings::{PadId, PadJoining, Style};
 
 /// A pad or via joined by spokes.
 pub(super) struct Spoked<'a> {
@@ -28,7 +28,7 @@ pub(super) struct Spoked<'a> {
 pub(super) struct Joins<'a> {
     pub spoked: Vec<Spoked<'a>>,
     /// Pads that copper keeps away from as if they were of another net.
-    pub apart: Vec<PadId>,
+    pub apart: Vec<ItemId>,
     pub gaps: Vec<Ring>,
 }
 
@@ -45,22 +45,19 @@ pub(super) fn lost_ring(pad: &Pad, site: &Site) -> bool {
     pad.kind == PadKind::Through && !pad.layers.contains(site.layer)
 }
 
-fn how(site: &Site, pad: &Pad, id: PadId, own: &PadJoining) -> How {
+fn how(site: &Site, footprint: &Footprint, pad: &Pad) -> How {
     let zone = site.area.zone;
-    let middle = || {
-        site.scene.job.board.footprints[id.footprint as usize]
-            .place
-            .apply(pad.at)
-    };
+    let middle = || footprint.place.apply(pad.at);
     let restored = || site.scene.areas.restores_ring(pad.net, middle(), 0.0, site.layer);
     if !site.area.joins(pad.net) || lost_ring(pad, site) && !zone.teardrop && !restored() {
         return How::Apart;
     }
+    if zone.teardrop {
+        return How::Solid;
+    }
     let bare = !pad.layers.contains(site.layer) && !lost_ring(pad, site);
-    match own.join.unwrap_or(zone.join) {
-        _ if zone.teardrop => How::Solid,
+    match site.scene.rules.join(footprint, pad, zone, site.layer).0 {
         PadJoin::Solid => How::Solid,
-        PadJoin::SpokesOnHoles if pad.kind != PadKind::Through => How::Solid,
         PadJoin::None => How::Gap,
         PadJoin::Spokes | PadJoin::SpokesOnHoles if bare => How::Gap,
         PadJoin::Spokes | PadJoin::SpokesOnHoles => How::Spokes,
@@ -74,7 +71,7 @@ impl<'a> Joins<'a> {
         let copper = Locator::new(&start.rings);
         for &entry in items {
             match entry.item {
-                Item::Pad(_, pad, id) => joins.add_pad(site, entry, pad, id, &copper),
+                Item::Pad(..) => joins.add_pad(site, entry, &copper),
                 Item::Via(via) => joins.add_via(site, entry, via),
                 _ => {}
             }
@@ -85,33 +82,31 @@ impl<'a> Joins<'a> {
     /// The holes of the pads with spokes, which must stay open.
     pub fn pad_holes(&self) -> impl Iterator<Item = Ring> {
         let holes = self.spoked.iter().filter_map(|s| match s.entry.item {
-            Item::Pad(footprint, pad, _) => Some(hole_outline(footprint, pad, 0)),
+            Item::Pad(footprint, pad) => Some(hole_outline(footprint, pad, 0)),
             _ => None,
         });
         holes.flatten()
     }
 
-    fn add_pad(&mut self, site: &Site<'a>, entry: &'a Entry<'a>, pad: &Pad, id: PadId, copper: &Locator) {
-        let Item::Pad(footprint, ..) = entry.item else { return };
+    fn add_pad(&mut self, site: &Site<'a>, entry: &'a Entry<'a>, copper: &Locator) {
+        let Item::Pad(footprint, pad) = entry.item else { return };
         let zone = site.area.zone;
-        let own = site.scene.job.settings.pads.get(&id).copied().unwrap_or_default();
-        let shape = |grow| shape_in_area(pad_outline(footprint, pad, grow), &own);
-        match how(site, pad, id, &own) {
-            How::Apart => self.apart.push(id),
+        let shape = |grow| shape_in_area(pad_outline(footprint, pad, grow), &pad.joining);
+        let gap_to_any = || zone.clearance.max(site.gap_to_any(entry.item).unwrap_or(0));
+        match how(site, footprint, pad) {
+            How::Apart => self.apart.push(entry.id),
             // A hatch keeps further away, as from any other net.
-            How::Gap if matches!(site.area.pour.style, Style::Hatched(_)) => self.apart.push(id),
-            How::Gap if pad.layers.contains(site.layer) => self.gaps.extend(shape(zone.clearance)),
-            How::Gap => self.gaps.extend(hole_outline(footprint, pad, zone.clearance)),
+            How::Gap if matches!(zone.pour.style, PourStyle::Hatched(_)) => self.apart.push(entry.id),
+            How::Gap if pad.layers.contains(site.layer) => self.gaps.extend(shape(gap_to_any())),
+            How::Gap => self.gaps.extend(hole_outline(footprint, pad, gap_to_any())),
             How::Spokes if copper.meets(&pad_outline(footprint, pad, 0)) => {
-                let gap = own.gap.unwrap_or(zone.spoke_gap);
+                let gap = site.spoke_gap(entry.item);
                 self.gaps.extend(shape(gap));
-                // Its own width is never less than the area asks for, and never more than the pad.
-                let width = own.spoke_width.map_or(zone.spoke_width, |w| w.max(zone.min_width));
                 self.spoked.push(Spoked {
                     entry,
                     gap,
-                    width: width.min(pad.size.0).min(pad.size.1),
-                    angle: own.spoke_angle,
+                    width: site.spoke_width(footprint, pad),
+                    angle: pad.joining.spoke_angle,
                 });
             }
             How::Spokes | How::Solid => {}
@@ -121,7 +116,7 @@ impl<'a> Joins<'a> {
     /// Vias are joined all round, except in a hatch, where the grid might miss them.
     fn add_via(&mut self, site: &Site<'a>, entry: &'a Entry<'a>, via: &ecad_model::Via) {
         let zone = site.area.zone;
-        let hatched = matches!(site.area.pour.style, Style::Hatched(_));
+        let hatched = matches!(zone.pour.style, PourStyle::Hatched(_));
         if !hatched || !site.area.joins(via.net) || !via_has_ring(site, via) {
             return;
         }

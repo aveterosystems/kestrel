@@ -5,9 +5,10 @@ use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use ecad_fill::{AreaId, Filled};
+use ecad_fill::Filled;
 use ecad_kicad::{Tree, length, load_board, quote};
 use ecad_model::{Board, Zone, ZoneFill};
+use ecad_rules::ItemId;
 
 use super::kicad;
 
@@ -19,14 +20,11 @@ pub fn with_our_copper(path: &Path, filled: &Filled) -> PathBuf {
     let mut loaded = load_board(path).unwrap();
     let board = loaded.board.clone();
     for (n, zone) in board.zones.iter().enumerate() {
-        put(&mut loaded.tree, &board, zone, &filled.fills(AreaId::on_board(n)));
+        put(&mut loaded.tree, &board, zone, &filled.fills(ItemId::Zone(n as u32)));
     }
     for (f, footprint) in board.footprints.iter().enumerate() {
         for (n, zone) in footprint.zones.iter().enumerate() {
-            let id = AreaId {
-                footprint: Some(f as u32),
-                index: n as u32,
-            };
+            let id = ItemId::FootprintZone(f as u32, n as u32);
             put(&mut loaded.tree, &board, zone, &filled.fills(id));
         }
     }
@@ -34,9 +32,9 @@ pub fn with_our_copper(path: &Path, filled: &Filled) -> PathBuf {
     std::fs::create_dir_all(&folder).unwrap();
     let copy = folder.join(path.file_name().unwrap());
     std::fs::write(&copy, loaded.tree.to_bytes()).unwrap();
-    let project = path.with_extension("kicad_pro");
-    if project.exists() {
-        std::fs::copy(&project, copy.with_extension("kicad_pro")).unwrap();
+    for settings in ["kicad_pro", "kicad_dru"] {
+        // Not every board has them.
+        let _ = std::fs::copy(path.with_extension(settings), copy.with_extension(settings));
     }
     copy
 }
@@ -77,15 +75,16 @@ pub fn check(board: &Path) -> Option<Faults> {
     run.status.success().then(|| faults(&report))
 }
 
-/// The faults in a report that name an area.
+/// The faults in a report that name an area, and every narrow connection: KiCad names any copper near those.
 pub fn faults(report: &Path) -> Faults {
     let text = std::fs::read_to_string(report).unwrap_or_default();
     let mut found = Faults::new();
     // The items of a fault stand before its type.
     let mut before = "";
     for part in text.split("\"type\": \"") {
-        if before.contains("\"description\": \"Zone") {
-            *found.entry(part.split('"').next().unwrap().into()).or_default() += 1;
+        let kind = part.split('"').next().unwrap();
+        if kind == "connection_width" || before.contains("\"description\": \"Zone") {
+            *found.entry(kind.into()).or_default() += 1;
         }
         before = part;
     }

@@ -1,12 +1,13 @@
 //! What is different between two boards.
 
+use crate::{Item, ItemId, Rules};
 use ecad_model::{Board, LayerKind, Zone};
-use ecad_rules::{Item, ItemId};
 
 /// The lists of a board, each with where its items are in the other board.
 type Lists = [Vec<Option<u32>>; 6];
 
-pub(super) struct Change {
+/// What went and what came between two states of a board.
+pub struct Change {
     /// From the old board to the new one.
     now: Lists,
     /// Items of the old board that are gone or not the same any more.
@@ -57,6 +58,16 @@ impl Change {
         }
         change.add_quotes(old, new);
         Some(change)
+    }
+
+    /// Whether the change can matter far away from where it is.
+    ///
+    /// shortcut: when a rule looks at what is in an area or a courtyard, moving that one checks the
+    /// whole board again. Find out what was and is in it once that feels slow.
+    pub fn counts_elsewhere(&self, old: &Rules, new: &Rules) -> bool {
+        let is_looked_into =
+            |rules: &Rules, id: &ItemId| id.find(rules.board()).is_some_and(|item| rules.look_into(item));
+        self.went.iter().any(|id| is_looked_into(old, id)) || self.came.iter().any(|id| is_looked_into(new, id))
     }
 
     /// Where an item of the old board is in the new one. A zone may have other fills there.

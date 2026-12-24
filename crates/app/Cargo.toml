@@ -17,6 +17,7 @@ ecad-check = { path = "../check" }
 ecad-connect = { path = "../connect" }
 ecad-edit = { path = "../edit" }
 ecad-fab = { path = "../fab" }
+ecad-fill = { path = "../fill" }
 ecad-kicad = { path = "../kicad" }
 ecad-model = { path = "../model" }
 ecad-nets = { path = "../nets" }

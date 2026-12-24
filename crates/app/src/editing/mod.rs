@@ -8,11 +8,12 @@
 //!   the board with them on it; `places`: the grid they keep to
 //! - `groups`: selecting a group as one, and going inside
 //! - `commands`: the commands that edit, when they can run and what they do
-//! - `saving`: writing the board to its file, and asking before changes are lost; `recovery`: a copy for when the
-//!   program stops before that; `copying`: the whole project under another name
+//! - `saving`: writing the board to its file, and asking before changes are lost; `areas`: not with old copper;
+//!   `recovery`: a copy for when the program stops before that; `copying`: the whole project under another name
 //! - `amount`: reading lengths and angles with units and sums; `boxes`: the boxes they are typed in
 
 mod amount;
+mod areas;
 pub(crate) mod boxes;
 mod carried;
 mod carry;
@@ -70,6 +71,8 @@ pub(crate) struct Editing {
     known: Option<Stamp>,
     /// The user knows that the file was damaged, and wants it saved as it was put right.
     repairs_known: bool,
+    /// The state that the user wants saved though its areas are out of date.
+    old_areas_known: Option<u64>,
     saving: Option<Task<()>>,
     asking: Option<Task<()>>,
     pub recovery: Recovery,
@@ -80,8 +83,14 @@ pub(crate) struct Editing {
 
 impl Editing {
     pub(crate) fn new(design: &Design) -> Self {
+        let is_restored = design.file.as_ref().is_some_and(|f| f.is_restored);
+        let mut history = History::new(design.board.clone());
+        if design.file.as_ref().is_some_and(|f| f.has_old_areas) {
+            // The program stopped before the areas had followed the last edit.
+            history.forget_copper();
+        }
         Self {
-            history: History::new(design.board.clone()),
+            history,
             steps_scroll: UniformListScrollHandle::new(),
             nudged: None,
             since: vec![],
@@ -95,12 +104,10 @@ impl Editing {
             patch_again: false,
             catching_up: None,
             // What was restored is in no file yet, however many steps are undone.
-            saved: design
-                .file
-                .as_ref()
-                .map_or(0, |f| if f.is_restored { u64::MAX } else { 0 }),
+            saved: if is_restored { u64::MAX } else { 0 },
             known: design.file.as_ref().map(|f| f.stamp),
             repairs_known: false,
+            old_areas_known: None,
             saving: None,
             asking: None,
             recovery: Recovery::default(),

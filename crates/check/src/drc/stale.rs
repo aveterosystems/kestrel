@@ -3,11 +3,10 @@
 use std::collections::HashSet;
 
 use ecad_model::{LayerId, LayerSet, NetId, Nm, Point, Rect, Zone};
-use ecad_rules::{Item, ItemId, Rules};
+use ecad_rules::{Change, Item, ItemId, Rules};
 use rayon::prelude::*;
 
 use super::Scene;
-use super::change::Change;
 use super::checks::{Subject, is_free};
 use super::scene::{Tile, bounds};
 

@@ -168,6 +168,20 @@ fn areas_and_courtyards_are_told_by_exact_shapes() {
         None,
         &[("A.intersectsArea('quiet')", false)],
     );
+    // An area counts with its copper and not with its outline.
+    let mut poured = zone("", GND, (1.0, 1.0), 20.0);
+    for (corner, reaches) in [(None, false), (Some((12.0, 12.0)), false), (Some((9.0, 9.0)), true)] {
+        poured.fills = corner
+            .map(|at| ZoneFill {
+                layer: TOP,
+                outline: zone("", GND, at, 3.0).outline.concat(),
+                island: false,
+            })
+            .into_iter()
+            .collect();
+        let cases = [("A.intersectsArea('quiet')", reaches)];
+        check(&facts, Item::Zone(&poured, None), None, &cases);
+    }
 }
 
 #[test]

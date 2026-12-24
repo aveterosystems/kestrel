@@ -16,11 +16,11 @@ pub(super) fn override_for(question: &Question) -> Option<Answer> {
         Constraint::Clearance => own_clearance(question, limits.clearance),
         Constraint::HoleClearance => own_clearance(question, limits.hole_clearance),
         Constraint::SpokeGap => {
-            let gap = facts.pad_details(pad_of(question)?).zones.spoke_gap?;
+            let gap = pad_of(question)?.joining.gap?;
             Some(Answer::at_least(gap, Reason::Pad))
         }
         Constraint::SpokeWidth => {
-            let width = facts.pad_details(pad_of(question)?).zones.spoke_width?;
+            let width = pad_of(question)?.joining.spoke_width?;
             let thinnest = zone_of(question).map_or(0, |z| z.min_width);
             Some(Answer::at_least(width.max(thinnest), Reason::Pad))
         }

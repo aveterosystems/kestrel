@@ -59,6 +59,7 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>) -> Result<Desi
         let mut file = BoardFile::new(board_path, board, stamp);
         if let Some(copy) = copy {
             (file.is_restored, file.repairs) = (true, copy.about.repairs);
+            file.has_old_areas = copy.has_old_areas();
         }
         Arc::new(file)
     });

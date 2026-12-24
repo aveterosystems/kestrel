@@ -21,6 +21,8 @@ use crate::design::board_file::Stamp;
 const ABOUT: &str = "about.json";
 const LOCK: &str = "lock";
 const BOARD: &str = "board.kicad_pcb";
+/// This file is there when the copper areas of the board were out of date.
+const OLD_AREAS: &str = "old-areas";
 
 /// What a copy is of.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -95,8 +97,13 @@ impl RecoveryCopy {
         fs::metadata(self.board()).ok()?.modified().ok()
     }
 
+    /// Whether the copper areas of the board were out of date when it was last written.
+    pub(crate) fn has_old_areas(&self) -> bool {
+        self.folder.join(OLD_AREAS).exists()
+    }
+
     /// Writes the board beside the last one first, so there is a whole one at any time.
-    pub(super) fn write(&self, board: &[u8]) -> io::Result<()> {
+    pub(super) fn write(&self, board: &[u8], has_old_areas: bool) -> io::Result<()> {
         if !self.begin()? {
             return Ok(());
         }
@@ -104,6 +111,10 @@ impl RecoveryCopy {
         let write = || -> io::Result<()> {
             let mut file = File::create(&part)?;
             file.write_all(board)?;
+            // Said before the board is there and taken back after, so that old copper never passes for new.
+            if has_old_areas {
+                fs::write(self.folder.join(OLD_AREAS), "")?;
+            }
             file.sync_all()
         };
         let written = write();
@@ -114,7 +125,12 @@ impl RecoveryCopy {
         }
         written
             .and_then(|()| fs::rename(&part, self.board()))
-            .inspect_err(|_| drop(fs::remove_file(&part)))
+            .inspect_err(|_| drop(fs::remove_file(&part)))?;
+        if !has_old_areas {
+            // Filling them once too often does no harm.
+            let _ = fs::remove_file(self.folder.join(OLD_AREAS));
+        }
+        Ok(())
     }
 
     /// Makes the folder if there is none yet. False when the copy is not wanted any more.
@@ -180,8 +196,8 @@ mod tests {
         let root = Root::new("held");
         let copy = root.copy();
         assert!(!copy.folder.exists());
-        copy.write(b"one").unwrap();
-        copy.write(b"two").unwrap();
+        copy.write(b"one", false).unwrap();
+        copy.write(b"two", false).unwrap();
         let folder = copy.folder.clone();
         assert!(RecoveryCopy::left_behind(folder.clone()).is_none());
         drop(copy);
@@ -204,24 +220,37 @@ mod tests {
 
         // The last whole one stays when a later one fails.
         let copy = root.copy();
-        copy.write(b"whole").unwrap();
+        copy.write(b"whole", false).unwrap();
         fs::create_dir(copy.folder.join("board.part")).unwrap();
-        assert!(copy.write(b"next").is_err());
+        assert!(copy.write(b"next", false).is_err());
         assert_eq!(fs::read(copy.board()).unwrap(), b"whole");
+    }
+
+    #[test]
+    fn a_copy_says_whether_its_areas_are_old() {
+        let root = Root::new("areas");
+        let copy = root.copy();
+        for old in [true, false, true] {
+            copy.write(b"board", old).unwrap();
+            assert_eq!(copy.has_old_areas(), old);
+        }
+        let folder = copy.folder.clone();
+        drop(copy);
+        assert!(RecoveryCopy::left_behind(folder).unwrap().has_old_areas());
     }
 
     #[test]
     fn a_copy_that_is_not_wanted_does_not_come_back() {
         let root = Root::new("gone");
         let copy = root.copy();
-        copy.write(b"one").unwrap();
+        copy.write(b"one", false).unwrap();
         copy.remove();
-        copy.write(b"two").unwrap();
+        copy.write(b"two", false).unwrap();
         assert!(!copy.folder.exists());
         // Nor one that had not been written when it was given up.
         let copy = root.copy();
         copy.remove();
-        copy.write(b"one").unwrap();
+        copy.write(b"one", false).unwrap();
         assert!(!copy.folder.exists());
     }
 }

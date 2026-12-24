@@ -15,7 +15,8 @@ use super::wiring::Wiring;
 use super::{Island, PartId};
 use crate::areas::Areas;
 use crate::region::{Locator, Region, ring_area};
-use crate::settings::{AreaId, Islands};
+use ecad_model::Islands;
+use ecad_rules::ItemId;
 
 pub(super) type Pieces = HashMap<PartId, Arc<Vec<Island>>>;
 
@@ -37,15 +38,15 @@ pub(super) fn remove_islands(
     pieces: &mut Pieces,
     areas: &Areas,
     wirings: &HashMap<NetId, Wiring>,
-    may_change: &(dyn Fn(AreaId) -> bool + Sync),
-) -> Vec<AreaId> {
+    may_change: &(dyn Fn(ItemId) -> bool + Sync),
+) -> Vec<ItemId> {
     let mut nets = parts_by_net(pieces, areas);
     nets.retain(|(_, parts)| parts.iter().any(|part| may_change(part.0)));
     let found: Vec<(PartId, Vec<bool>)> = nets
         .par_iter()
         .flat_map(|(net, parts)| alone(parts, pieces, wirings.get(net)))
         .collect();
-    let mut by_area: BTreeMap<AreaId, Vec<(LayerId, Vec<bool>)>> = BTreeMap::new();
+    let mut by_area: BTreeMap<ItemId, Vec<(LayerId, Vec<bool>)>> = BTreeMap::new();
     for ((area, layer), alone) in found.into_iter().filter(|(part, _)| may_change(part.0)) {
         by_area.entry(area).or_default().push((layer, alone));
     }
@@ -57,7 +58,7 @@ pub(super) fn remove_islands(
         let wanted = if nothing_joined {
             Islands::Keep
         } else {
-            area.pour.islands
+            area.zone.pour.islands
         };
         for (layer, alone) in layers {
             let part = pieces.entry((area.id, *layer)).or_default();

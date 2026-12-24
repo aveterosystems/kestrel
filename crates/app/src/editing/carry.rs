@@ -219,6 +219,7 @@ impl Workspace {
         self.editing.pulled = Point::ZERO;
         self.carried_changed(cx);
         self.catch_up(cx);
+        self.refill_next(cx);
     }
 
     /// Draws what is carried anew.

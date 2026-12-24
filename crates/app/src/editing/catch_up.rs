@@ -15,6 +15,7 @@ use ecad_render::{Patch, Scene};
 use gpui::{AppContext, Context};
 
 use crate::{
+    checks::Set,
     design::{Design, facts::Facts, sheet_files::SheetsAgain},
     drawings::board::shown::Moment,
     workspace::{View, Workspace, drawn},
@@ -146,11 +147,23 @@ impl Workspace {
         self.fill_browser(cx);
         self.supplies_follow();
         self.light_selected(None, cx);
+        self.board_settled(cx);
+        cx.notify();
+    }
+
+    /// Goes on with what reads the whole board, once that has caught up and its areas are filled.
+    pub(crate) fn board_settled(&mut self, cx: &mut Context<Self>) {
+        if self.editing.is_behind() || self.will_refill() {
+            return;
+        }
         if self.view == View::Simulate {
             self.paint_results(cx);
         }
-        self.check_changes(cx);
-        cx.notify();
+        if std::mem::take(&mut self.refilling.check_after) {
+            self.run_checks(Set::Board, cx);
+        } else {
+            self.check_changes(cx);
+        }
     }
 }
 

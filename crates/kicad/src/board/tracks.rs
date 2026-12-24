@@ -73,6 +73,7 @@ fn mask_opening(track: &Track, mask: LayerId, margin: Nm) -> Shape {
 ///
 /// When the middle lies past one of the ends, KiCad still takes the short way between the ends.
 /// Ported from `PCB_ARC::GetAngle` in KiCad's `pcbnew/pcb_track.cpp`.
+/// Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 fn arc_as_kicad_draws_it(arc: Arc3) -> Option<Arc3> {
     let sweep = arc.sweep()?;
     let turn = std::f64::consts::TAU;

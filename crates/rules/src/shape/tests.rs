@@ -156,6 +156,7 @@ fn pad_with(shape: PadShape, size: (f64, f64), angle: f64) -> Pad {
         paste_margin: None,
         paste_ratio: None,
         clearance: None,
+        joining: Default::default(),
         src: None,
     }
 }

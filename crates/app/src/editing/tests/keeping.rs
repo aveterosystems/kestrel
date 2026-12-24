@@ -143,40 +143,18 @@ fn the_example_says_that_it_has_no_file(cx: &mut TestAppContext) {
 #[gpui::test]
 #[ignore = "needs the corpus"]
 fn nothing_else_of_a_real_board_changes(cx: &mut TestAppContext) {
-    let home = std::env::var("HOME").unwrap();
-    let root = std::env::var("ECAD_CORPUS").unwrap_or(format!("{home}/.cache/ecad-corpus"));
-    let demos = Path::new(&root).join("kicad/demos");
     let (view, cx) = open(crate::example::design(), cx);
-    for name in [
-        "royalblue54L_feather/RoyalBlue54L-Feather",
-        "jetson-agx-thor-baseboard/jetson-agx-thor-baseboard",
-        "vme-wren/vme-wren",
-    ] {
-        let copy = Copy::new();
-        let from = demos.join(name);
-        let folder = from.parent().unwrap();
-        for entry in fs::read_dir(folder).unwrap().map(|e| e.unwrap().path()) {
-            if entry
-                .extension()
-                .is_some_and(|e| e == "kicad_sch" || e == "kicad_pcb" || e == "kicad_pro")
-            {
-                fs::copy(&entry, copy.0.join(entry.file_name().unwrap())).unwrap();
-            }
-        }
-        let path = copy.0.join(from.with_extension("kicad_pcb").file_name().unwrap());
+    // The areas have a test of their own.
+    view.update(cx, |this, _| this.settings.refill = false);
+    for name in DEMOS {
+        let (_copy, path) = demo(name);
         let before = fs::read_to_string(&path).unwrap();
-        view.update_in(cx, |this, window, cx| this.open_file(path.clone(), window, cx));
-        cx.run_until_parked();
-        let part = view.update(cx, |this, cx| {
-            assert_eq!(this.file, Some(path.clone()));
-            let part = this.design.board.footprints.iter().position(|f| !f.locked).unwrap();
-            this.select(Selection::Parts(vec![part]), false, cx);
-            this.nudge_key("Right", cx);
-            part
-        });
-        cx.run_until_parked();
-        all_has_caught_up(&view, cx);
+        let part = nudge_a_part_of(&path, &view, cx);
         run(&view, cx, "save");
+        if cx.has_pending_prompt() {
+            cx.simulate_prompt_answer("Save as it is");
+            cx.run_until_parked();
+        }
         let after = fs::read_to_string(&path).unwrap();
         let changed: Vec<_> = before.lines().zip(after.lines()).filter(|(a, b)| a != b).collect();
         let counts = (before.lines().count(), after.lines().count());
