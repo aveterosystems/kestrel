@@ -6,6 +6,7 @@ mod copper;
 mod coupling;
 mod courtyards;
 mod edge;
+mod folds;
 mod footprints;
 mod forbidden;
 mod hole_size;
@@ -20,6 +21,7 @@ mod off_centre;
 mod outline;
 mod pads;
 mod pairs;
+mod physical;
 mod silk;
 mod slivers;
 mod spokes;
@@ -70,6 +72,8 @@ pub(super) const ALL: &[Check] = &[
     net_copper::NET_COPPER,
     pairs::PAIRS,
     lengths::LENGTHS,
+    physical::BETWEEN,
+    folds::WITHIN,
     edge::EDGE,
     outline::OUTLINE,
     courtyards::DRAWN,
