@@ -112,103 +112,110 @@ const KNOWN: &[(&str, &str)] = &[
     ("test_multiunit_reannotate_4", UNNUMBERED),
 ];
 
+/// How one project compares.
+struct Compared {
+    project: String,
+    /// How many KiCad has. Without any there was nothing to compare.
+    nets: usize,
+    /// Nets that are on other pins, and nets that are on other pins or go by another name.
+    split: usize,
+    different: usize,
+    /// The first few differences, in words.
+    details: String,
+}
+
 #[test]
 #[ignore = "needs the corpus and KiCad"]
 fn nets_are_those_of_kicad() {
     let report = Mutex::new(vec![]);
-    let tops = tops();
-    each(&tops, |path| {
-        let name = path.strip_prefix(corpus()).unwrap().display().to_string();
-        let folder = Folder::new("nets");
-        copy(path.parent().unwrap(), &folder.0);
-        let top = folder.0.join(path.file_name().unwrap());
-        // `KICAD_NETS` names a folder to keep KiCad's answers in for the next time.
-        let kept = std::env::var_os("KICAD_NETS").map(PathBuf::from);
-        let out = kept
-            .unwrap_or_else(|| folder.0.clone())
-            .join(name.replace('/', "~") + ".net");
-        if !out.exists() {
-            // One at a time: KiCad fails now and then when many start at once.
-            let _one = KICAD.lock().unwrap();
-            kicad(&[
-                "sch",
-                "export",
-                "netlist",
-                "--format",
-                "kicadsexpr",
-                "-o",
-                out.to_str().unwrap(),
-                top.to_str().unwrap(),
-            ]);
-        }
-        let theirs = theirs(&out);
-        let loaded = load_schematic(&top);
-        let line = match (theirs, loaded) {
-            (None, l) => (
-                0,
-                0,
-                0,
-                format!(
-                    "\n    KiCad gives no netlist, and we {}",
-                    if l.is_ok() { "read it" } else { "do not either" }
-                ),
-            ),
-            (_, Err(e)) => (1, 0, 0, format!("not read: {e:?}")),
-            (Some(theirs), Ok(l)) => {
-                let ours = ours(&l.schematic, &Nets::build(&l.schematic));
-                let sets = |n: &Netlist| n.values().filter(|p| !p.is_empty()).cloned().collect::<BTreeSet<_>>();
-                let (a, b) = (sets(&ours), sets(&theirs));
-                let split = a.symmetric_difference(&b).count();
-                let names = theirs.iter().filter(|(n, p)| ours.get(*n) != Some(p)).count();
-                let mut say = String::new();
-                for (n, p) in theirs.iter().filter(|(n, p)| ours.get(*n) != Some(p)).take(4) {
-                    let near = ours.iter().find(|(_, o)| o.intersection(p).next().is_some());
-                    say += &format!("\n    theirs {n} {p:?}\n    ours   {near:?}")
-                        .chars()
-                        .take(500)
-                        .collect::<String>();
-                }
-                for (n, p) in ours
-                    .iter()
-                    .filter(|(n, p)| !p.is_empty() && !theirs.contains_key(*n))
-                    .take(4)
-                {
-                    say += &format!("\n    only ours {n} {p:?}")
-                        .chars()
-                        .take(500)
-                        .collect::<String>();
-                }
-                (theirs.len(), split, names, say)
-            }
-        };
-        report.lock().unwrap().push((name, line));
+    each(&tops(), |path| {
+        let compared = compare_project(path);
+        report.lock().unwrap().push(compared);
     });
     let mut report = report.into_inner().unwrap();
-    report.sort();
-    let mut totals = (0, 0, 0, 0);
-    let mut unknown = vec![];
-    for (name, (nets, split, names, say)) in &report {
-        totals = (
-            totals.0 + 1,
-            totals.1 + nets,
-            totals.2 + (*split > 0) as usize,
-            totals.3 + (*names > 0) as usize,
-        );
-        if *split > 0 || *names > 0 || *nets == 0 {
-            println!("{name}: {nets} nets, {split} joined otherwise, {names} not the same{say}");
-        }
-        if *split > 0 || *names > 0 {
-            let why = KNOWN.iter().find(|k| name.contains(k.0));
-            println!("    because: {}", why.map_or("NOT KNOWN", |k| k.1));
-            unknown.extend(why.is_none().then_some(name));
-        }
-    }
+    report.sort_by(|a, b| a.project.cmp(&b.project));
+    let unknown: Vec<&str> = report
+        .iter()
+        .filter(|c| !is_explained(c))
+        .map(|c| &*c.project)
+        .collect();
     println!(
         "{} projects, {} nets, {} with pins joined otherwise, {} with any difference",
-        totals.0, totals.1, totals.2, totals.3
+        report.len(),
+        report.iter().map(|c| c.nets).sum::<usize>(),
+        report.iter().filter(|c| c.split > 0).count(),
+        report.iter().filter(|c| c.different > 0).count()
     );
     assert!(
-        totals.0 > 0 && unknown.is_empty(),
+        !report.is_empty() && unknown.is_empty(),
         "differs for no known reason: {unknown:?}"
     );
+}
+
+/// Prints what differs, and whether that is as it should be.
+fn is_explained(c: &Compared) -> bool {
+    let differs = c.split > 0 || c.different > 0;
+    if differs || c.nets == 0 {
+        println!(
+            "{}: {} nets, {} joined otherwise, {} not the same{}",
+            c.project, c.nets, c.split, c.different, c.details
+        );
+    }
+    if !differs {
+        return true;
+    }
+    let why = KNOWN.iter().find(|k| c.project.contains(k.0));
+    println!("    because: {}", why.map_or("NOT KNOWN", |k| k.1));
+    why.is_some()
+}
+
+fn compare_project(path: &Path) -> Compared {
+    let project = path.strip_prefix(corpus()).unwrap().display().to_string();
+    let folder = Folder::new("nets");
+    copy(path.parent().unwrap(), &folder.0);
+    let top = folder.0.join(path.file_name().unwrap());
+    // `KICAD_NETS` names a folder to keep KiCad's answers in for the next time.
+    let kept = std::env::var_os("KICAD_NETS").map(PathBuf::from);
+    let out = kept
+        .unwrap_or_else(|| folder.0.clone())
+        .join(project.replace('/', "~") + ".net");
+    if !out.exists() {
+        // One at a time: KiCad fails now and then when many start at once.
+        let _one = KICAD.lock().unwrap();
+        let args = ["sch", "export", "netlist", "--format", "kicadsexpr", "-o"];
+        kicad(&[&args[..], &[out.to_str().unwrap(), top.to_str().unwrap()]].concat());
+    }
+    let (nets, split, different, details) = match (theirs(&out), load_schematic(&top)) {
+        (None, l) => {
+            let we = if l.is_ok() { "read it" } else { "do not either" };
+            (0, 0, 0, format!("\n    KiCad gives no netlist, and we {we}"))
+        }
+        (_, Err(e)) => (1, 0, 0, format!("not read: {e:?}")),
+        (Some(theirs), Ok(l)) => {
+            let ours = ours(&l.schematic, &Nets::build(&l.schematic));
+            let sets = |n: &Netlist| n.values().filter(|p| !p.is_empty()).cloned().collect::<BTreeSet<_>>();
+            let split = sets(&ours).symmetric_difference(&sets(&theirs)).count();
+            let different = theirs.iter().filter(|(n, p)| ours.get(*n) != Some(p)).count();
+            (theirs.len(), split, different, first_differences(&ours, &theirs))
+        }
+    };
+    Compared {
+        project,
+        nets,
+        split,
+        different,
+        details,
+    }
+}
+
+fn first_differences(ours: &Netlist, theirs: &Netlist) -> String {
+    let short = |line: String| line.chars().take(500).collect::<String>();
+    let missing = theirs.iter().filter(|(n, p)| ours.get(*n) != Some(p)).take(4);
+    let missing = missing.map(|(n, p)| {
+        let near = ours.iter().find(|(_, o)| o.intersection(p).next().is_some());
+        short(format!("\n    theirs {n} {p:?}\n    ours   {near:?}"))
+    });
+    let extra = ours.iter().filter(|(n, p)| !p.is_empty() && !theirs.contains_key(*n));
+    let extra = extra.take(4).map(|(n, p)| short(format!("\n    only ours {n} {p:?}")));
+    missing.chain(extra).collect()
 }
