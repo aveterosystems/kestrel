@@ -206,25 +206,26 @@ impl<'a> Names<'a> {
         // Where KiCad has it: after the sizes of copper and before the layer of the rest.
         let after = match node.head() {
             b"footprint" | b"module" | b"gr_text" | b"fp_text" | b"property" => &[][..],
-            b"gr_text_box" | b"fp_text_box" | b"dimension" => &[],
+            b"gr_text_box" | b"fp_text_box" => &[],
+            // KiCad opens no board with a dimension that starts with anything but its type.
+            b"dimension" => &["type"],
             b"segment" | b"arc" => &["width"],
             b"via" => &["layers", "remove_unused_layers", "keep_end_layers", "start_end_only"],
             b"zone" => &["net", "net_name"],
             b"table" => &["uuid"],
             _ => &["stroke", "width", "fill"],
         };
+        // Some kinds only take the list, even in the files that have words elsewhere.
+        if matches!(node.head(), b"property" | b"image") {
+            return fragment.insert(node, after, &format!("({name} yes)"));
+        }
         // Before a text's own words, or it would be taken for one of them.
-        if !self.has_lists() && !matches!(node.head(), b"footprint" | b"module" | b"property") {
+        if !self.has_lists() && !matches!(node.head(), b"footprint" | b"module") {
             // A text of a part starts with what it is for.
             let first = if node.head() == b"fp_text" { 1 } else { 0 };
             return fragment.insert_after(node, node.children().nth(first), name);
         }
-        // KiCad wants a list for the texts of a part's properties even in the files that have words elsewhere.
-        let text = match node.head() {
-            b"property" => format!("({name} yes)"),
-            _ => self.flag_text(name),
-        };
-        fragment.insert(node, after, &text)
+        fragment.insert(node, after, &self.flag_text(name))
     }
 
     /// The list that names an item.

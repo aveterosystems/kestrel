@@ -111,6 +111,17 @@ fn old_files_have_a_word_for_locked_but_a_list_in_properties() {
     assert_eq!(count(&new, "(segment locked"), 1);
 }
 
+/// KiCad does not open a file with a dimension that starts with anything but its type.
+#[test]
+fn a_locked_dimension_still_starts_with_its_type() {
+    let loaded = load(&small());
+    let items = all_items(&loaded.board);
+    let new = written(&loaded, &edited(&loaded, &[Command::Lock { items, locked: true }]));
+    let start = new.split_once("(dimension").unwrap().1;
+    let words: Vec<_> = start.split_whitespace().take(4).collect();
+    assert_eq!(words, ["(type", "aligned)", "(locked", "yes)"]);
+}
+
 #[test]
 fn a_copy_has_everything_but_the_names() {
     let loaded = load(&small());
