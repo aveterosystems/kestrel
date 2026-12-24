@@ -25,7 +25,8 @@ mod mesh;
 mod direct3d;
 
 pub use board::{
-    GpuScene, Item, LayerMode, Light, Painting, RAMP, Renderer, Scene, Square, Strengths, Theme, Through, View,
+    GpuPatch, GpuScene, Item, LayerMode, Light, Painting, Patch, RAMP, Renderer, Scene, Square, Strengths, Theme,
+    Through, View,
 };
 pub use camera::{Camera, Grid};
 pub use colour::{Colour, rgb};

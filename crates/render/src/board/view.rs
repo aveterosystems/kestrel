@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
-use super::{Item, Light, Painting, Theme};
+use super::{GpuPatch, Item, Light, Painting, Theme};
 use crate::{
     camera::{Camera, Grid},
     flat::marks::Mark,
@@ -64,6 +64,10 @@ pub struct View {
     pub light: Option<Arc<Light>>,
     /// Results over the copper, from [`Scene::paint`](crate::Scene::paint). While there are any, no net is lit.
     pub painting: Option<Arc<Painting>>,
+    /// What has changed since the scene was made.
+    pub patch: Option<Arc<GpuPatch>>,
+    /// How far the patch's moving things and all outlines are from their places.
+    pub moved: Point,
     pub selected: Arc<Vec<Item>>,
     pub hovered: Option<Item>,
     /// Pairs of places that still have to be joined.
@@ -101,6 +105,8 @@ impl View {
             part_names: true,
             light: None,
             painting: None,
+            patch: None,
+            moved: Point::ZERO,
             selected: Arc::default(),
             hovered: None,
             ratsnest: Arc::default(),

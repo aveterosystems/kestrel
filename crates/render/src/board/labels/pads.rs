@@ -7,7 +7,7 @@ use super::{
     writer::{Hand, Writer},
 };
 use crate::{
-    board::{Scene, View},
+    board::{Scene, View, scene::Owner},
     flat::palette::Palette,
 };
 
@@ -43,10 +43,10 @@ impl Room {
 }
 
 impl Labels {
-    pub(super) fn write_pads(&self, scene: &Scene, view: &View, writer: &mut Writer) {
+    pub(super) fn write_pads(&self, scene: &Scene, view: &View, shown: &impl Fn(Owner) -> bool, writer: &mut Writer) {
         let copper: LayerSet = scene.board.copper().collect();
-        let shown = copper.contains(view.active) && view.shows(&scene.board, view.active);
-        if !view.names || view.strengths.pads <= 0.0 || !shown {
+        let on_top = copper.contains(view.active) && view.shows(&scene.board, view.active);
+        if !view.names || view.strengths.pads <= 0.0 || !on_top {
             return;
         }
         for p in &self.pads {
@@ -56,7 +56,7 @@ impl Labels {
                 break;
             }
             let at = writer.to_pixel(p.at);
-            if !p.layers.contains(view.active) || !writer.sees(at, short) {
+            if !p.layers.contains(view.active) || !writer.sees(at, short) || !shown(p.of) {
                 continue;
             }
             let room = Room {

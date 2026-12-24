@@ -12,7 +12,7 @@ use super::{
     areas::Areas,
     pieces::{Piece, Pieces},
 };
-use crate::board::{Item, Scene, items::net, layers::copper_mask};
+use crate::board::{Item, Scene, layers::copper_mask};
 
 /// Copper this close counts as touching.
 const NEAR: f64 = 1000.0;
@@ -72,7 +72,7 @@ impl<'a> Ways<'a> {
         let Pieces { all, places } = self.pieces;
         let by_item: HashMap<Item, usize> = all.iter().enumerate().map(|(i, p)| (p.item, i)).collect();
         let touches = |a: &Piece, b: &Piece, at: Point| {
-            a.copper & b.copper != 0 && net(&scene.board, a.item) == net(&scene.board, b.item) && a.miss(at) <= NEAR
+            a.copper & b.copper != 0 && a.item.net(&scene.board) == b.item.net(&scene.board) && a.miss(at) <= NEAR
         };
         let joints: Vec<(usize, usize, u64)> = (0..places.len())
             .into_par_iter()

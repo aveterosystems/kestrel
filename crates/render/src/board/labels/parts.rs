@@ -7,17 +7,17 @@ use super::{
     writer::{Hand, Writer},
 };
 use crate::{
-    board::{LayerMode, Scene, View},
+    board::{LayerMode, Scene, View, scene::Owner},
     flat::palette::Palette,
 };
 
 impl Labels {
-    pub(super) fn write_parts(&self, scene: &Scene, view: &View, writer: &mut Writer) {
+    pub(super) fn write_parts(&self, scene: &Scene, view: &View, shown: &impl Fn(Owner) -> bool, writer: &mut Writer) {
         if !view.part_names || view.mode == LayerMode::Only {
             return;
         }
         let near = if view.camera.flipped { Side::Bottom } else { Side::Top };
-        for p in self.parts.iter().filter(|p| p.side == near) {
+        for p in self.parts.iter().filter(|p| p.side == near && shown(p.of)) {
             // A name that can already be read in print is not written again.
             let read =
                 |(l, high): (LayerId, f32)| view.shows(&scene.board, l) && high * writer.scale > 7.0 * writer.ratio;

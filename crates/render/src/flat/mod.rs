@@ -107,6 +107,13 @@ impl Flat {
         bind_globals(device, &self.layouts.globals, globals, field, &self.sampler)
     }
 
+    /// Globals of its own for something drawn elsewhere or in another way, with their bindings.
+    pub(crate) fn own_globals(&self, device: &wgpu::Device) -> (wgpu::Buffer, wgpu::BindGroup) {
+        let own = uniform(device, size_of::<Globals>() as u64);
+        let bind = self.bind(device, &own, &self.no_field);
+        (own, bind)
+    }
+
     /// Bindings for a picture of letters.
     pub(crate) fn bind_letters(&self, device: &wgpu::Device, letters: &wgpu::TextureView) -> wgpu::BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {

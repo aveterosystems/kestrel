@@ -4,7 +4,12 @@ use std::collections::BTreeSet;
 
 use ecad_model::*;
 
-use super::{Renderer, order::order, seen::Draws};
+use super::{
+    Renderer,
+    order::order,
+    pieces::{Piece, pieces},
+    seen::Draws,
+};
 use crate::{
     board::{LayerMode, Scene, Through, View, layers::copper_mask, paint::Painted},
     colour::{Colour, weaker},
@@ -25,8 +30,10 @@ pub(super) struct Frame {
     pub front: f32,
     /// Copper layers that show, one bit each.
     pub shown: u32,
-    /// Layers with something to draw, lowest first.
-    pub base: Vec<(usize, Draws)>,
+    /// What each piece of a patch shows, in the order of the pieces.
+    pub pieces: Vec<Seen>,
+    /// Layers with something to draw, lowest first: first of the scene itself, then of each piece.
+    pub base: Vec<(usize, Vec<Draws>)>,
     /// Lit layers, lowest first.
     pub lit: Vec<usize>,
     /// Painted layers, lowest first.
@@ -45,22 +52,33 @@ pub(super) enum Pass {
 impl Frame {
     /// Works out what is seen and what has to be drawn for it.
     pub fn new(renderer: &Renderer, scene: &Scene, view: &View, size: [u32; 2]) -> Self {
-        let seen = Seen::new(&view.camera, view.width, view.pixel_ratio, scene.origin, size);
+        let seen = |origin| Seen::new(&view.camera, view.width, view.pixel_ratio, origin, size);
+        let over: Vec<Piece> = pieces(view).collect();
+        let pieces: Vec<Seen> = over.iter().map(|p| seen(p.origin())).collect();
+        let seen = seen(scene.origin);
         let detail = Scene::level(view.camera.scale);
         let order = order(&scene.board, view);
         let levels = &renderer.levels;
         let base = order.iter().filter(|&&l| levels[l] != [0.0; 2]);
-        let base = base.map(|&l| (l, seen.layer(scene, l, detail, levels[l][1] > 0.0)));
+        let base = base.map(|&l| {
+            let areas = levels[l][1] > 0.0;
+            let own = match &view.patch {
+                Some(p) => seen.shown(scene, l, detail, areas, &p.patch.hidden),
+                None => seen.layer(scene, l, detail, areas),
+            };
+            let over = over.iter().zip(&pieces);
+            let over = over.map(|(p, seen)| seen.layer(&p.gpu.scene, l, detail, areas));
+            (l, [own].into_iter().chain(over).collect::<Vec<_>>())
+        });
         let layers = (0..128).map(LayerId).filter(|&l| view.shows(&scene.board, l));
         let shown = copper_mask(&scene.board, layers.collect());
         Self {
             front: renderer.front(view),
-            base: base
-                .filter(|(_, d)| !d.prims.is_empty() || !d.corners.is_empty())
-                .collect(),
+            base: base.filter(|(_, all)| all.iter().any(|d| !d.is_empty())).collect(),
             lit: renderer.lit_layers(scene, &order, shown),
             painted: renderer.painted_layers(scene, view, &order),
             seen,
+            pieces,
             detail,
             shown,
         }

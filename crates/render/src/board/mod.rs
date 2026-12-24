@@ -7,6 +7,7 @@
 //! - `light`: how light travels along a net
 //! - `paint`: results over the copper
 //! - `pick`: what is under a point or in a box
+//! - `patch`: what has changed since a scene was made
 //! - `render`: the drawing itself
 
 mod index;
@@ -15,6 +16,7 @@ mod labels;
 pub(crate) mod layers;
 mod light;
 pub(crate) mod paint;
+mod patch;
 mod pick;
 pub(crate) mod render;
 pub(crate) mod scene;
@@ -24,6 +26,7 @@ mod view;
 pub use items::Item;
 pub use light::Light;
 pub use paint::{Painting, RAMP, Square, Through};
+pub use patch::{GpuPatch, Patch};
 pub use render::{GpuScene, Renderer};
 pub use scene::Scene;
 pub use theme::Theme;
