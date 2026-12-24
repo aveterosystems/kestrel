@@ -14,7 +14,7 @@ pub mod holes;
 pub mod rules;
 pub mod settings;
 pub mod spacing;
-#[path = "../../../render/src/text.rs"]
+#[path = "../../../render/src/text/mod.rs"]
 #[allow(clippy::all, unused)]
 pub mod stroke_font;
 
