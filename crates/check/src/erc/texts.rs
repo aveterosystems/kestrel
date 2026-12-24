@@ -179,7 +179,8 @@ fn check_net_class(c: &mut Checker, written: &Written, name: &str) {
     }
     let class = c.pages[written.spot.0 as usize].shown(written.owner, written.text);
     let known = c.settings.net_classes.iter().any(|k| **k == *class);
-    if !known && !class.is_empty() && class != "Default" {
+    // A name with a sum that was not worked out may well be there.
+    if !known && !class.is_empty() && class != "Default" && !class.contains("@{") {
         let text = format!("The project has no net class {class}.");
         c.report(Kind::UndefinedNetclass, vec![written.spot], text);
     }
