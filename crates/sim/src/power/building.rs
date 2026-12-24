@@ -48,27 +48,12 @@ impl Network {
 
         control.now("Fitting squares to the copper")?;
         let holes = holes(board, &stack, |n| nets.binary_search(&n).is_ok());
-        let none = HashSet::new();
-        let mut sheets: Vec<Sheeted> = pairs
-            .par_iter()
-            .map(|&(net, layer)| {
-                let hints = hints(&holes, &pins.contacts, net, layer, sizes);
-                let split = splits.get(&(net, layer)).unwrap_or(&none);
-                Sheeted {
-                    net,
-                    layer,
-                    sheet: Arc::new(Sheet::new(&cache[&(net, layer)], sizes, &hints, split)),
-                    first: 0,
-                }
-            })
-            .collect();
+        let (sheets, size) = lay_squares(&pairs, |net, layer| {
+            let hints = hints(&holes, &pins.contacts, net, layer, sizes);
+            let split = splits.get(&(net, layer));
+            Sheet::new(&cache[&(net, layer)], sizes, &hints, split.unwrap_or(&HashSet::new()))
+        });
         control.check()?;
-        sheets.retain(|s| !s.sheet.cells.is_empty());
-        let mut size = 0;
-        for s in &mut sheets {
-            s.first = size;
-            size += s.sheet.free;
-        }
         for c in pins.contacts.iter_mut().filter(|c| c.through) {
             c.hole = holes.iter().position(|h| !h.via && h.net == c.net && h.at == c.at);
         }
@@ -219,6 +204,27 @@ impl Network {
         }
         node
     }
+}
+
+/// One mesh for each net and layer that has copper, numbered one after the other, and how many
+/// values they have in all.
+fn lay_squares(pairs: &[(NetId, usize)], mesh: impl Fn(NetId, usize) -> Sheet + Sync) -> (Vec<Sheeted>, usize) {
+    let mut sheets: Vec<Sheeted> = pairs
+        .par_iter()
+        .map(|&(net, layer)| Sheeted {
+            net,
+            layer,
+            sheet: Arc::new(mesh(net, layer)),
+            first: 0,
+        })
+        .collect();
+    sheets.retain(|s| !s.sheet.cells.is_empty());
+    let mut size = 0;
+    for s in &mut sheets {
+        s.first = size;
+        size += s.sheet.free;
+    }
+    (sheets, size)
 }
 
 fn place(c: &Contact) -> Xy {

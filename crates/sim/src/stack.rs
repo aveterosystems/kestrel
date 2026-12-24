@@ -34,6 +34,13 @@ impl Stack {
             )]);
         }
         let mut problems = Vec::new();
+        let stack = Self::read(board, setup, &mut problems);
+        problems.extend(stack.differences(board, setup));
+        if problems.is_empty() { Ok(stack) } else { Err(problems) }
+    }
+
+    /// Goes down through the stackup, and notes what has no thickness.
+    fn read(board: &Board, setup: &Setup, problems: &mut Vec<Problem>) -> Self {
         let mut stack = Self {
             copper: vec![],
             gaps: vec![],
@@ -80,22 +87,26 @@ impl Stack {
             }
         }
         stack.bare[1] = gap;
-        for id in board.copper() {
-            if !stack.copper.iter().any(|c| c.id == id) {
-                problems.push(Problem::new(format!(
-                    "{} is not in the stackup. Add it in the board setup.",
-                    board.layers[id.0 as usize].name
-                )));
-            }
-        }
-        for name in setup.copper.thickness_um.keys() {
-            if !stack.copper.iter().any(|c| c.name == *name) {
-                problems.push(Problem::new(format!(
-                    "The setup gives a copper thickness for {name}, which this board does not have."
-                )));
-            }
-        }
-        if problems.is_empty() { Ok(stack) } else { Err(problems) }
+        stack
+    }
+
+    /// Copper layers that only the board has, or only the setup.
+    fn differences(&self, board: &Board, setup: &Setup) -> Vec<Problem> {
+        let missing = board.copper().filter(|&id| !self.copper.iter().any(|c| c.id == id));
+        let missing = missing.map(|id| {
+            Problem::new(format!(
+                "{} is not in the stackup. Add it in the board setup.",
+                board.layers[id.0 as usize].name
+            ))
+        });
+        let given = setup.copper.thickness_um.keys();
+        let unknown = given.filter(|name| !self.copper.iter().any(|c| c.name == **name));
+        let unknown = unknown.map(|name| {
+            Problem::new(format!(
+                "The setup gives a copper thickness for {name}, which this board does not have."
+            ))
+        });
+        missing.chain(unknown).collect()
     }
 
     /// The copper layers from one to another, both ends included, whichever comes first.
