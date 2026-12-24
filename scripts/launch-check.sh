@@ -25,7 +25,7 @@ Linux)
     program=("$work"/*/bin/*)
     ;;
 *)
-    unzip -q target/package/*.zip -d "$work"
+    powershell -Command "Expand-Archive -Path target/package/*.zip -DestinationPath '$(cygpath -w "$work")'"
     program=("$work"/*/*.exe)
     ;;
 esac
