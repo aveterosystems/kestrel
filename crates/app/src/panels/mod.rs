@@ -51,7 +51,7 @@ impl Workspace {
             heads.push(self.panel_header(p, tabbed, folded, window, cx));
         }
         let body = (!folded).then(|| match p {
-            Panel::Layers => self.layers_body(window, cx),
+            Panel::Layers => self.layers_body(cx),
             Panel::Browse => self.browse_body(window, cx),
             Panel::Props => self.properties_body(window, cx),
             Panel::Health => self.health_body(window, cx),

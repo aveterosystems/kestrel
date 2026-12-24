@@ -91,7 +91,7 @@ impl Workspace {
     }
 
     /// Goes to a place on the board.
-    pub(super) fn go_to_problem(&mut self, at: Point, layer: Option<LayerId>, cx: &mut Context<Self>) {
+    pub(super) fn go_to_place(&mut self, at: Point, layer: Option<LayerId>, cx: &mut Context<Self>) {
         if let Some(l) = layer.and_then(|l| self.design.copper_at(l)) {
             self.set_layer(l, cx);
         }

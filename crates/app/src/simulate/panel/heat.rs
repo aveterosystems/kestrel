@@ -4,21 +4,24 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div,
 
 use crate::{
     panels::properties::rows::{cells, pairs, row},
-    simulate::{Figure, fields::figure_of},
+    simulate::{
+        Figure,
+        fields::figure_of,
+        panel::{grey, remark},
+    },
     workspace::Workspace,
 };
 
 impl Workspace {
     pub(super) fn heat_sections(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = self.theme.clone();
-        let grey = |s: &'static str| div().text_color(theme.ink3).child(s).into_any_element();
-        let say = |s: String| div().mt(px(6.)).text_color(theme.ink3).child(s).into_any_element();
         let heat = self.simulation.heat.as_ref();
         let stale = heat.is_some_and(|a| a.setup != self.simulation.setup);
         let heat = heat.and_then(|a| a.results.heat.clone());
         let all = self.warm_parts();
-        let mut table =
-            vec![cells(vec![(0., grey("Part")), (-62., grey("°C")), (70., grey("Watts"))]).into_any_element()];
+        let titles = [(0., "Part"), (-62., "°C"), (70., "Watts")];
+        let titles = titles.map(|(wide, name)| (wide, grey(name, &theme)));
+        let mut table = vec![cells(titles.into()).into_any_element()];
         let simulation = &self.simulation;
         let keep =
             |p| simulation.warm.contains(&p) || simulation.setup.parts.iter().any(|l| l.part == self.part_reference(p));
@@ -37,7 +40,7 @@ impl Workspace {
             table.push(self.result_part_line(p, warm.into_any_element(), typed, cx));
         }
         table.extend(more);
-        table.push(say("Click a part on the board to add it.".into()));
+        table.push(remark("Click a part on the board to add it.", &theme));
         let watts = |v: f64| format!("{} W", figure_of(v));
         let total = heat
             .as_ref()

@@ -43,7 +43,7 @@ impl Render for Workspace {
 
         let theme = self.theme.clone();
         let hint = theme.act.opacity(0.26);
-        let bar = self.toolbar(step.now.bar, window, cx);
+        let bar = self.toolbar(step.now.bar, cx);
         let probe = self.probe.clone();
         div()
             .id("window")

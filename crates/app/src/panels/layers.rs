@@ -2,8 +2,8 @@
 
 use ecad_model::StackKind;
 use gpui::{
-    AnyElement, Bounds, Context, Div, ElementId, FontWeight, Hsla, IntoElement, MouseButton, ParentElement, Role,
-    SharedString, Stateful, Styled, Window, canvas, div, fill, point, prelude::*, px, size,
+    AnyElement, Bounds, ClickEvent, Context, Div, ElementId, FontWeight, Hsla, IntoElement, MouseButton, ParentElement,
+    Role, SharedString, Stateful, Styled, canvas, div, fill, point, prelude::*, px, size,
 };
 
 use crate::{
@@ -23,15 +23,26 @@ pub struct SoloLayer {
 }
 
 impl Workspace {
-    pub(super) fn layers_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let theme = self.theme.clone();
+    pub(super) fn layers_body(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let scroll = self.scroll("layers");
-        let _ = window;
         if self.view == View::Schematic {
             let rows = self.sheet_rows(cx);
             let body = self.measure_panel(Panel::Layers, div().flex().flex_col().px(px(6.)).children(rows), cx);
             return scroller("sheets", &scroll, body).into_any_element();
         }
+        let body = div()
+            .flex()
+            .flex_col()
+            .child(self.other_layers(cx))
+            .child(self.copper_layers(cx))
+            .child(self.extra_layers(cx));
+        let body = self.measure_panel(Panel::Layers, body, cx);
+        scroller("layers", &scroll, body).into_any_element()
+    }
+
+    /// What happens to the layers that are not being worked on.
+    fn other_layers(&self, cx: &mut Context<Self>) -> Div {
+        let theme = &self.theme;
         let others = [OtherLayers::Show, OtherLayers::Dim, OtherLayers::Hide];
         let on = others.iter().position(|o| *o == self.board_shows.others);
         let keys = self.keys.text("others");
@@ -45,12 +56,9 @@ impl Workspace {
             c.tip = Some((about.into(), keys.clone()));
             c
         });
-        let view = quiet("view", "View", false, &theme).tooltip(tip(
-            &theme,
-            "What the board shows",
-            self.keys.text("viewopts"),
-        ));
-        let mode = div()
+        let view =
+            quiet("view", "View", false, theme).tooltip(tip(theme, "What the board shows", self.keys.text("viewopts")));
+        div()
             .flex()
             .items_center()
             .gap(px(6.))
@@ -62,7 +70,7 @@ impl Workspace {
                     Seg::Wide,
                     list.into(),
                     on,
-                    &theme,
+                    theme,
                     cx,
                     move |this, i, _, cx| {
                         this.board_shows.others = others[i];
@@ -74,9 +82,13 @@ impl Workspace {
             )
             .child(opens(view, cx, |this, at, window, cx| {
                 this.open_popover(Popover::View, Some(at), window, cx);
-            }));
+            }))
+    }
 
-        let design = self.design.clone();
+    /// The copper in the order of the stack, with what lies between.
+    fn copper_layers(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let theme = &self.theme;
+        let design = &self.design;
         let stack: Vec<_> = design
             .board
             .stackup
@@ -111,7 +123,7 @@ impl Workspace {
                 }
             })
             .collect();
-        let stack = glide("stack", on, move |b, window| {
+        glide("stack", on, move |b, window| {
             let r = Bounds::new(
                 point(b.left() + px(32.), b.top()),
                 size(b.size.width - px(58.), b.size.height),
@@ -122,21 +134,25 @@ impl Workspace {
         .aria_label("Copper layers")
         .pl(px(10.))
         .pr(px(6.))
-        .children(rows);
+        .children(rows)
+    }
 
+    /// What is printed, masked and pasted on the side in view.
+    fn extra_layers(&self, cx: &mut Context<Self>) -> Div {
+        let theme = &self.theme;
         let side = if self.board_shows.flipped { "Bottom" } else { "Top" };
-        let also = [
+        let extras = [
             ("silk", "Silkscreen", theme.silk, ""),
             ("courtyard", "Courtyards", theme.ink3, ""),
             ("fab", "Part outlines", theme.ink3, ""),
             ("mask", "Mask openings", hex(0xa066d3), side),
             ("paste", "Paste stencil", hex(0x9aa4ad), side),
         ];
-        let also = div()
+        div()
             .pt(px(6.))
             .pl(px(10.))
             .pr(px(6.))
-            .children(also.map(|(id, name, colour, side)| {
+            .children(extras.map(|(id, name, colour, side)| {
                 let on = self.board_shows.extras.contains(id);
                 let bar = div().w(px(26.)).flex_none().px(px(3.)).child(
                     div()
@@ -145,26 +161,20 @@ impl Workspace {
                         .bg(colour)
                         .when(!on, |s| s.opacity(0.22)),
                 );
-                let show = cx.listener(move |this, _: &gpui::ClickEvent, _, cx| this.show_extra(id, cx));
-                let eye = cx.listener(move |this, _: &gpui::ClickEvent, _, cx| this.show_extra(id, cx));
+                let show = cx.listener(move |this, _: &ClickEvent, _, cx| this.show_extra(id, cx));
+                let eye = cx.listener(move |this, _: &ClickEvent, _, cx| this.show_extra(id, cx));
                 div()
                     .flex()
                     .items_center()
                     .h(px(self.row_height() - 1.))
                     .child(bar)
                     .child(
-                        layer_name(id, name, side, false, &theme)
+                        layer_name(id, name, side, false, theme)
                             .text_color(if on { theme.ink2 } else { theme.ink3 })
                             .on_click(show),
                     )
                     .child(self.layer_eye((id, 0usize).into(), name, on).on_click(eye))
-            }));
-        let body = self.measure_panel(
-            Panel::Layers,
-            div().flex().flex_col().child(mode).child(stack).child(also),
-            cx,
-        );
-        scroller("layers", &scroll, body).into_any_element()
+            }))
     }
 
     fn layer_eye(&self, id: ElementId, name: &str, on: bool) -> Stateful<Div> {

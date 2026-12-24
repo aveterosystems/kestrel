@@ -21,6 +21,7 @@ use crate::{
         figures::{millivolts, show},
         is_ground,
     },
+    theme::Theme,
     widgets::{button, link},
     workspace::Workspace,
 };
@@ -50,7 +51,7 @@ impl Workspace {
             .map(|(i, p)| {
                 let place = p.at.map(|at| {
                     link(("problem", i), "Go to", &theme)
-                        .on_click(cx.listener(move |this, _, _, cx| this.go_to_problem(at, None, cx)))
+                        .on_click(cx.listener(move |this, _, _, cx| this.go_to_place(at, None, cx)))
                 });
                 let words = div().child(p.text.clone());
                 div().mb(px(8.)).child(words).children(place).into_any_element()
@@ -102,7 +103,7 @@ impl Workspace {
         let go = |at: Point, layer, cx: &mut Context<Self>| {
             vec![
                 button("go", "Go to", &self.theme)
-                    .on_click(cx.listener(move |this, _, _, cx| this.go_to_problem(at, layer, cx))),
+                    .on_click(cx.listener(move |this, _, _, cx| this.go_to_place(at, layer, cx))),
             ]
         };
         let net = simulation.net.unwrap_or_default();
@@ -111,7 +112,7 @@ impl Workspace {
             ResultKind::Heat => {
                 let hot = a.results.heat.as_ref().and_then(|h| h.hottest.first());
                 hot.map(|h| {
-                    let about = format!("Hottest point,{}", self.nearest_first(h.at));
+                    let about = format!("Hottest point,{}", self.near_part(h.at));
                     self.heading(show(ResultKind::Heat, h.celsius), about, go(h.at, Some(h.layer), cx))
                 })
             }
@@ -124,13 +125,13 @@ impl Workspace {
                 worst.map(|w| {
                     self.heading(
                         show(ResultKind::Current, w.density),
-                        format!("Busiest place,{}. {}.", self.nearest_first(w.at), w.cause),
+                        format!("Busiest place,{}. {}.", self.near_part(w.at), w.cause),
                         go(w.at, w.layer, cx),
                     )
                 })
             }
             _ => simulation.worst(&full).map(|(lost, part, volts)| {
-                let back = self.fed_net(net).is_some_and(|s| s.to.is_some());
+                let back = self.supply_of(net).is_some_and(|s| s.to.is_some());
                 let way = if back { " and back" } else { "" };
                 let within = if lost <= MOST_LOST * volts.abs() {
                     "Within"
@@ -208,7 +209,7 @@ impl Workspace {
         (few, more)
     }
 
-    fn nearest_first(&self, at: Point) -> String {
+    fn near_part(&self, at: Point) -> String {
         let design = &self.design;
         let away = |p: &&usize| {
             let r = design.scene.item_bounds(Drawn::Footprint(**p as u32));
@@ -285,4 +286,14 @@ impl Workspace {
         let footprint = self.design.board.footprints.get(part);
         footprint.map_or(String::new(), |f| f.reference().to_owned())
     }
+}
+
+/// The title of a column.
+fn grey(text: &'static str, theme: &Theme) -> AnyElement {
+    div().text_color(theme.ink3).child(text).into_any_element()
+}
+
+/// A line under a list that says what can be done with it.
+fn remark(text: &'static str, theme: &Theme) -> AnyElement {
+    div().mt(px(6.)).text_color(theme.ink3).child(text).into_any_element()
 }

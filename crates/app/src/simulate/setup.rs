@@ -192,23 +192,23 @@ impl Workspace {
     }
 
     /// What the setup says feeds a net.
-    pub(super) fn fed_net(&self, net: NetId) -> Option<&ecad_sim::Supply> {
+    pub(super) fn supply_of(&self, net: NetId) -> Option<&ecad_sim::Supply> {
         let name = self.full_net_name(net);
         self.simulation.setup.sources.iter().find(|s| s.from.net == name)
     }
 
     /// Something already takes current from a net.
-    pub(super) fn draw_of(&self, r: &Rail) -> bool {
+    pub(super) fn has_load(&self, r: &Rail) -> bool {
         let name = self.full_net_name(r.net);
         self.simulation.setup.loads.iter().any(|l| l.from.net == name)
     }
 
-    pub(super) fn source_menu(&mut self, net: NetId, part: usize, cx: &mut Context<Self>) {
+    pub(super) fn set_source(&mut self, net: NetId, part: usize, cx: &mut Context<Self>) {
         let rail = rail(&mut self.simulation.rails, net);
         rail.source = Some(part);
         rail.loads.retain(|l| *l != part);
         let volts = rail.volts;
-        let volts = self.fed_net(net).map(|s| s.volts).or(volts);
+        let volts = self.supply_of(net).map(|s| s.volts).or(volts);
         match volts {
             Some(v) => self.change_setup(cx, |s| s.feed(net, part, v)),
             None => cx.notify(),

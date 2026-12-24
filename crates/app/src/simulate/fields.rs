@@ -65,7 +65,7 @@ impl Workspace {
                         .iter_mut()
                         .filter(|o| o.net == net)
                         .for_each(|o| *o = r.clone());
-                    let used = self.fed_net(net).is_some() || self.draw_of(&r);
+                    let used = self.supply_of(net).is_some() || self.has_load(&r);
                     if let (Some(part), true) = (r.source, used) {
                         self.change_setup(cx, |s| s.feed(net, part, v));
                     }
