@@ -3,7 +3,7 @@
 
 mod common;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use common::dice::Dice;
@@ -210,7 +210,7 @@ fn positions(board: &Path) -> Option<Vec<Placed>> {
 #[test]
 #[ignore]
 fn kicad_opens_every_saved_board_and_finds_the_parts_where_they_were_put() {
-    let (mut opened, mut placed) = (0, 0);
+    let (mut opened, mut placed, mut wrong) = (0, 0, Vec::new());
     for (seed, path) in (1..).zip(boards()) {
         let loaded = load(&path);
         let mut dice = Dice(seed);
@@ -218,26 +218,82 @@ fn kicad_opens_every_saved_board_and_finds_the_parts_where_they_were_put() {
         for _ in 0..15 {
             let _ = h.apply(&dice.command(h.board()));
         }
+        // KiCad is strict about where each kind of item says that it is locked.
+        let items = all_items(h.board());
+        h.apply(&Command::Lock { items, locked: true }).unwrap();
         let (_folder, saved) = put(&loaded, h.board(), &path);
         let Some(rows) = positions(&saved) else {
             let (_folder, copy) = copy_of(&path);
-            assert!(positions(&copy).is_none(), "{} no longer opens", path.display());
-            println!("{} does not open as it is", path.display());
+            match positions(&copy) {
+                None => println!("{} does not open as it is", path.display()),
+                Some(_) => wrong.push(format!("{} no longer opens", path.display())),
+            }
             continue;
         };
         opened += 1;
         for (name, x, y, angle, bottom) in rows {
             let is_there = |f: &&std::sync::Arc<Footprint>| {
                 let far = (f.place.at.x as f64 / 1e6 - x).hypot(-f.place.at.y as f64 / 1e6 - y);
-                // KiCad gives the angle of a part on the bottom as seen from there.
-                let turn = if bottom { 180.0 - f.place.angle } else { f.place.angle };
-                let off = (turn - angle).rem_euclid(360.0);
+                let off = (f.place.angle - angle).rem_euclid(360.0);
                 far < 0.001 && off.min(360.0 - off) < 0.001 && (f.side == Side::Bottom) == bottom
             };
-            let found = h.board().footprints.iter().find(is_there);
-            assert!(found.is_some(), "{}: {name} {x} {y} {angle} {bottom}", path.display());
-            placed += 1;
+            match h.board().footprints.iter().find(is_there) {
+                Some(_) => placed += 1,
+                None => wrong.push(format!("{}: {name} {x} {y} {angle} {bottom}", path.display())),
+            }
         }
     }
     println!("{opened} boards opened, {placed} parts found");
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// How often KiCad's design rule check finds each kind of fault.
+fn faults(board: &Path) -> BTreeMap<String, usize> {
+    let out = board.with_extension("json");
+    assert!(
+        kicad(&["pcb", "drc", "--format", "json", "-o", &shown(&out), &shown(board)]),
+        "{}",
+        board.display()
+    );
+    let text = std::fs::read_to_string(out).unwrap();
+    let mut faults = BTreeMap::new();
+    for kind in text.split("\"type\": \"").skip(1) {
+        *faults.entry(kind.split('"').next().unwrap().to_owned()).or_default() += 1;
+    }
+    faults
+}
+
+#[test]
+#[ignore]
+fn kicad_finds_the_same_faults_after_a_move_and_new_ones_after_a_collision() {
+    for path in chosen()
+        .iter()
+        .filter(|p| p.ends_with("ecc83-pp.kicad_pcb") || p.ends_with("complex_hierarchy.kicad_pcb"))
+    {
+        let loaded = load(path);
+        let by = Point::mm(10.0, 20.0);
+        let (before, after) = whole(&loaded, |items| Command::Move { items, by });
+        let ((_a, before_path), (_b, after_path)) = (put(&loaded, &before, path), put(&loaded, &after, path));
+        let usual = faults(&before_path);
+        assert_eq!(usual, faults(&after_path), "{}", path.display());
+
+        // The first part goes on top of the second.
+        let mut h = History::new(before.clone());
+        let to = Setting::At(before.footprints[1].place.at);
+        h.apply(&Command::Set {
+            items: vec![Item::Footprint(0)],
+            to,
+        })
+        .unwrap();
+        let (_c, hit) = put(&loaded, h.board(), path);
+        let worse = faults(&hit);
+        println!("{}\n{usual:?}\n{worse:?}", path.display());
+        let count = |f: &BTreeMap<String, usize>| {
+            ["shorting_items", "courtyards_overlap", "clearance"]
+                .iter()
+                .filter_map(|k| f.get(*k))
+                .sum::<usize>()
+        };
+        assert!(count(&worse) > count(&usual));
+    }
 }
