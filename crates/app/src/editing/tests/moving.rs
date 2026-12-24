@@ -16,6 +16,7 @@ fn a_part_is_dragged_undone_redone_and_saved(cx: &mut TestAppContext) {
     });
     let_go(cx);
     assert_eq!(part(&view, cx, "R1"), (113., 105., 0.));
+    all_has_caught_up(&view, cx);
     view.read_with(cx, |this, _| {
         assert!(this.has_changes() && this.editing.carried.is_none() && this.drag.is_none());
         assert_eq!(this.command_title("undo"), "Undo move");
@@ -25,11 +26,13 @@ fn a_part_is_dragged_undone_redone_and_saved(cx: &mut TestAppContext) {
     });
     cx.simulate_keystrokes("ctrl-z");
     cx.run_until_parked();
+    all_has_caught_up(&view, cx);
     assert_eq!(part(&view, cx, "R1"), (110., 100., 0.));
     view.read_with(cx, |this, _| assert!(!this.has_changes()));
     cx.simulate_keystrokes("ctrl-y");
     cx.run_until_parked();
     assert_eq!(part(&view, cx, "R1"), (113., 105., 0.));
+    all_has_caught_up(&view, cx);
     assert_eq!(file.text(), before);
 
     cx.simulate_keystrokes("ctrl-s");
@@ -64,6 +67,7 @@ fn a_part_turns_and_goes_over_while_it_is_dragged(cx: &mut TestAppContext) {
     // All of it was one step.
     cx.simulate_keystrokes("ctrl-z");
     cx.run_until_parked();
+    all_has_caught_up(&view, cx);
     assert_eq!(part(&view, cx, "R1"), (110., 100., 0.));
     view.read_with(cx, |this, _| {
         assert_eq!(this.design.board.footprints[0].side, Side::Top)
@@ -95,6 +99,7 @@ fn a_drag_can_be_given_up(cx: &mut TestAppContext) {
     drag(&view, cx, &[(110., 100.), (112., 100.), (115., 104.)], NONE);
     cx.simulate_keystrokes("escape");
     nothing_happened(&view, cx);
+    all_has_caught_up(&view, cx);
     let_go(cx);
     nothing_happened(&view, cx);
 

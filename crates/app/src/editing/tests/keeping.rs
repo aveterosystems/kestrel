@@ -121,3 +121,56 @@ fn the_example_says_that_it_has_no_file(cx: &mut TestAppContext) {
     assert_eq!(said(&view, cx), "The example has no file, so it cannot be saved.");
     assert!(cx.simulate_close());
 }
+
+/// KiCad's demos have schematics as well, whose nets are not all on the board. None of that may get into the file.
+#[gpui::test]
+#[ignore = "needs the corpus"]
+fn nothing_else_of_a_real_board_changes(cx: &mut TestAppContext) {
+    let home = std::env::var("HOME").unwrap();
+    let root = std::env::var("ECAD_CORPUS").unwrap_or(format!("{home}/.cache/ecad-corpus"));
+    let demos = Path::new(&root).join("kicad/demos");
+    let (view, cx) = open(crate::example::design(), cx);
+    for name in [
+        "royalblue54L_feather/RoyalBlue54L-Feather",
+        "jetson-agx-thor-baseboard/jetson-agx-thor-baseboard",
+        "vme-wren/vme-wren",
+    ] {
+        let copy = Copy::new();
+        let from = demos.join(name);
+        let folder = from.parent().unwrap();
+        for entry in fs::read_dir(folder).unwrap().map(|e| e.unwrap().path()) {
+            if entry
+                .extension()
+                .is_some_and(|e| e == "kicad_sch" || e == "kicad_pcb" || e == "kicad_pro")
+            {
+                fs::copy(&entry, copy.0.join(entry.file_name().unwrap())).unwrap();
+            }
+        }
+        let path = copy.0.join(from.with_extension("kicad_pcb").file_name().unwrap());
+        let before = fs::read_to_string(&path).unwrap();
+        view.update_in(cx, |this, window, cx| this.open_file(path.clone(), window, cx));
+        cx.run_until_parked();
+        let part = view.update(cx, |this, cx| {
+            assert_eq!(this.file, Some(path.clone()));
+            let part = this.design.board.footprints.iter().position(|f| !f.locked).unwrap();
+            this.select(Selection::Parts(vec![part]), false, cx);
+            this.nudge_key("Right", cx);
+            part
+        });
+        cx.run_until_parked();
+        all_has_caught_up(&view, cx);
+        run(&view, cx, "save");
+        let after = fs::read_to_string(&path).unwrap();
+        let changed: Vec<_> = before.lines().zip(after.lines()).filter(|(a, b)| a != b).collect();
+        let counts = (before.lines().count(), after.lines().count());
+        assert!(
+            counts.0 == counts.1 && changed.len() == 1,
+            "{name}: {counts:?} {:?}",
+            changed.first()
+        );
+        let now = ecad_kicad::load_board(&path).unwrap().board;
+        view.read_with(cx, |this, _| {
+            assert_eq!(now.footprints[part].place, this.design.board.footprints[part].place);
+        });
+    }
+}

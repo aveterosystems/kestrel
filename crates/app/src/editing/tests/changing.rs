@@ -100,12 +100,14 @@ fn things_are_copied_pasted_and_deleted(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("delete");
     cx.run_until_parked();
     assert_eq!(counts(&view, cx), (1, 3));
+    all_has_caught_up(&view, cx);
     view.read_with(cx, |this, _| assert_eq!(this.selection, Selection::Nothing));
     run(&view, cx, "save");
     assert_eq!((file.board().footprints.len(), file.board().vias.len()), (1, 3));
     cx.simulate_keystrokes("ctrl-z");
     cx.run_until_parked();
     assert_eq!(counts(&view, cx), (2, 3));
+    all_has_caught_up(&view, cx);
     view.read_with(cx, |this, _| assert!(this.has_changes()));
     run(&view, cx, "save");
     assert_eq!(place(&file.board(), "R1"), (110., 100., 0.));

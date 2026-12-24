@@ -15,12 +15,14 @@ use std::{
     sync::atomic::{AtomicU32, Ordering},
 };
 
+use ecad_connect::Connectivity;
 use ecad_edit::Item;
 use ecad_model::{Board, Point, Side, mm};
+use ecad_render::Ratsnest;
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px, size};
 
 use crate::{
-    design::open::open_design,
+    design::{facts::Facts, open::open_design},
     drawings::DrawingId,
     editing::boxes::Figure,
     settings::Unit,
@@ -159,4 +161,26 @@ fn said(view: &Entity<Workspace>, cx: &VisualTestContext) -> String {
 fn run(view: &Entity<Workspace>, cx: &mut VisualTestContext, id: &'static str) {
     view.update_in(cx, |this, window, cx| this.run(id, window, cx));
     cx.run_until_parked();
+}
+
+/// Whatever has been worked out from the board step by step has to be what comes of the board as a whole.
+fn all_has_caught_up(view: &Entity<Workspace>, cx: &VisualTestContext) {
+    view.read_with(cx, |this, _| {
+        let design = &this.design;
+        assert!(!this.editing.is_behind());
+        let connections = this.connections.as_ref().unwrap();
+        let whole = Connectivity::new(&design.board);
+        let ends = |state: &Connectivity| state.lines().map(|l| (l.net, l.from.at, l.to.at)).collect::<Vec<_>>();
+        assert_eq!(
+            (connections.missing, ends(&connections.state)),
+            (whole.missing(), ends(&whole))
+        );
+        assert_eq!(*connections.ratsnest, Ratsnest::new(ends(&whole)));
+        let facts = Facts::new(&design.board, &design.schematic, &design.nets);
+        assert_eq!(design.facts.part_list, facts.part_list);
+        assert_eq!(design.facts.net_list, facts.net_list);
+        let pins = |f: &Facts| f.nets.iter().map(|n| n.pins.clone()).collect::<Vec<_>>();
+        assert_eq!(pins(&design.facts), pins(&facts));
+        assert_eq!(design.scene.board.footprints.len(), design.board.footprints.len());
+    });
 }
