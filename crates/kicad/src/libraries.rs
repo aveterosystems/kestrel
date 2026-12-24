@@ -97,20 +97,18 @@ impl Places<'_> {
         }
     }
 
-    /// Fills in variables. Those nobody knows stay as written, so that the text says what is wrong.
+    /// Fills in `${NAME}` and `$(NAME)`. Names nobody knows stay as written, so that the text says
+    /// what is wrong.
     fn expand(&self, text: &str) -> String {
         let mut out = String::new();
         let mut rest = text;
-        while let Some((before, after)) = rest.split_once("${") {
+        while let Some((before, after)) = rest.split_once('$') {
             out.push_str(before);
-            let Some((name, after)) = after.split_once('}') else {
-                rest = &rest[before.len()..];
-                break;
-            };
-            match self.variable(name) {
-                Some(value) => out.push_str(&value),
-                None => out.push_str(&format!("${{{name}}}")),
-            }
+            let inner = after.strip_prefix('{').and_then(|a| a.split_once('}'));
+            let inner = inner.or_else(|| after.strip_prefix('(')?.split_once(')'));
+            let known = inner.and_then(|(name, after)| Some((self.variable(name)?, after)));
+            let (value, after) = known.unwrap_or(("$".into(), after));
+            out.push_str(&value);
             rest = after;
         }
         out + rest
@@ -151,8 +149,8 @@ impl Places<'_> {
             return Library::Unknown;
         };
         let named = loaded.symbols.into_iter().filter_map(|s| {
-            // The file may have another name than the library.
-            let short: Arc<str> = s.id.split_once(':')?.1.into();
+            // Old files name the library as well, which may be called otherwise now.
+            let short: Arc<str> = s.id.rsplit(':').next()?.into();
             used.contains(&*format!("{name}:{short}")).then_some((short, s))
         });
         Library::Read(named.collect())
@@ -178,4 +176,33 @@ impl Places<'_> {
 
 fn first(node: Node, name: &str) -> Option<String> {
     Some(node.get(name)?.arg(0)?.text().into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn variables_in_paths_are_filled_in() {
+        let folders = KicadFolders {
+            settings: "/settings".into(),
+            shared: "/shared".into(),
+        };
+        let places = Places {
+            project: Path::new("/project"),
+            folders: &folders,
+        };
+        for (text, path) in [
+            ("${KIPRJMOD}/a.pretty", "/project/a.pretty"),
+            ("$(KIPRJMOD)/a.pretty", "/project/a.pretty"),
+            ("${KICAD8_SYMBOL_DIR}/b", "/shared/symbols/b"),
+            ("${KICAD10_FOOTPRINT_DIR}/b", "/shared/footprints/b"),
+            ("a$b/${NOBODY_KNOWS_THIS}/${KIPRJMOD", "a$b/${NOBODY_KNOWS_THIS}/${KIPRJMOD"),
+            ("${é", "${é"),
+            ("$é$é", "$é$é"),
+            ("$", "$"),
+        ] {
+            assert_eq!(places.expand(text), path);
+        }
+    }
 }

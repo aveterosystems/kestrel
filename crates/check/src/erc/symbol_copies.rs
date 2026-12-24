@@ -74,7 +74,10 @@ fn other_pin<'a>(a: &'a SymbolDef, b: &SymbolDef) -> Option<&'a str> {
 /// fine.
 fn other_field<'a>(library: &'a SymbolDef, copy: &SymbolDef) -> Option<&'a str> {
     const ALWAYS: [&str; 5] = ["Reference", "Value", "Footprint", "Datasheet", "Description"];
-    let differs = |p: &&SchProperty| match property(&copy.properties, &p.name) {
+    // Older files keep the description under a name of its own.
+    let old_name = |name: &str| if name == "Description" { "ki_description" } else { "" };
+    let of_copy = |name: &str| property(&copy.properties, name).or(property(&copy.properties, old_name(name)));
+    let differs = |p: &&SchProperty| match of_copy(&p.name) {
         Some(text) => *text != *p.text.text,
         None => !ALWAYS.contains(&&*p.name) || !p.text.text.is_empty(),
     };
@@ -111,7 +114,8 @@ fn lengths(kind: &ShapeKind) -> (u8, Vec<Nm>) {
     let flat = |points: &[Point]| points.iter().flat_map(|p| [p.x, p.y]).collect();
     match kind {
         ShapeKind::Line { start, end } => (0, flat(&[*start, *end])),
-        ShapeKind::Arc(a) => (1, flat(&[a.start, a.mid, a.end])),
+        // Drawn from either end, it is the same arc.
+        ShapeKind::Arc(a) => (1, flat(&[a.start.min(a.end), a.mid, a.start.max(a.end)])),
         ShapeKind::Circle { centre, radius } => (2, vec![centre.x, centre.y, *radius]),
         ShapeKind::Rect { a, b, radius } => (3, vec![a.x, a.y, b.x, b.y, *radius]),
         ShapeKind::Polygon(outlines) => (4, flat(&outlines.concat())),
