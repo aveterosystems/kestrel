@@ -92,7 +92,9 @@ mod tests {
 
     #[test]
     fn a_new_project_opens_and_is_never_written_over_another() {
-        let folder = std::env::temp_dir().join(format!("ecad new \"one\" {}", std::process::id()));
+        // Quotes have to be written with care, and Windows allows none in a name.
+        let name = if cfg!(windows) { "one" } else { "\"one\"" };
+        let folder = std::env::temp_dir().join(format!("ecad new {name} {}", std::process::id()));
         let project = new_project(&folder).unwrap();
         let sheets = crate::load_schematic(&project.with_extension("kicad_sch")).unwrap();
         assert_eq!(
