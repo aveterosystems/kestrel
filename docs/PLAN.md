@@ -206,9 +206,9 @@ Simulation is the main reason to choose Kestrel over KiCad, so it starts in the 
 | Power and heat together | Copper resistance rises with temperature; lost power becomes heat | Repeat the two above until they agree | 1 |
 | Impedance | What width and gap give 50 or 90 ohms on this stackup? | 2D field solver on the cross-section | 3 |
 | Circuits | Does the circuit work? | ngspice | 4 |
-| Signals | Reflections, crosstalk, eye diagrams | Lossy line models with IBIS drivers | 5 |
+| Signals | Does the link pass its standard, and what costs the most? | 2D and 3D field solutions joined as S-parameters, then the standard's own method | 5 |
 | Power network AC | Are there enough capacitors, in the right places? | Plane and capacitor impedance against a target | 5 |
-| Full-wave | What do vias and connectors do at high frequency? | Palace or openEMS | 7 |
+| Vias in 3D | What do vias, pads and gaps in planes do at high frequency? | Palace, checked against openEMS | 5 |
 
 Every solver must pass these before users see its results:
 
@@ -217,6 +217,8 @@ Every solver must pass these before users see its results:
 3. **Published or measured cases**, with the error written down.
 
 Each result shows its assumptions beside it. A confident wrong answer is worse than none.
+
+The whole way to signals, step by step with a test for each, is in [SIGNALS.md](SIGNALS.md).
 
 ## Phases
 
@@ -263,7 +265,7 @@ Done when: a full project goes from blank to Gerbers without opening KiCad. This
 
 ### Phase 5: manufacturing and signal integrity
 
-Signal and power-network analysis, STEP import and export, IPC-2581, ODB++, IPC-D-356, job sets, panel output, Gerber viewer, database and HTTP libraries.
+Signal analysis with vias in 3D, by the steps of [SIGNALS.md](SIGNALS.md), and power-network analysis. STEP import and export, IPC-2581, ODB++, IPC-D-356, job sets, panel output, Gerber viewer, database and HTTP libraries.
 
 ### Phase 6: close the parity gap
 
@@ -273,9 +275,8 @@ Done when: every row in the parity table is done or deliberately dropped, with t
 
 ### Phase 7: towards Altium
 
-1. **Full-wave simulation**: extract vias and connectors to S-parameters through Palace or openEMS.
-2. **System design**: rigid-flex, multi-board assemblies, harnesses.
-3. **Lifecycle**: live supplier data, review, releases, collaboration.
+1. **System design**: rigid-flex, multi-board assemblies, harnesses.
+2. **Lifecycle**: live supplier data, review, releases, collaboration.
 
 ## Where Kestrel goes beyond KiCad
 
