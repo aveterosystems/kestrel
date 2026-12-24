@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use ecad_model::{Point, Rect, Side};
-use ecad_render::{Item, Light};
+use ecad_render::{Item, Light, Painting};
 use gpui::{App, AppContext, Context};
 
 use crate::{
@@ -84,8 +84,19 @@ impl Workspace {
                     .for_each(|&(p, k)| add(Item::Pad(p as u32, k as u32)));
             }
         }
+        self.reveal_on_board(area, cx);
+    }
+
+    /// Brings an area into view on every drawing of the board.
+    pub(crate) fn reveal_on_board(&self, area: Rect, cx: &mut Context<Self>) {
         self.update_board(cx, |b| b.eye.reveal(area, CLOSE));
         self.update_board_3d(cx, |s| s.eye.reveal(area));
+    }
+
+    /// Paints results over every drawing of the board, or takes them off.
+    pub(crate) fn paint_board(&self, painting: Option<Arc<Painting>>, cx: &mut Context<Self>) {
+        self.update_board_3d(cx, |s| s.painting = painting.clone());
+        self.update_board(cx, |b| b.painting = painting);
     }
 
     fn light_board(&self, light: Option<Arc<Light>>, cx: &mut Context<Self>) {

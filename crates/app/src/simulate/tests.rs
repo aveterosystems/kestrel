@@ -113,6 +113,14 @@ fn a_real_board_is_solved_and_its_setup_kept(cx: &mut TestAppContext) {
     fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Whether the flat board and the one in 3D show results.
+fn painted(w: &Workspace, cx: &gpui::App) -> [bool; 2] {
+    [
+        w.board_canvas.read(cx).drawer().painting.is_some(),
+        w.board_3d.canvas.read(cx).drawer().painting.is_some(),
+    ]
+}
+
 #[gpui::test]
 fn the_example_is_solved_again_when_a_figure_changes(cx: &mut TestAppContext) {
     let (view, cx) = open(example::design(), cx);
@@ -127,6 +135,7 @@ fn the_example_is_solved_again_when_a_figure_changes(cx: &mut TestAppContext) {
     let first = view.update(cx, |w, cx| {
         assert_eq!(w.simulation.problems, vec![]);
         assert!(w.simulation.shown.is_some() && w.simulation.question.is_none());
+        assert_eq!(painted(w, cx), [true; 2]);
         let power = w.simulation.power.as_ref().unwrap().results.power.clone().unwrap();
         // Each net has its own busiest places, even if every one of them is busier on another.
         for net in ["VDD", "USB.VBUS", "GND"] {
@@ -170,6 +179,7 @@ fn the_example_is_solved_again_when_a_figure_changes(cx: &mut TestAppContext) {
         assert!(w.simulation.study(ResultKind::Drop).is_none() && w.simulation.question.is_none());
         w.set_view(View::Board, cx);
         assert!(w.simulation.shown.is_none());
+        assert_eq!(painted(w, cx), [false; 2]);
     });
 }
 

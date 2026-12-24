@@ -53,16 +53,16 @@ impl Workspace {
     fn hottest_point(&self, answer: &Answer, cx: &mut Context<Self>) -> Option<AnyElement> {
         let hot = answer.results.heat.as_ref()?.hottest.first()?;
         let about = format!("Hottest point,{}", self.near_part(hot.at));
-        let go = self.go_button(hot.at, Some(hot.layer), cx);
-        Some(self.heading(show(ResultKind::Heat, hot.celsius), about, vec![go]))
+        let buttons = self.place_buttons(hot.at, Some(hot.layer), cx);
+        Some(self.heading(show(ResultKind::Heat, hot.celsius), about, buttons))
     }
 
     fn busiest_place(&self, answer: &Answer, net: NetId, cx: &mut Context<Self>) -> Option<AnyElement> {
         let power = answer.results.power.as_ref()?;
         let worst = power.worst.iter().find(|w| w.net == net)?;
         let about = format!("Busiest place,{}. {}.", self.near_part(worst.at), worst.cause);
-        let go = self.go_button(worst.at, worst.layer, cx);
-        Some(self.heading(show(ResultKind::Current, worst.density), about, vec![go]))
+        let buttons = self.place_buttons(worst.at, worst.layer, cx);
+        Some(self.heading(show(ResultKind::Current, worst.density), about, buttons))
     }
 
     /// The part of the net that loses the most voltage.
@@ -84,8 +84,14 @@ impl Workspace {
         Some(self.heading(millivolts(lost), about, buttons.into_iter().collect()))
     }
 
-    fn go_button(&self, at: Point, layer: Option<LayerId>, cx: &mut Context<Self>) -> Stateful<Div> {
-        button("go", "Go to", &self.theme).on_click(cx.listener(move |this, _, _, cx| this.go_to_place(at, layer, cx)))
+    /// Ways to look at a place on the board.
+    fn place_buttons(&self, at: Point, layer: Option<LayerId>, cx: &mut Context<Self>) -> Vec<Stateful<Div>> {
+        let go = button("go", "Go to", &self.theme);
+        let mut buttons = vec![go.on_click(cx.listener(move |this, _, _, cx| this.go_to_place(at, layer, cx)))];
+        if !self.board_3d.shown {
+            buttons.push(self.command_button("d3", "See in 3D", cx));
+        }
+        buttons
     }
 }
 

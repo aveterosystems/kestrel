@@ -8,7 +8,7 @@ use std::{
 use ecad_canvas::{Canvas, Draw, Frame, wgpu};
 use ecad_model::{LayerId, LayerSet};
 use ecad_render::{
-    Camera as Flat2, Item, LayerMode, Light, Scene, Theme,
+    Camera as Flat2, Item, LayerMode, Light, Painting, Scene, Theme,
     three::{Camera, Cut, GpuScene, Library, Quality, Scene as Scene3, View as View3},
 };
 use gpui::{App, AppContext, Entity};
@@ -38,6 +38,8 @@ pub(crate) struct Board3dDraw {
     pub(super) library: Library,
     pub(super) look: Look3d,
     pub light: Option<Arc<Light>>,
+    /// Results over the copper or the board.
+    pub painting: Option<Arc<Painting>>,
     pub eye: Eye3d,
     pub(super) stage: Stage,
     pub(super) shared: SharedBoardOnCard,
@@ -110,6 +112,7 @@ impl Board3dDraw {
             scene,
             library,
             light: None,
+            painting: None,
             stage: Stage::Hidden,
             shared,
             loaded: Loaded::default(),
@@ -169,6 +172,11 @@ impl Board3dDraw {
         self.loaded.here().map_or(0, |m| m.missing)
     }
 
+    /// How high a part stands above the board, in nanometres, once its model is there.
+    pub(crate) fn height(&self, part: usize) -> Option<f64> {
+        self.loaded.here()?.solid.height(part as u32)
+    }
+
     pub(crate) fn view(&self) -> View3 {
         let look = &self.look;
         let mut view = View3 {
@@ -185,7 +193,7 @@ impl Board3dDraw {
             spread: self.spread(),
             cut: look.cut,
             light: self.light.clone(),
-            painting: None,
+            painting: self.painting.clone(),
             selected: look.selected.clone(),
             hovered: look.hovered,
             quality: if self.slow >= 10 { Quality::Low } else { Quality::High },

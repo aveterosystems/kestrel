@@ -89,7 +89,10 @@ impl Workspace {
             }))
             .into_any_element();
         let note = format!("{}, {}", self.part_side(part), unit.name());
-        self.section("Position", note, vec![boxes], window, cx)
+        let height = self.board_3d.canvas.read(cx).drawer().height(part);
+        let height = height.map(|h| pairs(&theme, vec![row("Height", unit.full(h, 2))]));
+        let rows = std::iter::once(boxes).chain(height).collect();
+        self.section("Position", note, rows, window, cx)
     }
 
     fn part_pins(&mut self, footprint: &Footprint, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {

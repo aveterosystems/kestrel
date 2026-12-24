@@ -81,7 +81,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.simulation.shown = Some(shown);
-        self.update_board(cx, |b| b.painting = Some(painting));
+        self.paint_board(Some(painting), cx);
         if std::mem::take(&mut self.simulation.choose)
             && let Some(l) = busiest.and_then(|l| self.design.copper_at(l))
         {

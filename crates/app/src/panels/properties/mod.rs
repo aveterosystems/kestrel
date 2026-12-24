@@ -88,7 +88,7 @@ impl Workspace {
     }
 
     /// A button that runs a command, grey while there is nothing behind it.
-    fn command_button(&self, id: &'static str, name: &'static str, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(crate) fn command_button(&self, id: &'static str, name: &'static str, cx: &mut Context<Self>) -> Stateful<Div> {
         let ready = self.is_available(id);
         let about = if ready {
             name.to_owned()

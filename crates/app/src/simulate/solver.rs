@@ -24,7 +24,7 @@ impl Workspace {
     pub(crate) fn leave_results(&mut self, cx: &mut Context<Self>) {
         self.simulation.painting = None;
         self.simulation.shown = None;
-        self.update_board(cx, |b| b.painting = None);
+        self.paint_board(None, cx);
     }
 
     pub(super) fn show_net_results(&mut self, net: NetId, cx: &mut Context<Self>) {

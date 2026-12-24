@@ -31,7 +31,8 @@ impl Workspace {
         self.board_3d.options = Options3d::default();
         self.board_3d.shown = false;
         self.update_board_3d(cx, |s| {
-            (s.scene, s.library, s.light, s.slow) = (scene, library, None, 0);
+            (s.scene, s.library, s.slow) = (scene, library, 0);
+            (s.light, s.painting) = (None, None);
             s.eye = Eye3d::new(s.scene.outline);
             s.stage = Stage::Hidden;
         });

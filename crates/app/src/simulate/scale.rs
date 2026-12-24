@@ -46,7 +46,8 @@ impl Workspace {
             div()
                 .absolute()
                 .right(px(14.))
-                .top(px(14.))
+                // Below the cube in 3D.
+                .top(px(if self.board_3d.shown { 108. } else { 14. }))
                 .flex()
                 .gap(px(8.))
                 .px(px(11.))

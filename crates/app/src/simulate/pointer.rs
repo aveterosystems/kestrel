@@ -13,7 +13,7 @@ use crate::{
 impl Workspace {
     /// The value under the pointer.
     pub(crate) fn results_note(&self) -> Option<UnderPointer> {
-        let (_, at) = self.pointer.spot.filter(|p| p.0 == DrawingId::Board)?;
+        let (_, at) = self.pointer.spot.filter(|p| p.0 != DrawingId::Sheet)?;
         let shown = self.simulation.shown.as_ref()?;
         let results = &self.simulation.answer(shown.what)?.results;
         let design = &self.design;
@@ -95,14 +95,13 @@ impl Workspace {
         if let Some(l) = layer.and_then(|l| self.design.copper_at(l)) {
             self.set_layer(l, cx);
         }
-        let area = Area::around([at]).grown(mm(4.));
-        self.update_board(cx, |b| b.eye.reveal(area, crate::drawings::board::CLOSE));
+        self.reveal_on_board(Area::around([at]).grown(mm(4.)), cx);
         cx.notify();
     }
 
     pub(super) fn show_part(&mut self, part: usize, cx: &mut Context<Self>) {
         let area = self.design.scene.item_bounds(Drawn::Footprint(part as u32));
-        self.update_board(cx, |b| b.eye.reveal(area, crate::drawings::board::CLOSE));
+        self.reveal_on_board(area, cx);
         cx.notify();
     }
 }
