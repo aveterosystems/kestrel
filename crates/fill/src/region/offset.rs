@@ -21,7 +21,7 @@ pub(crate) enum Corner {
 }
 
 /// The offsetter with its corners set, and how far a round corner may stray.
-fn offsetter(by: Nm, corner: Corner, tolerance: Nm) -> (ClipperOffset, f64) {
+fn offsetter(by: Nm, tolerance: Nm) -> (ClipperOffset, f64) {
     let radius = by.abs() as f64;
     let count = segments(radius, tolerance).max(6);
     let stray = radius * (1.0 - (PI / count as f64).cos());
@@ -41,7 +41,7 @@ impl Region {
         if self.is_empty() || by == 0 {
             return self.clone();
         }
-        let (mut offset, _) = offsetter(by, corner, tolerance);
+        let (mut offset, _) = offsetter(by, tolerance);
         offset.add_paths(&to_paths(&self.rings), join(corner), EndType::Polygon);
         let mut grown = Paths64::new();
         offset.execute(by as f64, &mut grown);
@@ -53,7 +53,7 @@ impl Region {
         if self.is_empty() || by == 0 {
             return self.clone();
         }
-        let (mut offset, stray) = offsetter(by, Corner::Round, tolerance);
+        let (mut offset, stray) = offsetter(by, tolerance);
         offset.add_paths(&to_paths(&self.rings), JoinType::Round, EndType::Polygon);
         let mut grown = Paths64::new();
         offset.execute(by as f64, &mut grown);

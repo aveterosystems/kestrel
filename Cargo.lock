@@ -1407,7 +1407,6 @@ dependencies = [
  "clipper2-rust",
  "ecad-kicad",
  "ecad-model",
- "ecad-rules",
  "i_overlay",
  "rayon",
  "rstar",

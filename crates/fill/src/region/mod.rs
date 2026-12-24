@@ -7,8 +7,11 @@
 //! - `bridges`: joining corners that almost touch
 //! - `smooth`: chamfers and fillets
 //! - `locate`: whether a point is on the copper
+//! - `libraries`: the test that picked the library
 
 mod bridges;
+#[cfg(test)]
+mod libraries;
 mod locate;
 mod offset;
 mod pieces;

@@ -8,13 +8,12 @@ publish.workspace = true
 [dependencies]
 clipper2-rust = "2.0"
 ecad-model = { path = "../model" }
-ecad-rules = { path = "../rules" }
-i_overlay = "9.4"
 rayon = "1.12"
 rstar = "0.14"
 
 [dev-dependencies]
 ecad-kicad = { path = "../kicad" }
+i_overlay = "9.4"
 
 [lints]
 workspace = true
