@@ -12,12 +12,9 @@ mod tests;
 
 use std::collections::{BTreeMap, HashMap};
 
-use crate::{
-    commands::{COMMANDS, Command, index},
-    keys::names::stroke,
-};
+use crate::commands::{COMMANDS, Command, index};
 
-pub(crate) use names::{chord, show};
+pub(crate) use names::{chord, show, stroke};
 pub(crate) use sets::KeySet;
 
 /// The keys of every command, worked out from a set and the user's own changes.

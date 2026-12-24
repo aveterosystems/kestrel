@@ -4,6 +4,7 @@
 //!
 //! - `moving`: dragging, and giving it up; `changing`: figures in the panel, copying and deleting
 //! - `grouping`: groups that go as one, and going inside them
+//! - `typing`: shortcuts pressed in a box
 //! - `undoing`: quick nudges, and the list of steps
 //! - `keeping`: saving, and asking before anything is lost; `recovery`: what is kept when the program stops
 //! - `refilling`: the copper of areas, which follows every edit
@@ -14,6 +15,7 @@ mod keeping;
 mod moving;
 mod recovery;
 mod refilling;
+mod typing;
 mod undoing;
 
 use std::{

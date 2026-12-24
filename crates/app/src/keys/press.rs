@@ -1,8 +1,9 @@
 //! What happens when a key is pressed in the window, and when a shortcut is changed.
 
-use std::time::Instant;
+use std::{rc::Rc, time::Instant};
 
-use gpui::{Context, KeyBinding, KeystrokeEvent, Task, Window};
+use gpui::{Action, Context, KeyBinding, KeyBindingContextPredicate, KeyContext, KeystrokeEvent, Task, Window};
+use gpui_base::input;
 
 use crate::{
     commands::Run,
@@ -41,8 +42,7 @@ impl Workspace {
         if self.overlay.as_ref().is_some_and(|o| o.closing.is_none()) {
             return self.overlay_key(keystroke, window, cx);
         }
-        let typing = e.context_stack.iter().any(|c| c.contains("Input"));
-        if typing {
+        if typing(&e.context_stack) {
             // Escape and Tab leave the box; the box and the system's own shortcuts get the rest.
             if keystroke.key == "escape" && plain {
                 self.forget_typed(window, cx);
@@ -98,6 +98,15 @@ impl Workspace {
         true
     }
 
+    /// A command from one of the system's own shortcuts or menus. While someone types, one that
+    /// edits is about the text in the box, and never about the design behind it.
+    pub(crate) fn run_or_edit_text(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        match edits_text(id).filter(|_| typing(&window.context_stack())) {
+            Some(action) => window.dispatch_action(action, cx),
+            None => self.run(id, window, cx),
+        }
+    }
+
     pub(crate) fn change_shortcut(&mut self, id: &'static str, keys: &str, cx: &mut Context<Self>) {
         let note = match self.keys.set(id, keys) {
             Changed::Set => "Shortcut changed.".to_owned(),
@@ -133,12 +142,32 @@ impl Workspace {
     pub(crate) fn bind_keys(&mut self, cx: &mut Context<Self>) {
         cx.clear_key_bindings();
         cx.bind_keys(self.base_keys.iter().cloned());
+        // The keys of a text box win over these, as the box lies deeper in the window.
+        let window = Rc::new(KeyBindingContextPredicate::Identifier("Workspace".into()));
         let ours = self.keys.native().into_iter().filter_map(|(id, stroke)| {
             // A key this system does not know is only missing from the menus.
-            KeyBinding::load(&stroke, Box::new(Run { id }), None, false, None, cx).ok()
+            KeyBinding::load(&stroke, Box::new(Run { id }), Some(window.clone()), false, None, cx).ok()
         });
         let ours: Vec<_> = ours.collect();
         cx.bind_keys(ours);
         self.menu_stamp = Default::default();
     }
+}
+
+/// Whether a text box has the keys.
+fn typing(contexts: &[KeyContext]) -> bool {
+    contexts.iter().any(|c| c.contains("Input"))
+}
+
+/// What a text box calls the command, if it has one of its own.
+fn edits_text(id: &str) -> Option<Box<dyn Action>> {
+    Some(match id {
+        "all" => Box::new(input::SelectAll),
+        "cut" => Box::new(input::Cut),
+        "copy" => Box::new(input::Copy),
+        "paste" => Box::new(input::Paste),
+        "undo" => Box::new(input::Undo),
+        "redo" => Box::new(input::Redo),
+        _ => return None,
+    })
 }
