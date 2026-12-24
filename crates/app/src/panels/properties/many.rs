@@ -1,11 +1,13 @@
-//! Several tracks, vias or parts together.
+//! Several things together, and one that is neither a part nor on a net of its own.
 
-use ecad_model::{NetId, Track};
+use ecad_edit::Item;
+use ecad_model::NetId;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
     commands::{COMMANDS, index},
     design::names::length,
+    editing::boxes::Figure,
     panels::{
         properties::{
             SOME,
@@ -14,47 +16,149 @@ use crate::{
         section::list_line,
     },
     widgets::{icon, icons, press, tip, wash},
-    workspace::{Selection, Workspace},
+    workspace::{Selection, Workspace, drawn},
 };
+
+/// How many of each kind are selected.
+#[derive(Default)]
+struct Kinds {
+    parts: usize,
+    tracks: usize,
+    vias: usize,
+    areas: usize,
+    drawings: usize,
+    texts: usize,
+}
+
+impl Kinds {
+    fn of(things: &[Item]) -> Self {
+        let mut kinds = Self::default();
+        for thing in things {
+            *match thing {
+                Item::Footprint(_) => &mut kinds.parts,
+                Item::Track(_) => &mut kinds.tracks,
+                Item::Via(_) => &mut kinds.vias,
+                Item::Zone(_) => &mut kinds.areas,
+                Item::Shape(_) => &mut kinds.drawings,
+                Item::Text(_) | Item::Property(..) => &mut kinds.texts,
+            } += 1;
+        }
+        kinds
+    }
+
+    /// Whether there is nothing but tracks and vias.
+    fn all_copper(&self) -> bool {
+        self.parts + self.areas + self.drawings + self.texts == 0
+    }
+
+    fn in_words(&self) -> String {
+        let all = [
+            (self.parts, "part"),
+            (self.tracks, "track"),
+            (self.vias, "via"),
+            (self.areas, "copper area"),
+            (self.drawings, "drawing"),
+            (self.texts, "text"),
+        ];
+        let some = all.iter().filter(|(n, _)| *n > 0);
+        let words = some.map(|(n, what)| {
+            if *n == 1 {
+                format!("1 {what}")
+            } else {
+                format!("{n} {what}s")
+            }
+        });
+        words.collect::<Vec<_>>().join(", ")
+    }
+}
 
 impl Workspace {
     pub(super) fn many_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let design = self.design.clone();
-        let selection = self.selection.clone();
-        let mut sections = vec![];
-        let (count, what, buttons, nets) = match &selection {
-            Selection::Parts(parts) => {
-                sections.push(self.arrange_parts(window, cx));
-                sections.push(self.selected_part_groups(parts, window, cx));
-                let buttons = vec![
-                    self.command_button("rotate", "Rotate", cx),
-                    self.command_button("lock", "Lock", cx),
-                ];
-                (parts.len(), "parts", buttons, vec![])
-            }
-            Selection::Tracks(list) => {
-                let tracks: Vec<_> = list.iter().filter_map(|i| design.board.tracks.get(*i)).collect();
-                sections.push(self.tracks_together(&tracks, window, cx));
-                let buttons = vec![self.command_button("delete", "Delete copper", cx)];
-                (list.len(), "tracks", buttons, tracks.iter().map(|t| t.net).collect())
-            }
-            Selection::Vias(list) => {
-                let vias = list.iter().filter_map(|i| design.board.vias.get(*i));
-                let buttons = vec![self.command_button("delete", "Delete copper", cx)];
-                (list.len(), "vias", buttons, vias.map(|v| v.net).collect())
-            }
-            _ => return vec![],
-        };
-        if !nets.is_empty() {
-            sections.push(self.nets_of_selection(&nets, window, cx));
+        let things = self.selection.things();
+        let kinds = Kinds::of(&things);
+        let mut out = vec![self.many_heading(&things, &kinds, cx)];
+        if things.len() > 1 {
+            out.push(self.arrange_things(window, cx));
         }
-        let mut out = vec![self.heading(format!("{count} selected"), format!("{count} {what}"), buttons)];
-        out.append(&mut sections);
+        out.extend(self.places_together(&kinds, window, cx));
+        let parts: Vec<usize> = things
+            .iter()
+            .filter_map(|i| {
+                if let Item::Footprint(n) = i {
+                    Some(*n as usize)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        if !parts.is_empty() {
+            out.push(self.selected_part_groups(&parts, window, cx));
+        }
+        if kinds.tracks + kinds.drawings + kinds.areas + kinds.texts > 0 {
+            out.push(self.lines_together(&things, &kinds, window, cx));
+        }
+        if kinds.vias > 0 {
+            let boxes = self.figure_boxes(&[Figure::ViaSize, Figure::ViaHole], window, cx);
+            out.push(self.section("Vias", self.unit().name(), vec![boxes.into_any_element()], window, cx));
+        }
+        let nets = things.iter().filter(|i| !matches!(i, Item::Footprint(_)));
+        let nets: Vec<NetId> = nets
+            .map(|&i| drawn(i).net(&design.board))
+            .filter(|n| *n != NetId::NONE)
+            .collect();
+        if !nets.is_empty() {
+            out.push(self.nets_of_selection(&nets, window, cx));
+        }
         out
     }
 
-    /// The buttons that line parts up.
-    fn arrange_parts(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn many_heading(&self, things: &[Item], kinds: &Kinds, cx: &mut Context<Self>) -> AnyElement {
+        let lock = if self.all_locked() { "Unlock" } else { "Lock" };
+        let mut buttons = vec![];
+        if !kinds.all_copper() {
+            buttons.push(self.command_button("rotate", "Rotate", cx));
+        }
+        buttons.push(self.command_button("lock", lock, cx));
+        if kinds.parts > 0 {
+            buttons.push(self.command_button("side", "Other side", cx));
+        }
+        let delete = if kinds.all_copper() { "Delete copper" } else { "Delete" };
+        buttons.push(self.command_button("delete", delete, cx));
+        match things {
+            [Item::Text(n)] => {
+                let words = self.design.board.texts.get(*n as usize).map_or("", |t| &*t.text);
+                self.heading("Text", words.to_owned(), buttons)
+            }
+            [Item::Property(..)] => self.heading("Text", "It belongs to a part.", buttons),
+            [Item::Shape(_)] => self.heading("Drawing", "", buttons),
+            [Item::Zone(n)] => {
+                let net = self.design.board.zones.get(*n as usize).map_or(NetId::NONE, |z| z.net);
+                self.heading("Copper area", self.design.net_name(net), buttons)
+            }
+            _ => self.heading(format!("{} selected", things.len()), kinds.in_words(), buttons),
+        }
+    }
+
+    /// Where things are, of those that have a place.
+    fn places_together(&mut self, kinds: &Kinds, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let turns = kinds.parts + kinds.texts > 0;
+        if !turns && kinds.vias == 0 {
+            return None;
+        }
+        let figures = [Figure::X, Figure::Y, Figure::Angle];
+        let boxes = self.figure_boxes(&figures[..2 + usize::from(turns)], window, cx);
+        Some(self.section(
+            "Position",
+            self.unit().name(),
+            vec![boxes.into_any_element()],
+            window,
+            cx,
+        ))
+    }
+
+    /// The buttons that line things up.
+    fn arrange_things(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let theme = self.theme.clone();
         let arrange = div()
             .flex()
@@ -63,6 +167,7 @@ impl Workspace {
             .children(icons::ALIGN.iter().map(|(id, body)| {
                 let name = index(id).map_or("", |i| COMMANDS[i].title);
                 let ready = self.is_available(id);
+                let about = self.about_command(id, name);
                 let id = *id;
                 press(id, name, &theme)
                     .when(!ready, |s| s.aria_description("Not available"))
@@ -74,7 +179,7 @@ impl Workspace {
                     .when(!ready, |s| s.opacity(0.5))
                     .child(wash(theme.raised, 9.))
                     .child(icon(body))
-                    .tooltip(tip(&theme, format!("{name}, not built yet"), self.keys.text(id)))
+                    .tooltip(tip(&theme, about, self.keys.text(id)))
                     .on_click(cx.listener(move |this, _, window, cx| this.run(id, window, cx)))
             }))
             .into_any_element();
@@ -105,26 +210,32 @@ impl Workspace {
         self.section("Parts", selected.len().to_string(), rows, window, cx)
     }
 
-    /// What the tracks have in common.
-    fn tracks_together(&mut self, tracks: &[&Track], window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    /// The width, layer and length of tracks, and of what else is on a layer.
+    fn lines_together(
+        &mut self,
+        things: &[Item],
+        kinds: &Kinds,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = self.theme.clone();
-        let design = self.design.clone();
         let unit = self.unit();
-        let one = |mut v: Vec<i64>| {
-            v.dedup();
-            (v.len() == 1).then(|| v[0])
-        };
-        let width = one(tracks.iter().map(|t| t.width).collect());
-        let layer = one(tracks.iter().map(|t| i64::from(t.layer.0)).collect());
-        let layer = layer
-            .and_then(|_| tracks.first())
-            .map(|t| design.layer_name(t.layer).to_owned());
-        let rows = vec![
-            row("Width", width.map_or("Mixed".into(), |w| unit.show(w as f64, 3))),
-            row("Layer", layer.unwrap_or("Mixed".into())),
-            row("Length", unit.show(tracks.iter().map(|t| length(t)).sum(), 2)),
-        ];
-        self.section("Tracks", unit.name(), vec![pairs_two(&theme, rows)], window, cx)
+        let design = self.design.clone();
+        let tracks = things.iter().filter_map(|i| match i {
+            Item::Track(n) => design.board.tracks.get(*n as usize),
+            _ => None,
+        });
+        let long: f64 = tracks.map(length).sum();
+        let mut body = vec![if kinds.tracks + kinds.drawings > 0 {
+            self.width_and_layer(kinds.tracks > 0, window, cx)
+        } else {
+            self.layer_box(false, cx).into_any_element()
+        }];
+        if kinds.tracks > 0 {
+            body.push(pairs_two(&theme, vec![row("Length", unit.show(long, 2))]));
+        }
+        let title = if kinds.all_copper() { "Tracks" } else { "Drawn as" };
+        self.section(title, unit.name(), body, window, cx)
     }
 
     /// The nets of what is selected, with how much is on each.

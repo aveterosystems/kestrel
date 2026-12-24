@@ -11,7 +11,16 @@ use crate::{
 impl Scene {
     /// Turns a board into lists the graphics card can draw.
     pub fn build(board: &Board) -> Self {
-        let rings = edge_rings(board);
+        Self::with_edge(board, edge_rings(board))
+    }
+
+    /// The same for some of the things on a board, which have no board under them.
+    pub(crate) fn of_some(some: &Board) -> Self {
+        Self::with_edge(some, vec![])
+    }
+
+    /// `rings` are those of the board's edge.
+    fn with_edge(board: &Board, rings: Polygon) -> Self {
         let index = Index::build(board);
         let outline = Rect::around(rings.iter().flatten().copied());
         let bounds = index.bounds().union(outline);
@@ -39,6 +48,7 @@ impl Scene {
             spans: lists.marks.partition_point(|m| m.colour != Palette::Hole as u32) as u32,
             marks: lists.marks,
             mark_chunks: lists.mark_chunks,
+            owners: lists.owners,
             labels,
             index,
             copper: copper(board),

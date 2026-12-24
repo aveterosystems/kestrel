@@ -147,6 +147,25 @@ fn new_items_are_written_as_kicad_does() {
 }
 
 #[test]
+fn a_net_that_nothing_is_on_stays_out_of_the_file() {
+    let old = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../kicad/tests/files/old.kicad_pcb");
+    let loaded = load(&old);
+    let mut board = loaded.board.clone();
+    let first = board.nets.len() as u32;
+    for name in ["ONLY_DRAWN", "USED"] {
+        let name = name.into();
+        std::sync::Arc::make_mut(&mut board.nets).push(Net { name, class: 0 });
+    }
+    assert!(write_board(&loaded, &board).unwrap().to_bytes() == loaded.tree.to_bytes());
+
+    std::sync::Arc::make_mut(&mut board.tracks)[0].net = NetId(first + 1);
+    let new = written(&loaded, &board);
+    assert!(new.contains("USED") && !new.contains("ONLY_DRAWN"), "{new}");
+    let again = again(&write_board(&loaded, &board).unwrap(), &old);
+    assert_eq!(&*again.nets[again.tracks[0].net.0 as usize].name, "USED");
+}
+
+#[test]
 fn any_row_of_changes_is_read_back_as_it_was() {
     let loaded = load(&small());
     for n in 0..200 {

@@ -6,7 +6,10 @@ use ecad_model::*;
 
 use super::{Renderer, frame::veil};
 use crate::{
-    board::{Light, Ratsnest, Scene, View},
+    board::{
+        Light, Ratsnest, Scene, View,
+        ratsnest::{Connection, of_net},
+    },
     colour::{Colour, weaker},
     flat::{marks::line, palette::Palette, prims::Ink},
     gpu::{Stream, buffer},
@@ -22,7 +25,7 @@ const FAINTEST: f32 = 0.25;
 
 /// Connections on the graphics card. They only change with the board, so moving the view costs nothing.
 pub(super) struct GpuRatsnest {
-    from: Arc<Ratsnest>,
+    from: Arc<Vec<Connection>>,
     /// The scene and the pixel ratio it was made for.
     made_for: (usize, f32),
     all: (wgpu::Buffer, u32),
@@ -31,6 +34,8 @@ pub(super) struct GpuRatsnest {
     /// Those of the lit nets again, to lie over the rest.
     lit: Stream,
     lit_by: Option<Arc<Light>>,
+    /// Those that end on something that is being moved. There are few, so they are laid out anew for each picture.
+    pulled: Stream,
 }
 
 impl GpuRatsnest {
@@ -38,12 +43,13 @@ impl GpuRatsnest {
         let colours = [Palette::RouteHalo, Palette::Route];
         let lines = inks(view.ratsnest.lines(), scene.origin, view.pixel_ratio, colours);
         Self {
-            from: view.ratsnest.clone(),
+            from: view.ratsnest.lines().clone(),
             made_for,
             all: (buffer(device, &lines, wgpu::BufferUsages::VERTEX), lines.len() as u32),
             density: density(&view.ratsnest, &scene.outline),
             lit: Stream::new(device),
             lit_by: None,
+            pulled: Stream::new(device),
         }
     }
 
@@ -53,7 +59,7 @@ impl GpuRatsnest {
             return;
         }
         let nets = light.iter().flat_map(|l| &l.nets);
-        let lines: Vec<_> = nets.flat_map(|&net| self.from.of(net)).copied().collect();
+        let lines: Vec<_> = nets.flat_map(|&net| of_net(&self.from, net)).copied().collect();
         let colours = [Palette::LitRouteHalo, Palette::LitRoute];
         let inks = inks(&lines, scene.origin, self.made_for.1, colours);
         self.lit.write(device, queue, &inks);
@@ -77,12 +83,18 @@ impl Renderer {
         if self.ratsnest_by == 0.0 || self.ratsnest.as_ref().is_some_and(|r| r.made_for != made_for) {
             self.ratsnest = None;
         }
-        let old = |r: &GpuRatsnest| !Arc::ptr_eq(&r.from, &view.ratsnest);
+        let old = |r: &GpuRatsnest| !Arc::ptr_eq(&r.from, view.ratsnest.lines());
         if !view.ratsnest.is_empty() && self.ratsnest.as_ref().is_none_or(old) {
             self.ratsnest = Some(GpuRatsnest::new(device, scene, view, made_for));
         }
         if let Some(ratsnest) = &mut self.ratsnest {
             ratsnest.light(device, queue, scene, self.light.as_ref().map(|l| &l.light));
+            let end = |(at, moves): (Point, bool)| if moves { at + view.pulled } else { at };
+            let pulled = view.ratsnest.pulled().iter();
+            let lines: Vec<_> = pulled.map(|p| (p.net, end(p.ends[0]), end(p.ends[1]))).collect();
+            let colours = [Palette::LitRouteHalo, Palette::LitRoute];
+            let inks = inks(&lines, scene.origin, view.pixel_ratio, colours);
+            ratsnest.pulled.write(device, queue, &inks);
         }
     }
 
@@ -92,7 +104,8 @@ impl Renderer {
         // They step back just as the copper under them does.
         let kept = self.ratsnest_by * (1.0 - veil(view, (front * 3.0).min(1.0) * self.lit_by)[3]);
         let [line, halo] = self.ratsnest.as_ref().map_or([0.0; 2], |r| r.strength(view));
-        let lit = self.ratsnest_by * self.lit_by;
+        let pulled = !view.ratsnest.pulled().is_empty();
+        let lit = self.ratsnest_by * if pulled { 1.0 } else { self.lit_by };
         [
             (Palette::Route, weaker(ink, kept * line)),
             (Palette::RouteHalo, weaker(ground, kept * halo)),
@@ -110,6 +123,7 @@ impl Renderer {
         pass.set_vertex_buffer(0, lines.slice(..));
         pass.draw(0..4, first..*count);
         self.flat.draw_inks(pass, &ratsnest.lit);
+        self.flat.draw_inks(pass, &ratsnest.pulled);
     }
 }
 

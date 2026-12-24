@@ -5,10 +5,15 @@ use std::ops::Range;
 use super::{
     Renderer,
     frame::Frame,
+    pieces::pieces,
     seen::Draws,
     upload::{GpuLight, GpuScene},
 };
 use crate::{
+    board::{
+        View,
+        scene::{Hidden, without},
+    },
     flat::{palette::LIT, seen::Seen},
     gpu::begin_clear,
 };
@@ -21,13 +26,20 @@ impl Renderer {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         gpu: &GpuScene,
+        view: &View,
         target: &wgpu::TextureView,
-        layers: &[(usize, Draws)],
+        layers: &[(usize, Vec<Draws>)],
     ) {
         let mut pass = begin_clear(encoder, target);
         pass.set_bind_group(0, &self.flat.bind, &[]);
-        for l in layers {
-            self.draw_layer(&mut pass, gpu, &l.1);
+        for own in layers.iter().filter_map(|l| l.1.first()) {
+            self.draw_layer(&mut pass, gpu, own);
+        }
+        for (i, piece) in pieces(view).enumerate() {
+            pass.set_bind_group(0, &self.rooms[i].bind, &[]);
+            for own in layers.iter().filter_map(|l| l.1.get(i + 1)) {
+                self.draw_layer(&mut pass, piece.gpu, own);
+            }
         }
     }
 
@@ -94,11 +106,21 @@ impl Renderer {
     }
 
     /// The scene's own marks in view, from `wanted` alone.
-    pub(super) fn draw_marks(&self, pass: &mut wgpu::RenderPass, gpu: &GpuScene, seen: &Seen, wanted: Range<u32>) {
+    pub(super) fn draw_marks(
+        &self,
+        pass: &mut wgpu::RenderPass,
+        gpu: &GpuScene,
+        seen: &Seen,
+        hidden: Option<&Hidden>,
+        wanted: Range<u32>,
+    ) {
         pass.set_pipeline(&self.flat.pipelines.ink);
         pass.set_vertex_buffer(0, gpu.marks.slice(..));
         let mut runs = vec![];
         seen.runs(&gpu.scene.mark_chunks, &mut runs);
+        if let Some(hidden) = hidden {
+            runs = without(&runs, &hidden.marks);
+        }
         for r in runs {
             let r = r.start.max(wanted.start)..r.end.min(wanted.end);
             if !r.is_empty() {

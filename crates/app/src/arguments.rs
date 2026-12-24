@@ -6,7 +6,7 @@ use std::path::PathBuf;
 #[derive(Default)]
 pub(crate) struct Arguments {
     pub(crate) file: Option<PathBuf>,
-    /// Commands to run once the window is up.
+    /// Commands to run once the window is up, and the file is open if there is one.
     pub(crate) run: Vec<String>,
     /// A net or part to select once the design is open.
     pub(crate) select: Option<String>,

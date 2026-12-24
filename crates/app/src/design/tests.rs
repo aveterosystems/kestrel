@@ -120,7 +120,7 @@ fn sheets_are_listed_under_their_parents_in_page_order() {
             place(Some(2), "3"),
         ]),
     };
-    let list = Design::new(Board::default(), s).facts.sheet_list;
+    let list = &Design::new(Board::default(), s).facts.sheet_list;
     let list: Vec<_> = list.iter().map(|l| (l.at, l.deep)).collect();
     assert_eq!(list, [(0, 0), (2, 1), (5, 2), (3, 2), (1, 1), (4, 2)]);
 }

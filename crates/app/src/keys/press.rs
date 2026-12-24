@@ -28,6 +28,12 @@ impl Workspace {
             self.capture_key(chord(keystroke), cx);
             return true;
         }
+        if self.editing.carried.is_some()
+            && let Some(chord) = chord(keystroke)
+            && self.carry_key(&chord, window, cx)
+        {
+            return true;
+        }
         if self.drag.is_some() && keystroke.key == "escape" {
             self.end_drag(false, window, cx);
             return true;
@@ -39,6 +45,7 @@ impl Workspace {
         if typing {
             // Escape and Tab leave the box; the box and the system's own shortcuts get the rest.
             if keystroke.key == "escape" && plain {
+                self.forget_typed(window, cx);
                 self.focus.focus(window, cx);
                 return true;
             }
@@ -131,6 +138,6 @@ impl Workspace {
         });
         let ours: Vec<_> = ours.collect();
         cx.bind_keys(ours);
-        self.menu_stamp.clear();
+        self.menu_stamp = Default::default();
     }
 }

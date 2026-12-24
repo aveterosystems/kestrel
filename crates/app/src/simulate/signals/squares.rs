@@ -8,6 +8,7 @@ use ecad_sim::Target;
 use gpui::{AppContext, Context};
 
 use crate::{
+    drawings::board::Of,
     simulate::{
         ResultKind,
         picture::{Scale, ShownResult},
@@ -54,10 +55,11 @@ impl Workspace {
         let made = cx.background_spawn(async move {
             let layers = scale.map_or(vec![], |scale| squares(&found, scale));
             let painting = scene.paint(&nets, layers, 0.);
-            Arc::new(match scale {
+            let what = Arc::new(match scale {
                 Some(s) => painting.in_colours(s.colours),
                 None => painting,
-            })
+            });
+            Of { scene, what }
         });
         self.simulation.painting = Some(cx.spawn(async move |this, cx| {
             let painting = made.await;

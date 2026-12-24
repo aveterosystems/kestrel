@@ -2,6 +2,8 @@
 
 mod common;
 
+use std::sync::Arc;
+
 use common::compare::*;
 use common::dice::Dice;
 use common::*;
@@ -111,4 +113,82 @@ fn any_row_of_changes_can_be_taken_back_on_real_boards() {
         while h.redo().is_some() {}
         assert_same(h.board(), &end);
     }
+}
+
+#[test]
+fn a_drag_that_also_turns_is_one_step() {
+    let mut h = history();
+    let start = h.board().clone();
+    let commands = [
+        Command::Rotate {
+            items: vec![R1],
+            angle: 90.0,
+            about: Pivot::Each,
+        },
+        Command::Move {
+            items: vec![R1],
+            by: Point::mm(3.0, 0.0),
+        },
+    ];
+    let mut outcomes: Vec<Outcome> = vec![];
+    for command in commands {
+        let board = outcomes.last().map_or(h.board(), |o| &o.board);
+        let next = command.on(board).unwrap();
+        outcomes.push(next);
+    }
+    let change = h.apply_as_one(&outcomes, "Move");
+    assert_eq!(change.changed, [R1]);
+    assert_same(h.board(), &outcomes[1].board);
+    assert_eq!(h.to_undo(), Some("Move"));
+    h.undo().unwrap();
+    assert_same(h.board(), &start);
+    assert!(h.undo().is_none());
+    h.redo().unwrap();
+    assert_same(h.board(), &outcomes[1].board);
+}
+
+#[test]
+fn something_pasted_and_turned_is_one_step() {
+    let mut h = history();
+    let start = h.board().clone();
+    let clipboard = Arc::new(Clipboard::copy(h.board(), &[R1]).unwrap());
+    let paste = Command::Paste {
+        clipboard,
+        by: Point::mm(5.0, 5.0),
+    };
+    let first = paste.on(h.board()).unwrap();
+    let items = first.change.added.clone();
+    let turn = Command::Rotate {
+        items: items.clone(),
+        angle: 90.0,
+        about: Pivot::Each,
+    };
+    let second = turn.on(&first.board).unwrap();
+    let change = h.apply_as_one(&[first, second.clone()], "Paste");
+    assert_eq!((change.changed, change.removed, change.added), (vec![], vec![], items));
+    h.undo().unwrap();
+    assert_same(h.board(), &start);
+    h.redo().unwrap();
+    assert_same(h.board(), &second.board);
+}
+
+#[test]
+fn the_version_tells_whether_there_is_anything_to_save() {
+    let mut h = history();
+    let nudge = |x: f64| Command::Move {
+        items: vec![R1],
+        by: Point::mm(x, 0.0),
+    };
+    let opened = h.version();
+    h.apply(&nudge(1.0)).unwrap();
+    let saved = h.version();
+    assert_ne!(saved, opened);
+    h.undo().unwrap();
+    assert_eq!(h.version(), opened);
+    h.redo().unwrap();
+    assert_eq!(h.version(), saved);
+    // A step taken in place of the saved one is not it, however alike.
+    h.undo().unwrap();
+    h.apply(&nudge(1.0)).unwrap();
+    assert_ne!(h.version(), saved);
 }

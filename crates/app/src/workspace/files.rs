@@ -11,6 +11,7 @@ use gpui::{AppContext, Context, PathPromptOptions, Window};
 use crate::{
     design::{Design, open::open_design},
     drawings::shows::BoardShows,
+    editing::Then,
     simulate::Simulation,
     workspace::{Workspace, selection::Selection, views::View},
 };
@@ -25,10 +26,10 @@ impl Workspace {
         });
         cx.spawn_in(window, async move |this, cx| {
             let Ok(answer) = asked.await else { return };
-            let _ = this.update_in(cx, |this, _, cx| match answer {
+            let _ = this.update_in(cx, |this, window, cx| match answer {
                 Ok(Some(paths)) => {
                     if let Some(p) = paths.into_iter().next() {
-                        this.open_file(p, cx);
+                        this.open_file(p, window, cx);
                     }
                 }
                 Ok(None) => {}
@@ -38,7 +39,13 @@ impl Workspace {
         .detach();
     }
 
-    pub(crate) fn open_file(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+    /// Opens a design, and asks first if there are changes that would be lost.
+    pub(crate) fn open_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        self.leave(Then::Open(path), window, cx);
+    }
+
+    pub(crate) fn read_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let revision = self.editing.revision;
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         self.flash(format!("Opening {name}."), cx);
         let read = {
@@ -49,12 +56,14 @@ impl Workspace {
                 async move { catch_unwind(AssertUnwindSafe(|| open_design(&path))).unwrap_or(Err(failed)) },
             )
         };
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             let found = read.await;
-            let _ = this.update(cx, |this, cx| match found {
+            let _ = this.update_in(cx, |this, window, cx| match found {
+                // Something was changed while it was being read.
+                Ok(_) if this.editing.revision != revision && this.has_changes() => this.open_file(path, window, cx),
                 Ok(d) => {
                     this.settings.opened(&path);
-                    this.menu_stamp.clear();
+                    this.menu_stamp = Default::default();
                     this.save_settings_soon(cx);
                     match d.note.clone() {
                         Some(note) => this.flash(note, cx),
@@ -63,6 +72,9 @@ impl Workspace {
                     this.set_design(d, Some(path), cx);
                     let name = this.select_when_open.take();
                     this.select_named(name, cx);
+                    for id in std::mem::take(&mut this.run_when_open) {
+                        this.run(id, window, cx);
+                    }
                 }
                 Err(e) => this.flash(e, cx),
             });
@@ -75,6 +87,7 @@ impl Workspace {
         if let Err(e) = self.save_setup() {
             self.flash(format!("The last simulation setup could not be saved: {e}"), cx);
         }
+        self.editing.open(&design);
         self.simulation = Simulation::new(&design);
         self.board_shows = BoardShows::new(&design);
         self.design = Arc::new(design);

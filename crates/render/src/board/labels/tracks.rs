@@ -7,12 +7,12 @@ use super::{
     writer::{Hand, Writer},
 };
 use crate::{
-    board::{Scene, View},
+    board::{Scene, View, scene::Owner},
     flat::palette::Palette,
 };
 
 impl Labels {
-    pub(super) fn write_tracks(&self, scene: &Scene, view: &View, writer: &mut Writer) {
+    pub(super) fn write_tracks(&self, scene: &Scene, view: &View, shown: &impl Fn(Owner) -> bool, writer: &mut Writer) {
         if !view.names || view.strengths.tracks <= 0.0 {
             return;
         }
@@ -28,7 +28,7 @@ impl Labels {
                 if high < 5.5 * writer.ratio {
                     break;
                 }
-                if lit.is_none_or(|l| l.nets.contains(&NetId(t.net))) {
+                if lit.is_none_or(|l| l.nets.contains(&NetId(t.net))) && shown(t.of) {
                     self.write_track(t, high, writer);
                 }
             }

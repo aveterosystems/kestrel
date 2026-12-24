@@ -5,9 +5,12 @@ use std::{slice, sync::Arc};
 use ecad_model::*;
 use rayon::prelude::*;
 
-use super::{DETAIL, LEVELS};
+use super::{DETAIL, LEVELS, Owner};
 use crate::{
-    board::layers::{exists, is_edge},
+    board::{
+        Item,
+        layers::{exists, is_edge},
+    },
     flat::{
         palette::BOARD,
         prims::{Class, Ink, Prim},
@@ -20,12 +23,14 @@ use crate::{
 #[derive(Default)]
 pub(super) struct Collected {
     pub origin: Point,
+    /// What is being added now.
+    pub owner: Owner,
     /// Drawn alike at every level of detail.
-    pub plain: Vec<Prim>,
+    pub plain: Vec<(Prim, Owner)>,
     /// Drawn lines, for each level of detail.
-    pub fine: [Vec<Prim>; LEVELS],
+    pub fine: [Vec<(Prim, Owner)>; LEVELS],
     pub polys: Vec<Poly>,
-    pub marks: Vec<Ink>,
+    pub marks: Vec<(Ink, Owner)>,
 }
 
 /// An outline to fill with triangles.
@@ -38,17 +43,19 @@ pub(super) struct Poly {
     /// A zone's net, place and fill.
     pub fill: Option<(NetId, (u32, u32))>,
     pub mask: u32,
+    pub owner: Owner,
 }
 
 /// Everything on a board, one part after the other. `rings` are those of its edge.
 pub(super) fn collect(board: &Board, origin: Point, rings: &Polygon) -> Vec<Collected> {
-    let part = |f: &Arc<Footprint>| {
+    let part = |(i, f): (usize, &Arc<Footprint>)| {
         let mut out = Collected::new(origin);
+        out.owner = Owner::of(Item::Footprint(i as u32));
         out.part(f, board);
         out.thin();
         out
     };
-    let mut all: Vec<Collected> = board.footprints.par_iter().map(part).collect();
+    let mut all: Vec<Collected> = board.footprints.par_iter().enumerate().map(part).collect();
     let mut own = Collected::new(origin);
     own.board(board, rings);
     own.thin();
@@ -67,16 +74,28 @@ impl Collected {
     /// What lies on the board itself.
     fn board(&mut self, board: &Board, rings: &Polygon) {
         let here = Placement::default();
-        for t in board.tracks.iter().filter(|t| exists(board, t.layer)) {
+        for (i, t) in (0..).zip(board.tracks.iter()).filter(|(_, t)| exists(board, t.layer)) {
+            self.owner = Owner::of(Item::Track(i));
             self.solids(&geometry::track(t), Class::Track, t.layer.0 as usize, u32::MAX);
         }
-        board.vias.iter().for_each(|v| self.via(v, board));
+        for (i, v) in (0..).zip(board.vias.iter()) {
+            self.owner = Owner::of(Item::Via(i));
+            self.via(v, board);
+        }
         for (i, z) in (0..).zip(board.zones.iter()) {
+            self.owner = Owner::of(Item::Zone(i));
             self.zone(z, Some(i), &here, board);
         }
-        self.shapes(&board.shapes, &here, board);
-        self.edge(&board.shapes, &here, board);
-        board.texts.iter().for_each(|t| self.text(t, None, board));
+        for (i, s) in (0..).zip(board.shapes.iter()) {
+            self.owner = Owner::of(Item::Shape(i));
+            self.shapes(slice::from_ref(s), &here, board);
+            self.edge(slice::from_ref(s), &here, board);
+        }
+        for (i, t) in (0..).zip(board.texts.iter()) {
+            self.owner = Owner::of(Item::Text(i));
+            self.text(t, None, board);
+        }
+        self.owner = Owner::NONE;
         if !rings.is_empty() {
             self.poly(rings, Class::Graphic, BOARD, u32::MAX);
         }
@@ -101,11 +120,19 @@ impl Collected {
         for s in solids {
             match s {
                 Solid::Poly(rings) => self.poly(rings, class, layer, mask),
-                s => self
-                    .plain
-                    .extend(Prim::new(s, class, layer, self.origin).map(|p| Prim { mask, ..p })),
+                s => self.prim(Prim::new(s, class, layer, self.origin).map(|p| Prim { mask, ..p })),
             }
         }
+    }
+
+    /// Adds one solid that is drawn alike at every level of detail.
+    pub(super) fn prim(&mut self, prim: Option<Prim>) {
+        self.plain.extend(prim.map(|p| (p, self.owner)));
+    }
+
+    /// Adds a mark over the layers.
+    pub(super) fn mark(&mut self, ink: Ink) {
+        self.marks.push((ink, self.owner));
     }
 
     pub(super) fn poly(&mut self, rings: &[Vec<Point>], class: Class, layer: usize, mask: u32) {
@@ -116,6 +143,7 @@ impl Collected {
             layer,
             fill: None,
             mask,
+            owner: self.owner,
         });
     }
 
@@ -135,7 +163,10 @@ impl Collected {
             // Lines wait to be thinned with their neighbours; the rest are as simple as they get.
             for s in &solids {
                 match s {
-                    Solid::Line { .. } => self.fine[0].extend(Prim::new(s, Class::Graphic, layer, self.origin)),
+                    Solid::Line { .. } => {
+                        let prim = Prim::new(s, Class::Graphic, layer, self.origin);
+                        self.fine[0].extend(prim.map(|p| (p, self.owner)));
+                    }
                     _ => self.solids(slice::from_ref(s), Class::Graphic, layer, u32::MAX),
                 }
             }
@@ -156,14 +187,13 @@ impl Collected {
         let [all, rest @ ..] = &mut self.fine;
         let mut i = 0;
         while i < all.len() {
-            let first = all[i];
+            let (first, owner) = all[i];
             let (path, used) = path(&all[i..]);
             for (level, out) in rest.iter_mut().enumerate() {
                 let kept = mesh::thin(&path, DETAIL[level + 1]);
-                out.extend(kept.windows(2).map(|w| Prim {
-                    a: w[0],
-                    b: w[1],
-                    ..first
+                out.extend(kept.windows(2).map(|w| {
+                    let (a, b) = (w[0], w[1]);
+                    (Prim { a, b, ..first }, owner)
                 }));
             }
             i += used;
@@ -172,11 +202,12 @@ impl Collected {
 }
 
 /// Follows lines from the first for as long as each starts where the last one ended, and says how many that were.
-fn path(lines: &[Prim]) -> (Vec<Local>, usize) {
-    let first = lines[0];
+fn path(lines: &[(Prim, Owner)]) -> (Vec<Local>, usize) {
+    let (first, owner) = lines[0];
     let mut path = vec![first.a, first.b];
     let mut next = 1;
-    while let Some(p) = lines.get(next).filter(|p| p.r == first.r && p.bits == first.bits) {
+    let alike = |(p, of): &&(Prim, Owner)| *of == owner && p.r == first.r && p.bits == first.bits;
+    while let Some((p, _)) = lines.get(next).filter(alike) {
         let end = path[path.len() - 1];
         if p.a == end {
             path.push(p.b);

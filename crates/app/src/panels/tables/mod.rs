@@ -35,6 +35,8 @@ struct Stamp {
     unit: Unit,
     /// Whether it is known yet what is joined.
     connected: bool,
+    /// Which state of the board they are of, and of what is worked out from it.
+    board: [u64; 3],
 }
 
 /// Which rows there are to choose from.
@@ -125,6 +127,7 @@ impl Workspace {
             ask: self.tables.ask(tab),
             unit: self.unit(),
             connected: self.connections.is_some(),
+            board: [self.editing.revision, self.editing.caught_up, self.connected],
         }
     }
 
@@ -140,6 +143,13 @@ impl Workspace {
         }
         self.tables.stamp = Some(stamp.clone());
         self.tables.task = None;
+        let table = self.table(&self.design, tab);
+        // What was deleted cannot be shown while the rows are put in order again.
+        let count = table.len();
+        if self.tables.rows.iter().any(|&row| row as usize >= count) {
+            let left = self.tables.rows.iter().copied().filter(|&row| (row as usize) < count);
+            self.tables.rows = Arc::new(left.collect());
+        }
         let table = self.table(&self.design, tab);
         if table.len() <= LONG {
             self.tables.rows = Arc::new(table.order(stamp.sort, &stamp.ask));

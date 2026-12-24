@@ -105,7 +105,7 @@ fn the_pointer_selects_moves_and_measures(cx: &mut TestAppContext) {
     view.read_with(cx, |this, cx| {
         assert_eq!(this.selection, Selection::Net(f.pads[pad].net));
         let light = this.board_canvas.read(cx).drawer().light.clone().unwrap();
-        assert_eq!(light.nets, [f.pads[pad].net]);
+        assert_eq!(light.what.nets, [f.pads[pad].net]);
     });
 
     // Nothing is outside the board. The view does not move by any of this.
@@ -129,11 +129,18 @@ fn the_pointer_selects_moves_and_measures(cx: &mut TestAppContext) {
     cx.simulate_mouse_move(b, left, none);
     cx.simulate_mouse_up(b, left, none);
     cx.run_until_parked();
-    let all = view.read_with(cx, |this, _| this.selected_parts().len());
+    let parts = |this: &Workspace, _: &gpui::App| {
+        let things = this.selection.things();
+        things
+            .iter()
+            .filter(|i| matches!(i, ecad_edit::Item::Footprint(_)))
+            .count()
+    };
+    let all = view.read_with(cx, parts);
     assert_eq!(all, d.board.footprints.len());
     let shift = Modifiers { shift: true, ..none };
     click(cx, p, shift);
-    view.read_with(cx, |this, _| assert_eq!(this.selected_parts().len(), all - 1));
+    assert_eq!(view.read_with(cx, parts), all - 1);
 
     // The right button drags the board along with the pointer, and opens no menu.
     let right = MouseButton::Right;

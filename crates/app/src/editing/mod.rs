@@ -1,0 +1,114 @@
+//! Editing the board: every change goes through here, whether from a command, a drag or a typed figure.
+//!
+//! What a change means is up to `ecad_edit`. This looks after what the window does about it.
+//!
+//! - `steps`: making a change, undoing it, and taking everything else along
+//! - `catch_up`: drawing the changed board at once, and working the rest out again in the background
+//! - `carry`: things that go with the pointer, from the drawing or off the clipboard; `carried`: what they are, and
+//!   the board with them on it; `places`: the grid they keep to
+//! - `commands`: the commands that edit, when they can run and what they do
+//! - `saving`: writing the board to its file, and asking before changes are lost
+//! - `amount`: reading lengths and angles with units and sums; `boxes`: the boxes they are typed in
+
+mod amount;
+pub(crate) mod boxes;
+mod carried;
+mod carry;
+mod catch_up;
+mod commands;
+mod places;
+mod saving;
+mod steps;
+#[cfg(test)]
+mod tests;
+
+use std::sync::Arc;
+
+use ecad_edit::{Change, Clipboard, History};
+use ecad_model::Point;
+use gpui::Task;
+
+use crate::design::{Design, board_file::Stamp};
+use boxes::Boxes;
+use carried::Carried;
+pub(crate) use saving::Then;
+
+/// The board of the open design with its way back, and what is being done to it.
+pub(crate) struct Editing {
+    /// The only place where the board changes. `Design::board` is a copy of it, which costs nothing.
+    history: History,
+    /// What has changed since the scene and the facts of the design were worked out.
+    since: Vec<Change>,
+    /// Goes up with every change, back and forth alike.
+    pub revision: u64,
+    /// Goes up with every change, and whenever what is carried is another thing or turned.
+    pub version: u64,
+    pub carried: Option<Carried>,
+    /// How far the connections being pulled along were last from where they were worked out.
+    pub pulled: Point,
+    /// What was cut or copied. It stays when another design is opened, to paste it there.
+    clipboard: Option<Arc<Clipboard>>,
+    patching: Option<Task<()>>,
+    /// Something changed while a patch was being made, so another has to follow.
+    patch_again: bool,
+    catching_up: Option<Task<()>>,
+    /// The state that was saved last, and what the file was known by then.
+    saved: u64,
+    known: Option<Stamp>,
+    /// The user knows that the file was damaged, and wants it saved as it was put right.
+    repairs_known: bool,
+    saving: Option<Task<()>>,
+    asking: Option<Task<()>>,
+    /// Goes up when the facts of the design have caught up.
+    pub caught_up: u64,
+    boxes: Boxes,
+}
+
+impl Editing {
+    pub(crate) fn new(design: &Design) -> Self {
+        Self {
+            history: History::new(design.board.clone()),
+            since: vec![],
+            revision: 0,
+            version: 0,
+            carried: None,
+            pulled: Point::ZERO,
+            clipboard: None,
+            patching: None,
+            patch_again: false,
+            catching_up: None,
+            saved: 0,
+            known: design.file.as_ref().map(|f| f.stamp),
+            repairs_known: false,
+            saving: None,
+            asking: None,
+            caught_up: 0,
+            boxes: Boxes::default(),
+        }
+    }
+
+    /// Starts over with another design. Numbers go on, so that nothing mistakes its board for the last one.
+    pub(crate) fn open(&mut self, design: &Design) {
+        *self = Self {
+            revision: self.revision + 1,
+            version: self.version + 1,
+            caught_up: self.caught_up + 1,
+            clipboard: self.clipboard.take(),
+            ..Self::new(design)
+        };
+    }
+
+    pub(crate) fn history(&self) -> &History {
+        &self.history
+    }
+
+    /// Whether the drawing and the figures still have to catch up with the board.
+    pub(crate) fn is_behind(&self) -> bool {
+        !self.since.is_empty()
+    }
+
+    /// Whether there are changes that are not in the file.
+    pub(crate) fn is_unsaved(&self) -> bool {
+        self.history.version() != self.saved
+    }
+}

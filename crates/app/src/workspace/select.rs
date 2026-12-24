@@ -12,6 +12,7 @@ use crate::{
 impl Workspace {
     /// Selects something. `here` is set when it was clicked in a list, which then keeps its place.
     pub(crate) fn select(&mut self, pick: Selection, here: bool, cx: &mut Context<Self>) {
+        self.put_back(cx);
         let from = self.pointer.clicked.take();
         self.pointer.last_click = from.or(self.pointer.last_click);
         if pick == self.selection {

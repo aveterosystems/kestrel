@@ -15,6 +15,8 @@ pub struct History {
     board: Board,
     done: Vec<Step>,
     undone: Vec<Step>,
+    /// How many steps there have ever been.
+    steps: u64,
 }
 
 impl History {
@@ -34,12 +36,41 @@ impl History {
     /// board stays as it was.
     pub fn apply(&mut self, command: &Command) -> Result<Outcome, Error> {
         let outcome = command.on(&self.board)?;
-        if !outcome.change.is_empty() {
-            self.done.push(Step::new(&self.board, &outcome.change, command.name()));
-            self.undone.clear();
-            self.board = outcome.board.clone();
-        }
+        self.keep(&outcome, command.name());
         Ok(outcome)
+    }
+
+    /// Keeps what several commands led to as one step, which is what a drag that also turned things is.
+    /// `outcomes` are theirs, each worked out from the board of the one before and the first from this one.
+    /// Commands that delete cannot be among others.
+    pub fn apply_as_one(&mut self, outcomes: &[Outcome], name: &'static str) -> Change {
+        let Some(last) = outcomes.last() else {
+            return Change::joined(&self.board, &self.board, &[]);
+        };
+        let changes: Vec<Change> = outcomes.iter().map(|o| o.change.clone()).collect();
+        let whole = Outcome {
+            change: Change::joined(&self.board, &last.board, &changes),
+            ..last.clone()
+        };
+        self.keep(&whole, name);
+        whole.change
+    }
+
+    fn keep(&mut self, outcome: &Outcome, name: &'static str) {
+        if outcome.change.is_empty() {
+            return;
+        }
+        self.steps += 1;
+        self.done
+            .push(Step::new(&self.board, &outcome.change, name, self.steps));
+        self.undone.clear();
+        self.board = outcome.board.clone();
+    }
+
+    /// Goes by the state of the board: another one after every step, and the same one again when that step is
+    /// undone. So it says whether there is anything to save.
+    pub fn version(&self) -> u64 {
+        self.done.last().map_or(0, |s| s.number)
     }
 
     /// Takes the last step back. `None` when there is none.
@@ -72,6 +103,8 @@ impl History {
 #[derive(Clone, Debug)]
 struct Step {
     name: &'static str,
+    /// Its place among all steps there have ever been, from 1.
+    number: u64,
     /// The change that led to the board as it is now.
     change: Change,
     tracks: Held<Track>,
@@ -115,7 +148,7 @@ macro_rules! numbers {
 }
 
 impl Step {
-    fn new(before: &Board, change: &Change, name: &'static str) -> Self {
+    fn new(before: &Board, change: &Change, name: &'static str, number: u64) -> Self {
         macro_rules! held {
             ($kind:ident, $list:ident) => {
                 Held {
@@ -130,6 +163,7 @@ impl Step {
         }
         Self {
             name,
+            number,
             change: change.clone(),
             tracks: held!(Track, tracks),
             vias: held!(Via, vias),

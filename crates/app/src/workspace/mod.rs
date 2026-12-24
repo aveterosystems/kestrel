@@ -42,6 +42,7 @@ use crate::{
         schematic::SheetDraw,
         shows::BoardShows,
     },
+    editing::Editing,
     keys::{Keys, press::HeldKeys},
     layout::{Frame, Panel},
     overlays::{Overlay, ShortcutCapture},
@@ -54,7 +55,7 @@ use crate::{
 };
 
 pub(crate) use drag::Drag;
-pub(crate) use selection::Selection;
+pub(crate) use selection::{Selection, drawn, editable};
 pub(crate) use views::View;
 
 /// The state of the window.
@@ -66,9 +67,16 @@ pub(crate) struct Workspace {
     pub connections: Option<Arc<Connections>>,
     /// Works that out. It stops when another design is opened.
     connecting: Option<Task<()>>,
+    /// The board has changed since that was begun.
+    connect_again: bool,
+    /// Goes up when the connections have caught up with the board.
+    pub connected: u64,
+    pub editing: Editing,
     pub file: Option<PathBuf>,
     /// A net or part to select when the design being opened is ready.
     pub select_when_open: Option<String>,
+    /// Commands to run then.
+    pub run_when_open: Vec<&'static str>,
 
     pub settings: Settings,
     pub settings_file: SettingsFile,
@@ -124,8 +132,10 @@ pub(crate) struct Workspace {
 
     /// Draws the menu bar in the window, as on Windows and Linux.
     pub own_menus: bool,
-    pub(crate) menu_stamp: Vec<bool>,
-    title: String,
+    /// What was ticked and could be used when the system was last given the menus, and what they were called.
+    pub(crate) menu_stamp: (Vec<bool>, String),
+    /// The title the system has, and whether it knows of changes that are not saved.
+    title: (String, bool),
     /// Called once each frame has been laid out, by the measuring run.
     pub probe: Option<Rc<dyn Fn(Instant)>>,
     _subscriptions: Vec<Subscription>,

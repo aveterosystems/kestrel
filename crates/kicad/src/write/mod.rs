@@ -30,7 +30,7 @@ mod thing;
 mod uuid;
 mod zone;
 
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use ecad_model::*;
 
@@ -104,7 +104,7 @@ impl<'a> Writer<'a> {
                 }
             }
         }
-        let nets = self.names.new_nets(self.old.nets.len());
+        let nets = self.names.new_nets(self.old.nets.len(), &used_nets(self.new));
         let mut added: Vec<_> = nets.into_iter().map(|line| (place::rank(b"net"), line)).collect();
         for &src in after.order.iter().filter(|src| !before.by_src.contains_key(src)) {
             let thing = &after.by_src[&src];
@@ -177,4 +177,22 @@ impl<'a> Writer<'a> {
             _ => self.whole(fragment, node, old, new, moved),
         }
     }
+}
+
+/// The nets that something on the board is on.
+fn used_nets(board: &Board) -> HashSet<NetId> {
+    let parts = || board.footprints.iter();
+    let copper = board
+        .tracks
+        .iter()
+        .map(|t| t.net)
+        .chain(board.vias.iter().map(|v| v.net));
+    let areas = board.zones.iter().chain(parts().flat_map(|f| &f.zones)).map(|z| z.net);
+    let pads = parts().flat_map(|f| f.pads.iter().map(|p| p.net));
+    let shapes = board
+        .shapes
+        .iter()
+        .chain(parts().flat_map(|f| &f.shapes))
+        .map(|s| s.net);
+    copper.chain(areas).chain(pads).chain(shapes).collect()
 }

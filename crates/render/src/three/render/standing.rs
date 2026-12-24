@@ -122,7 +122,7 @@ impl Stand {
 /// Where a plain block for a part goes: over its courtyard or else its pads, from the board up.
 pub(in crate::three) fn block_place(scene: &Scene, part: u32) -> Option<DAffine3> {
     let footprint = scene.flat.board.footprints.get(part as usize)?;
-    let r = scene.flat.item_bounds(Item::Footprint(part));
+    let r = Item::Footprint(part).bounds(&scene.flat.board);
     // One that names no model has nothing to stand there, such as a hole.
     if r.is_empty() || footprint.pads.is_empty() || footprint.models.is_empty() {
         return None;

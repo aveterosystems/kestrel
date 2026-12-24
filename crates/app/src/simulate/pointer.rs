@@ -81,7 +81,7 @@ impl Workspace {
                 }
             }
             (ResultKind::Drop | ResultKind::Current, None) => {
-                let net = thing.map(|t| self.design.scene.net(t)).filter(|n| *n != NetId::NONE);
+                let net = thing.map(|t| t.net(&self.design.board)).filter(|n| *n != NetId::NONE);
                 if let Some(net) = net.filter(|n| Some(*n) != self.simulation.net) {
                     if !is_ground(&self.full_net_name(net)) {
                         rail(&mut self.simulation.rails, net);
@@ -104,7 +104,7 @@ impl Workspace {
     }
 
     pub(super) fn show_part(&mut self, part: usize, cx: &mut Context<Self>) {
-        let area = self.design.scene.item_bounds(Drawn::Footprint(part as u32));
+        let area = Drawn::Footprint(part as u32).bounds(&self.design.board);
         self.reveal_on_board(area, cx);
         cx.notify();
     }

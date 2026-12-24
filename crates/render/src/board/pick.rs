@@ -1,5 +1,7 @@
 //! What is under a point, or inside a box.
 
+use std::cmp::Ordering;
+
 use ecad_model::*;
 
 use super::{
@@ -8,14 +10,38 @@ use super::{
 };
 use crate::geometry;
 
+/// Something that can be clicked, and how likely it is meant.
+pub(super) struct Hit {
+    pub item: Item,
+    group: (u8, bool, bool, u8),
+    rank: f64,
+}
+
+impl Hit {
+    /// The likelier comes first.
+    pub fn order(&self, other: &Self) -> Ordering {
+        let ranks = self.rank.total_cmp(&other.rank);
+        self.group
+            .cmp(&other.group)
+            .then(ranks)
+            .then(self.item.cmp(&other.item))
+    }
+}
+
 impl Scene {
     /// What can be clicked at a place, the likeliest first. `tolerance` is in pixels.
     pub fn pick(&self, view: &View, at: Point, tolerance: f64) -> Vec<Item> {
+        let mut hits = self.hits(view, at, tolerance);
+        hits.sort_by(Hit::order);
+        hits.into_iter().map(|h| h.item).collect()
+    }
+
+    /// The same in any order.
+    pub(super) fn hits(&self, view: &View, at: Point, tolerance: f64) -> Vec<Hit> {
         let slack = tolerance / view.camera.scale;
         let area = Rect::around([at]).grown(slack.min(1e15).ceil() as Nm);
         let near = if view.camera.flipped { Side::Bottom } else { Side::Top };
-        let mut hits: Vec<_> = self
-            .index
+        self.index
             .near(&area)
             .filter(|e| strength(view, e.item) > 0.0 && e.layers.iter().any(|l| view.shows(&self.board, l)))
             .filter_map(|e| {
@@ -43,11 +69,13 @@ impl Scene {
                 } else {
                     size.x as f64 * size.y as f64
                 };
-                Some(((group, miss > 0.0, !front, kind), rank, e.item))
+                Some(Hit {
+                    item: e.item,
+                    group: (group, miss > 0.0, !front, kind),
+                    rank,
+                })
             })
-            .collect();
-        hits.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
-        hits.into_iter().map(|h| h.2).collect()
+            .collect()
     }
 
     /// How far a place is from an item, zero when on it. `None` when it cannot be clicked there.
