@@ -42,6 +42,8 @@ mod tracks;
 mod vias;
 mod zones;
 
+pub(crate) use footprints::read_footprint;
+
 use std::path::Path;
 
 use ecad_model::Board;

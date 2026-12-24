@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{LazyLock, Mutex};
 
+use ecad_check::drc;
 use ecad_check::erc::Kind;
 use ecad_kicad::KicadFolders;
 use serde_json::{Value, json};
@@ -19,8 +20,8 @@ const KICAD: &str = "/Applications/KiCad/KiCad.app/Contents";
 /// corpus itself is never written to.
 static COPY: LazyLock<Folder> = LazyLock::new(|| {
     let folder = Folder::new("projects");
-    let heavy = ["step", "stp", "wrl", "stl", "pdf", "png", "jpg", "zip"];
-    for part in PARTS {
+    let heavy = ["step", "stpz", "glb", "stp", "wrl", "stl", "pdf", "png", "jpg", "zip"];
+    for part in PARTS.into_iter().chain(["qa/data/pcbnew"]) {
         for path in files(&[corpus().join(part)], |_| true) {
             let is_heavy = path
                 .extension()
@@ -55,11 +56,14 @@ pub fn folders() -> KicadFolders {
     }
 }
 
+/// Where a project file says how bad each check of its board is.
+const BOARD_SEVERITIES: &str = "board.design_settings.rule_severities";
+
 pub const PARTS: [&str; 2] = ["demos", "qa/data/eeschema"];
 
-/// Makes these checks errors in the project file of a copied sheet or board. `part` is the part of
+/// Sets how bad these checks are in the project file of a copied sheet or board. `part` is the part of
 /// the file with their severities.
-fn switch_on(copy: &Path, part: &str, kinds: &[&str]) {
+fn set_severity(copy: &Path, part: &str, kinds: &[&str], severity: &str) {
     let file = copy.with_extension("kicad_pro");
     let text = std::fs::read(&file).unwrap_or_default();
     let mut project: Value = serde_json::from_slice(&text).unwrap_or(json!({}));
@@ -68,7 +72,7 @@ fn switch_on(copy: &Path, part: &str, kinds: &[&str]) {
         severities = &mut severities[key];
     }
     for kind in kinds {
-        severities[kind] = json!("error");
+        severities[kind] = json!(severity);
     }
     std::fs::write(file, project.to_string()).unwrap();
 }
@@ -78,7 +82,7 @@ pub fn electrical(path: &Path, all_on: bool) -> Option<Value> {
     let kinds: Vec<_> = Kind::ALL.iter().map(|k| k.key()).collect();
     let prepare = |sheet: &Path| {
         if all_on {
-            switch_on(sheet, "erc.rule_severities", &kinds);
+            set_severity(sheet, "erc.rule_severities", &kinds, "error");
         }
     };
     let kind = if all_on { "erc-all-10.0.0" } else { "erc-10.0.0" };
@@ -97,13 +101,24 @@ pub fn parity(board: &Path) -> Option<Value> {
         "footprint_filters_mismatch",
         "net_conflict",
     ];
-    let prepare = |board: &Path| switch_on(board, "board.design_settings.rule_severities", &KINDS);
+    let prepare = |board: &Path| set_severity(board, BOARD_SEVERITIES, &KINDS, "error");
     report(
         "parity-all-10.0.0",
         board,
         &["pcb", "drc", "--schematic-parity"],
         prepare,
     )
+}
+
+/// What KiCad finds of `kinds` on a board, whatever the project ignores. Nothing else is looked for.
+pub fn on_board(board: &Path, kinds: &[&str]) -> Option<Value> {
+    let others: Vec<_> = drc::Kind::ALL.iter().map(|k| k.key()).collect();
+    let prepare = |board: &Path| {
+        set_severity(board, BOARD_SEVERITIES, &others, "ignore");
+        set_severity(board, BOARD_SEVERITIES, kinds, "error");
+    };
+    let arguments = ["pcb", "drc", "--all-track-errors", "--units", "mm"];
+    report("drc-more-10.0.0", board, &arguments, prepare)
 }
 
 /// KiCad's report on one file of the corpus. `kind` names the folder it is kept in, and `prepare`

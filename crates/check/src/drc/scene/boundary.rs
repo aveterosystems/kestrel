@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use ecad_model::{Board, Footprint, LayerKind, Nm, PadKind, Point, Shape};
-use ecad_rules::shape::{self, Outline, Part, RingFaultKind, Rings};
+use ecad_rules::shape::{self, Area, Outline, Part, RingFaultKind, Rings};
 use ecad_rules::{Item, ItemId};
 
 use super::{Entry, Index};
@@ -18,6 +18,8 @@ const GAP: Nm = 10_000;
 pub(in crate::drc) struct Boundary {
     /// What the edge encloses. `None` when that is nothing.
     board: Option<Outline>,
+    /// Each ring of the edge, and how many others are round it.
+    rings: Vec<(Area, usize)>,
     /// What footprints cut out of it.
     holes: Outline,
     pub faults: Vec<Fault>,
@@ -75,6 +77,7 @@ impl Boundary {
         };
         Self {
             faults: rings.faults.iter().map(fault).collect(),
+            rings: nested(&rings.rings),
             board: (!rings.rings.is_empty()).then(|| Outline::new(vec![Part::area(rings.rings, 0.0)])),
             holes: Outline::new(holes),
             edges: Index::new(edges),
@@ -88,9 +91,24 @@ impl Boundary {
 
     /// Whether a place is on the board, if that has an edge.
     pub fn contains(&self, p: Point) -> Option<bool> {
-        let board = self.board.as_ref()?;
-        Some(board.contains(p) && !self.holes.contains(p))
+        self.board.as_ref()?;
+        // Counting the rings would put board where two cut-outs overlap.
+        let round_it = self.rings.iter().filter(|(ring, _)| ring.contains(p));
+        let innermost = round_it.map(|(_, outer)| outer).max();
+        Some(innermost.is_some_and(|outer| outer % 2 == 0) && !self.holes.contains(p))
     }
+}
+
+fn nested(rings: &[Vec<Point>]) -> Vec<(Area, usize)> {
+    let areas: Vec<Area> = rings.iter().map(|ring| Area::new(vec![ring.clone()])).collect();
+    let outer = |n: usize| {
+        let others = areas.iter().enumerate().filter(|(other, _)| *other != n);
+        others
+            .filter(|(_, other)| rings[n].iter().all(|&p| other.contains(p)))
+            .count()
+    };
+    let counts: Vec<usize> = (0..areas.len()).map(outer).collect();
+    areas.into_iter().zip(counts).collect()
 }
 
 fn close(drawn: &[Drawn]) -> Rings {

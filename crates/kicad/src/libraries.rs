@@ -55,20 +55,20 @@ pub fn load_libraries(top: &Path, schematic: &Schematic, folders: &KicadFolders)
 }
 
 /// A line of a table.
-struct Row {
+pub(crate) struct Row {
     kind: String,
-    path: String,
+    pub path: String,
     off: bool,
 }
 
-struct Places<'a> {
-    project: &'a Path,
-    folders: &'a KicadFolders,
+pub(crate) struct Places<'a> {
+    pub project: &'a Path,
+    pub folders: &'a KicadFolders,
 }
 
 impl Places<'_> {
     /// The rows of the user's table and the project's, whose rows go first.
-    fn table(&self, file: &str) -> BTreeMap<Arc<str>, Row> {
+    pub fn table(&self, file: &str) -> BTreeMap<Arc<str>, Row> {
         let mut rows = BTreeMap::new();
         for folder in [&*self.folders.settings, self.project] {
             self.read_table(&folder.join(file), &mut rows, 0);
@@ -156,7 +156,8 @@ impl Places<'_> {
         Library::Read(named.collect())
     }
 
-    fn footprints(&self, row: &Row) -> Library<()> {
+    /// The names of the footprints in a library.
+    pub fn footprints(&self, row: &Row) -> Library<()> {
         if row.off {
             return Library::Off;
         }

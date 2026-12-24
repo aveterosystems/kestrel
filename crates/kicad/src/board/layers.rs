@@ -45,6 +45,21 @@ impl LayerTable {
         table
     }
 
+    /// The table of a board that is read already, for reading something else as if it were on it.
+    pub fn of(layers: &[Layer]) -> Self {
+        let list = layers[..layers.len().min(MOST_LAYERS)].to_vec();
+        let mut table = Self {
+            named: HashMap::new(),
+            list,
+        };
+        for id in table.ids() {
+            let name = table.layer(id).name.as_bytes().to_vec();
+            table.named.insert(name, iter::once(id).collect());
+        }
+        table.add_wildcards();
+        table
+    }
+
     fn add(&mut self, id: LayerId, line: Line, last_copper: usize, version: u32) {
         let written = line.name;
         let name: Arc<str> = match id.0 as usize {

@@ -2,15 +2,31 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Footprint, FootprintFlags, Placement, Property, Side, Text};
+use ecad_model::{Footprint, FootprintFlags, Layer, Placement, Property, Side, Text};
 
 use super::items::Items;
+use super::layers::LayerTable;
 use super::margins::Margins;
 use super::models::read_model;
+use super::nets::NetTable;
 use super::reader::{Frame, Reader};
-use crate::Node;
 use crate::notes::Notes;
 use crate::values::{angle, first_length, first_raw, first_text, point, shared_text};
+use crate::{Node, Tree};
+
+/// Reads the footprint in a library's file, as it would be on a board with these layers. What is on none of
+/// them is left out.
+pub(crate) fn read_footprint(tree: &Tree, layers: &[Layer]) -> Option<Footprint> {
+    let reader = Reader {
+        version: tree.version(),
+        layers: LayerTable::of(layers),
+        nets: NetTable::default(),
+        mask_margin: 0,
+    };
+    let mut items = Items::default();
+    reader.footprint(tree.root(), &mut items);
+    items.footprints.pop().map(|(footprint, _)| footprint)
+}
 
 impl<'a> Reader<'a> {
     pub fn footprint(&self, node: Node<'a>, items: &mut Items<'a>) {

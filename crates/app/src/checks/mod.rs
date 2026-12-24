@@ -4,7 +4,7 @@
 //! schematic, and that of the schematic.
 //!
 //! - `run`: starting and stopping the checks, and taking over what they found
-//! - `board`, `schematic`: one set of checks each, away from the interface
+//! - `board`, `schematic`: one set of checks each, away from the interface; `libraries`: what the board is compared with
 //! - `finding`: one thing that is wrong, and lists of them; `names`: what the things it is about are called
 //! - `choose`: looking at one finding, and going from one to the next; `gap`: where the distance is that is wrong
 //! - `marks`: the marks in lists and on the drawings
@@ -15,6 +15,7 @@ mod board;
 mod choose;
 pub(crate) mod finding;
 mod gap;
+mod libraries;
 pub(crate) mod marks;
 mod names;
 mod properties;
@@ -25,9 +26,10 @@ mod table;
 #[cfg(test)]
 mod tests;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use ecad_check::drc::{Checked, Progress};
+use ecad_kicad::FootprintFiles;
 use ecad_model::Board;
 use gpui::Task;
 
@@ -78,6 +80,8 @@ pub(crate) struct Checks {
     sets: [Checking; 2],
     /// The board as it was last checked. Kept whole, so that after an edit only what is near it is checked again.
     checked: Option<Arc<Checked>>,
+    /// The footprints of libraries that were read, so that only those that change are read again.
+    footprint_files: Arc<Mutex<FootprintFiles>>,
     /// The board the findings are of. After an edit their numbers may stand for other things.
     board: Option<Board>,
     chosen: Option<Chosen>,

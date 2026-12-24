@@ -33,10 +33,10 @@ impl Tile {
         tiles
     }
 
-    /// None for things more than a metre across, which only damaged files have.
+    /// None for things without a size, or more than a metre across, which only damaged files have.
     fn under(layer: LayerId, bounds: &Rect) -> impl Iterator<Item = Self> + use<> {
         let across = |min: Nm, max: Nm| {
-            let is_sound = max - min <= LARGEST;
+            let is_sound = max.checked_sub(min).is_some_and(|size| size <= LARGEST);
             let last = if is_sound { max.div_euclid(SIZE) + 1 } else { Nm::MIN };
             min.div_euclid(SIZE)..last
         };

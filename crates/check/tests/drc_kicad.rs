@@ -10,29 +10,16 @@
 
 mod boards;
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use boards::names::{Key, Words, key, name_in_report, name_of};
 use boards::{corpus, draw};
 use ecad_check::drc::{Checked, Finding, Kind, Progress};
 use ecad_kicad::LoadedBoard;
-use ecad_model::{LayerKind, Point, TrackShape, to_mm};
+use ecad_model::{LayerKind, Point};
 use ecad_rules::{Item, ItemId, Rules};
-
-/// What a finding is about: its kind, and the names of its items in order.
-type Key = (String, Vec<String>);
-
-fn key(kind: &str, mut names: Vec<String>) -> Key {
-    names.sort();
-    names.dedup();
-    (kind.to_owned(), names)
-}
-
-/// Some files have no uuids. KiCad then makes them up, so the place is the only name left.
-fn name_of_place(x: f64, y: f64) -> String {
-    format!("{x:.4}, {y:.4}")
-}
 
 /// Kinds that are about all of a net.
 const NET_KINDS: [Kind; 4] = [Kind::Length, Kind::Skew, Kind::ViaCount, Kind::PairUncoupled];
@@ -48,17 +35,14 @@ struct Report {
 }
 
 fn kicad(report: &Path, board: &str) -> Report {
-    let words: HashSet<&str> = board.split('"').collect();
+    let words = Words::of(board);
     let json: serde_json::Value = serde_json::from_slice(&std::fs::read(report).unwrap()).unwrap();
     let mut found = BTreeMap::new();
     let mut necks = Vec::new();
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     for one in json["violations"].as_array().unwrap() {
         let items = one["items"].as_array().unwrap();
-        let name = |item: &serde_json::Value| match item["uuid"].as_str() {
-            Some(uuid) if words.contains(uuid) || !board.contains("(uuid \"") => uuid.to_owned(),
-            _ => name_of_place(item["pos"]["x"].as_f64().unwrap(), item["pos"]["y"].as_f64().unwrap()),
-        };
+        let name = |item: &serde_json::Value| name_in_report(item, &words);
         let kind = one["type"].as_str().unwrap();
         let is_named = |item: &&serde_json::Value| {
             let words = item["description"].as_str().unwrap();
@@ -103,25 +87,6 @@ fn kicad(report: &Path, board: &str) -> Report {
         necks,
         cut_short,
     }
-}
-
-fn name_of(loaded: &LoadedBoard, id: ItemId) -> String {
-    let item = id.find(&loaded.board).expect("an item of this board");
-    let node = item.source().and_then(|src| loaded.tree.node(src));
-    let uuid = node.and_then(|n| ["uuid", "tstamp"].iter().find_map(|name| n.get(name)?.arg(0)));
-    let at = match item {
-        Item::Track(track) => match track.shape {
-            TrackShape::Line { start, .. } => start,
-            TrackShape::Arc(arc) => arc.start,
-        },
-        Item::Via(v) => v.at,
-        Item::Pad(f, p) => f.place.apply(p.at),
-        Item::Footprint(f) => f.place.at,
-        Item::Text(t, _) => item.placement().apply(t.at),
-        _ => return uuid.map_or_else(|| format!("{id:?}"), |u| u.text().into_owned()),
-    };
-    let place = || name_of_place(to_mm(at.x), to_mm(at.y));
-    uuid.map_or_else(place, |u| u.text().into_owned())
 }
 
 /// The items a finding is compared by. Of several edges that are too near, KiCad names whichever it

@@ -7,7 +7,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use ecad_model::{DesignSettings, FootprintDetails, PadDetails, PadJoin, PadUse, Tented, ZoneWishes};
+use ecad_model::{DesignSettings, FootprintDetails, PadDetails, PadJoin, PadUse, Tented, UnusedRings, ZoneWishes};
 
 use super::Accepted;
 use crate::values::{first_length, first_text, shared_text};
@@ -29,6 +29,7 @@ pub(super) fn read(tree: &Tree, settings: &mut DesignSettings, accepted: &[Accep
     for item in root.args() {
         match item.head() {
             b"via" => {
+                settings.has_machined_holes |= is_machined(item);
                 if let Some(own) = item.get("tenting") {
                     let own = tented(own, settings.tented);
                     settings.vias.insert(item.id(), own);
@@ -54,7 +55,7 @@ fn tented(node: Node, usual: Tented) -> Tented {
     }
 }
 
-fn footprint(node: Node, settings: &mut DesignSettings) {
+pub(crate) fn footprint(node: Node, settings: &mut DesignSettings) {
     let mut own = FootprintDetails {
         zones: zone_wishes(node),
         ..Default::default()
@@ -66,18 +67,41 @@ fn footprint(node: Node, settings: &mut DesignSettings) {
     if let Some(classes) = node.get("component_classes") {
         own.classes = classes.all("class").map(first_text).collect();
     }
+    own.has_own_layers = node.get("stackup").is_some();
     if own != FootprintDetails::default() {
         settings.footprints.insert(node.id(), own);
     }
     for pad in node.all("pad") {
+        settings.has_machined_holes |= is_machined(pad);
         let own = PadDetails {
             zones: zone_wishes(pad),
             used_as: pad.get("property").map_or(PadUse::Plain, pad_use),
             pin_type: pad.get("pintype").map(first_text).unwrap_or_default(),
+            die_length: pad.get("die_length").and_then(first_length).unwrap_or(0),
+            unused_rings: unused_rings(pad),
         };
         if own != PadDetails::default() {
             settings.pads.insert(pad.id(), own);
         }
+    }
+}
+
+fn is_machined(hole: Node) -> bool {
+    let words = [
+        "backdrill",
+        "tertiary_drill",
+        "front_post_machining",
+        "back_post_machining",
+    ];
+    words.iter().any(|word| hole.get(word).is_some())
+}
+
+fn unused_rings(pad: Node) -> UnusedRings {
+    let is_on = |name: &str| pad.get(name).is_some_and(Node::is_on);
+    match (is_on("remove_unused_layers"), is_on("keep_end_layers")) {
+        (false, _) => UnusedRings::Keep,
+        (true, false) => UnusedRings::Remove,
+        (true, true) => UnusedRings::KeepEnds,
     }
 }
 
@@ -208,8 +232,9 @@ mod tests {
                     (component_classes (class "Hot"))
                     (pad "1" smd rect (property pad_prop_heatsink) (thermal_gap 0.3) (pintype "free"))
                     (pad "2" smd rect))
-                (via (tenting (front no))))"#,
+                (via (backdrill (size 0.5)) (tenting (front no))))"#,
         );
+        assert!(s.has_machined_holes);
         let footprint = s.footprints.values().next().unwrap();
         assert!(footprint.no_courtyard && !footprint.mask_bridges);
         assert_eq!(

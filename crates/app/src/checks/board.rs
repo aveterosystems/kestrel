@@ -1,17 +1,18 @@
-//! Checking a board, and comparing it with its schematic.
+//! Checking a board, and comparing it with its schematic and its libraries.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use ecad_check::{
     drc::{self, Checked, Progress},
     parity::{Change, Difference, Match, compare},
 };
+use ecad_kicad::FootprintFiles;
 use ecad_model::{Board, DesignSettings, Footprint, NetId, Nm, Severity, Text};
 use ecad_rules::{Item, ItemId, Rules, shape::Strokes};
 
 use super::{
     finding::{Amount, Finding, Findings, Kind, Place, Wanted},
-    names,
+    libraries, names,
     standing::capital,
 };
 use crate::design::Design;
@@ -24,15 +25,24 @@ pub(super) struct Outcome {
     pub found: Option<(Findings, Vec<String>)>,
 }
 
-/// Checks the whole board, or what has changed since `last`.
-pub(super) fn check(design: &Design, settings: &DesignSettings, last: Option<Checked>, progress: &Progress) -> Outcome {
+/// Checks the whole board, or what has changed since `last`. `files` are the footprints of libraries that are
+/// read already.
+pub(super) fn check(
+    design: &Design,
+    settings: &DesignSettings,
+    last: Option<Checked>,
+    files: &Mutex<FootprintFiles>,
+    progress: &Progress,
+) -> Outcome {
     let (checked, is_done) = match last {
         Some(mut checked) => {
             let is_done = checked.update(&design.board, progress);
             (Some(checked), is_done)
         }
         None => {
-            let checked = Checked::new(Rules::new(&design.board, settings, draw), progress);
+            let mut settings = settings.clone();
+            settings.library_footprints = libraries::read(design, &settings, files, progress);
+            let checked = Checked::new(Rules::new(&design.board, &settings, draw), progress);
             let is_done = checked.is_some();
             (checked, is_done)
         }
@@ -48,7 +58,8 @@ pub(super) fn check(design: &Design, settings: &DesignSettings, last: Option<Che
             all.extend(differences.iter().filter_map(|d| from_difference(d, design, settings)));
         }
         let mut missed = unread_rules(checked.rules());
-        missed.extend(not_built(settings));
+        missed.extend(libraries::unread(design, checked.rules().settings()));
+        missed.extend(not_built(checked.rules()));
         (Findings::new(all), missed)
     });
     Outcome { checked, found }
@@ -67,19 +78,9 @@ fn unread_rules(rules: &Rules) -> Vec<String> {
     out
 }
 
-/// Names the checks that KiCad has and this program does not, unless the project does not want them.
-fn not_built(settings: &DesignSettings) -> Option<String> {
-    let severity = |kind: &drc::Kind| {
-        settings
-            .severities
-            .get(kind.key())
-            .copied()
-            .unwrap_or(kind.usual_severity())
-    };
-    let wanted = drc::Kind::NOT_BUILT
-        .iter()
-        .filter(|kind| severity(kind) != Severity::Ignore);
-    let titles: Vec<&str> = wanted.map(|kind| kind.title()).collect();
+/// Names the checks that the project asks for and this program does not have.
+fn not_built(rules: &Rules) -> Option<String> {
+    let titles: Vec<&str> = drc::left_out(rules).iter().map(|kind| kind.title()).collect();
     (!titles.is_empty()).then(|| format!("Not looked for yet: {}.", titles.join("; ").to_lowercase()))
 }
 

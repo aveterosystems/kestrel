@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::{Nm, PadJoin, Point, Source};
+use crate::{LibraryFootprints, Nm, PadJoin, Point, Source};
 
 /// How much a broken rule matters.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -81,6 +81,19 @@ pub struct PadDetails {
     pub used_as: PadUse,
     /// The kind of pin in the schematic, in KiCad's words.
     pub pin_type: Arc<str>,
+    /// From the pad to the chip inside the part.
+    pub die_length: Nm,
+    pub unused_rings: UnusedRings,
+}
+
+/// What becomes of a pad's copper on layers where nothing joins it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum UnusedRings {
+    #[default]
+    Keep,
+    Remove,
+    /// Only the outer layers always have it.
+    KeepEnds,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -89,6 +102,8 @@ pub struct FootprintDetails {
     pub no_courtyard: bool,
     pub mask_bridges: bool,
     pub classes: Vec<Arc<str>>,
+    /// It names its copper layers, and does not take as many as the board has.
+    pub has_own_layers: bool,
 }
 
 /// Whether solder mask covers a via, on top and on the bottom.
@@ -105,6 +120,30 @@ impl Default for Tented {
             bottom: true,
         }
     }
+}
+
+/// Something in the board's file on a copper layer that the board does not have. Of these only vias are
+/// on the [`Board`](crate::Board) as well.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stray {
+    /// In a word or two, such as `track`.
+    pub what: Arc<str>,
+    pub layer: Arc<str>,
+    /// Relative to its footprint, if it is in one.
+    pub at: Point,
+    pub footprint: Source,
+    pub src: Source,
+}
+
+/// What a net class asks of its tracks, by the name of a profile in the project.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TuningProfile {
+    pub class: Arc<str>,
+    pub name: Arc<str>,
+    /// The project has a profile of this name.
+    pub is_known: bool,
+    /// The profile says how wide tracks are.
+    pub has_widths: bool,
 }
 
 /// Settings of single items are found by the item's [`Source`]. An item that is not listed, or that
@@ -132,4 +171,10 @@ pub struct DesignSettings {
     pub groups: HashMap<u32, Vec<Arc<str>>>,
     /// Tracks that are bent to give their net its length.
     pub tuned: HashSet<u32>,
+    pub strays: Vec<Stray>,
+    pub tuning_profiles: Vec<TuningProfile>,
+    /// Some hole of the board is drilled out again or sunk, which takes copper away.
+    pub has_machined_holes: bool,
+    /// `None` until the libraries are read, which is not part of reading the settings.
+    pub library_footprints: Option<Arc<LibraryFootprints>>,
 }

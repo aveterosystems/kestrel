@@ -1,9 +1,10 @@
-//! What a schematic can take its symbols and footprints from.
+//! What a schematic can take its symbols and footprints from, and what the footprints of a board are
+//! compared with.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use crate::SymbolDef;
+use crate::{Footprint, FootprintDetails, PadDetails, SymbolDef};
 
 /// The libraries a schematic uses, as far as they could be read. A library that is not here is in
 /// no list the project has.
@@ -25,4 +26,23 @@ pub enum Library<T> {
     Missing(String),
     /// Of a kind that cannot be read, so nobody knows what it holds.
     Unknown,
+}
+
+/// A footprint as its library has it, on the layers of the board that uses it.
+#[derive(Clone, Debug)]
+pub struct LibraryFootprint {
+    pub footprint: Footprint,
+    pub details: FootprintDetails,
+    /// By the [`Source`](crate::Source) of the pad in the library's file.
+    pub pads: HashMap<u32, PadDetails>,
+}
+
+/// What the libraries have for the footprints of a board.
+#[derive(Clone, Debug, Default)]
+pub struct LibraryFootprints {
+    /// By library and name, as in [`Footprint::library`]: what the library has under that name, or why there is
+    /// nothing. One that is not here could not be looked for.
+    pub by_name: HashMap<Arc<str>, Result<Arc<LibraryFootprint>, Arc<str>>>,
+    /// The names of libraries of a kind that cannot be read, so that nobody knows what they hold.
+    pub unread: Vec<Arc<str>>,
 }

@@ -205,6 +205,11 @@ impl Connectivity {
         })
     }
 
+    /// Where a track has an end that nothing meets, or a via that joins fewer than two layers.
+    pub fn loose_end(&self, item: ItemId) -> Option<Point> {
+        self.items[self.places.get(item)?].loose
+    }
+
     /// Ends of tracks that nothing meets, and vias that join fewer than two layers.
     pub fn loose_ends(&self) -> Vec<End> {
         let ends = self.items.iter().filter_map(|(_, item)| {

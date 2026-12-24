@@ -5,6 +5,7 @@ mod assertions;
 mod copper;
 mod coupling;
 mod courtyards;
+mod disabled_layers;
 mod edge;
 mod folds;
 mod footprints;
@@ -13,6 +14,7 @@ mod hole_size;
 mod hole_to_hole;
 mod isolated_copper;
 mod lengths;
+mod loose;
 mod mask;
 mod necks;
 mod net_copper;
@@ -28,6 +30,7 @@ mod spokes;
 mod texts;
 mod track_angle;
 mod track_size;
+mod tuning_profiles;
 mod variables;
 mod zones;
 
@@ -37,6 +40,8 @@ use ecad_rules::{Answer, Item, ItemId};
 pub(super) use copper::is_free;
 
 use super::change::Change;
+use super::creepage::CREEPAGE;
+use super::library::LIBRARY;
 use super::scene::Tile;
 use super::{Finding, Kind, Limit, Scene};
 
@@ -73,6 +78,7 @@ pub(super) struct Check {
 
 pub(super) const ALL: &[Check] = &[
     copper::ITEMS,
+    CREEPAGE,
     zones::PAIRS,
     zones::CUT_OUT_TEXTS,
     hole_size::HOLE_SIZE,
@@ -83,6 +89,7 @@ pub(super) const ALL: &[Check] = &[
     track_size::VIA_DIAMETER,
     track_angle::TRACK_ANGLE,
     off_centre::OFF_CENTRE,
+    loose::LOOSE,
     isolated_copper::ISOLATED,
     spokes::STARVED,
     net_copper::NET_COPPER,
@@ -98,23 +105,26 @@ pub(super) const ALL: &[Check] = &[
     silk::SILK,
     mask::BRIDGES,
     texts::TEXTS,
+    disabled_layers::DISABLED_LAYERS,
+    tuning_profiles::TUNING_PROFILES,
     forbidden::FORBIDDEN,
     forbidden::TEXT_ON_EDGE,
     pads::PADS,
     footprints::FOOTPRINTS,
+    LIBRARY,
     variables::VARIABLES,
     assertions::ASSERTIONS,
 ];
 
 /// The items to look at that `wanted` accepts, as subjects.
-fn items(scene: &Scene, wanted: fn(&Scene, Item) -> bool) -> Vec<Subject> {
+pub(super) fn items(scene: &Scene, wanted: fn(&Scene, Item) -> bool) -> Vec<Subject> {
     let all = scene.to_check.iter().copied();
     let wanted = all.filter(|id| scene.item(*id).is_some_and(|item| wanted(scene, item)));
     wanted.map(Subject::Item).collect()
 }
 
 /// The item a subject is, for checks of items.
-fn item_of<'a>(scene: &Scene<'a>, subject: Subject) -> Option<(ItemId, Item<'a>)> {
+pub(super) fn item_of<'a>(scene: &Scene<'a>, subject: Subject) -> Option<(ItemId, Item<'a>)> {
     let (Subject::Item(id) | Subject::Joined(id, _)) = subject else {
         return None;
     };
@@ -149,7 +159,7 @@ fn too_near(clearance: Nm) -> f64 {
 }
 
 /// The reach of a check that looks at one thing alone.
-fn never_near(_: &Scene) -> Nm {
+pub(super) fn never_near(_: &Scene) -> Nm {
     0
 }
 

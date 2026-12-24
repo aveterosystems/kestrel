@@ -101,10 +101,11 @@ impl Workspace {
         };
         let watched = progress.clone();
         let board = design.board.clone();
+        let files = self.checks.footprint_files.clone();
         let work = move || {
             // Something else may still be reading the last one, and then all is checked again.
             let last = last.and_then(|last| Arc::try_unwrap(last).ok());
-            on_few_cores(|| board::check(&design, &settings, last, &watched))
+            on_few_cores(|| board::check(&design, &settings, last, &files, &watched))
         };
         let found = in_background(work, cx);
         let task = cx.spawn(async move |this, cx| {

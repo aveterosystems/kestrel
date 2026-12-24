@@ -16,6 +16,7 @@ mod versions;
 // From the text to the model.
 mod board;
 mod embedded;
+mod footprint_files;
 mod installed;
 mod libraries;
 mod notes;
@@ -30,6 +31,7 @@ mod write;
 
 pub use board::{LoadedBoard, load_board};
 pub use error::Error;
+pub use footprint_files::FootprintFiles;
 pub use format::{length, number, quote};
 pub use libraries::{KicadFolders, load_libraries};
 pub use notes::{Note, NoteKind};
