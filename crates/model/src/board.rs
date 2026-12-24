@@ -458,7 +458,13 @@ pub struct ZoneFill {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Group {
     pub name: Arc<str>,
-    pub members: Vec<Arc<str>>,
+    /// Things on the board and other groups, by their `src`.
+    pub members: Vec<u32>,
+    /// There is more in it than the model holds, such as an image.
+    pub has_more: bool,
+    /// Locked as a whole, whatever its members say.
+    pub locked: bool,
+    pub src: Source,
 }
 
 /// Limits for the whole board. `None` means the file does not say.
@@ -511,6 +517,19 @@ pub struct Board {
 pub const MADE: u32 = 1 << 31;
 
 impl Board {
+    /// The `src` of everything that stands on the board by itself.
+    pub fn numbers(&self) -> impl Iterator<Item = u32> {
+        let copper = self.tracks.iter().map(|t| t.src).chain(self.vias.iter().map(|v| v.src));
+        let areas = self.zones.iter().map(|z| z.src);
+        let parts = self.footprints.iter().map(|f| f.src);
+        let drawn = self
+            .shapes
+            .iter()
+            .map(|s| s.src)
+            .chain(self.texts.iter().map(|t| t.src));
+        copper.chain(areas).chain(parts).chain(drawn).flatten()
+    }
+
     /// The place in the file that something is from, or was copied from.
     pub fn origin(&self, src: Source) -> Source {
         match src?.checked_sub(MADE) {

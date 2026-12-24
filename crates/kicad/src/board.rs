@@ -1073,16 +1073,8 @@ impl<'a> Reader<'a> {
             }
             b"target" => self.target(node, out),
             b"group" | b"generated" => {
-                let members = node.get("members").into_iter().flat_map(Node::args).map(arc_str);
-                let name = node
-                    .arg(0)
-                    .filter(|n| !n.is_list())
-                    .or_else(|| node.get("name")?.arg(0));
-                out.groups.push(Group {
-                    name: name.map(arc_str).unwrap_or_default(),
-                    members: members.collect(),
-                });
-                // Its tracks are on the board like any others. Only how they were made is not kept.
+                // `read_marks` finds the groups, once everything in them is there. What a generated one holds is on
+                // the board like anything else, and only how it was made is not kept.
                 if node.head() == b"generated" {
                     out.notes.left_out(node);
                 }
@@ -1411,7 +1403,7 @@ pub(crate) fn read_board(tree: &Tree, project: Option<Project>) -> (Board, Vec<N
         footprints: Arc::new(all.footprints.into_iter().map(|(f, _)| Arc::new(f)).collect()),
         shapes: Arc::new(all.shapes),
         texts: Arc::new(all.texts),
-        groups: Arc::new(all.groups),
+        groups: Arc::default(),
         ..Default::default()
     };
     (board, all.notes.finish(tree, 0))
@@ -1455,7 +1447,6 @@ fn read_items<'a>(reader: &Reader<'a>, items: &[Node<'a>]) -> Out<'a> {
         all.footprints.append(&mut out.footprints);
         all.shapes.append(&mut out.shapes);
         all.texts.append(&mut out.texts);
-        all.groups.append(&mut out.groups);
         all.notes.merge(out.notes);
     }
     all

@@ -8,7 +8,7 @@ use super::add::New;
 use super::draft::Draft;
 use super::foreign::Foreign;
 use super::units::Units;
-use super::{Error, check_place};
+use super::{Error, check_place, group};
 use crate::bounds::{around, body};
 use crate::item::Item;
 use crate::motion::Motion;
@@ -18,6 +18,7 @@ use crate::motion::Motion;
 pub struct Clipboard {
     /// The board they are from, which costs nothing to keep.
     from: Board,
+    /// Each thing alone, also when it is in a group.
     units: Vec<Vec<Item>>,
 }
 
@@ -26,11 +27,11 @@ impl Clipboard {
         if items.iter().any(|i| matches!(i, Item::Property(..))) {
             return Err(Error::Unfit("A text that belongs to a part cannot be copied alone."));
         }
-        let Units { mut free, locked } = Units::of(board, items)?;
-        free.extend(locked);
+        // This says why when a group cannot be copied as a whole.
+        Units::to_move(board, items)?;
         Ok(Self {
             from: board.clone(),
-            units: free,
+            units: Units::each(board, items)?.all(),
         })
     }
 
@@ -44,6 +45,7 @@ impl Clipboard {
         // The layers of a loaded board are never written to, so sharing them means the same file.
         let same = Arc::ptr_eq(&self.from.layers, &draft.board.layers);
         let mut foreign = (!same).then(|| Foreign::new(&self.from, &draft.board));
+        let mut copies = Vec::new();
         for unit in &self.units {
             let original = unit.first().and_then(|i| self.from.origin(i.src(&self.from)));
             let number = same.then(|| draft.number(original));
@@ -59,10 +61,14 @@ impl Clipboard {
                     number_texts(Arc::make_mut(f), draft);
                 }
                 new.set_src(Some(number));
+                copies.extend(item.src(&self.from).map(|old| (old, number)));
                 let copy = draft.add(new);
                 draft.carry(&[copy], Motion::Shift(by));
             }
         }
+        // The lines of one dimension share their number.
+        copies.dedup();
+        group::copy(draft, &self.from, same, &copies);
         Ok(())
     }
 }

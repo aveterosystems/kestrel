@@ -2,6 +2,8 @@
 
 use ecad_model::{Board, Point, Source, Text};
 
+use crate::groups::is_in_locked;
+
 /// Something on a board, by its place in the list it is in. The names are those the drawing uses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Item {
@@ -55,8 +57,15 @@ impl Item {
         }
     }
 
-    /// The texts of a locked part are not locked with it, so that they can still be put where they fit.
+    /// Whether it is locked by itself or with a group it is in. The texts of a locked part are not locked with it, so
+    /// that they can still be put where they fit.
     pub fn is_locked(self, board: &Board) -> bool {
+        let in_group =
+            || !matches!(self, Self::Property(..)) && self.src(board).is_some_and(|n| is_in_locked(board, n));
+        self.is_locked_alone(board) || in_group()
+    }
+
+    pub(crate) fn is_locked_alone(self, board: &Board) -> bool {
         let marked = |src: Source| src.is_some_and(|n| board.locked.contains(&n));
         match self {
             Self::Track(n) => board.tracks[n as usize].locked,

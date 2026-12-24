@@ -235,11 +235,15 @@ impl<'a> Names<'a> {
 
     /// The list that names an item.
     pub fn uuid(&self, uuid: &str) -> String {
-        if self.version < 20231231 {
-            format!("(tstamp {uuid})")
-        } else {
+        if self.has_quoted_uuids() {
             format!("(uuid \"{uuid}\")")
+        } else {
+            format!("(tstamp {uuid})")
         }
+    }
+
+    pub fn has_quoted_uuids(&self) -> bool {
+        self.version >= 20231231
     }
 }
 

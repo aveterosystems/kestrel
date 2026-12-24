@@ -8,8 +8,8 @@
 //! `fragment` changes the text of one item, `names` knows what layers and nets are called in the file,
 //! `motion` finds how something was moved and `points` writes outlines. `copper`, `zone`, `shape`, `text`,
 //! `part` and `pad` change items of their kind, and `carried` moves the ones the model has only as lines and
-//! texts. `fresh` and `fresh_part` write new items, `place` puts them in, `uuid` names them, `groups` forgets
-//! deleted ones, and `marks` reads what the model keeps by number.
+//! texts. `fresh` and `fresh_part` write new items, `place` puts them in, `uuid` names them, `groups` says who is
+//! with whom, and `marks` reads what the model keeps by number.
 
 mod carried;
 mod copper;
@@ -30,12 +30,16 @@ mod thing;
 mod uuid;
 mod zone;
 
-use std::{collections::HashSet, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use ecad_model::*;
 
 use crate::{Error, LoadedBoard, Node, Tree};
 use fragment::Fragment;
+use groups::Named;
 use names::Names;
 use part::Moved;
 use thing::{Thing, Things};
@@ -83,7 +87,6 @@ impl<'a> Writer<'a> {
             && old.finish == new.finish
             && old.limits == new.limits
             && old.classes == new.classes
-            && old.groups == new.groups
             && new.nets.starts_with(&old.nets);
         if same { Ok(()) } else { Err(UNSAVED) }
     }
@@ -91,23 +94,30 @@ impl<'a> Writer<'a> {
     fn write(&self) -> Result<Tree, Error> {
         let mut tree = self.tree.clone();
         let (before, after) = (Things::on(self.old), Things::on(self.new));
-        let mut gone = Vec::new();
+        let grouped = self.newly_grouped();
+        let is_nameless = |src: u32, node: Node| grouped.contains(&src) && groups::name(node).is_none();
         for &src in &before.order {
             let node = self.node(src)?;
             match (&before.by_src[&src], after.by_src.get(&src)) {
-                (_, None) => gone.push(node),
-                (old, Some(new)) if old == new && !self.is_relocked(new) => {}
+                (_, None) => tree.remove(src)?,
+                (old, Some(new)) if old == new && !self.is_relocked(new) && !is_nameless(src, node) => {}
                 (old, Some(new)) => {
                     let mut fragment = Fragment::of(self.tree, node)?;
                     self.change(&mut fragment, node, old, new, None)?;
+                    if is_nameless(src, node) {
+                        let name = self.names.uuid(&self.uuids.make(src, 0));
+                        fragment.insert(node, &["layer", "layers"], &name)?;
+                    }
                     tree.edit(node.span(), fragment.finish()?)?;
                 }
             }
         }
         let nets = self.names.new_nets(self.old.nets.len(), &used_nets(self.new));
         let mut added: Vec<_> = nets.into_iter().map(|line| (place::rank(b"net"), line)).collect();
+        let mut new = HashMap::new();
         for &src in after.order.iter().filter(|src| !before.by_src.contains_key(src)) {
             let thing = &after.by_src[&src];
+            let known = added.len();
             match self.new.origin(Some(src)) {
                 Some(origin) => {
                     let node = self.node(origin)?;
@@ -118,11 +128,16 @@ impl<'a> Writer<'a> {
                 }
                 None => added.extend(self.fresh(thing, src)?),
             }
+            if let Some((_, text)) = added.get(known).filter(|_| grouped.contains(&src)) {
+                let text = Tree::parse(text.clone().into_bytes())?;
+                new.extend(groups::name(text.root()).map(|name| (src, name)));
+            }
         }
         for (n, thing) in (0..).zip(&after.unnumbered) {
             added.extend(self.fresh(thing, u32::MAX - n)?);
         }
-        self.forget(&mut tree, &gone)?;
+        let (before, after) = (&before, &after);
+        added.extend(self.regroup(&mut tree, &Named { before, after, new })?);
         self.insert(&mut tree, added)?;
         Ok(tree)
     }

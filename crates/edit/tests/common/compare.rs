@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use ecad_edit::{Groups, Item};
 use ecad_model::*;
 
 /// Panics at the first item of a list that is not the same.
@@ -24,6 +25,7 @@ pub fn assert_same(a: &Board, b: &Board) {
     same_list("shape", &a.shapes, &b.shapes);
     same_list("text", &a.texts, &b.texts);
     same_list("net", &a.nets, &b.nets);
+    same_list("group", &a.groups, &b.groups);
     same_list("copy", &a.made, &b.made);
     assert_eq!((&a.locked, &a.free_texts), (&b.locked, &b.free_texts));
 }
@@ -48,6 +50,7 @@ pub fn difference_but_names(read: &Board, made: &Board) -> Option<String> {
     compare!(footprints);
     compare!(shapes);
     compare!(texts);
+    compare!(groups);
     None
 }
 
@@ -122,6 +125,7 @@ struct Plain {
     footprints: Vec<String>,
     shapes: Vec<String>,
     texts: Vec<String>,
+    groups: Vec<String>,
 }
 
 fn plain(b: &Board) -> Plain {
@@ -156,7 +160,24 @@ fn plain(b: &Board) -> Plain {
         footprints: words(b.footprints.iter().map(|f| part_words(b, f))),
         shapes: words(b.shapes.iter().map(|s| (net(s.net), locked(s.src), settled(s)))),
         texts: words(b.texts.iter().map(|t| (locked(t.src), Text { src: None, ..t.clone() }))),
+        groups: words(b.groups.iter().map(|g| (&g.name, g.locked, g.has_more, members(b, g)))),
     }
+}
+
+/// What is in a group and in the groups in it, in words that do not depend on numbers.
+fn members(b: &Board, group: &Group) -> Vec<String> {
+    let groups = Groups::on(b);
+    let word = |i: Item| match i {
+        Item::Footprint(n) => b.footprints[n as usize].reference().to_owned(),
+        Item::Track(n) => format!("track {}", b.tracks[n as usize].width),
+        Item::Via(n) => format!("via {}", b.vias[n as usize].size),
+        other => format!("{other:?}").split('(').next().unwrap_or_default().to_owned(),
+    };
+    let inner = group.members.iter().filter(|m| groups.get(**m).is_some());
+    let mut words: Vec<String> = groups.items(group.src.unwrap()).into_iter().map(word).collect();
+    words.extend(inner.map(|_| "group".to_owned()));
+    words.sort_unstable();
+    words
 }
 
 fn without_numbers(z: &Zone) -> Zone {
