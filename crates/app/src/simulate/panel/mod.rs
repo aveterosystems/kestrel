@@ -1,7 +1,7 @@
 //! The results in the panels at the side. This file holds what every kind of result shares.
 //!
 //! - `heading`: the result in one figure, at the top
-//! - `verdict`: whether the board passes, in the health panel
+//! - `verdict`: whether the board passes, for a board with nothing selected
 //! - `power`: voltage drop and current density
 //! - `heat`: temperatures
 //! - `signal_heading`: the impedance of a line in one figure

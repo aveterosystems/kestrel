@@ -1,10 +1,11 @@
-//! The line at the foot of the window: what is selected, where the pointer is, and the tables.
+//! The line at the foot of the window: how the design stands, where the pointer is, the grid and the zoom.
 
 use gpui::{App, Context, Div, Hsla, IntoElement, ParentElement, Stateful, Styled, Window, div, prelude::*, px};
 
 use crate::{
+    checks::Set,
     drawings::{DrawingId, schematic, shows::GRIDS},
-    layout::{Panel, TableTab},
+    layout::Panel,
     overlays::{MenuLine, OverlayContent},
     refilling::Wanted,
     settings::Unit,
@@ -18,14 +19,6 @@ impl Workspace {
         let theme = self.theme.clone();
         let gap = self.settings.layout.gap();
         let wide = f32::from(window.viewport_size().width);
-        let open = self.settings.layout.dock;
-        let tabs = [
-            (TableTab::Nets, "Nets"),
-            (TableTab::Rules, "Rules"),
-            (TableTab::Parts, "Parts"),
-            (TableTab::Tracks, "Tracks"),
-            (TableTab::Vias, "Vias"),
-        ];
         let unit = self.unit();
         let on = self.status_drawing();
         div()
@@ -43,25 +36,15 @@ impl Workspace {
             .text_color(theme.ink2)
             .whitespace_nowrap()
             .child(
-                status_item(
-                    "checks",
-                    "List what the checks found",
-                    matches!(open, Some(TableTab::Drc | TableTab::Erc)),
-                    &theme,
-                )
-                .gap(px(10.))
-                .children(self.checks_status().into_iter().map(|(colour, filled, words)| {
-                    let mark = state_ring(colour).when(filled, |s| s.bg(colour));
-                    div().relative().flex().items_center().child(mark).child(words)
-                }))
-                .on_click(cx.listener(|this, _, window, cx| {
-                    let tab = if this.sheet_active() {
-                        TableTab::Erc
-                    } else {
-                        TableTab::Drc
-                    };
-                    this.toggle_table(tab, window, cx);
-                })),
+                status_item("checks", "List what the checks found", self.lists_findings(), &theme)
+                    .gap(px(10.))
+                    .children(self.checks_status().into_iter().map(|(colour, filled, words)| {
+                        let mark = state_ring(colour).when(filled, |s| s.bg(colour));
+                        div().relative().flex().items_center().child(mark).child(words)
+                    }))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.toggle_checks(window, cx);
+                    })),
             )
             .when(self.design.has_board, |s| {
                 let (colour, words) = self.routing_status();
@@ -73,12 +56,6 @@ impl Workspace {
                 )
             })
             .children(self.update_offer(cx))
-            .child(div().w(px(4.)))
-            .children(tabs.map(|(tab, name)| {
-                status_item(name, name, open == Some(tab), &theme)
-                    .child(div().relative().child(name))
-                    .on_click(cx.listener(move |this, _, window, cx| this.toggle_table(tab, window, cx)))
-            }))
             .children(self.areas_status().map(|words| {
                 let is_filling = self.will_refill();
                 let name = if is_filling {
@@ -185,12 +162,18 @@ impl Workspace {
         GRIDS.iter().map(line).collect()
     }
 
-    fn toggle_table(&mut self, tab: TableTab, window: &mut Window, cx: &mut Context<Self>) {
-        if self.settings.layout.dock == Some(tab) && self.settings.layout.is_seen(Panel::Tables) {
+    /// Shows the table of findings, or puts it away.
+    fn toggle_checks(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.lists_findings() {
             self.change_layout(cx, |l| l.dock = None);
         } else {
-            self.show_table(tab, window, cx);
+            self.show_table(self.checks_tab(), window, cx);
         }
+    }
+
+    fn lists_findings(&self) -> bool {
+        let layout = &self.settings.layout;
+        layout.dock.and_then(Set::of).is_some() && layout.is_seen(Panel::Tables)
     }
 }
 

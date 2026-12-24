@@ -1,15 +1,10 @@
-//! How the checks stand, as the health panel and the status bar say it. A design counts as free of errors only when
+//! How the checks stand, as the tables and the status bar say it. A design counts as free of errors only when
 //! everything was checked.
 
-use ecad_model::Severity;
-use gpui::{AnyElement, Context, Div, Hsla, IntoElement, ParentElement, Stateful, Styled, Window, div, prelude::*, px};
+use gpui::Hsla;
 
-use super::{Set, State, finding::KindFound, marks::severity_mark};
-use crate::{
-    panels::{section::list_line, tables::found::Show},
-    widgets::{link, tip},
-    workspace::Workspace,
-};
+use super::{Set, State};
+use crate::workspace::Workspace;
 
 impl Workspace {
     /// How a set stands if there is more to say than what it found.
@@ -59,97 +54,6 @@ impl Workspace {
         let old = (set == Set::Board && self.areas_are_old() && !self.will_refill()).then_some(old);
         let known = checking.missed.iter().chain(unread).map(String::as_str);
         old.into_iter().chain(known).collect()
-    }
-
-    /// The part of the health panel about one set.
-    pub(crate) fn checks_section(&mut self, set: Set, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let name = match set {
-            Set::Board => "Board checks",
-            Set::Schematic => "Schematic checks",
-        };
-        let findings = self.checks.of(set).findings.clone();
-        let total = findings
-            .as_ref()
-            .map_or(String::new(), |found| found.open().to_string());
-        let mut body = vec![];
-        let is_whole = self.not_checked(set).is_empty();
-        if let Some(state) = self.checks_state(set) {
-            body.push(self.state_line(set, state, cx));
-        }
-        if let Some(found) = findings {
-            let mut rows: Vec<_> = found.kinds.iter().map(|kind| self.kind_line(set, *kind, cx)).collect();
-            if found.accepted > 0 {
-                let row = self.finding_line("accepted", Severity::Excluded, "Accepted", found.accepted);
-                rows.push(row.on_click(cx.listener(move |this, _, window, cx| {
-                    this.list_findings(set, Show::Accepted, window, cx);
-                })));
-            }
-            if found.open() == 0 && is_whole && self.is_settled(set) {
-                body.push(self.say("No errors or warnings.", self.theme.ok));
-            }
-            body.push(Self::wide_rows(rows));
-        }
-        if !is_whole {
-            // Without a count, as one note may name several checks.
-            let link = link(("missed", set as usize), "See what was not checked", &self.theme)
-                .on_click(cx.listener(move |this, _, window, cx| this.list_missed(set, window, cx)));
-            body.push(div().mt(px(4.)).flex().child(link).into_any_element());
-        }
-        self.section(name, total, body, window, cx)
-    }
-
-    /// A line in words, with what can be done about it.
-    fn state_line(&self, set: Set, state: String, cx: &mut Context<Self>) -> AnyElement {
-        let words = div().flex_1().min_w_0().text_color(self.theme.ink2).child(state);
-        div()
-            .flex()
-            .items_start()
-            .gap(px(8.))
-            .mb(px(4.))
-            .child(words)
-            .when(self.can_check(set), |s| {
-                let runs = self.checks.of(set).is_running();
-                let name = if runs { "Stop" } else { "Run" };
-                s.child(
-                    link(("run", set as usize), name, &self.theme)
-                        .on_click(cx.listener(move |this, _, _, cx| this.run_or_stop(set, cx))),
-                )
-            })
-            .into_any_element()
-    }
-
-    fn say(&self, words: &'static str, colour: Hsla) -> AnyElement {
-        div().text_color(colour).child(words).into_any_element()
-    }
-
-    /// All findings of one kind. A click lists them and goes to the first.
-    fn kind_line(&self, set: Set, found: KindFound, cx: &mut Context<Self>) -> Stateful<Div> {
-        let kind = found.kind;
-        self.finding_line(kind.title(), found.severity, kind.title(), found.open)
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.list_findings(set, Show::Kind(kind), window, cx);
-                this.go_to_kind(set, kind, cx);
-            }))
-    }
-
-    fn finding_line(&self, id: &'static str, severity: Severity, name: &'static str, count: usize) -> Stateful<Div> {
-        list_line(id, name, count.to_string(), false, self.row_height(), &self.theme)
-            // Names are often longer than the panel is wide.
-            .tooltip(tip(&self.theme, name, String::new()))
-            // The name has to leave room for the mark.
-            .pl(px(26.))
-            .child(
-                div()
-                    .absolute()
-                    .left(px(9.))
-                    .top(px((self.row_height() - 8.) / 2.))
-                    .child(severity_mark(severity, &self.theme)),
-            )
-    }
-
-    /// Whether what a set found is all there is.
-    fn is_settled(&self, set: Set) -> bool {
-        matches!(self.checks.of(set).state, State::Done) && !self.is_out_of_date(set)
     }
 
     /// The marks and words of the status bar.

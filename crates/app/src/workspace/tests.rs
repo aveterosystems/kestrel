@@ -133,7 +133,7 @@ fn what_is_to_route_arrives_and_can_be_listed(cx: &mut TestAppContext) {
             .map(|&i| this.design.facts.net_list[i as usize])
             .collect();
         assert!(listed.contains(&net));
-        assert_eq!(listed.len(), this.connections.as_ref().unwrap().open_nets);
+        assert_eq!(listed.len(), this.connections.as_ref().unwrap().open_nets());
     });
 }
 
@@ -196,4 +196,39 @@ fn figures_are_never_those_of_another_design(cx: &mut TestAppContext) {
         let connections = this.connections.as_ref().unwrap();
         assert!(connections.missing > whole && connections.missing_on(net) > 0);
     });
+}
+
+#[gpui::test]
+fn the_bottom_goes_away_and_comes_back_with_the_same_table(cx: &mut TestAppContext) {
+    let (view, cx) = open(crate::example::design(), cx);
+    cx.simulate_resize(size(px(1480.), px(872.)));
+    // With nothing there before, it holds what was found on the drawing that is worked on.
+    for (command, seen, tab) in [
+        ("sidebottom", true, TableTab::Drc),
+        ("sidebottom", false, TableTab::Drc),
+        ("tracks", true, TableTab::Tracks),
+        ("sidebottom", false, TableTab::Tracks),
+        ("sidebottom", true, TableTab::Tracks),
+    ] {
+        view.update_in(cx, |this, window, cx| {
+            this.run(command, window, cx);
+            let layout = &this.settings.layout;
+            assert_eq!((layout.is_seen(Panel::Tables), layout.dock), (seen, Some(tab)));
+        });
+    }
+}
+
+#[gpui::test]
+fn the_checks_that_open_are_those_of_the_drawing_that_is_worked_on(cx: &mut TestAppContext) {
+    let (view, cx) = open(crate::example::design(), cx);
+    cx.simulate_resize(size(px(1480.), px(872.)));
+    for (drawing, tab) in [("vsch", TableTab::Erc), ("vboard", TableTab::Drc)] {
+        view.update_in(cx, |this, window, cx| {
+            this.run(drawing, window, cx);
+            this.run("panel-tables", window, cx);
+            assert_eq!(this.settings.layout.dock, Some(tab));
+            this.run("panel-tables", window, cx);
+            assert_eq!(this.settings.layout.dock, None);
+        });
+    }
 }

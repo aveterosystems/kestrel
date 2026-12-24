@@ -34,6 +34,7 @@ use gpui::{Entity, FocusHandle, KeyBinding, ScrollHandle, Subscription, Task};
 use gpui_base::input::InputState;
 
 use crate::{
+    board_setup::SetupPage,
     board_update::BoardUpdate,
     checks::Checks,
     design::{Design, connections::Connections},
@@ -122,7 +123,7 @@ pub(crate) struct Workspace {
     pub solo: Option<SoloLayer>,
     pub closed_sections: BTreeSet<&'static str>,
     pub all_pins: bool,
-    pub rule_tab: usize,
+    pub setup_page: SetupPage,
     pub tables: TablesPanel,
     pub scrolls: BTreeMap<&'static str, ScrollHandle>,
 

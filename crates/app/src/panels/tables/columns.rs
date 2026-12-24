@@ -32,14 +32,12 @@ pub(super) struct Table<'a> {
     pub unit: Unit,
 }
 
-pub(super) const TABS: [(TableTab, &str); 8] = [
-    (TableTab::Drc, "Board checks"),
-    (TableTab::Erc, "Schematic checks"),
+/// The tabs. That of the checks holds two tables, one for the board and one for the schematic.
+pub(super) const TABS: [(TableTab, &str); 5] = [
+    (TableTab::Drc, "Checks"),
     (TableTab::Nets, "Nets"),
-    (TableTab::Rules, "Rules"),
     (TableTab::Parts, "Parts"),
     (TableTab::Tracks, "Tracks"),
-    (TableTab::Stack, "Layer stack"),
     (TableTab::Vias, "Vias"),
 ];
 
@@ -96,18 +94,6 @@ impl Table<'_> {
                     ]
                 }
             }
-            TableTab::Stack => {
-                &const {
-                    [
-                        col("Layer", 20.),
-                        col("Material", 0.),
-                        num("Thickness, µm", 15.),
-                        num("εr", 12.),
-                        num("50 Ω width", 14.),
-                        num("45 Ω width", 14.),
-                    ]
-                }
-            }
             TableTab::Vias => {
                 &const {
                     [
@@ -120,7 +106,6 @@ impl Table<'_> {
             }
             TableTab::Drc => OF_BOARD,
             TableTab::Erc => OF_SCHEMATIC,
-            TableTab::Rules => &[],
         }
     }
 
@@ -131,10 +116,8 @@ impl Table<'_> {
             TableTab::Parts if self.grouped => design.facts.bom.len(),
             TableTab::Parts => design.facts.part_list.len(),
             TableTab::Tracks => design.board.tracks.len(),
-            TableTab::Stack => design.board.stackup.len(),
             TableTab::Vias => design.board.vias.len(),
             TableTab::Drc | TableTab::Erc => self.found.map_or(0, |found| found.findings.all.len()),
-            TableTab::Rules => 0,
         }
     }
 }

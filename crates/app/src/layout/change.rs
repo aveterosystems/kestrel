@@ -3,7 +3,7 @@
 use gpui::{Context, Window};
 
 use crate::{
-    layout::{Layout, Side},
+    layout::{Layout, Panel, Side},
     widgets::{EASE, name_from},
     workspace::Workspace,
 };
@@ -17,8 +17,17 @@ impl Workspace {
         cx.notify();
     }
 
-    pub(crate) fn toggle_side(&mut self, side: Side, cx: &mut Context<Self>) {
+    /// Whether the panels of a side are on show.
+    pub(crate) fn shows_side(&self, side: Side) -> bool {
+        !self.settings.layout.off[side as usize] && !self.settings.layout.groups(side).is_empty()
+    }
+
+    pub(crate) fn toggle_side(&mut self, side: Side, window: &mut Window, cx: &mut Context<Self>) {
         if self.settings.layout.groups(side).is_empty() {
+            if self.settings.layout.zones[side as usize].contains(&Panel::Tables) {
+                self.open_tables(window, cx);
+                return;
+            }
             self.flash("No panels there. Drag one over, or pick one from the Window menu.", cx);
             return;
         }

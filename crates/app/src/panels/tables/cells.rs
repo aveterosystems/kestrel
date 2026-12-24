@@ -1,6 +1,6 @@
 //! What every cell of every table says.
 
-use ecad_model::{LayerId, LayerSet, NetId, Severity, StackKind};
+use ecad_model::{LayerId, LayerSet, NetId, Severity};
 use ecad_text::plain;
 
 use crate::{
@@ -56,10 +56,8 @@ impl Table<'_> {
             TableTab::Parts if self.grouped => self.bom_cell(row, column),
             TableTab::Parts => self.part_cell(row, column),
             TableTab::Tracks => self.track_cell(row, column),
-            TableTab::Stack => self.stack_cell(row, column),
             TableTab::Vias => self.via_cell(row, column),
             TableTab::Drc | TableTab::Erc => self.finding_cell(row, column),
-            TableTab::Rules => None,
         }
     }
 
@@ -165,42 +163,6 @@ impl Table<'_> {
         })
     }
 
-    fn stack_cell(&self, row: usize, column: usize) -> Option<Cell> {
-        let (design, unit) = (self.design, self.unit);
-        let ply = design.board.stackup.get(row)?;
-        let layer = if let StackKind::Copper(l) = ply.kind {
-            Some(l)
-        } else {
-            None
-        };
-        Some(match column {
-            0 => Cell {
-                text: stack_name(ply).to_owned(),
-                swatches: layer.into_iter().collect(),
-                ..Default::default()
-            },
-            1 => text(ply.material.as_deref().unwrap_or(match ply.kind {
-                StackKind::Copper(_) => "Copper",
-                StackKind::Finish => "Mask",
-                _ => "",
-            })),
-            2 => number(ply.thickness as f64, format!("{:.0}", ply.thickness as f64 / 1e3)),
-            3 => ply.permittivity.map_or(number(0., ""), |e| number(e, e.to_string())),
-            _ => match layer {
-                Some(l) if !design.outer(l) => Cell {
-                    text: "Inner".into(),
-                    number: Some(0.),
-                    tone: Tone::Muted,
-                    ..Default::default()
-                },
-                Some(l) => design
-                    .width_for(if column == 4 { 50. } else { 45. }, l)
-                    .map_or_else(unknown, |w| number(w as f64, unit.full(w as f64, 3))),
-                None => number(0., ""),
-            },
-        })
-    }
-
     fn via_cell(&self, row: usize, column: usize) -> Option<Cell> {
         let (design, unit) = (self.design, self.unit);
         let via = design.board.vias.get(row)?;
@@ -265,14 +227,6 @@ pub(crate) fn widths((lo, hi): (i64, i64), unit: Unit) -> String {
         unit.show(lo as f64, 3)
     } else {
         format!("{} to {}", unit.show(lo as f64, 2), unit.show(hi as f64, 2))
-    }
-}
-
-pub(crate) fn stack_name(s: &ecad_model::StackLayer) -> &str {
-    match s.kind {
-        StackKind::Core => "Core",
-        StackKind::Prepreg => "Prepreg",
-        _ => &s.name,
     }
 }
 

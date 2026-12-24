@@ -108,6 +108,7 @@ impl Workspace {
                     .child(div().min_w_0().truncate().child(note)),
             )
             .child(self.view_buttons(cx))
+            .child(self.side_button("sidebottom", Side::Bottom, icons::BOTTOM, cx))
             .child(self.side_button("sideright", Side::Right, icons::RIGHT, cx))
     }
 
@@ -119,14 +120,24 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let theme = &self.theme;
-        let on = !self.settings.layout.off[side as usize];
-        let name = if side == Side::Left { "Left side" } else { "Right side" };
-        icon_button(id, format!("Show or hide the {} side", side.name()), body, false, theme)
-            .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
-            .when(on, |s| s.bg(theme.raised))
-            .text_color(theme.ink3)
-            .tooltip(tip(theme, name, self.keys.text(id)))
-            .on_click(cx.listener(move |this, _, _, cx| this.toggle_side(side, cx)))
+        let on = self.shows_side(side);
+        let name = ["Left side", "Right side", "Bottom"][side as usize];
+        icon_button(
+            id,
+            match side {
+                Side::Bottom => "Show or hide the bottom",
+                Side::Left => "Show or hide the left side",
+                Side::Right => "Show or hide the right side",
+            },
+            body,
+            false,
+            theme,
+        )
+        .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
+        .when(on, |s| s.bg(theme.raised))
+        .text_color(theme.ink3)
+        .tooltip(tip(theme, name, self.keys.text(id)))
+        .on_click(cx.listener(move |this, _, window, cx| this.toggle_side(side, window, cx)))
     }
 
     /// What can be simulated, in place of the tools.

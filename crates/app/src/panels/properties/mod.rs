@@ -25,7 +25,6 @@ use gpui::{
 
 use crate::{
     design::names::footprint_name,
-    layout::TableTab,
     panels::{
         properties::rows::{cells, text},
         section::scroller,
@@ -165,14 +164,14 @@ impl Workspace {
         div().mx(px(-9.)).children(rows).into_any_element()
     }
 
-    fn rules_link(&self, name: &'static str, cx: &mut Context<Self>) -> AnyElement {
+    /// A link that runs a command.
+    fn command_link(&self, id: &'static str, name: &'static str, cx: &mut Context<Self>) -> AnyElement {
         div()
             .mt(px(2.))
             .mb(px(6.))
             .flex()
             .child(
-                link("rules", name, &self.theme)
-                    .on_click(cx.listener(|this, _, window, cx| this.show_table(TableTab::Rules, window, cx))),
+                link(id, name, &self.theme).on_click(cx.listener(move |this, _, window, cx| this.run(id, window, cx))),
             )
             .into_any_element()
     }

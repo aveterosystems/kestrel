@@ -94,7 +94,7 @@ fn only_nets_with_work_left_are_listed_when_asked_for() {
         .iter()
         .map(|row| t.cell(*row as usize, 8).number.unwrap())
         .collect();
-    assert_eq!(missing.len(), connections.open_nets);
+    assert_eq!(missing.len(), connections.open_nets());
     assert!(missing.windows(2).all(|two| two[0] >= two[1]) && missing.last() >= Some(&1.));
     assert_eq!(missing.iter().sum::<f64>(), connections.missing as f64);
     assert!(missing.len() < t.len());

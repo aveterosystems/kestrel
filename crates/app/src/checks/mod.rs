@@ -8,7 +8,7 @@
 //! - `finding`: one thing that is wrong, and lists of them; `names`: what the things it is about are called
 //! - `choose`: looking at one finding, and going from one to the next; `gap`: where the distance is that is wrong
 //! - `marks`: the marks in lists and on the drawings
-//! - `standing`: how the checks stand, in the health panel and the status bar
+//! - `standing`: how the checks stand, in the tables and the status bar
 //! - `table`: what stands over the rows of the two tables; `properties`: the finding that is looked at
 
 mod board;

@@ -3,14 +3,13 @@
 //! - `header`: its name or tabs, and what can be done to it
 //! - `section`: a part of a panel that opens and shuts, and lists that scroll
 //! - `layers`: which layers show; `browse`: lists of nets, parts and sheets
-//! - `properties`: what is selected; `health`: whether the design passes its checks
+//! - `properties`: what is selected
 //! - `history`: the steps that can be undone
 //! - `routing`: how much is left to route
-//! - `tables`: tables of everything in the design, and its rules
+//! - `tables`: tables of everything in the design
 
 pub(crate) mod browse;
 mod header;
-mod health;
 mod history;
 mod layers;
 pub(crate) mod properties;
@@ -58,7 +57,6 @@ impl Workspace {
             Panel::Layers => self.layers_body(cx),
             Panel::Browse => self.browse_body(window, cx),
             Panel::Props => self.properties_body(window, cx),
-            Panel::Health => self.health_body(window, cx),
             Panel::History => self.history_body(window, cx),
             Panel::Tables => self.tables_body(cx),
         });

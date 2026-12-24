@@ -5,7 +5,6 @@ use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, Styled, 
 
 use super::finding::{Finding, Place};
 use crate::{
-    layout::TableTab,
     panels::properties::rows::{pairs, row},
     widgets::{button, link, marked, swatch, tip},
     workspace::Workspace,
@@ -70,7 +69,7 @@ impl Workspace {
         }
         if let Some(rule) = &finding.rule {
             let open = |this: &mut Self, _: &gpui::ClickEvent, window: &mut Window, cx: &mut Context<Self>| {
-                this.show_table(TableTab::Rules, window, cx);
+                this.run("rules", window, cx);
             };
             let link = link("setby", rule.clone(), theme)
                 .whitespace_normal()

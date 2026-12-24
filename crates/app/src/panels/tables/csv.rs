@@ -65,7 +65,7 @@ fn severity_word(cell: &Cell) -> &'static str {
 impl Workspace {
     fn table_csv(&self) -> Option<String> {
         let table = self.table(&self.design, self.settings.layout.dock?);
-        (!table.columns().is_empty()).then(|| table.csv(&self.tables.all_rows))
+        Some(table.csv(&self.tables.all_rows))
     }
 
     pub(crate) fn save_table(&mut self, window: &mut Window, cx: &mut Context<Self>) {

@@ -36,7 +36,10 @@ impl Workspace {
             OverlayContent::Menu(_, b) => (None, *b),
             _ => (None, None),
         };
-        let in_middle = matches!(overlay.what, OverlayContent::Export | OverlayContent::Update);
+        let in_middle = matches!(
+            overlay.what,
+            OverlayContent::Export | OverlayContent::Update | OverlayContent::Setup
+        );
         let screen = window.viewport_size();
         let high = f32::from(screen.height);
         // How far from the top the ones over a dimmed window are.
@@ -45,7 +48,7 @@ impl Workspace {
             OverlayContent::Keys => Some(high * 0.07),
             OverlayContent::About => Some(high * 0.22),
             // These stand in the middle, as they are as high as what is in them.
-            OverlayContent::Export | OverlayContent::Update => Some(0.),
+            OverlayContent::Export | OverlayContent::Update | OverlayContent::Setup => Some(0.),
             OverlayContent::Popover(_) | OverlayContent::Menu(..) => None,
         };
         let (aside, dim) = if matches!(overlay.what, OverlayContent::Update) {
@@ -118,6 +121,7 @@ impl Workspace {
             Some(OverlayContent::Keys) => self.shortcuts_view(window, cx),
             Some(OverlayContent::About) => self.about_view(cx),
             Some(OverlayContent::Update) => self.update_view(window, cx),
+            Some(OverlayContent::Setup) => self.setup_view(window, cx),
             Some(OverlayContent::Export) => self.export_view(window, cx),
             Some(&OverlayContent::Popover(popover)) => self.popover_view(popover, window, cx),
             Some(OverlayContent::Menu(..)) | None => self.menu_view(window, cx),
@@ -125,7 +129,7 @@ impl Workspace {
     }
 
     /// The name of a window inside this one, and the button that closes it.
-    pub(super) fn window_heading(&self, name: &'static str, cx: &mut Context<Self>) -> Div {
+    pub(crate) fn window_heading(&self, name: &'static str, cx: &mut Context<Self>) -> Div {
         div()
             .flex()
             .justify_between()

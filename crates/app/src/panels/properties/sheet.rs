@@ -3,7 +3,6 @@
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*};
 
 use crate::{
-    checks::Set,
     panels::{properties::SOME, section::list_line},
     workspace::{Selection, Workspace},
 };
@@ -37,7 +36,6 @@ impl Workspace {
             self.part_rows(&parts, cx)
         };
         out.push(self.section("Parts", parts.len().to_string(), body, window, cx));
-        out.push(self.checks_section(Set::Schematic, window, cx));
         out
     }
 

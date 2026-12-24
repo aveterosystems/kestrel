@@ -10,7 +10,7 @@
 //! - `about`: what this program is
 //!
 //! The window that updates the board from the schematic is in `board_update`.
-//! The Export window is in `export`.
+//! The Export window is in `export`, and that of the layers and rules in `board_setup`.
 
 mod about;
 mod context_menus;
@@ -50,6 +50,8 @@ pub(crate) enum OverlayContent {
     Update,
     /// The window of `export`.
     Export,
+    /// The window of `board_setup`.
+    Setup,
 }
 
 /// What is open over the window now.
@@ -80,6 +82,7 @@ impl Workspace {
         self.scrolls.remove("pop");
         self.scrolls.remove("shortcuts");
         self.scrolls.remove("export");
+        self.scrolls.remove("setup");
         self.overlay = Some(Overlay {
             what,
             at,
