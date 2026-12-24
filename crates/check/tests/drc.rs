@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use ecad_check::drc::{Checked, Finding, Kind, Limit, Progress};
 use ecad_model::{Board, DesignSettings, Footprint, Point, Severity, Text, TrackShape, mm};
@@ -25,7 +26,10 @@ struct Files(PathBuf);
 
 impl Files {
     fn new(name: &str, body: &str, rules: &str, severities: &str, exclusions: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!("ecad-check-{}-{name}", std::process::id()));
+        // Tests run side by side, and some use the same board.
+        static COUNT: AtomicUsize = AtomicUsize::new(0);
+        let (process, count) = (std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed));
+        let folder = std::env::temp_dir().join(format!("ecad-check-{process}-{count}-{name}"));
         std::fs::create_dir_all(&folder).unwrap();
         let project = PROJECT
             .replace("SEVERITIES", severities)
