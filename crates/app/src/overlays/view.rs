@@ -8,7 +8,7 @@ use gpui_base::{FocusTrapElement, motion::Easing};
 
 use crate::{
     layout::arrange::TITLE,
-    overlays::What,
+    overlays::OverlayContent,
     widgets::{POP, icon_button, icons, progress},
     workspace::Workspace,
 };
@@ -32,20 +32,20 @@ impl Workspace {
         let seen = Easing::EaseOut.sample(seen);
         let (at, focus, closing) = (o.at, o.focus.clone(), o.closing.is_some());
         let (pop, bar) = match &o.what {
-            What::Pop(p) => (Some(*p), None),
-            What::Menu(_, b) => (None, *b),
+            OverlayContent::Popover(p) => (Some(*p), None),
+            OverlayContent::Menu(_, b) => (None, *b),
             _ => (None, None),
         };
         let screen = window.viewport_size();
         let high = f32::from(screen.height);
         let what = std::mem::discriminant(&o.what);
-        let is = |w: &What| std::mem::discriminant(w) == what;
+        let is = |w: &OverlayContent| std::mem::discriminant(w) == what;
 
-        let (body, modal) = if is(&What::Palette(None)) {
+        let (body, modal) = if is(&OverlayContent::Palette(None)) {
             (self.palette_view(window, cx), Some(68.))
-        } else if is(&What::Keys) {
+        } else if is(&OverlayContent::Keys) {
             (self.keys_view(window, cx), Some(high * 0.07))
-        } else if is(&What::About) {
+        } else if is(&OverlayContent::About) {
             (self.about_view(cx), Some(high * 0.22))
         } else if let Some(p) = pop {
             (self.pop_view(p, window, cx), None)

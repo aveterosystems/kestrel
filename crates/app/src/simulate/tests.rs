@@ -6,9 +6,9 @@ use gpui::{Entity, TestAppContext, VisualTestContext, px, size};
 
 use crate::{
     design::open::open_design,
-    drawings::On,
+    drawings::DrawingId,
     example,
-    simulate::{Figure, Sim, fields::figure_of, figures::millivolts},
+    simulate::{Figure, ResultKind, fields::figure_of, figures::millivolts},
     workspace::{View, Workspace, tests::open},
 };
 
@@ -66,7 +66,7 @@ fn a_real_board_is_solved_and_its_setup_kept(cx: &mut TestAppContext) {
     let d = open_design(&project).unwrap();
     let (view, cx) = open(d, cx);
     view.update(cx, |w, cx| {
-        w.simulate(Sim::Drop, cx);
+        w.simulate(ResultKind::Drop, cx);
         let part = |n: &str| w.design.facts.part_of[n];
         let vdd = w.design.board.net("VDD").unwrap();
         let r = w.simulation.rails.iter().find(|r| r.net == vdd).unwrap();
@@ -76,7 +76,7 @@ fn a_real_board_is_solved_and_its_setup_kept(cx: &mut TestAppContext) {
         let mut loads: Vec<_> = r.loads.iter().map(|p| w.sim_reference(*p)).collect();
         loads.sort();
         assert_eq!(loads, ["U1", "U2", "U4", "U6"]);
-        assert!(w.simulation.study(Sim::Drop).is_none());
+        assert!(w.simulation.study(ResultKind::Drop).is_none());
         let u1 = part("U1");
         w.sim_typed(Figure::Volts(vdd), "3.3", cx);
         w.sim_typed(Figure::Takes(vdd, u1), "300m", cx);
@@ -100,7 +100,7 @@ fn a_real_board_is_solved_and_its_setup_kept(cx: &mut TestAppContext) {
         let scale = w.simulation.shown.as_ref().unwrap().scale;
         // One way is only part of what is lost there and back.
         assert!(scale.top > 0. && scale.top < lost, "{scale:?} {lost}");
-        w.simulate(Sim::Heat, cx);
+        w.simulate(ResultKind::Heat, cx);
         w.simulation.setup.clone()
     });
     solve(&view, cx);
@@ -118,7 +118,7 @@ fn the_example_is_solved_again_when_a_figure_changes(cx: &mut TestAppContext) {
     let (view, cx) = open(example::design(), cx);
     let vdd = view.update(cx, |w, cx| {
         let vdd = w.design.board.net("VDD").unwrap();
-        w.simulate(Sim::Drop, cx);
+        w.simulate(ResultKind::Drop, cx);
         w.sim_net(vdd, cx);
         vdd
     });
@@ -167,7 +167,7 @@ fn the_example_is_solved_again_when_a_figure_changes(cx: &mut TestAppContext) {
         let last = w.simulation.setup.loads[0].from.part.clone();
         let last = w.design.facts.part_of[&*last];
         w.sim_typed(Figure::Takes(vdd, last), "", cx);
-        assert!(w.simulation.study(Sim::Drop).is_none() && w.simulation.question.is_none());
+        assert!(w.simulation.study(ResultKind::Drop).is_none() && w.simulation.question.is_none());
         w.set_view(View::Board, cx);
         assert!(w.simulation.shown.is_none());
     });
@@ -178,7 +178,7 @@ fn a_figure_typed_in_the_panel_reaches_the_solver(cx: &mut TestAppContext) {
     let (view, cx) = open(example::design(), cx);
     cx.simulate_resize(size(px(1480.), px(1200.)));
     let what = view.update(cx, |w, cx| {
-        w.simulate(Sim::Drop, cx);
+        w.simulate(ResultKind::Drop, cx);
         let vdd = w.design.board.net("VDD").unwrap();
         w.sim_net(vdd, cx);
         Figure::Takes(vdd, w.design.facts.part_of["U2"])
@@ -211,7 +211,7 @@ fn a_figure_typed_in_the_panel_reaches_the_solver(cx: &mut TestAppContext) {
 fn the_board_answers_the_pointer(cx: &mut TestAppContext) {
     let (view, cx) = open(example::design(), cx);
     let vdd = view.update(cx, |w, cx| {
-        w.simulate(Sim::Drop, cx);
+        w.simulate(ResultKind::Drop, cx);
         let vdd = w.design.board.net("VDD").unwrap();
         w.sim_net(vdd, cx);
         vdd
@@ -227,12 +227,12 @@ fn the_board_answers_the_pointer(cx: &mut TestAppContext) {
         let top = w.design.copper_at(LayerId(0)).unwrap();
         w.set_layer(top, cx);
         // The voltage at a pin of the last part, which the setup says loses the most.
-        w.pointer = Some((On::Board, place(w, "J5", "VDD")));
+        w.pointer = Some((DrawingId::Board, place(w, "J5", "VDD")));
         let said: f64 = w.sim_note().unwrap().name.trim_end_matches(" V").parse().unwrap();
         let lost = w.simulation.worst("VDD").unwrap().0;
         assert!((3.3 - said - lost).abs() < 2e-4, "{said} {lost}");
         // The board itself, beside the copper of this net.
-        w.pointer = Some((On::Board, Point::mm(-5., -5.)));
+        w.pointer = Some((DrawingId::Board, Point::mm(-5., -5.)));
         assert!(w.sim_note().is_none());
         // A part that is on the net joins its loads once, one that is not only says so.
         let c1 = w.design.facts.part_of["C1"];
@@ -244,7 +244,7 @@ fn the_board_answers_the_pointer(cx: &mut TestAppContext) {
         let (before, at) = (loads(w).len(), place(w, "J3", "GND"));
         w.sim_click(w.thing_at(at, cx), cx);
         assert_eq!(loads(w).len(), before);
-        w.simulate(Sim::Heat, cx);
+        w.simulate(ResultKind::Heat, cx);
         w.sim_click(w.thing_at(at, cx), cx);
         assert_eq!(w.sim_warm()[0], w.design.facts.part_of["J3"]);
     });

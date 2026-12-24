@@ -8,14 +8,14 @@ use crate::layout::{Panel, Rect};
 
 /// Everything that slides when the layout changes, where it was last drawn.
 #[derive(Clone, Default)]
-pub struct Shown {
+pub struct DrawnPlaces {
     pub panels: Vec<(Panel, Vec<Panel>, Rect)>,
     pub bar: Rect,
     pub panes: [Rect; 2],
 }
 
 pub(super) struct Moving {
-    pub(super) from: Shown,
+    pub(super) from: DrawnPlaces,
     pub(super) at: Instant,
     pub(super) time: u64,
     pub(super) ease: Easing,

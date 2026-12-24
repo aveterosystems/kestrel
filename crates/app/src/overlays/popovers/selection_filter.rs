@@ -3,7 +3,7 @@
 use gpui::{AnyElement, Context, IntoElement, Styled, div, prelude::*, px};
 
 use crate::{
-    drawings::shows::FILTERS,
+    drawings::shows::SELECTABLE,
     widgets::{button, quiet, tick},
     workspace::Workspace,
 };
@@ -12,7 +12,7 @@ impl Workspace {
     pub(super) fn filter_pop(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let t = &self.t;
         let mut out = vec![self.head("Clicks and boxes select").into_any_element()];
-        for (i, name) in FILTERS.into_iter().enumerate() {
+        for (i, name) in SELECTABLE.into_iter().enumerate() {
             out.push(
                 div()
                     .flex()

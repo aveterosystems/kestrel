@@ -35,25 +35,25 @@ use gpui_base::{input::InputState, motion::Easing};
 use crate::{
     design::Design,
     drawings::{
-        On, Thing,
-        board::{BoardDraw, OnCard},
-        board_3d::{Body, SolidDraw},
+        DrawingId, Thing,
+        board::{BoardDraw, SharedBoardOnCard},
+        board_3d::{Board3dDraw, Options3d},
         schematic::SheetDraw,
-        shows::Shows,
+        shows::BoardShows,
     },
     keys::Keys,
     layout::{Frame, Panel},
-    overlays::{Capture, Over},
-    panels::{Solo, browse::List, tables::DockView},
+    overlays::{Overlay, ShortcutCapture},
+    panels::{SoloLayer, browse::BrowseList, tables::TablesPanel},
     settings::{Settings, Unit},
     shell::messages::Toast,
-    simulate::{Sim, Simulation},
+    simulate::{ResultKind, Simulation},
     theme::Theme,
-    workspace::motion::{Moving, Shown},
+    workspace::motion::{DrawnPlaces, Moving},
 };
 
 pub use drag::Drag;
-pub use selection::Pick;
+pub use selection::Selection;
 pub use views::View;
 
 pub struct Workspace {
@@ -70,11 +70,11 @@ pub struct Workspace {
 
     pub view: View,
     pub three_d: bool,
-    pub sim: Sim,
+    pub sim: ResultKind,
     pub simulation: Simulation,
     pub tool: &'static str,
-    pub shows: Shows,
-    pub pick: Pick,
+    pub shows: BoardShows,
+    pub pick: Selection,
     pub picked_at: Instant,
     pub sheet: usize,
     /// The schematic was the last drawing clicked in, so its keys come first.
@@ -82,44 +82,44 @@ pub struct Workspace {
 
     pub board: Entity<Canvas<BoardDraw>>,
     /// The board in 3D, which shows in one pane at a time: which that is or was last, and whether it shows now.
-    pub solid: Entity<Canvas<SolidDraw>>,
+    pub solid: Entity<Canvas<Board3dDraw>>,
     pub solid_at: usize,
     pub solid_on: bool,
-    pub body: Body,
-    pub loaded: OnCard,
+    pub body: Options3d,
+    pub loaded: SharedBoardOnCard,
     pub paper: Entity<Canvas<SheetDraw>>,
     /// What the pointer is over on a drawing, where on which drawing, and where in the window.
     pub hovered: Option<Thing>,
-    pub pointer: Option<(On, Spot)>,
+    pub pointer: Option<(DrawingId, Spot)>,
     pub pointer_at: Point<Pixels>,
     /// Where a selection being made was clicked, which its net lights up from.
-    pub clicked: Option<(On, Spot)>,
+    pub clicked: Option<(DrawingId, Spot)>,
     /// Where the last click was, which the status bar measures from.
-    pub mark: Option<(On, Spot)>,
+    pub mark: Option<(DrawingId, Spot)>,
     /// The start of a measurement, and its end once that is placed.
     pub measure: Option<(Spot, Option<Spot>)>,
     pub lighting: Option<Task<()>>,
     /// A net or part to select when the design being opened is ready.
     pub to_select: Option<String>,
 
-    pub list: List,
+    pub list: BrowseList,
     pub rows: Vec<u32>,
     pub shut: BTreeSet<&'static str>,
     pub all_pins: bool,
     pub rule_tab: usize,
-    pub dock: DockView,
+    pub dock: TablesPanel,
 
     pub frame: Frame,
-    pub shown: Shown,
+    pub shown: DrawnPlaces,
     pub natural: BTreeMap<Panel, f32>,
     moving: Option<Moving>,
     pub(crate) next_move: Option<(u64, Easing)>,
     pub drag: Option<Drag>,
 
-    pub over: Option<Over>,
+    pub over: Option<Overlay>,
     /// The command being given new keys, and those pressed so far.
-    pub capture: Option<Capture>,
-    pub solo: Option<Solo>,
+    pub capture: Option<ShortcutCapture>,
+    pub solo: Option<SoloLayer>,
     pub held: Option<(String, Instant)>,
     pub(crate) held_timer: Option<Task<()>>,
     pub toast: Option<Toast>,

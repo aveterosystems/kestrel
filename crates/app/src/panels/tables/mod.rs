@@ -20,28 +20,28 @@ use gpui::{AppContext, Context, ScrollStrategy, Task, UniformListScrollHandle, W
 
 use crate::{
     design::Design,
-    layout::{Dock, Panel},
+    layout::{Panel, TableTab},
     panels::tables::{columns::Table, view::LONG},
     settings::Unit,
     workspace::Workspace,
 };
 
-type Stamp = (Dock, bool, Option<(usize, bool)>, String, Unit, u32);
+type Stamp = (TableTab, bool, Option<(usize, bool)>, String, Unit, u32);
 
 #[derive(Default)]
-pub struct DockView {
+pub struct TablesPanel {
     pub grouped: bool,
     /// The column each table is sorted by, and whether it runs downwards.
-    sort: BTreeMap<Dock, (usize, bool)>,
-    asks: BTreeMap<Dock, String>,
+    sort: BTreeMap<TableTab, (usize, bool)>,
+    asks: BTreeMap<TableTab, String>,
     pub rows: Arc<Vec<u32>>,
     stamp: Option<Stamp>,
     task: Option<Task<()>>,
     scroll: UniformListScrollHandle,
 }
 
-impl DockView {
-    pub fn ask(&self, dock: Dock) -> String {
+impl TablesPanel {
+    pub fn ask(&self, dock: TableTab) -> String {
         self.asks.get(&dock).cloned().unwrap_or_default()
     }
 
@@ -49,14 +49,14 @@ impl DockView {
         self.scroll.0.borrow().base_handle.set_offset(at);
     }
 
-    fn sorted(&self, dock: Dock) -> Option<(usize, bool)> {
-        let first = matches!(dock, Dock::Nets) || (dock == Dock::Parts && !self.grouped);
+    fn sorted(&self, dock: TableTab) -> Option<(usize, bool)> {
+        let first = matches!(dock, TableTab::Nets) || (dock == TableTab::Parts && !self.grouped);
         self.sort.get(&dock).copied().or(first.then_some((0, false)))
     }
 }
 
 impl Workspace {
-    fn table<'a>(&self, design: &'a Design, dock: Dock) -> Table<'a> {
+    fn table<'a>(&self, design: &'a Design, dock: TableTab) -> Table<'a> {
         Table {
             design,
             dock,
@@ -73,16 +73,16 @@ impl Workspace {
 
     pub fn dock_name(&self) -> &'static str {
         match self.set.layout.dock {
-            Some(Dock::Nets) => "nets",
-            Some(Dock::Tracks) => "tracks",
-            Some(Dock::Stack) => "layer-stack",
-            Some(Dock::Vias) => "vias",
+            Some(TableTab::Nets) => "nets",
+            Some(TableTab::Tracks) => "tracks",
+            Some(TableTab::Stack) => "layer-stack",
+            Some(TableTab::Vias) => "vias",
             _ => "parts",
         }
     }
 
     /// Puts the rows in order again when anything they depend on has changed.
-    fn order_rows(&mut self, dock: Dock, cx: &mut Context<Self>) {
+    fn order_rows(&mut self, dock: TableTab, cx: &mut Context<Self>) {
         let (sort, ask) = (self.dock.sorted(dock), self.dock.ask(dock));
         let stamp = (dock, self.dock.grouped, sort, ask.clone(), self.unit(), self.edition);
         if self.dock.stamp.as_ref() == Some(&stamp) {
@@ -123,7 +123,7 @@ impl Workspace {
         }));
     }
 
-    pub fn show_dock(&mut self, dock: Dock, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn show_dock(&mut self, dock: TableTab, window: &mut Window, cx: &mut Context<Self>) {
         let was = self.set.layout.is_seen(Panel::Tables);
         let asked = self.dock.ask(dock);
         self.inputs.dock.update(cx, |i, cx| i.set_value(asked, window, cx));

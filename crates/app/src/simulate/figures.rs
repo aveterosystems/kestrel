@@ -2,7 +2,7 @@
 
 use ecad_sim::Demand;
 
-use crate::simulate::Sim;
+use crate::simulate::ResultKind;
 
 /// A number, with m or µ behind it if it is a small one.
 pub fn figure(text: &str) -> Option<f64> {
@@ -37,10 +37,10 @@ pub fn written(d: Demand) -> String {
     }
 }
 
-pub(super) fn show(what: Sim, v: f64) -> String {
+pub(super) fn show(what: ResultKind, v: f64) -> String {
     match what {
-        Sim::Heat => format!("{v:.1} °C"),
-        Sim::Current => format!("{v:.1} A/mm²"),
+        ResultKind::Heat => format!("{v:.1} °C"),
+        ResultKind::Current => format!("{v:.1} A/mm²"),
         _ => millivolts(v),
     }
 }

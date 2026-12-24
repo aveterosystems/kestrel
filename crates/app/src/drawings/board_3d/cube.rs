@@ -14,7 +14,7 @@ use crate::{theme::Theme as Colours, workspace::Workspace};
 const CUBE: f32 = 58.;
 const ROOM: f32 = 24.;
 
-pub(crate) struct Shown {
+pub(crate) struct CubeSide {
     pub(super) face: Face,
     pub(super) edge: Vec<gpui::Point<Pixels>>,
     /// The outlines of its name.
@@ -75,7 +75,7 @@ impl Workspace {
 }
 
 /// The sides of the cube that can be seen.
-pub(super) fn cube(camera: &Camera, area: Bounds<Pixels>) -> Vec<Shown> {
+pub(super) fn cube(camera: &Camera, area: Bounds<Pixels>) -> Vec<CubeSide> {
     let eye = camera.axes();
     let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let half = f64::from(CUBE) / 2.;
@@ -102,7 +102,7 @@ pub(super) fn cube(camera: &Camera, area: Bounds<Pixels>) -> Vec<Shown> {
             let [cx, cy] = [[1., 1.], [-1., 1.], [-1., -1.], [1., -1.]][corner];
             place(cx * flat + r * a.cos(), cy * flat + r * a.sin())
         });
-        Some(Shown {
+        Some(CubeSide {
             face,
             edge: edge.collect(),
             name: letters(name, place),
@@ -120,7 +120,7 @@ pub(super) fn inside(edge: &[gpui::Point<Pixels>], p: gpui::Point<Pixels>) -> bo
         == 1
 }
 
-fn paint_side(s: &Shown, over: bool, t: &Colours, window: &mut Window) {
+fn paint_side(s: &CubeSide, over: bool, t: &Colours, window: &mut Window) {
     let outline = |mut path: PathBuilder| {
         path.add_polygon(&s.edge, true);
         path.build().ok()

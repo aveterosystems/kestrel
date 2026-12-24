@@ -7,9 +7,9 @@ use gpui::{
 
 use crate::{
     commands::{COMMANDS, index},
-    drawings::shows::FILTERS,
+    drawings::shows::SELECTABLE,
     layout::{Rect, Side},
-    overlays::Pop,
+    overlays::Popover,
     shell::title_bar::SIMS,
     widgets::{Seg, choice, follows, glide, icon, icon_button, icons, opens, place, plate, press, seg, tip, wash},
     workspace::{View, Workspace},
@@ -79,7 +79,7 @@ impl Workspace {
                 .collect();
             let on = list.iter().position(|id| *id == self.tool);
             let few = self.shows.filter.iter().any(|f| !f);
-            let picked: Vec<_> = FILTERS
+            let picked: Vec<_> = SELECTABLE
                 .iter()
                 .zip(self.shows.filter)
                 .filter(|(_, on)| *on)
@@ -92,7 +92,7 @@ impl Workspace {
                 .when(self.view != View::Schematic, |s| {
                     s.child(
                         opens(button, cx, |this, at, window, cx| {
-                            this.open_pop(Pop::Filter, Some(at), window, cx);
+                            this.open_pop(Popover::Filter, Some(at), window, cx);
                         })
                         .h(px(30.))
                         .px(px(if narrow { 6. } else { 8. }))
@@ -161,7 +161,7 @@ impl Workspace {
                     MouseButton::Right,
                     cx.listener(|this, e: &MouseDownEvent, window, cx| {
                         let at = Rect::new(e.position.x.into(), e.position.y.into(), 0., 0.);
-                        this.open_pop(Pop::Tools, Some(at), window, cx);
+                        this.open_pop(Popover::Tools, Some(at), window, cx);
                     }),
                 ),
             )

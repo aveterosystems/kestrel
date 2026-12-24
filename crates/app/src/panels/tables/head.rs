@@ -3,7 +3,7 @@
 use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, Role, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    layout::{Dock, Panel},
+    layout::{Panel, TableTab},
     panels::tables::columns::TABS,
     widgets::{field, follows, glide, icon_button, icons, press, quiet, tip, underline},
     workspace::Workspace,
@@ -51,7 +51,7 @@ impl Workspace {
                     .into_any_element(),
             );
         }
-        if dock == Some(Dock::Parts) {
+        if dock == Some(TableTab::Parts) {
             out.push(
                 quiet("group", "Group", self.dock.grouped, &t)
                     .aria_toggled(if self.dock.grouped {

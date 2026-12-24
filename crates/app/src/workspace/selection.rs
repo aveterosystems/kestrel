@@ -9,7 +9,7 @@ use crate::workspace::Workspace;
 
 /// What is selected, by position in the design. Lists are never empty.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub enum Pick {
+pub enum Selection {
     #[default]
     Nothing,
     Net(NetId),
@@ -21,7 +21,7 @@ pub enum Pick {
     Drawn(Vec<(u32, Drawn)>),
 }
 
-impl Pick {
+impl Selection {
     pub fn len(&self) -> usize {
         match self {
             Self::Nothing => 0,
@@ -72,7 +72,7 @@ impl Pick {
 impl Workspace {
     /// The parts, tracks or vias behind the selection, if it is of that kind.
     pub fn picked_parts(&self) -> &[usize] {
-        if let Pick::Parts(p) = &self.pick { p } else { &[] }
+        if let Selection::Parts(p) = &self.pick { p } else { &[] }
     }
 
     /// The net the selection is on, if it is on just one.
@@ -83,9 +83,9 @@ impl Workspace {
             (nets.len() == 1).then(|| nets[0])
         };
         match &self.pick {
-            Pick::Net(n) => Some(*n),
-            Pick::Tracks(t) => one(t.iter().filter_map(|i| Some(b.tracks.get(*i)?.net)).collect()),
-            Pick::Vias(v) => one(v.iter().filter_map(|i| Some(b.vias.get(*i)?.net)).collect()),
+            Selection::Net(n) => Some(*n),
+            Selection::Tracks(t) => one(t.iter().filter_map(|i| Some(b.tracks.get(*i)?.net)).collect()),
+            Selection::Vias(v) => one(v.iter().filter_map(|i| Some(b.vias.get(*i)?.net)).collect()),
             _ => None,
         }
     }
@@ -95,7 +95,7 @@ impl Workspace {
         let d = &self.design;
         let net = |n: ecad_nets::Net| d.facts.net_of.get(n.0 as usize).copied();
         let nets: Vec<NetId> = match &self.pick {
-            Pick::Drawn(l) => {
+            Selection::Drawn(l) => {
                 let on = l.iter().filter_map(|&(at, i)| d.nets.net(at as usize, i));
                 on.flat_map(|b| d.nets.members(b)).filter_map(|n| net(*n)).collect()
             }
@@ -111,13 +111,16 @@ mod tests {
 
     #[test]
     fn a_shift_click_adds_and_takes_away() {
-        let parts = |l: &[usize]| Pick::Parts(l.to_vec());
+        let parts = |l: &[usize]| Selection::Parts(l.to_vec());
         assert_eq!(parts(&[1, 2]).joined(parts(&[3])), parts(&[1, 2, 3]));
         assert_eq!(parts(&[1, 2]).joined(parts(&[1])), parts(&[2]));
-        assert_eq!(parts(&[1]).joined(parts(&[1])), Pick::Nothing);
-        assert_eq!(parts(&[1]).joined(Pick::Vias(vec![1])), Pick::Vias(vec![1]));
+        assert_eq!(parts(&[1]).joined(parts(&[1])), Selection::Nothing);
+        assert_eq!(parts(&[1]).joined(Selection::Vias(vec![1])), Selection::Vias(vec![1]));
         assert_eq!(parts(&[4, 1]).merged(parts(&[1, 2])), parts(&[4, 1, 2]));
-        assert!(parts(&[1, 2]).holds(&parts(&[2])) && !Pick::Nothing.holds(&parts(&[2])));
-        assert_eq!(Pick::Net(NetId(1)).joined(Pick::Net(NetId(1))), Pick::Nothing);
+        assert!(parts(&[1, 2]).holds(&parts(&[2])) && !Selection::Nothing.holds(&parts(&[2])));
+        assert_eq!(
+            Selection::Net(NetId(1)).joined(Selection::Net(NetId(1))),
+            Selection::Nothing
+        );
     }
 }

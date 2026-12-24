@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::Value;
 
 use crate::{
-    layout::{Dock, Layout, Panel, Side},
+    layout::{Layout, Panel, Side, TableTab},
     settings::{take, take_list},
 };
 
@@ -49,7 +49,7 @@ pub fn built_in(name: &str) -> Layout {
             tabs: BTreeSet::new(),
             zones: [vec![Health, Layers, Browse], vec![Props, History], vec![Tables]],
             hidden: [Browse].into(),
-            dock: Some(Dock::Drc),
+            dock: Some(TableTab::Drc),
             ..base
         },
         "Focus" => Layout {

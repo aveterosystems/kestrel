@@ -5,19 +5,19 @@ use ecad_nets::{Item, Owner, Page, pins, property, unescape};
 
 use crate::{
     design::names::{by_name, net_short, unbarred},
-    drawings::pointer::Under,
+    drawings::pointer::UnderPointer,
     workspace::Workspace,
 };
 
 impl Workspace {
-    pub fn under_on_sheet(&self, item: Item) -> Option<Under> {
+    pub fn under_on_sheet(&self, item: Item) -> Option<UnderPointer> {
         let (name, about) = self.drawn_name(self.sheet, item)?;
         let about = if matches!(item, Item::Sheet(_)) {
             "Double-click to open".into()
         } else {
             about
         };
-        Some(Under { name, about })
+        Some(UnderPointer { name, about })
     }
 
     /// The name of what is on the schematic, and a line about it.

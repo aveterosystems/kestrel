@@ -19,15 +19,15 @@ use gpui_base::input::InputState;
 
 use crate::{
     layout::Rect,
-    overlays::What,
+    overlays::OverlayContent,
     widgets::{button, field, follows, press, quiet, wash},
     workspace::Workspace,
 };
 
-pub use colour_editor::Paint;
+pub use colour_editor::ColourOf;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Pop {
+pub enum Popover {
     View,
     Filter,
     Layout,
@@ -36,26 +36,31 @@ pub enum Pop {
 }
 
 impl Workspace {
-    pub fn open_pop(&mut self, pop: Pop, at: Option<Rect>, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn open_pop(&mut self, pop: Popover, at: Option<Rect>, window: &mut Window, cx: &mut Context<Self>) {
         let mid = f32::from(window.viewport_size().width) / 2. - 126.;
-        self.open_over(What::Pop(pop), at.unwrap_or(Rect::new(mid, 62., 0., 0.)), window, cx);
+        self.open_over(
+            OverlayContent::Popover(pop),
+            at.unwrap_or(Rect::new(mid, 62., 0., 0.)),
+            window,
+            cx,
+        );
     }
 
-    pub(super) fn pop_view(&mut self, pop: Pop, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    pub(super) fn pop_view(&mut self, pop: Popover, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let t = self.t.clone();
         let list: Vec<AnyElement> = match pop {
-            Pop::View => self.view_pop(window, cx),
-            Pop::Filter => self.filter_pop(cx),
-            Pop::Layout => self.layout_pop(window, cx),
-            Pop::Looks => self.looks_pop(cx),
-            Pop::Tools => self.tools_pop(cx),
+            Popover::View => self.view_pop(window, cx),
+            Popover::Filter => self.filter_pop(cx),
+            Popover::Layout => self.layout_pop(window, cx),
+            Popover::Looks => self.looks_pop(cx),
+            Popover::Tools => self.tools_pop(cx),
         };
         let name = match pop {
-            Pop::View => "What the board shows",
-            Pop::Filter => "Selection filter",
-            Pop::Layout => "Layout and panels",
-            Pop::Looks => "Appearance",
-            Pop::Tools => "Tools on the toolbar",
+            Popover::View => "What the board shows",
+            Popover::Filter => "Selection filter",
+            Popover::Layout => "Layout and panels",
+            Popover::Looks => "Appearance",
+            Popover::Tools => "Tools on the toolbar",
         };
         let high = f32::from(window.viewport_size().height) - 60.;
         div().child(follows(

@@ -6,11 +6,11 @@ use ecad_canvas::{FORMAT, wgpu};
 use gpui::{Context, Window};
 
 use crate::{
-    drawings::{board_3d::SolidDraw, card::Card},
+    drawings::{board_3d::Board3dDraw, card::Card},
     workspace::Workspace,
 };
 
-impl SolidDraw {
+impl Board3dDraw {
     /// Draws it once more, larger, and gives what reads that picture back as a PNG. That waits for the graphics card.
     fn picture(&mut self) -> Option<impl FnOnce() -> Result<Vec<u8>, String> + Send + use<>> {
         let mut shared = self.shared.borrow_mut();

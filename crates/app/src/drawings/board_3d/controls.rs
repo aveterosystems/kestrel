@@ -5,7 +5,7 @@ use ecad_render::three::{Axis, Cut};
 use gpui::{AnyElement, App, Context, Div, IntoElement, ParentElement, Role, Styled, div, prelude::*, px};
 
 use crate::{
-    overlays::Pop,
+    overlays::Popover,
     widgets::{opens, quiet, slider, tip},
     workspace::Workspace,
 };
@@ -148,7 +148,7 @@ impl Workspace {
                             .on_click(cx.listener(|this, _, window, cx| this.run("bodies", window, cx))),
                     )
                     .child(opens(button("view", "View", false), cx, |this, at, window, cx| {
-                        this.open_pop(Pop::View, Some(at), window, cx);
+                        this.open_pop(Popover::View, Some(at), window, cx);
                     })),
             );
         div()

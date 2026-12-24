@@ -5,30 +5,30 @@ use gpui::{Context, Window};
 
 use crate::{
     commands::COMMANDS,
-    drawings::On,
+    drawings::DrawingId,
     layout::{Layout, Panel, Rect},
-    overlays::{Item, What},
-    workspace::{Pick, View, Workspace},
+    overlays::{MenuLine, OverlayContent},
+    workspace::{Selection, View, Workspace},
 };
 
 impl Workspace {
-    pub fn net_menu(&self, net: NetId) -> Vec<Option<Item>> {
+    pub fn net_menu(&self, net: NetId) -> Vec<Option<MenuLine>> {
         let name = self.design.net_name(net);
         vec![
             self.command_item("route"),
             self.command_item("copper"),
             None,
-            Some(Item::new("Show in both views", move |this, _, cx| {
+            Some(MenuLine::new("Show in both views", move |this, _, cx| {
                 this.set_view(View::Split, cx);
-                this.select(Pick::Net(net), false, cx);
+                this.select(Selection::Net(net), false, cx);
             })),
-            Some(Item::new("Copy net name", move |this, _, cx| {
+            Some(MenuLine::new("Copy net name", move |this, _, cx| {
                 this.copy(name.clone(), cx)
             })),
         ]
     }
 
-    pub fn part_menu(&self, part: usize) -> Vec<Option<Item>> {
+    pub fn part_menu(&self, part: usize) -> Vec<Option<MenuLine>> {
         let name = self.design.board.footprints[part].reference().to_owned();
         vec![
             self.command_item("rotate"),
@@ -36,10 +36,10 @@ impl Workspace {
             self.command_item("side"),
             self.command_item("similar"),
             None,
-            Some(Item::new("Show in both views", move |this, _, cx| {
+            Some(MenuLine::new("Show in both views", move |this, _, cx| {
                 this.set_view(View::Split, cx);
             })),
-            Some(Item::new("Copy part name", move |this, _, cx| {
+            Some(MenuLine::new("Copy part name", move |this, _, cx| {
                 this.copy(name.clone(), cx)
             })),
         ]
@@ -47,11 +47,11 @@ impl Workspace {
 
     pub fn canvas_menu(&mut self, x: f32, y: f32, window: &mut Window, cx: &mut Context<Self>) {
         let ids: &[&str] = match self.active() {
-            On::Sheet => &["symbol", "wire", "label", "power", "", "fit", "upsheet"],
-            On::Board => &[
+            DrawingId::Sheet => &["symbol", "wire", "label", "power", "", "fit", "upsheet"],
+            DrawingId::Board => &[
                 "route", "via", "part", "measure", "", "fit", "flip", "d3", "", "viewopts", "filter", "all",
             ],
-            On::Solid => &[
+            DrawingId::Solid => &[
                 "see-top",
                 "see-bottom",
                 "see-iso",
@@ -65,7 +65,7 @@ impl Workspace {
             ],
         };
         let list = match (&self.pick, self.picked_net()) {
-            (Pick::Parts(p), _) => self.part_menu(p[0]),
+            (Selection::Parts(p), _) => self.part_menu(p[0]),
             (_, Some(n)) => self.net_menu(n),
             _ => ids
                 .iter()
@@ -87,15 +87,18 @@ impl Workspace {
         let i = groups.iter().position(|g| g.contains(&p)).unwrap_or(0);
         let low = side == crate::layout::Side::Bottom;
         let relay = |name: String, f: fn(&mut Layout, Panel)| {
-            Some(Item::new(name, move |this, _, cx| this.relay(cx, |l| f(l, p))))
+            Some(MenuLine::new(name, move |this, _, cx| this.relay(cx, |l| f(l, p))))
         };
-        let mut list: Vec<Option<Item>> = crate::layout::Side::ALL
+        let mut list: Vec<Option<MenuLine>> = crate::layout::Side::ALL
             .into_iter()
             .filter(|s| *s != side)
             .map(|s| {
-                Some(Item::new(format!("Move to the {}", s.name()), move |this, _, cx| {
-                    this.relay(cx, |l| l.move_to(p, s, usize::MAX));
-                }))
+                Some(MenuLine::new(
+                    format!("Move to the {}", s.name()),
+                    move |this, _, cx| {
+                        this.relay(cx, |l| l.move_to(p, s, usize::MAX));
+                    },
+                ))
             })
             .collect();
         if i > 0 {
@@ -111,7 +114,7 @@ impl Workspace {
         }
         for (k, to) in l.fronts(side).into_iter().enumerate() {
             if k != i {
-                list.push(Some(Item::new(
+                list.push(Some(MenuLine::new(
                     format!("Make it a tab with {}", to.title()),
                     move |this, _, cx| this.relay(cx, |l| l.join(p, to)),
                 )));
@@ -124,6 +127,6 @@ impl Workspace {
         let fold = if l.fold.contains(&p) { "Unfold" } else { "Fold" };
         list.push(relay(fold.into(), Layout::toggle_fold));
         list.push(relay("Hide".into(), |l, p| l.show(p, false)));
-        self.open_over(What::Menu(list, None), at, window, cx);
+        self.open_over(OverlayContent::Menu(list, None), at, window, cx);
     }
 }

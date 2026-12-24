@@ -5,7 +5,7 @@ use gpui::{AnyElement, Context, Window, prelude::*};
 use crate::{
     panels::{properties::SOME, section::list_line},
     widgets::button,
-    workspace::{Pick, Workspace},
+    workspace::{Selection, Workspace},
 };
 
 impl Workspace {
@@ -32,7 +32,7 @@ impl Workspace {
                     row,
                     &self.t,
                 )
-                .on_click(cx.listener(move |this, _, _, cx| this.select(Pick::Net(n), false, cx)))
+                .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Net(n), false, cx)))
             });
             let mut rows = vec![Self::wide(rows.collect())];
             rows.extend(self.more(nets.len()));

@@ -11,7 +11,7 @@ use crate::{
 
 /// A colour open for editing.
 #[derive(Clone, Copy, PartialEq)]
-pub enum Paint {
+pub enum ColourOf {
     Accent,
     Layer(usize),
 }
@@ -20,15 +20,15 @@ impl Workspace {
     pub(super) fn colour_row(
         &self,
         name: SharedString,
-        what: Paint,
+        what: ColourOf,
         colour: u32,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let t = &self.t;
         let open = self.over.as_ref().is_some_and(|o| o.paint == Some(what));
         let id = match what {
-            Paint::Accent => 1000,
-            Paint::Layer(i) => i,
+            ColourOf::Accent => 1000,
+            ColourOf::Layer(i) => i,
         };
         div()
             .flex_1()
@@ -55,17 +55,17 @@ impl Workspace {
             )
     }
 
-    pub(super) fn colour_editor(&self, what: Paint, colour: u32, cx: &mut Context<Self>) -> Div {
+    pub(super) fn colour_editor(&self, what: ColourOf, colour: u32, cx: &mut Context<Self>) -> Div {
         let t = &self.t;
         let (l, c, h) = to_oklch(colour);
         let set = move |this: &mut Self, cx: &mut Context<Self>, colour: u32| {
             this.restyle(cx, |looks| match what {
-                Paint::Accent => {
+                ColourOf::Accent => {
                     let mut s = looks.scheme();
                     s.accent = colour;
                     looks.own = Some(s);
                 }
-                Paint::Layer(i) => {
+                ColourOf::Layer(i) => {
                     looks.my_layers().insert(i, colour);
                 }
             });

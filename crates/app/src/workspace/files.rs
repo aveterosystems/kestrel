@@ -10,9 +10,9 @@ use gpui::{AppContext, Context, PathPromptOptions, Window};
 
 use crate::{
     design::{Design, open::open_design},
-    drawings::shows::Shows,
+    drawings::shows::BoardShows,
     simulate::Simulation,
-    workspace::{Workspace, selection::Pick, views::View},
+    workspace::{Workspace, selection::Selection, views::View},
 };
 
 impl Workspace {
@@ -76,11 +76,11 @@ impl Workspace {
             self.flash(format!("The last simulation setup could not be saved: {e}"), cx);
         }
         self.simulation = Simulation::new(&d);
-        self.shows = Shows::new(&d);
+        self.shows = BoardShows::new(&d);
         self.design = Arc::new(d);
         self.edition += 1;
         self.file = file;
-        self.pick = Pick::Nothing;
+        self.pick = Selection::Nothing;
         self.tool = "select";
         (self.hovered, self.pointer, self.clicked) = (None, None, None);
         (self.mark, self.measure) = (None, None);

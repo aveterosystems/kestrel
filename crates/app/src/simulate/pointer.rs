@@ -5,22 +5,22 @@ use ecad_render::Item as Drawn;
 use gpui::Context;
 
 use crate::{
-    drawings::{On, pointer::Under},
-    simulate::{Sim, figures::show, is_ground, rail},
+    drawings::{DrawingId, pointer::UnderPointer},
+    simulate::{ResultKind, figures::show, is_ground, rail},
     workspace::Workspace,
 };
 
 impl Workspace {
     /// The value under the pointer.
-    pub fn sim_note(&self) -> Option<Under> {
-        let (_, at) = self.pointer.filter(|p| p.0 == On::Board)?;
+    pub fn sim_note(&self) -> Option<UnderPointer> {
+        let (_, at) = self.pointer.filter(|p| p.0 == DrawingId::Board)?;
         let shown = self.simulation.shown.as_ref()?;
         let results = &self.simulation.answer(shown.what)?.results;
         let d = &self.design;
         let active = d.facts.copper.get(self.shows.layer).copied()?;
-        if shown.what == Sim::Heat {
+        if shown.what == ResultKind::Heat {
             let v = results.heat.as_ref()?.at(active, at)?;
-            return Some(Under {
+            return Some(UnderPointer {
                 name: show(shown.what, v),
                 about: format!("On {}", d.layer_name(active)),
             });
@@ -35,13 +35,13 @@ impl Workspace {
         let all = d.facts.copper.iter().copied();
         let (layer, (volts, density)) = on(active).or_else(|| all.filter(|l| *l != active).find_map(on))?;
         let name = d.layer_name(layer);
-        Some(if shown.what == Sim::Current {
-            Under {
+        Some(if shown.what == ResultKind::Current {
+            UnderPointer {
                 name: show(shown.what, density),
                 about: format!("On {name}"),
             }
         } else {
-            Under {
+            UnderPointer {
                 name: format!("{volts:.4} V"),
                 about: format!("On {name}"),
             }
@@ -57,14 +57,14 @@ impl Workspace {
             _ => None,
         };
         match (self.sim, part) {
-            (Sim::Heat, Some(p)) => {
+            (ResultKind::Heat, Some(p)) => {
                 if !self.sim_warm().contains(&p) {
                     self.simulation.warm.insert(0, p);
                 }
                 let name = self.sim_reference(p);
                 self.flash(format!("Give {name} a power in the list."), cx);
             }
-            (Sim::Drop | Sim::Current, Some(p)) => {
+            (ResultKind::Drop | ResultKind::Current, Some(p)) => {
                 let Some(net) = self.simulation.net else { return };
                 let on = self.design.board.footprints[p].pads.iter().any(|d| d.net == net);
                 let (name, about) = (self.sim_reference(p), self.design.net_name(net));
@@ -76,7 +76,7 @@ impl Workspace {
                     self.flash(format!("Give {name} a current in the list."), cx);
                 }
             }
-            (Sim::Drop | Sim::Current, None) => {
+            (ResultKind::Drop | ResultKind::Current, None) => {
                 let net = thing.map(|t| self.design.scene.net(t)).filter(|n| *n != NetId::NONE);
                 if let Some(net) = net.filter(|n| Some(*n) != self.simulation.net) {
                     if !is_ground(&self.sim_net_name(net)) {

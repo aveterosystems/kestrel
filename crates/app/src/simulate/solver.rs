@@ -5,13 +5,13 @@ use ecad_sim::{Aim, Background, Failure, News, Problem, Study};
 use gpui::Context;
 
 use crate::{
-    simulate::{Answer, Sim},
+    simulate::{Answer, ResultKind},
     workspace::{View, Workspace},
 };
 
 impl Workspace {
     /// Goes to another kind of result, or comes into the view.
-    pub fn simulate(&mut self, what: Sim, cx: &mut Context<Self>) {
+    pub fn simulate(&mut self, what: ResultKind, cx: &mut Context<Self>) {
         self.sim = what;
         self.simulation.choose = true;
         self.set_view(View::Simulate, cx);
@@ -128,7 +128,7 @@ impl Workspace {
                         at: None,
                     }],
                 };
-                if self.sim == Sim::Heat {
+                if self.sim == ResultKind::Heat {
                     s.heat = None;
                 } else {
                     s.power = None;

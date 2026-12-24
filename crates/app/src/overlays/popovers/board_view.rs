@@ -4,8 +4,8 @@ use gpui::{AnyElement, Context, IntoElement, Styled, Window, div, prelude::*, px
 
 use crate::{
     drawings::{
-        board_3d::{Body, MASKS},
-        shows::{SHOWS, STRENGTHS},
+        board_3d::{MASKS, Options3d},
+        shows::{EXTRAS, STRENGTHS},
     },
     overlays::popovers::slide_row,
     widgets::{button, press, slider, tick, tip},
@@ -96,7 +96,7 @@ impl Workspace {
             );
         }
         out.push(self.head("Show").into_any_element());
-        out.extend(SHOWS.map(|(id, name, _)| {
+        out.extend(EXTRAS.map(|(id, name, _)| {
             tick(id, name, self.shows.extras.contains(id), t)
                 .on_click(cx.listener(move |this, _, _, cx| this.show_extra(id, cx)))
                 .into_any_element()
@@ -104,7 +104,7 @@ impl Workspace {
         if self.solid_on {
             let b = &self.body;
             out.push(self.head("In 3D").into_any_element());
-            type Of = fn(&mut Body) -> &mut bool;
+            type Of = fn(&mut Options3d) -> &mut bool;
             let list: [(&str, bool, Of); 3] = [
                 ("Parts", b.parts, |b| &mut b.parts),
                 ("Solder mask", b.mask, |b| &mut b.mask),

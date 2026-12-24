@@ -16,7 +16,7 @@ use crate::{
     design::names::net_short,
     panels::properties::rows::{cells, pairs, row, text},
     simulate::{
-        Figure, MOST_LOST, Sim,
+        Figure, MOST_LOST, ResultKind,
         fields::figure_of,
         figures::{millivolts, show},
         is_ground,
@@ -37,7 +37,7 @@ impl Workspace {
             return vec![self.heading("No board", "This design has only a schematic.", vec![])];
         }
         let mut out = vec![self.sim_head(cx)];
-        if self.sim == Sim::Signals {
+        if self.sim == ResultKind::Signals {
             return out;
         }
         let t = self.t.clone();
@@ -60,7 +60,7 @@ impl Workspace {
             out.push(self.section("To put right", "", problems, window, cx));
         }
         out.extend(self.sim_holes(window, cx));
-        if self.sim == Sim::Heat {
+        if self.sim == ResultKind::Heat {
             out.extend(self.heat_sections(window, cx));
         } else {
             out.extend(self.power_sections(window, cx));
@@ -72,16 +72,16 @@ impl Workspace {
     fn sim_head(&self, cx: &mut Context<Self>) -> AnyElement {
         let s = &self.simulation;
         let (title, about) = match self.sim {
-            Sim::Current => (
+            ResultKind::Current => (
                 "Current",
                 "Give at least one part a current to see how it spreads through the copper.",
             ),
-            Sim::Heat => (
+            ResultKind::Heat => (
                 "Heat",
                 "Give at least one part a power, or a net a load, to see how warm the board gets.",
             ),
-            Sim::Signals => ("Signals", "Signals cannot be simulated yet."),
-            Sim::Drop => (
+            ResultKind::Signals => ("Signals", "Signals cannot be simulated yet."),
+            ResultKind::Drop => (
                 "Voltage drop",
                 "Give at least one part a current to see how much voltage is lost on the way.",
             ),
@@ -105,14 +105,14 @@ impl Workspace {
         let net = s.net.unwrap_or_default();
         let full = self.sim_net_name(net);
         match self.sim {
-            Sim::Heat => {
+            ResultKind::Heat => {
                 let hot = a.results.heat.as_ref().and_then(|h| h.hottest.first());
                 hot.map(|h| {
                     let about = format!("Hottest point,{}", self.sim_nearest(h.at));
-                    self.heading(show(Sim::Heat, h.celsius), about, go(h.at, Some(h.layer), cx))
+                    self.heading(show(ResultKind::Heat, h.celsius), about, go(h.at, Some(h.layer), cx))
                 })
             }
-            Sim::Current => {
+            ResultKind::Current => {
                 let worst = a
                     .results
                     .power
@@ -120,7 +120,7 @@ impl Workspace {
                     .and_then(|p| p.worst.iter().find(|w| w.net == net));
                 worst.map(|w| {
                     self.heading(
-                        show(Sim::Current, w.density),
+                        show(ResultKind::Current, w.density),
                         format!("Busiest place,{}. {}.", self.sim_nearest(w.at), w.cause),
                         go(w.at, w.layer, cx),
                     )
@@ -240,7 +240,7 @@ impl Workspace {
         let a = self.simulation.answer(self.sim)?;
         let r = &a.results;
         let error = match self.sim {
-            Sim::Heat => r.heat.as_ref()?.error,
+            ResultKind::Heat => r.heat.as_ref()?.error,
             _ => r.power.as_ref()?.error,
         };
         let time = if r.seconds < 1. {

@@ -3,9 +3,9 @@ use std::collections::BTreeMap;
 use serde_json::json;
 
 use crate::layout::{
-    Dock, Frame, Gap, Layout, Move,
+    DropMove, Frame, Gap, Layout,
     Panel::{self, *},
-    Panes, Rect, Side,
+    Panes, Rect, Side, TableTab,
     arrange::STATUS,
     built_in,
 };
@@ -147,13 +147,13 @@ fn a_header_joins_an_edge_inserts_and_the_middle_does_nothing() {
     let l = Layout::default();
     let f = frame(&l);
     let head = l.spot(Browse, &f, 1300., 60.).expect("over a header");
-    assert_eq!((head.join, head.go), (true, Move::Join(Props)));
+    assert_eq!((head.join, head.go), (true, DropMove::Join(Props)));
     let under = l.spot(Browse, &f, 1300., 830.).expect("under the panel");
-    assert_eq!((under.join, under.go), (false, Move::To(Side::Right, 2)));
+    assert_eq!((under.join, under.go), (false, DropMove::To(Side::Right, 2)));
     assert_eq!(l.spot(Browse, &f, 700., 400.), None);
     // Nothing is at the bottom yet, so the whole strip lights up.
     let low = l.spot(Browse, &f, 700., 820.).expect("the bottom");
-    assert_eq!((low.rect.h, low.go), (180., Move::To(Side::Bottom, 0)));
+    assert_eq!((low.rect.h, low.go), (180., DropMove::To(Side::Bottom, 0)));
     // Its own place is no move at all.
     assert_eq!(l.spot(Browse, &f, 100., 830.), None);
 }
@@ -191,7 +191,7 @@ fn older_and_damaged_layouts_still_open() {
 fn a_small_window_keeps_room_for_the_drawings() {
     let l = Layout {
         size: [460., 520., 900.],
-        dock: Some(Dock::Nets),
+        dock: Some(TableTab::Nets),
         ..Default::default()
     };
     let f = l.arrange((900., 560.), Panes::Both, &BTreeMap::new());

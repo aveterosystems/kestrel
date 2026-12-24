@@ -6,7 +6,7 @@ use gpui::{
 };
 
 use crate::{
-    drawings::{On, eye::Eye},
+    drawings::{DrawingId, eye::Eye},
     workspace::{Drag, Workspace},
 };
 
@@ -14,7 +14,7 @@ impl Workspace {
     /// Canvases filling a pane, one over the other, with everything the pointer does on it.
     pub fn drawing_view(
         &self,
-        on: On,
+        on: DrawingId,
         canvases: Vec<AnyElement>,
         failed: Option<String>,
         cx: &mut Context<Self>,
@@ -49,11 +49,15 @@ impl Workspace {
                 button,
                 cx.listener(move |this, e: &MouseDownEvent, _, cx| {
                     this.hovered = None;
-                    if on == On::Sheet && button == MouseButton::Left && e.click_count == 2 && this.enter_at(e, cx) {
+                    if on == DrawingId::Sheet
+                        && button == MouseButton::Left
+                        && e.click_count == 2
+                        && this.enter_at(e, cx)
+                    {
                         return;
                     }
                     match on {
-                        On::Solid => {
+                        DrawingId::Solid => {
                             let at = this.on_canvas(on, e.position);
                             this.solid(cx, |s| s.grab(at));
                         }
@@ -104,32 +108,32 @@ impl Workspace {
     }
 
     /// Moves one of the flat drawings.
-    pub fn move_view(&self, on: On, cx: &mut Context<Self>, f: impl FnOnce(&mut Eye)) {
+    pub fn move_view(&self, on: DrawingId, cx: &mut Context<Self>, f: impl FnOnce(&mut Eye)) {
         match on {
-            On::Sheet => self.paper(cx, |b| f(&mut b.eye)),
-            On::Board => self.board(cx, |b| f(&mut b.eye)),
-            On::Solid => {}
+            DrawingId::Sheet => self.paper(cx, |b| f(&mut b.eye)),
+            DrawingId::Board => self.board(cx, |b| f(&mut b.eye)),
+            DrawingId::Solid => {}
         }
     }
 
-    pub fn pan_view(&self, on: On, by: [f64; 2], cx: &mut Context<Self>) {
+    pub fn pan_view(&self, on: DrawingId, by: [f64; 2], cx: &mut Context<Self>) {
         match on {
-            On::Solid => self.solid(cx, |s| s.eye.pan(by)),
+            DrawingId::Solid => self.solid(cx, |s| s.eye.pan(by)),
             _ => self.move_view(on, cx, |e| e.pan(by)),
         }
     }
 
     /// Zooms about a place on the canvas, in a step that glides or at once.
-    fn zoom_view(&self, on: On, at: [f64; 2], factor: f64, step: bool, cx: &mut Context<Self>) {
+    fn zoom_view(&self, on: DrawingId, at: [f64; 2], factor: f64, step: bool, cx: &mut Context<Self>) {
         match on {
-            On::Solid => self.solid(cx, |s| s.zoom_at(at, factor, step)),
+            DrawingId::Solid => self.solid(cx, |s| s.zoom_at(at, factor, step)),
             _ if step => self.move_view(on, cx, |e| e.notch(at, factor)),
             _ => self.move_view(on, cx, |e| e.zoom_at(at, factor)),
         }
     }
 
     /// Moves a view by the keyboard. True when the key was one of those that do.
-    pub fn drawing_key(&mut self, on: On, chord: &str, cx: &mut Context<Self>) -> bool {
+    pub fn drawing_key(&mut self, on: DrawingId, chord: &str, cx: &mut Context<Self>) -> bool {
         let step = match chord {
             "Left" => [40., 0.],
             "Right" => [-40., 0.],

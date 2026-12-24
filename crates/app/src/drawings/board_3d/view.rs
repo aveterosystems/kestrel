@@ -8,31 +8,31 @@ use gpui::{AnyElement, App, Context, IntoElement, ParentElement, Styled, div, px
 
 use crate::{
     drawings::{
-        On, Thing,
+        DrawingId, Thing,
         board_3d::{
-            Body, MASKS, SolidDraw,
-            draw::{Look, Stage},
-            eye::Eye,
+            Board3dDraw, MASKS, Options3d,
+            draw::{Look3d, Stage},
+            eye::Eye3d,
         },
-        shows::Others,
+        shows::OtherLayers,
     },
     workspace::{View, Workspace},
 };
 
 impl Workspace {
     /// Changes how the board in 3D is drawn or looked at, and draws it again.
-    pub fn solid(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut SolidDraw)) {
+    pub fn solid(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut Board3dDraw)) {
         self.solid.update(cx, |b, cx| f(b.change(cx)));
     }
 
     /// Goes over to the design that is open now.
     pub fn solid_opened(&mut self, cx: &mut Context<Self>) {
         let (scene, library) = (self.design.scene.clone(), self.design.library.clone());
-        self.body = Body::default();
+        self.body = Options3d::default();
         self.solid_on = false;
         self.solid(cx, |s| {
             (s.scene, s.library, s.light, s.slow) = (scene, library, None, 0);
-            s.eye = Eye::new(s.scene.outline);
+            s.eye = Eye3d::new(s.scene.outline);
             s.stage = Stage::Hidden;
         });
     }
@@ -61,7 +61,7 @@ impl Workspace {
         self.solid_on = to.is_some();
     }
 
-    fn solid_look(&self, cx: &App) -> Look {
+    fn solid_look(&self, cx: &App) -> Look3d {
         let (s, d, b) = (&self.shows, &self.design, &self.body);
         let on = |id| s.extras.contains(id);
         let layers = d.board.layers.iter().take(128).enumerate();
@@ -77,11 +77,11 @@ impl Workspace {
             };
             show.then_some(id)
         });
-        Look {
+        Look3d {
             visible: visible.collect(),
             active: d.facts.copper.get(s.layer).copied().unwrap_or(LayerId(0)),
             mode: match s.others {
-                Others::Hide => LayerMode::Only,
+                OtherLayers::Hide => LayerMode::Only,
                 _ => LayerMode::All,
             },
             theme: Arc::new(self.board_theme()),
@@ -122,7 +122,7 @@ impl Workspace {
     pub fn solid_pane(&self, cx: &mut Context<Self>) -> AnyElement {
         let failed = self.solid.read(cx).drawer().failed().map(str::to_owned);
         let list = self.solid_view(0, cx).into_iter().map(|v| v.0).collect();
-        self.drawing_view(On::Solid, list, failed, cx)
+        self.drawing_view(DrawingId::Solid, list, failed, cx)
     }
 
     pub fn solid_run(&mut self, id: &str, cx: &mut Context<Self>) {

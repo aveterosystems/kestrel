@@ -7,25 +7,25 @@ use gpui::{Context, Div, MouseButton, Role, SharedString, Styled, Window, div, p
 use crate::{
     commands::{COMMANDS, index, menus::menu_items},
     layout::Rect,
-    overlays::{Over, What},
+    overlays::{Overlay, OverlayContent},
     widgets::{icon, icons},
     workspace::Workspace,
 };
 
-type Act = Rc<dyn Fn(&mut Workspace, &mut Window, &mut Context<Workspace>)>;
+type MenuAction = Rc<dyn Fn(&mut Workspace, &mut Window, &mut Context<Workspace>)>;
 
 /// A line in a menu. `None` in a list of them is a line between groups.
 #[derive(Clone)]
-pub struct Item {
+pub struct MenuLine {
     pub(super) name: SharedString,
     keys: String,
     on: bool,
     /// `None` for one that cannot be used now.
-    pub(super) act: Option<Act>,
+    pub(super) act: Option<MenuAction>,
     head: bool,
 }
 
-impl Item {
+impl MenuLine {
     pub fn new(
         name: impl Into<SharedString>,
         act: impl Fn(&mut Workspace, &mut Window, &mut Context<Workspace>) + 'static,
@@ -60,8 +60,8 @@ impl Workspace {
     /// Which menu of the bar is open.
     pub fn open_bar(&self) -> Option<usize> {
         match &self.over {
-            Some(Over {
-                what: What::Menu(_, bar),
+            Some(Overlay {
+                what: OverlayContent::Menu(_, bar),
                 closing: None,
                 ..
             }) => *bar,
@@ -74,29 +74,46 @@ impl Workspace {
             .iter()
             .map(|id| self.command_item(id));
         let list = list.collect();
-        self.open_over(What::Menu(list, Some(menu)), at, window, cx);
+        self.open_over(OverlayContent::Menu(list, Some(menu)), at, window, cx);
     }
 
     pub fn open_recent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let list = self.set.recent.iter().map(|p| {
             let path = p.clone();
             let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
-            Some(Item::new(name, move |this, _, cx| this.open(path.clone(), cx)))
+            Some(MenuLine::new(name, move |this, _, cx| this.open(path.clone(), cx)))
         });
         let mut list: Vec<_> = list.collect();
         if list.is_empty() {
-            list.push(Some(Item::head("Nothing opened yet")));
+            list.push(Some(MenuLine::head("Nothing opened yet")));
         }
-        self.open_over(What::Menu(list, None), Rect::new(16., 36., 0., 0.), window, cx);
+        self.open_over(
+            OverlayContent::Menu(list, None),
+            Rect::new(16., 36., 0., 0.),
+            window,
+            cx,
+        );
     }
 
-    pub fn open_at(&mut self, list: Vec<Option<Item>>, x: f32, y: f32, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_over(What::Menu(list, None), Rect::new(x, y - 4., 0., 0.), window, cx);
+    pub fn open_at(
+        &mut self,
+        list: Vec<Option<MenuLine>>,
+        x: f32,
+        y: f32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_over(
+            OverlayContent::Menu(list, None),
+            Rect::new(x, y - 4., 0., 0.),
+            window,
+            cx,
+        );
     }
 
-    pub(super) fn command_item(&self, id: &'static str) -> Option<Item> {
+    pub(super) fn command_item(&self, id: &'static str) -> Option<MenuLine> {
         let c = &COMMANDS[index(id)?];
-        let mut item = Item::new(c.title, move |this, window, cx| this.run(id, window, cx))
+        let mut item = MenuLine::new(c.title, move |this, window, cx| this.run(id, window, cx))
             .keys(self.keys.text(id))
             .on(self.ticked(id));
         if !self.available(id) {
@@ -106,8 +123,8 @@ impl Workspace {
     }
 
     pub(super) fn menu_go(&mut self, row: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(Over {
-            what: What::Menu(list, _),
+        let Some(Overlay {
+            what: OverlayContent::Menu(list, _),
             ..
         }) = &self.over
         else {
@@ -123,8 +140,8 @@ impl Workspace {
 
     pub(super) fn menu_view(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let t = &self.t;
-        let Some(Over {
-            what: What::Menu(list, bar),
+        let Some(Overlay {
+            what: OverlayContent::Menu(list, bar),
             at_row,
             at,
             ..

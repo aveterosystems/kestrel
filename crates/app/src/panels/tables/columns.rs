@@ -1,6 +1,6 @@
 //! Which columns each table has.
 
-use crate::{design::Design, layout::Dock, settings::Unit};
+use crate::{design::Design, layout::TableTab, settings::Unit};
 
 pub struct Column {
     pub title: &'static str,
@@ -13,27 +13,27 @@ pub struct Column {
 #[derive(Clone, Copy)]
 pub struct Table<'a> {
     pub design: &'a Design,
-    pub dock: Dock,
+    pub dock: TableTab,
     /// Parts with one row for each value and footprint.
     pub grouped: bool,
     pub unit: Unit,
 }
 
-pub const TABS: [(Dock, &str); 8] = [
-    (Dock::Drc, "Board checks"),
-    (Dock::Erc, "Schematic checks"),
-    (Dock::Nets, "Nets"),
-    (Dock::Rules, "Rules"),
-    (Dock::Parts, "Parts"),
-    (Dock::Tracks, "Tracks"),
-    (Dock::Stack, "Layer stack"),
-    (Dock::Vias, "Vias"),
+pub const TABS: [(TableTab, &str); 8] = [
+    (TableTab::Drc, "Board checks"),
+    (TableTab::Erc, "Schematic checks"),
+    (TableTab::Nets, "Nets"),
+    (TableTab::Rules, "Rules"),
+    (TableTab::Parts, "Parts"),
+    (TableTab::Tracks, "Tracks"),
+    (TableTab::Stack, "Layer stack"),
+    (TableTab::Vias, "Vias"),
 ];
 
 impl Table<'_> {
     pub fn columns(&self) -> &'static [Column] {
         match self.dock {
-            Dock::Nets => {
+            TableTab::Nets => {
                 &const {
                     [
                         col("Net", 0.),
@@ -49,7 +49,7 @@ impl Table<'_> {
                     ]
                 }
             }
-            Dock::Parts if self.grouped => {
+            TableTab::Parts if self.grouped => {
                 &const {
                     [
                         num("Qty", 7.),
@@ -60,7 +60,7 @@ impl Table<'_> {
                     ]
                 }
             }
-            Dock::Parts => {
+            TableTab::Parts => {
                 &const {
                     [
                         col("Part", 10.),
@@ -71,7 +71,7 @@ impl Table<'_> {
                     ]
                 }
             }
-            Dock::Tracks => {
+            TableTab::Tracks => {
                 &const {
                     [
                         col("Net", 0.),
@@ -83,7 +83,7 @@ impl Table<'_> {
                     ]
                 }
             }
-            Dock::Stack => {
+            TableTab::Stack => {
                 &const {
                     [
                         col("Layer", 20.),
@@ -95,7 +95,7 @@ impl Table<'_> {
                     ]
                 }
             }
-            Dock::Vias => {
+            TableTab::Vias => {
                 &const {
                     [
                         col("Net", 0.),
@@ -105,20 +105,20 @@ impl Table<'_> {
                     ]
                 }
             }
-            Dock::Drc | Dock::Erc | Dock::Rules => &[],
+            TableTab::Drc | TableTab::Erc | TableTab::Rules => &[],
         }
     }
 
     pub fn len(&self) -> usize {
         let d = self.design;
         match self.dock {
-            Dock::Nets => d.facts.net_list.len(),
-            Dock::Parts if self.grouped => d.facts.bom.len(),
-            Dock::Parts => d.facts.part_list.len(),
-            Dock::Tracks => d.board.tracks.len(),
-            Dock::Stack => d.board.stackup.len(),
-            Dock::Vias => d.board.vias.len(),
-            Dock::Drc | Dock::Erc | Dock::Rules => 0,
+            TableTab::Nets => d.facts.net_list.len(),
+            TableTab::Parts if self.grouped => d.facts.bom.len(),
+            TableTab::Parts => d.facts.part_list.len(),
+            TableTab::Tracks => d.board.tracks.len(),
+            TableTab::Stack => d.board.stackup.len(),
+            TableTab::Vias => d.board.vias.len(),
+            TableTab::Drc | TableTab::Erc | TableTab::Rules => 0,
         }
     }
 }

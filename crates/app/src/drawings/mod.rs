@@ -27,7 +27,7 @@ use crate::{
 
 /// Which of the drawings something is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum On {
+pub enum DrawingId {
     Sheet,
     Board,
     /// The board in 3D.
@@ -43,35 +43,35 @@ pub enum Thing {
 
 impl Workspace {
     /// The area of the window a drawing is in.
-    fn pane_of(&self, on: On) -> usize {
+    fn pane_of(&self, on: DrawingId) -> usize {
         match on {
-            On::Sheet => 0,
-            On::Board => 1,
-            On::Solid => self.solid_at,
+            DrawingId::Sheet => 0,
+            DrawingId::Board => 1,
+            DrawingId::Solid => self.solid_at,
         }
     }
 
     /// Which drawing an area of the window shows.
-    pub fn on_pane(&self, i: usize) -> On {
+    pub fn on_pane(&self, i: usize) -> DrawingId {
         match i {
-            _ if self.solid_on && self.solid_at == i => On::Solid,
-            0 => On::Sheet,
-            _ => On::Board,
+            _ if self.solid_on && self.solid_at == i => DrawingId::Solid,
+            0 => DrawingId::Sheet,
+            _ => DrawingId::Board,
         }
     }
 
     /// The drawing that commands go to.
-    pub fn active(&self) -> On {
+    pub fn active(&self) -> DrawingId {
         let twin = self.view == View::Split && self.set.layout.twin;
         self.on_pane(usize::from(!self.sheet_active() && !(twin && self.on_sheet)))
     }
 
     /// `None` for the board in 3D, which is looked at in another way.
-    pub fn eye_of<'a>(&self, on: On, cx: &'a App) -> Option<&'a Eye> {
+    pub fn eye_of<'a>(&self, on: DrawingId, cx: &'a App) -> Option<&'a Eye> {
         match on {
-            On::Sheet => Some(&self.paper.read(cx).drawer().eye),
-            On::Board => Some(&self.board.read(cx).drawer().eye),
-            On::Solid => None,
+            DrawingId::Sheet => Some(&self.paper.read(cx).drawer().eye),
+            DrawingId::Board => Some(&self.board.read(cx).drawer().eye),
+            DrawingId::Solid => None,
         }
     }
 }

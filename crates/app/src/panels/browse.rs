@@ -13,11 +13,11 @@ use crate::{
         tables::view::step,
     },
     widgets::{field, glide, glide_row, plate, press, ring, underline},
-    workspace::{Pick, View, Workspace},
+    workspace::{Selection, View, Workspace},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum List {
+pub enum BrowseList {
     Nets,
     Parts,
     Sheets,
@@ -26,7 +26,7 @@ pub enum List {
 impl Workspace {
     pub(super) fn browse_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = self.t.clone();
-        if self.list == List::Sheets {
+        if self.list == BrowseList::Sheets {
             let rows = self.sheet_rows(cx);
             let scroll = self.scroll("browse");
             return scroller("sheets", &scroll, div().px(px(6.)).pb(px(6.)).children(rows)).into_any_element();
@@ -61,7 +61,7 @@ impl Workspace {
                 div()
                     .id("browse")
                     .role(Role::ListBox)
-                    .aria_label(if self.list == List::Nets { "Nets" } else { "Parts" })
+                    .aria_label(if self.list == BrowseList::Nets { "Nets" } else { "Parts" })
                     .relative()
                     .flex_1()
                     .min_h_0()
@@ -92,7 +92,11 @@ impl Workspace {
 
     pub(super) fn list_tabs(&mut self, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.t.clone();
-        let lists = [(List::Nets, "Nets"), (List::Parts, "Parts"), (List::Sheets, "Sheets")];
+        let lists = [
+            (BrowseList::Nets, "Nets"),
+            (BrowseList::Parts, "Parts"),
+            (BrowseList::Sheets, "Sheets"),
+        ];
         let n = if self.view == View::Schematic { 2 } else { 3 };
         let on = lists.iter().position(|l| l.0 == self.list);
         glide("lists", on, underline(&t))
@@ -115,7 +119,7 @@ impl Workspace {
                     .child(name)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.list = list;
-                        let ask = if list == List::Parts {
+                        let ask = if list == BrowseList::Parts {
                             "Filter parts"
                         } else {
                             "Filter nets"
@@ -133,7 +137,7 @@ impl Workspace {
         let i = *self.rows.get(row)? as usize;
         let d = &self.design;
         let (name, small, on, id) = match self.list {
-            List::Nets => {
+            BrowseList::Nets => {
                 let n = *d.facts.net_list.get(i)?;
                 let long = d.net(n).length;
                 let small = if long > 0. {
@@ -207,14 +211,14 @@ impl Workspace {
             (0..n).filter(|i| ask.is_empty() || has(*i)).map(|i| i as u32).collect()
         };
         self.rows = match self.list {
-            List::Nets => all(d.facts.net_list.len(), &|i| {
+            BrowseList::Nets => all(d.facts.net_list.len(), &|i| {
                 d.net_name(d.facts.net_list[i]).to_lowercase().contains(&ask)
             }),
-            List::Parts => all(d.facts.part_list.len(), &|i| {
+            BrowseList::Parts => all(d.facts.part_list.len(), &|i| {
                 let f = &d.board.footprints[d.facts.part_list[i]];
                 format!("{} {}", f.reference(), f.value()).to_lowercase().contains(&ask)
             }),
-            List::Sheets => d.facts.sheet_list.iter().map(|l| l.at as u32).collect(),
+            BrowseList::Sheets => d.facts.sheet_list.iter().map(|l| l.at as u32).collect(),
         };
         cx.notify();
     }
@@ -224,15 +228,15 @@ impl Workspace {
         let f = &self.design.facts;
         let at = |want: &dyn Fn(usize) -> bool| self.rows.iter().position(|r| want(*r as usize));
         match self.list {
-            List::Nets => {
+            BrowseList::Nets => {
                 let n = self.picked_net()?;
                 at(&|i| f.net_list[i] == n)
             }
-            List::Parts => {
+            BrowseList::Parts => {
                 let p = self.picked_parts().first()?;
                 at(&|i| f.part_list[i] == *p)
             }
-            List::Sheets => at(&|i| i == self.sheet),
+            BrowseList::Sheets => at(&|i| i == self.sheet),
         }
     }
 
@@ -241,16 +245,16 @@ impl Workspace {
         self.list_focus.focus(window, cx);
         let f = &self.design.facts;
         match self.list {
-            List::Nets => self.select(Pick::Net(f.net_list[i as usize]), true, cx),
-            List::Parts => {
+            BrowseList::Nets => self.select(Selection::Net(f.net_list[i as usize]), true, cx),
+            BrowseList::Parts => {
                 let p = f.part_list[i as usize];
                 if add {
                     self.toggle_part(p, cx);
                 } else {
-                    self.select(Pick::Parts(vec![p]), true, cx);
+                    self.select(Selection::Parts(vec![p]), true, cx);
                 }
             }
-            List::Sheets => self.show_sheet(i as usize, cx),
+            BrowseList::Sheets => self.show_sheet(i as usize, cx),
         }
         cx.notify();
     }

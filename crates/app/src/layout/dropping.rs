@@ -1,10 +1,10 @@
 //! Where a panel being dragged would land, and putting it there.
 
-use crate::layout::{Drop, Frame, Layout, Move, Panel, Rect, Side};
+use crate::layout::{DropMove, DropSpot, Frame, Layout, Panel, Rect, Side};
 
 impl Layout {
     /// Where a panel let go at this point would land, with the area to light up.
-    pub fn spot(&self, p: Panel, f: &Frame, x: f32, y: f32) -> Option<Drop> {
+    pub fn spot(&self, p: Panel, f: &Frame, x: f32, y: f32) -> Option<DropSpot> {
         let st = Rect::new(f.bar.x, f.bar.y, f.bar.w, f.bar.h + f.stage.h);
         let low = f.panels.iter().filter(|(q, ..)| self.side_of(*q) == Side::Bottom);
         let deep = low.map(|(.., r)| r.h).fold(110f32, f32::max);
@@ -29,21 +29,21 @@ impl Layout {
                 Side::Bottom => Rect::new(st.x, st.bottom() - 180., st.w, 180.),
             };
             let go = if self.side_of(p) == side {
-                Move::Stay
+                DropMove::Stay
             } else {
-                Move::To(side, 0)
+                DropMove::To(side, 0)
             };
-            return Some(Drop { rect, join: false, go });
+            return Some(DropSpot { rect, join: false, go });
         }
         let rects: Vec<(Panel, Rect)> = on.iter().filter_map(|q| Some((*q, f.panel(*q)?))).collect();
         if let Some((q, r)) = rects
             .iter()
             .find(|(q, r)| !mine.contains(q) && x > r.x && x < r.right() && y > r.y + 6. && y < r.y + 40.)
         {
-            return Some(Drop {
+            return Some(DropSpot {
                 rect: *r,
                 join: true,
-                go: Move::Join(*q),
+                go: DropMove::Join(*q),
             });
         }
         let k = rects
@@ -67,18 +67,18 @@ impl Layout {
         let index = before
             .and_then(|b| rest.iter().position(|q| *q == b))
             .unwrap_or(rest.len());
-        Some(Drop {
+        Some(DropSpot {
             rect,
             join: false,
-            go: Move::To(side, index),
+            go: DropMove::To(side, index),
         })
     }
 
-    pub fn apply(&mut self, p: Panel, go: Move) {
+    pub fn apply(&mut self, p: Panel, go: DropMove) {
         match go {
-            Move::To(side, i) => self.move_to(p, side, i),
-            Move::Join(to) => self.join(p, to),
-            Move::Stay => {}
+            DropMove::To(side, i) => self.move_to(p, side, i),
+            DropMove::Join(to) => self.join(p, to),
+            DropMove::Stay => {}
         }
     }
 }

@@ -18,11 +18,11 @@ mod view;
 
 use ecad_render::three::Cut;
 
-pub use draw::{SolidDraw, canvas_of};
+pub use draw::{Board3dDraw, canvas_of};
 
 /// What the user chose for the board in 3D.
 #[derive(Clone)]
-pub struct Body {
+pub struct Options3d {
     /// How far the layers are apart and how much is cut away, from 0 to 1.
     pub spread: f32,
     pub cut: f32,
@@ -38,7 +38,7 @@ pub struct Body {
     pub colour: Option<usize>,
 }
 
-impl Default for Body {
+impl Default for Options3d {
     fn default() -> Self {
         Self {
             spread: 0.,

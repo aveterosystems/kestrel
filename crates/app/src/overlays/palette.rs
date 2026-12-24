@@ -9,12 +9,12 @@ use gpui_base::Scrollbar;
 use crate::{
     commands::COMMANDS,
     layout::Rect,
-    overlays::{Over, What, fuzzy},
-    workspace::{Pick, View, Workspace},
+    overlays::{Overlay, OverlayContent, fuzzy},
+    workspace::{Selection, View, Workspace},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
+pub enum FoundKind {
     Command,
     Part,
     Net,
@@ -22,7 +22,7 @@ pub enum Kind {
 }
 
 #[derive(Clone, Copy)]
-enum Go {
+enum Destination {
     Run(&'static str),
     Part(usize),
     Net(NetId),
@@ -34,16 +34,16 @@ pub struct Found {
     name: String,
     sub: String,
     keys: String,
-    kind: Kind,
-    go: Go,
+    kind: FoundKind,
+    go: Destination,
 }
 
 impl Workspace {
-    pub fn open_palette(&mut self, kind: Option<Kind>, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_over(What::Palette(kind), Rect::default(), window, cx);
+    pub fn open_palette(&mut self, kind: Option<FoundKind>, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_over(OverlayContent::Palette(kind), Rect::default(), window, cx);
         let ask = match kind {
-            Some(Kind::Part) => "Jump to a part",
-            Some(Kind::Net) => "Jump to a net",
+            Some(FoundKind::Part) => "Jump to a part",
+            Some(FoundKind::Net) => "Jump to a net",
             _ => "Search or run a command",
         };
         self.inputs.palette.clone().update(cx, |i, cx| {
@@ -57,55 +57,55 @@ impl Workspace {
     /// Fills the palette with what matches.
     pub fn find(&mut self, cx: &mut Context<Self>) {
         let ask = self.inputs.palette.read(cx).value().trim().to_lowercase();
-        let Some(Over {
-            what: What::Palette(only),
+        let Some(Overlay {
+            what: OverlayContent::Palette(only),
             ..
         }) = &self.over
         else {
             return;
         };
         let only = *only;
-        let want = |k: Kind| only.is_none_or(|o| o == k);
+        let want = |k: FoundKind| only.is_none_or(|o| o == k);
         let d = self.design.clone();
         let mut all: Vec<Found> = vec![];
-        if want(Kind::Command) {
+        if want(FoundKind::Command) {
             let listed = COMMANDS.iter().filter(|c| c.ready && !c.hide);
             all.extend(listed.map(|c| Found {
                 name: c.title.into(),
                 sub: String::new(),
                 keys: self.keys.text(c.id),
-                kind: Kind::Command,
-                go: Go::Run(c.id),
+                kind: FoundKind::Command,
+                go: Destination::Run(c.id),
             }));
         }
-        if want(Kind::Part) {
+        if want(FoundKind::Part) {
             all.extend(d.facts.part_list.iter().map(|&i| Found {
                 name: d.board.footprints[i].reference().into(),
                 sub: d.board.footprints[i].value().into(),
                 keys: String::new(),
-                kind: Kind::Part,
-                go: Go::Part(i),
+                kind: FoundKind::Part,
+                go: Destination::Part(i),
             }));
         }
-        if want(Kind::Net) {
+        if want(FoundKind::Net) {
             all.extend(d.facts.net_list.iter().map(|&n| {
                 let pins = d.net(n).pins.len();
                 Found {
                     name: d.net_name(n),
                     sub: format!("{pins} {}", if pins == 1 { "pin" } else { "pins" }),
                     keys: String::new(),
-                    kind: Kind::Net,
-                    go: Go::Net(n),
+                    kind: FoundKind::Net,
+                    go: Destination::Net(n),
                 }
             }));
         }
-        if want(Kind::Sheet) {
+        if want(FoundKind::Sheet) {
             all.extend(d.facts.sheet_list.iter().map(|l| l.at).map(|i| Found {
                 name: d.sheet_name(i).into(),
                 sub: String::new(),
                 keys: String::new(),
-                kind: Kind::Sheet,
-                go: Go::Sheet(i),
+                kind: FoundKind::Sheet,
+                go: Destination::Sheet(i),
             }));
         }
         if !ask.is_empty() {
@@ -114,7 +114,7 @@ impl Workspace {
                 .filter_map(|f| {
                     let name = fuzzy::score(&f.name.to_lowercase(), &ask);
                     // A part found by its value counts for less than one found by name.
-                    let sub = (f.kind == Kind::Part).then(|| fuzzy::score(&f.sub.to_lowercase(), &ask));
+                    let sub = (f.kind == FoundKind::Part).then(|| fuzzy::score(&f.sub.to_lowercase(), &ask));
                     Some((name.max(sub.flatten().map(|s| s - 5))?, f))
                 })
                 .collect();
@@ -137,20 +137,20 @@ impl Workspace {
         };
         self.close(window, cx);
         match go {
-            Go::Run(id) => self.run(id, window, cx),
-            Go::Part(i) => {
+            Destination::Run(id) => self.run(id, window, cx),
+            Destination::Part(i) => {
                 if self.view == View::Simulate {
                     self.set_view(View::Board, cx);
                 }
-                self.select(Pick::Parts(vec![i]), false, cx);
+                self.select(Selection::Parts(vec![i]), false, cx);
             }
-            Go::Net(n) => {
+            Destination::Net(n) => {
                 if self.view == View::Simulate {
                     self.set_view(View::Split, cx);
                 }
-                self.select(Pick::Net(n), false, cx);
+                self.select(Selection::Net(n), false, cx);
             }
-            Go::Sheet(i) => {
+            Destination::Sheet(i) => {
                 self.show_sheet(i, cx);
             }
         }

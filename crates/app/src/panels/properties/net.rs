@@ -14,7 +14,7 @@ use crate::{
         tables::cells::{areas, widths},
     },
     widgets::{link, swatch},
-    workspace::{Pick, View, Workspace},
+    workspace::{Selection, View, Workspace},
 };
 
 impl Workspace {
@@ -37,7 +37,7 @@ impl Workspace {
         let mut out = vec![self.heading(d.net_name(n), format!("Net, {class} class"), buttons)];
 
         match &self.pick {
-            Pick::Tracks(l) => {
+            Selection::Tracks(l) => {
                 if let Some(track) = l.first().and_then(|i| d.board.tracks.get(*i)) {
                     let long = length(track);
                     let layer = div()
@@ -61,7 +61,7 @@ impl Workspace {
                     out.push(self.section("This track", u.name(), body, window, cx));
                 }
             }
-            Pick::Vias(l) => {
+            Selection::Vias(l) => {
                 if let Some(v) = l.first().and_then(|i| d.board.vias.get(*i)) {
                     let hole = if v.drill > 0 {
                         text(u.show(v.drill as f64, 3))
@@ -113,7 +113,7 @@ impl Workspace {
                 let f = d.board.footprints.get(part)?;
                 let p = f.pads.get(pad)?;
                 let name = link(("on", k), f.reference().to_owned(), &t)
-                    .on_click(cx.listener(move |this, _, _, cx| this.select(Pick::Parts(vec![part]), false, cx)));
+                    .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Parts(vec![part]), false, cx)));
                 let number = div().text_color(t.ink3).child(p.number.to_string());
                 let what = p.function.as_deref().unwrap_or(f.value()).to_owned();
                 Some(

@@ -29,7 +29,7 @@ pub struct NetFacts {
 
 /// Parts that share a value and a footprint.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Bom {
+pub struct BomLine {
     pub parts: Vec<usize>,
     pub refs: String,
     pub value: String,
@@ -56,7 +56,7 @@ pub struct Facts {
     pub net_list: Vec<NetId>,
     /// Footprints that are parts, in reference order.
     pub part_list: Vec<usize>,
-    pub bom: Vec<Bom>,
+    pub bom: Vec<BomLine>,
     /// The symbols of each reference: the use of the sheet, and the symbol's place on it.
     pub symbols: HashMap<Arc<str>, Vec<(usize, u32)>>,
     /// The first part of each reference.
@@ -154,9 +154,9 @@ impl Facts {
                 .or_default()
                 .push(i);
         }
-        let mut bom: Vec<Bom> = groups
+        let mut bom: Vec<BomLine> = groups
             .into_iter()
-            .map(|((value, library), parts)| Bom {
+            .map(|((value, library), parts)| BomLine {
                 refs: parts
                     .iter()
                     .map(|i| b.footprints[*i].reference())

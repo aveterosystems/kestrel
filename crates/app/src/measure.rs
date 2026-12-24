@@ -5,8 +5,8 @@ use std::{cell::RefCell, rc::Rc, time::Instant};
 use gpui::{Entity, Window, point, px};
 
 use crate::{
-    drawings::On,
-    layout::{Dock, Gap, Side},
+    drawings::DrawingId,
+    layout::{Gap, Side, TableTab},
     widgets::ms,
     workspace::Workspace,
 };
@@ -78,7 +78,7 @@ pub fn run(view: Entity<Workspace>, window: &mut Window, cx: &mut gpui::App) {
     window
         .spawn(cx, async move |cx| {
             cx.background_executor().timer(ms(1500)).await;
-            let _ = view.update_in(cx, |this, window, cx| this.show_dock(Dock::Tracks, window, cx));
+            let _ = view.update_in(cx, |this, window, cx| this.show_dock(TableTab::Tracks, window, cx));
             cx.background_executor().timer(ms(1500)).await;
             let start = view.update_in(cx, |this, _, _| (this.set.layout.clone(), this.frame.clone()));
             let Ok((layout, frame)) = start else { return };
@@ -100,7 +100,7 @@ pub fn run(view: Entity<Workspace>, window: &mut Window, cx: &mut gpui::App) {
                 times
                     .borrow_mut()
                     .push(this.board.read(cx).gpu_time().as_secs_f64() * 1000.);
-                this.move_view(On::Board, cx, |b| {
+                this.move_view(DrawingId::Board, cx, |b| {
                     b.pan([8. * f64::from((t * 2.).cos()), 5. * f64::from((t * 3.).cos())]);
                     b.zoom_at([500., 300.], 1. + 0.03 * f64::from((t * 1.5).cos()));
                 });
@@ -136,7 +136,7 @@ pub fn run(view: Entity<Workspace>, window: &mut Window, cx: &mut gpui::App) {
                 times
                     .borrow_mut()
                     .push(this.paper.read(cx).gpu_time().as_secs_f64() * 1000.);
-                this.move_view(On::Sheet, cx, |b| {
+                this.move_view(DrawingId::Sheet, cx, |b| {
                     b.pan([8. * f64::from((t * 2.).cos()), 5. * f64::from((t * 3.).cos())]);
                     b.zoom_at([500., 300.], 1. + 0.03 * f64::from((t * 1.5).cos()));
                 });

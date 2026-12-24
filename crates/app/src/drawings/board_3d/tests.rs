@@ -9,13 +9,13 @@ use gpui::{App, Bounds, Modifiers, MouseButton, TestAppContext, point, px, size}
 
 use crate::{
     drawings::{
-        On,
-        board::OnCard,
+        DrawingId,
+        board::SharedBoardOnCard,
         board_3d::{
-            SolidDraw,
+            Board3dDraw,
             cube::{FACES, cube, inside},
-            draw::{Look, Stage},
-            eye::Eye,
+            draw::{Look3d, Stage},
+            eye::Eye3d,
         },
         eye::MARGIN,
     },
@@ -25,22 +25,22 @@ use crate::{
 const SIZE: [u32; 2] = [1000, 700];
 
 /// The drawing without a graphics card, as far as looking at it goes.
-fn drawing() -> SolidDraw {
+fn drawing() -> Board3dDraw {
     let scene = crate::example::design().scene;
-    let mut d = SolidDraw::new(scene.clone(), Library::default(), OnCard::default());
+    let mut d = Board3dDraw::new(scene.clone(), Library::default(), SharedBoardOnCard::default());
     let solid = Scene3::build(scene);
     (d.eye.volume, d.eye.faces, d.eye.size) = (solid.volume(), solid.faces(), SIZE);
     d
 }
 
-fn settle(e: &mut Eye) {
+fn settle(e: &mut Eye3d) {
     let from = Instant::now();
     while e.next(SIZE, 1.) {
         assert!(from.elapsed().as_secs() < 5);
     }
 }
 
-fn all_seen(e: &Eye) -> bool {
+fn all_seen(e: &Eye3d) -> bool {
     let seen = |c| {
         let p = e.camera.to_pixel(c, SIZE);
         p.is_some_and(|p| (0..2).all(|i| (0. ..f64::from(SIZE[i])).contains(&p[i])))
@@ -115,7 +115,7 @@ fn the_view_turns_over_and_brings_things_in() {
     assert!((p[0] - 500.).hypot(p[1] - 350.) < 1., "{p:?}");
     // Layers pulled apart still fit, for as long as nobody has moved the view.
     d.eye.fit();
-    d.look_at(Look {
+    d.look_at(Look3d {
         spread: 1.,
         still: true,
         ..d.look.clone()
@@ -155,7 +155,10 @@ fn the_board_goes_into_3d_and_turns_with_the_pointer(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     view.update(cx, |this, cx| {
-        assert_eq!((this.solid_on, this.solid_at, this.active()), (true, 1, On::Solid));
+        assert_eq!(
+            (this.solid_on, this.solid_at, this.active()),
+            (true, 1, DrawingId::Solid)
+        );
         let r = this.frame.panes[1];
         this.shown.panes[1] = r;
         this.solid(cx, |s| {
@@ -185,7 +188,7 @@ fn the_board_goes_into_3d_and_turns_with_the_pointer(cx: &mut TestAppContext) {
     view.update_in(cx, |this, window, cx| {
         this.run("flip", window, cx);
         assert!(this.shows.flipped && this.solid.read(cx).drawer().eye.below());
-        assert!(this.eye_of(On::Board, cx).unwrap().goal().flipped);
+        assert!(this.eye_of(DrawingId::Board, cx).unwrap().goal().flipped);
         this.run("flip", window, cx);
         assert!(!this.shows.flipped);
     });
@@ -204,10 +207,12 @@ fn the_board_goes_into_3d_and_turns_with_the_pointer(cx: &mut TestAppContext) {
     cx.run_until_parked();
     view.update_in(cx, |this, window, cx| {
         assert_eq!((this.solid_on, this.solid_at), (true, 0));
-        assert_eq!([this.on_pane(0), this.on_pane(1)], [On::Solid, On::Board]);
+        assert_eq!([this.on_pane(0), this.on_pane(1)], [DrawingId::Solid, DrawingId::Board]);
         this.run("d2", window, cx);
         this.run("vsplit", window, cx);
     });
     cx.run_until_parked();
-    view.read_with(cx, |this, _| assert!(!this.solid_on && this.on_pane(0) == On::Sheet));
+    view.read_with(cx, |this, _| {
+        assert!(!this.solid_on && this.on_pane(0) == DrawingId::Sheet)
+    });
 }

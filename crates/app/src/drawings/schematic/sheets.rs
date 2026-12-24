@@ -9,7 +9,7 @@ use gpui::Context;
 
 use crate::{
     drawings::{
-        On, Thing,
+        DrawingId, Thing,
         schematic::{CLOSE, SheetDraw, whole},
     },
     workspace::{View, Workspace},
@@ -40,7 +40,7 @@ impl Workspace {
         if matches!(self.hovered, Some(Thing::Sheet(_))) {
             self.hovered = None;
         }
-        self.mark = self.mark.filter(|m| m.0 != On::Sheet);
+        self.mark = self.mark.filter(|m| m.0 != DrawingId::Sheet);
         self.paper(cx, |b| {
             b.eye.arrive(whole(scene.as_deref()));
             b.scene = scene;

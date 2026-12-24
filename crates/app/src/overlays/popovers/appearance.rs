@@ -5,7 +5,7 @@ use gpui::{
 };
 
 use crate::{
-    overlays::popovers::{Paint, slide_row},
+    overlays::popovers::{ColourOf, slide_row},
     theme::{Mode, SCHEMES, Scheme, hex, oklch},
     widgets::{Seg, choice, press, quiet, seg, slider},
     workspace::Workspace,
@@ -98,11 +98,11 @@ impl Workspace {
             .into_any_element(),
         );
         out.push(
-            self.colour_row("Accent".into(), Paint::Accent, s.accent, cx)
+            self.colour_row("Accent".into(), ColourOf::Accent, s.accent, cx)
                 .into_any_element(),
         );
-        if paint == Some(Paint::Accent) {
-            out.push(self.colour_editor(Paint::Accent, s.accent, cx).into_any_element());
+        if paint == Some(ColourOf::Accent) {
+            out.push(self.colour_editor(ColourOf::Accent, s.accent, cx).into_any_element());
         }
 
         out.push(
@@ -123,16 +123,16 @@ impl Workspace {
                     .gap(px(14.))
                     .children(pair.iter().map(|&i| {
                         let name = d.layer_name(d.facts.copper[i]).to_owned();
-                        self.colour_row(name.into(), Paint::Layer(i), looks.layer(i, count), cx)
+                        self.colour_row(name.into(), ColourOf::Layer(i), looks.layer(i, count), cx)
                     }))
                     .when(pair.len() == 1, |s| s.child(div().flex_1()))
                     .into_any_element(),
             );
-            if let Some(Paint::Layer(i)) = paint
+            if let Some(ColourOf::Layer(i)) = paint
                 && pair.contains(&i)
             {
                 out.push(
-                    self.colour_editor(Paint::Layer(i), looks.layer(i, count), cx)
+                    self.colour_editor(ColourOf::Layer(i), looks.layer(i, count), cx)
                         .into_any_element(),
                 );
             }

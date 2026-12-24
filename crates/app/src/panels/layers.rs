@@ -7,9 +7,9 @@ use gpui::{
 };
 
 use crate::{
-    drawings::shows::Others,
+    drawings::shows::OtherLayers,
     layout::Panel,
-    overlays::Pop,
+    overlays::Popover,
     panels::section::scroller,
     theme::{Theme, hex},
     widgets::{Seg, choice, glide, icon, icons, ms, opens, press, quiet, seg, tip, wash},
@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// A layer held down shows alone until it is let go.
-pub struct Solo {
+pub struct SoloLayer {
     was: Option<Vec<bool>>,
     _timer: gpui::Task<()>,
 }
@@ -32,7 +32,7 @@ impl Workspace {
             let body = self.measured(Panel::Layers, div().flex().flex_col().px(px(6.)).children(rows), cx);
             return scroller("sheets", &scroll, body).into_any_element();
         }
-        let others = [Others::Show, Others::Dim, Others::Hide];
+        let others = [OtherLayers::Show, OtherLayers::Dim, OtherLayers::Hide];
         let on = others.iter().position(|o| *o == self.shows.others);
         let keys = self.keys.text("others");
         let list = [
@@ -62,7 +62,7 @@ impl Workspace {
                 .flex_1(),
             )
             .child(opens(view, cx, |this, at, window, cx| {
-                this.open_pop(Pop::View, Some(at), window, cx);
+                this.open_pop(Popover::View, Some(at), window, cx);
             }));
 
         let d = self.design.clone();
@@ -223,7 +223,7 @@ impl Workspace {
                 cx.notify();
             });
         });
-        self.solo = Some(Solo {
+        self.solo = Some(SoloLayer {
             was: None,
             _timer: timer,
         });

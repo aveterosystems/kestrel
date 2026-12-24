@@ -7,10 +7,10 @@ use gpui::{
 use gpui_base::Scrollbar;
 
 use crate::{
-    layout::Dock,
+    layout::TableTab,
     panels::tables::cells::Tone,
     widgets::{press, ring, swatch, wash},
-    workspace::{Pick, Workspace},
+    workspace::{Selection, Workspace},
 };
 
 /// Longer tables than this are put in order away from the interface.
@@ -24,8 +24,8 @@ impl Workspace {
         };
         let empty = |text: &'static str| div().px(px(14.)).py(px(10.)).text_color(t.ink2).child(text);
         match dock {
-            Dock::Rules => return self.rules_body(cx),
-            Dock::Drc | Dock::Erc => {
+            TableTab::Rules => return self.rules_body(cx),
+            TableTab::Drc | TableTab::Erc => {
                 return empty("No checks have been run. The checker is not connected yet.").into_any_element();
             }
             _ => {}
@@ -133,7 +133,7 @@ impl Workspace {
             .into_any_element()
     }
 
-    fn table_row(&self, dock: Dock, i: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn table_row(&self, dock: TableTab, i: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
         let row = *self.dock.rows.get(i)? as usize;
         let t = &self.t;
         let table = self.table(&self.design, dock);
@@ -179,17 +179,17 @@ impl Workspace {
         )
     }
 
-    fn row_on(&self, dock: Dock, row: usize) -> bool {
+    fn row_on(&self, dock: TableTab, row: usize) -> bool {
         let f = &self.design.facts;
         match (dock, &self.pick) {
-            (Dock::Nets, _) => f.net_list.get(row).copied() == self.picked_net() && self.picked_net().is_some(),
-            (Dock::Parts, Pick::Parts(p)) if self.dock.grouped => {
+            (TableTab::Nets, _) => f.net_list.get(row).copied() == self.picked_net() && self.picked_net().is_some(),
+            (TableTab::Parts, Selection::Parts(p)) if self.dock.grouped => {
                 f.bom.get(row).is_some_and(|g| g.parts.iter().all(|x| p.contains(x)))
             }
-            (Dock::Parts, Pick::Parts(p)) => f.part_list.get(row).is_some_and(|x| p.contains(x)),
-            (Dock::Tracks, Pick::Tracks(t)) => t.contains(&row),
-            (Dock::Vias, Pick::Vias(v)) => v.contains(&row),
-            (Dock::Stack, _) => {
+            (TableTab::Parts, Selection::Parts(p)) => f.part_list.get(row).is_some_and(|x| p.contains(x)),
+            (TableTab::Tracks, Selection::Tracks(t)) => t.contains(&row),
+            (TableTab::Vias, Selection::Vias(v)) => v.contains(&row),
+            (TableTab::Stack, _) => {
                 let at = self.design.board.stackup.get(row).map(|s| s.kind);
                 let on = f
                     .copper
@@ -202,33 +202,33 @@ impl Workspace {
         }
     }
 
-    fn pick_row(&mut self, dock: Dock, row: usize, add: bool, cx: &mut Context<Self>) {
+    fn pick_row(&mut self, dock: TableTab, row: usize, add: bool, cx: &mut Context<Self>) {
         let d = self.design.clone();
         let f = &d.facts;
         match dock {
-            Dock::Nets => {
+            TableTab::Nets => {
                 if let Some(&n) = f.net_list.get(row) {
-                    self.select(Pick::Net(n), false, cx);
+                    self.select(Selection::Net(n), false, cx);
                 }
             }
-            Dock::Parts if self.dock.grouped => {
+            TableTab::Parts if self.dock.grouped => {
                 if let Some(g) = f.bom.get(row) {
-                    self.select(Pick::Parts(g.parts.clone()), false, cx);
+                    self.select(Selection::Parts(g.parts.clone()), false, cx);
                 }
             }
-            Dock::Parts => match f.part_list.get(row) {
+            TableTab::Parts => match f.part_list.get(row) {
                 Some(&p) if add => self.toggle_part(p, cx),
-                Some(&p) => self.select(Pick::Parts(vec![p]), false, cx),
+                Some(&p) => self.select(Selection::Parts(vec![p]), false, cx),
                 None => {}
             },
-            Dock::Tracks => {
+            TableTab::Tracks => {
                 if let Some(l) = d.board.tracks.get(row).and_then(|t| d.copper_at(t.layer)) {
                     self.set_layer(l, cx);
                 }
-                self.select(Pick::Tracks(vec![row]), false, cx);
+                self.select(Selection::Tracks(vec![row]), false, cx);
             }
-            Dock::Vias => self.select(Pick::Vias(vec![row]), false, cx),
-            Dock::Stack => {
+            TableTab::Vias => self.select(Selection::Vias(vec![row]), false, cx),
+            TableTab::Stack => {
                 let kind = d.board.stackup.get(row).map(|s| s.kind);
                 if let Some(ecad_model::StackKind::Copper(l)) = kind
                     && let Some(i) = d.copper_at(l)
@@ -236,7 +236,7 @@ impl Workspace {
                     self.set_layer(i, cx);
                 }
             }
-            Dock::Drc | Dock::Erc | Dock::Rules => {}
+            TableTab::Drc | TableTab::Erc | TableTab::Rules => {}
         }
     }
 }

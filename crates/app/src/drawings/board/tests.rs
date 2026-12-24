@@ -5,18 +5,18 @@ use gpui::{Context, Entity, Modifiers, MouseButton, TestAppContext, VisualTestCo
 
 use crate::{
     drawings::{
-        On,
-        board::{BoardDraw, Look, OnCard},
+        DrawingId,
+        board::{BoardDraw, BoardLook, SharedBoardOnCard},
     },
-    workspace::{Pick, Workspace},
+    workspace::{Selection, Workspace},
 };
 
 #[test]
 fn a_board_turning_over_changes_sides_half_way() {
-    let mut b = BoardDraw::new(crate::example::design().scene, OnCard::default());
+    let mut b = BoardDraw::new(crate::example::design().scene, SharedBoardOnCard::default());
     let size = [800, 600];
     b.next(size, 1.);
-    let below = |b: &BoardDraw| Look {
+    let below = |b: &BoardDraw| BoardLook {
         flipped: true,
         active: LayerId(3),
         ..b.look.clone()
@@ -41,7 +41,7 @@ fn a_board_turning_over_changes_sides_half_way() {
     }
     assert_eq!((b.view().width, b.view().camera.flipped), (1., true));
     // With reduced motion it is over at once.
-    b.look_at(Look {
+    b.look_at(BoardLook {
         flipped: false,
         still: true,
         ..look
@@ -64,7 +64,7 @@ fn the_pointer_selects_moves_and_measures(cx: &mut TestAppContext) {
     let to = |this: &mut Workspace, cx: &mut Context<Workspace>| {
         let r = this.frame.panes[1];
         this.shown.panes[1] = r;
-        this.move_view(On::Board, cx, |e| {
+        this.move_view(DrawingId::Board, cx, |e| {
             e.next([r.w as u32, r.h as u32], 1.);
         });
     };
@@ -98,12 +98,12 @@ fn the_pointer_selects_moves_and_measures(cx: &mut TestAppContext) {
     let p = at(&view, cx, place);
     click(cx, p, none);
     view.read_with(cx, |this, cx| {
-        assert_eq!(this.pick, Pick::Parts(vec![part]));
+        assert_eq!(this.pick, Selection::Parts(vec![part]));
         assert!(this.board.read(cx).drawer().light.is_none());
     });
     click(cx, p, none);
     view.read_with(cx, |this, cx| {
-        assert_eq!(this.pick, Pick::Net(f.pads[pad].net));
+        assert_eq!(this.pick, Selection::Net(f.pads[pad].net));
         let light = this.board.read(cx).drawer().light.clone().unwrap();
         assert_eq!(light.nets, [f.pads[pad].net]);
     });
@@ -113,7 +113,7 @@ fn the_pointer_selects_moves_and_measures(cx: &mut TestAppContext) {
     let edge = view.read_with(cx, |this, _| this.shown.panes[1]);
     click(cx, point(px(edge.x + 6.), px(edge.y + 60.)), none);
     view.read_with(cx, |this, cx| {
-        assert_eq!(this.pick, Pick::Nothing);
+        assert_eq!(this.pick, Selection::Nothing);
         assert!(this.board.read(cx).drawer().light.is_none());
         assert_eq!(this.board.read(cx).drawer().eye.camera(), still);
     });

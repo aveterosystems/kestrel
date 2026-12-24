@@ -14,8 +14,8 @@ use ecad_render::{
 use gpui::{App, AppContext, Entity};
 
 use crate::drawings::{
-    board::OnCard,
-    board_3d::eye::{Eye, corner},
+    board::SharedBoardOnCard,
+    board_3d::eye::{Eye3d, corner},
     card::{Card, Loaded, clear},
     eye::{NEAR, NOTCH},
 };
@@ -34,14 +34,14 @@ const APART: f64 = 0.75;
 const SLOW: u128 = 24;
 
 /// Draws the board in 3D on a canvas.
-pub struct SolidDraw {
+pub struct Board3dDraw {
     pub(super) scene: Arc<Scene>,
     pub(super) library: Library,
-    pub(super) look: Look,
+    pub(super) look: Look3d,
     pub light: Option<Arc<Light>>,
-    pub eye: Eye,
+    pub eye: Eye3d,
     pub(super) stage: Stage,
-    pub(super) shared: OnCard,
+    pub(super) shared: SharedBoardOnCard,
     pub(super) loaded: Loaded<Scene, Made>,
     /// Pictures in a row that took too long.
     pub(super) slow: u32,
@@ -49,7 +49,7 @@ pub struct SolidDraw {
 
 /// Everything on show that does not move by itself.
 #[derive(Clone, PartialEq)]
-pub(super) struct Look {
+pub(super) struct Look3d {
     pub(super) visible: LayerSet,
     pub(super) active: LayerId,
     pub(super) mode: LayerMode,
@@ -89,11 +89,11 @@ pub(crate) struct Made {
     missing: usize,
 }
 
-impl SolidDraw {
-    pub fn new(scene: Arc<Scene>, library: Library, shared: OnCard) -> Self {
+impl Board3dDraw {
+    pub fn new(scene: Arc<Scene>, library: Library, shared: SharedBoardOnCard) -> Self {
         Self {
-            eye: Eye::new(scene.outline),
-            look: Look {
+            eye: Eye3d::new(scene.outline),
+            look: Look3d {
                 visible: LayerSet::default(),
                 active: LayerId(0),
                 mode: LayerMode::All,
@@ -212,7 +212,7 @@ impl SolidDraw {
         }
     }
 
-    pub(super) fn look_at(&mut self, look: Look) {
+    pub(super) fn look_at(&mut self, look: Look3d) {
         self.eye.still = look.still;
         let apart = look.spread != self.look.spread;
         self.look = look;
@@ -295,7 +295,7 @@ impl SolidDraw {
     }
 }
 
-impl Draw for SolidDraw {
+impl Draw for Board3dDraw {
     fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         self.shared.borrow_mut().prepare(device, queue);
     }
@@ -371,7 +371,11 @@ impl Draw for SolidDraw {
     }
 }
 
-pub fn canvas_of(design: &crate::design::Design, shared: OnCard, cx: &mut App) -> Entity<Canvas<SolidDraw>> {
-    let draw = SolidDraw::new(design.scene.clone(), design.library.clone(), shared);
+pub fn canvas_of(
+    design: &crate::design::Design,
+    shared: SharedBoardOnCard,
+    cx: &mut App,
+) -> Entity<Canvas<Board3dDraw>> {
+    let draw = Board3dDraw::new(design.scene.clone(), design.library.clone(), shared);
     cx.new(|_| Canvas::new(draw))
 }

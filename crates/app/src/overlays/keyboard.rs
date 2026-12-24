@@ -5,7 +5,7 @@ use gpui::{Context, FontWeight, Keystroke, ScrollStrategy, Window, px};
 use crate::{
     commands::menus::MENUS,
     layout::Rect,
-    overlays::{Over, What},
+    overlays::{Overlay, OverlayContent},
     workspace::Workspace,
 };
 
@@ -19,7 +19,7 @@ impl Workspace {
         // The system's own shortcuts, such as quit, still work.
         let system = k.modifiers.platform || k.modifiers.control;
         match &over.what {
-            What::Menu(list, bar) => {
+            OverlayContent::Menu(list, bar) => {
                 let (bar, row, len) = (*bar, over.at_row, list.len());
                 match k.key.as_str() {
                     "down" => self.menu_step(1),
@@ -63,7 +63,7 @@ impl Workspace {
                 cx.notify();
                 true
             }
-            What::Palette(_) => {
+            OverlayContent::Palette(_) => {
                 let n = over.found.len();
                 let by = match k.key.as_str() {
                     "down" => 1,
@@ -87,8 +87,8 @@ impl Workspace {
     }
 
     pub(super) fn menu_step(&mut self, by: isize) {
-        let Some(Over {
-            what: What::Menu(list, _),
+        let Some(Overlay {
+            what: OverlayContent::Menu(list, _),
             at_row,
             ..
         }) = &mut self.over

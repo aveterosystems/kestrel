@@ -22,7 +22,7 @@ use crate::{
     workspace::{Drag, Workspace},
 };
 
-pub use layers::Solo;
+pub use layers::SoloLayer;
 
 impl Workspace {
     /// A panel, or the front one of several that share its place.

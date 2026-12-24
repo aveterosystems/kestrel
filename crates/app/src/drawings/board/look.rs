@@ -7,8 +7,8 @@ use ecad_render::{Grid, Item, LayerMode, Mark, Strengths, Theme};
 use gpui::{AnyElement, App, Context, IntoElement, px};
 
 use crate::{
-    drawings::{On, Thing, board::Look, card::colour, shows::Others},
-    workspace::{Pick, Workspace},
+    drawings::{DrawingId, Thing, board::BoardLook, card::colour, shows::OtherLayers},
+    workspace::{Selection, Workspace},
 };
 
 impl Workspace {
@@ -28,7 +28,7 @@ impl Workspace {
             }
         });
         let mut failed = self.loaded.borrow().failed().map(str::to_owned);
-        if on == On::Solid {
+        if on == DrawingId::Solid {
             failed = failed.or(self.solid.read(cx).drawer().failed().map(str::to_owned));
         }
         let mut list = vec![self.board.clone().into_any_element()];
@@ -36,7 +36,7 @@ impl Workspace {
         self.drawing_view(on, list, failed, cx)
     }
 
-    fn board_look(&self, cx: &App) -> Look {
+    fn board_look(&self, cx: &App) -> BoardLook {
         let (s, d) = (&self.shows, &self.design);
         let near = if s.flipped { Side::Bottom } else { Side::Top };
         let on = |id| s.extras.contains(id);
@@ -61,16 +61,16 @@ impl Workspace {
         if let Some((a, b, _)) = self.span().filter(|_| self.tool == "measure") {
             marks.push(Mark::Measure(a, b));
         }
-        if let Some((area, touching)) = self.drag_box(On::Board, cx) {
+        if let Some((area, touching)) = self.drag_box(DrawingId::Board, cx) {
             marks.push(Mark::Box { area, touching });
         }
-        Look {
+        BoardLook {
             visible: visible.collect(),
             active: d.facts.copper.get(s.layer).copied().unwrap_or(LayerId(0)),
             mode: match s.others {
-                Others::Show => LayerMode::All,
-                Others::Dim => LayerMode::Dim(dim),
-                Others::Hide => LayerMode::Only,
+                OtherLayers::Show => LayerMode::All,
+                OtherLayers::Dim => LayerMode::Dim(dim),
+                OtherLayers::Hide => LayerMode::Only,
             },
             strengths: Strengths {
                 tracks,
@@ -119,10 +119,10 @@ impl Workspace {
 
     pub fn picked_items(&self) -> Arc<Vec<Item>> {
         Arc::new(match &self.pick {
-            Pick::Nothing | Pick::Net(_) | Pick::Drawn(_) => vec![],
-            Pick::Tracks(l) => l.iter().map(|&i| Item::Track(i as u32)).collect(),
-            Pick::Vias(l) => l.iter().map(|&i| Item::Via(i as u32)).collect(),
-            Pick::Parts(l) => l.iter().map(|&i| Item::Footprint(i as u32)).collect(),
+            Selection::Nothing | Selection::Net(_) | Selection::Drawn(_) => vec![],
+            Selection::Tracks(l) => l.iter().map(|&i| Item::Track(i as u32)).collect(),
+            Selection::Vias(l) => l.iter().map(|&i| Item::Via(i as u32)).collect(),
+            Selection::Parts(l) => l.iter().map(|&i| Item::Footprint(i as u32)).collect(),
         })
     }
 }

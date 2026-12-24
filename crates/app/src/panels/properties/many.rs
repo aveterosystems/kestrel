@@ -13,7 +13,7 @@ use crate::{
         section::list_line,
     },
     widgets::{icon, icons, press, tip, wash},
-    workspace::{Pick, Workspace},
+    workspace::{Selection, Workspace},
 };
 
 impl Workspace {
@@ -27,7 +27,7 @@ impl Workspace {
         };
         let mut sections = vec![];
         let (n, what, buttons) = match &pick {
-            Pick::Parts(l) => {
+            Selection::Parts(l) => {
                 let arrange = div()
                     .flex()
                     .justify_between()
@@ -57,8 +57,9 @@ impl Workspace {
                 });
                 let rows = groups.enumerate().map(|(k, (g, parts))| {
                     let names: Vec<_> = parts.iter().map(|p| d.board.footprints[*p].reference()).collect();
-                    list_line(("group", k), names.join(", "), g.value.clone(), false, self.row(), &t)
-                        .on_click(cx.listener(move |this, _, _, cx| this.select(Pick::Parts(parts.clone()), false, cx)))
+                    list_line(("group", k), names.join(", "), g.value.clone(), false, self.row(), &t).on_click(
+                        cx.listener(move |this, _, _, cx| this.select(Selection::Parts(parts.clone()), false, cx)),
+                    )
                 });
                 let rows = vec![Self::wide(rows.collect())];
                 sections.push(self.section("Parts", l.len().to_string(), rows, window, cx));
@@ -68,7 +69,7 @@ impl Workspace {
                     vec![self.act("rotate", "Rotate", cx), self.act("lock", "Lock", cx)],
                 )
             }
-            Pick::Tracks(l) => {
+            Selection::Tracks(l) => {
                 let tracks: Vec<_> = l.iter().filter_map(|i| d.board.tracks.get(*i)).collect();
                 let one = |mut v: Vec<i64>| {
                     v.dedup();
@@ -88,7 +89,7 @@ impl Workspace {
                 sections.push(self.section("Tracks", u.name(), vec![pairs_two(&t, rows)], window, cx));
                 (l.len(), "tracks", vec![self.act("delete", "Delete copper", cx)])
             }
-            Pick::Vias(l) => {
+            Selection::Vias(l) => {
                 l.iter().filter_map(|i| d.board.vias.get(*i)).for_each(|v| add(v.net));
                 (l.len(), "vias", vec![self.act("delete", "Delete copper", cx)])
             }
@@ -104,7 +105,7 @@ impl Workspace {
                     self.row(),
                     &t,
                 )
-                .on_click(cx.listener(move |this, _, _, cx| this.select(Pick::Net(n), false, cx)))
+                .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Net(n), false, cx)))
             });
             let mut rows = vec![Self::wide(rows.collect())];
             rows.extend(self.more(on_nets.len()));

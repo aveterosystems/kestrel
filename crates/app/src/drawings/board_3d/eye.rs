@@ -12,7 +12,7 @@ use crate::drawings::{
 };
 
 /// Where the board is looked at from.
-pub struct Eye {
+pub struct Eye3d {
     pub(super) camera: Camera,
     pub(super) flight: Option<Flight>,
     /// The board, and the heights of its two faces.
@@ -42,7 +42,7 @@ pub(crate) struct Flight {
     soft: bool,
 }
 
-impl Eye {
+impl Eye3d {
     pub(super) fn new(outline: Rect) -> Self {
         let [a, b] = [outline.min, outline.max].map(|p| [p.x as f64, p.y as f64, 0.]);
         let volume = Volume { min: a, max: b };

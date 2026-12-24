@@ -30,7 +30,7 @@ use gpui_base::input::InputState;
 use crate::{
     design::Design,
     simulate::{
-        picture::Shown,
+        picture::ShownResult,
         rails::{Rail, rails},
     },
 };
@@ -38,7 +38,7 @@ use crate::{
 pub use rails::is_ground;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Sim {
+pub enum ResultKind {
     Drop,
     Current,
     Heat,
@@ -76,7 +76,7 @@ pub struct Simulation {
     power: Option<Answer>,
     heat: Option<Answer>,
     problems: Vec<Problem>,
-    shown: Option<Shown>,
+    shown: Option<ShownResult>,
     painting: Option<Task<()>>,
     /// The layer that says the most should come up with the next picture.
     choose: bool,
@@ -155,7 +155,7 @@ impl Simulation {
     }
 
     /// What has to be worked out for a view, or `None` while there is nothing to work with.
-    fn study(&self, what: Sim) -> Option<Study> {
+    fn study(&self, what: ResultKind) -> Option<Study> {
         let takes = |l: &ecad_sim::Load| {
             let (ecad_sim::Demand::Amps(v) | ecad_sim::Demand::Watts(v)) = l.draws;
             v > 0.
@@ -163,18 +163,18 @@ impl Simulation {
         let powered = !self.setup.sources.is_empty() && self.setup.loads.iter().any(takes);
         let warm = self.setup.parts.iter().any(|p| p.watts > 0.);
         match what {
-            Sim::Drop | Sim::Current => powered.then_some(Study::Power),
-            Sim::Heat if powered => Some(Study::Both),
-            Sim::Heat => warm.then_some(Study::Heat),
-            Sim::Signals => None,
+            ResultKind::Drop | ResultKind::Current => powered.then_some(Study::Power),
+            ResultKind::Heat if powered => Some(Study::Both),
+            ResultKind::Heat => warm.then_some(Study::Heat),
+            ResultKind::Signals => None,
         }
     }
 
-    fn answer(&self, what: Sim) -> Option<&Answer> {
+    fn answer(&self, what: ResultKind) -> Option<&Answer> {
         match what {
-            Sim::Drop | Sim::Current => self.power.as_ref(),
-            Sim::Heat => self.heat.as_ref(),
-            Sim::Signals => None,
+            ResultKind::Drop | ResultKind::Current => self.power.as_ref(),
+            ResultKind::Heat => self.heat.as_ref(),
+            ResultKind::Signals => None,
         }
     }
 

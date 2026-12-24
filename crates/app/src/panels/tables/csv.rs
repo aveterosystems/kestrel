@@ -2,7 +2,7 @@
 
 use gpui::{Context, Window};
 
-use crate::{layout::Dock, panels::tables::columns::Table, workspace::Workspace};
+use crate::{layout::TableTab, panels::tables::columns::Table, workspace::Workspace};
 
 impl Table<'_> {
     pub fn csv(&self, rows: &[u32]) -> String {
@@ -48,7 +48,7 @@ impl Workspace {
             self.flash("Open a table first.", cx);
             return;
         };
-        let what = if self.dock.grouped && self.set.layout.dock == Some(Dock::Parts) {
+        let what = if self.dock.grouped && self.set.layout.dock == Some(TableTab::Parts) {
             "bom"
         } else {
             self.dock_name()

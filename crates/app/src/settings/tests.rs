@@ -4,7 +4,7 @@ use std::{
 };
 
 use crate::{
-    drawings::shows::Others,
+    drawings::shows::OtherLayers,
     keys::KeySet,
     layout::Panel,
     settings::{BoardView, RECENT, Settings, unit::Unit},
@@ -32,7 +32,7 @@ fn settings_come_back_as_they_were_saved() {
     let view = BoardView {
         layer: 3,
         seen: vec![true, false],
-        others: Others::Hide,
+        others: OtherLayers::Hide,
         extras: vec!["silk".into()],
         strength: [0.5; 5],
         flipped: true,

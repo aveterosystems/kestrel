@@ -6,8 +6,8 @@ use gpui::{
 };
 
 use crate::{
-    drawings::On,
-    layout::{Drop, Frame, Gap, Layout, Move, Panel, Side},
+    drawings::DrawingId,
+    layout::{DropMove, DropSpot, Frame, Gap, Layout, Panel, Side},
     workspace::Workspace,
 };
 
@@ -22,7 +22,7 @@ pub enum Drag {
         panel: Panel,
         from: Point<Pixels>,
         at: Option<Point<Pixels>>,
-        drop: Option<Drop>,
+        drop: Option<DropSpot>,
     },
     /// A drawing carried by its name, to swap the two over.
     Pane {
@@ -32,7 +32,7 @@ pub enum Drag {
     },
     /// A press on a drawing, with whether it adds to the selection or means the net and not the part.
     Drawing {
-        on: On,
+        on: DrawingId,
         button: MouseButton,
         from: Point<Pixels>,
         last: Point<Pixels>,
@@ -109,9 +109,9 @@ impl Workspace {
             }) if land => {
                 self.relay(cx, |l| l.apply(panel, d.go));
                 let note = match d.go {
-                    Move::To(s, _) => Some(format!("{} moved to the {}.", panel.title(), s.name())),
-                    Move::Join(to) => Some(format!("{} is now a tab beside {}.", panel.title(), to.title())),
-                    Move::Stay => None,
+                    DropMove::To(s, _) => Some(format!("{} moved to the {}.", panel.title(), s.name())),
+                    DropMove::Join(to) => Some(format!("{} is now a tab beside {}.", panel.title(), to.title())),
+                    DropMove::Stay => None,
                 };
                 // Seen by everyone else, so only told to a screen reader through the toast.
                 if let Some(n) = note.filter(|_| cx.reduce_motion()) {

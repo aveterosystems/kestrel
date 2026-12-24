@@ -25,27 +25,27 @@ use gpui::{Context, FocusHandle, UniformListScrollHandle, Window};
 
 use crate::{
     layout::Rect,
-    overlays::{palette::Found, popovers::Paint},
+    overlays::{palette::Found, popovers::ColourOf},
     workspace::Workspace,
 };
 
-pub use menu::Item;
-pub use palette::Kind;
-pub use popovers::Pop;
-pub use shortcuts::Capture;
+pub use menu::MenuLine;
+pub use palette::FoundKind;
+pub use popovers::Popover;
+pub use shortcuts::ShortcutCapture;
 
-pub enum What {
+pub enum OverlayContent {
     /// The lines, and which menu of the bar they belong to.
-    Menu(Vec<Option<Item>>, Option<usize>),
-    Pop(Pop),
+    Menu(Vec<Option<MenuLine>>, Option<usize>),
+    Popover(Popover),
     /// Everything, or only one kind.
-    Palette(Option<Kind>),
+    Palette(Option<FoundKind>),
     Keys,
     About,
 }
 
-pub struct Over {
-    what: What,
+pub struct Overlay {
+    what: OverlayContent,
     at: Rect,
     since: Instant,
     pub closing: Option<Instant>,
@@ -55,11 +55,11 @@ pub struct Over {
     at_row: Option<usize>,
     found: Vec<Found>,
     scroll: UniformListScrollHandle,
-    paint: Option<Paint>,
+    paint: Option<ColourOf>,
 }
 
 impl Workspace {
-    pub fn open_over(&mut self, what: What, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn open_over(&mut self, what: OverlayContent, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
         // Going from one straight to the next, the keyboard still returns to where it began.
         let back = match self.over.take() {
             Some(o) if o.closing.is_none() => o.back,
@@ -67,10 +67,10 @@ impl Workspace {
         };
         let focus = cx.focus_handle();
         focus.focus(window, cx);
-        let menu = matches!(what, What::Menu(..));
+        let menu = matches!(what, OverlayContent::Menu(..));
         self.scrolls.remove("pop");
         self.scrolls.remove("shortcuts");
-        self.over = Some(Over {
+        self.over = Some(Overlay {
             what,
             at,
             since: Instant::now(),

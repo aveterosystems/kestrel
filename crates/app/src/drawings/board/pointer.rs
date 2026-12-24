@@ -5,8 +5,8 @@ use ecad_render::Item;
 use gpui::{App, Context};
 
 use crate::{
-    drawings::{On, pointer::Under},
-    workspace::{Pick, Workspace},
+    drawings::{DrawingId, pointer::UnderPointer},
+    workspace::{Selection, Workspace},
 };
 
 impl Workspace {
@@ -29,28 +29,28 @@ impl Workspace {
     }
 
     /// What a click on something selects. A pad stands for its part first, and for its net once the part is selected.
-    fn meant(&self, item: Item, net: bool) -> Pick {
+    fn meant(&self, item: Item, net: bool) -> Selection {
         let on = self.design.scene.net(item);
         match item {
-            Item::Track(i) => Pick::Tracks(vec![i as usize]),
-            Item::Via(i) => Pick::Vias(vec![i as usize]),
-            Item::Footprint(i) => Pick::Parts(vec![i as usize]),
+            Item::Track(i) => Selection::Tracks(vec![i as usize]),
+            Item::Via(i) => Selection::Vias(vec![i as usize]),
+            Item::Footprint(i) => Selection::Parts(vec![i as usize]),
             Item::Pad(i, _) => {
                 let net = net || !self.shows.filter[0] || self.picked_parts().contains(&(i as usize));
                 if net && on != NetId::NONE {
-                    Pick::Net(on)
+                    Selection::Net(on)
                 } else {
-                    Pick::Parts(vec![i as usize])
+                    Selection::Parts(vec![i as usize])
                 }
             }
-            _ if on != NetId::NONE => Pick::Net(on),
-            _ => Pick::Nothing,
+            _ if on != NetId::NONE => Selection::Net(on),
+            _ => Selection::Nothing,
         }
     }
 
     /// What a click on something, or on nothing, selects.
-    pub fn board_meant(&self, thing: Option<Item>, net: bool) -> Pick {
-        thing.map_or(Pick::Nothing, |i| self.meant(i, net))
+    pub fn board_meant(&self, thing: Option<Item>, net: bool) -> Selection {
+        thing.map_or(Selection::Nothing, |i| self.meant(i, net))
     }
 
     pub fn board_click(&mut self, at: Point, thing: Option<Item>, add: bool, net: bool, cx: &mut Context<Self>) {
@@ -64,20 +64,20 @@ impl Workspace {
         }
         let pick = match thing {
             // Adding is always about parts and copper, never a whole net.
-            Some(Item::Pad(i, _)) if add => Pick::Parts(vec![i as usize]),
+            Some(Item::Pad(i, _)) if add => Selection::Parts(vec![i as usize]),
             Some(i) => self.meant(i, net),
-            None => Pick::Nothing,
+            None => Selection::Nothing,
         };
-        if add && matches!(pick, Pick::Nothing | Pick::Net(_)) {
+        if add && matches!(pick, Selection::Nothing | Selection::Net(_)) {
             return;
         }
         let pick = if add { self.pick.joined(pick) } else { pick };
-        self.clicked = Some((On::Board, at));
+        self.clicked = Some((DrawingId::Board, at));
         self.select(pick, false, cx);
     }
 
     /// Takes what is in a box: whole things when it was drawn to the right, and all it touches when to the left.
-    pub fn board_box(&self, area: Rect, touching: bool, cx: &App) -> Pick {
+    pub fn board_box(&self, area: Rect, touching: bool, cx: &App) -> Selection {
         let list = {
             let b = self.board.read(cx).drawer();
             b.scene.pick_box(&b.view(), area, touching)
@@ -93,25 +93,25 @@ impl Workspace {
         let tracks = kind(|i| if let Item::Track(i) = i { Some(i) } else { None });
         let vias = kind(|i| if let Item::Via(i) = i { Some(i) } else { None });
         match (parts.is_empty(), tracks.is_empty(), vias.is_empty()) {
-            (false, ..) => Pick::Parts(parts),
-            (_, false, _) => Pick::Tracks(tracks),
-            (.., false) => Pick::Vias(vias),
-            _ => Pick::Nothing,
+            (false, ..) => Selection::Parts(parts),
+            (_, false, _) => Selection::Tracks(tracks),
+            (.., false) => Selection::Vias(vias),
+            _ => Selection::Nothing,
         }
     }
 
     /// How far it is between the two ends being measured.
-    pub fn span_note(&self) -> Option<Under> {
+    pub fn span_note(&self) -> Option<UnderPointer> {
         let u = self.unit();
         let (a, b, _) = self.span().filter(|_| self.tool == "measure")?;
         let by = b - a;
-        Some(Under {
+        Some(UnderPointer {
             name: u.full(a.distance(b), 3),
             about: format!("{} across, {} down", u.show(by.x as f64, 3), u.show(by.y as f64, 3)),
         })
     }
 
-    pub fn under_on_board(&self, item: Item) -> Option<Under> {
+    pub fn under_on_board(&self, item: Item) -> Option<UnderPointer> {
         let (d, u) = (&self.design, self.unit());
         let net = d.net_name(d.scene.net(item));
         let (name, about) = match item {
@@ -135,7 +135,7 @@ impl Workspace {
             }
             _ => (net, "Copper area".to_owned()),
         };
-        Some(Under { name, about })
+        Some(UnderPointer { name, about })
     }
 }
 

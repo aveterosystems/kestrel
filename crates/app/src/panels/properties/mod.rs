@@ -21,13 +21,13 @@ use gpui::{
 
 use crate::{
     design::names::footprint_name,
-    layout::Dock,
+    layout::TableTab,
     panels::{
         properties::rows::{cells, text},
         section::scroller,
     },
     widgets::{button, link, swatch, tip},
-    workspace::{Pick, View, Workspace},
+    workspace::{Selection, View, Workspace},
 };
 
 impl Workspace {
@@ -35,11 +35,13 @@ impl Workspace {
         let p = self.settled(window, cx);
         let list = match (&self.pick, self.view) {
             (_, View::Simulate) => self.sim_props(window, cx),
-            (Pick::Parts(l), _) if l.len() == 1 => self.part_props(l[0], window, cx),
-            (Pick::Parts(l) | Pick::Tracks(l) | Pick::Vias(l), _) if l.len() > 1 => self.many_props(window, cx),
-            (Pick::Drawn(l), _) => self.drawn_props(l[0], window, cx),
-            (Pick::Nothing, View::Schematic) => self.sheet_props(window, cx),
-            (Pick::Nothing, _) => self.board_props(window, cx),
+            (Selection::Parts(l), _) if l.len() == 1 => self.part_props(l[0], window, cx),
+            (Selection::Parts(l) | Selection::Tracks(l) | Selection::Vias(l), _) if l.len() > 1 => {
+                self.many_props(window, cx)
+            }
+            (Selection::Drawn(l), _) => self.drawn_props(l[0], window, cx),
+            (Selection::Nothing, View::Schematic) => self.sheet_props(window, cx),
+            (Selection::Nothing, _) => self.board_props(window, cx),
             _ => match self.picked_net() {
                 Some(n) => self.net_props(n, window, cx),
                 None => self.board_props(window, cx),
@@ -105,7 +107,7 @@ impl Workspace {
             return div().text_color(self.t.ink3).child("Not connected").into_any_element();
         }
         link(id, self.design.net_name(n), &self.t)
-            .on_click(cx.listener(move |this, _, _, cx| this.select(Pick::Net(n), false, cx)))
+            .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Net(n), false, cx)))
             .into_any_element()
     }
 
@@ -149,7 +151,7 @@ impl Workspace {
             .flex()
             .child(
                 link("rules", name, &self.t)
-                    .on_click(cx.listener(|this, _, window, cx| this.show_dock(Dock::Rules, window, cx))),
+                    .on_click(cx.listener(|this, _, window, cx| this.show_dock(TableTab::Rules, window, cx))),
             )
             .into_any_element()
     }

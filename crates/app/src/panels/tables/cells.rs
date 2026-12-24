@@ -8,7 +8,7 @@ use crate::{
         electrical::ohms,
         names::{footprint_name, length},
     },
-    layout::Dock,
+    layout::TableTab,
     panels::tables::columns::Table,
     settings::Unit,
 };
@@ -39,7 +39,7 @@ impl Table<'_> {
     fn find(&self, row: usize, column: usize) -> Option<Cell> {
         let (d, u) = (self.design, self.unit);
         Some(match self.dock {
-            Dock::Nets => {
+            TableTab::Nets => {
                 let id = *d.facts.net_list.get(row)?;
                 let n = d.net(id);
                 match column {
@@ -63,7 +63,7 @@ impl Table<'_> {
                     _ => unknown(),
                 }
             }
-            Dock::Parts if self.grouped => {
+            TableTab::Parts if self.grouped => {
                 let g = d.facts.bom.get(row)?;
                 match column {
                     0 => number(g.parts.len() as f64, g.parts.len().to_string()),
@@ -73,7 +73,7 @@ impl Table<'_> {
                     _ => text(&g.about),
                 }
             }
-            Dock::Parts => {
+            TableTab::Parts => {
                 let f = d.board.footprints.get(*d.facts.part_list.get(row)?)?;
                 match column {
                     0 => text(f.reference()),
@@ -89,7 +89,7 @@ impl Table<'_> {
                     }
                 }
             }
-            Dock::Tracks => {
+            TableTab::Tracks => {
                 let t: &Track = d.board.tracks.get(row)?;
                 let long = length(t);
                 match column {
@@ -109,7 +109,7 @@ impl Table<'_> {
                     _ => number(d.amps(t), format!("{:.2} A", d.amps(t))),
                 }
             }
-            Dock::Stack => {
+            TableTab::Stack => {
                 let s = d.board.stackup.get(row)?;
                 let layer = if let StackKind::Copper(l) = s.kind {
                     Some(l)
@@ -143,7 +143,7 @@ impl Table<'_> {
                     },
                 }
             }
-            Dock::Vias => {
+            TableTab::Vias => {
                 let v = d.board.vias.get(row)?;
                 match column {
                     0 => text(d.net_name(v.net)),
@@ -161,7 +161,7 @@ impl Table<'_> {
                     }
                 }
             }
-            Dock::Drc | Dock::Erc | Dock::Rules => return None,
+            TableTab::Drc | TableTab::Erc | TableTab::Rules => return None,
         })
     }
 }

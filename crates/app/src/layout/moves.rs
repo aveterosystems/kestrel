@@ -1,6 +1,6 @@
 //! Which panels are where, and moving, joining, hiding and folding them.
 
-use crate::layout::{Dock, Layout, Panel, Side};
+use crate::layout::{Layout, Panel, Side, TableTab};
 
 impl Layout {
     pub fn side_of(&self, p: Panel) -> Side {
@@ -148,7 +148,7 @@ impl Layout {
 
     pub fn show(&mut self, p: Panel, on: bool) {
         if p == Panel::Tables {
-            self.dock = on.then(|| self.dock.unwrap_or(Dock::Nets));
+            self.dock = on.then(|| self.dock.unwrap_or(TableTab::Nets));
         } else if on {
             self.hidden.remove(&p);
         } else {

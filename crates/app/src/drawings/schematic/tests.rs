@@ -4,8 +4,8 @@ use gpui::{Entity, Modifiers, MouseButton, MouseDownEvent, TestAppContext, Visua
 
 use crate::{
     design::Design,
-    drawings::On,
-    workspace::{Pick, View, Workspace, tests::open},
+    drawings::DrawingId,
+    workspace::{Selection, View, Workspace, tests::open},
 };
 
 /// Shows only the schematic, and gives its canvas a size, as there is no graphics card in a test.
@@ -18,7 +18,7 @@ fn settle(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
     view.update(cx, |this, cx| {
         let r = this.frame.panes[0];
         this.shown.panes[0] = r;
-        this.move_view(On::Sheet, cx, |e| {
+        this.move_view(DrawingId::Sheet, cx, |e| {
             e.still = true;
             e.next([r.w as u32, r.h as u32], 1.);
             e.fit();
@@ -28,7 +28,10 @@ fn settle(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
 
 fn at(view: &Entity<Workspace>, cx: &VisualTestContext, p: Point) -> gpui::Point<gpui::Pixels> {
     view.read_with(cx, |this, cx| {
-        let ([x, y], r) = (this.eye_of(On::Sheet, cx).unwrap().on_canvas(p), this.shown.panes[0]);
+        let ([x, y], r) = (
+            this.eye_of(DrawingId::Sheet, cx).unwrap().on_canvas(p),
+            this.shown.panes[0],
+        );
         point(px(x as f32 + r.x), px(y as f32 + r.y))
     })
 }
@@ -64,13 +67,13 @@ fn the_schematic_and_the_board_select_together(cx: &mut TestAppContext) {
         let along = y.apply(pin.at) + Point::new(way * 1_270_000, 0);
         (part, y.place.at, along, pads[k].net)
     });
-    view.update(cx, |this, cx| this.select(Pick::Nothing, true, cx));
+    view.update(cx, |this, cx| this.select(Selection::Nothing, true, cx));
     click(&view, cx, middle);
-    view.read_with(cx, |this, _| assert_eq!(this.pick, Pick::Parts(vec![part])));
+    view.read_with(cx, |this, _| assert_eq!(this.pick, Selection::Parts(vec![part])));
     // The pin of a part that is selected already means its net, which lights up on both.
     click(&view, cx, pin);
     view.read_with(cx, |this, cx| {
-        assert_eq!(this.pick, Pick::Net(gnd));
+        assert_eq!(this.pick, Selection::Net(gnd));
         let light = this.paper.read(cx).drawer().light.clone().unwrap();
         assert_eq!(this.design.nets.name(light.nets[0]), "GND");
         assert_eq!(this.lit(), [gnd]);
@@ -79,7 +82,7 @@ fn the_schematic_and_the_board_select_together(cx: &mut TestAppContext) {
     view.update(cx, |this, cx| {
         this.set_sheet(1, cx);
         assert!(this.paper.read(cx).drawer().light.is_some());
-        this.select(Pick::Nothing, true, cx);
+        this.select(Selection::Nothing, true, cx);
         assert!(this.paper.read(cx).drawer().light.is_none());
     });
 }
@@ -95,7 +98,7 @@ fn a_double_click_opens_a_child_sheet_and_a_key_goes_back(cx: &mut TestAppContex
     });
     click(&view, cx, middle);
     view.read_with(cx, |this, _| {
-        assert_eq!(this.pick, Pick::Drawn(vec![(0, Item::Sheet(2))]))
+        assert_eq!(this.pick, Selection::Drawn(vec![(0, Item::Sheet(2))]))
     });
     let e = MouseDownEvent {
         button: MouseButton::Left,
@@ -108,7 +111,7 @@ fn a_double_click_opens_a_child_sheet_and_a_key_goes_back(cx: &mut TestAppContex
     cx.run_until_parked();
     view.read_with(cx, |this, _| {
         assert_eq!(this.design.sheet_name(this.sheet), "USB and debug");
-        assert_eq!(this.pick, Pick::Nothing);
+        assert_eq!(this.pick, Selection::Nothing);
     });
     cx.simulate_keystrokes("alt-backspace");
     view.read_with(cx, |this, _| assert_eq!(this.sheet, 0));

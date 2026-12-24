@@ -8,10 +8,10 @@ use gpui::{App, AppContext, Context};
 
 use crate::{
     drawings::{
-        On,
+        DrawingId,
         board::{BoardDraw, CLOSE},
     },
-    workspace::{Pick, Workspace},
+    workspace::{Selection, Workspace},
 };
 
 impl Workspace {
@@ -63,11 +63,11 @@ impl Workspace {
         let mut area = Rect::EMPTY;
         let mut add = |i: Item| area = area.union(scene.item_bounds(i));
         match &self.pick {
-            Pick::Nothing | Pick::Drawn(_) => {}
-            Pick::Tracks(l) => l.iter().for_each(|&i| add(Item::Track(i as u32))),
-            Pick::Vias(l) => l.iter().for_each(|&i| add(Item::Via(i as u32))),
-            Pick::Parts(l) => l.iter().for_each(|&i| add(Item::Footprint(i as u32))),
-            Pick::Net(n) => {
+            Selection::Nothing | Selection::Drawn(_) => {}
+            Selection::Tracks(l) => l.iter().for_each(|&i| add(Item::Track(i as u32))),
+            Selection::Vias(l) => l.iter().for_each(|&i| add(Item::Via(i as u32))),
+            Selection::Parts(l) => l.iter().for_each(|&i| add(Item::Footprint(i as u32))),
+            Selection::Net(n) => {
                 let b = &d.board;
                 (0..)
                     .zip(b.tracks.iter())
@@ -95,7 +95,7 @@ impl Workspace {
     /// Whether the drawing being worked on shows the bottom of the board.
     fn below(&self, cx: &App) -> bool {
         match self.active() {
-            On::Solid => self.solid.read(cx).drawer().eye.below(),
+            DrawingId::Solid => self.solid.read(cx).drawer().eye.below(),
             _ => self.shows.flipped,
         }
     }
@@ -126,7 +126,7 @@ impl Workspace {
         let (a, b) = self.measure?;
         Some((
             a,
-            b.or(self.pointer.filter(|p| p.0 == On::Board).map(|p| p.1))?,
+            b.or(self.pointer.filter(|p| p.0 == DrawingId::Board).map(|p| p.1))?,
             b.is_some(),
         ))
     }

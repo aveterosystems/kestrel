@@ -84,7 +84,7 @@ impl Side {
 /// The tables that can fill the Tables panel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Dock {
+pub enum TableTab {
     Drc,
     Erc,
     Nets,
@@ -138,7 +138,7 @@ pub struct Layout {
     pub swap: bool,
     pub compact: bool,
     /// The table on show. The Tables panel is there while one is.
-    pub dock: Option<Dock>,
+    pub dock: Option<TableTab>,
     /// The left drawing is the board in 3D, not its schematic.
     pub twin: bool,
     pub hidden_tools: BTreeSet<String>,
@@ -183,15 +183,15 @@ pub enum Panes {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Move {
+pub enum DropMove {
     To(Side, usize),
     Join(Panel),
     Stay,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Drop {
+pub struct DropSpot {
     pub rect: Rect,
     pub join: bool,
-    pub go: Move,
+    pub go: DropMove,
 }

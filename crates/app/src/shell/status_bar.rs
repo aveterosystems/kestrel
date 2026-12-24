@@ -3,9 +3,9 @@
 use gpui::{Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    drawings::{On, schematic, shows::GRIDS},
-    layout::Dock,
-    overlays::{Item, What},
+    drawings::{DrawingId, schematic, shows::GRIDS},
+    layout::TableTab,
+    overlays::{MenuLine, OverlayContent},
     settings::Unit,
     widgets::{chooser, opens, press, tip, wash},
     workspace::Workspace,
@@ -28,11 +28,11 @@ impl Workspace {
                 .when(!on, |s| s.child(wash(t.raised, 6.)))
         };
         let docks = [
-            (Dock::Nets, "Nets"),
-            (Dock::Rules, "Rules"),
-            (Dock::Parts, "Parts"),
-            (Dock::Tracks, "Tracks"),
-            (Dock::Vias, "Vias"),
+            (TableTab::Nets, "Nets"),
+            (TableTab::Rules, "Rules"),
+            (TableTab::Parts, "Parts"),
+            (TableTab::Tracks, "Tracks"),
+            (TableTab::Vias, "Vias"),
         ];
         let grid = self.shows.grid;
         let unit = self.unit();
@@ -43,8 +43,8 @@ impl Workspace {
             None => self.active(),
         };
         let flat = match on {
-            On::Sheet => !self.design.sheets.is_empty(),
-            On::Board | On::Solid => !self.signals() && self.design.has_board,
+            DrawingId::Sheet => !self.design.sheets.is_empty(),
+            DrawingId::Board | DrawingId::Solid => !self.signals() && self.design.has_board,
         };
         let zoom = self.eye_of(on, cx).filter(|_| flat).and_then(|e| e.zoom());
         // Where the pointer is, and how far that is from the last click.
@@ -52,7 +52,7 @@ impl Workspace {
         let place = self.pointer.filter(|_| flat).map(|(_, p)| {
             div().flex().gap(px(10.)).mr(px(14.)).child(pair(p)).children(
                 self.mark
-                    .filter(|m| (m.0 == On::Sheet) == (on == On::Sheet))
+                    .filter(|m| (m.0 == DrawingId::Sheet) == (on == DrawingId::Sheet))
                     .map(|(_, m)| div().text_color(t.ink3).child(format!("Δ {}", pair(p - m)))),
             )
         });
@@ -74,7 +74,7 @@ impl Workspace {
                 item(
                     "checks",
                     "Checks: none run yet",
-                    matches!(open, Some(Dock::Drc | Dock::Erc)),
+                    matches!(open, Some(TableTab::Drc | TableTab::Erc)),
                 )
                 .child(
                     div()
@@ -86,7 +86,7 @@ impl Workspace {
                         .border_color(t.ink3),
                 )
                 .child(div().relative().child("No checks run"))
-                .on_click(cx.listener(|this, _, window, cx| this.toggle_dock(Dock::Drc, window, cx))),
+                .on_click(cx.listener(|this, _, window, cx| this.toggle_dock(TableTab::Drc, window, cx))),
             )
             .child(div().w(px(4.)))
             .children(docks.map(|(d, name)| {
@@ -96,11 +96,11 @@ impl Workspace {
             }))
             .child(div().flex_1())
             .when(wide > 900., |s| s.children(place))
-            .when(wide > 760. && on == On::Sheet, |s| {
+            .when(wide > 760. && on == DrawingId::Sheet, |s| {
                 let step = unit.show(schematic::GRID as f64, 3);
                 s.child(div().mr(px(10.)).child(format!("Grid {step}")))
             })
-            .when(wide > 760. && on == On::Board, |s| {
+            .when(wide > 760. && on == DrawingId::Board, |s| {
                 s.child(div().mr(px(6.)).child("Grid")).child(opens(
                     chooser("grid", "Grid", shown(grid), &t).h(px(24.)),
                     cx,
@@ -110,11 +110,12 @@ impl Workspace {
                             .map(|g| {
                                 let v = *g;
                                 Some(
-                                    Item::new(shown(v), move |this, _, _| this.shows.grid = v).on(v == this.shows.grid),
+                                    MenuLine::new(shown(v), move |this, _, _| this.shows.grid = v)
+                                        .on(v == this.shows.grid),
                                 )
                             })
                             .collect();
-                        this.open_over(What::Menu(list, None), at, window, cx);
+                        this.open_over(OverlayContent::Menu(list, None), at, window, cx);
                     },
                 ))
             })
@@ -128,7 +129,7 @@ impl Workspace {
             .children(zoom.map(|z| div().min_w(px(44.)).text_right().child(format!("{:.0}%", z * 100.))))
     }
 
-    fn toggle_dock(&mut self, d: Dock, window: &mut Window, cx: &mut Context<Self>) {
+    fn toggle_dock(&mut self, d: TableTab, window: &mut Window, cx: &mut Context<Self>) {
         if self.set.layout.dock == Some(d) && self.set.layout.is_seen(crate::layout::Panel::Tables) {
             self.relay(cx, |l| l.dock = None);
         } else {

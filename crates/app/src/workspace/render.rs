@@ -13,7 +13,7 @@ use crate::{
     widgets::{Pressed, progress},
     workspace::{
         Workspace,
-        motion::{Moving, Shown},
+        motion::{DrawnPlaces, Moving},
     },
 };
 
@@ -43,7 +43,7 @@ impl Render for Workspace {
         }
 
         // Where each thing is on its way from the old place to the new one.
-        let mut now = Shown {
+        let mut now = DrawnPlaces {
             panels: self.frame.panels.clone(),
             bar: self.frame.bar,
             panes: self.frame.panes,

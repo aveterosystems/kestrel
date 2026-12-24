@@ -8,7 +8,7 @@ use ecad_sim::{Heat, Map, Power};
 use gpui::{Context, prelude::*};
 
 use crate::{
-    simulate::{Sim, is_ground},
+    simulate::{ResultKind, is_ground},
     workspace::{View, Workspace},
 };
 
@@ -33,9 +33,9 @@ struct Picture {
     busiest: Option<LayerId>,
 }
 
-pub(crate) struct Shown {
+pub(crate) struct ShownResult {
     pub(super) scale: Scale,
-    pub(super) what: Sim,
+    pub(super) what: ResultKind,
 }
 
 impl Workspace {
@@ -51,26 +51,32 @@ impl Workspace {
         let ground = is_ground(&self.sim_net_name(net));
         let scene = self.design.scene.clone();
         let made = cx.background_spawn(async move {
-            let picture = if what == Sim::Heat {
+            let picture = if what == ResultKind::Heat {
                 picture_of_heat(results.heat.as_ref()?)
             } else {
-                picture_of_power(results.power.as_ref()?, net, ground, what == Sim::Current)
+                picture_of_power(results.power.as_ref()?, net, ground, what == ResultKind::Current)
             }?;
             let Scale { lo, top, step, .. } = picture.scale;
-            let nets: &[NetId] = if what == Sim::Heat { &[] } else { &[net] };
+            let nets: &[NetId] = if what == ResultKind::Heat { &[] } else { &[net] };
             let painting = scene.paint(nets, picture.layers, (step / (top - lo)) as f32);
             Some((Arc::new(painting), picture.scale, picture.busiest))
         });
         self.simulation.painting = Some(cx.spawn(async move |this, cx| {
             let made = made.await;
             let _ = this.update(cx, |this, cx| match made {
-                Some((painting, scale, busiest)) => this.sim_show(painting, Shown { scale, what }, busiest, cx),
+                Some((painting, scale, busiest)) => this.sim_show(painting, ShownResult { scale, what }, busiest, cx),
                 None => this.sim_leave(cx),
             });
         }));
     }
 
-    fn sim_show(&mut self, painting: Arc<Painting>, shown: Shown, busiest: Option<LayerId>, cx: &mut Context<Self>) {
+    fn sim_show(
+        &mut self,
+        painting: Arc<Painting>,
+        shown: ShownResult,
+        busiest: Option<LayerId>,
+        cx: &mut Context<Self>,
+    ) {
         self.simulation.shown = Some(shown);
         self.board(cx, |b| b.painting = Some(painting));
         if std::mem::take(&mut self.simulation.choose)

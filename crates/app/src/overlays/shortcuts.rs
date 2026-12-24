@@ -14,7 +14,7 @@ use crate::{
 };
 
 /// New keys on their way in for a command.
-pub struct Capture {
+pub struct ShortcutCapture {
     pub id: &'static str,
     got: Vec<String>,
     timer: Option<Task<()>>,
@@ -208,7 +208,7 @@ impl Workspace {
                     .child(wash(t.raised, 6.))
                     .child(div().relative().child(if unset { "Set".to_owned() } else { text }))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.capture = Some(Capture {
+                        this.capture = Some(ShortcutCapture {
                             id,
                             got: vec![],
                             timer: None,

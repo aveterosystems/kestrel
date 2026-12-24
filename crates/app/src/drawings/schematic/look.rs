@@ -8,8 +8,8 @@ use ecad_render::{Mark, SheetTheme};
 use gpui::{AnyElement, App, Context, IntoElement, px};
 
 use crate::{
-    drawings::{On, Thing, card::colour, schematic::Look},
-    workspace::{Pick, Workspace},
+    drawings::{DrawingId, Thing, card::colour, schematic::SheetLook},
+    workspace::{Selection, Workspace},
 };
 
 impl Workspace {
@@ -26,12 +26,17 @@ impl Workspace {
             }
         });
         let failed = self.paper.read(cx).drawer().loaded.failed().map(str::to_owned);
-        self.drawing_view(On::Sheet, vec![self.paper.clone().into_any_element()], failed, cx)
+        self.drawing_view(
+            DrawingId::Sheet,
+            vec![self.paper.clone().into_any_element()],
+            failed,
+            cx,
+        )
     }
 
-    fn sheet_look(&self, cx: &App) -> Look {
-        let boxed = self.drag_box(On::Sheet, cx);
-        Look {
+    fn sheet_look(&self, cx: &App) -> SheetLook {
+        let boxed = self.drag_box(DrawingId::Sheet, cx);
+        SheetLook {
             theme: Arc::new(self.sheet_theme()),
             selected: Arc::new(self.picked_symbols()),
             hovered: match self.hovered {
@@ -69,7 +74,7 @@ impl Workspace {
     pub(super) fn lit_on_sheet(&self) -> Vec<Net> {
         let d = &self.design;
         match &self.pick {
-            Pick::Drawn(l) => {
+            Selection::Drawn(l) => {
                 let on = l.iter().filter_map(|&(at, i)| d.nets.net(at as usize, i));
                 on.flat_map(|n| std::iter::once(n).chain(d.nets.members(n).iter().copied()))
                     .collect()
@@ -92,14 +97,14 @@ impl Workspace {
     pub(super) fn picked_symbols(&self) -> Vec<Item> {
         let d = &self.design;
         match &self.pick {
-            Pick::Parts(l) => l
+            Selection::Parts(l) => l
                 .iter()
                 .filter_map(|&i| d.facts.symbols.get(d.board.footprints.get(i)?.reference()))
                 .flatten()
                 .filter(|s| s.0 == self.sheet)
                 .map(|s| Item::Symbol(s.1))
                 .collect(),
-            Pick::Drawn(l) => l.iter().filter(|i| i.0 as usize == self.sheet).map(|i| i.1).collect(),
+            Selection::Drawn(l) => l.iter().filter(|i| i.0 as usize == self.sheet).map(|i| i.1).collect(),
             _ => vec![],
         }
     }

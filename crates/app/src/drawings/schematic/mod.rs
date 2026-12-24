@@ -33,7 +33,7 @@ const CLOSE: f64 = 9.;
 
 /// Everything on show that does not move by itself.
 #[derive(Clone, PartialEq)]
-struct Look {
+struct SheetLook {
     pub(super) theme: Arc<SheetTheme>,
     pub(super) selected: Arc<Vec<Item>>,
     pub(super) hovered: Option<Item>,
@@ -43,7 +43,7 @@ struct Look {
 /// Draws one use of a sheet on a canvas.
 pub struct SheetDraw {
     scene: Option<Arc<SheetScene>>,
-    look: Look,
+    look: SheetLook,
     light: Option<Arc<SheetLight>>,
     pub eye: Eye,
     renderer: Option<SheetRenderer>,
@@ -112,7 +112,7 @@ pub fn canvas(scene: Option<Arc<SheetScene>>, cx: &mut App) -> Entity<Canvas<She
         Canvas::new(SheetDraw {
             eye: Eye::new(whole(scene.as_deref())),
             scene,
-            look: Look {
+            look: SheetLook {
                 theme: Arc::new(SheetTheme::dark()),
                 selected: Arc::default(),
                 hovered: None,

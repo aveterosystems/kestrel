@@ -8,7 +8,7 @@ use crate::{
     commands::Run,
     keys::{Changed, Press, chord, show},
     widgets::ms,
-    workspace::{Pick, Workspace},
+    workspace::{Selection, Workspace},
 };
 
 impl Workspace {
@@ -61,7 +61,7 @@ impl Workspace {
                 if self.tool != "select" {
                     self.set_select(cx);
                 } else {
-                    self.select(Pick::Nothing, true, cx);
+                    self.select(Selection::Nothing, true, cx);
                 }
             }
             Press::Nothing if chord == "Shift+F10" || chord == "Contextmenu" => {

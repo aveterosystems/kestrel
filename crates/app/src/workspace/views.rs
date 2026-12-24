@@ -5,10 +5,10 @@ use gpui::{Context, Window};
 use crate::{
     commands::{COMMANDS, Place, index},
     layout::Panes,
-    panels::browse::List,
-    simulate::Sim,
+    panels::browse::BrowseList,
+    simulate::ResultKind,
     widgets::SWAP,
-    workspace::{Workspace, selection::Pick},
+    workspace::{Workspace, selection::Selection},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,7 +29,7 @@ impl Workspace {
     }
 
     pub fn signals(&self) -> bool {
-        self.view == View::Simulate && self.sim == Sim::Signals
+        self.view == View::Simulate && self.sim == ResultKind::Signals
     }
 
     /// Whether commands go to the schematic rather than the board.
@@ -44,13 +44,13 @@ impl Workspace {
         self.view = v;
         self.tool = "select";
         if v == View::Simulate {
-            self.pick = Pick::Nothing;
+            self.pick = Selection::Nothing;
             self.simulate(self.sim, cx);
         } else {
             self.sim_leave(cx);
         }
-        if v == View::Schematic && self.list == List::Sheets {
-            self.list = List::Nets;
+        if v == View::Schematic && self.list == BrowseList::Sheets {
+            self.list = BrowseList::Nets;
             self.fill_list(cx);
         }
         self.next_move = Some((280, SWAP));

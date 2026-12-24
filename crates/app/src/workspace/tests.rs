@@ -6,7 +6,7 @@ use crate::{
     design::Design,
     layout::{Panel, Side},
     settings::Settings,
-    workspace::{Workspace, selection::Pick},
+    workspace::{Workspace, selection::Selection},
 };
 
 /// A window for tests.
@@ -50,11 +50,11 @@ fn every_command_draws_with_any_design(cx: &mut TestAppContext) {
         }
         if n == 3 {
             for pick in [
-                Pick::Net(NetId(1)),
-                Pick::Tracks(vec![0, 1]),
-                Pick::Vias(vec![0]),
-                Pick::Parts(vec![0]),
-                Pick::Parts(vec![0, 1]),
+                Selection::Net(NetId(1)),
+                Selection::Tracks(vec![0, 1]),
+                Selection::Vias(vec![0]),
+                Selection::Parts(vec![0]),
+                Selection::Parts(vec![0, 1]),
             ] {
                 view.update(cx, |this, cx| this.select(pick, false, cx));
                 cx.run_until_parked();

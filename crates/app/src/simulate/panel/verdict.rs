@@ -8,7 +8,7 @@ use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Sta
 use crate::{
     design::names::net_short,
     panels::section::list_line,
-    simulate::{HOTTEST, MOST_LOST, Sim, fields::figure_of, rails::Rail},
+    simulate::{HOTTEST, MOST_LOST, ResultKind, fields::figure_of, rails::Rail},
     widgets::link,
     workspace::{View, Workspace},
 };
@@ -32,7 +32,7 @@ impl Workspace {
             let small = format!("{:.1} of {HOTTEST:.0} °C", h.celsius);
             list_line("hottest", "Hottest point", small, false, self.row(), &self.t)
                 .child(self.verdict(h.celsius <= HOTTEST))
-                .on_click(cx.listener(|this, _, _, cx| this.simulate(Sim::Heat, cx)))
+                .on_click(cx.listener(|this, _, _, cx| this.simulate(ResultKind::Heat, cx)))
         }));
         if !rows.is_empty() {
             return vec![Self::wide(rows)];
@@ -42,7 +42,7 @@ impl Workspace {
             return vec![say("There is no board to simulate.")];
         }
         let start = link("simulate", "Set up power and heat", &self.t)
-            .on_click(cx.listener(|this, _, _, cx| this.simulate(Sim::Drop, cx)));
+            .on_click(cx.listener(|this, _, _, cx| this.simulate(ResultKind::Drop, cx)));
         vec![
             say("Nothing has been solved."),
             div().flex().child(start).into_any_element(),
@@ -62,7 +62,7 @@ impl Workspace {
         let s = &self.simulation;
         let full = self.sim_net_name(net);
         let worst = s.worst(&full);
-        let on = self.view == View::Simulate && self.sim != Sim::Heat && s.net == Some(net);
+        let on = self.view == View::Simulate && self.sim != ResultKind::Heat && s.net == Some(net);
         let small = worst.as_ref().map_or(String::new(), |(lost, _, volts)| {
             format!("{} of {:.0} mV", figure_of(lost * 1e3), MOST_LOST * volts.abs() * 1e3)
         });
@@ -78,8 +78,8 @@ impl Workspace {
         .when(on, |s| s.bg(self.t.pick))
         .children(verdict)
         .on_click(cx.listener(move |this, _, _, cx| {
-            if this.view != View::Simulate || this.sim == Sim::Heat {
-                this.simulate(Sim::Drop, cx);
+            if this.view != View::Simulate || this.sim == ResultKind::Heat {
+                this.simulate(ResultKind::Drop, cx);
             }
             this.sim_net(net, cx);
         }))

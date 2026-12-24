@@ -17,7 +17,7 @@ use std::{
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::{NAME, drawings::shows::Others, keys::KeySet, layout::Layout, theme::Looks};
+use crate::{NAME, drawings::shows::OtherLayers, keys::KeySet, layout::Layout, theme::Looks};
 
 pub use unit::Unit;
 
@@ -45,7 +45,7 @@ pub struct Settings {
 pub struct BoardView {
     pub layer: usize,
     pub seen: Vec<bool>,
-    pub others: Others,
+    pub others: OtherLayers,
     pub extras: Vec<String>,
     pub strength: [f32; 5],
     pub flipped: bool,

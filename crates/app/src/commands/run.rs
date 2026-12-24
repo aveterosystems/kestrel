@@ -4,13 +4,13 @@ use gpui::{Context, Window};
 
 use crate::{
     commands::{COMMANDS, Command, Place, index},
-    drawings::{On, eye::Eye, shows::Others},
-    layout::{BUILT_IN, Dock, Layout, Panel, Rect, Side, built_in, panel_id},
-    overlays::{Kind, Pop, What},
+    drawings::{DrawingId, eye::Eye, shows::OtherLayers},
+    layout::{BUILT_IN, Layout, Panel, Rect, Side, TableTab, built_in, panel_id},
+    overlays::{FoundKind, OverlayContent, Popover},
     settings::Unit,
-    simulate::Sim,
+    simulate::ResultKind,
     theme::Mode,
-    workspace::{Pick, View, Workspace},
+    workspace::{Selection, View, Workspace},
 };
 
 impl Workspace {
@@ -25,12 +25,15 @@ impl Workspace {
     }
 
     pub fn available(&self, id: &str) -> bool {
-        let has_table = !matches!(self.set.layout.dock, None | Some(Dock::Rules | Dock::Drc | Dock::Erc));
+        let has_table = !matches!(
+            self.set.layout.dock,
+            None | Some(TableTab::Rules | TableTab::Drc | TableTab::Erc)
+        );
         index(id).is_some_and(|i| COMMANDS[i].ready)
             && match id {
                 "csv" => has_table,
                 "recent" => !self.set.recent.is_empty(),
-                "similar" => !matches!(self.pick, Pick::Nothing | Pick::Net(_) | Pick::Drawn(_)),
+                "similar" => !matches!(self.pick, Selection::Nothing | Selection::Net(_) | Selection::Drawn(_)),
                 "upsheet" => self.parent_sheet().is_some(),
                 _ => true,
             }
@@ -49,13 +52,13 @@ impl Workspace {
             "d3" => self.three_d,
             "ortho" => !self.body.flat,
             "bodies" => self.body.parts,
-            "lall" => self.shows.others == Others::Show,
-            "ldim" => self.shows.others == Others::Dim,
-            "lonly" => self.shows.others == Others::Hide,
-            "simdrop" => sim(Sim::Drop),
-            "simcurrent" => sim(Sim::Current),
-            "simheat" => sim(Sim::Heat),
-            "simsig" => sim(Sim::Signals),
+            "lall" => self.shows.others == OtherLayers::Show,
+            "ldim" => self.shows.others == OtherLayers::Dim,
+            "lonly" => self.shows.others == OtherLayers::Hide,
+            "simdrop" => sim(ResultKind::Drop),
+            "simcurrent" => sim(ResultKind::Current),
+            "simheat" => sim(ResultKind::Heat),
+            "simsig" => sim(ResultKind::Signals),
             "sideleft" => !l.off[0],
             "sideright" => !l.off[1],
             _ => id.strip_prefix("panel-").and_then(panel).is_some_and(|p| l.is_on(p)),
@@ -97,7 +100,7 @@ impl Workspace {
                 }
             }
             "fit" => match self.active() {
-                On::Solid => self.solid(cx, |s| s.eye.fit()),
+                DrawingId::Solid => self.solid(cx, |s| s.eye.fit()),
                 on => self.move_view(on, cx, Eye::fit),
             },
             "see-top" | "see-bottom" | "see-iso" | "ortho" | "bodies" => self.solid_run(id, cx),
@@ -109,46 +112,46 @@ impl Workspace {
             }
             "others" => {
                 self.shows.others = match self.shows.others {
-                    Others::Show => Others::Dim,
-                    Others::Dim => Others::Hide,
-                    Others::Hide => Others::Show,
+                    OtherLayers::Show => OtherLayers::Dim,
+                    OtherLayers::Dim => OtherLayers::Hide,
+                    OtherLayers::Hide => OtherLayers::Show,
                 }
             }
-            "lall" => self.shows.others = Others::Show,
-            "ldim" => self.shows.others = Others::Dim,
-            "lonly" => self.shows.others = Others::Hide,
+            "lall" => self.shows.others = OtherLayers::Show,
+            "ldim" => self.shows.others = OtherLayers::Dim,
+            "lonly" => self.shows.others = OtherLayers::Hide,
             "down" => self.step_layer(1, cx),
             "up" => self.step_layer(-1, cx),
             "similar" => self.select_similar(cx),
             "props" => self.relay(cx, |l| l.show(Panel::Props, true)),
             "find" => self.open_palette(None, window, cx),
-            "jumppart" => self.open_palette(Some(Kind::Part), window, cx),
-            "jumpnet" => self.open_palette(Some(Kind::Net), window, cx),
-            "viewopts" => self.open_pop(Pop::View, None, window, cx),
-            "filter" => self.open_pop(Pop::Filter, None, window, cx),
-            "layout" => self.open_pop(Pop::Layout, None, window, cx),
-            "looks" => self.open_pop(Pop::Looks, None, window, cx),
-            "toolbar" => self.open_pop(Pop::Tools, None, window, cx),
-            "keys" => self.open_over(What::Keys, Rect::default(), window, cx),
-            "about" => self.open_over(What::About, Rect::default(), window, cx),
+            "jumppart" => self.open_palette(Some(FoundKind::Part), window, cx),
+            "jumpnet" => self.open_palette(Some(FoundKind::Net), window, cx),
+            "viewopts" => self.open_pop(Popover::View, None, window, cx),
+            "filter" => self.open_pop(Popover::Filter, None, window, cx),
+            "layout" => self.open_pop(Popover::Layout, None, window, cx),
+            "looks" => self.open_pop(Popover::Looks, None, window, cx),
+            "toolbar" => self.open_pop(Popover::Tools, None, window, cx),
+            "keys" => self.open_over(OverlayContent::Keys, Rect::default(), window, cx),
+            "about" => self.open_over(OverlayContent::About, Rect::default(), window, cx),
             "recent" => self.open_recent(window, cx),
-            "drc" => self.show_dock(Dock::Drc, window, cx),
-            "erc" => self.show_dock(Dock::Erc, window, cx),
-            "nets" => self.show_dock(Dock::Nets, window, cx),
-            "rules" => self.show_dock(Dock::Rules, window, cx),
+            "drc" => self.show_dock(TableTab::Drc, window, cx),
+            "erc" => self.show_dock(TableTab::Erc, window, cx),
+            "nets" => self.show_dock(TableTab::Nets, window, cx),
+            "rules" => self.show_dock(TableTab::Rules, window, cx),
             "parts" | "bom" => {
                 self.dock.grouped = id == "bom";
-                self.show_dock(Dock::Parts, window, cx);
+                self.show_dock(TableTab::Parts, window, cx);
             }
-            "tracks" => self.show_dock(Dock::Tracks, window, cx),
-            "vias" => self.show_dock(Dock::Vias, window, cx),
-            "stack" => self.show_dock(Dock::Stack, window, cx),
+            "tracks" => self.show_dock(TableTab::Tracks, window, cx),
+            "vias" => self.show_dock(TableTab::Vias, window, cx),
+            "stack" => self.show_dock(TableTab::Stack, window, cx),
             "csv" => self.save_table(window, cx),
             "image" => self.save_picture(window, cx),
-            "simdrop" => sim(self, Sim::Drop, cx),
-            "simcurrent" => sim(self, Sim::Current, cx),
-            "simheat" => sim(self, Sim::Heat, cx),
-            "simsig" => sim(self, Sim::Signals, cx),
+            "simdrop" => sim(self, ResultKind::Drop, cx),
+            "simcurrent" => sim(self, ResultKind::Current, cx),
+            "simheat" => sim(self, ResultKind::Heat, cx),
+            "simsig" => sim(self, ResultKind::Signals, cx),
             "units" => {
                 self.set.unit = if self.unit() == Unit::Mm { Unit::Mil } else { Unit::Mm };
                 self.keep(cx);

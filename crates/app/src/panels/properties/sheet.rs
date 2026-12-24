@@ -4,7 +4,7 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div,
 
 use crate::{
     panels::{properties::SOME, section::list_line},
-    workspace::{Pick, Workspace},
+    workspace::{Selection, Workspace},
 };
 
 impl Workspace {
@@ -44,7 +44,7 @@ impl Workspace {
             let f = &d.board.footprints[i];
             let (name, value) = (f.reference().to_owned(), f.value().to_owned());
             list_line(("part", i), name, value, false, self.row(), &self.t)
-                .on_click(cx.listener(move |this, _, _, cx| this.select(Pick::Parts(vec![i]), false, cx)))
+                .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Parts(vec![i]), false, cx)))
         });
         let mut out = vec![Self::wide(rows.collect())];
         out.extend(self.more(parts.len()));

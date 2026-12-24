@@ -5,13 +5,13 @@ use std::time::Instant;
 use gpui::{Context, Point, ScrollStrategy};
 
 use crate::{
-    drawings::On,
-    workspace::{Workspace, selection::Pick},
+    drawings::DrawingId,
+    workspace::{Workspace, selection::Selection},
 };
 
 impl Workspace {
     /// Selects something. `here` is set when it was clicked in a list, which then keeps its place.
-    pub fn select(&mut self, pick: Pick, here: bool, cx: &mut Context<Self>) {
+    pub fn select(&mut self, pick: Selection, here: bool, cx: &mut Context<Self>) {
         let from = self.clicked.take();
         self.mark = from.or(self.mark);
         if pick == self.pick {
@@ -23,7 +23,7 @@ impl Workspace {
         self.all_pins = false;
         self.scroll("props").set_offset(Point::default());
         let on: Vec<usize> = match (&self.pick, self.picked_net()) {
-            (Pick::Parts(p), _) => d
+            (Selection::Parts(p), _) => d
                 .board
                 .footprints
                 .get(p[0])
@@ -41,8 +41,8 @@ impl Workspace {
             self.list_scroll.scroll_to_item(row, ScrollStrategy::Nearest);
         }
         let place = |on| from.filter(|f| f.0 == on).map(|f| f.1);
-        self.show_on_board(place(On::Board), cx);
-        self.show_on_sheet(place(On::Sheet), cx);
+        self.show_on_board(place(DrawingId::Board), cx);
+        self.show_on_sheet(place(DrawingId::Sheet), cx);
         cx.notify();
     }
 
@@ -51,12 +51,12 @@ impl Workspace {
         let f = &self.design.facts;
         let part = |i: &&usize| self.design.board.footprints[**i].reference() == name;
         let pick = match f.part_list.iter().find(part) {
-            Some(i) => Some(Pick::Parts(vec![*i])),
+            Some(i) => Some(Selection::Parts(vec![*i])),
             None => f
                 .net_list
                 .iter()
                 .find(|n| self.design.net_name(**n) == name)
-                .map(|n| Pick::Net(*n)),
+                .map(|n| Selection::Net(*n)),
         };
         match pick {
             Some(p) => self.select(p, false, cx),
@@ -74,9 +74,9 @@ impl Workspace {
             None => parts.push(i),
         }
         let pick = if parts.is_empty() {
-            Pick::Nothing
+            Selection::Nothing
         } else {
-            Pick::Parts(parts)
+            Selection::Parts(parts)
         };
         self.select(pick, true, cx);
     }
@@ -86,24 +86,24 @@ impl Workspace {
         let alike =
             |n: usize, same: &mut dyn FnMut(usize) -> bool| -> Vec<usize> { (0..n).filter(|i| same(*i)).collect() };
         let (pick, what) = match &self.pick {
-            Pick::Parts(p) => {
+            Selection::Parts(p) => {
                 let me = &b.footprints[p[0]];
                 let list = alike(b.footprints.len(), &mut |i| {
                     b.footprints[i].value() == me.value() && b.footprints[i].library == me.library
                 });
-                (Pick::Parts(list), "same value and footprint")
+                (Selection::Parts(list), "same value and footprint")
             }
-            Pick::Tracks(t) => {
+            Selection::Tracks(t) => {
                 let me = b.tracks[t[0]];
                 let list = alike(b.tracks.len(), &mut |i| {
                     b.tracks[i].width == me.width && b.tracks[i].layer == me.layer
                 });
-                (Pick::Tracks(list), "same width and layer")
+                (Selection::Tracks(list), "same width and layer")
             }
-            Pick::Vias(v) => {
+            Selection::Vias(v) => {
                 let me = b.vias[v[0]];
                 (
-                    Pick::Vias(alike(b.vias.len(), &mut |i| b.vias[i].size == me.size)),
+                    Selection::Vias(alike(b.vias.len(), &mut |i| b.vias[i].size == me.size)),
                     "same size",
                 )
             }

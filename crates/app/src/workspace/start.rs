@@ -8,18 +8,18 @@ use gpui_base::input::{InputAccessibility, InputEvent, InputState};
 use crate::{
     design::Design,
     drawings::{
-        board::{self, OnCard},
-        board_3d::{self, Body},
+        board::{self, SharedBoardOnCard},
+        board_3d::{self, Options3d},
         schematic,
-        shows::Shows,
+        shows::BoardShows,
     },
     keys::Keys,
     layout::Frame,
-    panels::{browse::List, tables::DockView},
+    panels::{browse::BrowseList, tables::TablesPanel},
     settings::{self, Settings},
-    simulate::{Sim, Simulation},
+    simulate::{ResultKind, Simulation},
     theme::Theme,
-    workspace::{Inputs, Workspace, motion::Shown, selection::Pick, views::View},
+    workspace::{Inputs, Workspace, motion::DrawnPlaces, selection::Selection, views::View},
 };
 
 impl Workspace {
@@ -110,16 +110,16 @@ impl Workspace {
             }),
         ];
 
-        let loaded = OnCard::default();
+        let loaded = SharedBoardOnCard::default();
         let simulation = Simulation::new(&design);
         let base_keys = cx.key_bindings().borrow().bindings().cloned().collect();
         let mut this = Self {
-            shows: Shows::new(&design),
+            shows: BoardShows::new(&design),
             board: board::canvas(design.scene.clone(), loaded.clone(), cx),
             solid: board_3d::canvas_of(&design, loaded.clone(), cx),
             solid_at: 1,
             solid_on: false,
-            body: Body::default(),
+            body: Options3d::default(),
             loaded,
             paper: schematic::canvas(design.sheets.first().cloned().flatten(), cx),
             hovered: None,
@@ -141,21 +141,21 @@ impl Workspace {
             saving: None,
             view: View::Split,
             three_d: false,
-            sim: Sim::Drop,
+            sim: ResultKind::Drop,
             simulation,
             tool: "select",
-            pick: Pick::Nothing,
+            pick: Selection::Nothing,
             picked_at: Instant::now(),
             sheet: 0,
             on_sheet: false,
-            list: List::Nets,
+            list: BrowseList::Nets,
             rows: vec![],
             shut: ["Copper by layer", "Stackup", "Library", "Rules", "Method"].into(),
             all_pins: false,
             rule_tab: 0,
-            dock: DockView::default(),
+            dock: TablesPanel::default(),
             frame: Frame::default(),
-            shown: Shown::default(),
+            shown: DrawnPlaces::default(),
             natural: BTreeMap::new(),
             moving: None,
             next_move: None,

@@ -7,13 +7,13 @@ use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Stateful, Style
 
 use crate::{
     design::names::net_short,
-    overlays::{Item, What},
+    overlays::{MenuLine, OverlayContent},
     panels::{
         properties::rows::{cells, pairs, row},
         section::list_line,
     },
     simulate::{
-        Figure, Sim,
+        Figure, ResultKind,
         fields::figure_of,
         figures::{show, written},
         is_ground, losses,
@@ -66,11 +66,11 @@ impl Workspace {
             move |this, at, window, cx| {
                 let list = on.iter().map(|&p| {
                     let name = this.sim_reference(p);
-                    let item = Item::new(name, move |this, _, cx| this.sim_source(net, p, cx));
+                    let item = MenuLine::new(name, move |this, _, cx| this.sim_source(net, p, cx));
                     Some(item.on(now == Some(p)))
                 });
                 let list = list.collect();
-                this.open_over(What::Menu(list, None), at, window, cx);
+                this.open_over(OverlayContent::Menu(list, None), at, window, cx);
             },
         );
         let value = move |this: &Self| {
@@ -105,12 +105,12 @@ impl Workspace {
         }
         out.push(self.section("Supply", net_short(&full), vec![pairs(&t, facts)], window, cx));
 
-        if self.sim == Sim::Current {
+        if self.sim == ResultKind::Current {
             let places = power.iter().flat_map(|p| &p.worst).filter(|w| w.net == net).enumerate();
             let rows: Vec<Stateful<Div>> = places
                 .map(|(i, w)| {
                     let (at, layer) = (w.at, w.layer);
-                    let small = show(Sim::Current, w.density);
+                    let small = show(ResultKind::Current, w.density);
                     let on = layer.map_or("in a hole".to_owned(), |l| format!("on {}", self.design.layer_name(l)));
                     let name = format!("{on}{}", self.sim_nearest(at));
                     let name = name[..1].to_uppercase() + &name[1..];

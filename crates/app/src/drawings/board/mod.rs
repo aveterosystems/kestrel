@@ -29,7 +29,7 @@ pub const CLOSE: f64 = 60.;
 
 /// Everything on show that does not move by itself.
 #[derive(Clone, PartialEq)]
-pub struct Look {
+pub struct BoardLook {
     pub visible: LayerSet,
     pub active: LayerId,
     pub mode: LayerMode,
@@ -48,13 +48,13 @@ pub struct Look {
 
 /// What the 2D and 3D drawings of the board share on the graphics card.
 #[derive(Default)]
-pub struct Shared {
+pub struct BoardOnCard {
     scene: Loaded<Scene, Arc<GpuScene>>,
     /// Draws in 3D. The system can take seconds over it the first time ever, so it is begun before anyone asks.
     pub solid: Option<(wgpu::Device, Card<three::Renderer>)>,
 }
 
-impl Shared {
+impl BoardOnCard {
     pub fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         if self.solid.as_ref().is_none_or(|s| s.0 != *device) {
             let (d, q) = (device.clone(), queue.clone());
@@ -78,26 +78,26 @@ impl Shared {
     }
 }
 
-pub type OnCard = Rc<RefCell<Shared>>;
+pub type SharedBoardOnCard = Rc<RefCell<BoardOnCard>>;
 
 /// Draws the board on a canvas.
 pub struct BoardDraw {
     scene: Arc<Scene>,
-    look: Look,
+    look: BoardLook,
     /// What it changes to once the board has turned half way over.
-    coming: Option<Look>,
+    coming: Option<BoardLook>,
     light: Option<Arc<Light>>,
     /// Results over the copper, while they are looked at.
     pub painting: Option<Arc<Painting>>,
     pub eye: Eye,
     renderer: Option<Renderer>,
-    loaded: OnCard,
+    loaded: SharedBoardOnCard,
 }
 
 impl BoardDraw {
-    pub fn new(scene: Arc<Scene>, loaded: OnCard) -> Self {
+    pub fn new(scene: Arc<Scene>, loaded: SharedBoardOnCard) -> Self {
         let eye = Eye::new(scene.outline);
-        let look = Look {
+        let look = BoardLook {
             visible: LayerSet::default(),
             active: LayerId(0),
             mode: LayerMode::All,
@@ -124,7 +124,7 @@ impl BoardDraw {
         }
     }
 
-    fn look_at(&mut self, look: Look) {
+    fn look_at(&mut self, look: BoardLook) {
         self.eye.still = look.still;
         let turns = look.flipped != self.eye.camera().flipped;
         if turns && (self.coming.is_some() || self.eye.turn_over()) {
@@ -210,6 +210,6 @@ impl Draw for BoardDraw {
     }
 }
 
-pub fn canvas(scene: Arc<Scene>, loaded: OnCard, cx: &mut App) -> Entity<Canvas<BoardDraw>> {
+pub fn canvas(scene: Arc<Scene>, loaded: SharedBoardOnCard, cx: &mut App) -> Entity<Canvas<BoardDraw>> {
     cx.new(|_| Canvas::new(BoardDraw::new(scene, loaded)))
 }
