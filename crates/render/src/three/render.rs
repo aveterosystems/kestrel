@@ -1335,10 +1335,11 @@ impl Renderer {
                 let l = &light.light;
                 let fills = || l.fills.iter().map(|&f| &scene.fills[f]).filter(|f| f.layer == *layer);
                 let shown = seen.areas(scene, layer.0 as usize, detail);
-                // What both the net and the view have.
+                // What both the net and the view have. Runs go up, so only a few need a look.
                 let both = |all: &[Range<u32>], own: &Range<u32>| -> Vec<Range<u32>> {
-                    let part = all.iter().map(|r| r.start.max(own.start)..r.end.min(own.end));
-                    part.filter(|r| !r.is_empty()).collect()
+                    let first = all.partition_point(|r| r.end <= own.start);
+                    let part = all[first..].iter().take_while(|r| r.start < own.end);
+                    part.map(|r| r.start.max(own.start)..r.end.min(own.end)).collect()
                 };
                 pass.set_pipeline(&self.lit_area);
                 let meshes: Vec<_> = fills().flat_map(|f| both(&shown.corners, &f.mesh[detail])).collect();
