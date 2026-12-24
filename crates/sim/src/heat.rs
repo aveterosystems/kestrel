@@ -17,14 +17,14 @@ use crate::air::{films, radiated};
 use crate::control::Control;
 use crate::copper::{self, Outlines};
 use crate::map::Map;
+use crate::mesh::{
+    CAUTION, Hint, Key, Sheet, Sizes, Square, Xy, corner_weights, quadrature_or_full, stiffness, worst_squares,
+};
 use crate::outline::outline;
 use crate::power::{Hole, SIZES, find_part, holes, ring_ties};
 use crate::setup::Setup;
 use crate::solve::{self, Csr, Entry, Multigrid};
 use crate::stack::{Stack, odd_holes, unfilled};
-use crate::tree::{
-    CAUTION, Hint, Key, Sheet, Sizes, Square, Xy, corner_weights, quadrature_or_full, stiffness, worst_squares,
-};
 use crate::{Failure, Problem};
 
 /// W/mK. Foil and plating are slightly below pure copper's 401.
@@ -210,7 +210,7 @@ fn planes(stack: &Stack, slice: f64) -> Planes {
 /// Square metres of some copper, or of the whole mesh, that belong to each free value.
 fn lumps(sheet: &Sheet, rings: Option<&Outlines>) -> Vec<f64> {
     let mut out = vec![0.0; sheet.free];
-    let mut take = |i: usize, clip: Option<&crate::tree::Clip>| {
+    let mut take = |i: usize, clip: Option<&crate::mesh::Clip>| {
         let cell = &sheet.cells[i];
         let sq = sheet.square(cell);
         let mut own = [0.0; 4];

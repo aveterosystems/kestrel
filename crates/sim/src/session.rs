@@ -8,11 +8,11 @@ use ecad_model::{Board, NetId};
 
 use crate::control::Control;
 use crate::heat::{self, Heat, Shape, State};
+use crate::mesh::{Key, Sizes, Xy};
 use crate::notes;
 use crate::power::{self, CopperCache, Job, Model, Power, Ready, Spot, Warmth};
 use crate::setup::Setup;
 use crate::stack::with_holes;
-use crate::tree::{Key, Sizes, Xy};
 use crate::{Failure, Problem};
 
 /// Current or heat may be this far out of balance, as a share, before an answer is thrown away.

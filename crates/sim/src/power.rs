@@ -10,12 +10,12 @@ use rayon::prelude::*;
 use crate::control::Control;
 use crate::copper::{self, Outlines};
 use crate::map::Map;
+use crate::mesh::{
+    CAUTION, Cell, Hint, Key, Sheet, Sizes, Xy, corner_weights, quadrature_or_full, slope, stiffness, worst_squares,
+};
 use crate::setup::{Demand, Pins, Setup};
 use crate::solve::{self, Csr, Entry, Multigrid};
 use crate::stack::{Stack, odd_holes, unfilled};
-use crate::tree::{
-    CAUTION, Cell, Hint, Key, Sheet, Sizes, Xy, corner_weights, quadrature_or_full, slope, stiffness, worst_squares,
-};
 use crate::{Failure, Problem};
 
 /// Resistance below which a connection counts as perfect: one microvolt at ten amps.

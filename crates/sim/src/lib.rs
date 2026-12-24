@@ -6,18 +6,19 @@ mod control;
 mod copper;
 mod heat;
 mod map;
+mod mesh;
 mod notes;
 mod outline;
 mod places;
 mod power;
 mod session;
+mod sets;
 mod setup;
 mod solve;
 mod stack;
 #[cfg(test)]
 #[path = "../tests/common/mod.rs"]
 mod testing;
-mod tree;
 
 // The shared test boards name this crate from outside.
 #[cfg(test)]
