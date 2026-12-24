@@ -9,7 +9,7 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/model` | Board, sheets, geometry. The shape every other crate agrees on. | nothing here |
 | `crates/kicad` | Reading and writing KiCad files without losing anything | model |
 | `crates/nets` | What joins what in a schematic, and what its texts say | model, text |
-| `crates/text` | What the texts of a board say, breaking them into lines, and the strokes of their letters | model |
+| `crates/text` | What the texts of a board say, breaking them into lines, and the strokes and outlines of their letters | model |
 | `crates/step` | Turning the solids in STEP files into coloured triangles | nothing here |
 | `crates/render` | Drawing on the GPU with wgpu, 2D and 3D | model, nets, text, step |
 | `crates/connect` | Which copper is joined, and the ratsnest of what is not | model |
