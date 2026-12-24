@@ -163,7 +163,9 @@ fn main() {
             ..Default::default()
         });
     };
+    let start = Instant::now();
     let mut renderer = gpu.renderer_3d();
+    println!("renderer   {:.0} ms to make", ms(start));
     let wanted = args.iter().find_map(|a| a.strip_prefix("view="));
     println!("                              middle /  99th / worst of {FRAMES} pictures, each the best of {ROUNDS}");
     for (name, change) in views
