@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Via interface mockup</title>
-<meta name="claude:search" content="Interactive mockup of Via, a desktop electronics design tool. It shows a real circuit board and its schematic side by side, with layers, nets, parts, rule checks, a routing tool, a 3D view, and simulations of voltage drop, current, heat and signals. People click nets and parts to see them highlighted in every view. Dark and light themes.">
+<meta name="claude:search" content="Interactive mockup of Via, a desktop electronics design tool. It shows a real circuit board and its schematic side by side, with layers, nets, parts, rule checks, a routing tool, a parts library with symbols, footprints and 3D models, a 3D view, and simulations of voltage drop, current, heat and signals. People click nets and parts to see them highlighted in every view. Dark and light themes.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="library.css">
 </head>
 <body>
 
@@ -52,6 +53,7 @@
   <section class="panel" id="p-props" data-panel="props" aria-label="Properties"><header class="ph"><h2><button data-fold="props" aria-expanded="true">Properties</button></h2><button class="ibtn sm" data-panelmenu="props" aria-label="Properties panel options" title="Panel options"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h.01M8 8h.01M12 8h.01" stroke-width="2"/></svg></button></header><div class="pb scrolls" id="right"></div></section>
   <section class="panel" id="p-health" data-panel="health" aria-label="Health"><header class="ph"><h2><button data-fold="health" aria-expanded="true">Health</button></h2><button class="ibtn sm" data-panelmenu="health" aria-label="Health panel options" title="Panel options"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h.01M8 8h.01M12 8h.01" stroke-width="2"/></svg></button></header><div class="pb scrolls" id="health"></div></section>
   <section class="panel" id="p-history" data-panel="history" aria-label="History"><header class="ph"><h2><button data-fold="history" aria-expanded="true">History</button></h2><button class="ibtn sm" data-panelmenu="history" aria-label="History panel options" title="Panel options"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h.01M8 8h.01M12 8h.01" stroke-width="2"/></svg></button></header><div class="pb list" id="history"></div></section>
+  <section class="panel" id="p-library" data-panel="library" aria-label="Parts library"><header class="ph"><h2><button data-fold="library" aria-expanded="true">Parts library</button></h2><button class="ibtn sm" data-panelmenu="library" aria-label="Parts library panel options" title="Panel options"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h.01M8 8h.01M12 8h.01" stroke-width="2"/></svg></button></header><div class="pb"></div></section>
   <section class="panel" id="p-tables" data-panel="tables" aria-label="Tables"><header class="ph" id="dockHead"></header><div class="pb scroll" id="dockBody"></div></section>
 </div>
 
@@ -78,9 +80,20 @@
   <ul id="palList" role="listbox" aria-label="Results"></ul>
 </dialog>
 
-<dialog id="library" aria-label="Place a part">
-  <input id="libInput" type="text" autocomplete="off" spellcheck="false" placeholder="Search parts by value, footprint or description" aria-label="Search parts">
-  <div class="lib"><div id="libList" role="listbox" aria-label="Parts"></div><div id="libShow"></div></div>
+<dialog id="library" aria-label="Parts library">
+  <div class="pb-root" id="pb">
+    <div class="pb-top"><input id="pbFind" type="search" autocomplete="off" spellcheck="false" placeholder="Search by name, package or what it does" aria-label="Search parts"><select id="pbKind" aria-label="Show parts from"></select><button class="btn" data-pb="import" title="Or drop a zip here">Import a part</button><button class="ibtn" data-pb="dock" id="pbDock" aria-pressed="false" title="Keep beside the board" aria-label="Keep beside the board"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3zM9.5 3v10"/></svg></button><button class="ibtn pb-x" data-pb="close" title="Close" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div>
+    <nav id="pbNav" aria-label="Where to look"></nav>
+    <div id="pbList" role="listbox" aria-label="Parts"></div>
+    <section id="pbShow" aria-label="The chosen part">
+      <p id="pbZip" hidden></p>
+      <header><div id="pbName"></div><button class="ibtn" data-pb="star" id="pbStar" aria-pressed="false" title="Star" aria-label="Star this part"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m8 2.2 1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4L2.200 6.500l4-.6z"/></svg></button></header>
+      <div class="pb-stage"><figure class="s"><canvas id="pbSym"></canvas><figcaption>Symbol</figcaption></figure><figure class="f"><canvas id="pbFp"></canvas><figcaption>Footprint</figcaption></figure><figure class="m"><div id="pb3d"></div><figcaption>3D model</figcaption></figure><output id="pbPin"></output></div>
+      <div class="pb-facts"><label>Footprint <select id="pbFps"></select></label><span id="pbSize"></span><span id="pbFrom"></span></div>
+      <ul id="pbChecks"></ul>
+      <div class="pb-go" id="pbGo"></div>
+    </section>
+  </div>
 </dialog>
 
 <dialog id="export" aria-labelledby="exportTitle"><form method="dialog">
@@ -116,6 +129,7 @@
     <li><button data-try="route">Route a track</button> Press P then T and start on a pad. It finds a way round what is there. Press + to drop a via and change layer.</li>
     <li><button data-try="rules">Set the rules</button> Net classes, a clearance between two classes, and areas with their own values. Every change is checked at once.</li>
     <li><button data-try="zone">Pour copper</button> Click the corners, press Enter, and it fills round everything else. It refills as you work.</li>
+    <li><button data-try="library">Find a part</button> Press P then P in the schematic, or P then C on the board. Point at a pin and its pad lights up. Import a part shows one with a mistake to fix.</li>
     <li><button data-try="wire">Draw a wire</button> Press P then W in the schematic, then click from pin to pin.</li>
     <li>Drag a track or via to slide it. It stops at other copper. In the schematic, drag any symbol and its wires follow.</li>
     <li>Place a part in the schematic, wire it up, then press D then U, look over the changes, and send them to the board.</li>
@@ -139,6 +153,7 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="data.js"></script>
 <script src="parts3d.js"></script>
+<script src="libdata.js"></script>
 <script src="core.js"></script>
 <script src="board.js"></script>
 <script src="route.js"></script>
@@ -152,6 +167,8 @@
 <script src="rules.js"></script>
 <script src="edit.js"></script>
 <script src="nets.js"></script>
+<script src="library3d.js"></script>
+<script src="library.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
