@@ -58,7 +58,7 @@ impl Render for Workspace {
             .key_context("Workspace")
             .track_focus(&self.focus)
             .capture_any_mouse_down(|e, _, cx| cx.set_global(Pressed(e.position)))
-            .on_action(cx.listener(|this, a: &Run, window, cx| this.run(a.id, window, cx)))
+            .on_action(cx.listener(|this, a: &Run, window, cx| this.run_or_edit_text(a.id, window, cx)))
             .on_action(cx.listener(|this, a: &OpenRecent, window, cx| this.open_file(a.path.clone(), window, cx)))
             .size_full()
             .relative()
