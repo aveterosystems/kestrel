@@ -9,7 +9,7 @@ use crate::{
     drawings::On,
     example,
     simulate::{Figure, Sim, fields::figure_of, figures::millivolts},
-    workspace::{View, Workspace, open},
+    workspace::{View, Workspace, tests::open},
 };
 
 fn corpus(at: &str) -> std::path::PathBuf {

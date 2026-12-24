@@ -1,0 +1,85 @@
+//! Which drawings show, and the tool in hand.
+
+use gpui::{Context, Window};
+
+use crate::{
+    commands::{COMMANDS, Place, index},
+    layout::Panes,
+    panels::browse::List,
+    simulate::Sim,
+    widgets::SWAP,
+    workspace::{Workspace, selection::Pick},
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum View {
+    Schematic,
+    Split,
+    Board,
+    Simulate,
+}
+
+impl Workspace {
+    pub fn panes(&self) -> Panes {
+        match self.view {
+            View::Schematic => Panes::First,
+            View::Split => Panes::Both,
+            View::Board | View::Simulate => Panes::Second,
+        }
+    }
+
+    pub fn signals(&self) -> bool {
+        self.view == View::Simulate && self.sim == Sim::Signals
+    }
+
+    /// Whether commands go to the schematic rather than the board.
+    pub fn sheet_active(&self) -> bool {
+        self.view == View::Schematic || (self.view == View::Split && !self.set.layout.twin && self.on_sheet)
+    }
+
+    pub fn set_view(&mut self, v: View, cx: &mut Context<Self>) {
+        if v == self.view {
+            return;
+        }
+        self.view = v;
+        self.tool = "select";
+        if v == View::Simulate {
+            self.pick = Pick::Nothing;
+            self.simulate(self.sim, cx);
+        } else {
+            self.sim_leave(cx);
+        }
+        if v == View::Schematic && self.list == List::Sheets {
+            self.list = List::Nets;
+            self.fill_list(cx);
+        }
+        self.next_move = Some((280, SWAP));
+        cx.notify();
+    }
+
+    pub(crate) fn set_tool(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        let place = index(id).map(|i| COMMANDS[i].place);
+        if place == Some(Place::Schematic) && !(self.view == View::Split && !self.set.layout.twin) {
+            self.set_view(View::Schematic, cx);
+        }
+        if place == Some(Place::Board) && matches!(self.view, View::Schematic | View::Simulate) {
+            self.set_view(View::Board, cx);
+        }
+        self.tool = id;
+        self.measure = None;
+        let sheet = place == Some(Place::Schematic);
+        if id != "select" {
+            self.on_sheet = sheet;
+            self.three_d &= sheet;
+        }
+        self.panes_focus[usize::from(!self.sheet_active())].focus(window, cx);
+        cx.notify();
+    }
+
+    /// Puts the tool in hand away.
+    pub fn set_select(&mut self, cx: &mut Context<Self>) {
+        self.tool = "select";
+        self.measure = None;
+        cx.notify();
+    }
+}

@@ -51,7 +51,7 @@ fn a_board_turning_over_changes_sides_half_way() {
 
 #[gpui::test]
 fn the_pointer_selects_moves_and_measures(cx: &mut TestAppContext) {
-    let (view, cx) = crate::workspace::open(crate::example::design(), cx);
+    let (view, cx) = crate::workspace::tests::open(crate::example::design(), cx);
     cx.simulate_resize(size(px(1480.), px(872.)));
     view.update(cx, |this, cx| {
         this.shows.filter = [true; 5];

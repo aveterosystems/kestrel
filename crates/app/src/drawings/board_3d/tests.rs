@@ -147,7 +147,7 @@ fn the_cube_shows_the_sides_that_face_the_viewer() {
 
 #[gpui::test]
 fn the_board_goes_into_3d_and_turns_with_the_pointer(cx: &mut TestAppContext) {
-    let (view, cx) = crate::workspace::open(crate::example::design(), cx);
+    let (view, cx) = crate::workspace::tests::open(crate::example::design(), cx);
     cx.simulate_resize(size(px(1480.), px(872.)));
     view.update_in(cx, |this, window, cx| {
         assert!(!this.applies(&crate::commands::COMMANDS[crate::commands::index("see-top").unwrap()]));

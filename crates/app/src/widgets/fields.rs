@@ -70,3 +70,16 @@ pub fn chooser(
         .child(div().min_w_0().truncate().child(value.into()))
         .child(icon(icons::CARET).size(px(14.)))
 }
+
+/// The name typed in a box, which is then emptied. With no name yet, the box is ready for one.
+pub(crate) fn name_from(input: &Entity<InputState>, window: &mut Window, cx: &mut App) -> Option<String> {
+    let name = input.read(cx).value().trim().to_owned();
+    input.update(cx, |i, cx| {
+        if name.is_empty() {
+            i.focus(window, cx);
+        } else {
+            i.set_value("", window, cx);
+        }
+    });
+    (!name.is_empty()).then_some(name)
+}

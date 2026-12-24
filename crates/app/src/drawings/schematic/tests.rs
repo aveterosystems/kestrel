@@ -5,7 +5,7 @@ use gpui::{Entity, Modifiers, MouseButton, MouseDownEvent, TestAppContext, Visua
 use crate::{
     design::Design,
     drawings::On,
-    workspace::{Pick, View, Workspace, open},
+    workspace::{Pick, View, Workspace, tests::open},
 };
 
 /// Shows only the schematic, and gives its canvas a size, as there is no graphics card in a test.

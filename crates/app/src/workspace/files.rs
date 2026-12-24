@@ -1,0 +1,122 @@
+//! Opening a design and saving files.
+
+use std::{
+    panic::{AssertUnwindSafe, catch_unwind},
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+
+use gpui::{AppContext, Context, PathPromptOptions, Window};
+
+use crate::{
+    design::{Design, open::open_design},
+    drawings::shows::Shows,
+    simulate::Simulation,
+    workspace::{Workspace, selection::Pick, views::View},
+};
+
+impl Workspace {
+    pub(crate) fn ask_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let asked = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Open".into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(answer) = asked.await else { return };
+            let _ = this.update_in(cx, |this, _, cx| match answer {
+                Ok(Some(paths)) => {
+                    if let Some(p) = paths.into_iter().next() {
+                        this.open(p, cx);
+                    }
+                }
+                Ok(None) => {}
+                Err(e) => this.flash(format!("Could not ask for a file: {e}"), cx),
+            });
+        })
+        .detach();
+    }
+
+    pub fn open(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        self.flash(format!("Opening {name}."), cx);
+        let read = {
+            let path = path.clone();
+            let failed = format!("{name} could not be opened, because of a fault in this program.");
+            // A fault while reading must not take down what is already open.
+            cx.background_spawn(
+                async move { catch_unwind(AssertUnwindSafe(|| open_design(&path))).unwrap_or(Err(failed)) },
+            )
+        };
+        cx.spawn(async move |this, cx| {
+            let found = read.await;
+            let _ = this.update(cx, |this, cx| match found {
+                Ok(d) => {
+                    this.set.opened(&path);
+                    this.menu_stamp.clear();
+                    this.keep(cx);
+                    match d.note.clone() {
+                        Some(note) => this.flash(note, cx),
+                        None => this.toast = None,
+                    }
+                    this.set_design(d, Some(path), cx);
+                    let name = this.to_select.take();
+                    this.select_named(name, cx);
+                }
+                Err(e) => this.flash(e, cx),
+            });
+        })
+        .detach();
+    }
+
+    pub fn set_design(&mut self, d: Design, file: Option<PathBuf>, cx: &mut Context<Self>) {
+        self.solo = None;
+        if let Err(e) = self.save_setup() {
+            self.flash(format!("The last simulation setup could not be saved: {e}"), cx);
+        }
+        self.simulation = Simulation::new(&d);
+        self.shows = Shows::new(&d);
+        self.design = Arc::new(d);
+        self.edition += 1;
+        self.file = file;
+        self.pick = Pick::Nothing;
+        self.tool = "select";
+        (self.hovered, self.pointer, self.clicked) = (None, None, None);
+        (self.mark, self.measure) = (None, None);
+        self.board_opened(cx);
+        self.set_sheet(0, cx);
+        match (self.design.has_board, self.design.sheets.is_empty()) {
+            (false, false) => self.set_view(View::Schematic, cx),
+            _ if self.view == View::Simulate => self.simulate(self.sim, cx),
+            (true, true) => self.set_view(View::Board, cx),
+            _ => {}
+        }
+        self.fill_list(cx);
+        cx.notify();
+    }
+
+    /// Asks where a file should go and writes it there.
+    pub fn save_as(
+        &mut self,
+        name: String,
+        make: impl FnOnce() -> Result<Vec<u8>, String> + Send + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+        let folder = self.file.as_deref().and_then(Path::parent).map_or(home, Path::to_owned);
+        let asked = cx.prompt_for_new_path(&folder, Some(&name));
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(path))) = asked.await else { return };
+            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            let write = move || std::fs::write(&path, make()?).map_err(|e| e.to_string());
+            let done = cx.background_spawn(async move { write() }).await;
+            let _ = this.update(cx, |this, cx| match done {
+                Ok(()) => this.flash(format!("Saved {name}."), cx),
+                Err(e) => this.flash(format!("Could not save {name}: {e}"), cx),
+            });
+        })
+        .detach();
+    }
+}

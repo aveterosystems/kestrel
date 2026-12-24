@@ -6,7 +6,7 @@ use ecad_model::LayerId;
 use gpui::{Context, Window};
 use serde::{Deserialize, Serialize};
 
-use crate::{design::Design, settings::BoardView, workspace::Workspace};
+use crate::{design::Design, settings::BoardView, widgets::name_from, workspace::Workspace};
 
 /// What happens to the layers other than the one being worked on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -124,7 +124,7 @@ impl Workspace {
     }
 
     pub fn save_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(name) = Self::name_from(&self.inputs.view, window, cx) {
+        if let Some(name) = name_from(&self.inputs.view, window, cx) {
             self.set.views.insert(name.clone(), self.shows.save());
             self.keep(cx);
             self.flash(format!("Saved the view {name}."), cx);

@@ -4,7 +4,7 @@ use gpui::{Context, Window};
 
 use crate::{
     layout::{Layout, Side},
-    widgets::EASE,
+    widgets::{EASE, name_from},
     workspace::Workspace,
 };
 
@@ -38,7 +38,7 @@ impl Workspace {
     }
 
     pub fn save_layout(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(name) = Self::name_from(&self.inputs.layout, window, cx) {
+        if let Some(name) = name_from(&self.inputs.layout, window, cx) {
             self.set.layouts.insert(name.clone(), self.set.layout.clone());
             self.keep(cx);
             self.flash(format!("Saved the layout {name}."), cx);
