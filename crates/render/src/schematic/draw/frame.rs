@@ -12,68 +12,98 @@ use crate::{
     schematic::painter::{FRAME, Level, Painter, Shade},
 };
 
+/// The width of lines, and of letters that are not bold.
+const PEN: Nm = 150_000;
+
 /// The frame and title block that KiCad uses unless told otherwise.
 pub fn frame(p: &mut Painter, page: &Page) {
-    const PEN: Nm = 150_000;
     let (w, h) = paper(&page.sheet().title.paper);
-    // The inside of the margins, all 10 mm.
-    let (w, h) = ((w - mm(20.0)).max(0), (h - mm(20.0)).max(0));
-    let from = Point::mm(10.0, 10.0);
-    let at = |x: Nm, y: Nm| from + Point::new(x, y);
-    let mut line = |a: Point, b: Point| {
-        let r = PEN as f64 / 2.0;
-        p.add(Level::Frame, FRAME, Shade::Frame as u32, 0, &[Solid::Line { a, b, r }]);
-    };
-    let mut ring = |a: Point, b: Point| {
-        geometry::edges(&geometry::corners(&Rect::around([a, b]))).for_each(|(a, b)| line(a, b));
+    let area = Area {
+        w: (w - mm(20.0)).max(0),
+        h: (h - mm(20.0)).max(0),
     };
     for by in [0, mm(2.0)] {
-        ring(at(by, by), at(w - by, h - by));
+        ring(p, area.at(by, by), area.at(area.w - by, area.h - by));
     }
-    // From the lower right corner, as the title block is laid out.
-    let low = |x: f64, y: f64| at(w - mm(x), h - mm(y));
-    ring(low(110.0, 34.0), low(2.0, 2.0));
-    for y in [5.5, 8.5, 12.5, 18.5] {
-        line(low(110.0, y), low(2.0, y));
+    zones(p, &area);
+    title_block(p, &area);
+    title_words(p, page, &area);
+}
+
+/// The inside of the margins, all 10 mm.
+struct Area {
+    w: Nm,
+    h: Nm,
+}
+
+impl Area {
+    fn at(&self, x: Nm, y: Nm) -> Point {
+        Point::mm(10.0, 10.0) + Point::new(x, y)
     }
-    line(low(90.0, 8.5), low(90.0, 5.5));
-    line(low(26.0, 8.5), low(26.0, 2.0));
+
+    /// From the lower right corner in millimetres, as the title block is laid out.
+    fn low(&self, x: f64, y: f64) -> Point {
+        self.at(self.w - mm(x), self.h - mm(y))
+    }
+}
+
+fn line(p: &mut Painter, a: Point, b: Point) {
+    let r = PEN as f64 / 2.0;
+    p.add(Level::Frame, FRAME, Shade::Frame as u32, 0, &[Solid::Line { a, b, r }]);
+}
+
+fn ring(p: &mut Painter, a: Point, b: Point) {
+    let corners = geometry::corners(&Rect::around([a, b]));
+    geometry::edges(&corners).for_each(|(a, b)| line(p, a, b));
+}
+
+/// Marks along the frame every 50 mm, with numbers across and letters down between them.
+fn zones(p: &mut Painter, area: &Area) {
+    let &Area { w, h } = area;
     let (step, tick) = (mm(50.0), mm(2.0));
     let marks = |long: Nm| (1..=30).map(move |i| i * step).take_while(move |&x| x <= long);
     for x in marks(w) {
-        line(at(x, 0), at(x, tick));
-        line(at(x, h), at(x, h - tick));
+        line(p, area.at(x, 0), area.at(x, tick));
+        line(p, area.at(x, h), area.at(x, h - tick));
     }
     for y in marks(h) {
-        line(at(0, y), at(tick, y));
-        line(at(w, y), at(w - tick, y));
+        line(p, area.at(0, y), area.at(tick, y));
+        line(p, area.at(w, y), area.at(w - tick, y));
     }
-    let zone = |h| TextStyle {
-        thickness: Some(PEN),
-        ..plain(mm(1.3), h, VAlign::Middle)
+    let middles = |long: Nm| {
+        let all = (0..100).map(move |i| i * step + step / 2);
+        all.take_while(move |&x| x <= long)
     };
-    let zones = |long: Nm| {
-        (0..100)
-            .map(move |i| i * step + step / 2)
-            .take_while(move |&x| x <= long)
+    let mut name = |text: &str, at: Point, side: HAlign| {
+        let style = TextStyle {
+            thickness: Some(PEN),
+            ..plain(mm(1.3), side, VAlign::Middle)
+        };
+        p.words(Shade::Zone as u32, text, at, 0.0, &style);
     };
-    for (i, x) in zones(w).enumerate() {
+    for (i, x) in middles(w).enumerate() {
         for y in [mm(1.0), h - mm(1.0)] {
-            p.words(
-                Shade::Zone as u32,
-                &(i + 1).to_string(),
-                at(x, y),
-                0.0,
-                &zone(HAlign::Left),
-            );
+            name(&(i + 1).to_string(), area.at(x, y), HAlign::Left);
         }
     }
-    for (i, y) in zones(h).enumerate() {
+    for (i, y) in middles(h).enumerate() {
         let letter = char::from_u32('A' as u32 + i as u32).unwrap_or('?').to_string();
         for x in [mm(1.0), w - mm(1.0)] {
-            p.words(Shade::Zone as u32, &letter, at(x, y), 0.0, &zone(HAlign::Centre));
+            name(&letter, area.at(x, y), HAlign::Centre);
         }
     }
+}
+
+fn title_block(p: &mut Painter, area: &Area) {
+    ring(p, area.low(110.0, 34.0), area.low(2.0, 2.0));
+    for y in [5.5, 8.5, 12.5, 18.5] {
+        line(p, area.low(110.0, y), area.low(2.0, y));
+    }
+    line(p, area.low(90.0, 8.5), area.low(90.0, 5.5));
+    line(p, area.low(26.0, 8.5), area.low(26.0, 2.0));
+}
+
+fn title_words(p: &mut Painter, page: &Page, area: &Area) {
     // In a text this is the name of the project's file, but here that of the sheet's own.
     let file = &page.sheet().file;
     let file = format!("File: {}", file.rsplit('/').next().unwrap_or(file));
@@ -102,7 +132,7 @@ pub fn frame(p: &mut Painter, page: &Page) {
         };
         let words = page.shown(Owner::Sheet, text);
         if !words.contains("${") {
-            p.words(Shade::Quiet as u32, &words, low(x, y), 0.0, &style);
+            p.words(Shade::Quiet as u32, &words, area.low(x, y), 0.0, &style);
         }
     }
 }

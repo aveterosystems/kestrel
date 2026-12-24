@@ -24,6 +24,7 @@ fn spin(l: &Label) -> f64 {
     }
 }
 
+/// One label with its shape.
 pub fn label(p: &mut Painter, page: &Page, i: usize) {
     let l = &page.sheet().labels[i];
     let item = Item::Label(i as u32);
@@ -39,96 +40,103 @@ pub fn label(p: &mut Painter, page: &Page, i: usize) {
 
 /// A label, or a pin of a child sheet.
 fn port(p: &mut Painter, l: &Label, words: &str, kind: LabelKind, colour: u32, item: Item) {
-    let turn = spin(l);
-    let place = |x: Nm, y: Nm| Point::new(x, y).rotated(turn) + l.at;
-    let high = l.style.size.1;
-    let pen = l.style.thickness.filter(|&t| t > 1).unwrap_or(PEN);
-    let gap = high * 15 / 100;
     let upright = l.angle != 0.0;
+    let pen = l.style.thickness.filter(|&t| t > 1).unwrap_or(PEN);
+    let gap = l.style.size.1 * 15 / 100;
     let mut style = TextStyle {
         v: VAlign::Middle,
         ..l.style.clone()
     };
-    let half = high / 2;
-    let outline: Vec<(Nm, Nm)>;
-    let at = match kind {
+    let (outline, at) = match kind {
         LabelKind::Local => {
             style.v = VAlign::Bottom;
-            outline = vec![];
-            let by = gap + pen;
-            l.at - if upright { Point::new(by, 0) } else { Point::new(0, by) }
+            (vec![], l.at - above(upright, gap + pen))
         }
         LabelKind::Global(shape) => {
-            let margin = high * 3 / 8;
-            let half = half + margin;
-            // Room for a line as thick as suits the letters, however thick it is drawn.
-            let usual = high / if l.style.bold { 5 } else { 8 };
-            let thick = l.style.thickness.filter(|&t| t > 1).unwrap_or(usual);
-            let wide = text::width(words, &l.style) as Nm + 4 * thick + 2 * margin + 300;
-            let y = half + thick + 300;
-            let (near, far) = match shape {
-                PortShape::Input => (half, 0),
-                PortShape::Output => (0, half),
-                PortShape::Bidirectional | PortShape::TriState => (half, half),
-                PortShape::Passive => (0, 0),
-            };
-            let x = -near;
-            outline = vec![
-                (0, 0),
-                (x, -y),
-                (x - wide, -y),
-                (x - wide - far, 0),
-                (x - wide, y),
-                (x, y),
-                (0, 0),
-            ];
-            let along = margin + if near > 0 { high * 3 / 4 } else { 0 };
+            let (outline, along) = flag(l, words, shape);
             // A little lower than the middle, to make room for a bar over the text.
-            let low = (high as f64 * 0.0715) as Nm;
-            place(-along, 0)
-                + if upright {
-                    Point::new(low, 0)
-                } else {
-                    Point::new(0, low)
-                }
+            let low = (l.style.size.1 as f64 * 0.0715) as Nm;
+            (outline, place(l, -along, 0) + above(upright, low))
         }
-        LabelKind::Hierarchical(shape) => {
-            let corners: &[(Nm, Nm)] = match shape {
-                PortShape::Input => &[(0, 0), (-1, -1), (-2, -1), (-2, 1), (-1, 1), (0, 0)],
-                PortShape::Output => &[(-2, 0), (-1, 1), (0, 1), (0, -1), (-1, -1), (-2, 0)],
-                PortShape::Passive => &[(0, -1), (-2, -1), (-2, 1), (0, 1), (0, -1)],
-                PortShape::Bidirectional | PortShape::TriState => &[(0, 0), (-1, -1), (-2, 0), (-1, 1), (0, 0)],
-            };
-            outline = corners.iter().map(|&(x, y)| (x * half, y * half)).collect();
-            place(-(gap + l.style.size.0), 0)
-        }
-        LabelKind::Directive => {
-            // shortcut: every flag is KiCad's usual ring on a stick, draw the others once the model has their shape and length
-            let (long, r) = (100 * MIL, 20 * MIL);
-            p.strokes(LINE, colour, pen, &[place(0, 0), place(0, long - r)]);
-            let (c, off) = (place(0, long), Point::new(r, 0));
-            let ring = Arc3 {
-                start: c + off,
-                mid: c - off,
-                end: c + off,
-            };
-            p.add(Level::Line, LINE, colour, 0, &Solid::arc(&ring, pen as f64 / 2.0));
-            let area = Rect::around([place(-r, 0), place(r, long + r)]);
-            p.hit(item, Solid::upright(&area));
-            return;
-        }
+        LabelKind::Hierarchical(shape) => (arrow(l, shape), place(l, -(gap + l.style.size.0), 0)),
+        LabelKind::Directive => return directive(p, l, pen, colour, item),
     };
-    let points: Vec<_> = outline.iter().map(|&(x, y)| place(x, y)).collect();
-    p.strokes(LINE, colour, pen, &points);
-    let words = p
-        .words(colour, words, at, l.angle, &style)
-        .map_or(Rect::EMPTY, |s| s.bounds());
-    let area = words.union(Rect::around(points));
+    p.strokes(LINE, colour, pen, &outline);
+    let words = p.words(colour, words, at, l.angle, &style);
+    let area = words.map_or(Rect::EMPTY, |s| s.bounds()).union(Rect::around(outline));
     if !area.is_empty() {
         p.hit(item, Solid::upright(&area));
     }
 }
 
+/// A place beside a label, as if it ran to the left.
+fn place(l: &Label, x: Nm, y: Nm) -> Point {
+    Point::new(x, y).rotated(spin(l)) + l.at
+}
+
+/// So far across the way a label runs.
+fn above(upright: bool, by: Nm) -> Point {
+    if upright { Point::new(by, 0) } else { Point::new(0, by) }
+}
+
+/// The outline of a global label, and how far in its text starts.
+fn flag(l: &Label, words: &str, shape: PortShape) -> (Vec<Point>, Nm) {
+    let high = l.style.size.1;
+    let margin = high * 3 / 8;
+    let half = high / 2 + margin;
+    // Room for a line as thick as suits the letters, however thick it is drawn.
+    let usual = high / if l.style.bold { 5 } else { 8 };
+    let thick = l.style.thickness.filter(|&t| t > 1).unwrap_or(usual);
+    let wide = text::width(words, &l.style) as Nm + 4 * thick + 2 * margin + 300;
+    let y = half + thick + 300;
+    let (near, far) = match shape {
+        PortShape::Input => (half, 0),
+        PortShape::Output => (0, half),
+        PortShape::Bidirectional | PortShape::TriState => (half, half),
+        PortShape::Passive => (0, 0),
+    };
+    let x = -near;
+    let corners = [
+        (0, 0),
+        (x, -y),
+        (x - wide, -y),
+        (x - wide - far, 0),
+        (x - wide, y),
+        (x, y),
+        (0, 0),
+    ];
+    let along = margin + if near > 0 { high * 3 / 4 } else { 0 };
+    (corners.map(|(x, y)| place(l, x, y)).to_vec(), along)
+}
+
+/// The small shape at the end of a hierarchical label.
+fn arrow(l: &Label, shape: PortShape) -> Vec<Point> {
+    let corners: &[(Nm, Nm)] = match shape {
+        PortShape::Input => &[(0, 0), (-1, -1), (-2, -1), (-2, 1), (-1, 1), (0, 0)],
+        PortShape::Output => &[(-2, 0), (-1, 1), (0, 1), (0, -1), (-1, -1), (-2, 0)],
+        PortShape::Passive => &[(0, -1), (-2, -1), (-2, 1), (0, 1), (0, -1)],
+        PortShape::Bidirectional | PortShape::TriState => &[(0, 0), (-1, -1), (-2, 0), (-1, 1), (0, 0)],
+    };
+    let half = l.style.size.1 / 2;
+    corners.iter().map(|&(x, y)| place(l, x * half, y * half)).collect()
+}
+
+// shortcut: every flag is KiCad's usual ring on a stick, draw the others once the model has their shape and length
+fn directive(p: &mut Painter, l: &Label, pen: Nm, colour: u32, item: Item) {
+    let (long, r) = (100 * MIL, 20 * MIL);
+    p.strokes(LINE, colour, pen, &[place(l, 0, 0), place(l, 0, long - r)]);
+    let (c, off) = (place(l, 0, long), Point::new(r, 0));
+    let ring = Arc3 {
+        start: c + off,
+        mid: c - off,
+        end: c + off,
+    };
+    p.add(Level::Line, LINE, colour, 0, &Solid::arc(&ring, pen as f64 / 2.0));
+    let area = Rect::around([place(l, -r, 0), place(l, r, long + r)]);
+    p.hit(item, Solid::upright(&area));
+}
+
+/// A pin of a child sheet, given by the place of the child and its own among the pins.
 pub fn sheet_pin(p: &mut Painter, page: &Page, i: usize, k: usize) {
     let pin = &page.sheet().children[i].pins[k];
     let item = Item::SheetPin(i as u32, k as u32);

@@ -13,17 +13,41 @@ use crate::{
 
 /// Draws a shape after `go` has moved its points, and gives what of it can be clicked.
 pub fn shape(p: &mut Painter, s: &SchShape, go: impl Fn(Point) -> Point, line: u32, faded: u32) -> Vec<Solid> {
-    let turn = |a: &Arc3| Arc3 {
-        start: go(a.start),
-        mid: go(a.mid),
-        end: go(a.end),
+    let kind = moved(&s.kind, go);
+    let colour = s.colour.map_or(line, |c| own(c, false)) | faded;
+    let width = if s.width == 0 { PEN } else { s.width };
+    let filled = match s.fill {
+        SchFill::None => None,
+        SchFill::Outline => Some((Level::Line, colour, Fill::Solid)),
+        SchFill::Background => Some((Level::Fill, Shade::Body as u32 | faded, Fill::Solid)),
+        SchFill::Colour(c) => Some((Level::Fill, own(c, true) | faded, Fill::Solid)),
+        SchFill::Pattern(f) => Some((Level::Line, colour, f)),
     };
-    let kind = match &s.kind {
+    let mut hits = vec![];
+    if let Some((level, colour, fill)) = filled {
+        let area = inside(&kind, width, fill);
+        p.add(level, LINE, colour, 0, &area);
+        hits.extend(area);
+    }
+    if s.width >= 0 {
+        let lines = outline(kind, width, s.style);
+        p.add(Level::Line, LINE, colour, 0, &lines);
+        hits.extend(lines);
+    }
+    hits
+}
+
+fn moved(kind: &ShapeKind, go: impl Fn(Point) -> Point) -> ShapeKind {
+    match kind {
         ShapeKind::Line { start, end } => ShapeKind::Line {
             start: go(*start),
             end: go(*end),
         },
-        ShapeKind::Arc(a) => ShapeKind::Arc(turn(a)),
+        ShapeKind::Arc(a) => ShapeKind::Arc(Arc3 {
+            start: go(a.start),
+            mid: go(a.mid),
+            end: go(a.end),
+        }),
         ShapeKind::Circle { centre, radius } => ShapeKind::Circle {
             centre: go(*centre),
             radius: *radius,
@@ -34,73 +58,57 @@ pub fn shape(p: &mut Painter, s: &SchShape, go: impl Fn(Point) -> Point, line: u
             radius: *radius,
         },
         ShapeKind::Polygon(rings) => {
-            ShapeKind::Polygon(rings.iter().map(|r| r.iter().map(|&p| go(p)).collect()).collect())
+            let ring = |r: &Vec<Point>| r.iter().map(|&p| go(p)).collect();
+            ShapeKind::Polygon(rings.iter().map(ring).collect())
         }
         ShapeKind::Bezier(points) => ShapeKind::Bezier(points.map(&go)),
-    };
-    let colour = s.colour.map_or(line, |c| own(c, false)) | faded;
-    let drawn = |kind: ShapeKind, width: Nm, style: LineStyle, fill: Fill| {
-        let shape = Shape {
-            kind,
-            width,
-            style,
-            fill,
-            layer: LayerId(0),
-            net: NetId::NONE,
-            src: None,
-        };
-        let mut out = vec![];
-        geometry::shape(&shape, &Placement::default(), &mut out);
-        out
-    };
-    let width = if s.width == 0 { PEN } else { s.width };
-    let mut hits = vec![];
-    let filled = match s.fill {
-        SchFill::None => None,
-        SchFill::Outline => Some((Level::Line, colour, Fill::Solid)),
-        SchFill::Background => Some((Level::Fill, Shade::Body as u32 | faded, Fill::Solid)),
-        SchFill::Colour(c) => Some((Level::Fill, own(c, true) | faded, Fill::Solid)),
-        SchFill::Pattern(f) => Some((Level::Line, colour, f)),
-    };
-    if let Some((level, colour, fill)) = filled {
-        let area = match &kind {
-            // KiCad fills an arc as a slice of cake.
-            ShapeKind::Arc(a) => {
-                let mut ring = a.flatten(geometry::TOLERANCE);
-                ring.extend(a.sweep().map(|s| Point::new(s.cx.round() as Nm, s.cy.round() as Nm)));
-                ShapeKind::Polygon(vec![ring])
-            }
-            ShapeKind::Bezier(_) => {
-                let ends = drawn(kind.clone(), 1, LineStyle::Solid, Fill::None).into_iter();
-                let ring = ends.filter_map(|s| if let Solid::Line { a, .. } = s { Some(a) } else { None });
-                ShapeKind::Polygon(vec![ring.collect()])
-            }
-            k => k.clone(),
-        };
-        let mut area = drawn(
-            area,
-            if fill == Fill::Solid { 0 } else { width },
-            LineStyle::Solid,
-            fill,
-        );
-        // Only the hatching itself. The outline comes below.
-        area.retain(|s| fill != Fill::Solid || !matches!(s, Solid::Line { a, b, .. } if a != b));
-        p.add(level, LINE, colour, 0, &area);
-        hits.extend(area);
     }
-    if s.width >= 0 {
-        // A filled outline does not close itself, just as in KiCad.
-        let lines = match kind {
-            ShapeKind::Polygon(rings) => rings
-                .iter()
-                .flat_map(|r| r.windows(2))
-                .map(|w| ShapeKind::Line { start: w[0], end: w[1] })
-                .flat_map(|k| drawn(k, width, s.style, Fill::None))
-                .collect(),
-            k => drawn(k, width, s.style, Fill::None),
-        };
-        p.add(Level::Line, LINE, colour, 0, &lines);
-        hits.extend(lines);
-    }
-    hits
+}
+
+/// The same shape as a board would have it.
+fn drawn(kind: ShapeKind, width: Nm, style: LineStyle, fill: Fill) -> Vec<Solid> {
+    let shape = Shape {
+        kind,
+        width,
+        style,
+        fill,
+        layer: LayerId(0),
+        net: NetId::NONE,
+        src: None,
+    };
+    let mut out = vec![];
+    geometry::shape(&shape, &Placement::default(), &mut out);
+    out
+}
+
+/// What fills a shape, without its outline.
+fn inside(kind: &ShapeKind, width: Nm, fill: Fill) -> Vec<Solid> {
+    let area = match kind {
+        // KiCad fills an arc as a slice of cake.
+        ShapeKind::Arc(a) => {
+            let mut ring = a.flatten(geometry::TOLERANCE);
+            ring.extend(a.sweep().map(|s| Point::new(s.cx.round() as Nm, s.cy.round() as Nm)));
+            ShapeKind::Polygon(vec![ring])
+        }
+        ShapeKind::Bezier(_) => {
+            let lines = drawn(kind.clone(), 1, LineStyle::Solid, Fill::None).into_iter();
+            let ring = lines.filter_map(|s| if let Solid::Line { a, .. } = s { Some(a) } else { None });
+            ShapeKind::Polygon(vec![ring.collect()])
+        }
+        kind => kind.clone(),
+    };
+    let solid = fill == Fill::Solid;
+    let mut out = drawn(area, if solid { 0 } else { width }, LineStyle::Solid, fill);
+    out.retain(|s| !solid || !matches!(s, Solid::Line { a, b, .. } if a != b));
+    out
+}
+
+fn outline(kind: ShapeKind, width: Nm, style: LineStyle) -> Vec<Solid> {
+    let ShapeKind::Polygon(rings) = kind else {
+        return drawn(kind, width, style, Fill::None);
+    };
+    // A filled outline does not close itself, just as in KiCad.
+    let lines = rings.iter().flat_map(|r| r.windows(2));
+    let lines = lines.map(|w| ShapeKind::Line { start: w[0], end: w[1] });
+    lines.flat_map(|line| drawn(line, width, style, Fill::None)).collect()
 }
