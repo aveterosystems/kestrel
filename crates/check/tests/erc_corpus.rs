@@ -104,6 +104,7 @@ enum Fit {
 }
 
 type Pair = (Bare, Bare, Fit);
+type Fits<'f> = &'f dyn Fn(&Bare, &Bare) -> bool;
 
 /// The findings of two lists that go together, and what is left of each.
 fn matched(ours: &[Bare], theirs: &[Bare]) -> (Vec<Pair>, Vec<Bare>, Vec<Bare>) {
@@ -113,7 +114,7 @@ fn matched(ours: &[Bare], theirs: &[Bare]) -> (Vec<Pair>, Vec<Bare>, Vec<Bare>) 
     let (mut ours, mut theirs) = (ours.to_vec(), theirs.to_vec());
     let mut pairs = vec![];
     let any = |_: &Bare, _: &Bare| true;
-    let passes: [(Fit, &dyn Fn(&Bare, &Bare) -> bool); 3] = [(Fit::All, &all), (Fit::One, &one), (Fit::Kind, &any)];
+    let passes: [(Fit, Fits); 3] = [(Fit::All, &all), (Fit::One, &one), (Fit::Kind, &any)];
     for (fit, fits) in passes {
         let mut left = vec![];
         for a in ours {
