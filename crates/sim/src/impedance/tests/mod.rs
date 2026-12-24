@@ -1,5 +1,6 @@
 //! Checks against outside truth. Run with `--nocapture` to see the errors.
 
+mod along;
 mod behaviour;
 mod exact;
 mod formulas;

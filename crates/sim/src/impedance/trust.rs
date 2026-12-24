@@ -84,22 +84,8 @@ fn overmoded(shape: &Shape) -> f64 {
 }
 
 fn assumptions(stack: &Stackup, section: &Section) -> Vec<String> {
-    let mut out = vec![
-        "The line is straight and even along its length, and its planes have no holes near it.".to_string(),
-        "Thicknesses and dielectric constants are those of the stackup, the same at every frequency. \
-         The weave of the glass is not seen."
-            .into(),
-        "Copper is at 20 °C. Its loss grows by about 0.2 % for each kelvin above that.".into(),
-        if stack.taper > 0.0 {
-            format!(
-                "Widths are at the foot of the track. Etching narrows each side by {:.0} % of the copper's thickness \
-                 towards the top.",
-                stack.taper * 100.0
-            )
-        } else {
-            "Tracks have upright sides.".into()
-        },
-    ];
+    let mut out =
+        vec!["The line is straight and even along its length, and its planes have no holes near it.".to_string()];
     let on = |layer: LayerId| section.tracks.iter().any(|t: &Strip| t.layer == layer);
     let outer = [stack.copper.first(), stack.copper.last()];
     let masked = outer
@@ -123,6 +109,27 @@ fn assumptions(stack: &Stackup, section: &Section) -> Vec<String> {
                 .into(),
         );
     }
+    out.extend(about_stackup(stack));
+    out
+}
+
+/// What holds for any line on this board.
+pub(super) fn about_stackup(stack: &Stackup) -> Vec<String> {
+    let mut out = vec![
+        "Thicknesses and dielectric constants are those of the stackup, the same at every frequency. \
+         The weave of the glass is not seen."
+            .to_string(),
+        "Copper is at 20 °C. Its loss grows by about 0.2 % for each kelvin above that.".into(),
+        if stack.taper > 0.0 {
+            format!(
+                "Widths are at the foot of the track. Etching narrows each side by {:.0} % of the copper's thickness \
+                 towards the top.",
+                stack.taper * 100.0
+            )
+        } else {
+            "Tracks have upright sides.".into()
+        },
+    ];
     out.extend(stack.notes.iter().cloned());
     out
 }
