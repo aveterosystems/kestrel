@@ -86,7 +86,10 @@ impl Workspace {
             rows.push(row("Width", widths(net.width, u)));
         }
         rows.push(row("Areas", areas));
-        let bars = div().mt(px(7.)).child(self.layer_bars(&net.by)).into_any_element();
+        let bars = div()
+            .mt(px(7.))
+            .child(self.layer_bars(&net.by_layer))
+            .into_any_element();
         let body = vec![pairs_two(&t, rows), bars];
         if d.has_board {
             out.push(self.section("Routing", "", body, window, cx));

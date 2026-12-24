@@ -23,7 +23,7 @@ impl Workspace {
         });
         let mut by = vec![(0., 0); facts.copper.len()];
         for n in &facts.nets {
-            for (sum, b) in by.iter_mut().zip(&n.by) {
+            for (sum, b) in by.iter_mut().zip(&n.by_layer) {
                 sum.0 += b.0;
                 sum.1 += b.1;
             }

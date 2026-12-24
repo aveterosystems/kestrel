@@ -1,11 +1,12 @@
 //! Reading a design from its files.
 
-use std::{path::Path, thread};
+use std::{fs, io::ErrorKind, path::Path, thread};
 
+use ecad_kicad::{LoadedBoard, LoadedSchematic};
 use ecad_render::three::Library;
 use ecad_sim::Setup;
 
-use crate::design::Design;
+use crate::{design::Design, settings};
 
 /// Reads a KiCad project from any one of its files. This is the one place files come in: it runs off
 /// the interface thread, and an error is shown to the user as it stands.
@@ -18,47 +19,69 @@ pub fn open_design(path: &Path) -> Result<Design, String> {
     if !["kicad_pro", "kicad_pcb", "kicad_sch"].contains(&&*kind) {
         return Err(format!("{name} is not a KiCad project, board or schematic."));
     }
-    let beside = |kind: &str| Some(path.with_extension(kind)).filter(|p| p.exists());
-    let (board, sheets) = thread::scope(|s| {
-        let sheets = s.spawn(|| beside("kicad_sch").map(|p| ecad_kicad::load_schematic(&p)));
-        let board = beside("kicad_pcb").map(|p| ecad_kicad::load_board(&p));
-        (board, sheets.join())
-    });
-    let Ok(sheets) = sheets else {
-        return Err(format!("The schematic of {name} could not be read."));
-    };
+    let (board, schematic) = read_both(path).ok_or(format!("The schematic of {name} could not be read."))?;
     let mut notes = vec![];
-    let (mut repairs, mut newer) = (0, false);
     // The file that was asked for has to open. The one beside it may fail.
-    let mut part = |asked: bool, what: &str, e: ecad_kicad::Error| {
-        if asked {
-            return Err(e.to_string());
-        }
-        notes.push(format!("The {what} could not be read. {e}"));
-        Ok(())
-    };
-    let mut models = Default::default();
-    let board = match board {
-        Some(Ok(b)) => {
-            repairs += b.tree.repairs().len();
-            newer |= b.tree.version() > ecad_kicad::BOARD_VERSION;
-            models = b.models();
-            Some(b.board)
-        }
-        Some(Err(e)) => part(kind == "kicad_pcb" || sheets.is_none(), "board", e).map(|()| None)?,
-        None => None,
-    };
-    let schematic = match sheets {
-        Some(Ok(s)) => {
-            repairs += s.files.iter().map(|f| f.tree.repairs().len()).sum::<usize>();
-            newer |= s.files.iter().any(|f| f.tree.version() > ecad_kicad::SCHEMATIC_VERSION);
-            Some(s.schematic)
-        }
-        Some(Err(e)) => part(kind == "kicad_sch" || board.is_none(), "schematic", e).map(|()| None)?,
-        None => None,
-    };
+    let must_open = kind == "kicad_pcb" || schematic.is_none();
+    let board = part("board", board, must_open, &mut notes)?;
+    let must_open = kind == "kicad_sch" || board.is_none();
+    let schematic = part("schematic", schematic, must_open, &mut notes)?;
     if board.is_none() && schematic.is_none() {
         return Err(format!("There is no board or schematic beside {name}."));
+    }
+    note_repairs(board.as_ref(), schematic.as_ref(), &mut notes);
+
+    let models = board.as_ref().map(LoadedBoard::models).unwrap_or_default();
+    let mut design = Design::new(
+        board.map(|b| b.board).unwrap_or_default(),
+        schematic.map(|s| s.schematic).unwrap_or_default(),
+    );
+    read_setup(path, &mut design, &mut notes);
+    design.library = Library {
+        project: path.parent().unwrap_or(Path::new("")).to_owned(),
+        inside: models,
+        cache: settings::cache(),
+        ..Default::default()
+    };
+    design.name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    design.note = (!notes.is_empty()).then(|| notes.join(" "));
+    Ok(design)
+}
+
+/// A file that was read, one that failed, or none if it is not there.
+type Read<T> = Option<Result<T, ecad_kicad::Error>>;
+
+/// Reads the board and the schematic at the same time. Nothing comes back if reading the schematic hit a fault.
+fn read_both(path: &Path) -> Option<(Read<LoadedBoard>, Read<LoadedSchematic>)> {
+    let beside = |kind: &str| Some(path.with_extension(kind)).filter(|p| p.exists());
+    thread::scope(|scope| {
+        let schematic = scope.spawn(|| beside("kicad_sch").map(|p| ecad_kicad::load_schematic(&p)));
+        let board = beside("kicad_pcb").map(|p| ecad_kicad::load_board(&p));
+        Some((board, schematic.join().ok()?))
+    })
+}
+
+/// What was read. A failure is an error if this part has to open, else a note.
+fn part<T>(what: &str, read: Read<T>, must_open: bool, notes: &mut Vec<String>) -> Result<Option<T>, String> {
+    match read {
+        Some(Err(e)) if must_open => Err(e.to_string()),
+        Some(Err(e)) => {
+            notes.push(format!("The {what} could not be read. {e}"));
+            Ok(None)
+        }
+        read => Ok(read.and_then(Result::ok)),
+    }
+}
+
+/// Says what was damaged, and what may be missing.
+fn note_repairs(board: Option<&LoadedBoard>, schematic: Option<&LoadedSchematic>, notes: &mut Vec<String>) {
+    let boards = board.iter().map(|b| (&b.tree, ecad_kicad::BOARD_VERSION));
+    let sheets = schematic.iter().flat_map(|s| &s.files);
+    let sheets = sheets.map(|f| (&f.tree, ecad_kicad::SCHEMATIC_VERSION));
+    let (mut repairs, mut newer) = (0, false);
+    for (tree, known) in boards.chain(sheets) {
+        repairs += tree.repairs().len();
+        newer |= tree.version() > known;
     }
     if repairs > 0 {
         let places = if repairs == 1 { "place" } else { "places" };
@@ -69,31 +92,25 @@ pub fn open_design(path: &Path) -> Result<Design, String> {
     if newer {
         notes.push("Made by a newer KiCad, so some of it may be missing here.".into());
     }
-    let setup_file = path.with_extension("simulation.json");
-    let setup = match std::fs::read_to_string(&setup_file) {
-        Ok(text) => Setup::from_json(&text).map(Some),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+}
+
+/// Reads the simulation setup that is kept beside the project.
+fn read_setup(path: &Path, design: &mut Design, notes: &mut Vec<String>) {
+    let file = path.with_extension("simulation.json");
+    let setup = match fs::read_to_string(&file) {
+        Ok(text) => Setup::from_json(&text),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(Setup::default()),
         Err(e) => Err(format!("The simulation setup cannot be read: {e}.")),
     };
-    let kept = setup.is_ok();
-    let setup = setup.unwrap_or_else(|e| {
-        notes.push(format!(
+    match setup {
+        Ok(setup) => {
+            design.setup = setup;
+            design.setup_file = Some(file);
+        }
+        Err(e) => notes.push(format!(
             "{e} Its file is left as it is, and changes to the setup are not kept."
-        ));
-        None
-    });
-    let mut design = Design::new(board.unwrap_or_default(), schematic.unwrap_or_default());
-    design.setup = setup.unwrap_or_default();
-    design.setup_file = kept.then_some(setup_file);
-    design.library = Library {
-        project: path.parent().unwrap_or(Path::new("")).to_owned(),
-        inside: models,
-        cache: crate::settings::cache(),
-        ..Default::default()
-    };
-    design.name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-    design.note = (!notes.is_empty()).then(|| notes.join(" "));
-    Ok(design)
+        )),
+    }
 }
 
 #[cfg(test)]

@@ -107,7 +107,7 @@ impl Design {
             tracks: 0,
             vias: 0,
             width: (0, 0),
-            by: vec![],
+            by_layer: vec![],
             pins: vec![],
             amps: None,
         };
