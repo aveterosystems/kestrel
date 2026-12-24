@@ -2,6 +2,7 @@
 //! judge files whoever made them.
 //!
 //! - `gerber`: a whole file as one picture, with the faults found on the way.
+//! - `commands`: the commands of its head.
 //! - `macros`: aperture macros.
 //! - `contour`: the rules for the edge of a region.
 //! - `areas`: joining and comparing filled areas.
@@ -9,7 +10,8 @@
 #![allow(dead_code)]
 
 pub mod areas;
-pub mod contour;
+mod commands;
+mod contour;
 pub mod excellon;
 pub mod gerber;
-pub mod macros;
+mod macros;

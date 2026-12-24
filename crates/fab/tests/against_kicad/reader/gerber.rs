@@ -7,13 +7,11 @@ use i_overlay::core::overlay_rule::OverlayRule;
 
 use super::areas::{self, Ring, Spot};
 use super::contour::{self, Whole};
-use super::macros::{self, Macro};
+use super::macros::Macro;
 
 /// What a file shows and says.
 #[derive(Default)]
 pub struct Picture {
-    /// The joined image, in nanometres.
-    pub area: Vec<Ring>,
     /// File attributes by name, such as `.FileFunction`, with their fields.
     pub attributes: BTreeMap<String, Vec<String>>,
     pub faults: Vec<String>,
@@ -21,40 +19,62 @@ pub struct Picture {
     pub owners: BTreeMap<(String, String), usize>,
     pub functions: BTreeMap<String, usize>,
     pub objects: usize,
+    /// What is drawn, in nanometres, and whether it is dark.
+    layers: Vec<(bool, Vec<Ring>)>,
 }
 
-struct Aperture {
-    shape: Vec<Ring>,
+impl Picture {
+    /// The joined image, in nanometres.
+    pub fn area(&self) -> Vec<Ring> {
+        let mut area: Vec<Ring> = vec![];
+        for (dark, rings) in &self.layers {
+            let rule = if *dark {
+                OverlayRule::Union
+            } else {
+                OverlayRule::Difference
+            };
+            let rings = areas::union(rings);
+            area = if area.is_empty() && *dark {
+                rings
+            } else {
+                areas::combine(&area, &rings, rule)
+            };
+        }
+        area
+    }
+}
+
+pub(super) struct Aperture {
+    pub(super) shape: Vec<Ring>,
     /// The width when it is a plain circle, which is all that may be drawn with.
-    circle: Option<f64>,
-    function: String,
+    pub(super) circle: Option<f64>,
+    pub(super) function: String,
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Way {
+pub(super) enum Way {
     Unset,
     Line,
     Clockwise,
     Anticlockwise,
 }
 
-struct Reader {
-    out: Picture,
+pub(super) struct Reader {
+    pub(super) out: Picture,
     /// Nanometres in one step of the coordinates.
-    step: Option<f64>,
-    unit: Option<f64>,
-    macros: HashMap<String, Macro>,
-    apertures: HashMap<u32, Aperture>,
-    current: Option<u32>,
-    at: Option<Whole>,
-    way: Way,
-    any_quadrant: bool,
-    dark: bool,
-    region: Option<Vec<Whole>>,
+    pub(super) step: Option<f64>,
+    pub(super) unit: Option<f64>,
+    pub(super) macros: HashMap<String, Macro>,
+    pub(super) apertures: HashMap<u32, Aperture>,
+    pub(super) current: Option<u32>,
+    pub(super) at: Option<Whole>,
+    pub(super) way: Way,
+    pub(super) any_quadrant: bool,
+    pub(super) dark: bool,
+    pub(super) region: Option<Vec<Whole>>,
     /// Object and aperture attributes in force.
-    held: BTreeMap<String, String>,
-    layers: Vec<(bool, Vec<Ring>)>,
-    ended: bool,
+    pub(super) held: BTreeMap<String, String>,
+    pub(super) ended: bool,
 }
 
 pub fn read(text: &str) -> Picture {
@@ -71,7 +91,6 @@ pub fn read(text: &str) -> Picture {
         dark: true,
         region: None,
         held: BTreeMap::new(),
-        layers: vec![],
         ended: false,
     };
     // Extended commands stand between two `%`.
@@ -87,7 +106,7 @@ pub fn read(text: &str) -> Picture {
 }
 
 impl Reader {
-    fn fault(&mut self, text: impl Into<String>) {
+    pub(super) fn fault(&mut self, text: impl Into<String>) {
         self.out.faults.push(text.into());
     }
 
@@ -103,137 +122,7 @@ impl Reader {
                 self.fault(format!("no {needed}"));
             }
         }
-        let mut area: Vec<Ring> = vec![];
-        for (dark, rings) in std::mem::take(&mut self.layers) {
-            let rule = if dark {
-                OverlayRule::Union
-            } else {
-                OverlayRule::Difference
-            };
-            let rings = areas::union(&rings);
-            area = if area.is_empty() && dark {
-                rings
-            } else {
-                areas::combine(&area, &rings, rule)
-            };
-        }
-        self.out.area = area;
         self.out
-    }
-
-    fn extended(&mut self, words: &str) {
-        let Some(words) = words.strip_suffix('*') else {
-            return self.fault(format!("no * at the end of {words}"));
-        };
-        let (code, rest) = words.split_at(words.len().min(2));
-        match code {
-            "FS" => self.format(rest),
-            "MO" => self.unit = Some(if rest == "MM" { 1e6 } else { 25.4e6 }),
-            "LP" => self.dark = rest == "D",
-            "AM" => {
-                let mut blocks = rest.split('*').map(str::to_owned);
-                let name = blocks.next().unwrap_or_default();
-                let plain = |c: char| c.is_ascii_alphanumeric() || "._$".contains(c);
-                if name.is_empty()
-                    || name.len() > 127
-                    || !name.chars().all(plain)
-                    || name.starts_with(|c: char| c.is_ascii_digit())
-                {
-                    self.fault(format!("macro name {name}"));
-                }
-                let blocks = blocks.collect();
-                if self.macros.insert(name.clone(), Macro { blocks }).is_some() {
-                    self.fault(format!("macro {name} is there twice"));
-                }
-            }
-            "AD" => self.define(rest),
-            "TF" => {
-                let (name, fields) = attribute(rest);
-                if self.out.objects > 0 {
-                    self.fault(format!("{name} comes after the first object"));
-                }
-                self.out.attributes.insert(name, fields);
-            }
-            "TA" | "TO" => {
-                let (name, fields) = attribute(rest);
-                if name == ".P" {
-                    let function = self.out.attributes.get(".FileFunction").cloned().unwrap_or_default();
-                    if function.first().is_none_or(|f| f != "Copper") || function.last().is_some_and(|f| f == "Inr") {
-                        self.fault(".P away from the outer copper");
-                    }
-                }
-                self.held.insert(name, fields.join(","));
-            }
-            "TD" if rest.is_empty() => self.held.clear(),
-            "TD" => {
-                if self.held.remove(rest).is_none() {
-                    self.fault(format!("{rest} is deleted but not there"));
-                }
-            }
-            _ => self.fault(format!("unknown command {code}")),
-        }
-    }
-
-    fn format(&mut self, rest: &str) {
-        let digits = rest.strip_prefix("LAX").and_then(|r| r.split_once('Y'));
-        match digits {
-            Some((x, y)) if x == y && x.starts_with('4') && ["5", "6"].contains(&&x[1..]) => {
-                let decimals: i32 = x[1..].parse().unwrap();
-                self.step = Some(10f64.powi(-decimals));
-            }
-            _ => self.fault(format!("format {rest}")),
-        }
-    }
-
-    fn define(&mut self, rest: &str) {
-        let Some(unit) = self.unit else {
-            return self.fault("an aperture before the unit");
-        };
-        let rest = rest.strip_prefix('D').unwrap_or(rest);
-        let end = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
-        let code: u32 = rest[..end].parse().unwrap_or(0);
-        if code < 10 || self.apertures.contains_key(&code) {
-            self.fault(format!("aperture number {code}"));
-        }
-        let (name, given) = rest[end..].split_once(',').unwrap_or((&rest[end..], ""));
-        let given: Vec<f64> = given
-            .split('X')
-            .filter(|g| !g.is_empty())
-            .map(|g| g.parse().unwrap_or(f64::NAN))
-            .collect();
-        let size = |i: usize| given.get(i).copied().unwrap_or(f64::NAN) * unit;
-        if given.iter().any(|g| g.is_nan()) || (name != "C" && "RO".contains(name) && given.contains(&0.0)) {
-            self.fault(format!("sizes of aperture {code}"));
-        }
-        let mut circle = None;
-        let shape = match name {
-            "C" => {
-                circle = Some(size(0));
-                vec![areas::disc((0.0, 0.0), size(0))]
-            }
-            "R" => {
-                let (x, y) = (size(0) / 2.0, size(1) / 2.0);
-                vec![areas::ring([(-x, -y), (x, -y), (x, y), (-x, y)])]
-            }
-            "O" => {
-                let (x, y) = (size(0), size(1));
-                let half = ((x - y).max(0.0) / 2.0, (y - x).max(0.0) / 2.0);
-                vec![areas::capsule((-half.0, -half.1), half, x.min(y))]
-            }
-            _ => match self.macros.get(name) {
-                Some(wanted) => macros::picture(wanted, &given, unit, &mut self.out.faults),
-                None => return self.fault(format!("no macro {name}")),
-            },
-        };
-        let function = self.held.get(".AperFunction").cloned().unwrap_or_default();
-        self.apertures.insert(
-            code,
-            Aperture {
-                shape,
-                circle,
-                function,
-            },
-        );
     }
 
     fn word(&mut self, word: &str) {
@@ -409,16 +298,11 @@ impl Reader {
                 *self.out.owners.entry((name.clone(), value.clone())).or_default() += 1;
             }
         }
-        match self.layers.last_mut() {
+        match self.out.layers.last_mut() {
             Some((dark, rings)) if *dark == self.dark => rings.extend(shape),
-            _ => self.layers.push((self.dark, shape)),
+            _ => self.out.layers.push((self.dark, shape)),
         }
     }
-}
-
-fn attribute(text: &str) -> (String, Vec<String>) {
-    let mut fields = text.split(',').map(str::to_owned);
-    (fields.next().unwrap_or_default(), fields.collect())
 }
 
 #[test]
@@ -433,7 +317,7 @@ fn a_file_with_every_kind_of_object_is_read() {
     let ring = quarter * (1.0 - 0.25);
     let circle = quarter * (2.2 * 2.2 - 1.8 * 1.8);
     let exact = line + 1.0 + ring + circle;
-    let found = areas::size(&picture.area) / 1e12;
+    let found = areas::size(&picture.area()) / 1e12;
     assert!((found - exact).abs() < 0.01, "{found} {exact}");
     assert!(
         picture.faults.iter().all(|f| f.starts_with("no .")),

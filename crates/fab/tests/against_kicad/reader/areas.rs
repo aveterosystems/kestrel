@@ -137,6 +137,9 @@ pub struct Difference {
     pub at: (f64, f64),
 }
 
+/// Pieces smaller than a square micrometre come from rounding, such as a hole of 1 nm in a dot.
+const SLIVER: f64 = 1e6;
+
 /// Compares two joined areas.
 pub fn difference(a: &[Ring], b: &[Ring]) -> Difference {
     let only = combine(a, b, OverlayRule::Xor);
@@ -152,7 +155,7 @@ pub fn difference(a: &[Ring], b: &[Ring]) -> Difference {
         return out;
     }
     let trees = [edges(a), edges(b)];
-    for p in only.iter().flatten() {
+    for p in only.iter().filter(|r| signed_area(r).abs() > SLIVER).flatten() {
         let spot = [p.x as f64, p.y as f64];
         let far = trees.iter().map(|t| {
             let near = t.nearest_neighbor(spot);
