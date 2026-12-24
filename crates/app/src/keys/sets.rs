@@ -74,6 +74,7 @@ impl KeySet {
                 ("measure", "Ctrl+Shift+M"),
                 ("units", "Ctrl+U"),
                 ("d3", "Alt+3|3"),
+                ("sidebottom", ""),
                 ("fit", "Home|Ctrl+Home"),
                 ("centre", ""),
                 ("findsch", ""),

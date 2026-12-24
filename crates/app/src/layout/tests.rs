@@ -110,6 +110,7 @@ fn tabs_share_a_spot_and_only_the_front_one_shows() {
 fn panels_move_along_a_side_with_their_tabs() {
     let mut layout = Layout::default();
     layout.join(History, Browse);
+    layout.show(History, true);
     assert_eq!(layout.groups(Side::Left), [vec![Layers], vec![Browse, History]]);
     layout.nudge(History, false);
     assert_eq!(layout.groups(Side::Left), [vec![Browse, History], vec![Layers]]);
