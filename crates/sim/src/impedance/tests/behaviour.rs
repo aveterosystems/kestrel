@@ -34,7 +34,7 @@ fn um(length: f64) -> i64 {
     mm(length * 1e-3)
 }
 
-fn usual_lines() -> Vec<(&'static str, Line)> {
+pub(super) fn usual_lines() -> Vec<(&'static str, Line)> {
     let beside = |line: Line| Line {
         beside: Some(um(200.0)),
         ..line

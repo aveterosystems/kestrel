@@ -6,6 +6,7 @@ mod formulas;
 mod losses;
 mod published;
 mod search;
+mod speed;
 
 use std::sync::Arc;
 

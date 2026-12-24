@@ -59,6 +59,9 @@ fn what_cannot_be_reached_is_said() {
     println!("{text}");
     assert!(text.contains("out of reach") && text.contains("0.100 to 1.000 mm"));
     assert!(say(50.0, mm(1.0)..=mm(0.1)).contains("smallest first"));
+    for ohms in [0.0, -50.0, f64::NAN, f64::INFINITY] {
+        assert!(say(ohms, mm(0.1)..=mm(1.0)).contains("above zero"));
+    }
     let single = Line::single(TOP, mm(0.1), &[SECOND]);
     assert!(
         find_gap(&stack, &single, 50.0, mm(0.1)..=mm(1.0))

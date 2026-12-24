@@ -11,7 +11,9 @@ use super::shape::shape;
 use super::stackup::Stackup;
 use crate::Problem;
 
-/// Close enough to the impedance asked for, as a share of it.
+/// Close enough to the impedance asked for, as a share of it, and to the length that gives it. Both
+/// are needed: impedance steps by up to 0.2 % where the grid gains a panel, so no length may give
+/// just the one asked for.
 const CLOSE: f64 = 1e-4;
 
 /// What the rules allow.
@@ -98,6 +100,9 @@ fn find(
             "The limits have to be above zero, and the smallest first.",
         ));
     }
+    if !ohms.is_finite() || ohms <= 0.0 {
+        return Err(Problem::new("The impedance asked for has to be above zero."));
+    }
     // Impedance runs almost straight against the logarithm of a length.
     let miss = |length: f64| Ok::<_, Problem>(impedance(stack, &with(length.exp().round() as Nm))? - ohms);
     let (mut a, mut b) = ((low as f64).ln(), (high as f64).ln());
@@ -108,20 +113,22 @@ fn find(
         return Err(out_of_reach(ohms, low, high, what, at_a, at_b));
     }
     let mut best = if at_a.abs() < at_b.abs() { a } else { b };
-    // A line through both ends. The end that stays put counts half, so that both close in.
-    for _ in 0..40 {
-        if close(at_a.abs().min(at_b.abs())) || b.exp() - a.exp() < 1.0 {
-            break;
-        }
+    let mut done = close(at_a) || close(at_b);
+    // Where a line through both ends crosses. An end that stays put twice counts half, so that both
+    // close in.
+    let mut stayed = 0;
+    while !done {
         best = a - at_a * (b - a) / (at_b - at_a);
         let here = miss(best)?;
-        if close(here) {
-            break;
-        }
+        done = close(here) || b - a < CLOSE;
         if here * at_a > 0.0 {
-            (a, at_a, at_b) = (best, here, at_b / 2.0);
+            (a, at_a) = (best, here);
+            stayed = if stayed > 0 { 2 } else { 1 };
+            at_b /= f64::from(stayed);
         } else {
-            (b, at_b, at_a) = (best, here, at_a / 2.0);
+            (b, at_b) = (best, here);
+            stayed = if stayed < 0 { -2 } else { -1 };
+            at_a /= f64::from(-stayed);
         }
     }
     let line = with(best.exp().round() as Nm);
