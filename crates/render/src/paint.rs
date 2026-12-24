@@ -48,15 +48,25 @@ pub enum Through {
     Copper,
 }
 
+/// A painted layer: what shows through what, and its squares.
+pub(crate) type Painted = (LayerId, Through, std::ops::Range<u32>);
+
 /// Squares over one or more layers, ready to draw. Make one with [`Scene::paint`] away from the drawing thread.
 #[derive(Debug)]
 pub struct Painting {
     pub(crate) net: Light,
     pub(crate) tiles: Vec<Tile>,
     /// In the order they are drawn on the same layer.
-    pub(crate) layers: Vec<(LayerId, Through, std::ops::Range<u32>)>,
+    pub(crate) layers: Vec<Painted>,
     /// From one contour line to the next, as a share of the ramp. Zero for none.
     pub(crate) contour: f32,
+}
+
+impl Painting {
+    /// Whether it covers the whole board, so that there is nothing left to dim.
+    pub(crate) fn covers(&self) -> bool {
+        self.layers.iter().any(|l| l.1 == Through::Board)
+    }
 }
 
 impl Scene {

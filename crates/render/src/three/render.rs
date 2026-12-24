@@ -15,10 +15,11 @@ use crate::{
     geo::{self, Solid},
     light::Light,
     mesh::Vertex,
+    paint::{Painting, Tile},
     pick::solids,
     render::{
-        Draws, GpuScene as FlatGpu, Seen, Stream, array_view, buffer, globals_binding, picture, picture_binding,
-        sampler_binding,
+        Draws, GpuPainting, GpuScene as FlatGpu, Seen, Stream, array_view, buffer, globals_binding, picture,
+        picture_binding, sampler_binding,
     },
     scene::{Class, Item, LIT, Prim},
     three::{
@@ -47,6 +48,8 @@ const TRAVEL: f64 = 0.62;
 const SETTLE: f64 = 0.055;
 /// How solid parts are while a net is lit.
 const GHOST: f32 = 0.28;
+/// The same over results, whose colours have to stay what their scale says.
+const FAINT: f32 = 0.14;
 
 const SLOT: u64 = 256;
 
@@ -250,6 +253,13 @@ struct Room {
     last: wgpu::BindGroup,
 }
 
+/// Pictures of results, one for each face that shows some.
+struct Paints {
+    size: [u32; 2],
+    views: Vec<wgpu::TextureView>,
+    bind: wgpu::BindGroup,
+}
+
 /// The map of heights: a picture with its halves, for each side.
 struct Map {
     key: (usize, usize, bool),
@@ -298,6 +308,7 @@ pub struct Renderer {
     lit: wgpu::RenderPipeline,
     lit_area: wgpu::RenderPipeline,
     outline: wgpu::RenderPipeline,
+    tile: wgpu::RenderPipeline,
     mark: wgpu::RenderPipeline,
     tall: wgpu::RenderPipeline,
     halve: wgpu::RenderPipeline,
@@ -308,6 +319,7 @@ pub struct Renderer {
     slot_layout: wgpu::BindGroupLayout,
     main_layout: wgpu::BindGroupLayout,
     halve_layout: wgpu::BindGroupLayout,
+    paints_layout: wgpu::BindGroupLayout,
     last_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     /// For the picture, and for the rows along the cut.
@@ -333,6 +345,10 @@ pub struct Renderer {
     standing: ((usize, usize), Vec<Standing>, [f64; 2]),
     light: Option<GpuLight>,
     lit_by: f32,
+    painting: Option<GpuPainting>,
+    painted_by: f32,
+    paints: Option<Paints>,
+    no_paints: wgpu::BindGroup,
     parts: f32,
     clock: Option<f64>,
 }
@@ -349,9 +365,10 @@ fn blend(src: wgpu::BlendFactor, dst: wgpu::BlendFactor, operation: wgpu::BlendO
 const PRIMS: &[wgpu::VertexAttribute] =
     &wgpu::vertex_attr_array![0 => Sint32x2, 1 => Sint32x2, 2 => Float32, 3 => Float32, 4 => Uint32, 5 => Uint32];
 const AREAS: &[wgpu::VertexAttribute] = &wgpu::vertex_attr_array![0 => Sint32x2, 1 => Snorm16x2, 2 => Uint32];
+const TILES: &[wgpu::VertexAttribute] = &wgpu::vertex_attr_array![0 => Sint32x2, 1 => Sint32, 2 => Unorm16x4];
 const PLACES: &[wgpu::VertexAttribute] = &wgpu::vertex_attr_array![0 => Float32x2];
 const FACES: &[wgpu::VertexAttribute] = &wgpu::vertex_attr_array![1 => Float32, 2 => Float32, 3 => Float32,
-    4 => Uint32, 5 => Uint8x4, 6 => Uint8x4, 7 => Uint8x4];
+    4 => Uint32, 5 => Uint8x4, 6 => Uint8x4, 7 => Uint8x4, 8 => Uint8x4];
 const WALLS: &[wgpu::VertexAttribute] = &wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x2];
 const CORNERS: &[wgpu::VertexAttribute] = &wgpu::vertex_attr_array![0 => Unorm16x4, 1 => Snorm8x4, 2 => Unorm8x4];
 const INSTANCES: &[wgpu::VertexAttribute] = &wgpu::vertex_attr_array![3 => Float32x4, 4 => Float32x4, 5 => Float32x4,
@@ -399,6 +416,7 @@ impl Renderer {
             picture_binding(3, false, false),
         ]);
         let halve_layout = layout(&[picture_binding(4, false, true)]);
+        let paints_layout = layout(&[picture_binding(0, true, true)]);
         let last_layout = layout(&[
             picture_binding(5, false, true),
             picture_binding(6, false, true),
@@ -430,14 +448,16 @@ impl Renderer {
                         target: Option<(wgpu::TextureFormat, Option<wgpu::BlendState>)>,
                         deep: Deep,
                         cut: bool| {
+            let mut groups = vec![Some(&globals_layout), Some(second)];
+            groups.extend(matches!(names[1], "face_fragment" | "sheet_fragment").then_some(Some(&paints_layout)));
             let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: None,
-                bind_group_layouts: &[Some(&globals_layout), Some(second)],
+                bind_group_layouts: &groups,
                 immediate_size: 0,
             });
             let strip = matches!(
                 names[0],
-                "cover_vertex" | "drill_vertex" | "lit_vertex" | "section_vertex"
+                "cover_vertex" | "drill_vertex" | "lit_vertex" | "section_vertex" | "tile_vertex"
             );
             let constants: &[(&str, f64)] = if cut { &[("CUT", 1.0)] } else { &[] };
             let options = wgpu::PipelineCompilationOptions {
@@ -621,6 +641,12 @@ impl Renderer {
                 &last_layout,
                 (format, Some(over)),
             ),
+            tile: flat(
+                ["tile_vertex", "tile_fragment"],
+                &[layout_of::<Tile>(Each, TILES)],
+                &main_layout,
+                (COVER, Some(over)),
+            ),
             solid,
             slot_bind: Self::bind_slots(device, &slot_layout, &slots),
             slots,
@@ -643,12 +669,17 @@ impl Renderer {
             standing: ((0, 0), vec![], [0.0; 2]),
             light: None,
             lit_by: 0.0,
+            painting: None,
+            painted_by: 0.0,
+            paints: None,
+            no_paints: Self::bind_paints(device, &paints_layout, &blank),
             parts: 1.0,
             clock: None,
             globals_layout,
             slot_layout,
             main_layout,
             halve_layout,
+            paints_layout,
             last_layout,
             sampler,
             globals,
@@ -702,6 +733,17 @@ impl Renderer {
         })
     }
 
+    fn bind_paints(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, paints: &wgpu::Texture) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&array_view(paints)),
+            }],
+        })
+    }
+
     /// Bytes of its own pictures on the graphics card. They grow with the canvas.
     pub fn bytes(&self) -> u64 {
         let map = self
@@ -713,7 +755,8 @@ impl Renderer {
             let one = r.size[0] as u64 * r.size[1] as u64;
             one * (r.channels as u64 * 4 + 2 * SAMPLES as u64 * 4 + 4 + if r.picked.is_some() { 2 } else { 0 })
         });
-        map + rows + room
+        let paints = |p: &Paints| p.size[0] as u64 * p.size[1] as u64 * 4 * p.views.len() as u64;
+        map + rows + room + self.paints.as_ref().map_or(0, paints)
     }
 
     fn make_room(&mut self, device: &wgpu::Device, size: [u32; 2], channels: u32, picked: bool) {
@@ -827,16 +870,31 @@ impl Renderer {
                 busy = true;
             }
         };
-        let on = view.light.is_some();
-        ease(&mut self.lit_by, if on { 1.0 } else { 0.0 });
+        let lit = view.light.is_some() && view.painting.is_none();
+        ease(&mut self.lit_by, if lit { 1.0 } else { 0.0 });
+        ease(&mut self.painted_by, if view.painting.is_some() { 1.0 } else { 0.0 });
+        let most = if view.painting.is_some() {
+            FAINT
+        } else if lit {
+            GHOST
+        } else {
+            1.0
+        };
         let parts = view.parts.clamp(0.0, 1.0);
         let parts = if view.mode == LayerMode::Only { 0.0 } else { parts };
-        ease(&mut self.parts, if on { parts.min(GHOST) } else { parts });
+        ease(&mut self.parts, parts.min(most));
         if self.lit_by == 0.0 {
             self.light = None;
         }
+        if self.painted_by == 0.0 {
+            (self.painting, self.paints) = (None, None);
+        }
+        let new = |p: &&Arc<Painting>| self.painting.as_ref().is_none_or(|g| !Arc::ptr_eq(&g.painting, p));
+        if let Some(p) = view.painting.as_ref().filter(new) {
+            self.painting = Some(GpuPainting::new(device, p));
+        }
         let new = |l: &&Arc<Light>| self.light.as_ref().is_none_or(|g| !Arc::ptr_eq(&g.light, l));
-        if let Some(light) = view.light.as_ref().filter(new) {
+        if let Some(light) = view.light.as_ref().filter(|_| lit).filter(new) {
             let field = light.field.as_ref().filter(|f| !f.data.is_empty());
             let field = match field {
                 Some(f) => picture(
@@ -920,7 +978,10 @@ impl Renderer {
         } else {
             self.parts
         };
-        frame.globals.more = [frame.globals.more[0], shade, front, self.lit_by];
+        let painting = self.painting.as_ref().map(|p| p.painting.clone());
+        frame.globals.more = [frame.globals.more[0], shade, front, self.lit_by.max(self.painted_by)];
+        let contour = painting.as_ref().map_or(0.0, |p| p.contour);
+        frame.globals.paint = [self.lit_by, self.painted_by, contour, 0.0];
         if let Some(f) = self.light.as_ref().and_then(|l| l.light.field.as_ref()) {
             let wide = f.size.map(|n| f.square as f64 * n as f64);
             let c = view.camera.centre;
@@ -933,8 +994,8 @@ impl Renderer {
         }
 
         let light = self.light.as_ref().map(|l| l.light.clone());
-        let plan = frame.plan(light.as_deref());
-        let rows = frame.rows(ALONG.min(device.limits().max_texture_dimension_2d));
+        let plan = frame.plan(light.as_deref(), painting.as_deref());
+        let rows = frame.rows(ALONG.min(device.limits().max_texture_dimension_2d), light.as_deref());
         if let Some(r) = &rows {
             frame.globals.rows = r.globals.rows;
         }
@@ -962,6 +1023,7 @@ impl Renderer {
             self.room = None;
         }
         self.make_room(device, inner, plan.channels.div_ceil(4).max(1) as u32, picked);
+        self.make_paints(device, inner, &plan, frame.pulled());
         self.faces.write(device, queue, &plan.faces);
         self.in_view.write(device, queue, &frame.holes(&scene.holes));
         if let Some(l) = &mut self.light {
@@ -983,6 +1045,7 @@ impl Renderer {
             self.draw_rows(encoder, gpu, &frame, r, plan.jobs.len());
         }
         self.draw_slots(encoder, gpu, &frame, &plan);
+        self.draw_paints(encoder, &plan, tubes);
         self.draw_main(encoder, gpu, view, &frame, &plan, &runs, tubes);
         if picked {
             self.draw_picked(encoder, view, &picked_runs, tubes);
@@ -1242,7 +1305,7 @@ impl Renderer {
         }
     }
 
-    /// Writes what every job goes by. Returns the place of what barrels go by, and marks follow that.
+    /// Writes what every job goes by. Returns the place of what barrels go by, and marks and results follow that.
     fn write_slots(
         &mut self,
         device: &wgpu::Device,
@@ -1268,6 +1331,7 @@ impl Renderer {
                 ..Default::default()
             });
         }
+        all.extend(plan.paints.iter().flat_map(|p| &p.runs).map(|r| r.0));
         let mut bytes = vec![0u8; all.len() * SLOT as usize];
         for (to, slot) in bytes.chunks_mut(SLOT as usize).zip(&all) {
             to[..size_of::<Slot>()].copy_from_slice(bytes_of(slot));
@@ -1332,9 +1396,16 @@ impl Renderer {
                 pass.set_vertex_buffer(0, light.shown.buffer.slice(..));
                 pass.draw(0..4, 0..light.shown.len);
             }
-            Cover::Lit(layer, bit) => {
-                let Some(light) = &self.light else { return };
-                let l = &light.light;
+            Cover::Lit(layer, bit) | Cover::Painted(layer, bit) => {
+                let (light, painting) = (self.light.as_ref(), self.painting.as_ref());
+                let own = if matches!(what, Cover::Lit(..)) {
+                    light.map(|l| (&*l.light, &l.prims, &l.vertices, &l.indices))
+                } else {
+                    painting.map(|p| (&p.painting.net, &p.prims, &p.vertices, &p.indices))
+                };
+                let Some((l, own_prims, own_vertices, own_indices)) = own else {
+                    return;
+                };
                 let fills = || l.fills.iter().map(|&f| &scene.fills[f]).filter(|f| f.layer == *layer);
                 let shown = seen.areas(scene, layer.0 as usize, detail);
                 // What both the net and the view have. Runs go up, so only a few need a look.
@@ -1350,8 +1421,8 @@ impl Renderer {
                     // shortcut: lit pads of odd shapes show on every layer, as on the 2D canvas
                     areas(
                         pass,
-                        &light.vertices,
-                        &light.indices,
+                        own_vertices,
+                        own_indices,
                         slice::from_ref(&(0..l.indices.len() as u32)),
                     );
                 }
@@ -1361,7 +1432,7 @@ impl Renderer {
                     let edges = both(&shown.prims, &f.edges[detail]);
                     edges.into_iter().for_each(|r| pass.draw(0..4, r));
                 }
-                pass.set_vertex_buffer(0, light.prims.slice(..));
+                pass.set_vertex_buffer(0, own_prims.slice(..));
                 for r in l
                     .runs
                     .iter()
@@ -1394,6 +1465,61 @@ impl Renderer {
                 pass.set_bind_group(1, &self.slot_bind, &[(k as u64 * SLOT) as u32]);
                 what.iter()
                     .for_each(|w| self.cover(&mut pass, gpu, frame, &frame.seen, holes, slot, w));
+            }
+        }
+    }
+
+    /// Results at half the size once several layers show at once, as each needs a picture.
+    fn make_paints(&mut self, device: &wgpu::Device, size: [u32; 2], plan: &Plan, half: bool) {
+        let size = if half { size.map(|s| s.div_ceil(2)) } else { size };
+        let fits = |p: &Paints| p.size == size && p.views.len() >= plan.paints.len();
+        if plan.paints.is_empty() || self.paints.as_ref().is_some_and(fits) {
+            return;
+        }
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("results"),
+            size: wgpu::Extent3d {
+                width: size[0],
+                height: size[1],
+                depth_or_array_layers: plan.paints.len() as u32,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: COVER,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        let layer = |i| {
+            texture.create_view(&wgpu::TextureViewDescriptor {
+                dimension: Some(wgpu::TextureViewDimension::D2),
+                base_array_layer: i as u32,
+                array_layer_count: Some(1),
+                ..Default::default()
+            })
+        };
+        self.paints = Some(Paints {
+            size,
+            views: (0..plan.paints.len()).map(layer).collect(),
+            bind: Self::bind_paints(device, &self.paints_layout, &texture),
+        });
+    }
+
+    fn draw_paints(&self, encoder: &mut wgpu::CommandEncoder, plan: &Plan, tubes: usize) {
+        let (Some(room), Some(paints), Some(on)) = (&self.room, &self.paints, &self.painting) else {
+            return;
+        };
+        let mut at = tubes + 1 + self.marked.as_ref().map_or(0, |m| m.flat.len());
+        for (p, target) in plan.paints.iter().zip(&paints.views) {
+            let mut pass = begin(encoder, target, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT));
+            pass.set_pipeline(&self.tile);
+            pass.set_bind_group(0, &self.binds[0], &[]);
+            pass.set_vertex_buffer(0, on.tiles.slice(..));
+            for (_, run) in &p.runs {
+                pass.set_bind_group(1, &room.main, &[(at as u64 * SLOT) as u32]);
+                pass.draw(0..4, run.clone());
+                at += 1;
             }
         }
     }
@@ -1498,6 +1624,7 @@ impl Renderer {
         }
         let sheets = frame.globals.counts[2] >= 1.0;
         pass.set_pipeline(if sheets { &pipes.sheet } else { &pipes.face });
+        pass.set_bind_group(2, self.paints.as_ref().map_or(&self.no_paints, |p| &p.bind), &[]);
         pass.set_vertex_buffer(0, gpu.face.slice(..));
         pass.set_vertex_buffer(1, self.faces.buffer.slice(..));
         pass.set_index_buffer(gpu.face_indices.slice(..), wgpu::IndexFormat::Uint32);

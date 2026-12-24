@@ -1,4 +1,4 @@
-//! Prints how long a board takes in 3D: `bench3d board.kicad_pcb [view=part of a name] [NAME=folder of models]...`
+//! Prints how long a board takes in 3D: `bench3d board.kicad_pcb [view=part of a name] [results] [NAME=folder of models]...`
 
 use std::{collections::HashMap, path::Path, sync::Arc, time::Instant};
 
@@ -7,6 +7,8 @@ use ecad_render::{Item, LayerMode, three::*};
 
 #[path = "../tests/support/gpu.rs"]
 mod gpu;
+#[path = "support/results.rs"]
+mod results;
 
 const SIZE: [u32; 2] = [3456, 2234];
 const FRAMES: usize = 150;
@@ -85,6 +87,12 @@ fn main() {
     let largest = (1..used.len()).max_by_key(|&i| used[i]).unwrap_or(0);
     let light = Arc::new(scene.flat.light(&[NetId(largest as u32)], None));
 
+    let results = |what: &str| {
+        let on = args.iter().any(|a| a == "results");
+        on.then(|| Arc::new(results::paint(path, &scene.flat, what)))
+    };
+    let (power, heat) = (results("current"), results("heat"));
+
     let outline = scene.flat.outline;
     let base = View::new(&scene, Camera::fit(&scene.volume(), Face::Corner, SIZE, 60.0, LENS));
     let cut = Some(Cut {
@@ -92,7 +100,7 @@ fn main() {
         at: outline.min.y.midpoint(outline.max.y),
     });
     type Change<'a> = &'a dyn Fn(&mut View);
-    let views: [(&str, Change); 9] = [
+    let views: [(&str, Change); 14] = [
         ("low quality", &|v| v.quality = Quality::Low),
         ("usual view", &|_| {}),
         ("cut", &|v| v.cut = cut),
@@ -106,6 +114,17 @@ fn main() {
         ("picked parts", &|v| {
             v.selected = Arc::new((0..20).map(Item::Footprint).collect());
             v.hovered = Some(Item::Footprint(30));
+        }),
+        ("results, current", &|v| v.painting = power.clone()),
+        ("results, heat", &|v| v.painting = heat.clone()),
+        ("results, current pulled apart", &|v| {
+            (v.painting, v.spread) = (power.clone(), 2e6)
+        }),
+        ("results, heat pulled apart", &|v| {
+            (v.painting, v.spread) = (heat.clone(), 2e6)
+        }),
+        ("results, heat of one layer", &|v| {
+            (v.painting, v.mode) = (heat.clone(), LayerMode::Only)
         }),
     ];
     let set = gpu.device.create_query_set(&wgpu::QuerySetDescriptor {
@@ -147,7 +166,10 @@ fn main() {
     let mut renderer = gpu.renderer_3d();
     let wanted = args.iter().find_map(|a| a.strip_prefix("view="));
     println!("                              middle /  99th / worst of {FRAMES} pictures, each the best of {ROUNDS}");
-    for (name, change) in views.iter().filter(|v| wanted.is_none_or(|w| v.0.contains(w))) {
+    for (name, change) in views
+        .iter()
+        .filter(|v| wanted.is_none_or(|w| v.0.contains(w)) && (heat.is_some() || !v.0.starts_with("results")))
+    {
         let (mut cpu, mut card) = (vec![f64::MAX; FRAMES], vec![f64::MAX; FRAMES]);
         for _ in 0..ROUNDS {
             for i in 0..FRAMES {

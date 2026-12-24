@@ -180,7 +180,7 @@ impl GpuScene {
             }
         };
 
-        if view.parts >= 1.0 && !only && view.light.is_none() {
+        if view.parts >= 1.0 && !only && view.light.is_none() && view.painting.is_none() {
             let shapes = self.shapes();
             let lift = |part: u32| match board.footprints.get(part as usize).map(|f| f.side) {
                 Some(Side::Bottom) => moved(n.max(1) - 1),

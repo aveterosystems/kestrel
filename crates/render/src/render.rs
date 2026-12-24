@@ -16,7 +16,7 @@ use crate::{
     labels::Letter,
     light::Light,
     mesh::{self, Local, Vertex, local},
-    paint::{Painting, RAMP, Through, Tile},
+    paint::{Painted, Painting, RAMP, Through, Tile},
     pick::solids,
     scene::{
         BOARD, Chunk, Class, Ink, Item, LAYERS, LIT, PALETTE, Palette, Prim, Scene, THROUGH, VIAS, copper_mask,
@@ -216,15 +216,25 @@ struct GpuLight {
     bind: wgpu::BindGroup,
 }
 
-/// A painted layer: what shows through what, and its squares.
-type Painted = (LayerId, Through, Range<u32>);
+pub(crate) struct GpuPainting {
+    pub painting: Arc<Painting>,
+    pub tiles: wgpu::Buffer,
+    pub prims: wgpu::Buffer,
+    pub vertices: wgpu::Buffer,
+    pub indices: wgpu::Buffer,
+}
 
-struct GpuPainting {
-    painting: Arc<Painting>,
-    tiles: wgpu::Buffer,
-    prims: wgpu::Buffer,
-    vertices: wgpu::Buffer,
-    indices: wgpu::Buffer,
+impl GpuPainting {
+    // shortcut: copied while drawing, up to 60 MB for the largest boards. Hand it to another thread if that shows.
+    pub fn new(device: &wgpu::Device, p: &Arc<Painting>) -> Self {
+        Self {
+            tiles: buffer(device, &p.tiles, wgpu::BufferUsages::VERTEX),
+            prims: buffer(device, &p.net.prims, wgpu::BufferUsages::VERTEX),
+            vertices: buffer(device, &p.net.vertices, wgpu::BufferUsages::VERTEX),
+            indices: buffer(device, &p.net.indices, wgpu::BufferUsages::INDEX),
+            painting: p.clone(),
+        }
+    }
 }
 
 struct Masks {
@@ -610,14 +620,7 @@ impl Renderer {
             .as_ref()
             .filter(|p| self.painting.as_ref().is_none_or(|g| !Arc::ptr_eq(&g.painting, p)))
         {
-            // shortcut: copied while drawing, up to 60 MB for the largest boards. Hand it to another thread if that shows.
-            self.painting = Some(GpuPainting {
-                tiles: buffer(device, &p.tiles, wgpu::BufferUsages::VERTEX),
-                prims: buffer(device, &p.net.prims, wgpu::BufferUsages::VERTEX),
-                vertices: buffer(device, &p.net.vertices, wgpu::BufferUsages::VERTEX),
-                indices: buffer(device, &p.net.indices, wgpu::BufferUsages::INDEX),
-                painting: p.clone(),
-            });
+            self.painting = Some(GpuPainting::new(device, p));
         }
         if self.lit_by == 0.0 {
             self.light = None;
@@ -625,6 +628,7 @@ impl Renderer {
         if let Some(light) = view
             .light
             .as_ref()
+            .filter(|_| lit)
             .filter(|l| self.light.as_ref().is_none_or(|g| !Arc::ptr_eq(&g.light, l)))
         {
             let field = light.field.as_ref().filter(|f| !f.data.is_empty());

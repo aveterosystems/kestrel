@@ -6,6 +6,7 @@ use ecad_model::*;
 
 use crate::{
     light::Light,
+    paint::Painting,
     scene::Item,
     three::{camera::Camera, scene::Scene},
     view::{Colour, LayerMode, Theme},
@@ -60,6 +61,9 @@ pub struct View {
     pub cut: Option<Cut>,
     /// The lit nets, from [`Scene::light`](crate::Scene::light) of the 2D scene.
     pub light: Option<Arc<Light>>,
+    /// Results over the copper or the board, from [`Scene::paint`](crate::Scene::paint) of the 2D scene. While there
+    /// are any, no net is lit.
+    pub painting: Option<Arc<Painting>>,
     pub selected: Arc<Vec<Item>>,
     pub hovered: Option<Item>,
     pub quality: Quality,
@@ -94,6 +98,7 @@ impl View {
             spread: 0.0,
             cut: None,
             light: None,
+            painting: None,
             selected: Arc::default(),
             hovered: None,
             quality: Quality::High,

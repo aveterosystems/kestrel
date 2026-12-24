@@ -1,11 +1,14 @@
 //! What to draw for one view: where everything is on the screen, and what goes into which channel.
 
+use std::ops::Range;
+
 use bytemuck::{Pod, Zeroable};
 use ecad_model::*;
 use glam::DVec3;
 
 use crate::{
     light::Light,
+    paint::{Painted, Painting, RAMP, Through},
     render::Seen,
     scene::{Class, THROUGH, VIAS},
     three::{
@@ -50,6 +53,9 @@ pub struct Globals {
     pub layers: [[f32; 4]; 32],
     pub levels: [[f32; 4]; 32],
     pub rows: [f32; 4],
+    pub paint: [f32; 4],
+    pub board: [f32; 4],
+    pub ramp: [Colour; 5],
 }
 
 #[repr(C)]
@@ -82,6 +88,16 @@ pub struct Face {
     pub b: [u8; 4],
     /// Lit copper here, lit copper below, lit barrels.
     pub c: [u8; 4],
+    /// Which picture of results it shows, whether those cover all of it, how solid what is not
+    /// copper stays when pulled apart, and the copper they are kept to.
+    pub d: [u8; 4],
+}
+
+/// Results of one layer, which go into a picture of their own.
+pub struct Paint {
+    /// The first strength is that of the squares, the second is above zero where they cover the whole board, and
+    /// the others are the channel of the copper they are kept to and how much stronger to take that.
+    pub runs: Vec<(Slot, Range<u32>)>,
 }
 
 /// One thing to draw into a channel.
@@ -95,6 +111,8 @@ pub enum Cover {
     LitHoles,
     /// Lit copper of one layer, whose place from the top is given as a bit.
     Lit(LayerId, u32),
+    /// The same for nets with results.
+    Painted(LayerId, u32),
     /// The board itself.
     Face,
 }
@@ -108,6 +126,7 @@ pub struct Plan {
     pub jobs: Vec<Job>,
     pub channels: usize,
     pub faces: Vec<Face>,
+    pub paints: Vec<Paint>,
 }
 
 impl Plan {
@@ -338,6 +357,9 @@ impl<'a> Frame<'a> {
             layers,
             levels,
             rows: [0.0; 4],
+            paint: [0.0; 4],
+            board: theme.board,
+            ramp: RAMP,
         };
 
         let mut frame = Self {
@@ -508,13 +530,82 @@ impl<'a> Frame<'a> {
         Some((slot, vec![Cover::Lit(id, bit)]))
     }
 
-    pub fn plan(&self, light: Option<&Light>) -> Plan {
+    /// The results of a copper layer for a face that looks at it. `copper` is its channel, and `glass` is how solid
+    /// the rest stays when pulled apart.
+    fn paint(&self, plan: &mut Plan, p: &Painting, i: usize, z: f64, copper: u8, glass: f64) -> [u8; 4] {
+        let stack = &self.scene.stack;
+        let covers = |i: usize| {
+            let mut on = p.layers.iter().filter(move |r| r.0 == stack.copper[i]);
+            on.find(|r| r.1 == Through::Board)
+        };
+        let shown = self.view.mode == LayerMode::Only || self.view.visible.contains(stack.copper[i]);
+        let mut runs: Vec<_> = p
+            .layers
+            .iter()
+            .filter(|r| r.0 == stack.copper[i] && (shown || r.1 == Through::Board))
+            .collect();
+        if self.whole && covers(i).is_none() {
+            // The laminate is about as warm at the nearest layer that has an answer.
+            let near = (0..stack.copper.len().min(32)).filter_map(|k| Some((k.abs_diff(i), covers(k)?)));
+            runs.splice(..0, near.min_by_key(|n| n.0).map(|n| n.1));
+        }
+        let Some(first) = runs.first() else { return [NONE; 4] };
+        let board = first.1 == Through::Board;
+        let net = if first.1 == Through::Nets {
+            let Some((slot, _)) = self.lit(&p.net, i, z, 1.0) else {
+                return [NONE; 4];
+            };
+            // No light travels along it.
+            let slot = Slot { plane: -1.0, ..slot };
+            plan.one(slot, vec![Cover::Painted(stack.copper[i], 1 << i)])
+        } else if board {
+            NONE
+        } else {
+            let (slot, what) = self.copper(i, z, 1.0);
+            plan.one(slot, what)
+        };
+        // Areas are drawn weaker where more shows below them, but results belong to all of their copper.
+        let areas = match self.view.mode {
+            LayerMode::Only => AREAS[1],
+            _ if self.whole => 1.0,
+            _ => AREAS[0],
+        };
+        let run = |r: &Painted| {
+            // As strong as on the 2D canvas, and copper alone only gets its strength on the face.
+            let (strength, kept) = match r.1 {
+                Through::Board => (0.9, NONE),
+                Through::Copper if board => (0.9, copper),
+                _ => (1.0, NONE),
+            };
+            let whole = (r.1 == Through::Board) as u8 as f32;
+            let slot = Slot {
+                kinds: [strength, whole, kept as f32, 1.0 / areas, 0.0, 0.0, 0.0, 0.0],
+                z: self.z(z),
+                coarse: self.pulled() as u8 as f32,
+                ..Default::default()
+            };
+            (slot, r.2.clone())
+        };
+        let wanted = |r: &&&Painted| r.1 != Through::Copper || copper != NONE;
+        plan.paints.push(Paint {
+            runs: runs.iter().filter(wanted).map(|r| run(r)).collect(),
+        });
+        let solid = if board { (glass * 255.0) as u8 } else { 0 };
+        [plan.paints.len() as u8 - 1, board as u8, solid, net]
+    }
+
+    /// Whether several layers show at once, each with results of its own.
+    pub fn pulled(&self) -> bool {
+        !self.whole && self.view.mode != LayerMode::Only
+    }
+
+    pub fn plan(&self, light: Option<&Light>, painting: Option<&Painting>) -> Plan {
         let mut plan = Plan::default();
         let stack = &self.scene.stack;
         let n = stack.copper.len().min(32);
         let above = self.above();
         if self.view.mode == LayerMode::Only {
-            self.single(&mut plan, light);
+            self.single(&mut plan, light, painting);
             return plan;
         }
         if self.whole {
@@ -527,11 +618,14 @@ impl<'a> Frame<'a> {
             } else {
                 return plan;
             };
-            self.made(&mut plan, side, light);
+            self.made(&mut plan, side, light, painting);
             return plan;
         }
         // With a net lit the rest has stepped back, and there may be dozens of layers.
-        let coarse = light.is_some() as u8 as f32;
+        // Results over all of a layer need the edges of its copper, though.
+        let coarse = painting.map_or(light.is_some(), |p| !p.covers()) as u8 as f32;
+        // However many layers there are, all their glass together hides as much.
+        let glass = 1.0 - 0.3f64.powf(1.0 / n.max(1) as f64);
         for i in 0..n {
             let visible = self.view.visible.contains(stack.copper[i]);
             let outer = if i == 0 {
@@ -563,6 +657,7 @@ impl<'a> Frame<'a> {
             }
             let lit = light.filter(|_| visible).and_then(|l| self.lit(l, i, z, 0.35));
             let lit = lit.map_or(NONE, |(slot, what)| plan.one(slot, what));
+            let d = painting.map_or([NONE; 4], |p| self.paint(&mut plan, p, i, z, copper, glass));
             plan.faces.push(Face {
                 z: self.z(z),
                 side: if above { 1.0 } else { -1.0 },
@@ -571,6 +666,7 @@ impl<'a> Frame<'a> {
                 a: [copper, open, silk, NONE],
                 b: [NONE; 4],
                 c: [lit, NONE, NONE, NONE],
+                d,
             });
         }
         // What is furthest is drawn first.
@@ -607,7 +703,7 @@ impl<'a> Frame<'a> {
     }
 
     /// One face of the board as it is made.
-    fn made(&self, plan: &mut Plan, side: Side, light: Option<&Light>) {
+    fn made(&self, plan: &mut Plan, side: Side, light: Option<&Light>, painting: Option<&Painting>) {
         let stack = &self.scene.stack;
         let n = stack.copper.len().min(32);
         let up = side == Side::Top;
@@ -702,6 +798,8 @@ impl<'a> Frame<'a> {
                 plan.job(c[2], ring, vec![Cover::LitHoles]);
             }
         }
+        let painting = painting.filter(|_| n > 0);
+        let d = painting.map_or([NONE; 4], |p| self.paint(plan, p, i, z, a[0], 1.0));
         plan.faces.push(Face {
             z: self.z(z),
             side: if up { 1.0 } else { -1.0 },
@@ -710,11 +808,12 @@ impl<'a> Frame<'a> {
             a,
             b,
             c,
+            d,
         });
     }
 
     /// The active layer and nothing else.
-    fn single(&self, plan: &mut Plan, light: Option<&Light>) {
+    fn single(&self, plan: &mut Plan, light: Option<&Light>, painting: Option<&Painting>) {
         let stack = &self.scene.stack;
         let board = &self.scene.flat.board;
         let Some(layer) = board.layers.get(self.view.active.0 as usize) else {
@@ -726,7 +825,7 @@ impl<'a> Frame<'a> {
             (None, Side::Bottom) => stack.faces()[1],
             _ => stack.faces()[0],
         };
-        let (mut a, mut c) = ([NONE; 4], [NONE; 4]);
+        let (mut a, mut c, mut d) = ([NONE; 4], [NONE; 4], [NONE; 4]);
         match index {
             Some(i) => {
                 let (slot, what) = self.copper(i, z, AREAS[1]);
@@ -742,6 +841,9 @@ impl<'a> Frame<'a> {
                 if let Some((slot, what)) = light.and_then(|l| self.lit(l, i, z, 0.6)) {
                     c[0] = plan.one(slot, what);
                 }
+                if let Some(p) = painting {
+                    d = self.paint(plan, p, i, z, a[0], 1.0);
+                }
             }
             None => a[0] = self.drawing(plan, self.view.active.0 as usize, z),
         }
@@ -753,11 +855,12 @@ impl<'a> Frame<'a> {
             a,
             b: [NONE; 4],
             c,
+            d,
         });
     }
 
     /// Everything along the cut: for each copper layer a row, for each gap below one a row, and one for the board.
-    pub fn rows(&self, along: u32) -> Option<Rows> {
+    pub fn rows(&self, along: u32, light: Option<&Light>) -> Option<Rows> {
         let (axis, at, _) = self.cut?;
         if self.view.mode == LayerMode::Only {
             return None;
@@ -789,6 +892,9 @@ impl<'a> Frame<'a> {
         let nanos = centre.map(|v| (v * MM as f64).round());
         globals.centre = nanos.map(|v| v as i32);
         globals.part = [0.0; 2];
+        for i in 0..2 {
+            globals.field[i] += (nanos[i] / MM as f64 - self.centre[i]) as f32 * globals.field[i + 2];
+        }
         let (l, d) = ((2.0 / long) as f32, (2.0 / DEEP) as f32);
         (globals.x, globals.y) = if k == 1 {
             ([0.0, l, 0.0, 0.0], [d, 0.0, 0.0, 0.0])
@@ -816,12 +922,18 @@ impl<'a> Frame<'a> {
             if self.view.visible.contains(layer) {
                 let (slot, what) = self.copper(i, 0.0, 1.0);
                 job(i, 0, slot, what);
+                if let Some((slot, what)) = light.and_then(|l| self.lit(l, i, 0.0, 1.0)) {
+                    job(i, 3, slot, what);
+                }
             }
             job(i, 1, bore(1 << i, PLATING), vec![Cover::Holes]);
             job(i, 2, bore(1 << i, 0.0), vec![Cover::Holes]);
             if i + 1 < n {
                 job(n + i, 1, bore(3 << i, PLATING), vec![Cover::Holes]);
                 job(n + i, 2, bore(3 << i, 0.0), vec![Cover::Holes]);
+                if light.is_some() {
+                    job(n + i, 3, bore(3 << i, PLATING), vec![Cover::LitHoles]);
+                }
             }
         }
         job(2 * n, 0, Slot::default(), vec![Cover::Face]);

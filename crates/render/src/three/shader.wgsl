@@ -45,6 +45,11 @@ struct Globals {
     levels: array<vec4f, 32>,
     // Along the cut: where the rows start, and one over how long they are.
     rows: vec4f,
+    // How strongly lit nets and results show, and from one contour line of those to the next.
+    paint: vec4f,
+    // The board as the 2D canvas has it, and the colours of results. These are kept as they are written.
+    board: vec4f,
+    ramp: array<vec4f, 5>,
 }
 
 override CUT: bool = false;
@@ -376,11 +381,14 @@ fn area_fragment(v: Patch, @builtin(front_facing) front: bool) -> @location(0) v
 
 // The same for lit copper, which appears as the light gets there.
 fn reached(far: f32) -> f32 {
+    if slot.plane < 0.0 {
+        return 1.0;
+    }
     return clamp((g.more.z * 1.06 - far) / 0.06, 0.0, 1.0);
 }
 
 fn field_far(pos: vec4f) -> f32 {
-    if g.more.z >= 1.0 {
+    if g.more.z >= 1.0 || slot.plane < 0.0 {
         return 0.0;
     }
     let p = under(pos.xy).at;
@@ -547,6 +555,8 @@ struct Face {
     @location(6) b: vec4u,
     // Lit copper here, lit copper below, lit barrels.
     @location(7) c: vec4u,
+    // Its picture of results, whether those cover all of it, how solid it is there, that copper.
+    @location(8) d: vec4u,
 }
 
 struct Board {
@@ -556,6 +566,7 @@ struct Board {
     @location(2) @interpolate(flat) a: vec4u,
     @location(3) @interpolate(flat) b: vec4u,
     @location(4) @interpolate(flat) c: vec4u,
+    @location(5) @interpolate(flat) d: vec4u,
 }
 
 fn spread(at: vec2f, f: Face) -> Board {
@@ -567,6 +578,7 @@ fn spread(at: vec2f, f: Face) -> Board {
     out.a = f.a;
     out.b = f.b;
     out.c = f.c;
+    out.d = f.d;
     return out;
 }
 
@@ -624,12 +636,44 @@ fn gilded(b: Board, colour: vec3f, alpha: f32) -> vec4f {
     let deep = read_coarse(b.pos.xy, b.c.y) * 0.5;
     let barrel = read_coarse(b.pos.xy, b.c.z) * 0.75;
     let here = read(vec2i(b.pos.xy), b.c.x);
-    let shine = max(max(deep, barrel), here) * g.more.w;
+    let shine = max(max(deep, barrel), here) * g.paint.x;
     let back = mix(alpha, alpha * 0.55 + 0.02, g.more.w * g.counts.z);
     return vec4f(mix(veiled(colour), g.paints[LIT].rgb * mix(0.72, 1.0, here), shine), max(back, shine));
 }
 
 const RELIEF = 0.32;
+
+@group(2) @binding(0) var paints: texture_2d_array<f32>;
+
+fn decoded(c: vec3f) -> vec3f {
+    return select(pow((c + 0.055) / 1.055, vec3f(2.4)), c / 12.92, c <= vec3f(0.04045));
+}
+
+// Results over what is there. No light falls on them, or they would not mean what their scale says.
+fn painted(pos: vec2f, d: vec4u, copper: f32, was: vec4f) -> vec4f {
+    if d.x == 255u {
+        return was;
+    }
+    let uv = pos / g.half * 0.5;
+    var c = textureSampleLevel(paints, smooth_sampler, uv, i32(d.x), 0.0);
+    if c.a < 0.01 {
+        // At the edge of the board the middle of a pixel may lie just past the last square.
+        let one = 0.5 / g.half;
+        for (var i = 0; i < 4; i++) {
+            c += textureSampleLevel(paints, smooth_sampler, uv + (vec2f(vec2i(i & 1, i >> 1)) * 2.0 - 1.0) * one, i32(d.x), 0.0);
+        }
+        if c.a < 0.01 {
+            return was;
+        }
+    }
+    let there = min(c.a * 4.0, 1.0) * g.paint.y;
+    let colour = decoded(c.rgb / c.a);
+    if d.y > 0u {
+        return mix(was, vec4f(colour, mix(1.0, max(copper, f32(d.z) / 255.0), g.counts.z)), there);
+    }
+    let shine = read(vec2i(pos), d.w) * there;
+    return vec4f(mix(was.rgb, colour, shine), max(was.a, shine));
+}
 
 @fragment
 fn face_fragment(b: Board) -> @location(0) vec4f {
@@ -701,8 +745,9 @@ fn face_fragment(b: Board) -> @location(0) vec4f {
         colour = c.rgb;
         alpha = c.a;
     }
-    alpha *= 1.0 - hole;
-    return vec4f(tone(colour) * alpha, alpha);
+    let c = painted(b.pos.xy, b.d, copper, vec4f(tone(colour), alpha));
+    alpha = c.a * (1.0 - hole);
+    return vec4f(c.rgb * alpha, alpha);
 }
 
 // A layer pulled apart for good. There may be dozens over each other, so all that can be is worked out beforehand.
@@ -715,6 +760,7 @@ struct Sheet {
     // Copper, mask openings, printing, lit copper.
     @location(4) @interpolate(flat) ids: vec4u,
     @location(5) @interpolate(flat) coarse: f32,
+    @location(6) @interpolate(flat) d: vec4u,
 }
 
 @vertex
@@ -729,6 +775,7 @@ fn sheet_vertex(@location(0) at: vec2f, f: Face) -> Sheet {
     out.print = tone(veiled(g.paints[SILK_TOP + select(1u, 0u, f.side > 0.0)].rgb * 0.9));
     out.ids = vec4u(f.a.xyz, f.c.x);
     out.coarse = f.coarse;
+    out.d = f.d;
     return out;
 }
 
@@ -753,11 +800,12 @@ fn sheet_fragment(s: Sheet) -> @location(0) vec4f {
     var alpha = max(seen, s.glass.a);
     if g.more.w > 0.0 {
         let here = read(px, s.ids.w);
-        let shine = here * g.more.w;
+        let shine = here * g.paint.x;
         colour = mix(colour, g.paints[LIT].rgb * mix(0.72, 1.0, here), shine);
         alpha = max(mix(alpha, alpha * 0.55 + 0.02, g.more.w), shine);
     }
-    return vec4f(colour * alpha, alpha);
+    let c = painted(s.pos.xy, s.d, copper, vec4f(colour, alpha));
+    return vec4f(c.rgb * c.a, c.a);
 }
 
 struct Side {
@@ -871,7 +919,7 @@ fn tube_fragment(t: Tube) -> @location(0) vec4f {
     let dark = select(1.0, mix(1.0, 0.45, smoothstep(0.0, 0.8, deep)), inside);
     var colour = veiled(lit(stuff, t.at, select(-1.0, 1.0, v.z > 0.0), vec2f(dark)) * dark);
     if t.more.y > 0.5 {
-        colour = mix(colour, g.paints[LIT].rgb * (0.75 + 0.25 * abs(dot(n, v))), g.more.w * g.more.z);
+        colour = mix(colour, g.paints[LIT].rgb * (0.75 + 0.25 * abs(dot(n, v))), g.paint.x * g.more.z);
     }
     return vec4f(tone(colour), 1.0);
 }
@@ -1002,6 +1050,64 @@ fn half_fragment(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     return vec4f(sum * 0.25, 0.0, 0.0, 1.0);
 }
 
+// Squares of results, each drawn at the height of its layer into the picture of a face.
+struct Tile {
+    @location(0) at: vec2i,
+    @location(1) side: i32,
+    @location(2) values: vec4f,
+}
+
+struct Painted {
+    @builtin(position) pos: vec4f,
+    @location(0) place: vec2f,
+    @location(1) @interpolate(flat) values: vec4f,
+}
+
+@vertex
+fn tile_vertex(@builtin(vertex_index) vertex: u32, tile: Tile) -> Painted {
+    var out: Painted;
+    let corner = vec2f(f32(vertex & 1u), f32(vertex >> 1u));
+    let side = f32(tile.side) * 1e-6;
+    let at = mm(tile.at);
+    // A little wider than it is, or cracks would show where small squares meet the side of a large one.
+    let pixel = max(dot(g.w, vec4f(at, slot.z, 1.0)), 1e-4) / (length(g.x.xyz) * g.half.x);
+    out.place = corner + (corner - 0.5) * 0.05 * pixel / side;
+    out.pos = clip(vec3f(at + out.place * side, slot.z));
+    out.pos.z = 0.5 * out.pos.w;
+    out.values = tile.values;
+    return out;
+}
+
+// The same colours, lines and mixing as in `paint_fragment` of the 2D canvas.
+@fragment
+fn tile_fragment(s: Painted) -> @location(0) vec4f {
+    let v = s.values;
+    let ends = mix(v.xz, v.yw, s.place.x);
+    let value = mix(ends.x, ends.y, s.place.y);
+    let slope = length(vec2f(dpdx(value), dpdy(value)));
+    var cover = 1.0;
+    if slot.kinds[0].z < 255.0 {
+        let id = u32(slot.kinds[0].z);
+        cover = textureSampleLevel(slots, smooth_sampler, s.pos.xy * (1.0 + slot.coarse) / (2.0 * g.half), i32(id / 4u), 0.0)[id % 4u];
+        cover = min(cover * slot.kinds[0].w, 1.0);
+    }
+    let step = clamp(value, 0.0, 1.0) * 4.0;
+    let first = min(u32(step), 3u);
+    var colour = mix(g.ramp[first].rgb, g.ramp[first + 1u].rgb, step - f32(first));
+    if g.paint.z > 0.0 {
+        let ratio = g.ratio / (1.0 + slot.coarse);
+        let apart = g.paint.z / max(slope, 1e-9);
+        let off = abs(fract(value / g.paint.z + 0.5) - 0.5) * apart;
+        let line = clamp(0.55 * ratio + 0.5 - off, 0.0, 1.0) * smoothstep(3.0, 8.0, apart / ratio);
+        colour = mix(colour, vec3f(1.0), line * 0.5);
+    }
+    if slot.kinds[0].y > 0.0 {
+        return vec4f(mix(g.board.rgb, colour, slot.kinds[0].x), 1.0);
+    }
+    let a = cover * slot.kinds[0].x;
+    return vec4f(colour * a, a);
+}
+
 struct Section {
     @builtin(position) pos: vec4f,
     @location(0) at: vec3f,
@@ -1042,6 +1148,8 @@ fn section_fragment(s: Section) -> @location(0) vec4f {
     let copper = vec3f(0.80, 0.42, 0.24);
     let laminate = g.paints[LAMINATE].rgb;
     var sum = vec4f(0.0);
+    // How much of it is lit copper.
+    var gold = 0.0;
     for (var i = 0u; i < n; i++) {
         let slab = g.slabs[i];
         // No layer ever gets thinner than a pixel, or it would come and go.
@@ -1053,6 +1161,7 @@ fn section_fragment(s: Section) -> @location(0) vec4f {
         }
         let which = u32(slab.w);
         var here = vec4f(0.0);
+        var shine = 0.0;
         if slab.z == 1.0 {
             let r = row(s.along, which);
             let outer = which == 0u || which + 1u == layers;
@@ -1067,6 +1176,7 @@ fn section_fragment(s: Section) -> @location(0) vec4f {
             let c = max(r.x, r.y) * (1.0 - r.z);
             here = mix(fill, vec4f(copper, 1.0), c);
             here.a *= 1.0 - r.z;
+            shine = r.w;
         } else if slab.z == 0.0 {
             // Mask closes the holes of vias.
             let up = i == 0u;
@@ -1081,8 +1191,11 @@ fn section_fragment(s: Section) -> @location(0) vec4f {
             let fade = clamp(0.055 / tall - 0.4, 0.0, 1.0);
             let tint = select(0.90, 1.0, slab.z == 2.0) * (1.0 + 0.07 * glass * fade - 0.03 * fade);
             here = vec4f(mix(laminate * tint, copper, r.y), 1.0 - r.z);
+            shine = r.w * r.y;
         }
-        sum += vec4f(here.rgb * here.a, here.a) * share * (1.0 - sum.a * step(0.999, sum.a));
+        let left = here.a * share * (1.0 - sum.a * step(0.999, sum.a));
+        sum += vec4f(here.rgb, 1.0) * left;
+        gold += shine * left;
     }
     let a = min(sum.a, 1.0) * board.x;
     if a < 0.004 {
@@ -1092,7 +1205,8 @@ fn section_fragment(s: Section) -> @location(0) vec4f {
     // Cut and polished, seen in even light.
     let v = towards_eye(s.at);
     let bright = 0.72 + 0.28 * abs(dot(v, g.cut.xyz));
-    return vec4f(tone(veiled(colour * bright)) * a, a);
+    let lit = mix(veiled(colour * bright), g.paints[LIT].rgb, gold / max(sum.a, 1e-4) * g.paint.x);
+    return vec4f(tone(lit) * a, a);
 }
 
 @fragment

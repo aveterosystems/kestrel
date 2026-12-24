@@ -1389,6 +1389,7 @@ dependencies = [
  "ecad-kicad",
  "ecad-model",
  "ecad-nets",
+ "ecad-sim",
  "ecad-step",
  "glam",
  "i_overlay",

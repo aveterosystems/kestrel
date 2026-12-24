@@ -19,6 +19,7 @@ wgpu = "31"
 
 [dev-dependencies]
 ecad-kicad = { path = "../kicad" }
+ecad-sim = { path = "../sim" }
 png = "0.18"
 pollster = "1.0"
 serde_json = "1"

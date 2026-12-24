@@ -11,7 +11,7 @@ use std::{
 };
 
 use ecad_model::*;
-use ecad_render::{Item, LayerMode, three::*};
+use ecad_render::{Item, LayerMode, RAMP, Square, Through, three::*};
 use gpu::{Gpu, Picture};
 
 #[path = "support/gpu.rs"]
@@ -294,6 +294,156 @@ fn the_pointer_finds_parts_pads_tracks_vias_and_the_board() {
     });
 }
 
+/// Even squares of 1 mm over the board, with a value for each place as a share of its width and height.
+fn squares(value: impl Fn(f64, f64) -> f64) -> Vec<Square> {
+    let one = |i: usize| {
+        let (x, y) = ((i % 20) as f64, (i / 20) as f64);
+        let at = |dx: f64, dy: f64| value((x + dx) / 20.0, (y + dy) / 12.0) as f32;
+        Square {
+            min: [x * 1e6, y * 1e6],
+            side: 1e6,
+            values: [at(0., 0.), at(1., 0.), at(0., 1.), at(1., 1.)],
+        }
+    };
+    (0..240).map(one).collect()
+}
+
+#[test]
+fn results_have_the_colours_of_their_scale_and_of_the_2d_canvas() {
+    with_gpu(|gpu| {
+        let (scene, on_card) = ready(gpu);
+        let board = &scene.flat.board;
+        let size = [800, 480];
+        let layer = |name: &str| board.layer(name).unwrap();
+        let [top, inner, bottom] = ["F.Cu", "In1.Cu", "B.Cu"].map(layer);
+        let paint = |nets: &[NetId], layers, contour| Some(Arc::new(scene.flat.paint(nets, layers, contour)));
+        let near = |a: [i32; 3], b: [i32; 3], by: i32| (0..3).all(|k| (a[k] - b[k]).abs() <= by);
+        let ramp = |i: usize| [0, 1, 2].map(|k| (RAMP[i][k] * 255.0).round() as i32);
+        let flat = gpu.upload(ecad_render::Scene::build(board));
+        let camera = |flipped| ecad_render::Camera {
+            centre: [10e6, 6e6],
+            scale: 3.6e-5,
+            flipped,
+        };
+        let mut renderer = gpu.renderer_3d();
+
+        let slope = || squares(|x, y| x * 0.8 + y * 0.2);
+        let warm = |by: f64| squares(move |x, y| by - ((x - 0.4).powi(2) + (y - 0.6).powi(2)).sqrt());
+        let heat = |l| vec![(l, Through::Board, warm(0.9)), (l, Through::Copper, warm(1.0))];
+        // In 2D a tenth of what lies below shows through temperature, and for copper alone that is its own colour.
+        for (l, nets, painting, by) in [
+            (
+                top,
+                true,
+                paint(&[NetId(1)], vec![(top, Through::Nets, slope())], 0.0),
+                3,
+            ),
+            (
+                bottom,
+                true,
+                paint(&[NetId(1)], vec![(bottom, Through::Nets, slope())], 0.0),
+                3,
+            ),
+            (top, false, paint(&[], heat(top), 0.0), 3),
+            (bottom, false, paint(&[], heat(bottom), 0.0), 3),
+            (top, true, paint(&[], vec![(top, Through::Copper, slope())], 0.0), 26),
+        ] {
+            let below = l == bottom;
+            let camera = camera(below);
+            let mut two = ecad_render::View::new(board, camera);
+            (two.visible, two.active, two.names) = ([l].into_iter().collect(), l, false);
+            two.part_names = false;
+            two.painting = painting.clone();
+            let two_d = gpu.draw(&flat, &two, size);
+            let mut three = View::new(&scene, Camera::over(&camera, scene.faces()[below as usize], 0.0));
+            (three.visible, three.parts, three.active) = (two.visible, 0.0, l);
+            three.painting = painting;
+            for mode in [LayerMode::All, LayerMode::Only] {
+                three.mode = mode;
+                let three_d = gpu.draw_3d(&mut renderer, &on_card, &three, size);
+                // All of the plane, or with heat all of the board, but for holes, their rings and the edges of copper.
+                let rows = if nets { 15..22 } else { 1..22 };
+                let clear = |x: i32, y: i32| {
+                    ![(10., 9., 0.8), (9., 5., 1.1), (12., 5., 0.8)].iter().any(|h| {
+                        let (x, y) = (x as f64 / 2.0 - h.0, y as f64 / 2.0 - h.1);
+                        x.hypot(y) < h.2
+                    })
+                };
+                let cut_out = |x: i32, y: i32| (29..=37).contains(&x) && (1..=7).contains(&y);
+                for (x, y) in rows.flat_map(|y| (3..37).map(move |x| (x, y))) {
+                    if !clear(x, y) || cut_out(x, y) {
+                        continue;
+                    }
+                    let p = Point::mm(x as f64 / 2.0 + 0.13, y as f64 / 2.0 + 0.13);
+                    let [px, py] = camera.to_pixel(p, size).map(|v| v as usize);
+                    let (a, b) = (pixel(&two_d, px, py), pixel(&three_d, px, py));
+                    assert!(near(a, b, by), "{mode:?} {p:?} in 2D {a:?}, in 3D {b:?}");
+                }
+            }
+        }
+
+        // At an angle, pulled apart or not, and with parts, a quarter of the way is still the second colour.
+        let across = || {
+            vec![
+                (top, Through::Nets, squares(|x, _| x)),
+                (inner, Through::Nets, squares(|x, _| 1.0 - x)),
+            ]
+        };
+        let mut v = View::new(&scene, Camera::fit(&scene.volume(), Face::Corner, size, 20.0, LENS));
+        v.painting = paint(&[NetId(1)], across(), 0.0);
+        let at = |v: &View, l: LayerId, x: f64, y: f64| {
+            let z = scene.height_of(l, v.spread).unwrap();
+            let p = v.camera.to_pixel([x * 1e6, y * 1e6, z], size).unwrap();
+            [p[0] as usize, p[1] as usize]
+        };
+        for spread in [0.0, 1e6] {
+            v.spread = spread;
+            let p = gpu.draw_3d(&mut renderer, &on_card, &v, size);
+            for i in 1..4 {
+                let [x, y] = at(&v, top, i as f64 * 5.0, 10.0);
+                assert!(near(pixel(&p, x, y), ramp(i), 3), "{:?} {:?}", pixel(&p, x, y), ramp(i));
+            }
+        }
+        // The part has turned to glass: the pad below it, which is of the net, can be seen and picked.
+        v.spread = 0.0;
+        let p = at(&v, top, 5.2, 3.0);
+        let hit = on_card.pick(&v, p.map(|v| v as f64 + 0.5), size, 0.0).unwrap();
+        assert_eq!(hit.item, Some(Item::Pad(0, 1)));
+
+        // One layer alone shows its own results, and one without any shows none.
+        v.mode = LayerMode::Only;
+        v.active = inner;
+        let p = gpu.draw_3d(&mut renderer, &on_card, &v, size);
+        let [x, y] = at(&v, inner, 5.0, 10.0);
+        assert!(near(pixel(&p, x, y), ramp(3), 3), "{:?}", pixel(&p, x, y));
+        v.active = bottom;
+        let p = gpu.draw_3d(&mut renderer, &on_card, &v, size);
+        assert!(!near(pixel(&p, x, y), ramp(3), 40), "{:?}", pixel(&p, x, y));
+
+        // It comes softly, another takes its place at once, and it leaves nothing behind.
+        (v.mode, v.painting, v.time) = (LayerMode::All, None, Some(0.0));
+        let plain = gpu.draw_3d(&mut renderer, &on_card, &v, size);
+        let [x, y] = at(&v, top, 5.0, 10.0);
+        let mut later = |painting, time| {
+            (v.painting, v.time) = (painting, Some(time));
+            pixel(&gpu.draw_3d(&mut renderer, &on_card, &v, size), x, y)
+        };
+        let first = paint(&[NetId(1)], across(), 0.0);
+        let coming = later(first.clone(), 0.02);
+        assert!(
+            !near(coming, ramp(1), 8) && !near(coming, pixel(&plain, x, y), 8),
+            "{coming:?}"
+        );
+        assert!(near(later(first, 1.0), ramp(1), 3));
+        let turned = paint(&[NetId(1)], vec![(top, Through::Nets, squares(|x, _| 1.0 - x))], 0.0);
+        let turned = later(turned, 1.001);
+        assert!(near(turned, ramp(3), 3), "{turned:?}");
+        let going = later(None, 1.02);
+        assert!(!near(going, pixel(&plain, x, y), 8), "{going:?}");
+        assert_eq!(later(None, 3.0), pixel(&plain, x, y));
+    });
+}
+
 /// Cards round differently, so a pixel may differ a little anywhere, and a lot in a few places along edges.
 fn compare(name: &str, new: &Picture) {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -358,6 +508,11 @@ fn pictures() {
         check("3d-light", Face::Corner, &|v| {
             v.light = Some(Arc::new(scene.flat.light(&[NetId(2)], None)));
         });
+        let warm = |by: f64| squares(move |x, y| by - ((x - 0.4).powi(2) + (y - 0.6).powi(2)).sqrt());
+        let top = LayerId(0);
+        let heat = vec![(top, Through::Board, warm(0.9)), (top, Through::Copper, warm(1.0))];
+        let heat = Arc::new(scene.flat.paint(&[], heat, 0.1));
+        check("3d-results", Face::Corner, &|v| v.painting = Some(heat.clone()));
         check("3d-only", Face::Corner, &|v| {
             v.mode = LayerMode::Only;
             v.active = scene.flat.board.layer("In1.Cu").unwrap();
