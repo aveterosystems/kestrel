@@ -1,6 +1,8 @@
 //! The boards to test on, and what KiCad says about them.
 #![allow(dead_code)]
 
+pub mod sketch;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
