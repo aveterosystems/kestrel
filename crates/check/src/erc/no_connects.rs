@@ -90,9 +90,9 @@ fn check_pins(c: &mut Checker, group: &Group) {
     let Some(first) = pins.first() else { return };
     let sheet = c.sheet(group.instance);
     let names = |i: &Item| matches!(i, Item::SheetPin(..)) || is_label(i, sheet, |k| k != LabelKind::Directive);
-    let another =
-        |(n, pin): (usize, &Pin)| n > 0 && !pin.definition.power && pins[..n].iter().any(|p| !p.is_stacked(pin));
-    let joined = group.items.iter().any(names) || pins.iter().enumerate().any(another);
+    // Power symbols alone join nothing, however many there are.
+    let apart = pins.iter().any(|p| !p.definition.power) && pins.iter().any(|p| !p.is_stacked(first));
+    let joined = group.items.iter().any(names) || apart;
     // A power input of a part says more than whatever else is there.
     let mut inputs = pins.iter().filter(|p| p.pin.kind == PinKind::PowerIn && !p.is_power());
     let pin = inputs.next().unwrap_or(first);

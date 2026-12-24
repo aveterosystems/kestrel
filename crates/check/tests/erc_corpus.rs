@@ -72,19 +72,33 @@ fn same_place(a: Point, b: Point) -> bool {
     (a.x - b.x).abs() <= 10_000 && (a.y - b.y).abs() <= 10_000
 }
 
-/// The findings of two lists that go together, and what is left of each. KiCad lists some items in
-/// the order they have in its memory, so one item in common is enough.
-fn matched(ours: &[Bare], theirs: &[Bare]) -> (Vec<(Bare, Bare)>, Vec<Bare>, Vec<Bare>) {
+/// How well two findings of one kind go together.
+#[derive(Clone, Copy, PartialEq)]
+enum Fit {
+    /// The same items.
+    All,
+    /// One item at least. KiCad lists some in the order they have in its memory.
+    One,
+    /// Another item, for what is wrong with several and is said of one.
+    Kind,
+}
+
+type Pair = (Bare, Bare, Fit);
+
+/// The findings of two lists that go together, and what is left of each.
+fn matched(ours: &[Bare], theirs: &[Bare]) -> (Vec<Pair>, Vec<Bare>, Vec<Bare>) {
     let all =
         |a: &Bare, b: &Bare| a.at.len() == b.at.len() && a.at.iter().all(|p| b.at.iter().any(|q| same_place(*p, *q)));
     let one = |a: &Bare, b: &Bare| a.at.iter().any(|p| b.at.iter().any(|q| same_place(*p, *q)));
     let (mut ours, mut theirs) = (ours.to_vec(), theirs.to_vec());
     let mut pairs = vec![];
-    for fits in [&all as &dyn Fn(&Bare, &Bare) -> bool, &one] {
+    let any = |_: &Bare, _: &Bare| true;
+    let passes: [(Fit, &dyn Fn(&Bare, &Bare) -> bool); 3] = [(Fit::All, &all), (Fit::One, &one), (Fit::Kind, &any)];
+    for (fit, fits) in passes {
         let mut left = vec![];
         for a in ours {
             match theirs.iter().position(|b| a.kind == b.kind && fits(&a, b)) {
-                Some(i) => pairs.push((a, theirs.swap_remove(i))),
+                Some(i) => pairs.push((a, theirs.swap_remove(i), fit)),
                 None => left.push(a),
             }
         }
@@ -119,6 +133,8 @@ struct Row {
     ours: usize,
     theirs: usize,
     same: usize,
+    /// Those of `same` that name another item.
+    elsewhere: usize,
     severities: usize,
 }
 
@@ -148,9 +164,13 @@ fn findings_are_those_of_kicad() {
             table.entry(f.kind.clone()).or_default().theirs += 1;
         }
         let (pairs, extra, missing) = matched(&ours, &theirs);
-        for (a, b) in pairs {
+        for (a, b, fit) in pairs {
             let row = table.entry(a.kind.clone()).or_default();
             row.same += 1;
+            row.elsewhere += usize::from(fit == Fit::Kind);
+            if fit == Fit::Kind {
+                println!("~ {name} {} {} / {}", a.kind, a.text, b.text);
+            }
             row.severities += usize::from(a.severity == b.severity);
         }
         for (sign, list) in [("+", &extra), ("-", &missing)] {
@@ -161,11 +181,14 @@ fn findings_are_those_of_kicad() {
         }
     }
     println!(
-        "{:28}{:>8}{:>8}{:>8}{:>10}",
-        "kind", "KiCad", "ours", "same", "severity"
+        "{:28}{:>8}{:>8}{:>8}{:>10}{:>10}",
+        "kind", "KiCad", "ours", "same", "severity", "elsewhere"
     );
     for (kind, r) in &table {
-        println!("{kind:28}{:>8}{:>8}{:>8}{:>10}", r.theirs, r.ours, r.same, r.severities);
+        println!(
+            "{kind:28}{:>8}{:>8}{:>8}{:>10}{:>10}",
+            r.theirs, r.ours, r.same, r.severities, r.elsewhere
+        );
     }
     println!("slowest: {:?} {}", slowest.0, slowest.1);
     println!("KiCad gave no answer for {unasked:?}");

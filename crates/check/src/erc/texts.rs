@@ -172,7 +172,9 @@ fn check_field_name(c: &mut Checker, written: &Written, name: &str) {
 }
 
 fn check_net_class(c: &mut Checker, written: &Written, name: &str) {
-    if name != "Netclass" {
+    // Labels show the field with a space, and older files have it so.
+    let shown = name == "Net Class" && matches!(written.owner, Owner::Label(_));
+    if name != "Netclass" && !shown {
         return;
     }
     let class = c.pages[written.spot.0 as usize].shown(written.owner, written.text);
