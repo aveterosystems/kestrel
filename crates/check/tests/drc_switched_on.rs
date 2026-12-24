@@ -23,7 +23,7 @@ mod common;
 mod known;
 mod truth;
 use boards::draw;
-use boards::names::{Key, Words, key, name_in_report, name_of};
+use boards::names::{Key, Words, key, name_in_report, name_of, net_of, nets_in_report};
 use common::corpus;
 
 /// Those that KiCad is asked for.
@@ -134,10 +134,12 @@ fn theirs(path: &Path, report: &Value) -> BTreeMap<Key, String> {
         for item in items {
             told += &format!(" | {} {}", item["description"].as_str().unwrap(), item["pos"]);
         }
-        (
-            key(kind, items.iter().map(|item| name_in_report(item, &words)).collect()),
-            told,
-        )
+        let name = |item| match kind {
+            // Several items can be equally far, and KiCad 10.0.0 passes by round pads.
+            "creepage" => nets_in_report(item),
+            _ => name_in_report(item, &words),
+        };
+        (key(kind, items.iter().map(name).collect()), told)
     });
     found.collect()
 }
@@ -162,7 +164,11 @@ fn ours(path: &Path) -> BTreeMap<Key, String> {
         .collect();
     let checked = Checked::new(Rules::new(&loaded.board, &settings, draw), &Progress::default()).expect("not stopped");
     let named = |f: Finding| {
-        let names = f.items.iter().map(|&id| name_of(&loaded, id)).collect();
+        let name = |&id: &_| match f.kind {
+            Kind::Creepage => net_of(&loaded, id),
+            _ => name_of(&loaded, id),
+        };
+        let names = f.items.iter().map(name).collect();
         (key(f.kind.key(), names), format!("{f:?}"))
     };
     checked.findings().into_iter().map(named).collect()

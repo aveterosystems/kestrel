@@ -40,6 +40,7 @@ use ecad_rules::{Answer, Item, ItemId};
 pub(super) use copper::is_free;
 
 use super::change::Change;
+use super::creepage::CREEPAGE;
 use super::library::LIBRARY;
 use super::scene::Tile;
 use super::{Finding, Kind, Limit, Scene};
@@ -77,6 +78,7 @@ pub(super) struct Check {
 
 pub(super) const ALL: &[Check] = &[
     copper::ITEMS,
+    CREEPAGE,
     zones::PAIRS,
     zones::CUT_OUT_TEXTS,
     hole_size::HOLE_SIZE,

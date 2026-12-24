@@ -19,7 +19,6 @@ macro_rules! kinds {
             /// Those that nothing here looks for yet. [`left_out`](super::left_out()) has those that matter to a
             /// project.
             pub const NOT_BUILT: &'static [Self] = &[
-                Self::Creepage,
                 Self::TuningProfileTracks,
                 Self::PostMachinedLayer,
             ];
