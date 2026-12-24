@@ -5,20 +5,24 @@
 //! GPL-3.0-or-later.
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, OnceLock, RwLock};
 
 use ecad_model::{Board, LayerSet, NetId, Point, TrackShape};
 
-use crate::Item;
 use crate::expression::matches_wildcard;
 use crate::shape::{self, Outline};
+use crate::{Item, ItemId};
 
 /// The addresses of all items on the ways between pads.
 type Way = Arc<HashSet<usize>>;
 
-/// The ways that have been asked for, by net and by the two names.
 #[derive(Default)]
-pub(super) struct Paths(RwLock<HashMap<(NetId, String), Way>>);
+pub(super) struct Paths {
+    /// The ways that have been asked for, by net and by the two names.
+    known: RwLock<HashMap<(NetId, String), Way>>,
+    /// Tracks, vias and pads.
+    by_net: OnceLock<HashMap<NetId, Vec<ItemId>>>,
+}
 
 impl Paths {
     pub fn have(&self, item: Item, from: &str, to: &str, board: &Board) -> bool {
@@ -26,15 +30,28 @@ impl Paths {
             return false;
         };
         let key = (net, format!("{from}\n{to}"));
-        let known = self.0.read().ok().and_then(|paths| paths.get(&key).cloned());
+        let known = self.known.read().ok().and_then(|paths| paths.get(&key).cloned());
         let path = known.unwrap_or_else(|| {
-            let found = Arc::new(find(board, net, from, to));
-            if let Ok(mut paths) = self.0.write() {
+            let found = Arc::new(find(board, self.on_net(net, board), from, to));
+            if let Ok(mut paths) = self.known.write() {
                 paths.insert(key, found.clone());
             }
             found
         });
         path.contains(&address(item))
+    }
+
+    fn on_net(&self, net: NetId, board: &Board) -> &[ItemId] {
+        let by_net = self.by_net.get_or_init(|| {
+            let mut by_net: HashMap<NetId, Vec<ItemId>> = HashMap::new();
+            for id in ItemId::all(board) {
+                if let Some(item @ (Item::Track(_) | Item::Via(_) | Item::Pad(..))) = id.find(board) {
+                    by_net.entry(item.net(board).unwrap_or_default()).or_default().push(id);
+                }
+            }
+            by_net
+        });
+        by_net.get(&net).map_or(&[], |ids| ids)
     }
 }
 
@@ -101,23 +118,11 @@ impl<'a> Piece<'a> {
     }
 }
 
-fn find(board: &Board, net: NetId, from: &str, to: &str) -> HashSet<usize> {
-    let pads = board
-        .footprints
-        .iter()
-        .flat_map(|f| f.pads.iter().map(move |p| Item::Pad(f, p)));
-    let tracks = board
-        .tracks
-        .iter()
-        .map(Item::Track)
-        .chain(board.vias.iter().map(Item::Via));
-    let copper: LayerSet = board.copper().collect::<LayerSet>();
-    let on_net = |item: &Item| item.net(board) == Some(net) && item.layers(board).0 & copper.0 != 0;
-    let pieces: Vec<Piece> = pads
-        .chain(tracks)
-        .filter(on_net)
-        .filter_map(|i| Piece::new(i, board))
-        .collect();
+fn find(board: &Board, ids: &[ItemId], from: &str, to: &str) -> HashSet<usize> {
+    let copper: LayerSet = board.copper().collect();
+    let items = ids.iter().filter_map(|id| id.find(board));
+    let on_copper = items.filter(|item| item.layers(board).0 & copper.0 != 0);
+    let pieces: Vec<Piece> = on_copper.filter_map(|item| Piece::new(item, board)).collect();
     let starts = (0..pieces.len()).filter(|&n| pieces[n].times_meant(from) > 0);
     starts.flat_map(|start| path(&pieces, start, to)).collect()
 }

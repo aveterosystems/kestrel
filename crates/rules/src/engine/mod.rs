@@ -25,7 +25,7 @@ use std::sync::{Arc, OnceLock};
 use ecad_model::{Board, DesignSettings, Footprint, LayerId, NetId, Nm, Pad, PadJoin, PadKind, Zone};
 
 use crate::custom::{self, CustomRule, Demand, Problem};
-use crate::expression::{Expression, Question};
+use crate::expression::Question;
 use crate::facts::{Courtyards, Facts, Pair};
 use crate::shape::{DrawText, Outline};
 use crate::{Constraint, Item};
@@ -185,21 +185,21 @@ impl Rules {
         !self.by_constraint[constraint as usize].is_empty()
     }
 
-    /// Whether a custom rule looks at what is in an area or a courtyard, so that moving a footprint
-    /// or a zone can change what is asked of other things.
-    pub fn depend_on_places(&self) -> bool {
-        self.have_condition(Expression::is_about_places)
+    /// Whether a custom rule looks at what is in the courtyard of this footprint or in this zone, so
+    /// that moving it can change what is asked of other things.
+    pub fn look_into(&self, place: Item) -> bool {
+        let mut conditions = self.custom.iter().filter_map(|rule| rule.condition.as_ref());
+        conditions.any(|condition| condition.looks_into(place, &self.facts))
     }
 
     /// Whether a custom rule looks at the way a net takes, so that moving a track can change what is
-    /// asked of the rest of its net.
+    /// asked of the rest of its net. Those about lengths do not count, as they are for whole nets.
     pub fn depend_on_ways(&self) -> bool {
-        self.have_condition(Expression::is_about_ways)
-    }
-
-    fn have_condition(&self, wanted: fn(&Expression) -> bool) -> bool {
-        let mut conditions = self.custom.iter().filter_map(|rule| rule.condition.as_ref());
-        conditions.any(wanted)
+        let is_length = |demand: &Demand| matches!(demand.constraint, Constraint::Length | Constraint::Skew);
+        self.custom.iter().any(|rule| {
+            let is_about_ways = rule.condition.as_ref().is_some_and(|c| c.is_about_ways());
+            is_about_ways && !rule.demands.iter().all(is_length)
+        })
     }
 
     /// The most that any two items can have to keep apart.

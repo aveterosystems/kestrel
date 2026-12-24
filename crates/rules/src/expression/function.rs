@@ -6,7 +6,7 @@ use ecad_model::{Footprint, PadKind, Side, ViaKind};
 
 use super::places::{is_enclosed, meets_area, whole_shape};
 use super::{Node, Question, Value, matches_wildcard};
-use crate::facts::AreaFacts;
+use crate::facts::{AreaFacts, Facts};
 use crate::{Constraint, Item};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -97,17 +97,21 @@ impl Function {
         }
     }
 
-    /// Whether it looks at where other things are.
-    pub fn is_about_places(&self) -> bool {
-        matches!(
-            self.kind,
-            IntersectsCourtyard
-                | IntersectsFrontCourtyard
-                | IntersectsBackCourtyard
-                | IntersectsArea
-                | IntersectsKeepout
-                | EnclosedByArea
-        )
+    /// Whether it looks at what is in the courtyard of this footprint or in this zone.
+    pub fn looks_into(&self, place: Item, arguments: &[Node], facts: &Facts) -> bool {
+        let is_meant = |fits: &dyn Fn(&str) -> bool| match arguments.first() {
+            Some(Node::Value(Value::Text(name) | Value::Wildcard(name))) => fits(name),
+            _ => true,
+        };
+        match (self.kind, place) {
+            (IntersectsCourtyard | IntersectsFrontCourtyard | IntersectsBackCourtyard, Item::Footprint(f)) => {
+                is_meant(&|name| facts.is_meant(f, name))
+            }
+            (IntersectsArea | IntersectsKeepout | EnclosedByArea, Item::Zone(zone, _)) => {
+                is_meant(&|name| zone.name.as_deref().is_some_and(|own| matches_wildcard(name, own)))
+            }
+            _ => false,
+        }
     }
 
     /// Whether it looks at the way that a net takes.

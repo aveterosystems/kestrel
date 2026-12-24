@@ -115,14 +115,15 @@ impl Expression {
         self.root.value(&turned).is_true()
     }
 
-    /// Whether it matters where other things are.
-    pub fn is_about_places(&self) -> bool {
-        self.root.calls(Function::is_about_places)
+    /// Whether it matters what is in the courtyard of this footprint or in this zone.
+    pub fn looks_into(&self, place: Item, facts: &Facts) -> bool {
+        self.root
+            .calls(&|function, arguments| function.looks_into(place, arguments, facts))
     }
 
     /// Whether it matters which way a net takes.
     pub fn is_about_ways(&self) -> bool {
-        self.root.calls(Function::is_about_ways)
+        self.root.calls(&|function, _| function.is_about_ways())
     }
 }
 
@@ -174,10 +175,10 @@ impl Node {
         }
     }
 
-    fn calls(&self, wanted: fn(&Function) -> bool) -> bool {
+    fn calls(&self, wanted: &dyn Fn(&Function, &[Self]) -> bool) -> bool {
         match self {
             Self::Value(_) | Self::Property(..) => false,
-            Self::Call(_, function, _) => wanted(function),
+            Self::Call(_, function, arguments) => wanted(function, arguments),
             Self::Not(of) => of.calls(wanted),
             Self::Two(_, two) => two.iter().any(|of| of.calls(wanted)),
         }
