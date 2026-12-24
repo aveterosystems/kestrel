@@ -92,7 +92,7 @@ impl Library for Clipper {
 impl Library for Overlays {
     const NAME: &'static str = "i_overlay";
     fn without(a: &Region, holes: &[Ring]) -> Region {
-        let mut overlay = Overlay::with_contours(&to_other(&a.rings), &to_other(holes));
+        let mut overlay = Overlay::from_subj_and_clip(&to_other(&a.rings), &to_other(holes));
         from_other(overlay.overlay(OverlayRule::Difference, FillRule::NonZero))
     }
     fn grown(a: &Region, by: Nm, corner: Corner) -> Region {

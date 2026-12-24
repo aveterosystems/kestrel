@@ -86,6 +86,15 @@ impl Region {
         combine(ClipType::Union, rings, &[])
     }
 
+    /// What is inside an odd number of these rings.
+    pub fn alternating(rings: &[Ring]) -> Self {
+        let mut clipper = Clipper64::new();
+        clipper.add_subject(&to_paths(rings));
+        let mut paths = Paths64::new();
+        clipper.execute(ClipType::Union, FillRule::EvenOdd, &mut paths, None);
+        from_paths(paths)
+    }
+
     pub fn is_empty(&self) -> bool {
         self.rings.is_empty()
     }
