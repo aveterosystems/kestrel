@@ -20,7 +20,7 @@ pub(super) fn via_pad(v: &Via) -> Vec<Point> {
 }
 
 /// The copper of a drawn shape. Hatched fills count as their outline only.
-pub(super) fn shape(s: &Shape, out: &mut Outlines) {
+pub(crate) fn shape(s: &Shape, out: &mut Outlines) {
     let w = s.width as f64;
     let solid = s.fill == Fill::Solid;
     match &s.kind {

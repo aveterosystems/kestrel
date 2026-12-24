@@ -6,7 +6,17 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+crc32fast = "1.5"
 ecad-model = { path = "../model" }
+ecad-text = { path = "../text" }
+flate2 = "1.1"
+i_overlay = "9.4"
+rayon = "1.12"
+serde_json = "1"
+
+[dev-dependencies]
+ecad-kicad = { path = "../kicad" }
+rstar = "0.14"
 
 [lints]
 workspace = true

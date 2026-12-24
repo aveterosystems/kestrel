@@ -1,99 +1,56 @@
-mod board;
-mod canvas;
-mod chrome;
+//! The window. The only crate that knows both the engines and the interface.
+//!
+//! What is open:
+//! - `design`: the board and schematic together, and what is worked out from them
+//! - `example`: the design shown before one is opened
+//! - `settings`, `theme`: what is remembered between runs, and the colours
+//!
+//! What is done with it:
+//! - `workspace`: the state of the window. Every feature below adds its own methods to it.
+//! - `commands`, `keys`: everything the user can ask for, and the shortcuts for it
+//!
+//! What is on screen:
+//! - `shell`: the title bar, toolbar, status bar and messages
+//! - `layout`, `panels`: where the panels go, and what is in them
+//! - `drawings`: the board, the schematic and the board in 3D
+//! - `simulate`: voltage drop, current and heat over the board
+//! - `overlays`: menus, the palette, shortcuts and small windows
+//! - `widgets`: the small pieces all of these are made of
+//!
+//! `arguments`, `fonts` and `measure` are for starting the app and timing it.
+
+mod arguments;
 mod commands;
 mod design;
-mod dock;
-mod drawing;
+mod drawings;
 mod example;
-mod fuzzy;
+mod fonts;
 mod keys;
 mod layout;
 mod measure;
 mod overlays;
 mod panels;
-mod props;
 mod settings;
-mod sheet;
-mod sim;
-mod solid;
-mod supply;
-mod tables;
+mod shell;
+mod simulate;
 mod theme;
 mod widgets;
 mod workspace;
 
-use std::{borrow::Cow, path::PathBuf, time::Instant};
+use std::{borrow::Cow, time::Instant};
 
-use gpui::{App, AppContext, Bounds, QuitMode, TitlebarOptions, WindowBounds, WindowOptions, point, px, size};
+use gpui::{
+    App, AppContext, Bounds, Context, QuitMode, TitlebarOptions, Window, WindowBounds, WindowOptions, point, px, size,
+};
 
-use settings::Settings;
-use workspace::{Run, Workspace};
+use crate::{arguments::Arguments, commands::Run, fonts::FONTS, settings::Settings, workspace::Workspace};
 
 /// The product's name. A placeholder until the real one is chosen.
-pub const NAME: &str = "Via";
-
-const FONTS: [&[u8]; 5] = [
-    include_bytes!("../fonts/Geist-Regular.ttf"),
-    include_bytes!("../fonts/Geist-Medium.ttf"),
-    include_bytes!("../fonts/Geist-SemiBold.ttf"),
-    include_bytes!("../fonts/IBMPlexSansCondensed-Regular.ttf"),
-    include_bytes!("../fonts/IBMPlexSansCondensed-SemiBold.ttf"),
-];
-
-/// What the command line asked for. All but the file are for testing the window.
-#[derive(Default)]
-struct Asked {
-    file: Option<PathBuf>,
-    /// Commands to run once the window is up.
-    run: Vec<String>,
-    /// A net or part to select once the design is open.
-    select: Option<String>,
-    /// Rows in a large made-up design.
-    big: Option<u32>,
-    size: Option<(f32, f32)>,
-    /// Draws the menu bar in the window, as on Windows and Linux.
-    menubar: bool,
-    measure: bool,
-}
-
-fn asked() -> Asked {
-    let mut out = Asked::default();
-    let mut args = std::env::args().skip(1);
-    while let Some(a) = args.next() {
-        match a.as_str() {
-            "--run" => out.run = args.next().unwrap_or_default().split(',').map(str::to_owned).collect(),
-            "--select" => out.select = args.next(),
-            "--big" => out.big = args.next().and_then(|n| n.parse().ok()),
-            "--size" => {
-                out.size = args.next().and_then(|s| {
-                    s.split_once('x')
-                        .and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?)))
-                });
-            }
-            "--menubar" => out.menubar = true,
-            "--measure" => out.measure = true,
-            _ => out.file = Some(a.into()),
-        }
-    }
-    out
-}
-
-/// Where the window goes: where it was last, unless that is off every screen now.
-fn bounds(set: &Settings, asked: &Asked, cx: &App) -> WindowBounds {
-    if let (Some([x, y, w, h]), None) = (set.window, asked.size) {
-        let was = Bounds::new(point(px(x), px(y)), size(px(w), px(h)));
-        if cx.displays().iter().any(|d| d.bounds().contains(&was.center())) {
-            return WindowBounds::Windowed(was);
-        }
-    }
-    let (w, h) = asked.size.unwrap_or((1480., 872.));
-    WindowBounds::centered(None, size(px(w), px(h)), cx)
-}
+const NAME: &str = "Via";
 
 fn main() {
     let start = Instant::now();
-    let asked = asked();
+    let arguments = Arguments::read();
     let app = gpui_platform::application().with_quit_mode(QuitMode::LastWindowClosed);
     app.run(move |cx: &mut App| {
         gpui_base::init(cx);
@@ -105,54 +62,77 @@ fn main() {
                 cx.quit();
             }
         });
-        let found = settings::path()
-            .as_deref()
-            .map_or_else(|| (Settings::default(), None), Settings::load);
-        let options = WindowOptions {
-            window_bounds: Some(bounds(&found.0, &asked, cx)),
-            window_min_size: Some(size(px(900.), px(560.))),
-            titlebar: Some(TitlebarOptions {
-                title: Some(NAME.into()),
-                appears_transparent: true,
-                traffic_light_position: Some(point(px(16.), px(14.))),
-            }),
-            app_owns_titlebar_drag: true,
-            ..Default::default()
-        };
-        let own_menus = asked.menubar || cfg!(not(target_os = "macos"));
-        let design = asked.big.map_or_else(example::design, example::big);
-        let opened = cx.open_window(options, move |window, cx| {
-            let view = cx.new(|cx| Workspace::new(design, found, own_menus, window, cx));
-            if asked.measure {
-                window.on_next_frame(move |_, _| {
-                    println!("First frame {:.0} ms after main", start.elapsed().as_secs_f64() * 1000.);
-                });
-                measure::run(view.clone(), window, cx);
-            }
-            view.update(cx, |this, cx| {
-                match asked.file {
-                    Some(f) => {
-                        this.to_select = asked.select;
-                        this.open(f, cx);
-                    }
-                    None => this.select_named(asked.select, cx),
-                }
-                for i in asked.run.iter().filter_map(|id| commands::index(id)) {
-                    this.run(commands::COMMANDS[i].id, window, cx);
-                }
-            });
-            cx.new(|cx| gpui_base::Root::new(view, window, cx))
-        });
-        cx.spawn(async move |cx| {
-            let opened = opened.await;
-            cx.update(|cx| match opened {
-                Ok(_) => cx.activate(true),
-                Err(e) => {
-                    eprintln!("Could not open a window: {e}");
-                    cx.quit();
-                }
-            });
-        })
-        .detach();
+        open_window(arguments, start, cx);
     });
+}
+
+fn open_window(arguments: Arguments, start: Instant, cx: &mut App) {
+    let found = settings::path()
+        .as_deref()
+        .map_or_else(|| (Settings::default(), None), Settings::load);
+    let options = window_options(&found.0, &arguments, cx);
+    let own_menus = arguments.menubar || cfg!(not(target_os = "macos"));
+    let design = arguments.big.map_or_else(example::design, example::big);
+    let opened = cx.open_window(options, move |window, cx| {
+        let view = cx.new(|cx| Workspace::new(design, found, own_menus, window, cx));
+        if arguments.measure {
+            window.on_next_frame(move |_, _| {
+                println!("First frame {:.0} ms after main", start.elapsed().as_secs_f64() * 1000.);
+            });
+            measure::run(view.clone(), window, cx);
+        }
+        view.update(cx, |workspace, cx| follow(workspace, arguments, window, cx));
+        cx.new(|cx| gpui_base::Root::new(view, window, cx))
+    });
+    cx.spawn(async move |cx| {
+        let opened = opened.await;
+        cx.update(|cx| match opened {
+            Ok(_) => cx.activate(true),
+            Err(e) => {
+                eprintln!("Could not open a window: {e}");
+                cx.quit();
+            }
+        });
+    })
+    .detach();
+}
+
+/// Opens the file, selects the part or net and runs the commands that were asked for.
+fn follow(workspace: &mut Workspace, arguments: Arguments, window: &mut Window, cx: &mut Context<Workspace>) {
+    match arguments.file {
+        Some(file) => {
+            workspace.select_when_open = arguments.select;
+            workspace.open_file(file, cx);
+        }
+        None => workspace.select_named(arguments.select, cx),
+    }
+    for i in arguments.run.iter().filter_map(|id| commands::index(id)) {
+        workspace.run(commands::COMMANDS[i].id, window, cx);
+    }
+}
+
+fn window_options(settings: &Settings, arguments: &Arguments, cx: &App) -> WindowOptions {
+    WindowOptions {
+        window_bounds: Some(window_bounds(settings, arguments, cx)),
+        window_min_size: Some(size(px(900.), px(560.))),
+        titlebar: Some(TitlebarOptions {
+            title: Some(NAME.into()),
+            appears_transparent: true,
+            traffic_light_position: Some(point(px(16.), px(14.))),
+        }),
+        app_owns_titlebar_drag: true,
+        ..Default::default()
+    }
+}
+
+/// Where the window goes: where it was last, unless that is off every screen now.
+fn window_bounds(settings: &Settings, arguments: &Arguments, cx: &App) -> WindowBounds {
+    if let (Some([x, y, width, height]), None) = (settings.window, arguments.size) {
+        let was = Bounds::new(point(px(x), px(y)), size(px(width), px(height)));
+        if cx.displays().iter().any(|d| d.bounds().contains(&was.center())) {
+            return WindowBounds::Windowed(was);
+        }
+    }
+    let (width, height) = arguments.size.unwrap_or((1480., 872.));
+    WindowBounds::centered(None, size(px(width), px(height)), cx)
 }

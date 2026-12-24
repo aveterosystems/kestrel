@@ -1,0 +1,186 @@
+//! Making the window.
+
+use std::{collections::BTreeMap, sync::Arc, time::Instant};
+
+use gpui::{AppContext, Context, Role, Subscription, Window};
+use gpui_base::input::{InputAccessibility, InputEvent, InputState};
+
+use crate::{
+    design::Design,
+    drawings::{
+        board::{self, SharedBoardOnCard},
+        board_3d::Board3d,
+        pointer::Pointer,
+        schematic,
+        shows::BoardShows,
+    },
+    keys::Keys,
+    layout::Frame,
+    panels::{browse::Browser, tables::TablesPanel},
+    settings::{Settings, keep::SettingsFile},
+    simulate::{ResultKind, Simulation},
+    theme::Theme,
+    workspace::{Inputs, Workspace, motion::Sliding, selection::Selection, views::View},
+};
+
+impl Workspace {
+    /// `note` is something to tell the user about the settings, such as that they were damaged.
+    pub(crate) fn new(
+        design: Design,
+        (settings, note): (Settings, Option<String>),
+        own_menus: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let inputs = Inputs::new(window, cx);
+        let subscriptions = Self::subscribe(&inputs, window, cx);
+        let on_card = SharedBoardOnCard::default();
+        let simulation = Simulation::new(&design);
+        let base_keys = cx.key_bindings().borrow().bindings().cloned().collect();
+        let mut this = Self {
+            board_shows: BoardShows::new(&design),
+            board_canvas: board::canvas(design.scene.clone(), on_card.clone(), cx),
+            board_3d: Board3d::new(&design, on_card.clone(), cx),
+            on_card,
+            lighting: None,
+            sheet_canvas: schematic::canvas(design.sheets.first().cloned().flatten(), cx),
+            sheet: 0,
+            on_sheet: false,
+            pointer: Pointer::default(),
+            drag: None,
+            design: Arc::new(design),
+            edition: 0,
+            file: None,
+            select_when_open: None,
+            keys: Keys::new(settings.key_set, settings.keys.clone()),
+            base_keys,
+            capture: None,
+            held: None,
+            theme: Theme::new(&settings.looks),
+            settings,
+            settings_file: SettingsFile::new(),
+            view: View::Split,
+            split_in_3d: false,
+            tool: "select",
+            selection: Selection::Nothing,
+            selected_at: Instant::now(),
+            result_kind: ResultKind::Drop,
+            simulation,
+            frame: Frame::default(),
+            natural_heights: BTreeMap::new(),
+            sliding: Sliding::default(),
+            browser: Browser::new(cx),
+            solo: None,
+            closed_sections: ["Copper by layer", "Stackup", "Library", "Rules", "Method"].into(),
+            all_pins: false,
+            rule_tab: 0,
+            tables: TablesPanel::default(),
+            scrolls: BTreeMap::new(),
+            overlay: None,
+            toast: None,
+            inputs,
+            focus: cx.focus_handle(),
+            panes_focus: [cx.focus_handle(), cx.focus_handle()],
+            tables_focus: cx.focus_handle(),
+            own_menus,
+            menu_stamp: vec![],
+            title: String::new(),
+            probe: None,
+            _subscriptions: subscriptions,
+        };
+        this.focus.focus(window, cx);
+        this.style_text_boxes(cx);
+        this.bind_keys(cx);
+        this.fill_browser(cx);
+        if let Some(note) = note {
+            this.flash(note, cx);
+        }
+        this
+    }
+
+    /// What the window listens to.
+    fn subscribe(inputs: &Inputs, window: &mut Window, cx: &mut Context<Self>) -> Vec<Subscription> {
+        let weak = cx.weak_entity();
+        vec![
+            cx.subscribe_in(&inputs.browse, window, |this, _, e: &InputEvent, _, cx| {
+                if matches!(e, InputEvent::Change) {
+                    this.fill_browser(cx);
+                }
+            }),
+            cx.subscribe_in(&inputs.tables, window, |this, input, e: &InputEvent, _, cx| {
+                if matches!(e, InputEvent::Change) {
+                    let ask = input.read(cx).value().to_string();
+                    this.filter_table(ask);
+                    cx.notify();
+                }
+            }),
+            cx.subscribe_in(&inputs.palette, window, |this, _, e: &InputEvent, window, cx| match e {
+                InputEvent::Change => this.search_palette(cx),
+                InputEvent::PressEnter { .. } => this.run_palette_row(None, window, cx),
+                _ => {}
+            }),
+            cx.subscribe_in(&inputs.keys, window, |_, _, _: &InputEvent, _, cx| cx.notify()),
+            cx.subscribe_in(&inputs.layout, window, |this, _, e: &InputEvent, window, cx| {
+                if matches!(e, InputEvent::PressEnter { .. }) {
+                    this.save_layout(window, cx);
+                }
+            }),
+            cx.subscribe_in(&inputs.view, window, |this, _, e: &InputEvent, window, cx| {
+                if matches!(e, InputEvent::PressEnter { .. }) {
+                    this.save_view(window, cx);
+                }
+            }),
+            cx.intercept_keystrokes(move |e, window, cx| {
+                if weak
+                    .update(cx, |this, cx| this.key_pressed(e, window, cx))
+                    .is_ok_and(|used| used)
+                {
+                    cx.stop_propagation();
+                }
+            }),
+            cx.on_focus_lost(window, |this, window, cx| this.focus.focus(window, cx)),
+            cx.observe_window_bounds(window, |this, window, cx| {
+                let b = window.window_bounds().get_bounds();
+                let f = f32::from;
+                let now = [f(b.origin.x), f(b.origin.y), f(b.size.width), f(b.size.height)];
+                if this.settings.window != Some(now) {
+                    this.settings.window = Some(now);
+                    this.save_settings_soon(cx);
+                }
+            }),
+            cx.observe_window_activation(window, |_, _, cx| cx.notify()),
+            cx.on_app_quit(|this, _| {
+                this.save_settings();
+                // There is no window left to say so in.
+                if let Err(e) = this.save_setup() {
+                    eprintln!("Could not save the simulation setup: {e}");
+                }
+                async {}
+            }),
+        ]
+    }
+}
+
+impl Inputs {
+    fn new(window: &mut Window, cx: &mut Context<Workspace>) -> Self {
+        let mut input = |label: &'static str| {
+            cx.new(|cx| {
+                let mut s = InputState::new(window, cx).placeholder(label);
+                s.set_accessibility(
+                    InputAccessibility::new(Some(Role::TextInput))
+                        .with_label(Some(label.into()))
+                        .with_placeholder(Some(label.into())),
+                );
+                s
+            })
+        };
+        Self {
+            browse: input("Filter nets"),
+            tables: input("Filter"),
+            palette: input("Search or run a command"),
+            keys: input("Search by name or key"),
+            layout: input("Name this layout"),
+            view: input("Name this view"),
+        }
+    }
+}

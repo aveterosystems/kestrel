@@ -74,17 +74,21 @@ impl Drop for Folder {
     }
 }
 
-/// Runs KiCad's own program, from `$KICAD_CLI` if that is set. Says whether it was happy.
+/// KiCad's own program, whose place `$KICAD_CLI` can give.
+pub fn program() -> PathBuf {
+    let usual = || "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli".into();
+    std::env::var_os("KICAD_CLI").map_or_else(usual, PathBuf::from)
+}
+
+/// Runs KiCad's own program. Says whether it was happy.
 pub fn kicad(args: &[&str]) -> bool {
-    let usual = "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli";
-    let program = std::env::var_os("KICAD_CLI").unwrap_or_else(|| usual.into());
     // An empty folder for its settings, as the fonts someone chose move texts.
     static SETTINGS: std::sync::LazyLock<PathBuf> = std::sync::LazyLock::new(|| {
         let path = std::env::temp_dir().join(format!("ecad-kicad-settings-{}", std::process::id()));
         std::fs::create_dir_all(&path).unwrap();
         path
     });
-    let mut command = std::process::Command::new(program);
+    let mut command = std::process::Command::new(program());
     command.env("KICAD_CONFIG_HOME", &*SETTINGS).args(args);
     // KiCad 10.0.0 crashes now and then, on `issue24044.kicad_sch` in most runs. Only a crash gives no code.
     let ended = (0..40).find_map(|_| command.output().unwrap().status.code());

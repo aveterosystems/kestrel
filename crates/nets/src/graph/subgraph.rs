@@ -20,6 +20,8 @@ pub(super) enum Rank {
     SheetPin,
     Hierarchical,
     Local,
+    /// A power symbol that only counts on its own sheet.
+    LocalPower,
     GlobalPower,
     Global,
 }
@@ -150,7 +152,10 @@ impl Subgraph {
         let Some((chosen, driver)) = all.min_by(|a, b| a.1.compare(b.1)) else {
             return;
         };
-        let pathed = matches!(driver.rank, Rank::SheetPin | Rank::Hierarchical | Rank::Local);
+        let pathed = matches!(
+            driver.rank,
+            Rank::SheetPin | Rank::Hierarchical | Rank::Local | Rank::LocalPower
+        );
         let mut connection = Connection::new(self.sheet, path, pathed);
         if before == Some(driver.item) {
             connection.suffix = self.connection.suffix.clone();

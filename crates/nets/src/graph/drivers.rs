@@ -6,12 +6,13 @@
 //! Author: Jon Evans <jon@craftyjon.com>
 
 use ecad_model::*;
+use ecad_text::unescape;
 
 use super::Graph;
 use super::connection::Connection;
 use super::subgraph::{Driver, Rank, Subgraph};
 use crate::Item;
-use crate::names::{escape, unescape};
+use crate::names::escape;
 use crate::page::{Owner, Page};
 use crate::symbol::{pins, property, stacked};
 
@@ -70,17 +71,19 @@ fn pin(page: Page, i: u32, n: u32, unconnected: bool) -> Option<Driver> {
     let item = Item::Pin(i, n);
     let def = symbol.def.map(|d| &page.sheet().library[d]);
     let power = def.is_some_and(|d| d.power);
+    let local = def.is_some_and(|d| d.local);
     if pin.kind == PinKind::PowerIn && (power || !pin.visible) {
         let value = property(&symbol.properties, "Value").unwrap_or("");
         let name = if power {
             escape(&page.shown(Owner::Symbol(i as usize), value))
         } else {
-            escape(&unescape(&pin.name))
+            escape(&unescape(&library_pin(page, symbol, pin).name))
         };
         // Pins of power symbols go before hidden pins of parts.
+        let rank = if local { Rank::LocalPower } else { Rank::GlobalPower };
         return Some(Driver {
             first: power,
-            ..Driver::new(item, Rank::GlobalPower, name)
+            ..Driver::new(item, rank, name)
         });
     }
     let not_a_part = |all| property(all, "Reference").is_some_and(|r| r.starts_with('#'));
@@ -110,11 +113,19 @@ fn find_pin<'a>(page: Page<'a>, symbol: u32, n: u32) -> Option<(&'a Symbol, &'a 
     Some((s, pins(page.sheet(), s, page.unit(s)).nth(n as usize)?))
 }
 
+/// The pin before another function was chosen for it, which is what names nets.
+fn library_pin<'a>(page: Page<'a>, symbol: &'a Symbol, p: &'a PinDef) -> &'a PinDef {
+    let library = &page.sheet().library;
+    let plain = symbol.def.and_then(|d| library.get(library.get(d)?.plain?));
+    let mut pins = plain.into_iter().flat_map(|d| d.units.iter().flat_map(|u| &u.pins));
+    pins.find(|o| o.number == p.number).unwrap_or(p)
+}
+
 /// What a net is called when only a pin names it.
 fn pin_name(page: Page, symbol: &Symbol, p: &PinDef, alone: bool) -> String {
     let alone = alone || p.kind == PinKind::NoConnect;
     let start = if alone { "unconnected-(" } else { "Net-(" };
-    let name = unescape(&p.name);
+    let name = unescape(&library_pin(page, symbol, p).name);
     let pad = stacked(&p.number).map_or_else(|| p.number.to_string(), |all| all[0].clone());
     let reference = page.reference(symbol);
     if reference.ends_with('?') {

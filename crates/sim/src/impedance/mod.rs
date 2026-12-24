@@ -1,0 +1,49 @@
+//! The impedance, delay, coupling and loss of tracks, from their cross-section.
+//!
+//! - `stackup`: the board's sheets as the solver needs them
+//! - `section`: which copper a cross-section holds, and the usual lines
+//! - `place`: that copper put in its place between the sheets
+//! - `shape`: a cross-section as straight edges
+//! - `panels`: those edges cut into short panels
+//! - `field`: the charge on every panel
+//! - `dense`: the small full matrices behind it
+//! - `modes`: from matrices to impedance, delay and coupling
+//! - `loss`: a line at one frequency, with its losses
+//! - `answer`: solving a cross-section
+//! - `trust`: what an answer assumes and how far it holds
+//! - `search`: the width or gap that gives an impedance, and impedance against width
+//! - `net`: impedance along the tracks of a net on a real board
+
+mod answer;
+mod dense;
+mod field;
+mod loss;
+mod modes;
+mod net;
+mod panels;
+mod place;
+mod search;
+mod section;
+mod shape;
+mod stackup;
+#[cfg(test)]
+mod tests;
+mod trust;
+
+pub use answer::{Answer, solve};
+pub use loss::Wave;
+pub use modes::{Crosstalk, Mode, Pair};
+pub use net::{AlongNet, Follower, Piece, Return, is_line};
+pub use search::{Found, Limits, find_gap, find_width, find_width_and_gap, impedance_by_width};
+pub use section::{Arrangement, Line, Section, Strip};
+pub use stackup::Stackup;
+pub use trust::Trust;
+
+/// Metres per second.
+const LIGHT: f64 = 299_792_458.0;
+/// Farads per metre.
+const ELECTRIC: f64 = 8.854_187_812_8e-12;
+/// Henries per metre.
+const MAGNETIC: f64 = 1.256_637_062_12e-6;
+/// Of copper at 20 °C, in ohm metres.
+const RESISTIVITY: f64 = 1.7241e-8;

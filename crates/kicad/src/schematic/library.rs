@@ -11,7 +11,7 @@ use ecad_model::{SymbolDef, UnitDef};
 
 use super::reader::{DrawnIn, NEWER, Reader, STANDARD_PROPERTIES, with_slashes};
 use crate::notes::Note;
-use crate::values::{first_length, first_text};
+use crate::values::{first_length, first_text, shared_text};
 use crate::{Error, Node, SYMBOLS_VERSION, Tree};
 
 pub struct LoadedSymbols {
@@ -128,10 +128,7 @@ impl<'a> Reader<'a> {
         match word.word() {
             b"power" => {
                 symbol.power = true;
-                if word.has("local") {
-                    self.notes
-                        .approximate("a power symbol that only joins its own sheet", word);
-                }
+                symbol.local = word.has("local");
             }
             b"pin_names" => {
                 let offset = word.get("offset").and_then(first_length);
@@ -150,7 +147,12 @@ impl<'a> Reader<'a> {
                     self.notes.left_out(word);
                 }
             }
-            b"jumper_pin_groups" | b"embedded_files" => self.notes.left_out(word),
+            b"duplicate_pin_numbers_are_jumpers" => symbol.same_numbers_join = word.is_on(),
+            b"jumper_pin_groups" => {
+                let numbers = |group: Node<'a>| group.children().map(shared_text).collect();
+                symbol.joined_pins = word.args().filter(|group| group.is_list()).map(numbers).collect();
+            }
+            b"embedded_files" => self.notes.left_out(word),
             _ => self.flag(word),
         }
     }

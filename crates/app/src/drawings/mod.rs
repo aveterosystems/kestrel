@@ -1,0 +1,77 @@
+//! The drawing areas: the board, the schematic and the board in 3D, and what they share.
+//!
+//! - `panes`: which drawing fills which area, and the names and layer controls that float over them
+//! - `eye`: the camera of a flat drawing and how it moves
+//! - `movement`: moving a drawing with the wheel, a pinch, a drag or the keys
+//! - `pointer`: following the pointer over a drawing, clicks and boxes
+//! - `shows`: what the user asked the drawings to show
+//! - `card`: getting a scene onto the graphics card
+//! - `board`, `schematic`, `board_3d`: the three drawings
+
+pub(crate) mod board;
+pub(crate) mod board_3d;
+mod card;
+pub(crate) mod eye;
+mod movement;
+mod panes;
+pub(crate) mod pointer;
+pub(crate) mod schematic;
+pub(crate) mod shows;
+
+use gpui::App;
+
+use crate::{
+    drawings::eye::Eye,
+    workspace::{View, Workspace},
+};
+
+/// Which of the drawings something is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DrawingId {
+    Sheet,
+    Board,
+    /// The board in 3D.
+    Solid,
+}
+
+/// Something the pointer can be over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Thing {
+    Board(ecad_render::Item),
+    Sheet(ecad_nets::Item),
+}
+
+impl Workspace {
+    /// The area of the window a drawing is in.
+    fn pane_of(&self, drawing: DrawingId) -> usize {
+        match drawing {
+            DrawingId::Sheet => 0,
+            DrawingId::Board => 1,
+            DrawingId::Solid => self.board_3d.pane,
+        }
+    }
+
+    /// Which drawing an area of the window shows.
+    pub(crate) fn drawing_in_pane(&self, i: usize) -> DrawingId {
+        match i {
+            _ if self.board_3d.shown && self.board_3d.pane == i => DrawingId::Solid,
+            0 => DrawingId::Sheet,
+            _ => DrawingId::Board,
+        }
+    }
+
+    /// The drawing that commands go to.
+    pub(crate) fn active_drawing(&self) -> DrawingId {
+        let twin = self.view == View::Split && self.settings.layout.twin;
+        self.drawing_in_pane(usize::from(!self.sheet_active() && !(twin && self.on_sheet)))
+    }
+
+    /// `None` for the board in 3D, which is looked at in another way.
+    pub(crate) fn eye_of<'a>(&self, drawing: DrawingId, cx: &'a App) -> Option<&'a Eye> {
+        match drawing {
+            DrawingId::Sheet => Some(&self.sheet_canvas.read(cx).drawer().eye),
+            DrawingId::Board => Some(&self.board_canvas.read(cx).drawer().eye),
+            DrawingId::Solid => None,
+        }
+    }
+}

@@ -10,6 +10,7 @@
 //! - `stack`, `copper` and `holes` read the board.
 //! - `mesh` lays squares over the copper, and `equations` solves large sets of equations.
 //! - `power` finds the currents and `heat` the temperatures, painted as a `map`.
+//! - [`impedance`] works out what signals meet along a track, apart from all this.
 //! - `session` ties them together, watched through a `control`.
 //! - `sets` is a small tool for finding what belongs together.
 
@@ -18,6 +19,7 @@ mod copper;
 mod equations;
 mod heat;
 mod holes;
+pub mod impedance;
 mod map;
 mod mesh;
 mod power;

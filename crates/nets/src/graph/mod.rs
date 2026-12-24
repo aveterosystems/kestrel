@@ -1,6 +1,7 @@
 //! Finds what is joined, and names it.
 //!
-//! - `touching` finds what meets on one sheet, and `drivers` what could name it.
+//! - `touching` finds what meets on one sheet, `jumpers` what parts join inside themselves, and
+//!   `drivers` what could name it.
 //! - `connection` is a name and what it is made of. `subgraph` is what is joined on one sheet.
 //! - `one_sheet` joins what has the same name there, and `numbering` keeps other names apart.
 //! - `sheets` carries names from sheet to sheet, and `buses` between a bus and its wires.
@@ -15,6 +16,7 @@
 mod buses;
 mod connection;
 mod drivers;
+mod jumpers;
 mod numbering;
 mod one_sheet;
 mod sets;
@@ -25,25 +27,27 @@ mod touching;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use ecad_model::Schematic;
+use ecad_model::{Schematic, WireKind};
 
-use connection::{Aliases, Connection};
+use connection::{Aliases, Connection, aliases};
 use subgraph::{Driver, Subgraph};
 
-use crate::Item;
 use crate::page::Page;
+use crate::{Group, Item, Net};
 
-/// Things on one use of a sheet that are joined.
-pub(crate) struct Group {
-    pub instance: usize,
-    pub items: Vec<Item>,
+pub use connection::bus_group;
+pub use touching::touches;
+
+/// A group, before nets have their numbers.
+pub(crate) struct Found {
+    pub group: Group,
     /// Empty when nothing gives it a name.
     pub name: String,
     /// The names of the nets a bus carries.
     pub members: Vec<String>,
 }
 
-pub(crate) fn build(schematic: &Schematic) -> Vec<Group> {
+pub(crate) fn build(schematic: &Schematic) -> Vec<Found> {
     let mut graph = Graph::new(schematic);
     let mut nameless = vec![];
     for instance in 0..schematic.instances.len() {
@@ -73,10 +77,6 @@ struct Graph<'a> {
 
 impl<'a> Graph<'a> {
     fn new(schematic: &'a Schematic) -> Self {
-        let mut aliases = Aliases::new();
-        for alias in schematic.sheets.iter().flat_map(|s| s.bus_aliases.iter()) {
-            aliases.insert(&alias.name, &alias.members);
-        }
         let paths = (0..schematic.instances.len())
             .map(|i| Page::new(schematic, i).map_or_else(|| "/".into(), |p| p.path().into()));
         let mut below = HashMap::new();
@@ -87,7 +87,7 @@ impl<'a> Graph<'a> {
         }
         Self {
             schematic,
-            aliases,
+            aliases: aliases(schematic),
             paths: paths.collect(),
             below,
             subgraphs: vec![],
@@ -97,18 +97,13 @@ impl<'a> Graph<'a> {
     }
 
     /// Takes in what is joined on one use of a sheet. What has no name goes to `nameless`.
-    fn read(&mut self, page: Page<'a>, nameless: &mut Vec<Group>) {
+    fn read(&mut self, page: Page<'a>, nameless: &mut Vec<Found>) {
         for items in touching::groups(page) {
             let subgraph = self.subgraph(page, items);
             if subgraph.driver.is_some() {
                 self.subgraphs.push(subgraph);
             } else {
-                nameless.push(Group {
-                    instance: page.instance,
-                    items: subgraph.items,
-                    name: String::new(),
-                    members: vec![],
-                });
+                nameless.push(without_name(page, subgraph.items));
             }
         }
     }
@@ -134,7 +129,7 @@ impl<'a> Graph<'a> {
         }
     }
 
-    fn finish(mut self, nameless: Vec<Group>) -> Vec<Group> {
+    fn finish(mut self, nameless: Vec<Found>) -> Vec<Found> {
         for s in &mut self.subgraphs {
             // A pin all by itself is not connected, whatever else it is called.
             if !s.strong
@@ -144,16 +139,56 @@ impl<'a> Graph<'a> {
             }
         }
         // What is part of another has given its items away.
-        let named = self.subgraphs.into_iter().filter(|s| !s.items.is_empty()).map(|s| {
-            let mut members = vec![];
-            s.connection.nets(&mut members);
-            Group {
-                instance: s.sheet,
-                items: s.items,
-                name: s.connection.full,
-                members,
-            }
-        });
-        named.chain(nameless).collect()
+        let mut places = vec![None; self.subgraphs.len()];
+        let named = self.subgraphs.iter().enumerate().filter(|(_, s)| !s.items.is_empty());
+        for (place, (i, _)) in named.clone().enumerate() {
+            places[i] = Some(place as u32);
+        }
+        named.map(|(_, s)| self.found(s, &places)).chain(nameless).collect()
+    }
+
+    /// `places` says which group each subgraph has become.
+    fn found(&self, s: &Subgraph, places: &[Option<u32>]) -> Found {
+        let mut members = vec![];
+        s.connection.nets(&mut members);
+        let buses = s.buses.iter().flat_map(|(_, buses)| buses);
+        let mut buses: Vec<u32> = buses.filter_map(|&b| places[self.owner(b)]).collect();
+        buses.sort_unstable();
+        buses.dedup();
+        Found {
+            group: Group {
+                instance: s.sheet as u32,
+                net: Net(0),
+                items: s.items.clone(),
+                driver: s.driver.map(|d| s.drivers[d].item),
+                names: s.drivers.iter().map(|d| (d.item, d.name.clone())).collect(),
+                local: s.connection.whole_local(),
+                bus: s.connection.is_bus(),
+                members: s.connection.local_nets(),
+                buses,
+            },
+            name: s.connection.full.clone(),
+            members,
+        }
+    }
+}
+
+fn without_name(page: Page, items: Vec<Item>) -> Found {
+    let wires = &page.sheet().wires;
+    let on_bus = |i: &Item| matches!(i, Item::Wire(w) if wires[*w as usize].kind == WireKind::Bus);
+    Found {
+        group: Group {
+            instance: page.instance as u32,
+            net: Net(0),
+            bus: items.iter().any(on_bus),
+            items,
+            driver: None,
+            names: vec![],
+            local: String::new(),
+            members: vec![],
+            buses: vec![],
+        },
+        name: String::new(),
+        members: vec![],
     }
 }

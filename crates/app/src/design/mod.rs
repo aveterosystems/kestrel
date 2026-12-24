@@ -1,0 +1,144 @@
+//! The design that is open: the board and the schematic together, and what has been worked out from them once.
+//!
+//! - `open`: reading a design from its files
+//! - `facts`: what the panels and tables show, worked out when a design is opened
+//! - `join`: a board made up for a schematic that has none
+//! - `electrical`: how much current copper carries, its resistance and its impedance
+//! - `names`: how nets, footprints and lengths are written, and the order of names
+
+pub(crate) mod electrical;
+pub(crate) mod facts;
+mod join;
+pub(crate) mod names;
+pub(crate) mod open;
+#[cfg(test)]
+mod tests;
+
+use std::{path::PathBuf, sync::Arc};
+
+use ecad_model::{Board, LayerId, NetId, Schematic};
+use ecad_nets::Nets;
+use ecad_render::{Scene, SheetScene, three::Library};
+use ecad_sim::Setup;
+use rayon::prelude::*;
+
+use crate::design::{
+    facts::{Facts, NetFacts},
+    join::joined,
+    names::net_short,
+};
+
+/// The design that is open.
+#[derive(Clone)]
+pub(crate) struct Design {
+    pub name: String,
+    /// The board, with the nets that are only on the schematic so far. Without a board file it holds the schematic's
+    /// parts as well, so that lists, tables and selection work the same for both.
+    pub board: Board,
+    /// There is a board to look at.
+    pub has_board: bool,
+    pub schematic: Schematic,
+    /// The nets of the schematic. Those of the board go by the same names.
+    pub nets: Arc<Nets>,
+    pub facts: Facts,
+    /// The board ready to draw.
+    pub scene: Arc<Scene>,
+    /// Every use of a sheet ready to draw.
+    pub sheets: Vec<Option<Arc<SheetScene>>>,
+    /// What the user said about power and heat, and where that is kept. Without a place it is not kept.
+    pub setup: Setup,
+    pub setup_file: Option<PathBuf>,
+    /// Where the board's 3D models are.
+    pub library: Library,
+    /// Something to tell the user once it is open, such as that a file was damaged.
+    pub note: Option<String>,
+}
+
+impl Design {
+    pub(crate) fn new(board: Board, schematic: Schematic) -> Self {
+        let name = if board.title.title.is_empty() {
+            "Untitled"
+        } else {
+            &board.title.title
+        };
+        let name = name.to_owned();
+        let has_board = board.is_drawn();
+        let nets = Arc::new(Nets::build(&schematic));
+        let board = joined(board, &schematic, &nets);
+        let one = |i| SheetScene::build(&schematic, i, &nets).map(Arc::new);
+        let (scene, sheets) = rayon::join(
+            || Arc::new(Scene::build(&board)),
+            || (0..schematic.instances.len()).into_par_iter().map(one).collect(),
+        );
+        Self {
+            name,
+            facts: Facts::new(&board, &schematic, &nets),
+            scene,
+            sheets,
+            board,
+            has_board,
+            schematic,
+            nets,
+            setup: Setup::default(),
+            setup_file: None,
+            library: Library::default(),
+            note: None,
+        }
+    }
+
+    pub(crate) fn net_name(&self, n: NetId) -> String {
+        self.board
+            .nets
+            .get(n.0 as usize)
+            .filter(|_| n != NetId::NONE)
+            .map_or_else(|| "No net".to_owned(), |net| net_short(&net.name))
+    }
+
+    pub(crate) fn class_name(&self, net: NetId) -> String {
+        let class = self.board.nets.get(net.0 as usize).map_or(0, |n| n.class);
+        self.board
+            .classes
+            .get(class as usize)
+            .map_or("Default".to_owned(), |c| c.name.to_string())
+    }
+
+    pub(crate) fn net(&self, n: NetId) -> &NetFacts {
+        const NONE: &NetFacts = &NetFacts {
+            length: 0.,
+            tracks: 0,
+            vias: 0,
+            width: (0, 0),
+            by_layer: vec![],
+            pins: vec![],
+            amps: None,
+        };
+        self.facts.nets.get(n.0 as usize).unwrap_or(NONE)
+    }
+
+    pub(crate) fn layer_name(&self, layer: LayerId) -> &str {
+        self.board.layers.get(layer.0 as usize).map_or("", |l| &l.name)
+    }
+
+    /// Where a layer sits among the copper ones.
+    pub(crate) fn copper_at(&self, layer: LayerId) -> Option<usize> {
+        self.facts.copper.iter().position(|c| *c == layer)
+    }
+
+    /// The first sheet a part is drawn on.
+    pub(crate) fn sheet_of(&self, reference: &str) -> Option<usize> {
+        self.facts.symbols.get(reference).map(|l| l[0].0)
+    }
+
+    /// The use of a sheet that a child sheet stands for.
+    pub(crate) fn child(&self, at: usize, child: u32) -> Option<usize> {
+        let all = &self.schematic.instances;
+        let here = all.get(at)?;
+        let c = self.schematic.sheets.get(here.sheet)?.children.get(child as usize)?;
+        let path = format!("{}/{}", here.path, c.uuid);
+        all.iter().position(|i| *i.path == *path)
+    }
+
+    pub(crate) fn sheet_name(&self, i: usize) -> &str {
+        self.schematic.instances.get(i).map_or("", |s| &s.name)
+    }
+}

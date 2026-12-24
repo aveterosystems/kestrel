@@ -1,0 +1,252 @@
+//! What single pads, vias, footprints and groups of a board file ask for themselves.
+//!
+//! The words are those of KiCad's `pcbnew/pcb_io/kicad_sexpr/pcb_io_kicad_sexpr_parser.cpp`.
+//! Copyright (C) 2012 CERN. Copyright The KiCad Developers, see AUTHORS.txt for contributors.
+//! GPL-3.0-or-later.
+
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use ecad_model::{DesignSettings, FootprintDetails, PadDetails, PadJoin, PadUse, Tented, ZoneWishes};
+
+use super::Accepted;
+use crate::values::{first_length, first_text, shared_text};
+use crate::{Node, Tree};
+
+pub(super) fn read(tree: &Tree, settings: &mut DesignSettings, accepted: &[Accepted]) {
+    let root = tree.root();
+    let setup = root.get("setup");
+    let usual = setup.and_then(|s| s.get("tenting"));
+    settings.tented = usual.map_or(Tented::default(), |t| tented(t, Tented::default()));
+    settings.mask_bridges_in_footprints = setup
+        .and_then(|s| s.get("allow_soldermask_bridges_in_footprints"))
+        .is_some_and(Node::is_on);
+    for property in root.all("property") {
+        if let (Some(name), Some(value)) = (property.arg(0), property.arg(1)) {
+            settings.variables.insert(shared_text(name), shared_text(value));
+        }
+    }
+    for item in root.args() {
+        match item.head() {
+            b"via" => {
+                if let Some(own) = item.get("tenting") {
+                    let own = tented(own, settings.tented);
+                    settings.vias.insert(item.id(), own);
+                }
+            }
+            b"footprint" | b"module" => footprint(item, settings),
+            _ => {}
+        }
+    }
+    read_uuids(root, settings, accepted);
+}
+
+/// `(tenting (front yes) (back no))`, or `(tenting front)` in older files.
+fn tented(node: Node, usual: Tented) -> Tented {
+    let side = |name: &str, usual: bool| match node.get(name) {
+        Some(side) => side.is_on(),
+        None if node.args().any(|a| !a.is_list()) => node.has(name),
+        None => usual,
+    };
+    Tented {
+        top: side("front", usual.top),
+        bottom: side("back", usual.bottom),
+    }
+}
+
+fn footprint(node: Node, settings: &mut DesignSettings) {
+    let mut own = FootprintDetails {
+        zones: zone_wishes(node),
+        ..Default::default()
+    };
+    if let Some(attributes) = node.get("attr") {
+        own.no_courtyard = attributes.has("allow_missing_courtyard");
+        own.mask_bridges = attributes.has("allow_soldermask_bridges");
+    }
+    if let Some(classes) = node.get("component_classes") {
+        own.classes = classes.all("class").map(first_text).collect();
+    }
+    if own != FootprintDetails::default() {
+        settings.footprints.insert(node.id(), own);
+    }
+    for pad in node.all("pad") {
+        let own = PadDetails {
+            zones: zone_wishes(pad),
+            used_as: pad.get("property").map_or(PadUse::Plain, pad_use),
+            pin_type: pad.get("pintype").map(first_text).unwrap_or_default(),
+        };
+        if own != PadDetails::default() {
+            settings.pads.insert(pad.id(), own);
+        }
+    }
+}
+
+fn zone_wishes(node: Node) -> ZoneWishes {
+    let join = node.get("zone_connect").and_then(|z| z.arg(0)?.integer());
+    let above_zero = |name: &str| node.get(name).and_then(first_length).filter(|&l| l > 0);
+    ZoneWishes {
+        join: join.and_then(|join| match join {
+            0 => Some(PadJoin::None),
+            1 => Some(PadJoin::Spokes),
+            2 => Some(PadJoin::Solid),
+            3 => Some(PadJoin::SpokesOnHoles),
+            _ => None,
+        }),
+        spoke_width: above_zero("thermal_bridge_width").or_else(|| above_zero("thermal_width")),
+        spoke_gap: above_zero("thermal_gap"),
+    }
+}
+
+fn pad_use(property: Node) -> PadUse {
+    match property.arg(0).map_or(&b""[..], Node::raw) {
+        b"pad_prop_bga" => PadUse::Bga,
+        b"pad_prop_fiducial_glob" => PadUse::GlobalFiducial,
+        b"pad_prop_fiducial_loc" => PadUse::LocalFiducial,
+        b"pad_prop_testpoint" => PadUse::TestPoint,
+        b"pad_prop_heatsink" => PadUse::Heatsink,
+        b"pad_prop_castellated" => PadUse::Castellated,
+        b"pad_prop_mechanical" => PadUse::Mechanical,
+        b"pad_prop_pressfit" => PadUse::PressFit,
+        _ => PadUse::Plain,
+    }
+}
+
+/// A group, with the uuids of what is in it.
+struct GroupNode<'a> {
+    id: u32,
+    name: Arc<str>,
+    members: Vec<Node<'a>>,
+    /// Made to give a track its length.
+    is_tuning: bool,
+}
+
+/// Finds the items that groups and accepted findings name by uuid. Most boards have neither, and
+/// then nothing is searched.
+fn read_uuids(root: Node, settings: &mut DesignSettings, accepted: &[Accepted]) {
+    let groups: Vec<GroupNode> = root.args().filter_map(group).collect();
+    let members = groups.iter().flat_map(|g| &g.members).map(|m| m.text().into_owned());
+    let wanted: HashSet<String> = members.chain(accepted.iter().flat_map(|a| a.items.clone())).collect();
+    let mut by_uuid = HashMap::new();
+    let search: Vec<Node> = if wanted.is_empty() {
+        Vec::new()
+    } else {
+        root.args().collect()
+    };
+    for item in search {
+        find_uuids(item, &wanted, &mut by_uuid);
+        if matches!(item.head(), b"footprint" | b"module") {
+            item.args().for_each(|part| find_uuids(part, &wanted, &mut by_uuid));
+        }
+    }
+    settings.exclusions = accepted.iter().map(|a| a.found(&by_uuid)).collect();
+    settings.groups = group_names(&groups, &by_uuid);
+    let tuned = groups.iter().filter(|g| g.is_tuning).flat_map(|g| &g.members);
+    settings.tuned = tuned.filter_map(|m| by_uuid.get(&*m.text()).copied()).collect();
+}
+
+fn group(node: Node) -> Option<GroupNode> {
+    if !matches!(node.head(), b"group" | b"generated") {
+        return None;
+    }
+    let name = node
+        .arg(0)
+        .filter(|n| !n.is_list())
+        .or_else(|| node.get("name")?.arg(0));
+    Some(GroupNode {
+        id: node.id(),
+        name: name.map(shared_text).unwrap_or_default(),
+        members: node.get("members").into_iter().flat_map(Node::args).collect(),
+        is_tuning: node
+            .get("type")
+            .and_then(|t| t.arg(0))
+            .is_some_and(|t| &*t.text() == "tuning_pattern"),
+    })
+}
+
+fn find_uuids(item: Node, wanted: &HashSet<String>, by_uuid: &mut HashMap<String, u32>) {
+    let uuid = item
+        .args()
+        .find(|c| matches!(c.head(), b"uuid" | b"tstamp" | b"id"))
+        .and_then(|u| u.arg(0));
+    if let Some(uuid) = uuid.map(|u| u.text()).filter(|u| wanted.contains(&**u)) {
+        by_uuid.insert(uuid.into_owned(), item.id());
+    }
+}
+
+/// Every item's groups, from the one it is in to the outermost.
+fn group_names(groups: &[GroupNode], by_uuid: &HashMap<String, u32>) -> HashMap<u32, Vec<Arc<str>>> {
+    let mut parent: HashMap<u32, &GroupNode> = HashMap::new();
+    for group in groups {
+        let members = group.members.iter().filter_map(|m| by_uuid.get(&*m.text()));
+        parent.extend(members.map(|&member| (member, group)));
+    }
+    let names = |&item: &u32| {
+        let first = parent.get(&item).copied();
+        // A damaged file may have groups inside each other, which this ends.
+        let chain = std::iter::successors(first, |g| parent.get(&g.id).copied()).take(groups.len());
+        (item, chain.map(|g| g.name.clone()).collect())
+    };
+    parent.keys().map(names).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn settings(board: &str) -> DesignSettings {
+        let tree = Tree::parse(board.as_bytes().to_vec()).unwrap();
+        let mut settings = DesignSettings::default();
+        read(&tree, &mut settings, &[]);
+        settings
+    }
+
+    #[test]
+    fn pads_and_footprints_keep_what_they_ask_for() {
+        let s = settings(
+            r#"(kicad_pcb (setup (tenting front))
+                (footprint "a" (attr smd allow_missing_courtyard) (zone_connect 2)
+                    (component_classes (class "Hot"))
+                    (pad "1" smd rect (property pad_prop_heatsink) (thermal_gap 0.3) (pintype "free"))
+                    (pad "2" smd rect))
+                (via (tenting (front no))))"#,
+        );
+        let footprint = s.footprints.values().next().unwrap();
+        assert!(footprint.no_courtyard && !footprint.mask_bridges);
+        assert_eq!(
+            (footprint.zones.join, &*footprint.classes[0]),
+            (Some(PadJoin::Solid), "Hot")
+        );
+        assert_eq!(s.pads.len(), 1);
+        let pad = s.pads.values().next().unwrap();
+        assert_eq!((pad.used_as, pad.zones.spoke_gap), (PadUse::Heatsink, Some(300_000)));
+        assert_eq!(&*pad.pin_type, "free");
+        assert_eq!((s.tented.top, s.tented.bottom), (true, false));
+        let via = s.vias.values().next().unwrap();
+        assert_eq!((via.top, via.bottom), (false, false));
+    }
+
+    #[test]
+    fn groups_inside_groups_are_followed_and_loops_end() {
+        let s = settings(
+            r#"(kicad_pcb (segment (uuid "s"))
+                (group "inner" (uuid "i") (members "s"))
+                (group "outer" (uuid "o") (members "i" "o")))"#,
+        );
+        let names = s
+            .groups
+            .values()
+            .map(|names| names.iter().map(|n| &**n).collect::<Vec<_>>());
+        let all: Vec<_> = names.collect();
+        assert!(all.iter().any(|n| n.starts_with(&["inner", "outer"])), "{all:?}");
+    }
+
+    #[test]
+    fn only_tuning_patterns_are_tuned() {
+        let s = settings(
+            r#"(kicad_pcb (segment (uuid "s")) (segment (uuid "t"))
+                (generated (uuid "g") (type tuning_pattern) (members "s"))
+                (generated (uuid "h") (type teardrop) (members "t")))"#,
+        );
+        assert_eq!(s.tuned.len(), 1);
+    }
+}

@@ -882,6 +882,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
+name = "clipper2-rust"
+version = "2.0.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e2051deceb1032218f832cefd81bcfb63522641251ab1a9bdf96ff2f43767e6f"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
 name = "cmov"
 version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1191,6 +1200,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
+name = "delaunator"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3e1ee323c1275374f7e612d3724d12707079fb6a2117349fe144def656f5a880"
+dependencies = [
+ "robust",
+]
+
+[[package]]
 name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1363,17 +1381,28 @@ dependencies = [
 name = "ecad-check"
 version = "0.0.0"
 dependencies = [
+ "clipper2-rust",
  "ecad-connect",
+ "ecad-kicad",
  "ecad-model",
  "ecad-nets",
  "ecad-rules",
+ "ecad-text",
+ "rayon",
+ "rstar",
+ "serde_json",
 ]
 
 [[package]]
 name = "ecad-connect"
 version = "0.0.0"
 dependencies = [
+ "delaunator",
+ "ecad-kicad",
  "ecad-model",
+ "rayon",
+ "rstar",
+ "serde_json",
 ]
 
 [[package]]
@@ -1388,15 +1417,28 @@ dependencies = [
 name = "ecad-fab"
 version = "0.0.0"
 dependencies = [
+ "crc32fast",
+ "ecad-kicad",
  "ecad-model",
+ "ecad-text",
+ "flate2",
+ "i_overlay",
+ "rayon",
+ "rstar",
+ "serde_json",
 ]
 
 [[package]]
 name = "ecad-fill"
 version = "0.0.0"
 dependencies = [
+ "clipper2-rust",
+ "ecad-kicad",
  "ecad-model",
- "ecad-rules",
+ "ecad-text",
+ "i_overlay",
+ "rayon",
+ "rstar",
 ]
 
 [[package]]
@@ -1420,6 +1462,7 @@ version = "0.0.0"
 dependencies = [
  "ecad-kicad",
  "ecad-model",
+ "ecad-text",
  "rstar",
 ]
 
@@ -1431,10 +1474,13 @@ dependencies = [
  "ecad-kicad",
  "ecad-model",
  "ecad-nets",
+ "ecad-sim",
  "ecad-step",
+ "ecad-text",
  "glam",
  "i_overlay",
  "i_triangle",
+ "naga",
  "png",
  "pollster 1.0.3",
  "rayon",
@@ -1470,6 +1516,14 @@ dependencies = [
  "glam",
  "i_overlay",
  "i_triangle",
+]
+
+[[package]]
+name = "ecad-text"
+version = "0.0.0"
+dependencies = [
+ "ecad-kicad",
+ "ecad-model",
 ]
 
 [[package]]
@@ -5134,6 +5188,12 @@ checksum = "47b34b781b31e5d73e9fbc8689c70551fd1ade9a19e3e28cfec8580a79290cc4"
 dependencies = [
  "bytemuck",
 ]
+
+[[package]]
+name = "robust"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e27ee8bb91ca0adcf0ecb116293afa12d393f9c2b9b9cd54d33e8078fe19839"
 
 [[package]]
 name = "ropey"

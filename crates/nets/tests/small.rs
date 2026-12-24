@@ -13,7 +13,18 @@ const LIBRARY: &str = r##"(lib_symbols
     (pin passive line (at -2.54 0 0) (length 1.27) (name "~") (number "1"))
     (pin passive line (at 2.54 0 180) (length 1.27) (name "~") (number "2"))))
   (symbol "GND" (power) (property "Reference" "#PWR") (symbol "GND_1_1"
-    (pin power_in line (at 0 0 90) (length 0) (name "GND") (number "1")))))"##;
+    (pin power_in line (at 0 0 90) (length 0) (name "GND") (number "1"))))
+  (symbol "HERE" (power local) (property "Reference" "#PWR") (symbol "HERE_1_1"
+    (pin power_in line (at 0 0 90) (length 0) (name "HERE") (number "1"))))
+  (symbol "MCU" (property "Reference" "U") (symbol "MCU_1_1"
+    (pin input line (at 0 0 90) (length 0) (name "PA1") (number "1")
+      (alternate "TX" output line) (alternate "NC" no_connect line))))
+  (symbol "JP" (jumper_pin_groups ("1" "3")) (duplicate_pin_numbers_are_jumpers yes)
+    (property "Reference" "JP") (symbol "JP_1_1"
+    (pin passive line (at 0 0 0) (length 0) (name "") (number "1"))
+    (pin passive line (at 0 -10 0) (length 0) (name "") (number "2"))
+    (pin passive line (at 0 -20 0) (length 0) (name "") (number "2"))
+    (pin passive line (at 0 -30 0) (length 0) (name "") (number "[3,4]")))))"##;
 
 /// The top sheet has the uuid `top`, and a child sheet named N the uuid N.
 fn sheet(uuid: &str, body: &str) -> String {
@@ -118,6 +129,72 @@ fn global_names_go_before_power_and_power_before_local() {
     assert_eq!(all(std::slice::from_ref(&local)), "/A");
     assert_eq!(all(&[local.clone(), power.clone()]), "GND");
     assert_eq!(all(&[local, power, global]), "Z");
+}
+
+#[test]
+fn a_local_power_symbol_names_only_its_own_sheet() {
+    let one = |r: &str, path: &str| {
+        symbol("R", (50.0, 50.0), "1k", &[(path, r)]) + &symbol("HERE", (52.54, 50.0), "V", &[(path, "#PWR1")])
+    };
+    let top = child("one", "b.kicad_sch", &[]) + &one("R1", "/top") + &label("label", "A", (52.54, 50.0));
+    let (s, n) = load(&top, &one("R2", "/top/one"));
+    assert_eq!([on(&s, &n, "R1", 2), on(&s, &n, "R2", 2)], ["/V", "/one/V"]);
+}
+
+#[test]
+fn a_part_can_join_its_own_pins() {
+    let (s, n) = load(&symbol("JP", (50.0, 50.0), "JP", &[("/top", "JP1")]), "");
+    let net = |pin| on(&s, &n, "JP1", pin);
+    assert_eq!(net(1), net(4));
+    assert_eq!(net(2), net(3));
+    assert_ne!(net(1), net(2));
+}
+
+#[test]
+fn a_pin_does_what_was_chosen_for_it() {
+    let with = |function: &str| {
+        let chosen = format!("(pin \"1\" (alternate \"{function}\")) (instances");
+        let mcu = symbol("MCU", (50.0, 50.0), "MCU", &[("/top", "U1")]).replace("(instances", &chosen);
+        let r = symbol("R", (52.54, 50.0), "1k", &[("/top", "R1")]);
+        let (s, n) = load(&(r + &mcu), "");
+        let sheet = &s.sheets[0];
+        let pin = ecad_nets::pins(sheet, &sheet.symbols[1], 1).next().unwrap();
+        (pin.name.to_string(), pin.kind, on(&s, &n, "R1", 1), on(&s, &n, "U1", 1))
+    };
+    use ecad_model::PinKind::*;
+    let net = || "Net-(U1-PA1)".to_string();
+    assert_eq!(with("TX"), ("TX".into(), Output, net(), net()));
+    assert_eq!(with("nobody"), ("PA1".into(), Input, net(), net()));
+    // A pin that joins nothing keeps the name the library gives it.
+    let alone = || "unconnected-(R1-Pad1)".to_string();
+    assert_eq!(
+        with("NC"),
+        ("NC".into(), NoConnect, alone(), "unconnected-(U1-PA1-Pad1)".into())
+    );
+}
+
+#[test]
+fn groups_say_what_joins_on_one_sheet_and_which_buses_carry_it() {
+    let top = [
+        wire("bus", (80.0, 110.0), (100.0, 110.0)),
+        label("label", "D[0..1]", (85.0, 110.0)),
+        "(bus_entry (at 80 110) (size -2.54 -2.54) (uuid \"e\"))".into(),
+        label("label", "D1", (77.46, 107.46)),
+        wire("wire", (10.0, 10.0), (20.0, 10.0)),
+    ];
+    let (_, n) = load(&top.concat(), "");
+    let group = |name: &str| &n.groups()[n.groups_of(n.named(name).unwrap())[0] as usize];
+    let (bus, wire) = (group("/D[0..1]"), group("/D1"));
+    assert!(bus.bus && !wire.bus);
+    assert_eq!(wire.driver, Some(Item::Label(1)));
+    assert_eq!(wire.buses, n.groups_of(bus.net));
+    assert_eq!(
+        (&bus.members[..], &*wire.local),
+        (&["D0".into(), "D1".into()][..], "D1")
+    );
+    assert_eq!(wire.names, [(Item::Label(1), "D1".to_string())]);
+    let loose = n.groups().iter().find(|g| g.driver.is_none()).unwrap();
+    assert_eq!(loose.items, [Item::Wire(1)]);
 }
 
 #[test]

@@ -1,0 +1,134 @@
+//! What a right click offers on a net, a part, a drawing or a panel.
+
+use ecad_model::NetId;
+use gpui::{Context, Window};
+
+use crate::{
+    commands::COMMANDS,
+    drawings::DrawingId,
+    layout::{Layout, Panel, Rect},
+    overlays::{MenuLine, OverlayContent},
+    workspace::{Selection, View, Workspace},
+};
+
+impl Workspace {
+    pub(crate) fn net_menu(&self, net: NetId) -> Vec<Option<MenuLine>> {
+        let name = self.design.net_name(net);
+        vec![
+            self.command_item("route"),
+            self.command_item("copper"),
+            None,
+            Some(MenuLine::new("Show in both views", move |this, _, cx| {
+                this.set_view(View::Split, cx);
+                this.select(Selection::Net(net), false, cx);
+            })),
+            Some(MenuLine::new("Copy net name", move |this, _, cx| {
+                this.copy(name.clone(), cx)
+            })),
+        ]
+    }
+
+    pub(crate) fn part_menu(&self, part: usize) -> Vec<Option<MenuLine>> {
+        let name = self.design.board.footprints[part].reference().to_owned();
+        vec![
+            self.command_item("rotate"),
+            self.command_item("lock"),
+            self.command_item("side"),
+            self.command_item("similar"),
+            None,
+            Some(MenuLine::new("Show in both views", move |this, _, cx| {
+                this.set_view(View::Split, cx);
+            })),
+            Some(MenuLine::new("Copy part name", move |this, _, cx| {
+                this.copy(name.clone(), cx)
+            })),
+        ]
+    }
+
+    pub(crate) fn canvas_menu(&mut self, x: f32, y: f32, window: &mut Window, cx: &mut Context<Self>) {
+        let ids: &[&str] = match self.active_drawing() {
+            DrawingId::Sheet => &["symbol", "wire", "label", "power", "", "fit", "upsheet"],
+            DrawingId::Board => &[
+                "route", "via", "part", "measure", "", "fit", "flip", "d3", "", "viewopts", "filter", "all",
+            ],
+            DrawingId::Solid => &[
+                "see-top",
+                "see-bottom",
+                "see-iso",
+                "",
+                "fit",
+                "flip",
+                "",
+                "bodies",
+                "ortho",
+                "image",
+            ],
+        };
+        let list = match (&self.selection, self.selected_net()) {
+            (Selection::Parts(p), _) => self.part_menu(p[0]),
+            (_, Some(n)) => self.net_menu(n),
+            _ => ids
+                .iter()
+                .map(|id| {
+                    COMMANDS
+                        .iter()
+                        .find(|c| c.id == *id)
+                        .and_then(|c| self.command_item(c.id))
+                })
+                .collect(),
+        };
+        self.open_menu_at(list, x, y, window, cx);
+    }
+
+    pub(crate) fn panel_menu(&mut self, panel: Panel, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
+        let layout = &self.settings.layout;
+        let side = layout.side_of(panel);
+        let groups = layout.groups(side);
+        let i = groups.iter().position(|g| g.contains(&panel)).unwrap_or(0);
+        let low = side == crate::layout::Side::Bottom;
+        let relay = |name: String, f: fn(&mut Layout, Panel)| {
+            Some(MenuLine::new(name, move |this, _, cx| {
+                this.change_layout(cx, |l| f(l, panel))
+            }))
+        };
+        let mut list: Vec<Option<MenuLine>> = crate::layout::Side::ALL
+            .into_iter()
+            .filter(|s| *s != side)
+            .map(|s| {
+                Some(MenuLine::new(
+                    format!("Move to the {}", s.name()),
+                    move |this, _, cx| {
+                        this.change_layout(cx, |l| l.move_to(panel, s, usize::MAX));
+                    },
+                ))
+            })
+            .collect();
+        if i > 0 {
+            let name = if low { "Move earlier" } else { "Move up" };
+            list.push(relay(name.into(), |l, p| l.nudge(p, false)));
+        }
+        if i + 1 < groups.len() {
+            let name = if low { "Move later" } else { "Move down" };
+            list.push(relay(name.into(), |l, p| l.nudge(p, true)));
+        }
+        if groups.get(i).is_some_and(|g| g.len() > 1) {
+            list.push(relay("Take out of the tabs".into(), Layout::take_out));
+        }
+        for (k, to) in layout.fronts(side).into_iter().enumerate() {
+            if k != i {
+                list.push(Some(MenuLine::new(
+                    format!("Make it a tab with {}", to.title()),
+                    move |this, _, cx| this.change_layout(cx, |l| l.join(panel, to)),
+                )));
+            }
+        }
+        list.push(None);
+        if panel == Panel::Tables && self.is_available("csv") {
+            list.push(self.command_item("csv"));
+        }
+        let fold = if layout.fold.contains(&panel) { "Unfold" } else { "Fold" };
+        list.push(relay(fold.into(), Layout::toggle_fold));
+        list.push(relay("Hide".into(), |l, p| l.show(p, false)));
+        self.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
+    }
+}

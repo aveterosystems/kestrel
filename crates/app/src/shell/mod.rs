@@ -1,0 +1,17 @@
+//! The window round the drawings and panels.
+//!
+//! - `title_bar`: the menus or views at the top; `menu_bar`: the menu bar where the system draws none
+//! - `toolbar`: the tools over the drawings
+//! - `status_bar`: the line at the foot
+//! - `gaps`: the gaps between areas, which can be dragged; `carried`: a panel or drawing on its way elsewhere
+//! - `window_buttons`: shrinking, growing and closing the window, where the system leaves that to us
+//! - `messages`: what the app says near the foot of the window
+
+mod carried;
+mod gaps;
+mod menu_bar;
+pub(crate) mod messages;
+mod status_bar;
+mod title_bar;
+pub(crate) mod toolbar;
+mod window_buttons;

@@ -25,6 +25,7 @@ impl<'a> Reader<'a> {
             body: 1,
             in_bom: true,
             on_board: true,
+            in_positions: true,
             do_not_fit: false,
             properties: Vec::new(),
             instances: Vec::new(),
@@ -71,6 +72,7 @@ impl<'a> Reader<'a> {
             b"uuid" => symbol.uuid = first_text(word),
             b"in_bom" => symbol.in_bom = word.is_on(),
             b"on_board" => symbol.on_board = word.is_on(),
+            b"in_pos_files" => symbol.in_positions = word.is_on(),
             b"dnp" => symbol.do_not_fit = word.is_on(),
             b"property" => {
                 let mut property = self.property(word, DrawnIn::Sheet);
@@ -79,11 +81,8 @@ impl<'a> Reader<'a> {
                 }
                 symbol.properties.push(property);
             }
-            b"pin" => {
-                if let Some(alternate) = word.get("alternate") {
-                    self.notes.left_out(alternate);
-                }
-            }
+            // `alternates` reads the functions chosen here.
+            b"pin" => {}
             b"instances" => self.symbol_instances(word, &mut symbol.instances),
             b"default_instance" => {}
             _ => self.flag(word),

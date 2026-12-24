@@ -85,7 +85,6 @@ fn tops() -> Vec<PathBuf> {
 const LOST: &str =
     "KiCad 10.0.0 loses buses such as I2C_{SYS} between sheets, and the project's own board has our names";
 const FIXED: &str = "a fault KiCad has put right since 10.0.0";
-const LOCAL: &str = "the model has no power symbols that only count on their own sheet";
 const SUMS: &str = "expressions in @{} are not worked out";
 const UNNUMBERED: &str = "KiCad 10.0.0 does not name nets after parts without a number";
 
@@ -98,10 +97,6 @@ const KNOWN: &[(&str, &str)] = &[
     ("issue23719", FIXED),
     ("BusAndVectors", FIXED),
     ("issue25406", FIXED),
-    ("bugtest", "the model has no other functions of a pin"),
-    ("issue22938", LOCAL),
-    ("issue25943", LOCAL),
-    ("jumpers", "the model has no pins joined inside a part"),
     ("issue23962", SUMS),
     ("issue24044", SUMS),
     ("issue23403", "KiCad lists nothing of a project with several top sheets"),

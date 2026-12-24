@@ -9,11 +9,26 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use ecad_model::Schematic;
+
 use crate::bus::{self, Bus};
 use crate::names::escape;
 
 /// What the names of buses in braces stand for.
 pub(super) type Aliases<'a> = HashMap<&'a str, &'a [Arc<str>]>;
+
+pub(super) fn aliases(schematic: &Schematic) -> Aliases<'_> {
+    let all = schematic.sheets.iter().flat_map(|s| s.bus_aliases.iter());
+    all.map(|a| (&*a.name, &a.members[..])).collect()
+}
+
+/// What a bus such as `USB{DP DM}` carries, as it is called on its sheet. `None` for anything else,
+/// buses that are only numbered among it.
+pub fn bus_group(schematic: &Schematic, label: &str) -> Option<Vec<String>> {
+    let mut connection = Connection::new(0, &"/".into(), true);
+    connection.set(&escape(label), &aliases(schematic), 0);
+    (connection.kind == Kind::Group).then(|| connection.local_nets())
+}
 
 /// A member of a bus, or a member of a member.
 pub(super) type Place = (usize, Option<usize>);
@@ -234,6 +249,18 @@ impl Connection {
             None => Some(member),
             Some(j) => member.members.get_mut(j),
         }
+    }
+
+    /// What the nets in it are called on its sheet.
+    pub fn local_nets(&self) -> Vec<String> {
+        let nets = |member: &Self| {
+            if member.is_bus() {
+                member.local_nets()
+            } else {
+                vec![member.whole_local()]
+            }
+        };
+        self.members.iter().flat_map(nets).collect()
     }
 
     /// Every net in it, through buses inside buses.

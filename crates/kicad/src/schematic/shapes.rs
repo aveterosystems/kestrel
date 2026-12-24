@@ -102,14 +102,16 @@ impl<'a> Reader<'a> {
         Some(ShapeKind::Arc(arc))
     }
 
-    /// An area with rules of its own, which is drawn as a closed outline.
-    pub fn rule_area(&mut self, node: Node<'a>, shapes: &mut Vec<SchShape>) {
+    /// An area with rules of its own, which is drawn as a closed outline. Its place in `shapes` goes
+    /// to `areas`.
+    pub fn rule_area(&mut self, node: Node<'a>, shapes: &mut Vec<SchShape>, areas: &mut Vec<u32>) {
         for word in node.args() {
             match word.head() {
                 b"polyline" => {
                     let from = shapes.len();
                     self.shape(word, DrawnIn::Sheet, shapes);
                     close(shapes, from);
+                    areas.push(from as u32);
                 }
                 _ => self.flag(word),
             }

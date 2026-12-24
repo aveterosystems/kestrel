@@ -16,7 +16,9 @@
 //! - [`wires`], [`labels`], [`symbols`], [`child_sheets`], [`shapes`], [`texts`], [`text_boxes`]
 //!   and [`properties`]: the items
 //! - [`library`] and [`pins`]: the drawings of symbols, in a sheet or in a library of their own
+//! - [`alternates`]: the functions chosen for pins that have several
 
+mod alternates;
 mod child_sheets;
 mod labels;
 mod library;

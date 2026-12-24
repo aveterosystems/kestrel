@@ -4,7 +4,9 @@
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 //! Copyright (C) 2020 CERN
 
-use crate::names::{escape, unescape};
+use ecad_text::unescape;
+
+use crate::names::escape;
 
 /// What a bus label stands for.
 #[derive(Debug, PartialEq)]
@@ -13,6 +15,11 @@ pub(crate) enum Bus {
     Vector(Vec<String>),
     /// `USB{DP DM}`: the prefix, and the members, which can be buses or aliases themselves.
     Group(String, Vec<String>),
+}
+
+/// Whether an escaped label names a bus.
+pub fn is_bus(label: &str) -> bool {
+    parse(label).is_some()
 }
 
 /// What an escaped label means as a bus, if it is one.

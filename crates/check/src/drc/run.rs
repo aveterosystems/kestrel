@@ -1,0 +1,172 @@
+//! Runs the checks on all cores, and again only where something has changed.
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+use ecad_connect::Connectivity;
+use ecad_model::{Board, Nm, Severity};
+use ecad_rules::{ItemId, Rules};
+use rayon::prelude::*;
+
+use super::change::Change;
+use super::checks::{self, Subject};
+use super::scene::ZoneOutlines;
+use super::severities::Severities;
+use super::stale::{self, Stale};
+use super::{Finding, Scene};
+
+/// How far a run is, and the way to stop it. Share it with the thread that shows it.
+#[derive(Debug, Default)]
+pub struct Progress {
+    stopped: AtomicBool,
+    done: AtomicUsize,
+    all: AtomicUsize,
+}
+
+impl Progress {
+    /// Makes the run end soon, with no result.
+    pub fn stop(&self) {
+        self.stopped.store(true, Ordering::Relaxed);
+    }
+
+    /// From 0 to 1.
+    pub fn fraction(&self) -> f32 {
+        let all = self.all.load(Ordering::Relaxed).max(1);
+        self.done.load(Ordering::Relaxed) as f32 / all as f32
+    }
+
+    fn is_stopped(&self) -> bool {
+        self.stopped.load(Ordering::Relaxed)
+    }
+}
+
+/// Which check found something, and about what.
+type Place = (usize, Subject);
+
+/// A board that has been checked.
+pub struct Checked {
+    rules: Rules,
+    connected: Connectivity,
+    findings: HashMap<Place, Vec<Finding>>,
+    zones: ZoneOutlines,
+    /// As far as any check looked.
+    reach: Nm,
+}
+
+/// How many subjects a thread takes at a time.
+const BLOCK: usize = 64;
+
+impl Checked {
+    /// Checks a whole board. `None` when it was stopped.
+    pub fn new(rules: Rules, progress: &Progress) -> Option<Self> {
+        let connected = Connectivity::new(rules.board());
+        let scene = Scene::new(&rules, &connected, &ZoneOutlines::new());
+        let findings = run(&scene, |_| true, progress)?;
+        let (reach, zones) = (reach(&scene), scene.into_zone_outlines());
+        Some(Self {
+            rules,
+            connected,
+            findings,
+            zones,
+            reach,
+        })
+    }
+
+    /// Goes on to a changed board, and checks only what is near the changes. The findings are then the
+    /// same as those of [`Self::new`]. `false` when it was stopped, and then nothing has changed.
+    pub fn update(&mut self, board: &Board, progress: &Progress) -> bool {
+        let rules = self.rules.after(board);
+        let change = Change::between(self.rules.board(), board);
+        let change = change.filter(|change| !counts_elsewhere(&self.rules, &rules, change));
+        let Some(change) = change else {
+            let all = Self::new(rules, progress);
+            return all.map(|all| *self = all).is_some();
+        };
+        let places = stale::places(&self.rules, &rules, &change);
+        let nets = self.connected.update(board);
+        let mut scene = Scene::new(&rules, &self.connected, &self.zones);
+        let reach = reach(&scene);
+        let stale = Stale::new(&scene, &change, places, nets, reach.max(self.reach));
+        scene.to_check = stale.items(&scene);
+        let Some(findings) = run(&scene, |subject| stale.has(subject), progress) else {
+            self.connected.update(self.rules.board());
+            return false;
+        };
+        self.zones = scene.into_zone_outlines();
+        let old = std::mem::replace(&mut self.findings, findings).into_iter();
+        let still = old.filter_map(|((check, subject), findings)| {
+            let subject = subject.now(&change).filter(|&subject| !stale.has(subject))?;
+            let findings = findings.into_iter().filter_map(|finding| finding.now(&change));
+            Some(((check, subject), findings.collect()))
+        });
+        self.findings.extend(still);
+        (self.rules, self.reach) = (rules, reach);
+        true
+    }
+
+    pub fn rules(&self) -> &Rules {
+        &self.rules
+    }
+
+    /// Everything that is wrong, the worst first. Accepted findings are there too, marked as such.
+    pub fn findings(&self) -> Vec<Finding> {
+        let mut all: Vec<Finding> = self.findings.values().flatten().cloned().collect();
+        all.sort_by(|a, b| {
+            let key = |f: &Finding| (std::cmp::Reverse(f.severity), f.kind);
+            key(a)
+                .cmp(&key(b))
+                .then_with(|| a.items.cmp(&b.items))
+                .then_with(|| a.at.cmp(&b.at))
+        });
+        all
+    }
+}
+
+/// Whether a change can matter far away from where it is.
+///
+/// shortcut: when a rule looks at what is in an area or a courtyard, moving that one checks the whole
+/// board again. Find out what was and is in it once that feels slow.
+fn counts_elsewhere(old: &Rules, new: &Rules, change: &Change) -> bool {
+    let is_looked_into = |rules: &Rules, id: &ItemId| id.find(rules.board()).is_some_and(|item| rules.look_into(item));
+    change.went.iter().any(|id| is_looked_into(old, id)) || change.came.iter().any(|id| is_looked_into(new, id))
+}
+
+fn reach(scene: &Scene) -> Nm {
+    let reaches = checks::ALL.iter().map(|check| (check.reach)(scene));
+    reaches.max().unwrap_or(0)
+}
+
+/// Runs every check that is not switched off, on its `wanted` subjects.
+fn run(
+    scene: &Scene,
+    wanted: impl Fn(Subject) -> bool + Sync,
+    progress: &Progress,
+) -> Option<HashMap<Place, Vec<Finding>>> {
+    let severities = Severities::new(scene.rules);
+    let is_on = |check: &checks::Check| check.kinds.iter().any(|k| severities.of(*k) != Severity::Ignore);
+    let on = checks::ALL.par_iter().enumerate().filter(|(_, check)| is_on(check));
+    let places: Vec<Place> = on
+        .flat_map_iter(|(n, check)| (check.subjects)(scene).into_iter().map(move |s| (n, s)))
+        .filter(|(_, subject)| wanted(*subject))
+        .collect();
+    progress.done.store(0, Ordering::Relaxed);
+    progress.all.store(places.len(), Ordering::Relaxed);
+    let found = places.par_chunks(BLOCK).flat_map_iter(|block| {
+        let mut found = Vec::new();
+        for &(check, subject) in block {
+            if progress.is_stopped() {
+                break;
+            }
+            let mut findings = Vec::new();
+            (checks::ALL[check].run)(scene, subject, &mut findings);
+            findings.retain_mut(|f| severities.judge(f, scene));
+            if !findings.is_empty() {
+                found.push(((check, subject), findings));
+            }
+        }
+        progress.done.fetch_add(block.len(), Ordering::Relaxed);
+        found
+    });
+    let found = found.collect();
+    (!progress.is_stopped()).then_some(found)
+}

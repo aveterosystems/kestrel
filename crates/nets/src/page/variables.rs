@@ -3,10 +3,10 @@
 use std::borrow::Cow;
 
 use ecad_model::*;
+use ecad_text::unescape;
 
 use super::{Owner, Page};
 use crate::Item;
-use crate::names::unescape;
 use crate::symbol::{pins, property, unit_letters};
 
 impl<'a> Page<'a> {
@@ -60,7 +60,9 @@ impl<'a> Page<'a> {
             Owner::Label(i) => self.of_label(self.sheet().labels.get(i)?, i, name),
             Owner::Child(i) => self.of_child(self.sheet().children.get(i)?, name, depth),
         };
-        found.or_else(|| self.of_sheet(name))
+        found
+            .or_else(|| self.of_sheet_fields(name))
+            .or_else(|| self.of_sheet(name))
     }
 
     /// `${R1:VALUE}`, by reference or by uuid.
@@ -76,6 +78,22 @@ impl<'a> Page<'a> {
                 symbols.position(|s| *s.uuid == *uuid || page.reference(s) == who || page.full_reference(s) == who)?;
             page.variable(Owner::Symbol(index), name, depth + 1)
         })
+    }
+
+    /// A field of this sheet or of one above it, the nearest first.
+    fn of_sheet_fields(&self, name: &str) -> Option<String> {
+        let mut path = &*self.place().path;
+        while let Some((above, uuid)) = path.rsplit_once('/') {
+            if let Some(place) = self.schematic.instances.iter().find(|i| *i.path == *above) {
+                let children = &self.schematic.sheets.get(place.sheet)?.children;
+                let child = children.iter().find(|c| *c.uuid == *uuid);
+                if let Some(value) = child.and_then(|c| property(&c.properties, name)) {
+                    return Some(value.to_owned());
+                }
+            }
+            path = above;
+        }
+        None
     }
 
     fn of_sheet(&self, name: &str) -> Option<String> {

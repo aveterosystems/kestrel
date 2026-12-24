@@ -1,0 +1,97 @@
+//! Putting all the parts of the window together.
+
+use std::{sync::Arc, time::Instant};
+
+use gpui::{
+    App, Context, ExternalPaths, FocusHandle, Focusable, FontFeatures, IntoElement, ParentElement, Render, Styled,
+    Window, canvas, div, prelude::*, px,
+};
+
+use crate::{
+    commands::{OpenRecent, Run},
+    widgets::Pressed,
+    workspace::Workspace,
+};
+
+impl Render for Workspace {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let began = Instant::now();
+        self.update_system_menus(cx);
+        let title = format!("{} – {}", self.design.name, crate::NAME);
+        if title != self.title {
+            window.set_window_title(&title);
+            self.title = title;
+        }
+
+        let size = window.viewport_size();
+        let size = (f32::from(size.width), f32::from(size.height));
+        self.frame = self.settings.layout.arrange(size, self.panes(), &self.natural_heights);
+        let step = self.sliding.step(&self.frame, window, cx);
+        let mut panels = vec![];
+        for (list, leaving) in [(&step.leaving, true), (&step.now.panels, false)] {
+            for (p, tabs, r) in list {
+                panels.push(self.panel_view(*p, tabs, *r, step.opacity(*p, leaving), window, cx));
+            }
+        }
+        let gaps: Vec<_> = self
+            .frame
+            .gaps
+            .clone()
+            .into_iter()
+            .map(|(g, r)| self.gap_handle(g, r, cx))
+            .collect();
+
+        let theme = self.theme.clone();
+        let hint = theme.act.opacity(0.26);
+        let bar = self.toolbar(step.now.bar, cx);
+        let probe = self.probe.clone();
+        div()
+            .id("window")
+            .key_context("Workspace")
+            .track_focus(&self.focus)
+            .capture_any_mouse_down(|e, _, cx| cx.set_global(Pressed(e.position)))
+            .on_action(cx.listener(|this, a: &Run, window, cx| this.run(a.id, window, cx)))
+            .on_action(cx.listener(|this, a: &OpenRecent, _, cx| this.open_file(a.path.clone(), cx)))
+            .size_full()
+            .relative()
+            .overflow_hidden()
+            .bg(theme.base)
+            .text_color(theme.ink)
+            .font_family("Geist")
+            .font_features(FontFeatures(Arc::new(vec![("tnum".into(), 1)])))
+            .text_size(px(12.5))
+            .line_height(px(17.5))
+            .child(self.title_bar(window, cx))
+            .children(self.panes_view(step.now.panes, cx))
+            .child(bar)
+            .children(panels)
+            .children(gaps)
+            .child(self.status_bar(window, cx))
+            .children(self.carried_view(window, cx))
+            .children(self.hint_bar(window, cx))
+            .children(self.overlay_view(window, cx))
+            .children(self.toast_view(window, cx))
+            .children(self.drag_layer(cx))
+            .child(
+                div()
+                    .id("drop")
+                    .absolute()
+                    .size_full()
+                    .drag_over::<ExternalPaths>(move |s, _, _, _| s.bg(hint))
+                    .on_drop(cx.listener(|this, files: &ExternalPaths, _, cx| {
+                        if let Some(p) = files.paths().first() {
+                            this.open_file(p.clone(), cx);
+                        }
+                    })),
+            )
+            .when_some(probe, |s, probe| {
+                s.child(canvas(|_, _, _| {}, move |_, _, _, _| probe(began)))
+            })
+    }
+}
+
+impl Focusable for Workspace {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}

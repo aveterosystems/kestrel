@@ -1,1 +1,48 @@
-//! Writes what a maker needs: Gerber, drill, position and parts list files.
+//! What a board maker and an assembler need, made from a board: Gerber X2 files of every layer with a
+//! job file, Excellon drill files with maps, part positions and a parts list.
+//!
+//! [`export`] writes them all into a folder or a zip file, and tells what it wrote and what is not in
+//! the files as it was meant. [`make`] gives the same files in memory.
+//!
+//! ```no_run
+//! use ecad_fab::{Options, Program, Target, export};
+//!
+//! # fn run(board: &ecad_model::Board) -> std::io::Result<()> {
+//! let program = Program {
+//!     vendor: "Example".into(),
+//!     name: "Example".into(),
+//!     version: "1.0".into(),
+//! };
+//! let report = export(board, &Options::new("amplifier", program), &Target::Folder("fab".into()))?;
+//! for finding in &report.findings {
+//!     println!("{finding}");
+//! }
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! In reading order:
+//! - `options`: what the caller chooses.
+//! - `finding`: what the caller should tell the user.
+//! - `set`: the whole set of files, and writing it.
+//! - `image`: what is on a layer.
+//! - `gerber`: writing a layer as a Gerber file.
+//! - `drill`: Excellon files and drill maps.
+//! - `job`: the Gerber job file.
+//! - `assembly`: part positions and the parts list.
+//!
+//! What texts say, and their letters, come from `ecad-text`.
+
+mod assembly;
+mod drill;
+mod finding;
+mod gerber;
+mod image;
+mod job;
+mod options;
+mod set;
+
+pub use assembly::Column;
+pub use finding::{Finding, FindingKind};
+pub use options::{Options, Program};
+pub use set::{File, Report, Set, Target, Written, export, make};

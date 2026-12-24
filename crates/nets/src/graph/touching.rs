@@ -11,6 +11,7 @@ use ecad_model::*;
 use rstar::primitives::{GeomWithData, Rectangle};
 use rstar::{AABB, RTree};
 
+use super::jumpers;
 use super::sets::{apart, root_of};
 use crate::page::Page;
 use crate::symbol::pins;
@@ -26,7 +27,8 @@ pub(super) fn groups(page: Page) -> Vec<Vec<Item>> {
     let sheet = page.sheet();
     let mut ends = Ends::of(page);
     let lines = Lines::new(&sheet.wires);
-    let mut edges = ends.put_labels_on_wires(&sheet.labels, &lines);
+    let mut edges = jumpers::joined(page, |symbol| ends.place(Item::Pin(symbol, 0)));
+    edges.extend(ends.put_labels_on_wires(&sheet.labels, &lines));
     ends.put_junctions_on_wires(&sheet.junctions, &lines);
     for (&(x, y), here) in &ends.at {
         let on_bus = lines.bus_at(Point::new(x, y));
@@ -90,6 +92,10 @@ impl Ends {
         self.items.push((item, end));
     }
 
+    fn place(&self, item: Item) -> Option<usize> {
+        self.items.iter().position(|x| x.0 == item)
+    }
+
     /// Wires come first, so their place among the wires is their place among the items.
     fn of(page: Page) -> Self {
         let sheet = page.sheet();
@@ -133,13 +139,13 @@ impl Ends {
     /// Joins every label to a wire it stands on, a bus if there is one. Where wires cross under a
     /// label, it joins them all.
     fn put_labels_on_wires(&mut self, labels: &[Label], lines: &Lines) -> Vec<(usize, usize)> {
-        let first = self.items.iter().position(|x| x.0 == Item::Label(0)).unwrap_or(0);
+        let first = self.place(Item::Label(0)).unwrap_or(0);
         let mut edges = vec![];
         for (i, l) in labels.iter().enumerate() {
             let on: Vec<usize> = lines
                 .near(l.at)
                 .into_iter()
-                .filter(|&w| touches(&lines.wires[w], l.at, REACH))
+                .filter(|&w| runs_by(&lines.wires[w], l.at, REACH))
                 .collect();
             if on.len() > 1 {
                 self.at.entry((l.at.x, l.at.y)).or_default().extend(&on);
@@ -155,7 +161,7 @@ impl Ends {
         for j in junctions {
             let through = lines.near(j.at).into_iter().filter(|&w| {
                 let w = &lines.wires[w];
-                touches(w, j.at, 1) && w.start != j.at && w.end != j.at
+                runs_by(w, j.at, 1) && w.start != j.at && w.end != j.at
             });
             self.at.entry((j.at.x, j.at.y)).or_default().extend(through);
         }
@@ -194,7 +200,7 @@ impl<'a> Lines<'a> {
     fn bus_at(&self, p: Point) -> bool {
         self.near(p).into_iter().any(|w| {
             let w = &self.wires[w];
-            w.kind == WireKind::Bus && touches(w, p, bus_reach(w))
+            w.kind == WireKind::Bus && runs_by(w, p, bus_reach(w))
         })
     }
 }
@@ -203,10 +209,14 @@ fn bus_reach(bus: &Wire) -> Nm {
     BUS_REACH.max(bus.width / 2) + REACH
 }
 
-/// Whether `p` is on the line, `by` or nearer.
-fn touches(w: &Wire, p: Point, by: Nm) -> bool {
-    let (dx, dy) = ((w.end.x - w.start.x) as f64, (w.end.y - w.start.y) as f64);
-    let (x, y) = ((p.x - w.start.x) as f64, (p.y - w.start.y) as f64);
+fn runs_by(w: &Wire, p: Point, by: Nm) -> bool {
+    touches(w.start, w.end, p, by)
+}
+
+/// Whether `p` is on the line from `start` to `end`, or no more than `by` off it.
+pub fn touches(start: Point, end: Point, p: Point, by: Nm) -> bool {
+    let (dx, dy) = ((end.x - start.x) as f64, (end.y - start.y) as f64);
+    let (x, y) = ((p.x - start.x) as f64, (p.y - start.y) as f64);
     let long = dx * dx + dy * dy;
     let t = if long == 0.0 {
         0.0

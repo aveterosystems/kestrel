@@ -1,0 +1,72 @@
+//! Impedance along the tracks of a net on a real board.
+//!
+//! Every quarter of a millimetre the board is cut across the track. What copper the cut meets, on
+//! the track's own layer and on those above and below, makes a cross-section to solve.
+//!
+//! - `follower`: follows a net, and keeps what it has solved for the next
+//! - `pieces`: the cuts along a track, and joining their figures to pieces
+//! - `cut`: from one cut to a cross-section, and how closely to look
+//! - `layers`: what a cut meets above and below its track
+//! - `level`: what it meets beside its track
+//! - `copper`: the board's copper
+
+mod copper;
+mod cut;
+mod follower;
+mod layers;
+mod level;
+mod pieces;
+
+use ecad_model::{LayerId, Nm, Point};
+
+use crate::Problem;
+pub use copper::is_line;
+#[cfg(test)]
+pub(super) use cut::Care;
+pub use follower::Follower;
+
+/// How the current of a track finds its way back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Return {
+    /// Copper above or below covers the whole width of the track.
+    Whole,
+    /// Copper above or below covers a part of the width.
+    Partial,
+    /// Only copper beside the track, on its own layer.
+    Beside,
+    /// None close enough to matter.
+    Missing,
+    /// The planes are open, but only for one of the net's own holes.
+    AtHole,
+    /// The track runs inside a copper area of its own net, which is no line at all.
+    Inside,
+}
+
+/// A stretch of track whose cross-section stays the same.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Piece {
+    /// A place in [`Board::tracks`](ecad_model::Board::tracks).
+    pub track: usize,
+    pub layer: LayerId,
+    pub from: Point,
+    pub to: Point,
+    pub width: Nm,
+    /// Ohms of the track by itself, within about 0.3 % of a far closer look. `None` where no copper
+    /// brings the current back.
+    pub impedance: Option<f64>,
+    /// Ohms between the track and its partner, where that runs beside it.
+    pub differential: Option<f64>,
+    pub path: Return,
+    /// The nearest layers above and below that cover the whole width of the track.
+    pub planes: [Option<LayerId>; 2],
+}
+
+/// The tracks of a net, piece by piece.
+#[derive(Clone, Debug)]
+pub struct AlongNet {
+    pub pieces: Vec<Piece>,
+    /// What makes the figures doubtful, such as areas that were never filled.
+    pub doubts: Vec<Problem>,
+    /// What was taken for granted, in words for the user.
+    pub assumptions: Vec<String>,
+}

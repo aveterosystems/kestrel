@@ -2,6 +2,8 @@
 
 `crates/sim` works out DC voltage drop and temperature on the real copper of a board. This page says how, how far the answers can be trusted, and what they leave out.
 
+The impedance and loss of tracks have [their own section](#impedance-of-tracks) at the end.
+
 ## Method
 
 **Power.** Every net and layer gets its own mesh: a quadtree of squares fitted to the copper outline. A square that is partly covered counts only the copper inside it, to the exact outline, so a track narrower than a square, a slanted track or a thermal-relief spoke keeps its true width. Two pieces of copper in one square stay apart. Arcs become lines at most 2 µm away. Bilinear finite elements give the voltage. Holes join the layers through the plating alone, as a tube outside the drill size, and the squeeze of current around a hole is added from its known formula. Pads are joined through the solder, and all pins of a load carry the same current unless you give a pin resistance.
@@ -168,3 +170,151 @@ A stop took at most 36 ms on the three smaller boards, 0.25 s on Video and 2.1 s
 - Enclosures, heatsinks, cables and parts that block the air are left out. A part sheds heat from its top only with a junction-to-case figure.
 - Filled and capped vias are treated as plain ones. Back-drills are not read.
 - Heat meshes stop at about 3 million squares and laminate squares at 0.1 mm, so the estimate for a large board can stay at 2 to 6 %.
+
+## Impedance of tracks
+
+`crates/sim/src/impedance` works out impedance, delay, coupling and loss of tracks from their cross-section, finds the width or gap for a wanted impedance, and follows a net along a real board.
+
+### How it works
+
+**Method.** Boundary elements: the unknowns are the charge on the faces of the copper and the charge that shows on the faces between insulation (Wei, Harrington, Mautz and Sarkar, IEEE Trans. MTT 32, 1984). Every face is cut into short straight panels, finest at the corners of copper, and the pull of each panel on each other one is an exact formula. One small full matrix gives every figure at once.
+
+**Why this one.** Only faces need cutting, so there is no grid of the space around the track and no made-up wall where that grid would have to end. Faces can lie at any angle, so etched sides, mask that follows the copper and planes that stop short cost nothing extra. Finite differences or finite elements need a far larger grid for the same error, because the field is steepest at the sharp edges of thin copper.
+
+**Loss.** At high frequency the current in the skin of the copper lies as the charge does without insulation, which gives the copper's resistance. Roughness follows Hammerstad and at most doubles it. At low frequency the resistance goes over to that of the whole cross-section. Loss in the insulation is the exact slope of the same matrix.
+
+**What comes with each answer.** How far the impedance moved between a coarse and the used grid, the range of frequencies in which it holds within about 1 %, and in words what was assumed.
+
+### Exact cases
+
+`cargo test --release -p ecad-sim --lib impedance:: -- --nocapture --test-threads=1`
+
+| Case | Error | Truth |
+|---|---|---|
+| Coaxial line: impedance, dielectric constant | 0.000, 0.000 % | ln(b/a) / 2π |
+| Coaxial line at 1 GHz: loss in copper, in insulation | −0.01, −0.001 % | skin resistance, loss tangent |
+| Coaxial line with two layers of insulation: constant, loss | +0.07, +0.5 % | two capacitors in a row. Our flat panels cut the corners of the round border |
+| Square in a square, 2:1 | +0.079, +0.013, +0.003 % | 10.2341 ε₀, on half, usual and double grid |
+| Stripline without thickness, w/b 0.1 to 3 | +0.02 to +0.05 % | elliptic integrals (Cohn, 1954) |
+| Pairs of the same, odd and even | +0.025 to +0.086 % | Cohn, 1955 |
+| Narrow stripline off centre | +0.03 to +0.04 % | narrow wire between planes |
+| Coplanar line in air | +0.02 to +0.06 % | elliptic integrals |
+| Coplanar line on a very thick slab | up to 0.13 % | half of the field in the slab |
+| Parallel plates, two insulations | +0.18 % | ε / d, from the difference of two wide tracks |
+| Two tracks, one over the other | −0.024 % | one track over its mirror |
+
+Without thickness means copper of 0.2 µm here. Copper under 0.1 µm is refused, because the split of charge between its two faces gets lost in rounding.
+
+### Published formulas
+
+| Formula | Our difference | What it claims for itself |
+|---|---|---|
+| Microstrip, Hammerstad and Jensen, 1980 (constant 2.2 to 10, w/h 0.1 to 5) | impedance up to 0.12 %, constant up to 0.33 % | 0.01 % in air, constant 0.2 % |
+| Pair of microstrips, Kirschning and Jansen, 1984 | impedance up to 0.75 %, constant up to 0.85 % | 0.6 and 0.7 % |
+| Stripline of thick copper, Wheeler, 1978 | +0.02 to +0.39 % | 0.5 % |
+| Coplanar line on a thin slab, Veyres and Fouad Hanna, 1980 | impedance −0.6 %, constant +1.1 % | an approximation |
+| Microstrip, IPC-2141 | +1.6 to +4.6 % | a rule of thumb. Do not use it to order boards |
+
+### Other solvers, and one measurement
+
+| Source | Our difference |
+|---|---|
+| Nine differential pairs by Polar's field solver ([Staniforth and Gaudion, IPC Expo 2002](https://www.electronics.org/system/files/technical_resource/E24%2600018.pdf), tables 1 to 3) | +0.022 to +0.090 % |
+| Three lines on two layers of insulation (Delbare and De Zutter, 1989, as quoted by [Musa and Sadiku, 2008](https://tiij.org/issues/issues/spring2008/70_Musa/Musa-Transmission%20Lines.pdf), table 4) | inductance within 0.07 %, capacitance within 0.4 % |
+| Microstrip 3.2 mm wide by Si9000 ([Simonovich](https://signalintegrityjournal.com/articles/1726-use-a-2d-field-solver-to-accurately-predict-characteristic-impedance)): 45.18 Ω, constant 3.349 | +0.18 %, −0.2 % |
+| **The same line, measured**: 45.5 ± 0.5 Ω | −0.5 % |
+
+In Polar's tables the height over the core includes the track. The text does not say so, but the other reading is 8 % off.
+
+`crates/sim/tests/skin_effect.py` cuts the copper into small bars that pull on each other, so it assumes nothing about the skin. It shares no code and no method with the crate. On four lines:
+
+| Frequency | Resistance | Inductance |
+|---|---|---|
+| 1 to 30 MHz | −6.7 to +3.8 % | −2.3 to +3.4 % (from 10 MHz) |
+| 100 MHz | up to 2.3 % | up to 1.1 % |
+| from 300 MHz | up to 1.3 % | up to 0.22 % |
+
+The highest trusted frequency is where delay is said to have drifted by 1 %. By the formula of Kirschning and Jansen (1982) it has then drifted by 0.9 to 1.7 %, on eight microstrips.
+
+### Halving the grid
+
+Eleven usual lines on a board of four layers. Halving the panels moves impedance by at most 0.114 %, the dielectric constant by 0.17 %, copper loss by 0.5 % and insulation loss by 0.31 %. The grid error given with each answer was 0.17 to 0.51 %, never below the true one. Copper of 5 to 70 µm at heights of 60 to 1500 µm, against a grid three times as fine: at most 0.13, 0.18, 0.6 and 0.75 %. Copper of 1 µm and 3 to 15 mm wide is worse: up to 0.3 % on impedance and about 1 % on loss.
+
+### On a real board
+
+A `Follower` cuts the board across each track every 0.25 mm and solves what the cut meets: copper areas and tracks above, below and beside, and the nearest track on each side. Each piece says how its current gets back: under a whole plane, a partial one, beside the track, not at all, or open only for the net's own hole.
+
+Three pairs of CM5 Minima, mean over the length where the pair runs together over a plane:
+
+| Pair | Here | Length |
+|---|---|---|
+| USB2P | 94.0 Ω | 10.3 mm |
+| ETH TRD0 | 102.4 Ω | 39.3 mm |
+| PCIe TX | 92.9 Ω | 48.3 mm |
+
+Nobody has measured these for us, so they show only that the figures are sensible.
+
+**Which nets.** A net whose filled areas hold more copper than its tracks, such as GND, is turned down at once: its tracks only join areas and pads, and are no lines. An area that was never filled counts by its outline. `is_line` tells this beforehand. It leaves 93 of 96 nets with tracks on CM5 Minima and 834 of 865 on the Jetson baseboard. A power net drawn with tracks alone is still followed, though its figure means little.
+
+**What is left out.** Most cuts differ by a hair, so each is brought to its simplest form and solved once:
+
+- Copper hidden behind nearer copper does nothing, so what lies there is taken as filled.
+- The field over a plane fades with the square of the distance. Openings and pieces of copper that are too small for what is left of it are left out, and places are rounded to steps that grow alike.
+- On the track's own layer nothing counts beyond four times the way to the plane, or behind other copper.
+- Mirror images are the same section.
+- The grid is coarser, at 0.6 of the usual fineness. That alone moves the figures by up to 0.26 %.
+
+**What that gives away.** Twelve nets of the two boards, 737 mm of figures, against a look with everything much closer (`tests/care.rs`): half within 0.15 %, 99 % within 0.27 %, and 0.14 mm of the length off by more than 0.5 %. The worst is 1.6 %, at one of the net's own holes. The first version of this code, which did not weigh by the field, was up to 6 % off beside holes, and 31 % at one.
+
+### Speed
+
+On an M4 Pro with 14 cores. **The machine was never quiet**: its load was 19 to 46, and these runs were held to two threads at low priority. So the counts and the processor time say more than the clock.
+
+| Work | Time by the clock |
+|---|---|
+| One line, the eleven usual ones | 0.6 to 10 ms |
+| Width for an impedance | 5 to 93 ms |
+| Chart of 50 widths of a pair | 108 ms |
+| One pair of CM5 Minima, the three above | 0.08 to 0.19 s |
+| One of seven signal nets of the Jetson baseboard | 0.35 to 2 s |
+| The same net again, with nothing new to solve | 0.03 to 0.18 s |
+
+Nearly all of the time goes on solving full matrices, which grows with the cube of their size. Before and after, for the twelve nets above:
+
+| | Before | After |
+|---|---|---|
+| Cuts | 2654 | 2654 |
+| Different sections, net by net | 1012 | 1002 |
+| Unknowns in one, Jetson | 940 to 1060 | about 500 |
+| Processor time, eight Jetson nets | 122 s | 12.4 s |
+
+The gain comes from smaller sections, from working on the matrix in blocks of eight columns, and from sharing one matrix between the board's insulation and air. **The number of different sections hardly fell**: those left are cuts through the holes in the planes, and each really is different.
+
+Every signal net of a board, one after the other with one `Follower`:
+
+| Board | Nets | Different sections | Time by the clock, two threads |
+|---|---|---|---|
+| CM5 Minima | 93 | 3 515 | 11 s |
+| Jetson baseboard | 834 | 41 155 | 6 min 54 s |
+
+Both together took 719 s of processor time. The net with the most new sections took 5.1 s by the clock. **Shared evenly by 14 cores**, that would be under a minute for both boards, and a quarter of a second for the largest of the eight nets above. That is a sum and not a measurement.
+
+A `Follower` can be stopped between two sections, keeps what it has solved, and says which step it is at. It has to be made anew when the stackup changes.
+
+### What you must know
+
+- The stackup is taken as given. A finished board differs from it by several per cent, which moves impedance far more than any error above.
+- Widths are at the foot of the track. Each side gets narrower towards the top by 20 % of the copper's thickness, unless `Stackup::taper` says otherwise.
+- **Copper is taken as smooth where the stackup gives no roughness, and our KiCad reader never passes one on yet.** Loss then reads low: 2 µm of roughness adds 58 % to copper loss at 1 GHz.
+- Dielectric constants are the same at every frequency. In truth they fall by about 3 % for each tenfold in frequency at a loss tangent of 0.02.
+- Below some hundred MHz to a few GHz the field inside the copper raises impedance by more than 1 %. `Mode::at` gives the figure at one frequency. A bare 150 µm line of 53.4 Ω is 55.3 Ω at 100 MHz and 54.0 Ω at 1 GHz.
+- Mask is the same thickness over copper and bare board. If the board gives no constant for it, 3.3 is used, and the answer says so.
+
+### What is missing
+
+- Losses were checked against formulas and our own filament model, not against measurements.
+- Resin without glass between inner tracks is not told apart. It raises a pair by 1 to 1.5 Ω in the paper by Polar cited above. The weave of the glass is not seen.
+- Crosstalk is given as coefficients for weakly coupled, matched lines. There are no waveforms.
+- On a board, bends, vias, pads and connectors are not lines, and figures close to them are only a hint. Tracks on other layers and tracks that cross are not looked at.
+- Every filled area of another net counts as return copper, even if nothing joins it to ground there.
+- An opening shorter than 0.25 mm along the track can be missed.

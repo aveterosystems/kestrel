@@ -35,6 +35,7 @@ struct Items<'a> {
     labels: Vec<Label>,
     children: Vec<ChildSheet>,
     shapes: Vec<SchShape>,
+    rule_areas: Vec<u32>,
     texts: Vec<SchText>,
     bus_aliases: Vec<BusAlias>,
 }
@@ -63,6 +64,7 @@ impl<'a> Reader<'a> {
         sheet.labels = Arc::new(items.labels);
         sheet.children = Arc::new(items.children);
         sheet.shapes = Arc::new(items.shapes);
+        sheet.rule_areas = Arc::new(items.rule_areas);
         sheet.texts = Arc::new(items.texts);
         sheet.bus_aliases = Arc::new(items.bus_aliases);
         part
@@ -107,7 +109,7 @@ impl<'a> Reader<'a> {
             b"polyline" | b"arc" | b"circle" | b"rectangle" | b"bezier" => {
                 self.shape(node, DrawnIn::Sheet, &mut items.shapes);
             }
-            b"rule_area" => self.rule_area(node, &mut items.shapes),
+            b"rule_area" => self.rule_area(node, &mut items.shapes, &mut items.rule_areas),
             b"sheet" => {
                 if let Some((child, one)) = self.child_sheet(node) {
                     items.children.push(child);

@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use ecad_model::Schematic;
 
-use crate::graph::{self, Group};
-use crate::item::Item;
+use crate::graph::{self, Found};
+use crate::{Group, Item};
 
 /// A net of the schematic. Not a place in [`ecad_model::Board::nets`]: the name is what the two
 /// have in common.
@@ -21,12 +21,15 @@ struct Named {
     items: Vec<(u32, Item)>,
     /// The nets a bus carries.
     members: Vec<Net>,
+    /// Places in [`Nets::groups`].
+    groups: Vec<u32>,
 }
 
 /// Every net and bus of a project.
 #[derive(Debug, Default)]
 pub struct Nets {
     nets: Vec<Named>,
+    groups: Vec<Group>,
     /// For every use of a sheet.
     of: Vec<HashMap<Item, Net>>,
     by_name: HashMap<Arc<str>, Net>,
@@ -39,44 +42,47 @@ impl Nets {
             of: vec![HashMap::new(); schematic.instances.len()],
             ..Self::default()
         };
-        let groups = graph::build(schematic);
-        for group in &groups {
-            all.add(group);
+        let mut found = graph::build(schematic);
+        for (place, one) in found.iter_mut().enumerate() {
+            one.group.net = all.add(one, place as u32);
         }
-        for group in &groups {
-            all.add_members(group);
+        for one in &found {
+            all.add_members(one);
         }
+        all.groups = found.into_iter().map(|one| one.group).collect();
         all
     }
 
-    /// Groups of one name are one net.
-    fn add(&mut self, group: &Group) {
+    /// Groups of one name are one net, which this returns. `place` is that of the group.
+    fn add(&mut self, found: &Found, place: u32) -> Net {
         let next = Net(self.nets.len() as u32);
-        let net = if group.name.is_empty() {
+        let net = if found.name.is_empty() {
             next
         } else {
-            *self.by_name.entry(group.name.as_str().into()).or_insert(next)
+            *self.by_name.entry(found.name.as_str().into()).or_insert(next)
         };
         if net == next {
             self.nets.push(Named {
-                name: group.name.as_str().into(),
+                name: found.name.as_str().into(),
                 items: vec![],
                 members: vec![],
+                groups: vec![],
             });
         }
-        let items = group.items.iter();
-        self.nets[net.0 as usize]
-            .items
-            .extend(items.clone().map(|&i| (group.instance as u32, i)));
-        self.of[group.instance].extend(items.map(|&i| (i, net)));
+        let Group { instance, items, .. } = &found.group;
+        let named = &mut self.nets[net.0 as usize];
+        named.items.extend(items.iter().map(|&i| (*instance, i)));
+        named.groups.push(place);
+        self.of[*instance as usize].extend(items.iter().map(|&i| (i, net)));
+        net
     }
 
-    fn add_members(&mut self, group: &Group) {
-        let Some(&bus) = self.by_name.get(group.name.as_str()) else {
+    fn add_members(&mut self, found: &Found) {
+        let Some(&bus) = self.by_name.get(found.name.as_str()) else {
             return;
         };
         let members = &mut self.nets[bus.0 as usize].members;
-        for net in group.members.iter().filter_map(|m| self.by_name.get(m.as_str())) {
+        for net in found.members.iter().filter_map(|m| self.by_name.get(m.as_str())) {
             if !members.contains(net) {
                 members.push(*net);
             }
@@ -112,5 +118,15 @@ impl Nets {
     /// The nets a bus carries, as far as something is on them. Empty for an ordinary net.
     pub fn members(&self, bus: Net) -> &[Net] {
         self.nets.get(bus.0 as usize).map_or(&[], |n| &n.members)
+    }
+
+    /// What is joined on each use of a sheet.
+    pub fn groups(&self) -> &[Group] {
+        &self.groups
+    }
+
+    /// The groups a net is made of, as places in [`Nets::groups`].
+    pub fn groups_of(&self, net: Net) -> &[u32] {
+        self.nets.get(net.0 as usize).map_or(&[], |n| &n.groups)
     }
 }

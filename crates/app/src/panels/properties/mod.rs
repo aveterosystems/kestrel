@@ -1,0 +1,188 @@
+//! The properties panel: what is selected, or the board itself when nothing is.
+//!
+//! - `rows`: names with their figures, and columns
+//! - `board`, `sheet`: a design with nothing selected; `part`, `net`, `drawn`, `many`: what is selected
+//! - `footprint_picture`: a small drawing of a part's pads
+
+mod board;
+mod drawn;
+mod footprint_picture;
+mod many;
+mod net;
+mod part;
+pub(crate) mod rows;
+mod sheet;
+
+use ecad_model::{NetId, Side};
+use gpui::{
+    AnyElement, Context, Div, ElementId, FontWeight, IntoElement, ParentElement, SharedString, Stateful, Styled,
+    Window, div, prelude::*, px, relative,
+};
+
+use crate::{
+    design::names::footprint_name,
+    layout::TableTab,
+    panels::{
+        properties::rows::{cells, text},
+        section::scroller,
+    },
+    widgets::{button, link, swatch, tip},
+    workspace::{Selection, View, Workspace},
+};
+
+impl Workspace {
+    pub(super) fn properties_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let p = self.settled(window, cx);
+        let list = match (&self.selection, self.view) {
+            (_, View::Simulate) => self.results_properties(window, cx),
+            (Selection::Parts(l), _) if l.len() == 1 => self.part_properties(l[0], window, cx),
+            (Selection::Parts(l) | Selection::Tracks(l) | Selection::Vias(l), _) if l.len() > 1 => {
+                self.many_properties(window, cx)
+            }
+            (Selection::Drawn(l), _) => self.drawn_properties(l[0], window, cx),
+            (Selection::Nothing, View::Schematic) => self.sheet_properties(window, cx),
+            (Selection::Nothing, _) => self.board_properties(window, cx),
+            _ => match self.selected_net() {
+                Some(n) => self.net_properties(n, window, cx),
+                None => self.board_properties(window, cx),
+            },
+        };
+        let scroll = self.scroll("props");
+        let body = div()
+            .relative()
+            .flex()
+            .flex_col()
+            .pb(px(10.))
+            .top(px(4. * (1. - p)))
+            .opacity(0.25 + 0.75 * p)
+            .children(list);
+        scroller("props", &scroll, body).into_any_element()
+    }
+
+    /// The name of the thing, a line about it, and what can be done with it.
+    pub(crate) fn heading(
+        &self,
+        title: impl Into<SharedString>,
+        about: impl Into<SharedString>,
+        buttons: Vec<Stateful<Div>>,
+    ) -> AnyElement {
+        let about = about.into();
+        div()
+            .px(px(14.))
+            .pt(px(2.))
+            .pb(px(10.))
+            .child(
+                div()
+                    .text_size(px(18.))
+                    .line_height(relative(1.25))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(title.into()),
+            )
+            .when(!about.is_empty(), |s| {
+                s.child(div().mt(px(1.)).text_color(self.theme.ink2).child(about))
+            })
+            .when(!buttons.is_empty(), |s| {
+                s.child(div().mt(px(10.)).flex().flex_wrap().gap(px(5.)).children(buttons))
+            })
+            .into_any_element()
+    }
+
+    /// A button that runs a command, grey while there is nothing behind it.
+    pub(crate) fn command_button(&self, id: &'static str, name: &'static str, cx: &mut Context<Self>) -> Stateful<Div> {
+        let ready = self.is_available(id);
+        let about = if ready {
+            name.to_owned()
+        } else {
+            format!("{name}, not built yet")
+        };
+        button(id, name, &self.theme)
+            .when(!ready, |s| s.aria_description("Not available"))
+            .when(!ready, |s| s.opacity(0.5))
+            .tooltip(tip(&self.theme, about, self.keys.text(id)))
+            .on_click(cx.listener(move |this, _, window, cx| this.run(id, window, cx)))
+    }
+
+    fn net_link(&self, id: impl Into<ElementId>, net: NetId, cx: &mut Context<Self>) -> AnyElement {
+        if net == NetId::NONE || !self.design.facts.net_list.contains(&net) {
+            return div()
+                .text_color(self.theme.ink3)
+                .child("Not connected")
+                .into_any_element();
+        }
+        link(id, self.design.net_name(net), &self.theme)
+            .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Net(net), false, cx)))
+            .into_any_element()
+    }
+
+    fn layer_bars(&self, by: &[(f64, usize)]) -> AnyElement {
+        let design = &self.design;
+        let unit = self.unit();
+        let most = by.iter().map(|b| b.0).fold(1., f64::max);
+        div()
+            .children(by.iter().enumerate().filter(|(_, b)| b.1 > 0).map(|(i, (long, n))| {
+                let colour = self.layer_colour(i);
+                let name = div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(swatch(colour))
+                    .child(design.layer_name(design.facts.copper[i]).to_owned());
+                let bar = div()
+                    .h(px(6.))
+                    .min_w(px(4.))
+                    .rounded(px(3.))
+                    .w(relative((long / most) as f32))
+                    .bg(colour);
+                cells(vec![
+                    (66., name.into_any_element()),
+                    (0., bar.into_any_element()),
+                    (-42., text(n.to_string())),
+                    (-66., text(unit.show(*long, 2))),
+                ])
+            }))
+            .into_any_element()
+    }
+
+    /// Rows that reach the edges of the panel, as a list does.
+    pub(crate) fn wide_rows(rows: Vec<Stateful<Div>>) -> AnyElement {
+        div().mx(px(-9.)).children(rows).into_any_element()
+    }
+
+    fn rules_link(&self, name: &'static str, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .mt(px(2.))
+            .mb(px(6.))
+            .flex()
+            .child(
+                link("rules", name, &self.theme)
+                    .on_click(cx.listener(|this, _, window, cx| this.show_table(TableTab::Rules, window, cx))),
+            )
+            .into_any_element()
+    }
+
+    /// Says so when a list has been cut short.
+    fn cut_short_note(&self, n: usize) -> Option<AnyElement> {
+        (n > SOME).then(|| {
+            div()
+                .mt(px(6.))
+                .text_color(self.theme.ink3)
+                .child(format!("And {} more, listed in the tables.", n - SOME))
+                .into_any_element()
+        })
+    }
+
+    fn part_side(&self, i: usize) -> &'static str {
+        if self.design.board.footprints[i].side == Side::Bottom {
+            "Bottom"
+        } else {
+            "Top"
+        }
+    }
+
+    fn part_footprint(&self, i: usize) -> &str {
+        footprint_name(&self.design.board.footprints[i].library)
+    }
+}
+
+/// How many of a long list the panel shows. The tables hold the rest.
+const SOME: usize = 60;

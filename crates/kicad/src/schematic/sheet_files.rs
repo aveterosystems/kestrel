@@ -6,9 +6,9 @@ use std::path::{Component, Path, PathBuf};
 
 use ecad_model::ChildSheet;
 
-use super::SheetFile;
 use super::reader::Reader;
 use super::sheet::Part;
+use super::{SheetFile, alternates};
 use crate::notes::Note;
 use crate::{Error, Tree};
 
@@ -59,6 +59,7 @@ impl Files<'_> {
         let mut reader = Reader::new(&file.tree);
         reader.project = Cow::Borrowed(project);
         let mut part = reader.sheet(file.tree.root());
+        alternates::apply(&file.tree, &mut part.sheet);
         let shown = file.path.strip_prefix(self.folder).unwrap_or(&file.path);
         part.sheet.file = shown.to_string_lossy().replace('\\', "/").into();
         for (child, below) in part.sheet.children.iter().zip(&mut part.below) {

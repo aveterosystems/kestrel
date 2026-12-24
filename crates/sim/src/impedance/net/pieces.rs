@@ -1,0 +1,118 @@
+//! The cuts along a track, and joining what they give to pieces of the same impedance.
+
+use std::collections::HashMap;
+
+use ecad_model::{Board, NetId, Nm, PadKind, Point, Track, TrackShape};
+
+use super::copper::BoardCopper;
+use super::cut::{Care, Cut, Meeting};
+use super::{Piece, Return};
+use crate::impedance::section::Section;
+use crate::impedance::stackup::Stackup;
+
+/// How far apart the cuts are. What is shorter than this along the track can be missed.
+const STEP: f64 = 250_000.0;
+/// Planes are open around a hole by its pad and about this much.
+const AROUND_HOLE: f64 = 250_000.0;
+
+/// Of the track by itself, and against its partner.
+pub(super) type Ohms = [Option<f64>; 2];
+
+/// Where one cut goes, and what it stands for.
+#[derive(Clone)]
+pub(super) struct Sample {
+    track: usize,
+    from: Point,
+    to: Point,
+    pub meeting: Meeting,
+}
+
+/// Cuts along one track, evenly spaced.
+pub(super) fn samples(
+    i: usize,
+    track: &Track,
+    partner: Option<NetId>,
+    stack: &Stackup,
+    copper: &BoardCopper,
+    care: &Care,
+) -> Vec<Sample> {
+    let points = match &track.shape {
+        TrackShape::Line { start, end } => vec![*start, *end],
+        TrackShape::Arc(arc) => arc.flatten(5000),
+    };
+    let mut out = Vec::new();
+    for ends in points.windows(2).filter(|w| w[0] != w[1]) {
+        let (from, along) = (ends[0], ends[1] - ends[0]);
+        let count = (ends[0].distance(ends[1]) / STEP).ceil().max(1.0);
+        let at = |s: f64| {
+            let part = |d: Nm| (d as f64 * s / count).round() as Nm;
+            from + Point::new(part(along.x), part(along.y))
+        };
+        out.extend((0..count as usize).map(|k| {
+            let cut = Cut::new(care, track, at(k as f64 + 0.5), along);
+            Sample {
+                track: i,
+                from: at(k as f64),
+                to: at(k as f64 + 1.0),
+                meeting: cut.meeting(stack, copper, partner),
+            }
+        }));
+    }
+    out
+}
+
+pub(super) fn join(board: &Board, net: NetId, samples: &[Sample], solved: &HashMap<Section, Ohms>) -> Vec<Piece> {
+    let holes = holes(board, net);
+    let mut out: Vec<Piece> = Vec::new();
+    for sample in samples {
+        let ohms = sample.meeting.section.as_ref().and_then(|s| solved.get(s).copied());
+        let piece = piece(board, sample, ohms.unwrap_or_default(), &holes);
+        match out.last_mut() {
+            Some(last) if carries_on(board, last, &piece) => last.to = piece.to,
+            _ => out.push(piece),
+        }
+    }
+    out
+}
+
+/// The net's own holes, with how far the planes around them may be open.
+fn holes(board: &Board, net: NetId) -> Vec<(Point, f64)> {
+    let vias = board.vias.iter().filter(|v| v.net == net).map(|v| (v.at, v.size));
+    let pads = board.footprints.iter().flat_map(|f| {
+        let ours = f.pads.iter().filter(|p| p.net == net && p.kind == PadKind::Through);
+        ours.map(|p| (f.place.apply(p.at), p.size.0.max(p.size.1)))
+    });
+    vias.chain(pads)
+        .map(|(at, size)| (at, size as f64 / 2.0 + AROUND_HOLE))
+        .collect()
+}
+
+fn piece(board: &Board, sample: &Sample, [impedance, pair]: Ohms, holes: &[(Point, f64)]) -> Piece {
+    let track = &board.tracks[sample.track];
+    let meeting = &sample.meeting;
+    let middle = Point::new((sample.from.x + sample.to.x) / 2, (sample.from.y + sample.to.y) / 2);
+    let open = !matches!(meeting.path, Return::Whole | Return::Inside);
+    let at_hole = open && holes.iter().any(|(at, reach)| at.distance(middle) < *reach);
+    Piece {
+        track: sample.track,
+        layer: track.layer,
+        from: sample.from,
+        to: sample.to,
+        width: track.width,
+        impedance,
+        differential: pair.filter(|_| meeting.has_partner),
+        path: if at_hole { Return::AtHole } else { meeting.path },
+        planes: meeting.planes,
+    }
+}
+
+/// Whether a piece only makes the one before longer, along the same straight track.
+fn carries_on(board: &Board, last: &Piece, next: &Piece) -> bool {
+    let straight = matches!(board.tracks[last.track].shape, TrackShape::Line { .. });
+    let moved = Piece {
+        from: last.from,
+        to: last.to,
+        ..*next
+    };
+    straight && last.to == next.from && moved == *last
+}

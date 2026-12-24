@@ -1,0 +1,190 @@
+//! Whether a command can be used now, whether it is ticked, and what it does.
+
+use gpui::{Context, Window};
+
+use crate::{
+    commands::{COMMANDS, Command, Place, index},
+    drawings::{DrawingId, eye::Eye, shows::OtherLayers},
+    layout::{BUILT_IN, Layout, Panel, Rect, Side, TableTab, built_in, panel_id},
+    overlays::{FoundKind, OverlayContent, Popover},
+    settings::Unit,
+    simulate::ResultKind,
+    theme::Mode,
+    workspace::{Selection, View, Workspace},
+};
+
+impl Workspace {
+    /// Whether a command means anything in this view.
+    pub(crate) fn applies_here(&self, command: &Command) -> bool {
+        match command.place {
+            Place::Anywhere => true,
+            Place::Board => self.view != View::Schematic,
+            Place::Schematic => self.sheet_active(),
+            Place::ThreeD => self.board_3d.shown && self.view != View::Schematic,
+        }
+    }
+
+    pub(crate) fn is_available(&self, id: &str) -> bool {
+        let has_table = !matches!(
+            self.settings.layout.dock,
+            None | Some(TableTab::Rules | TableTab::Drc | TableTab::Erc)
+        );
+        index(id).is_some_and(|i| COMMANDS[i].ready)
+            && match id {
+                "csv" => has_table,
+                "recent" => !self.settings.recent.is_empty(),
+                "similar" => !matches!(
+                    self.selection,
+                    Selection::Nothing | Selection::Net(_) | Selection::Drawn(_)
+                ),
+                "upsheet" => self.parent_sheet().is_some(),
+                _ => true,
+            }
+    }
+
+    pub(crate) fn is_ticked(&self, id: &str) -> bool {
+        let layout = &self.settings.layout;
+        let sim = |s| self.view == View::Simulate && self.result_kind == s;
+        let panel = |id: &str| Panel::ALL.into_iter().find(|p| panel_id(*p) == id);
+        match id {
+            "vsch" => self.view == View::Schematic,
+            "vsplit" => self.view == View::Split && !layout.twin,
+            "vtwin" => self.view == View::Split && layout.twin,
+            "vboard" => self.view == View::Board,
+            "d2" => !self.split_in_3d,
+            "d3" => self.split_in_3d,
+            "ortho" => !self.board_3d.options.flat,
+            "bodies" => self.board_3d.options.parts,
+            "lall" => self.board_shows.others == OtherLayers::Show,
+            "ldim" => self.board_shows.others == OtherLayers::Dim,
+            "lonly" => self.board_shows.others == OtherLayers::Hide,
+            "simdrop" => sim(ResultKind::Drop),
+            "simcurrent" => sim(ResultKind::Current),
+            "simheat" => sim(ResultKind::Heat),
+            "simsig" => sim(ResultKind::Signals),
+            "sideleft" => !layout.off[0],
+            "sideright" => !layout.off[1],
+            _ => id
+                .strip_prefix("panel-")
+                .and_then(panel)
+                .is_some_and(|p| layout.is_on(p)),
+        }
+    }
+
+    pub(crate) fn run(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(c) = index(id).map(|i| &COMMANDS[i]) else {
+            return;
+        };
+        self.held = None;
+        self.close_overlay(window, cx);
+        if !c.ready {
+            self.flash(format!("{} is not built yet.", c.title), cx);
+            return;
+        }
+        // Results can be seen from below as well.
+        let stays = self.view == View::Simulate && id == "flip";
+        if c.place == Place::Board && matches!(self.view, View::Schematic | View::Simulate) && !stays {
+            self.set_view(View::Board, cx);
+        }
+        let sim = |this: &mut Self, s, cx: &mut Context<Self>| {
+            this.simulate(s, cx);
+        };
+        match id {
+            "vsch" => self.set_view(View::Schematic, cx),
+            "vsplit" | "vtwin" => {
+                self.settings.layout.twin = id == "vtwin";
+                self.set_view(View::Split, cx);
+                self.save_settings_soon(cx);
+            }
+            "vboard" => self.set_view(View::Board, cx),
+            "d2" => self.split_in_3d = false,
+            "d3" => {
+                self.split_in_3d = true;
+                if self.view == View::Schematic
+                    || self.showing_signals()
+                    || (self.view == View::Split && self.settings.layout.twin)
+                {
+                    self.set_view(View::Board, cx);
+                }
+            }
+            "fit" => match self.active_drawing() {
+                DrawingId::Solid => self.update_board_3d(cx, |s| s.eye.fit()),
+                on => self.move_view(on, cx, Eye::fit),
+            },
+            "see-top" | "see-bottom" | "see-iso" | "ortho" | "bodies" => self.run_board_3d(id, cx),
+            "flip" => self.turn_board_over(cx),
+            "upsheet" => {
+                if let Some(up) = self.parent_sheet() {
+                    self.set_sheet(up, cx);
+                }
+            }
+            "others" => {
+                self.board_shows.others = match self.board_shows.others {
+                    OtherLayers::Show => OtherLayers::Dim,
+                    OtherLayers::Dim => OtherLayers::Hide,
+                    OtherLayers::Hide => OtherLayers::Show,
+                }
+            }
+            "lall" => self.board_shows.others = OtherLayers::Show,
+            "ldim" => self.board_shows.others = OtherLayers::Dim,
+            "lonly" => self.board_shows.others = OtherLayers::Hide,
+            "down" => self.step_layer(1, cx),
+            "up" => self.step_layer(-1, cx),
+            "similar" => self.select_similar(cx),
+            "props" => self.change_layout(cx, |l| l.show(Panel::Props, true)),
+            "find" => self.open_palette(None, window, cx),
+            "jumppart" => self.open_palette(Some(FoundKind::Part), window, cx),
+            "jumpnet" => self.open_palette(Some(FoundKind::Net), window, cx),
+            "viewopts" => self.open_popover(Popover::View, None, window, cx),
+            "filter" => self.open_popover(Popover::Filter, None, window, cx),
+            "layout" => self.open_popover(Popover::Layout, None, window, cx),
+            "looks" => self.open_popover(Popover::Looks, None, window, cx),
+            "toolbar" => self.open_popover(Popover::Tools, None, window, cx),
+            "keys" => self.open_overlay(OverlayContent::Keys, Rect::default(), window, cx),
+            "about" => self.open_overlay(OverlayContent::About, Rect::default(), window, cx),
+            "recent" => self.open_recent(window, cx),
+            "drc" => self.show_table(TableTab::Drc, window, cx),
+            "erc" => self.show_table(TableTab::Erc, window, cx),
+            "nets" => self.show_table(TableTab::Nets, window, cx),
+            "rules" => self.show_table(TableTab::Rules, window, cx),
+            "parts" | "bom" => {
+                self.tables.grouped = id == "bom";
+                self.show_table(TableTab::Parts, window, cx);
+            }
+            "tracks" => self.show_table(TableTab::Tracks, window, cx),
+            "vias" => self.show_table(TableTab::Vias, window, cx),
+            "stack" => self.show_table(TableTab::Stack, window, cx),
+            "csv" => self.save_table(window, cx),
+            "image" => self.save_picture(window, cx),
+            "simdrop" => sim(self, ResultKind::Drop, cx),
+            "simcurrent" => sim(self, ResultKind::Current, cx),
+            "simheat" => sim(self, ResultKind::Heat, cx),
+            "simsig" => sim(self, ResultKind::Signals, cx),
+            "units" => {
+                self.settings.unit = if self.unit() == Unit::Mm { Unit::Mil } else { Unit::Mm };
+                self.save_settings_soon(cx);
+            }
+            "bare" => self.change_layout(cx, Layout::bare),
+            "sideleft" => self.toggle_side(Side::Left, cx),
+            "sideright" => self.toggle_side(Side::Right, cx),
+            "theme" => self.restyle(cx, |l| {
+                l.mode = if l.mode == Mode::Dark { Mode::Light } else { Mode::Dark };
+            }),
+            "open" => self.ask_for_file(window, cx),
+            "quit" => cx.quit(),
+            _ => {
+                if let Some(name) = id.strip_prefix("lay-").filter(|n| BUILT_IN.contains(n)) {
+                    self.use_layout(built_in(name), cx);
+                } else if let Some(p) = Panel::ALL
+                    .into_iter()
+                    .find(|p| id.strip_prefix("panel-") == Some(panel_id(*p)))
+                {
+                    self.change_layout(cx, |l| l.show(p, !l.is_on(p)));
+                } else {
+                    self.take_tool(id, window, cx);
+                }
+            }
+        }
+        cx.notify();
+    }
+}

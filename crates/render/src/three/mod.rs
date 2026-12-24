@@ -1,6 +1,18 @@
 //! The board in 3D, held the same way as the 2D canvas.
+//!
+//! - `stack`: how high every layer lies and what colour it is
+//! - `scene`: the body of the board and its holes
+//! - `shape`: 3D models as lists for the graphics card
+//! - `parts`: finds, reads and loads the models, and puts them on the board
+//! - `camera` and `view`: where the board is seen from, and what is shown of it
+//! - `cut`: which side of a cut stays
+//! - `frame`: works out what one picture needs
+//! - `render`: draws it, with the programs in `shaders`
+//! - `pick`: what lies under the pointer
+//! - `truth`: compares models with what KiCad exports, for tests
 
 mod camera;
+mod cut;
 mod frame;
 mod parts;
 mod pick;
@@ -15,6 +27,8 @@ mod view;
 pub use camera::{Camera, Face, LENS, Volume};
 pub use parts::{Failed, Library, Progress};
 pub use pick::Hit;
+#[cfg(test)]
+pub(crate) use render::SHADER;
 pub use render::{GpuScene, Renderer};
 pub use scene::Scene;
 pub use stack::{Finish, Sheet, Slab, Stack};

@@ -6,7 +6,8 @@
 //!
 //! In reading order:
 //!
-//! - `item` is something on a sheet, and `nets` the finished list of what joins them.
+//! - `item` is something on a sheet, `group` what is joined on one use of it, and `nets` the finished
+//!   list of what is joined in the whole project.
 //! - `symbol` tells which pins a symbol shows, and `page` what the texts of a sheet say on one use
 //!   of it.
 //! - `names` escapes names as KiCad does, and `bus` reads what a bus label stands for.
@@ -14,14 +15,19 @@
 
 mod bus;
 mod graph;
+mod group;
 mod item;
 mod names;
 mod nets;
 mod page;
 mod symbol;
 
+pub use bus::is_bus;
+pub use ecad_text::unescape;
+pub use graph::{bus_group, touches};
+pub use group::Group;
 pub use item::Item;
-pub use names::unescape;
+pub use names::escape;
 pub use nets::{Net, Nets};
 pub use page::{Owner, Page};
 pub use symbol::{bodies, pins, property, stacked};

@@ -27,7 +27,14 @@ impl<'a> Reader<'a> {
                 _ => self.notes.unknown(word),
             }
         }
-        let (kind, shape) = (self.pin_kind(node), self.pin_shape(node));
+        let kind = pin_kind(raw_arg(node, 0)).unwrap_or_else(|| {
+            self.notes.problem("a pin of an unknown kind", node);
+            PinKind::Unspecified
+        });
+        let shape = pin_shape(raw_arg(node, 1)).unwrap_or_else(|| {
+            self.notes.problem("a pin of an unknown shape", node);
+            PinShape::Line
+        });
         let Some(at) = at else {
             self.notes.problem("a pin without a place", node);
             return None;
@@ -51,43 +58,39 @@ impl<'a> Reader<'a> {
         let looks = effects(node.get("effects"), DEFAULT_TEXT_SIZE, &mut self.notes);
         (self.barred(node.arg(0)), looks.style.size.1)
     }
+}
 
-    fn pin_kind(&mut self, node: Node<'a>) -> PinKind {
-        match raw_arg(node, 0) {
-            b"input" => PinKind::Input,
-            b"output" => PinKind::Output,
-            b"bidirectional" => PinKind::Bidirectional,
-            b"tri_state" => PinKind::TriState,
-            b"passive" => PinKind::Passive,
-            b"free" => PinKind::Free,
-            b"unspecified" => PinKind::Unspecified,
-            b"power_in" => PinKind::PowerIn,
-            b"power_out" => PinKind::PowerOut,
-            b"open_collector" => PinKind::OpenCollector,
-            b"open_emitter" => PinKind::OpenEmitter,
-            b"no_connect" | b"unconnected" => PinKind::NoConnect,
-            _ => {
-                self.notes.problem("a pin of an unknown kind", node);
-                PinKind::Unspecified
-            }
-        }
-    }
+/// The words for what a pin does.
+pub(super) fn pin_kind(word: &[u8]) -> Option<PinKind> {
+    Some(match word {
+        b"input" => PinKind::Input,
+        b"output" => PinKind::Output,
+        b"bidirectional" => PinKind::Bidirectional,
+        b"tri_state" => PinKind::TriState,
+        b"passive" => PinKind::Passive,
+        b"free" => PinKind::Free,
+        b"unspecified" => PinKind::Unspecified,
+        b"power_in" => PinKind::PowerIn,
+        b"power_out" => PinKind::PowerOut,
+        b"open_collector" => PinKind::OpenCollector,
+        b"open_emitter" => PinKind::OpenEmitter,
+        b"no_connect" | b"unconnected" => PinKind::NoConnect,
+        _ => return None,
+    })
+}
 
-    fn pin_shape(&mut self, node: Node<'a>) -> PinShape {
-        match raw_arg(node, 1) {
-            b"line" => PinShape::Line,
-            b"inverted" => PinShape::Inverted,
-            b"clock" => PinShape::Clock,
-            b"inverted_clock" => PinShape::InvertedClock,
-            b"input_low" => PinShape::InputLow,
-            b"clock_low" => PinShape::ClockLow,
-            b"output_low" => PinShape::OutputLow,
-            b"edge_clock_high" => PinShape::EdgeClockHigh,
-            b"non_logic" => PinShape::NonLogic,
-            _ => {
-                self.notes.problem("a pin of an unknown shape", node);
-                PinShape::Line
-            }
-        }
-    }
+/// The words for how a pin is drawn.
+pub(super) fn pin_shape(word: &[u8]) -> Option<PinShape> {
+    Some(match word {
+        b"line" => PinShape::Line,
+        b"inverted" => PinShape::Inverted,
+        b"clock" => PinShape::Clock,
+        b"inverted_clock" => PinShape::InvertedClock,
+        b"input_low" => PinShape::InputLow,
+        b"clock_low" => PinShape::ClockLow,
+        b"output_low" => PinShape::OutputLow,
+        b"edge_clock_high" => PinShape::EdgeClockHigh,
+        b"non_logic" => PinShape::NonLogic,
+        _ => return None,
+    })
 }
