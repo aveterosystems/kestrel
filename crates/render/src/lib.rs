@@ -20,7 +20,6 @@ mod flat;
 mod geometry;
 mod gpu;
 mod mesh;
-mod text;
 
 #[cfg(test)]
 mod direct3d;

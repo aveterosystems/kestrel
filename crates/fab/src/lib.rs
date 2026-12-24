@@ -30,18 +30,17 @@
 //! - `drill`: Excellon files and drill maps.
 //! - `job`: the Gerber job file.
 //! - `assembly`: part positions and the parts list.
-//! - `font`, `variables`: texts.
+//!
+//! What texts say, and their letters, come from `ecad-text`.
 
 mod assembly;
 mod drill;
 mod finding;
-mod font;
 mod gerber;
 mod image;
 mod job;
 mod options;
 mod set;
-mod variables;
 
 pub use assembly::Column;
 pub use finding::{Finding, FindingKind};

@@ -5,12 +5,26 @@
 
 /// Text split at its markup.
 #[derive(Debug, PartialEq)]
-pub(super) enum Node<'a> {
+pub(crate) enum Node<'a> {
     Plain(&'a str),
     Mark(char, Vec<Node<'a>>),
 }
 
-pub(super) fn parse(line: &str) -> Vec<Node<'_>> {
+impl Node<'_> {
+    /// Adds the text this was read from.
+    pub fn write(&self, out: &mut String) {
+        match self {
+            Node::Plain(text) => out.push_str(text),
+            Node::Mark(mark, kids) => {
+                out.extend([*mark, '{']);
+                kids.iter().for_each(|kid| kid.write(out));
+                out.push('}');
+            }
+        }
+    }
+}
+
+pub(crate) fn parse(line: &str) -> Vec<Node<'_>> {
     nodes(line, 0).map(|found| found.0).unwrap_or_default()
 }
 

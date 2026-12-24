@@ -10,7 +10,6 @@ use super::words::plain;
 use crate::{
     geometry::Solid,
     schematic::painter::{LETTER, LINE, Level, MIL, PEN, Painter, Shade},
-    text,
 };
 
 /// The space between a pin and its number or name, as in KiCad's window. Its drawings leave 4 mils less before 10.0.9.
@@ -146,7 +145,7 @@ pub fn pin_words(p: &mut Painter, def: &SymbolDef, pin: &PinDef, at: Point, end:
 fn pin_number(p: &mut Painter, colour: u32, pin: &PinDef, at: Point, angle: f64, v: VAlign) {
     let size = pin.number_size;
     let style = plain(size, HAlign::Centre, v);
-    let long = |s: &str| text::width(s, &style) as Nm + 3 * (size / 8);
+    let long = |s: &str| ecad_text::width(s, &style) as Nm + 3 * (size / 8);
     let inner = pin.number.strip_prefix('[').and_then(|n| n.strip_suffix(']'));
     let list = inner.filter(|n| n.contains(',') && long(&pin.number) > pin.length.max(50 * MIL));
     let Some(list) = list else {
