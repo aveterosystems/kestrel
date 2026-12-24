@@ -4,11 +4,13 @@
 //! constant time, so background work takes a clone and the editor carries on.
 
 mod board;
+mod erc_settings;
 mod geom;
 mod schematic;
 mod settings;
 
 pub use board::*;
+pub use erc_settings::*;
 pub use geom::*;
 pub use schematic::*;
 pub use settings::*;

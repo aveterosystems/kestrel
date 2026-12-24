@@ -1,12 +1,16 @@
 //! What a project asks of a board beyond the model's `Board`: custom rules, severities, accepted
 //! findings and the settings of single pads, vias and footprints.
 //!
-//! This file reads the project and rule files. `items` reads the board's own tree.
+//! This file reads the project and rule files. `items` reads the board's own tree, and `electrical`
+//! what the project asks of its schematic.
 //!
 //! The keys are those of KiCad's `pcbnew/board_design_settings.cpp`.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
+mod electrical;
 mod items;
+
+pub use electrical::load_erc_settings;
 
 use std::collections::HashMap;
 use std::path::Path;
