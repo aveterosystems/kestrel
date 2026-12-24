@@ -107,7 +107,7 @@ pub(crate) fn link(id: impl Into<ElementId>, name: impl Into<SharedString>, them
         .text_color(theme.link)
         .rounded(px(4.))
         .hover(|s| s.underline())
-        .child(marked(name))
+        .child(div().min_w_0().truncate().child(marked(name)))
 }
 
 /// A square of a layer's colour.
