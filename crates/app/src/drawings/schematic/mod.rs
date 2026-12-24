@@ -1,6 +1,7 @@
 //! The schematic, one sheet at a time.
 //!
 //! - `look`: what is drawn, in which colours, and what is lit
+//! - `lettering`: which letters the sheets are drawn with
 //! - `sheets`: going from sheet to sheet, and bringing things into view
 //! - `pointer`: what a click, a box or the pointer means here
 //! - `describe`: what is said of a thing on a sheet
@@ -8,6 +9,7 @@
 
 mod alone;
 mod describe;
+mod lettering;
 mod look;
 mod pointer;
 mod sheets;
@@ -59,6 +61,11 @@ pub(crate) struct SheetDraw {
 }
 
 impl SheetDraw {
+    #[cfg(test)]
+    pub fn scene(&self) -> Option<&Arc<SheetScene>> {
+        self.scene.as_ref()
+    }
+
     fn view(&self) -> SheetView {
         let look = &self.look;
         SheetView {

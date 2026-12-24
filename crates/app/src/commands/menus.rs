@@ -69,7 +69,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
         "View",
         &[
             "vsch", "vboard", "vsplit", "vtwin", "", "d2", "d3", "ortho", "bodies", "", "lall", "ldim", "lonly",
-            "viewopts", "", "fit", "flip", "upsheet", "units",
+            "viewopts", "", "letters", "", "fit", "flip", "upsheet", "units",
         ],
     ),
     ("Place", PLACE_BOARD),

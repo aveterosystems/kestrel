@@ -148,6 +148,7 @@ impl Workspace {
         self.show_draft(cx);
         self.light_sheet(None, cx);
         self.rules_changed(cx);
+        self.follow_lettering(cx);
     }
 
     /// The names of the parts or the net that are selected as such. `None` for anything else.

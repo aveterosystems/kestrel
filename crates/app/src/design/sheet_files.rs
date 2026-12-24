@@ -151,11 +151,12 @@ fn scene_of(design: &Design, schematic: &Schematic, at: usize, nets: &Arc<Nets>)
         };
         // The frame says how many sheets there are.
         let same_uses = scene.schematic.instances == schematic.instances;
-        same_uses && scene.instance == at && Arc::ptr_eq(&was, &now) && Arc::ptr_eq(scene.whole(), scene)
+        let same_look = scene.lettering == design.lettering;
+        same_uses && same_look && scene.instance == at && Arc::ptr_eq(&was, &now) && Arc::ptr_eq(scene.whole(), scene)
     });
     known
         .map(|scene| scene.with_nets(schematic, nets))
-        .or_else(|| SheetScene::build(schematic, at, nets))
+        .or_else(|| SheetScene::lettered(schematic, at, nets, design.lettering))
         .map(Arc::new)
 }
 

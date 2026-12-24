@@ -44,6 +44,8 @@ pub(crate) struct Settings {
     /// Shortcuts the user changed, by command. Several are split by `|`.
     pub keys: BTreeMap<String, String>,
     pub unit: Unit,
+    /// Schematics are drawn with KiCad's strokes in place of the program's own letters.
+    pub kicad_letters: bool,
     /// Copper areas are filled again after each edit.
     pub refill: bool,
     /// How tracks and vias are laid.
@@ -83,6 +85,7 @@ impl Default for Settings {
             key_set: KeySet::default(),
             keys: BTreeMap::new(),
             unit: Unit::default(),
+            kicad_letters: false,
             refill: true,
             routing: RoutingChoices::default(),
             recent: vec![],
@@ -117,6 +120,7 @@ impl Settings {
         take(value, "key_set", &mut s.key_set);
         take(value, "keys", &mut s.keys);
         take(value, "unit", &mut s.unit);
+        take(value, "kicad_letters", &mut s.kicad_letters);
         take(value, "refill", &mut s.refill);
         take(value, "routing", &mut s.routing);
         take(value, "export", &mut s.export);

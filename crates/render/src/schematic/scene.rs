@@ -51,13 +51,8 @@ impl SheetScene {
     }
 
     /// The same without the frame and the title block, for a symbol that is looked at by itself.
-    pub fn without_frame(
-        schematic: &Schematic,
-        instance: usize,
-        nets: &Arc<Nets>,
-        lettering: Lettering,
-    ) -> Option<Self> {
-        Self::make(schematic, instance, nets, lettering, false)
+    pub fn without_frame(schematic: &Schematic, instance: usize, nets: &Arc<Nets>) -> Option<Self> {
+        Self::make(schematic, instance, nets, Lettering::default(), false)
     }
 
     fn make(

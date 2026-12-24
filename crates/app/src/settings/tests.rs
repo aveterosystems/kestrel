@@ -21,6 +21,7 @@ fn settings_come_back_as_they_were_saved() {
     let file = folder("round").join("deep/settings.json");
     let mut s = Settings {
         unit: Unit::Mil,
+        kicad_letters: true,
         key_set: KeySet::Orcad,
         ..Default::default()
     };
@@ -63,9 +64,10 @@ fn a_damaged_file_is_kept_and_the_app_still_starts() {
 #[test]
 fn one_bad_value_costs_only_itself() {
     let s = Settings::read(&serde_json::json!({
-        "unit": "furlong", "key_set": "kicad", "keys": 4, "recent": ["/x", 9], "from_the_future": {}
+        "unit": "furlong", "kicad_letters": "all", "key_set": "kicad", "keys": 4, "recent": ["/x", 9], "from_the_future": {}
     }));
     assert_eq!((s.unit, s.key_set), (Unit::Mm, KeySet::Kicad));
+    assert!(!s.kicad_letters);
     assert_eq!(s.recent, [PathBuf::from("/x")]);
 }
 
