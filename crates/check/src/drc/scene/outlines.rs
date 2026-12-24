@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use ecad_model::{LayerId, LayerKind, LayerSet, Pad, PadKind, PadShape, Point, Rect};
+use ecad_model::{Footprint, LayerId, LayerKind, LayerSet, Pad, PadKind, PadShape, Point, Rect};
 use ecad_rules::shape::{self, Outline};
 use ecad_rules::{Item, ItemId, Rules};
 
@@ -23,26 +23,7 @@ pub(super) fn outlines(rules: &Rules, id: ItemId) -> OnLayers {
     match item {
         Item::Zone(..) | Item::Footprint(_) => Vec::new(),
         Item::Text(t, _) if !t.visible => Vec::new(),
-        Item::Pad(f, p) => {
-            let copper: LayerSet = board.copper().collect();
-            let ring = Arc::new(Outline::new(shape::pad(p, &f.place, 0)));
-            let hole = shape::hole(p, &f.place).map(|h| Arc::new(Outline::new(vec![h])));
-            let all = if hole.is_some() {
-                LayerSet(p.layers.0 | copper.0)
-            } else {
-                p.layers
-            };
-            let kind = |l: LayerId| board.layers.get(l.0 as usize).map(|l| l.kind);
-            let on = |l: LayerId| match is_flashed(p, l, copper) {
-                true if kind(l) == Some(LayerKind::Mask) => {
-                    let margin = openings::margin(rules, item, l);
-                    Some((l, Arc::new(Outline::new(shape::pad(p, &f.place, margin)))))
-                }
-                true => Some((l, ring.clone())),
-                false => Some((l, hole.clone()?)),
-            };
-            all.iter().filter(is_checked).filter_map(on).collect()
-        }
+        Item::Pad(f, p) => of_pad(rules, f, p).into_iter().filter(|(l, _)| is_checked(l)).collect(),
         Item::Via(v) => {
             let copper = item.layers(board).iter().map(|l| (l, Arc::new(shape::via(v, l))));
             let opening = |l| {
@@ -58,6 +39,29 @@ pub(super) fn outlines(rules: &Rules, id: ItemId) -> OnLayers {
             layers.map(|l| (l, Arc::new(rules.outline(item, l)))).collect()
         }
     }
+}
+
+/// The ring, the opening or the hole alone, whatever there is on each layer.
+fn of_pad(rules: &Rules, footprint: &Footprint, pad: &Pad) -> OnLayers {
+    let board = rules.board();
+    let copper: LayerSet = board.copper().collect();
+    let ring = Arc::new(Outline::new(shape::pad(pad, &footprint.place, 0)));
+    let hole = shape::hole(pad, &footprint.place).map(|h| Arc::new(Outline::new(vec![h])));
+    let drilled = if hole.is_some() { copper.0 } else { 0 };
+    let is_mask = |l: LayerId| {
+        let layer = board.layers.get(l.0 as usize);
+        layer.is_some_and(|l| l.kind == LayerKind::Mask)
+    };
+    let on = |l: LayerId| match is_flashed(pad, l, copper) {
+        true if is_mask(l) => {
+            let margin = openings::margin(rules, Item::Pad(footprint, pad), l);
+            let opening = shape::pad(pad, &footprint.place, margin);
+            Some((l, Arc::new(Outline::new(opening))))
+        }
+        true => Some((l, ring.clone())),
+        false => Some((l, hole.clone()?)),
+    };
+    LayerSet(pad.layers.0 | drilled).iter().filter_map(on).collect()
 }
 
 /// The boxes round an item, with the layers they are for. Zones have none, as they are large.
