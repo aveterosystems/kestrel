@@ -4,6 +4,7 @@
 //! - `section`: a part of a panel that opens and shuts, and lists that scroll
 //! - `layers`: which layers show; `browse`: lists of nets, parts and sheets
 //! - `properties`: what is selected; `health`: whether the design passes its checks
+//! - `routing`: how much is left to route
 //! - `tables`: tables of everything in the design, and its rules
 
 pub(crate) mod browse;
@@ -11,6 +12,7 @@ mod header;
 mod health;
 mod layers;
 pub(crate) mod properties;
+mod routing;
 pub(crate) mod section;
 pub(crate) mod tables;
 

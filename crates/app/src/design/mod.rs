@@ -106,7 +106,6 @@ impl Design {
 
     pub(crate) fn net(&self, n: NetId) -> &NetFacts {
         const NONE: &NetFacts = &NetFacts {
-            length: 0.,
             tracks: 0,
             vias: 0,
             width: (0, 0),

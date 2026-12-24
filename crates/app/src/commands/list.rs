@@ -69,6 +69,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("drc", "Board checks", "T D"),
     cmd("erc", "Schematic checks", ""),
     cmd("nets", "Table of nets", ""),
+    cmd("toroute", "Nets left to route", ""),
     cmd("rules", "Rules", "D R"),
     cmd("zone", "Copper area", "P G").board().later(),
     cmd("rulearea", "Rule area", "").board().later(),

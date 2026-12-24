@@ -58,8 +58,8 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
     (
         "Design",
         &[
-            "nets", "rules", "stack", "variants", "", "update", "back", "annotate", "rooms", "", "drc", "erc", "",
-            "library", "parts",
+            "nets", "toroute", "rules", "stack", "variants", "", "update", "back", "annotate", "rooms", "", "drc",
+            "erc", "", "library", "parts",
         ],
     ),
     (
