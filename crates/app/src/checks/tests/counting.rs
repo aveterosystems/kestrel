@@ -1,6 +1,6 @@
 use super::*;
 
-/// Each fault shows once: loose ends as work to route, and everything else as a finding.
+/// Each fault shows once: everything the engine and the comparison find, and nothing else.
 #[gpui::test]
 fn the_window_and_the_engine_count_the_same(cx: &mut TestAppContext) {
     let (view, cx) = shown("counting", true, cx);
@@ -12,7 +12,6 @@ fn compare_with_engine(this: &Workspace, name: &str) {
     let settings = design.demands.board.as_ref().unwrap();
     let rules = Rules::new(&design.board, settings, board::draw);
     let engine = drc::Checked::new(rules, &drc::Progress::default()).unwrap().findings();
-    let to_route = engine.iter().filter(|f| f.kind == drc::Kind::Unconnected).count();
     let differences = parity::compare(
         &design.schematic,
         &design.nets,
@@ -35,13 +34,11 @@ fn compare_with_engine(this: &Workspace, name: &str) {
         differ
     };
     let window = found(this, Set::Board);
-    assert_eq!(window.all.len(), engine.len() - to_route + differ, "{name}");
+    assert_eq!(window.all.len(), engine.len() + differ, "{name}");
     let missing = this.connections.as_ref().unwrap().missing;
-    // One finding for each pair of islands that is not joined, as the ratsnest has one line.
-    println!("{name}: {to_route} findings of things that are not joined, {missing} lines to route");
     let sheet = this.checks.of(Set::Schematic).findings.clone().unwrap_or_default();
     println!(
-        "{name}: engine {} on the board and {differ} differences; window {} errors, {} warnings, {} accepted; \
+        "{name}: {missing} lines to route; engine {} on the board and {differ} differences; window {} errors, {} warnings, {} accepted; \
          schematic {} errors, {} warnings, {} accepted",
         engine.len(),
         window.errors,
@@ -61,12 +58,13 @@ fn real_boards_have_as_many_findings_as_the_engine_says(cx: &mut TestAppContext)
     let corpus = std::env::var("ECAD_CORPUS").unwrap_or(format!("{home}/.cache/ecad-corpus"));
     let (view, cx) = open(faulty("corpus", false), cx);
     for name in [
-        "royalblue54L_feather/RoyalBlue54L-Feather",
-        "video/video",
-        "vme-wren/vme-wren",
-        "jetson-agx-thor-baseboard/jetson-agx-thor-baseboard",
+        "royalblue54L_feather/RoyalBlue54L-Feather.kicad_pro",
+        "video/video.kicad_pro",
+        "vme-wren/vme-wren.kicad_pro",
+        "jetson-agx-thor-baseboard/jetson-agx-thor-baseboard.kicad_pro",
+        "multichannel/multichannel_mixer-unrouted.kicad_pcb",
     ] {
-        let file = PathBuf::from(format!("{corpus}/kicad/demos/{name}.kicad_pro"));
+        let file = PathBuf::from(format!("{corpus}/kicad/demos/{name}"));
         let design = open_design(&file).unwrap();
         view.update(cx, |this, cx| this.set_design(design, None, cx));
         let begun = std::time::Instant::now();
@@ -74,6 +72,9 @@ fn real_boards_have_as_many_findings_as_the_engine_says(cx: &mut TestAppContext)
         println!("{name}: found after {:.1?}", begun.elapsed());
         view.update(cx, |this, _| {
             compare_with_engine(this, name);
+            if this.design.schematic.instances.is_empty() {
+                return;
+            }
             let settings = this.design.demands.schematic.as_ref().unwrap();
             let (libraries, _) = crate::checks::schematic::libraries(&this.design);
             let engine = erc::check(&this.design.schematic, &this.design.nets, settings, libraries.as_ref());

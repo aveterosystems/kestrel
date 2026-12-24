@@ -114,7 +114,7 @@ fn opening_a_design_checks_it(cx: &mut TestAppContext) {
         ] {
             assert!(listed.contains(&Kind::Board(kind)), "{kind:?} is not in {listed:?}");
         }
-        // What is still to route is counted apart.
+        // What is still to route is counted by the ratsnest alone, so that it shows once.
         assert!(!listed.contains(&Kind::Board(drc::Kind::Unconnected)));
         assert_eq!(board.accepted, 1);
         assert_eq!(board.errors + board.warnings + board.accepted, board.all.len());

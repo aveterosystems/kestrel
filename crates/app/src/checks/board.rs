@@ -41,8 +41,6 @@ pub(super) fn check(design: &Design, settings: &DesignSettings, last: Option<Che
         let mut all: Vec<Finding> = checked
             .findings()
             .iter()
-            // These are what is still to route, which is shown as that.
-            .filter(|f| f.kind != drc::Kind::Unconnected)
             .map(|f| from_engine(f, design, checked.rules()))
             .collect();
         if !design.schematic.instances.is_empty() {
