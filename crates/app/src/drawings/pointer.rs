@@ -70,8 +70,8 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Follows a press on a drawing. The left button moves what is under it or draws a box, and the others drag the view. In 3D the left one
-    /// turns the board, and so does the right one with Shift.
+    /// Follows a press on a drawing. The left button moves what is under it or draws a box, and the others drag the
+    /// view. In 3D the left one turns the board, and so does the right one with Shift.
     pub(crate) fn drawing_dragged(&mut self, at: gpui::Point<Pixels>, modifiers: Modifiers, cx: &mut Context<Self>) {
         let Some(Drag::Drawing {
             drawing,

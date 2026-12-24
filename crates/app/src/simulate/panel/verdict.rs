@@ -1,4 +1,4 @@
-//! Whether the board passes, one line for each supply or for the hottest part.
+//! Whether the board passes, one line for each supply, the hottest part and each line with a target.
 
 use std::collections::HashSet;
 
@@ -34,6 +34,9 @@ impl Workspace {
                 .child(self.verdict(h.celsius <= HOTTEST))
                 .on_click(cx.listener(|this, _, _, cx| this.simulate(ResultKind::Heat, cx)))
         }));
+        let held = self.simulation.lines.all.iter().flatten();
+        let held = held.filter(|s| self.simulation.lines.verdicts.contains_key(s));
+        rows.extend(held.map(|s| self.signal_line(*s, false, cx)));
         if !rows.is_empty() {
             return vec![Self::wide_rows(rows)];
         }
@@ -41,7 +44,7 @@ impl Workspace {
         if !self.design.has_board {
             return vec![say("There is no board to simulate.")];
         }
-        let start = link("simulate", "Set up power and heat", &self.theme)
+        let start = link("simulate", "Set up a simulation", &self.theme)
             .on_click(cx.listener(|this, _, _, cx| this.simulate(ResultKind::Drop, cx)));
         vec![
             say("Nothing has been solved."),
@@ -49,7 +52,7 @@ impl Workspace {
         ]
     }
 
-    fn verdict(&self, good: bool) -> Div {
+    pub(super) fn verdict(&self, good: bool) -> Div {
         div()
             .relative()
             .flex_none()

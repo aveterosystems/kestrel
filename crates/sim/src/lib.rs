@@ -15,6 +15,7 @@ mod session;
 mod setup;
 mod solve;
 mod stack;
+mod targets;
 #[cfg(test)]
 #[path = "../tests/common/mod.rs"]
 mod testing;
@@ -32,6 +33,7 @@ pub use power::{HoleResult, LayerLoss, LoadResult, Place, Power, SourceResult, S
 pub use session::{Aim, Resistance, Results, Solver, Study};
 pub use setup::*;
 pub use stack::odd_hole;
+pub use targets::{Signals, Target};
 
 use ecad_model::Point;
 

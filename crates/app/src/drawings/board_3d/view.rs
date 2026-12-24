@@ -44,7 +44,7 @@ impl Workspace {
         let twin = self.settings.layout.twin && self.view == View::Split;
         let to = match self.design.has_board {
             true if twin => Some(0),
-            true if self.split_in_3d && !self.showing_signals() => Some(1),
+            true if self.split_in_3d => Some(1),
             _ => None,
         };
         let flat = self.board_canvas.read(cx).drawer().eye.goal();

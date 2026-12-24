@@ -199,7 +199,6 @@ impl Eye {
     }
 
     /// The other way round.
-    #[cfg(test)]
     pub(crate) fn on_canvas(&self, p: Point) -> [f64; 2] {
         self.camera.to_pixel(p, self.size).map(|v| v / self.ratio)
     }

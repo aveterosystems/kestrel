@@ -6,7 +6,6 @@ use crate::{
     commands::{COMMANDS, Place, index},
     layout::Panes,
     panels::browse::BrowseList,
-    simulate::ResultKind,
     widgets::SWAP,
     workspace::{Workspace, selection::Selection},
 };
@@ -29,10 +28,6 @@ impl Workspace {
         }
     }
 
-    pub(crate) fn showing_signals(&self) -> bool {
-        self.view == View::Simulate && self.result_kind == ResultKind::Signals
-    }
-
     /// Whether commands go to the schematic rather than the board.
     pub(crate) fn sheet_active(&self) -> bool {
         self.view == View::Schematic || (self.view == View::Split && !self.settings.layout.twin && self.on_sheet)
@@ -46,6 +41,7 @@ impl Workspace {
         self.view = v;
         self.tool = "select";
         if v == View::Simulate {
+            self.look_at_selected_net();
             self.selection = Selection::Nothing;
             self.simulate(self.result_kind, cx);
         } else {

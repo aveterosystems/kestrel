@@ -49,6 +49,9 @@ pub(super) struct Cut<'a> {
     pub half: f64,
     /// The other track of a pair.
     pub mate: Option<Span>,
+    /// Whether to look for tracks behind the mate. It keeps their field from the impedance, but not all of their
+    /// noise.
+    pub behind: bool,
 }
 
 /// What a cut meets.
@@ -57,6 +60,8 @@ pub(super) struct Meeting {
     /// The track first and then its partner. `None` where there is nothing to solve.
     pub section: Option<Section>,
     pub has_partner: bool,
+    /// Tracks in the section that are not the line's own, and their nets.
+    pub neighbours: Vec<(NetId, Strip)>,
     pub path: Return,
     pub planes: [Option<LayerId>; 2],
 }
@@ -66,6 +71,7 @@ impl Meeting {
         Self {
             section: None,
             has_partner: false,
+            neighbours: vec![],
             path,
             planes: [None; 2],
         }
@@ -86,6 +92,7 @@ impl<'a> Cut<'a> {
             net: track.net,
             half: (track.width / 2) as f64,
             mate: None,
+            behind: false,
         }
     }
 
@@ -115,15 +122,18 @@ impl<'a> Cut<'a> {
         if returns.is_empty() {
             return Meeting::nothing(Return::Missing);
         }
+        let mut neighbours = beside.signals;
         Meeting {
-            section: Some(self.section(beside.signals, returns)),
+            section: Some(self.section(&mut neighbours, returns)),
             has_partner: self.mate.is_some(),
+            neighbours,
             path,
             planes: [above.plane, below.plane],
         }
     }
 
-    fn section(&self, signals: Vec<Strip>, returns: Vec<Strip>) -> Section {
+    /// The neighbours are turned the same way as the section.
+    fn section(&self, neighbours: &mut [(NetId, Strip)], returns: Vec<Strip>) -> Section {
         let half = self.half as Nm;
         let own = Strip {
             layer: self.layer,
@@ -133,11 +143,17 @@ impl<'a> Cut<'a> {
         let mate = self.mate.map(|s| self.track(s));
         let fixed = 1 + usize::from(mate.is_some());
         let mut out = Section {
-            tracks: [own].into_iter().chain(mate).chain(signals).collect(),
+            tracks: [own]
+                .into_iter()
+                .chain(mate)
+                .chain(neighbours.iter().map(|n| n.1))
+                .collect(),
             returns,
             masked: true,
         };
-        turn(&mut out, fixed);
+        if turn(&mut out, fixed) {
+            neighbours.iter_mut().for_each(|(_, strip)| mirror(strip));
+        }
         out
     }
 
@@ -226,20 +242,24 @@ pub(super) fn between(a: &Copper, b: &Copper) -> f64 {
 }
 
 /// Puts the copper in order, and turns the section the same way as its mirror image. The first
-/// `fixed` tracks keep their place in the list.
-fn turn(section: &mut Section, fixed: usize) {
+/// `fixed` tracks keep their place in the list. True when it was turned over.
+fn turn(section: &mut Section, fixed: usize) -> bool {
     let order = |section: &mut Section| {
         section.tracks[fixed..].sort_by_key(|s| s.left);
         section.returns.sort_by_key(|s| (s.layer, s.left));
     };
     let mut mirrored = section.clone();
-    for strip in mirrored.tracks.iter_mut().chain(&mut mirrored.returns) {
-        (strip.left, strip.right) = (-strip.right, -strip.left);
-    }
+    mirrored.tracks.iter_mut().chain(&mut mirrored.returns).for_each(mirror);
     order(section);
     order(&mut mirrored);
     let places = |s: &Section| -> Vec<Nm> { s.tracks.iter().chain(&s.returns).map(|s| s.left).collect() };
-    if places(&mirrored) < places(section) {
+    let turned = places(&mirrored) < places(section);
+    if turned {
         *section = mirrored;
     }
+    turned
+}
+
+fn mirror(strip: &mut Strip) {
+    (strip.left, strip.right) = (-strip.right, -strip.left);
 }

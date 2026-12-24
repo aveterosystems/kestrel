@@ -96,8 +96,13 @@ All paths are below `crates/app/src`.
 | Tables, saving one as CSV, the rules page | `panels/tables/` |
 | **Simulate** | |
 | Supplies and loads, guessed and typed in | `simulate/rails.rs`, `simulate/setup.rs` |
-| Running the solver | `simulate/solver.rs` |
+| Running the power and heat solver | `simulate/solver.rs` |
 | Colours over the board and their scale | `simulate/picture.rs`, `simulate/scale.rs` |
+| Which nets are pairs, and the list of lines | `simulate/signals/pairs.rs` |
+| Choosing a line and working out its impedance | `simulate/signals/asking.rs`, `simulate/signals/follow.rs` |
+| Whether a line passes, and its worst places | `simulate/signals/judge.rs` |
+| Impedance on the board, and marks where the return path is missing | `simulate/signals/squares.rs`, `simulate/signals/marks.rs` |
+| The width for a wanted impedance | `simulate/signals/width.rs`, `simulate/panel/width.rs` |
 | The figures in the panels | `simulate/panel/` |
 | **Over the window** | |
 | Palette, list of shortcuts, About | `overlays/palette.rs`, `overlays/shortcuts.rs`, `overlays/about.rs` |

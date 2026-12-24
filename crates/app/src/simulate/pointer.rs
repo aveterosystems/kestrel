@@ -14,6 +14,9 @@ impl Workspace {
     /// The value under the pointer.
     pub(crate) fn results_note(&self) -> Option<UnderPointer> {
         let (_, at) = self.pointer.spot.filter(|p| p.0 != DrawingId::Sheet)?;
+        if self.result_kind == ResultKind::Signals {
+            return self.signal_note(at);
+        }
         let shown = self.simulation.shown.as_ref()?;
         let results = &self.simulation.answer(shown.what)?.results;
         let design = &self.design;
@@ -57,6 +60,7 @@ impl Workspace {
             _ => None,
         };
         match (self.result_kind, part) {
+            (ResultKind::Signals, _) => self.signals_click(thing, cx),
             (ResultKind::Heat, Some(p)) => {
                 if !self.warm_parts().contains(&p) {
                     self.simulation.warm.insert(0, p);
@@ -85,7 +89,7 @@ impl Workspace {
                     self.show_net_results(net, cx);
                 }
             }
-            _ => {}
+            (ResultKind::Heat, None) => {}
         }
         cx.notify();
     }

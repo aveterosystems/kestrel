@@ -4,12 +4,14 @@
 //! the track's own layer and on those above and below, makes a cross-section to solve.
 //!
 //! - `follower`: follows a net, and keeps what it has solved for the next
+//! - `closer`: the whole cross-section at one place
 //! - `pieces`: the cuts along a track, and joining their figures to pieces
 //! - `cut`: from one cut to a cross-section, and how closely to look
 //! - `layers`: what a cut meets above and below its track
 //! - `level`: what it meets beside its track
 //! - `copper`: the board's copper
 
+mod closer;
 mod copper;
 mod cut;
 mod follower;
@@ -20,6 +22,7 @@ mod pieces;
 use ecad_model::{LayerId, Nm, Point};
 
 use crate::Problem;
+pub use closer::Cross;
 pub use copper::is_line;
 #[cfg(test)]
 pub(super) use cut::Care;

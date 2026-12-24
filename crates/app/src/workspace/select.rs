@@ -44,6 +44,7 @@ impl Workspace {
         let place = |on| from.filter(|f| f.0 == on).map(|f| f.1);
         self.show_on_board(place(DrawingId::Board), cx);
         self.show_on_sheet(place(DrawingId::Sheet), cx);
+        self.net_selected_in_signals(cx);
         cx.notify();
     }
 

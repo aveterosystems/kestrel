@@ -13,6 +13,7 @@ impl Workspace {
         (simulation.engine, simulation.question, simulation.asked) = (None, None, 0);
         (simulation.step, simulation.power, simulation.heat) = (None, None, None);
         simulation.problems.clear();
+        simulation.lines.are_old(&self.design.board);
         if simulation.shown.is_some() || simulation.painting.is_some() {
             self.leave_results(cx);
         }
@@ -31,6 +32,7 @@ impl Workspace {
             simulation.net = now.net;
         }
         (simulation.rails, simulation.warm) = (now.rails, now.warm);
+        simulation.lines.all = None;
         simulation.fields.clear();
     }
 }
