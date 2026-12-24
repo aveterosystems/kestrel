@@ -17,11 +17,19 @@ fn copies(file: &Copy) -> usize {
     folders.filter(|e| whole(e.as_ref().unwrap())).count()
 }
 
+/// Turns the first part that is not locked.
+fn turn_a_part(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
+    view.update(cx, |this, cx| {
+        let part = this.design.board.footprints.iter().position(|f| !f.locked).unwrap();
+        this.select(Selection::Parts(vec![part]), false, cx);
+    });
+    run(view, cx, "rotate");
+}
+
 /// Turns a part, and ends the program without a word once the copy is written.
 fn stop_in_the_middle(file: &Copy, cx: &mut TestAppContext) {
     let (view, cx) = window(file, cx);
-    view.update(cx, |this, cx| this.select(Selection::Parts(vec![0]), false, cx));
-    run(&view, cx, "rotate");
+    turn_a_part(&view, cx);
     wait(cx);
     assert_eq!(copies(file), 1);
     view.update_in(cx, |_, window, _| window.remove_window());
@@ -73,6 +81,51 @@ fn changes_come_back_after_the_program_stopped(cx: &mut TestAppContext) {
     let kept = fs::read_to_string(file.0.join("small.kicad_pcb-bak")).unwrap();
     assert_eq!(kept, before);
     view.read_with(cx, |this, _| assert!(!this.has_changes()));
+}
+
+/// Where KiCad finds every part of a board.
+fn places_by_kicad(file: &Copy) -> Vec<String> {
+    let kicad =
+        std::env::var("KICAD_CLI").unwrap_or_else(|_| "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli".into());
+    let list = file.0.join("places.csv");
+    let run = std::process::Command::new(kicad)
+        .args(["pcb", "export", "pos", "--format", "csv", "--units", "mm", "-o"])
+        .args([&list, &file.path()])
+        .output()
+        .unwrap();
+    assert!(run.status.success(), "{run:?}");
+    fs::read_to_string(list).unwrap().lines().map(str::to_owned).collect()
+}
+
+#[gpui::test]
+#[ignore = "needs the corpus and KiCad"]
+fn a_real_board_comes_back_as_kicad_reads_it(cx: &mut TestAppContext) {
+    let home = std::env::var("HOME").unwrap();
+    let root = std::env::var("ECAD_CORPUS").unwrap_or(format!("{home}/.cache/ecad-corpus"));
+    let board = Path::new(&root).join("kicad/demos/royalblue54L_feather/RoyalBlue54L-Feather.kicad_pcb");
+    let (restored, saved) = (Copy::new(), Copy::new());
+    for file in [&restored, &saved] {
+        fs::copy(&board, file.path()).unwrap();
+    }
+    let before = places_by_kicad(&restored);
+    stop_in_the_middle(&restored, cx);
+    let (view, wcx) = opened(&restored, restored.path(), cx);
+    wcx.simulate_prompt_answer("Restore");
+    wcx.run_until_parked();
+    run(&view, wcx, "save");
+
+    // It is the file that saving without a stop gives.
+    let (view, wcx) = window(&saved, cx);
+    turn_a_part(&view, wcx);
+    run(&view, wcx, "save");
+    assert!(restored.text() == saved.text());
+
+    let after = places_by_kicad(&restored);
+    let changed: Vec<_> = before.iter().zip(&after).filter(|(a, b)| a != b).collect();
+    assert_eq!((before.len(), changed.len()), (after.len(), 1), "{changed:?}");
+    let angle = |line: &str| line.split(',').nth_back(1).unwrap().parse::<f64>().unwrap();
+    let turned = angle(changed[0].1) - angle(changed[0].0);
+    assert_eq!(turned.rem_euclid(360.), 90., "{changed:?}");
 }
 
 #[gpui::test]
