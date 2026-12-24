@@ -202,21 +202,49 @@ fn a_figure_typed_in_the_panel_reaches_the_solver(cx: &mut TestAppContext) {
     };
     assert_eq!(view.read_with(cx, |w, _| draws(w)), None);
     view.update_in(cx, |w, window, cx| {
-        let field = w.simulation.fields[&what].0.clone();
+        let field = w.simulation.fields[&what].input.clone();
         field.update(cx, |f, cx| f.focus(window, cx));
     });
     cx.simulate_input("25m");
+    // Half of a number is a number too, so none counts before it is entered.
+    assert_eq!(view.read_with(cx, |w, _| draws(w)), None);
+    cx.simulate_keystrokes("enter");
     view.update(cx, |w, _| {
         assert_eq!(draws(w), Some(ecad_sim::Demand::Amps(0.025)));
         assert_eq!(w.simulation.question.as_ref().unwrap().0, w.simulation.setup);
-        assert!(!w.simulation.fields[&what].1);
+        assert!(!w.simulation.fields[&what].wrong);
     });
-    // Half a word is marked as wrong, and the last good figure stays.
+    // What cannot be used is marked, and the last good figure stays.
     cx.simulate_input("x");
+    cx.simulate_keystrokes("enter");
     view.update(cx, |w, _| {
         assert_eq!(draws(w), Some(ecad_sim::Demand::Amps(0.025)));
-        assert!(w.simulation.fields[&what].1);
+        assert!(w.simulation.fields[&what].wrong);
     });
+    // Leaving the box shows the figure that counts again, and leaving it with a good one takes that.
+    let words = |w: &Workspace, cx: &gpui::App| w.simulation.fields[&what].input.read(cx).value().to_string();
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    cx.update(|window, cx| window.blur(cx));
+    cx.run_until_parked();
+    view.update(cx, |w, cx| {
+        assert_eq!(
+            (draws(w), words(w, cx)),
+            (Some(ecad_sim::Demand::Amps(0.025)), "0.025".into())
+        );
+        assert!(!w.simulation.fields[&what].wrong);
+    });
+    view.update_in(cx, |w, window, cx| {
+        let field = w.simulation.fields[&what].input.clone();
+        field.update(cx, |f, cx| {
+            f.set_value("30m", window, cx);
+            f.focus(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| window.blur(cx));
+    cx.run_until_parked();
+    view.update(cx, |w, _| assert_eq!(draws(w), Some(ecad_sim::Demand::Amps(0.03))));
 }
 
 #[gpui::test]
