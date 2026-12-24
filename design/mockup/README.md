@@ -1,4 +1,4 @@
-# Via interface mockup
+# Kestrel interface mockup
 
 Open `index.html` in a browser. It needs a connection for three.js and the font. **Help, About this mockup** lists things to try.
 

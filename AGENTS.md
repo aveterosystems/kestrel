@@ -55,7 +55,7 @@ Someone new should find any piece of code from the folder and file names alone.
 - `unsafe` needs a `SAFETY` comment.
 - Comments say why, in one plain sentence. No banners, no history.
 - Text the user sees is short and plain, in sentence case, with British spelling.
-- The product's name is a placeholder. It appears once, as a constant in `crates/app`.
+- The product's name appears once, as a constant in `crates/app`.
 - Porting from KiCad is allowed (GPLv3 or later). Name the KiCad source file at the top and keep its copyright line. Never copy from Signex or from Altium material.
 - Mark a shortcut with a known limit as `// shortcut: <the limit>, <when to upgrade>`.
 

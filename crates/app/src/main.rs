@@ -24,6 +24,9 @@
 //!
 //! `background` is for work that takes many seconds. `arguments`, `fonts` and `measure` are for starting the app and timing it.
 
+// Without it, Windows opens a console beside the window. Kept in debug builds, for their messages.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod arguments;
 mod background;
 mod board_update;
@@ -59,8 +62,8 @@ use crate::{
     arguments::Arguments, commands::Run, editing::Then, fonts::FONTS, settings::Settings, workspace::Workspace,
 };
 
-/// The product's name. A placeholder until the real one is chosen.
-const NAME: &str = "Via";
+/// The product's name.
+const NAME: &str = "Kestrel";
 
 fn main() {
     let start = Instant::now();
@@ -154,6 +157,8 @@ fn window_options(settings: &Settings, arguments: &Arguments, cx: &App) -> Windo
             traffic_light_position: Some(point(px(16.), px(14.))),
         }),
         app_owns_titlebar_drag: true,
+        // Linux finds the icon of a window by it: the name of the file in `packaging/linux`.
+        app_id: Some(NAME.to_lowercase()),
         ..Default::default()
     }
 }
