@@ -83,7 +83,7 @@ async fn checks(view: &Entity<Workspace>, has_file: bool, cx: &mut gpui::AsyncWi
     let mut is_open = false;
     while !left.is_empty() && begun.elapsed().as_secs() < 120 {
         cx.background_executor().timer(ms(2)).await;
-        let _ = view.update(cx, |this, _| {
+        view.update(cx, |this, _| {
             if !is_open && (this.edition > 0 || !has_file) {
                 (is_open, begun) = (true, Instant::now());
             }
