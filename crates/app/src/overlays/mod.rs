@@ -1,0 +1,106 @@
+//! What opens over the window: menus, small windows, the palette, the list of shortcuts and About. Only one is
+//! open at a time.
+//!
+//! - `view`: drawing the one that is open, where it belongs
+//! - `keyboard`: the keys that work in it
+//! - `menu`: a menu, from the menu bar or anywhere else; `context_menus`: what a right click offers
+//! - `palette`: searching commands, parts, nets and sheets; `fuzzy`: how well a name matches
+//! - `shortcuts`: the list of shortcuts, and giving a command new keys
+//! - `popovers`: the small windows that open under a button
+//! - `about`: what this program is
+
+mod about;
+mod context_menus;
+mod fuzzy;
+mod keyboard;
+mod menu;
+mod palette;
+mod popovers;
+mod shortcuts;
+mod view;
+
+use std::time::Instant;
+
+use gpui::{Context, FocusHandle, UniformListScrollHandle, Window};
+
+use crate::{
+    layout::Rect,
+    overlays::{palette::Found, popovers::ColourOf},
+    workspace::Workspace,
+};
+
+pub(crate) use menu::MenuLine;
+pub(crate) use palette::FoundKind;
+pub(crate) use popovers::Popover;
+pub(crate) use shortcuts::ShortcutCapture;
+
+/// What can open over the window.
+pub(crate) enum OverlayContent {
+    /// The lines, and which menu of the bar they belong to.
+    Menu(Vec<Option<MenuLine>>, Option<usize>),
+    Popover(Popover),
+    /// Everything, or only one kind.
+    Palette(Option<FoundKind>),
+    Keys,
+    About,
+}
+
+/// What is open over the window now.
+pub(crate) struct Overlay {
+    what: OverlayContent,
+    at: Rect,
+    since: Instant,
+    pub closing: Option<Instant>,
+    /// Where the keyboard goes back to.
+    back: Option<FocusHandle>,
+    focus: FocusHandle,
+    at_row: Option<usize>,
+    found: Vec<Found>,
+    scroll: UniformListScrollHandle,
+    paint: Option<ColourOf>,
+}
+
+impl Workspace {
+    pub(crate) fn open_overlay(&mut self, what: OverlayContent, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
+        // Going from one straight to the next, the keyboard still returns to where it began.
+        let back = match self.overlay.take() {
+            Some(o) if o.closing.is_none() => o.back,
+            _ => window.focused(cx),
+        };
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        let menu = matches!(what, OverlayContent::Menu(..));
+        self.scrolls.remove("pop");
+        self.scrolls.remove("shortcuts");
+        self.overlay = Some(Overlay {
+            what,
+            at,
+            since: Instant::now(),
+            closing: None,
+            back,
+            focus,
+            at_row: None,
+            found: vec![],
+            scroll: UniformListScrollHandle::new(),
+            paint: None,
+        });
+        if menu && window.last_input_was_keyboard() {
+            self.menu_step(1);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn close_overlay(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.capture = None;
+        if let Some(o) = &mut self.overlay
+            && o.closing.is_none()
+        {
+            o.closing = Some(Instant::now());
+            match o.back.take() {
+                Some(f) => f.focus(window, cx),
+                None => self.focus.focus(window, cx),
+            }
+            cx.notify();
+        }
+    }
+}

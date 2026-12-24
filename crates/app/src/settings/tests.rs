@@ -1,0 +1,86 @@
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+use crate::{
+    drawings::shows::OtherLayers,
+    keys::KeySet,
+    layout::Panel,
+    settings::{BoardView, RECENT, Settings, unit::Unit},
+};
+
+fn folder(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("ecad-app-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&d);
+    d
+}
+
+#[test]
+fn settings_come_back_as_they_were_saved() {
+    let file = folder("round").join("deep/settings.json");
+    let mut s = Settings {
+        unit: Unit::Mil,
+        key_set: KeySet::Orcad,
+        ..Default::default()
+    };
+    s.layout.move_to(Panel::Browse, crate::layout::Side::Right, 0);
+    s.layouts.insert("Mine é".into(), s.layout.clone());
+    s.keys.insert("route".into(), "X|P T".into());
+    s.looks.dark_layers.insert(2, 0x123456);
+    s.window = Some([1., 2., 900., 700.]);
+    let view = BoardView {
+        layer: 3,
+        seen: vec![true, false],
+        others: OtherLayers::Hide,
+        extras: vec!["silk".into()],
+        strength: [0.5; 5],
+        flipped: true,
+    };
+    s.views.insert("Power".into(), view);
+    s.opened(Path::new("/a b/board.kicad_pcb"));
+    s.save(&file).expect("a temporary folder can be written");
+    assert_eq!(Settings::load(&file), (s, None));
+}
+
+#[test]
+fn a_damaged_file_is_kept_and_the_app_still_starts() {
+    let dir = folder("bad");
+    fs::create_dir_all(&dir).expect("a temporary folder");
+    for bad in [&b"{\"layout\": {"[..], b"", b"\xff\xfe\0", b"[1,2]", b"null"] {
+        let file = dir.join("settings.json");
+        fs::write(&file, bad).expect("a temporary file");
+        let (s, note) = Settings::load(&file);
+        assert_eq!(s, Settings::default());
+        assert!(note.is_some());
+        assert_eq!(fs::read(dir.join("settings.damaged.json")).ok().as_deref(), Some(bad));
+    }
+    assert_eq!(Settings::load(&dir.join("none.json")), (Settings::default(), None));
+}
+
+#[test]
+fn one_bad_value_costs_only_itself() {
+    let s = Settings::read(&serde_json::json!({
+        "unit": "furlong", "key_set": "kicad", "keys": 4, "recent": ["/x", 9], "from_the_future": {}
+    }));
+    assert_eq!((s.unit, s.key_set), (Unit::Mm, KeySet::Kicad));
+    assert_eq!(s.recent, [PathBuf::from("/x")]);
+}
+
+#[test]
+fn recent_files_are_newest_first_without_repeats() {
+    let mut s = Settings::default();
+    for i in 0..14 {
+        s.opened(Path::new(&format!("/{}", i % 12)));
+    }
+    assert_eq!(s.recent.len(), RECENT);
+    assert_eq!(s.recent[0], Path::new("/1"));
+    assert_eq!(s.recent.iter().filter(|p| **p == *Path::new("/1")).count(), 1);
+}
+
+#[test]
+fn lengths_read_in_both_units() {
+    assert_eq!(Unit::Mm.full(250_000., 3), "0.250 mm");
+    assert_eq!(Unit::Mil.show(254_000., 3), "10.0");
+    assert_eq!(Unit::Mil.show(23_350_000., 2), "919");
+}

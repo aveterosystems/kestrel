@@ -1,0 +1,223 @@
+//! The Simulate view: asks the solver about the board, paints its answers over the copper and shows their figures.
+//!
+//! - `rails`: which nets carry supply, and what feeds and loads them, judged from names and pins
+//! - `setup`: writing what the user says into the solver's setup, and saving it
+//! - `figures`: reading and writing figures with units; `fields`: the boxes they are typed in
+//! - `solver`: asking the solver, and taking in its answers
+//! - `picture`: turning an answer into colours over the board; `scale`: the bar that says what the colours mean
+//! - `pointer`: what the pointer finds on the painted board, and clicks on it
+//! - `panel`: the figures, in the health and properties panels
+
+mod fields;
+mod figures;
+mod panel;
+mod picture;
+mod pointer;
+pub(crate) mod rails;
+mod scale;
+pub(crate) mod setup;
+mod solver;
+#[cfg(test)]
+mod tests;
+
+use std::collections::{HashMap, HashSet};
+
+use ecad_model::NetId;
+use ecad_sim::{Background, Power, Problem, Results, Setup, Study};
+use gpui::{Entity, Task};
+use gpui_base::input::InputState;
+
+use crate::{
+    design::Design,
+    simulate::{
+        picture::ShownResult,
+        rails::{Rail, rails},
+    },
+};
+
+pub(crate) use rails::is_ground;
+
+/// The results that can be on show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ResultKind {
+    Drop,
+    Current,
+    Heat,
+    Signals,
+}
+
+/// A net passes while it loses no more than this share of its voltage, and a board while it stays below this.
+const MOST_LOST: f64 = 0.03;
+const HOTTEST: f64 = 85.;
+
+/// Something the user can type a figure for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Figure {
+    Volts(NetId),
+    Takes(NetId, usize),
+    Watts(usize),
+    Air,
+    /// The size to take for holes that have none in the file.
+    Hole,
+}
+
+/// The state of the Simulate view.
+pub(crate) struct Simulation {
+    pub rails: Vec<Rail>,
+    /// The net that is on show.
+    net: Option<NetId>,
+    setup: Setup,
+    unsaved: bool,
+    saving: Option<Task<()>>,
+    engine: Option<(Background, Task<()>)>,
+    /// How many questions there have been, and what the last one asked.
+    asked: u64,
+    question: Option<(Setup, Study)>,
+    /// What the solver is doing now.
+    step: Option<&'static str>,
+    power: Option<Answer>,
+    heat: Option<Answer>,
+    problems: Vec<Problem>,
+    shown: Option<ShownResult>,
+    painting: Option<Task<()>>,
+    /// The layer that says the most should come up with the next picture.
+    choose: bool,
+    fields: HashMap<Figure, (Entity<InputState>, bool)>,
+    /// Parts that had a power when the design was opened, and those the user picked since.
+    warm: Vec<usize>,
+    /// The lists that show everything, not only the first few.
+    all: HashSet<&'static str>,
+}
+
+/// What the solver said, and what it was asked.
+struct Answer {
+    results: Results,
+    setup: Setup,
+}
+
+impl Simulation {
+    pub(crate) fn new(design: &Design) -> Self {
+        let mut rails = if design.has_board { rails(design) } else { vec![] };
+        let part = |name: &str| design.facts.part_of.get(name).copied();
+        // What the setup says goes before what the design suggests.
+        for pins in design.setup.sources.iter().map(|s| &s.from) {
+            let (Some(net), Some(p)) = (design.board.net(&pins.net), part(&pins.part)) else {
+                continue;
+            };
+            let rail = rail(&mut rails, net);
+            rail.source = Some(p);
+            rail.loads.retain(|l| *l != p);
+        }
+        for pins in design.setup.loads.iter().map(|l| &l.from) {
+            let (Some(net), Some(p)) = (design.board.net(&pins.net), part(&pins.part)) else {
+                continue;
+            };
+            let rail = rail(&mut rails, net);
+            if !rail.loads.contains(&p) {
+                rail.loads.push(p);
+            }
+        }
+        // What has figures comes first. The order stays from then on, so that no row moves while it is typed in.
+        let named = |n: NetId| design.board.nets.get(n.0 as usize).map(|n| &*n.name);
+        let source = |r: &Rail| design.setup.sources.iter().any(|s| Some(&*s.from.net) == named(r.net));
+        rails.sort_by_key(|r| !source(r));
+        for r in &mut rails {
+            let takes = |p: usize| {
+                let from = |f: &ecad_sim::Pins| Some(&*f.net) == named(r.net) && part(&f.part) == Some(p);
+                design.setup.loads.iter().any(|l| from(&l.from))
+            };
+            r.loads.sort_by_key(|p| !takes(*p));
+        }
+        // The first one with a load is the most useful to begin with.
+        let fed = |r: &&Rail| design.setup.loads.iter().any(|l| Some(&*l.from.net) == named(r.net));
+        Self {
+            net: rails.iter().find(fed).or(rails.first()).map(|r| r.net),
+            rails,
+            setup: design.setup.clone(),
+            unsaved: false,
+            saving: None,
+            engine: None,
+            asked: 0,
+            question: None,
+            step: None,
+            power: None,
+            heat: None,
+            problems: vec![],
+            shown: None,
+            painting: None,
+            choose: true,
+            fields: HashMap::new(),
+            warm: design.setup.parts.iter().filter_map(|p| part(&p.part)).collect(),
+            all: HashSet::new(),
+        }
+    }
+
+    fn rail(&self) -> Option<&Rail> {
+        self.rails.iter().find(|r| Some(r.net) == self.net)
+    }
+
+    /// What has to be worked out for a view, or `None` while there is nothing to work with.
+    fn study(&self, what: ResultKind) -> Option<Study> {
+        let takes = |l: &ecad_sim::Load| {
+            let (ecad_sim::Demand::Amps(v) | ecad_sim::Demand::Watts(v)) = l.draws;
+            v > 0.
+        };
+        let powered = !self.setup.sources.is_empty() && self.setup.loads.iter().any(takes);
+        let warm = self.setup.parts.iter().any(|p| p.watts > 0.);
+        match what {
+            ResultKind::Drop | ResultKind::Current => powered.then_some(Study::Power),
+            ResultKind::Heat if powered => Some(Study::Both),
+            ResultKind::Heat => warm.then_some(Study::Heat),
+            ResultKind::Signals => None,
+        }
+    }
+
+    fn answer(&self, what: ResultKind) -> Option<&Answer> {
+        match what {
+            ResultKind::Drop | ResultKind::Current => self.power.as_ref(),
+            ResultKind::Heat => self.heat.as_ref(),
+            ResultKind::Signals => None,
+        }
+    }
+
+    /// The most voltage any part on a net loses, and which part, with the voltage of the net itself.
+    fn worst(&self, net: &str) -> Option<(f64, String, f64)> {
+        let a = self.power.as_ref()?;
+        let p = a.results.power.as_ref()?;
+        let volts = volts_of(a, p, net)?;
+        let lost = losses(a, p, net, volts);
+        let (part, most) = lost.into_iter().max_by(|a, b| a.1.total_cmp(&b.1))?;
+        Some((most, part, volts))
+    }
+}
+
+fn rail(all: &mut Vec<Rail>, net: NetId) -> &mut Rail {
+    let at = all.iter().position(|r| r.net == net).unwrap_or_else(|| {
+        all.push(Rail {
+            net,
+            volts: None,
+            source: None,
+            loads: vec![],
+        });
+        all.len() - 1
+    });
+    &mut all[at]
+}
+
+/// Volts at the pins of what feeds a net.
+fn volts_of(answer: &Answer, power: &Power, net: &str) -> Option<f64> {
+    let at = answer.setup.sources.iter().position(|s| s.from.net == net)?;
+    power.sources.get(at).map(|s| s.volts)
+}
+
+/// The volts each part on a net loses on the way there and back.
+fn losses(answer: &Answer, power: &Power, net: &str, volts: f64) -> Vec<(String, f64)> {
+    let on = answer
+        .setup
+        .loads
+        .iter()
+        .zip(&power.loads)
+        .filter(|(l, _)| l.from.net == net);
+    on.map(|(l, r)| (l.from.part.clone(), volts.abs() - r.volts.abs()))
+        .collect()
+}

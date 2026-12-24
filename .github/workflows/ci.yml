@@ -23,6 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup toolchain install
       - run: cargo fmt --all --check
+      - run: scripts/check-file-length.sh
 
   test:
     strategy:

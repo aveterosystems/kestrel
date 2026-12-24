@@ -1,0 +1,130 @@
+//! What each menu of the menu bar holds.
+
+use crate::NAME;
+
+/// The menu bar. An empty name is a line between groups.
+pub(crate) const MENUS: [(&str, &[&str]); 10] = [
+    (NAME, &["about", "", "looks", "keys", "script", "", "quit"]),
+    (
+        "File",
+        &[
+            "new", "open", "recent", "import", "", "save", "saveas", "compare", "", "export", "outputs", "bom", "csv",
+            "image", "print",
+        ],
+    ),
+    (
+        "Edit",
+        &[
+            "undo",
+            "redo",
+            "",
+            "cut",
+            "copy",
+            "paste",
+            "pastemany",
+            "delete",
+            "",
+            "all",
+            "similar",
+            "copper",
+            "filter",
+            "",
+            "rotate",
+            "mirror",
+            "mirrorup",
+            "side",
+            "lock",
+            "group",
+            "",
+            "props",
+            "find",
+        ],
+    ),
+    (
+        "View",
+        &[
+            "vsch", "vboard", "vsplit", "vtwin", "", "d2", "d3", "ortho", "bodies", "", "lall", "ldim", "lonly",
+            "viewopts", "", "fit", "flip", "upsheet", "units",
+        ],
+    ),
+    ("Place", PLACE_BOARD),
+    (
+        "Route",
+        &[
+            "route", "pair", "multi", "tune", "", "walk", "mark", "push", "follow", "", "fanout", "auto", "tidy",
+            "refill", "stitch", "tear",
+        ],
+    ),
+    (
+        "Design",
+        &[
+            "nets", "rules", "stack", "variants", "", "update", "back", "annotate", "rooms", "", "drc", "erc", "",
+            "library", "parts",
+        ],
+    ),
+    (
+        "Simulate",
+        &[
+            "simdrop",
+            "simcurrent",
+            "simheat",
+            "simsig",
+            "",
+            "circuit",
+            "crosstalk",
+            "emc",
+        ],
+    ),
+    (
+        "Window",
+        &[
+            "lay-Standard",
+            "lay-Routing",
+            "lay-Review",
+            "lay-Focus",
+            "layout",
+            "",
+            "panel-layers",
+            "panel-browse",
+            "panel-props",
+            "panel-health",
+            "panel-history",
+            "panel-tables",
+            "",
+            "sideleft",
+            "sideright",
+            "bare",
+            "toolbar",
+            "window2",
+        ],
+    ),
+    ("Help", &["find", "keys", "about"]),
+];
+
+const PLACE_BOARD: &[&str] = &[
+    "part",
+    "via",
+    "zone",
+    "rulearea",
+    "keepout",
+    "",
+    "text",
+    "dim",
+    "shape",
+    "hole",
+    "testpoint",
+    "",
+    "outline",
+    "enclosure",
+];
+
+const PLACE_SCHEMATIC: &[&str] = &["symbol", "wire", "bus", "label", "power", "sheet", "nc", "", "text"];
+
+/// What a menu holds in this view. Only Place changes, as boards and sheets hold different things.
+pub(crate) fn menu_items(menu: usize, schematic: bool) -> &'static [&'static str] {
+    if MENUS[menu].0 == "Place" && schematic {
+        PLACE_SCHEMATIC
+    } else {
+        MENUS[menu].1
+    }
+}

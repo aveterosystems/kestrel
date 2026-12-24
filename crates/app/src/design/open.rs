@@ -1,0 +1,179 @@
+//! Reading a design from its files.
+
+use std::{fs, io::ErrorKind, path::Path, thread};
+
+use ecad_kicad::{LoadedBoard, LoadedSchematic};
+use ecad_render::three::Library;
+use ecad_sim::Setup;
+
+use crate::{design::Design, settings};
+
+/// Reads a KiCad project from any one of its files. This is the one place files come in: it runs off
+/// the interface thread, and an error is shown to the user as it stands.
+pub(crate) fn open_design(path: &Path) -> Result<Design, String> {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    if !path.exists() {
+        return Err(format!("{name} is not there any more."));
+    }
+    let kind = path.extension().unwrap_or_default().to_string_lossy();
+    if !["kicad_pro", "kicad_pcb", "kicad_sch"].contains(&&*kind) {
+        return Err(format!("{name} is not a KiCad project, board or schematic."));
+    }
+    let (board, schematic) = read_both(path).ok_or(format!("The schematic of {name} could not be read."))?;
+    let mut notes = vec![];
+    // The file that was asked for has to open. The one beside it may fail.
+    let must_open = kind == "kicad_pcb" || schematic.is_none();
+    let board = part("board", board, must_open, &mut notes)?;
+    let must_open = kind == "kicad_sch" || board.is_none();
+    let schematic = part("schematic", schematic, must_open, &mut notes)?;
+    if board.is_none() && schematic.is_none() {
+        return Err(format!("There is no board or schematic beside {name}."));
+    }
+    note_repairs(board.as_ref(), schematic.as_ref(), &mut notes);
+
+    let models = board.as_ref().map(LoadedBoard::models).unwrap_or_default();
+    let mut design = Design::new(
+        board.map(|b| b.board).unwrap_or_default(),
+        schematic.map(|s| s.schematic).unwrap_or_default(),
+    );
+    read_setup(path, &mut design, &mut notes);
+    design.library = Library {
+        project: path.parent().unwrap_or(Path::new("")).to_owned(),
+        inside: models,
+        cache: settings::cache(),
+        ..Default::default()
+    };
+    design.name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    design.note = (!notes.is_empty()).then(|| notes.join(" "));
+    Ok(design)
+}
+
+/// A file that was read, one that failed, or none if it is not there.
+type Read<T> = Option<Result<T, ecad_kicad::Error>>;
+
+/// Reads the board and the schematic at the same time. Nothing comes back if reading the schematic hit a fault.
+fn read_both(path: &Path) -> Option<(Read<LoadedBoard>, Read<LoadedSchematic>)> {
+    let beside = |kind: &str| Some(path.with_extension(kind)).filter(|p| p.exists());
+    thread::scope(|scope| {
+        let schematic = scope.spawn(|| beside("kicad_sch").map(|p| ecad_kicad::load_schematic(&p)));
+        let board = beside("kicad_pcb").map(|p| ecad_kicad::load_board(&p));
+        Some((board, schematic.join().ok()?))
+    })
+}
+
+/// What was read. A failure is an error if this part has to open, else a note.
+fn part<T>(what: &str, read: Read<T>, must_open: bool, notes: &mut Vec<String>) -> Result<Option<T>, String> {
+    match read {
+        Some(Err(e)) if must_open => Err(e.to_string()),
+        Some(Err(e)) => {
+            notes.push(format!("The {what} could not be read. {e}"));
+            Ok(None)
+        }
+        read => Ok(read.and_then(Result::ok)),
+    }
+}
+
+/// Says what was damaged, and what may be missing.
+fn note_repairs(board: Option<&LoadedBoard>, schematic: Option<&LoadedSchematic>, notes: &mut Vec<String>) {
+    let boards = board.iter().map(|b| (&b.tree, ecad_kicad::BOARD_VERSION));
+    let sheets = schematic.iter().flat_map(|s| &s.files);
+    let sheets = sheets.map(|f| (&f.tree, ecad_kicad::SCHEMATIC_VERSION));
+    let (mut repairs, mut newer) = (0, false);
+    for (tree, known) in boards.chain(sheets) {
+        repairs += tree.repairs().len();
+        newer |= tree.version() > known;
+    }
+    if repairs > 0 {
+        let places = if repairs == 1 { "place" } else { "places" };
+        notes.push(format!(
+            "Damaged in {repairs} {places}, which were put right to show it. The file is as it was."
+        ));
+    }
+    if newer {
+        notes.push("Made by a newer KiCad, so some of it may be missing here.".into());
+    }
+}
+
+/// Reads the simulation setup that is kept beside the project.
+fn read_setup(path: &Path, design: &mut Design, notes: &mut Vec<String>) {
+    let file = path.with_extension("simulation.json");
+    let setup = match fs::read_to_string(&file) {
+        Ok(text) => Setup::from_json(&text),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(Setup::default()),
+        Err(e) => Err(format!("The simulation setup cannot be read: {e}.")),
+    };
+    match setup {
+        Ok(setup) => {
+            design.setup = setup;
+            design.setup_file = Some(file);
+        }
+        Err(e) => notes.push(format!(
+            "{e} Its file is left as it is, and changes to the setup are not kept."
+        )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Opens KiCad's own demos the way the app does. They come from `scripts/corpus.sh`.
+    #[test]
+    #[ignore]
+    fn kicads_demos_open_from_any_of_their_files() {
+        let home = std::env::var("HOME").unwrap();
+        let root = std::env::var("ECAD_CORPUS").unwrap_or(format!("{home}/.cache/ecad-corpus"));
+        let demos = std::path::Path::new(&root).join("kicad/demos");
+        let feather = demos.join("royalblue54L_feather/RoyalBlue54L-Feather.kicad_sch");
+        for kind in ["kicad_pro", "kicad_pcb", "kicad_sch"] {
+            let start = std::time::Instant::now();
+            let d = open_design(&feather.with_extension(kind)).unwrap();
+            println!("{kind} in {:.0} ms", start.elapsed().as_secs_f64() * 1000.);
+            assert_eq!(d.name, "RoyalBlue54L-Feather");
+            assert!(!d.facts.part_list.is_empty() && !d.schematic.instances.is_empty());
+            assert_eq!(d.note, None);
+        }
+        // The schematic alone has the parts and nets of the board, whose nets go by the same names.
+        let full = open_design(&feather).unwrap();
+        let alone = crate::design::Design::new(ecad_model::Board::default(), full.schematic.clone());
+        let names = |d: &crate::design::Design| -> std::collections::BTreeSet<String> {
+            d.facts
+                .net_list
+                .iter()
+                .map(|n| d.board.nets[n.0 as usize].name.to_string())
+                .collect()
+        };
+        assert_eq!(names(&alone), names(&full));
+        println!(
+            "{} parts on the schematic, {} on the board",
+            alone.facts.part_list.len(),
+            full.facts.part_list.len()
+        );
+        // One with its end cut off still opens, and says so.
+        let cut = std::env::temp_dir().join(format!("ecad-cut-{}.kicad_pcb", std::process::id()));
+        let text = std::fs::read(feather.with_extension("kicad_pcb")).unwrap();
+        std::fs::write(&cut, &text[..text.len() / 2]).unwrap();
+        let d = open_design(&cut);
+        std::fs::remove_file(&cut).unwrap();
+        let note = d.unwrap().note.unwrap();
+        assert!(note.starts_with("Damaged in "), "{note}");
+        for big in ["jetson-agx-thor-baseboard", "vme-wren"] {
+            let folder = std::fs::read_dir(demos.join(big)).unwrap();
+            let board = folder
+                .filter_map(|f| Some(f.ok()?.path()))
+                .find(|p| p.extension().is_some_and(|e| e == "kicad_pcb"))
+                .unwrap();
+            let start = std::time::Instant::now();
+            let d = open_design(&board).unwrap();
+            println!(
+                "{big} in {:.0} ms, {} tracks, {} sheets",
+                start.elapsed().as_secs_f64() * 1000.,
+                d.board.tracks.len(),
+                d.sheets.len()
+            );
+        }
+        let missing = demos.join("royalblue54L_feather/nothing.kicad_pcb");
+        assert!(open_design(&missing).is_err());
+        assert!(open_design(&demos.join("CMakeLists.txt")).is_err());
+    }
+}

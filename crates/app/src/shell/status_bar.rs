@@ -1,0 +1,164 @@
+//! The line at the foot of the window: what is selected, where the pointer is, and the tables.
+
+use gpui::{App, Context, Div, IntoElement, ParentElement, Stateful, Styled, Window, div, prelude::*, px};
+
+use crate::{
+    drawings::{DrawingId, schematic, shows::GRIDS},
+    layout::{Panel, TableTab},
+    overlays::{MenuLine, OverlayContent},
+    settings::Unit,
+    theme::Theme,
+    widgets::{chooser, opens, press, tip, wash},
+    workspace::Workspace,
+};
+
+impl Workspace {
+    pub(crate) fn status_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let theme = self.theme.clone();
+        let gap = self.settings.layout.gap();
+        let wide = f32::from(window.viewport_size().width);
+        let open = self.settings.layout.dock;
+        let tabs = [
+            (TableTab::Nets, "Nets"),
+            (TableTab::Rules, "Rules"),
+            (TableTab::Parts, "Parts"),
+            (TableTab::Tracks, "Tracks"),
+            (TableTab::Vias, "Vias"),
+        ];
+        let unit = self.unit();
+        let on = self.status_drawing();
+        div()
+            .id("status")
+            .absolute()
+            .bottom_0()
+            .left_0()
+            .right_0()
+            .h(px(30.))
+            .flex()
+            .items_center()
+            .gap(px(2.))
+            .pl(px(gap))
+            .pr(px(gap + 6.))
+            .text_color(theme.ink2)
+            .whitespace_nowrap()
+            .child(
+                status_item(
+                    "checks",
+                    "Checks: none run yet",
+                    matches!(open, Some(TableTab::Drc | TableTab::Erc)),
+                    &theme,
+                )
+                .child(
+                    div()
+                        .relative()
+                        .size(px(8.))
+                        .mr(px(7.))
+                        .rounded(px(4.))
+                        .border_2()
+                        .border_color(theme.ink3),
+                )
+                .child(div().relative().child("No checks run"))
+                .on_click(cx.listener(|this, _, window, cx| this.toggle_table(TableTab::Drc, window, cx))),
+            )
+            .child(div().w(px(4.)))
+            .children(tabs.map(|(tab, name)| {
+                status_item(name, name, open == Some(tab), &theme)
+                    .child(div().relative().child(name))
+                    .on_click(cx.listener(move |this, _, window, cx| this.toggle_table(tab, window, cx)))
+            }))
+            .child(div().flex_1())
+            .when(wide > 900., |s| s.children(self.pointer_place(on)))
+            .when(wide > 760. && on == DrawingId::Sheet, |s| {
+                let step = unit.show(schematic::GRID as f64, 3);
+                s.child(div().mr(px(10.)).child(format!("Grid {step}")))
+            })
+            .when(wide > 760. && on == DrawingId::Board, |s| {
+                s.child(div().mr(px(6.)).child("Grid")).child(self.grid_chooser(cx))
+            })
+            .child(
+                status_item("unit", "Switch units", false, &theme)
+                    .ml(px(2.))
+                    .child(div().relative().child(if unit == Unit::Mm { "mm" } else { "mil" }))
+                    .tooltip(tip(&theme, "Switch units", self.keys.text("units")))
+                    .on_click(cx.listener(|this, _, window, cx| this.run("units", window, cx))),
+            )
+            .children(
+                self.zoom_of(on, cx)
+                    .map(|z| div().min_w(px(44.)).text_right().child(format!("{:.0}%", z * 100.))),
+            )
+    }
+
+    /// The drawing the figures are about: the one under the pointer, or else the one last clicked in.
+    fn status_drawing(&self) -> DrawingId {
+        self.pointer.spot.map_or(self.active_drawing(), |spot| spot.0)
+    }
+
+    /// Whether there is anything on a drawing to give figures about.
+    fn has_figures(&self, drawing: DrawingId) -> bool {
+        match drawing {
+            DrawingId::Sheet => !self.design.sheets.is_empty(),
+            DrawingId::Board | DrawingId::Solid => !self.showing_signals() && self.design.has_board,
+        }
+    }
+
+    fn zoom_of(&self, drawing: DrawingId, cx: &App) -> Option<f64> {
+        self.eye_of(drawing, cx)
+            .filter(|_| self.has_figures(drawing))
+            .and_then(|e| e.zoom())
+    }
+
+    /// Where the pointer is, and how far that is from the last click.
+    fn pointer_place(&self, drawing: DrawingId) -> Option<Div> {
+        let (theme, unit) = (&self.theme, self.unit());
+        let pair = |p: ecad_model::Point| format!("{}, {}", unit.show(p.x as f64, 2), unit.show(p.y as f64, 2));
+        self.pointer.spot.filter(|_| self.has_figures(drawing)).map(|(_, p)| {
+            div().flex().gap(px(10.)).mr(px(14.)).child(pair(p)).children(
+                self.pointer
+                    .last_click
+                    .filter(|m| (m.0 == DrawingId::Sheet) == (drawing == DrawingId::Sheet))
+                    .map(|(_, m)| div().text_color(theme.ink3).child(format!("Δ {}", pair(p - m)))),
+            )
+        })
+    }
+
+    fn grid_chooser(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let unit = self.unit();
+        let shown = move |g: f32| unit.show(f64::from(g) * 1e6, 3);
+        opens(
+            chooser("grid", "Grid", shown(self.board_shows.grid), &self.theme).h(px(24.)),
+            cx,
+            move |this, at, window, cx| {
+                let list = GRIDS
+                    .iter()
+                    .map(|g| {
+                        let v = *g;
+                        Some(
+                            MenuLine::new(shown(v), move |this, _, _| this.board_shows.grid = v)
+                                .on(v == this.board_shows.grid),
+                        )
+                    })
+                    .collect();
+                this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
+            },
+        )
+    }
+
+    fn toggle_table(&mut self, tab: TableTab, window: &mut Window, cx: &mut Context<Self>) {
+        if self.settings.layout.dock == Some(tab) && self.settings.layout.is_seen(Panel::Tables) {
+            self.change_layout(cx, |l| l.dock = None);
+        } else {
+            self.show_table(tab, window, cx);
+        }
+    }
+}
+
+fn status_item(id: &'static str, name: &'static str, on: bool, theme: &Theme) -> Stateful<Div> {
+    let over = theme.ink;
+    press(id, name, theme)
+        .h(px(23.))
+        .px(px(9.))
+        .rounded(px(6.))
+        .when(on, |s| s.bg(theme.thumb).text_color(theme.ink))
+        .hover(move |s| s.text_color(over))
+        .when(!on, |s| s.child(wash(theme.raised, 6.)))
+}

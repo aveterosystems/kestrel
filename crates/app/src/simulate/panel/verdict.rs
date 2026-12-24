@@ -1,0 +1,100 @@
+//! Whether the board passes, one line for each supply or for the hottest part.
+
+use std::collections::HashSet;
+
+use ecad_model::NetId;
+use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Stateful, Styled, div, prelude::*};
+
+use crate::{
+    design::names::net_short,
+    panels::section::list_line,
+    simulate::{HOTTEST, MOST_LOST, ResultKind, fields::figure_of, rails::Rail},
+    widgets::link,
+    workspace::{View, Workspace},
+};
+
+impl Workspace {
+    /// Results against their limits, for the list of what is right and wrong with the board.
+    pub(crate) fn results_health(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let simulation = &self.simulation;
+        let solved = |r: &&Rail| simulation.worst(&self.full_net_name(r.net)).is_some();
+        let mut rows: Vec<Stateful<Div>> = simulation
+            .rails
+            .iter()
+            .filter(solved)
+            .map(|r| self.verdict_line(r.net, cx))
+            .collect();
+        let heat = simulation
+            .heat
+            .as_ref()
+            .and_then(|a| a.results.heat.as_ref()?.hottest.first().cloned());
+        rows.extend(heat.map(|h| {
+            let small = format!("{:.1} of {HOTTEST:.0} °C", h.celsius);
+            list_line("hottest", "Hottest point", small, false, self.row_height(), &self.theme)
+                .child(self.verdict(h.celsius <= HOTTEST))
+                .on_click(cx.listener(|this, _, _, cx| this.simulate(ResultKind::Heat, cx)))
+        }));
+        if !rows.is_empty() {
+            return vec![Self::wide_rows(rows)];
+        }
+        let say = |s: &'static str| div().text_color(self.theme.ink2).child(s).into_any_element();
+        if !self.design.has_board {
+            return vec![say("There is no board to simulate.")];
+        }
+        let start = link("simulate", "Set up power and heat", &self.theme)
+            .on_click(cx.listener(|this, _, _, cx| this.simulate(ResultKind::Drop, cx)));
+        vec![
+            say("Nothing has been solved."),
+            div().flex().child(start).into_any_element(),
+        ]
+    }
+
+    fn verdict(&self, good: bool) -> Div {
+        div()
+            .relative()
+            .flex_none()
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(if good { self.theme.ok } else { self.theme.err })
+            .child(if good { "Pass" } else { "Fail" })
+    }
+
+    pub(super) fn verdict_line(&self, net: NetId, cx: &mut Context<Self>) -> Stateful<Div> {
+        let simulation = &self.simulation;
+        let full = self.full_net_name(net);
+        let worst = simulation.worst(&full);
+        let on = self.view == View::Simulate && self.result_kind != ResultKind::Heat && simulation.net == Some(net);
+        let small = worst.as_ref().map_or(String::new(), |(lost, _, volts)| {
+            format!("{} of {:.0} mV", figure_of(lost * 1e3), MOST_LOST * volts.abs() * 1e3)
+        });
+        let verdict = worst.map(|(lost, _, volts)| self.verdict(lost <= MOST_LOST * volts.abs()));
+        list_line(
+            ("rail", net.0 as usize),
+            net_short(&full),
+            small,
+            on,
+            self.row_height(),
+            &self.theme,
+        )
+        .when(on, |s| s.bg(self.theme.pick))
+        .children(verdict)
+        .on_click(cx.listener(move |this, _, _, cx| {
+            if this.view != View::Simulate || this.result_kind == ResultKind::Heat {
+                this.simulate(ResultKind::Drop, cx);
+            }
+            this.show_net_results(net, cx);
+        }))
+    }
+
+    /// The parts that can be given a power: those that have one or were picked, and then those that take current.
+    pub(crate) fn warm_parts(&self) -> Vec<usize> {
+        let simulation = &self.simulation;
+        let design = &self.design;
+        let mut out: Vec<usize> = simulation.warm.clone();
+        let mut rest: Vec<usize> = simulation.rails.iter().flat_map(|r| &r.loads).copied().collect();
+        rest.sort_by_key(|p| design.facts.part_list.iter().position(|q| q == p));
+        out.extend(rest);
+        let mut seen = HashSet::new();
+        out.retain(|p| seen.insert(*p));
+        out
+    }
+}

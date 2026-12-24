@@ -1,0 +1,81 @@
+//! The keys people know from other programs.
+
+use serde::{Deserialize, Serialize};
+
+/// The program whose shortcuts are used.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum KeySet {
+    #[default]
+    Altium,
+    Orcad,
+    Kicad,
+}
+
+impl KeySet {
+    pub(crate) const ALL: [Self; 3] = [Self::Altium, Self::Orcad, Self::Kicad];
+
+    pub(crate) fn title(self) -> &'static str {
+        ["Altium Designer", "OrCAD", "KiCad"][self as usize]
+    }
+
+    /// The commands whose keys differ from Altium's.
+    pub(super) fn changes(self) -> &'static [(&'static str, &'static str)] {
+        match self {
+            Self::Altium => &[],
+            // From the OrCAD Capture quick reference for the schematic, and Allegro's function
+            // keys for the board.
+            Self::Orcad => &[
+                ("route", "F3"),
+                ("fit", "F2"),
+                ("props", "F4|Ctrl+E"),
+                ("measure", "Shift+F4"),
+                ("bare", ""),
+                ("symbol", "P"),
+                ("wire", "W"),
+                ("bus", "B"),
+                ("label", "N"),
+                ("power", "F|G"),
+                ("nc", "X"),
+                ("mirror", "H"),
+                ("mirrorup", "V"),
+                ("rotate", "R|Ctrl+R"),
+                ("find", "Ctrl+K|Ctrl+F"),
+                ("flip", "V B"),
+            ],
+            // From the KiCad 10 manuals.
+            Self::Kicad => &[
+                ("route", "X"),
+                ("pair", "6"),
+                ("tune", "7"),
+                ("via", "V|Ctrl+Shift+X"),
+                ("part", "A"),
+                ("zone", "Ctrl+Shift+Z"),
+                ("rulearea", "Ctrl+Shift+K"),
+                ("side", "F"),
+                ("lock", "L"),
+                ("copper", "U"),
+                ("others", "H"),
+                ("symbol", "A"),
+                ("wire", "W"),
+                ("bus", "B"),
+                ("label", "L"),
+                ("power", "P"),
+                ("sheet", "S"),
+                ("nc", "Q"),
+                ("rotate", "R"),
+                ("rotateback", "Shift+R"),
+                ("props", "E"),
+                ("measure", "Ctrl+Shift+M"),
+                ("units", "Ctrl+U"),
+                ("d3", "Alt+3|3"),
+                ("fit", "Home|Ctrl+Home"),
+                ("update", "F8"),
+                ("find", "Ctrl+K|Ctrl+F"),
+                ("redo", "Ctrl+Y"),
+                ("flip", ""),
+                ("viewopts", ""),
+            ],
+        }
+    }
+}

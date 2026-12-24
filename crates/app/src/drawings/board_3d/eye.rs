@@ -1,0 +1,220 @@
+//! The camera of the 3D view and how it moves.
+
+use std::{f64::consts::PI, time::Instant};
+
+use ecad_model::Rect;
+use ecad_render::three::{Camera, Face, LENS, Volume};
+
+use crate::drawings::{
+    board::CLOSE,
+    board_3d::draw::{ENTER, LOOK},
+    eye::{FLY, MARGIN},
+};
+
+/// Where the board is looked at from.
+pub(crate) struct Eye3d {
+    pub(super) camera: Camera,
+    pub(super) flight: Option<Flight>,
+    /// The board, and the heights of its two faces.
+    pub(super) volume: Volume,
+    pub(super) faces: [f64; 2],
+    /// How far the board reaches up and down past that with its layers apart, in nanometres.
+    pub(super) reach: f64,
+    /// All of it is in view, and stays so until the user moves it.
+    pub(super) fitted: bool,
+    /// What it turns about while it is dragged.
+    pub(super) pivot: [f64; 3],
+    pub(super) size: [u32; 2],
+    /// Device pixels per interface pixel.
+    pub(super) ratio: f64,
+    pub(super) still: bool,
+    /// Runs only while something moves, so that a change after a quiet minute still fades in.
+    pub(super) clock: f64,
+    pub(super) drawn: Instant,
+}
+
+/// A move from one view to another.
+pub(crate) struct Flight {
+    from: Camera,
+    to: Camera,
+    at: Instant,
+    time: f64,
+    /// Starts slowly as well as ending slowly.
+    soft: bool,
+}
+
+impl Eye3d {
+    pub(crate) fn new(outline: Rect) -> Self {
+        let [a, b] = [outline.min, outline.max].map(|p| [p.x as f64, p.y as f64, 0.]);
+        let volume = Volume { min: a, max: b };
+        Self {
+            camera: Camera::fit(&volume, Face::Corner, [1000, 1000], MARGIN, LENS),
+            flight: None,
+            volume,
+            faces: [0.; 2],
+            reach: 0.,
+            fitted: true,
+            pivot: [0.; 3],
+            size: [0; 2],
+            ratio: 1.,
+            still: false,
+            clock: 0.,
+            drawn: Instant::now(),
+        }
+    }
+
+    pub(crate) fn goal(&self) -> Camera {
+        self.flight.as_ref().map_or(self.camera, |f| f.to)
+    }
+
+    /// Whether it looks, or is about to look, at the bottom of the board.
+    pub(crate) fn below(&self) -> bool {
+        self.goal().angles()[1] > PI / 2. + 1e-6
+    }
+
+    pub(crate) fn face(&self) -> f64 {
+        self.faces[usize::from(self.below())]
+    }
+
+    /// Takes a canvas's size and moves on to the next picture. True while the view is on its way somewhere, and once
+    /// more when it is there, for what floats over the drawing.
+    pub(crate) fn next(&mut self, size: [u32; 2], ratio: f64) -> bool {
+        if self.ratio != ratio {
+            let by = ratio / self.ratio;
+            self.camera.scale *= by;
+            if let Some(f) = &mut self.flight {
+                f.from.scale *= by;
+                f.to.scale *= by;
+            }
+            self.ratio = ratio;
+        }
+        if self.size != size {
+            self.size = size;
+            if self.fitted {
+                let to = self.whole(self.goal());
+                match &mut self.flight {
+                    Some(f) => f.to = to,
+                    None => self.camera = to,
+                }
+            }
+        }
+        self.clock += self.drawn.elapsed().as_secs_f64().min(1. / 30.);
+        self.drawn = Instant::now();
+        let Some(f) = &self.flight else { return false };
+        let t = (f.at.elapsed().as_secs_f64() / f.time).min(1.);
+        let k = match (f.soft, t < 0.5) {
+            (false, _) => 1. - (1. - t).powi(3),
+            (true, true) => 4. * t.powi(3),
+            (true, false) => 1. - 4. * (1. - t).powi(3),
+        };
+        self.camera = f.from.towards(&f.to, k);
+        if t >= 1. {
+            self.flight = None;
+        }
+        true
+    }
+
+    /// All of the board, seen the same way as by `camera`.
+    pub(crate) fn whole(&self, mut camera: Camera) -> Camera {
+        let mut all = self.volume;
+        all.min[2] -= self.reach;
+        all.max[2] += self.reach;
+        camera.show(&all, self.size, (MARGIN + 14.) * self.ratio);
+        camera
+    }
+
+    pub(crate) fn fly(&mut self, to: Camera, time: f64, soft: bool) {
+        if self.still || self.size[0] == 0 {
+            (self.camera, self.flight) = (to, None);
+        } else {
+            self.flight = Some(Flight {
+                from: self.camera,
+                to,
+                at: Instant::now(),
+                time,
+                soft,
+            });
+        }
+    }
+
+    pub(crate) fn fit(&mut self) {
+        self.fitted = true;
+        self.fly(self.whole(self.goal()), FLY, false);
+    }
+
+    /// Turns to look from a given way, with all of the board in view.
+    pub(crate) fn look(&mut self, [azimuth, tilt]: [f64; 2], time: f64) {
+        let mut to = self.goal();
+        to.look(azimuth, tilt, to.centre);
+        self.fitted = true;
+        self.fly(self.whole(to), time, true);
+    }
+
+    pub(super) fn face_on(&mut self, face: Face) {
+        self.look(face.angles(), LOOK);
+    }
+
+    /// Looks at the other side, as if the board were rolled over sideways.
+    pub(crate) fn turn_over(&mut self) {
+        let mut to = self.goal();
+        let [azimuth, tilt] = to.angles();
+        to.look(azimuth + PI, PI - tilt, to.centre);
+        self.fly(to, ENTER, true);
+    }
+
+    /// Turns perspective on or off, with the board staying the size it is.
+    pub(super) fn lens(&mut self, flat: bool) {
+        let mut to = self.goal();
+        to.lens = if flat { 0. } else { LENS };
+        if to.lens != self.goal().lens {
+            self.fly(to, 0.32, true);
+        }
+    }
+
+    pub(crate) fn pan(&mut self, by: [f64; 2]) {
+        (self.fitted, self.flight) = (false, None);
+        let by = by.map(|v| v * self.ratio);
+        self.camera.pan(by, self.pivot, self.size);
+    }
+
+    /// Turns the board with the pointer. Half the height of the view is half way round.
+    pub(crate) fn turn(&mut self, by: [f64; 2]) {
+        (self.fitted, self.flight) = (false, None);
+        let [round, over] = by.map(|v| -v * self.ratio * 2. * PI / f64::from(self.size[1].max(1)));
+        self.camera.orbit(round, over, self.pivot);
+    }
+
+    /// Flies to an area on the side that is seen, unless it can be seen already at a size that can be read.
+    pub(crate) fn reveal(&mut self, area: Rect) {
+        if area.is_empty() || self.size[0] == 0 {
+            return;
+        }
+        let mut to = self.goal();
+        let (a, b) = (area.min, area.max);
+        let at = [(a.x + b.x) as f64 / 2., (a.y + b.y) as f64 / 2., self.face()];
+        let least = f64::from(self.size[0].min(self.size[1]));
+        let long = ((b.x - a.x).max(b.y - a.y) as f64).max(1.);
+        let seen = to.to_pixel(at, self.size).is_some_and(|p| {
+            let edge = least * 0.1;
+            (0..2).all(|i| (edge..f64::from(self.size[i]) - edge).contains(&p[i]))
+        });
+        let share = long * to.scale_at(at, self.size) / f64::from(self.size[0].max(self.size[1]));
+        if seen && (0.04..1.).contains(&share) {
+            return;
+        }
+        to.centre = at;
+        to.scale = (least * 0.4 / long).min(CLOSE * self.ratio / 1e6);
+        self.fitted = false;
+        self.fly(to, ENTER, true);
+    }
+}
+
+/// From above and a little to the side, or the same from below.
+pub(crate) fn corner(flipped: bool) -> [f64; 2] {
+    let [azimuth, tilt] = Face::Corner.angles();
+    if flipped {
+        [azimuth + PI, PI - tilt]
+    } else {
+        [azimuth, tilt]
+    }
+}

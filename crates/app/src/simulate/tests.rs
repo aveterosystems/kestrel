@@ -1,0 +1,266 @@
+use std::{fs, path::Path};
+
+use ecad_model::{LayerId, Point};
+use ecad_sim::{Aim, Failure, News};
+use gpui::{Entity, TestAppContext, VisualTestContext, px, size};
+
+use crate::{
+    design::open::open_design,
+    drawings::DrawingId,
+    example,
+    simulate::{Figure, ResultKind, fields::figure_of, figures::millivolts},
+    workspace::{View, Workspace, tests::open},
+};
+
+fn corpus(at: &str) -> std::path::PathBuf {
+    let home = std::env::var("ECAD_CORPUS")
+        .unwrap_or_else(|_| format!("{}/.cache/ecad-corpus", std::env::var("HOME").unwrap_or_default()));
+    Path::new(&home).join(at)
+}
+
+/// Answers the question that was asked, if there is one.
+fn solve(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
+    view.update(cx, |w, cx| {
+        let (setup, study) = w.simulation.question.clone().unwrap();
+        let mut solver = ecad_sim::Solver::new(&w.design.board);
+        let made = solver.solve(&setup, study, &Aim::default(), &ecad_sim::Control::default(), |_| ());
+        let news = made.map_or_else(News::Failed, News::Answer);
+        w.hear_from_solver(w.simulation.asked, news, cx);
+    });
+    cx.run_until_parked();
+}
+
+#[test]
+fn numbers_keep_three_figures() {
+    for (v, wanted) in [
+        (0., "0.00"),
+        (0.04, "0.040"),
+        (4.347, "4.35"),
+        (43.47, "43.5"),
+        (434.7, "435"),
+    ] {
+        assert_eq!(figure_of(v), wanted);
+    }
+    assert_eq!(millivolts(0.0043), "4.30 mV");
+    assert_eq!(millivolts(0.043), "43.0 mV");
+    assert_eq!(millivolts(-1.5), "-1.50 V");
+}
+
+#[gpui::test]
+#[ignore = "needs the corpus"]
+fn a_real_board_is_solved_and_its_setup_kept(cx: &mut TestAppContext) {
+    let dir = std::env::temp_dir().join(format!("ecad-sim-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let from = corpus("kicad/demos/royalblue54L_feather");
+    // The sheets are in folders of their own.
+    assert!(
+        std::process::Command::new("cp")
+            .arg("-R")
+            .arg(&from)
+            .arg(&dir)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let project = dir.join("royalblue54L_feather/RoyalBlue54L-Feather.kicad_pro");
+    let d = open_design(&project).unwrap();
+    let (view, cx) = open(d, cx);
+    view.update(cx, |w, cx| {
+        w.simulate(ResultKind::Drop, cx);
+        let part = |n: &str| w.design.facts.part_of[n];
+        let vdd = w.design.board.net("VDD").unwrap();
+        let r = w.simulation.rails.iter().find(|r| r.net == vdd).unwrap();
+        // The regulator's coil feeds the net through a jumper.
+        assert_eq!(r.source, Some(part("JP1")));
+        assert_eq!(r.volts, None);
+        let mut loads: Vec<_> = r.loads.iter().map(|p| w.part_reference(*p)).collect();
+        loads.sort();
+        assert_eq!(loads, ["U1", "U2", "U4", "U6"]);
+        assert!(w.simulation.study(ResultKind::Drop).is_none());
+        let u1 = part("U1");
+        w.figure_typed(Figure::Volts(vdd), "3.3", cx);
+        w.figure_typed(Figure::Takes(vdd, u1), "300m", cx);
+        // The file has a stand-in for the size of its vias.
+        w.figure_typed(Figure::Hole, "0.2", cx);
+        let s = &w.simulation.setup;
+        let back = |p: &Option<ecad_sim::Pins>| p.as_ref().map(|p| (p.part.clone(), p.net.clone()));
+        assert_eq!(back(&s.sources[0].to), Some(("U2".into(), "GND".into())));
+        assert_eq!(back(&s.loads[0].to), Some(("U1".into(), "GND".into())));
+    });
+    solve(&view, cx);
+    let setup = view.update(cx, |w, cx| {
+        assert_eq!(w.simulation.problems, vec![]);
+        let (lost, part, volts) = w.simulation.worst("VDD").unwrap();
+        assert_eq!(part, "U1");
+        assert!(
+            (volts - 3.3).abs() < 1e-6 && lost > 0.0005 && lost < 0.1,
+            "{lost} {volts}"
+        );
+        assert!(w.simulation.shown.is_some());
+        let scale = w.simulation.shown.as_ref().unwrap().scale;
+        // One way is only part of what is lost there and back.
+        assert!(scale.top > 0. && scale.top < lost, "{scale:?} {lost}");
+        w.simulate(ResultKind::Heat, cx);
+        w.simulation.setup.clone()
+    });
+    solve(&view, cx);
+    view.update(cx, |w, _| {
+        let heat = w.simulation.heat.as_ref().unwrap().results.heat.clone().unwrap();
+        assert!(heat.from_copper > 0. && heat.hottest[0].celsius > setup.air.ambient_c);
+        w.save_setup().unwrap();
+    });
+    assert_eq!(open_design(&project).unwrap().setup, setup);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[gpui::test]
+fn the_example_is_solved_again_when_a_figure_changes(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    let vdd = view.update(cx, |w, cx| {
+        let vdd = w.design.board.net("VDD").unwrap();
+        w.simulate(ResultKind::Drop, cx);
+        w.show_net_results(vdd, cx);
+        vdd
+    });
+    solve(&view, cx);
+    let load = |w: &Workspace| w.design.facts.part_of["U1"];
+    let first = view.update(cx, |w, cx| {
+        assert_eq!(w.simulation.problems, vec![]);
+        assert!(w.simulation.shown.is_some() && w.simulation.question.is_none());
+        let power = w.simulation.power.as_ref().unwrap().results.power.clone().unwrap();
+        // Each net has its own busiest places, even if every one of them is busier on another.
+        for net in ["VDD", "USB.VBUS", "GND"] {
+            let net = w.design.board.net(net);
+            assert!(power.worst.iter().any(|p| Some(p.net) == net));
+        }
+        let lost = w.simulation.worst("VDD").unwrap();
+        // Something that is no figure changes nothing, and is not asked.
+        let u1 = load(w);
+        w.figure_typed(Figure::Takes(vdd, u1), "lots", cx);
+        assert!(w.simulation.question.is_none());
+        // Five times the current loses five times the voltage. All of it, as both supplies share the ground.
+        for l in w.simulation.setup.loads.clone() {
+            let ecad_sim::Demand::Amps(a) = l.draws else { panic!() };
+            let (net, part) = (
+                w.design.board.net(&l.from.net).unwrap(),
+                w.design.facts.part_of[&*l.from.part],
+            );
+            w.figure_typed(Figure::Takes(net, part), &(a * 5.).to_string(), cx);
+        }
+        lost
+    });
+    // An answer to a question that has been replaced since is not shown.
+    let old = view.update(cx, |w, cx| {
+        w.hear_from_solver(w.simulation.asked - 1, News::Failed(Failure::NotSolved), cx);
+        w.simulation.problems.is_empty()
+    });
+    assert!(old);
+    solve(&view, cx);
+    view.update(cx, |w, cx| {
+        let (lost, part, _) = w.simulation.worst("VDD").unwrap();
+        assert_eq!(part, first.1);
+        assert!((lost / first.0 - 5.).abs() < 0.01, "{lost} {}", first.0);
+        // Without any figures there is nothing to solve, and nothing to look at.
+        let u1 = load(w);
+        assert!(w.simulation.rail().unwrap().loads.contains(&u1));
+        w.simulation.setup.loads.truncate(1);
+        let last = w.simulation.setup.loads[0].from.part.clone();
+        let last = w.design.facts.part_of[&*last];
+        w.figure_typed(Figure::Takes(vdd, last), "", cx);
+        assert!(w.simulation.study(ResultKind::Drop).is_none() && w.simulation.question.is_none());
+        w.set_view(View::Board, cx);
+        assert!(w.simulation.shown.is_none());
+    });
+}
+
+#[gpui::test]
+fn a_figure_typed_in_the_panel_reaches_the_solver(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    cx.simulate_resize(size(px(1480.), px(1200.)));
+    let what = view.update(cx, |w, cx| {
+        w.simulate(ResultKind::Drop, cx);
+        let vdd = w.design.board.net("VDD").unwrap();
+        w.show_net_results(vdd, cx);
+        Figure::Takes(vdd, w.design.facts.part_of["U2"])
+    });
+    cx.run_until_parked();
+    let draws = |w: &Workspace| {
+        let mut l = w.simulation.setup.loads.iter().filter(|l| l.from.net == "VDD");
+        l.find(|l| l.from.part == "U2").map(|l| l.draws)
+    };
+    assert_eq!(view.read_with(cx, |w, _| draws(w)), None);
+    view.update_in(cx, |w, window, cx| {
+        let field = w.simulation.fields[&what].0.clone();
+        field.update(cx, |f, cx| f.focus(window, cx));
+    });
+    cx.simulate_input("25m");
+    view.update(cx, |w, _| {
+        assert_eq!(draws(w), Some(ecad_sim::Demand::Amps(0.025)));
+        assert_eq!(w.simulation.question.as_ref().unwrap().0, w.simulation.setup);
+        assert!(!w.simulation.fields[&what].1);
+    });
+    // Half a word is marked as wrong, and the last good figure stays.
+    cx.simulate_input("x");
+    view.update(cx, |w, _| {
+        assert_eq!(draws(w), Some(ecad_sim::Demand::Amps(0.025)));
+        assert!(w.simulation.fields[&what].1);
+    });
+}
+
+#[gpui::test]
+fn the_board_answers_the_pointer(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    let vdd = view.update(cx, |w, cx| {
+        w.simulate(ResultKind::Drop, cx);
+        let vdd = w.design.board.net("VDD").unwrap();
+        w.show_net_results(vdd, cx);
+        vdd
+    });
+    solve(&view, cx);
+    view.update(cx, |w, cx| {
+        let place = |w: &Workspace, name: &str, net: &str| {
+            let f = &w.design.board.footprints[w.design.facts.part_of[name]];
+            let net = w.design.board.net(net).unwrap();
+            let pad = f.pads.iter().find(|p| p.net == net).unwrap();
+            Point::new(f.place.at.x + pad.at.x, f.place.at.y + pad.at.y)
+        };
+        let top = w.design.copper_at(LayerId(0)).unwrap();
+        w.set_layer(top, cx);
+        // The voltage at a pin of the last part, which the setup says loses the most.
+        w.pointer.spot = Some((DrawingId::Board, place(w, "J5", "VDD")));
+        let said: f64 = w.results_note().unwrap().name.trim_end_matches(" V").parse().unwrap();
+        let lost = w.simulation.worst("VDD").unwrap().0;
+        assert!((3.3 - said - lost).abs() < 2e-4, "{said} {lost}");
+        // The board itself, beside the copper of this net.
+        w.pointer.spot = Some((DrawingId::Board, Point::mm(-5., -5.)));
+        assert!(w.results_note().is_none());
+        // A part that is on the net joins its loads once, one that is not only says so.
+        let c1 = w.design.facts.part_of["C1"];
+        let at = place(w, "C1", "VDD");
+        w.results_click(w.board_thing_at(at, cx), cx);
+        w.results_click(w.board_thing_at(at, cx), cx);
+        let loads = |w: &Workspace| w.simulation.rails.iter().find(|r| r.net == vdd).unwrap().loads.clone();
+        assert_eq!(loads(w).iter().filter(|p| **p == c1).count(), 1);
+        let (before, at) = (loads(w).len(), place(w, "J3", "GND"));
+        w.results_click(w.board_thing_at(at, cx), cx);
+        assert_eq!(loads(w).len(), before);
+        w.simulate(ResultKind::Heat, cx);
+        w.results_click(w.board_thing_at(at, cx), cx);
+        assert_eq!(w.warm_parts()[0], w.design.facts.part_of["J3"]);
+    });
+}
+
+#[gpui::test]
+fn a_long_list_shows_its_start_and_what_matters(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    view.update(cx, |w, cx| {
+        let (few, more) = w.first_few("rails", (0..20).collect(), |i| i == 15, cx);
+        assert_eq!(few, [0, 1, 2, 3, 4, 5, 6, 7, 15]);
+        assert!(more.is_some());
+        w.simulation.all.insert("rails");
+        let (all, fewer) = w.first_few("rails", (0..20).collect(), |_| false, cx);
+        assert_eq!((all.len(), fewer.is_some()), (20, true));
+        let (short, none) = w.first_few("warm", vec![1, 2], |_: i32| false, cx);
+        assert_eq!((short.len(), none.is_some()), (2, false));
+    });
+}

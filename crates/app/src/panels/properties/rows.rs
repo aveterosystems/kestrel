@@ -1,0 +1,74 @@
+//! Rows of names with their figures, and rows in columns.
+
+use gpui::{AnyElement, Div, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px};
+
+use crate::theme::Theme;
+
+pub(super) type Rows = Vec<(SharedString, AnyElement)>;
+
+pub(crate) fn text(s: impl Into<SharedString>) -> AnyElement {
+    div().min_w_0().child(s.into()).into_any_element()
+}
+
+pub(crate) fn row(name: impl Into<SharedString>, value: impl Into<SharedString>) -> (SharedString, AnyElement) {
+    (name.into(), text(value))
+}
+
+/// Names with their values, one to a line.
+pub(crate) fn pairs(theme: &Theme, rows: Rows) -> AnyElement {
+    div()
+        .line_height(px(21.))
+        .children(rows.into_iter().map(|(name, value)| {
+            div()
+                .flex()
+                .gap(px(8.))
+                .child(div().flex_none().w(px(84.)).text_color(theme.ink3).child(name))
+                .child(div().flex_1().min_w_0().child(value))
+        }))
+        .into_any_element()
+}
+
+/// The same, two to a line, with each column of names only as wide as it needs to be.
+pub(super) fn pairs_two(theme: &Theme, rows: Rows) -> AnyElement {
+    let mut columns: [Vec<AnyElement>; 4] = Default::default();
+    for (i, (name, value)) in rows.into_iter().enumerate() {
+        let k = i % 2 * 2;
+        columns[k].push(div().h(px(21.)).child(name).into_any_element());
+        columns[k + 1].push(div().h(px(21.)).min_w_0().truncate().child(value).into_any_element());
+    }
+    div()
+        .flex()
+        .gap(px(10.))
+        .line_height(px(21.))
+        .children(columns.into_iter().enumerate().map(|(i, c)| {
+            div()
+                .when(i % 2 == 0, |s| s.flex_none().text_color(theme.ink3))
+                .when(i % 2 == 1, |s| s.flex_1().min_w_0())
+                .children(c)
+        }))
+        .into_any_element()
+}
+
+/// A line of a small table. A width of 0 takes what is left, and a negative one is right-aligned.
+pub(crate) fn cells(list: Vec<(f32, AnyElement)>) -> Div {
+    let last = list.len().saturating_sub(1);
+    div()
+        .flex()
+        .items_center()
+        .h(px(23.))
+        .children(list.into_iter().enumerate().map(|(i, (w, c))| {
+            div()
+                .min_w_0()
+                .truncate()
+                .when(i != last, |s| s.pr(px(12.)))
+                .when(w == 0., |s| s.flex_1())
+                .when(w != 0., |s| s.flex_none().w(px(w.abs())))
+                .when(w < 0., |s| s.text_right())
+                .child(c)
+        }))
+}
+
+/// The title of a column.
+pub(crate) fn grey(text: &'static str, theme: &Theme) -> AnyElement {
+    div().text_color(theme.ink3).child(text).into_any_element()
+}
