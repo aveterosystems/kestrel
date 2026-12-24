@@ -165,7 +165,7 @@ fn strewn(dice: &mut Dice) -> Board {
 #[test]
 fn an_update_equals_a_new_look() {
     for seed in 1..=60 {
-        let mut dice = Dice(seed * 0x9E37_79B9_7F4A_7C15);
+        let mut dice = Dice(0x9E37_79B9_7F4A_7C15 ^ seed);
         let mut board = strewn(&mut dice);
         let first = board.clone();
         let mut state = Connectivity::new(&board);

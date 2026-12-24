@@ -150,22 +150,22 @@ impl Connectivity {
     fn outside_pads(&self, track: usize, slot: Slot) -> f64 {
         let track = &self.board.tracks[track];
         let whole = whole(&track.shape);
-        let (mut ends, mut to_middles) = ([0.0, whole], 0.0);
+        // How much longer the way is at each end for going to the middle of a pad there.
+        let mut longer = [f64::INFINITY; 2];
         for (_, pad) in self.items.connected(slot).filter(|(_, other)| other.is_pad()) {
-            for (end, far) in [(0, whole), (1, 0.0)] {
-                let near = whole - far;
-                if !is_on(pad, track, near) {
-                    continue;
+            let is_on = [0.0, whole].map(|end| is_on(pad, track, end));
+            if is_on == [true; 2] {
+                return 0.0;
+            }
+            for (end, (near, far)) in [(0.0, whole), (whole, 0.0)].into_iter().enumerate() {
+                if is_on[end] {
+                    let (out, to_middle) = way_out(pad, track, near, far);
+                    longer[end] = longer[end].min(to_middle - (out - near).abs());
                 }
-                if is_on(pad, track, far) {
-                    return 0.0;
-                }
-                let (out, to_middle) = way_out(pad, track, near, far);
-                ends[end] = out;
-                to_middles += to_middle;
             }
         }
-        (ends[1] - ends[0]).max(0.0) + to_middles
+        let longer: f64 = longer.into_iter().filter(|l| l.is_finite()).sum();
+        (whole + longer).max(0.0)
     }
 
     /// Where two joined items meet: the place on each of them.
