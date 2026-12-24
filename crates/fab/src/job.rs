@@ -4,7 +4,7 @@
 //! GERBER_JOBFILE_WRITER in KiCad's pcbnew/exporters/gerber_jobfile_writer.cpp.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 
-use ecad_model::{Board, LayerId, LayerKind, Nm, Pad, Point, Rect, Side, StackKind, StackLayer, to_mm};
+use ecad_model::{Board, LayerId, LayerKind, LayerSet, NetId, Nm, Point, Rect, Side, StackKind, StackLayer, to_mm};
 use serde_json::{Map, Value, json};
 
 use crate::gerber::{of_layer, project, time};
@@ -18,8 +18,10 @@ pub(crate) fn document(board: &Board, files: &[(LayerId, String)], options: &Opt
     let mut general = json!({
         "ProjectId": { "Name": name, "GUID": identity, "Revision": revision },
         "LayerNumber": board.copper().count(),
-        "BoardThickness": to_mm(board.thickness),
     });
+    if board.thickness > 0 {
+        general["BoardThickness"] = to_mm(board.thickness).into();
+    }
     if let Some((x, y)) = size(board, options) {
         general["Size"] = json!({ "X": to_mm(x), "Y": to_mm(y) });
     }
@@ -61,46 +63,51 @@ fn size(board: &Board, options: &Options) -> Option<(Nm, Nm)> {
 /// The smallest gaps and widths, for the outer copper layers and for the inner ones.
 fn design_rules(board: &Board) -> Vec<Value> {
     let is_outer = |l: LayerId| board.layers.get(l.0 as usize).is_some_and(|l| l.side != Side::Inner);
-    let copper: Vec<LayerId> = board.copper().collect();
-    let usual = board.classes.first().and_then(|c| c.clearance);
+    let side = |outer: bool| -> Vec<LayerId> { board.copper().filter(|&l| is_outer(l) == outer).collect() };
+    [("Outer", side(true)), ("Inner", side(false))]
+        .into_iter()
+        .filter(|(_, layers)| !layers.is_empty())
+        .map(|(name, layers)| rules_on(board, name, &layers))
+        .collect()
+}
+
+fn rules_on(board: &Board, name: &str, layers: &[LayerId]) -> Value {
+    let on = |set: LayerSet| layers.iter().any(|&l| set.contains(l));
     let classes = board.classes.iter().filter_map(|c| c.clearance).min();
-    let mut out = vec![];
-    for (name, outer) in [("Outer", true), ("Inner", false)] {
-        let here: Vec<LayerId> = copper.iter().copied().filter(|&l| is_outer(l) == outer).collect();
-        if here.is_empty() {
-            continue;
+    let pads = board
+        .footprints
+        .iter()
+        .flat_map(|f| f.pads.iter().map(move |p| (p, f.clearance)));
+    let pads = pads.filter(|(p, _)| on(p.layers));
+    let pads = pads.filter_map(|(p, part)| p.clearance.or(part).or(class_clearance(board, p.net)));
+    let pads = pads.chain(class_clearance(board, NetId::NONE)).min();
+    let areas = board.zones.iter().filter(|z| z.keepout.is_none() && on(z.layers));
+    // The larger of an area's own clearance and that of its net holds.
+    let areas = areas.map(|z| class_clearance(board, z.net).map_or(z.clearance, |c| c.max(z.clearance)));
+    let areas = areas.filter(|&c| c > 0).min();
+    let tracks = board.tracks.iter().filter(|t| layers.contains(&t.layer));
+    let mut rules = Map::from_iter([("Layers".to_owned(), name.into())]);
+    for (key, value) in [
+        ("PadToPad", pads),
+        ("PadToTrack", pads),
+        ("TrackToTrack", classes),
+        ("MinLineWidth", tracks.map(|t| t.width).min()),
+        ("TrackToRegion", areas),
+        ("RegionToRegion", areas),
+    ] {
+        // No gap may be smaller than the board's own least.
+        let least = board.limits.clearance.filter(|_| key != "MinLineWidth").unwrap_or(0);
+        if let Some(value) = value {
+            rules.insert(key.to_owned(), to_mm(value.max(least)).into());
         }
-        let pads = board
-            .footprints
-            .iter()
-            .flat_map(|f| f.pads.iter().map(move |p| (p, f.clearance)));
-        let on_here = |p: &Pad| here.iter().any(|&l| p.layers.contains(l));
-        let own = pads
-            .filter(|(p, _)| on_here(p))
-            .filter_map(|(p, part)| p.clearance.or(part));
-        let pads = own.chain(usual).min();
-        let tracks = board.tracks.iter().filter(|t| here.contains(&t.layer));
-        let zones = board
-            .zones
-            .iter()
-            .filter(|z| z.keepout.is_none() && here.iter().any(|&l| z.layers.contains(l)));
-        let regions = zones.map(|z| z.clearance).min();
-        let mut rules = Map::from_iter([("Layers".to_owned(), name.into())]);
-        for (key, value) in [
-            ("PadToPad", pads),
-            ("PadToTrack", pads),
-            ("TrackToTrack", classes),
-            ("MinLineWidth", tracks.map(|t| t.width).min()),
-            ("TrackToRegion", regions),
-            ("RegionToRegion", regions),
-        ] {
-            if let Some(value) = value {
-                rules.insert(key.to_owned(), to_mm(value).into());
-            }
-        }
-        out.push(rules.into());
     }
-    out
+    rules.into()
+}
+
+fn class_clearance(board: &Board, net: NetId) -> Option<Nm> {
+    let class = board.nets.get(net.0 as usize).map_or(0, |n| n.class);
+    let of = |class: u32| board.classes.get(class as usize).and_then(|c| c.clearance);
+    of(class).or(of(0))
 }
 
 /// `None` for layers the maker has no use for.

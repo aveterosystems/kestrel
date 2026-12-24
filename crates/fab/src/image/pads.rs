@@ -23,14 +23,15 @@ pub(crate) fn is_on_copper(pad: &Pad, board: &Board) -> bool {
 pub(crate) fn is_bare_hole(pad: &Pad) -> bool {
     pad.kind == PadKind::Unplated
         && matches!(pad.shape, PadShape::Circle | PadShape::Oval)
-        && pad.drill == Some(pad.size)
+        && pad.drill.is_some_and(|(w, h)| w >= pad.size.0 && h >= pad.size.1)
 }
 
 /// How much larger than the copper a pad is on this kind of layer, on each side in x and y.
 pub(crate) fn margin(pad: &Pad, kind: LayerKind, board: &Board) -> (Nm, Nm) {
     let copper = is_on_copper(pad, board);
     match kind {
-        LayerKind::Mask if copper || pad.kind == PadKind::Unplated => {
+        // The board lists no copper for a bare hole, where its file does.
+        LayerKind::Mask if copper || is_bare_hole(pad) => {
             let by = mask_margin(pad, &board.limits);
             (by, by)
         }

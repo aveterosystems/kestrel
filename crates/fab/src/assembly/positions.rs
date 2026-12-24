@@ -72,7 +72,8 @@ impl Positions {
             "# Ref", "Val", "Package", "PosX", "PosY", "Rot"
         );
         for r in &self.rows {
-            let [name, value, package] = [&r.reference, &r.value, &r.package].map(|t| t.replace(' ', "_"));
+            let [name, value, package] =
+                [&r.reference, &r.value, &r.package].map(|t| t.replace(char::is_whitespace, "_"));
             let _ = writeln!(
                 out,
                 "{name:<a$}  {value:<b$}  {package:<c$}  {:>9.4}  {:>9.4}  {:>8.4}  {}",
@@ -84,10 +85,7 @@ impl Positions {
 }
 
 fn row(part: &Footprint, board: &Board, options: &Options) -> Row {
-    let text = |t: &str| {
-        let words = fill_in(t, LayerId(0), Some(part), board);
-        words.split_whitespace().collect::<Vec<_>>().join(" ")
-    };
+    let text = |t: &str| fill_in(t, LayerId(0), Some(part), board);
     let at = part.place.at - options.origin;
     let angle = part.place.angle.rem_euclid(360.0);
     Row {
