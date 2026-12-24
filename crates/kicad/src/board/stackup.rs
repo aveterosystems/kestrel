@@ -28,6 +28,8 @@ pub(super) fn read_stackup<'a>(
                 read_sheets(word, name, on_board.map(|n| (n, &layers[n])), &mut stack, notes);
             }
             b"copper_finish" => *finish = word.arg(0).map(shared_text),
+            // KiCad writes these whether or not they are asked for.
+            b"edge_plating" | b"dielectric_constraints" | b"edge_connector" if !word.is_on() => {}
             b"edge_plating" | b"dielectric_constraints" | b"edge_connector" => notes.left_out(word),
             b"castellated_pads" => {}
             _ => notes.unknown(word),
