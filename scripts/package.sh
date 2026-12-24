@@ -12,6 +12,8 @@ mkdir -p "$out/$name"
 
 # Without it, the program holds the folders of whoever built it.
 export RUSTFLAGS="--remap-path-prefix=$PWD=/kestrel --remap-path-prefix=$HOME=/home"
+# A new Windows does not have Microsoft's C library, so the program brings its own.
+[ "${OS:-}" != Windows_NT ] || RUSTFLAGS+=" -C target-feature=+crt-static"
 "${CARGO:-cargo}" build --release --locked -p ecad-app
 
 # Puts all licences in the folder it is given.
