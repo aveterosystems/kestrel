@@ -19,6 +19,10 @@ undocumented_unsafe_blocks = "deny"
 [profile.dev.package."*"]
 opt-level = 2
 
+# Its tests solve large sets of equations: two minutes without this, twenty seconds with it.
+[profile.dev.package.ecad-sim]
+opt-level = 2
+
 [profile.release]
 debug = "line-tables-only"
 
