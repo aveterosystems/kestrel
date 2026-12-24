@@ -7,7 +7,7 @@ use ecad_model::*;
 use super::{Item, Light, Painting, Ratsnest, Theme};
 use crate::{
     camera::{Camera, Grid},
-    flat::marks::Mark,
+    flat::{flags::Flags, marks::Mark},
 };
 
 /// What the layers other than the active one look like.
@@ -68,6 +68,8 @@ pub struct View {
     pub hovered: Option<Item>,
     /// Those of lit nets stand out from the rest.
     pub ratsnest: Arc<Ratsnest>,
+    /// Where something is wrong.
+    pub flags: Arc<Flags>,
     pub marks: Vec<Mark>,
     /// Seconds on any clock, for movement. `None` shows how everything ends up, as reduced motion wants.
     pub time: Option<f64>,
@@ -104,6 +106,7 @@ impl View {
             selected: Arc::default(),
             hovered: None,
             ratsnest: Arc::default(),
+            flags: Arc::default(),
             marks: vec![],
             time: None,
         }

@@ -168,6 +168,7 @@ impl BoardDraw {
             selected: look.selected.clone(),
             hovered: look.hovered,
             ratsnest: look.ratsnest.clone(),
+            flags: Arc::default(),
             marks: look.marks.clone(),
             time: self.eye.time(),
         }

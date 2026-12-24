@@ -21,7 +21,7 @@ mod upload;
 
 use crate::{
     board::{Scene, View},
-    flat::{Flat, composite::BATCH, marks, palette::LAYERS, seen::Seen},
+    flat::{Flat, composite::BATCH, flags::Flagged, marks, palette::LAYERS, seen::Seen},
     gpu::{Stream, begin},
 };
 use frame::{Frame, Pass};
@@ -48,6 +48,7 @@ pub struct Renderer {
     ratsnest: Option<GpuRatsnest>,
     /// How strongly the connections still to route show, so they can come and go softly.
     ratsnest_by: f32,
+    flagged: Flagged,
     painting: Option<GpuPainting>,
     /// How strongly the painting shows, so it can come and go softly.
     painted_by: f32,
@@ -71,6 +72,7 @@ impl Renderer {
             lit_by: 0.0,
             ratsnest: None,
             ratsnest_by: 0.0,
+            flagged: Flagged::default(),
             painting: None,
             painted_by: 0.0,
             painted: vec![],
@@ -104,6 +106,9 @@ impl Renderer {
         let frame = Frame::new(self, scene, view, size);
         let passes = frame.passes();
         self.write_ratsnest(device, queue, scene, view);
+        let drawing = std::ptr::from_ref(scene) as usize;
+        self.flagged
+            .write(device, &view.flags, drawing, scene.origin, view.pixel_ratio);
         self.write_outlines(device, queue, scene, view);
         self.write_names(device, queue, gpu, view, size);
         self.write_numbers(device, queue, scene, view, size, &frame, &passes);
@@ -135,7 +140,7 @@ impl Renderer {
         let scene = &*gpu.scene;
         let (mut letters, mut inks) = (vec![], vec![]);
         scene.labels.frame(scene, view, size, &mut letters, &mut inks);
-        marks::draw(&view.marks, view.pixel_ratio, scene.origin, &mut inks);
+        marks::draw(&view.marks, &view.camera, view.pixel_ratio, scene.origin, &mut inks);
         self.letters.write(device, queue, &letters);
         self.flat.moving.write(device, queue, &inks);
         if self.letters_bind.as_ref().is_none_or(|b| b.0 != gpu.letters) {
@@ -200,6 +205,7 @@ impl Renderer {
             pass.set_vertex_buffer(0, self.letters.buffer.slice(..));
             pass.draw(0..4, 0..self.letters.len);
         }
+        self.flagged.draw(pass, &self.flat);
         self.flat.draw_inks(pass, &self.flat.moving);
     }
 }

@@ -25,6 +25,7 @@ pub struct SheetTheme {
     pub gold: Colour,
     /// Crosses over parts that are not fitted.
     pub error: Colour,
+    pub warning: Colour,
     /// The box that selects.
     pub action: Colour,
 }
@@ -46,6 +47,7 @@ impl SheetTheme {
             bus: rgb(0x7f9cf5),
             gold: rgb(0xf0b93a),
             error: rgb(0xff7f6b),
+            warning: rgb(0xf0a552),
             action: rgb(0xf0b93a),
         }
     }
@@ -66,6 +68,7 @@ impl SheetTheme {
             bus: rgb(0x2f45b5),
             gold: rgb(0xe0a21a),
             error: rgb(0xb3261e),
+            warning: rgb(0x9a4b00),
             action: rgb(0xb98412),
         }
     }

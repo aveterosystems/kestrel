@@ -65,6 +65,7 @@ impl SheetDraw {
             light: self.light.clone(),
             selected: look.selected.clone(),
             hovered: look.hovered,
+            flags: Arc::default(),
             marks: look.marks.clone(),
             time: self.eye.time(),
         }

@@ -30,6 +30,9 @@ pub use board::{
 };
 pub use camera::{Camera, Grid};
 pub use colour::{Colour, rgb};
-pub use flat::marks::{Mark, Tone};
+pub use flat::{
+    flags::Flags,
+    marks::{Mark, Tone},
+};
 pub use gpu::TooLarge;
 pub use schematic::{GpuSheet, SheetLight, SheetRenderer, SheetScene, SheetTheme, SheetView};
