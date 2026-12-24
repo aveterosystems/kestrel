@@ -1,7 +1,7 @@
 //! What a project asks of a board, beyond what [`Board`](crate::Board) itself holds: its custom
 //! rules, how strict its checks are, and the settings single pads and zones have for themselves.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::{Nm, PadJoin, Point, Source};
@@ -130,4 +130,6 @@ pub struct DesignSettings {
     pub vias: HashMap<u32, Tented>,
     /// The names of the groups an item is in, the closest first.
     pub groups: HashMap<u32, Vec<Arc<str>>>,
+    /// Tracks that are bent to give their net its length.
+    pub tuned: HashSet<u32>,
 }

@@ -116,6 +116,8 @@ struct GroupNode<'a> {
     id: u32,
     name: Arc<str>,
     members: Vec<Node<'a>>,
+    /// Made to give a track its length.
+    is_tuning: bool,
 }
 
 /// Finds the items that groups and accepted findings name by uuid. Most boards have neither, and
@@ -138,6 +140,8 @@ fn read_uuids(root: Node, settings: &mut DesignSettings, accepted: &[Accepted]) 
     }
     settings.exclusions = accepted.iter().map(|a| a.found(&by_uuid)).collect();
     settings.groups = group_names(&groups, &by_uuid);
+    let tuned = groups.iter().filter(|g| g.is_tuning).flat_map(|g| &g.members);
+    settings.tuned = tuned.filter_map(|m| by_uuid.get(&*m.text()).copied()).collect();
 }
 
 fn group(node: Node) -> Option<GroupNode> {
@@ -152,6 +156,10 @@ fn group(node: Node) -> Option<GroupNode> {
         id: node.id(),
         name: name.map(arc_str).unwrap_or_default(),
         members: node.get("members").into_iter().flat_map(Node::args).collect(),
+        is_tuning: node
+            .get("type")
+            .and_then(|t| t.arg(0))
+            .is_some_and(|t| &*t.text() == "tuning_pattern"),
     })
 }
 

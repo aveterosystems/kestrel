@@ -3,6 +3,7 @@
 mod annular_width;
 mod assertions;
 mod copper;
+mod coupling;
 mod courtyards;
 mod edge;
 mod footprints;
@@ -17,6 +18,7 @@ mod net_tie;
 mod off_centre;
 mod outline;
 mod pads;
+mod pairs;
 mod silk;
 mod slivers;
 mod spokes;
@@ -65,6 +67,7 @@ pub(super) const ALL: &[Check] = &[
     isolated_copper::ISOLATED,
     spokes::STARVED,
     net_copper::NET_COPPER,
+    pairs::PAIRS,
     edge::EDGE,
     outline::OUTLINE,
     courtyards::DRAWN,
