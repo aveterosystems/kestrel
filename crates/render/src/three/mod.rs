@@ -1,6 +1,7 @@
 //! The board in 3D, held the same way as the 2D canvas.
 
 mod camera;
+mod cut;
 mod frame;
 mod parts;
 mod pick;

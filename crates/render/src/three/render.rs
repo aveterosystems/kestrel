@@ -675,7 +675,7 @@ impl Renderer {
             }
             self.standing = (key, all, [low, high]);
         }
-        let mut frame = Frame::new(scene, view, inner, share as f64, self.standing.2);
+        let mut frame = Frame::new(scene, view, inner, share, self.standing.2);
         self.write_marks(device, queue, scene, view);
         let (runs, picked_runs, instances) = self.choose(&frame, view);
         self.instances.write(device, queue, &instances);
