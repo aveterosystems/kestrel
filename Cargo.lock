@@ -1432,6 +1432,7 @@ name = "ecad-fab"
 version = "0.1.0"
 dependencies = [
  "crc32fast",
+ "ecad-edit",
  "ecad-kicad",
  "ecad-model",
  "ecad-text",
