@@ -282,7 +282,16 @@ fn scraps_are_cleared_after_a_day(cx: &mut TestAppContext) {
         fs::create_dir_all(folder).unwrap();
     }
     let two_days_ago = SystemTime::now() - Duration::from_secs(48 * 3600);
-    fs::File::open(&old).unwrap().set_modified(two_days_ago).unwrap();
+    let mut open = fs::File::options();
+    #[cfg(not(windows))]
+    open.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // Windows opens a folder only when asked with FILE_FLAG_BACKUP_SEMANTICS, here to write its attributes.
+        open.access_mode(0x100).custom_flags(0x0200_0000);
+    }
+    open.open(&old).unwrap().set_modified(two_days_ago).unwrap();
     let (_, cx) = opened(&file, file.path(), cx);
     assert!(new.exists() && !old.exists() && !cx.has_pending_prompt());
 }

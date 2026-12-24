@@ -54,25 +54,26 @@ fn the_copy_has_its_new_name_everywhere() {
             ("fp-info-cache", ""),
         ],
     );
-    let real = fs::canonicalize(&old).unwrap();
-    let table = format!(
-        "(lib (uri \"${{KIPRJMOD}}/old.kicad_sym\")) (lib (uri \"{}/libs/a.pretty\"))",
-        real.display()
-    );
+    let real = shown(&fs::canonicalize(&old).unwrap());
+    let real = real.trim_start_matches(r"\\?\").replace('\\', "/");
+    let table = format!("(lib (uri \"${{KIPRJMOD}}/old.kicad_sym\")) (lib (uri \"{real}/libs/a.pretty\"))");
     fs::write(old.join("fp-lib-table"), table).unwrap();
 
     let found = ProjectFiles::beside(&old.join("old.kicad_pcb")).unwrap();
-    let new = dir.0.join("a \"new\" one");
+    // Windows allows no quotation marks in names.
+    let name = if cfg!(windows) { "a 'new' one" } else { "a \"new\" one" };
+    let quoted = name.replace('"', "\\\"");
+    let new = dir.0.join(name);
     let edited = "(kicad_pcb (model \"${KIPRJMOD}/../3d/b.step\"))";
     found.copy_to(&new, Some(edited.into())).unwrap();
     assert_eq!(
         names(&new),
         [
-            "a \"new\" one.kicad_dru",
-            "a \"new\" one.kicad_pcb",
-            "a \"new\" one.kicad_pro",
-            "a \"new\" one.kicad_sch",
-            "a \"new\" one.simulation.json",
+            &format!("{name}.kicad_dru"),
+            &format!("{name}.kicad_pcb"),
+            &format!("{name}.kicad_pro"),
+            &format!("{name}.kicad_sch"),
+            &format!("{name}.simulation.json"),
             "fp-lib-table",
             "libs/a.pretty/old.kicad_mod",
             "old notes.txt",
@@ -82,23 +83,22 @@ fn the_copy_has_its_new_name_everywhere() {
     );
     assert_eq!(found.count(), 10);
     let read = |name: &str| fs::read_to_string(new.join(name)).unwrap();
-    let real = real.display();
     assert_eq!(
-        read("a \"new\" one.kicad_pro"),
+        read(&format!("{name}.kicad_pro")),
         format!(
-            "{{\"meta\": {{\"filename\": \"a \\\"new\\\" one.kicad_pro\"}}, \"page_layout_descr_file\": \"{real}/../a.kicad_wks\"}}"
+            "{{\"meta\": {{\"filename\": \"{quoted}.kicad_pro\"}}, \"page_layout_descr_file\": \"{real}/../a.kicad_wks\"}}"
         )
     );
     assert_eq!(
-        read("a \"new\" one.kicad_pcb"),
+        read(&format!("{name}.kicad_pcb")),
         format!("(kicad_pcb (model \"{real}/../3d/b.step\"))")
     );
     let part = read("sub/part.kicad_sch");
-    assert!(part.contains("(project \"a \\\"new\\\" one\"") && part.contains("(project \"other\""));
-    assert!(read("a \"new\" one.kicad_sch").contains("sub/part.kicad_sch"));
+    assert!(part.contains(&format!("(project \"{quoted}\"")) && part.contains("(project \"other\""));
+    assert!(read(&format!("{name}.kicad_sch")).contains("sub/part.kicad_sch"));
     assert_eq!(read("old notes.txt"), "about \"old.kicad_pcb\"");
     let table = read("fp-lib-table");
-    assert!(table.contains("${KIPRJMOD}/old.kicad_sym") && table.contains("a \\\"new\\\" one/libs/a.pretty"));
+    assert!(table.contains("${KIPRJMOD}/old.kicad_sym") && table.contains(&format!("{quoted}/libs/a.pretty")));
     // The original is as it was.
     assert_eq!(fs::read_to_string(old.join("old.kicad_sch")).unwrap(), sheet);
 }
