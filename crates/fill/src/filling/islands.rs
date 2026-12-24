@@ -39,14 +39,8 @@ pub(super) fn remove_islands(
     wirings: &HashMap<NetId, Wiring>,
     may_change: &(dyn Fn(AreaId) -> bool + Sync),
 ) -> Vec<AreaId> {
-    let mut nets: BTreeMap<NetId, Vec<PartId>> = BTreeMap::new();
-    for area in &areas.list {
-        let layers = area.zone.layers.iter().map(|l| (area.id, l));
-        let parts = layers.filter(|part| pieces.contains_key(part));
-        nets.entry(area.zone.net).or_default().extend(parts);
-    }
-    nets.retain(|_, parts| parts.iter().any(|part| may_change(part.0)));
-    let nets: Vec<_> = nets.into_iter().collect();
+    let mut nets = parts_by_net(pieces, areas);
+    nets.retain(|(_, parts)| parts.iter().any(|part| may_change(part.0)));
     let found: Vec<(PartId, Vec<bool>)> = nets
         .par_iter()
         .flat_map(|(net, parts)| alone(parts, pieces, wirings.get(net)))
@@ -74,6 +68,16 @@ pub(super) fn remove_islands(
     }
     removed.dedup();
     removed
+}
+
+fn parts_by_net(pieces: &Pieces, areas: &Areas) -> Vec<(NetId, Vec<PartId>)> {
+    let mut nets: BTreeMap<NetId, Vec<PartId>> = BTreeMap::new();
+    for area in &areas.list {
+        let layers = area.zone.layers.iter().map(|l| (area.id, l));
+        let parts = layers.filter(|part| pieces.contains_key(part));
+        nets.entry(area.zone.net).or_default().extend(parts);
+    }
+    nets.into_iter().collect()
 }
 
 /// Whether any was removed.

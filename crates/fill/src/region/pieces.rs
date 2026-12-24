@@ -104,74 +104,80 @@ fn left_of(p: Point, edges: &Locator, owner: &[Option<(usize, usize)>]) -> Optio
     best.map(|(x, ring, edge)| (ring, edge, Point::new(x, p.y)))
 }
 
-/// The piece as one outline, with a cut of no width to each hole.
-pub(crate) fn cut_open(piece: &Piece) -> Ring {
-    // For each ring, the cuts that start from it in the order a walk round it meets them.
-    let mut from_ring: Vec<Vec<Cut>> = vec![Vec::new(); piece.rings.len()];
-    for cut in &piece.cuts {
-        from_ring[cut.ring].push(*cut);
+/// A walk round one ring that has got as far as `step` corners from `start`.
+struct Walk {
+    ring: usize,
+    start: usize,
+    step: usize,
+    /// The next cut to look at, among those that start from this ring.
+    cut: usize,
+    /// Where to go back to when the walk is done.
+    back: Option<Point>,
+}
+
+impl Walk {
+    fn new(ring: usize, start: usize, back: Option<Point>, cuts: &[Cut]) -> Walk {
+        Walk {
+            ring,
+            start,
+            step: 0,
+            cut: first_cut(cuts, start),
+            back,
+        }
     }
-    for (cuts, ring) in from_ring.iter_mut().zip(&piece.rings) {
+}
+
+/// The first of a ring's cuts at a corner or after it.
+fn first_cut(cuts: &[Cut], corner: usize) -> usize {
+    cuts.partition_point(|c| c.edge < corner)
+}
+
+/// For each ring, the cuts that start from it in the order a walk round it meets them.
+fn cuts_by_ring(piece: &Piece) -> Vec<Vec<Cut>> {
+    let mut by_ring: Vec<Vec<Cut>> = vec![Vec::new(); piece.rings.len()];
+    for cut in &piece.cuts {
+        by_ring[cut.ring].push(*cut);
+    }
+    for (cuts, ring) in by_ring.iter_mut().zip(&piece.rings) {
         cuts.sort_by(|a, b| {
             let along = |c: &Cut| ring[c.edge].distance(c.at);
             a.edge.cmp(&b.edge).then(along(a).total_cmp(&along(b)))
         });
     }
-    /// A walk round one ring that has got as far as `step` corners from `start`.
-    struct Walk {
-        ring: usize,
-        start: usize,
-        step: usize,
-        /// The next cut to look at.
-        cut: usize,
-        /// Where to go back to when the walk is done.
-        back: Option<Point>,
-    }
+    by_ring
+}
+
+/// The piece as one outline, with a cut of no width to each hole.
+pub(crate) fn cut_open(piece: &Piece) -> Ring {
     let count = piece.rings.iter().map(Vec::len).sum::<usize>() + 3 * piece.cuts.len();
     let mut out = Ring::with_capacity(count);
-    let mut walks = vec![Walk {
-        ring: 0,
-        start: 0,
-        step: 0,
-        cut: 0,
-        back: None,
-    }];
-    // Whether the corner a walk stands at has been written.
-    let mut written = false;
+    let Some(first) = piece.rings.first().and_then(|r| r.first()) else {
+        return out;
+    };
+    let cuts = cuts_by_ring(piece);
+    out.push(*first);
+    // A stack of its own, because thousands of holes in a row may each hang on the one before.
+    let mut walks = vec![Walk::new(0, 0, None, &cuts[0])];
     while let Some(walk) = walks.last_mut() {
         let ring = &piece.rings[walk.ring];
-        if walk.step == ring.len() {
+        let corner = |step: usize| (walk.start + step) % ring.len();
+        let next = cuts[walk.ring].get(walk.cut);
+        if let Some(cut) = next.filter(|c| c.edge == corner(walk.step)) {
+            walk.cut += 1;
+            out.extend([cut.at, piece.rings[cut.hole][cut.corner]]);
+            walks.push(Walk::new(cut.hole, cut.corner, Some(cut.at), &cuts[cut.hole]));
+        } else if walk.step + 1 < ring.len() {
+            let here = corner(walk.step + 1);
+            walk.step += 1;
+            // The cuts of a walk that does not start at corner 0 wrap round with it.
+            walk.cut = first_cut(&cuts[walk.ring], here);
+            out.push(ring[here]);
+        } else {
             if let Some(back) = walk.back {
-                out.push(ring[walk.start]);
-                out.push(back);
+                out.extend([ring[walk.start], back]);
             }
             walks.pop();
-            // The walk below stands on an edge whose first corner it has written.
-            written = true;
-            continue;
         }
-        let here = (walk.start + walk.step) % ring.len();
-        if !written {
-            out.push(ring[here]);
-            // The cuts of a walk that does not start at corner 0 wrap round with it.
-            walk.cut = from_ring[walk.ring].partition_point(|c| c.edge < here);
-        }
-        match from_ring[walk.ring].get(walk.cut).filter(|c| c.edge == here) {
-            Some(cut) => {
-                walk.cut += 1;
-                out.push(cut.at);
-                let next = Walk {
-                    ring: cut.hole,
-                    start: cut.corner,
-                    step: 0,
-                    cut: 0,
-                    back: Some(cut.at),
-                };
-                walks.push(next);
-            }
-            None => walk.step += 1,
-        }
-        written = false;
     }
     out
 }
