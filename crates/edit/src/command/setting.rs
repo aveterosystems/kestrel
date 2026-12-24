@@ -37,6 +37,17 @@ pub enum Setting {
     Net(NetId),
     /// Of a copper area.
     Area(AreaSetting),
+    /// Of a part, as a mark for whoever builds the board. A locked part takes it too, as nothing moves.
+    DoNotFit(bool),
+    InPartsList(bool),
+    InPositions(bool),
+}
+
+impl Setting {
+    /// Whether it is a mark on a part, which changes nothing of the board itself.
+    pub(super) fn is_mark(&self) -> bool {
+        matches!(self, Self::DoNotFit(_) | Self::InPartsList(_) | Self::InPositions(_))
+    }
 }
 
 const WHOLE: Error = Error::Unfit("A dimension, text box or table can be moved, but not changed here.");
@@ -121,6 +132,9 @@ fn set_one(draft: &mut Draft, item: Item, to: &Setting) -> Result<bool, Error> {
         (Setting::Layer(layer), _) => return set_layer(draft, item, *layer),
         (Setting::Area(to), Item::Zone(n)) => return set_area(draft, n, to),
         (Setting::Net(net), _) => return Ok(set_net(draft, item, *net)),
+        (Setting::DoNotFit(on), Item::Footprint(n)) => draft.part(n).flags.do_not_fit = *on,
+        (Setting::InPartsList(on), Item::Footprint(n)) => draft.part(n).flags.not_in_bom = !on,
+        (Setting::InPositions(on), Item::Footprint(n)) => draft.part(n).flags.not_in_positions = !on,
         _ => return Ok(false),
     }
     Ok(true)
