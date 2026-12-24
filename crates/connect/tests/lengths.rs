@@ -61,6 +61,13 @@ fn vias_count_between_the_layers_in_use() {
     };
     assert_eq!(state.length_between(FIRST, SECOND), Some(expected));
     assert_eq!(state.length_of(NetId(1)), expected);
+
+    // The first via leads nowhere without the track below, and the second one goes down to it.
+    let [first, second] = [0, 1].map(ItemId::Via);
+    let some = |items: &[ItemId]| state.length_of_items(items.iter().copied());
+    assert_eq!(some(&[ItemId::Track(0), first]).total(), mm(5.0));
+    let down = some(&[ItemId::Track(1), second, ItemId::Track(2)]);
+    assert_eq!((down.tracks, down.vias, down.via_count), (mm(15.0), mm(0.8), 1));
 }
 
 #[test]

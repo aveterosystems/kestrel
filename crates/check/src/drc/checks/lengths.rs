@@ -7,8 +7,8 @@
 use std::collections::BTreeMap;
 
 use ecad_connect::ItemId as Joined;
-use ecad_model::{NetId, Nm, TrackShape};
-use ecad_rules::{Answer, Constraint, Item, ItemId, Reason};
+use ecad_model::{NetId, Nm};
+use ecad_rules::{Answer, Constraint, ItemId, Reason};
 use rayon::prelude::*;
 
 use super::{Check, Finding, Kind, Limit, Measured, Scene, Subject, never_near, out_of_range, position};
@@ -103,16 +103,7 @@ fn length(scene: &Scene, net: NetId, items: &[ItemId]) -> Nm {
     {
         return length.total();
     }
-    // shortcut: pieces of a net that are no way between two pads count without their vias, and in
-    // full where they overlap. Ask `ecad-connect` for the length of a list of items once it can.
-    let tracks = items.iter().filter_map(|&id| match scene.item(id) {
-        Some(Item::Track(track)) => Some(match track.shape {
-            TrackShape::Line { start, end } => start.distance(end),
-            TrackShape::Arc(arc) => arc.length(),
-        }),
-        _ => None,
-    });
-    tracks.sum::<f64>().round() as Nm
+    scene.length_of(items).total()
 }
 
 impl Route {

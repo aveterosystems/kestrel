@@ -1,6 +1,6 @@
 //! What copper joins an item to, in the names that rules use.
 
-use ecad_connect::ItemId as Joined;
+use ecad_connect::{ItemId as Joined, Length};
 use ecad_model::Point;
 use ecad_rules::ItemId;
 
@@ -16,6 +16,11 @@ impl Scene<'_> {
     /// Where a track has an end that nothing meets, or a via that joins fewer than two layers.
     pub fn loose_end(&self, id: ItemId) -> Option<Point> {
         self.connected.loose_end(named(id)?)
+    }
+
+    /// How long these tracks and vias are together, without the rest of their net.
+    pub fn length_of(&self, items: &[ItemId]) -> Length {
+        self.connected.length_of_items(items.iter().filter_map(|&id| named(id)))
     }
 }
 
