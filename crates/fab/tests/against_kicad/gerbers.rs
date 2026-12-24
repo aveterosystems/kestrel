@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::time::Instant;
 
-use ecad_fab::Set;
+use ecad_fab::{Options, Set};
 use ecad_model::{Layer, LayerKind};
 
 use crate::exports::{self, Export, gaps};
@@ -38,13 +38,13 @@ fn gerbers_show_the_same() {
         println!("== {} {:.2?}", export.name, start.elapsed());
         keep(&export, &set);
         for layer in loaded.board.layers.iter() {
-            let Some((ours, theirs)) = pair(&export, &set, layer) else {
+            let Some((ours, theirs)) = pair(&set, layer, export.gerber(layer)) else {
                 continue;
             };
             let mut d = tally.compare(&export, layer, &ours, &theirs);
             if d.distance > CLOSE && matches!(layer.kind, LayerKind::Mask | LayerKind::Paste) {
                 let older = ecad_fab::make(&exports::as_older(&loaded.board, layer.kind), &options);
-                if let Some((ours, _)) = pair(&export, &older, layer) {
+                if let Some((ours, _)) = pair(&older, layer, export.gerber(layer)) {
                     println!(
                         "  {:<12} {:.1} µm, now with corners as in 10.0.0",
                         layer.name, d.distance
@@ -67,6 +67,40 @@ fn gerbers_show_the_same() {
         open.len()
     );
     assert!(open.is_empty(), "{open:#?}");
+}
+
+/// The origin of the drill files, five decimals, and silkscreen cut off at the openings of the mask.
+#[test]
+#[ignore = "needs KiCad and its demo boards"]
+fn settings_work_as_they_do_in_kicad() {
+    let folder = "gerbers-set";
+    let settings = ["--subtract-soldermask", "--use-drill-file-origin", "--precision", "5"];
+    let chosen = ["complex_hierarchy", "interf_u", "pic_programmer", "video"];
+    let mut tally = Tally::default();
+    for export in exports::all() {
+        if !export.name.starts_with("demos") || !chosen.iter().any(|c| export.name.ends_with(c)) {
+            continue;
+        }
+        export.gerbers_with(&settings, folder);
+        let loaded = ecad_kicad::load_board(&export.board()).unwrap();
+        let file = std::fs::read_to_string(export.board()).unwrap();
+        let options = Options {
+            origin: exports::drill_origin(&file),
+            decimals: 5,
+            cut_silk: true,
+            ..exports::options(&file)
+        };
+        let set = ecad_fab::make(&loaded.board, &options);
+        for layer in loaded.board.layers.iter() {
+            if let Some((ours, theirs)) = pair(&set, layer, export.gerber_in(folder, layer)) {
+                let d = tally.compare(&export, layer, &ours, &theirs);
+                let why = gaps::known(&export.name, &file, &loaded.board, layer, d.distance);
+                tally.count(&export, layer, &d, &why);
+            }
+        }
+    }
+    println!("{} layers, {} alike", tally.layers, tally.alike);
+    assert!(tally.open.is_empty() && tally.layers > 0, "{:#?}", tally.open);
 }
 
 impl Tally {
@@ -109,8 +143,8 @@ impl Tally {
 }
 
 /// Our file and KiCad's. `None` when neither draws anything, as then we make no file.
-fn pair(export: &Export, set: &Set, layer: &Layer) -> Option<(String, String)> {
-    let theirs = export.gerber(layer)?;
+fn pair(set: &Set, layer: &Layer, theirs: Option<String>) -> Option<(String, String)> {
+    let theirs = theirs?;
     let ours = set.files.iter().find(|f| f.name == exports::file_name(layer));
     match ours {
         Some(ours) => Some((ours.contents.clone(), theirs)),

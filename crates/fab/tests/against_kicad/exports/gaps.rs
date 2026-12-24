@@ -37,7 +37,7 @@ const ON_ONE_LAYER: [(&str, &str, &str); 14] = [
 const VARIABLE: &str = "${}";
 
 /// Boards that differ for reasons of their own, on layers whose name holds the second word.
-const ONE_BY_ONE: [(&str, &str, &str); 3] = [
+const ONE_BY_ONE: [(&str, &str, &str); 4] = [
     (
         "issue25650",
         ".Cu",
@@ -47,6 +47,11 @@ const ONE_BY_ONE: [(&str, &str, &str); 3] = [
         "issue14549_2",
         ".Mask",
         "10.0.0 draws a circle without a width as nothing",
+    ),
+    (
+        "reverse_via",
+        "Dwgs",
+        "the middle of an arc is too far out for KiCad's numbers",
     ),
     ("issue24264", "Cmts", "10.0.0 leaves out a line without a length"),
 ];

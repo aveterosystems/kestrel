@@ -2,7 +2,7 @@
 //! it may not touch or cross itself, but for level or upright cuts whose two sides lie exactly on each
 //! other.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub type Whole = (i64, i64);
 
@@ -23,19 +23,28 @@ pub fn faults(points: &[Whole]) -> Vec<String> {
         }
         *sides.entry((a.min(b), a.max(b))).or_default() += 1;
     }
-    let is_cut = |s: &(Whole, Whole)| sides[&(s.0.min(s.1), s.0.max(s.1))] == 2;
-    let cuts: Vec<_> = segments.iter().filter(|s| is_cut(s)).collect();
+    let is_cut: Vec<bool> = segments
+        .iter()
+        .map(|s| sides[&(s.0.min(s.1), s.0.max(s.1))] == 2)
+        .collect();
+    let cuts: Vec<_> = segments
+        .iter()
+        .zip(&is_cut)
+        .filter(|(_, cut)| **cut)
+        .map(|(s, _)| *s)
+        .collect();
     if !cuts.iter().all(|(a, b)| a.0 == b.0) && !cuts.iter().all(|(a, b)| a.1 == b.1) {
         out.push("cuts that are not all level or all upright".into());
     }
-    if let Some(at) = first_touch(&segments, is_cut) {
+    if let Some(at) = first_touch(&segments, &is_cut, &cuts) {
         out.push(format!("a contour touches itself at {at:?}"));
     }
     out
 }
 
 /// Where two segments meet that should not.
-fn first_touch(segments: &[(Whole, Whole)], is_cut: impl Fn(&(Whole, Whole)) -> bool) -> Option<Whole> {
+fn first_touch(segments: &[(Whole, Whole)], is_cut: &[bool], cuts: &[(Whole, Whole)]) -> Option<Whole> {
+    let at_cut: HashSet<Whole> = cuts.iter().flat_map(|c| [c.0, c.1]).collect();
     let mut order: Vec<usize> = (0..segments.len()).collect();
     let low = |i: usize| segments[i].0.0.min(segments[i].1.0);
     let high = |i: usize| segments[i].0.0.max(segments[i].1.0);
@@ -48,12 +57,11 @@ fn first_touch(segments: &[(Whole, Whole)], is_cut: impl Fn(&(Whole, Whole)) -> 
             let next = i.abs_diff(j) == 1 || i.abs_diff(j) == count - 1;
             let (s, t) = (segments[i], segments[j]);
             // Where a cut ends, its own two sides and the edge around it come together.
-            if next || is_cut(&s) || is_cut(&t) || !meet(s, t) {
+            if next || is_cut[i] || is_cut[j] || !meet(s, t) {
                 continue;
             }
             let shared = [s.0, s.1].into_iter().find(|p| *p == t.0 || *p == t.1);
-            let at_cut = |p: Whole| segments.iter().any(|c| is_cut(c) && (c.0 == p || c.1 == p));
-            if !shared.is_some_and(at_cut) {
+            if !shared.is_some_and(|p| at_cut.contains(&p)) {
                 return Some(shared.unwrap_or(s.0));
             }
         }

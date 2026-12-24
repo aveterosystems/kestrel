@@ -102,14 +102,15 @@ pub fn combine(a: &[Ring], b: &[Ring], rule: OverlayRule) -> Vec<Ring> {
     overlay.overlay(rule, FillRule::NonZero).concat()
 }
 
-/// Joins in small groups first, as neighbours in a file often overlap many times over.
-pub fn union(rings: &[Ring]) -> Vec<Ring> {
-    if rings.len() <= 200 {
-        return combine(rings, &[], OverlayRule::Subject);
+/// Joins in small groups first, as neighbours in a file often overlap many times over. The rings of one
+/// shape stay together, as a hole means nothing without what is around it.
+pub fn union(shapes: &[Area]) -> Area {
+    if shapes.len() <= 200 {
+        return combine(&shapes.concat(), &[], OverlayRule::Subject);
     }
-    let groups = rings.chunks(rings.len().div_ceil(8).max(100));
-    let joined: Vec<Ring> = groups.flat_map(union).collect();
-    combine(&joined, &[], OverlayRule::Subject)
+    let groups = shapes.chunks(shapes.len().div_ceil(8).max(100));
+    let joined: Vec<Area> = groups.map(union).collect();
+    combine(&joined.concat(), &[], OverlayRule::Subject)
 }
 
 type Edges = RTree<GeomWithData<Line<[f64; 2]>, ()>>;

@@ -5,7 +5,7 @@ use std::f64::consts::TAU;
 
 use i_overlay::core::overlay_rule::OverlayRule;
 
-use super::areas::{self, Ring, Spot};
+use super::areas::{self, Area, Ring, Spot};
 use super::contour::{self, Whole};
 use super::macros::Macro;
 
@@ -20,20 +20,20 @@ pub struct Picture {
     pub functions: BTreeMap<String, usize>,
     pub objects: usize,
     /// What is drawn, in nanometres, and whether it is dark.
-    layers: Vec<(bool, Vec<Ring>)>,
+    layers: Vec<(bool, Vec<Area>)>,
 }
 
 impl Picture {
     /// The joined image, in nanometres.
-    pub fn area(&self) -> Vec<Ring> {
-        let mut area: Vec<Ring> = vec![];
-        for (dark, rings) in &self.layers {
+    pub fn area(&self) -> Area {
+        let mut area: Area = vec![];
+        for (dark, shapes) in &self.layers {
             let rule = if *dark {
                 OverlayRule::Union
             } else {
                 OverlayRule::Difference
             };
-            let rings = areas::union(rings);
+            let rings = areas::union(shapes);
             area = if area.is_empty() && *dark {
                 rings
             } else {
@@ -287,7 +287,9 @@ impl Reader {
         self.out.faults.extend(faults);
         let shape = areas::ring(points.iter().map(|p| (p.0 as f64, p.1 as f64)));
         let function = self.held.get(".AperFunction").cloned().unwrap_or_default();
-        self.object(vec![shape], function);
+        // A contour that crosses itself covers all it goes around, whichever way round each part runs.
+        let shape = areas::combine(&[shape], &[], OverlayRule::Subject);
+        self.object(shape, function);
     }
 
     fn object(&mut self, shape: Vec<Ring>, function: String) {
@@ -299,8 +301,8 @@ impl Reader {
             }
         }
         match self.out.layers.last_mut() {
-            Some((dark, rings)) if *dark == self.dark => rings.extend(shape),
-            _ => self.out.layers.push((self.dark, shape)),
+            Some((dark, shapes)) if *dark == self.dark => shapes.push(shape),
+            _ => self.out.layers.push((self.dark, vec![shape])),
         }
     }
 }

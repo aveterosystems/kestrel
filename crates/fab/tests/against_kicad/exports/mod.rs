@@ -5,7 +5,7 @@ use std::process::Command;
 use std::sync::Arc;
 
 use ecad_fab::{Options, Program};
-use ecad_model::{Board, Layer, LayerKind, PadShape};
+use ecad_model::{Board, Layer, LayerKind, PadShape, Point};
 
 pub mod gaps;
 
@@ -88,6 +88,19 @@ impl Export {
         out
     }
 
+    /// Gerber files made with other settings, in a folder of their own.
+    pub fn gerbers_with(&self, options: &[&str], folder: &str) {
+        let to = self.folder.join(folder);
+        if !to.exists() {
+            std::fs::create_dir_all(&to).unwrap();
+            self.run(
+                "gerbers",
+                &[&["--no-protel-ext"], options].concat(),
+                &format!("{folder}/"),
+            );
+        }
+    }
+
     /// KiCad cannot read some of its test boards, whose files are then missing.
     fn run(&self, what: &str, options: &[&str], to: &str) {
         // A slash at the end tells KiCad that it is a folder.
@@ -109,14 +122,18 @@ impl Export {
         self.folder.join("board.kicad_pcb")
     }
 
-    /// KiCad names a file after what the user calls the layer.
     pub fn gerber(&self, layer: &Layer) -> Option<String> {
+        self.gerber_in("gerbers", layer)
+    }
+
+    /// KiCad names a file after what the user calls the layer.
+    pub fn gerber_in(&self, folder: &str, layer: &Layer) -> Option<String> {
         let titled = layer.title.as_ref().map(|t| t.replace(['.', '/', '\\', ':'], "_"));
         let names = titled
             .into_iter()
             .chain([friendly(layer), layer.name.replace('.', "_")]);
         names
-            .map(|n| self.folder.join(format!("gerbers/board-{n}.gbr")))
+            .map(|n| self.folder.join(format!("{folder}/board-{n}.gbr")))
             .find_map(|p| std::fs::read_to_string(p).ok())
     }
 }
@@ -137,6 +154,13 @@ pub fn options(file: &str) -> Options {
         tent_bottom: !open && !tenting.starts_with("(frontno)(backno)") && !tenting.starts_with("(frontyes)(backno)"),
         ..Options::new("board", program)
     }
+}
+
+pub fn drill_origin(file: &str) -> Point {
+    let rest = file.split_once("(aux_axis_origin ").map_or("0 0)", |(_, rest)| rest);
+    let place = rest.split_once(')').unwrap().0;
+    let (x, y) = place.split_once(' ').unwrap();
+    Point::mm(x.parse().unwrap(), y.parse().unwrap())
 }
 
 /// The board with corners as 10.0.0 grows them: by the share of the new size, not by the margin.

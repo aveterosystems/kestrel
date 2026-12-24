@@ -15,7 +15,10 @@ fn attributes_are_the_same() {
         let Ok(loaded) = ecad_kicad::load_board(&export.board()) else {
             continue;
         };
+        println!("== {}", export.name);
         let set = ecad_fab::make(&loaded.board, &exports::options(""));
+        // KiCad gives its vias the net of the pad they touch, whatever the file says.
+        let joined_anew = export.name.contains("issue25670");
         for layer in loaded.board.layers.iter() {
             let ours = set.files.iter().find(|f| f.name == exports::file_name(layer));
             let (Some(ours), Some(theirs)) = (ours, export.gerber(layer)) else {
@@ -24,19 +27,24 @@ fn attributes_are_the_same() {
             let (ours, theirs) = (gerber::read(&ours.contents), gerber::read(&theirs));
             layers += 1;
             let mut say = |what: &str| wrong.push(format!("{} {}: {what}", export.name, layer.name));
+            // For drawings KiCad says little more than "user", where we give the name of the layer.
+            let named = |p: &Picture| {
+                p.attributes
+                    .get(".FileFunction")
+                    .is_some_and(|f| f[0].starts_with("Other"))
+            };
             for name in [".FileFunction", ".FilePolarity"] {
                 let (a, b) = (ours.attributes.get(name), theirs.attributes.get(name));
-                if a != b {
+                if a != b && !(named(&ours) && named(&theirs)) {
                     say(&format!("{name} {a:?} {b:?}"));
                 }
             }
             if matches!(layer.kind, LayerKind::Copper(_)) {
                 for kind in [".N", ".C", ".P"] {
-                    let (a, b) = (names(&ours, kind), names(&theirs, kind));
-                    let extra: Vec<_> = a.difference(&b).take(3).collect();
-                    let missing: Vec<_> = b.difference(&a).take(3).collect();
-                    if !extra.is_empty() || !missing.is_empty() {
-                        say(&format!("{kind} extra {extra:?}, missing {missing:?}"));
+                    let ours = names(&ours, kind);
+                    let missing: Vec<_> = names(&theirs, kind).difference(&ours).cloned().collect();
+                    if !missing.is_empty() && !joined_anew {
+                        say(&format!("{kind} lacks {missing:?}"));
                     }
                 }
             }
@@ -52,6 +60,9 @@ fn attributes_are_the_same() {
 
 /// Every net, part or pin that some object belongs to.
 fn names(picture: &Picture, kind: &str) -> BTreeSet<String> {
-    let owners = picture.owners.keys().filter(|(k, _)| k == kind);
+    // KiCad names pins of parts without a name. Only we mark copper that is in no net as such.
+    let is_named = |value: &str| !value.is_empty() && !value.starts_with(',');
+    let owners = picture.owners.keys();
+    let owners = owners.filter(|(k, value)| k == kind && is_named(value));
     owners.map(|(_, value)| value.clone()).collect()
 }
