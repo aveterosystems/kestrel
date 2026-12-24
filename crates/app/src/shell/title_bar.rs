@@ -30,24 +30,7 @@ impl Workspace {
         let wide = f32::from(window.viewport_size().width);
         let mac = cfg!(target_os = "macos");
         let start = if mac && !window.is_fullscreen() { 86. } else { 24. };
-        let short_find = wide <= 1160.;
         let state = if self.file.is_some() { "Saved" } else { "Example" };
-        let over = theme.ink2;
-
-        let on = VIEWS.iter().position(|v| v.0 == self.view);
-        let views = seg(
-            "views",
-            Seg::Big,
-            VIEWS.iter().map(|v| choice(v.1)).collect(),
-            on,
-            &theme,
-            cx,
-            |this, i, _, cx| this.set_view(VIEWS[i].0, cx),
-        )
-        .aria_label("Views")
-        // Or the press would start moving the window.
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
-
         div()
             .id("title")
             .absolute()
@@ -91,7 +74,7 @@ impl Workspace {
                             .child(div().text_color(theme.ink3).pt(px(1.)).child(state))
                     }),
             )
-            .child(views)
+            .child(self.view_choice(cx))
             .child(
                 div()
                     .flex_grow_1()
@@ -101,40 +84,61 @@ impl Workspace {
                     .justify_end()
                     .items_center()
                     .gap(px(4.))
-                    .child(
-                        press("find", "Search or run a command", &theme)
-                            .h(px(30.))
-                            .px(px(10.))
-                            .gap(px(8.))
-                            .mr(px(4.))
-                            .rounded(px(8.))
-                            .bg(theme.panel)
-                            .shadow(theme.edge())
-                            .text_color(theme.ink3)
-                            .hover(move |s| s.text_color(over))
-                            .child(wash(theme.raised, 8.))
-                            .child(icon(icons::SEARCH))
-                            .when(!short_find, |s| {
-                                s.flex_shrink_1()
-                                    .w(px(270.))
-                                    .min_w_0()
-                                    .child(
-                                        div()
-                                            .relative()
-                                            .flex_1()
-                                            .min_w_0()
-                                            .truncate()
-                                            .child("Search or run a command"),
-                                    )
-                                    .child(div().relative().child(self.keys.text("find")))
-                            })
-                            .when(short_find, |s| {
-                                s.tooltip(tip(&theme, "Search or run a command", self.keys.text("find")))
-                            })
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .on_click(cx.listener(|this, _, window, cx| this.run("find", window, cx))),
-                    )
+                    .child(self.find_button(wide <= 1160., cx))
                     .when(cfg!(not(target_os = "macos")), |s| s.child(window_buttons(&theme))),
             )
+    }
+
+    fn view_choice(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let on = VIEWS.iter().position(|v| v.0 == self.view);
+        seg(
+            "views",
+            Seg::Big,
+            VIEWS.iter().map(|v| choice(v.1)).collect(),
+            on,
+            &self.theme,
+            cx,
+            |this, i, _, cx| this.set_view(VIEWS[i].0, cx),
+        )
+        .aria_label("Views")
+        // Or the press would start moving the window.
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+    }
+
+    /// Opens the palette. In a narrow window only its icon shows.
+    fn find_button(&self, short: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let theme = &self.theme;
+        let over = theme.ink2;
+        press("find", "Search or run a command", theme)
+            .h(px(30.))
+            .px(px(10.))
+            .gap(px(8.))
+            .mr(px(4.))
+            .rounded(px(8.))
+            .bg(theme.panel)
+            .shadow(theme.edge())
+            .text_color(theme.ink3)
+            .hover(move |s| s.text_color(over))
+            .child(wash(theme.raised, 8.))
+            .child(icon(icons::SEARCH))
+            .when(!short, |s| {
+                s.flex_shrink_1()
+                    .w(px(270.))
+                    .min_w_0()
+                    .child(
+                        div()
+                            .relative()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child("Search or run a command"),
+                    )
+                    .child(div().relative().child(self.keys.text("find")))
+            })
+            .when(short, |s| {
+                s.tooltip(tip(theme, "Search or run a command", self.keys.text("find")))
+            })
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(|this, _, window, cx| this.run("find", window, cx)))
     }
 }

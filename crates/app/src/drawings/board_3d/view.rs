@@ -62,16 +62,21 @@ impl Workspace {
     }
 
     fn board_3d_look(&self, cx: &App) -> Look3d {
-        let (s, d, b) = (&self.board_shows, &self.design, &self.board_3d.options);
-        let on = |id| s.extras.contains(id);
-        let layers = d.board.layers.iter().take(128).enumerate();
+        let shows = &self.board_shows;
+        let design = &self.design;
+        let options = &self.board_3d.options;
+        let on = |id| shows.extras.contains(id);
+        let layers = design.board.layers.iter().take(128).enumerate();
         let visible = layers.filter_map(|(i, l)| {
             let id = LayerId(i as u8);
             let show = match l.kind {
-                LayerKind::Copper(_) => d.copper_at(id).and_then(|k| s.seen.get(k).copied()).unwrap_or(true),
+                LayerKind::Copper(_) => design
+                    .copper_at(id)
+                    .and_then(|k| shows.seen.get(k).copied())
+                    .unwrap_or(true),
                 LayerKind::Edge => true,
                 LayerKind::Silk => on("silk"),
-                LayerKind::Mask => b.mask,
+                LayerKind::Mask => options.mask,
                 LayerKind::Paste => on("paste"),
                 _ => false,
             };
@@ -79,18 +84,18 @@ impl Workspace {
         });
         Look3d {
             visible: visible.collect(),
-            active: d.facts.copper.get(s.layer).copied().unwrap_or(LayerId(0)),
-            mode: match s.others {
+            active: design.facts.copper.get(shows.layer).copied().unwrap_or(LayerId(0)),
+            mode: match shows.others {
                 OtherLayers::Hide => LayerMode::Only,
                 _ => LayerMode::All,
             },
             theme: Arc::new(self.board_theme()),
-            mask: b.colour.and_then(|i| MASKS.get(i)).map(|m| rgb(m.1)),
+            mask: options.colour.and_then(|i| MASKS.get(i)).map(|m| rgb(m.1)),
             paste: on("paste"),
-            parts: b.parts,
-            body: b.board,
-            spread: f64::from(b.spread),
-            cut: b.at,
+            parts: options.parts,
+            body: options.board,
+            spread: f64::from(options.spread),
+            cut: options.at,
             selected: self.selected_items(),
             hovered: match self.pointer.over {
                 Some(Thing::Board(i)) => Some(i),

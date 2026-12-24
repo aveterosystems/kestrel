@@ -1,8 +1,8 @@
 //! Drawing whatever is open, where it belongs: under its button, or in the middle over a dimmed window.
 
 use gpui::{
-    Anchor, AnyElement, Context, Div, FontWeight, IntoElement, MouseButton, Styled, Window, anchored, div, point,
-    prelude::*, px,
+    Anchor, AnyElement, Context, Div, FontWeight, IntoElement, MouseButton, Styled, Window, anchored, deferred, div,
+    hsla, point, prelude::*, px,
 };
 use gpui_base::{FocusTrapElement, motion::Easing};
 
@@ -38,20 +38,14 @@ impl Workspace {
         };
         let screen = window.viewport_size();
         let high = f32::from(screen.height);
-        let what = std::mem::discriminant(&overlay.what);
-        let is = |w: &OverlayContent| std::mem::discriminant(w) == what;
-
-        let (body, modal) = if is(&OverlayContent::Palette(None)) {
-            (self.palette_view(window, cx), Some(68.))
-        } else if is(&OverlayContent::Keys) {
-            (self.shortcuts_view(window, cx), Some(high * 0.07))
-        } else if is(&OverlayContent::About) {
-            (self.about_view(cx), Some(high * 0.22))
-        } else if let Some(p) = pop {
-            (self.popover_view(p, window, cx), None)
-        } else {
-            (self.menu_view(window, cx), None)
+        // How far from the top the ones over a dimmed window are.
+        let modal = match &overlay.what {
+            OverlayContent::Palette(_) => Some(68.),
+            OverlayContent::Keys => Some(high * 0.07),
+            OverlayContent::About => Some(high * 0.22),
+            OverlayContent::Popover(_) | OverlayContent::Menu(..) => None,
         };
+        let body = self.overlay_body(window, cx);
 
         // Windows drop into place and everything small slides out of its button.
         let shift = -8. * (1. - rise);
@@ -83,7 +77,7 @@ impl Workspace {
             });
         let layer = if let Some(top) = modal {
             layer
-                .bg(gpui::hsla(0.61, 0.14, 0.025, if dark { 0.42 } else { 0.32 } * seen))
+                .bg(hsla(0.61, 0.14, 0.025, if dark { 0.42 } else { 0.32 } * seen))
                 .flex()
                 .justify_center()
                 .items_start()
@@ -98,7 +92,7 @@ impl Workspace {
             } else {
                 (Anchor::TopLeft, at.bottom() + gap, shift)
             };
-            layer.child(gpui::deferred(
+            layer.child(deferred(
                 anchored()
                     .anchor(corner)
                     .position(point(px(at.x), px(y + shift)))
@@ -109,6 +103,17 @@ impl Workspace {
         Some(layer.into_any_element())
     }
 
+    fn overlay_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        match self.overlay.as_ref().map(|o| &o.what) {
+            Some(OverlayContent::Palette(_)) => self.palette_view(cx),
+            Some(OverlayContent::Keys) => self.shortcuts_view(window, cx),
+            Some(OverlayContent::About) => self.about_view(cx),
+            Some(&OverlayContent::Popover(popover)) => self.popover_view(popover, window, cx),
+            Some(OverlayContent::Menu(..)) | None => self.menu_view(window, cx),
+        }
+    }
+
+    /// The name of a window inside this one, and the button that closes it.
     pub(super) fn window_heading(&self, name: &'static str, cx: &mut Context<Self>) -> Div {
         div()
             .flex()

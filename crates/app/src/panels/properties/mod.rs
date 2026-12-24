@@ -115,7 +115,8 @@ impl Workspace {
     }
 
     fn layer_bars(&self, by: &[(f64, usize)]) -> AnyElement {
-        let (d, u) = (&self.design, self.unit());
+        let design = &self.design;
+        let unit = self.unit();
         let most = by.iter().map(|b| b.0).fold(1., f64::max);
         div()
             .children(by.iter().enumerate().filter(|(_, b)| b.1 > 0).map(|(i, (long, n))| {
@@ -125,7 +126,7 @@ impl Workspace {
                     .items_center()
                     .gap(px(6.))
                     .child(swatch(colour))
-                    .child(d.layer_name(d.facts.copper[i]).to_owned());
+                    .child(design.layer_name(design.facts.copper[i]).to_owned());
                 let bar = div()
                     .h(px(6.))
                     .min_w(px(4.))
@@ -136,7 +137,7 @@ impl Workspace {
                     (66., name.into_any_element()),
                     (0., bar.into_any_element()),
                     (-42., text(n.to_string())),
-                    (-66., text(u.show(*long, 2))),
+                    (-66., text(unit.show(*long, 2))),
                 ])
             }))
             .into_any_element()

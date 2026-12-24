@@ -37,14 +37,18 @@ impl Workspace {
     }
 
     fn board_look(&self, cx: &App) -> BoardLook {
-        let (s, d) = (&self.board_shows, &self.design);
-        let near = if s.flipped { Side::Bottom } else { Side::Top };
-        let on = |id| s.extras.contains(id);
-        let layers = d.board.layers.iter().take(128).enumerate();
+        let shows = &self.board_shows;
+        let design = &self.design;
+        let near = if shows.flipped { Side::Bottom } else { Side::Top };
+        let on = |id| shows.extras.contains(id);
+        let layers = design.board.layers.iter().take(128).enumerate();
         let visible = layers.filter_map(|(i, l)| {
             let id = LayerId(i as u8);
             let show = match l.kind {
-                LayerKind::Copper(_) => d.copper_at(id).and_then(|k| s.seen.get(k).copied()).unwrap_or(true),
+                LayerKind::Copper(_) => design
+                    .copper_at(id)
+                    .and_then(|k| shows.seen.get(k).copied())
+                    .unwrap_or(true),
                 LayerKind::Edge => true,
                 LayerKind::Silk => l.side == near && on("silk"),
                 LayerKind::Courtyard => l.side == near && on("courtyard"),
@@ -55,7 +59,7 @@ impl Workspace {
             };
             show.then_some(id)
         });
-        let [tracks, pads, vias, areas, dim] = s.strength;
+        let [tracks, pads, vias, areas, dim] = shows.strength;
         let usual = Strengths::default();
         let mut marks = vec![];
         if let Some((a, b, _)) = self.measured_span().filter(|_| self.tool == "measure") {
@@ -66,8 +70,8 @@ impl Workspace {
         }
         BoardLook {
             visible: visible.collect(),
-            active: d.facts.copper.get(s.layer).copied().unwrap_or(LayerId(0)),
-            mode: match s.others {
+            active: design.facts.copper.get(shows.layer).copied().unwrap_or(LayerId(0)),
+            mode: match shows.others {
                 OtherLayers::Show => LayerMode::All,
                 OtherLayers::Dim => LayerMode::Dim(dim),
                 OtherLayers::Hide => LayerMode::Only,
@@ -81,13 +85,13 @@ impl Workspace {
             },
             theme: Arc::new(self.board_theme()),
             grid: Some(Grid {
-                step: mm(f64::from(s.grid)),
+                step: mm(f64::from(shows.grid)),
                 origin: Point::ZERO,
                 lines: false,
             }),
             names: on("names"),
             part_names: on("refs"),
-            flipped: s.flipped,
+            flipped: shows.flipped,
             selected: self.selected_items(),
             hovered: match self.pointer.over {
                 Some(Thing::Board(i)) => Some(i),
@@ -99,16 +103,21 @@ impl Workspace {
     }
 
     pub fn board_theme(&self) -> Theme {
-        let (t, b) = (&self.theme, &self.design.board);
-        let mut to = if t.dark { Theme::dark(b) } else { Theme::light(b) };
-        to.ground = colour(t.ground);
-        to.board = colour(if t.dark { t.field } else { t.float });
-        to.grid = colour(t.frame);
-        to.ink = colour(t.ink);
-        to.faint = colour(t.ink3);
-        to.gold = colour(t.gold);
-        to.error = colour(t.err);
-        to.action = colour(t.act);
+        let theme = &self.theme;
+        let board = &self.design.board;
+        let mut to = if theme.dark {
+            Theme::dark(board)
+        } else {
+            Theme::light(board)
+        };
+        to.ground = colour(theme.ground);
+        to.board = colour(if theme.dark { theme.field } else { theme.float });
+        to.grid = colour(theme.frame);
+        to.ink = colour(theme.ink);
+        to.faint = colour(theme.ink3);
+        to.gold = colour(theme.gold);
+        to.error = colour(theme.err);
+        to.action = colour(theme.act);
         for (i, l) in self.design.facts.copper.iter().enumerate() {
             if let Some(c) = to.layers.get_mut(l.0 as usize) {
                 *c = colour(self.layer_colour(i));

@@ -15,8 +15,10 @@ use crate::{
 
 impl Workspace {
     pub(super) fn board_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let (t, d, u) = (self.theme.clone(), self.design.clone(), self.unit());
-        let facts = &d.facts;
+        let theme = self.theme.clone();
+        let design = self.design.clone();
+        let u = self.unit();
+        let facts = &design.facts;
         let layers = format!("{} layers", facts.copper.len());
         let about = facts.size.map_or(layers.clone(), |(w, h)| {
             format!("{} × {}, {layers}", u.show(w as f64, 1), u.full(h as f64, 1))
@@ -29,21 +31,21 @@ impl Workspace {
             }
         }
         let mut out = vec![self.heading("Board", about, vec![])];
-        let unknown = div().text_color(t.ink3).child("–").into_any_element();
+        let unknown = div().text_color(theme.ink3).child("–").into_any_element();
         let routing = pairs_two(
-            &t,
+            &theme,
             vec![
                 row("Nets", facts.net_list.len().to_string()),
                 ("To route".into(), unknown),
                 row("Parts", facts.part_list.len().to_string()),
-                row("Vias", d.board.vias.len().to_string()),
+                row("Vias", design.board.vias.len().to_string()),
             ],
         );
         out.push(self.section("Routing", "", vec![routing], window, cx));
         if !self.settings.layout.is_seen(Panel::Health) {
             out.extend(self.health_sections(window, cx));
         }
-        let grey = |s: &'static str| div().text_color(t.ink3).child(s).into_any_element();
+        let grey = |s: &'static str| div().text_color(theme.ink3).child(s).into_any_element();
         let show = |v: Option<Nm>| text(v.map_or("–".to_owned(), |v| u.show(v as f64, 3)));
         let mut classes = vec![
             self.rules_link("All rules", cx),
@@ -54,7 +56,7 @@ impl Workspace {
             ])
             .into_any_element(),
         ];
-        classes.extend(d.board.classes.iter().map(|c| {
+        classes.extend(design.board.classes.iter().map(|c| {
             cells(vec![
                 (0., text(c.name.to_string())),
                 (-74., show(c.track_width)),
@@ -77,7 +79,7 @@ impl Workspace {
             .into_any_element(),
         ];
         let mut sum = 0;
-        for s in d.board.stackup.iter().filter(|s| s.thickness > 0) {
+        for s in design.board.stackup.iter().filter(|s| s.thickness > 0) {
             sum += s.thickness;
             let colour = if let StackKind::Copper(l) = s.kind {
                 Some(self.colour_of(l))

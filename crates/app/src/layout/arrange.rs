@@ -17,73 +17,77 @@ impl Layout {
     /// Places everything. `natural` gives the height that fits a panel's contents, for the
     /// panels that take only what they need.
     pub fn arrange(&self, (w, h): (f32, f32), panes: Panes, natural: &BTreeMap<Panel, f32>) -> Frame {
-        let g = self.gap();
-        let mut f = Frame {
+        let gap = self.gap();
+        let mut frame = Frame {
             window: (w, h),
             ..Default::default()
         };
         let (top, bottom) = (TITLE, (h - STATUS).max(TITLE + 200.));
         let has = |s: Side| !self.off[s as usize] && !self.groups(s).is_empty();
-        let (l, r) = (has(Side::Left), has(Side::Right));
-        let mut wide = [if l { self.size[0] } else { 0. }, if r { self.size[1] } else { 0. }];
+        let sides = [has(Side::Left), has(Side::Right)];
+        let mut wide = [0, 1].map(|i| if sides[i] { self.size[i] } else { 0. });
         // In a small window the sides give way before the drawings disappear.
-        let spare = (w - 4. * g - STAGE_MIN).max(0.);
+        let spare = (w - 4. * gap - STAGE_MIN).max(0.);
         let asked = wide[0] + wide[1];
         if asked > spare && asked > 0. {
             wide = wide.map(|v| v * spare / asked);
         }
-        let x0 = if l { g + wide[0] } else { 0. };
-        let x1 = if r { w - g - wide[1] } else { w };
-        let stage = Rect::new(x0 + g, top, x1 - x0 - 2. * g, bottom - top);
-        f.gaps.push((Gap::Side(Side::Left), Rect::new(x0, top, g, stage.h)));
-        f.gaps
-            .push((Gap::Side(Side::Right), Rect::new(x1 - g, top, g, stage.h)));
-        if l {
-            self.column(Side::Left, Rect::new(g, top, wide[0], stage.h), natural, &mut f);
+        let left = if sides[0] { gap + wide[0] } else { 0. };
+        let right = if sides[1] { w - gap - wide[1] } else { w };
+        let stage = Rect::new(left + gap, top, right - left - 2. * gap, bottom - top);
+        frame
+            .gaps
+            .push((Gap::Side(Side::Left), Rect::new(left, top, gap, stage.h)));
+        let right_gap = Rect::new(right - gap, top, gap, stage.h);
+        frame.gaps.push((Gap::Side(Side::Right), right_gap));
+        if sides[0] {
+            let area = Rect::new(gap, top, wide[0], stage.h);
+            self.column(Side::Left, area, natural, &mut frame);
         }
-        if r {
-            self.column(Side::Right, Rect::new(x1, top, wide[1], stage.h), natural, &mut f);
+        if sides[1] {
+            let area = Rect::new(right, top, wide[1], stage.h);
+            self.column(Side::Right, area, natural, &mut frame);
         }
 
-        f.bar = Rect::new(stage.x, top, stage.w, HEAD);
+        frame.bar = Rect::new(stage.x, top, stage.w, HEAD);
         let mut area = Rect::new(stage.x, top + HEAD, stage.w, stage.h - HEAD);
+        frame.stage = area;
         if has(Side::Bottom) {
-            let hb = self.size[2].min(area.h - g - PANES_MIN).max(HEAD);
-            area.h -= hb + g;
-            f.gaps
-                .push((Gap::Side(Side::Bottom), Rect::new(area.x, area.bottom(), area.w, g)));
-            self.row(Rect::new(area.x, area.bottom() + g, area.w, hb), &mut f);
+            let high = self.size[2].min(area.h - gap - PANES_MIN).max(HEAD);
+            area.h -= high + gap;
+            let above = Rect::new(area.x, area.bottom(), area.w, gap);
+            frame.gaps.push((Gap::Side(Side::Bottom), above));
+            self.row(Rect::new(area.x, area.bottom() + gap, area.w, high), &mut frame);
         }
-        f.stage = Rect {
-            h: stage.h - HEAD,
-            ..Rect::new(stage.x, top + HEAD, stage.w, 0.)
-        };
+        self.split_panes(area, panes, &mut frame);
+        frame
+    }
 
+    /// Shares the middle between the two drawings, or gives it all to one.
+    fn split_panes(&self, area: Rect, panes: Panes, frame: &mut Frame) {
         let share = match panes {
             Panes::First => 1.,
             Panes::Second => 0.,
             Panes::Both => self.split,
         };
         let share = if self.swap { 1. - share } else { share };
-        let gap = if panes == Panes::Both { g } else { 0. };
-        let cut = |len: f32| (len - gap) * share;
-        let (a, b, between);
+        let gap = if panes == Panes::Both { self.gap() } else { 0. };
+        let (one, two, between);
         if self.stack {
-            let c = cut(area.h);
-            a = Rect { h: c, ..area };
-            b = Rect::new(area.x, area.y + c + gap, area.w, area.h - gap - c);
-            between = Rect::new(area.x, area.y + c, area.w, gap);
+            let cut = (area.h - gap) * share;
+            one = Rect { h: cut, ..area };
+            two = Rect::new(area.x, area.y + cut + gap, area.w, area.h - gap - cut);
+            between = Rect::new(area.x, area.y + cut, area.w, gap);
         } else {
-            let c = cut(area.w);
-            a = Rect { w: c, ..area };
-            b = Rect::new(area.x + c + gap, area.y, area.w - gap - c, area.h);
-            between = Rect::new(area.x + c, area.y, gap, area.h);
+            let cut = (area.w - gap) * share;
+            one = Rect { w: cut, ..area };
+            two = Rect::new(area.x + cut + gap, area.y, area.w - gap - cut, area.h);
+            between = Rect::new(area.x + cut, area.y, gap, area.h);
         }
-        f.panes = if self.swap { [b, a] } else { [a, b] };
+        frame.panes = if self.swap { [two, one] } else { [one, two] };
         if panes == Panes::Both {
-            f.gaps.push((Gap::Split, between));
+            frame.gaps.push((Gap::Split, between));
         }
-        f
     }
 
     pub fn gap(&self) -> f32 {
@@ -95,13 +99,13 @@ impl Layout {
         matches!(panel, Panel::Layers | Panel::Health) && !self.grow.contains_key(&panel)
     }
 
-    fn column(&self, side: Side, z: Rect, natural: &BTreeMap<Panel, f32>, frame: &mut Frame) {
+    fn column(&self, side: Side, area: Rect, natural: &BTreeMap<Panel, f32>, frame: &mut Frame) {
         let groups = self.groups(side);
         let gap = self.gap();
         let fronts: Vec<Panel> = groups.iter().map(|g| self.front_of(g)).collect();
         let open = |p: &Panel| !self.fold.contains(p);
         let folded = fronts.iter().filter(|p| !open(p)).count() as f32 * HEAD;
-        let room = (z.h - gap * (fronts.len() as f32 - 1.) - folded).max(0.);
+        let room = (area.h - gap * (fronts.len() as f32 - 1.) - folded).max(0.);
         let count = fronts.iter().filter(|p| open(p)).count() as f32;
         let least = (room / count.max(1.)).min(132.);
 
@@ -137,26 +141,28 @@ impl Layout {
             heights[*i] = v;
         }
 
-        let mut y = z.y;
+        let mut y = area.y;
         for (i, group) in groups.into_iter().enumerate() {
             if i > 0 {
-                frame.gaps.push((Gap::Panel(fronts[i]), Rect::new(z.x, y, z.w, gap)));
+                frame
+                    .gaps
+                    .push((Gap::Panel(fronts[i]), Rect::new(area.x, y, area.w, gap)));
                 y += gap;
             }
             frame
                 .panels
-                .push((fronts[i], group, Rect::new(z.x, y, z.w, heights[i])));
+                .push((fronts[i], group, Rect::new(area.x, y, area.w, heights[i])));
             y += heights[i];
         }
     }
 
-    fn row(&self, z: Rect, frame: &mut Frame) {
+    fn row(&self, area: Rect, frame: &mut Frame) {
         let groups = self.groups(Side::Bottom);
         let gap = self.gap();
         let fronts: Vec<Panel> = groups.iter().map(|g| self.front_of(g)).collect();
         let open: Vec<bool> = fronts.iter().map(|p| !self.fold.contains(p)).collect();
         let folded = open.iter().filter(|o| !**o).count() as f32 * FOLD_WIDTH;
-        let room = (z.w - gap * (fronts.len() as f32 - 1.) - folded).max(0.);
+        let room = (area.w - gap * (fronts.len() as f32 - 1.) - folded).max(0.);
         let weight = |p: &Panel| {
             self.grow
                 .get(p)
@@ -171,10 +177,12 @@ impl Layout {
             .collect();
         let least = (room / weights.len().max(1) as f32).min(200.);
         let mut widths = shares(room, &weights, least).into_iter();
-        let mut x = z.x;
+        let mut x = area.x;
         for (i, group) in groups.into_iter().enumerate() {
             if i > 0 {
-                frame.gaps.push((Gap::Panel(fronts[i]), Rect::new(x, z.y, gap, z.h)));
+                frame
+                    .gaps
+                    .push((Gap::Panel(fronts[i]), Rect::new(x, area.y, gap, area.h)));
                 x += gap;
             }
             let w = if open[i] {
@@ -182,7 +190,7 @@ impl Layout {
             } else {
                 FOLD_WIDTH
             };
-            frame.panels.push((fronts[i], group, Rect::new(x, z.y, w, z.h)));
+            frame.panels.push((fronts[i], group, Rect::new(x, area.y, w, area.h)));
             x += w;
         }
     }

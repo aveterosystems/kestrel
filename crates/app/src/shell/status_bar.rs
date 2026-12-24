@@ -94,28 +94,28 @@ impl Workspace {
     }
 
     /// Whether there is anything on a drawing to give figures about.
-    fn has_figures(&self, on: DrawingId) -> bool {
-        match on {
+    fn has_figures(&self, drawing: DrawingId) -> bool {
+        match drawing {
             DrawingId::Sheet => !self.design.sheets.is_empty(),
             DrawingId::Board | DrawingId::Solid => !self.showing_signals() && self.design.has_board,
         }
     }
 
-    fn zoom_of(&self, on: DrawingId, cx: &App) -> Option<f64> {
-        self.eye_of(on, cx)
-            .filter(|_| self.has_figures(on))
+    fn zoom_of(&self, drawing: DrawingId, cx: &App) -> Option<f64> {
+        self.eye_of(drawing, cx)
+            .filter(|_| self.has_figures(drawing))
             .and_then(|e| e.zoom())
     }
 
     /// Where the pointer is, and how far that is from the last click.
-    fn pointer_place(&self, on: DrawingId) -> Option<Div> {
+    fn pointer_place(&self, drawing: DrawingId) -> Option<Div> {
         let (theme, unit) = (&self.theme, self.unit());
         let pair = |p: ecad_model::Point| format!("{}, {}", unit.show(p.x as f64, 2), unit.show(p.y as f64, 2));
-        self.pointer.spot.filter(|_| self.has_figures(on)).map(|(_, p)| {
+        self.pointer.spot.filter(|_| self.has_figures(drawing)).map(|(_, p)| {
             div().flex().gap(px(10.)).mr(px(14.)).child(pair(p)).children(
                 self.pointer
                     .last_click
-                    .filter(|m| (m.0 == DrawingId::Sheet) == (on == DrawingId::Sheet))
+                    .filter(|m| (m.0 == DrawingId::Sheet) == (drawing == DrawingId::Sheet))
                     .map(|(_, m)| div().text_color(theme.ink3).child(format!("Δ {}", pair(p - m)))),
             )
         })

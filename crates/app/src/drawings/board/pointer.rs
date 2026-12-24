@@ -120,25 +120,26 @@ impl Workspace {
     }
 
     pub fn describe_on_board(&self, item: Item) -> Option<UnderPointer> {
-        let (d, u) = (&self.design, self.unit());
-        let net = d.net_name(d.scene.net(item));
+        let design = &self.design;
+        let unit = self.unit();
+        let net = design.net_name(design.scene.net(item));
         let (name, about) = match item {
             Item::Track(i) => {
-                let t = d.board.tracks.get(i as usize)?;
-                let about = format!("{}, {} wide", d.layer_name(t.layer), u.full(t.width as f64, 3));
+                let t = design.board.tracks.get(i as usize)?;
+                let about = format!("{}, {} wide", design.layer_name(t.layer), unit.full(t.width as f64, 3));
                 (net, about)
             }
             Item::Via(i) => {
-                let v = d.board.vias.get(i as usize)?;
-                (net, format!("Via, {}", u.full(v.size as f64, 2)))
+                let v = design.board.vias.get(i as usize)?;
+                (net, format!("Via, {}", unit.full(v.size as f64, 2)))
             }
             Item::Pad(i, k) => {
-                let f = d.board.footprints.get(i as usize)?;
+                let f = design.board.footprints.get(i as usize)?;
                 let number = &f.pads.get(k as usize)?.number;
                 (format!("{} pin {number}", f.reference()), net)
             }
             Item::Footprint(i) => {
-                let f = d.board.footprints.get(i as usize)?;
+                let f = design.board.footprints.get(i as usize)?;
                 (f.reference().to_owned(), f.value().to_owned())
             }
             _ => (net, "Copper area".to_owned()),

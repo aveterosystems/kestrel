@@ -4,7 +4,7 @@ use ecad_model::NetId;
 use gpui::{
     AnyElement, Context, Div, IntoElement, Role, ScrollStrategy, Styled, Window, div, prelude::*, px, uniform_list,
 };
-use gpui_base::Scrollbar;
+use gpui_base::{Scrollbar, input::Input};
 
 use crate::{
     commands::COMMANDS,
@@ -64,9 +64,23 @@ impl Workspace {
         else {
             return;
         };
-        let only = *only;
+        let mut all = self.findable(*only);
+        if !ask.is_empty() {
+            all = best_matches(all, &ask);
+        }
+        all.truncate(40);
+        if let Some(over) = &mut self.overlay {
+            over.at_row = (!all.is_empty()).then_some(0);
+            over.found = all;
+            over.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        }
+        cx.notify();
+    }
+
+    /// Everything that can be found, of one kind or of all.
+    fn findable(&self, only: Option<FoundKind>) -> Vec<Found> {
         let want = |k: FoundKind| only.is_none_or(|o| o == k);
-        let design = self.design.clone();
+        let design = &self.design;
         let mut all: Vec<Found> = vec![];
         if want(FoundKind::Command) {
             let listed = COMMANDS.iter().filter(|c| c.ready && !c.hide);
@@ -108,26 +122,7 @@ impl Workspace {
                 go: Destination::Sheet(i),
             }));
         }
-        if !ask.is_empty() {
-            let mut scored: Vec<(i32, Found)> = all
-                .into_iter()
-                .filter_map(|f| {
-                    let name = fuzzy::score(&f.name.to_lowercase(), &ask);
-                    // A part found by its value counts for less than one found by name.
-                    let sub = (f.kind == FoundKind::Part).then(|| fuzzy::score(&f.sub.to_lowercase(), &ask));
-                    Some((name.max(sub.flatten().map(|s| s - 5))?, f))
-                })
-                .collect();
-            scored.sort_by(|(a, x), (b, y)| b.cmp(a).then(x.name.len().cmp(&y.name.len())));
-            all = scored.into_iter().map(|(_, f)| f).collect();
-        }
-        all.truncate(40);
-        if let Some(over) = &mut self.overlay {
-            over.at_row = (!all.is_empty()).then_some(0);
-            over.found = all;
-            over.scroll.scroll_to_item(0, ScrollStrategy::Top);
-        }
-        cx.notify();
+        all
     }
 
     pub fn run_palette_row(&mut self, row: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
@@ -157,13 +152,12 @@ impl Workspace {
         cx.notify();
     }
 
-    pub(super) fn palette_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    pub(super) fn palette_view(&mut self, cx: &mut Context<Self>) -> Div {
         let theme = self.theme.clone();
         let Some(over) = &self.overlay else { return div() };
-        let (n, scroll) = (over.found.len(), over.scroll.clone());
-        let high = (n.max(1) as f32 * 32. + 14.).min(416.);
-        let input = gpui_base::input::Input::new(&self.inputs.palette);
-        let _ = window;
+        let (count, scroll) = (over.found.len(), over.scroll.clone());
+        let high = (count.max(1) as f32 * 32. + 14.).min(416.);
+        let input = Input::new(&self.inputs.palette);
         div()
             .w(px(580.))
             .max_w_full()
@@ -191,7 +185,7 @@ impl Workspace {
                     .id("results")
                     .role(Role::ListBox)
                     .aria_label("Results")
-                    .when(n == 0, |s| {
+                    .when(count == 0, |s| {
                         s.child(
                             div()
                                 .h(px(32.))
@@ -202,11 +196,11 @@ impl Workspace {
                                 .child("No match"),
                         )
                     })
-                    .when(n > 0, |s| {
+                    .when(count > 0, |s| {
                         s.child(
                             uniform_list(
                                 "found",
-                                n,
+                                count,
                                 cx.processor(|this, range: std::ops::Range<usize>, _, cx| {
                                     range.filter_map(|i| this.palette_row(i, cx)).collect()
                                 }),
@@ -223,15 +217,15 @@ impl Workspace {
     fn palette_row(&self, i: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
         let theme = &self.theme;
         let over = self.overlay.as_ref()?;
-        let f = over.found.get(i)?;
+        let found = over.found.get(i)?;
         let on = over.at_row == Some(i);
         let small = |s: String| div().flex_none().text_size(px(12.)).text_color(theme.ink3).child(s);
-        let kind = ["Command", "Part", "Net", "Sheet"][f.kind as usize];
+        let kind = ["Command", "Part", "Net", "Sheet"][found.kind as usize];
         Some(
             div()
                 .id(i)
                 .role(Role::ListBoxOption)
-                .aria_label(f.name.clone())
+                .aria_label(found.name.clone())
                 .aria_selected(on)
                 .flex()
                 .items_center()
@@ -251,13 +245,28 @@ impl Workspace {
                     }
                 }))
                 .on_click(cx.listener(move |this, _, window, cx| this.run_palette_row(Some(i), window, cx)))
-                .child(div().flex_1().min_w_0().truncate().child(f.name.clone()))
-                .when(!f.sub.is_empty(), |s| s.child(small(f.sub.clone())))
-                .when(!f.keys.is_empty(), |s| {
-                    s.child(div().flex_none().text_color(theme.ink3).child(f.keys.clone()))
+                .child(div().flex_1().min_w_0().truncate().child(found.name.clone()))
+                .when(!found.sub.is_empty(), |s| s.child(small(found.sub.clone())))
+                .when(!found.keys.is_empty(), |s| {
+                    s.child(div().flex_none().text_color(theme.ink3).child(found.keys.clone()))
                 })
                 .child(small(kind.into()))
                 .into_any_element(),
         )
     }
+}
+
+/// What matches, with the best first.
+fn best_matches(all: Vec<Found>, ask: &str) -> Vec<Found> {
+    let mut scored: Vec<(i32, Found)> = all
+        .into_iter()
+        .filter_map(|f| {
+            let name = fuzzy::score(&f.name.to_lowercase(), ask);
+            // A part found by its value counts for less than one found by name.
+            let sub = (f.kind == FoundKind::Part).then(|| fuzzy::score(&f.sub.to_lowercase(), ask));
+            Some((name.max(sub.flatten().map(|s| s - 5))?, f))
+        })
+        .collect();
+    scored.sort_by(|(a, x), (b, y)| b.cmp(a).then(x.name.len().cmp(&y.name.len())));
+    scored.into_iter().map(|(_, f)| f).collect()
 }

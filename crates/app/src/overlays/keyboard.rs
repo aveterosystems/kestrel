@@ -1,88 +1,108 @@
 //! The keys that work while a menu or the palette is open.
 
-use gpui::{Context, FontWeight, Keystroke, ScrollStrategy, Window, px};
+use gpui::{Context, FontWeight, Keystroke, ScrollStrategy, TextRun, Window, px};
 
 use crate::{
     commands::menus::MENUS,
     layout::Rect,
-    overlays::{Overlay, OverlayContent},
+    overlays::{MenuLine, Overlay, OverlayContent},
     workspace::Workspace,
 };
 
 impl Workspace {
+    /// True when the key was used here.
     pub fn overlay_key(&mut self, keystroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(over) = &mut self.overlay else { return false };
+        let Some(overlay) = &self.overlay else { return false };
         if keystroke.key == "escape" {
             self.close_overlay(window, cx);
             return true;
         }
-        // The system's own shortcuts, such as quit, still work.
-        let system = keystroke.modifiers.platform || keystroke.modifiers.control;
-        match &over.what {
-            OverlayContent::Menu(list, bar) => {
-                let (bar, row, len) = (*bar, over.at_row, list.len());
-                match keystroke.key.as_str() {
-                    "down" => self.menu_step(1),
-                    "up" => self.menu_step(-1),
-                    "tab" => self.close_overlay(window, cx),
-                    "home" | "end" => {
-                        over.at_row = None;
-                        self.menu_step(if keystroke.key == "home" { 1 } else { -1 });
-                    }
-                    "enter" | "space" => {
-                        if let Some(r) = row {
-                            self.run_menu_line(r, window, cx);
-                        }
-                    }
-                    "left" | "right" => {
-                        if let Some(b) = bar {
-                            let n = MENUS.len();
-                            let to = if keystroke.key == "left" { b + n - 1 } else { b + 1 } % n;
-                            // Where that menu's own button is, is only known to the button, so it
-                            // opens a step along from here until the pointer moves.
-                            let at = self.bar_menu_place(to, window);
-                            self.open_menu_bar(to, at, window, cx);
-                            self.menu_step(1);
-                        }
-                    }
-                    _ if system => return false,
-                    // A letter goes to the next line that starts with it.
-                    c if c.chars().count() == 1 => {
-                        let from = row.map_or(0, |r| r + 1);
-                        let hit = (from..len).chain(0..from).find(|i| {
-                            list[*i].as_ref().is_some_and(|x| {
-                                x.act.is_some() && x.name.to_lowercase().starts_with(&keystroke.key.to_lowercase())
-                            })
-                        });
-                        if hit.is_some() {
-                            over.at_row = hit;
-                        }
-                    }
-                    _ => {}
-                }
-                cx.notify();
-                true
-            }
-            OverlayContent::Palette(_) => {
-                let n = over.found.len();
-                let by = match keystroke.key.as_str() {
-                    "down" => 1,
-                    "up" => n.saturating_sub(1),
-                    "k" if system => {
-                        self.close_overlay(window, cx);
-                        return true;
-                    }
-                    _ => return false,
-                };
-                if n > 0 {
-                    let to = (over.at_row.unwrap_or(0) + by) % n;
-                    over.at_row = Some(to);
-                    over.scroll.scroll_to_item(to, ScrollStrategy::Nearest);
-                    cx.notify();
-                }
-                true
-            }
+        match overlay.what {
+            OverlayContent::Menu(_, bar) => self.menu_key(keystroke, bar, window, cx),
+            OverlayContent::Palette(_) => self.palette_key(keystroke, window, cx),
             _ => false,
+        }
+    }
+
+    /// `bar` is the menu's place in the bar of menus, if it is one of those.
+    fn menu_key(
+        &mut self,
+        keystroke: &Keystroke,
+        bar: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        match keystroke.key.as_str() {
+            "down" => self.menu_step(1),
+            "up" => self.menu_step(-1),
+            "tab" => self.close_overlay(window, cx),
+            "home" | "end" => {
+                if let Some(overlay) = &mut self.overlay {
+                    overlay.at_row = None;
+                }
+                self.menu_step(if keystroke.key == "home" { 1 } else { -1 });
+            }
+            "enter" | "space" => {
+                if let Some(r) = self.overlay.as_ref().and_then(|o| o.at_row) {
+                    self.run_menu_line(r, window, cx);
+                }
+            }
+            "left" | "right" => {
+                if let Some(b) = bar {
+                    let n = MENUS.len();
+                    let to = if keystroke.key == "left" { b + n - 1 } else { b + 1 } % n;
+                    // Where that menu's own button is, is only known to the button, so it
+                    // opens a step along from here until the pointer moves.
+                    let at = self.bar_menu_place(to, window);
+                    self.open_menu_bar(to, at, window, cx);
+                    self.menu_step(1);
+                }
+            }
+            _ if is_system(keystroke) => return false,
+            letter if letter.chars().count() == 1 => self.menu_letter(letter),
+            _ => {}
+        }
+        cx.notify();
+        true
+    }
+
+    fn palette_key(&mut self, keystroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(over) = &mut self.overlay else { return false };
+        let n = over.found.len();
+        let by = match keystroke.key.as_str() {
+            "down" => 1,
+            "up" => n.saturating_sub(1),
+            "k" if is_system(keystroke) => {
+                self.close_overlay(window, cx);
+                return true;
+            }
+            _ => return false,
+        };
+        if n > 0 {
+            let to = (over.at_row.unwrap_or(0) + by) % n;
+            over.at_row = Some(to);
+            over.scroll.scroll_to_item(to, ScrollStrategy::Nearest);
+            cx.notify();
+        }
+        true
+    }
+
+    /// A letter goes to the next line that starts with it.
+    fn menu_letter(&mut self, letter: &str) {
+        let Some(Overlay {
+            what: OverlayContent::Menu(list, _),
+            at_row,
+            ..
+        }) = &mut self.overlay
+        else {
+            return;
+        };
+        let letter = letter.to_lowercase();
+        let from = at_row.map_or(0, |r| r + 1);
+        let starts = |line: &MenuLine| line.act.is_some() && line.name.to_lowercase().starts_with(&letter);
+        let mut rows = (from..list.len()).chain(0..from);
+        if let Some(hit) = rows.find(|i| list[*i].as_ref().is_some_and(starts)) {
+            *at_row = Some(hit);
         }
     }
 
@@ -115,7 +135,7 @@ impl Workspace {
             if i == 0 {
                 font.weight = FontWeight::SEMIBOLD;
             }
-            let run = gpui::TextRun {
+            let run = TextRun {
                 len: name.len(),
                 font,
                 ..Default::default()
@@ -129,4 +149,9 @@ impl Workspace {
         let x = start + (0..menu).map(|i| wide(i, MENUS[i].0)).sum::<f32>();
         Rect::new(x, 9., wide(menu, MENUS[menu].0), 24.)
     }
+}
+
+/// The system's own shortcuts, such as quit, still work while something is open.
+fn is_system(keystroke: &Keystroke) -> bool {
+    keystroke.modifiers.platform || keystroke.modifiers.control
 }

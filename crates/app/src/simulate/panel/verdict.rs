@@ -87,10 +87,11 @@ impl Workspace {
 
     /// The parts that can be given a power: those that have one or were picked, and then those that take current.
     pub(crate) fn warm_parts(&self) -> Vec<usize> {
-        let (s, d) = (&self.simulation, &self.design);
-        let mut out: Vec<usize> = s.warm.clone();
-        let mut rest: Vec<usize> = s.rails.iter().flat_map(|r| &r.loads).copied().collect();
-        rest.sort_by_key(|p| d.facts.part_list.iter().position(|q| q == p));
+        let simulation = &self.simulation;
+        let design = &self.design;
+        let mut out: Vec<usize> = simulation.warm.clone();
+        let mut rest: Vec<usize> = simulation.rails.iter().flat_map(|r| &r.loads).copied().collect();
+        rest.sort_by_key(|p| design.facts.part_list.iter().position(|q| q == p));
         out.extend(rest);
         let mut seen = HashSet::new();
         out.retain(|p| seen.insert(*p));

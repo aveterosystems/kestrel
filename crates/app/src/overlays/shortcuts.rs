@@ -1,5 +1,7 @@
 //! The list of shortcuts, and giving a command new keys.
 
+use std::collections::BTreeSet;
+
 use gpui::{Context, Div, FontWeight, Styled, Task, Window, div, prelude::*, px};
 
 use crate::{
@@ -8,7 +10,7 @@ use crate::{
         COMMANDS, Command, index,
         menus::{MENUS, menu_items},
     },
-    keys::{KeySet, show},
+    keys::{KeySet, Keys, show},
     widgets::{Seg, button, choice, field, follows, ms, press, quiet, seg, wash},
     workspace::Workspace,
 };
@@ -60,34 +62,11 @@ impl Workspace {
         let (w, h) = (f32::from(screen.width).min(892.) - 32., f32::from(screen.height) * 0.86);
         let columns = (((w - 52.) + 20.) / 250.).floor().max(1.) as usize;
 
-        let mut seen = std::collections::BTreeSet::new();
         // Room at the left for the key buttons, which start a little before the text.
         let mut body = div().pl(px(7.)).pr(px(4.)).pb(px(24.));
-        let mut any = false;
-        let groups = MENUS
-            .iter()
-            .enumerate()
-            .map(|(i, m)| (m.0, [menu_items(i, false), menu_items(i, true)].concat()))
-            .chain([("Everything else", COMMANDS.iter().map(|c| c.id).collect())]);
-        for (name, ids) in groups {
-            let list: Vec<&'static Command> = ids
-                .into_iter()
-                .filter_map(|id| index(id).map(|i| &COMMANDS[i]))
-                .filter(|c| c.ready && seen.insert(c.id))
-                .filter(|c| {
-                    ask.is_empty()
-                        || c.title.to_lowercase().contains(&ask)
-                        || self
-                            .keys
-                            .of(c.id)
-                            .iter()
-                            .any(|k| k.to_lowercase().starts_with(&ask) || show(k).to_lowercase() == ask)
-                })
-                .collect();
-            if list.is_empty() {
-                continue;
-            }
-            any = true;
+        let groups = self.shortcut_groups(&ask);
+        let none = groups.is_empty();
+        for (name, list) in groups {
             body = body.child(
                 div()
                     .mt(px(16.))
@@ -106,25 +85,10 @@ impl Workspace {
                 );
             }
         }
-        if !any {
+        if none {
             body = body.child(div().mt(px(16.)).text_color(theme.ink3).child("No shortcut matches."));
         }
         let own = !self.keys.own().is_empty();
-        let on = KeySet::ALL.iter().position(|s| *s == self.settings.key_set);
-        let sets = seg(
-            "sets",
-            Seg::Plain,
-            KeySet::ALL.iter().map(|s| choice(s.title())).collect(),
-            on,
-            &theme,
-            cx,
-            |this, i, _, cx| {
-                this.settings.key_set = KeySet::ALL[i];
-                this.keys = crate::keys::Keys::new(this.settings.key_set, this.settings.keys.clone());
-                this.keys_changed(cx);
-            },
-        )
-        .aria_label("Keys from");
         div()
             .w(px(w))
             .h(px(h))
@@ -151,7 +115,7 @@ impl Workspace {
                             .min_w_0(),
                     )
                     .child(div().text_color(theme.ink3).child("Keys from"))
-                    .child(sets)
+                    .child(self.key_sets(cx))
                     .when(own, |s| {
                         s.child(
                             button("resetkeys", "Reset all", &theme).on_click(cx.listener(|this, _, _, cx| {
@@ -171,6 +135,51 @@ impl Workspace {
                 &self.scroll("shortcuts"),
                 body,
             ))
+    }
+
+    /// The commands under each menu that match, then those in none. Each is listed once.
+    fn shortcut_groups(&self, ask: &str) -> Vec<(&'static str, Vec<&'static Command>)> {
+        let mut seen = BTreeSet::new();
+        let menus = MENUS.iter().enumerate();
+        let menus = menus.map(|(i, m)| (m.0, [menu_items(i, false), menu_items(i, true)].concat()));
+        let every = COMMANDS.iter().map(|c| c.id).collect();
+        let groups = menus.chain([("Everything else", every)]).map(|(name, ids)| {
+            let list: Vec<_> = ids
+                .into_iter()
+                .filter_map(|id| index(id).map(|i| &COMMANDS[i]))
+                .filter(|c| c.ready && seen.insert(c.id))
+                .filter(|c| self.shortcut_matches(c, ask))
+                .collect();
+            (name, list)
+        });
+        groups.filter(|(_, list)| !list.is_empty()).collect()
+    }
+
+    /// Whether a command has this in its name, or keys that start with it.
+    fn shortcut_matches(&self, command: &Command, ask: &str) -> bool {
+        let mut keys = self.keys.of(command.id).iter();
+        ask.is_empty()
+            || command.title.to_lowercase().contains(ask)
+            || keys.any(|k| k.to_lowercase().starts_with(ask) || show(k).to_lowercase() == ask)
+    }
+
+    /// Chooses the program whose keys to start from.
+    fn key_sets(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let on = KeySet::ALL.iter().position(|s| *s == self.settings.key_set);
+        seg(
+            "sets",
+            Seg::Plain,
+            KeySet::ALL.iter().map(|s| choice(s.title())).collect(),
+            on,
+            &self.theme,
+            cx,
+            |this, i, _, cx| {
+                this.settings.key_set = KeySet::ALL[i];
+                this.keys = Keys::new(this.settings.key_set, this.settings.keys.clone());
+                this.keys_changed(cx);
+            },
+        )
+        .aria_label("Keys from")
     }
 
     fn shortcut_row(&self, command: &'static Command, cx: &mut Context<Self>) -> Div {

@@ -9,29 +9,35 @@ use crate::{
 
 impl Workspace {
     pub(super) fn sheet_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let (t, d) = (self.theme.clone(), self.design.clone());
-        let count = d.schematic.instances.len();
+        let theme = self.theme.clone();
+        let design = self.design.clone();
+        let count = design.schematic.instances.len();
         if count == 0 {
             return vec![self.heading("No schematic", "This design has only a board.", vec![])];
         }
         let mut out = vec![self.heading(
-            d.sheet_name(self.sheet).to_owned(),
+            design.sheet_name(self.sheet).to_owned(),
             format!("Sheet {} of {count}", self.sheet + 1),
             vec![],
         )];
         let on = |i: &&usize| {
-            let on = d.facts.symbols.get(d.board.footprints[**i].reference());
+            let on = design.facts.symbols.get(design.board.footprints[**i].reference());
             on.is_some_and(|l| l.iter().any(|s| s.0 == self.sheet))
         };
-        let parts: Vec<usize> = d.facts.part_list.iter().filter(on).copied().collect();
+        let parts: Vec<usize> = design.facts.part_list.iter().filter(on).copied().collect();
         let body = if parts.is_empty() {
-            vec![div().text_color(t.ink2).child("Only sheets here.").into_any_element()]
+            vec![
+                div()
+                    .text_color(theme.ink2)
+                    .child("Only sheets here.")
+                    .into_any_element(),
+            ]
         } else {
             self.part_rows(&parts, cx)
         };
         out.push(self.section("Parts", parts.len().to_string(), body, window, cx));
         let say = div()
-            .text_color(t.ink2)
+            .text_color(theme.ink2)
             .child("No checks have been run.")
             .into_any_element();
         out.push(self.section("Checks", "", vec![say], window, cx));
