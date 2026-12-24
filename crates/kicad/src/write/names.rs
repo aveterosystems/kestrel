@@ -214,6 +214,8 @@ impl<'a> Names<'a> {
             b"gr_text_box" | b"fp_text_box" => &[],
             // KiCad opens no board with a dimension that starts with anything but its type.
             b"dimension" => &["type"],
+            // Nor one whose generated tracks start with anything but their name.
+            b"generated" => &["uuid", "id"],
             b"segment" | b"arc" => &["width"],
             b"via" => &["layers", "remove_unused_layers", "keep_end_layers", "start_end_only"],
             b"zone" => &["net", "net_name"],

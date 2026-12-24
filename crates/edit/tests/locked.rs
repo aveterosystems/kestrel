@@ -35,6 +35,14 @@ fn a_dimension_still_starts_with_its_type() {
 }
 
 #[test]
+fn generated_tracks_still_start_with_their_name() {
+    let (_, new) = locked(|text| text.replace("(group \"Input\"", "(generated"), None);
+    let start = new.split_once("(generated").unwrap().1;
+    let words: Vec<_> = start.split_whitespace().step_by(2).take(2).collect();
+    assert_eq!(words, ["(uuid", "(locked"]);
+}
+
+#[test]
 fn a_target_is_left_as_it_is() {
     let target = "(target plus (at 1 2) (size 5) (width 0.15) (layer \"Edge.Cuts\"))";
     let with = |text: String| text.replacen("\t(dimension", &format!("\t{target}\n\t(dimension"), 1);
