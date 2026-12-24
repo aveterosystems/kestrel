@@ -7,8 +7,8 @@ use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, Window,
 use crate::{
     editing::boxes::Figure,
     overlays::{MenuLine, OverlayContent},
-    panels::properties::rows::{pairs, row},
     settings::Unit,
+    widgets::rows::{pairs, row},
     widgets::{chooser, opens},
     workspace::Workspace,
 };

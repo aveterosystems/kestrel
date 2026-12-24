@@ -3,7 +3,7 @@
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, px};
 
 use crate::{
-    panels::properties::rows::{pairs_two, row},
+    widgets::rows::{pairs_two, row},
     workspace::Workspace,
 };
 

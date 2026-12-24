@@ -1,9 +1,8 @@
 //! The browser: lists of nets, parts and sheets to choose from.
 
 use gpui::{
-    AnyElement, Context, Div, FocusHandle, FontWeight, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
-    ParentElement, Role, ScrollStrategy, Stateful, Styled, UniformListScrollHandle, Window, div, prelude::*, px,
-    uniform_list,
+    AnyElement, Context, Div, FocusHandle, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, ParentElement, Role,
+    ScrollStrategy, Stateful, Styled, UniformListScrollHandle, Window, div, prelude::*, px, uniform_list,
 };
 use gpui_base::Scrollbar;
 
@@ -13,7 +12,7 @@ use crate::{
         section::{list_line, scroller},
         tables::view::step,
     },
-    widgets::{field, glide, glide_row, plate, press, ring, underline},
+    widgets::{field, glide_row, plate, ring, tabs},
     workspace::{Selection, View, Workspace},
 };
 
@@ -117,7 +116,6 @@ impl Workspace {
     }
 
     pub(super) fn browse_tabs(&mut self, cx: &mut Context<Self>) -> Stateful<Div> {
-        let theme = self.theme.clone();
         let lists = [
             (BrowseList::Nets, "Nets"),
             (BrowseList::Parts, "Parts"),
@@ -125,38 +123,23 @@ impl Workspace {
         ];
         let n = if self.view == View::Schematic { 2 } else { 3 };
         let on = lists.iter().position(|l| l.0 == self.browser.list);
-        glide("lists", on, underline(&theme))
-            .role(Role::TabList)
-            .aria_label("Lists")
-            .flex()
+        let names = lists.into_iter().take(n).map(|list| list.1);
+        let pick = move |this: &mut Self, i: usize, window: &mut Window, cx: &mut Context<Self>| {
+            this.browser.list = lists[i].0;
+            let ask = if this.browser.list == BrowseList::Parts {
+                "Filter parts"
+            } else {
+                "Filter nets"
+            };
+            this.inputs
+                .browse
+                .clone()
+                .update(cx, |i, cx| i.set_placeholder(ask, window, cx));
+            this.fill_browser(cx);
+        };
+        tabs("lists", "Lists", names, on, &self.theme, cx, pick)
             .flex_1()
             .min_w_0()
-            .h_full()
-            .children(lists.into_iter().take(n).enumerate().map(|(i, (list, name))| {
-                let over = theme.ink;
-                press(i, name, &theme)
-                    .role(Role::Tab)
-                    .aria_selected(on == Some(i))
-                    .h_full()
-                    .px(px(10.))
-                    .text_color(if on == Some(i) { theme.ink } else { theme.ink3 })
-                    .when(on == Some(i), |s| s.font_weight(FontWeight::MEDIUM))
-                    .hover(move |s| s.text_color(over))
-                    .child(name)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.browser.list = list;
-                        let ask = if list == BrowseList::Parts {
-                            "Filter parts"
-                        } else {
-                            "Filter nets"
-                        };
-                        this.inputs
-                            .browse
-                            .clone()
-                            .update(cx, |i, cx| i.set_placeholder(ask, window, cx));
-                        this.fill_browser(cx);
-                    }))
-            }))
     }
 
     fn browse_row(&self, row: usize, cx: &mut Context<Self>) -> Option<AnyElement> {

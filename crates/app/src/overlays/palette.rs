@@ -11,7 +11,7 @@ use crate::{
     commands::COMMANDS,
     layout::Rect,
     overlays::{Overlay, OverlayContent, fuzzy},
-    widgets::marked,
+    widgets::{WINDOW, floating, marked},
     workspace::{Selection, View, Workspace},
 };
 
@@ -163,13 +163,10 @@ impl Workspace {
         let (count, scroll) = (over.found.len(), over.scroll.clone());
         let high = (count.max(1) as f32 * 32. + 14.).min(416.);
         let input = Input::new(&self.inputs.palette);
-        div()
+        floating(&theme, WINDOW)
             .w(px(580.))
             .max_w_full()
             .overflow_hidden()
-            .rounded(px(14.))
-            .bg(theme.float)
-            .shadow(theme.lift())
             .child(
                 div()
                     .h(px(50.))

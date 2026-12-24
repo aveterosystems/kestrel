@@ -11,7 +11,8 @@ use crate::{
         menus::{MENUS, menu_items},
     },
     keys::{KeySet, Keys, show},
-    widgets::{Seg, button, choice, field, follows, ms, press, quiet, seg, wash},
+    overlays::INSET,
+    widgets::{Seg, button, choice, field, follows, heading, ms, press, quiet, seg, wash},
     workspace::Workspace,
 };
 
@@ -60,20 +61,14 @@ impl Workspace {
         let ask = self.inputs.keys.read(cx).value().trim().to_lowercase();
         let screen = window.viewport_size();
         let (w, h) = (f32::from(screen.width).min(892.) - 32., f32::from(screen.height) * 0.86);
-        let columns = (((w - 52.) + 20.) / 250.).floor().max(1.) as usize;
+        let columns = (((w - INSET - 20.) + 20.) / 250.).floor().max(1.) as usize;
 
         // Room at the left for the key buttons, which start a little before the text.
         let mut body = div().pl(px(7.)).pr(px(4.)).pb(px(24.));
         let groups = self.shortcut_groups(&ask);
         let none = groups.is_empty();
         for (name, list) in groups {
-            body = body.child(
-                div()
-                    .mt(px(16.))
-                    .mb(px(6.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(name),
-            );
+            body = body.child(heading(name));
             for row in list.chunks(columns) {
                 body = body.child(
                     div()
@@ -89,18 +84,13 @@ impl Workspace {
             body = body.child(div().mt(px(16.)).text_color(theme.ink3).child("No shortcut matches."));
         }
         let own = !self.keys.own().is_empty();
-        div()
-            .w(px(w))
-            .h(px(h))
+        let body = div()
+            .flex_1()
+            .min_h_0()
             .flex()
             .flex_col()
-            .pt(px(22.))
-            .pl(px(26.))
-            .pr(px(22.))
-            .rounded(px(14.))
-            .bg(theme.float)
-            .shadow(theme.lift())
-            .child(self.window_heading("Shortcuts", cx))
+            .pl(px(INSET))
+            .pr(px(20.))
             .child(
                 div()
                     .flex()
@@ -134,7 +124,13 @@ impl Workspace {
                 div().id("shortcuts").flex_1().min_h_0().overflow_y_scroll().ml(px(-7.)),
                 &self.scroll("shortcuts"),
                 body,
-            ))
+            ));
+        // The list goes on to the edge of the window.
+        let frame = self
+            .window_frame("shortcutsWindow", "Shortcuts", w, cx)
+            .h(px(h))
+            .pb(px(0.));
+        div().child(frame.child(body))
     }
 
     /// The commands under each menu that match, then those in none. Each is listed once.

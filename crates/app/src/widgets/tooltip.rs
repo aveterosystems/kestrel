@@ -5,6 +5,7 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 
+use super::{NOTE, floating};
 use crate::theme::Theme;
 
 /// The small label that explains what the pointer is over.
@@ -28,15 +29,12 @@ impl Render for Tip {
             return div();
         }
         div().pt(px(6.)).pl(px(2.)).child(
-            div()
+            floating(theme, NOTE)
                 .flex()
                 .gap(px(10.))
                 .px(px(11.))
                 .py(px(6.))
                 .max_w(px(320.))
-                .bg(theme.float)
-                .rounded(px(10.))
-                .shadow(theme.lift())
                 .text_color(theme.ink)
                 .text_size(px(12.5))
                 .line_height(px(17.5))

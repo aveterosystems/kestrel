@@ -9,7 +9,7 @@ use crate::{
     drawings::shows::OtherLayers,
     layout::{Panel, Rect},
     overlays::{MenuLine, OverlayContent},
-    widgets::{Seg, choice, chooser, opens, place, press, seg, swatch, tip, wash},
+    widgets::{Seg, choice, chooser, floating_bar, opens, place, press, seg, swatch, tip, wash},
     workspace::{Drag, View, Workspace},
 };
 
@@ -239,21 +239,9 @@ impl Workspace {
             .flex()
             .justify_center()
             .child(
-                div()
-                    .id("layerbar")
-                    .role(Role::Toolbar)
-                    .aria_label("Layers")
-                    .occlude()
-                    .flex()
-                    .items_center()
+                floating_bar("layerbar", "Layers", theme)
                     .gap(px(1.))
-                    .h(px(36.))
                     .px(px(5.))
-                    .max_w_full()
-                    .overflow_x_scroll()
-                    .rounded(px(10.))
-                    .bg(theme.float.opacity(0.92))
-                    .shadow(theme.lift())
                     .child(modes.mr(px(5.)))
                     .children(layers),
             )

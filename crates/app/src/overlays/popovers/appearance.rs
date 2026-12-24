@@ -7,7 +7,7 @@ use gpui::{
 use crate::{
     overlays::popovers::{ColourOf, slide_row},
     theme::{Mode, SCHEMES, Scheme, hex, oklch},
-    widgets::{Seg, choice, press, quiet, seg, slider, tip},
+    widgets::{Seg, choice, heading, press, quiet, seg, slider, tip},
     workspace::Workspace,
 };
 
@@ -15,7 +15,7 @@ impl Workspace {
     pub(super) fn appearance_popover(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = &self.theme;
         let looks = &self.settings.looks;
-        let mut out = vec![self.popover_heading("Appearance").into_any_element()];
+        let mut out = vec![heading("Appearance").into_any_element()];
         out.push(
             seg(
                 "mode",
@@ -28,12 +28,12 @@ impl Workspace {
             )
             .into_any_element(),
         );
-        out.push(self.popover_heading("Scheme").into_any_element());
+        out.push(heading("Scheme").into_any_element());
         out.push(self.schemes(cx));
-        out.push(self.popover_heading("Your own").into_any_element());
+        out.push(heading("Your own").into_any_element());
         out.extend(self.own_scheme(cx));
         out.push(
-            self.popover_heading("Layer colours")
+            heading("Layer colours")
                 .child(
                     quiet("reset", "Reset", false, theme)
                         .font_weight(FontWeight::NORMAL)

@@ -4,14 +4,14 @@ use std::path::Path;
 
 use ecad_model::Severity;
 use gpui::{
-    AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Role, Stateful, Styled, Window, div, prelude::*,
-    px, relative,
+    AnyElement, Context, Div, IntoElement, ParentElement, Role, Stateful, Styled, Window, div, prelude::*, px, relative,
 };
 
 use super::{Choices, Stage, Working, places::path_of, warnings::Warning};
 use crate::{
     checks::{marks::severity_mark, standing::capital},
-    widgets::{Seg, button, choice, follows, main_button, seg, tick},
+    overlays::INSET,
+    widgets::{Seg, button, choice, follows, heading, main_button, seg, tick},
     workspace::Workspace,
 };
 
@@ -46,14 +46,7 @@ impl Workspace {
             Stage::Done(_) => self.outcome_body(cx),
         };
         let foot = self.export_foot(cx);
-        let theme = self.theme.clone();
         let scroll = self.scroll("export");
-        let title = div()
-            .px(px(24.))
-            .text_size(px(18.))
-            .line_height(px(25.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .child(name);
         let body = follows(
             div()
                 .id("exportBody")
@@ -61,24 +54,13 @@ impl Workspace {
                 .min_h_0()
                 .overflow_y_scroll()
                 // As wide again as what shows where the keyboard is.
-                .px(px(24.)),
+                .px(px(INSET)),
             &scroll,
             div().flex().flex_col().children(body),
         );
-        let whole = div()
-            .id("export")
-            .role(Role::Dialog)
-            .aria_label(name)
-            .debug_selector(|| "export".into())
-            .w(px(wide))
+        let whole = self
+            .window_frame("export", name, wide, cx)
             .max_h(px(high))
-            .flex()
-            .flex_col()
-            .py(px(20.))
-            .rounded(px(14.))
-            .bg(theme.float)
-            .shadow(theme.lift())
-            .child(title)
             .child(body)
             .child(foot);
         div().child(whole)
@@ -239,7 +221,7 @@ impl Workspace {
             .justify_end()
             .gap(px(6.))
             .mt(px(18.))
-            .px(px(24.));
+            .px(px(INSET));
         match &self.export.stage {
             Stage::Choosing => {
                 let cancel = button("exportCancel", "Cancel", &self.theme)
@@ -286,14 +268,6 @@ impl Workspace {
             .child(div().mb(px(5.)).text_color(theme.ink2).child(words))
             .child(div().h(px(4.)).rounded(px(2.)).bg(theme.line).child(done))
     }
-}
-
-pub(super) fn heading(name: &'static str) -> Div {
-    div()
-        .mt(px(12.))
-        .mb(px(3.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .child(name)
 }
 
 /// A path as people write it, with `~` for their own folder.

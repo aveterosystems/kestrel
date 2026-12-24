@@ -3,7 +3,7 @@
 use gpui::{AnyElement, Context, IntoElement, Styled, div, prelude::*, px};
 
 use crate::{
-    widgets::tick,
+    widgets::{heading, tick},
     workspace::{View, Workspace},
 };
 
@@ -16,7 +16,7 @@ impl Workspace {
         } else {
             crate::shell::toolbar::BOARD_TOOLS
         };
-        let mut out = vec![self.popover_heading("On the toolbar").into_any_element()];
+        let mut out = vec![heading("On the toolbar").into_any_element()];
         out.extend(set.into_iter().filter(|id| *id != "select").map(|id| {
             tick(
                 id,
@@ -34,7 +34,7 @@ impl Workspace {
             }))
             .into_any_element()
         }));
-        out.push(self.popover_heading("Look").into_any_element());
+        out.push(heading("Look").into_any_element());
         out.push(
             tick("names", "Show the names", layout.tool_names, theme)
                 .on_click(cx.listener(|this, _, _, cx| {

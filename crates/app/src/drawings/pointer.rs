@@ -8,6 +8,7 @@ use gpui::{
 
 use crate::{
     drawings::{DrawingId, Thing, board::pointer::owner, movement::pixels},
+    widgets::{NOTE, floating},
     workspace::{Drag, Selection, View, Workspace},
 };
 
@@ -244,12 +245,9 @@ impl Workspace {
 
     pub(super) fn pointer_note(&self, n: UnderPointer) -> impl IntoElement + use<> {
         let theme = &self.theme;
-        let body: Div = div()
+        let body: Div = floating(theme, NOTE)
             .px(px(9.))
             .py(px(5.))
-            .rounded(px(8.))
-            .bg(theme.float)
-            .shadow(theme.lift())
             .whitespace_nowrap()
             .child(div().font_weight(FontWeight::SEMIBOLD).child(n.name))
             .when(!n.about.is_empty(), |s| {

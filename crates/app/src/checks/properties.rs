@@ -5,7 +5,7 @@ use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, Styled, 
 
 use super::finding::{Finding, Place};
 use crate::{
-    panels::properties::rows::{pairs, row},
+    widgets::rows::{pairs, row},
     widgets::{button, link, marked, swatch, tip},
     workspace::Workspace,
 };

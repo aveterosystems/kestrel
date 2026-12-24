@@ -8,7 +8,7 @@ use crate::{
         shows::{EXTRAS, STRENGTHS},
     },
     overlays::popovers::slide_row,
-    widgets::{button, press, slider, tick, tip},
+    widgets::{button, heading, press, slider, tick, tip},
     workspace::Workspace,
 };
 
@@ -21,7 +21,7 @@ type Option3d = fn(&mut Options3d) -> &mut bool;
 impl Workspace {
     pub(super) fn board_view_popover(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = &self.theme;
-        let mut out = vec![self.popover_heading("Layers").into_any_element()];
+        let mut out = vec![heading("Layers").into_any_element()];
         out.push(self.layer_presets(cx));
         for (i, name) in self.settings.views.keys().cloned().enumerate() {
             let (mine, gone) = (name.clone(), name.clone());
@@ -44,18 +44,18 @@ impl Workspace {
         }
         let save = cx.listener(|this, _, window, cx| this.save_view(window, cx));
         out.push(self.save_row(&self.inputs.view, save, window, cx));
-        out.push(self.popover_heading("Strength").into_any_element());
+        out.push(heading("Strength").into_any_element());
         out.extend((0..STRENGTHS.len()).map(|i| self.strength_slider(i, cx)));
-        out.push(self.popover_heading("Show").into_any_element());
+        out.push(heading("Show").into_any_element());
         out.extend(EXTRAS.map(|(id, name, _)| {
             tick(id, name, self.board_shows.extras.contains(id), theme)
                 .on_click(cx.listener(move |this, _, _, cx| this.show_extra(id, cx)))
                 .into_any_element()
         }));
         if self.board_3d.shown {
-            out.push(self.popover_heading("In 3D").into_any_element());
+            out.push(heading("In 3D").into_any_element());
             out.extend(self.board_3d_ticks(cx));
-            out.push(self.popover_heading("Mask colour").into_any_element());
+            out.push(heading("Mask colour").into_any_element());
             out.push(self.mask_colours(cx));
         }
         out

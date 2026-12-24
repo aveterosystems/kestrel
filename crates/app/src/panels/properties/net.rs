@@ -8,14 +8,12 @@ use crate::{
     design::{facts::NetFacts, names::length},
     editing::boxes::Figure,
     panels::{
-        properties::{
-            SOME,
-            rows::{cells, pairs_two, row, text},
-        },
+        properties::SOME,
         section::list_line,
         tables::cells::{areas, widths},
     },
     widgets::link,
+    widgets::rows::{cells, pairs_two, row, text},
     workspace::{Selection, View, Workspace},
 };
 

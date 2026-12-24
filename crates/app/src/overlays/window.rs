@@ -1,0 +1,51 @@
+//! The frame every window inside this one stands in: its name, the button that closes it, and room at the edges.
+
+use gpui::{Context, Div, FontWeight, Role, Stateful, Styled, div, prelude::*, px};
+
+use crate::{
+    widgets::{WINDOW, floating, icon_button, icons},
+    workspace::Workspace,
+};
+
+/// The room between the edge of a window and what is in it. The words of its name line up with it.
+pub(crate) const INSET: f32 = 24.;
+
+impl Workspace {
+    pub(crate) fn window_frame(
+        &self,
+        id: &'static str,
+        name: &'static str,
+        wide: f32,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let title = div()
+            .text_size(px(18.))
+            .line_height(px(25.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(name);
+        let close = icon_button("close", "Close", icons::CLOSE, false, &self.theme)
+            .on_click(cx.listener(|this, _, window, cx| this.close_overlay(window, cx)));
+        floating(&self.theme, WINDOW)
+            .id(id)
+            .role(Role::Dialog)
+            .aria_label(name)
+            .debug_selector(|| id.into())
+            .w(px(wide))
+            .flex()
+            .flex_col()
+            .pb(px(20.))
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_between()
+                    .pl(px(INSET))
+                    .pr(px(14.))
+                    .pt(px(14.))
+                    .pb(px(4.))
+                    .child(title)
+                    .child(close),
+            )
+    }
+}

@@ -4,7 +4,7 @@ use gpui::{AnyElement, Div, IntoElement, ParentElement, SharedString, Styled, di
 
 use crate::{theme::Theme, widgets::marked};
 
-pub(super) type Rows = Vec<(SharedString, AnyElement)>;
+pub(crate) type Rows = Vec<(SharedString, AnyElement)>;
 
 pub(crate) fn text(s: impl Into<SharedString>) -> AnyElement {
     div().min_w_0().child(marked(s)).into_any_element()
@@ -29,7 +29,7 @@ pub(crate) fn pairs(theme: &Theme, rows: Rows) -> AnyElement {
 }
 
 /// The same, two to a line, with each column of names only as wide as it needs to be.
-pub(super) fn pairs_two(theme: &Theme, rows: Rows) -> AnyElement {
+pub(crate) fn pairs_two(theme: &Theme, rows: Rows) -> AnyElement {
     let mut columns: [Vec<AnyElement>; 4] = Default::default();
     for (i, (name, value)) in rows.into_iter().enumerate() {
         let k = i % 2 * 2;

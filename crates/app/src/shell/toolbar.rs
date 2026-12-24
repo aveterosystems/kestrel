@@ -54,7 +54,7 @@ impl Workspace {
         let theme = self.theme.clone();
         let narrow = rect.w < 620.;
         let tools = if self.view == View::Simulate {
-            self.result_kinds(narrow, cx)
+            self.result_kinds(cx)
         } else {
             self.drawing_tools(narrow, cx)
         };
@@ -77,8 +77,8 @@ impl Workspace {
                         .flex_shrink_1()
                         .min_w_0()
                         .overflow_x_scroll()
-                        .bg(theme.panel)
-                        .shadow(theme.edge())
+                        // The choice of simulation brings a frame of its own.
+                        .when(self.view != View::Simulate, |s| s.bg(theme.panel).shadow(theme.edge()))
                         .rounded(px(8.)),
                     &self.scroll("tools"),
                     tools
@@ -141,26 +141,12 @@ impl Workspace {
     }
 
     /// What can be simulated, in place of the tools.
-    fn result_kinds(&self, narrow: bool, cx: &mut Context<Self>) -> Stateful<Div> {
-        let theme = &self.theme;
+    fn result_kinds(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let on = SIMS.iter().position(|s| s.0 == self.result_kind);
-        glide("modes", on, plate(theme, theme.thumb, 8., true)).children(SIMS.iter().enumerate().map(
-            |(i, (mode, name))| {
-                let (me, mode, over) = (on == Some(i), *mode, theme.ink);
-                press(i, *name, theme)
-                    .h(px(30.))
-                    .px(px(if narrow { 8. } else { 13. }))
-                    .rounded(px(8.))
-                    .text_color(if me { theme.ink } else { theme.ink2 })
-                    .when(me, |s| s.font_weight(FontWeight::MEDIUM))
-                    .hover(move |s| s.text_color(over))
-                    .when(!me, |s| s.child(wash(theme.raised, 8.)))
-                    .child(div().relative().child(*name))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.simulate(mode, cx);
-                    }))
-            },
-        ))
+        let names = SIMS.iter().map(|sim| choice(sim.1)).collect();
+        seg("modes", Seg::Bar, names, on, &self.theme, cx, |this, i, _, cx| {
+            this.simulate(SIMS[i].0, cx);
+        })
     }
 
     fn drawing_tools(&self, narrow: bool, cx: &mut Context<Self>) -> Stateful<Div> {

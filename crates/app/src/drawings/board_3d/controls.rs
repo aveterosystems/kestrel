@@ -2,11 +2,11 @@
 
 use ecad_model::{LayerId, Nm};
 use ecad_render::three::{Axis, Cut};
-use gpui::{AnyElement, App, Context, Div, IntoElement, ParentElement, Role, Stateful, Styled, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, Div, IntoElement, ParentElement, Stateful, Styled, div, prelude::*, px};
 
 use crate::{
     overlays::Popover,
-    widgets::{opens, quiet, slider, swatch, tip},
+    widgets::{floating_bar, opens, quiet, slider, swatch, tip},
     workspace::Workspace,
 };
 
@@ -52,22 +52,10 @@ impl Workspace {
     fn board_3d_bar(&self, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
         let narrow = self.sliding.drawn.panes[self.board_3d.pane].w < 560.;
-        let bar = div()
-            .id("solidbar")
-            .role(Role::Toolbar)
-            .aria_label("3D view")
-            .occlude()
-            .flex()
-            .items_center()
+        let bar = floating_bar("solidbar", "3D view", theme)
             .gap(px(if narrow { 8. } else { 12. }))
-            .h(px(38.))
             .pl(px(13.))
             .pr(px(5.))
-            .max_w_full()
-            .overflow_x_scroll()
-            .rounded(px(10.))
-            .bg(theme.float.opacity(0.92))
-            .shadow(theme.lift())
             .text_color(theme.ink2)
             .whitespace_nowrap()
             .children(self.board_3d_sliders(narrow, cx))
