@@ -58,7 +58,10 @@ impl Workspace {
         } else {
             self.drawing_tools(narrow, cx)
         };
-        let note = tool_note(self.tool);
+        let note = match &self.editing.carried {
+            Some(carried) if !carried.held => "Click to place it, or press Escape to give up.",
+            _ => tool_note(self.tool),
+        };
         place(rect)
             .flex()
             .items_start()
