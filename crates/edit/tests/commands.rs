@@ -4,6 +4,8 @@ mod common;
 
 use std::sync::Arc;
 
+use common::compare::*;
+use common::dice::Dice;
 use common::*;
 use ecad_edit::*;
 use ecad_model::*;

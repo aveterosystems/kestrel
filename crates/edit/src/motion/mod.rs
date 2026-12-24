@@ -74,7 +74,8 @@ impl Motion {
 
 /// Without the noise that adding angles leaves far behind the digits a file has.
 fn tidy(angle: f64) -> f64 {
-    (angle * 1e9).round() / 1e9
+    // Adding zero turns minus zero into zero.
+    (angle * 1e9).round() / 1e9 + 0.0
 }
 
 /// From above -180 to 180, as KiCad keeps the angle of a part.

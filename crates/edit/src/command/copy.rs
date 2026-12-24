@@ -55,6 +55,9 @@ impl Clipboard {
                 }
                 // On another board the lines of a dimension are just lines.
                 let number = number.unwrap_or_else(|| draft.number(None));
+                if let (New::Footprint(f), true) = (&mut new, same) {
+                    number_texts(Arc::make_mut(f), draft);
+                }
                 new.set_src(Some(number));
                 let copy = draft.add(new);
                 draft.carry(&[copy], Motion::Shift(by));
@@ -72,6 +75,18 @@ fn taken(board: &Board, item: Item) -> New {
         Item::Footprint(n) | Item::Property(n, _) => New::Footprint(board.footprints[n as usize].clone()),
         Item::Shape(n) => New::Shape(board.shapes[n as usize].clone()),
         Item::Text(n) => New::Text(board.texts[n as usize].clone()),
+    }
+}
+
+/// Gives the drawn properties of a copied part numbers of their own, as each can be locked alone.
+fn number_texts(f: &mut Footprint, draft: &mut Draft) {
+    for t in f.properties.iter_mut().filter_map(|p| p.text.as_mut()) {
+        let free = t.src.is_some_and(|n| draft.board.free_texts.contains(&n));
+        let number = draft.number(draft.board.origin(t.src));
+        t.src = Some(number);
+        if free {
+            Arc::make_mut(&mut draft.board.free_texts).insert(number);
+        }
     }
 }
 
