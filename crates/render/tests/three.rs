@@ -271,6 +271,11 @@ fn the_pointer_finds_parts_pads_tracks_vias_and_the_board() {
             v.spread = 2e6;
             on(at(&v, 7.0, 5.0, -3.8), Some(Item::Track(1)), -3.75);
         }
+        // The can is 3 mm high and stands on copper, 20 um below the mask. The one below is half as large.
+        for (part, high) in [(0, Some(2.98)), (1, Some(1.48)), (2, None), (99, None)] {
+            let is = on_card.height(part).map(|h| (h / 1e4).round() / 100.0);
+            assert_eq!(is, high, "part {part}");
+        }
         // From the side it is the edge of the board, and with a cut the layers.
         let mut v = view(Face::Front, 0.0);
         let hit = |v: &View, x: f64, z: f64| {

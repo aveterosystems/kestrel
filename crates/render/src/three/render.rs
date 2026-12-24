@@ -113,6 +113,22 @@ impl GpuScene {
         self.shapes.progress()
     }
 
+    /// How high a part stands above the face it is mounted on, in nanometres. [`Scene::faces`] has the height of that.
+    /// `None` without a model, or until it is there.
+    pub fn height(&self, part: u32) -> Option<f64> {
+        let below = self.scene.flat.board.footprints.get(part as usize)?.side == Side::Bottom;
+        let face = self.scene.stack.faces()[below as usize];
+        let shapes = self.shapes();
+        let own = self.scene.placed.iter().filter(|p| p.part == part);
+        let shapes = own.filter_map(|p| Some((shapes.get(p.model as usize)?.as_ref()?, &p.to)));
+        let heights = shapes.flat_map(|(s, to)| {
+            let corners = s.shape.corners.iter();
+            corners.map(|c| to.transform_point3(DVec3::from(s.shape.place(c).map(f64::from))).z)
+        });
+        let up = |z: f64| (if below { face - z } else { z - face }) * MM as f64;
+        heights.map(up).reduce(f64::max)
+    }
+
     /// Bytes on the graphics card, without what is shared with the 2D canvas.
     pub fn bytes(&self) -> u64 {
         let own = [&self.face, &self.face_indices, &self.walls, &self.holes].map(|b| b.size());
