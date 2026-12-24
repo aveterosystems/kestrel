@@ -67,27 +67,16 @@ pub(super) fn read(source: &str) -> Result<Vec<Item<'_>>, Problem> {
         from: 0,
         items: Vec::new(),
     }];
-    let (mut at, mut line, mut is_line_start) = (0, 1, true);
-    while let Some(c) = source[at..].chars().next() {
-        let from = at;
-        let kind = match c {
-            '\n' => {
-                (at, line, is_line_start) = (at + 1, line + 1, true);
-                continue;
-            }
-            c if c.is_whitespace() => {
-                at += c.len_utf8();
-                continue;
-            }
-            // Only a line that starts with it is a comment.
-            '#' if is_line_start => {
-                at = source[at..].find('\n').map_or(source.len(), |end| at + end);
-                continue;
-            }
+    let (mut at, mut line) = (0, 1);
+    loop {
+        at = skip_blanks(source, at, &mut line);
+        let Some(c) = source[at..].chars().next() else { break };
+        let (from, first_line) = (at, line);
+        let item = match c {
             '(' => {
                 let items = Vec::new();
                 open.push(Open { line, from, items });
-                (at, is_line_start) = (at + 1, false);
+                at += 1;
                 continue;
             }
             ')' => {
@@ -95,43 +84,56 @@ pub(super) fn read(source: &str) -> Result<Vec<Item<'_>>, Problem> {
                 let Some(list) = open.pop().filter(|_| !open.is_empty()) else {
                     return Err(Problem::new(line, "a bracket is closed that was never opened"));
                 };
-                let item = Item {
+                Item {
                     line: list.line,
                     source: &source[list.from..at],
                     kind: Kind::List(list.items),
-                };
-                if let Some(around) = open.last_mut() {
-                    around.items.push(item);
                 }
-                continue;
-            }
-            '"' => {
-                let (text, length) =
-                    quoted(&source[at + 1..]).ok_or_else(|| Problem::new(line, "a quote is not closed"))?;
-                at += length + 1;
-                text
             }
             _ => {
-                let ends = |c: char| c.is_whitespace() || matches!(c, '(' | ')' | '"');
-                at = source[at..].find(ends).map_or(source.len(), |end| at + end);
-                source[from..at].to_owned()
+                let (word, length) = word(&source[at..]).ok_or_else(|| Problem::new(line, "a quote is not closed"))?;
+                at += length;
+                line += source[from..at].matches('\n').count();
+                Item {
+                    line: first_line,
+                    source: &source[from..at],
+                    kind: Kind::Word(word),
+                }
             }
         };
-        is_line_start = false;
         if let Some(around) = open.last_mut() {
-            around.items.push(Item {
-                line,
-                source: &source[from..at],
-                kind: Kind::Word(kind),
-            });
+            around.items.push(item);
         }
-        line += source[from..at].matches('\n').count();
     }
     match open.pop() {
         Some(list) if open.is_empty() => Ok(list.items),
         Some(list) => Err(Problem::new(list.line, "a bracket is not closed")),
         None => Ok(Vec::new()),
     }
+}
+
+/// Goes past spaces, ends of lines and comments. Only a line that starts with `#` is a comment.
+fn skip_blanks(source: &str, from: usize, line: &mut usize) -> usize {
+    let (mut at, mut is_line_start) = (from, from == 0);
+    while let Some(c) = source[at..].chars().next() {
+        match c {
+            '\n' => (at, *line, is_line_start) = (at + 1, *line + 1, true),
+            '#' if is_line_start => at = source[at..].find('\n').map_or(source.len(), |end| at + end),
+            c if c.is_whitespace() => at += c.len_utf8(),
+            _ => break,
+        }
+    }
+    at
+}
+
+/// The word that a text starts with, and how long it is as written. `None` when a quote does not end.
+fn word(source: &str) -> Option<(String, usize)> {
+    if let Some(rest) = source.strip_prefix('"') {
+        return quoted(rest).map(|(text, length)| (text, length + 1));
+    }
+    let ends = |c: char| c.is_whitespace() || matches!(c, '(' | ')' | '"');
+    let length = source.find(ends).unwrap_or(source.len());
+    Some((source[..length].to_owned(), length))
 }
 
 /// The text up to the closing quote, and how far that is, with the quote.
