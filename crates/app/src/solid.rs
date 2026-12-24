@@ -397,6 +397,7 @@ impl SolidDraw {
             spread: self.spread(),
             cut: l.cut,
             light: self.light.clone(),
+            painting: None,
             selected: l.selected.clone(),
             hovered: l.hovered,
             quality: if self.slow >= 10 { Quality::Low } else { Quality::High },
