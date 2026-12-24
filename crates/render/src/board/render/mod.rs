@@ -5,7 +5,8 @@
 //! - `frame`, `seen` and `order`: what one picture is made of, and which layer lies over which
 //! - `globals`: the numbers the programs read
 //! - `passes` and `painted`: the drawing itself, plain and lit, and of results
-//! - `outlines`: what is selected, and the connections still to route
+//! - `outlines`: what is selected
+//! - `ratsnest`: the connections still to route
 
 mod frame;
 mod globals;
@@ -13,6 +14,7 @@ mod order;
 mod outlines;
 mod painted;
 mod passes;
+mod ratsnest;
 mod seen;
 mod settle;
 mod upload;
@@ -24,6 +26,7 @@ use crate::{
 };
 use frame::{Frame, Pass};
 use outlines::Marked;
+use ratsnest::GpuRatsnest;
 pub(crate) use seen::Draws;
 use upload::GpuLight;
 pub(crate) use upload::GpuPainting;
@@ -42,6 +45,9 @@ pub struct Renderer {
     light: Option<GpuLight>,
     /// How strongly the light shows, so it can fade away.
     lit_by: f32,
+    ratsnest: Option<GpuRatsnest>,
+    /// How strongly the connections still to route show, so they can come and go softly.
+    ratsnest_by: f32,
     painting: Option<GpuPainting>,
     /// How strongly the painting shows, so it can come and go softly.
     painted_by: f32,
@@ -63,6 +69,8 @@ impl Renderer {
             marked: None,
             light: None,
             lit_by: 0.0,
+            ratsnest: None,
+            ratsnest_by: 0.0,
             painting: None,
             painted_by: 0.0,
             painted: vec![],
@@ -95,6 +103,7 @@ impl Renderer {
         let busy = self.settle(device, queue, scene, view);
         let frame = Frame::new(self, scene, view, size);
         let passes = frame.passes();
+        self.write_ratsnest(device, queue, scene, view);
         self.write_outlines(device, queue, scene, view);
         self.write_names(device, queue, gpu, view, size);
         self.write_numbers(device, queue, scene, view, size, &frame, &passes);
@@ -115,7 +124,7 @@ impl Renderer {
                 self.draw_marks(&mut on, gpu, &frame.seen, 0..scene.spans);
             }
             if i + 1 == passes.len() {
-                self.draw_over(&mut on, gpu, &frame.seen);
+                self.draw_over(&mut on, gpu, view, &frame.seen);
             }
         }
         busy
@@ -179,10 +188,11 @@ impl Renderer {
         }
     }
 
-    /// What lies over all layers: holes, outlines, names and marks in progress.
-    fn draw_over(&self, pass: &mut wgpu::RenderPass, gpu: &GpuScene, seen: &Seen) {
+    /// What lies over all layers: holes, connections still to route, outlines, names and marks in progress.
+    fn draw_over(&self, pass: &mut wgpu::RenderPass, gpu: &GpuScene, view: &View, seen: &Seen) {
         let scene = &gpu.scene;
         self.draw_marks(pass, gpu, seen, scene.spans..scene.marks.len() as u32);
+        self.draw_ratsnest(pass, view);
         self.flat.draw_inks(pass, &self.still);
         if let Some((_, bind)) = self.letters_bind.as_ref().filter(|_| self.letters.len > 0) {
             pass.set_pipeline(&self.flat.pipelines.letter);

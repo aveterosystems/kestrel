@@ -50,6 +50,8 @@ impl Workspace {
             drag: None,
             design: Arc::new(design),
             edition: 0,
+            connections: None,
+            connecting: None,
             file: None,
             select_when_open: None,
             keys: Keys::new(settings.key_set, settings.keys.clone()),
@@ -92,6 +94,7 @@ impl Workspace {
         this.style_text_boxes(cx);
         this.bind_keys(cx);
         this.fill_browser(cx);
+        this.connect(cx);
         if let Some(note) = note {
             this.flash(note, cx);
         }

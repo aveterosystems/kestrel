@@ -1,10 +1,12 @@
+use std::sync::Arc;
+
 use ecad_model::{Board, NetId, Schematic};
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, point, px, size};
 
 use crate::{
     commands::COMMANDS,
     design::Design,
-    layout::{Panel, Side},
+    layout::{Panel, Side, TableTab},
     settings::Settings,
     workspace::{Workspace, selection::Selection},
 };
@@ -93,5 +95,74 @@ fn keys_go_to_commands_or_to_what_is_being_typed(cx: &mut TestAppContext) {
     view.update(cx, |this, cx| {
         assert_eq!(this.tool, "select");
         assert_eq!(this.inputs.browse.read(cx).value().as_ref(), "pt");
+    });
+}
+
+/// The example with every track taken off one of its nets, and that net.
+fn example_with_work_left() -> (Design, NetId) {
+    let full = crate::example::design();
+    let net = full.board.net("USB.D+").expect("the example has it");
+    let mut board = full.board.clone();
+    Arc::make_mut(&mut board.tracks).retain(|track| track.net != net);
+    (Design::new(board, full.schematic), net)
+}
+
+#[gpui::test]
+fn what_is_to_route_arrives_and_can_be_listed(cx: &mut TestAppContext) {
+    let (design, net) = example_with_work_left();
+    let (view, cx) = open(design, cx);
+    cx.simulate_resize(size(px(1480.), px(872.)));
+    cx.run_until_parked();
+    view.update_in(cx, |this, window, cx| {
+        let connections = this.connections.clone().expect("it is worked out by now");
+        assert!(connections.missing_on(net) > 0);
+        assert_eq!(connections.length_of(net).tracks, 0);
+        this.run("toroute", window, cx);
+    });
+    cx.run_until_parked();
+    view.update(cx, |this, _| {
+        assert_eq!(this.settings.layout.dock, Some(TableTab::Nets));
+        let listed: Vec<_> = this
+            .tables
+            .rows
+            .iter()
+            .map(|&i| this.design.facts.net_list[i as usize])
+            .collect();
+        assert!(listed.contains(&net));
+        assert_eq!(listed.len(), this.connections.as_ref().unwrap().open_nets);
+    });
+}
+
+#[gpui::test]
+fn figures_are_never_those_of_another_design(cx: &mut TestAppContext) {
+    let (cut, net) = example_with_work_left();
+    let (view, cx) = open(crate::example::design(), cx);
+    cx.run_until_parked();
+    let whole = view.read_with(cx, |this, _| this.connections.as_ref().unwrap().missing);
+    // One is opened while another is still being worked out, after any number of steps.
+    for steps in 0..12 {
+        view.update(cx, |this, cx| {
+            this.set_design(cut.clone(), None, cx);
+            assert!(this.connections.is_none());
+        });
+        for _ in 0..steps {
+            cx.executor().tick();
+        }
+        view.update(cx, |this, cx| {
+            this.set_design(crate::example::design(), None, cx);
+            assert!(this.connections.is_none());
+        });
+        let mut found = None;
+        while cx.executor().tick() {
+            found = view.read_with(cx, |this, _| this.connections.as_ref().map(|c| c.missing));
+            assert!(found.is_none_or(|missing| missing == whole));
+        }
+        assert_eq!(found, Some(whole));
+    }
+    view.update(cx, |this, cx| this.set_design(cut, None, cx));
+    cx.run_until_parked();
+    view.read_with(cx, |this, _| {
+        let connections = this.connections.as_ref().unwrap();
+        assert!(connections.missing > whole && connections.missing_on(net) > 0);
     });
 }

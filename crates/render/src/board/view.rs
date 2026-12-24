@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
-use super::{Item, Light, Painting, Theme};
+use super::{Item, Light, Painting, Ratsnest, Theme};
 use crate::{
     camera::{Camera, Grid},
     flat::marks::Mark,
@@ -66,8 +66,8 @@ pub struct View {
     pub painting: Option<Arc<Painting>>,
     pub selected: Arc<Vec<Item>>,
     pub hovered: Option<Item>,
-    /// Pairs of places that still have to be joined.
-    pub ratsnest: Arc<Vec<(Point, Point)>>,
+    /// Those of lit nets stand out from the rest.
+    pub ratsnest: Arc<Ratsnest>,
     pub marks: Vec<Mark>,
     /// Seconds on any clock, for movement. `None` shows how everything ends up, as reduced motion wants.
     pub time: Option<f64>,

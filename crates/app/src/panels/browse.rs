@@ -162,12 +162,17 @@ impl Workspace {
     fn browse_row(&self, row: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
         let i = *self.browser.rows.get(row)? as usize;
         let design = &self.design;
+        let mut missing = 0;
         let (name, small, on, id) = match self.browser.list {
             BrowseList::Nets => {
                 let n = *design.facts.net_list.get(i)?;
-                let long = design.net(n).length;
-                let small = if long > 0. {
-                    self.unit().show(long, 1)
+                let long;
+                (missing, long) = self
+                    .connections
+                    .as_ref()
+                    .map_or((0, 0), |c| (c.missing_on(n), c.length_of(n).total()));
+                let small = if missing == 0 && long > 0 {
+                    self.unit().show(long as f64, 1)
                 } else {
                     String::new()
                 };
@@ -190,6 +195,16 @@ impl Workspace {
                     list_line(id, name, small, on, self.row_height(), theme)
                         .role(Role::ListBoxOption)
                         .tab_stop(false)
+                        .when(missing > 0, |s| {
+                            s.child(
+                                div()
+                                    .relative()
+                                    .flex_none()
+                                    .text_size(px(11.5))
+                                    .text_color(if on { theme.pick_ink } else { theme.err })
+                                    .child(format!("{missing} to route")),
+                            )
+                        })
                         .when(more, |s| s.bg(theme.pick))
                         .on_click(cx.listener(move |this, e: &gpui::ClickEvent, window, cx| {
                             let modifiers = e.modifiers();

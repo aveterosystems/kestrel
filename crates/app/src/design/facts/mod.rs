@@ -14,7 +14,6 @@ use ecad_nets::Nets;
 /// What is known of one net.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct NetFacts {
-    pub length: f64,
     pub tracks: usize,
     pub vias: usize,
     pub width: (Nm, Nm),

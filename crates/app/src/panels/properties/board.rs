@@ -31,12 +31,11 @@ impl Workspace {
             }
         }
         let mut out = vec![self.heading("Board", about, vec![])];
-        let unknown = div().text_color(theme.ink3).child("–").into_any_element();
         let routing = pairs_two(
             &theme,
             vec![
                 row("Nets", facts.net_list.len().to_string()),
-                ("To route".into(), unknown),
+                ("To route".into(), self.routing_link(cx)),
                 row("Parts", facts.part_list.len().to_string()),
                 row("Vias", design.board.vias.len().to_string()),
             ],

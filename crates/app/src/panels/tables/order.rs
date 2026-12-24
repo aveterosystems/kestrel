@@ -1,19 +1,24 @@
 //! Filtering and sorting a table.
 
 use crate::{
-    design::names::by_name,
+    design::{connections::Connections, names::by_name},
     panels::tables::{cells::Cell, columns::Table},
 };
 
 impl Table<'_> {
-    /// The rows to show, in order: those with the asked-for text in any column, sorted.
+    /// The rows to show, in order: those asked for, with the asked-for text in any column, sorted.
     pub(crate) fn order(&self, sort: Option<(usize, bool)>, ask: &str) -> Vec<u32> {
         let ask = ask.trim().to_lowercase();
         let columns = self.columns().len();
         let has = |row: &u32| {
             ask.is_empty() || (0..columns).any(|c| self.cell(*row as usize, c).text.to_lowercase().contains(&ask))
         };
-        let rows: Vec<u32> = (0..self.len() as u32).filter(has).collect();
+        let to_route = |row: &u32| {
+            let net = self.design.facts.net_list.get(*row as usize);
+            let missing = |c: &Connections| net.is_some_and(|&net| c.missing_on(net) > 0);
+            !self.to_route || self.connections.is_some_and(missing)
+        };
+        let rows: Vec<u32> = (0..self.len() as u32).filter(to_route).filter(has).collect();
         let Some((column, down)) = sort else { return rows };
         let mut keyed: Vec<(Cell, u32)> = rows.into_iter().map(|r| (self.cell(r as usize, column), r)).collect();
         keyed.sort_by(|(a, i), (b, j)| {
