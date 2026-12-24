@@ -31,6 +31,9 @@ fn a_board_turning_over_changes_sides_half_way() {
     while !b.view().camera.flipped {
         assert!(from.elapsed().as_secs() < 5 && b.view().width <= last);
         last = b.view().width;
+        // One picture is of one moment, however long it takes.
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        assert_eq!(b.view().width, last);
         b.look_at(look.clone());
         b.next(size, 1.);
     }
