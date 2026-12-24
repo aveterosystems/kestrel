@@ -16,7 +16,7 @@ impl Workspace {
         } else {
             crate::shell::toolbar::BOARD_TOOLS
         };
-        let mut out = vec![heading("On the toolbar").into_any_element()];
+        let mut out = vec![];
         out.extend(set.into_iter().filter(|id| *id != "select").map(|id| {
             tick(
                 id,

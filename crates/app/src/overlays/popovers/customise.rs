@@ -89,15 +89,13 @@ impl Workspace {
                 cx.notify();
             },
         );
-        let mut out = vec![div().h(px(36.)).mx(px(-10.)).child(head).into_any_element()];
+        let mut out = vec![div().h(px(36.)).mx(px(-10.)).mb(px(8.)).child(head).into_any_element()];
         out.extend(match page {
             Page::Layout => self.layout_page(window, cx),
             Page::Toolbar => self.toolbar_page(cx),
             Page::Tables => {
                 let tabs = TABS.map(|(_, name)| (name, name));
-                let mut list = vec![heading("Tabs of the tables").into_any_element()];
-                list.extend(self.part_ticks(Part::Tables, &tabs, cx));
-                list
+                self.part_ticks(Part::Tables, &tabs, cx)
             }
             Page::Properties => {
                 let sections = SECTIONS.iter().flat_map(|(name, all)| {
@@ -108,11 +106,7 @@ impl Workspace {
                 });
                 sections.collect()
             }
-            Page::Foot => {
-                let mut list = vec![heading("At the foot of the window").into_any_element()];
-                list.extend(self.part_ticks(Part::Foot, &FOOT, cx));
-                list
-            }
+            Page::Foot => self.part_ticks(Part::Foot, &FOOT, cx),
         });
         if page != Page::Layout {
             out.push(self.stays_in_reach(page, cx));

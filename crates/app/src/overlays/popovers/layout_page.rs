@@ -11,7 +11,7 @@ use crate::{
 impl Workspace {
     pub(super) fn layout_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = self.theme.clone();
-        let mut out = vec![heading("Layout").into_any_element()];
+        let mut out = vec![];
         let over = theme.ink;
         out.push(
             div()
@@ -56,7 +56,7 @@ impl Workspace {
         out.push(self.save_row(&self.inputs.layout, save, window, cx));
         let apart = self.settings.by_view.is_some();
         out.push(
-            tick("apart", "A layout of its own for each view", apart, &theme)
+            tick("apart", "Separate layout for each view", apart, &theme)
                 .mt(px(6.))
                 .on_click(cx.listener(move |this, _, _, cx| this.arrange_views_apart(!apart, cx)))
                 .into_any_element(),

@@ -1,11 +1,10 @@
 //! The tabs of the tables, and what is beside them: which checks, the filter, and what the rows are.
 
-use gpui::{AnyElement, Context, IntoElement, MouseButton, Styled, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, IntoElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
     checks::Set,
     layout::{Panel, Part, TableTab},
-    overlays::{Page, customises},
     panels::tables::{TablesPanel, columns::TABS},
     widgets::{Seg, choice, field, follows, icon_button, icons, quiet, seg, tabs, tip},
     workspace::Workspace,
@@ -34,13 +33,7 @@ impl Workspace {
         let scroll = self.scroll("docktabs");
         let mut out = vec![
             follows(
-                div()
-                    .id("tabscroll")
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .overflow_x_scroll()
-                    .on_mouse_down(MouseButton::Right, customises(Page::Tables, cx)),
+                div().id("tabscroll").flex_1().min_w_0().h_full().overflow_x_scroll(),
                 &scroll,
                 tabs,
             )
