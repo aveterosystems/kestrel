@@ -229,7 +229,7 @@ fn body(rings: Vec<Ring>, holes: &[Hole]) -> Body {
         };
         cells(0)
             .any(|x| cells(1).any(|y| near.contains(&[x, y])))
-            .then(|| solid)
+            .then_some(solid)
     };
     let mut cuts: Vec<(geo::Solid, bool)> = vec![];
     for h in holes {

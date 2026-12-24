@@ -812,8 +812,8 @@ impl<'a> Frame<'a> {
             grow: grow as f32,
             ..Default::default()
         };
-        for i in 0..n {
-            if self.view.visible.contains(stack.copper[i]) {
+        for (i, &layer) in stack.copper.iter().enumerate().take(n) {
+            if self.view.visible.contains(layer) {
                 let (slot, what) = self.copper(i, 0.0, 1.0);
                 job(i, 0, slot, what);
             }

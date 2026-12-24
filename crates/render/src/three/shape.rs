@@ -131,7 +131,7 @@ impl Shape {
     /// Adds a mesh as one level. With `join` above zero, corners in one cell of that size become one.
     fn add(&mut self, level: usize, mesh: &ecad_step::Mesh, join: f32) {
         let mut known: HashMap<Corner, u32> = HashMap::new();
-        let mut cells: HashMap<([i32; 3], [i8; 4], [u8; 4]), u32> = HashMap::new();
+        let mut cells = HashMap::new();
         for clear in [false, true] {
             let from = self.indices.len() as u32;
             for p in mesh.pieces.iter().filter(|p| (p.colour[3] < 0.99) == clear) {

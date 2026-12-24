@@ -4,7 +4,7 @@
 //! height as the camera sees it, from the same buffers as the 2D canvas. One pass then draws the board's faces,
 //! which read those channels, with parts, barrels and the cut, and a last one puts the result on the target.
 
-use std::{collections::HashMap, num::NonZeroU64, ops::Range, sync::Arc};
+use std::{collections::HashMap, num::NonZeroU64, ops::Range, slice, sync::Arc};
 
 use bytemuck::{Pod, Zeroable, bytes_of, cast_slice};
 use ecad_model::*;
@@ -1286,6 +1286,7 @@ impl Renderer {
     }
 
     /// Draws one thing into the channel or row that is bound.
+    #[allow(clippy::too_many_arguments)]
     fn cover(
         &self,
         pass: &mut wgpu::RenderPass,
@@ -1346,7 +1347,12 @@ impl Renderer {
                 areas(pass, &flat.vertices, &flat.indices, &meshes);
                 if !l.indices.is_empty() {
                     // shortcut: lit pads of odd shapes show on every layer, as on the 2D canvas
-                    areas(pass, &light.vertices, &light.indices, &[0..l.indices.len() as u32]);
+                    areas(
+                        pass,
+                        &light.vertices,
+                        &light.indices,
+                        slice::from_ref(&(0..l.indices.len() as u32)),
+                    );
                 }
                 pass.set_pipeline(&self.lit);
                 pass.set_vertex_buffer(0, flat.prims.slice(..));
@@ -1365,7 +1371,12 @@ impl Renderer {
             }
             Cover::Face => {
                 pass.set_pipeline(&self.outline);
-                areas(pass, &gpu.face, &gpu.face_indices, &[0..gpu.scene.face.1.len() as u32]);
+                areas(
+                    pass,
+                    &gpu.face,
+                    &gpu.face_indices,
+                    slice::from_ref(&(0..gpu.scene.face.1.len() as u32)),
+                );
             }
         }
     }
