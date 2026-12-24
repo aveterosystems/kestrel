@@ -106,9 +106,9 @@ pub(super) const ALL: &[Check] = &[
     assertions::ASSERTIONS,
 ];
 
-/// The items of a board that `wanted` accepts, as subjects.
+/// The items to look at that `wanted` accepts, as subjects.
 fn items(scene: &Scene, wanted: fn(&Scene, Item) -> bool) -> Vec<Subject> {
-    let all = ItemId::all(scene.board);
+    let all = scene.to_check.iter().copied();
     let wanted = all.filter(|id| scene.item(*id).is_some_and(|item| wanted(scene, item)));
     wanted.map(Subject::Item).collect()
 }

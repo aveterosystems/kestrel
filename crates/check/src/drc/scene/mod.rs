@@ -32,6 +32,8 @@ pub(super) struct Scene<'a> {
     pub rules: &'a Rules,
     pub board: &'a Board,
     pub connected: &'a Connectivity,
+    /// The items that checks have to look at: all, or those near a change.
+    pub to_check: Vec<ItemId>,
     /// Everything but zones, by layer. Pads and vias with a hole are on every copper layer it goes
     /// through, with the hole alone where they have no copper.
     layers: Vec<Index>,
@@ -95,6 +97,7 @@ impl<'a> Scene<'a> {
             nets: nets(board, &ids),
             zones,
             zone_outlines,
+            to_check: ids,
         }
     }
 

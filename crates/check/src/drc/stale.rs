@@ -110,6 +110,15 @@ impl Stale {
         }
     }
 
+    /// Every item that some check may have to look at.
+    pub fn items(&self, scene: &Scene) -> Vec<ItemId> {
+        let on_nets = self.nets.iter().flat_map(|&net| scene.net(net)).map(|(id, _)| id);
+        let mut items: Vec<ItemId> = self.items.iter().copied().chain(on_nets).collect();
+        items.sort_unstable();
+        items.dedup();
+        items
+    }
+
     pub fn has(&self, subject: Subject) -> bool {
         match subject {
             Subject::Item(id) => self.items.contains(&id),

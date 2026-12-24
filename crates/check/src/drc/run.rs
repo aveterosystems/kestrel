@@ -76,16 +76,18 @@ impl Checked {
     /// same as those of [`Self::new`]. `false` when it was stopped, and then nothing has changed.
     pub fn update(&mut self, board: &Board, progress: &Progress) -> bool {
         let rules = self.rules.after(board);
-        let change = Change::between(self.rules.board(), board).filter(|change| !counts_elsewhere(&rules, change));
+        let change = Change::between(self.rules.board(), board);
+        let change = change.filter(|change| !counts_elsewhere(&self.rules, &rules, change));
         let Some(change) = change else {
             let all = Self::new(rules, progress);
             return all.map(|all| *self = all).is_some();
         };
         let places = stale::places(&self.rules, &rules, &change);
         let nets = self.connected.update(board);
-        let scene = Scene::new(&rules, &self.connected, &self.zones);
+        let mut scene = Scene::new(&rules, &self.connected, &self.zones);
         let reach = reach(&scene);
         let stale = Stale::new(&scene, &change, places, nets, reach.max(self.reach));
+        scene.to_check = stale.items(&scene);
         let Some(findings) = run(&scene, |subject| stale.has(subject), progress) else {
             self.connected.update(self.rules.board());
             return false;
@@ -122,11 +124,11 @@ impl Checked {
 
 /// Whether a change can matter far away from where it is.
 ///
-/// shortcut: with a rule about what is in an area or a courtyard, moving any footprint or zone checks
-/// the whole board again. Find out which items the rule is about once such boards feel slow.
-fn counts_elsewhere(rules: &Rules, change: &Change) -> bool {
-    let is_area = |id: &ItemId| matches!(id, ItemId::Zone(_) | ItemId::Footprint(_));
-    rules.depend_on_places() && change.went.iter().chain(&change.came).any(is_area)
+/// shortcut: when a rule looks at what is in an area or a courtyard, moving that one checks the whole
+/// board again. Find out what was and is in it once that feels slow.
+fn counts_elsewhere(old: &Rules, new: &Rules, change: &Change) -> bool {
+    let is_looked_into = |rules: &Rules, id: &ItemId| id.find(rules.board()).is_some_and(|item| rules.look_into(item));
+    change.went.iter().any(|id| is_looked_into(old, id)) || change.came.iter().any(|id| is_looked_into(new, id))
 }
 
 fn reach(scene: &Scene) -> Nm {

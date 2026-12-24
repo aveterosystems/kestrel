@@ -17,8 +17,7 @@ use std::time::Instant;
 use boards::{corpus, draw};
 use ecad_check::drc::{Checked, Finding, Kind, Progress};
 use ecad_kicad::LoadedBoard;
-use ecad_model::{Board, Footprint, LayerKind, Point, Text, TrackShape, to_mm};
-use ecad_rules::shape::Strokes;
+use ecad_model::{LayerKind, Point, TrackShape, to_mm};
 use ecad_rules::{Item, ItemId, Rules};
 
 /// What a finding is about: its kind, and the names of its items in order.

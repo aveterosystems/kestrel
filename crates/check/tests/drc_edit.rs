@@ -34,7 +34,7 @@ impl Dice {
 }
 
 fn moved(track: &Track, by: Point) -> Track {
-    let mut track = track.clone();
+    let mut track = *track;
     match &mut track.shape {
         TrackShape::Line { start, end } => (*start, *end) = (*start + by, *end + by),
         TrackShape::Arc(arc) => (arc.start, arc.mid, arc.end) = (arc.start + by, arc.mid + by, arc.end + by),
