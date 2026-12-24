@@ -5,7 +5,8 @@ use crate::export::choices::{Origin, is_needed};
 
 /// Exports boards by the window, for the tests in `crates/fab/tests/against_kicad` to compare with KiCad's files.
 /// `BOARDS=<folder>` is where those tests keep a folder for each board, `OURS=<folder>` is where ours go, and
-/// `BOARD=video,StickHub` takes only boards with these words in their names.
+/// `BOARD=video,StickHub` takes only boards with these words in their names. It does not run in release, as GPUI only
+/// says where a button is in builds for debugging.
 #[gpui::test]
 #[ignore = "needs what the tests of ecad-fab keep of KiCad"]
 fn exports_for_the_comparison_with_kicad(cx: &mut TestAppContext) {
