@@ -81,9 +81,13 @@ fn other_programs_can_open_the_zip_file() {
 
     let out = root.0.join("out");
     let mut open = if cfg!(windows) {
+        // `Expand-Archive` can fail and still report success, so this asks the library below it.
+        let script = "$ErrorActionPreference = 'Stop'; \
+            [void][Reflection.Assembly]::LoadWithPartialName('System.IO.Compression.FileSystem'); \
+            [IO.Compression.ZipFile]::ExtractToDirectory($env:ZIP_FILE, $env:ZIP_OUT)";
         let mut open = Command::new("powershell");
-        open.args(["-NoProfile", "-Command", "Expand-Archive"]);
-        open.arg(&path).arg(&out);
+        open.args(["-NoProfile", "-Command", script]);
+        open.env("ZIP_FILE", &path).env("ZIP_OUT", &out);
         open
     } else {
         let mut open = Command::new("unzip");
