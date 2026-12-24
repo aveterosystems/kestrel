@@ -114,40 +114,39 @@ impl Workspace {
             .into_any_element()
     }
 
+    /// The state of the checks and what they left out: the first of it in one line, and all of it when asked for.
     fn missed_lines(&self, set: Set, cx: &mut Context<Self>) -> Option<AnyElement> {
         let state = self.checks_state(set).filter(|_| !self.checks.of(set).is_running());
-        let missed = self.not_checked(set);
-        let mut lines: Vec<String> = state.into_iter().collect();
-        let all = lines.len() + missed.len();
-        lines.extend(missed.iter().map(|&note| note.to_owned()));
-        if !self.checks.all_missed {
-            lines.truncate(1);
-        }
-        let more = all - lines.len();
-        (all > 0).then(|| {
-            let words = match (self.checks.all_missed, more) {
-                (true, _) if all > 1 => Some("Show less".to_owned()),
-                (false, 1..) => Some(format!("And {more} more")),
-                _ => None,
-            };
-            let turn = words.map(|words| {
-                link("allmissed", words, &self.theme).on_click(cx.listener(|this, _, _, cx| {
-                    this.checks.all_missed = !this.checks.all_missed;
-                    cx.notify();
-                }))
-            });
+        let missed = self.not_checked(set).into_iter().map(str::to_owned);
+        let lines: Vec<String> = state.into_iter().chain(missed).collect();
+        let first = lines.first()?.clone();
+        let is_open = self.checks.all_missed;
+        let turn = link("allmissed", if is_open { "Show less" } else { "Show all" }, &self.theme);
+        let turn = turn.on_click(cx.listener(|this, _, _, cx| {
+            this.checks.all_missed = !this.checks.all_missed;
+            cx.notify();
+        }));
+        let words = div().flex_1().min_w_0();
+        let words = match is_open {
+            true => words.children(lines.into_iter().map(|line| div().child(line))),
+            false => words.truncate().child(first),
+        };
+        Some(
             div()
                 .id("missed")
                 .flex_none()
-                .max_h(px(110.))
+                .max_h(px(120.))
                 .overflow_y_scroll()
+                .flex()
+                .items_start()
+                .gap(px(12.))
                 .px(px(18.))
                 .py(px(5.))
                 .text_color(self.theme.ink2)
-                .children(lines.into_iter().map(|line| div().child(line)))
-                .children(turn.map(|turn| div().flex().child(turn)))
-                .into_any_element()
-        })
+                .child(words)
+                .child(turn)
+                .into_any_element(),
+        )
     }
 
     /// In place of the table while nothing has been found out yet.

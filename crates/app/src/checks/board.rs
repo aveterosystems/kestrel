@@ -82,7 +82,7 @@ fn not_built(settings: &DesignSettings) -> Option<String> {
         .iter()
         .filter(|kind| severity(kind) != Severity::Ignore);
     let titles: Vec<&str> = wanted.map(|kind| kind.title()).collect();
-    (!titles.is_empty()).then(|| format!("These checks are not built yet: {}.", titles.join("; ").to_lowercase()))
+    (!titles.is_empty()).then(|| format!("Not looked for yet: {}.", titles.join("; ").to_lowercase()))
 }
 
 /// The strokes of a text, with what it stands for filled in.
@@ -103,6 +103,8 @@ fn from_engine(found: &drc::Finding, design: &Design, rules: &Rules) -> Finding 
         _ => Amount::Length(value),
     };
     let rule = rules.explain(found.reason);
+    // Things that may not even touch need no figures.
+    let has_figures = found.wanted != Some(drc::Limit::AtLeast(0));
     Finding {
         kind: Kind::Board(found.kind),
         severity: found.severity,
@@ -118,8 +120,11 @@ fn from_engine(found: &drc::Finding, design: &Design, rules: &Rules) -> Finding 
             at: found.at,
             layer: found.layer,
         },
-        found: found.found.map(amount),
-        wanted: found.wanted.map(|limit| Wanted::new(limit, amount)),
+        found: found.found.filter(|_| has_figures).map(amount),
+        wanted: found
+            .wanted
+            .filter(|_| has_figures)
+            .map(|limit| Wanted::new(limit, amount)),
         rule: (found.reason != ecad_rules::Reason::Nothing).then(|| capital(&rule)),
     }
 }
@@ -154,7 +159,7 @@ fn from_difference(found: &Difference, design: &Design, settings: &DesignSetting
         place,
         found: None,
         wanted: None,
-        rule: Some("Schematic".to_owned()),
+        rule: None,
     })
 }
 

@@ -67,7 +67,11 @@ impl Workspace {
                     div()
                         .h_full()
                         .w_full()
-                        .min_w(px(if columns > 7 { 620. } else { 420. }))
+                        .min_w(px(if columns > 7 || tab == TableTab::Drc {
+                            620.
+                        } else {
+                            420.
+                        }))
                         .px(px(6.))
                         .pb(px(6.))
                         .flex()
