@@ -8,34 +8,18 @@
 //! `DRC_BOARD=video` looks at boards with that in their path alone, and lists what differs.
 //! `DRC_KIND=clearance` lists that kind alone.
 
-#[path = "../../render/src/text.rs"]
-#[allow(dead_code)]
-mod text;
+mod boards;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use boards::{corpus, draw};
 use ecad_check::drc::{Checked, Finding, Kind, Progress};
 use ecad_kicad::LoadedBoard;
 use ecad_model::{Board, Footprint, LayerKind, Point, Text, TrackShape, to_mm};
 use ecad_rules::shape::Strokes;
 use ecad_rules::{Item, ItemId, Rules};
-
-fn draw(board: &Board, text: &Text, footprint: Option<&Footprint>) -> Strokes {
-    let words = text::resolve(&text.text, text.layer, footprint, board);
-    let lines = text::strokes(&words, &text.style);
-    let place = |line: &Vec<[f64; 2]>| line.iter().map(|&at| text::place(text, at)).collect();
-    Strokes {
-        lines: lines.iter().map(place).collect(),
-        width: text::pen(&text.style),
-    }
-}
-
-fn corpus() -> PathBuf {
-    let home = std::env::var("HOME").unwrap_or_default();
-    std::env::var("ECAD_CORPUS").map_or_else(|_| Path::new(&home).join(".cache/ecad-corpus"), PathBuf::from)
-}
 
 /// What a finding is about: its kind, and the names of its items in order.
 type Key = (String, Vec<String>);

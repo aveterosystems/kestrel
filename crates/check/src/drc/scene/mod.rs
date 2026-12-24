@@ -16,7 +16,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use ecad_connect::Connectivity;
-use ecad_model::{Board, LayerId, LayerKind, LayerSet, NetId, Pad, PadKind, PadShape, Point, Rect, Side, Zone};
+use ecad_model::{Board, LayerId, LayerKind, LayerSet, NetId, Nm, Pad, PadKind, PadShape, Point, Rect, Side, Zone};
 use ecad_rules::shape::{self, Outline};
 use ecad_rules::{Item, ItemId, Rules};
 use rayon::prelude::*;
@@ -143,32 +143,42 @@ impl<'a> Scene<'a> {
         }
     }
 
-    /// The box round an item and all its layers.
-    pub fn bounds(&self, item: Item) -> Rect {
-        let layers = item.layers(self.board);
-        let shapes = layers.iter().map(|l| self.rules.outline(item, l).bounds);
-        match item {
-            Item::Zone(z, _) => Rect::around(z.outline.iter().flatten().copied()),
-            Item::Footprint(f) => {
-                let courtyards = self.rules.courtyards(f);
-                let sides = [&courtyards.top, &courtyards.bottom]
-                    .into_iter()
-                    .flatten()
-                    .map(|c| c.bounds);
-                let pads = f
-                    .pads
-                    .iter()
-                    .flat_map(|p| shape::pad(p, &f.place, 0))
-                    .map(|p| p.bounds());
-                sides.chain(pads).fold(Rect::around([f.place.at]), Rect::union)
-            }
-            _ => shapes.fold(Rect::EMPTY, Rect::union),
-        }
+    /// All items with something within `reach` of a box, on whatever layer.
+    pub fn near(&self, place: &Rect, reach: Nm) -> Vec<ItemId> {
+        let others = [&self.holes, &self.courtyards[0], &self.courtyards[1]];
+        let all = self.layers.iter().chain(&self.fills).chain(others);
+        let near = all.flat_map(|index| index.near(place, reach)).map(|entry| entry.id);
+        let place = place.grown(reach);
+        let zones = self.zones.iter().filter(|(_, zone)| {
+            let bounds = Rect::around(zone.outline.iter().flatten().copied());
+            bounds.intersects(&place)
+        });
+        near.chain(zones.map(|(id, _)| *id)).collect()
     }
 
     pub fn net_name(&self, net: NetId) -> &str {
         self.board.nets.get(net.0 as usize).map_or("", |n| &n.name)
     }
+}
+
+/// The boxes round an item, with the layers they are for. Zones have none, as they are large.
+pub(super) fn bounds(rules: &Rules, id: ItemId) -> Vec<(LayerSet, Rect)> {
+    let board = rules.board();
+    let on_layers = outlines(rules, id).into_iter();
+    let mut boxes: Vec<(LayerSet, Rect)> = on_layers
+        .map(|(layer, outline)| (std::iter::once(layer).collect(), outline.bounds))
+        .collect();
+    let item = id.find(board);
+    boxes.extend(
+        item.and_then(hole_of)
+            .map(|hole| (board.copper().collect(), hole.bounds)),
+    );
+    if let Some(Item::Footprint(footprint)) = item {
+        let courtyards = rules.courtyards(footprint);
+        let sides = [&courtyards.top, &courtyards.bottom].into_iter().flatten();
+        boxes.extend(sides.map(|side| (LayerSet::default(), side.bounds)));
+    }
+    boxes
 }
 
 fn nets(board: &Board, ids: &[ItemId]) -> Vec<Vec<ItemId>> {

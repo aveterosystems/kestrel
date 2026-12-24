@@ -51,6 +51,11 @@ impl Tile {
         })
     }
 
+    /// The tiles that look at anything in a box.
+    pub fn seeing(layer: LayerId, place: &Rect) -> impl Iterator<Item = Self> + use<> {
+        Self::under(layer, &place.grown(MARGIN))
+    }
+
     /// Whether a place is its own. Each place belongs to one tile.
     pub fn owns(&self, p: Point) -> bool {
         (p.x.div_euclid(SIZE), p.y.div_euclid(SIZE)) == (self.x as Nm, self.y as Nm)

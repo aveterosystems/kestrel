@@ -10,11 +10,18 @@ use ecad_rules::{Constraint, Item, ItemId};
 
 use super::super::polygon;
 use super::super::scene::is_flashed;
-use super::{Check, Finding, Kind, Limit, Scene, item_of, items, position};
+use super::{Check, Finding, Kind, Limit, Scene, Subject, item_of, items, position};
 
 pub(super) const STARVED: Check = Check {
     kinds: &[Kind::StarvedThermal],
-    subjects: |scene| items(scene, |_, item| matches!(item, Item::Pad(_, p) if p.net != NetId::NONE)),
+    subjects: |scene| {
+        let pads = items(scene, |_, item| matches!(item, Item::Pad(_, p) if p.net != NetId::NONE));
+        let joined = pads.into_iter().filter_map(|subject| {
+            let (id, item) = item_of(scene, subject)?;
+            Some(Subject::Joined(id, item.net(scene.board)?))
+        });
+        joined.collect()
+    },
     reach: |scene| scene.rules.largest(Constraint::SpokeGap),
     run: |scene, subject, out| {
         let Some((id, Item::Pad(footprint, pad))) = item_of(scene, subject) else {

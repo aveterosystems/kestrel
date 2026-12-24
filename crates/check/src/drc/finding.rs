@@ -4,6 +4,7 @@ use ecad_model::{LayerId, Nm, Point, Severity};
 use ecad_rules::{Answer, ItemId, Reason};
 
 use super::Kind;
+use super::change::Change;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Finding {
@@ -45,6 +46,17 @@ impl Finding {
             note: None,
             from_rule: None,
         }
+    }
+
+    /// The same after a change, if its items are still there.
+    pub(super) fn now(mut self, change: &Change) -> Option<Self> {
+        for id in &mut self.items {
+            *id = change.now(*id)?;
+        }
+        if let Reason::Keepout(id) = &mut self.reason {
+            *id = change.now(*id)?;
+        }
+        Some(self)
     }
 
     pub(super) fn on(mut self, layer: LayerId) -> Self {

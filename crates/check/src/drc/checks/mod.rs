@@ -34,6 +34,9 @@ mod zones;
 use ecad_model::{NetId, Nm, Point, Rect};
 use ecad_rules::{Answer, Item, ItemId};
 
+pub(super) use copper::is_free;
+
+use super::change::Change;
 use super::scene::Tile;
 use super::{Finding, Kind, Limit, Scene};
 
@@ -41,9 +44,22 @@ use super::{Finding, Kind, Limit, Scene};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(super) enum Subject {
     Item(ItemId),
+    /// An item and its net, when all that the net joins to it counts.
+    Joined(ItemId, NetId),
     Net(NetId),
     Tile(Tile),
     Board,
+}
+
+impl Subject {
+    /// The same after a change, if it is still there.
+    pub fn now(self, change: &Change) -> Option<Self> {
+        Some(match self {
+            Self::Item(id) => Self::Item(change.now(id)?),
+            Self::Joined(id, net) => Self::Joined(change.now(id)?, net),
+            Self::Net(_) | Self::Tile(_) | Self::Board => self,
+        })
+    }
 }
 
 /// One check. After an edit only the subjects near it are looked at again, so what a check finds
@@ -99,7 +115,9 @@ fn items(scene: &Scene, wanted: fn(&Scene, Item) -> bool) -> Vec<Subject> {
 
 /// The item a subject is, for checks of items.
 fn item_of<'a>(scene: &Scene<'a>, subject: Subject) -> Option<(ItemId, Item<'a>)> {
-    let Subject::Item(id) = subject else { return None };
+    let (Subject::Item(id) | Subject::Joined(id, _)) = subject else {
+        return None;
+    };
     Some((id, scene.item(id)?))
 }
 

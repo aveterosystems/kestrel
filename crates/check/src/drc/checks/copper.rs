@@ -140,7 +140,7 @@ fn is_bare_hole(scene: &Scene, item: Item, layer: LayerId) -> bool {
 }
 
 /// Whether a pad is for a pin that may be joined to anything, and is not joined to anything yet.
-pub(super) fn is_free(scene: &Scene, pad: Item) -> bool {
+pub(in crate::drc) fn is_free(scene: &Scene, pad: Item) -> bool {
     let Item::Pad(_, p) = pad else { return false };
     let details = p.src.and_then(|src| scene.rules.settings().pads.get(&src));
     is_unconnected(scene, p.net) && details.is_some_and(|d| &*d.pin_type == "free")

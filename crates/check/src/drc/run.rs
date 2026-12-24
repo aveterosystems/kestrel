@@ -4,13 +4,16 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use ecad_connect::Connectivity;
-use ecad_model::Severity;
-use ecad_rules::Rules;
+use ecad_model::{Board, Nm, Severity};
+use ecad_rules::{ItemId, Rules};
 use rayon::prelude::*;
 
+use super::change::Change;
 use super::checks::{self, Subject};
 use super::scene::ZoneOutlines;
-use super::{Finding, Kind, Scene};
+use super::severities::Severities;
+use super::stale::{self, Stale};
+use super::{Finding, Scene};
 
 /// How far a run is, and the way to stop it. Share it with the thread that shows it.
 #[derive(Debug, Default)]
@@ -46,6 +49,8 @@ pub struct Checked {
     connected: Connectivity,
     findings: HashMap<Place, Vec<Finding>>,
     zones: ZoneOutlines,
+    /// As far as any check looked.
+    reach: Nm,
 }
 
 /// How many subjects a thread takes at a time.
@@ -56,20 +61,45 @@ impl Checked {
     pub fn new(rules: Rules, progress: &Progress) -> Option<Self> {
         let connected = Connectivity::new(rules.board());
         let scene = Scene::new(&rules, &connected, &ZoneOutlines::new());
-        let severities = Severities::new(&rules);
-        let wanted = |check: &checks::Check| check.kinds.iter().any(|k| severities.of(*k) != Severity::Ignore);
-        let on = checks::ALL.iter().enumerate().filter(|(_, check)| wanted(check));
-        let places: Vec<Place> = on
-            .flat_map(|(n, check)| (check.subjects)(&scene).into_iter().map(move |s| (n, s)))
-            .collect();
-        let findings = run(&scene, &severities, &places, progress)?;
-        let zones = scene.into_zone_outlines();
+        let findings = run(&scene, |_| true, progress)?;
+        let (reach, zones) = (reach(&scene), scene.into_zone_outlines());
         Some(Self {
             rules,
             connected,
             findings,
             zones,
+            reach,
         })
+    }
+
+    /// Goes on to a changed board, and checks only what is near the changes. The findings are then the
+    /// same as those of [`Self::new`]. `false` when it was stopped, and then nothing has changed.
+    pub fn update(&mut self, board: &Board, progress: &Progress) -> bool {
+        let rules = self.rules.after(board);
+        let change = Change::between(self.rules.board(), board).filter(|change| !counts_elsewhere(&rules, change));
+        let Some(change) = change else {
+            let all = Self::new(rules, progress);
+            return all.map(|all| *self = all).is_some();
+        };
+        let places = stale::places(&self.rules, &rules, &change);
+        let nets = self.connected.update(board);
+        let scene = Scene::new(&rules, &self.connected, &self.zones);
+        let reach = reach(&scene);
+        let stale = Stale::new(&scene, &change, places, nets, reach.max(self.reach));
+        let Some(findings) = run(&scene, |subject| stale.has(subject), progress) else {
+            self.connected.update(self.rules.board());
+            return false;
+        };
+        self.zones = scene.into_zone_outlines();
+        let old = std::mem::replace(&mut self.findings, findings).into_iter();
+        let still = old.filter_map(|((check, subject), findings)| {
+            let subject = subject.now(&change).filter(|&subject| !stale.has(subject))?;
+            let findings = findings.into_iter().filter_map(|finding| finding.now(&change));
+            Some(((check, subject), findings.collect()))
+        });
+        self.findings.extend(still);
+        (self.rules, self.reach) = (rules, reach);
+        true
     }
 
     pub fn rules(&self) -> &Rules {
@@ -90,12 +120,33 @@ impl Checked {
     }
 }
 
+/// Whether a change can matter far away from where it is.
+///
+/// shortcut: with a rule about what is in an area or a courtyard, moving any footprint or zone checks
+/// the whole board again. Find out which items the rule is about once such boards feel slow.
+fn counts_elsewhere(rules: &Rules, change: &Change) -> bool {
+    let is_area = |id: &ItemId| matches!(id, ItemId::Zone(_) | ItemId::Footprint(_));
+    rules.depend_on_places() && change.went.iter().chain(&change.came).any(is_area)
+}
+
+fn reach(scene: &Scene) -> Nm {
+    let reaches = checks::ALL.iter().map(|check| (check.reach)(scene));
+    reaches.max().unwrap_or(0)
+}
+
+/// Runs every check that is not switched off, on its `wanted` subjects.
 fn run(
     scene: &Scene,
-    severities: &Severities,
-    places: &[Place],
+    wanted: impl Fn(Subject) -> bool + Sync,
     progress: &Progress,
 ) -> Option<HashMap<Place, Vec<Finding>>> {
+    let severities = Severities::new(scene.rules);
+    let is_on = |check: &checks::Check| check.kinds.iter().any(|k| severities.of(*k) != Severity::Ignore);
+    let on = checks::ALL.par_iter().enumerate().filter(|(_, check)| is_on(check));
+    let places: Vec<Place> = on
+        .flat_map_iter(|(n, check)| (check.subjects)(scene).into_iter().map(move |s| (n, s)))
+        .filter(|(_, subject)| wanted(*subject))
+        .collect();
     progress.done.store(0, Ordering::Relaxed);
     progress.all.store(places.len(), Ordering::Relaxed);
     let found = places.par_chunks(BLOCK).flat_map_iter(|block| {
@@ -116,62 +167,4 @@ fn run(
     });
     let found = found.collect();
     (!progress.is_stopped()).then_some(found)
-}
-
-/// How bad each kind of finding is in this project, and what it accepts.
-struct Severities {
-    by_kind: HashMap<Kind, Severity>,
-}
-
-impl Severities {
-    fn new(rules: &Rules) -> Self {
-        let settings = rules.settings();
-        let of = |kind: Kind| {
-            settings
-                .severities
-                .get(kind.key())
-                .copied()
-                .unwrap_or(kind.usual_severity())
-        };
-        Self {
-            by_kind: Kind::ALL.iter().map(|&k| (k, of(k))).collect(),
-        }
-    }
-
-    fn of(&self, kind: Kind) -> Severity {
-        self.by_kind.get(&kind).copied().unwrap_or(Severity::Error)
-    }
-
-    /// Settles how bad a finding is, and whether it counts at all.
-    fn judge(&self, finding: &mut Finding, scene: &Scene) -> bool {
-        // A kind that is switched off stays off whatever a rule says.
-        if self.of(finding.kind) == Severity::Ignore {
-            return false;
-        }
-        finding.severity = finding.from_rule.unwrap_or(self.of(finding.kind));
-        if finding.severity != Severity::Ignore && is_accepted(finding, scene) {
-            finding.severity = Severity::Excluded;
-        }
-        finding.severity != Severity::Ignore
-    }
-}
-
-fn is_accepted(finding: &Finding, scene: &Scene) -> bool {
-    let accepted = &scene.rules.settings().exclusions;
-    if accepted.is_empty() {
-        return false;
-    }
-    let mut items: Vec<_> = finding
-        .items
-        .iter()
-        .filter_map(|&id| scene.item(id))
-        .map(|i| i.source())
-        .collect();
-    items.sort();
-    accepted.iter().any(|exclusion| {
-        let mut wanted = exclusion.items.clone();
-        wanted.sort();
-        // An item the file does not have can be nothing that was found.
-        *exclusion.kind == *finding.kind.key() && wanted == items && !wanted.contains(&None)
-    })
 }
