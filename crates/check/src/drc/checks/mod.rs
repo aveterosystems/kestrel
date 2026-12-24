@@ -11,6 +11,7 @@ mod forbidden;
 mod hole_size;
 mod hole_to_hole;
 mod isolated_copper;
+mod lengths;
 mod mask;
 mod necks;
 mod net_copper;
@@ -68,6 +69,7 @@ pub(super) const ALL: &[Check] = &[
     spokes::STARVED,
     net_copper::NET_COPPER,
     pairs::PAIRS,
+    lengths::LENGTHS,
     edge::EDGE,
     outline::OUTLINE,
     courtyards::DRAWN,

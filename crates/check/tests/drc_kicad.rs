@@ -18,7 +18,7 @@ use std::time::Instant;
 
 use ecad_check::drc::{Checked, Finding, Kind, Progress};
 use ecad_kicad::LoadedBoard;
-use ecad_model::{Board, Footprint, LayerKind, Text, TrackShape, to_mm};
+use ecad_model::{Board, Footprint, LayerKind, Point, Text, TrackShape, to_mm};
 use ecad_rules::shape::Strokes;
 use ecad_rules::{Item, ItemId, Rules};
 
@@ -51,10 +51,15 @@ fn name_of_place(x: f64, y: f64) -> String {
     format!("{x:.4}, {y:.4}")
 }
 
+/// Kinds that are about all of a net.
+const NET_KINDS: [Kind; 4] = [Kind::Length, Kind::Skew, Kind::ViaCount, Kind::PairUncoupled];
+
 /// What KiCad found on one board.
 struct Report {
     /// With its words for it.
     found: BTreeMap<Key, String>,
+    /// Where narrow copper is: between what KiCad names, which is not always what makes the copper.
+    necks: Vec<(Point, Key)>,
     /// The kinds it found so many of that it stopped looking.
     cut_short: Vec<String>,
 }
@@ -63,6 +68,7 @@ fn kicad(report: &Path, board: &str) -> Report {
     let words: HashSet<&str> = board.split('"').collect();
     let json: serde_json::Value = serde_json::from_slice(&std::fs::read(report).unwrap()).unwrap();
     let mut found = BTreeMap::new();
+    let mut necks = Vec::new();
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     for one in json["violations"].as_array().unwrap() {
         let items = one["items"].as_array().unwrap();
@@ -77,8 +83,18 @@ fn kicad(report: &Path, board: &str) -> Report {
             !(kind.ends_with("edge_clearance") && is_edge) && words != "PCB"
         };
         let is_opening = |item: &&serde_json::Value| item["description"].as_str().unwrap().ends_with(".Mask");
+        // It names one or two tracks of a net, in no fixed order.
+        let is_about_nets = NET_KINDS.iter().any(|k| k.key() == kind);
+        let net = |item: &serde_json::Value| {
+            let words = item["description"].as_str().unwrap();
+            words
+                .split_once('[')
+                .and_then(|(_, rest)| rest.split_once(']'))
+                .map(|(net, _)| net.to_owned())
+        };
         let opening = items.iter().find(is_opening).filter(|_| kind == "solder_mask_bridge");
         let names = match opening {
+            _ if is_about_nets => items.iter().filter_map(net).collect(),
             Some(opening) => vec![name(opening)],
             None => items.iter().filter(is_named).map(name).collect(),
         };
@@ -86,13 +102,24 @@ fn kicad(report: &Path, board: &str) -> Report {
         for item in items {
             words += &format!(" | {} {}", item["description"].as_str().unwrap(), item["pos"]);
         }
+        if kind == Kind::ConnectionWidth.key() {
+            let place = |item: &serde_json::Value| {
+                let [x, y] = ["x", "y"].map(|axis| item["pos"][axis].as_f64().unwrap());
+                (Point::mm(x, y), key(kind, items.iter().map(name).collect()))
+            };
+            necks.extend(items.iter().map(place));
+        }
         *counts.entry(kind.to_owned()).or_default() += 1;
         found.insert(key(kind, names), words);
     }
     let limit = |kind: &str| if kind == "clearance" { 499 } else { 199 };
     counts.retain(|kind, count| *count >= limit(kind));
     let cut_short = counts.into_keys().collect();
-    Report { found, cut_short }
+    Report {
+        found,
+        necks,
+        cut_short,
+    }
 }
 
 fn name_of(loaded: &LoadedBoard, id: ItemId) -> String {
@@ -124,6 +151,15 @@ fn names(loaded: &LoadedBoard, finding: &Finding) -> Vec<String> {
         }
         _ => false,
     };
+    if NET_KINDS.contains(&finding.kind) {
+        let nets = finding
+            .items
+            .iter()
+            .filter_map(|id| id.find(&loaded.board)?.net(&loaded.board));
+        return nets
+            .map(|net| loaded.board.nets[net.0 as usize].name.to_string())
+            .collect();
+    }
     let is_about_edge = matches!(finding.kind, Kind::EdgeClearance | Kind::SilkEdge);
     let named = finding.items.iter().filter(|id| !(is_about_edge && is_edge(id)));
     let mut names: Vec<String> = named.map(|&id| name_of(loaded, id)).collect();
@@ -192,7 +228,16 @@ fn compare(name: &str, path: &Path, report: &Path, is_told: bool, table: &mut BT
     let checked = Checked::new(rules, &Progress::default()).expect("nobody stops it");
     let time = start.elapsed();
     let found = checked.findings().into_iter();
-    let ours: BTreeMap<Key, Finding> = found.map(|f| (key(f.kind.key(), names(&loaded, &f)), f)).collect();
+    let named = |f: &Finding| {
+        let own = key(f.kind.key(), names(&loaded, f));
+        let near = theirs.necks.iter().filter(|(at, _)| at.distance(f.at) < 1e6);
+        let nearest = near.min_by(|a, b| a.0.distance(f.at).total_cmp(&b.0.distance(f.at)));
+        match nearest.filter(|_| f.kind == Kind::ConnectionWidth && !theirs.found.contains_key(&own)) {
+            Some((_, key)) => key.clone(),
+            None => own,
+        }
+    };
+    let ours: BTreeMap<Key, Finding> = found.map(|f| (named(&f), f)).collect();
     let kind = std::env::var("DRC_KIND").ok();
     let is_listed = |key: &Key| is_told && kind.as_ref().is_none_or(|k| *k == key.0);
     let mut differ: HashMap<&str, [usize; 2]> = HashMap::new();
