@@ -211,8 +211,22 @@ fn names_things(file: &Path) -> bool {
 
 /// A folder as KiCad writes it inside a string.
 fn plain(folder: &Path) -> String {
-    let path = folder.to_string_lossy();
+    // Windows marks whole paths, and those on another computer with one mark more.
+    let path = folder.to_string_lossy().replace(r"\\?\UNC\", r"\\");
     let path = path.strip_prefix(r"\\?\").unwrap_or(&path);
     let quoted = quote(&path.replace('\\', "/"));
     quoted[1..quoted.len() - 1].to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn folders_are_written_as_kicad_writes_them() {
+        let written = |path: &str| plain(Path::new(path));
+        assert_eq!(written(r"\\?\C:\boards\a"), "C:/boards/a");
+        assert_eq!(written(r"\\?\UNC\office\boards\a"), "//office/boards/a");
+        assert_eq!(written("/boards/a \"b\""), "/boards/a \\\"b\\\"");
+    }
 }
