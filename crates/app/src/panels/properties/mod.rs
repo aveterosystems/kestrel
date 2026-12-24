@@ -119,6 +119,9 @@ impl Workspace {
                 .into_any_element();
         }
         link(id, self.design.net_marked(net), &self.theme)
+            .flex_initial()
+            .min_w_0()
+            .truncate()
             .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Net(net), false, cx)))
             .into_any_element()
     }
