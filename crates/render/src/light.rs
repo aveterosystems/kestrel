@@ -9,7 +9,7 @@ use ecad_model::*;
 use rayon::prelude::*;
 
 use crate::{
-    geo::{self, Solid},
+    geometry::{self, Solid},
     mesh::{self, Vertex, local},
     pick::{net, solids},
     scene::{Class, Item, LIT, Prim, Scene, bits, copper_mask},
@@ -68,7 +68,7 @@ impl Field {
         let [w, h] = self.size;
         let mut rows: Vec<Vec<i64>> = vec![vec![]; h as usize];
         for ring in rings {
-            for (a, b) in geo::edges(ring) {
+            for (a, b) in geometry::edges(ring) {
                 let steps = (a.distance(b) / self.square as f64 * 2.0).ceil().max(1.0) as i64;
                 for i in 0..=steps {
                     let [x, y] = self.cell(a + Point::new((b.x - a.x) * i / steps, (b.y - a.y) * i / steps));
@@ -119,7 +119,7 @@ fn ends(board: &Board, item: Item) -> (Vec<Point>, f64) {
         Item::Via(i) => (vec![board.vias[i as usize].at], 0.0),
         Item::Pad(i, k) => {
             let f = &board.footprints[i as usize];
-            (vec![geo::pad_centre(&f.pads[k as usize], &f.place)], 0.0)
+            (vec![geometry::pad_centre(&f.pads[k as usize], &f.place)], 0.0)
         }
         _ => (vec![], 0.0),
     }
@@ -132,7 +132,7 @@ impl Piece {
             return vec![(self.first, from.distance(places[self.first]) as u64)];
         }
         let t = match self.solids.as_slice() {
-            [Solid::Line { a, b, .. }] => geo::along(from, *a, *b),
+            [Solid::Line { a, b, .. }] => geometry::along(from, *a, *b),
             _ => {
                 let (a, b) = (from.distance(places[self.first]), from.distance(places[self.first + 1]));
                 if a + b == 0.0 { 0.0 } else { a / (a + b) }

@@ -10,7 +10,7 @@ use ecad_model::*;
 use ecad_nets::{Item, Net, Nets, Page};
 use rstar::{AABB, RTree, primitives::GeomWithData, primitives::Rectangle};
 
-use crate::geo::Solid;
+use crate::geometry::Solid;
 use draw::Painter;
 pub(crate) use draw::{Drawing, Shade};
 

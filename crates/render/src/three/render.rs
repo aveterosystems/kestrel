@@ -12,7 +12,7 @@ use glam::{DAffine3, DVec3, Vec3};
 use wgpu::util::DeviceExt;
 
 use crate::{
-    geo::{self, Solid},
+    geometry::{self, Solid},
     light::Light,
     paint::Painting,
     pick::solids,
@@ -868,7 +868,7 @@ impl Renderer {
                 };
                 // Odd shapes show their edge.
                 let line = |(a, b)| Prim::new(&Solid::Line { a, b, r: 50_000.0 }, Class::Graphic, 0, origin);
-                to.extend(rings.iter().flat_map(|r| geo::edges(r)).filter_map(line));
+                to.extend(rings.iter().flat_map(|r| geometry::edges(r)).filter_map(line));
             }
         }
         let mut list = vec![];

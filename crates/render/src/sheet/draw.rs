@@ -12,7 +12,7 @@ use ecad_model::*;
 use ecad_nets::{Item, Owner, Page, bodies, pins};
 
 use crate::{
-    geo::{self, Solid},
+    geometry::{self, Solid},
     mesh::{self, Local, Vertex, local},
     scene::{Class, Ink, Prim, extent},
     text,
@@ -385,7 +385,7 @@ fn wire(p: &mut Painter, w: &Wire, i: usize) {
         src: None,
     };
     let mut solids = vec![];
-    geo::shape(&line, &Placement::default(), &mut solids);
+    geometry::shape(&line, &Placement::default(), &mut solids);
     p.add(Level::Line, WIRE, colour, 0, &solids);
     let hit = Solid::Line {
         a: w.start,
@@ -434,7 +434,7 @@ fn shape(p: &mut Painter, s: &SchShape, go: impl Fn(Point) -> Point, line: u32, 
             src: None,
         };
         let mut out = vec![];
-        geo::shape(&shape, &Placement::default(), &mut out);
+        geometry::shape(&shape, &Placement::default(), &mut out);
         out
     };
     let width = if s.width == 0 { PEN } else { s.width };
@@ -450,7 +450,7 @@ fn shape(p: &mut Painter, s: &SchShape, go: impl Fn(Point) -> Point, line: u32, 
         let area = match &kind {
             // KiCad fills an arc as a slice of cake.
             ShapeKind::Arc(a) => {
-                let mut ring = a.flatten(geo::TOLERANCE);
+                let mut ring = a.flatten(geometry::TOLERANCE);
                 ring.extend(a.sweep().map(|s| Point::new(s.cx.round() as Nm, s.cy.round() as Nm)));
                 ShapeKind::Polygon(vec![ring])
             }
@@ -652,7 +652,7 @@ pub fn symbol(p: &mut Painter, page: &Page, i: usize) {
         let x = (x * 0.6).max(y * 0.3);
         let y = (y * 0.6).max(x * 0.3);
         let by = Point::new(x.round() as Nm, y.round() as Nm);
-        let [a, b, c, d] = geo::corners(&Rect {
+        let [a, b, c, d] = geometry::corners(&Rect {
             min: body.min - by,
             max: body.max + by,
         });
@@ -940,7 +940,7 @@ fn child(p: &mut Painter, page: &Page, i: usize) {
     let area = Rect::around([c.at, c.at + Point::new(c.size.0, c.size.1)]);
     let solid = rect(&area);
     p.add(Level::Fill, LINE, Shade::Body as u32, 0, std::slice::from_ref(&solid));
-    let [a, b, d, e] = geo::corners(&area);
+    let [a, b, d, e] = geometry::corners(&area);
     p.strokes(WIRE, Shade::Bus as u32, PEN, &[a, b, d, e, a]);
     p.hit(Item::Sheet(i as u32), solid);
     for f in c.properties.iter().filter(|f| f.text.visible) {
@@ -1028,7 +1028,7 @@ pub fn frame(p: &mut Painter, page: &Page) {
         p.add(Level::Frame, FRAME, Shade::Frame as u32, 0, &[Solid::Line { a, b, r }]);
     };
     let mut ring = |a: Point, b: Point| {
-        geo::edges(&geo::corners(&Rect::around([a, b]))).for_each(|(a, b)| line(a, b));
+        geometry::edges(&geometry::corners(&Rect::around([a, b]))).for_each(|(a, b)| line(a, b));
     };
     for by in [0, mm(2.0)] {
         ring(at(by, by), at(w - by, h - by));

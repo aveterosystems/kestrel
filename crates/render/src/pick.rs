@@ -5,7 +5,7 @@ use rayon::prelude::*;
 use rstar::{AABB, RTree, RTreeObject};
 
 use crate::{
-    geo::{self, Solid},
+    geometry::{self, Solid},
     scene::{Item, Scene, copper_mask, extent},
     text,
     view::View,
@@ -46,7 +46,7 @@ fn text_box(t: &Text, part: Option<&Footprint>, board: &Board) -> Vec<Solid> {
         return if r.is_empty() {
             vec![]
         } else {
-            vec![Solid::Poly(vec![geo::corners(&r).to_vec()])]
+            vec![Solid::Poly(vec![geometry::corners(&r).to_vec()])]
         };
     }
     let words = text::resolve(&t.text, t.layer, part, board);
@@ -65,8 +65,8 @@ fn text_box(t: &Text, part: Option<&Footprint>, board: &Board) -> Vec<Solid> {
 /// The box a click on a part lands in: its pads and drawn body, or whatever else it has.
 fn part_box(f: &Footprint, board: &Board) -> Rect {
     let pads = f.pads.iter().fold(Rect::EMPTY, |r, p| {
-        let hole = geo::pad_hole(p, &f.place).map_or(Rect::EMPTY, |h| h.bounds());
-        r.union(bounds(&geo::pad(p, &f.place, (0, 0)))).union(hole)
+        let hole = geometry::pad_hole(p, &f.place).map_or(Rect::EMPTY, |h| h.bounds());
+        r.union(bounds(&geometry::pad(p, &f.place, (0, 0)))).union(hole)
     });
     let drawn = |body: bool| {
         let mut solids = vec![];
@@ -79,7 +79,7 @@ fn part_box(f: &Footprint, board: &Board) -> Rect {
         f.shapes
             .iter()
             .filter(|s| !body || kinds(s.layer))
-            .for_each(|s| geo::shape(s, &f.place, &mut solids));
+            .for_each(|s| geometry::shape(s, &f.place, &mut solids));
         bounds(&solids)
     };
     let all = pads.union(drawn(true));
@@ -98,7 +98,7 @@ pub fn solids(board: &Board, item: Item) -> Vec<Solid> {
             vec![Solid::Poly(rings)]
         };
         Some(match item {
-            Item::Track(i) => geo::track(board.tracks.get(i as usize)?),
+            Item::Track(i) => geometry::track(board.tracks.get(i as usize)?),
             Item::Via(i) => board
                 .vias
                 .get(i as usize)
@@ -106,20 +106,20 @@ pub fn solids(board: &Board, item: Item) -> Vec<Solid> {
             Item::Pad(i, k) => {
                 let (f, p) = (part(i)?, part(i)?.pads.get(k as usize)?);
                 let bare = p.kind == PadKind::Unplated;
-                geo::pad_hole(p, &f.place)
+                geometry::pad_hole(p, &f.place)
                     .filter(|_| bare)
-                    .map_or_else(|| geo::pad(p, &f.place, (0, 0)), |h| vec![h])
+                    .map_or_else(|| geometry::pad(p, &f.place, (0, 0)), |h| vec![h])
             }
             Item::Footprint(i) => {
                 let area = part_box(part(i)?, board);
                 if area.is_empty() {
                     return None;
                 }
-                vec![Solid::Poly(vec![geo::corners(&area).to_vec()])]
+                vec![Solid::Poly(vec![geometry::corners(&area).to_vec()])]
             }
             Item::Shape(i) => {
                 let mut out = vec![];
-                geo::shape(board.shapes.get(i as usize)?, &Placement::default(), &mut out);
+                geometry::shape(board.shapes.get(i as usize)?, &Placement::default(), &mut out);
                 out
             }
             Item::Text(i) => text_box(board.texts.get(i as usize)?, None, board),
@@ -307,8 +307,9 @@ impl Scene {
             _ => None,
         };
         if let Some(z) = zone.filter(|z| !z.fills.is_empty()) {
-            let hit =
-                |f: &ZoneFill| view.shows(&self.board, f.layer) && geo::inside(at, std::slice::from_ref(&f.outline));
+            let hit = |f: &ZoneFill| {
+                view.shows(&self.board, f.layer) && geometry::inside(at, std::slice::from_ref(&f.outline))
+            };
             return z.fills.iter().any(hit).then_some(0.0);
         }
         let d = solids(&self.board, item)

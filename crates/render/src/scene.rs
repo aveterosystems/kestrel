@@ -7,7 +7,7 @@ use ecad_model::*;
 use rayon::prelude::*;
 
 use crate::{
-    geo::{self, Solid},
+    geometry::{self, Solid},
     labels::Labels,
     mesh::{self, Local, Mesh, Vertex, local},
     pick::Index,
@@ -296,7 +296,7 @@ impl Sink {
 
     fn shape(&mut self, s: &Shape, place: &Placement) {
         let mut solids = vec![];
-        geo::shape(s, place, &mut solids);
+        geometry::shape(s, place, &mut solids);
         let layer = s.layer.0 as usize;
         // Lines wait to be thinned with their neighbours; the rest are as simple as they get.
         for s in &solids {
@@ -376,12 +376,14 @@ impl Sink {
                 [min[0] - by, max[1] + by],
             ];
             // Every stroke has to turn the same way, or two that overlap would cancel out.
-            let holes = lines.flat_map(|l| solid(l).outline(geo::TOLERANCE)).map(|mut ring| {
-                if turn(&ring) < 0.0 {
-                    ring.reverse();
-                }
-                ring
-            });
+            let holes = lines
+                .flat_map(|l| solid(l).outline(geometry::TOLERANCE))
+                .map(|mut ring| {
+                    if turn(&ring) < 0.0 {
+                        ring.reverse();
+                    }
+                    ring
+                });
             let frame = frame.map(|p| text::place(t, p)).to_vec();
             self.poly(&[frame], holes.collect(), Class::Graphic, layer, u32::MAX, None);
             return;
@@ -406,7 +408,7 @@ impl Sink {
                     .find(|&l| is_copper(board, l))
                     .map_or(THROUGH, |l| l.0 as usize)
             };
-            self.add(&geo::pad(pad, place, (0, 0)), Class::Pad, layer, mask);
+            self.add(&geometry::pad(pad, place, (0, 0)), Class::Pad, layer, mask);
         }
         for l in pad.layers.iter() {
             let Some(layer) = board.layers.get(l.0 as usize) else {
@@ -426,9 +428,9 @@ impl Sink {
                 }
                 _ => (0, 0),
             };
-            self.add(&geo::pad(pad, place, grow), Class::Graphic, l.0 as usize, u32::MAX);
+            self.add(&geometry::pad(pad, place, grow), Class::Graphic, l.0 as usize, u32::MAX);
         }
-        if let Some(hole) = geo::pad_hole(pad, place)
+        if let Some(hole) = geometry::pad_hole(pad, place)
             && let Some(prim) = Prim::new(&hole, Class::Pad, THROUGH, self.origin)
         {
             let ink = Ink {
@@ -476,7 +478,7 @@ impl Sink {
             .collect();
         let pitch = MM / 2;
         let hatch = if z.keepout.is_some() {
-            geo::hatch_lines(&rings, &[1], pitch)
+            geometry::hatch_lines(&rings, &[1], pitch)
         } else {
             vec![]
         };
@@ -485,8 +487,12 @@ impl Sink {
                 Prim::new(&Solid::Line { a, b, r: 0.0 }, Class::Outline, l.0 as usize, self.origin)
                     .map(|p| Prim { e, ..p })
             };
-            self.plain
-                .extend(rings.iter().flat_map(|r| geo::edges(r)).filter_map(|s| line(s, 0.0)));
+            self.plain.extend(
+                rings
+                    .iter()
+                    .flat_map(|r| geometry::edges(r))
+                    .filter_map(|s| line(s, 0.0)),
+            );
             self.plain
                 .extend(hatch.iter().filter_map(|&s| line(s, pitch as f32 / 2.0)));
         }
@@ -549,7 +555,7 @@ impl Sink {
     fn edge<'a>(&mut self, shapes: impl Iterator<Item = &'a Shape>, place: &Placement, board: &Board) {
         for s in shapes.filter(|s| is_edge(board, s.layer)) {
             let mut solids = vec![];
-            geo::shape(s, place, &mut solids);
+            geometry::shape(s, place, &mut solids);
             self.add(&solids, Class::Graphic, s.layer.0 as usize, u32::MAX);
         }
     }
@@ -594,7 +600,7 @@ pub fn is_edge(board: &Board, l: LayerId) -> bool {
 
 fn turn(ring: &[Point]) -> f64 {
     let first = ring.first().copied().unwrap_or_default();
-    geo::edges(ring)
+    geometry::edges(ring)
         .map(|(a, b)| (a - first, b - first))
         .map(|(a, b)| a.x as f64 * b.y as f64 - b.x as f64 * a.y as f64)
         .sum()
@@ -622,14 +628,14 @@ pub fn edge_rings(board: &Board) -> Polygon {
             ..s.clone()
         };
         let mut solids = vec![];
-        geo::shape(&bare, place, &mut solids);
+        geometry::shape(&bare, place, &mut solids);
         for s in solids {
             match s {
                 Solid::Line { a, b, .. } => left.push(vec![a, b]),
                 Solid::Arc {
                     c, radius, mid, half, ..
                 } => {
-                    let n = ((half * 2.0) / (8.0 * geo::TOLERANCE as f64 / radius.max(1.0)).sqrt())
+                    let n = ((half * 2.0) / (8.0 * geometry::TOLERANCE as f64 / radius.max(1.0)).sqrt())
                         .ceil()
                         .clamp(2.0, 1e4) as usize;
                     let p = |i: usize| {
@@ -895,7 +901,7 @@ impl Scene {
         let here = Placement::default();
         let mut first = new();
         for t in board.tracks.iter().filter(|t| exists(board, t.layer)) {
-            first.add(&geo::track(t), Class::Track, t.layer.0 as usize, u32::MAX);
+            first.add(&geometry::track(t), Class::Track, t.layer.0 as usize, u32::MAX);
         }
         board.vias.iter().for_each(|v| first.via(v, board));
         board

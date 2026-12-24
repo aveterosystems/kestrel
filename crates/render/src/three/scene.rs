@@ -15,7 +15,7 @@ use i_overlay::{
 use i_triangle::int::unchecked::IntUncheckedTriangulatable;
 
 use crate::{
-    geo,
+    geometry,
     mesh::{Local, local},
     scene::{self, copper_mask, edge_rings},
     three::{
@@ -92,7 +92,7 @@ impl Scene {
         let (holes, open) = holes(board, origin);
         let mut rings: Vec<Ring> = edge_rings(board).iter().map(|r| ring(r, origin)).collect();
         if rings.is_empty() {
-            rings = vec![ring(&geo::corners(&flat.outline), origin)];
+            rings = vec![ring(&geometry::corners(&flat.outline), origin)];
         }
         let (face, walls) = body(rings, &holes[..open as usize]);
 
@@ -229,7 +229,7 @@ fn body(rings: Vec<Ring>, holes: &[Hole]) -> Body {
             lo.div_euclid(CELL)..=hi.div_euclid(CELL)
         };
         let at = |p: Local| Point::new(p[0] as Nm, p[1] as Nm);
-        let solid = geo::Solid::Line {
+        let solid = geometry::Solid::Line {
             a: at(h.a),
             b: at(h.b),
             r,
@@ -238,13 +238,13 @@ fn body(rings: Vec<Ring>, holes: &[Hole]) -> Body {
             .any(|x| cells(1).any(|y| near.contains(&[x, y])))
             .then_some(solid)
     };
-    let mut cuts: Vec<(geo::Solid, bool)> = vec![];
+    let mut cuts: Vec<(geometry::Solid, bool)> = vec![];
     for h in holes {
         cuts.extend(round(h).map(|s| (s, h.plating > 0.0)));
     }
     let clip: Vec<Ring> = cuts
         .iter()
-        .flat_map(|(s, _)| s.outline(geo::TOLERANCE))
+        .flat_map(|(s, _)| s.outline(geometry::TOLERANCE))
         .map(|r| {
             let mut r = ring(&r, Point::ZERO);
             // All one way round, or two that overlap would cancel out.
@@ -283,7 +283,7 @@ fn body(rings: Vec<Ring>, holes: &[Hole]) -> Body {
 }
 
 /// The walls along one ring. Corners that turn only a little are part of a curve and get a soft normal.
-fn side(ring: &Ring, cuts: &[(geo::Solid, bool)], out: &mut Vec<Wall>) {
+fn side(ring: &Ring, cuts: &[(geometry::Solid, bool)], out: &mut Vec<Wall>) {
     let n = ring.len();
     let way = |i: usize| {
         let (a, b) = (ring[i % n], ring[(i + 1) % n]);
@@ -305,7 +305,7 @@ fn side(ring: &Ring, cuts: &[(geo::Solid, bool)], out: &mut Vec<Wall>) {
         let middle = Point::new(a.x.midpoint(b.x) as Nm, a.y.midpoint(b.y) as Nm);
         let plated = cuts
             .iter()
-            .any(|(s, plated)| *plated && s.distance(middle).abs() < 4.0 * geo::TOLERANCE as f64);
+            .any(|(s, plated)| *plated && s.distance(middle).abs() < 4.0 * geometry::TOLERANCE as f64);
         let corner = |k: usize, height: f32| Wall {
             at: mm(if k == 0 { [a.x, a.y] } else { [b.x, b.y] }),
             normal: ends[k],

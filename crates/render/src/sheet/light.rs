@@ -13,7 +13,7 @@ use super::{
     draw::{self, Drawing, Level, Painter, Shade, Step, WIRE},
 };
 use crate::{
-    geo::{self, Solid},
+    geometry::{self, Solid},
     mesh::local,
     scene::{Class, Ink, LINE, Prim, bits},
 };
@@ -113,10 +113,10 @@ impl SheetScene {
         let ends = |l: &(Point, Point, Nm)| (l.0, l.1);
         let start = from.map(|at| {
             let all = lines.iter().map(ends).chain(pins.iter().map(|p| (p.1, p.2)));
-            let near = |&(a, b): &(Point, Point)| geo::line_distance(at, a, b);
+            let near = |&(a, b): &(Point, Point)| geometry::line_distance(at, a, b);
             let line = all.min_by(|x, y| near(x).total_cmp(&near(y)));
             line.map_or(at, |(a, b)| {
-                let (t, d) = (geo::along(at, a, b), b - a);
+                let (t, d) = (geometry::along(at, a, b), b - a);
                 a + Point::new((d.x as f64 * t).round() as Nm, (d.y as f64 * t).round() as Nm)
             })
         });
@@ -154,7 +154,7 @@ impl SheetScene {
             let from = order.partition_point(|o| o.0.x < a.x.min(b.x) - 1);
             let beside = order[from..].iter().take_while(|o| o.0.x <= a.x.max(b.x) + 1);
             let mut on: Vec<_> = beside
-                .filter(|o| geo::line_distance(o.0, a, b) <= 1.0)
+                .filter(|o| geometry::line_distance(o.0, a, b) <= 1.0)
                 .map(|o| (a.distance(o.0), o.1))
                 .collect();
             on.sort_by(|x, y| x.0.total_cmp(&y.0));

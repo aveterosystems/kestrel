@@ -11,7 +11,7 @@ use super::{
     BATCH, Globals, Palette, Renderer, SETTLE, SHEET_STRIDE, Sheet, TRAVEL, TooLarge, begin, buffer, marks, set_grid,
 };
 use crate::{
-    geo::Solid,
+    geometry::Solid,
     scene::{Class, Ink, PALETTE, Prim},
     sheet::{Drawing, Shade, SheetLight, SheetScene, SheetView},
 };

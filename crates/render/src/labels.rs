@@ -10,7 +10,7 @@ use ecad_model::*;
 use rayon::prelude::*;
 
 use crate::{
-    geo,
+    geometry,
     mesh::{Local, local},
     pick::{Index, solids},
     scene::{Ink, Item, LINE, Palette, Prim, Scene},
@@ -251,9 +251,9 @@ impl Labels {
                 let area = |r: Rect| (r.max.x - r.min.x) as f64 * (r.max.y - r.min.y) as f64;
                 // The number goes in the hole, which need not be in the middle, and may belong to
                 // another pad of the same number under this one.
-                let middle = geo::pad_centre(p, &f.place);
+                let middle = geometry::pad_centre(p, &f.place);
                 let drilled = |k: usize| {
-                    let hole = geo::pad_hole(&f.pads[k], &f.place)?.bounds();
+                    let hole = geometry::pad_hole(&f.pads[k], &f.place)?.bounds();
                     (!hole.is_empty()).then_some(hole)
                 };
                 let hole = drilled(k).or_else(|| {
@@ -339,12 +339,14 @@ impl Labels {
 
     fn part_area(f: &Footprint, board: &Board) -> Rect {
         let mut out = vec![];
-        f.pads.iter().for_each(|p| out.extend(geo::pad(p, &f.place, (0, 0))));
+        f.pads
+            .iter()
+            .for_each(|p| out.extend(geometry::pad(p, &f.place, (0, 0))));
         let fab = |l: LayerId| board.layers.get(l.0 as usize).is_some_and(|l| l.kind == LayerKind::Fab);
         f.shapes
             .iter()
             .filter(|s| fab(s.layer))
-            .for_each(|s| geo::shape(s, &f.place, &mut out));
+            .for_each(|s| geometry::shape(s, &f.place, &mut out));
         out.iter().fold(Rect::EMPTY, |r, s| r.union(s.bounds()))
     }
 
@@ -642,17 +644,19 @@ fn free(board: &Board, index: &Index, t: &Track, a: Point, b: Point) -> Vec<(f32
             );
             // Only the part of it that comes within reach of the letters counts.
             let near = match e.item {
-                Item::Via(i) => (board.vias[i as usize].size as f64 / 2.0 + r - geo::line_distance(c, a, b)).max(0.0),
+                Item::Via(i) => {
+                    (board.vias[i as usize].size as f64 / 2.0 + r - geometry::line_distance(c, a, b)).max(0.0)
+                }
                 _ => {
-                    geo::corners(&e.bounds)
+                    geometry::corners(&e.bounds)
                         .iter()
                         .map(|p| p.distance(c))
                         .fold(0.0, f64::max)
                         + r
-                        - geo::line_distance(c, a, b)
+                        - geometry::line_distance(c, a, b)
                 }
             };
-            let mid = geo::along(c, a, b);
+            let mid = geometry::along(c, a, b);
             let reach = c.distance(e.bounds.max) / len;
             (near > 0.0).then_some((mid - reach, mid + reach))
         })

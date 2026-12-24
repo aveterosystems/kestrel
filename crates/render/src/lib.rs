@@ -4,7 +4,7 @@
 //! After that a [`Renderer`] draws a [`View`] of it, and nothing in a view needs either again.
 //! For a sheet it is the same with [`SheetScene`], [`GpuSheet`], [`SheetRenderer`] and [`SheetView`].
 
-mod geo;
+mod geometry;
 mod labels;
 mod light;
 mod mesh;

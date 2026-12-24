@@ -12,7 +12,7 @@ use ecad_model::*;
 use wgpu::util::{BufferInitDescriptor, DeviceExt, TextureDataOrder};
 
 use crate::{
-    geo::{self, Solid},
+    geometry::{self, Solid},
     labels::Letter,
     light::Light,
     mesh::{self, Local, Vertex, local},
@@ -1465,7 +1465,7 @@ fn around(scene: &Scene, item: Item, colour: Palette, off: f32, width: f32, out:
         // Odd shapes are made of several, and what shows is the edge of them all together.
         let rings = shapes
             .iter()
-            .filter_map(|s| s.outline(geo::TOLERANCE).into_iter().next());
+            .filter_map(|s| s.outline(geometry::TOLERANCE).into_iter().next());
         let rings = mesh::join(rings.map(|r| r.iter().map(|&p| local(p, scene.origin)).collect()));
         let back = |p: Local| scene.origin + Point::new(p[0] as Nm, p[1] as Nm);
         shapes = vec![Solid::Poly(
@@ -1476,7 +1476,7 @@ fn around(scene: &Scene, item: Item, colour: Palette, off: f32, width: f32, out:
         if let Solid::Poly(rings) = s {
             rings
                 .iter()
-                .flat_map(|r| geo::edges(r))
+                .flat_map(|r| geometry::edges(r))
                 .for_each(|(a, b)| line(a, b, scene.origin, colour, width, 0.0, out));
         }
         out.extend(Prim::new(s, Class::Graphic, 0, scene.origin).map(|prim| Ink {
@@ -1536,7 +1536,7 @@ fn marks(all: &[Mark], ratio: f32, origin: Point, out: &mut Vec<Ink>) {
                     ..Default::default()
                 }));
                 let dash = if touching { 4.5 * ratio } else { 0.0 };
-                geo::edges(&geo::corners(&area))
+                geometry::edges(&geometry::corners(&area))
                     .for_each(|(a, b)| line(a, b, origin, Palette::Action, 1.2 * ratio, dash, out));
             }
         }
