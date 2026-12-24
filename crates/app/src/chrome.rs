@@ -9,9 +9,11 @@ use gpui_base::motion::{Easing, Transition, transition};
 use crate::{
     NAME,
     commands::{COMMANDS, MENUS, index},
+    drawing::On,
     layout::{Dock, Gap, Rect, Side, TITLE},
     overlays::{Item, Pop, What},
     settings::Unit,
+    sheet,
     widgets::{
         POP, Seg, choice, chooser, eased, follows, glide, icon, icon_button, icons, ms, opens, plate, press, seg, tip,
         wash,
@@ -284,8 +286,7 @@ impl Workspace {
                         .when(!me, |s| s.child(wash(t.raised, 8.)))
                         .child(div().relative().child(*name))
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.sim = mode;
-                            cx.notify();
+                            this.simulate(mode, cx);
                         }))
                 },
             ))
@@ -465,14 +466,24 @@ impl Workspace {
         let grid = self.shows.grid;
         let unit = self.unit();
         let shown = move |g: f32| unit.show(f64::from(g) * 1e6, 3);
-        let flat = !self.three_d && !self.signals() && self.view != View::Schematic && self.design.board.is_drawn();
-        let zoom = self.board.read(cx).drawer().zoom().filter(|_| flat);
+        // The figures are about the drawing under the pointer, or else the one last clicked in.
+        let on = match self.pointer {
+            Some((on, _)) => on,
+            None if self.sheet_active() => On::Sheet,
+            None => On::Board,
+        };
+        let flat = match on {
+            On::Sheet => !self.design.sheets.is_empty(),
+            On::Board => !self.three_d && !self.signals() && self.design.has_board,
+        };
+        let zoom = self.eye_of(on, cx).zoom().filter(|_| flat);
         // Where the pointer is, and how far that is from the last click.
         let pair = |p: ecad_model::Point| format!("{}, {}", unit.show(p.x as f64, 2), unit.show(p.y as f64, 2));
-        let place = self.pointer.filter(|_| flat).map(|p| {
+        let place = self.pointer.filter(|_| flat).map(|(_, p)| {
             div().flex().gap(px(10.)).mr(px(14.)).child(pair(p)).children(
                 self.mark
-                    .map(|m| div().text_color(t.ink3).child(format!("Δ {}", pair(p - m)))),
+                    .filter(|m| m.0 == on)
+                    .map(|(_, m)| div().text_color(t.ink3).child(format!("Δ {}", pair(p - m)))),
             )
         });
         div()
@@ -515,7 +526,11 @@ impl Workspace {
             }))
             .child(div().flex_1())
             .when(wide > 900., |s| s.children(place))
-            .when(wide > 760., |s| {
+            .when(wide > 760. && on == On::Sheet, |s| {
+                let step = unit.show(sheet::GRID as f64, 3);
+                s.child(div().mr(px(10.)).child(format!("Grid {step}")))
+            })
+            .when(wide > 760. && on == On::Board, |s| {
                 s.child(div().mr(px(6.)).child("Grid")).child(opens(
                     chooser("grid", "Grid", shown(grid), &t).h(px(24.)),
                     cx,

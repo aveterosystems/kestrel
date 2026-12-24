@@ -112,6 +112,10 @@ fn a_box_takes_what_is_inside_or_what_it_touches() {
 fn an_empty_or_broken_board_is_no_trouble() {
     let scene = Arc::new(Scene::build(&Board::default()));
     assert!(scene.pick(&view(&scene), Point::ZERO, 5.0).is_empty());
+    // A part with nothing to see takes no room.
+    let shown = r#"(segment (start 0 0) (end 4 0) (width 1) (layer "F.Cu") (net 1))"#;
+    let bare = board(&format!(r#"{shown} (footprint "a:b" (layer "F.Cu") (at 90 90))"#));
+    assert_eq!(Scene::build(&bare).outline, Scene::build(&board(shown)).outline);
     // Layers, nets and sizes that make no sense.
     let mut b = board(r#"(segment (start 0 0) (end 0 0) (width 0) (layer "F.Cu") (net 1))"#);
     let usual = b.tracks[0];

@@ -110,7 +110,13 @@ pub fn solids(board: &Board, item: Item) -> Vec<Solid> {
                     .filter(|_| bare)
                     .map_or_else(|| geo::pad(p, &f.place, (0, 0)), |h| vec![h])
             }
-            Item::Footprint(i) => vec![Solid::Poly(vec![geo::corners(&part_box(part(i)?, board)).to_vec()])],
+            Item::Footprint(i) => {
+                let area = part_box(part(i)?, board);
+                if area.is_empty() {
+                    return None;
+                }
+                vec![Solid::Poly(vec![geo::corners(&area).to_vec()])]
+            }
             Item::Shape(i) => {
                 let mut out = vec![];
                 geo::shape(board.shapes.get(i as usize)?, &Placement::default(), &mut out);

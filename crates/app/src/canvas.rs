@@ -27,9 +27,10 @@ impl Workspace {
     /// `self.radius()`, as clipping is always to a plain rectangle.
     fn drawing(&self, what: Drawing, cx: &mut Context<Self>) -> AnyElement {
         let text = match what {
-            Drawing::Board if self.design.board.is_drawn() => return self.board_view(cx),
+            Drawing::Board if self.design.has_board => return self.board_view(cx),
             Drawing::Board => "There is no board in this design.",
-            Drawing::Schematic => "The schematic is drawn here.",
+            Drawing::Schematic if !self.design.sheets.is_empty() => return self.sheet_view(cx),
+            Drawing::Schematic => "There is no schematic in this design.",
             Drawing::Board3d => "The board in 3D is drawn here.",
             Drawing::Signals => "Signal results appear here once the solver is connected.",
         };
@@ -43,7 +44,7 @@ impl Workspace {
             .text_center()
             .text_color(self.t.ink3)
             .child(text)
-            .when(matches!(what, Drawing::Schematic | Drawing::Board3d), |s| {
+            .when(what == Drawing::Board3d, |s| {
                 s.child("The drawing is not connected yet.")
             })
             .into_any_element()
@@ -105,8 +106,8 @@ impl Workspace {
                         this.panes_focus[i].focus(window, cx);
                         cx.notify();
                     }))
-                    // The board has its own, as dragging with that button moves it.
-                    .when(what != Drawing::Board, |s| {
+                    // These two have their own, as dragging with that button moves them.
+                    .when(!matches!(what, Drawing::Schematic | Drawing::Board), |s| {
                         s.on_mouse_down(
                             MouseButton::Right,
                             cx.listener(|this, e: &MouseDownEvent, window, cx| {
@@ -117,6 +118,10 @@ impl Workspace {
                     .child(drawing),
             )
             .child(div().absolute().inset_0().rounded(px(self.radius())).shadow(t.edge()))
+            .children(
+                self.sim_scale()
+                    .filter(|_| what == Drawing::Board && self.view == View::Simulate),
+            )
             .when(split, |s| s.child(self.chip(i, what, cx)))
             .when(bar, |s| s.child(self.layer_bar(cx)))
             .into_any_element()
@@ -179,10 +184,11 @@ impl Workspace {
                         .pr(px(6.))
                         .text_color(t.ink2);
                     s.child(opens(button, cx, |this, at, window, cx| {
-                        let sheets = 0..this.design.schematic.instances.len();
-                        let list = sheets.map(|k| {
-                            let item =
-                                Item::new(this.design.sheet_name(k).to_owned(), move |this, _, _| this.sheet = k);
+                        let list = this.design.facts.sheet_list.iter().map(|l| {
+                            let k = l.at;
+                            let item = Item::new(this.design.sheet_name(k).to_owned(), move |this, _, cx| {
+                                this.set_sheet(k, cx)
+                            });
                             Some(item.on(k == this.sheet))
                         });
                         let list = list.collect();

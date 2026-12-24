@@ -1,7 +1,8 @@
 //! The window: what is open, selected and on show, and the one place every command is run.
 
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, HashSet},
+    panic::{AssertUnwindSafe, catch_unwind},
     path::{Path, PathBuf},
     rc::Rc,
     sync::Arc,
@@ -10,7 +11,7 @@ use std::{
 
 use ecad_canvas::Canvas;
 use ecad_model::{LayerId, NetId, Point as Spot, Side as BoardSide};
-use ecad_render::Item as Thing;
+use ecad_nets::Item as Drawn;
 use gpui::{
     Action, App, AppContext, ClipboardItem, Context, CursorStyle, Entity, ExternalPaths, FocusHandle, Focusable,
     FontFeatures, HitboxBehavior, IntoElement, KeyBinding, KeystrokeEvent, Menu, MenuItem, MouseButton, MouseMoveEvent,
@@ -28,11 +29,14 @@ use crate::{
     commands::{COMMANDS, Command, MENUS, Place, index, menu_items},
     design::{Design, footprint_name, open_design},
     dock::DockView,
+    drawing::{Eye, On, Thing},
     keys::{Changed, Keys, Press, chord, show},
     layout::{BUILT_IN, Dock, Drop, Frame, Gap, Layout, Move, Panel, Panes, Rect, Side, built_in},
     overlays::{Capture, Kind, Over, Pop, What},
     panels::Solo,
     settings::{self, BoardView, Settings, Unit},
+    sheet::{self, SheetDraw},
+    sim::Simulation,
     theme::{Mode, Theme},
     widgets::{EASE, Pressed, SWAP, ms, progress},
 };
@@ -98,6 +102,57 @@ pub enum Pick {
     Tracks(Vec<usize>),
     Vias(Vec<usize>),
     Parts(Vec<usize>),
+    /// Things on the schematic that are neither a part nor a net of the design, such as a child sheet or a bus. Each
+    /// goes with the use of its sheet.
+    Drawn(Vec<(u32, Drawn)>),
+}
+
+impl Pick {
+    pub fn len(&self) -> usize {
+        match self {
+            Self::Nothing => 0,
+            Self::Net(_) => 1,
+            Self::Tracks(l) | Self::Vias(l) | Self::Parts(l) => l.len(),
+            Self::Drawn(l) => l.len(),
+        }
+    }
+
+    /// Both together, or the first without the second. `None` when they are different kinds of thing.
+    fn with(&self, other: &Self, without: bool) -> Option<Self> {
+        fn mix<T: Copy + Eq + std::hash::Hash>(a: &[T], b: &[T], without: bool) -> Vec<T> {
+            let (old, new): (HashSet<_>, HashSet<_>) = (a.iter().collect(), b.iter().collect());
+            let kept = a.iter().filter(|i| !without || !new.contains(i));
+            let added = b.iter().filter(|i| !without && !old.contains(i));
+            kept.chain(added).copied().collect()
+        }
+        let all = match (self, other) {
+            (Self::Parts(a), Self::Parts(b)) => Self::Parts(mix(a, b, without)),
+            (Self::Tracks(a), Self::Tracks(b)) => Self::Tracks(mix(a, b, without)),
+            (Self::Vias(a), Self::Vias(b)) => Self::Vias(mix(a, b, without)),
+            (Self::Drawn(a), Self::Drawn(b)) => Self::Drawn(mix(a, b, without)),
+            _ => return None,
+        };
+        Some(if all.len() == 0 { Self::Nothing } else { all })
+    }
+
+    pub fn holds(&self, some: &Self) -> bool {
+        self.with(some, false)
+            .map_or(self == some, |all| all.len() == self.len())
+    }
+
+    /// Everything in both, or only the second when they are different kinds of thing.
+    pub fn merged(&self, new: Self) -> Self {
+        self.with(&new, false).unwrap_or(new)
+    }
+
+    /// The first without the second if it was in there, and with it if not.
+    pub fn joined(&self, new: Self) -> Self {
+        if self.holds(&new) {
+            self.with(&new, true).unwrap_or_default()
+        } else {
+            self.merged(new)
+        }
+    }
 }
 
 /// Things the board can show besides copper, with whether each starts on.
@@ -208,8 +263,9 @@ pub enum Drag {
         from: Point<Pixels>,
         at: Option<Point<Pixels>>,
     },
-    /// A press on the board, with whether it adds to the selection or means the net and not the part.
-    Board {
+    /// A press on a drawing, with whether it adds to the selection or means the net and not the part.
+    Drawing {
+        on: On,
         button: MouseButton,
         from: Point<Pixels>,
         last: Point<Pixels>,
@@ -222,7 +278,7 @@ pub enum Drag {
 impl Drag {
     fn button(&self) -> MouseButton {
         match self {
-            Self::Board { button, .. } => *button,
+            Self::Drawing { button, .. } => *button,
             _ => MouseButton::Left,
         }
     }
@@ -259,6 +315,7 @@ pub struct Workspace {
     pub view: View,
     pub three_d: bool,
     pub sim: Sim,
+    pub simulation: Simulation,
     pub tool: &'static str,
     pub shows: Shows,
     pub pick: Pick,
@@ -268,14 +325,15 @@ pub struct Workspace {
     pub on_sheet: bool,
 
     pub board: Entity<Canvas<BoardDraw>>,
-    /// What the pointer is over on the board, where on the board, and where in the window.
+    pub paper: Entity<Canvas<SheetDraw>>,
+    /// What the pointer is over on a drawing, where on which drawing, and where in the window.
     pub hovered: Option<Thing>,
-    pub pointer: Option<Spot>,
+    pub pointer: Option<(On, Spot)>,
     pub pointer_at: Point<Pixels>,
     /// Where a selection being made was clicked, which its net lights up from.
-    pub clicked: Option<Spot>,
+    pub clicked: Option<(On, Spot)>,
     /// Where the last click was, which the status bar measures from.
-    pub mark: Option<Spot>,
+    pub mark: Option<(On, Spot)>,
     /// The start of a measurement, and its end once that is placed.
     pub measure: Option<(Spot, Option<Spot>)>,
     pub lighting: Option<Task<()>>,
@@ -400,14 +458,20 @@ impl Workspace {
             cx.observe_window_activation(window, |_, _, cx| cx.notify()),
             cx.on_app_quit(|this, _| {
                 this.save();
+                // There is no window left to say so in.
+                if let Err(e) = this.save_setup() {
+                    eprintln!("Could not save the simulation setup: {e}");
+                }
                 async {}
             }),
         ];
 
+        let simulation = Simulation::new(&design);
         let base_keys = cx.key_bindings().borrow().bindings().cloned().collect();
         let mut this = Self {
             shows: Shows::new(&design),
             board: board::canvas(design.scene.clone(), cx),
+            paper: sheet::canvas(design.sheets.first().cloned().flatten(), cx),
             hovered: None,
             pointer: None,
             pointer_at: Point::default(),
@@ -428,6 +492,7 @@ impl Workspace {
             view: View::Split,
             three_d: false,
             sim: Sim::Drop,
+            simulation,
             tool: "select",
             pick: Pick::Nothing,
             picked_at: Instant::now(),
@@ -535,6 +600,20 @@ impl Workspace {
             Pick::Vias(v) => one(v.iter().filter_map(|i| Some(b.vias.get(*i)?.net)).collect()),
             _ => None,
         }
+    }
+
+    /// The nets to light: the one that is selected, or those on a bus that is.
+    pub fn lit(&self) -> Vec<NetId> {
+        let d = &self.design;
+        let net = |n: ecad_nets::Net| d.facts.net_of.get(n.0 as usize).copied();
+        let nets: Vec<NetId> = match &self.pick {
+            Pick::Drawn(l) => {
+                let on = l.iter().filter_map(|&(at, i)| d.nets.net(at as usize, i));
+                on.flat_map(|b| d.nets.members(b)).filter_map(|n| net(*n)).collect()
+            }
+            _ => self.picked_net().into_iter().collect(),
+        };
+        nets.into_iter().filter(|n| *n != NetId::NONE).collect()
     }
 
     // ---- settings ----
@@ -723,6 +802,9 @@ impl Workspace {
         self.tool = "select";
         if v == View::Simulate {
             self.pick = Pick::Nothing;
+            self.simulate(self.sim, cx);
+        } else {
+            self.sim_leave(cx);
         }
         if v == View::Schematic && self.list == List::Sheets {
             self.list = List::Nets;
@@ -808,22 +890,22 @@ impl Workspace {
                 .board
                 .footprints
                 .get(p[0])
-                .and_then(|f| d.facts.sheet_of.get(f.reference()))
-                .copied()
-                .into_iter()
-                .collect(),
+                .and_then(|f| d.facts.symbols.get(f.reference()))
+                .map_or(vec![], |l| l.iter().map(|s| s.0).collect()),
             (_, Some(n)) => d.facts.sheets_of.get(&n).cloned().unwrap_or_default(),
             _ => vec![],
         };
         if let Some(first) = on.first()
             && !on.contains(&self.sheet)
         {
-            self.sheet = *first;
+            self.set_sheet(*first, cx);
         }
         if !here && let Some(row) = self.list_row() {
             self.list_scroll.scroll_to_item(row, ScrollStrategy::Nearest);
         }
-        self.show_pick(from, cx);
+        let place = |on| from.filter(|f| f.0 == on).map(|f| f.1);
+        self.show_on_board(place(On::Board), cx);
+        self.show_on_sheet(place(On::Sheet), cx);
         cx.notify();
     }
 
@@ -893,10 +975,7 @@ impl Workspace {
                 return;
             }
         };
-        let n = match &pick {
-            Pick::Parts(l) | Pick::Tracks(l) | Pick::Vias(l) => l.len(),
-            _ => 0,
-        };
+        let n = pick.len();
         self.select(pick, false, cx);
         let note = if n > 1 {
             format!("{n} alike: {what}.")
@@ -935,7 +1014,11 @@ impl Workspace {
         self.flash(format!("Opening {name}."), cx);
         let read = {
             let path = path.clone();
-            cx.background_spawn(async move { open_design(&path) })
+            let failed = format!("{name} could not be opened, because of a fault in this program.");
+            // A fault while reading must not take down what is already open.
+            cx.background_spawn(
+                async move { catch_unwind(AssertUnwindSafe(|| open_design(&path))).unwrap_or(Err(failed)) },
+            )
         };
         cx.spawn(async move |this, cx| {
             let found = read.await;
@@ -960,15 +1043,26 @@ impl Workspace {
 
     pub fn set_design(&mut self, d: Design, file: Option<PathBuf>, cx: &mut Context<Self>) {
         self.solo = None;
+        if let Err(e) = self.save_setup() {
+            self.flash(format!("The last simulation setup could not be saved: {e}"), cx);
+        }
+        self.simulation = Simulation::new(&d);
         self.shows = Shows::new(&d);
         self.design = Arc::new(d);
         self.edition += 1;
         self.file = file;
         self.pick = Pick::Nothing;
-        self.sheet = 0;
         self.tool = "select";
-        self.mark = None;
+        (self.hovered, self.pointer, self.clicked) = (None, None, None);
+        (self.mark, self.measure) = (None, None);
         self.board_opened(cx);
+        self.set_sheet(0, cx);
+        match (self.design.has_board, self.design.sheets.is_empty()) {
+            (false, false) => self.set_view(View::Schematic, cx),
+            _ if self.view == View::Simulate => self.simulate(self.sim, cx),
+            (true, true) => self.set_view(View::Board, cx),
+            _ => {}
+        }
         self.fill_list(cx);
         cx.notify();
     }
@@ -1021,7 +1115,8 @@ impl Workspace {
             && match id {
                 "csv" => has_table,
                 "recent" => !self.set.recent.is_empty(),
-                "similar" => !matches!(self.pick, Pick::Nothing | Pick::Net(_)),
+                "similar" => !matches!(self.pick, Pick::Nothing | Pick::Net(_) | Pick::Drawn(_)),
+                "upsheet" => self.parent_sheet().is_some(),
                 _ => true,
             }
     }
@@ -1060,12 +1155,13 @@ impl Workspace {
             self.flash(format!("{} is not built yet.", c.title), cx);
             return;
         }
-        if c.place == Place::Board && matches!(self.view, View::Schematic | View::Simulate) {
+        // Results can be seen from below as well.
+        let stays = self.view == View::Simulate && id == "flip";
+        if c.place == Place::Board && matches!(self.view, View::Schematic | View::Simulate) && !stays {
             self.set_view(View::Board, cx);
         }
         let sim = |this: &mut Self, s, cx: &mut Context<Self>| {
-            this.sim = s;
-            this.set_view(View::Simulate, cx);
+            this.simulate(s, cx);
         };
         match id {
             "vsch" => self.set_view(View::Schematic, cx),
@@ -1083,8 +1179,13 @@ impl Workspace {
                     self.set_view(View::Board, cx);
                 }
             }
-            "fit" => self.board(cx, BoardDraw::fit),
+            "fit" => self.move_view(if self.sheet_active() { On::Sheet } else { On::Board }, cx, Eye::fit),
             "flip" => self.turn_over(cx),
+            "upsheet" => {
+                if let Some(up) = self.parent_sheet() {
+                    self.set_sheet(up, cx);
+                }
+            }
             "others" => {
                 self.shows.others = match self.shows.others {
                     Others::Show => Others::Dim,
@@ -1212,7 +1313,8 @@ impl Workspace {
                 let at = self.shown.panes[usize::from(!self.sheet_active())];
                 self.canvas_menu(at.x + at.w / 2., at.y + at.h / 2., window, cx);
             }
-            Press::Nothing if self.panes_focus[1].is_focused(window) && self.board_key(&chord, cx) => {}
+            Press::Nothing if self.panes_focus[1].is_focused(window) && self.drawing_key(On::Board, &chord, cx) => {}
+            Press::Nothing if self.panes_focus[0].is_focused(window) && self.drawing_key(On::Sheet, &chord, cx) => {}
             Press::Nothing => return false,
         }
         cx.notify();
@@ -1345,7 +1447,7 @@ impl Workspace {
                 }
                 *now = Some(at);
             }
-            Some(Drag::Board { .. }) => return self.board_drag(at, cx),
+            Some(Drag::Drawing { .. }) => return self.drawing_drag(at, cx),
             None => return,
         }
         cx.notify();
@@ -1387,7 +1489,7 @@ impl Workspace {
                     });
                 }
             }
-            Some(d @ Drag::Board { .. }) if land => self.board_up(d, window, cx),
+            Some(d @ Drag::Drawing { .. }) if land => self.drawing_up(d, window, cx),
             _ => {}
         }
         cx.notify();
@@ -1397,7 +1499,7 @@ impl Workspace {
     fn drag_layer(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let held = self.drag.as_ref()?.button();
         let (style, block) = match self.drag.as_ref()? {
-            Drag::Board { button, moved, .. } => {
+            Drag::Drawing { button, moved, .. } => {
                 let pans = *moved && *button != MouseButton::Left;
                 (CursorStyle::ClosedHand, pans)
             }
@@ -1469,7 +1571,7 @@ impl Workspace {
                 let f = &d.board.footprints[d.facts.part_list[i]];
                 format!("{} {}", f.reference(), f.value()).to_lowercase().contains(&ask)
             }),
-            List::Sheets => (0..d.schematic.instances.len() as u32).collect(),
+            List::Sheets => d.facts.sheet_list.iter().map(|l| l.at as u32).collect(),
         };
         cx.notify();
     }
@@ -1505,7 +1607,7 @@ impl Workspace {
                     self.select(Pick::Parts(vec![p]), true, cx);
                 }
             }
-            List::Sheets => self.sheet = i as usize,
+            List::Sheets => self.show_sheet(i as usize, cx),
         }
         cx.notify();
     }
@@ -1770,6 +1872,18 @@ mod tests {
             assert_eq!(this.tool, "select");
             assert_eq!(this.inputs.browse.read(cx).value().as_ref(), "pt");
         });
+    }
+
+    #[test]
+    fn a_shift_click_adds_and_takes_away() {
+        let parts = |l: &[usize]| Pick::Parts(l.to_vec());
+        assert_eq!(parts(&[1, 2]).joined(parts(&[3])), parts(&[1, 2, 3]));
+        assert_eq!(parts(&[1, 2]).joined(parts(&[1])), parts(&[2]));
+        assert_eq!(parts(&[1]).joined(parts(&[1])), Pick::Nothing);
+        assert_eq!(parts(&[1]).joined(Pick::Vias(vec![1])), Pick::Vias(vec![1]));
+        assert_eq!(parts(&[4, 1]).merged(parts(&[1, 2])), parts(&[4, 1, 2]));
+        assert!(parts(&[1, 2]).holds(&parts(&[2])) && !Pick::Nothing.holds(&parts(&[2])));
+        assert_eq!(Pick::Net(NetId(1)).joined(Pick::Net(NetId(1))), Pick::Nothing);
     }
 
     #[test]

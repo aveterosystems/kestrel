@@ -4,6 +4,7 @@
 
 struct Globals {
     half: vec2f,
+    // Below zero from the other side, and between -1 and 1 while the board turns over.
     flip: f32,
     // Pixels for each nanometre.
     scale: f32,
@@ -24,12 +25,16 @@ struct Globals {
     halo: f32,
     field_from: vec2f,
     linear: f32,
-    pad: f32,
+    // How strongly the light on a sheet shows.
+    fade: f32,
     classes: array<vec4f, 2>,
     // For each layer: channel, strength of items, strength of areas, and half its thinnest line in pixels.
     // For lit copper the last is its place in the grid of distances.
     layers: array<vec4f, 132>,
     palette: array<vec4f, 143>,
+    // For painted results: their place among the masks, how strongly they show, and the step between contour lines.
+    paint: vec4f,
+    ramp: array<vec4f, 5>,
 }
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -191,7 +196,7 @@ fn cover(vertex: u32, prim: Prim, grow: f32, s: f32, least: f32) -> Shape {
 
 // Distance to the edge in pixels, below zero inside, and how far along a line or arc this is.
 fn measure(s: Shape) -> vec2f {
-    let p = (s.pos.xy - g.half) * vec2f(g.flip, 1.0) - s.a;
+    let p = (s.pos.xy - g.half) / vec2f(g.flip, 1.0) - s.a;
     let kind = s.bits & 3u;
     if kind == ARC {
         // Turned so the middle of the arc points along x.
@@ -288,7 +293,7 @@ fn reached(far: f32) -> f32 {
 }
 
 fn field_far(pos: vec2f, layer: f32) -> f32 {
-    let p = (pos - g.half) * vec2f(g.flip, 1.0);
+    let p = (pos - g.half) / vec2f(g.flip, 1.0);
     let size = vec2f(textureDimensions(field));
     return textureSampleLevel(field, smooth_sampler, (p * g.field_scale + g.field_from) / size, i32(layer), 0.0).x;
 }
@@ -385,6 +390,61 @@ fn ink_fragment(s: Shape) -> @location(0) vec4f {
     return finish(colour.rgb, alpha * colour.a);
 }
 
+// Schematic sheets, straight onto the picture. The classes say how thin a line gets, and the mask when the light is there.
+
+// The top bit is for colours from the file: whether it is an area, faded, five bits of strength, then red, green and blue.
+// The rest are places in the palette.
+fn page_colour(c: u32) -> vec4f {
+    let ground = g.palette[135].rgb;
+    var out = g.palette[c & 255u];
+    if (c & 0x80000000u) != 0u {
+        out = vec4f(vec3f(vec3u(c >> 16u, c >> 8u, c) & vec3u(255u)) / 255.0, f32((c >> 24u) & 31u) / 31.0);
+        let light = vec3f(0.3, 0.59, 0.11);
+        if dot(ground, light) < 0.5 {
+            // Files are made for white paper. On a dark ground areas get dark enough to write on, and lines light enough to see.
+            let area = (c & 0x40000000u) != 0u;
+            let dim = clamp(1.0 - dot(out.rgb, light) / 0.45, 0.0, 1.0) * 0.7;
+            out = vec4f(select(mix(out.rgb, vec3f(1.0), dim), mix(ground, out.rgb, 0.22), area), out.a);
+        }
+    }
+    if (c & 0x20000000u) != 0u {
+        out = vec4f(mix(out.rgb, ground, 0.5), out.a);
+    }
+    return vec4f(out.rgb, out.a * g.fade);
+}
+
+@vertex
+fn page_vertex(@builtin(vertex_index) vertex: u32, prim: Prim, ink: Ink) -> Shape {
+    let kind = (prim.bits >> 2u) & 7u;
+    var out = cover(vertex, prim, ink.grow * g.ratio, 1.0, g.classes[kind / 4u][kind % 4u]);
+    let ends = unpack2x16unorm(prim.mask);
+    out.far = vec2f(mix(ends.x, ends.y, out.far.x), mix(ends.x, ends.y, out.far.y));
+    out.paint = page_colour(ink.colour);
+    return out;
+}
+
+@fragment
+fn page_fragment(s: Shape) -> @location(0) vec4f {
+    let m = measure(s);
+    let alpha = clamp(0.5 + s.more.z - m.x, 0.0, 1.0) * s.more.w * reached(mix(s.far.x, s.far.y, m.y));
+    return finish(s.paint.rgb, alpha * s.paint.a);
+}
+
+@vertex
+fn page_area_vertex(@builtin(instance_index) far: u32, v: Corner) -> Area {
+    var out: Area;
+    out.paint = page_colour(v.bits);
+    out.bits = far;
+    out.pos = ndc(px(v.at) + v.pull * 4.0 * g.inset);
+    return out;
+}
+
+@fragment
+fn page_area_fragment(v: Area, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+    let alpha = select(v.paint.a, 0.0, inside_out(front)) * reached(f32(v.bits) / 65535.0);
+    return finish(v.paint.rgb, alpha);
+}
+
 // Letters.
 struct Letter {
     @location(0) at: vec2f,
@@ -414,7 +474,7 @@ fn letter_vertex(@builtin(vertex_index) vertex: u32, l: Letter) -> Glyph {
     let cell = vec4f(l.cell);
     let em = corner * cell.zw / EM - vec2f(0.35, 1.4);
     let p = l.at + l.along * em.x + vec2f(-l.along.y, l.along.x) * em.y;
-    out.pos = vec4f(p.x / g.half.x, -p.y / g.half.y, 0.0, 1.0);
+    out.pos = vec4f(p.x * abs(g.flip) / g.half.x, -p.y / g.half.y, 0.0, 1.0);
     out.at = (cell.xy + corner * cell.zw) / vec2f(textureDimensions(letters));
     out.colour = l.colour;
     out.size = vec2f(length(l.along), l.halo);
@@ -464,6 +524,64 @@ fn sheet_vertex(@builtin(vertex_index) vertex: u32) -> @builtin(position) vec4f 
     return vec4f(f32(vertex & 1u) * 4.0 - 1.0, f32(vertex >> 1u) * 4.0 - 1.0, 0.0, 1.0);
 }
 
+// Painted results: squares with a value at each corner, seen through a mask of the copper.
+struct Tile {
+    @location(0) at: vec2i,
+    @location(1) side: i32,
+    @location(2) values: vec4f,
+}
+
+struct Painted {
+    @builtin(position) pos: vec4f,
+    @location(0) place: vec2f,
+    @location(1) @interpolate(flat) values: vec4f,
+    // Pixels along a side.
+    @location(2) @interpolate(flat) side: f32,
+}
+
+@vertex
+fn paint_vertex(@builtin(vertex_index) vertex: u32, tile: Tile) -> Painted {
+    var out: Painted;
+    let corner = vec2u(vertex & 1u, vertex >> 1u);
+    out.pos = ndc(px(tile.at + vec2i(corner) * tile.side));
+    out.place = vec2f(corner);
+    out.values = tile.values;
+    out.side = f32(tile.side) * g.scale;
+    return out;
+}
+
+@fragment
+fn paint_fragment(s: Painted) -> @location(0) vec4f {
+    let at = vec2i(s.pos.xy);
+    let place = u32(g.paint.x);
+    var masks: vec4f;
+    switch place / 4u {
+        case 0u: { masks = textureLoad(mask_0, at, 0); }
+        case 1u: { masks = textureLoad(mask_1, at, 0); }
+        case 2u: { masks = textureLoad(mask_2, at, 0); }
+        default: { masks = textureLoad(mask_3, at, 0); }
+    }
+    let alpha = masks[place % 4u] * g.paint.y;
+    if alpha <= 0.0 {
+        discard;
+    }
+    let v = s.values;
+    let ends = mix(v.xz, v.yw, s.place.x);
+    let value = mix(ends.x, ends.y, s.place.y);
+    let step = clamp(value, 0.0, 1.0) * 4.0;
+    let first = min(u32(step), 3u);
+    var colour = mix(g.ramp[first].rgb, g.ramp[first + 1u].rgb, step - f32(first));
+    if g.paint.z > 0.0 {
+        // How much the value changes from one pixel to the next.
+        let slope = length(vec2f(mix(v.y - v.x, v.w - v.z, s.place.y), ends.y - ends.x)) / s.side;
+        let apart = g.paint.z / max(slope, 1e-9);
+        let off = abs(fract(value / g.paint.z + 0.5) - 0.5) * apart;
+        let line = clamp(0.55 * g.ratio + 0.5 - off, 0.0, 1.0) * smoothstep(3.0, 8.0, apart / g.ratio);
+        colour = mix(colour, vec3f(1.0), line * 0.5);
+    }
+    return finish(colour, alpha);
+}
+
 fn grid_at(p: vec2f, step: f32, at: vec2f) -> f32 {
     let off = abs(fract((p - at) / step + 0.5) - 0.5) * step;
     let near = clamp(vec2f(0.5 + 0.5 * g.ratio) - off, vec2f(0.0), vec2f(1.0));
@@ -494,7 +612,7 @@ fn sheet_fragment(@builtin(position) pos: vec4f) -> @location(0) vec4f {
         out = vec4f(mix(out.rgb, sheet.board.rgb, edge), 1.0);
     }
     if sheet.grid_colour.a > 0.0 {
-        let p = (pos.xy - g.half) * vec2f(g.flip, 1.0);
+        let p = (pos.xy - g.half) / vec2f(g.flip, 1.0);
         let dots = max(grid_at(p, sheet.grid.x, sheet.grid_at.xy) * sheet.grid.z, grid_at(p, sheet.grid.y, sheet.grid_at.zw));
         out = mix(out, vec4f(sheet.grid_colour.rgb, 1.0), dots * sheet.grid_colour.a);
     }

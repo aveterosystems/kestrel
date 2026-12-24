@@ -3,14 +3,11 @@
 //! `PICTURES=write cargo test -p ecad-render --test pictures` stores new ones. Look at them before committing.
 //! Without a graphics card these tests say so and pass.
 
-use std::{
-    path::Path,
-    sync::{Arc, Mutex, PoisonError},
-};
+use std::sync::Arc;
 
 use ecad_model::*;
 use ecad_render::*;
-use gpu::{Gpu, Picture};
+use gpu::{Picture, compare, with_gpu};
 
 #[path = "support/gpu.rs"]
 mod gpu;
@@ -28,52 +25,8 @@ fn board(items: &str) -> Board {
     ))
 }
 
-/// One card for all tests, since some drivers dislike many at once.
-fn with_gpu(f: impl FnOnce(&mut Gpu)) {
-    static GPU: Mutex<Option<Option<Gpu>>> = Mutex::new(None);
-    let mut gpu = GPU.lock().unwrap_or_else(PoisonError::into_inner);
-    match gpu.get_or_insert_with(Gpu::open) {
-        Some(gpu) => f(gpu),
-        None => eprintln!("There is no graphics card here, so nothing was drawn."),
-    }
-}
-
 fn view(scene: &Scene, size: [u32; 2], flipped: bool) -> View {
     View::new(&scene.board, Camera::fit(scene.outline, size, 6.0, flipped))
-}
-
-/// Cards round differently, so a pixel may differ a little anywhere, and a lot in a few places along edges.
-fn compare(name: &str, new: &Picture) {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/pictures")
-        .join(name)
-        .with_extension("png");
-    if std::env::var("PICTURES").is_ok_and(|v| v == "write") {
-        new.save(&path);
-        return;
-    }
-    let old = Picture::load(&path).unwrap_or_else(|| panic!("{} is missing", path.display()));
-    assert_eq!(old.size, new.size, "{name}");
-    let far = |(a, b): (&[u8; 4], &[u8; 4])| a.iter().zip(b).map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0);
-    let all: Vec<u8> = old
-        .data
-        .as_chunks()
-        .0
-        .iter()
-        .zip(new.data.as_chunks().0)
-        .map(far)
-        .collect();
-    let share = |least: u8| all.iter().filter(|&&d| d > least).count() as f64 / all.len() as f64;
-    if share(8) > 0.01 || share(48) > 0.001 {
-        let out = std::env::temp_dir().join(format!("{name}.png"));
-        new.save(&out);
-        panic!(
-            "{name}: {:.2}% of pixels differ, {:.2}% by a lot. The new one is {}",
-            share(8) * 100.0,
-            share(48) * 100.0,
-            out.display()
-        );
-    }
 }
 
 fn check(name: &str, items: &str, size: [u32; 2], change: impl FnOnce(&Scene, &mut View)) {
@@ -126,7 +79,7 @@ const TRACKS: &str = r#"
     (segment (start 2 2) (end 14 2) (width 1) (layer "F.Cu") (net 1))
     (arc (start 14 2) (mid 17.5355 3.4645) (end 19 7) (width 1) (layer "F.Cu") (net 1))
     (segment (start 19 7) (end 19 14) (width 1) (layer "F.Cu") (net 1))
-    (arc (start 24 10) (mid 30 4) (end 24 4) (width 0.6) (layer "F.Cu") (net 2))
+    (arc (start 24 10) (mid 31.242641 7) (end 24 4) (width 0.6) (layer "F.Cu") (net 2))
     (segment (start 4 6) (end 14 16) (width 0.4) (layer "In1.Cu") (net 2))
     (segment (start 14 6) (end 4 16) (width 1.4) (layer "B.Cu") (net 1))
     (via (at 19 14) (size 3) (drill 1.5) (layers "F.Cu" "B.Cu") (net 1))
@@ -145,6 +98,32 @@ fn arcs_vias_and_every_layer_mode() {
         check(name, TRACKS, size, |_, v| v.mode = mode);
     }
     check("tracks-below", TRACKS, size, |scene, v| *v = view(scene, size, true));
+}
+
+#[test]
+fn a_board_turning_over_is_the_flat_picture_made_narrower() {
+    let size = [320, 170];
+    with_gpu(|gpu| {
+        let scene = gpu.upload(Scene::build(&board(TRACKS)));
+        for flipped in [false, true] {
+            let mut v = view(&scene.scene, size, flipped);
+            v.names = true;
+            v.light = Some(Arc::new(scene.scene.light(&[NetId(1)], None)));
+            let flat = gpu.draw(&scene, &v, size);
+            v.width = 0.5;
+            let turning = gpu.draw(&scene, &v, size);
+            let at = |p: &Picture, x: u32, y: u32| f32::from(p.data[((y * size[0] + x) * 4 + 1) as usize]);
+            let mut off = 0.0;
+            for y in 0..size[1] {
+                for x in 80..240 {
+                    let wide = (x - 80) * 2;
+                    off += (at(&turning, x, y) - (at(&flat, wide, y) + at(&flat, wide + 1, y)) / 2.0).abs();
+                }
+            }
+            off /= (160 * size[1]) as f32;
+            assert!(off < 1.5, "{off} of 255 apart on average, flipped: {flipped}");
+        }
+    });
 }
 
 const TEXT: &str = r#"
@@ -182,6 +161,81 @@ const SHAPES: &str = r#"
 fn shapes_and_line_styles() {
     check("shapes", SHAPES, [320, 200], |scene, v| {
         v.active = LayerId(scene.board.layers.iter().position(|l| &*l.name == "F.SilkS").unwrap() as u8);
+    });
+}
+
+/// Even squares of 1 mm over a rectangle, with a value for each place.
+fn squares(w: u32, h: u32, value: impl Fn(f64, f64) -> f64) -> Vec<Square> {
+    let one = |i: u32| {
+        let (x, y) = (f64::from(i % w), f64::from(i / w));
+        let at = |dx: f64, dy: f64| value((x + dx) / f64::from(w), (y + dy) / f64::from(h)) as f32;
+        Square {
+            min: [x * 1e6, y * 1e6],
+            side: 1e6,
+            values: [at(0., 0.), at(1., 0.), at(0., 1.), at(1., 1.)],
+        }
+    };
+    (0..w * h).map(one).collect()
+}
+
+#[test]
+fn results_show_only_on_the_copper_they_belong_to() {
+    let size = [400, 200];
+    let items = r#"(gr_rect (start 0 0) (end 40 20) (stroke (width 0.1) (type solid)) (fill no) (layer "Edge.Cuts"))
+        (segment (start 2 5) (end 38 5) (width 4) (layer "F.Cu") (net 1))
+        (segment (start 2 15) (end 38 15) (width 4) (layer "B.Cu") (net 1))
+        (segment (start 2 10) (end 38 10) (width 2) (layer "F.Cu") (net 2))
+        (footprint "x" (layer "F.Cu") (at 0 0)
+          (pad "1" smd custom (at 30 15) (size 1 1) (layers "F.Cu") (net 1 "GND") (options (clearance outline) (anchor circle))
+            (primitives (gr_poly (pts (xy -1 -2) (xy 1 -2) (xy 1 2) (xy -1 2)) (width 0) (fill yes)))))"#;
+    with_gpu(|gpu| {
+        let scene = gpu.upload(Scene::build(&board(items)));
+        let across = || squares(40, 20, |x, _| x);
+        let layers = vec![(LayerId(0), Through::Nets, across())];
+        let mut v = view(&scene.scene, size, false);
+        v.names = false;
+        v.part_names = false;
+        let plain = gpu.draw(&scene, &v, size);
+        v.painting = Some(Arc::new(scene.scene.paint(&[NetId(1)], layers, 0.0)));
+        let picture = gpu.draw(&scene, &v, size);
+        let at = |p: &Picture, x: f64, y: f64| {
+            let [x, y] = v.camera.to_pixel(Point::mm(x, y), size).map(|v| v as usize);
+            let i = (y * size[0] as usize + x) * 4;
+            [0, 1, 2].map(|k| f32::from(p.data[i + k]) / 255.0)
+        };
+        let near = |a: [f32; 3], b: [f32; 3]| (0..3).all(|k| (a[k] - b[k]).abs() < 0.02);
+        for (x, wanted) in [(10.0, RAMP[1]), (20.0, RAMP[2]), (30.0, RAMP[3])] {
+            let is = at(&picture, x, 5.0);
+            assert!(
+                near(is, [wanted[0], wanted[1], wanted[2]]),
+                "{is:?} at {x} is not {wanted:?}"
+            );
+        }
+        assert!(
+            near(at(&picture, 30.0, 16.5), at(&picture, 30.0, 5.0)),
+            "a pad of an odd shape"
+        );
+        // The other net, and the same net on a layer without results, are only dimmed.
+        for y in [10.0, 15.0] {
+            let (was, is) = (at(&plain, 20.0, y), at(&picture, 20.0, y));
+            let ground = v.theme.ground;
+            let wanted = [0, 1, 2].map(|k| was[k] + (ground[k] - was[k]) * 0.68);
+            assert!(near(is, wanted), "{is:?} at {y} is not {wanted:?}");
+        }
+        // A layer that is hidden hides its results.
+        v.active = LayerId(2);
+        v.visible = [LayerId(2)].into_iter().collect();
+        assert!(!near(
+            at(&gpu.draw(&scene, &v, size), 20.0, 5.0),
+            [RAMP[2][0], RAMP[2][1], RAMP[2][2]]
+        ));
+
+        // Temperature covers the board and stops at its edge, with a line every fifth of the way.
+        let mut v = view(&scene.scene, size, false);
+        let warm = squares(44, 22, |x, y| 1.0 - ((x - 0.5).powi(2) + (y - 0.5).powi(2)).sqrt());
+        let layers = vec![(LayerId(0), Through::Board, warm)];
+        v.painting = Some(Arc::new(scene.scene.paint(&[], layers, 0.2)));
+        compare("heat", &gpu.draw(&scene, &v, size));
     });
 }
 

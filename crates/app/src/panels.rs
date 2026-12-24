@@ -9,6 +9,7 @@ use gpui::{
 use gpui_base::Scrollbar;
 
 use crate::{
+    design::SheetLine,
     dock::step,
     layout::{HEAD, Panel, Rect},
     overlays::Pop,
@@ -521,24 +522,16 @@ impl Workspace {
     fn sheet_rows(&self, cx: &mut Context<Self>) -> Vec<Stateful<Div>> {
         let t = &self.t;
         let d = &self.design;
-        (0..d.schematic.instances.len())
-            .map(|i| {
-                let mut deep = 0;
-                let mut at = d.schematic.instances[i].parent;
-                while let Some(p) = at.filter(|_| deep < 8) {
-                    deep += 1;
-                    at = d.schematic.instances.get(p).and_then(|s| s.parent);
-                }
-                let n = d.facts.sheet_of.values().filter(|s| **s == i).count();
-                let n = if n > 0 { n.to_string() } else { String::new() };
+        d.facts
+            .sheet_list
+            .iter()
+            .map(|&SheetLine { at: i, deep, parts }| {
+                let n = if parts > 0 { parts.to_string() } else { String::new() };
                 let on = i == self.sheet;
                 list_line(("sheet", i), d.sheet_name(i).to_owned(), n, on, self.row(), t)
-                    .pl(px(12. + 12. * deep as f32))
+                    .pl(px(12. + 12. * deep.min(8) as f32))
                     .when(on, |s| s.bg(t.pick))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.sheet = i;
-                        cx.notify();
-                    }))
+                    .on_click(cx.listener(move |this, _, _, cx| this.show_sheet(i, cx)))
             })
             .collect()
     }
@@ -710,7 +703,7 @@ impl Workspace {
         let say = |s: &'static str| div().text_color(t.ink2).child(s).into_any_element();
         vec![
             self.section("Checks", "", vec![say("No checks have been run.")], window, cx),
-            self.section("Simulation", "", vec![say("Nothing has been solved.")], window, cx),
+            self.section("Simulation", "", self.sim_health(cx), window, cx),
         ]
     }
 

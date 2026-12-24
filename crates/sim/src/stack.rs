@@ -1,0 +1,159 @@
+//! The board's cross-section, checked and in metres.
+
+use std::sync::Arc;
+
+use ecad_model::{Board, LayerId, NetId, StackKind, Via, mm, to_mm};
+
+use crate::Problem;
+use crate::setup::Setup;
+
+#[derive(Clone, Debug)]
+pub(crate) struct CopperLayer {
+    pub id: LayerId,
+    pub name: String,
+    pub thickness: f64,
+    /// Depth of its middle below the top of the board.
+    pub depth: f64,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Stack {
+    pub copper: Vec<CopperLayer>,
+    /// Laminate thickness between each copper layer and the next.
+    pub gaps: Vec<f64>,
+    /// Bare laminate above the first copper layer and below the last.
+    pub bare: [f64; 2],
+}
+
+impl Stack {
+    pub(crate) fn new(board: &Board, setup: &Setup) -> Result<Self, Vec<Problem>> {
+        if board.stackup.is_empty() {
+            return Err(vec![Problem::new(
+                "This board has no physical stackup, so the copper thickness is not known. Set it in the board setup, \
+                 then run again.",
+            )]);
+        }
+        let mut problems = Vec::new();
+        let mut stack = Self {
+            copper: vec![],
+            gaps: vec![],
+            bare: [0.0; 2],
+        };
+        let (mut depth, mut gap) = (0.0, 0.0);
+        for s in board.stackup.iter() {
+            let mut thickness = to_mm(s.thickness) * 1e-3;
+            match s.kind {
+                StackKind::Finish => {}
+                StackKind::Core | StackKind::Prepreg => {
+                    if thickness <= 0.0 {
+                        problems.push(Problem::new(format!(
+                            "{} in the stackup has no thickness. Set it in the board setup.",
+                            s.name
+                        )));
+                    }
+                    gap += thickness;
+                    depth += thickness;
+                }
+                StackKind::Copper(id) => {
+                    let name = board.layers.get(id.0 as usize).map_or(&s.name, |l| &l.name).to_string();
+                    if let Some(um) = setup.copper.thickness_um.get(&name) {
+                        thickness = um * 1e-6;
+                    }
+                    if thickness <= 0.0 {
+                        problems.push(Problem::new(format!(
+                            "The copper on {name} has no thickness. Set it in the board setup."
+                        )));
+                    }
+                    match stack.copper.is_empty() {
+                        true => stack.bare[0] = gap,
+                        false => stack.gaps.push(gap),
+                    }
+                    gap = 0.0;
+                    stack.copper.push(CopperLayer {
+                        id,
+                        name,
+                        thickness,
+                        depth: depth + thickness / 2.0,
+                    });
+                    depth += thickness;
+                }
+            }
+        }
+        stack.bare[1] = gap;
+        for id in board.copper() {
+            if !stack.copper.iter().any(|c| c.id == id) {
+                problems.push(Problem::new(format!(
+                    "{} is not in the stackup. Add it in the board setup.",
+                    board.layers[id.0 as usize].name
+                )));
+            }
+        }
+        for name in setup.copper.thickness_um.keys() {
+            if !stack.copper.iter().any(|c| c.name == *name) {
+                problems.push(Problem::new(format!(
+                    "The setup gives a copper thickness for {name}, which this board does not have."
+                )));
+            }
+        }
+        if problems.is_empty() { Ok(stack) } else { Err(problems) }
+    }
+
+    /// The copper layers from one to another, both ends included, whichever comes first.
+    pub(crate) fn span(&self, a: LayerId, b: LayerId) -> std::ops::Range<usize> {
+        let at = |id| self.copper.iter().position(|c| c.id == id).unwrap_or(0);
+        let (a, b) = (at(a), at(b));
+        a.min(b)..a.max(b) + 1
+    }
+}
+
+/// The hole cannot be real. Some files hold a stand-in for a missing size.
+pub fn odd_hole(v: &Via) -> bool {
+    v.drill < 50_000 || v.drill > v.size
+}
+
+/// The board with holes that cannot be real made the size the setup says.
+pub(crate) fn with_holes(board: &Board, setup: &Setup) -> Board {
+    let mut out = board.clone();
+    if let Some(size) = setup.copper.unset_hole_mm
+        && board.vias.iter().any(odd_hole)
+    {
+        let vias = Arc::make_mut(&mut out.vias).iter_mut();
+        vias.filter(|v| odd_hole(v)).for_each(|v| v.drill = mm(size));
+    }
+    out
+}
+
+/// Holes that cannot be real, on one net or on all.
+pub(crate) fn odd_holes(board: &Board, net: Option<NetId>) -> Option<Problem> {
+    let ours = |n: NetId| net.is_none_or(|want| want == n);
+    let mut odd = board.vias.iter().filter(|v| ours(v.net) && odd_hole(v));
+    let first = odd.next()?;
+    let on = net.map_or(String::new(), |n| {
+        format!(" on {}", board.nets.get(n.0 as usize).map_or("", |n| &n.name))
+    });
+    Some(Problem {
+        text: format!(
+            "{} via(s){on} have a hole of {:.3} mm, which cannot be made. Set the hole size, then run again.",
+            1 + odd.count(),
+            to_mm(first.drill)
+        ),
+        at: Some(first.at),
+    })
+}
+
+/// Zones that were never filled, on one net or on all. Their copper is not known.
+pub(crate) fn unfilled(board: &Board, net: Option<NetId>) -> Vec<Problem> {
+    let zones = board.zones.iter().chain(board.footprints.iter().flat_map(|f| &f.zones));
+    let empty = zones.filter(|z| z.keepout.is_none() && z.fills.is_empty() && !z.outline.is_empty());
+    empty
+        .filter(|z| net.map_or(z.net != NetId::NONE, |n| n == z.net))
+        .map(|z| {
+            let name = board.nets.get(z.net.0 as usize).map_or("", |n| &n.name);
+            let which = z.name.as_ref().map_or(String::new(), |n| format!(" “{n}”"));
+            Problem {
+                text: format!("A copper area{which} on {name} has never been filled. Fill all areas, then run again."),
+                at: z.outline.first().and_then(|o| o.first()).copied(),
+            }
+        })
+        .collect()
+}

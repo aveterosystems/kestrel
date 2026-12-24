@@ -97,6 +97,7 @@ pub const COMMANDS: &[Command] = &[
     cmd("ortho", "3D: perspective", "").in_3d().later(),
     cmd("bodies", "3D: parts", "Shift+Z").in_3d().later(),
     cmd("fit", "Fit to view", "V F|Ctrl+PageDown|Home"),
+    cmd("upsheet", "Go up a sheet", "Alt+Backspace").sch(),
     cmd("flip", "Flip the board", "V B|Ctrl+F").board(),
     cmd("viewopts", "What the board shows", "L").board(),
     cmd("filter", "What can be selected", "F12").board(),
@@ -259,7 +260,7 @@ pub const MENUS: [(&str, &[&str]); 10] = [
         "View",
         &[
             "vsch", "vboard", "vsplit", "vtwin", "", "d2", "d3", "ortho", "bodies", "", "lall", "ldim", "lonly",
-            "viewopts", "", "fit", "flip", "units",
+            "viewopts", "", "fit", "flip", "upsheet", "units",
         ],
     ),
     ("Place", PLACE_BOARD),

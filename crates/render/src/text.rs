@@ -206,6 +206,17 @@ impl Pen<'_> {
     }
 }
 
+/// How wide the widest line is, without the gap after its last letter.
+///
+/// Ported from FONT::StringBoundaryLimits, before it adds room for the pen.
+pub fn width(text: &str, style: &TextStyle) -> f64 {
+    let line = |l: &str| {
+        let nodes = markup(l, 0).map(|m| m.0).unwrap_or_default();
+        Pen { style, out: None }.nodes(&nodes, [0, 0], ' ')[0]
+    };
+    text.split('\n').map(line).max().unwrap_or(0) as f64 - 0.2 * style.size.0 as f64
+}
+
 /// The strokes of a text around its own anchor, before it is mirrored or turned.
 pub fn strokes(text: &str, style: &TextStyle) -> Vec<Vec<[f64; 2]>> {
     let mut out = vec![];

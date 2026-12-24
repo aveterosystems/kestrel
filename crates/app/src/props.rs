@@ -13,7 +13,7 @@ use crate::{
     tables::{areas, stack_name, widths},
     theme::Theme,
     widgets::{button, icon, icons, link, press, swatch, tip, wash},
-    workspace::{Pick, Sim, View, Workspace},
+    workspace::{Pick, View, Workspace},
 };
 
 /// How many of a long list the panel shows. The tables hold the rest.
@@ -21,16 +21,16 @@ const SOME: usize = 60;
 
 type Rows = Vec<(SharedString, AnyElement)>;
 
-fn text(s: impl Into<SharedString>) -> AnyElement {
+pub fn text(s: impl Into<SharedString>) -> AnyElement {
     div().min_w_0().child(s.into()).into_any_element()
 }
 
-fn row(name: impl Into<SharedString>, value: impl Into<SharedString>) -> (SharedString, AnyElement) {
+pub fn row(name: impl Into<SharedString>, value: impl Into<SharedString>) -> (SharedString, AnyElement) {
     (name.into(), text(value))
 }
 
 /// Names with their values, one to a line.
-fn pairs(t: &Theme, rows: Rows) -> AnyElement {
+pub fn pairs(t: &Theme, rows: Rows) -> AnyElement {
     div()
         .line_height(px(21.))
         .children(rows.into_iter().map(|(name, value)| {
@@ -65,7 +65,7 @@ fn pairs_two(t: &Theme, rows: Rows) -> AnyElement {
 }
 
 /// A line of a small table. A width of 0 takes what is left, and a negative one is right-aligned.
-fn cells(list: Vec<(f32, AnyElement)>) -> Div {
+pub fn cells(list: Vec<(f32, AnyElement)>) -> Div {
     let last = list.len().saturating_sub(1);
     div()
         .flex()
@@ -87,9 +87,10 @@ impl Workspace {
     pub fn props_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let p = self.settled(window, cx);
         let list = match (&self.pick, self.view) {
-            (_, View::Simulate) => self.sim_props(),
+            (_, View::Simulate) => self.sim_props(window, cx),
             (Pick::Parts(l), _) if l.len() == 1 => self.part_props(l[0], window, cx),
             (Pick::Parts(l) | Pick::Tracks(l) | Pick::Vias(l), _) if l.len() > 1 => self.many_props(window, cx),
+            (Pick::Drawn(l), _) => self.drawn_props(l[0], window, cx),
             (Pick::Nothing, View::Schematic) => self.sheet_props(window, cx),
             (Pick::Nothing, _) => self.board_props(window, cx),
             _ => match self.picked_net() {
@@ -110,7 +111,7 @@ impl Workspace {
     }
 
     /// The name of the thing, a line about it, and what can be done with it.
-    fn heading(
+    pub fn heading(
         &self,
         title: impl Into<SharedString>,
         about: impl Into<SharedString>,
@@ -190,7 +191,7 @@ impl Workspace {
     }
 
     /// Rows that reach the edges of the panel, as a list does.
-    fn wide(rows: Vec<Stateful<Div>>) -> AnyElement {
+    pub fn wide(rows: Vec<Stateful<Div>>) -> AnyElement {
         div().mx(px(-9.)).children(rows).into_any_element()
     }
 
@@ -204,20 +205,6 @@ impl Workspace {
                     .on_click(cx.listener(|this, _, window, cx| this.show_dock(Dock::Rules, window, cx))),
             )
             .into_any_element()
-    }
-
-    fn sim_props(&self) -> Vec<AnyElement> {
-        let title = match self.sim {
-            Sim::Drop => "Voltage drop",
-            Sim::Current => "Current",
-            Sim::Heat => "Heat",
-            Sim::Signals => "Signals",
-        };
-        vec![self.heading(
-            title,
-            "Not solved yet. The solver is not connected, so there are no figures to show.",
-            vec![],
-        )]
     }
 
     fn board_props(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -322,7 +309,10 @@ impl Workspace {
             format!("Sheet {} of {count}", self.sheet + 1),
             vec![],
         )];
-        let on = |i: &&usize| d.facts.sheet_of.get(d.board.footprints[**i].reference()) == Some(&self.sheet);
+        let on = |i: &&usize| {
+            let on = d.facts.symbols.get(d.board.footprints[**i].reference());
+            on.is_some_and(|l| l.iter().any(|s| s.0 == self.sheet))
+        };
         let parts: Vec<usize> = d.facts.part_list.iter().filter(on).copied().collect();
         let body = if parts.is_empty() {
             vec![div().text_color(t.ink2).child("Only sheets here.").into_any_element()]
@@ -370,7 +360,9 @@ impl Workspace {
         let mut buttons = vec![self.act("rotate", "Rotate", cx)];
         if self.view == View::Schematic {
             buttons.push(self.act("mirror", "Mirror", cx));
-            buttons.push(self.act("vboard", "On board", cx));
+            if d.has_board {
+                buttons.push(self.act("vboard", "On board", cx));
+            }
         } else {
             buttons.push(self.act("lock", if f.locked { "Unlock" } else { "Lock" }, cx));
             buttons.push(self.act("side", "Other side", cx));
@@ -378,10 +370,7 @@ impl Workspace {
                 buttons.push(self.act("vsch", "In schematic", cx));
             }
         }
-        let mut out = vec![
-            self.heading(f.reference().to_owned(), f.value().to_owned(), buttons),
-            self.footprint_picture(i),
-        ];
+        let mut out = vec![self.heading(f.reference().to_owned(), f.value().to_owned(), buttons)];
 
         let at = f.place.at;
         let boxes = [
@@ -409,8 +398,12 @@ impl Workspace {
                     )
             }))
             .into_any_element();
-        let note = format!("{}, {}", self.part_side(i), u.name());
-        out.push(self.section("Position", note, vec![boxes], window, cx));
+        // Without a board a part has no copper and no place.
+        if d.has_board {
+            out.push(self.footprint_picture(i));
+            let note = format!("{}, {}", self.part_side(i), u.name());
+            out.push(self.section("Position", note, vec![boxes], window, cx));
+        }
 
         let mut pads: Vec<_> = f.pads.iter().filter(|p| !p.number.is_empty()).collect();
         pads.sort_by(|a, b| crate::design::by_name(&a.number, &b.number));
@@ -455,11 +448,43 @@ impl Workspace {
             about.push(row("About", a.to_owned()));
         }
         about.push(row("Footprint", self.part_footprint(i).to_owned()));
-        if let Some(s) = d.facts.sheet_of.get(f.reference()) {
-            about.push(row("Sheet", d.sheet_name(*s).to_owned()));
+        if let Some(s) = d.sheet_of(f.reference()) {
+            about.push(row("Sheet", d.sheet_name(s).to_owned()));
         }
         let about = pairs(&t, about);
         out.push(self.section("Library", "", vec![about], window, cx));
+        out
+    }
+
+    /// Something that is only on the schematic: a child sheet, a bus, or a symbol that is no part of the board.
+    fn drawn_props(
+        &mut self,
+        it: (u32, ecad_nets::Item),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let (name, about, opens, nets) = self.drawn_about(it);
+        let open = opens.map(|i| {
+            button("enter", "Open sheet", &self.t).on_click(cx.listener(move |this, _, _, cx| this.show_sheet(i, cx)))
+        });
+        let mut out = vec![self.heading(name, about, open.into_iter().collect())];
+        if !nets.is_empty() {
+            let row = self.row();
+            let rows = nets.iter().take(SOME).map(|&n| {
+                list_line(
+                    ("carries", n.0 as usize),
+                    self.design.net_name(n),
+                    "",
+                    false,
+                    row,
+                    &self.t,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| this.select(Pick::Net(n), false, cx)))
+            });
+            let mut rows = vec![Self::wide(rows.collect())];
+            rows.extend(self.more(nets.len()));
+            out.push(self.section("Carries", nets.len().to_string(), rows, window, cx));
+        }
         out
     }
 
@@ -467,13 +492,16 @@ impl Workspace {
         let (t, d, u) = (self.t.clone(), self.design.clone(), self.unit());
         let net = d.net(n);
         let class = d.class_name(n);
-        let mut buttons = vec![self.act("route", "Route", cx)];
+        let mut buttons = vec![];
+        if d.has_board {
+            buttons.push(self.act("route", "Route", cx));
+        }
         match self.view {
-            View::Schematic => buttons.push(self.act("vboard", "On board", cx)),
+            View::Schematic if d.has_board => buttons.push(self.act("vboard", "On board", cx)),
             View::Board => buttons.push(self.act("vsch", "In schematic", cx)),
             _ => {}
         }
-        if self.view != View::Schematic && !self.three_d {
+        if d.has_board && self.view != View::Schematic && !self.three_d {
             buttons.push(self.act("d3", "See in 3D", cx));
         }
         let mut out = vec![self.heading(d.net_name(n), format!("Net, {class} class"), buttons)];
@@ -530,14 +558,15 @@ impl Workspace {
         rows.push(row("Areas", areas));
         let bars = div().mt(px(7.)).child(self.layer_bars(&net.by)).into_any_element();
         let body = vec![pairs_two(&t, rows), bars];
-        out.push(self.section("Routing", "", body, window, cx));
+        if d.has_board {
+            out.push(self.section("Routing", "", body, window, cx));
+        }
 
         if let Some(sheets) = d.facts.sheets_of.get(&n).filter(|s| !s.is_empty()) {
             let rows = sheets.iter().map(|&s| {
                 list_line(("sheet", s), d.sheet_name(s).to_owned(), "", false, self.row(), &t).on_click(cx.listener(
                     move |this, _, _, cx| {
-                        this.sheet = s;
-                        cx.notify();
+                        this.show_sheet(s, cx);
                     },
                 ))
             });

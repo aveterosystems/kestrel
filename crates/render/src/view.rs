@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
-use crate::{light::Light, scene::Item};
+use crate::{light::Light, paint::Painting, scene::Item};
 
 /// Red, green, blue and strength, from 0 to 1, as a colour picker gives them.
 pub type Colour = [f32; 4];
@@ -282,6 +282,8 @@ pub enum Tone {
 #[derive(Clone, Debug)]
 pub struct View {
     pub camera: Camera,
+    /// How wide the board looks as it turns over like a card: 1 when it lies flat, and never 0.
+    pub width: f32,
     /// Real pixels for each one the user counts in, for line widths and letters.
     pub pixel_ratio: f32,
     pub visible: LayerSet,
@@ -295,6 +297,8 @@ pub struct View {
     pub part_names: bool,
     /// The lit nets, from [`Scene::light`](crate::Scene::light).
     pub light: Option<Arc<Light>>,
+    /// Results over the copper, from [`Scene::paint`](crate::Scene::paint). While there are any, no net is lit.
+    pub painting: Option<Arc<Painting>>,
     pub selected: Arc<Vec<Item>>,
     pub hovered: Option<Item>,
     /// Pairs of places that still have to be joined.
@@ -320,6 +324,7 @@ impl View {
         };
         Self {
             camera,
+            width: 1.0,
             pixel_ratio: 1.0,
             visible: board.layers.iter().take(128).enumerate().filter_map(show).collect(),
             active: copper.unwrap_or(LayerId(0)),
@@ -330,6 +335,7 @@ impl View {
             names: true,
             part_names: true,
             light: None,
+            painting: None,
             selected: Arc::default(),
             hovered: None,
             ratsnest: Arc::default(),
