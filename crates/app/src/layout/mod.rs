@@ -107,15 +107,19 @@ impl Rect {
     pub fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
         Self { x, y, w, h }
     }
+
     pub fn right(&self) -> f32 {
         self.x + self.w
     }
+
     pub fn bottom(&self) -> f32 {
         self.y + self.h
     }
+
     pub fn contains(&self, x: f32, y: f32) -> bool {
         x > self.x && x < self.right() && y > self.y && y < self.bottom()
     }
+
     pub fn mix(&self, to: &Self, t: f32) -> Self {
         let f = |a: f32, b: f32| a + (b - a) * t;
         Self::new(f(self.x, to.x), f(self.y, to.y), f(self.w, to.w), f(self.h, to.h))

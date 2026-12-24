@@ -171,16 +171,20 @@ impl<F: Fn(f32, f32) -> gpui::Point<Pixels>> ttf_parser::OutlineBuilder for Pen<
     fn move_to(&mut self, x: f32, y: f32) {
         self.path.move_to((self.place)(x, y));
     }
+
     fn line_to(&mut self, x: f32, y: f32) {
         self.path.line_to((self.place)(x, y));
     }
+
     fn quad_to(&mut self, a: f32, b: f32, x: f32, y: f32) {
         self.path.curve_to((self.place)(x, y), (self.place)(a, b));
     }
+
     fn curve_to(&mut self, a: f32, b: f32, c: f32, d: f32, x: f32, y: f32) {
         self.path
             .cubic_bezier_to((self.place)(x, y), (self.place)(a, b), (self.place)(c, d));
     }
+
     fn close(&mut self) {
         self.path.close();
     }

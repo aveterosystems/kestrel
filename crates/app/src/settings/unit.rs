@@ -14,6 +14,7 @@ impl Unit {
     pub fn name(self) -> &'static str {
         if self == Self::Mm { "mm" } else { "mil" }
     }
+
     /// A length in nanometres as text, without its unit.
     pub fn show(self, nm: f64, digits: usize) -> String {
         match self {
@@ -21,6 +22,7 @@ impl Unit {
             Self::Mil => format!("{:.*}", usize::from(digits > 2), nm / 25_400.),
         }
     }
+
     pub fn full(self, nm: f64, digits: usize) -> String {
         format!("{} {}", self.show(nm, digits), self.name())
     }

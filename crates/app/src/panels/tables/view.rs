@@ -1,8 +1,9 @@
 //! The rows of a table on screen, and choosing one.
 
+use ecad_model::StackKind;
 use gpui::{
-    AnyElement, Context, Div, IntoElement, KeyDownEvent, ParentElement, Role, ScrollStrategy, Styled, div, prelude::*,
-    px, relative, uniform_list,
+    AnyElement, ClickEvent, Context, Div, IntoElement, KeyDownEvent, ParentElement, Role, ScrollStrategy, Styled, div,
+    prelude::*, px, relative, uniform_list,
 };
 use gpui_base::Scrollbar;
 
@@ -19,58 +20,27 @@ pub(super) const LONG: usize = 5000;
 impl Workspace {
     pub fn tables_body(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let theme = self.theme.clone();
-        let Some(dock) = self.settings.layout.dock else {
+        let Some(tab) = self.settings.layout.dock else {
             return div().into_any_element();
         };
         let empty = |text: &'static str| div().px(px(14.)).py(px(10.)).text_color(theme.ink2).child(text);
-        match dock {
+        match tab {
             TableTab::Rules => return self.rules_body(cx),
             TableTab::Drc | TableTab::Erc => {
                 return empty("No checks have been run. The checker is not connected yet.").into_any_element();
             }
             _ => {}
         }
-        self.order_rows(dock, cx);
-        let table = self.table(&self.design, dock);
-        let sort = self.tables.sorted(dock);
-        let columns = table.columns();
+        self.order_rows(tab, cx);
+        let columns = self.table(&self.design, tab).columns().len();
         let n = self.tables.rows.len();
-        let head = div()
-            .id("columns")
-            .flex()
-            .flex_none()
-            .h(px(28.))
-            .role(Role::Row)
-            .children(columns.iter().enumerate().map(|(i, c)| {
-                let mine = sort.filter(|s| s.0 == i);
-                let arrow = mine.map_or("", |s| if s.1 { " ↓" } else { " ↑" });
-                let over = theme.ink;
-                share(c.width).child(
-                    press(("column", i), format!("Sort by {}", c.title), &theme)
-                        .role(Role::ColumnHeader)
-                        .w_full()
-                        .h(px(28.))
-                        .px(px(12.))
-                        .when(c.right, |s| s.justify_end())
-                        .rounded(px(6.))
-                        .text_color(if mine.is_some() { theme.ink } else { theme.ink3 })
-                        .hover(move |s| s.text_color(over))
-                        .child(div().min_w_0().truncate().child(format!("{}{arrow}", c.title)))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            let was = this.tables.sorted(dock);
-                            let down = was.is_some_and(|w| w.0 == i && !w.1);
-                            this.tables.sort.insert(dock, (i, down));
-                            cx.notify();
-                        })),
-                )
-            }));
-        let busy = self.tables.task.is_some() && n == 0 && self.tables.ask(dock).is_empty();
+        let busy = self.tables.task.is_some() && n == 0 && self.tables.ask(tab).is_empty();
         let focus = ring(&theme);
         let list = uniform_list(
             "rows",
             n,
             cx.processor(move |this, range: std::ops::Range<usize>, _, cx| {
-                range.filter_map(|i| this.table_row(dock, i, cx)).collect()
+                range.filter_map(|i| this.table_row(tab, i, cx)).collect()
             }),
         )
         .track_scroll(&self.tables.scroll)
@@ -84,12 +54,12 @@ impl Workspace {
                     div()
                         .h_full()
                         .w_full()
-                        .min_w(px(if columns.len() > 7 { 620. } else { 420. }))
+                        .min_w(px(if columns > 7 { 620. } else { 420. }))
                         .px(px(6.))
                         .pb(px(6.))
                         .flex()
                         .flex_col()
-                        .child(head)
+                        .child(self.column_titles(tab, cx))
                         .when(n == 0, |s| {
                             s.child(empty(if busy {
                                 "Working…"
@@ -108,19 +78,7 @@ impl Workspace {
                                 .min_h_0()
                                 .rounded(px(8.))
                                 .focus_visible(move |s| s.shadow(focus))
-                                .on_key_down(cx.listener(move |this, e: &KeyDownEvent, _, cx| {
-                                    let n = this.tables.rows.len();
-                                    let at = this
-                                        .tables
-                                        .rows
-                                        .iter()
-                                        .position(|r| this.table_row_selected(dock, *r as usize));
-                                    let Some(to) = step(at, n, e) else { return };
-                                    cx.stop_propagation();
-                                    this.tables.scroll.scroll_to_item(to, ScrollStrategy::Nearest);
-                                    let row = this.tables.rows[to] as usize;
-                                    this.choose_table_row(dock, row, false, cx);
-                                }))
+                                .on_key_down(cx.listener(move |this, e, _, cx| this.table_key(tab, e, cx)))
                                 .child(list),
                         ),
                 ),
@@ -137,11 +95,64 @@ impl Workspace {
             .into_any_element()
     }
 
-    fn table_row(&self, dock: TableTab, i: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// The titles over the columns, which sort by them.
+    fn column_titles(&self, tab: TableTab, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let theme = &self.theme;
+        let table = self.table(&self.design, tab);
+        let sort = self.tables.sorted(tab);
+        let columns = table.columns();
+        div()
+            .id("columns")
+            .flex()
+            .flex_none()
+            .h(px(28.))
+            .role(Role::Row)
+            .children(columns.iter().enumerate().map(|(i, column)| {
+                let mine = sort.filter(|s| s.0 == i);
+                let arrow = mine.map_or("", |s| if s.1 { " ↓" } else { " ↑" });
+                let over = theme.ink;
+                share(column.width).child(
+                    press(("column", i), format!("Sort by {}", column.title), theme)
+                        .role(Role::ColumnHeader)
+                        .w_full()
+                        .h(px(28.))
+                        .px(px(12.))
+                        .when(column.right, |s| s.justify_end())
+                        .rounded(px(6.))
+                        .text_color(if mine.is_some() { theme.ink } else { theme.ink3 })
+                        .hover(move |s| s.text_color(over))
+                        .child(div().min_w_0().truncate().child(format!("{}{arrow}", column.title)))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            let was = this.tables.sorted(tab);
+                            let down = was.is_some_and(|w| w.0 == i && !w.1);
+                            this.tables.sort.insert(tab, (i, down));
+                            cx.notify();
+                        })),
+                )
+            }))
+    }
+
+    /// Moves the choice up and down the table.
+    fn table_key(&mut self, tab: TableTab, e: &KeyDownEvent, cx: &mut Context<Self>) {
+        let at = self
+            .tables
+            .rows
+            .iter()
+            .position(|r| self.table_row_selected(tab, *r as usize));
+        let Some(to) = step(at, self.tables.rows.len(), e) else {
+            return;
+        };
+        cx.stop_propagation();
+        self.tables.scroll.scroll_to_item(to, ScrollStrategy::Nearest);
+        let row = self.tables.rows[to] as usize;
+        self.choose_table_row(tab, row, false, cx);
+    }
+
+    fn table_row(&self, tab: TableTab, i: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
         let row = *self.tables.rows.get(i)? as usize;
         let theme = &self.theme;
-        let table = self.table(&self.design, dock);
-        let on = self.table_row_selected(dock, row);
+        let table = self.table(&self.design, tab);
+        let on = self.table_row_selected(tab, row);
         let cells = table.columns().iter().enumerate().map(|(c, column)| {
             let cell = table.cell(row, c);
             let ink = match cell.tone {
@@ -174,23 +185,18 @@ impl Workspace {
                 .when(on, |s| s.bg(theme.pick).text_color(theme.pick_ink))
                 .when(!on, |s| s.child(wash(theme.raised, 8.)))
                 .children(cells)
-                .on_click(cx.listener(move |this, e: &gpui::ClickEvent, window, cx| {
+                .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
                     this.tables_focus.focus(window, cx);
                     let modifiers = e.modifiers();
-                    this.choose_table_row(
-                        dock,
-                        row,
-                        modifiers.shift || modifiers.platform || modifiers.control,
-                        cx,
-                    );
+                    this.choose_table_row(tab, row, modifiers.shift || modifiers.platform || modifiers.control, cx);
                 }))
                 .into_any_element(),
         )
     }
 
-    fn table_row_selected(&self, dock: TableTab, row: usize) -> bool {
+    fn table_row_selected(&self, tab: TableTab, row: usize) -> bool {
         let facts = &self.design.facts;
-        match (dock, &self.selection) {
+        match (tab, &self.selection) {
             (TableTab::Nets, _) => {
                 facts.net_list.get(row).copied() == self.selected_net() && self.selected_net().is_some()
             }
@@ -203,21 +209,17 @@ impl Workspace {
             (TableTab::Vias, Selection::Vias(v)) => v.contains(&row),
             (TableTab::Stack, _) => {
                 let at = self.design.board.stackup.get(row).map(|s| s.kind);
-                let on = facts
-                    .copper
-                    .get(self.board_shows.layer)
-                    .copied()
-                    .map(ecad_model::StackKind::Copper);
+                let on = facts.copper.get(self.board_shows.layer).copied().map(StackKind::Copper);
                 at.is_some() && at == on
             }
             _ => false,
         }
     }
 
-    fn choose_table_row(&mut self, dock: TableTab, row: usize, add: bool, cx: &mut Context<Self>) {
+    fn choose_table_row(&mut self, tab: TableTab, row: usize, add: bool, cx: &mut Context<Self>) {
         let design = self.design.clone();
         let facts = &design.facts;
-        match dock {
+        match tab {
             TableTab::Nets => {
                 if let Some(&n) = facts.net_list.get(row) {
                     self.select(Selection::Net(n), false, cx);
@@ -242,7 +244,7 @@ impl Workspace {
             TableTab::Vias => self.select(Selection::Vias(vec![row]), false, cx),
             TableTab::Stack => {
                 let kind = design.board.stackup.get(row).map(|s| s.kind);
-                if let Some(ecad_model::StackKind::Copper(l)) = kind
+                if let Some(StackKind::Copper(l)) = kind
                     && let Some(i) = design.copper_at(l)
                 {
                     self.set_layer(i, cx);
