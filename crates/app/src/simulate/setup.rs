@@ -7,7 +7,7 @@ use ecad_sim::{Demand, Load, PartHeat, Pins, Setup, Supply};
 use gpui::Context;
 
 use crate::{
-    design::{Design, net_short},
+    design::{Design, names::net_short},
     simulate::{
         is_ground, rail,
         rails::{Rail, regulator},

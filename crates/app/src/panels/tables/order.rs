@@ -1,7 +1,7 @@
 //! Filtering and sorting a table.
 
 use crate::{
-    design::by_name,
+    design::names::by_name,
     panels::tables::{cells::Cell, columns::Table},
 };
 

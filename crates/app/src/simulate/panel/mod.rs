@@ -13,7 +13,7 @@ use ecad_render::Item as Drawn;
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    design::net_short,
+    design::names::net_short,
     panels::properties::rows::{cells, pairs, row, text},
     simulate::{
         Figure, MOST_LOST, Sim,

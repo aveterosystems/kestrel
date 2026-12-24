@@ -7,7 +7,7 @@ use gpui::{
 use gpui_base::Scrollbar;
 
 use crate::{
-    design::SheetLine,
+    design::facts::SheetLine,
     panels::{
         section::{list_line, scroller},
         tables::view::step,

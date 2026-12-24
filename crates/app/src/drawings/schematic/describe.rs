@@ -3,7 +3,11 @@
 use ecad_model::NetId;
 use ecad_nets::{Item, Owner, Page, pins, property, unescape};
 
-use crate::{design::net_short, drawings::pointer::Under, workspace::Workspace};
+use crate::{
+    design::names::{by_name, net_short, unbarred},
+    drawings::pointer::Under,
+    workspace::Workspace,
+};
 
 impl Workspace {
     pub fn under_on_sheet(&self, item: Item) -> Option<Under> {
@@ -49,9 +53,7 @@ impl Workspace {
                 }
                 let pin = pins(sheet, y, page.unit(y)).nth(k as usize)?;
                 let name = Some(&*pin.name).filter(|n| !matches!(*n, "" | "~"));
-                let name = name.map_or(String::new(), |n| {
-                    format!(", {}", crate::design::unbarred(&unescape(n)))
-                });
+                let name = name.map_or(String::new(), |n| format!(", {}", unbarred(&unescape(n))));
                 (format!("{} pin {}{name}", page.full_reference(y), pin.number), net())
             }
             Item::Sheet(i) => {
@@ -87,7 +89,7 @@ impl Workspace {
             .filter_map(|n| d.facts.net_of.get(n.0 as usize).copied())
             .filter(|n| *n != NetId::NONE)
             .collect();
-        nets.sort_by(|a, b| crate::design::by_name(&d.net_name(*a), &d.net_name(*b)));
+        nets.sort_by(|a, b| by_name(&d.net_name(*a), &d.net_name(*b)));
         (name, about, opens, nets)
     }
 }

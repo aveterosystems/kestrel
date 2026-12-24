@@ -3,7 +3,11 @@
 use ecad_model::{LayerId, LayerSet, NetId, StackKind, Track};
 
 use crate::{
-    design::{Design, footprint_name, length, ohms},
+    design::{
+        Design,
+        electrical::ohms,
+        names::{footprint_name, length},
+    },
     layout::Dock,
     panels::tables::columns::Table,
     settings::Unit,

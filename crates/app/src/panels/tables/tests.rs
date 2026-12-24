@@ -1,5 +1,5 @@
 use crate::{
-    design::{Design, length},
+    design::{Design, names::length},
     example,
     layout::Dock,
     panels::tables::columns::{TABS, Table},

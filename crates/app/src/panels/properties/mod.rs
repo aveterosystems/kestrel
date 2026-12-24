@@ -20,7 +20,7 @@ use gpui::{
 };
 
 use crate::{
-    design::footprint_name,
+    design::names::footprint_name,
     layout::Dock,
     panels::{
         properties::rows::{cells, text},

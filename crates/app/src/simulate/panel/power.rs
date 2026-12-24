@@ -6,7 +6,7 @@ use ecad_model::NetId;
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Stateful, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    design::net_short,
+    design::names::net_short,
     overlays::{Item, What},
     panels::{
         properties::rows::{cells, pairs, row},

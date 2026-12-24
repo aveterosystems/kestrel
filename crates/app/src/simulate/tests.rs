@@ -5,6 +5,7 @@ use ecad_sim::{Aim, Failure, News};
 use gpui::{Entity, TestAppContext, VisualTestContext, px, size};
 
 use crate::{
+    design::open::open_design,
     drawings::On,
     example,
     simulate::{Figure, Sim, fields::figure_of, figures::millivolts},
@@ -62,7 +63,7 @@ fn a_real_board_is_solved_and_its_setup_kept(cx: &mut TestAppContext) {
             .success()
     );
     let project = dir.join("royalblue54L_feather/RoyalBlue54L-Feather.kicad_pro");
-    let d = crate::design::open_design(&project).unwrap();
+    let d = open_design(&project).unwrap();
     let (view, cx) = open(d, cx);
     view.update(cx, |w, cx| {
         w.simulate(Sim::Drop, cx);
@@ -108,7 +109,7 @@ fn a_real_board_is_solved_and_its_setup_kept(cx: &mut TestAppContext) {
         assert!(heat.from_copper > 0. && heat.hottest[0].celsius > setup.air.ambient_c);
         w.save_setup().unwrap();
     });
-    assert_eq!(crate::design::open_design(&project).unwrap().setup, setup);
+    assert_eq!(open_design(&project).unwrap().setup, setup);
     fs::remove_dir_all(&dir).unwrap();
 }
 

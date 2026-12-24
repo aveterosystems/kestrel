@@ -6,7 +6,7 @@ use ecad_model::NetId;
 use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Stateful, Styled, div, prelude::*};
 
 use crate::{
-    design::net_short,
+    design::names::net_short,
     panels::section::list_line,
     simulate::{HOTTEST, MOST_LOST, Sim, fields::figure_of, rails::Rail},
     widgets::link,

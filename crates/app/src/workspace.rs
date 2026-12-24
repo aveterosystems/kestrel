@@ -25,7 +25,7 @@ use gpui_base::{
 
 use crate::{
     commands::{COMMANDS, OpenRecent, Place, Run, index},
-    design::{Design, open_design},
+    design::{Design, open::open_design},
     drawings::{
         On, Thing,
         board::{self, BoardDraw, OnCard},

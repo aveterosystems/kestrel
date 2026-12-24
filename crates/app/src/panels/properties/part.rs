@@ -3,7 +3,7 @@
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    design::unbarred,
+    design::names::{by_name, unbarred},
     panels::properties::rows::{Rows, cells, pairs, row, text},
     widgets::link,
     workspace::{View, Workspace},
@@ -64,7 +64,7 @@ impl Workspace {
         }
 
         let mut pads: Vec<_> = f.pads.iter().filter(|p| !p.number.is_empty()).collect();
-        pads.sort_by(|a, b| crate::design::by_name(&a.number, &b.number));
+        pads.sort_by(|a, b| by_name(&a.number, &b.number));
         pads.dedup_by(|a, b| a.number == b.number);
         let shown = if self.all_pins || pads.len() <= 18 {
             pads.len()

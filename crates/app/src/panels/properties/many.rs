@@ -4,7 +4,7 @@ use ecad_model::NetId;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    design::length,
+    design::names::length,
     panels::{
         properties::{
             SOME,

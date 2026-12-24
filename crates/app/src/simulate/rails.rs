@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use ecad_model::{NetId, PinKind};
 use ecad_nets::{Page, pins, stacked};
 
-use crate::design::{Design, net_short};
+use crate::design::{Design, names::net_short};
 
 /// A net that carries power, as far as the design itself says.
 #[derive(Clone, Debug, PartialEq)]
