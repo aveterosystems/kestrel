@@ -11,6 +11,7 @@ use crate::heat::{self, Heat, Shape, State};
 use crate::notes;
 use crate::power::{self, CopperCache, Job, Model, Power, Ready, Spot, Warmth};
 use crate::setup::Setup;
+use crate::stack::with_holes;
 use crate::tree::{Key, Sizes, Xy};
 use crate::{Failure, Problem};
 
@@ -91,6 +92,8 @@ struct KeptHeat {
 
 /// Answers questions about one snapshot of a board.
 pub struct Solver {
+    /// As it was given, and with the holes the setup asks for.
+    given: Board,
     board: Board,
     copper: CopperCache,
     /// What the kept meshes are for.
@@ -107,6 +110,7 @@ impl Solver {
     /// Takes a snapshot. Cloning a board is cheap.
     pub fn new(board: &Board) -> Self {
         Self {
+            given: board.clone(),
             board: board.clone(),
             copper: HashMap::new(),
             setup: Setup::default(),
@@ -145,7 +149,8 @@ impl Solver {
                 copper: std::mem::take(&mut self.copper),
                 setup: setup.shape(),
                 halvings: aim.halvings,
-                ..Self::new(&self.board)
+                board: with_holes(&self.given, setup),
+                ..Self::new(&self.given)
             };
         }
         let mut before = [[f64::MAX; 2]; 2];

@@ -3,7 +3,7 @@
 use std::{
     cmp::Ordering,
     collections::{BTreeMap, HashMap},
-    path::Path,
+    path::{Path, PathBuf},
     sync::Arc,
     thread,
 };
@@ -14,6 +14,7 @@ use ecad_model::{
 };
 use ecad_nets::{Item, Nets, Page, pins, property, stacked};
 use ecad_render::{Scene, SheetScene};
+use ecad_sim::Setup;
 use rayon::prelude::*;
 
 /// Copper resistivity at 20 °C, in ohm metres.
@@ -37,6 +38,9 @@ pub struct Design {
     pub scene: Arc<Scene>,
     /// Every use of a sheet ready to draw.
     pub sheets: Vec<Option<Arc<SheetScene>>>,
+    /// What the user said about power and heat, and where that is kept. Without a place it is not kept.
+    pub setup: Setup,
+    pub setup_file: Option<PathBuf>,
     /// Something to tell the user once it is open, such as that a file was damaged.
     pub note: Option<String>,
 }
@@ -101,7 +105,22 @@ pub fn open_design(path: &Path) -> Result<Design, String> {
     if newer {
         notes.push("Made by a newer KiCad, so some of it may be missing here.".into());
     }
+    let setup_file = path.with_extension("simulation.json");
+    let setup = match std::fs::read_to_string(&setup_file) {
+        Ok(text) => Setup::from_json(&text).map(Some),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("The simulation setup cannot be read: {e}.")),
+    };
+    let kept = setup.is_ok();
+    let setup = setup.unwrap_or_else(|e| {
+        notes.push(format!(
+            "{e} Its file is left as it is, and changes to the setup are not kept."
+        ));
+        None
+    });
     let mut design = Design::new(board.unwrap_or_default(), schematic.unwrap_or_default());
+    design.setup = setup.unwrap_or_default();
+    design.setup_file = kept.then_some(setup_file);
     design.name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
     design.note = (!notes.is_empty()).then(|| notes.join(" "));
     Ok(design)
@@ -190,6 +209,8 @@ impl Design {
             has_board,
             schematic,
             nets,
+            setup: Setup::default(),
+            setup_file: None,
             note: None,
         }
     }

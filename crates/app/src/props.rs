@@ -13,7 +13,7 @@ use crate::{
     tables::{areas, stack_name, widths},
     theme::Theme,
     widgets::{button, icon, icons, link, press, swatch, tip, wash},
-    workspace::{Pick, Sim, View, Workspace},
+    workspace::{Pick, View, Workspace},
 };
 
 /// How many of a long list the panel shows. The tables hold the rest.
@@ -21,16 +21,16 @@ const SOME: usize = 60;
 
 type Rows = Vec<(SharedString, AnyElement)>;
 
-fn text(s: impl Into<SharedString>) -> AnyElement {
+pub fn text(s: impl Into<SharedString>) -> AnyElement {
     div().min_w_0().child(s.into()).into_any_element()
 }
 
-fn row(name: impl Into<SharedString>, value: impl Into<SharedString>) -> (SharedString, AnyElement) {
+pub fn row(name: impl Into<SharedString>, value: impl Into<SharedString>) -> (SharedString, AnyElement) {
     (name.into(), text(value))
 }
 
 /// Names with their values, one to a line.
-fn pairs(t: &Theme, rows: Rows) -> AnyElement {
+pub fn pairs(t: &Theme, rows: Rows) -> AnyElement {
     div()
         .line_height(px(21.))
         .children(rows.into_iter().map(|(name, value)| {
@@ -65,7 +65,7 @@ fn pairs_two(t: &Theme, rows: Rows) -> AnyElement {
 }
 
 /// A line of a small table. A width of 0 takes what is left, and a negative one is right-aligned.
-fn cells(list: Vec<(f32, AnyElement)>) -> Div {
+pub fn cells(list: Vec<(f32, AnyElement)>) -> Div {
     let last = list.len().saturating_sub(1);
     div()
         .flex()
@@ -87,7 +87,7 @@ impl Workspace {
     pub fn props_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let p = self.settled(window, cx);
         let list = match (&self.pick, self.view) {
-            (_, View::Simulate) => self.sim_props(),
+            (_, View::Simulate) => self.sim_props(window, cx),
             (Pick::Parts(l), _) if l.len() == 1 => self.part_props(l[0], window, cx),
             (Pick::Parts(l) | Pick::Tracks(l) | Pick::Vias(l), _) if l.len() > 1 => self.many_props(window, cx),
             (Pick::Drawn(l), _) => self.drawn_props(l[0], window, cx),
@@ -111,7 +111,7 @@ impl Workspace {
     }
 
     /// The name of the thing, a line about it, and what can be done with it.
-    fn heading(
+    pub fn heading(
         &self,
         title: impl Into<SharedString>,
         about: impl Into<SharedString>,
@@ -191,7 +191,7 @@ impl Workspace {
     }
 
     /// Rows that reach the edges of the panel, as a list does.
-    fn wide(rows: Vec<Stateful<Div>>) -> AnyElement {
+    pub fn wide(rows: Vec<Stateful<Div>>) -> AnyElement {
         div().mx(px(-9.)).children(rows).into_any_element()
     }
 
@@ -205,20 +205,6 @@ impl Workspace {
                     .on_click(cx.listener(|this, _, window, cx| this.show_dock(Dock::Rules, window, cx))),
             )
             .into_any_element()
-    }
-
-    fn sim_props(&self) -> Vec<AnyElement> {
-        let title = match self.sim {
-            Sim::Drop => "Voltage drop",
-            Sim::Current => "Current",
-            Sim::Heat => "Heat",
-            Sim::Signals => "Signals",
-        };
-        vec![self.heading(
-            title,
-            "Not solved yet. The solver is not connected, so there are no figures to show.",
-            vec![],
-        )]
     }
 
     fn board_props(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {

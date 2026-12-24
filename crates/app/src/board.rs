@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ecad_canvas::{Canvas, Draw, FORMAT, Frame, wgpu};
 use ecad_model::{LayerId, LayerKind, LayerSet, NetId, Point, Rect, Side, mm};
-use ecad_render::{GpuScene, Grid, Item, LayerMode, Light, Mark, Renderer, Scene, Strengths, Theme, View};
+use ecad_render::{GpuScene, Grid, Item, LayerMode, Light, Mark, Painting, Renderer, Scene, Strengths, Theme, View};
 use gpui::{AnyElement, App, AppContext, Context, Entity, IntoElement, px};
 
 use crate::{
@@ -13,7 +13,7 @@ use crate::{
 };
 
 /// The most interface pixels a millimetre takes when something is brought into view.
-const CLOSE: f64 = 60.;
+pub const CLOSE: f64 = 60.;
 
 /// Everything on show that does not move by itself.
 #[derive(Clone, PartialEq)]
@@ -41,6 +41,8 @@ pub struct BoardDraw {
     /// What it changes to once the board has turned half way over.
     coming: Option<Look>,
     light: Option<Arc<Light>>,
+    /// Results over the copper, while they are looked at.
+    pub painting: Option<Arc<Painting>>,
     pub eye: Eye,
     gpu: Option<Gpu<Renderer, Scene, GpuScene>>,
     failed: Option<String>,
@@ -69,6 +71,7 @@ impl BoardDraw {
             look,
             coming: None,
             light: None,
+            painting: None,
             eye,
             gpu: None,
             failed: None,
@@ -118,6 +121,7 @@ impl BoardDraw {
             names: l.names,
             part_names: l.part_names,
             light: self.light.clone(),
+            painting: self.painting.clone(),
             selected: l.selected.clone(),
             hovered: l.hovered,
             ratsnest: Arc::default(),
@@ -258,7 +262,7 @@ impl Workspace {
         let scene = self.design.scene.clone();
         self.board(cx, |b| {
             b.eye.show(scene.outline);
-            (b.scene, b.light, b.failed) = (scene, None, None);
+            (b.scene, b.light, b.painting, b.failed) = (scene, None, None, None);
         });
     }
 

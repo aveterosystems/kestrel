@@ -703,7 +703,7 @@ impl Workspace {
         let say = |s: &'static str| div().text_color(t.ink2).child(s).into_any_element();
         vec![
             self.section("Checks", "", vec![say("No checks have been run.")], window, cx),
-            self.section("Simulation", "", vec![say("Nothing has been solved.")], window, cx),
+            self.section("Simulation", "", self.sim_health(cx), window, cx),
         ]
     }
 

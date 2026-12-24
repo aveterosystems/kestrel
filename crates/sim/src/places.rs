@@ -12,7 +12,8 @@ use crate::power::{Place, Power};
 const PATCH: f64 = 1e5;
 /// Places closer than this to a worse one are the same place to the user.
 const APART: f64 = 2e6;
-const MOST: usize = 10;
+/// On each net.
+const MOST: usize = 5;
 
 pub(crate) fn worst(board: &Board, power: &Power) -> Vec<Place> {
     struct Spot {
@@ -59,10 +60,8 @@ pub(crate) fn worst(board: &Board, power: &Power) -> Vec<Place> {
     spots.sort_by(|a, b| b.density.total_cmp(&a.density));
     let mut out: Vec<Place> = Vec::new();
     for s in spots {
-        if out.len() == MOST {
-            break;
-        }
-        if s.density <= 0.0 || out.iter().any(|p| p.net == s.net && p.at.distance(s.at) < APART) {
+        let known = || out.iter().filter(|p| p.net == s.net);
+        if s.density <= 0.0 || known().count() == MOST || known().any(|p| p.at.distance(s.at) < APART) {
             continue;
         }
         let cause = match s.layer {

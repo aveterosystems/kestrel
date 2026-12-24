@@ -18,7 +18,7 @@ use gpui::{
     anchored, div, point, prelude::*, px,
 };
 
-use crate::workspace::{Drag, Pick, Workspace};
+use crate::workspace::{Drag, Pick, View, Workspace};
 
 /// Room left round a drawing that is fitted to its view, in interface pixels.
 const MARGIN: f64 = 26.;
@@ -453,6 +453,9 @@ impl Workspace {
         };
         let at = self.spot(on, from, cx);
         match (button, moved) {
+            (MouseButton::Left, false) if self.view == View::Simulate => self.sim_click(at, cx),
+            // There is nothing to select or change on results.
+            (MouseButton::Left | MouseButton::Right, _) if self.view == View::Simulate => {}
             (MouseButton::Left, false) => match on {
                 On::Sheet => self.sheet_click(at, add, net, cx),
                 On::Board => self.board_click(at, add, net, cx),
@@ -539,6 +542,9 @@ impl Workspace {
     }
 
     fn under(&self) -> Option<Under> {
+        if self.view == View::Simulate {
+            return self.sim_note();
+        }
         match self.hovered {
             Some(Thing::Sheet(i)) => self.under_on_sheet(i),
             Some(Thing::Board(i)) => self.under_on_board(i),

@@ -118,6 +118,10 @@ impl Workspace {
                     .child(drawing),
             )
             .child(div().absolute().inset_0().rounded(px(self.radius())).shadow(t.edge()))
+            .children(
+                self.sim_scale()
+                    .filter(|_| what == Drawing::Board && self.view == View::Simulate),
+            )
             .when(split, |s| s.child(self.chip(i, what, cx)))
             .when(bar, |s| s.child(self.layer_bar(cx)))
             .into_any_element()

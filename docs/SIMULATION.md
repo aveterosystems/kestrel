@@ -143,6 +143,15 @@ Accuracy against time, StickHub, both together: 0.23 s for 20 % on the loss and 
 
 A stop took at most 36 ms on the three smaller boards, 0.25 s on Video and 2.1 s on the Jetson board, measured at twelve moments each.
 
+## In the app
+
+- The Simulate view asks again by itself when a figure changes. Old figures are dimmed until the new ones arrive.
+- What feeds and draws from each net is guessed from pin types, net names and reference letters, and every guess can be changed. Nothing is solved until you give at least one part a current or a power.
+- A coil, jumper or bead has no ground pin, so its return goes to the regulator behind it.
+- The setup is saved beside the project as `<project>.simulation.json`. KiCad's own files are never written.
+- The limits are fixed for now: 3 % of a net's voltage, there and back, and 85 °C.
+- Vias whose hole in the file cannot be real (under 0.05 mm, or wider than the via) stop the solve until you say what size to take for them.
+
 ## What you must know
 
 - The stackup, finished copper thickness and plating are taken as given. Real copper is often 10 % off, and resistance with it.

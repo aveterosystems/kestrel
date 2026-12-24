@@ -18,6 +18,11 @@ pub(crate) fn assumptions(setup: &Setup, study: Study) -> Vec<String> {
         "Holes are plated with {} µm of copper outside the drill size, and vias are not filled.",
         c.plating_um
     ));
+    if let Some(v) = c.unset_hole_mm {
+        out.push(format!(
+            "Vias without a real hole size in the file are taken as {v} mm."
+        ));
+    }
     if study != Study::Heat {
         out.push(format!(
             "Copper has {:.4e} Ωm at 20 °C and gains {:.3} % per kelvin.",

@@ -3,8 +3,12 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use ecad_model::*;
+use ecad_sim::{Demand, Setup};
 
-use crate::design::Design;
+use crate::{
+    design::Design,
+    supply::{Rail, Supplies},
+};
 
 /// Reference, value, footprint, what it is, sheet, place in millimetres, and its pins as
 /// `name=net`, numbered in order. An empty net leaves the pin loose.
@@ -480,8 +484,52 @@ const STACK: [Ply; 15] = [
 
 pub fn design() -> Design {
     let (board, schematic) = build();
-    Design::new(board, schematic)
+    let mut d = Design::new(board, schematic);
+    let mut setup = Setup::default();
+    let mut s = Supplies {
+        design: &d,
+        setup: &mut setup,
+    };
+    let part = |name: &str| d.facts.part_of.get(name).copied();
+    for (net, volts, from, loads) in SUPPLIES {
+        let (Some(net), Some(from)) = (d.board.net(net), part(from)) else {
+            continue;
+        };
+        s.feed(net, from, *volts);
+        let rail = Rail {
+            net,
+            volts: Some(*volts),
+            source: Some(from),
+            loads: vec![],
+        };
+        for (name, amps) in *loads {
+            if let Some(p) = part(name) {
+                s.draw(&rail, p, Some(Demand::Amps(*amps)));
+            }
+        }
+    }
+    for (name, watts) in WARM {
+        if let Some(p) = part(name) {
+            s.warm(p, Some(*watts));
+        }
+    }
+    d.setup = setup;
+    d
 }
+
+/// What feeds the example's power nets, and what each part takes from them in amperes.
+type Supplied = (&'static str, f64, &'static str, &'static [(&'static str, f64)]);
+const SUPPLIES: &[Supplied] = &[
+    (
+        "VDD",
+        3.3,
+        "L2",
+        &[("U1", 0.18), ("U4", 0.025), ("U6", 0.01), ("J5", 0.1)],
+    ),
+    ("USB.VBUS", 5., "J3", &[("U2", 0.5), ("U5", 0.04)]),
+];
+/// What its parts give off, in watts.
+const WARM: &[(&str, f64)] = &[("U1", 0.45), ("U2", 0.38), ("U5", 0.12), ("L2", 0.06)];
 
 /// The same board with this many more nets and tracks, to see how the tables cope.
 pub fn big(rows: u32) -> Design {
@@ -690,6 +738,9 @@ fn build() -> (Board, Schematic) {
         let at = (2. + (i % 20) as f64 * 2.85, 2.2 + (i / 20) as f64 * 9.);
         vias.push(via(at, 0.45, 0.2, NetId(1)));
     }
+
+    // Every ground pad goes straight down to the ground planes.
+    vias.extend(ends[&NetId(1)].iter().map(|at| via(*at, 0.45, 0.2, NetId(1))));
 
     let ring = |g: f64| {
         let (w, h) = (58.4 - g, 22.9 - g);
@@ -949,7 +1000,11 @@ fn symbol(id: &str, reference: &str, pins: &[(&str, &str)]) -> SymbolDef {
             }
         };
         PinDef {
-            kind: PinKind::Passive,
+            kind: match name {
+                "VDD" | "VDDIO" | "VBAT" | "VCC" | "VCCA" | "VCCB" => PinKind::PowerIn,
+                "VOUT1" | "VOUT2" => PinKind::PowerOut,
+                _ => PinKind::Passive,
+            },
             shape: PinShape::Line,
             at: Point::mm(at.0, at.1),
             angle,

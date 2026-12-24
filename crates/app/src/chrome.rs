@@ -286,8 +286,7 @@ impl Workspace {
                         .when(!me, |s| s.child(wash(t.raised, 8.)))
                         .child(div().relative().child(*name))
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.sim = mode;
-                            cx.notify();
+                            this.simulate(mode, cx);
                         }))
                 },
             ))

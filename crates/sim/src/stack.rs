@@ -1,6 +1,8 @@
 //! The board's cross-section, checked and in metres.
 
-use ecad_model::{Board, LayerId, NetId, StackKind, to_mm};
+use std::sync::Arc;
+
+use ecad_model::{Board, LayerId, NetId, StackKind, Via, mm, to_mm};
 
 use crate::Problem;
 use crate::setup::Setup;
@@ -104,14 +106,27 @@ impl Stack {
     }
 }
 
-/// Holes too small to be real, on one net or on all. Some files hold a stand-in for a missing size.
+/// The hole cannot be real. Some files hold a stand-in for a missing size.
+pub fn odd_hole(v: &Via) -> bool {
+    v.drill < 50_000 || v.drill > v.size
+}
+
+/// The board with holes that cannot be real made the size the setup says.
+pub(crate) fn with_holes(board: &Board, setup: &Setup) -> Board {
+    let mut out = board.clone();
+    if let Some(size) = setup.copper.unset_hole_mm
+        && board.vias.iter().any(odd_hole)
+    {
+        let vias = Arc::make_mut(&mut out.vias).iter_mut();
+        vias.filter(|v| odd_hole(v)).for_each(|v| v.drill = mm(size));
+    }
+    out
+}
+
+/// Holes that cannot be real, on one net or on all.
 pub(crate) fn odd_holes(board: &Board, net: Option<NetId>) -> Option<Problem> {
-    const LEAST: i64 = 50_000;
     let ours = |n: NetId| net.is_none_or(|want| want == n);
-    let mut odd = board
-        .vias
-        .iter()
-        .filter(|v| ours(v.net) && (v.drill < LEAST || v.drill > v.size));
+    let mut odd = board.vias.iter().filter(|v| ours(v.net) && odd_hole(v));
     let first = odd.next()?;
     let on = net.map_or(String::new(), |n| {
         format!(" on {}", board.nets.get(n.0 as usize).map_or("", |n| &n.name))

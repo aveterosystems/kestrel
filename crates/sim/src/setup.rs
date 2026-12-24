@@ -190,6 +190,9 @@ pub struct Copper {
     pub joint: f64,
     /// Finished thickness by layer name, in micrometres, in place of the board's own stackup.
     pub thickness_um: BTreeMap<String, f64>,
+    /// What to take for vias whose hole in the file cannot be real, in millimetres. Without it they are a problem.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unset_hole_mm: Option<f64>,
 }
 
 impl Default for Copper {
@@ -202,6 +205,7 @@ impl Default for Copper {
             // SAC305 solder (1.3e-7 Ωm), 0.1 mm thick.
             joint: 1.3e-11,
             thickness_um: BTreeMap::new(),
+            unset_hole_mm: None,
         }
     }
 }
@@ -350,6 +354,10 @@ impl Setup {
         need(
             c.plating_um.is_finite() && c.plating_um > 0.0,
             "The hole plating must be thicker than zero.".into(),
+        );
+        need(
+            c.unset_hole_mm.is_none_or(|v| (0.05..=10.0).contains(&v)),
+            "The size for unset holes must be from 0.05 to 10 mm.".into(),
         );
         let l = &self.laminate;
         let real = |v: f64| v.is_finite() && v > 0.0;

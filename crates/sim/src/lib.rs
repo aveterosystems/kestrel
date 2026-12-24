@@ -30,6 +30,7 @@ pub use map::{Map, MapSquare};
 pub use power::{HoleResult, LayerLoss, LoadResult, Place, Power, SourceResult, Spot};
 pub use session::{Aim, Resistance, Results, Solver, Study};
 pub use setup::*;
+pub use stack::odd_hole;
 
 use ecad_model::Point;
 

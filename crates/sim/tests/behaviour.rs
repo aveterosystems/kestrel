@@ -81,6 +81,17 @@ fn the_supply_and_its_return_both_drop() {
     // 2 A through 1 mm of 35 µm.
     let map = p.maps.iter().find(|m| m.net == Some(A)).unwrap();
     close(map.at(Point::mm(20.0, 0.5)).unwrap().1, 2.0 / 0.035, 1e-3);
+    // The corners say the same as the squares where the current is even.
+    let middle = map
+        .squares()
+        .zip(map.densities())
+        .filter(|(s, _)| (15e6..25e6).contains(&s.min[0]));
+    let mut seen = 0;
+    for (_, corners) in middle {
+        corners.iter().for_each(|d| close(f64::from(*d), 2.0 / 0.035, 1e-3));
+        seen += 1;
+    }
+    assert!(seen > 4);
     assert!(r.last && !r.assumptions.is_empty() && !r.left_out.is_empty());
 }
 
@@ -229,6 +240,13 @@ fn faults_are_told_in_words_that_help() {
     let mut tiny = b.clone();
     via(&mut tiny, A, Point::mm(20.0, 0.5), 0.6, 0.00001);
     told(&tiny, &s, Study::Power, "cannot be made");
+    // With a size for it, it is the same as a board that has that size.
+    let mut sized = s.clone();
+    sized.copper.unset_hole_mm = Some(0.3);
+    let mut real = b.clone();
+    via(&mut real, A, Point::mm(20.0, 0.5), 0.6, 0.3);
+    let volts = |b: &Board, s: &Setup| solve(b, s, Study::Power).unwrap().power.unwrap().loads[0].volts;
+    assert_eq!(volts(&tiny, &sized), volts(&real, &s));
 
     let mut empty = b.clone();
     let zone = Zone {

@@ -36,6 +36,7 @@ use crate::{
     panels::Solo,
     settings::{self, BoardView, Settings, Unit},
     sheet::{self, SheetDraw},
+    sim::Simulation,
     theme::{Mode, Theme},
     widgets::{EASE, Pressed, SWAP, ms, progress},
 };
@@ -314,6 +315,7 @@ pub struct Workspace {
     pub view: View,
     pub three_d: bool,
     pub sim: Sim,
+    pub simulation: Simulation,
     pub tool: &'static str,
     pub shows: Shows,
     pub pick: Pick,
@@ -456,10 +458,15 @@ impl Workspace {
             cx.observe_window_activation(window, |_, _, cx| cx.notify()),
             cx.on_app_quit(|this, _| {
                 this.save();
+                // There is no window left to say so in.
+                if let Err(e) = this.save_setup() {
+                    eprintln!("Could not save the simulation setup: {e}");
+                }
                 async {}
             }),
         ];
 
+        let simulation = Simulation::new(&design);
         let base_keys = cx.key_bindings().borrow().bindings().cloned().collect();
         let mut this = Self {
             shows: Shows::new(&design),
@@ -485,6 +492,7 @@ impl Workspace {
             view: View::Split,
             three_d: false,
             sim: Sim::Drop,
+            simulation,
             tool: "select",
             pick: Pick::Nothing,
             picked_at: Instant::now(),
@@ -794,6 +802,9 @@ impl Workspace {
         self.tool = "select";
         if v == View::Simulate {
             self.pick = Pick::Nothing;
+            self.simulate(self.sim, cx);
+        } else {
+            self.sim_leave(cx);
         }
         if v == View::Schematic && self.list == List::Sheets {
             self.list = List::Nets;
@@ -1032,6 +1043,10 @@ impl Workspace {
 
     pub fn set_design(&mut self, d: Design, file: Option<PathBuf>, cx: &mut Context<Self>) {
         self.solo = None;
+        if let Err(e) = self.save_setup() {
+            self.flash(format!("The last simulation setup could not be saved: {e}"), cx);
+        }
+        self.simulation = Simulation::new(&d);
         self.shows = Shows::new(&d);
         self.design = Arc::new(d);
         self.edition += 1;
@@ -1044,7 +1059,8 @@ impl Workspace {
         self.set_sheet(0, cx);
         match (self.design.has_board, self.design.sheets.is_empty()) {
             (false, false) => self.set_view(View::Schematic, cx),
-            (true, true) if self.view != View::Simulate => self.set_view(View::Board, cx),
+            _ if self.view == View::Simulate => self.simulate(self.sim, cx),
+            (true, true) => self.set_view(View::Board, cx),
             _ => {}
         }
         self.fill_list(cx);
@@ -1139,12 +1155,13 @@ impl Workspace {
             self.flash(format!("{} is not built yet.", c.title), cx);
             return;
         }
-        if c.place == Place::Board && matches!(self.view, View::Schematic | View::Simulate) {
+        // Results can be seen from below as well.
+        let stays = self.view == View::Simulate && id == "flip";
+        if c.place == Place::Board && matches!(self.view, View::Schematic | View::Simulate) && !stays {
             self.set_view(View::Board, cx);
         }
         let sim = |this: &mut Self, s, cx: &mut Context<Self>| {
-            this.sim = s;
-            this.set_view(View::Simulate, cx);
+            this.simulate(s, cx);
         };
         match id {
             "vsch" => self.set_view(View::Schematic, cx),

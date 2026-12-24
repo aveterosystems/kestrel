@@ -64,6 +64,21 @@ impl Map {
         (0..self.sheet.cells.len()).map(|i| self.square(i))
     }
 
+    /// The current density at the corners of each square, evened out between the squares that meet there. For drawing:
+    /// each square by itself knows only one figure.
+    pub fn densities(&self) -> Vec<[f32; 4]> {
+        let mut sums = vec![[0.0f64; 2]; self.nodes.len()];
+        for (c, &d) in self.sheet.cells.iter().zip(&self.density) {
+            let area = c.moments[0] * self.sheet.square(c).side.powi(2);
+            for n in c.nodes {
+                let s = &mut sums[n as usize];
+                *s = [s[0] + area * f64::from(d), s[1] + area];
+            }
+        }
+        let at = |n: u32| (sums[n as usize][0] / sums[n as usize][1].max(f64::MIN_POSITIVE)) as f32;
+        self.sheet.cells.iter().map(|c| c.nodes.map(at)).collect()
+    }
+
     /// The value and current density at a place, or `None` where there is no copper.
     pub fn at(&self, p: Point) -> Option<(f64, f64)> {
         let p = [p.x as f64, p.y as f64];

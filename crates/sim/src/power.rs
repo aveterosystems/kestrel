@@ -1088,7 +1088,7 @@ pub struct Power {
     pub holes: Vec<HoleResult>,
     /// Amps across each neck of the setup, in the same order.
     pub necks: Vec<f64>,
-    /// Densest first.
+    /// Densest first, a few on each net.
     pub worst: Vec<Place>,
     /// Volts and current density over each net and layer.
     pub maps: Vec<Map>,
