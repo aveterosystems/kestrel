@@ -100,6 +100,9 @@ impl Workspace {
                 }
                 v.is_some() || blank
             }
+            Figure::Target(_) | Figure::Tolerance(_) | Figure::Hertz | Figure::WidthOhms(_) | Figure::WidthGap(_) => {
+                self.signal_figure_typed(what, typed, cx)
+            }
         };
         if let Some(f) = self.simulation.fields.get_mut(&what) {
             f.1 = !good;

@@ -1,8 +1,9 @@
 //! Figures with units, as people type them and as they are shown.
 
+use ecad_model::Nm;
 use ecad_sim::Demand;
 
-use crate::simulate::ResultKind;
+use crate::{settings::Unit, simulate::ResultKind};
 
 /// A number, with m or µ behind it if it is a small one.
 pub(super) fn figure(text: &str) -> Option<f64> {
@@ -29,6 +30,34 @@ pub(super) fn demand(text: &str) -> Option<Demand> {
     Some(if watts { Demand::Watts(v) } else { Demand::Amps(v) })
 }
 
+/// Hertz, typed in gigahertz unless it says otherwise.
+pub(super) fn hertz(text: &str) -> Option<f64> {
+    let text = text.trim();
+    let bare = text
+        .strip_suffix("Hz")
+        .or(text.strip_suffix("hz"))
+        .unwrap_or(text)
+        .trim_end();
+    let (rest, by) = match bare.strip_suffix(['M', 'm']) {
+        Some(rest) => (rest, 1e6),
+        None => (bare.strip_suffix(['G', 'g']).unwrap_or(bare), 1e9),
+    };
+    let v = figure(rest)? * by;
+    (1e6..=1e11).contains(&v).then_some(v)
+}
+
+/// Nanometres, typed in the unit on show unless it says otherwise.
+pub(super) fn length(text: &str, unit: Unit) -> Option<Nm> {
+    let text = text.trim();
+    let (rest, by) = match (text.strip_suffix("mm"), text.strip_suffix("mil")) {
+        (Some(rest), _) => (rest, 1e6),
+        (_, Some(rest)) => (rest, 25_400.),
+        _ if unit == Unit::Mil => (text, 25_400.),
+        _ => (text, 1e6),
+    };
+    Some((figure(rest)? * by).round() as Nm)
+}
+
 /// A demand as it is typed.
 pub(super) fn written(d: Demand) -> String {
     match d {
@@ -41,7 +70,8 @@ pub(crate) fn show(what: ResultKind, v: f64) -> String {
     match what {
         ResultKind::Heat => format!("{v:.1} °C"),
         ResultKind::Current => format!("{v:.1} A/mm²"),
-        _ => millivolts(v),
+        ResultKind::Signals => format!("{v:.1} Ω"),
+        ResultKind::Drop => millivolts(v),
     }
 }
 
@@ -74,5 +104,25 @@ mod tests {
             assert_eq!(demand(text), wanted, "{text}");
         }
         assert_eq!(demand(&written(Demand::Watts(4.5))), Some(Demand::Watts(4.5)));
+    }
+
+    #[test]
+    fn frequencies_and_lengths_may_bring_their_unit() {
+        for (text, wanted) in [
+            ("2.5", Some(2.5e9)),
+            ("480 MHz", Some(4.8e8)),
+            ("500M", Some(5e8)),
+            ("5 GHz", Some(5e9)),
+            ("0", None),
+            ("9999", None),
+            ("fast", None),
+        ] {
+            assert_eq!(hertz(text), wanted, "{text}");
+        }
+        assert_eq!(length("0.2", Unit::Mm), Some(200_000));
+        assert_eq!(length("5", Unit::Mil), Some(127_000));
+        assert_eq!(length("5 mil", Unit::Mm), Some(127_000));
+        assert_eq!(length("0.127mm", Unit::Mil), Some(127_000));
+        assert_eq!(length("wide", Unit::Mm), None);
     }
 }

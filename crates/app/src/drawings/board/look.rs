@@ -17,7 +17,9 @@ impl Workspace {
         let solid = self.board_3d_view(1, cx);
         let on = self.drawing_in_pane(1);
         if let Some((view, true)) = solid {
-            return self.drawing_view(on, vec![view], None, cx);
+            let mut list = vec![view];
+            list.extend(self.signal_marks(on, cx));
+            return self.drawing_view(on, list, None, cx);
         }
         let look = self.board_look(cx);
         let radius = px(self.corner_radius());
@@ -33,6 +35,7 @@ impl Workspace {
         }
         let mut list = vec![self.board_canvas.clone().into_any_element()];
         list.extend(solid.map(|s| s.0));
+        list.extend(self.signal_marks(on, cx));
         self.drawing_view(on, list, failed, cx)
     }
 

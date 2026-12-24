@@ -98,7 +98,7 @@ impl Workspace {
     fn has_figures(&self, drawing: DrawingId) -> bool {
         match drawing {
             DrawingId::Sheet => !self.design.sheets.is_empty(),
-            DrawingId::Board | DrawingId::Solid => !self.showing_signals() && self.design.has_board,
+            DrawingId::Board | DrawingId::Solid => self.design.has_board,
         }
     }
 

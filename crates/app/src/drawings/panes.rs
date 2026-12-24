@@ -19,7 +19,6 @@ enum PaneContent {
     Schematic,
     Board,
     Board3d,
-    Signals,
 }
 
 impl Workspace {
@@ -35,7 +34,6 @@ impl Workspace {
             PaneContent::Schematic => "There is no schematic in this design.",
             PaneContent::Board3d if self.design.has_board => return self.board_3d_pane(cx),
             PaneContent::Board3d => "There is no board in this design.",
-            PaneContent::Signals => "Signal results appear here once the solver is connected.",
         };
         div()
             .size_full()
@@ -59,11 +57,7 @@ impl Workspace {
             } else {
                 PaneContent::Schematic
             },
-            if self.showing_signals() {
-                PaneContent::Signals
-            } else {
-                PaneContent::Board
-            },
+            PaneContent::Board,
         ];
         let mut out = vec![];
         for (i, r) in panes.into_iter().enumerate() {
@@ -83,13 +77,8 @@ impl Workspace {
             PaneContent::Schematic => "Schematic drawing",
             PaneContent::Board => "Board drawing",
             PaneContent::Board3d => "Board in 3D",
-            PaneContent::Signals => "Signals",
         };
-        let bar = i == 1
-            && what != PaneContent::Signals
-            && !solid
-            && !self.settings.layout.is_seen(Panel::Layers)
-            && self.view != View::Schematic;
+        let bar = i == 1 && !solid && !self.settings.layout.is_seen(Panel::Layers) && self.view != View::Schematic;
         let ring = theme.act;
         let drawing = self.pane_content(what, cx);
         place(rect)
@@ -114,15 +103,6 @@ impl Workspace {
                         this.panes_focus[i].focus(window, cx);
                         cx.notify();
                     }))
-                    // The others have their own, as dragging with that button moves them.
-                    .when(what == PaneContent::Signals, |s| {
-                        s.on_mouse_down(
-                            MouseButton::Right,
-                            cx.listener(|this, e: &MouseDownEvent, window, cx| {
-                                this.canvas_menu(e.position.x.into(), e.position.y.into(), window, cx);
-                            }),
-                        )
-                    })
                     .child(drawing),
             )
             .child(

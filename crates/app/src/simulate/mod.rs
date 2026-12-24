@@ -6,8 +6,10 @@
 //! - `solver`: asking the solver, and taking in its answers
 //! - `picture`: turning an answer into colours over the board; `scale`: the bar that says what the colours mean
 //! - `pointer`: what the pointer finds on the painted board, and clicks on it
-//! - `panel`: the figures, in the health and properties panels
+//! - `panel`: the figures, in the health and properties panels; `drawn_text`: words in its drawings
+//! - `signals`: impedance along lines, which has a solver, colours and marks of its own
 
+mod drawn_text;
 mod fields;
 mod figures;
 mod panel;
@@ -16,6 +18,7 @@ mod pointer;
 pub(crate) mod rails;
 mod scale;
 pub(crate) mod setup;
+mod signals;
 mod solver;
 #[cfg(test)]
 mod tests;
@@ -57,6 +60,14 @@ enum Figure {
     Takes(NetId, usize),
     Watts(usize),
     Air,
+    /// Ohms a line should have, and how many per cent it may be off.
+    Target(NetId),
+    Tolerance(NetId),
+    /// The frequency for the loss.
+    Hertz,
+    /// What the calculator works with while this line is on show.
+    WidthOhms(NetId),
+    WidthGap(NetId),
     /// The size to take for holes that have none in the file.
     Hole,
 }
@@ -77,6 +88,7 @@ pub(crate) struct Simulation {
     step: Option<&'static str>,
     power: Option<Answer>,
     heat: Option<Answer>,
+    lines: signals::Lines,
     problems: Vec<Problem>,
     shown: Option<ShownResult>,
     painting: Option<Task<()>>,
@@ -142,6 +154,7 @@ impl Simulation {
             step: None,
             power: None,
             heat: None,
+            lines: signals::Lines::new(),
             problems: vec![],
             shown: None,
             painting: None,

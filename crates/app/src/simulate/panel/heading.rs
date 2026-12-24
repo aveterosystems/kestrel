@@ -16,6 +16,9 @@ use crate::{
 
 impl Workspace {
     pub(super) fn results_heading(&self, cx: &mut Context<Self>) -> AnyElement {
+        if self.result_kind == ResultKind::Signals {
+            return self.signal_heading(cx);
+        }
         let simulation = &self.simulation;
         if !simulation.problems.is_empty() {
             return self.heading(
@@ -106,8 +109,7 @@ fn before_solving(kind: ResultKind) -> (&'static str, &'static str) {
             "Heat",
             "Give at least one part a power, or a net a load, to see how warm the board gets.",
         ),
-        ResultKind::Signals => ("Signals", "Signals cannot be simulated yet."),
-        ResultKind::Drop => (
+        ResultKind::Drop | ResultKind::Signals => (
             "Voltage drop",
             "Give at least one part a current to see how much voltage is lost on the way.",
         ),
