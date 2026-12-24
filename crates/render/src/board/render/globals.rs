@@ -29,6 +29,10 @@ impl Renderer {
             };
             layers[*l] = [(i % 4) as f32, self.levels[*l][0], self.levels[*l][1], least];
         }
+        let mut palette = palette(view);
+        for (place, colour) in self.ratsnest_colours(view, frame.front) {
+            palette[place as usize] = colour;
+        }
         Globals {
             flip: seen.flip * view.width,
             // Rounded places can be a few nanometres off a straight edge.
@@ -39,7 +43,7 @@ impl Renderer {
             halo: 1.2 * view.pixel_ratio,
             classes: [s.tracks, s.pads, s.vias, 1.0, 1.0, s.outlines, 1.0, 1.0],
             layers,
-            palette: palette(view),
+            palette,
             ramp: RAMP,
             ..seen
         }

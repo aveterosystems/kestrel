@@ -1,4 +1,4 @@
-//! Outlines of what is selected, and the connections still to route.
+//! Outlines of what is selected.
 
 use std::sync::Arc;
 
@@ -16,8 +16,8 @@ use crate::{
     mesh::{self, Local, local},
 };
 
-/// What the outlines were made from: what is selected and hovered, the ratsnest, the scene and the pixel ratio.
-pub(super) type Marked = (Arc<Vec<Item>>, Option<Item>, Arc<Vec<(Point, Point)>>, usize, f32);
+/// What the outlines were made from: what is selected and hovered, the scene and the pixel ratio.
+pub(super) type Marked = (Arc<Vec<Item>>, Option<Item>, usize, f32);
 
 impl Renderer {
     /// These change far less often than the view moves, so they are kept.
@@ -25,24 +25,15 @@ impl Renderer {
         let from = (
             view.selected.clone(),
             view.hovered,
-            view.ratsnest.clone(),
             scene as *const Scene as usize,
             view.pixel_ratio,
         );
-        let same = |m: &Marked| {
-            Arc::ptr_eq(&m.0, &from.0) && m.1 == from.1 && Arc::ptr_eq(&m.2, &from.2) && (m.3, m.4) == (from.3, from.4)
-        };
+        let same = |m: &Marked| Arc::ptr_eq(&m.0, &from.0) && (m.1, m.2, m.3) == (from.1, from.2, from.3);
         if self.marked.as_ref().is_some_and(same) {
             return;
         }
         let ratio = view.pixel_ratio;
         let mut out = vec![];
-        for &(a, b) in view.ratsnest.iter() {
-            line(a, b, scene.origin, Palette::Ground, 4.0 * ratio, 0.0, &mut out);
-        }
-        for &(a, b) in view.ratsnest.iter() {
-            line(a, b, scene.origin, Palette::Ink, 1.5 * ratio, 0.0, &mut out);
-        }
         if let Some(h) = view.hovered.filter(|h| !view.selected.contains(h)) {
             around(scene, h, Palette::Ink, 2.5 * ratio, 1.2 * ratio, &mut out);
         }
