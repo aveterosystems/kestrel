@@ -6,7 +6,7 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
-use ecad_render::{GpuScene, GpuSheet, Renderer, Scene, SheetRenderer, SheetScene, SheetView, View};
+use ecad_render::{GpuScene, GpuSheet, Renderer, Scene, SheetRenderer, SheetScene, SheetView, View, three};
 
 pub struct Gpu {
     pub device: wgpu::Device,
@@ -106,6 +106,25 @@ impl Gpu {
         self.sheets
             .draw(&self.device, &self.queue, &mut encoder, &to, size, scene, view);
         self.read(target, encoder, size)
+    }
+
+    /// The same for the 3D view.
+    pub fn draw_3d(
+        &self,
+        r: &mut three::Renderer,
+        scene: &three::GpuScene,
+        view: &three::View,
+        size: [u32; 2],
+    ) -> Picture {
+        let target = self.target(size);
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        let to = target.create_view(&Default::default());
+        r.draw(&self.device, &self.queue, &mut encoder, &to, size, scene, view);
+        self.read(target, encoder, size)
+    }
+
+    pub fn renderer_3d(&self) -> three::Renderer {
+        three::Renderer::new(&self.device, &self.queue, FORMAT)
     }
 
     fn read(&self, target: wgpu::Texture, mut encoder: wgpu::CommandEncoder, size: [u32; 2]) -> Picture {

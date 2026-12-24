@@ -96,14 +96,14 @@ impl std::error::Error for TooLarge {}
 /// A scene copied to the graphics card.
 pub struct GpuScene {
     pub scene: Arc<Scene>,
-    prims: wgpu::Buffer,
-    vertices: wgpu::Buffer,
-    indices: wgpu::Buffer,
+    pub(crate) prims: wgpu::Buffer,
+    pub(crate) vertices: wgpu::Buffer,
+    pub(crate) indices: wgpu::Buffer,
     marks: wgpu::Buffer,
     letters: wgpu::TextureView,
 }
 
-fn buffer<T: Pod>(device: &wgpu::Device, data: &[T], usage: wgpu::BufferUsages) -> wgpu::Buffer {
+pub(crate) fn buffer<T: Pod>(device: &wgpu::Device, data: &[T], usage: wgpu::BufferUsages) -> wgpu::Buffer {
     device.create_buffer_init(&BufferInitDescriptor {
         label: None,
         // An empty buffer cannot be bound.
@@ -112,7 +112,7 @@ fn buffer<T: Pod>(device: &wgpu::Device, data: &[T], usage: wgpu::BufferUsages) 
     })
 }
 
-fn picture(device: &wgpu::Device, queue: &wgpu::Queue, size: [u32; 3], data: &[u8]) -> wgpu::Texture {
+pub(crate) fn picture(device: &wgpu::Device, queue: &wgpu::Queue, size: [u32; 3], data: &[u8]) -> wgpu::Texture {
     let desc = wgpu::TextureDescriptor {
         label: None,
         size: wgpu::Extent3d {
@@ -172,13 +172,13 @@ impl GpuScene {
 }
 
 /// A buffer written anew when what it holds changes.
-struct Stream {
-    buffer: wgpu::Buffer,
-    len: u32,
+pub(crate) struct Stream {
+    pub buffer: wgpu::Buffer,
+    pub len: u32,
 }
 
 impl Stream {
-    fn new(device: &wgpu::Device) -> Self {
+    pub fn new(device: &wgpu::Device) -> Self {
         Self {
             buffer: Self::room(device, 4096),
             len: 0,
@@ -194,7 +194,7 @@ impl Stream {
         })
     }
 
-    fn write<T: Pod>(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, data: &[T]) {
+    pub fn write<T: Pod>(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, data: &[T]) {
         let most = (device.limits().max_buffer_size / 2) as usize / size_of::<T>();
         let data = &data[..data.len().min(most)];
         let bytes: &[u8] = cast_slice(data);
@@ -283,12 +283,12 @@ pub struct Renderer {
 
 /// One pass's worth of a layer: runs of prims and runs of triangle corners.
 #[derive(Default)]
-struct Draws {
-    prims: Vec<Range<u32>>,
-    corners: Vec<Range<u32>>,
+pub(crate) struct Draws {
+    pub prims: Vec<Range<u32>>,
+    pub corners: Vec<Range<u32>>,
 }
 
-fn globals_binding(binding: u32, size: u64, dynamic: bool) -> wgpu::BindGroupLayoutEntry {
+pub(crate) fn globals_binding(binding: u32, size: u64, dynamic: bool) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
         visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
@@ -301,7 +301,7 @@ fn globals_binding(binding: u32, size: u64, dynamic: bool) -> wgpu::BindGroupLay
     }
 }
 
-fn picture_binding(binding: u32, array: bool, smooth: bool) -> wgpu::BindGroupLayoutEntry {
+pub(crate) fn picture_binding(binding: u32, array: bool, smooth: bool) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
         visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
@@ -318,7 +318,7 @@ fn picture_binding(binding: u32, array: bool, smooth: bool) -> wgpu::BindGroupLa
     }
 }
 
-fn sampler_binding(binding: u32) -> wgpu::BindGroupLayoutEntry {
+pub(crate) fn sampler_binding(binding: u32) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
         visibility: wgpu::ShaderStages::FRAGMENT,
@@ -327,7 +327,7 @@ fn sampler_binding(binding: u32) -> wgpu::BindGroupLayoutEntry {
     }
 }
 
-fn array_view(t: &wgpu::Texture) -> wgpu::TextureView {
+pub(crate) fn array_view(t: &wgpu::Texture) -> wgpu::TextureView {
     t.create_view(&wgpu::TextureViewDescriptor {
         dimension: Some(wgpu::TextureViewDimension::D2Array),
         ..Default::default()
@@ -1187,11 +1187,11 @@ fn begin<'a>(
 }
 
 /// The part of the scene in view.
-struct Seen {
-    min: [i64; 2],
-    max: [i64; 2],
+pub(crate) struct Seen {
+    pub min: [i64; 2],
+    pub max: [i64; 2],
     /// Things smaller than this have faded away.
-    small: f32,
+    pub small: f32,
 }
 
 impl Seen {
@@ -1223,17 +1223,27 @@ impl Seen {
         }
     }
 
-    fn layer(&self, scene: &Scene, layer: usize, detail: usize, areas: bool) -> Draws {
+    pub fn layer(&self, scene: &Scene, layer: usize, detail: usize, areas: bool) -> Draws {
         let mut out = Draws::default();
         let Some(part) = scene.parts.get(layer) else { return out };
         self.runs(&scene.chunks[part.plain.clone()], &mut out.prims);
         self.runs(&scene.chunks[part.fine[detail].clone()], &mut out.prims);
         self.runs(&scene.mesh_chunks[part.mesh[detail].clone()], &mut out.corners);
         if areas {
-            let (edges, triangles) = &part.areas[detail];
-            self.runs(&scene.chunks[edges.clone()], &mut out.prims);
-            self.runs(&scene.mesh_chunks[triangles.clone()], &mut out.corners);
+            let filled = self.areas(scene, layer, detail);
+            out.prims.extend(filled.prims);
+            out.corners.extend(filled.corners);
         }
+        out
+    }
+
+    /// Only the filled areas of a layer.
+    pub fn areas(&self, scene: &Scene, layer: usize, detail: usize) -> Draws {
+        let mut out = Draws::default();
+        let Some(part) = scene.parts.get(layer) else { return out };
+        let (edges, triangles) = &part.areas[detail];
+        self.runs(&scene.chunks[edges.clone()], &mut out.prims);
+        self.runs(&scene.mesh_chunks[triangles.clone()], &mut out.corners);
         out
     }
 }

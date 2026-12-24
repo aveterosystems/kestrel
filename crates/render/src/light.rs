@@ -353,7 +353,13 @@ impl Scene {
             fills,
             ..Default::default()
         };
-        for p in &pieces {
+        // Alike next to alike makes few runs, and each run costs a draw.
+        let mut order: Vec<&Piece> = pieces.iter().collect();
+        order.sort_by_key(|p| match p.item {
+            Item::Track(i) => (board.tracks[i as usize].layer.0 as usize, p.copper),
+            _ => (LIT, p.copper),
+        });
+        for p in order {
             let d = |i: usize| share(far[p.first + i], places[p.first + i]);
             let (start, end, layer, class) = match p.item {
                 Item::Track(i) => (d(0), d(1), board.tracks[i as usize].layer.0 as usize, Class::Track),

@@ -9,6 +9,8 @@ publish.workspace = true
 bytemuck = { version = "1.25", features = ["derive"] }
 ecad-model = { path = "../model" }
 ecad-nets = { path = "../nets" }
+ecad-step = { path = "../step" }
+glam = { version = "0.33", features = ["bytemuck"] }
 i_overlay = "9.4"
 i_triangle = "0.53"
 rayon = "1.12"
@@ -19,6 +21,7 @@ wgpu = "31"
 ecad-kicad = { path = "../kicad" }
 png = "0.18"
 pollster = "1.0"
+serde_json = "1"
 resvg = { version = "0.51", default-features = false }
 
 [lints]

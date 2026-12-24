@@ -14,6 +14,7 @@ mod render;
 mod scene;
 mod sheet;
 mod text;
+pub mod three;
 mod view;
 
 pub use light::Light;
