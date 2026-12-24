@@ -4,11 +4,13 @@
 //! - `boundary`: the edge of the board
 //! - `joints`: what copper joins an item to
 //! - `openings`: where the solder mask leaves things bare
+//! - `tiles`: squares of one layer, for checks of all copper together
 
 mod boundary;
 mod index;
 mod joints;
 mod openings;
+mod tiles;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -22,6 +24,7 @@ use rayon::prelude::*;
 pub(super) use boundary::Boundary;
 pub(super) use index::{Entry, Index};
 pub(super) use openings::{has_no_copper, layer_of, openings};
+pub(super) use tiles::Tile;
 
 type OnLayers = Vec<(LayerId, Arc<Outline>)>;
 
@@ -39,6 +42,8 @@ pub(super) struct Scene<'a> {
     /// The courtyards of footprints, on the top and on the bottom.
     pub courtyards: [Index; 2],
     pub boundary: Boundary,
+    /// The tracks, vias and pads of each net.
+    nets: Vec<Vec<ItemId>>,
     /// Zones of copper, filled or not.
     pub zones: Vec<(ItemId, &'a Zone)>,
     /// Filled zones by their address, for the next scene.
@@ -87,6 +92,7 @@ impl<'a> Scene<'a> {
             holes,
             courtyards,
             boundary: Boundary::new(board, &ids),
+            nets: nets(board, &ids),
             zones,
             zone_outlines,
         }
@@ -105,9 +111,20 @@ impl<'a> Scene<'a> {
         &self.layers[layer.0 as usize]
     }
 
+    /// The same for a layer that may not be in the board's list.
+    pub fn known_layer(&self, layer: LayerId) -> Option<&Index> {
+        self.layers.get(layer.0 as usize)
+    }
+
     /// What zones are filled with.
     pub fn fills(&self, layer: LayerId) -> &Index {
         &self.fills[layer.0 as usize]
+    }
+
+    /// The tracks, vias and pads of a net.
+    pub fn net(&self, net: NetId) -> impl Iterator<Item = (ItemId, Item<'a>)> {
+        let ids = self.nets.get(net.0 as usize).into_iter().flatten();
+        ids.filter_map(|&id| Some((id, self.item(id)?)))
     }
 
     pub fn copper(&self) -> LayerSet {
@@ -152,6 +169,20 @@ impl<'a> Scene<'a> {
     pub fn net_name(&self, net: NetId) -> &str {
         self.board.nets.get(net.0 as usize).map_or("", |n| &n.name)
     }
+}
+
+fn nets(board: &Board, ids: &[ItemId]) -> Vec<Vec<ItemId>> {
+    let mut nets = vec![Vec::new(); board.nets.len()];
+    for &id in ids {
+        let net = match id.find(board) {
+            Some(item @ (Item::Track(_) | Item::Via(_) | Item::Pad(..))) => item.net(board),
+            _ => None,
+        };
+        if let Some(members) = net.and_then(|net| nets.get_mut(net.0 as usize)) {
+            members.push(id);
+        }
+    }
+    nets
 }
 
 fn zone_of(board: &Board, id: ItemId) -> Option<&Arc<Zone>> {

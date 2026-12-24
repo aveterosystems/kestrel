@@ -11,11 +11,14 @@ mod hole_size;
 mod hole_to_hole;
 mod isolated_copper;
 mod mask;
+mod necks;
+mod net_copper;
 mod net_tie;
 mod off_centre;
 mod outline;
 mod pads;
 mod silk;
+mod slivers;
 mod spokes;
 mod texts;
 mod track_angle;
@@ -26,6 +29,7 @@ mod zones;
 use ecad_model::{NetId, Nm, Point, Rect};
 use ecad_rules::{Answer, Item, ItemId};
 
+use super::scene::Tile;
 use super::{Finding, Kind, Limit, Scene};
 
 /// What a check looks at in one go.
@@ -33,6 +37,7 @@ use super::{Finding, Kind, Limit, Scene};
 pub(super) enum Subject {
     Item(ItemId),
     Net(NetId),
+    Tile(Tile),
     Board,
 }
 
@@ -59,6 +64,7 @@ pub(super) const ALL: &[Check] = &[
     off_centre::OFF_CENTRE,
     isolated_copper::ISOLATED,
     spokes::STARVED,
+    net_copper::NET_COPPER,
     edge::EDGE,
     outline::OUTLINE,
     courtyards::DRAWN,

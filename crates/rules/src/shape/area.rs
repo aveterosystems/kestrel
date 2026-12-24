@@ -80,6 +80,35 @@ impl Area {
         (first..last).for_each(|child| self.descend(level - 1, child, wanted, each));
     }
 
+    /// The rings with as few corners outside a box as will do. Within the box nothing changes, which
+    /// makes it quick to look at one place of a large zone.
+    pub fn near(&self, place: &Rect) -> Vec<Vec<Point>> {
+        // Runs of sides may go from one ring to the next, and areas of several rings are small.
+        if self.rings.len() != 1 {
+            return self.rings.clone();
+        }
+        let mut ring = Vec::new();
+        self.shorten(self.levels.len() - 1, 0, place, &mut ring);
+        vec![ring]
+    }
+
+    /// Sides in a box that is elsewhere can be one straight line, as it stays in that box.
+    fn shorten(&self, level: usize, at: usize, place: &Rect, ring: &mut Vec<Point>) {
+        let Some(bounds) = self.levels[level].get(at) else {
+            return;
+        };
+        let first = at * GROUP;
+        if !bounds.intersects(place) {
+            let sides = GROUP.pow(level as u32 + 1);
+            ring.push(self.sides[at * sides].0);
+        } else if level == 0 {
+            let last = (first + GROUP).min(self.sides.len());
+            ring.extend(self.sides[first..last].iter().map(|side| side.0));
+        } else {
+            (first..first + GROUP).for_each(|child| self.shorten(level - 1, child, place, ring));
+        }
+    }
+
     pub fn sides(&self) -> &[Side] {
         &self.sides
     }

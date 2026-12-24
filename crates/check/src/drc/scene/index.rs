@@ -37,7 +37,7 @@ impl Index {
     }
 
     /// Everything whose box is within `reach` of `place`.
-    pub fn near(&self, place: &Rect, reach: Nm) -> impl Iterator<Item = &Entry> {
+    pub fn near<'s>(&'s self, place: &Rect, reach: Nm) -> impl Iterator<Item = &'s Entry> + use<'s> {
         let [min, max] = corners(&place.grown(reach));
         let found = self.tree.locate_in_envelope_intersecting(AABB::from_corners(min, max));
         found.map(|geometry| &self.entries[geometry.data as usize])

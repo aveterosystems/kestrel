@@ -170,6 +170,8 @@ pub(super) fn largest(facts: &Facts, constraint: Constraint) -> Nm {
         Constraint::EdgeClearance => limits.edge_clearance,
         Constraint::HoleToHole => limits.hole_to_hole,
         Constraint::SilkClearance => limits.silk_clearance,
+        Constraint::ConnectionWidth => limits.connection_width,
+        Constraint::SpokeGap => facts.board.zones.iter().map(|z| z.spoke_gap).max().unwrap_or(0),
         _ => 0,
     }
 }

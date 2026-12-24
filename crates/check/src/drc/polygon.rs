@@ -11,21 +11,31 @@ use ecad_rules::shape::{Core, Outline, Part, twice_area};
 /// How far the lines that stand for a curve may be from it. This is `m_MaxError` of KiCad.
 pub(super) const CURVE_ERROR: Nm = 5000;
 
+/// The same for the round ends of tracks and for vias. It is less, so that two that only just touch
+/// have a narrow side in common.
+const END_ERROR: f64 = 1000.0;
+
 /// Closed lines that do not cross. Outlines have a positive area and holes a negative one.
 pub(super) type Rings = Vec<Vec<Point>>;
 
 /// Everything inside any of these outlines.
 pub(super) fn union<'a>(outlines: impl IntoIterator<Item = &'a Outline>) -> Rings {
     let parts = outlines.into_iter().flat_map(|outline| &outline.parts);
-    let paths = parts.flat_map(paths_of).map(turned_out).collect();
+    let paths = parts.flat_map(paths_of).collect();
     from_paths(joined(&paths, FillRule::NonZero))
 }
 
 /// What is inside a box as well as inside any of these outlines.
 pub(super) fn union_within<'a>(outlines: impl IntoIterator<Item = &'a Outline>, window: &Rect) -> Rings {
-    let window = Rect64::new(window.min.x, window.min.y, window.max.x, window.max.y);
     let parts = outlines.into_iter().flat_map(|outline| &outline.parts);
-    let paths: Paths64 = parts.flat_map(paths_of).map(turned_out).collect();
+    let near = parts.filter(|part| part.bounds().intersects(window));
+    let paths = near.flat_map(|part| match &part.core {
+        // All that is far away of a large zone is left out before anything else is done with it.
+        Core::Area(area) if part.radius == 0.0 => paths_of(&Part::area(area.near(window), 0.0)),
+        _ => paths_of(part),
+    });
+    let paths: Paths64 = paths.collect();
+    let window = Rect64::new(window.min.x, window.min.y, window.max.x, window.max.y);
     let paths = rect_clip_64(&window, &paths);
     from_paths(joined(&paths, FillRule::NonZero))
 }
@@ -38,7 +48,7 @@ fn joined(paths: &Paths64, rule: FillRule) -> Paths64 {
     joined
 }
 
-/// All shapes have to run the same way round to add up.
+/// All outlines have to run the same way round to add up.
 fn turned_out(mut path: Path64) -> Path64 {
     let ring: Vec<Point> = path.iter().map(|p| Point::new(p.x, p.y)).collect();
     if twice_area(&ring) < 0.0 {
@@ -59,7 +69,8 @@ fn paths_of(part: &Part) -> Paths64 {
         Core::Area(area) => {
             let rings: Paths64 = area.rings().iter().map(|ring| to_path(ring)).collect();
             let rings = match rings.len() {
-                1 => rings,
+                1 => rings.into_iter().map(turned_out).collect(),
+                // This turns holes the other way.
                 _ => joined(&rings, FillRule::EvenOdd),
             };
             match part.radius > 0.0 {
@@ -80,7 +91,7 @@ fn paths_of(part: &Part) -> Paths64 {
 /// Everything within `radius` of a line, and a little more, so that nothing of a curve is lost.
 fn around_line(a: Point, b: Point, radius: f64) -> Vec<Point> {
     use std::f64::consts::PI;
-    let error = (CURVE_ERROR as f64 / radius.max(1.0)).min(0.5);
+    let error = (END_ERROR / radius.max(1.0)).min(0.5);
     let steps = (PI / (2.0 * (1.0 - error).acos())).ceil().max(4.0) as usize;
     let outside = radius / (PI / (2 * steps) as f64).cos();
     let along = ((b.y - a.y) as f64).atan2((b.x - a.x) as f64);
