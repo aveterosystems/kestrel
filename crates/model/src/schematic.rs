@@ -176,6 +176,10 @@ pub struct SymbolDef {
     pub on_board: bool,
     pub properties: Vec<SchProperty>,
     pub units: Vec<UnitDef>,
+    /// Pins with one number are joined inside the part.
+    pub same_numbers_join: bool,
+    /// The numbers of pins that are joined inside the part.
+    pub joined_pins: Vec<Vec<Arc<str>>>,
     /// The place in [`Sheet::library`] of the symbol as the library has it, when other functions
     /// were chosen for some pins of this one.
     pub plain: Option<usize>,

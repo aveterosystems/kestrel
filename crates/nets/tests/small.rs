@@ -18,7 +18,13 @@ const LIBRARY: &str = r##"(lib_symbols
     (pin power_in line (at 0 0 90) (length 0) (name "HERE") (number "1"))))
   (symbol "MCU" (property "Reference" "U") (symbol "MCU_1_1"
     (pin input line (at 0 0 90) (length 0) (name "PA1") (number "1")
-      (alternate "TX" output line) (alternate "NC" no_connect line)))))"##;
+      (alternate "TX" output line) (alternate "NC" no_connect line))))
+  (symbol "JP" (jumper_pin_groups ("1" "3")) (duplicate_pin_numbers_are_jumpers yes)
+    (property "Reference" "JP") (symbol "JP_1_1"
+    (pin passive line (at 0 0 0) (length 0) (name "") (number "1"))
+    (pin passive line (at 0 -10 0) (length 0) (name "") (number "2"))
+    (pin passive line (at 0 -20 0) (length 0) (name "") (number "2"))
+    (pin passive line (at 0 -30 0) (length 0) (name "") (number "[3,4]")))))"##;
 
 /// The top sheet has the uuid `top`, and a child sheet named N the uuid N.
 fn sheet(uuid: &str, body: &str) -> String {
@@ -133,6 +139,15 @@ fn a_local_power_symbol_names_only_its_own_sheet() {
     let top = child("one", "b.kicad_sch", &[]) + &one("R1", "/top") + &label("label", "A", (52.54, 50.0));
     let (s, n) = load(&top, &one("R2", "/top/one"));
     assert_eq!([on(&s, &n, "R1", 2), on(&s, &n, "R2", 2)], ["/V", "/one/V"]);
+}
+
+#[test]
+fn a_part_can_join_its_own_pins() {
+    let (s, n) = load(&symbol("JP", (50.0, 50.0), "JP", &[("/top", "JP1")]), "");
+    let net = |pin| on(&s, &n, "JP1", pin);
+    assert_eq!(net(1), net(4));
+    assert_eq!(net(2), net(3));
+    assert_ne!(net(1), net(2));
 }
 
 #[test]

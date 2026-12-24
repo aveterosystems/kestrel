@@ -7,6 +7,7 @@
 mod bus;
 mod graph;
 mod group;
+mod jumpers;
 mod words;
 
 use std::collections::HashMap;

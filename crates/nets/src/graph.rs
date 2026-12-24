@@ -16,7 +16,7 @@ use rstar::{AABB, RTree};
 
 use crate::bus::{self, Bus, escape, unescape};
 use crate::words::{Owner, Page, pins, stacked};
-use crate::{Group, Item, Net, property};
+use crate::{Group, Item, Net, jumpers, property};
 
 /// A group, before nets have their numbers.
 pub(crate) struct Found {
@@ -531,7 +531,8 @@ impl<'a> Graph<'a> {
             found.sort_unstable();
             found
         };
-        let mut edges: Vec<(usize, usize)> = vec![];
+        let first_pin = |symbol| items.iter().position(|x| x.0 == Item::Pin(symbol, 0));
+        let mut edges = jumpers::joined(page, first_pin);
         // Wires come first, so their place among the wires is their place among the items.
         for (i, l) in sheet.labels.iter().enumerate() {
             let on: Vec<usize> = near(l.at)

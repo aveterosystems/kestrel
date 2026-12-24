@@ -1173,7 +1173,12 @@ impl<'a> Reader<'a> {
                         self.notes.left_out(c);
                     }
                 }
-                b"jumper_pin_groups" | b"embedded_files" => self.notes.left_out(c),
+                b"duplicate_pin_numbers_are_jumpers" => s.same_numbers_join = c.is_on(),
+                b"jumper_pin_groups" => {
+                    let numbers = |g: Node<'a>| g.children().map(arc_str).collect();
+                    s.joined_pins = c.args().filter(|g| g.is_list()).map(numbers).collect();
+                }
+                b"embedded_files" => self.notes.left_out(c),
                 _ => self.flag(c),
             }
         }
