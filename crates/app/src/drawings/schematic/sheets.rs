@@ -49,13 +49,13 @@ impl Workspace {
         cx.notify();
     }
 
-    /// The same, making sure that the schematic can be seen.
+    /// The same, making sure that the schematic can be seen. Two drawings side by side stay so.
     pub(crate) fn show_sheet(&mut self, i: usize, cx: &mut Context<Self>) {
         self.set_sheet(i, cx);
-        let seen = self.view == View::Schematic || (self.view == View::Split && !self.settings.layout.twin);
-        if !seen {
+        if self.view == View::Split {
             self.settings.layout.twin = false;
-            self.set_view(View::Split, cx);
+        } else {
+            self.set_view(View::Schematic, cx);
         }
         cx.notify();
     }

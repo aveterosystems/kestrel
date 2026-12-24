@@ -146,7 +146,7 @@ impl Workspace {
             }
             Destination::Net(n) => {
                 if self.view == View::Simulate {
-                    self.set_view(View::Split, cx);
+                    self.set_view(View::Board, cx);
                 }
                 self.select(Selection::Net(n), false, cx);
             }

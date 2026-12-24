@@ -61,7 +61,7 @@ impl Workspace {
             return;
         }
         if matches!(self.view, View::Schematic | View::Simulate) {
-            self.set_view(View::Split, cx);
+            self.set_view(View::Board, cx);
         }
         self.split_in_3d = false;
         let count = self.design.board.footprints.len();

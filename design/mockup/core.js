@@ -11,7 +11,7 @@ const LAYER_COLORS = {
 };
 const LAYER_ROLE = ['Top', 'Ground', 'Power', 'Ground', 'Power', 'Ground', 'Ground', 'Bottom'];
 const S = {
-  view: 'split', dim: 2, theme: 'dark', unit: 'mm', grid: 0.1, list: 'nets', dock: null, shut: new Set(['Copper by layer', 'Stackup', 'Library', 'Rules', 'Method']),
+  view: 'board', dim: 2, theme: 'dark', unit: 'mm', grid: 0.1, list: 'nets', dock: null, shut: new Set(['Copper by layer', 'Stackup', 'Library', 'Rules', 'Method']),
   layer: 0, vis: B.layers.map(() => true), show: { silk: true, courtyard: false, fab: false, mask: false, paste: false, refs: true, names: true, marks: true }, others: 'dim', dimTo: 0.26, peek: null, // others: show, dim or hide
   op: { tracks: 1, pads: 1, vias: 1, areas: 1 }, d3: { parts: true, mask: true, body: true, flat: false, color: 'blue', cut: 0 }, hide3: new Set(), side: 'sch',
   sel: null,        // {kind:'net',net,origin} | {kind:'part',ref} | {kind:'track'|'via',i} | {kind:'issue',issue}

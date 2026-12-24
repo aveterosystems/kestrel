@@ -41,6 +41,11 @@ impl Workspace {
         let subscriptions = Self::subscribe(&inputs, window, cx);
         let on_card = SharedBoardOnCard::default();
         let simulation = Simulation::new(&design);
+        // One drawing at a time, until both are asked for.
+        let view = match design.has_board || design.sheets.is_empty() {
+            true => View::Board,
+            false => View::Schematic,
+        };
         let base_keys = cx.key_bindings().borrow().bindings().cloned().collect();
         let mut this = Self {
             board_shows: BoardShows::new(&design),
@@ -74,7 +79,7 @@ impl Workspace {
             theme: Theme::new(&settings.looks),
             settings,
             settings_file: SettingsFile::new(),
-            view: View::Split,
+            view,
             split_in_3d: false,
             tool: "select",
             selection: Selection::Nothing,
