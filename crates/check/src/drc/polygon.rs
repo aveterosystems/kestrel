@@ -117,3 +117,38 @@ fn from_paths(paths: Paths64) -> Rings {
     let ring = |path: Path64| path.into_iter().map(|p| Point::new(p.x, p.y)).collect();
     paths.into_iter().map(ring).collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn square(from: f64, side: f64) -> Vec<Point> {
+        let to = from + side;
+        [(from, from), (to, from), (to, to), (from, to)]
+            .map(|(x, y)| Point::mm(x, y))
+            .to_vec()
+    }
+
+    /// In square millimetres.
+    fn size(rings: &Rings) -> f64 {
+        rings.iter().map(|ring| twice_area(ring)).sum::<f64>() / 2e12
+    }
+
+    #[test]
+    fn holes_stay_open_and_what_overlaps_counts_once() {
+        let frame = Outline::new(vec![Part::area(vec![square(0.0, 9.0), square(2.0, 5.0)], 0.0)]);
+        let corner = Outline::new(vec![Part::area(vec![square(8.0, 2.0)], 0.0)]);
+        assert_eq!(size(&union([&frame])), 81.0 - 25.0);
+        assert_eq!(size(&union([&frame, &corner])), 81.0 - 25.0 + 3.0);
+        let window = Rect::around([Point::mm(0.0, 0.0), Point::mm(3.0, 3.0)]);
+        assert_eq!(size(&union_within([&frame, &corner], &window)), 9.0 - 1.0);
+    }
+
+    #[test]
+    fn round_ends_are_drawn_no_smaller_than_they_are() {
+        let track = Outline::new(vec![Part::new(Core::Line(Point::ZERO, Point::mm(10.0, 0.0)), 5e5)]);
+        let exact = 10.0 + std::f64::consts::PI / 4.0;
+        let drawn = size(&union([&track]));
+        assert!(drawn >= exact && drawn < exact + 0.01, "{drawn}");
+    }
+}

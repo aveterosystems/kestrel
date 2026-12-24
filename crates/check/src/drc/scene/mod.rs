@@ -4,29 +4,32 @@
 //! - `boundary`: the edge of the board
 //! - `joints`: what copper joins an item to
 //! - `openings`: where the solder mask leaves things bare
+//! - `outlines`: what an item looks like on each layer
 //! - `tiles`: squares of one layer, for checks of all copper together
 
 mod boundary;
 mod index;
 mod joints;
 mod openings;
+mod outlines;
 mod tiles;
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use ecad_connect::Connectivity;
-use ecad_model::{Board, LayerId, LayerKind, LayerSet, NetId, Nm, Pad, PadKind, PadShape, Point, Rect, Side, Zone};
-use ecad_rules::shape::{self, Outline};
+use ecad_model::{Board, LayerId, LayerKind, LayerSet, NetId, Nm, Rect, Side, Zone};
+use ecad_rules::shape;
 use ecad_rules::{Item, ItemId, Rules};
 use rayon::prelude::*;
 
 pub(super) use boundary::Boundary;
 pub(super) use index::{Entry, Index};
 pub(super) use openings::{has_no_copper, layer_of, openings};
+pub(super) use outlines::{bounds, hole_of, is_flashed};
 pub(super) use tiles::Tile;
 
-type OnLayers = Vec<(LayerId, Arc<Outline>)>;
+use outlines::{OnLayers, outlines};
 
 pub(super) struct Scene<'a> {
     pub rules: &'a Rules,
@@ -164,26 +167,6 @@ impl<'a> Scene<'a> {
     }
 }
 
-/// The boxes round an item, with the layers they are for. Zones have none, as they are large.
-pub(super) fn bounds(rules: &Rules, id: ItemId) -> Vec<(LayerSet, Rect)> {
-    let board = rules.board();
-    let on_layers = outlines(rules, id).into_iter();
-    let mut boxes: Vec<(LayerSet, Rect)> = on_layers
-        .map(|(layer, outline)| (std::iter::once(layer).collect(), outline.bounds))
-        .collect();
-    let item = id.find(board);
-    boxes.extend(
-        item.and_then(hole_of)
-            .map(|hole| (board.copper().collect(), hole.bounds)),
-    );
-    if let Some(Item::Footprint(footprint)) = item {
-        let courtyards = rules.courtyards(footprint);
-        let sides = [&courtyards.top, &courtyards.bottom].into_iter().flatten();
-        boxes.extend(sides.map(|side| (LayerSet::default(), side.bounds)));
-    }
-    boxes
-}
-
 fn nets(board: &Board, ids: &[ItemId]) -> Vec<Vec<ItemId>> {
     let mut nets = vec![Vec::new(); board.nets.len()];
     for &id in ids {
@@ -224,56 +207,6 @@ fn zone_outlines(board: &Board, ids: &[ItemId], known: &ZoneOutlines) -> ZoneOut
     each.collect()
 }
 
-/// What an item looks like on each layer that some check looks at.
-fn outlines(rules: &Rules, id: ItemId) -> OnLayers {
-    let board = rules.board();
-    let Some(item) = id.find(board) else {
-        return Vec::new();
-    };
-    let is_checked = |l: &LayerId| {
-        let kind = board.layers.get(l.0 as usize).map(|l| l.kind);
-        kind.is_some_and(|k| !matches!(k, LayerKind::User))
-    };
-    match item {
-        Item::Zone(..) | Item::Footprint(_) => Vec::new(),
-        Item::Text(t, _) if !t.visible => Vec::new(),
-        Item::Pad(f, p) => {
-            let copper: LayerSet = board.copper().collect();
-            let ring = Arc::new(Outline::new(shape::pad(p, &f.place, 0)));
-            let hole = shape::hole(p, &f.place).map(|h| Arc::new(Outline::new(vec![h])));
-            let all = if hole.is_some() {
-                LayerSet(p.layers.0 | copper.0)
-            } else {
-                p.layers
-            };
-            let kind = |l: LayerId| board.layers.get(l.0 as usize).map(|l| l.kind);
-            let on = |l: LayerId| match is_flashed(p, l, copper) {
-                true if kind(l) == Some(LayerKind::Mask) => {
-                    let margin = openings::margin(rules, item, l);
-                    Some((l, Arc::new(Outline::new(shape::pad(p, &f.place, margin)))))
-                }
-                true => Some((l, ring.clone())),
-                false => Some((l, hole.clone()?)),
-            };
-            all.iter().filter(is_checked).filter_map(on).collect()
-        }
-        Item::Via(v) => {
-            let copper = item.layers(board).iter().map(|l| (l, Arc::new(shape::via(v, l))));
-            let opening = |l| {
-                let radius = v.size as f64 / 2.0 + openings::margin(rules, item, l) as f64;
-                let ring = shape::Part::new(shape::Core::Point(v.at), radius);
-                (l, Arc::new(Outline::new(vec![ring])))
-            };
-            let openings = openings::openings(rules, v).map(opening);
-            copper.chain(openings).collect()
-        }
-        _ => {
-            let layers = item.layers(board).iter().filter(is_checked);
-            layers.map(|l| (l, Arc::new(rules.outline(item, l)))).collect()
-        }
-    }
-}
-
 fn courtyards(rules: &Rules, side: Side) -> Vec<Entry> {
     let footprints = rules.board().footprints.iter().enumerate();
     let on_side = footprints.filter_map(|(n, f)| {
@@ -284,31 +217,4 @@ fn courtyards(rules: &Rules, side: Side) -> Vec<Entry> {
         })
     });
     on_side.collect()
-}
-
-pub(super) fn hole_of(item: Item) -> Option<Arc<Outline>> {
-    let hole = match item {
-        Item::Pad(f, p) => shape::hole(p, &f.place)?,
-        Item::Via(v) => shape::Part::new(shape::Core::Point(v.at), v.drill as f64 / 2.0),
-        _ => return None,
-    };
-    Some(Arc::new(Outline::new(vec![hole])))
-}
-
-/// Whether a pad has copper, or an opening, on a layer. An unplated hole that is as large as its pad
-/// leaves none. Ported from `PAD::FlashLayer` in KiCad's `pcbnew/pad.cpp`.
-/// Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
-pub(super) fn is_flashed(pad: &Pad, layer: LayerId, copper: LayerSet) -> bool {
-    if !pad.layers.contains(layer) {
-        return false;
-    }
-    if pad.kind != PadKind::Unplated || !copper.contains(layer) || pad.offset != Point::ZERO {
-        return true;
-    }
-    let Some((w, h)) = pad.drill else { return true };
-    match pad.shape {
-        PadShape::Circle if w == h => w < pad.size.0,
-        PadShape::Oval if w != h => w < pad.size.0 || h < pad.size.1,
-        _ => true,
-    }
 }
