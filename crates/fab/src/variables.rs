@@ -1,7 +1,8 @@
-//! Filling in `${...}` in texts, and telling names that nobody knows.
+//! Filling in `${...}` in texts, telling names that nobody knows, and undoing escapes.
 //!
 //! The names are those of FOOTPRINT::ResolveTextVar in KiCad's pcbnew/footprint.cpp and
-//! BOARD::ResolveTextVar in pcbnew/board.cpp.
+//! BOARD::ResolveTextVar in pcbnew/board.cpp. Escapes are those of UnescapeString in
+//! common/string_utils.cpp.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 
 use ecad_model::{Board, Footprint, LayerId, Pad};
@@ -9,9 +10,50 @@ use ecad_model::{Board, Footprint, LayerId, Pad};
 /// The longest a text may grow, so names that keep filling in more names end.
 const LONGEST: usize = 1 << 16;
 
-/// The text with its variables filled in. Names nobody knows stay as written.
+/// Characters that a file may hold as a word in braces.
+const ESCAPES: [(&str, &str); 14] = [
+    ("dblquote", "\""),
+    ("quote", "'"),
+    ("lt", "<"),
+    ("gt", ">"),
+    ("backslash", "\\"),
+    ("slash", "/"),
+    ("bar", "|"),
+    ("comma", ","),
+    ("colon", ":"),
+    ("space", " "),
+    ("dollar", "$"),
+    ("tab", "\t"),
+    ("return", "\n"),
+    ("brace", "{"),
+];
+
+/// The text as it is shown, without `{slash}` and the like.
+pub(crate) fn unescape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('{') {
+        out.push_str(&rest[..open]);
+        rest = &rest[open + 1..];
+        let word = |(name, _): &&(&str, &str)| rest.strip_prefix(name).is_some_and(|r| r.starts_with('}'));
+        // After these a brace belongs to a variable or to markup.
+        let known = ESCAPES
+            .iter()
+            .find(word)
+            .filter(|_| !out.ends_with(['$', '~', '^', '_']));
+        if let Some((name, character)) = known {
+            out.push_str(character);
+            rest = &rest[name.len() + 1..];
+        } else {
+            out.push('{');
+        }
+    }
+    out + rest
+}
+
+/// The text with its variables filled in and its escapes undone. Names nobody knows stay as written.
 pub(crate) fn fill_in(text: &str, layer: LayerId, part: Option<&Footprint>, board: &Board) -> String {
-    let mut out = text.to_owned();
+    let mut out = unescape(text);
     // One variable can hold another, but a circle of them has to end.
     for _ in 0..8 {
         let next = once(&out, |name| value(name, layer, part, board));
@@ -39,7 +81,7 @@ fn once(text: &str, value: impl Fn(&str) -> Option<String>) -> String {
             break;
         };
         match value(&rest[2..end]) {
-            Some(v) => out.push_str(&v),
+            Some(v) => out.push_str(&unescape(&v)),
             None => out.push_str(&rest[..=end]),
         }
         rest = &rest[end + 1..];
@@ -48,6 +90,13 @@ fn once(text: &str, value: impl Fn(&str) -> Option<String>) -> String {
 }
 
 fn value(name: &str, layer: LayerId, part: Option<&Footprint>, board: &Board) -> Option<String> {
+    // Notes to the rule checks are not drawn.
+    if ["DRC_WARNING", "DRC_ERROR", "ERC_WARNING", "ERC_ERROR"]
+        .iter()
+        .any(|n| name.starts_with(n))
+    {
+        return Some(String::new());
+    }
     if name == "LAYER" {
         let l = board.layers.get(layer.0 as usize)?;
         return Some(l.title.as_ref().unwrap_or(&l.name).to_string());
@@ -114,10 +163,26 @@ mod tests {
     fn known_names_are_filled_in_and_others_are_told() {
         let mut board = Board::default();
         board.title.revision = "B".into();
-        let out = fill_in("rev ${REVISION}, ${NOBODY} ${open", LayerId(0), None, &board);
+        let out = fill_in(
+            "rev ${REVISION}, ${NOBODY}${DRC_ERROR check me} ${open",
+            LayerId(0),
+            None,
+            &board,
+        );
         assert_eq!(out, "rev B, ${NOBODY} ${open");
         assert_eq!(unknown(&out), Some("${NOBODY}"));
         assert_eq!(unknown("rev B ${open"), None);
+    }
+
+    #[test]
+    fn escapes_are_undone_but_not_in_markup() {
+        for (text, shown) in [
+            ("{dblquote}A{slash}B{dblquote}", "\"A/B\""),
+            ("~{slash} ${lt}", "~{slash} ${lt}"),
+            ("{A{comma}{B", "{A,{B"),
+        ] {
+            assert_eq!(unescape(text), shown);
+        }
     }
 
     #[test]
