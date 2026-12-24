@@ -135,7 +135,11 @@ fn settle(scene: &Scene, waves: &[Vec<&Site>], poured: &Coppers, first: &Coppers
         if scene.control.stopped() {
             return None;
         }
+        // The islands go before the next wave, which can then use their room.
+        let changed: HashSet<AreaId> = sites.iter().map(|s| s.area.id).collect();
+        remove_islands(&mut pieces, &scene.areas, &wirings, &|area| changed.contains(&area));
     }
+    // Copper may have been held only by an area that has lost it since.
     let changed: HashSet<AreaId> = again.iter().map(|part| part.0).collect();
     remove_islands(&mut pieces, &scene.areas, &wirings, &|area| changed.contains(&area));
     Some(pieces)
