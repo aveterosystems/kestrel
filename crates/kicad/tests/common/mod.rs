@@ -74,9 +74,10 @@ impl Drop for Folder {
     }
 }
 
-/// Runs KiCad's own program. Says whether it was happy.
+/// Runs KiCad's own program, from `$KICAD_CLI` if that is set. Says whether it was happy.
 pub fn kicad(args: &[&str]) -> bool {
-    let program = "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli";
+    let usual = "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli";
+    let program = std::env::var_os("KICAD_CLI").unwrap_or_else(|| usual.into());
     // An empty folder for its settings, as the fonts someone chose move texts.
     static SETTINGS: std::sync::LazyLock<PathBuf> = std::sync::LazyLock::new(|| {
         let path = std::env::temp_dir().join(format!("ecad-kicad-settings-{}", std::process::id()));
