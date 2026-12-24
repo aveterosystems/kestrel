@@ -16,18 +16,17 @@ use rstar::{AABB, RTree};
 
 use crate::bus::{self, Bus, escape, unescape};
 use crate::words::{Owner, Page, pins, stacked};
-use crate::{Item, property};
+use crate::{Group, Item, Net, jumpers, property};
 
-/// Things on one use of a sheet that are joined.
-pub(crate) struct Group {
-    pub instance: usize,
-    pub items: Vec<Item>,
+/// A group, before nets have their numbers.
+pub(crate) struct Found {
+    pub group: Group,
     pub name: String,
     /// The names of the nets a bus carries.
     pub members: Vec<String>,
 }
 
-pub(crate) fn build(schematic: &Schematic) -> Vec<Group> {
+pub(crate) fn build(schematic: &Schematic) -> Vec<Found> {
     let mut g = Graph::new(schematic);
     let mut loose = vec![];
     for instance in 0..schematic.instances.len() {
@@ -50,6 +49,8 @@ enum Rank {
     SheetPin,
     Hierarchical,
     Local,
+    /// A power symbol that only counts on its own sheet.
+    LocalPower,
     GlobalPower,
     Global,
 }
@@ -258,6 +259,18 @@ impl Conn {
         }
     }
 
+    /// What the nets in it are called on its sheet.
+    fn local_nets(&self) -> Vec<String> {
+        let nets = |m: &Self| {
+            if m.is_bus() {
+                m.local_nets()
+            } else {
+                vec![m.whole_local()]
+            }
+        };
+        self.members.iter().flat_map(nets).collect()
+    }
+
     /// Every net in it, through buses inside buses.
     fn nets(&self, out: &mut Vec<String>) {
         for m in &self.members {
@@ -356,7 +369,10 @@ impl Sub {
         let mut conn = Conn::new(
             self.sheet,
             path,
-            driver.rank == Rank::Local || matches!(driver.rank, Rank::Hierarchical | Rank::SheetPin),
+            matches!(
+                driver.rank,
+                Rank::Local | Rank::LocalPower | Rank::Hierarchical | Rank::SheetPin
+            ),
         );
         if before == Some(driver.item)
             && let Some(old) = &self.conn
@@ -402,10 +418,10 @@ type Boxed = GeomWithData<Rectangle<[f64; 2]>, usize>;
 /// Half the usual width of a bus, which is how near counts as touching it.
 const BUS_REACH: Nm = 152_400;
 
-/// Whether `p` is on the line, `by` or nearer.
-fn touches(w: &Wire, p: Point, by: Nm) -> bool {
-    let (dx, dy) = ((w.end.x - w.start.x) as f64, (w.end.y - w.start.y) as f64);
-    let (x, y) = ((p.x - w.start.x) as f64, (p.y - w.start.y) as f64);
+/// Whether `p` is on the line from `start` to `end`, or no more than `by` off it.
+pub fn touches(start: Point, end: Point, p: Point, by: Nm) -> bool {
+    let (dx, dy) = ((end.x - start.x) as f64, (end.y - start.y) as f64);
+    let (x, y) = ((p.x - start.x) as f64, (p.y - start.y) as f64);
     let long = dx * dx + dy * dy;
     let t = if long == 0.0 {
         0.0
@@ -415,12 +431,25 @@ fn touches(w: &Wire, p: Point, by: Nm) -> bool {
     (x - t * dx).hypot(y - t * dy) <= by as f64
 }
 
+fn runs_by(w: &Wire, p: Point, by: Nm) -> bool {
+    touches(w.start, w.end, p, by)
+}
+
+/// What a bus such as `USB{DP DM}` carries, as it is called on its sheet. `None` for anything else,
+/// buses that are only numbered among it.
+pub fn bus_group(schematic: &Schematic, label: &str) -> Option<Vec<String>> {
+    let mut conn = Conn::new(0, &"/".into(), true);
+    conn.set(&escape(label), &aliases(schematic), 0);
+    (conn.kind == Kind::Group).then(|| conn.local_nets())
+}
+
+fn aliases(schematic: &Schematic) -> Aliases<'_> {
+    let all = schematic.sheets.iter().flat_map(|s| s.bus_aliases.iter());
+    all.map(|a| (&*a.name, &a.members[..])).collect()
+}
+
 impl<'a> Graph<'a> {
     fn new(schematic: &'a Schematic) -> Self {
-        let mut aliases = Aliases::new();
-        for a in schematic.sheets.iter().flat_map(|s| s.bus_aliases.iter()) {
-            aliases.insert(&a.name, &a.members);
-        }
         let paths = (0..schematic.instances.len())
             .map(|i| Page::new(schematic, i).map_or_else(|| "/".into(), |p| p.path().into()));
         let mut below = HashMap::new();
@@ -431,7 +460,7 @@ impl<'a> Graph<'a> {
         }
         Self {
             schematic,
-            aliases,
+            aliases: aliases(schematic),
             paths: paths.collect(),
             below,
             subs: vec![],
@@ -441,7 +470,7 @@ impl<'a> Graph<'a> {
     }
 
     /// Finds what touches on one use of a sheet. What has no name goes to `loose`.
-    fn read(&mut self, page: Page<'a>, loose: &mut Vec<Group>) {
+    fn read(&mut self, page: Page<'a>, loose: &mut Vec<Found>) {
         let (instance, sheet) = (page.instance, page.sheet());
         let mut items: Vec<(Item, End)> = vec![];
         let mut at: BTreeMap<(Nm, Nm), Vec<usize>> = BTreeMap::new();
@@ -515,12 +544,13 @@ impl<'a> Graph<'a> {
             found.sort_unstable();
             found
         };
-        let mut edges: Vec<(usize, usize)> = vec![];
+        let first_pin = |symbol| items.iter().position(|x| x.0 == Item::Pin(symbol, 0));
+        let mut edges = jumpers::joined(page, first_pin);
         // Wires come first, so their place among the wires is their place among the items.
         for (i, l) in sheet.labels.iter().enumerate() {
             let on: Vec<usize> = near(l.at)
                 .into_iter()
-                .filter(|&w| touches(&sheet.wires[w], l.at, 100))
+                .filter(|&w| runs_by(&sheet.wires[w], l.at, 100))
                 .collect();
             if on.len() > 1 {
                 at.entry((l.at.x, l.at.y)).or_default().extend(&on);
@@ -534,7 +564,7 @@ impl<'a> Graph<'a> {
         for j in sheet.junctions.iter() {
             let through = near(j.at).into_iter().filter(|&w| {
                 let w = &sheet.wires[w];
-                touches(w, j.at, 1) && w.start != j.at && w.end != j.at
+                runs_by(w, j.at, 1) && w.start != j.at && w.end != j.at
             });
             at.entry((j.at.x, j.at.y)).or_default().extend(through);
         }
@@ -542,7 +572,7 @@ impl<'a> Graph<'a> {
             let p = Point::new(x, y);
             let on_bus = near(p).into_iter().any(|w| {
                 let w = &sheet.wires[w];
-                w.kind == WireKind::Bus && touches(w, p, BUS_REACH.max(w.width / 2) + 100)
+                w.kind == WireKind::Bus && runs_by(w, p, BUS_REACH.max(w.width / 2) + 100)
             });
             for (n, &a) in here.iter().enumerate() {
                 edges.extend(
@@ -576,9 +606,19 @@ impl<'a> Graph<'a> {
             if sub.driver.is_some() {
                 self.subs.push(sub);
             } else {
-                loose.push(Group {
-                    instance,
-                    items: sub.items,
+                let bus = |i: &Item| matches!(i, Item::Wire(w) if sheet.wires[*w as usize].kind == WireKind::Bus);
+                loose.push(Found {
+                    group: Group {
+                        instance: instance as u32,
+                        net: Net(0),
+                        bus: sub.items.iter().any(bus),
+                        items: sub.items,
+                        driver: None,
+                        names: vec![],
+                        local: String::new(),
+                        members: vec![],
+                        buses: vec![],
+                    },
                     name: String::new(),
                     members: vec![],
                 });
@@ -635,17 +675,18 @@ impl<'a> Graph<'a> {
                     let Some((symbol, p)) = pin(page, i, n) else { continue };
                     let def = symbol.def.map(|d| &sheet.library[d]);
                     let power = def.is_some_and(|d| d.power);
+                    let local = def.is_some_and(|d| d.local);
                     if p.kind == PinKind::PowerIn && (power || !p.visible) {
                         let value = property(&symbol.properties, "Value").unwrap_or("");
                         let name = if power {
                             escape(&page.shown(Owner::Symbol(i as usize), value))
                         } else {
-                            escape(&unescape(&p.name))
+                            escape(&unescape(&library_pin(page, symbol, p).name))
                         };
                         // Pins of power symbols go before hidden pins of parts.
                         s.drivers.push(Driver {
                             first: power,
-                            ..driver(Rank::GlobalPower, name)
+                            ..driver(if local { Rank::LocalPower } else { Rank::GlobalPower }, name)
                         });
                         continue;
                     }
@@ -1155,7 +1196,7 @@ impl<'a> Graph<'a> {
         }
     }
 
-    fn finish(mut self, loose: Vec<Group>) -> Vec<Group> {
+    fn finish(mut self, loose: Vec<Found>) -> Vec<Found> {
         for s in &mut self.subs {
             // A pin all by itself is not connected, whatever else it is called.
             if !s.strong
@@ -1165,18 +1206,38 @@ impl<'a> Graph<'a> {
                 conn.set(name, &self.aliases, 0);
             }
         }
-        let named = self.subs.into_iter().filter(|s| !s.items.is_empty()).filter_map(|s| {
-            let conn = s.conn?;
+        let stays = |s: &Sub| !s.items.is_empty() && s.conn.is_some();
+        let mut places = vec![None; self.subs.len()];
+        for (n, i) in (0..self.subs.len()).filter(|&i| stays(&self.subs[i])).enumerate() {
+            places[i] = Some(n as u32);
+        }
+        let mut found = vec![];
+        for s in self.subs.iter().filter(|s| stays(s)) {
+            let conn = s.conn();
             let mut members = vec![];
             conn.nets(&mut members);
-            Some(Group {
-                instance: s.sheet,
-                items: s.items,
-                name: conn.full,
+            let buses = s.buses.iter().flat_map(|b| &b.1);
+            let mut buses: Vec<u32> = buses.filter_map(|&b| places[self.owner(b)]).collect();
+            buses.sort_unstable();
+            buses.dedup();
+            found.push(Found {
+                group: Group {
+                    instance: s.sheet as u32,
+                    net: Net(0),
+                    items: s.items.clone(),
+                    driver: s.driver.map(|d| s.drivers[d].item),
+                    names: s.drivers.iter().map(|d| (d.item, d.name.clone())).collect(),
+                    local: conn.whole_local(),
+                    members: conn.local_nets(),
+                    bus: conn.is_bus(),
+                    buses,
+                },
+                name: conn.full.clone(),
                 members,
-            })
-        });
-        named.chain(loose).collect()
+            });
+        }
+        found.extend(loose);
+        found
     }
 }
 
@@ -1209,11 +1270,20 @@ fn pin<'a>(page: Page<'a>, symbol: u32, n: u32) -> Option<(&'a Symbol, &'a PinDe
     Some((s, pins(page.sheet(), s, page.unit(s)).nth(n as usize)?))
 }
 
+/// The pin before another function was chosen for it, which is what names nets.
+fn library_pin<'a>(page: Page<'a>, symbol: &'a Symbol, p: &'a PinDef) -> &'a PinDef {
+    let library = &page.sheet().library;
+    let plain = symbol.def.and_then(|d| library.get(library.get(d)?.plain?));
+    let mut pins = plain.into_iter().flat_map(|d| d.units.iter().flat_map(|u| &u.pins));
+    pins.find(|o| o.number == p.number).unwrap_or(p)
+}
+
 /// What a net is called when only a pin names it.
 fn pin_name(page: Page, symbol: &Symbol, p: &PinDef, alone: bool) -> String {
     let alone = alone || p.kind == PinKind::NoConnect;
     let start = if alone { "unconnected-(" } else { "Net-(" };
-    let name = unescape(&p.name);
+    let known = library_pin(page, symbol, p);
+    let name = unescape(&known.name);
     let pad = stacked(&p.number).map_or_else(|| p.number.to_string(), |all| all[0].clone());
     let reference = page.reference(symbol);
     if reference.ends_with('?') {

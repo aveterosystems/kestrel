@@ -4,7 +4,8 @@ use std::{collections::HashMap, path::Path, sync::Arc, time::Instant};
 
 use ecad_kicad::LoadedBoard;
 use ecad_model::*;
-use ecad_render::{Item, LayerMode, three::*};
+use ecad_render::three::{Library, *};
+use ecad_render::{Item, LayerMode};
 use gpu::Gpu;
 use timer::{Timer, ms, spread};
 

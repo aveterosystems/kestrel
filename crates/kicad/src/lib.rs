@@ -4,11 +4,13 @@
 //! model from trees and hand the trees back, so an edit goes through [`Tree::replace`],
 //! [`Tree::insert`] and [`Tree::remove`] with the `src` number of the item, then [`save`].
 
+mod alternates;
 mod board;
 mod common;
 mod drawn;
 mod embedded;
 mod format;
+mod libraries;
 mod notes;
 mod project;
 mod save;
@@ -21,10 +23,11 @@ use std::path::{Path, PathBuf};
 
 pub use board::{LoadedBoard, load_board};
 pub use format::{length, number, quote};
+pub use libraries::{KicadFolders, load_libraries};
 pub use notes::{Note, NoteKind};
 pub use save::{Lock, Saved, lock_on, save};
 pub use schematic::{LoadedSchematic, LoadedSymbols, SheetFile, load_schematic, load_symbols};
-pub use settings::load_settings;
+pub use settings::{load_erc_settings, load_settings};
 pub use tree::{Children, Node, Repair, RepairKind, Tree};
 
 /// The newest formats this crate knows, from KiCad 10.0.

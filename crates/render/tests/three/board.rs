@@ -6,7 +6,10 @@ use std::sync::{
 };
 
 use ecad_model::*;
-use ecad_render::{Square, three::*};
+use ecad_render::{
+    Square,
+    three::{Library, *},
+};
 
 use crate::gpu::{Gpu, Picture};
 

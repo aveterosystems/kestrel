@@ -1,0 +1,167 @@
+//! The electrical checks one at a time, on sheets small enough to work out by hand.
+
+use std::collections::BTreeMap;
+
+use ecad_check::erc::{Finding, Kind, check};
+use ecad_model::{ErcExclusion, ErcSettings, Libraries, Library, Point, Severity};
+use ecad_nets::Item;
+
+#[path = "../../kicad/tests/common/mod.rs"]
+mod common;
+mod small;
+use small::{Placed, label, part, property, schematic, symbol, wire};
+
+fn found(items: &[String], settings: &ErcSettings) -> Vec<Finding> {
+    let (schematic, nets) = schematic(items);
+    check(&schematic, &nets, settings, None)
+}
+
+fn kinds(items: &[String]) -> Vec<Kind> {
+    let found = found(items, &ErcSettings::default());
+    found.into_iter().map(|f| f.kind).collect()
+}
+
+fn no_connect((x, y): (f64, f64)) -> String {
+    format!("(no_connect (at {x} {y}) (uuid \"n\"))")
+}
+
+/// Two parts with one pin each, 10.16 mm apart, and a wire between them.
+fn joined(a: &str, b: &str) -> Vec<String> {
+    let (left, right) = ((50.8, 50.8), (60.96, 50.8));
+    vec![part(a, "U1", left), part(b, "U2", right), wire(left, right)]
+}
+
+#[test]
+fn a_sound_net_has_no_findings() {
+    assert_eq!(kinds(&joined("OUT", "IN")), []);
+}
+
+#[test]
+fn pins_that_should_not_meet() {
+    let found = found(&joined("OUT", "OUT"), &ErcSettings::default());
+    let [one] = &found[..] else { panic!("{found:?}") };
+    assert_eq!((one.kind, one.severity), (Kind::PinToPin, Severity::Error));
+    assert_eq!(one.items, [(0, Item::Pin(0, 0)), (0, Item::Pin(1, 0))]);
+    assert_eq!(one.at, Point::mm(50.8, 50.8));
+}
+
+#[test]
+fn the_project_says_which_pins_may_meet() {
+    let pins = Some(Box::new([[Severity::Ignore; 12]; 12]));
+    let settings = ErcSettings {
+        pins,
+        ..Default::default()
+    };
+    assert_eq!(found(&joined("OUT", "OUT"), &settings), []);
+}
+
+#[test]
+fn inputs_want_something_that_drives_them() {
+    assert_eq!(kinds(&joined("IN", "IN")), [Kind::PinNotDriven]);
+    assert_eq!(kinds(&joined("SUPPLIED", "R")).first(), Some(&Kind::PinNotConnected));
+    assert!(kinds(&joined("SUPPLIED", "SUPPLIED")).contains(&Kind::PowerPinNotDriven));
+}
+
+#[test]
+fn pins_join_something_or_are_marked() {
+    let r = part("R", "R1", (50.8, 50.8));
+    assert_eq!(kinds(std::slice::from_ref(&r)), [Kind::PinNotConnected; 2]);
+    let marked = [r, no_connect((48.26, 50.8)), no_connect((53.34, 50.8))];
+    assert_eq!(kinds(&marked), []);
+    let mut wrong = joined("OUT", "IN");
+    wrong.push(no_connect((50.8, 50.8)));
+    assert_eq!(kinds(&wrong), [Kind::NoConnectConnected]);
+    assert_eq!(kinds(&[no_connect((50.8, 50.8))]), [Kind::NoConnectDangling]);
+}
+
+#[test]
+fn labels_and_wires_reach_something() {
+    assert_eq!(kinds(&[label("label", "A", (50.8, 50.8))]), [Kind::LabelDangling]);
+    let mut alike = joined("OUT", "IN");
+    alike.push(label("label", "Clock", (55.88, 50.8)));
+    alike.extend([part("OUT", "U3", (50.8, 76.2)), part("IN", "U4", (60.96, 76.2))]);
+    alike.push(wire((50.8, 76.2), (60.96, 76.2)));
+    alike.push(label("label", "CLOCK", (55.88, 76.2)));
+    assert_eq!(kinds(&alike), [Kind::SimilarLabels]);
+}
+
+#[test]
+fn ends_lie_on_the_grid_of_the_project() {
+    let (a, b) = ((50.8, 50.8), (60.0, 50.8));
+    let off = [part("OUT", "U1", a), part("IN", "U2", b), wire(a, b)];
+    assert!(kinds(&off).iter().all(|k| *k == Kind::EndpointOffGrid));
+    assert!(!kinds(&off).is_empty());
+    let settings = ErcSettings {
+        grid: 100_000,
+        ..Default::default()
+    };
+    assert_eq!(found(&off, &settings), []);
+}
+
+#[test]
+fn units_of_a_part_agree_and_are_all_there() {
+    let unit = |unit, x, more| {
+        let id = "TWO";
+        let part = symbol(&Placed {
+            id,
+            reference: "U1",
+            at: (x, 50.8),
+            unit,
+            more,
+        });
+        [part, no_connect((x, 50.8))].concat()
+    };
+    let missing = kinds(&[unit(1, 50.8, "")]);
+    assert!(missing.contains(&Kind::MissingUnit), "{missing:?}");
+    assert_eq!(kinds(&[unit(1, 50.8, ""), unit(2, 76.2, "")]), []);
+    let other = property("Footprint", "L:B");
+    let one = property("Footprint", "L:A");
+    let differ = kinds(&[unit(1, 50.8, &one), unit(2, 76.2, &other)]);
+    assert_eq!(differ, [Kind::DifferentUnitFootprint]);
+    let twice = kinds(&[unit(1, 50.8, ""), unit(1, 76.2, ""), unit(2, 101.6, "")]);
+    assert!(twice.contains(&Kind::DuplicateReference), "{twice:?}");
+}
+
+#[test]
+fn the_project_can_ignore_and_accept() {
+    let mut settings = ErcSettings::default();
+    settings.exclusions.push(ErcExclusion {
+        kind: "pin_to_pin".into(),
+        at: Point::mm(50.8, 50.8),
+        sheet: "/top".into(),
+        comment: "".into(),
+    });
+    let all = found(&joined("OUT", "OUT"), &settings);
+    assert_eq!(all.len(), 1);
+    assert_eq!(all[0].severity, Severity::Excluded);
+    settings.severities.insert("pin_not_driven".into(), Severity::Warning);
+    assert_eq!(found(&joined("IN", "IN"), &settings)[0].severity, Severity::Warning);
+    settings.severities.insert("pin_not_driven".into(), Severity::Ignore);
+    assert_eq!(found(&joined("IN", "IN"), &settings), []);
+}
+
+#[test]
+fn symbols_are_as_their_library_has_them() {
+    let (schematic, nets) = schematic(&joined("OUT", "IN"));
+    let kinds = |libraries: &Libraries| {
+        let found = check(&schematic, &nets, &ErcSettings::default(), Some(libraries));
+        found.into_iter().map(|f| (f.kind, f.text)).collect::<Vec<_>>()
+    };
+    let mut libraries = Libraries::default();
+    let none = kinds(&libraries);
+    assert_eq!(none.len(), 2);
+    assert!(none.iter().all(|f| f.0 == Kind::LibSymbolIssues), "{none:?}");
+    // Nothing is said of a library that cannot be read.
+    libraries.symbols.insert("".into(), Library::Unknown);
+    assert_eq!(kinds(&libraries), []);
+    // The sheet carries its own copies, so they stand in for the library.
+    let copies = schematic.sheets[0].library.iter();
+    let mut all: BTreeMap<_, _> = copies.map(|d| (d.id.clone(), (**d).clone())).collect();
+    libraries.symbols.insert("".into(), Library::Read(all.clone()));
+    assert_eq!(kinds(&libraries), []);
+    let changed = all.get_mut("OUT").unwrap();
+    changed.units[0].pins[0].at.x += 1_270_000;
+    libraries.symbols.insert("".into(), Library::Read(all));
+    let found = kinds(&libraries);
+    assert!(matches!(found[..], [(Kind::LibSymbolMismatch, _)]), "{found:?}");
+}

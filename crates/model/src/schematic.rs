@@ -40,6 +40,8 @@ pub struct Sheet {
     pub labels: Arc<Vec<Label>>,
     pub children: Arc<Vec<ChildSheet>>,
     pub shapes: Arc<Vec<SchShape>>,
+    /// Shapes that are the outline of an area with rules of its own, as places in `shapes`.
+    pub rule_areas: Arc<Vec<u32>>,
     pub texts: Arc<Vec<SchText>>,
     pub bus_aliases: Arc<Vec<BusAlias>>,
 }
@@ -116,6 +118,10 @@ pub struct ChildSheet {
     pub at: Point,
     pub size: (Nm, Nm),
     pub pins: Vec<Label>,
+    /// These hold for every part on it and on the sheets below.
+    pub in_bom: bool,
+    pub on_board: bool,
+    pub do_not_fit: bool,
     pub properties: Vec<SchProperty>,
     pub src: Source,
 }
@@ -167,6 +173,8 @@ pub struct SymbolDef {
     /// Library and name, such as `Device:R`.
     pub id: Arc<str>,
     pub power: bool,
+    /// A power symbol that only joins its own sheet.
+    pub local: bool,
     pub show_pin_numbers: bool,
     pub show_pin_names: bool,
     pub pin_name_offset: Nm,
@@ -174,6 +182,13 @@ pub struct SymbolDef {
     pub on_board: bool,
     pub properties: Vec<SchProperty>,
     pub units: Vec<UnitDef>,
+    /// Pins with one number are joined inside the part.
+    pub same_numbers_join: bool,
+    /// The numbers of pins that are joined inside the part.
+    pub joined_pins: Vec<Vec<Arc<str>>>,
+    /// The place in [`Sheet::library`] of the symbol as the library has it, when other functions
+    /// were chosen for some pins of this one.
+    pub plain: Option<usize>,
 }
 
 /// The drawing of one unit. Coordinates have y pointing down, like everything else here,
@@ -257,6 +272,7 @@ pub struct Symbol {
     pub body: u32,
     pub in_bom: bool,
     pub on_board: bool,
+    pub in_positions: bool,
     pub do_not_fit: bool,
     pub properties: Vec<SchProperty>,
     /// Its reference and unit wherever its sheet is used, by [`SheetInstance::path`].

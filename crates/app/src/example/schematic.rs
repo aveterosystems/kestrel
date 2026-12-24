@@ -35,6 +35,9 @@ pub(crate) fn sheets(title: Title) -> Schematic {
             at: Point::mm(x, y),
             size: (mm(50.8), mm(30.48)),
             pins: vec![],
+            in_bom: true,
+            on_board: true,
+            do_not_fit: false,
             properties: vec![
                 property("Sheetname", SHEETS[i], (x, y - 1.6), HAlign::Left, true),
                 property("Sheetfile", &file, (x, y + 32.1), HAlign::Left, true),
@@ -151,6 +154,7 @@ fn symbol(part: &Part, (x, y): (f64, f64), pins: usize, (def, drawn): (usize, &S
         body: 1,
         in_bom: true,
         on_board: true,
+        in_positions: true,
         do_not_fit: false,
         properties: vec![
             property("Reference", reference, reference_at, left, true),

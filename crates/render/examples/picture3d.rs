@@ -6,7 +6,10 @@
 use std::{path::Path, sync::Arc, time::Instant};
 
 use ecad_model::*;
-use ecad_render::{Item, LayerMode, Theme, rgb, three::*};
+use ecad_render::{
+    Item, LayerMode, Theme, rgb,
+    three::{Library, *},
+};
 
 #[path = "../tests/support/gpu.rs"]
 mod gpu;
