@@ -26,9 +26,10 @@ KiCad files → kicad → model → nets ─→ render → canvas → app
                         └──→ sim ────────────────────────┘
 ```
 
-- The app does not use `connect`, `rules`, `check`, `fill`, `edit` and `fab` yet.
+- `connect` takes the board from `model`, and what it finds goes to `app` in the background once a design is open.
+- The app does not use `rules`, `check`, `fill`, `edit` and `fab` yet.
 - Engine crates know nothing of the window, so each can be tested without one. Only `app` and `canvas` import GPUI.
-- Long work (opening, building a scene, solving, painting results, sorting long tables) runs away from the interface thread, and the window takes in the answer when it comes.
+- Long work (opening, building a scene, solving, painting results, sorting long tables, finding what is joined) runs away from the interface thread, and the window takes in the answer when it comes.
 
 ## Inside the app
 
@@ -59,6 +60,7 @@ All paths are below `crates/app/src`.
 | **Designs** | |
 | Opening, saving and recent files | `workspace/files.rs`, `design/open.rs` |
 | Lengths, counts and names that panels show | `design/facts/`, `design/names.rs` |
+| What is joined and what is still to route | `design/connections.rs`, worked out by `workspace/connecting.rs` |
 | What is selected | `workspace/selection.rs`, `workspace/select.rs` |
 | **Drawings** | |
 | Which drawing shows where | `workspace/views.rs`, `drawings/panes.rs` |
@@ -69,6 +71,7 @@ All paths are below `crates/app/src`.
 | The board in 3D, its cube and its cutting slider | `drawings/board_3d/` |
 | **Panels** | |
 | Layers; nets, parts and sheets; health | `panels/layers.rs`, `panels/browse.rs`, `panels/health.rs` |
+| How much is left to route, in the panels and the status bar | `panels/routing.rs` |
 | Properties of what is selected | `panels/properties/` |
 | Tables, saving one as CSV, the rules page | `panels/tables/` |
 | **Simulate** | |
