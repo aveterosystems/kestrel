@@ -10,7 +10,7 @@ use gpui_base::Scrollbar;
 use crate::{
     layout::TableTab,
     panels::tables::cells::Tone,
-    widgets::{press, ring, swatch, wash},
+    widgets::{marked, press, ring, swatch, wash},
     workspace::{Selection, Workspace},
 };
 
@@ -169,7 +169,7 @@ impl Workspace {
                 .when(column.right, |s| s.justify_end())
                 .when_some(ink, |s, ink| s.text_color(ink))
                 .children(cell.swatches.iter().map(|l| swatch(self.colour_of(*l))))
-                .child(div().min_w_0().truncate().child(cell.text))
+                .child(div().min_w_0().truncate().child(marked(cell.shown().to_owned())))
         });
         Some(
             div()

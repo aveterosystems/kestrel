@@ -264,7 +264,7 @@ impl Workspace {
         let rows = on_nets.iter().take(SOME).map(|&(net, count)| {
             list_line(
                 ("net", net.0 as usize),
-                design.net_name(net),
+                design.net_marked(net),
                 count.to_string(),
                 false,
                 self.row_height(),

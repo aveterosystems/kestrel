@@ -1,7 +1,10 @@
 //! Filtering and sorting a table.
 
 use crate::{
-    design::{connections::Connections, names::by_name},
+    design::{
+        connections::Connections,
+        names::{by_name, is_found},
+    },
     panels::tables::{cells::Cell, columns::Table},
 };
 
@@ -10,9 +13,8 @@ impl Table<'_> {
     pub(crate) fn order(&self, sort: Option<(usize, bool)>, ask: &str) -> Vec<u32> {
         let ask = ask.trim().to_lowercase();
         let columns = self.columns().len();
-        let has = |row: &u32| {
-            ask.is_empty() || (0..columns).any(|c| self.cell(*row as usize, c).text.to_lowercase().contains(&ask))
-        };
+        let has =
+            |row: &u32| ask.is_empty() || (0..columns).any(|c| is_found(self.cell(*row as usize, c).shown(), &ask));
         let to_route = |row: &u32| {
             let net = self.design.facts.net_list.get(*row as usize);
             let missing = |c: &Connections| net.is_some_and(|&net| c.missing_on(net) > 0);

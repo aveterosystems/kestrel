@@ -27,10 +27,19 @@ pub(crate) enum Tone {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Cell {
     pub text: String,
+    /// The same with KiCad's marks, if it has any.
+    pub marked: Option<String>,
     /// Sorts by this where there is one, else by the text.
     pub number: Option<f64>,
     pub swatches: Vec<LayerId>,
     pub tone: Tone,
+}
+
+impl Cell {
+    /// What is drawn, for `widgets::marked`.
+    pub(super) fn shown(&self) -> &str {
+        self.marked.as_ref().unwrap_or(&self.text)
+    }
 }
 
 impl Table<'_> {
@@ -55,7 +64,7 @@ impl Table<'_> {
         let id = *design.facts.net_list.get(row)?;
         let net = design.net(id);
         Some(match column {
-            0 => text(design.net_name(id)),
+            0 => net_name(design, id),
             1 => text(design.class_name(id)),
             2 => number(net.pins.len() as f64, net.pins.len().to_string()),
             3 => number(net.vias as f64, net.vias.to_string()),
@@ -129,7 +138,7 @@ impl Table<'_> {
         let track = design.board.tracks.get(row)?;
         let long = length(track);
         Some(match column {
-            0 => text(design.net_name(track.net)),
+            0 => net_name(design, track.net),
             1 => Cell {
                 text: design.layer_name(track.layer).to_owned(),
                 number: design.copper_at(track.layer).map(|i| i as f64),
@@ -186,7 +195,7 @@ impl Table<'_> {
         let (design, unit) = (self.design, self.unit);
         let via = design.board.vias.get(row)?;
         Some(match column {
-            0 => text(design.net_name(via.net)),
+            0 => net_name(design, via.net),
             1 => number(via.size as f64, unit.show(via.size as f64, 3)),
             2 if via.drill <= 0 => Cell {
                 text: "Not set".into(),
@@ -207,6 +216,14 @@ fn text(t: impl Into<String>) -> Cell {
     Cell {
         text: t.into(),
         ..Default::default()
+    }
+}
+
+fn net_name(design: &Design, net: NetId) -> Cell {
+    let (name, marked) = (design.net_name(net), design.net_marked(net));
+    Cell {
+        marked: (marked != name).then_some(marked),
+        ..text(name)
     }
 }
 

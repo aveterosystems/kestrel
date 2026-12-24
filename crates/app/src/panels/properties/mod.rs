@@ -28,7 +28,7 @@ use crate::{
         properties::rows::{cells, text},
         section::scroller,
     },
-    widgets::{button, link, swatch, tip},
+    widgets::{button, link, marked, swatch, tip},
     workspace::{Selection, View, Workspace},
 };
 
@@ -88,7 +88,7 @@ impl Workspace {
                     .text_size(px(18.))
                     .line_height(relative(1.25))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(title.into()),
+                    .child(marked(title)),
             )
             .child(about)
             .when(!buttons.is_empty(), |s| {
@@ -115,7 +115,7 @@ impl Workspace {
                 .child("Not connected")
                 .into_any_element();
         }
-        link(id, self.design.net_name(net), &self.theme)
+        link(id, self.design.net_marked(net), &self.theme)
             .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Net(net), false, cx)))
             .into_any_element()
     }

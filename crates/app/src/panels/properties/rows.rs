@@ -2,12 +2,12 @@
 
 use gpui::{AnyElement, Div, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px};
 
-use crate::theme::Theme;
+use crate::{theme::Theme, widgets::marked};
 
 pub(super) type Rows = Vec<(SharedString, AnyElement)>;
 
 pub(crate) fn text(s: impl Into<SharedString>) -> AnyElement {
-    div().min_w_0().child(s.into()).into_any_element()
+    div().min_w_0().child(marked(s)).into_any_element()
 }
 
 pub(crate) fn row(name: impl Into<SharedString>, value: impl Into<SharedString>) -> (SharedString, AnyElement) {

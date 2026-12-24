@@ -3,6 +3,7 @@
 use std::cmp::Ordering;
 
 use ecad_model::{Track, TrackShape};
+use ecad_text::{plain, unescape};
 
 pub(crate) fn length(track: &Track) -> f64 {
     match &track.shape {
@@ -11,33 +12,27 @@ pub(crate) fn length(track: &Track) -> f64 {
     }
 }
 
-/// A name as people write it: no sheet path, and KiCad's marks taken out.
+/// A name as people write it: no sheet path, and none of KiCad's marks for bars and lowered letters.
 pub(crate) fn net_short(n: &str) -> String {
+    plain(&net_marked(n))
+}
+
+/// The same with its marks, to be drawn with `widgets::marked`.
+pub(crate) fn net_marked(n: &str) -> String {
     if n.starts_with("unconnected-(") {
         return "Not connected".to_owned();
     }
     let n = n
         .strip_prefix('/')
         .map_or(n, |r| r.split_once('/').map_or(r, |(_, r)| r));
-    unbarred(&n.replace("{slash}", "/"))
+    unescape(n)
 }
 
-/// KiCad writes a bar over RESET as ~{RESET}. This leaves only the name.
-pub(crate) fn unbarred(n: &str) -> String {
-    let mut out = String::with_capacity(n.len());
-    let mut rest = n.to_owned();
-    while let Some(i) = rest.find("~{") {
-        out += &rest[..i];
-        let tail = rest.split_off(i + 2);
-        match tail.split_once('}') {
-            Some((name, more)) => {
-                out += name;
-                rest = more.to_owned();
-            }
-            None => rest = tail,
-        }
-    }
-    out + &rest
+/// Whether a name with its marks is what was asked for in lower case, typed with them, without, or only in part.
+pub(crate) fn is_found(name: &str, ask: &str) -> bool {
+    let name = name.to_lowercase();
+    name.contains(ask)
+        || name.contains('{') && (plain(&name).contains(ask) || name.replace(['{', '}'], "").contains(ask))
 }
 
 /// Orders names the way people do, with C2 before C10.
@@ -68,4 +63,21 @@ pub(crate) fn by_name(a: &str, b: &str) -> Ordering {
 
 pub(crate) fn footprint_name(library: &str) -> &str {
     library.split_once(':').map_or(library, |(_, n)| n)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_are_shown_without_marks_and_found_with_or_without() {
+        assert_eq!(net_short("/power/5V_{AON}_EN"), "5VAON_EN");
+        assert_eq!(net_marked("/a/~{CS}{slash}A"), "~{CS}/A");
+        assert_eq!(net_short("unconnected-(U1-Pad3)"), "Not connected");
+        for ask in ["5v_{aon}_en", "5v_{a", "5vaon", "5v_aon_en", "en"] {
+            assert!(is_found("5V_{AON}_EN", ask), "{ask}");
+        }
+        assert!(is_found("~{RESET}", "~{res") && is_found("~{RESET}", "reset"));
+        assert!(!is_found("~{RESET}", "rst") && is_found("GND", ""));
+    }
 }

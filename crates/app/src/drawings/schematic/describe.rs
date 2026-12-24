@@ -2,9 +2,10 @@
 
 use ecad_model::NetId;
 use ecad_nets::{Item, Owner, Page, pins, property, unescape};
+use ecad_text::plain;
 
 use crate::{
-    design::names::{by_name, net_short, unbarred},
+    design::names::{by_name, net_short},
     drawings::pointer::UnderPointer,
     workspace::Workspace,
 };
@@ -53,7 +54,7 @@ impl Workspace {
                 }
                 let pin = pins(sheet, y, page.unit(y)).nth(k as usize)?;
                 let name = Some(&*pin.name).filter(|n| !matches!(*n, "" | "~"));
-                let name = name.map_or(String::new(), |n| format!(", {}", unbarred(&unescape(n))));
+                let name = name.map_or(String::new(), |n| format!(", {}", plain(&unescape(n))));
                 (format!("{} pin {}{name}", page.full_reference(y), pin.number), net())
             }
             Item::Sheet(i) => {

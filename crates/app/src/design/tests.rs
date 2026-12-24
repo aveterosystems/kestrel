@@ -37,7 +37,8 @@ fn names_sort_and_read_the_way_people_write_them() {
     assert_eq!(v, ["", "+3V3", "C", "C1", "C02", "c2", "C10", "R1"]);
     assert_eq!(net_short("/Debugger/~{RESET}{slash}EN"), "RESET/EN");
     assert_eq!(net_short("/VBUS"), "VBUS");
-    assert_eq!(net_short("~{OPEN"), "OPEN");
+    // A bar that never ends is no bar, on the drawings either.
+    assert_eq!(net_short("~{OPEN"), "~{OPEN");
     assert_eq!(net_short("unconnected-(U5-P3-Pad15)"), "Not connected");
 }
 

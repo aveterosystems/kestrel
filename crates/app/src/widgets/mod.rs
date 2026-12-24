@@ -3,6 +3,7 @@
 //! - `buttons`: things to press; `highlight`: what lights up under the pointer
 //! - `segments`: a row of choices with one marked; `ticks`: a switch with a name; `slider`
 //! - `fields`: text boxes, and buttons that open a list; `tooltip`
+//! - `marked`: names with bars and lowered letters
 //! - `sliding`: the mark that slides to what is chosen
 //! - `scrolling`: scroll bars, and bringing what has the keyboard into view
 //! - `icons`: every icon; `motion`: how things move; `place`: putting things at a place in the window
@@ -11,6 +12,7 @@ mod buttons;
 mod fields;
 mod highlight;
 pub(crate) mod icons;
+mod marked;
 mod motion;
 mod place;
 mod scrolling;
@@ -24,6 +26,7 @@ pub(crate) use buttons::*;
 pub(crate) use fields::*;
 pub(crate) use highlight::*;
 pub(crate) use icons::{icon, turned};
+pub(crate) use marked::*;
 pub(crate) use motion::*;
 pub(crate) use place::*;
 pub(crate) use scrolling::*;

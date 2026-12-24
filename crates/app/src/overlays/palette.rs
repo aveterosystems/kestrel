@@ -1,6 +1,7 @@
 //! The palette: searching everything, or only parts or nets.
 
 use ecad_model::NetId;
+use ecad_text::plain;
 use gpui::{
     AnyElement, Context, Div, IntoElement, Role, ScrollStrategy, Styled, Window, div, prelude::*, px, uniform_list,
 };
@@ -10,6 +11,7 @@ use crate::{
     commands::COMMANDS,
     layout::Rect,
     overlays::{Overlay, OverlayContent, fuzzy},
+    widgets::marked,
     workspace::{Selection, View, Workspace},
 };
 
@@ -108,7 +110,7 @@ impl Workspace {
             all.extend(design.facts.net_list.iter().map(|&n| {
                 let pins = design.net(n).pins.len();
                 Found {
-                    name: design.net_name(n),
+                    name: design.net_marked(n),
                     sub: format!("{pins} {}", if pins == 1 { "pin" } else { "pins" }),
                     keys: String::new(),
                     kind: FoundKind::Net,
@@ -228,7 +230,7 @@ impl Workspace {
             div()
                 .id(i)
                 .role(Role::ListBoxOption)
-                .aria_label(found.name.clone())
+                .aria_label(plain(&found.name))
                 .aria_selected(on)
                 .flex()
                 .items_center()
@@ -248,7 +250,7 @@ impl Workspace {
                     }
                 }))
                 .on_click(cx.listener(move |this, _, window, cx| this.run_palette_row(Some(i), window, cx)))
-                .child(div().flex_1().min_w_0().truncate().child(found.name.clone()))
+                .child(div().flex_1().min_w_0().truncate().child(marked(found.name.clone())))
                 .when(!found.sub.is_empty(), |s| s.child(small(found.sub.clone())))
                 .when(!found.keys.is_empty(), |s| {
                     s.child(div().flex_none().text_color(theme.ink3).child(found.keys.clone()))
@@ -264,7 +266,8 @@ fn best_matches(all: Vec<Found>, ask: &str) -> Vec<Found> {
     let mut scored: Vec<(i32, Found)> = all
         .into_iter()
         .filter_map(|f| {
-            let name = fuzzy::score(&f.name.to_lowercase(), ask);
+            let lower = f.name.to_lowercase();
+            let name = fuzzy::score(&plain(&lower), ask).max(fuzzy::score(&lower, ask));
             // A part found by its value counts for less than one found by name.
             let sub = (f.kind == FoundKind::Part).then(|| fuzzy::score(&f.sub.to_lowercase(), ask));
             Some((name.max(sub.flatten().map(|s| s - 5))?, f))

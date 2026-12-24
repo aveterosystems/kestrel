@@ -1352,6 +1352,7 @@ dependencies = [
  "ecad-nets",
  "ecad-render",
  "ecad-sim",
+ "ecad-text",
  "gpui",
  "gpui-base",
  "gpui_platform",

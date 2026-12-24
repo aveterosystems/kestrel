@@ -8,7 +8,7 @@ use gpui::{
 use gpui_base::Scrollbar;
 
 use crate::{
-    design::facts::SheetLine,
+    design::{facts::SheetLine, names::is_found},
     panels::{
         section::{list_line, scroller},
         tables::view::step,
@@ -176,7 +176,7 @@ impl Workspace {
                 } else {
                     String::new()
                 };
-                (design.net_name(n), small, self.selected_net() == Some(n), ("net", i))
+                (design.net_marked(n), small, self.selected_net() == Some(n), ("net", i))
             }
             _ => {
                 let p = *design.facts.part_list.get(i)?;
@@ -266,11 +266,11 @@ impl Workspace {
         };
         self.browser.rows = match self.browser.list {
             BrowseList::Nets => all(design.facts.net_list.len(), &|i| {
-                design.net_name(design.facts.net_list[i]).to_lowercase().contains(&ask)
+                is_found(&design.net_marked(design.facts.net_list[i]), &ask)
             }),
             BrowseList::Parts => all(design.facts.part_list.len(), &|i| {
                 let f = &design.board.footprints[design.facts.part_list[i]];
-                format!("{} {}", f.reference(), f.value()).to_lowercase().contains(&ask)
+                is_found(&format!("{} {}", f.reference(), f.value()), &ask)
             }),
             BrowseList::Sheets => design.facts.sheet_list.iter().map(|l| l.at as u32).collect(),
         };
