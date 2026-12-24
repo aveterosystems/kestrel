@@ -48,11 +48,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("rotate", "Rotate the selection", "Space"),
     cmd("rotateback", "Rotate the other way", "Shift+Space"),
     cmd("lock", "Lock or unlock", "").board(),
-    cmd("copper", "Select all copper on this net", "Ctrl+H").board().later(),
+    cmd("copper", "Select connected copper", "Ctrl+H").board(),
     cmd("similar", "Select similar objects", "Shift+F"),
-    cmd("all", "Select everything the filter allows", "Ctrl+A")
-        .board()
-        .later(),
+    cmd("all", "Select everything the filter allows", "Ctrl+A").board(),
     cmd("delete", "Delete the selection", "Delete|Backspace"),
     cmd("props", "Edit properties", "F11"),
     cmd("al-left", "Align left", "Ctrl+Shift+L"),

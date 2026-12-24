@@ -39,7 +39,8 @@ impl Workspace {
                     self.selection,
                     Selection::Parts(_) | Selection::Tracks(_) | Selection::Vias(_)
                 ),
-                "toroute" => self.design.has_board,
+                "toroute" | "all" => self.design.has_board,
+                "copper" => self.has_copper(),
                 "upsheet" => self.parent_sheet().is_some(),
                 _ => true,
             }
@@ -153,6 +154,9 @@ impl Workspace {
             "down" => self.step_layer(1, cx),
             "up" => self.step_layer(-1, cx),
             "similar" => self.select_similar(cx),
+            "all" => self.select_all(cx),
+            "copper" if self.has_copper() => self.select_copper(cx),
+            "copper" => self.flash("Select a net, a track or a via first.", cx),
             "props" => self.change_layout(cx, |l| l.show(Panel::Props, true)),
             "find" => self.open_palette(None, window, cx),
             "jumppart" => self.open_palette(Some(FoundKind::Part), window, cx),

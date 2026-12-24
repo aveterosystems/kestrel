@@ -43,7 +43,9 @@ fn every_command_draws_with_any_design(cx: &mut TestAppContext) {
         for wide in [900., 1480.] {
             cx.simulate_resize(size(px(wide), px(560.)));
             for start in ["vsch", "vsplit", "vboard", "simdrop"] {
-                for c in COMMANDS.iter().filter(|c| !["quit", "open", "csv"].contains(&c.id)) {
+                // With everything selected, deleting would leave the rest nothing to draw.
+                let left_out = ["quit", "open", "csv", "all"];
+                for c in COMMANDS.iter().filter(|c| !left_out.contains(&c.id)) {
                     view.update_in(cx, |this, window, cx| {
                         this.run(start, window, cx);
                         this.run(c.id, window, cx);

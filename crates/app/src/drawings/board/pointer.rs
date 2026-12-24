@@ -92,7 +92,7 @@ impl Workspace {
             // The texts of a part go with it.
             Item::Pad(..) | Item::PartZone(..) | Item::Property(..) | Item::PartText(..) => false,
             // Planes are under everything, so touching one says nothing.
-            Item::Zone(_) => !touching,
+            Item::Zone(_) if touching => false,
             _ => editable(*i).is_on(&self.design.board),
         });
         let found = Selection::of(whole.map(editable));
