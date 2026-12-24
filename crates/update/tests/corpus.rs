@@ -260,8 +260,11 @@ fn random_damage_is_put_right() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-/// The nets of each part by its symbol, of pads with a number.
-fn joins(board: &Board) -> HashMap<Arc<str>, (Arc<Footprint>, Vec<(Arc<str>, Arc<str>)>)> {
+/// A part with the numbers and nets of its pads.
+type Joined = (Arc<Footprint>, Vec<(Arc<str>, Arc<str>)>);
+
+/// The parts by their symbols, with the nets of pads that have a number.
+fn joins(board: &Board) -> HashMap<Arc<str>, Joined> {
     let nets = |f: &Footprint| {
         let pads = f.pads.iter().filter(|p| !p.number.is_empty());
         let mut all: Vec<_> = pads

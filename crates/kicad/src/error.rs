@@ -28,6 +28,8 @@ pub enum Error {
         version: u32,
     },
     ReadOnly(PathBuf),
+    /// A project uses a sheet from outside its folder, so it cannot be copied as a whole.
+    Outside(String),
     /// An edit that cannot be made.
     Edit(&'static str),
 }
@@ -65,6 +67,7 @@ impl fmt::Display for Error {
                 path.display()
             ),
             Self::ReadOnly(path) => write!(f, "{} is read-only.", path.display()),
+            Self::Outside(sheet) => write!(f, "The sheet {sheet} is outside the project's folder."),
             Self::Edit(why) => write!(f, "The change could not be made: {why}."),
         }
     }

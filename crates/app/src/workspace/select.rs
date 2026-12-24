@@ -1,7 +1,10 @@
 //! Selecting things, by a click, by name or by likeness.
 
-use std::time::Instant;
+use std::{collections::HashSet, time::Instant};
 
+use ecad_connect::ItemId;
+use ecad_edit::Item;
+use ecad_model::{Board, Rect};
 use gpui::{Context, Point, ScrollStrategy};
 
 use crate::{
@@ -17,10 +20,12 @@ impl Workspace {
         self.pointer.last_click = from.or(self.pointer.last_click);
         self.leave_finding(cx);
         if pick == self.selection {
-            return;
+            // It may be the only thing in a group that was gone into.
+            return self.find_groups();
         }
         let design = self.design.clone();
         self.selection = pick;
+        self.find_groups();
         self.selected_at = Instant::now();
         self.all_pins = false;
         self.scroll("props").set_offset(Point::default());
@@ -84,6 +89,63 @@ impl Workspace {
         self.select(pick, true, cx);
     }
 
+    /// Selects whatever on the board is on show and may be selected.
+    pub(crate) fn select_all(&mut self, cx: &mut Context<Self>) {
+        let everywhere = Rect {
+            min: ecad_model::Point::new(i64::MIN / 4, i64::MIN / 4),
+            max: ecad_model::Point::new(i64::MAX / 4, i64::MAX / 4),
+        };
+        let all = self.board_box(everywhere, false, cx);
+        if all == Selection::Nothing {
+            self.flash("The filter lets nothing be selected.", cx);
+        }
+        self.select(all, false, cx);
+    }
+
+    /// Whether the selection leads to copper.
+    pub(crate) fn has_copper(&self) -> bool {
+        let is_copper = |i: &Item| matches!(i, Item::Track(_) | Item::Via(_) | Item::Zone(_));
+        matches!(self.selection, Selection::Net(_)) || self.selection.things().iter().any(is_copper)
+    }
+
+    /// Selects the tracks and vias that copper joins to those selected, or all of them on the net that is selected.
+    pub(crate) fn select_copper(&mut self, cx: &mut Context<Self>) {
+        let board = &self.design.board;
+        let (tracks, vias) = (0..board.tracks.len(), 0..board.vias.len());
+        let all = tracks.map(ItemId::Track).chain(vias.map(ItemId::Via));
+        let found: Vec<ItemId> = if let Selection::Net(net) = self.selection {
+            let is_on = |i: &ItemId| match *i {
+                ItemId::Track(n) => board.tracks[n].net == net,
+                ItemId::Via(n) => board.vias[n].net == net,
+                _ => false,
+            };
+            all.filter(is_on).collect()
+        } else {
+            // While it is being worked out again, it goes by the numbers of an older board.
+            let Some(connections) = self.connections.as_ref().filter(|_| self.connecting.is_none()) else {
+                self.flash("What is joined is still being worked out. Try again in a moment.", cx);
+                return;
+            };
+            let pieces = self.selection.things().into_iter().flat_map(|i| copper_of(board, i));
+            let mut found = HashSet::new();
+            for piece in pieces {
+                if !found.contains(&piece) {
+                    found.extend(connections.state.cluster_of(piece));
+                }
+            }
+            all.filter(|i| found.contains(i)).collect()
+        };
+        let things = found.into_iter().filter_map(|i| match i {
+            ItemId::Track(n) => Some(Item::Track(n as u32)),
+            ItemId::Via(n) => Some(Item::Via(n as u32)),
+            _ => None,
+        });
+        match Selection::of(things) {
+            Selection::Nothing => self.flash("There are no tracks or vias on it.", cx),
+            copper => self.select(copper, false, cx),
+        }
+    }
+
     pub(crate) fn select_similar(&mut self, cx: &mut Context<Self>) {
         let board = &self.design.board;
         let alike =
@@ -123,5 +185,19 @@ impl Workspace {
             "Nothing else like it.".into()
         };
         self.flash(note, cx);
+    }
+}
+
+/// What goes for a thing on the board when it comes to what is joined.
+fn copper_of(board: &Board, item: Item) -> Vec<ItemId> {
+    match item {
+        Item::Track(n) => vec![ItemId::Track(n as usize)],
+        Item::Via(n) => vec![ItemId::Via(n as usize)],
+        Item::Zone(n) => {
+            let zone = n as usize;
+            let fills = board.zones[zone].fills.len();
+            (0..fills).map(|fill| ItemId::Fill { zone, fill }).collect()
+        }
+        _ => vec![],
     }
 }

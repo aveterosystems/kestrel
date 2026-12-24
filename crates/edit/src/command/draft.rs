@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
-use super::{New, Outcome};
+use super::{New, Outcome, group};
 use crate::change::{Change, split};
 use crate::history::without;
 use crate::item::Item;
@@ -92,19 +92,14 @@ impl Draft {
             Item::Via(n) => self.via(n).locked = locked,
             Item::Zone(n) => self.zone(n).locked = locked,
             Item::Footprint(n) => self.part(n).locked = locked,
-            Item::Shape(n) => {
-                let src = self.numbered(item.src(&self.board));
-                self.shape(n).src = Some(src);
-                self.mark_locked(src, locked);
-            }
-            Item::Text(n) => {
-                let src = self.numbered(item.src(&self.board));
-                self.text(n).src = Some(src);
+            Item::Shape(_) | Item::Text(_) => {
+                let src = self.named(item);
+                self.touch(item);
                 self.mark_locked(src, locked);
             }
             Item::Property(f, _) => {
                 if let Some(src) = item.src(&self.board) {
-                    self.part(f);
+                    self.touch(Item::Footprint(f));
                     self.mark_locked(src, locked);
                 }
             }
@@ -118,9 +113,26 @@ impl Draft {
         }
     }
 
-    /// The number of an item, or a new one if it has none.
-    fn numbered(&mut self, src: Source) -> u32 {
-        src.unwrap_or_else(|| self.number(None))
+    /// The number of an item, which gets one if it has none.
+    pub fn named(&mut self, item: Item) -> u32 {
+        if let Some(src) = item.src(&self.board) {
+            return src;
+        }
+        let src = self.number(None);
+        *match item {
+            Item::Track(n) => &mut self.track(n).src,
+            Item::Via(n) => &mut self.via(n).src,
+            Item::Zone(n) => &mut self.zone(n).src,
+            Item::Footprint(n) | Item::Property(n, _) => &mut self.part(n).src,
+            Item::Shape(n) => &mut self.shape(n).src,
+            Item::Text(n) => &mut self.text(n).src,
+        } = Some(src);
+        src
+    }
+
+    /// Says that something about an item is different that its list does not show.
+    fn touch(&mut self, item: Item) {
+        self.changed.insert(item);
     }
 
     /// A number for something new, which may be a copy.
@@ -131,6 +143,7 @@ impl Draft {
     }
 
     pub fn remove(&mut self, items: Vec<Item>) {
+        group::leave(self, &items);
         self.removed.extend(items);
     }
 

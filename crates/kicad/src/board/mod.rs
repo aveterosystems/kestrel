@@ -63,10 +63,15 @@ pub struct LoadedBoard {
 
 /// Reads a board, with net classes and limits from the project file next to it if there is one.
 pub fn load_board(path: &Path) -> Result<LoadedBoard, Error> {
-    let tree = Tree::read(path)?;
+    load_board_copy(path, path)
+}
+
+/// Reads a board from a copy of its file, with everything else from where the file itself is.
+pub fn load_board_copy(copy: &Path, path: &Path) -> Result<LoadedBoard, Error> {
+    let tree = Tree::read(copy)?;
     if tree.root().head() != b"kicad_pcb" {
         return Err(Error::WrongKind {
-            path: path.to_owned(),
+            path: copy.to_owned(),
             wanted: "board",
         });
     }

@@ -2,13 +2,13 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Group, Nm, Placement, Point};
+use ecad_model::{Nm, Placement, Point};
 
 use super::items::Items;
 use super::layers::LayerTable;
 use super::nets::NetTable;
 use crate::Node;
-use crate::values::{new_overbars, shared_text};
+use crate::values::new_overbars;
 
 /// What has to be known to read any item. The files beside this one add the reading itself.
 pub(super) struct Reader<'a> {
@@ -59,12 +59,10 @@ impl<'a> Reader<'a> {
                 items.texts.extend(text);
             }
             b"target" => self.target(node, items),
-            b"group" => items.groups.push(group(node)),
-            b"generated" => {
-                items.groups.push(group(node));
-                // Its tracks are on the board like any others. Only how they were made is not kept.
-                items.notes.left_out(node);
-            }
+            // `read_marks` finds the groups, once everything in them is there.
+            b"group" => {}
+            // The same, and what it holds is on the board like anything else. Only how it was made is not kept.
+            b"generated" => items.notes.left_out(node),
             _ => self.drawing(node, &Frame::BOARD, items),
         }
     }
@@ -98,17 +96,5 @@ impl<'a> Reader<'a> {
     /// A zero in older files meant that the item has no value of its own.
     pub fn own_value<T: PartialEq + Default>(&self, value: Option<T>) -> Option<T> {
         value.filter(|v| self.version > 20240201 || *v != T::default())
-    }
-}
-
-fn group(node: Node) -> Group {
-    let name = node
-        .arg(0)
-        .filter(|n| !n.is_list())
-        .or_else(|| node.get("name")?.arg(0));
-    let members = node.get("members").into_iter().flat_map(Node::args);
-    Group {
-        name: name.map(shared_text).unwrap_or_default(),
-        members: members.map(shared_text).collect(),
     }
 }

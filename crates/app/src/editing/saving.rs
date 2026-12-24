@@ -18,11 +18,11 @@ pub(crate) enum Then {
 }
 
 /// Something to ask the user.
-struct Question<'a> {
-    level: PromptLevel,
-    words: String,
-    detail: String,
-    answers: &'a [PromptButton],
+pub(super) struct Question<'a> {
+    pub level: PromptLevel,
+    pub words: String,
+    pub detail: String,
+    pub answers: &'a [PromptButton],
 }
 
 impl Workspace {
@@ -48,7 +48,7 @@ impl Workspace {
     /// Saves the board to its file, and then does the next thing.
     pub(crate) fn save(&mut self, then: Then, window: &mut Window, cx: &mut Context<Self>) {
         let Some(file) = self.design.file.clone() else { return };
-        let damaged = file.repairs();
+        let damaged = file.repairs;
         if damaged == 0 || self.editing.repairs_known {
             return self.write(then, false, window, cx);
         }
@@ -102,10 +102,25 @@ impl Workspace {
         self.ask(question, window, cx, move |this, answer, window, cx| {
             match answer + usize::from(!can) {
                 0 => this.save(then, window, cx),
-                1 => this.go_on(then, window, cx),
+                1 => {
+                    // Another design may still fail to open, and then the changes stay.
+                    if !matches!(then, Then::Open(_)) {
+                        this.editing.recovery.forget();
+                    }
+                    this.go_on(then, window, cx);
+                }
                 _ => {}
             }
         });
+    }
+
+    /// Whether the window may go at once. If not, the user is asked about the changes first.
+    pub(crate) fn may_go(&mut self, then: Then, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let may = !self.has_changes();
+        if !may {
+            self.leave(then, window, cx);
+        }
+        may
     }
 
     fn go_on(&mut self, then: Then, window: &mut Window, cx: &mut Context<Self>) {
@@ -113,7 +128,7 @@ impl Workspace {
             Then::Nothing => {}
             Then::Close => window.remove_window(),
             Then::Quit => cx.quit(),
-            Then::Open(path) => self.read_file(path, window, cx),
+            Then::Open(path) => self.read_file(path, None, window, cx),
         }
     }
 
@@ -147,6 +162,9 @@ impl Workspace {
         match done {
             Saving::Done { stamp, elsewhere } => {
                 (self.editing.saved, self.editing.known) = (version, stamp);
+                // What was changed meanwhile gets a copy that knows the file as it is now.
+                self.editing.recovery.forget();
+                self.keep_recovery(cx);
                 let open = if elsewhere {
                     " KiCad has it open as well, and would write over it."
                 } else {
@@ -183,7 +201,7 @@ impl Workspace {
     }
 
     /// Asks one thing at a time.
-    fn ask(
+    pub(super) fn ask(
         &mut self,
         question: Question,
         window: &mut Window,

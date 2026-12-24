@@ -465,6 +465,7 @@ type MissingGlyphCallback = Box<dyn FnMut(&[MissingGlyph], &mut App) + 'static>;
 pub(crate) type KeystrokeObserver =
     Box<dyn FnMut(&KeystrokeEvent, &mut Window, &mut App) -> bool + 'static>;
 type QuitHandler = Box<dyn FnOnce(&mut App) -> LocalBoxFuture<'static, ()> + 'static>;
+type ShouldQuitHandler = Box<dyn FnMut(&mut App) -> bool + 'static>;
 type WindowClosedHandler = Box<dyn FnMut(&mut App, WindowId)>;
 type ReleaseListener = Box<dyn FnOnce(&mut dyn Any, &mut App) + 'static>;
 type NewEntityListener = Box<dyn FnMut(AnyEntity, &mut Option<&mut Window>, &mut App) + 'static>;
@@ -1008,6 +1009,7 @@ pub struct App {
     pub(crate) release_listeners: SubscriberSet<EntityId, ReleaseListener>,
     pub(crate) global_observers: SubscriberSet<TypeId, Handler>,
     pub(crate) quit_observers: SingleSubscriberSet<QuitHandler>,
+    pub(crate) should_quit_observers: SingleSubscriberSet<ShouldQuitHandler>,
     pub(crate) restart_observers: SingleSubscriberSet<Handler>,
     pub(crate) window_closed_observers: SingleSubscriberSet<WindowClosedHandler>,
 
@@ -1162,6 +1164,7 @@ impl App {
                 memory_warning_observers: SingleSubscriberSet::new(),
                 global_observers: SubscriberSet::new(),
                 quit_observers: SingleSubscriberSet::new(),
+                should_quit_observers: SingleSubscriberSet::new(),
                 restart_observers: SingleSubscriberSet::new(),
                 restart_path: None,
                 restart_arguments: Vec::new(),
@@ -1300,6 +1303,17 @@ impl App {
                     let power_mode = app.borrow().platform.power_mode();
                     app.borrow_mut().power_mode = power_mode;
                 }
+            }
+        }));
+
+        platform.on_should_quit(Box::new({
+            let cx = Rc::downgrade(&app);
+            move || {
+                let Some(cx) = cx.upgrade() else {
+                    return true;
+                };
+                // Nobody can be asked while the AppCell is borrowed, so the system has to try again.
+                cx.try_borrow_mut().is_ok_and(|mut cx| cx.should_quit())
             }
         }));
 
@@ -3115,6 +3129,30 @@ impl App {
             let future = on_quit(cx);
             future.boxed_local()
         }))
+    }
+
+    /// Register a callback to be invoked when the system asks the application to quit, such as from the
+    /// Dock, or because the user logs off or shuts down. Returning `false` answers "not yet": the
+    /// application goes on, and the session does too where the system allows that. It can then ask about
+    /// unsaved changes and call [`App::quit`] itself, which does not invoke these callbacks.
+    ///
+    /// macOS and Windows ask. A session on Windows can still end without an answer, or against it.
+    pub fn on_app_should_quit(
+        &self,
+        should_quit: impl FnMut(&mut App) -> bool + 'static,
+    ) -> Subscription {
+        self.should_quit_observers.insert(Box::new(should_quit))
+    }
+
+    fn should_quit(&mut self) -> bool {
+        let mut quit = true;
+        self.update(|cx| {
+            cx.should_quit_observers.clone().retain(|observer| {
+                quit &= observer(cx);
+                true
+            })
+        });
+        quit
     }
 
     /// Register a callback to be invoked when the application is about to restart.

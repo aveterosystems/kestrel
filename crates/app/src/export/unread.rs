@@ -78,7 +78,7 @@ pub(super) fn of(design: &Design) -> Vec<String> {
     if file.refuses().is_some() {
         out.push("whatever is new in the KiCad that made the board".to_owned());
     }
-    match file.repairs() {
+    match file.repairs {
         0 => {}
         1 => out.push("what was damaged in one place of the board's file".to_owned()),
         places => out.push(format!("what was damaged in {places} places of the board's file")),

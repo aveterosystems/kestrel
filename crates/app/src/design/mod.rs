@@ -37,7 +37,7 @@ use crate::design::{
     demands::Demands,
     facts::{Facts, NetFacts},
     join::{joined, with_nets},
-    names::net_short,
+    names::{net_marked, net_short},
     sheet_files::SheetFiles,
 };
 
@@ -157,6 +157,12 @@ impl Design {
             .get(n.0 as usize)
             .filter(|_| n != NetId::NONE)
             .map_or_else(|| "No net".to_owned(), |net| net_short(&net.name))
+    }
+
+    /// The same with KiCad's marks, to be drawn with `widgets::marked`.
+    pub(crate) fn net_marked(&self, n: NetId) -> String {
+        let net = self.board.nets.get(n.0 as usize).filter(|_| n != NetId::NONE);
+        net.map_or_else(|| "No net".to_owned(), |net| net_marked(&net.name))
     }
 
     pub(crate) fn class_name(&self, net: NetId) -> String {

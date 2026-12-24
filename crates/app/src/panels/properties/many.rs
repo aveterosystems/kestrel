@@ -1,5 +1,7 @@
 //! Several things together, and one that is neither a part nor on a net of its own.
 
+use std::collections::{HashMap, HashSet};
+
 use ecad_edit::Item;
 use ecad_model::NetId;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
@@ -125,6 +127,13 @@ impl Workspace {
         }
         let delete = if kinds.all_copper() { "Delete copper" } else { "Delete" };
         buttons.push(self.command_button("delete", delete, cx));
+        if let Some(name) = self.group_name() {
+            buttons.push(self.command_button("ungroup", "Ungroup", cx));
+            return self.heading(name, kinds.in_words(), buttons);
+        }
+        if things.len() > 1 {
+            buttons.push(self.command_button("group", "Group", cx));
+        }
         match things {
             [Item::Text(n)] => {
                 let words = self.design.board.texts.get(*n as usize).map_or("", |t| &*t.text);
@@ -190,8 +199,9 @@ impl Workspace {
     fn selected_part_groups(&mut self, selected: &[usize], window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let theme = self.theme.clone();
         let design = self.design.clone();
+        let chosen: HashSet<usize> = selected.iter().copied().collect();
         let groups = design.facts.bom.iter().filter_map(|line| {
-            let parts: Vec<usize> = line.parts.iter().copied().filter(|p| selected.contains(p)).collect();
+            let parts: Vec<usize> = line.parts.iter().copied().filter(|p| chosen.contains(p)).collect();
             (!parts.is_empty()).then_some((line, parts))
         });
         let rows = groups.enumerate().map(|(k, (line, parts))| {
@@ -243,16 +253,18 @@ impl Workspace {
         let theme = self.theme.clone();
         let design = self.design.clone();
         let mut on_nets: Vec<(NetId, usize)> = vec![];
+        let mut places = HashMap::new();
         for &net in nets {
-            match on_nets.iter_mut().find(|x| x.0 == net) {
-                Some(x) => x.1 += 1,
-                None => on_nets.push((net, 1)),
+            let place = *places.entry(net).or_insert(on_nets.len());
+            if place == on_nets.len() {
+                on_nets.push((net, 0));
             }
+            on_nets[place].1 += 1;
         }
         let rows = on_nets.iter().take(SOME).map(|&(net, count)| {
             list_line(
                 ("net", net.0 as usize),
-                design.net_name(net),
+                design.net_marked(net),
                 count.to_string(),
                 false,
                 self.row_height(),

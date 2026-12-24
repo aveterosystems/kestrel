@@ -35,7 +35,10 @@ impl Workspace {
         let on = item.net(&self.design.board);
         let net = on != NetId::NONE
             && match item {
-                Item::Pad(i, _) => net || !self.board_shows.filter[0] || self.selected_parts().contains(&(i as usize)),
+                Item::Pad(i, _) => {
+                    let selected = !self.is_group() && self.selected_parts().contains(&(i as usize));
+                    net || selected || !self.board_shows.filter[0]
+                }
                 Item::PartZone(..) => true,
                 Item::Zone(_) => net,
                 _ => false,
@@ -43,7 +46,7 @@ impl Workspace {
         if net {
             Selection::Net(on)
         } else {
-            Selection::of([editable(item)])
+            self.with_groups(Selection::of([editable(item)]))
         }
     }
 
@@ -63,8 +66,11 @@ impl Workspace {
         }
         let pick = match thing {
             // Adding is always about parts and copper, never a whole net.
-            Some(i) if add => Selection::of([editable(i)]),
-            Some(i) => self.board_item_meant(i, net),
+            Some(i) if add => self.with_groups(Selection::of([editable(i)])),
+            Some(i) => match self.step_inside(editable(i)).filter(|_| !net) {
+                Some(within) => within,
+                None => self.board_item_meant(i, net),
+            },
             None => Selection::Nothing,
         };
         if add && matches!(pick, Selection::Nothing | Selection::Net(_)) {
@@ -86,10 +92,15 @@ impl Workspace {
             // The texts of a part go with it.
             Item::Pad(..) | Item::PartZone(..) | Item::Property(..) | Item::PartText(..) => false,
             // Planes are under everything, so touching one says nothing.
-            Item::Zone(_) => !touching,
+            Item::Zone(_) if touching => false,
             _ => editable(*i).is_on(&self.design.board),
         });
-        Selection::of(whole.map(editable))
+        let found = Selection::of(whole.map(editable));
+        if touching {
+            self.with_groups(found)
+        } else {
+            self.whole_in_box(found, area)
+        }
     }
 
     /// How far it is between the two ends being measured.

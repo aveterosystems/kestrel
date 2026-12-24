@@ -27,7 +27,7 @@ impl Workspace {
             let rows = nets.iter().take(SOME).map(|&n| {
                 list_line(
                     ("carries", n.0 as usize),
-                    self.design.net_name(n),
+                    self.design.net_marked(n),
                     "",
                     false,
                     row,

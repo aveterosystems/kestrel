@@ -58,6 +58,7 @@ pub(crate) struct TestPlatform {
     menus: RefCell<Vec<OwnedMenu>>,
     pub(crate) app_lifecycle_callback: RefCell<Option<Box<dyn FnMut(AppLifecyclePhase)>>>,
     pub(crate) memory_warning_callback: RefCell<Option<Box<dyn FnMut()>>>,
+    pub(crate) should_quit_callback: RefCell<Option<Box<dyn FnMut() -> bool>>>,
 }
 
 #[derive(Clone)]
@@ -268,6 +269,7 @@ impl TestPlatform {
             menus: Default::default(),
             app_lifecycle_callback: Default::default(),
             memory_warning_callback: Default::default(),
+            should_quit_callback: Default::default(),
         })
     }
 
@@ -695,6 +697,10 @@ impl Platform for TestPlatform {
     }
 
     fn on_quit(&self, _callback: Box<dyn FnMut() -> bool>) {}
+
+    fn on_should_quit(&self, callback: Box<dyn FnMut() -> bool>) {
+        *self.should_quit_callback.borrow_mut() = Some(callback);
+    }
 
     fn on_reopen(&self, _callback: Box<dyn FnMut()>) {
         unimplemented!()

@@ -2,11 +2,12 @@
 
 use ecad_model::NetId;
 use ecad_nets::{Item, Owner, Page, pins, property, unescape};
+use ecad_text::plain;
 
 use crate::{
     design::{
         Design,
-        names::{by_name, net_short, unbarred},
+        names::{by_name, net_marked},
     },
     drawings::pointer::UnderPointer,
     workspace::Workspace,
@@ -20,7 +21,10 @@ impl Workspace {
         } else {
             about
         };
-        Some(UnderPointer { name, about })
+        Some(UnderPointer {
+            name: plain(&name),
+            about: plain(&about),
+        })
     }
 
     /// The name of something selected that is only on the schematic, a line about it, the sheet it opens and the nets
@@ -44,7 +48,7 @@ impl Workspace {
     }
 }
 
-/// The name of what is on the schematic, and a line about it.
+/// The name of what is on the schematic, and a line about it, both with KiCad's marks.
 pub(crate) fn thing_name(design: &Design, at: usize, item: Item) -> Option<(String, String)> {
     let page = Page {
         nets: Some(&design.nets),
@@ -55,7 +59,7 @@ pub(crate) fn thing_name(design: &Design, at: usize, item: Item) -> Option<(Stri
         let n = design
             .nets
             .net(at, item)
-            .map_or(String::new(), |n| net_short(design.nets.name(n)));
+            .map_or(String::new(), |n| net_marked(design.nets.name(n)));
         if n.is_empty() { "No net name".to_owned() } else { n }
     };
     Some(match item {
@@ -76,7 +80,7 @@ pub(crate) fn thing_name(design: &Design, at: usize, item: Item) -> Option<(Stri
             }
             let pin = pins(sheet, y, page.unit(y)).nth(k as usize)?;
             let name = Some(&*pin.name).filter(|n| !matches!(*n, "" | "~"));
-            let name = name.map_or(String::new(), |n| format!(", {}", unbarred(&unescape(n))));
+            let name = name.map_or(String::new(), |n| format!(", {}", unescape(n)));
             (format!("{} pin {}{name}", page.full_reference(y), pin.number), net())
         }
         Item::Sheet(i) => {

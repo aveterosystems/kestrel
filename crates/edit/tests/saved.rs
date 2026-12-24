@@ -147,6 +147,26 @@ fn new_items_are_written_as_kicad_does() {
 }
 
 #[test]
+fn a_flat_dimension_that_is_turned_measures_the_other_way() {
+    let folder = Folder::new("dimension");
+    let path = folder.0.join("a.kicad_pcb");
+    let text = std::fs::read_to_string(small()).unwrap();
+    let text = text.replace("(type aligned)", "(type orthogonal)");
+    std::fs::write(&path, text.replace("(height -4)", "(height 0)\n(orientation 0)")).unwrap();
+    let loaded = load(&path);
+    let is_drawn = |s: &Shape| loaded.tree.node(s.src.unwrap()).unwrap().head() == b"dimension";
+    let line = loaded.board.shapes.iter().position(is_drawn).unwrap();
+    let turn = Command::Rotate {
+        items: vec![Item::Shape(line as u32)],
+        angle: 90.0,
+        about: Pivot::Point(Point::ZERO),
+    };
+    let board = edited(&loaded, &[turn]);
+    assert!(written(&loaded, &board).contains("(orientation 1)"));
+    assert_same_but_names(&again(&write_board(&loaded, &board).unwrap(), &path), &board);
+}
+
+#[test]
 fn a_net_that_nothing_is_on_stays_out_of_the_file() {
     let old = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../kicad/tests/files/old.kicad_pcb");
     let loaded = load(&old);
@@ -201,11 +221,13 @@ fn check(loaded: &LoadedBoard, path: &std::path::Path, seed: u64, count: usize) 
 fn an_edit_of_one_part_changes_only_its_lines() {
     for path in boards() {
         let loaded = load(&path);
+        // Locking all that is in a group locks the group, which is elsewhere in the file.
+        let is_grouped = |f: &Footprint| loaded.board.groups.iter().any(|g| g.members.contains(&f.src.unwrap()));
         let Some(n) = loaded
             .board
             .footprints
             .iter()
-            .rposition(|f| !f.locked && f.property("Value").is_some())
+            .rposition(|f| !f.locked && f.property("Value").is_some() && !is_grouped(f))
         else {
             continue;
         };

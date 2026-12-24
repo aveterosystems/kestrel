@@ -6,6 +6,7 @@ use gpui::{Entity, Modifiers, MouseButton, TestAppContext, point, px, size};
 use crate::{
     commands::COMMANDS,
     design::Design,
+    editing::recovery::Recovery,
     layout::{Panel, Side, TableTab},
     settings::Settings,
     workspace::{Workspace, selection::Selection},
@@ -17,8 +18,9 @@ pub(crate) fn open(design: Design, cx: &mut gpui::TestAppContext) -> (Entity<Wor
     cx.update(gpui_base::init);
     cx.add_window_view(|window, cx| {
         let mut w = Workspace::new(design, (Settings::default(), None), true, window, cx);
-        // So that no test writes to the settings of whoever runs it.
+        // So that no test writes to the settings of whoever runs it, or to the copies of their boards.
         w.settings_file.path = None;
+        w.editing.recovery = Recovery::new(None);
         w
     })
 }
@@ -41,7 +43,9 @@ fn every_command_draws_with_any_design(cx: &mut TestAppContext) {
         for wide in [900., 1480.] {
             cx.simulate_resize(size(px(wide), px(560.)));
             for start in ["vsch", "vsplit", "vboard", "simdrop"] {
-                for c in COMMANDS.iter().filter(|c| !["quit", "open", "csv"].contains(&c.id)) {
+                // With everything selected, deleting would leave the rest nothing to draw.
+                let left_out = ["quit", "open", "csv", "all"];
+                for c in COMMANDS.iter().filter(|c| !left_out.contains(&c.id)) {
                     view.update_in(cx, |this, window, cx| {
                         this.run(start, window, cx);
                         this.run(c.id, window, cx);

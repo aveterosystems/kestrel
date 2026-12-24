@@ -1,0 +1,43 @@
+//! What a step is called in the list of them, such as "Move R1" or "Delete 3 tracks".
+
+use ecad_model::Board;
+
+use crate::change::Change;
+use crate::command::UPDATE;
+use crate::item::Item;
+
+/// `name` is that of the command, and the change led from the first board to the second.
+pub(crate) fn label(name: &str, change: &Change, old: &Board, new: &Board) -> String {
+    // Such a step is known by where it is from, as it can be anything on the board.
+    if name == UPDATE {
+        return name.to_owned();
+    }
+    let gone: Vec<Item> = change.changed.iter().chain(&change.removed).copied().collect();
+    let (items, board) = if gone.is_empty() {
+        (&change.added, new)
+    } else {
+        (&gone, old)
+    };
+    let name = if name == "Change properties" { "Change" } else { name };
+    let what = match items[..] {
+        [] => return name.to_owned(),
+        [Item::Footprint(n)] if !board.footprints[n as usize].reference().is_empty() => {
+            board.footprints[n as usize].reference().to_owned()
+        }
+        [item] => kind(item).to_owned(),
+        [first, ..] if items.iter().all(|&i| kind(i) == kind(first)) => format!("{} {}s", items.len(), kind(first)),
+        _ => format!("{} things", items.len()),
+    };
+    format!("{name} {what}")
+}
+
+fn kind(item: Item) -> &'static str {
+    match item {
+        Item::Track(_) => "track",
+        Item::Via(_) => "via",
+        Item::Zone(_) => "copper area",
+        Item::Footprint(_) => "part",
+        Item::Shape(_) => "drawing",
+        Item::Text(_) | Item::Property(..) => "text",
+    }
+}

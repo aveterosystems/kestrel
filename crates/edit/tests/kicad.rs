@@ -297,3 +297,55 @@ fn kicad_finds_the_same_faults_after_a_move_and_new_ones_after_a_collision() {
         assert!(count(&worse) > count(&usual));
     }
 }
+
+/// Every group with its name and where the things in it are, whatever order they are in.
+fn groups_of(b: &Board) -> Vec<(String, Vec<Point>)> {
+    let groups = Groups::on(b);
+    let places = |g: &Group| {
+        let items = groups.items(g.src.unwrap());
+        let mut places: Vec<Point> = items.iter().map(|&i| grip(b, i)).collect();
+        places.sort_by_key(|p| (p.x, p.y));
+        places
+    };
+    let mut all: Vec<_> = b.groups.iter().map(|g| (g.name.to_string(), places(g))).collect();
+    all.sort_by_key(|g| (g.0.clone(), g.1.len(), g.1.first().map(|p| (p.x, p.y))));
+    all
+}
+
+#[test]
+#[ignore = "needs KiCad and the corpus"]
+fn kicad_keeps_the_groups_of_a_saved_board() {
+    let by = Point::mm(1.0, 2.0);
+    let mut paths = chosen();
+    paths.insert(0, small());
+    for path in paths {
+        let loaded = load(&path);
+        if loaded.board.footprints.len() < 2 || loaded.board.tracks.len() < 2 {
+            continue;
+        }
+        let mut h = History::new(loaded.board.clone());
+        let some = |n: usize| (0..n as u32).map(Item::Footprint).collect::<Vec<_>>();
+        let (few, more) = (some(1), some(2));
+        let items = [few, vec![Item::Track(1)]].concat();
+        let locked = false;
+        h.apply(&Command::Lock {
+            items: more.clone(),
+            locked,
+        })
+        .unwrap();
+        h.apply(&Command::Group { items: items.clone() }).unwrap();
+        let all = Groups::on(h.board()).whole_around([items, more].concat(), None);
+        h.apply(&Command::Group { items: all.clone() }).unwrap();
+        h.apply(&Command::Move { items: all.clone(), by }).unwrap();
+        h.apply(&Command::Duplicate { items: all, by }).unwrap();
+        let (_folder, saved) = put(&loaded, h.board(), &path);
+        assert!(
+            kicad(&["pcb", "upgrade", "--force", &shown(&saved)]),
+            "{}",
+            path.display()
+        );
+        let (kept, wanted) = (groups_of(&load(&saved).board), groups_of(h.board()));
+        assert!(wanted.len() >= 4);
+        assert_eq!(kept, wanted, "{}", path.display());
+    }
+}

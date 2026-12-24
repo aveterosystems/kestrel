@@ -41,7 +41,24 @@ fn unsaved_changes_are_asked_about(cx: &mut TestAppContext) {
     view.read_with(cx, |this, _| assert_eq!(this.file, Some(file.path())));
     assert_eq!(place(&other.board(), "R1").0, 110.);
     // With nothing to lose nobody is asked.
-    assert!(cx.simulate_close());
+    assert!(cx.simulate_close() && cx.simulate_system_quit());
+}
+
+#[gpui::test]
+fn the_system_is_told_to_wait_while_there_are_changes(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    view.update(cx, |this, cx| this.select(Selection::Parts(vec![0]), false, cx));
+    run(&view, cx, "rotate");
+    assert!(!cx.simulate_system_quit() && cx.has_pending_prompt());
+    cx.simulate_prompt_answer("Cancel");
+    cx.run_until_parked();
+    // It asks again each time.
+    assert!(!cx.simulate_system_quit() && cx.has_pending_prompt());
+    cx.simulate_prompt_answer("Save");
+    cx.run_until_parked();
+    assert_eq!(place(&file.board(), "R1").2, 90.);
+    assert!(cx.simulate_system_quit());
 }
 
 #[gpui::test]
@@ -173,4 +190,54 @@ fn nothing_else_of_a_real_board_changes(cx: &mut TestAppContext) {
             assert_eq!(now.footprints[part].place, this.design.board.footprints[part].place);
         });
     }
+}
+
+#[gpui::test]
+fn a_project_is_saved_under_another_name(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    fs::write(
+        file.0.join("small.kicad_pro"),
+        "{\"meta\": {\"filename\": \"small.kicad_pro\"}}",
+    )
+    .unwrap();
+    fs::write(file.0.join("parts.csv"), "R1").unwrap();
+    let (view, cx) = window(&file, cx);
+    let before = file.text();
+    click(&view, cx, 110., 100.);
+    cx.simulate_keystrokes("ctrl-right");
+    cx.run_until_parked();
+    assert_eq!(part(&view, cx, "R1").0, 111.);
+
+    // A copy leaves everything as it is, unsaved changes too.
+    run(&view, cx, "savecopy");
+    cx.simulate_new_path_selection(|_| Some(file.0.join("copy")));
+    cx.run_until_parked();
+    assert_eq!(said(&view, cx), "Saved a copy as copy.");
+    let copy = ecad_kicad::load_board(&file.0.join("copy/copy.kicad_pcb"))
+        .unwrap()
+        .board;
+    assert_eq!(place(&copy, "R1").0, 111.);
+    assert!(file.0.join("copy/parts.csv").exists() && file.0.join("copy/copy.kicad_pro").exists());
+    view.read_with(cx, |this, _| {
+        assert!(this.has_changes() && this.file == Some(file.path()))
+    });
+
+    // The other goes over to the new one, and the old one stays as it was saved last.
+    run(&view, cx, "saveas");
+    cx.simulate_new_path_selection(|_| Some(file.0.join("new.kicad_pro")));
+    cx.run_until_parked();
+    let new = file.0.join("new/new.kicad_pcb");
+    assert!(!cx.has_pending_prompt());
+    view.read_with(cx, |this, _| {
+        assert!(this.file == Some(new.clone()) && !this.has_changes());
+        assert_eq!(place(&this.design.board, "R1").0, 111.);
+    });
+    assert_eq!(file.text(), before);
+
+    // What is there already is never written over.
+    run(&view, cx, "saveas");
+    cx.simulate_new_path_selection(|_| Some(file.0.join("copy")));
+    cx.run_until_parked();
+    assert!(said(&view, cx).starts_with("The project could not be copied."));
+    view.read_with(cx, |this, _| assert_eq!(this.file, Some(new)));
 }

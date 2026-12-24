@@ -1,20 +1,45 @@
 //! Making a change, undoing it, and taking everything else along.
 
-use std::sync::Arc;
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
-use ecad_edit::{Change, Command, Item};
-use gpui::Context;
+use ecad_edit::{Change, Command, Error, Item, Outcome};
+use gpui::{Context, ScrollStrategy};
 
 use crate::{
     design::Design,
     workspace::{Selection, Workspace},
 };
 
+/// How long after an arrow key another one is still part of the same step.
+const PAUSE: Duration = Duration::from_secs(1);
+
 impl Workspace {
     /// Carries out a command as one step. Says why if it cannot be done, and what stayed because it is locked.
     /// `None` when nothing came of it.
     pub(crate) fn edit(&mut self, command: &Command, cx: &mut Context<Self>) -> Option<Change> {
-        let outcome = match self.editing.history.apply(command) {
+        let outcome = self.editing.history.apply(command);
+        self.edited(outcome, cx)
+    }
+
+    /// The same for one press of an arrow key. Several, one soon after the other, are one step.
+    pub(super) fn edit_by_key(&mut self, command: &Command, cx: &mut Context<Self>) {
+        let now = cx.background_executor().now();
+        let history = &mut self.editing.history;
+        let is_more = |&(version, at): &(u64, Instant)| version == history.version() && now - at < PAUSE;
+        let outcome = if self.editing.nudged.as_ref().is_some_and(is_more) {
+            history.apply_more(command)
+        } else {
+            history.apply(command)
+        };
+        self.editing.nudged = Some((history.version(), now));
+        self.edited(outcome, cx);
+    }
+
+    fn edited(&mut self, outcome: Result<Outcome, Error>, cx: &mut Context<Self>) -> Option<Change> {
+        let outcome = match outcome {
             Ok(outcome) => outcome,
             Err(why) => {
                 self.flash(why.to_string(), cx);
@@ -38,36 +63,55 @@ impl Workspace {
         }
     }
 
-    /// Goes over to the board as the history now has it. Everything that shows the board follows.
+    /// Undoes or redoes until so many steps are done.
+    pub(crate) fn go_to_step(&mut self, step: usize, cx: &mut Context<Self>) {
+        self.put_back(cx);
+        let changes = self.editing.history.go_to(step);
+        self.all_changed(&changes, cx);
+    }
+
     pub(super) fn changed(&mut self, change: &Change, cx: &mut Context<Self>) {
-        if change.is_empty() {
+        if !change.is_empty() {
+            self.all_changed(std::slice::from_ref(change), cx);
+        }
+    }
+
+    /// Goes over to the board as the history now has it. Everything that shows the board follows.
+    fn all_changed(&mut self, changes: &[Change], cx: &mut Context<Self>) {
+        if changes.is_empty() {
             return;
         }
-        let design = self.design.edited(self.editing.history.board().clone(), change);
-        let lists = !Arc::ptr_eq(&design.facts, &self.design.facts);
-        self.design = Arc::new(design);
-        // What is new or back again is what the change was about.
-        self.selection = if change.added.is_empty() {
-            self.selection.follow(change)
-        } else {
-            Selection::of(change.added.iter().copied())
-        };
+        let was = self.design.facts.clone();
+        for change in changes {
+            let design = self.design.edited(self.editing.history.board().clone(), change);
+            self.design = Arc::new(design);
+            // What is new or back again is what the change was about.
+            self.selection = if change.added.is_empty() {
+                self.selection.follow(change)
+            } else {
+                Selection::of(change.added.iter().copied())
+            };
+        }
+        self.find_groups();
         if !matches!(self.selection, Selection::Nothing) {
             self.leave_finding(cx);
         }
         self.pointer.over = None;
         self.editing.revision += 1;
         self.editing.version += 1;
-        self.editing.since.push(change.clone());
-        self.update_board(cx, |b| b.changed(change.clone()));
-        self.update_board_3d(cx, |s| s.changed(change));
-        if lists {
+        self.editing.since.extend_from_slice(changes);
+        self.update_board(cx, |b| changes.iter().for_each(|c| b.changed(c.clone())));
+        self.update_board_3d(cx, |s| changes.iter().for_each(|c| s.changed(c)));
+        if !Arc::ptr_eq(&was, &self.design.facts) {
             self.fill_browser(cx);
         }
+        let depth = self.editing.history.depth();
+        self.editing.steps_scroll.scroll_to_item(depth, ScrollStrategy::Nearest);
         self.results_are_old(cx);
         self.connect_changed(cx);
         self.patch_board(cx);
         self.catch_up(cx);
+        self.keep_recovery(cx);
         cx.notify();
     }
 
@@ -75,6 +119,7 @@ impl Workspace {
     pub(super) fn say_locked(&mut self, locked: &[Item], others: bool, cx: &mut Context<Self>) {
         let note = match locked {
             [] => return,
+            _ if self.is_group() => "This group is locked.".to_owned(),
             [one] => {
                 let name = name_of(&self.design, *one);
                 let stayed = if others { ", so it stayed" } else { "" };

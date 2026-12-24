@@ -4,12 +4,14 @@
 //! - `section`: a part of a panel that opens and shuts, and lists that scroll
 //! - `layers`: which layers show; `browse`: lists of nets, parts and sheets
 //! - `properties`: what is selected; `health`: whether the design passes its checks
+//! - `history`: the steps that can be undone
 //! - `routing`: how much is left to route
 //! - `tables`: tables of everything in the design, and its rules
 
 pub(crate) mod browse;
 mod header;
 mod health;
+mod history;
 mod layers;
 pub(crate) mod properties;
 mod routing;
@@ -57,12 +59,7 @@ impl Workspace {
             Panel::Browse => self.browse_body(window, cx),
             Panel::Props => self.properties_body(window, cx),
             Panel::Health => self.health_body(window, cx),
-            Panel::History => div()
-                .px(px(14.))
-                .py(px(2.))
-                .text_color(theme.ink2)
-                .child("Changes are not listed here yet. Undo and redo go through them one by one.")
-                .into_any_element(),
+            Panel::History => self.history_body(window, cx),
             Panel::Tables => self.tables_body(cx),
         });
         place(rect)

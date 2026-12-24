@@ -27,6 +27,11 @@ impl Dice {
     }
 
     fn items(&mut self, b: &Board, most: usize) -> Vec<Item> {
+        // Some of them a whole group, which is what a click on one selects.
+        if !b.groups.is_empty() && self.below(3) == 0 {
+            let group = &b.groups[self.below(b.groups.len())];
+            return Groups::on(b).items(group.src.unwrap());
+        }
         let all = all_items(b);
         let count = 1 + self.below(most);
         (0..count)
@@ -46,7 +51,7 @@ impl Dice {
         } else {
             Pivot::Point(self.point())
         };
-        match self.below(13) {
+        match self.below(15) {
             0 | 1 => Command::Move {
                 items: self.items(b, 20),
                 by: self.point(),
@@ -99,6 +104,12 @@ impl Dice {
                     remove: again,
                 }
             }
+            12 => Command::Group {
+                items: no_texts(self.items(b, 5)),
+            },
+            13 => Command::Ungroup {
+                items: self.items(b, 5),
+            },
             _ => Command::Set {
                 items: self.items(b, 1),
                 to: self.setting(b),

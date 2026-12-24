@@ -66,7 +66,7 @@ pub(super) fn read_board(tree: &Tree, project: Option<Project>) -> (Board, Vec<N
         ),
         shapes: Arc::new(items.shapes),
         texts: Arc::new(items.texts),
-        groups: Arc::new(items.groups),
+        groups: Arc::default(),
         ..Default::default()
     };
     (board, items.notes.finish(tree, 0))

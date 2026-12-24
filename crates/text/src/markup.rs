@@ -24,6 +24,49 @@ impl Node<'_> {
     }
 }
 
+/// How high letters stand.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Script {
+    #[default]
+    Line,
+    /// Smaller, and above the line.
+    Raised,
+    /// Smaller, and below the line.
+    Lowered,
+}
+
+/// Letters that are drawn alike.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Piece<'a> {
+    pub text: &'a str,
+    /// There is a bar over it.
+    pub barred: bool,
+    pub script: Script,
+}
+
+/// A line without its marks, for whoever draws it with other letters than those of this crate.
+pub fn pieces(line: &str) -> Vec<Piece<'_>> {
+    fn add<'a>(nodes: &[Node<'a>], barred: bool, script: Script, out: &mut Vec<Piece<'a>>) {
+        for node in nodes {
+            match node {
+                Node::Plain("") => {}
+                Node::Plain(text) => out.push(Piece { text, barred, script }),
+                Node::Mark('~', kids) => add(kids, true, script, out),
+                Node::Mark('^', kids) => add(kids, barred, Script::Raised, out),
+                Node::Mark(_, kids) => add(kids, barred, Script::Lowered, out),
+            }
+        }
+    }
+    let mut out = vec![];
+    add(&parse(line), false, Script::Line, &mut out);
+    out
+}
+
+/// Only the letters of a line, such as `RESET` for `~{RESET}`.
+pub fn plain(line: &str) -> String {
+    pieces(line).iter().map(|piece| piece.text).collect()
+}
+
 pub(crate) fn parse(line: &str) -> Vec<Node<'_>> {
     nodes(line, 0).map(|found| found.0).unwrap_or_default()
 }
@@ -68,14 +111,16 @@ fn nodes(mut s: &str, depth: u32) -> Option<(Vec<Node<'_>>, &str)> {
 mod tests {
     use super::*;
 
-    fn plain(nodes: &[Node]) -> String {
-        nodes
-            .iter()
-            .map(|n| match n {
-                Node::Plain(s) => (*s).to_owned(),
-                Node::Mark(_, kids) => plain(kids),
-            })
-            .collect()
+    #[test]
+    fn pieces_say_how_they_are_drawn() {
+        let piece = |text, barred, script| Piece { text, barred, script };
+        let wanted = [
+            piece("5V", false, Script::Line),
+            piece("AON", false, Script::Lowered),
+            piece("E", true, Script::Line),
+            piece("N", true, Script::Raised),
+        ];
+        assert_eq!(pieces("5V_{AON}~{E^{N}}"), wanted);
     }
 
     #[test]
@@ -85,7 +130,7 @@ mod tests {
             ("a^{b~{c}}d", "abcd"),
             ("1~2 ~{open", "1~2 ~{open"),
         ] {
-            assert_eq!(plain(&parse(text)), words);
+            assert_eq!(plain(text), words);
         }
     }
 }

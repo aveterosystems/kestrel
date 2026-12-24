@@ -31,7 +31,7 @@ const ZERO_IS_NONE: u32 = 20240201;
 
 impl Writer<'_> {
     /// `src` is the part's number, and `is_new` says that the file does not have the part yet.
-    pub fn from_template(&self, part: &Footprint, src: u32, is_new: bool) -> Result<String, Error> {
+    pub fn started_from_library(&self, part: &Footprint, src: u32, is_new: bool) -> Result<String, Error> {
         let template = part.template.as_ref().ok_or(UNSAVED)?;
         let library = Tree::parse(template.text.as_bytes().to_vec())?;
         let version = library.version();

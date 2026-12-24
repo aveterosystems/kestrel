@@ -1,46 +1,141 @@
 //! A small drawing of a part's pads.
 
+use std::sync::Arc;
+
 use ecad_model::{Board, Footprint, LayerKind, Nm, Pad, PadKind, PadShape, Point, Rect as Area, ShapeKind, Side};
 use gpui::{
-    AnyElement, App, Bounds, Font, FontWeight, Hsla, IntoElement, ParentElement, PathBuilder, Pixels, Styled,
+    AnyElement, App, Bounds, Font, FontWeight, Hsla, IntoElement, ParentElement, Path, PathBuilder, Pixels, Styled,
     TextAlign, TextRun, Window, canvas, div, fill, font, point, px, size,
 };
 
-use crate::{theme::Theme, workspace::Workspace};
+use crate::workspace::Workspace;
+
+/// A part ready to paint. Making its paths takes much of a frame for a part with many pads, so they are kept while the
+/// panel stays as it is.
+struct Picture {
+    made_for: (Arc<Footprint>, Bounds<Pixels>, Inks),
+    paths: Vec<(Path, Hsla)>,
+    holes: Vec<(Bounds<Pixels>, Pixels)>,
+    /// The number of each pad, its middle and the room for it.
+    numbers: Vec<(Arc<str>, gpui::Point<Pixels>, [f32; 2])>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct Inks {
+    copper: Hsla,
+    through: Hsla,
+    silk: Hsla,
+    courtyard: Hsla,
+    ground: Hsla,
+}
 
 impl Workspace {
     pub(super) fn footprint_picture(&self, i: usize) -> AnyElement {
         let design = self.design.clone();
-        let theme = self.theme.clone();
+        let theme = &self.theme;
         let copper = self.layer_colour(if design.board.footprints[i].side == Side::Bottom {
             design.facts.copper.len().saturating_sub(1)
         } else {
             0
         });
+        let inks = Inks {
+            copper,
+            through: theme.gold,
+            silk: theme.silk,
+            courtyard: theme.ink3.opacity(0.5),
+            ground: theme.ground,
+        };
+        let paint = move |bounds, (), window: &mut Window, cx: &mut App| {
+            let kept = window.use_keyed_state("footprint", cx, |_, _| None::<Picture>);
+            let made_for = (design.board.footprints[i].clone(), bounds, inks);
+            kept.update(cx, |kept, cx| {
+                if kept.as_ref().is_none_or(|k| !k.is_for(&made_for)) {
+                    *kept = Picture::new(made_for, &design.board);
+                }
+                if let Some(picture) = kept {
+                    picture.paint(window, cx);
+                }
+            });
+        };
         div()
             .mx(px(10.))
             .mb(px(4.))
             .h(px(136.))
             .rounded(px(10.))
             .bg(theme.ground)
-            .child(
-                canvas(
-                    |_, _, _| {},
-                    move |b, (), window, cx| {
-                        picture(
-                            &design.board.footprints[i],
-                            &design.board,
-                            b,
-                            copper,
-                            &theme,
-                            window,
-                            cx,
-                        );
-                    },
-                )
-                .size_full(),
-            )
+            .child(canvas(|_, _, _| {}, paint).size_full())
             .into_any_element()
+    }
+}
+
+impl Picture {
+    fn is_for(&self, (footprint, bounds, inks): &(Arc<Footprint>, Bounds<Pixels>, Inks)) -> bool {
+        Arc::ptr_eq(&self.made_for.0, footprint) && (self.made_for.1, self.made_for.2) == (*bounds, *inks)
+    }
+
+    /// Pads and silkscreen of one part, as it sits on the board. `None` when there is nothing to see.
+    fn new(made_for: (Arc<Footprint>, Bounds<Pixels>, Inks), board: &Board) -> Option<Self> {
+        let (footprint, b, inks) = &made_for;
+        let shown = footprint.pads.iter().filter(|p| p.kind != PadKind::Unplated);
+        let pads: Vec<_> = shown.map(|p| (p, pad_outline(footprint, p))).collect();
+        let lines = lines(footprint, board, inks);
+        let all = pads.iter().flat_map(|p| &p.1).chain(lines.iter().flat_map(|l| &l.0));
+        let area = Area::around(all.copied());
+        if area.is_empty() {
+            return None;
+        }
+        let (w, h) = ((area.max.x - area.min.x) as f32, (area.max.y - area.min.y) as f32);
+        if w <= 0. || h <= 0. {
+            return None;
+        }
+        let scale = ((f32::from(b.size.width) - 20.) / w).min((f32::from(b.size.height) - 16.) / h);
+        let (mx, my) = ((area.min.x + area.max.x) / 2, (area.min.y + area.max.y) / 2);
+        let flip = if footprint.side == Side::Bottom { -1. } else { 1. };
+        let to = |p: &Point| b.center() + point(px((p.x - mx) as f32 * scale * flip), px((p.y - my) as f32 * scale));
+        let (mut paths, mut holes, mut numbers) = (vec![], vec![], vec![]);
+        let mut draw = |mut path: PathBuilder, points: &[Point], close: bool, ink: Hsla| {
+            let points: Vec<_> = points.iter().map(to).collect();
+            path.add_polygon(&points, close);
+            // A shape with no area has no path, and nothing to show.
+            paths.extend(path.build().ok().map(|path| (path, ink)));
+        };
+        for (pad, outline) in &pads {
+            let is_through = pad.kind == PadKind::Through;
+            let ink = if is_through { inks.through } else { inks.copper };
+            draw(PathBuilder::fill(), outline, true, ink);
+            let at = to(&footprint.place.apply(pad.at));
+            if let Some((dw, dh)) = pad.drill {
+                let r = px(dw.min(dh) as f32 * scale / 2.);
+                holes.push((Bounds::centered_at(at, size(r * 2., r * 2.)), r));
+            } else {
+                let area = Area::around(outline.iter().copied());
+                let room = [area.max.x - area.min.x, area.max.y - area.min.y].map(|v| v as f32 * scale);
+                numbers.push((pad.number.clone(), at, room));
+            }
+        }
+        for (points, ink, wide) in &lines {
+            let wide = (*wide as f32 * scale).max(0.8);
+            draw(PathBuilder::stroke(px(wide)), points, false, ink.opacity(0.85 * ink.a));
+        }
+        Some(Self {
+            made_for,
+            paths,
+            holes,
+            numbers,
+        })
+    }
+
+    fn paint(&self, window: &mut Window, cx: &mut App) {
+        for (path, ink) in &self.paths {
+            window.paint_path(path.clone(), *ink);
+        }
+        let ground = self.made_for.2.ground;
+        for (hole, radius) in &self.holes {
+            window.paint_quad(fill(*hole, ground).corner_radii(*radius));
+        }
+        for (number, middle, room) in &self.numbers {
+            pad_number(number, *middle, *room, ground, window, cx);
+        }
     }
 }
 
@@ -77,75 +172,14 @@ fn pad_outline(footprint: &Footprint, pad: &Pad) -> Vec<Point> {
     out
 }
 
-/// Pads and silkscreen of one part, as it sits on the board.
-fn picture(
-    footprint: &Footprint,
-    board: &Board,
-    b: Bounds<Pixels>,
-    copper: Hsla,
-    theme: &Theme,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    let pads: Vec<_> = footprint
-        .pads
-        .iter()
-        .filter(|p| p.kind != PadKind::Unplated)
-        .map(|p| (p, pad_outline(footprint, p)))
-        .collect();
-    let lines = lines(footprint, board, theme);
-    let all = pads.iter().flat_map(|p| &p.1).chain(lines.iter().flat_map(|l| &l.0));
-    let area = Area::around(all.copied());
-    if area.is_empty() {
-        return;
-    }
-    let (w, h) = ((area.max.x - area.min.x) as f32, (area.max.y - area.min.y) as f32);
-    if w <= 0. || h <= 0. {
-        return;
-    }
-    let scale = ((f32::from(b.size.width) - 20.) / w).min((f32::from(b.size.height) - 16.) / h);
-    let (mx, my) = ((area.min.x + area.max.x) / 2, (area.min.y + area.max.y) / 2);
-    let flip = if footprint.side == Side::Bottom { -1. } else { 1. };
-    let to = |p: &Point| b.center() + point(px((p.x - mx) as f32 * scale * flip), px((p.y - my) as f32 * scale));
-    let mut draw = |mut path: PathBuilder, points: &[Point], close: bool, ink: Hsla| {
-        let points: Vec<_> = points.iter().map(to).collect();
-        path.add_polygon(&points, close);
-        // A shape with no area has no path, and nothing to show.
-        if let Ok(path) = path.build() {
-            window.paint_path(path, ink);
-        }
-    };
-    for (p, outline) in &pads {
-        let ink = if p.kind == PadKind::Through { theme.gold } else { copper };
-        draw(PathBuilder::fill(), outline, true, ink);
-    }
-    for (points, ink, wide) in &lines {
-        let wide = (*wide as f32 * scale).max(0.8);
-        draw(PathBuilder::stroke(px(wide)), points, false, ink.opacity(0.85 * ink.a));
-    }
-    for (p, _) in &pads {
-        if let Some((dw, dh)) = p.drill {
-            let r = px(dw.min(dh) as f32 * scale / 2.);
-            let hole = Bounds::centered_at(to(&footprint.place.apply(p.at)), size(r * 2., r * 2.));
-            window.paint_quad(fill(hole, theme.ground).corner_radii(r));
-        }
-    }
-    for (pad, outline) in pads.iter().filter(|(p, _)| p.drill.is_none()) {
-        let area = Area::around(outline.iter().copied());
-        let room = [area.max.x - area.min.x, area.max.y - area.min.y].map(|v| v as f32 * scale);
-        let at = to(&footprint.place.apply(pad.at));
-        pad_number(&pad.number, at, room, theme.ground, window, cx);
-    }
-}
-
 /// Silkscreen and courtyard as points to join, each with its colour and width.
-fn lines(footprint: &Footprint, board: &Board, theme: &Theme) -> Vec<(Vec<Point>, Hsla, Nm)> {
+fn lines(footprint: &Footprint, board: &Board, inks: &Inks) -> Vec<(Vec<Point>, Hsla, Nm)> {
     let mut lines = vec![];
     for shape in &footprint.shapes {
         let kind = board.layers.get(shape.layer.0 as usize).map(|l| l.kind);
         let ink = match kind {
-            Some(LayerKind::Silk) => theme.silk,
-            Some(LayerKind::Courtyard) => theme.ink3.opacity(0.5),
+            Some(LayerKind::Silk) => inks.silk,
+            Some(LayerKind::Courtyard) => inks.courtyard,
             _ => continue,
         };
         let points = match &shape.kind {

@@ -9,8 +9,9 @@ use ecad_model::Severity;
 
 use crate::{
     checks::finding::{Finding, Findings, Kind, Place},
+    layout::TableTab,
     panels::tables::{
-        cells::{Cell, Tone},
+        cells::{Cell, Tone, with_marks},
         columns::{Column, Table, col, num},
     },
 };
@@ -85,7 +86,6 @@ impl Table<'_> {
         let [actual, needs] = finding.figures(self.unit);
         Some(match self.columns().get(column)?.title {
             "Finding" => Cell {
-                text: finding.text.clone(),
                 number: Some(-f64::from(finding.severity as u8)),
                 mark: Some(finding.severity),
                 // The heading has just said it.
@@ -94,9 +94,9 @@ impl Table<'_> {
                 } else {
                     Tone::Plain
                 },
-                ..Default::default()
+                ..with_marks(finding.text.clone())
             },
-            "Between" => plain(finding.between_words()),
+            "Between" => with_marks(finding.between_words()),
             "Actual" => Cell {
                 number: Some(finding.found.map_or(-1., |found| found.number())),
                 ..plain(actual)
@@ -129,8 +129,9 @@ impl Table<'_> {
         finding.map_or("", |finding| finding.kind.title())
     }
 
+    /// Whether its rows stand under headings. The table of nets knows the findings too, but does not list them.
     pub(super) fn is_grouped(&self) -> bool {
-        self.found.as_ref().is_some_and(Found::is_grouped)
+        matches!(self.tab, TableTab::Drc | TableTab::Erc) && self.found.as_ref().is_some_and(Found::is_grouped)
     }
 
     /// Puts the rows of each kind together under a heading. The worst kinds go first, and within one the rows keep

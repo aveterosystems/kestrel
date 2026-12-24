@@ -37,7 +37,8 @@ impl Workspace {
                     self.selection,
                     Selection::Parts(_) | Selection::Tracks(_) | Selection::Vias(_)
                 ),
-                "toroute" => self.design.has_board,
+                "toroute" | "all" => self.design.has_board,
+                "copper" => self.has_copper(),
                 "drc" => self.can_check(Set::Board),
                 "erc" => self.can_check(Set::Schematic),
                 "nextfound" | "prevfound" => self.has_findings(),
@@ -155,6 +156,9 @@ impl Workspace {
             "down" => self.step_layer(1, cx),
             "up" => self.step_layer(-1, cx),
             "similar" => self.select_similar(cx),
+            "all" => self.select_all(cx),
+            "copper" if self.has_copper() => self.select_copper(cx),
+            "copper" => self.flash("Select a net, a track or a via first.", cx),
             "props" => self.change_layout(cx, |l| l.show(Panel::Props, true)),
             "find" => self.open_palette(None, window, cx),
             "jumppart" => self.open_palette(Some(FoundKind::Part), window, cx),
@@ -208,6 +212,8 @@ impl Workspace {
             }),
             "open" => self.ask_for_file(window, cx),
             "save" => self.save(Then::Nothing, window, cx),
+            "saveas" => self.save_project_as(true, window, cx),
+            "savecopy" => self.save_project_as(false, window, cx),
             "quit" => self.leave(Then::Quit, window, cx),
             _ => {
                 if let Some(name) = id.strip_prefix("lay-").filter(|n| BUILT_IN.contains(n)) {

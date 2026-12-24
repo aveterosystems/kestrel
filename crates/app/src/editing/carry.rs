@@ -1,6 +1,8 @@
 //! Things that go with the pointer: dragged from their place, moved by the keyboard, or on their way off the
 //! clipboard. The board itself only changes when they land, which is one step.
 
+use std::collections::HashSet;
+
 use ecad_edit::{Command, Item, Outcome, Pivot, grip, movable};
 use ecad_model::{Point, mm};
 use gpui::{Context, Modifiers, Window};
@@ -36,7 +38,7 @@ impl Workspace {
         }
         if !selected {
             self.pointer.clicked = Some((DrawingId::Board, at));
-            self.select(Selection::of([thing]), false, cx);
+            self.select(self.with_groups(Selection::of([thing])), false, cx);
         }
         self.carry(self.selection.things(), vec![], "Move", Some(at), true, cx);
         true
@@ -238,7 +240,10 @@ impl Workspace {
         let things = match &self.editing.carried {
             Some(c) if c.is_new() => c.items.clone(),
             // Those that are locked stay behind, and so would their outlines have to.
-            Some(c) => c.items.iter().copied().filter(|i| selected.contains(i)).collect(),
+            Some(c) => {
+                let selected: HashSet<Item> = selected.into_iter().collect();
+                c.items.iter().copied().filter(|i| selected.contains(i)).collect()
+            }
             None => return self.selected_items().to_vec(),
         };
         things.into_iter().map(drawn).collect()
