@@ -27,6 +27,18 @@ fn old_files_have_a_word_but_a_list_in_properties() {
 }
 
 #[test]
+fn a_group_keeps_its_name_beside_an_old_word() {
+    for start in ["(group locked \"Input\"", "(group \"Input\" locked"] {
+        let folder = Folder::new("named");
+        let path = folder.0.join("a.kicad_pcb");
+        let text = std::fs::read_to_string(small()).unwrap();
+        std::fs::write(&path, text.replace("(group \"Input\"", start)).unwrap();
+        let group = &load(&path).board.groups[0];
+        assert_eq!((&*group.name, group.locked), ("Input", true), "{start}");
+    }
+}
+
+#[test]
 fn a_dimension_still_starts_with_its_type() {
     let (_, new) = locked(|text| text, None);
     let start = new.split_once("(dimension").unwrap().1;

@@ -68,7 +68,8 @@ fn read_groups(tree: &Tree, board: &Board) -> Vec<Group> {
     }
     let known: HashSet<u32> = board.numbers().chain(nodes.iter().map(|n| n.id())).collect();
     let group = |&node: &Node| {
-        let title = node.arg(0).filter(|n| !n.is_list());
+        // Old files say that it is locked with a word, on either side of its name.
+        let title = node.args().find(|n| !n.is_list() && n.raw() != b"locked");
         let all: Vec<u32> = members(node).filter_map(|m| numbers.get(&*m.text()).copied()).collect();
         let held: Vec<u32> = all.iter().copied().filter(|n| known.contains(n)).collect();
         Group {
