@@ -1,12 +1,15 @@
 //! Reading a design from its files.
 
-use std::{fs, io::ErrorKind, path::Path, thread};
+use std::{fs, io::ErrorKind, path::Path, sync::Arc, thread};
 
 use ecad_kicad::{LoadedBoard, LoadedSchematic};
 use ecad_render::three::Library;
 use ecad_sim::Setup;
 
-use crate::{design::Design, settings};
+use crate::{
+    design::{Design, demands::Demands},
+    settings,
+};
 
 /// Reads a KiCad project from any one of its files. This is the one place files come in: it runs off
 /// the interface thread, and an error is shown to the user as it stands.
@@ -31,11 +34,13 @@ pub(crate) fn open_design(path: &Path) -> Result<Design, String> {
     }
     note_repairs(board.as_ref(), schematic.as_ref(), &mut notes);
 
+    let demands = Demands::read(path, board.as_ref(), schematic.as_ref(), &notes);
     let models = board.as_ref().map(LoadedBoard::models).unwrap_or_default();
     let mut design = Design::new(
         board.map(|b| b.board).unwrap_or_default(),
         schematic.map(|s| s.schematic).unwrap_or_default(),
     );
+    design.demands = Arc::new(demands);
     read_setup(path, &mut design, &mut notes);
     design.library = Library {
         project: path.parent().unwrap_or(Path::new("")).to_owned(),

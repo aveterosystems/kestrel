@@ -2,12 +2,14 @@
 //!
 //! - `open`: reading a design from its files
 //! - `facts`: what the panels and tables show, worked out when a design is opened
+//! - `demands`: what the project asks of the design, for the checks
 //! - `connections`: what is joined on the board and what is still to route, worked out after it is opened
 //! - `join`: a board made up for a schematic that has none
 //! - `electrical`: how much current copper carries, its resistance and its impedance
 //! - `names`: how nets, footprints and lengths are written, and the order of names
 
 pub(crate) mod connections;
+pub(crate) mod demands;
 pub(crate) mod electrical;
 pub(crate) mod facts;
 mod join;
@@ -25,6 +27,7 @@ use ecad_sim::Setup;
 use rayon::prelude::*;
 
 use crate::design::{
+    demands::Demands,
     facts::{Facts, NetFacts},
     join::joined,
     names::net_short,
@@ -52,6 +55,7 @@ pub(crate) struct Design {
     pub setup_file: Option<PathBuf>,
     /// Where the board's 3D models are.
     pub library: Library,
+    pub demands: Arc<Demands>,
     /// Something to tell the user once it is open, such as that a file was damaged.
     pub note: Option<String>,
 }
@@ -84,6 +88,7 @@ impl Design {
             setup: Setup::default(),
             setup_file: None,
             library: Library::default(),
+            demands: Arc::default(),
             note: None,
         }
     }
