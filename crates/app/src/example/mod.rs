@@ -2,10 +2,13 @@
 //! than read from a file, so the app always has something to show.
 //!
 //! - `parts`: the table of parts and what their pins join
-//! - `board`: placing the parts and drawing copper between them
+//! - `board`: the board, put together from `layers`, `footprints` (its parts) and `copper` (what joins them)
 //! - `schematic`: the same parts and nets as sheets
 
 mod board;
+mod copper;
+mod footprints;
+mod layers;
 mod parts;
 mod schematic;
 
@@ -16,7 +19,7 @@ use ecad_sim::{Demand, Setup};
 
 use crate::{
     design::Design,
-    example::board::{build, line},
+    example::{board::build, copper::line},
     simulate::{rails::Rail, setup::Supplies},
 };
 
