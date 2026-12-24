@@ -1,0 +1,257 @@
+//! The tools over the drawings.
+
+use gpui::{
+    Context, Div, FontWeight, IntoElement, MouseButton, MouseDownEvent, ParentElement, Role, Stateful, Styled, Window,
+    div, prelude::*, px,
+};
+
+use crate::{
+    commands::{COMMANDS, index},
+    layout::{Rect, Side},
+    overlays::Pop,
+    shell::title_bar::SIMS,
+    widgets::{Seg, choice, follows, glide, icon, icon_button, icons, opens, plate, press, seg, tip, wash},
+    workspace::{FILTERS, View, Workspace, place},
+};
+
+pub const BOARD_TOOLS: [&str; 8] = ["select", "route", "pair", "tune", "via", "zone", "part", "measure"];
+pub const SHEET_TOOLS: [&str; 8] = ["select", "wire", "bus", "label", "symbol", "power", "nc", "sheet"];
+
+/// The short name a tool goes by on the toolbar.
+pub fn tool_name(id: &str) -> &'static str {
+    match id {
+        "route" => "Route",
+        "pair" => "Route pair",
+        "tune" => "Tune length",
+        "via" => "Via",
+        "part" | "symbol" => "Place part",
+        "power" => "Power",
+        "nc" => "No-connect",
+        _ => index(id).map_or("", |i| COMMANDS[i].title),
+    }
+}
+
+impl Workspace {
+    pub fn toolbar(&mut self, r: Rect, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let t = self.t.clone();
+        let narrow = r.w < 620.;
+        let side = |id: &'static str, side: Side, body: &'static str, this: &Self, cx: &mut Context<Self>| {
+            let on = !this.set.layout.off[side as usize];
+            let name = if side == Side::Left { "Left side" } else { "Right side" };
+            icon_button(id, format!("Show or hide the {} side", side.name()), body, false, &t)
+                .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
+                .when(on, |s| s.bg(t.raised))
+                .text_color(t.ink3)
+                .tooltip(tip(&t, name, this.keys.text(id)))
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_side(side, cx)))
+        };
+        let flat = self.view == View::Schematic || self.signals();
+
+        let tools = if self.view == View::Simulate {
+            let on = SIMS.iter().position(|s| s.0 == self.sim);
+            glide("modes", on, plate(&t, t.thumb, 8., true)).children(SIMS.iter().enumerate().map(
+                |(i, (mode, name))| {
+                    let (me, mode, over) = (on == Some(i), *mode, t.ink);
+                    press(i, *name, &t)
+                        .h(px(30.))
+                        .px(px(if narrow { 8. } else { 13. }))
+                        .rounded(px(8.))
+                        .text_color(if me { t.ink } else { t.ink2 })
+                        .when(me, |s| s.font_weight(FontWeight::MEDIUM))
+                        .hover(move |s| s.text_color(over))
+                        .when(!me, |s| s.child(wash(t.raised, 8.)))
+                        .child(div().relative().child(*name))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.simulate(mode, cx);
+                        }))
+                },
+            ))
+        } else {
+            let set = if self.view == View::Schematic {
+                SHEET_TOOLS
+            } else {
+                BOARD_TOOLS
+            };
+            let list: Vec<_> = set
+                .into_iter()
+                .filter(|id| *id == self.tool || !self.set.layout.hidden_tools.contains(*id))
+                .collect();
+            let on = list.iter().position(|id| *id == self.tool);
+            let few = self.shows.filter.iter().any(|f| !f);
+            let picked: Vec<_> = FILTERS
+                .iter()
+                .zip(self.shows.filter)
+                .filter(|(_, on)| *on)
+                .map(|(n, _)| *n)
+                .collect();
+            let over = t.ink;
+            let button = press("filter", "Selection filter", &t);
+            glide("tools", on, plate(&t, t.thumb, 8., true))
+                .children(list.into_iter().map(|id| self.tool_button(id, narrow, cx)))
+                .when(self.view != View::Schematic, |s| {
+                    s.child(
+                        opens(button, cx, |this, at, window, cx| {
+                            this.open_pop(Pop::Filter, Some(at), window, cx);
+                        })
+                        .h(px(30.))
+                        .px(px(if narrow { 6. } else { 8. }))
+                        .gap(px(7.))
+                        .rounded(px(8.))
+                        .text_color(if few { t.gold_text } else { t.ink2 })
+                        .when(!few, |s| s.hover(move |s| s.text_color(over)))
+                        .child(wash(t.raised, 8.))
+                        .child(icon(icons::FILTER))
+                        .when(few && !narrow, |s| {
+                            s.child(div().relative().child(if picked.is_empty() {
+                                "Nothing".to_owned()
+                            } else {
+                                picked.join(", ")
+                            }))
+                        })
+                        .tooltip(tip(
+                            &t,
+                            "What clicks and boxes can select",
+                            self.keys.text("filter"),
+                        )),
+                    )
+                })
+        };
+        let note = match self.tool {
+            "route" => "Click a pad, via or track to start.",
+            "via" => "Click a track, pad or copper area.",
+            "pair" => "Click a pad of the pair to start.",
+            "tune" => "Click a straight track to add length.",
+            "measure" => "Click two points.",
+            "zone" => "Click the corners of the area.",
+            "rulearea" => "Click the corners of the rule area.",
+            "wire" | "bus" => "Click a pin or wire to start.",
+            "label" => "Click a wire to name it.",
+            "nc" => "Click an open pin.",
+            _ => "",
+        };
+
+        place(r)
+            .flex()
+            .items_start()
+            .gap(px(6.))
+            .whitespace_nowrap()
+            .child(side("sideleft", Side::Left, icons::LEFT, self, cx))
+            .child(
+                // In a narrow window the tools scroll, so what is right of them stays in reach.
+                follows(
+                    div()
+                        .id("strip")
+                        .flex()
+                        .flex_shrink_1()
+                        .min_w_0()
+                        .overflow_x_scroll()
+                        .bg(t.panel)
+                        .shadow(t.edge())
+                        .rounded(px(8.)),
+                    &self.scroll("tools"),
+                    tools
+                        .role(Role::Toolbar)
+                        .aria_label("Tools")
+                        .flex()
+                        .flex_none()
+                        .gap(px(1.)),
+                )
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(|this, e: &MouseDownEvent, window, cx| {
+                        let at = Rect::new(e.position.x.into(), e.position.y.into(), 0., 0.);
+                        this.open_pop(Pop::Tools, Some(at), window, cx);
+                    }),
+                ),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h(px(30.))
+                    .when(!note.is_empty(), |s| s.px(px(8.)))
+                    .flex()
+                    .items_center()
+                    .text_color(t.ink2)
+                    .child(div().min_w_0().truncate().child(note)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(px(4.))
+                    .when(!flat, |s| {
+                        let keys = [self.keys.text("d2"), self.keys.text("d3")];
+                        let list = ["2D", "3D"].into_iter().zip(keys).map(|(n, k)| {
+                            let mut c = choice(n);
+                            c.tip = Some((format!("Show the board in {n}").into(), k));
+                            c
+                        });
+                        s.child(
+                            seg(
+                                "dims",
+                                Seg::Bar,
+                                list.collect(),
+                                Some(usize::from(self.three_d)),
+                                &t,
+                                cx,
+                                |this, i, window, cx| this.run(["d2", "d3"][i], window, cx),
+                            )
+                            .aria_label("Board view"),
+                        )
+                        .child(
+                            icon_button("flip", "Flip board", icons::FLIP, false, &t)
+                                .text_color(t.ink3)
+                                .tooltip(tip(&t, "Flip board", self.keys.text("flip")))
+                                .on_click(cx.listener(|this, _, window, cx| this.run("flip", window, cx))),
+                        )
+                    })
+                    .child(
+                        icon_button("fit", "Fit to view", icons::FIT, false, &t)
+                            .text_color(t.ink3)
+                            .tooltip(tip(&t, "Fit to view", self.keys.text("fit")))
+                            .on_click(cx.listener(|this, _, window, cx| this.run("fit", window, cx))),
+                    ),
+            )
+            .child(side("sideright", Side::Right, icons::RIGHT, self, cx))
+    }
+
+    fn tool_button(&self, id: &'static str, narrow: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+        let t = &self.t;
+        let on = self.tool == id;
+        let name = tool_name(id);
+        let ready = self.available(id);
+        let over = t.ink;
+        press(id, name, t)
+            .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
+            .when(!ready, |s| s.aria_description("Not available"))
+            .h(px(30.))
+            .px(px(if narrow { 6. } else { 8. }))
+            .gap(px(7.))
+            .rounded(px(8.))
+            .text_color(if on { t.ink } else { t.ink2 })
+            .when(!ready, |s| s.opacity(0.45))
+            .hover(move |s| s.text_color(over))
+            .when(!on, |s| s.child(wash(t.raised, 8.)))
+            .child(icon(icons::tool(id)))
+            .when((on || self.set.layout.tool_names) && !narrow, |s| {
+                s.child(
+                    div()
+                        .relative()
+                        .when(on, |s| s.font_weight(FontWeight::MEDIUM))
+                        .child(name),
+                )
+            })
+            .tooltip(tip(
+                t,
+                if ready {
+                    name.to_owned()
+                } else {
+                    format!("{name}, not built yet")
+                },
+                self.keys.text(id),
+            ))
+            .on_click(cx.listener(move |this, _, window, cx| this.run(id, window, cx)))
+    }
+}

@@ -1,6 +1,5 @@
 mod board;
 mod canvas;
-mod chrome;
 mod commands;
 mod design;
 mod dock;
@@ -15,6 +14,7 @@ mod panels;
 mod props;
 mod settings;
 mod sheet;
+mod shell;
 mod sim;
 mod solid;
 mod supply;

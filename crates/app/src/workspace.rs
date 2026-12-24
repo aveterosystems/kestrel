@@ -13,10 +13,10 @@ use ecad_canvas::Canvas;
 use ecad_model::{LayerId, NetId, Point as Spot, Side as BoardSide};
 use ecad_nets::Item as Drawn;
 use gpui::{
-    App, AppContext, ClipboardItem, Context, CursorStyle, Entity, ExternalPaths, FocusHandle, Focusable, FontFeatures,
-    HitboxBehavior, IntoElement, KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement,
-    PathPromptOptions, Pixels, Point, Render, Role, ScrollHandle, ScrollStrategy, SharedString, Styled, Subscription,
-    Task, UniformListScrollHandle, Window, canvas, div, prelude::*, px,
+    App, AppContext, Context, CursorStyle, Entity, ExternalPaths, FocusHandle, Focusable, FontFeatures, HitboxBehavior,
+    IntoElement, KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement, PathPromptOptions, Pixels,
+    Point, Render, Role, ScrollHandle, ScrollStrategy, Styled, Subscription, Task, UniformListScrollHandle, Window,
+    canvas, div, prelude::*, px,
 };
 use gpui_base::{
     input::{InputAccessibility, InputEvent, InputState},
@@ -36,6 +36,7 @@ use crate::{
     panels::Solo,
     settings::{self, BoardView, Settings, Unit},
     sheet::{self, SheetDraw},
+    shell::messages::Toast,
     sim::Simulation,
     solid::{self, Body, SolidDraw},
     theme::Theme,
@@ -263,13 +264,6 @@ impl Drag {
             _ => MouseButton::Left,
         }
     }
-}
-
-pub struct Toast {
-    pub text: SharedString,
-    pub at: Instant,
-    pub gone: Option<Instant>,
-    _timer: Task<()>,
 }
 
 pub struct Inputs {
@@ -666,30 +660,6 @@ impl Workspace {
     }
 
     // ---- messages ----
-
-    pub fn flash(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
-        let timer = cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(ms(3200)).await;
-            let _ = this.update(cx, |this, cx| {
-                if let Some(t) = &mut this.toast {
-                    t.gone = Some(Instant::now());
-                }
-                cx.notify();
-            });
-        });
-        self.toast = Some(Toast {
-            text: text.into(),
-            at: Instant::now(),
-            gone: None,
-            _timer: timer,
-        });
-        cx.notify();
-    }
-
-    pub fn copy(&mut self, text: String, cx: &mut Context<Self>) {
-        cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-        self.flash(format!("Copied {text}."), cx);
-    }
 
     // ---- layout ----
 

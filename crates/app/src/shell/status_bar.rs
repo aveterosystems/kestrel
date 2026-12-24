@@ -1,0 +1,139 @@
+//! The line at the foot of the window: what is selected, where the pointer is, and the tables.
+
+use gpui::{Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
+
+use crate::{
+    drawing::On,
+    layout::Dock,
+    overlays::{Item, What},
+    settings::Unit,
+    sheet,
+    widgets::{chooser, opens, press, tip, wash},
+    workspace::{GRIDS, Workspace},
+};
+
+impl Workspace {
+    pub fn status(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let t = self.t.clone();
+        let g = self.set.layout.gap();
+        let wide = f32::from(window.viewport_size().width);
+        let open = self.set.layout.dock;
+        let item = |id: &'static str, name: &'static str, on: bool| {
+            let over = t.ink;
+            press(id, name, &t)
+                .h(px(23.))
+                .px(px(9.))
+                .rounded(px(6.))
+                .when(on, |s| s.bg(t.thumb).text_color(t.ink))
+                .hover(move |s| s.text_color(over))
+                .when(!on, |s| s.child(wash(t.raised, 6.)))
+        };
+        let docks = [
+            (Dock::Nets, "Nets"),
+            (Dock::Rules, "Rules"),
+            (Dock::Parts, "Parts"),
+            (Dock::Tracks, "Tracks"),
+            (Dock::Vias, "Vias"),
+        ];
+        let grid = self.shows.grid;
+        let unit = self.unit();
+        let shown = move |g: f32| unit.show(f64::from(g) * 1e6, 3);
+        // The figures are about the drawing under the pointer, or else the one last clicked in.
+        let on = match self.pointer {
+            Some((on, _)) => on,
+            None => self.active(),
+        };
+        let flat = match on {
+            On::Sheet => !self.design.sheets.is_empty(),
+            On::Board | On::Solid => !self.signals() && self.design.has_board,
+        };
+        let zoom = self.eye_of(on, cx).filter(|_| flat).and_then(|e| e.zoom());
+        // Where the pointer is, and how far that is from the last click.
+        let pair = |p: ecad_model::Point| format!("{}, {}", unit.show(p.x as f64, 2), unit.show(p.y as f64, 2));
+        let place = self.pointer.filter(|_| flat).map(|(_, p)| {
+            div().flex().gap(px(10.)).mr(px(14.)).child(pair(p)).children(
+                self.mark
+                    .filter(|m| (m.0 == On::Sheet) == (on == On::Sheet))
+                    .map(|(_, m)| div().text_color(t.ink3).child(format!("Δ {}", pair(p - m)))),
+            )
+        });
+        div()
+            .id("status")
+            .absolute()
+            .bottom_0()
+            .left_0()
+            .right_0()
+            .h(px(30.))
+            .flex()
+            .items_center()
+            .gap(px(2.))
+            .pl(px(g))
+            .pr(px(g + 6.))
+            .text_color(t.ink2)
+            .whitespace_nowrap()
+            .child(
+                item(
+                    "checks",
+                    "Checks: none run yet",
+                    matches!(open, Some(Dock::Drc | Dock::Erc)),
+                )
+                .child(
+                    div()
+                        .relative()
+                        .size(px(8.))
+                        .mr(px(7.))
+                        .rounded(px(4.))
+                        .border_2()
+                        .border_color(t.ink3),
+                )
+                .child(div().relative().child("No checks run"))
+                .on_click(cx.listener(|this, _, window, cx| this.toggle_dock(Dock::Drc, window, cx))),
+            )
+            .child(div().w(px(4.)))
+            .children(docks.map(|(d, name)| {
+                item(name, name, open == Some(d))
+                    .child(div().relative().child(name))
+                    .on_click(cx.listener(move |this, _, window, cx| this.toggle_dock(d, window, cx)))
+            }))
+            .child(div().flex_1())
+            .when(wide > 900., |s| s.children(place))
+            .when(wide > 760. && on == On::Sheet, |s| {
+                let step = unit.show(sheet::GRID as f64, 3);
+                s.child(div().mr(px(10.)).child(format!("Grid {step}")))
+            })
+            .when(wide > 760. && on == On::Board, |s| {
+                s.child(div().mr(px(6.)).child("Grid")).child(opens(
+                    chooser("grid", "Grid", shown(grid), &t).h(px(24.)),
+                    cx,
+                    move |this, at, window, cx| {
+                        let list = GRIDS
+                            .iter()
+                            .map(|g| {
+                                let v = *g;
+                                Some(
+                                    Item::new(shown(v), move |this, _, _| this.shows.grid = v).on(v == this.shows.grid),
+                                )
+                            })
+                            .collect();
+                        this.open_over(What::Menu(list, None), at, window, cx);
+                    },
+                ))
+            })
+            .child(
+                item("unit", "Switch units", false)
+                    .ml(px(2.))
+                    .child(div().relative().child(if unit == Unit::Mm { "mm" } else { "mil" }))
+                    .tooltip(tip(&t, "Switch units", self.keys.text("units")))
+                    .on_click(cx.listener(|this, _, window, cx| this.run("units", window, cx))),
+            )
+            .children(zoom.map(|z| div().min_w(px(44.)).text_right().child(format!("{:.0}%", z * 100.))))
+    }
+
+    fn toggle_dock(&mut self, d: Dock, window: &mut Window, cx: &mut Context<Self>) {
+        if self.set.layout.dock == Some(d) && self.set.layout.is_seen(crate::layout::Panel::Tables) {
+            self.relay(cx, |l| l.dock = None);
+        } else {
+            self.show_dock(d, window, cx);
+        }
+    }
+}
