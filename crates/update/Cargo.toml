@@ -1,0 +1,20 @@
+[package]
+name = "ecad-update"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ecad-check = { path = "../check" }
+ecad-connect = { path = "../connect" }
+ecad-edit = { path = "../edit" }
+ecad-model = { path = "../model" }
+
+[dev-dependencies]
+ecad-kicad = { path = "../kicad" }
+ecad-nets = { path = "../nets" }
+serde_json = "1"
+
+[lints]
+workspace = true
