@@ -239,4 +239,14 @@ mod tests {
         let all: Vec<_> = names.collect();
         assert!(all.iter().any(|n| n.starts_with(&["inner", "outer"])), "{all:?}");
     }
+
+    #[test]
+    fn only_tuning_patterns_are_tuned() {
+        let s = settings(
+            r#"(kicad_pcb (segment (uuid "s")) (segment (uuid "t"))
+                (generated (uuid "g") (type tuning_pattern) (members "s"))
+                (generated (uuid "h") (type teardrop) (members "t")))"#,
+        );
+        assert_eq!(s.tuned.len(), 1);
+    }
 }
