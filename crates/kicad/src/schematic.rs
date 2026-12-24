@@ -13,10 +13,9 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
-use crate::common::*;
-use crate::drawn::table_rules;
 use crate::notes::{Note, NoteKind, Notes};
 use crate::project::Project;
+use crate::values::*;
 use crate::{Error, Node, SCHEMATIC_VERSION, SYMBOLS_VERSION, Tree};
 
 /// The size of text whose file does not say.
@@ -352,7 +351,7 @@ impl<'a> Reader<'a> {
     fn value(&self, node: Option<Node<'a>>) -> Arc<str> {
         match node {
             Some(n) if self.version < 20250318 && matches!(n.raw(), b"~" | b"\"~\"") => "".into(),
-            Some(n) => arc_str(n),
+            Some(n) => shared_text(n),
             None => "".into(),
         }
     }
@@ -379,7 +378,7 @@ impl<'a> Reader<'a> {
         let mut symbols = Vec::new();
         for node in root.args() {
             match node.head() {
-                b"uuid" => sheet.uuid = first_str(node),
+                b"uuid" => sheet.uuid = first_text(node),
                 b"paper" => sheet.title.paper = paper(node),
                 // This was the word for paper at first, and later for something of no use here.
                 b"page" => {
@@ -387,7 +386,7 @@ impl<'a> Reader<'a> {
                         sheet.title.paper = paper(node);
                     }
                 }
-                b"title_block" => title(node, &mut sheet.title, &mut self.notes),
+                b"title_block" => read_title(node, &mut sheet.title, &mut self.notes),
                 b"lib_symbols" => sheet.library = Arc::new(self.library(node).into_iter().map(Arc::new).collect()),
                 b"symbol" => symbols.push(node),
                 b"wire" => wires.extend(self.wire(node, WireKind::Wire)),
@@ -424,7 +423,7 @@ impl<'a> Reader<'a> {
                     }
                 }
                 b"sheet_instances" => {
-                    let page = |p: Node<'a>| Some((first_str(p), page_name(p)?));
+                    let page = |p: Node<'a>| Some((first_text(p), page_name(p)?));
                     // Until KiCad 7 these paths did not start at the top sheet.
                     let top = format!("/{}", sheet.uuid);
                     let full = |(path, page): (Arc<str>, Arc<str>)| {
@@ -439,14 +438,14 @@ impl<'a> Reader<'a> {
                 }
                 b"symbol_instances" => {
                     for p in node.all("path") {
-                        let text = |name| p.get(name).map(first_str).unwrap_or_default();
+                        let text = |name| p.get(name).map(first_text).unwrap_or_default();
                         let one = OldSymbol {
                             reference: text("reference"),
                             unit: whole(p.get("unit"), 1),
                             value: text("value"),
                             footprint: text("footprint"),
                         };
-                        part.old_symbols.insert(first_str(p).to_string(), one);
+                        part.old_symbols.insert(first_text(p).to_string(), one);
                     }
                 }
                 b"bus_alias" => aliases.push(BusAlias {
@@ -629,7 +628,7 @@ impl<'a> Reader<'a> {
         }
         let words = node.args().find(|w| !w.is_list() && w.raw() != b"private");
         texts.push(SchText {
-            text: words.map(arc_str).unwrap_or_default(),
+            text: words.map(shared_text).unwrap_or_default(),
             at: r.min,
             angle: upright(angle),
             style: plain(looks.style),
@@ -874,7 +873,7 @@ impl<'a> Reader<'a> {
             }
         }
         let looks = looks.unwrap_or_else(|| effects(None, TEXT, &mut self.notes));
-        let name = name.map(arc_str).unwrap_or_default();
+        let name = name.map(shared_text).unwrap_or_default();
         let text = match name.eq_ignore_ascii_case("Value") {
             true => self.barred(value),
             false => self.value(value),
@@ -905,7 +904,7 @@ impl<'a> Reader<'a> {
             match c.word() {
                 b"at" => at = point(c),
                 b"size" => size = pair(c),
-                b"uuid" => uuid = first_str(c),
+                b"uuid" => uuid = first_text(c),
                 b"stroke" => {
                     let s = stroke(c, &mut self.notes);
                     if s.colour.is_some() || !matches!(s.style, None | Some(LineStyle::Solid)) {
@@ -934,7 +933,7 @@ impl<'a> Reader<'a> {
                 b"pin" => pins.extend(self.sheet_pin(c)),
                 b"instances" => {
                     for p in c.all("project").flat_map(|p| p.all("path")) {
-                        below.pages.extend(page_name(p).map(|page| (first_str(p), page)));
+                        below.pages.extend(page_name(p).map(|page| (first_text(p), page)));
                         p.all("variant").for_each(|v| self.notes.left_out(v));
                     }
                 }
@@ -998,8 +997,8 @@ impl<'a> Reader<'a> {
         };
         for c in node.args() {
             match c.word() {
-                b"lib_name" => name = Some(slashed(&first_str(c))),
-                b"lib_id" => s.id = slashed(&first_str(c)),
+                b"lib_name" => name = Some(slashed(&first_text(c))),
+                b"lib_id" => s.id = slashed(&first_text(c)),
                 b"at" => {
                     place = point(c);
                     quarter = c.arg(2).and_then(Node::number).unwrap_or(0.0).rem_euclid(360.0);
@@ -1012,14 +1011,14 @@ impl<'a> Reader<'a> {
                 }
                 b"unit" => s.unit = whole(Some(c), 1),
                 b"convert" | b"body_style" => s.body = whole(Some(c), 1),
-                b"uuid" => s.uuid = first_str(c),
+                b"uuid" => s.uuid = first_text(c),
                 b"in_bom" => s.in_bom = c.is_on(),
                 b"on_board" => s.on_board = c.is_on(),
                 b"dnp" => s.do_not_fit = c.is_on(),
                 b"property" => {
                     let mut p = self.property(c, as_is);
                     if s.properties.iter().any(|q| q.name == p.name) {
-                        p.name = first_str(c);
+                        p.name = first_text(c);
                     }
                     s.properties.push(p);
                 }
@@ -1034,8 +1033,8 @@ impl<'a> Reader<'a> {
                     projects.sort_by_key(|p| p.arg(0).is_none_or(|n| n.text() != self.project));
                     for p in projects.into_iter().flat_map(|p| p.all("path")) {
                         s.instances.push(SymbolInstance {
-                            path: first_str(p),
-                            reference: p.get("reference").map(first_str).unwrap_or_default(),
+                            path: first_text(p),
+                            reference: p.get("reference").map(first_text).unwrap_or_default(),
                             unit: whole(p.get("unit"), 1),
                         });
                         p.all("variant").for_each(|v| self.notes.left_out(v));
@@ -1110,7 +1109,7 @@ impl<'a> Reader<'a> {
     }
 
     fn symbol_def(&mut self, node: Node<'a>) -> (SymbolDef, Option<Arc<str>>) {
-        let id = slashed(&first_str(node));
+        let id = slashed(&first_text(node));
         let short = id.rsplit(':').next().unwrap_or(&id).to_owned();
         let mut s = SymbolDef {
             id,
@@ -1150,7 +1149,7 @@ impl<'a> Reader<'a> {
                 }
                 b"extends" => extends = c.arg(0).map(|n| slashed(&n.text())),
                 b"symbol" => {
-                    let name = first_str(c);
+                    let name = first_text(c);
                     let name = slashed(&name);
                     let parts = name.strip_prefix(&short).and_then(|n| n.strip_prefix('_'));
                     let numbers = parts.and_then(|n| {
@@ -1299,7 +1298,7 @@ fn close(shapes: &mut Vec<SchShape>, from: usize) {
 }
 
 fn page_name(path: Node) -> Option<Arc<str>> {
-    path.get("page").map(first_str)
+    path.get("page").map(first_text)
 }
 
 fn whole(node: Option<Node>, usual: u32) -> u32 {

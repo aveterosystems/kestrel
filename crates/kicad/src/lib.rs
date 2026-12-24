@@ -5,8 +5,6 @@
 //! [`Tree::insert`] and [`Tree::remove`] with the `src` number of the item, then [`save`].
 
 mod board;
-mod common;
-mod drawn;
 mod embedded;
 mod format;
 mod notes;
@@ -14,6 +12,7 @@ mod project;
 mod save;
 mod schematic;
 mod tree;
+mod values;
 
 use std::fmt;
 use std::path::{Path, PathBuf};

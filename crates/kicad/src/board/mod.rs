@@ -1,0 +1,77 @@
+//! From a `.kicad_pcb` tree to the model.
+//!
+//! What each word means, and what is assumed when one is missing, is ported from KiCad's
+//! `pcbnew/pcb_io/kicad_sexpr/pcb_io_kicad_sexpr_parser.cpp`. This holds for every file here.
+//! Copyright (C) 2012 CERN. Copyright The KiCad Developers, see AUTHORS.txt for contributors.
+//! GPL-3.0-or-later.
+//!
+//! The board as a whole:
+//! - [`assembly`]: puts everything below together
+//! - [`header`]: what stands once: settings, limits, title and old net classes
+//! - [`layers`], [`stackup`] and [`nets`]: the tables that items refer to
+//! - [`items`]: every item, read on all cores
+//! - [`reader`]: sends an item to the file that reads it
+//!
+//! Items the model has a type for:
+//! - [`tracks`], [`vias`], [`zones`], [`shapes`] and [`texts`]
+//! - [`footprints`], with [`pads`], [`margins`] and [`models`]
+//! - [`rings`]: which layers a via or pad keeps its ring on
+//!
+//! Items that become the lines and texts KiCad draws for them:
+//! - [`text_boxes`], [`tables`], [`dimensions`] and [`targets`]
+
+mod assembly;
+mod dimensions;
+mod footprints;
+mod header;
+mod items;
+mod layers;
+mod margins;
+mod models;
+mod nets;
+mod pads;
+mod reader;
+mod rings;
+mod shapes;
+mod stackup;
+mod tables;
+mod targets;
+mod text_boxes;
+mod texts;
+mod tracks;
+mod vias;
+mod zones;
+
+use std::path::Path;
+
+use ecad_model::Board;
+
+use crate::notes::Note;
+use crate::project::Project;
+use crate::{Error, Tree};
+
+pub struct LoadedBoard {
+    pub board: Board,
+    /// The file. The `src` numbers in the model are node numbers in it.
+    pub tree: Tree,
+    /// What the file holds that the model does not, or not exactly.
+    pub notes: Vec<Note>,
+}
+
+/// Reads a board, with net classes and limits from the project file next to it if there is one.
+pub fn load_board(path: &Path) -> Result<LoadedBoard, Error> {
+    let tree = Tree::read(path)?;
+    if tree.root().head() != b"kicad_pcb" {
+        return Err(Error::WrongKind {
+            path: path.to_owned(),
+            wanted: "board",
+        });
+    }
+    let project = Project::read(&path.with_extension("kicad_pro"));
+    let bad_project = project.is_err();
+    let (board, mut notes) = assembly::read_board(&tree, project.unwrap_or(None));
+    if bad_project {
+        notes.insert(0, Note::of_project());
+    }
+    Ok(LoadedBoard { board, tree, notes })
+}
