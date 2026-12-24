@@ -1,8 +1,8 @@
-//! A switch with a name beside it.
+//! A switch, with a name beside it or alone.
 
 use gpui::{
-    Bounds, Div, ElementId, Half, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
-    Toggled, canvas, div, fill, point, px, size,
+    Bounds, Div, ElementId, Half, IntoElement, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement,
+    Styled, Toggled, canvas, div, fill, point, px, size,
 };
 
 use crate::{
@@ -16,11 +16,9 @@ use crate::{
 /// A switch with its name to the left.
 pub(crate) fn tick(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool, theme: &Theme) -> Stateful<Div> {
     let name = name.into();
-    let (track, knob_on, knob_off) = (theme.line, theme.act_ink, theme.ink);
-    let act = theme.act;
     press(id, name.clone(), theme)
         .role(Role::Switch)
-        .aria_toggled(if on { Toggled::True } else { Toggled::False })
+        .aria_toggled(toggled(on))
         .flex_1()
         .min_h(px(26.))
         // The ring that shows the keyboard is here then clears the text.
@@ -30,21 +28,41 @@ pub(crate) fn tick(id: impl Into<ElementId>, name: impl Into<SharedString>, on: 
         .justify_between()
         .rounded(px(6.))
         .child(div().flex_1().min_w_0().truncate().child(name))
-        .child(
-            canvas(
-                |_, _, _| {},
-                move |b, _, window, cx| {
-                    let k = eased("knob", f32::from(u8::from(on)), 260, POP, window, cx);
-                    let fade = k.clamp(0., 1.);
-                    window.paint_quad(fill(b, track.blend(act.opacity(fade))).corner_radii(px(8.)));
-                    let knob = Bounds::new(b.origin + point(px(2. + 10. * k), px(2.)), size(px(12.), px(12.)));
-                    window.paint_quad(
-                        fill(knob, if on { knob_on } else { knob_off }).corner_radii(knob.size.width.half()),
-                    );
-                },
-            )
-            .flex_none()
-            .w(px(26.))
-            .h(px(16.)),
-        )
+        .child(knob(on, theme))
+}
+
+/// A switch alone, for a line that says itself what it is for. `name` is only read out.
+pub(crate) fn switch(
+    id: impl Into<ElementId>,
+    name: impl Into<SharedString>,
+    on: bool,
+    theme: &Theme,
+) -> Stateful<Div> {
+    press(id, name, theme)
+        .role(Role::Switch)
+        .aria_toggled(toggled(on))
+        .flex_none()
+        .rounded(px(8.))
+        .child(knob(on, theme))
+}
+
+fn toggled(on: bool) -> Toggled {
+    if on { Toggled::True } else { Toggled::False }
+}
+
+fn knob(on: bool, theme: &Theme) -> impl IntoElement + use<> {
+    let (track, act, ink) = (theme.line, theme.act, if on { theme.act_ink } else { theme.ink });
+    canvas(
+        |_, _, _| {},
+        move |b, _, window, cx| {
+            let k = eased("knob", f32::from(u8::from(on)), 260, POP, window, cx);
+            let fade = k.clamp(0., 1.);
+            window.paint_quad(fill(b, track.blend(act.opacity(fade))).corner_radii(px(8.)));
+            let knob = Bounds::new(b.origin + point(px(2. + 10. * k), px(2.)), size(px(12.), px(12.)));
+            window.paint_quad(fill(knob, ink).corner_radii(knob.size.width.half()));
+        },
+    )
+    .flex_none()
+    .w(px(26.))
+    .h(px(16.))
 }
