@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Kestrel
+Comment=Circuit board design with voltage, current and heat on the copper itself
+Exec=kestrel %f
+Icon=kestrel
+Categories=Electronics;Engineering;

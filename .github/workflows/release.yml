@@ -1,0 +1,89 @@
+# A tag such as v0.1.0 builds the program for each system and publishes it, once all have started.
+# The label `preview` on a pull request, or a run by hand, builds the same to try: the packages are on the page of the run.
+# docs/RELEASING.md says how to make a release.
+name: Release
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Another label must not stop a build, and a release always finishes.
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release-check.sh "$GITHUB_REF_NAME"
+
+  build:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        # Ubuntu by its number, as the program needs at least the glibc of the system it is built on.
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - if: runner.os == 'Linux'
+        # The last two are to start it without a screen and a GPU.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libfontconfig-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev mesa-vulkan-drivers xvfb
+      - run: scripts/package.sh
+        shell: bash
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} scripts/launch-check.sh
+        shell: bash
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ runner.os }}
+          path: target/package/*
+          if-no-files-found: error
+          retention-days: 14
+
+  # Also when a system is missing: the release then stays a draft, and what is missing can be added by hand.
+  publish:
+    needs: [check, build]
+    if: always() && github.event_name == 'push' && needs.check.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: packages
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/release-add.sh "$GITHUB_REF_NAME" packages/* | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash

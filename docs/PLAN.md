@@ -1,14 +1,14 @@
-# Via: plan
+# Kestrel: plan
 
 Written 2026-12-23. Items marked **[open]** are not decided. Performance numbers are targets, not measurements.
 
-## What Via is
+## What Kestrel is
 
 A fast, clean, cross-platform ECAD tool in Rust. It should match KiCad, feel closer to Altium Designer, and treat simulation of power, heat and signals as a core part of the product.
 
 **Status:** phase 0 is under way. The [interface mockup](../design/mockup/) was approved on 2026-12-23.
 
-**The way in:** Via opens an existing KiCad project, edits it in place, and saves it so that a teammate on KiCad can carry on. Nobody has to migrate. It also means Via is useful before it is finished, because KiCad can do whatever Via cannot do yet.
+**The way in:** Kestrel opens an existing KiCad project, edits it in place, and saves it so that a teammate on KiCad can carry on. Nobody has to migrate. It also means Kestrel is useful before it is finished, because KiCad can do whatever Kestrel cannot do yet.
 
 **What "at least match KiCad" means here:** the parity table below. The baseline is KiCad 10, with KiCad 11 features added. KiCad 11 is at release candidate, and its developers have estimated a final release around February 2027.
 
@@ -17,7 +17,7 @@ A fast, clean, cross-platform ECAD tool in Rust. It should match KiCad, feel clo
 - **KiCad** is the bar and is still moving. Version 10 added design variants, time-domain tuning and a graphical rule editor. Version 11 adds geometric constraints, via stitching, visual diff and merge, and a headless API server.
 - **Signex** is the closest competitor: a Rust and wgpu schematic and PCB editor started in April 2026. It already has push routing, differential pairs, DRC and Gerber output. ODB++, IPC-2581, STEP export, simulation and plugins are still on its roadmap. Three people account for nearly all of its roughly 3,500 commits.
   - Its licence (FSL) forbids commercial competing use, so do not copy from it.
-  - Its KiCad import is one-way. Via's in-place editing is the main difference.
+  - Its KiCad import is one-way. Kestrel's in-place editing is the main difference.
 - **LibrePCB and Horizon** are established open-source C++ tools with their own file formats.
 
 "Rust and GPU-accelerated" is therefore not enough to stand out. In-place KiCad editing, a better interface, and simulation built into the editor are.
@@ -40,29 +40,29 @@ GPL fits the parity goal and matches Seam (AGPL) and Porchlight (GPL). KiCad cod
 ### 2. File format: KiCad's own files
 
 - Read and write `.kicad_pro`, `.kicad_sch`, `.kicad_pcb`, `.kicad_sym`, `.kicad_mod` and `.kicad_dru` directly.
-- Keep every token Via does not understand and write it back unchanged.
+- Keep every token Kestrel does not understand and write it back unchanged.
 - Recover from damaged files, and say what was repaired. KiCad's own `RoyalBlue54L-Feather` demo board has 349 lines with a missing bracket, and KiCad opens it anyway.
-- Refuse to save over a file from a newer format version than Via knows. Open it read-only instead.
+- Refuse to save over a file from a newer format version than Kestrel knows. Open it read-only instead.
 - Data KiCad cannot hold, such as SI setups, goes in a `.via` sidecar file next to the project.
-- Via's internal model is its own. A native format can come later if the sidecar gets painful.
+- Kestrel's internal model is its own. A native format can come later if the sidecar gets painful.
 
 ### 3. Interface toolkit: GPUI
 
 GPUI 0.3 runs on macOS, Windows, Linux and the web, and `gpui-component` adds docking, tables, charts and over 75 components. Both are Apache-2.0.
 
-**The one gap** is the board canvas. Via needs to draw millions of shapes, and 3D, with its own shaders inside a GPUI window. Checked in the GPUI source on 2026-12-23:
+**The one gap** is the board canvas. Kestrel needs to draw millions of shapes, and 3D, with its own shaders inside a GPUI window. Checked in the GPUI source on 2026-12-23:
 
 - GPUI has three renderers: Metal on macOS, D3D11 on Windows, wgpu on Linux and the web.
 - Its call for showing an externally drawn surface exists on Apple platforms only. Embedding a native view works on macOS only, with a [Windows version open for review](https://github.com/zed-industries/gpui/pull/407).
 - [Sharing a texture with a host app](https://github.com/zed-industries/gpui/issues/11) is an open request.
 
-**So the first job in phase 0** is a small GPUI patch that paints a texture Via drew itself, tested on macOS, Windows and Linux with the 85 MB board. Offer it upstream, since others want it too.
+**So the first job in phase 0** is a small GPUI patch that paints a texture Kestrel drew itself, tested on macOS, Windows and Linux with the 85 MB board. Offer it upstream, since others want it too.
 
 **If the patch does not work out**, egui 0.38 already supports custom drawing on every platform, at the cost of more styling work. Only the app crate may import the toolkit, so this choice never reaches the engine.
 
-### 4. Name [open]
+### 4. Name
 
-"Via" is a working name. It is a basic PCB term, so it is hard to search for, and other tools use it too. Until the name is settled it appears in one place in the code, and crates are called `ecad-*`.
+The name is Kestrel, since 2026-12-24. It appears in one place in the code, and the crates are called `ecad-*`, so neither files nor crates change with it.
 
 ## Architecture
 
@@ -122,7 +122,7 @@ These are cheap now and painful to retrofit:
 | Autorouting | Freerouting, through DSN and SES files | GPL-3, Java, separate program |
 | Router | Our own | Topola (Rust, MIT) is worth watching but is work in progress |
 
-KiCad's libraries are CC-BY-SA. Via starts by reading the user's installed copy. If we ship them, it must be as a separate package with the same licence and attribution.
+KiCad's libraries are CC-BY-SA. Kestrel starts by reading the user's installed copy. If we ship them, it must be as a separate package with the same licence and attribution.
 
 ## Interface
 
@@ -154,7 +154,7 @@ Rules for every screen:
 - **One inspector instead of property dialogs.** It edits the selection live, including many items at once, and accepts expressions such as `2.54*3`.
 - **Whole features can be switched off.** The assistant, simulation and each checking tool have a switch in settings. Off means gone: no panel, button, menu item, shortcut or background work. Everything else works the same without them.
 - **A setup can be shared.** Layout, toolbar, shortcuts, colours and switches are saved together under a name, and can be exported as one file for a colleague or another computer.
-- **Everything is in the command palette**, with its shortcut shown. Altium Designer shortcuts are the default, with OrCAD and KiCad sets to choose from, and any of them can be changed. After the first key of a pair, such as P, Via lists what can follow, so the keys teach themselves.
+- **Everything is in the command palette**, with its shortcut shown. Altium Designer shortcuts are the default, with OrCAD and KiCad sets to choose from, and any of them can be changed. After the first key of a pair, such as P, Kestrel lists what can follow, so the keys teach themselves.
 - **Errors appear as you work**, on the canvas, with the rule that caused them and a suggested fix.
 - **Light and dark themes** from one set of design tokens. Status never relies on colour alone.
 
@@ -163,7 +163,7 @@ Rules for every screen:
 An optional helper that runs on the user's own AI account. The app is complete without it.
 
 - **Off until switched on**, by one switch in settings. While it is off, nothing starts, nothing is sent, and no trace of it is on screen.
-- **The user's own agent.** Via starts the Claude Code, Codex or other agent installed on the computer, through the Agent Client Protocol. Signing in happens in that agent. Via never asks for, sees or stores its login. Check each provider's terms again before a release.
+- **The user's own agent.** Kestrel starts the Claude Code, Codex or other agent installed on the computer, through the Agent Client Protocol. Signing in happens in that agent. Kestrel never asks for, sees or stores its login. Check each provider's terms again before a release.
 - **It works through the command catalogue**, like a menu or a shortcut does. It reads the design, runs the real checks and simulations, and proposes edits. It has no way of its own to change a board.
 - **Nothing changes unseen.** A proposed edit is drawn on the board to accept or reject, is one undo step, and is checked again afterwards.
 - **It says what it shares** before the first message in each project, and a project can be kept private for good.
@@ -188,7 +188,7 @@ CI fails when a benchmark regresses.
 
 ## Simulation
 
-Simulation is the main reason to choose Via over KiCad, so it starts in the first release. Voltage drop and heat only need to *read* a board, which makes them possible long before the editor is finished.
+Simulation is the main reason to choose Kestrel over KiCad, so it starts in the first release. Voltage drop and heat only need to *read* a board, which makes them possible long before the editor is finished.
 
 | Stage | What it answers | Method | Phase |
 |---|---|---|---|
@@ -230,13 +230,13 @@ Done when:
 
 Schematic and board viewing, layers, search, net highlight, cross-probing, measuring, command palette, menu bar, layouts, colour schemes and shortcut editing, visual comparison of two git versions, the 3D board with cross-section and separated layers, a second window, and the power and heat solvers.
 
-Done when: Via is the nicer way to open and review a KiCad project, and answers power and heat questions KiCad cannot. It never writes to KiCad files, so it is a safe first release.
+Done when: Kestrel is the nicer way to open and review a KiCad project, and answers power and heat questions KiCad cannot. It never writes to KiCad files, so it is a safe first release.
 
 ### Phase 2: board editor
 
 Place, move, rotate, align, group. Route with collision highlighting and walk-around. Vias, zones and fill, net classes, clearance between classes, rule areas, KiCad custom rules, live DRC, allowed errors with a reason, stackup editing, update from schematic with a list of changes to accept. Footprint editor. Gerber, drill, position and BOM output.
 
-Done when: a real board is laid out in Via, manufactured, and works. DRC results match `kicad-cli pcb drc` on the test boards, with every difference explained.
+Done when: a real board is laid out in Kestrel, manufactured, and works. DRC results match `kicad-cli pcb drc` on the test boards, with every difference explained.
 
 Then the assistant: first answering questions about the open design, then proposing edits.
 
@@ -268,12 +268,12 @@ Done when: every row in the parity table is done or deliberately dropped, with t
 2. **System design**: rigid-flex, multi-board assemblies, harnesses.
 3. **Lifecycle**: live supplier data, review, releases, collaboration.
 
-## Where Via goes beyond KiCad
+## Where Kestrel goes beyond KiCad
 
 Agreed on 2026-12-24, all of it, in this order. Drawing schematics and routing in the window come before it.
 
 1. **Power and heat as you draw.** The voltage drop and the temperature follow while a track is widened or a via added. Currents come from the schematic, and a check says which via or track carries too much. Signals follow on the same path.
-2. **Checks to trust.** What KiCad finds is the least Via finds. On top of that: weak return paths, thin necks under high current, too few vias on a power net. Each finding is explained in plain words with a way to mend it, and an accepted one keeps its reason.
+2. **Checks to trust.** What KiCad finds is the least Kestrel finds. On top of that: weak return paths, thin necks under high current, too few vias on a power net. Each finding is explained in plain words with a way to mend it, and an accepted one keeps its reason.
 3. **Routing.** Push and shove, pairs and length tuning only match KiCad. Beyond it: impedance, current and temperature shown at the pointer, and several tracks laid at once.
 4. **Parts and rules.** One place for symbol, footprint, 3D model, stock and price. Footprints made from the sizes in a datasheet and checked against the model. Rules that read like sentences, saved in KiCad's own language.
 5. **Review.** Two versions of a board or schematic side by side, with comments. KiCad 11 compares and merges as well, so the comments and what changed in power, heat and checks are what is new.
@@ -317,7 +317,7 @@ This lists areas. [PARITY.md](PARITY.md) goes through 165 capabilities one by on
 
 ## How we know it is right
 
-- **KiCad is the referee.** CI runs `kicad-cli` on the same files and compares DRC, ERC, netlists and rendered Gerbers with Via's.
+- **KiCad is the referee.** CI runs `kicad-cli` on the same files and compares DRC, ERC, netlists and rendered Gerbers with Kestrel's.
 - **Fuzz the parser**, and test every command as do, undo, compare.
 - **Image tests** for the canvas and the interface.
 - **Real boards.** From phase 2, each phase ships with a board that was actually made.
@@ -341,7 +341,7 @@ A web version, mobile versions, real-time collaboration and a native file format
 
 ## Next step
 
-Drawing schematics and the part browser, then laying and dragging tracks in the window. After those, the list in "Where Via goes beyond KiCad" from the top.
+Drawing schematics and the part browser, then laying and dragging tracks in the window. After those, the list in "Where Kestrel goes beyond KiCad" from the top.
 
 ## Sources
 

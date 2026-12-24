@@ -103,7 +103,7 @@ const CMDS = [
 // The menu bar. On a Mac this is the system's own bar; on Windows and Linux it sits in the title bar.
 const MENU_PLACE = [['symbol', 'wire', 'bus', 'label', 'power', 'sheet', 'nc', null, 'text'], ['part', 'via', 'zone', 'rulearea', 'keepout', null, 'text', 'dim', 'shape', 'hole', 'testpoint', null, 'outline', 'enclosure']];
 const MENUS = {
-  Via: ['about', null, 'looks', 'keys', 'script'],
+  Kestrel: ['about', null, 'looks', 'keys', 'script'],
   File: ['new', 'open', 'recent', 'import', null, 'save', 'saveas', 'compare', null, 'export', 'outputs', 'bom', 'image', 'print'],
   Edit: ['undo', 'redo', null, 'cut', 'copy', 'paste', 'pastemany', 'delete', null, 'all', 'similar', 'copper', 'filter', null, 'rotate', 'mirror', 'mirrorup', 'side', 'lock', 'group', null, 'props', 'find'],
   View: ['vsch', 'vboard', 'vsplit', 'vtwin', null, 'd2', 'd3', 'ortho', 'bodies', null, 'lall', 'ldim', 'lonly', 'viewopts', null, 'fit', 'flip', 'units'],

@@ -89,7 +89,9 @@ The [plan](docs/PLAN.md) has the phases and what each must prove. The [compariso
 
 ## Try it
 
-There are no downloads yet, so you build it. You need [Rust](https://rustup.rs), which picks the right version by itself. For all part models in 3D, have KiCad 10 installed.
+Downloads for macOS, Windows and Linux will be on the [releases page](https://github.com/aveterosystems/kestrel/releases), starting with version 0.1.0. Each release says how to open it the first time.
+
+To build it yourself, you need [Rust](https://rustup.rs), which picks the right version by itself. For all part models in 3D, have KiCad 10 installed.
 
 ```sh
 git clone https://github.com/aveterosystems/kestrel.git
