@@ -16,7 +16,7 @@ fn positions_are_the_same() {
         let Ok(loaded) = ecad_kicad::load_board(&export.board()) else {
             continue;
         };
-        let set = ecad_fab::make(&loaded.board, &exports::options(""));
+        let set = exports::ours(&export, &loaded.board, &exports::options(""));
         let left_out = not_fitted(&loaded.board);
         boards += 1;
         for (ending, file, read) in [

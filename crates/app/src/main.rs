@@ -8,6 +8,7 @@
 //! What is done with it:
 //! - `workspace`: the state of the window. Every feature below adds its own methods to it.
 //! - `editing`: changing the board, undoing it and saving it
+//! - `export`: the files for the board maker and the assembler
 //! - `commands`, `keys`: everything the user can ask for, and the shortcuts for it
 //!
 //! What is on screen:
@@ -28,6 +29,7 @@ mod design;
 mod drawings;
 mod editing;
 mod example;
+mod export;
 mod fonts;
 mod keys;
 mod layout;

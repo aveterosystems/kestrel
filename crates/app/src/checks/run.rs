@@ -210,7 +210,7 @@ impl Workspace {
 }
 
 /// Does something slow behind everything else. `None` if it hit a fault, which must not take down the design.
-fn in_background<T: Send + 'static>(
+pub(crate) fn in_background<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
     cx: &Context<Workspace>,
 ) -> Task<Option<T>> {
@@ -219,7 +219,7 @@ fn in_background<T: Send + 'static>(
 }
 
 /// Leaves cores for the window and for whatever else the user is doing.
-fn on_few_cores<T: Send>(work: impl FnOnce() -> T + Send) -> T {
+pub(crate) fn on_few_cores<T: Send>(work: impl FnOnce() -> T + Send) -> T {
     let threads = rayon::current_num_threads().saturating_sub(2).max(1);
     match rayon::ThreadPoolBuilder::new().num_threads(threads).build() {
         Ok(pool) => pool.install(work),

@@ -13,6 +13,8 @@ pub struct Options {
     pub name: String,
     /// Which program the files say they come from.
     pub program: Program,
+    /// Which files to make.
+    pub contents: Contents,
     /// The time written in the files.
     pub created: SystemTime,
     /// The layers to make Gerber files of. Layers the board does not have are passed over.
@@ -29,8 +31,27 @@ pub struct Options {
     pub cut_silk: bool,
     /// The columns of the parts list.
     pub columns: Vec<Column>,
+    /// The parts list has the parts that are not fitted, marked as such.
+    pub list_not_fitted: bool,
     /// What was left out when the board was read, in plain words. Each becomes a finding.
     pub not_read: Vec<String>,
+}
+
+/// Which files are in a set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Contents {
+    /// What a board maker needs: Gerber files with their job file, drill files and their maps.
+    pub board: bool,
+    pub positions: bool,
+    pub parts: bool,
+}
+
+impl Contents {
+    pub const ALL: Self = Self {
+        board: true,
+        positions: true,
+        parts: true,
+    };
 }
 
 /// The program that makes the files.
@@ -46,6 +67,7 @@ impl Options {
         Self {
             name: name.into(),
             program,
+            contents: Contents::ALL,
             created: SystemTime::now(),
             layers: LayerSet(u128::MAX),
             origin: Point::ZERO,
@@ -54,6 +76,7 @@ impl Options {
             tent_bottom: true,
             cut_silk: false,
             columns: Column::USUAL.to_vec(),
+            list_not_fitted: true,
             not_read: vec![],
         }
     }

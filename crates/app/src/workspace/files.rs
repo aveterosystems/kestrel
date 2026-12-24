@@ -89,6 +89,7 @@ impl Workspace {
         }
         self.forget_checks(cx);
         self.editing.open(&design);
+        self.export.open(&design);
         self.simulation = Simulation::new(&design);
         self.board_shows = BoardShows::new(&design);
         self.design = Arc::new(design);
