@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use compare::assert_same;
 use ecad_edit::*;
-use ecad_kicad::{LoadedBoard, load_board};
+use ecad_kicad::{LoadedBoard, load_board, write_board};
 use ecad_model::*;
 pub use files::*;
 
@@ -76,4 +76,16 @@ pub fn step(h: &mut History, command: Command) -> Outcome {
     }
     assert_same(h.board(), &after);
     outcome
+}
+
+pub fn written(loaded: &LoadedBoard, board: &Board) -> String {
+    String::from_utf8(write_board(loaded, board).unwrap().to_bytes().into_owned()).unwrap()
+}
+
+pub fn edited(loaded: &LoadedBoard, commands: &[Command]) -> Board {
+    let mut h = History::new(loaded.board.clone());
+    for c in commands {
+        h.apply(c).unwrap_or_else(|e| panic!("{c:?}: {e}"));
+    }
+    h.board().clone()
 }

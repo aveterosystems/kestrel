@@ -200,7 +200,8 @@ impl<'a> Names<'a> {
         for old in node.args().filter(|n| n.word() == name.as_bytes()) {
             fragment.remove(old)?;
         }
-        if !on {
+        // KiCad has no way to say that a target is locked, and opens no board that does.
+        if !on || node.head() == b"target" {
             return Ok(());
         }
         // Where KiCad has it: after the sizes of copper and before the layer of the rest.

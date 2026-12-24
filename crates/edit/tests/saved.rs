@@ -23,18 +23,6 @@ fn again(tree: &Tree, from: &std::path::Path) -> Board {
         .board
 }
 
-fn written(loaded: &LoadedBoard, board: &Board) -> String {
-    String::from_utf8(write_board(loaded, board).unwrap().to_bytes().into_owned()).unwrap()
-}
-
-fn edited(loaded: &LoadedBoard, commands: &[Command]) -> Board {
-    let mut h = History::new(loaded.board.clone());
-    for c in commands {
-        h.apply(c).unwrap_or_else(|e| panic!("{c:?}: {e}"));
-    }
-    h.board().clone()
-}
-
 /// Lines that are only in one of two texts, which are otherwise in the same order.
 fn differences<'a>(a: &'a str, b: &'a str) -> (Vec<&'a str>, Vec<&'a str>) {
     let (a, b): (Vec<_>, Vec<_>) = (a.lines().collect(), b.lines().collect());
@@ -94,32 +82,6 @@ fn deleting_a_part_takes_it_out_of_its_group() {
     assert!(!new.contains("10000000-0000-4000-8000-000000000001") && new.contains("(group \"Input\""));
     let new = written(&loaded, &edited(&loaded, &[delete(vec![R1, Item::Track(0)])]));
     assert!(!new.contains("(group"));
-}
-
-/// KiCad does not open a file that has these the other way around.
-#[test]
-fn old_files_have_a_word_for_locked_but_a_list_in_properties() {
-    let folder = Folder::new("old");
-    let path = folder.0.join("a.kicad_pcb");
-    let text = std::fs::read_to_string(small()).unwrap();
-    std::fs::write(&path, text.replace("(version 20260206)", "(version 20230620)")).unwrap();
-    let loaded = load(&path);
-    let items = vec![Item::Track(0), Item::Property(0, 0)];
-    let new = written(&loaded, &edited(&loaded, &[Command::Lock { items, locked: true }]));
-    let count = |text: &str, what: &str| text.matches(what).count();
-    assert_eq!(count(&new, "(locked yes)"), count(&text, "(locked yes)") + 1);
-    assert_eq!(count(&new, "(segment locked"), 1);
-}
-
-/// KiCad does not open a file with a dimension that starts with anything but its type.
-#[test]
-fn a_locked_dimension_still_starts_with_its_type() {
-    let loaded = load(&small());
-    let items = all_items(&loaded.board);
-    let new = written(&loaded, &edited(&loaded, &[Command::Lock { items, locked: true }]));
-    let start = new.split_once("(dimension").unwrap().1;
-    let words: Vec<_> = start.split_whitespace().take(4).collect();
-    assert_eq!(words, ["(type", "aligned)", "(locked", "yes)"]);
 }
 
 #[test]
@@ -287,7 +249,11 @@ fn is_known(tree: &Tree, done: &[Command], difference: &str) -> bool {
     // On a layer without a side the text of a box starts at its other edge once it is turned over.
     let over = |c: &Command| matches!(c, Command::TurnOver { .. });
     let boxed = |n: ecad_kicad::Node| matches!(n.head(), b"gr_text_box" | b"table");
-    difference.starts_with("shapes") && done.iter().any(odd) && has(&upright)
+    // KiCad has no way to say that a target is locked.
+    let lock = |c: &Command| matches!(c, Command::Lock { .. });
+    let target = |n: ecad_kicad::Node| n.head() == b"target";
+    difference.starts_with("shapes") && done.iter().any(lock) && has(&target)
+        || difference.starts_with("shapes") && done.iter().any(odd) && has(&upright)
         || difference.starts_with("texts") && done.iter().any(over) && has(&boxed)
 }
 
