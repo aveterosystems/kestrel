@@ -1001,10 +1001,20 @@ impl Seen {
         self.runs(&scene.chunks[part.fine[detail].clone()], &mut out.prims);
         self.runs(&scene.mesh_chunks[part.mesh[detail].clone()], &mut out.corners);
         if areas {
-            let (edges, triangles) = &part.areas[detail];
-            self.runs(&scene.chunks[edges.clone()], &mut out.prims);
-            self.runs(&scene.mesh_chunks[triangles.clone()], &mut out.corners);
+            let filled = self.areas(scene, layer, detail);
+            out.prims.extend(filled.prims);
+            out.corners.extend(filled.corners);
         }
+        out
+    }
+
+    /// Only the filled areas of a layer.
+    pub fn areas(&self, scene: &Scene, layer: usize, detail: usize) -> Draws {
+        let mut out = Draws::default();
+        let Some(part) = scene.parts.get(layer) else { return out };
+        let (edges, triangles) = &part.areas[detail];
+        self.runs(&scene.chunks[edges.clone()], &mut out.prims);
+        self.runs(&scene.mesh_chunks[triangles.clone()], &mut out.corners);
         out
     }
 }

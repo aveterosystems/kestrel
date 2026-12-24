@@ -9,7 +9,7 @@ use crate::{
     render::Seen,
     scene::{Class, THROUGH, VIAS},
     three::{
-        scene::Scene,
+        scene::{Hole, Scene},
         stack::{Finish, PASTE, PLATING, Sheet},
         view::{Axis, Quality, View},
     },
@@ -61,8 +61,10 @@ pub struct Slot {
     pub grow: f32,
     pub copper: u32,
     pub plane: f32,
-    pub near: f32,
-    pub pad: f32,
+    /// One to draw it at half the size, which is enough for what only shines through.
+    pub coarse: f32,
+    /// One to leave out the soft edges of areas, which cost as much as the areas do.
+    pub hard: f32,
     pub from: [f32; 2],
 }
 
@@ -72,7 +74,7 @@ pub struct Slot {
 pub struct Face {
     pub z: f32,
     pub side: f32,
-    pub solid: f32,
+    pub coarse: f32,
     pub layer: u32,
     /// Copper, mask openings, printing, holes.
     pub a: [u8; 4],
@@ -133,6 +135,8 @@ pub struct Rows {
     pub jobs: Vec<Job>,
     pub count: u32,
     pub seen: Seen,
+    /// Those the cut goes through or nearly so.
+    pub holes: Vec<Hole>,
     /// Pixels in a row.
     pub along: u32,
 }
@@ -140,8 +144,8 @@ pub struct Rows {
 pub struct Frame<'a> {
     pub globals: Globals,
     pub seen: Seen,
-    /// How fine flat things are drawn.
-    pub detail: usize,
+    /// How fine flat things are drawn, and those that only shine through.
+    pub detail: [usize; 2],
     /// Whether this is the board as it is made, in one piece.
     pub whole: bool,
     pub barrels: bool,
@@ -343,7 +347,7 @@ impl<'a> Frame<'a> {
                 max: [i64::MAX / 4; 2],
                 small: 0.0,
             },
-            detail: 0,
+            detail: [0; 2],
             whole,
             barrels: !only && !scene.holes.is_empty(),
             scene,
@@ -407,7 +411,13 @@ impl<'a> Frame<'a> {
             max: max.map(|v| nm(v) + 1),
             small: 1.2 * self.globals.ratio * (MM as f64 / self.near) as f32,
         };
-        self.detail = crate::Scene::level(self.near / MM as f64);
+        // Layers shine through each other when there are many, which hides more than a pixel's worth of corners.
+        let shown = if self.whole {
+            self.near
+        } else {
+            self.near.min(self.scale) / 3.0
+        };
+        self.detail = [shown, self.near / 6.0].map(|s| crate::Scene::level(s / MM as f64));
     }
 
     /// Where the line of sight through a place in the picture, in pixels from its middle, meets a height.
@@ -520,6 +530,8 @@ impl<'a> Frame<'a> {
             self.made(&mut plan, side, light);
             return plan;
         }
+        // With a net lit the rest has stepped back, and there may be dozens of layers.
+        let coarse = light.is_some() as u8 as f32;
         for i in 0..n {
             let visible = self.view.visible.contains(stack.copper[i]);
             let outer = if i == 0 {
@@ -530,6 +542,7 @@ impl<'a> Frame<'a> {
             let z = stack.copper_at(i)[if i + 1 == n && n > 1 { 1 } else { 0 }] + self.moved[i];
             let copper = if visible {
                 let (slot, what) = self.copper(i, z, AREAS[0]);
+                let slot = Slot { coarse, ..slot };
                 let id = plan.one(slot, what);
                 let bore = Slot {
                     kinds: holes(1.0, 1.0),
@@ -548,12 +561,12 @@ impl<'a> Frame<'a> {
             if copper == NONE && open == NONE && silk == NONE {
                 continue;
             }
-            let lit = light.filter(|_| visible).and_then(|l| self.lit(l, i, z, 0.6));
+            let lit = light.filter(|_| visible).and_then(|l| self.lit(l, i, z, 0.35));
             let lit = lit.map_or(NONE, |(slot, what)| plan.one(slot, what));
             plan.faces.push(Face {
                 z: self.z(z),
                 side: if above { 1.0 } else { -1.0 },
-                solid: 1.0,
+                coarse,
                 layer: i as u32,
                 a: [copper, open, silk, NONE],
                 b: [NONE; 4],
@@ -659,15 +672,21 @@ impl<'a> Frame<'a> {
                     if c[1] == NONE {
                         c[1] = plan.channel();
                     }
+                    let slot = Slot {
+                        coarse: 1.0,
+                        hard: 1.0,
+                        ..slot
+                    };
                     plan.job(c[1], slot, what);
                 }
             }
             // Barrels show through as a row of rings, close enough to look like one.
             c[2] = plan.channel();
-            const RINGS: usize = 9;
             let [top, bottom] = stack.faces();
-            for k in 0..RINGS {
-                let at = top + (bottom - top) * k as f64 / (RINGS - 1) as f64;
+            let slant = (1.0 - self.axes[2].z.powi(2)).max(0.0).sqrt();
+            let rings = (((top - bottom) * self.near * slant / 6.0) as usize).clamp(4, 20);
+            for k in 0..rings {
+                let at = top + (bottom - top) * k as f64 / (rings - 1) as f64;
                 let above = (0..n).rev().find(|i| stack.copper_at(*i)[0] >= at).unwrap_or(0);
                 let below = (0..n)
                     .find(|i| stack.copper_at(*i)[1] <= at)
@@ -677,6 +696,7 @@ impl<'a> Frame<'a> {
                     z: self.z(at),
                     copper: 1 << above | 1 << below,
                     grow: PLATING as f32,
+                    coarse: 1.0,
                     ..Default::default()
                 };
                 plan.job(c[2], ring, vec![Cover::LitHoles]);
@@ -685,7 +705,7 @@ impl<'a> Frame<'a> {
         plan.faces.push(Face {
             z: self.z(z),
             side: if up { 1.0 } else { -1.0 },
-            solid: 1.0,
+            coarse: 0.0,
             layer: i as u32,
             a,
             b,
@@ -728,7 +748,7 @@ impl<'a> Frame<'a> {
         plan.faces.push(Face {
             z: self.z(z),
             side: if self.above() { 1.0 } else { -1.0 },
-            solid: 1.0,
+            coarse: 0.0,
             layer: 0,
             a,
             b: [NONE; 4],
@@ -821,6 +841,12 @@ impl<'a> Frame<'a> {
         let nm = |v: f64| (v * MM as f64) as i64;
         let (mut min, mut max) = ([nm(at) - 10; 2], [nm(at) + 10; 2]);
         (min[k], max[k]) = (nm(from) - 1000, nm(to) + 1000);
+        let holes = self.scene.holes.iter().filter(|h| {
+            let [a, b] = [h.a, h.b].map(|p| p[1 - k] as f64);
+            let r = (h.r + h.plating) as f64 + 1000.0;
+            (a.min(b) - r..=a.max(b) + r).contains(&(at * MM as f64))
+        });
+        let holes = holes.copied().collect();
         Some(Rows {
             globals: Globals {
                 rows: [start as f32, long as f32, 0.0, 0.0],
@@ -829,8 +855,22 @@ impl<'a> Frame<'a> {
             jobs,
             count: 2 * n as u32 + 1,
             seen: Seen { min, max, small: 0.0 },
+            holes,
             along,
         })
+    }
+
+    /// Those of some holes that are in view.
+    pub fn holes(&self, all: &[Hole]) -> Vec<Hole> {
+        let Seen { min, max, .. } = self.seen;
+        let near = |h: &&Hole| {
+            let r = (h.r + h.plating) as i64;
+            (0..2).all(|i| {
+                let [a, b] = [h.a[i] as i64, h.b[i] as i64];
+                a.max(b) + r >= min[i] && a.min(b) - r <= max[i]
+            })
+        };
+        all.iter().filter(near).copied().collect()
     }
 
     /// The stretch of the cut that is in view, unless there is no telling.
@@ -867,7 +907,6 @@ impl<'a> Frame<'a> {
     pub fn tubes(&self) -> Slot {
         Slot {
             grow: if self.whole { 0.0 } else { 1.0 },
-            near: if self.whole { 1.0 } else { 0.0 },
             ..Default::default()
         }
     }

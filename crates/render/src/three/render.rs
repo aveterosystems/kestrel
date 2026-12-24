@@ -6,9 +6,10 @@
 
 use std::{collections::HashMap, num::NonZeroU64, ops::Range, sync::Arc};
 
-use bytemuck::{Pod, Zeroable, bytes_of};
+use bytemuck::{Pod, Zeroable, bytes_of, cast_slice};
 use ecad_model::*;
 use glam::{DAffine3, DVec3, Vec3};
+use wgpu::util::DeviceExt;
 
 use crate::{
     geo::{self, Solid},
@@ -56,6 +57,9 @@ struct Instance {
     /// For normals. The last numbers are how solid it is, whether it is selected, and its side.
     normals: [[f32; 4]; 3],
 }
+
+/// How many sides a barrel has, as in the shader.
+const SIDES: u16 = 20;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -226,8 +230,9 @@ struct GpuLight {
     prims: wgpu::Buffer,
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
-    holes: wgpu::Buffer,
-    count: u32,
+    holes: Vec<Hole>,
+    /// Those in view.
+    shown: Stream,
     binds: [wgpu::BindGroup; 2],
 }
 
@@ -269,6 +274,7 @@ struct Marked {
 
 struct Pipelines {
     face: wgpu::RenderPipeline,
+    sheet: wgpu::RenderPipeline,
     wall: wgpu::RenderPipeline,
     tube: wgpu::RenderPipeline,
     lit_tube: wgpu::RenderPipeline,
@@ -309,11 +315,16 @@ pub struct Renderer {
     slots: wgpu::Buffer,
     slot_bind: wgpu::BindGroup,
     lasts: wgpu::Buffer,
+    /// Corners of a barrel, two for each side.
+    around: wgpu::Buffer,
     rows: Option<(u32, wgpu::TextureView)>,
     blank: wgpu::TextureView,
     room: Option<Room>,
     map: Option<Map>,
     faces: Stream,
+    /// Holes in view, and those along the cut.
+    in_view: Stream,
+    near_cut: Stream,
     instances: Stream,
     marks: Stream,
     marked: Option<Marked>,
@@ -382,7 +393,7 @@ impl Renderer {
         let slot_layout = layout(&[slot]);
         let main_layout = layout(&[
             slot,
-            picture_binding(1, true, false),
+            picture_binding(1, true, true),
             picture_binding(2, true, true),
             picture_binding(3, false, false),
         ]);
@@ -501,6 +512,7 @@ impl Renderer {
             };
             Pipelines {
                 face: main(["face_vertex", "face_fragment"], &faces, Some(over), Deep::Write),
+                sheet: main(["sheet_vertex", "sheet_fragment"], &faces, Some(over), Deep::Write),
                 wall: main(["wall_vertex", "wall_fragment"], &walls, None, Deep::Write),
                 tube: main(["tube_vertex", "tube_fragment"], &holes, None, Deep::Write),
                 lit_tube: main(["lit_tube_vertex", "tube_fragment"], &holes, None, Deep::Write),
@@ -547,6 +559,7 @@ impl Renderer {
         let blank = picture(device, queue, [1, 1, 1], &[0]);
         let binds =
             [0, 1].map(|i| Self::bind_globals(device, &globals_layout, &globals[i], &sampler, &array_view(&blank)));
+        let around: Vec<u16> = (0..SIDES).flat_map(|i| [0, 2, 3, 0, 3, 1].map(|c| 2 * i + c)).collect();
         Self {
             encode: format.remove_srgb_suffix() == format,
             cover: flat(
@@ -611,11 +624,18 @@ impl Renderer {
             slot_bind: Self::bind_slots(device, &slot_layout, &slots),
             slots,
             lasts: uniform(size_of::<Last>() as u64),
+            around: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("barrel"),
+                contents: cast_slice(&around),
+                usage: wgpu::BufferUsages::INDEX,
+            }),
             rows: None,
             blank: blank.create_view(&Default::default()),
             room: None,
             map: None,
             faces: Stream::new(device),
+            in_view: Stream::new(device),
+            near_cut: Stream::new(device),
             instances: Stream::new(device),
             marks: Stream::new(device),
             marked: None,
@@ -835,8 +855,8 @@ impl Renderer {
                 prims: buffer(device, &light.prims, vertex),
                 vertices: buffer(device, &light.vertices, vertex),
                 indices: buffer(device, &light.indices, wgpu::BufferUsages::INDEX),
-                holes: buffer(device, &holes, vertex),
-                count: holes.len() as u32,
+                holes,
+                shown: Stream::new(device),
                 binds: [0, 1]
                     .map(|i| Self::bind_globals(device, &self.globals_layout, &self.globals[i], &self.sampler, &field)),
                 light: light.clone(),
@@ -942,6 +962,10 @@ impl Renderer {
         }
         self.make_room(device, inner, plan.channels.div_ceil(4).max(1) as u32, picked);
         self.faces.write(device, queue, &plan.faces);
+        self.in_view.write(device, queue, &frame.holes(&scene.holes));
+        if let Some(l) = &mut self.light {
+            l.shown.write(device, queue, &frame.holes(&l.holes));
+        }
         queue.write_buffer(&self.globals[0], 0, bytes_of(&frame.globals));
         let last = Last {
             fade: view.fade.clamp(0.0, 1.0),
@@ -954,6 +978,7 @@ impl Renderer {
 
         if let Some(r) = &rows {
             queue.write_buffer(&self.globals[1], 0, bytes_of(&r.globals));
+            self.near_cut.write(device, queue, &r.holes);
             self.draw_rows(encoder, gpu, &frame, r, plan.jobs.len());
         }
         self.draw_slots(encoder, gpu, &frame, &plan);
@@ -1261,7 +1286,17 @@ impl Renderer {
     }
 
     /// Draws one thing into the channel or row that is bound.
-    fn cover(&self, pass: &mut wgpu::RenderPass, gpu: &GpuScene, frame: &Frame, seen: &Seen, what: &Cover) {
+    fn cover(
+        &self,
+        pass: &mut wgpu::RenderPass,
+        gpu: &GpuScene,
+        frame: &Frame,
+        seen: &Seen,
+        holes: (&wgpu::Buffer, u32),
+        slot: &Slot,
+        what: &Cover,
+    ) {
+        let detail = frame.detail[(slot.hard > 0.0) as usize];
         let (scene, flat) = (&gpu.scene.flat, &*gpu.flat);
         let areas =
             |pass: &mut wgpu::RenderPass, vertices: &wgpu::Buffer, indices: &wgpu::Buffer, runs: &[Range<u32>]| {
@@ -1273,7 +1308,7 @@ impl Renderer {
             };
         match what {
             Cover::Layer(l) => {
-                let Draws { prims, corners } = seen.layer(scene, *l, frame.detail, true);
+                let Draws { prims, corners } = seen.layer(scene, *l, detail, true);
                 pass.set_pipeline(&self.area);
                 areas(pass, &flat.vertices, &flat.indices, &corners);
                 pass.set_pipeline(&self.cover);
@@ -1286,21 +1321,27 @@ impl Renderer {
                 } else {
                     &self.drill
                 });
-                pass.set_vertex_buffer(0, gpu.holes.slice(..));
-                pass.draw(0..4, 0..gpu.scene.holes.len() as u32);
+                pass.set_vertex_buffer(0, holes.0.slice(..));
+                pass.draw(0..4, 0..holes.1);
             }
             Cover::LitHoles => {
                 let Some(light) = &self.light else { return };
                 pass.set_pipeline(&self.drill);
-                pass.set_vertex_buffer(0, light.holes.slice(..));
-                pass.draw(0..4, 0..light.count);
+                pass.set_vertex_buffer(0, light.shown.buffer.slice(..));
+                pass.draw(0..4, 0..light.shown.len);
             }
             Cover::Lit(layer, bit) => {
                 let Some(light) = &self.light else { return };
                 let l = &light.light;
                 let fills = || l.fills.iter().map(|&f| &scene.fills[f]).filter(|f| f.layer == *layer);
+                let shown = seen.areas(scene, layer.0 as usize, detail);
+                // What both the net and the view have.
+                let both = |all: &[Range<u32>], own: &Range<u32>| -> Vec<Range<u32>> {
+                    let part = all.iter().map(|r| r.start.max(own.start)..r.end.min(own.end));
+                    part.filter(|r| !r.is_empty()).collect()
+                };
                 pass.set_pipeline(&self.lit_area);
-                let meshes: Vec<_> = fills().map(|f| f.mesh[frame.detail].clone()).collect();
+                let meshes: Vec<_> = fills().flat_map(|f| both(&shown.corners, &f.mesh[detail])).collect();
                 areas(pass, &flat.vertices, &flat.indices, &meshes);
                 if !l.indices.is_empty() {
                     // shortcut: lit pads of odd shapes show on every layer, as on the 2D canvas
@@ -1308,7 +1349,10 @@ impl Renderer {
                 }
                 pass.set_pipeline(&self.lit);
                 pass.set_vertex_buffer(0, flat.prims.slice(..));
-                fills().for_each(|f| pass.draw(0..4, f.edges[frame.detail].clone()));
+                for f in fills().filter(|_| slot.hard == 0.0) {
+                    let edges = both(&shown.prims, &f.edges[detail]);
+                    edges.into_iter().for_each(|r| pass.draw(0..4, r));
+                }
                 pass.set_vertex_buffer(0, light.prims.slice(..));
                 for r in l
                     .runs
@@ -1330,10 +1374,13 @@ impl Renderer {
         for (i, target) in room.slots.iter().enumerate().take(plan.channels.div_ceil(4)) {
             let mut pass = begin(encoder, target, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT));
             pass.set_bind_group(0, self.globals_bind(0), &[]);
-            for (k, (_, _, what)) in plan.jobs.iter().enumerate().filter(|(_, s)| s.0 == i) {
+            let holes = (&self.in_view.buffer, self.in_view.len);
+            for (k, (_, slot, what)) in plan.jobs.iter().enumerate().filter(|(_, s)| s.0 == i) {
+                let [w, h] = room.size.map(|s| s as f32 / (1.0 + slot.coarse));
+                pass.set_viewport(0.0, 0.0, w, h, 0.0, 1.0);
                 pass.set_bind_group(1, &self.slot_bind, &[(k as u64 * SLOT) as u32]);
                 what.iter()
-                    .for_each(|w| self.cover(&mut pass, gpu, frame, &frame.seen, w));
+                    .for_each(|w| self.cover(&mut pass, gpu, frame, &frame.seen, holes, slot, w));
             }
         }
     }
@@ -1343,10 +1390,12 @@ impl Renderer {
         let Some((_, rows)) = &self.rows else { return };
         let mut pass = begin(encoder, rows, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT));
         pass.set_bind_group(0, self.globals_bind(1), &[]);
-        for (k, (row, _, what)) in r.jobs.iter().enumerate() {
+        let holes = (&self.near_cut.buffer, self.near_cut.len);
+        for (k, (row, slot, what)) in r.jobs.iter().enumerate() {
             pass.set_viewport(0.0, *row as f32, r.along as f32, 1.0, 0.0, 1.0);
             pass.set_bind_group(1, &self.slot_bind, &[((first + k) as u64 * SLOT) as u32]);
-            what.iter().for_each(|w| self.cover(&mut pass, gpu, frame, &r.seen, w));
+            what.iter()
+                .for_each(|w| self.cover(&mut pass, gpu, frame, &r.seen, holes, slot, w));
         }
     }
 
@@ -1409,27 +1458,33 @@ impl Renderer {
             pass.set_vertex_buffer(0, gpu.walls.slice(..));
             pass.draw(0..gpu.scene.walls.len() as u32, 0..1);
         }
-        const CORNERS: u32 = 20 * 6;
         if frame.barrels {
+            pass.set_index_buffer(self.around.slice(..), wgpu::IndexFormat::Uint16);
             pass.set_pipeline(&pipes.tube);
-            pass.set_vertex_buffer(0, gpu.holes.slice(..));
-            let count = if frame.whole && !cut {
-                gpu.scene.open
+            let (holes, count) = if frame.whole {
+                (&gpu.holes, gpu.scene.open)
             } else {
-                gpu.scene.holes.len() as u32
+                (&self.in_view.buffer, self.in_view.len)
             };
-            pass.draw(0..CORNERS, 0..count);
+            pass.set_vertex_buffer(0, holes.slice(..));
+            pass.draw_indexed(0..6 * SIDES as u32, 0, 0..count);
+            if cut && frame.whole {
+                // Vias are covered, so they only show where the cut opens them.
+                pass.set_vertex_buffer(0, self.near_cut.buffer.slice(..));
+                pass.draw_indexed(0..6 * SIDES as u32, 0, 0..self.near_cut.len);
+            }
             if let Some(light) = &self.light {
                 pass.set_pipeline(&pipes.lit_tube);
-                pass.set_vertex_buffer(0, light.holes.slice(..));
-                pass.draw(0..CORNERS, 0..light.count);
+                pass.set_vertex_buffer(0, light.shown.buffer.slice(..));
+                pass.draw_indexed(0..6 * SIDES as u32, 0, 0..light.shown.len);
             }
         }
         if cut {
             pass.set_pipeline(&pipes.section);
             pass.draw(0..4, 0..1);
         }
-        pass.set_pipeline(&pipes.face);
+        let sheets = frame.globals.counts[2] >= 1.0;
+        pass.set_pipeline(if sheets { &pipes.sheet } else { &pipes.face });
         pass.set_vertex_buffer(0, gpu.face.slice(..));
         pass.set_vertex_buffer(1, self.faces.buffer.slice(..));
         pass.set_index_buffer(gpu.face_indices.slice(..), wgpu::IndexFormat::Uint32);

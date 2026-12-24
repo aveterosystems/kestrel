@@ -91,7 +91,7 @@ fn spot(ndc: vec2f, z: f32) -> Spot {
 
 fn moves(p: vec2f, z: f32) -> mat2x2f {
     let c = clip(vec3f(p, z));
-    return spot(c.xy / max(c.w, 1e-4), z).shift;
+    return spot(c.xy / max(c.w, 1e-4), z).shift * (1.0 + slot.coarse);
 }
 
 // How much of the board a pixel covers, the long way and the short way.
@@ -115,8 +115,10 @@ struct Slot {
     copper: u32,
     // Its place in the grid of distances.
     plane: f32,
-    // How far things have to be from the middle of the cut to be left out, or zero.
-    near: f32,
+    // One when it is drawn at half the size, or zero.
+    coarse: f32,
+    // One when areas go right up to their edge, as no soft one is drawn on top.
+    hard: f32,
     // Where in the picture it is drawn, in pixels.
     corner: vec2f,
 }
@@ -178,7 +180,10 @@ fn cover(vertex: u32, prim: Prim, s: f32) -> Shape {
     out.a = mm(prim.a);
     if kind == LINE || kind == EDGE {
         out.b = mm(prim.b);
-        let ends = vec2f(foot(moves(out.a, slot.z)).x, foot(moves(out.b, slot.z)).x);
+        var ends = vec2f(foot(moves(out.a, slot.z)).x);
+        if any(prim.a != prim.b) {
+            ends.y = foot(moves(out.b, slot.z)).x;
+        }
         var r = prim.r * 1e-6 + slot.grow;
         if kind == LINE {
             if prim.r == 0.0 {
@@ -291,6 +296,13 @@ fn ndc(pos: vec2f) -> vec2f {
     return vec2f(pos.x / g.half.x - 1.0, 1.0 - pos.y / g.half.y);
 }
 
+// The place on this slot's height that a pixel of it shows.
+fn under(pos: vec2f) -> Spot {
+    var out = spot(ndc((pos - slot.corner) * (1.0 + slot.coarse)), slot.z);
+    out.shift *= 1.0 + slot.coarse;
+    return out;
+}
+
 // How much of a pixel is covered: a pixel sees a stretch of the board, and a thin line may only fill part of that.
 fn covered(s: Shape, m: Gap, shift: mat2x2f) -> f32 {
     let wide = max(length(m.out * shift), 1e-9);
@@ -306,7 +318,7 @@ fn cover_vertex(@builtin(vertex_index) vertex: u32, prim: Prim) -> Shape {
 
 @fragment
 fn cover_fragment(s: Shape) -> @location(0) vec4f {
-    let p = spot(ndc(s.pos.xy - slot.corner), slot.z);
+    let p = under(s.pos.xy);
     return slot.paint * (covered(s, gap(s, p.at), p.shift) * s.more.z);
 }
 
@@ -346,7 +358,7 @@ fn area_vertex(v: Corner) -> Patch {
     let at = mm(v.at);
     out.strength = kind_strength(v.bits);
     out.bits = v.bits;
-    out.pos = clip(vec3f(at + v.pull * 4.0 * inset(at), slot.z));
+    out.pos = clip(vec3f(at + v.pull * 4.0 * inset(at) * (1.0 - slot.hard), slot.z));
     out.pos.z = 0.5 * out.pos.w;
     return out;
 }
@@ -371,7 +383,7 @@ fn field_far(pos: vec4f) -> f32 {
     if g.more.z >= 1.0 {
         return 0.0;
     }
-    let p = spot(ndc(pos.xy - slot.corner), slot.z).at;
+    let p = under(pos.xy).at;
     return textureSampleLevel(field, smooth_sampler, p * g.field.zw + g.field.xy, i32(slot.plane), 0.0).x;
 }
 
@@ -386,7 +398,7 @@ fn lit_vertex(@builtin(vertex_index) vertex: u32, prim: Prim) -> Shape {
 
 @fragment
 fn lit_fragment(s: Shape) -> @location(0) vec4f {
-    let p = spot(ndc(s.pos.xy - slot.corner), slot.z);
+    let p = under(s.pos.xy);
     let m = gap(s, p.at);
     var far = mix(s.far.x, s.far.y, m.along);
     var strength = 1.0;
@@ -526,7 +538,8 @@ fn veiled(c: vec3f) -> vec3f {
 struct Face {
     @location(1) z: f32,
     @location(2) side: f32,
-    @location(3) solid: f32,
+    // One when its copper is drawn at half the size.
+    @location(3) coarse: f32,
     @location(4) layer: u32,
     // Copper, mask openings, printing, holes.
     @location(5) a: vec4u,
@@ -545,16 +558,21 @@ struct Board {
     @location(4) @interpolate(flat) c: vec4u,
 }
 
-@vertex
-fn face_vertex(@location(0) at: vec2f, f: Face) -> Board {
+fn spread(at: vec2f, f: Face) -> Board {
     var out: Board;
     out.at = vec3f(at - mm_centre(), f.z);
     out.pos = clip(out.at);
-    out.look = vec4f(f.side, f.solid, f32(f.layer), 0.0);
+    // However many layers there are, all their glass together hides as much.
+    out.look = vec4f(f.side, f.coarse, f32(f.layer), 1.0 - pow(0.55, 1.0 / max(g.counts.y, 1.0)));
     out.a = f.a;
     out.b = f.b;
     out.c = f.c;
     return out;
+}
+
+@vertex
+fn face_vertex(@location(0) at: vec2f, f: Face) -> Board {
+    return spread(at, f);
 }
 
 fn read(px: vec2i, id: u32) -> f32 {
@@ -562,6 +580,14 @@ fn read(px: vec2i, id: u32) -> f32 {
         return 0.0;
     }
     return textureLoad(slots, px, i32(id / 4u), 0)[id % 4u];
+}
+
+// The same from a channel drawn at half the size.
+fn read_coarse(pos: vec2f, id: u32) -> f32 {
+    if id == 255u {
+        return 0.0;
+    }
+    return textureSampleLevel(slots, smooth_sampler, pos * 0.5 / vec2f(textureDimensions(slots)), i32(id / 4u), 0.0)[id % 4u];
 }
 
 // Which way copper falls off around a pixel, one long at a straight edge and nothing `r` pixels away from it.
@@ -575,6 +601,34 @@ fn slope(px: vec2i, id: u32, r: f32) -> vec2f {
     return sum / 4.83;
 }
 
+fn plain_copper(b: Board) -> f32 {
+    if b.look.y > 0.0 {
+        return read_coarse(b.pos.xy, b.a.x);
+    }
+    return read(vec2i(b.pos.xy), b.a.x);
+}
+
+// Pulled apart, what is not copper turns to glass and each layer takes the colour it has in 2D.
+fn sheet(b: Board, copper: f32, silk: f32) -> vec4f {
+    let under = select(1u, 0u, b.look.x > 0.0);
+    // They get even light, or they would not match each other.
+    let own = g.layers[u32(b.look.z)].rgb + 0.02;
+    let glass = mix(g.paints[LAMINATE].rgb, g.paints[MASK_TOP + under].rgb, 0.6) * 0.5;
+    let print = silk * 0.9;
+    let seen = max(copper, print);
+    return vec4f(mix(glass, mix(own, g.paints[SILK_TOP + under].rgb * 0.9, print), seen), max(seen, b.look.w));
+}
+
+// With a net lit the rest steps back, and its copper shines through.
+fn gilded(b: Board, colour: vec3f, alpha: f32) -> vec4f {
+    let deep = read_coarse(b.pos.xy, b.c.y) * 0.5;
+    let barrel = read_coarse(b.pos.xy, b.c.z) * 0.75;
+    let here = read(vec2i(b.pos.xy), b.c.x);
+    let shine = max(max(deep, barrel), here) * g.more.w;
+    let back = mix(alpha, alpha * 0.55 + 0.02, g.more.w * g.counts.z);
+    return vec4f(mix(veiled(colour), g.paints[LIT].rgb * mix(0.72, 1.0, here), shine), max(back, shine));
+}
+
 const RELIEF = 0.32;
 
 @fragment
@@ -584,13 +638,12 @@ fn face_fragment(b: Board) -> @location(0) vec4f {
     }
     let px = vec2i(b.pos.xy);
     let side = b.look.x;
-    let solid = b.look.y;
     let hole = read(px, b.a.w);
     if hole >= 0.996 {
         discard;
     }
     let under = select(1u, 0u, side > 0.0);
-    var copper = read(px, b.a.x);
+    let copper = plain_copper(b);
     let open = read(px, b.a.y);
     let bare = select(1.0, open, b.a.y != 255u);
     // Printing on what is to be soldered is left out when boards are made.
@@ -637,32 +690,74 @@ fn face_fragment(b: Board) -> @location(0) vec4f {
         colour = mix(colour, lit(Stuff(g.paints[SILK_TOP + under].rgb, 0.0, 0.8, n), b.at, side, shadow), silk);
     }
 
-    // Pulled apart, what is not copper turns to glass and each layer takes the colour it has in 2D.
     var alpha = 1.0;
     if apart > 0.0 {
-        let own = g.layers[u32(b.look.z)];
-        let sheet = lit(Stuff(own.rgb, 0.0, 0.5, n), b.at, side, vec2f(1.0));
-        let clear = 1.0 - apart;
-        let print = silk * 0.9;
-        let glass = mix(laminate, mask, 0.6) * 0.5;
-        let seen = max(copper, print);
-        colour = mix(colour, mix(glass, mix(sheet, g.paints[SILK_TOP + under].rgb * 0.9, print), seen), apart);
-        alpha = mix(1.0, max(seen, 0.13), apart);
+        let c = sheet(b, copper, silk);
+        colour = mix(colour, c.rgb, apart);
+        alpha = mix(1.0, c.a, apart);
     }
-
     if g.more.w > 0.0 {
-        colour = veiled(colour);
-        alpha = mix(alpha, alpha * 0.55 + 0.02, g.more.w * apart);
-        let gold = g.paints[LIT].rgb;
-        let deep = read(px, b.c.y) * 0.5;
-        let barrel = read(px, b.c.z) * 0.75;
-        let here = read(px, b.c.x);
-        let shine = max(max(deep, barrel), here) * g.more.w;
-        colour = mix(colour, gold * mix(0.72, 1.0, here), shine);
-        alpha = max(alpha, shine);
+        let c = gilded(b, colour, alpha);
+        colour = c.rgb;
+        alpha = c.a;
     }
-    alpha *= (1.0 - hole) * solid;
+    alpha *= 1.0 - hole;
     return vec4f(tone(colour) * alpha, alpha);
+}
+
+// A layer pulled apart for good. There may be dozens over each other, so all that can be is worked out beforehand.
+struct Sheet {
+    @builtin(position) pos: vec4f,
+    @location(0) at: vec3f,
+    @location(1) @interpolate(flat) own: vec3f,
+    @location(2) @interpolate(flat) glass: vec4f,
+    @location(3) @interpolate(flat) print: vec3f,
+    // Copper, mask openings, printing, lit copper.
+    @location(4) @interpolate(flat) ids: vec4u,
+    @location(5) @interpolate(flat) coarse: f32,
+}
+
+@vertex
+fn sheet_vertex(@location(0) at: vec2f, f: Face) -> Sheet {
+    let b = spread(at, f);
+    let glass = sheet(b, 0.0, 0.0);
+    var out: Sheet;
+    out.pos = b.pos;
+    out.at = b.at;
+    out.own = tone(veiled(sheet(b, 1.0, 0.0).rgb));
+    out.glass = vec4f(tone(veiled(glass.rgb)), glass.a);
+    out.print = tone(veiled(g.paints[SILK_TOP + select(1u, 0u, f.side > 0.0)].rgb * 0.9));
+    out.ids = vec4u(f.a.xyz, f.c.x);
+    out.coarse = f.coarse;
+    return out;
+}
+
+@fragment
+fn sheet_fragment(s: Sheet) -> @location(0) vec4f {
+    if gone(s.at) {
+        discard;
+    }
+    let px = vec2i(s.pos.xy);
+    var copper = 0.0;
+    if s.coarse > 0.0 {
+        copper = read_coarse(s.pos.xy, s.ids.x);
+    } else {
+        copper = read(px, s.ids.x);
+    }
+    var print = 0.0;
+    if s.ids.z != 255u {
+        print = read(px, s.ids.z) * (1.0 - read(px, s.ids.y)) * 0.9;
+    }
+    let seen = max(copper, print);
+    var colour = mix(s.glass.rgb, mix(s.own, s.print, print), seen);
+    var alpha = max(seen, s.glass.a);
+    if g.more.w > 0.0 {
+        let here = read(px, s.ids.w);
+        let shine = here * g.more.w;
+        colour = mix(colour, g.paints[LIT].rgb * mix(0.72, 1.0, here), shine);
+        alpha = max(mix(alpha, alpha * 0.55 + 0.02, g.more.w), shine);
+    }
+    return vec4f(colour * alpha, alpha);
 }
 
 struct Side {
@@ -721,16 +816,14 @@ fn tube(vertex: u32, h: Drill, grow: f32, lit: f32) -> Tube {
     let a = mm(h.a);
     let b = mm(h.b);
     let r = h.r * 1e-6 + select(0.0, h.plating * 1e-6, slot.grow > 0.0) + grow;
-    // Through a whole board vias are covered, so they only show where the cut opens them.
-    if CUT && slot.near > 0.0 && abs(dot(g.cut.xy, a) - g.cut.w) > r && (h.net >> 31u) == 1u {
-        return out;
-    }
-    let step = array<vec2u, 6>(vec2u(0u, 0u), vec2u(1u, 0u), vec2u(1u, 1u), vec2u(0u, 0u), vec2u(1u, 1u), vec2u(0u, 1u))[vertex % 6u];
-    let i = (vertex / 6u + step.x) % SIDES;
+    // Small ones get fewer sides, and the rest of their corners all fall on the first.
+    let wide = r * length(g.x.xyz) * g.half.x / max(dot(g.w, vec4f(a, -g.height, 1.0)), 1e-4);
+    let sides = select(select(SIDES, 10u, wide < 20.0), 6u, wide < 5.0);
+    let i = min(vertex / 2u, sides) % sides;
     let line = b - a;
     let long = length(line);
     let u = select(vec2f(1.0, 0.0), line / max(long, 1e-9), long > 1e-7);
-    let angle = (f32(i) + 0.5) / f32(SIDES) * 2.0 * PI;
+    let angle = (f32(i) + 0.5) / f32(sides) * 2.0 * PI;
     let way = u * cos(angle) + vec2f(-u.y, u.x) * sin(angle);
     let first = g.levels[min(countTrailingZeros(h.span), 31u)];
     let last = g.levels[31u - min(countLeadingZeros(h.span), 31u)];
@@ -741,7 +834,7 @@ fn tube(vertex: u32, h: Drill, grow: f32, lit: f32) -> Tube {
         top = select(top, g.faces.x, (h.span & 1u) != 0u);
         bottom = select(bottom, g.faces.y, (h.span >> u32(g.counts.y - 1.0)) == 1u);
     }
-    let z = select(top, bottom, step.y == 1u);
+    let z = select(top, bottom, vertex % 2u == 1u);
     out.at = vec3f(select(a, b, dot(way, u) > 0.0) + way * r, z - g.height);
     out.pos = clip(out.at);
     out.normal = vec3f(way, 0.0);

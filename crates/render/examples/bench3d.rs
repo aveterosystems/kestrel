@@ -10,7 +10,8 @@ mod gpu;
 
 const SIZE: [u32; 2] = [3456, 2234];
 const FRAMES: usize = 150;
-const ROUNDS: usize = 5;
+const ROUNDS: usize = 3;
+const ROW: usize = 6;
 
 fn ms(from: Instant) -> f64 {
     from.elapsed().as_secs_f64() * 1e3
@@ -92,6 +93,7 @@ fn main() {
     });
     type Change<'a> = &'a dyn Fn(&mut View);
     let views: [(&str, Change); 9] = [
+        ("low quality", &|v| v.quality = Quality::Low),
         ("usual view", &|_| {}),
         ("cut", &|v| v.cut = cut),
         ("largest net lit", &|v| v.light = Some(light.clone())),
@@ -105,7 +107,6 @@ fn main() {
             v.selected = Arc::new((0..20).map(Item::Footprint).collect());
             v.hovered = Some(Item::Footprint(30));
         }),
-        ("low quality", &|v| v.quality = Quality::Low),
     ];
     let set = gpu.device.create_query_set(&wgpu::QuerySetDescriptor {
         label: None,
@@ -168,14 +169,20 @@ fn main() {
                 }
                 let tilt = 0.7 + 0.7 * (t * 31.0).sin();
                 view.camera.look(t * 6.0, tilt, view.camera.centre);
-                view.time = Some(1e6);
-                let start = Instant::now();
-                let mut encoder = gpu.device.create_command_encoder(&Default::default());
-                stamp(&mut encoder, 0);
-                renderer.draw(&gpu.device, &gpu.queue, &mut encoder, &target, SIZE, &on_card, &view);
-                stamp(&mut encoder, 1);
-                gpu.queue.submit([encoder.finish()]);
-                cpu[i] = cpu[i].min(ms(start));
+                // Several in a row and the time shared out, or the card would doze off between them and run slowly.
+                for k in 0..ROW {
+                    let start = Instant::now();
+                    let mut encoder = gpu.device.create_command_encoder(&Default::default());
+                    if k == 0 {
+                        stamp(&mut encoder, 0);
+                    }
+                    renderer.draw(&gpu.device, &gpu.queue, &mut encoder, &target, SIZE, &on_card, &view);
+                    if k + 1 == ROW {
+                        stamp(&mut encoder, 1);
+                    }
+                    gpu.queue.submit([encoder.finish()]);
+                    cpu[i] = cpu[i].min(ms(start));
+                }
                 gpu.wait();
                 // Apart from the picture, or Metal reads the times before the last one is there.
                 let mut encoder = gpu.device.create_command_encoder(&Default::default());
@@ -187,6 +194,7 @@ fn main() {
                 let ticks: Vec<u64> = bytemuck::pod_collect_to_vec(&read.slice(..).get_mapped_range().unwrap());
                 read.unmap();
                 let took = ticks[1].saturating_sub(ticks[0]) as f64 * gpu.queue.get_timestamp_period() as f64 / 1e6;
+                let took = took / ROW as f64;
                 card[i] = card[i].min(took);
             }
         }
