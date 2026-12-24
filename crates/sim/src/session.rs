@@ -4,13 +4,13 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Instant;
 
-use ecad_model::{Board, NetId};
+use ecad_model::Board;
 
 use crate::control::Control;
 use crate::heat::{self, Heat, Shape, State};
 use crate::mesh::{Key, Sizes, Xy};
 use crate::notes;
-use crate::power::{self, CopperCache, Job, Model, Power, Ready, Spot, Warmth};
+use crate::power::{self, CopperCache, Job, Network, Power, Ready, Splits, Spot, Warmth};
 use crate::setup::Setup;
 use crate::stack::with_holes;
 use crate::{Failure, Problem};
@@ -73,8 +73,6 @@ pub struct Results {
     pub squares: usize,
     pub seconds: f64,
 }
-
-type Splits = HashMap<(NetId, usize), HashSet<Key>>;
 
 /// The answers, each with the squares to split for a better one.
 type Agreed = (Option<(Power, Splits)>, Option<(Heat, Vec<HashSet<Key>>)>);
@@ -163,7 +161,7 @@ impl Solver {
             let of_power = self.power.as_ref().filter(|_| power.is_some());
             let of_heat = self.heat.as_ref().filter(|_| heat.is_some());
             let squares = [
-                of_power.map_or(0, |k| k.ready.model.squares()),
+                of_power.map_or(0, |k| k.ready.network.squares()),
                 of_heat.map_or(0, |k| k.model.squares()),
             ];
             let errors = [
@@ -223,7 +221,7 @@ impl Solver {
         old: Option<KeptPower>,
         control: &Control,
     ) -> Result<KeptPower, Failure> {
-        let model = Model::new(
+        let network = Network::new(
             &self.board,
             setup,
             &Job::Setup,
@@ -233,7 +231,7 @@ impl Solver {
             control,
         )?;
         let level = setup.air.ambient_c;
-        let ready = Ready::new(model, &Warmth { level, map: None }, old.map(|o| o.ready), control)?;
+        let ready = Ready::new(network, &Warmth { level, map: None }, old.map(|o| o.ready), control)?;
         Ok(KeptPower {
             ready,
             level: Some(level),
@@ -350,13 +348,13 @@ impl Solver {
         let mut before = [f64::MAX; 2];
         loop {
             let sizes = power::SIZES.times(aim.half());
-            let model = Model::new(&self.board, &setup, &job, &mut self.copper, &splits, sizes, control)?;
-            let mut ready = Ready::new(model, &warm, old.take(), control)?;
+            let network = Network::new(&self.board, &setup, &job, &mut self.copper, &splits, sizes, control)?;
+            let mut ready = Ready::new(network, &warm, old.take(), control)?;
             ready.solve_one(control)?;
-            let solved = ready.model.results(&self.board, &setup, &ready.x, &[1.0], &warm);
+            let solved = ready.network.results(&self.board, &setup, &ready.x, &[1.0], &warm);
             let ohms = -solved.power.loads[0].volts;
             ready.known = ohms;
-            let squares = ready.model.squares();
+            let squares = ready.network.squares();
             let error = solved.power.error;
             let stuck = solved.split.is_empty() || error > 0.7 * before[0];
             before = [before[1], error];
@@ -381,7 +379,7 @@ fn answer(
     control: &Control,
 ) -> Result<power::Solved, Failure> {
     let amps = ready.solve(setup, control)?;
-    let solved = ready.model.results(board, setup, &ready.x, &amps, warm);
+    let solved = ready.network.results(board, setup, &ready.x, &amps, warm);
     if solved.power.imbalance.is_nan() || solved.power.imbalance > BALANCE {
         return Err(Failure::NotSolved);
     }

@@ -17,12 +17,13 @@ use crate::air::{films, radiated};
 use crate::control::Control;
 use crate::copper::{self, Outlines};
 use crate::equations::{self, Csr, Entry, Multigrid};
+use crate::holes::{Hole, holes, ring_ties};
 use crate::map::Map;
 use crate::mesh::{
     CAUTION, Hint, Key, Sheet, Sizes, Square, Xy, corner_weights, quadrature_or_full, stiffness, worst_squares,
 };
 use crate::outline::outline;
-use crate::power::{Hole, SIZES, find_part, holes, ring_ties};
+use crate::power::{Lost, SIZES, find_part};
 use crate::setup::Setup;
 use crate::stack::{Stack, odd_holes, unfilled};
 use crate::{Failure, Problem};
@@ -873,9 +874,6 @@ pub(crate) struct State {
     pub rise: Vec<f64>,
     grid: Option<Multigrid>,
 }
-
-/// Watts lost in the copper: a place in [`Stack::copper`], where on it, and how much.
-pub(crate) type Lost = (usize, Xy, f64);
 
 impl Model {
     /// The first guess, from an earlier mesh when there is one.
