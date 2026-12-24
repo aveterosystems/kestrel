@@ -19,8 +19,8 @@ impl Workspace {
             .child(self.window_heading(NAME, cx))
             .child(line(format!("Version {}, an early build.", env!("CARGO_PKG_VERSION"))))
             .child(line(
-                "It shows a design and lets you arrange the window. Drawing, editing, checks and simulation are not \
-                 connected yet."
+                "It opens, checks, simulates, edits and exports KiCad projects. Routing tracks and drawing schematics \
+                 are still to come."
                     .into(),
             ))
             .child(line(
