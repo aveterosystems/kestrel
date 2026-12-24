@@ -1,0 +1,231 @@
+//! The board as the checks see it: exact outlines, found by their place.
+//!
+//! - `index`: what is where on one layer
+
+mod index;
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use ecad_model::{Board, LayerId, LayerKind, LayerSet, NetId, Pad, PadKind, PadShape, Point, Rect, Zone};
+use ecad_rules::shape::{self, Outline};
+use ecad_rules::{Item, ItemId, Rules};
+use rayon::prelude::*;
+
+pub(super) use index::{Entry, Index};
+
+type OnLayers = Vec<(LayerId, Arc<Outline>)>;
+
+pub(super) struct Scene<'a> {
+    pub rules: &'a Rules,
+    pub board: &'a Board,
+    /// Everything but zones, by layer. Pads and vias with a hole are on every copper layer it goes
+    /// through, with the hole alone where they have no copper.
+    layers: Vec<Index>,
+    /// The filled copper of zones, by layer.
+    fills: Vec<Index>,
+    /// The holes of pads and vias.
+    pub holes: Index,
+    /// Zones of copper, filled or not.
+    pub zones: Vec<(ItemId, &'a Zone)>,
+    /// Filled zones by their address, for the next scene.
+    zone_outlines: ZoneOutlines,
+}
+
+/// Outlines of zones that need not be made again. The zone is kept so that its address stays its own.
+pub(super) type ZoneOutlines = HashMap<usize, (Arc<Zone>, OnLayers)>;
+
+impl<'a> Scene<'a> {
+    /// `zones` are those of an earlier scene, or none.
+    pub fn new(rules: &'a Rules, zones: &ZoneOutlines) -> Self {
+        let board = rules.board();
+        let ids: Vec<ItemId> = ItemId::all(board).collect();
+        let on_layers = ids.par_iter().map(|&id| (id, outlines(rules, id))).collect::<Vec<_>>();
+        let mut layers: Vec<Vec<Entry>> = board.layers.iter().map(|_| Vec::new()).collect();
+        for (id, outlines) in on_layers {
+            for (layer, outline) in outlines {
+                layers[layer.0 as usize].push(Entry { id, outline });
+            }
+        }
+        let zone_outlines = zone_outlines(board, &ids, zones);
+        let mut zones = Vec::new();
+        let mut fills: Vec<Vec<Entry>> = board.layers.iter().map(|_| Vec::new()).collect();
+        for &id in &ids {
+            let Some(zone) = zone_of(board, id) else { continue };
+            if Item::Zone(zone, None).has_copper(board) {
+                zones.push((id, &**zone));
+            }
+            for (layer, outline) in &zone_outlines[&(Arc::as_ptr(zone) as usize)].1 {
+                let outline = outline.clone();
+                fills[layer.0 as usize].push(Entry { id, outline });
+            }
+        }
+        let holes = ids
+            .par_iter()
+            .filter_map(|&id| hole_of(id.find(board)?).map(|outline| Entry { id, outline }));
+        let holes = Index::new(holes.collect());
+        Self {
+            rules,
+            board,
+            layers: layers.into_par_iter().map(Index::new).collect(),
+            fills: fills.into_par_iter().map(Index::new).collect(),
+            holes,
+            zones,
+            zone_outlines,
+        }
+    }
+
+    pub fn into_zone_outlines(self) -> ZoneOutlines {
+        self.zone_outlines
+    }
+
+    pub fn item(&self, id: ItemId) -> Option<Item<'a>> {
+        id.find(self.board)
+    }
+
+    /// Everything but zones.
+    pub fn layer(&self, layer: LayerId) -> &Index {
+        &self.layers[layer.0 as usize]
+    }
+
+    /// The filled copper of zones.
+    pub fn fills(&self, layer: LayerId) -> &Index {
+        &self.fills[layer.0 as usize]
+    }
+
+    pub fn copper(&self) -> LayerSet {
+        self.board.copper().collect()
+    }
+
+    pub fn kind(&self, layer: LayerId) -> Option<LayerKind> {
+        self.board.layers.get(layer.0 as usize).map(|l| l.kind)
+    }
+
+    /// The copper layers an item is on. Holes go through all layers of a pad.
+    pub fn copper_layers(&self, item: Item) -> LayerSet {
+        match item {
+            Item::Pad(_, p) if p.drill.is_some() => self.copper(),
+            _ => LayerSet(item.layers(self.board).0 & self.copper().0),
+        }
+    }
+
+    /// The box round an item and all its layers.
+    pub fn bounds(&self, item: Item) -> Rect {
+        let layers = item.layers(self.board);
+        let shapes = layers.iter().map(|l| self.rules.outline(item, l).bounds);
+        match item {
+            Item::Zone(z, _) => Rect::around(z.outline.iter().flatten().copied()),
+            Item::Footprint(f) => {
+                let courtyards = self.rules.courtyards(f);
+                let sides = [&courtyards.top, &courtyards.bottom]
+                    .into_iter()
+                    .flatten()
+                    .map(|c| c.bounds);
+                let pads = f
+                    .pads
+                    .iter()
+                    .flat_map(|p| shape::pad(p, &f.place, 0))
+                    .map(|p| p.bounds());
+                sides.chain(pads).fold(Rect::around([f.place.at]), Rect::union)
+            }
+            _ => shapes.fold(Rect::EMPTY, Rect::union),
+        }
+    }
+
+    pub fn net_name(&self, net: NetId) -> &str {
+        self.board.nets.get(net.0 as usize).map_or("", |n| &n.name)
+    }
+}
+
+fn zone_of(board: &Board, id: ItemId) -> Option<&Arc<Zone>> {
+    match id {
+        ItemId::Zone(n) => board.zones.get(n as usize),
+        ItemId::FootprintZone(f, n) => board.footprints.get(f as usize)?.zones.get(n as usize),
+        _ => None,
+    }
+    .filter(|z| z.keepout.is_none())
+}
+
+fn zone_outlines(board: &Board, ids: &[ItemId], known: &ZoneOutlines) -> ZoneOutlines {
+    let copper: LayerSet = board.copper().collect();
+    let zones: Vec<&Arc<Zone>> = ids.iter().filter_map(|&id| zone_of(board, id)).collect();
+    let outlines = |zone: &Arc<Zone>| {
+        let layers = zone.layers.iter().filter(|&l| copper.contains(l));
+        let filled = layers.map(|l| (l, Arc::new(shape::of_zone_layer(zone, l))));
+        filled.filter(|(_, o)| !o.is_empty()).collect::<OnLayers>()
+    };
+    let each = zones.into_par_iter().map(|zone| {
+        let address = Arc::as_ptr(zone) as usize;
+        let outlines = known
+            .get(&address)
+            .map_or_else(|| outlines(zone), |(_, known)| known.clone());
+        (address, (zone.clone(), outlines))
+    });
+    each.collect()
+}
+
+/// What an item looks like on each layer that some check looks at.
+fn outlines(rules: &Rules, id: ItemId) -> OnLayers {
+    let board = rules.board();
+    let Some(item) = id.find(board) else {
+        return Vec::new();
+    };
+    let is_checked = |l: &LayerId| {
+        let kind = board.layers.get(l.0 as usize).map(|l| l.kind);
+        kind.is_some_and(|k| !matches!(k, LayerKind::User))
+    };
+    match item {
+        Item::Zone(..) | Item::Footprint(_) => Vec::new(),
+        Item::Text(t, _) if !t.visible => Vec::new(),
+        Item::Pad(f, p) => {
+            let copper: LayerSet = board.copper().collect();
+            let ring = Arc::new(Outline::new(shape::pad(p, &f.place, 0)));
+            let hole = shape::hole(p, &f.place).map(|h| Arc::new(Outline::new(vec![h])));
+            let all = if hole.is_some() {
+                LayerSet(p.layers.0 | copper.0)
+            } else {
+                p.layers
+            };
+            let on = |l: LayerId| match is_flashed(p, l, copper) {
+                true => Some((l, ring.clone())),
+                false => Some((l, hole.clone()?)),
+            };
+            all.iter().filter(is_checked).filter_map(on).collect()
+        }
+        Item::Via(v) => {
+            let layers = item.layers(board).iter();
+            layers.map(|l| (l, Arc::new(shape::via(v, l)))).collect()
+        }
+        _ => {
+            let layers = item.layers(board).iter().filter(is_checked);
+            layers.map(|l| (l, Arc::new(rules.outline(item, l)))).collect()
+        }
+    }
+}
+
+fn hole_of(item: Item) -> Option<Arc<Outline>> {
+    let hole = match item {
+        Item::Pad(f, p) => shape::hole(p, &f.place)?,
+        Item::Via(v) => shape::Part::new(shape::Core::Point(v.at), v.drill as f64 / 2.0),
+        _ => return None,
+    };
+    Some(Arc::new(Outline::new(vec![hole])))
+}
+
+/// Whether a pad has copper, or an opening, on a layer. An unplated hole that is as large as its pad
+/// leaves none. Ported from `PAD::FlashLayer` in KiCad's `pcbnew/pad.cpp`.
+/// Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
+pub(super) fn is_flashed(pad: &Pad, layer: LayerId, copper: LayerSet) -> bool {
+    if !pad.layers.contains(layer) {
+        return false;
+    }
+    if pad.kind != PadKind::Unplated || !copper.contains(layer) || pad.offset != Point::ZERO {
+        return true;
+    }
+    let Some((w, h)) = pad.drill else { return true };
+    match pad.shape {
+        PadShape::Circle if w == h => w < pad.size.0,
+        PadShape::Oval if w != h => w < pad.size.0 || h < pad.size.1,
+        _ => true,
+    }
+}

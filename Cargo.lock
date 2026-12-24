@@ -1364,9 +1364,13 @@ name = "ecad-check"
 version = "0.0.0"
 dependencies = [
  "ecad-connect",
+ "ecad-kicad",
  "ecad-model",
  "ecad-nets",
  "ecad-rules",
+ "rayon",
+ "rstar",
+ "serde_json",
 ]
 
 [[package]]
