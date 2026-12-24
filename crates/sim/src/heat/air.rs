@@ -10,7 +10,7 @@ const RADIATION: f64 = 5.670_374e-8;
 ///
 /// Still air: Incropera and DeWitt, equations 9.27 (upright), 9.30 and 9.32 (flat). Moving air:
 /// 7.30, laminar flow along a plate. The two are blended by cubes, 9.64.
-pub(crate) fn films(air: &Air, surface: f64, length: f64, face: f64, girth: f64) -> [f64; 3] {
+pub(super) fn films(air: &Air, surface: f64, length: f64, face: f64, girth: f64) -> [f64; 3] {
     const PRANDTL: f64 = 0.71;
     let mean = (surface + air.ambient_c) / 2.0;
     let conduct = 0.0241 + 7.4e-5 * mean;
@@ -52,7 +52,7 @@ pub(crate) fn films(air: &Air, surface: f64, length: f64, face: f64, girth: f64)
     out
 }
 
-pub(crate) fn radiated(air: &Air, celsius: f64) -> f64 {
+pub(super) fn radiated(air: &Air, celsius: f64) -> f64 {
     let (t, a) = (celsius + ZERO_C, air.ambient_c + ZERO_C);
     air.emissivity * RADIATION * (t * t + a * a) * (t + a)
 }

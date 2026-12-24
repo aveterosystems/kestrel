@@ -1,6 +1,5 @@
 //! Power and heat on the real copper of a board.
 
-mod air;
 mod background;
 mod control;
 mod copper;
@@ -10,7 +9,6 @@ mod holes;
 mod map;
 mod mesh;
 mod notes;
-mod outline;
 mod power;
 mod session;
 mod sets;

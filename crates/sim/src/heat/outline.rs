@@ -7,7 +7,7 @@ use crate::Problem;
 use crate::copper::{self, Outlines};
 
 /// The board's outline and cut-outs, from the pieces drawn on its edge layer.
-pub(crate) fn outline(board: &Board) -> Result<Outlines, Problem> {
+pub(super) fn outline(board: &Board) -> Result<Outlines, Problem> {
     const JOIN: f64 = 10_000.0;
     let edge = |l: LayerId| {
         board
