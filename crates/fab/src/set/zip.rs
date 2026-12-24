@@ -14,6 +14,10 @@ use super::{File, folder};
 /// The version of the format that has deflate, and the flag for names in UTF-8.
 const VERSION: u16 = 20;
 const UTF_8: u16 = 1 << 11;
+/// Made on Unix. For files made on DOS, which is zero, `unzip` takes names as DOS wrote them whatever the flag says.
+const UNIX: u16 = 3 << 8;
+/// A plain file that all may read and its owner may change.
+const MODE: u32 = 0o100_644 << 16;
 const DEFLATE: u16 = 8;
 /// 1 January 1980 at midnight, the first moment the format knows.
 const DATE: [u16; 2] = [0, 0x21];
@@ -42,10 +46,11 @@ fn archive(files: &[File]) -> io::Result<Vec<u8>> {
         out.extend(file.name.as_bytes());
         out.extend(&packed);
         index.extend(b"PK\x01\x02");
-        index.extend(VERSION.to_le_bytes());
+        index.extend((UNIX | VERSION).to_le_bytes());
         index.extend(&about);
-        // No comment, on the first disk, with no attributes.
-        index.extend([0; 10]);
+        // No comment, on the first disk, with nothing to say about what is in it.
+        index.extend([0; 6]);
+        index.extend(MODE.to_le_bytes());
         index.extend(start.to_le_bytes());
         index.extend(file.name.as_bytes());
     }

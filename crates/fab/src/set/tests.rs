@@ -76,17 +76,25 @@ fn other_programs_can_open_the_zip_file() {
     let path = root.0.join("set.zip");
     let long = "X1Y1D01*\n".repeat(10_000);
     zip::write(&path, &[file("Амп-F_Cu.gbr", &long), file("empty.drl", "")]).unwrap();
-    let test = Command::new("unzip").arg("-t").arg(&path).output().unwrap();
-    assert!(test.status.success(), "{}", String::from_utf8_lossy(&test.stdout));
-    let out = Command::new("unzip")
-        .arg("-p")
-        .arg(&path)
-        .arg("*F_Cu.gbr")
-        .output()
-        .unwrap();
-    assert_eq!(String::from_utf8_lossy(&out.stdout), long);
     assert!(fs::metadata(&path).unwrap().len() < 1000);
     assert_eq!(names(&root.0), ["set.zip"]);
+
+    let out = root.0.join("out");
+    let mut open = if cfg!(windows) {
+        let mut open = Command::new("powershell");
+        open.args(["-NoProfile", "-Command", "Expand-Archive"]);
+        open.arg(&path).arg(&out);
+        open
+    } else {
+        let mut open = Command::new("unzip");
+        open.arg("-q").arg(&path).arg("-d").arg(&out);
+        open
+    };
+    let opened = open.output().unwrap();
+    assert!(opened.status.success(), "{}", String::from_utf8_lossy(&opened.stderr));
+    assert_eq!(names(&out), ["empty.drl", "Амп-F_Cu.gbr"]);
+    assert_eq!(fs::read_to_string(out.join("empty.drl")).unwrap(), "");
+    assert_eq!(fs::read_to_string(out.join("Амп-F_Cu.gbr")).unwrap(), long);
 }
 
 #[test]
