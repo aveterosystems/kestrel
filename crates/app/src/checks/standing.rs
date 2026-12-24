@@ -61,7 +61,7 @@ impl Workspace {
             .as_ref()
             .map_or(String::new(), |found| found.open().to_string());
         let mut body = vec![];
-        let left_out = self.not_checked(set).len();
+        let is_whole = self.not_checked(set).is_empty();
         if let Some(state) = self.checks_state(set) {
             body.push(self.state_line(set, state, cx));
         }
@@ -73,21 +73,19 @@ impl Workspace {
                     this.list_findings(set, Show::Accepted, window, cx);
                 })));
             }
-            if found.open() == 0 && left_out == 0 && self.is_settled(set) {
+            if found.open() == 0 && is_whole && self.is_settled(set) {
                 body.push(self.say("No errors or warnings.", self.theme.ok));
             }
             body.push(Self::wide_rows(rows));
         }
-        if left_out > 0 {
-            let words = match left_out {
-                1 => "1 thing was not checked".to_owned(),
-                n => format!("{n} things were not checked"),
-            };
-            let link =
-                link(("missed", set as usize), words, &self.theme).on_click(cx.listener(move |this, _, window, cx| {
+        if !is_whole {
+            // Without a count, as one note may name several checks.
+            let link = link(("missed", set as usize), "See what was not checked", &self.theme).on_click(cx.listener(
+                move |this, _, window, cx| {
                     this.checks.all_missed = true;
                     this.list_findings(set, Show::All, window, cx);
-                }));
+                },
+            ));
             body.push(div().mt(px(4.)).flex().child(link).into_any_element());
         }
         self.section(name, total, body, window, cx)
