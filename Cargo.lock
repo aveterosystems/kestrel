@@ -1360,6 +1360,46 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-check"
+version = "0.0.0"
+dependencies = [
+ "ecad-connect",
+ "ecad-model",
+ "ecad-nets",
+ "ecad-rules",
+]
+
+[[package]]
+name = "ecad-connect"
+version = "0.0.0"
+dependencies = [
+ "ecad-model",
+]
+
+[[package]]
+name = "ecad-edit"
+version = "0.0.0"
+dependencies = [
+ "ecad-model",
+ "ecad-rules",
+]
+
+[[package]]
+name = "ecad-fab"
+version = "0.0.0"
+dependencies = [
+ "ecad-model",
+]
+
+[[package]]
+name = "ecad-fill"
+version = "0.0.0"
+dependencies = [
+ "ecad-model",
+ "ecad-rules",
+]
+
+[[package]]
 name = "ecad-kicad"
 version = "0.0.0"
 dependencies = [
@@ -1402,6 +1442,13 @@ dependencies = [
  "rstar",
  "serde_json",
  "wgpu",
+]
+
+[[package]]
+name = "ecad-rules"
+version = "0.0.0"
+dependencies = [
+ "ecad-model",
 ]
 
 [[package]]

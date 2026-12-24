@@ -11,11 +11,37 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/nets` | What joins what in a schematic, and what its texts say | model |
 | `crates/step` | Turning the solids in STEP files into coloured triangles | nothing here |
 | `crates/render` | Drawing on the GPU with wgpu, 2D and 3D | model, nets, step |
+| `crates/connect` | Which copper is joined, and the ratsnest of what is not | model |
+| `crates/rules` | What the design rules ask for between two things. The one place that answers it. | model |
+| `crates/check` | Design rule checks (`drc`) and electrical rule checks (`erc`) | model, nets, connect, rules |
+| `crates/fill` | Filling copper areas | model, rules |
+| `crates/edit` | Every change to a board as a command, with undo | model, rules |
+| `crates/fab` | Gerber, drill, position and parts list files | model |
 | `crates/sim` | Power, heat and later signals | model |
 | `crates/canvas` | Showing wgpu pictures inside a GPUI window. Knows nothing about boards. | GPUI |
 | `crates/app` | The window. Only this crate and `canvas` may import GPUI. | all |
 
 Change `crates/model` only when your own work cannot go on without it, keep the change small, and say so in your report: other people build on it at the same time.
+
+## Structure
+
+Someone new should find any piece of code from the folder and file names alone.
+
+- **One idea in each file, named after that idea.** Aim for under 300 lines. At 400, split it. Tables of data are the only exception.
+- **A feature is a folder.** `mod.rs` holds the public types and says in a few lines what the feature does and what each file in it holds. The files beside it hold the parts. Folders go at most two deep below `src`.
+- **`lib.rs` is the map of its crate**: what the crate is for, its modules in reading order, and what it exports. No logic.
+- **Reading order in a file**: what it is for, public types, public functions, then the helpers they use.
+- **Functions do one thing**, at one level of detail. Aim for under 40 lines.
+- **Names are whole words that say what a thing is or does.** One or two letters only for coordinates, short closures and loops of a few lines. No abbreviations that are not in common use by board designers.
+- **Private unless used elsewhere.** `pub(crate)` before `pub`. Every `pub` item has a doc comment.
+- **State has one owner.** Interface code shows state and asks for changes. What a change means lives in an engine crate, where it can be tested without a window.
+- **Tests stand beside the code** in a `tests.rs` in the same folder once they pass about 100 lines. Tests of the public interface go in the crate's `tests` folder.
+- No `utils`, `helpers`, `common` or `misc`: name what it holds.
+
+## Commits
+
+- Commit after each working step, with one change in each. The message says what changed for the user or the reader of the code.
+- No attribution lines of any kind.
 
 ## Rules
 

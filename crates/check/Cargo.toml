@@ -1,0 +1,15 @@
+[package]
+name = "ecad-check"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ecad-connect = { path = "../connect" }
+ecad-model = { path = "../model" }
+ecad-nets = { path = "../nets" }
+ecad-rules = { path = "../rules" }
+
+[lints]
+workspace = true
