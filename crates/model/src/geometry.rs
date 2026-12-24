@@ -139,15 +139,14 @@ impl Rect {
         }
     }
 
-    /// Larger by `by` on every side. An empty box stays empty.
+    /// Larger by `by` on every side, however much that is. An empty box stays empty.
     pub fn grown(self, by: Nm) -> Self {
         if self.is_empty() {
             return self;
         }
-        let d = Point::new(by, by);
         Self {
-            min: self.min - d,
-            max: self.max + d,
+            min: Point::new(self.min.x.saturating_sub(by), self.min.y.saturating_sub(by)),
+            max: Point::new(self.max.x.saturating_add(by), self.max.y.saturating_add(by)),
         }
     }
 
@@ -261,6 +260,13 @@ mod tests {
         let big = Point::mm(12.5, -7.25);
         assert!(big.rotated(90.0).distance(big.rotated(90.000_000_001)) < 2.0);
         assert!(big.rotated(180.0).distance(big.rotated(180.000_000_001)) < 2.0);
+    }
+
+    #[test]
+    fn a_box_grown_without_limit_holds_everything() {
+        let around = Rect::around([Point::mm(-1.0, -2.0), Point::mm(3.0, 4.0)]);
+        assert!(around.grown(Nm::MAX).contains(Point::mm(-900.0, 900.0)));
+        assert_eq!(Rect::EMPTY.grown(Nm::MAX), Rect::EMPTY);
     }
 
     #[test]

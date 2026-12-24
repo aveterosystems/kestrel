@@ -5,7 +5,8 @@ mod sketch;
 use std::sync::Arc;
 
 use ecad_check::drc::{Checked, Kind, Limit, Progress};
-use ecad_model::{Board, DesignSettings, Point, Severity, TrackShape, mm};
+use ecad_model::{Board, DesignSettings, Footprint, Point, Severity, Text, TrackShape, mm};
+use ecad_rules::shape::Strokes;
 use ecad_rules::{Reason, Rules};
 use sketch::*;
 
@@ -59,6 +60,29 @@ fn the_edge_must_close_and_keep_its_distance() {
     let open =
         drawn("Edge.Cuts", "gr_line (start 0 0) (end 10 0)") + &drawn("Edge.Cuts", "gr_line (start 10 0) (end 10 9)");
     assert!(kinds(&check("open", &open, "")).contains(&Kind::InvalidOutline));
+}
+
+/// Two upright strokes, 1 mm to each side of where the text is.
+fn two_strokes(_: &Board, text: &Text, _: Option<&Footprint>) -> Strokes {
+    let stroke = |x| [-1.0, 1.0].map(|y| text.at + Point::mm(x, y)).to_vec();
+    Strokes {
+        lines: vec![stroke(-1.0), stroke(1.0)],
+        width: mm(0.2),
+    }
+}
+
+#[test]
+fn text_across_the_edge_is_found_though_no_stroke_touches_it() {
+    let edge = drawn("Edge.Cuts", "gr_rect (start -5 -5) (end 15 5)");
+    let found = |x: f64| {
+        let text =
+            format!(r#"(gr_text "II" (at {x} 0) (layer "F.SilkS") (effects (font (size 2 2) (thickness 0.2))))"#);
+        let (board, settings) = Files::new("across", &(edge.clone() + &text), "", "", "[]").load();
+        let checked = Checked::new(Rules::new(&board, &settings, two_strokes), &Progress::default()).unwrap();
+        kinds(&checked.findings())
+    };
+    assert_eq!(found(15.0), [Kind::SilkEdge]);
+    assert_eq!(found(5.0), []);
 }
 
 #[test]
