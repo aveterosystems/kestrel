@@ -315,6 +315,12 @@ fn connections_to_route_step_back_behind_those_of_a_lit_net() {
         compare("ratsnest", &gpu.draw(&scene, &v, size));
         v.light = Some(Arc::new(scene.scene.light(&[NetId(1)], None)));
         compare("ratsnest-lit", &gpu.draw(&scene, &v, size));
+        v.light = None;
+        // So many that only faint ones leave the board to be seen.
+        let end = |i: i64, by: i64| Point::mm((i * by % 37 + 1) as f64, (i * by % 19) as f64 + 0.5);
+        let many = (0..150).map(|i| (NetId(2), end(i, 7), end(i, 11)));
+        v.ratsnest = Arc::new(Ratsnest::new(many));
+        compare("ratsnest-crowded", &gpu.draw(&scene, &v, size));
         // They fade away.
         v.time = Some(1.0);
         let shown = gpu.draw(&scene, &v, size);
