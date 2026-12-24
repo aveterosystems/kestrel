@@ -9,7 +9,7 @@
 use std::sync::{LazyLock, OnceLock};
 
 // shortcut: the font is read from the drawing crate's folder, move it to a crate of its own when a third needs it
-static FONT: &str = include_str!("../../../render/src/text/newstroke.txt");
+static FONT: &str = include_str!("../../../text/src/newstroke.txt");
 
 /// A letter whose size is 1, with its baseline at y = 0 and y pointing down.
 #[derive(Debug, Default)]

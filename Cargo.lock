@@ -1454,6 +1454,7 @@ dependencies = [
  "ecad-nets",
  "ecad-sim",
  "ecad-step",
+ "ecad-text",
  "glam",
  "i_overlay",
  "i_triangle",
@@ -1493,6 +1494,14 @@ dependencies = [
  "glam",
  "i_overlay",
  "i_triangle",
+]
+
+[[package]]
+name = "ecad-text"
+version = "0.0.0"
+dependencies = [
+ "ecad-kicad",
+ "ecad-model",
 ]
 
 [[package]]

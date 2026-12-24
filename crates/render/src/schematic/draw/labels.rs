@@ -11,7 +11,6 @@ use super::is_bus;
 use crate::{
     geometry::Solid,
     schematic::painter::{LINE, Level, MIL, PEN, Painter, Shade},
-    text,
 };
 
 /// How far a label is turned from one that runs to the left.
@@ -87,7 +86,7 @@ fn flag(l: &Label, words: &str, shape: PortShape) -> (Vec<Point>, Nm) {
     // Room for a line as thick as suits the letters, however thick it is drawn.
     let usual = high / if l.style.bold { 5 } else { 8 };
     let thick = l.style.thickness.filter(|&t| t > 1).unwrap_or(usual);
-    let wide = text::width(words, &l.style) as Nm + 4 * thick + 2 * margin + 300;
+    let wide = ecad_text::width(words, &l.style) as Nm + 4 * thick + 2 * margin + 300;
     let y = half + thick + 300;
     let (near, far) = match shape {
         PortShape::Input => (half, 0),

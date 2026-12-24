@@ -3,10 +3,7 @@
 use ecad_model::*;
 
 use super::{Scene, layers::copper_mask};
-use crate::{
-    geometry::{self, Solid},
-    text,
-};
+use crate::geometry::{self, Solid};
 
 /// Something a net is made of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -94,13 +91,13 @@ fn text_box(t: &Text, part: Option<&Footprint>, board: &Board) -> Vec<Solid> {
             vec![Solid::Poly(vec![geometry::corners(&r).to_vec()])]
         };
     }
-    let words = text::resolve(&t.text, t.layer, part, board);
-    let Some((min, max)) = text::extent(&text::strokes(&words, &t.style)) else {
+    let words = ecad_text::fill_in(&t.text, t.layer, part, board).text;
+    let Some((min, max)) = ecad_text::extent(&ecad_text::strokes(&words, &t.style)) else {
         return vec![];
     };
-    let r = text::pen(&t.style) as f64 / 2.0;
+    let r = ecad_text::pen(&t.style) as f64 / 2.0;
     vec![Solid::Box {
-        c: text::place(&t, [(min[0] + max[0]) / 2.0, (min[1] + max[1]) / 2.0]),
+        c: ecad_text::place(&t, [(min[0] + max[0]) / 2.0, (min[1] + max[1]) / 2.0]),
         half: ((max[0] - min[0]) / 2.0 + r, (max[1] - min[1]) / 2.0 + r),
         r: 0.0,
         angle: t.angle,

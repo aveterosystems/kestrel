@@ -7,7 +7,6 @@ use crate::{
     board::layers::exists,
     flat::prims::{Class, Prim},
     geometry::{self, Solid},
-    text,
 };
 
 impl Collected {
@@ -23,8 +22,8 @@ impl Collected {
             }
             return;
         }
-        let words = text::resolve(&t.text, t.layer, part, board);
-        let strokes = text::strokes(&words, &t.style);
+        let words = ecad_text::fill_in(&t.text, t.layer, part, board).text;
+        let strokes = ecad_text::strokes(&words, &t.style);
         if t.knockout {
             return self.knockout(t, &strokes);
         }
@@ -37,10 +36,10 @@ impl Collected {
 
     /// A filled box with the letters cut out of it.
     fn knockout(&mut self, t: &Text, strokes: &[Vec<[f64; 2]>]) {
-        let Some((min, max)) = text::extent(strokes) else {
+        let Some((min, max)) = ecad_text::extent(strokes) else {
             return;
         };
-        let r = text::pen(&t.style) as f64 / 2.0;
+        let r = ecad_text::pen(&t.style) as f64 / 2.0;
         // GetKnockoutTextMargin in KiCad's include/gr_text.h.
         let by = r + r.max((t.style.size.1 as f64 / 9.0).round());
         let frame = [
@@ -60,7 +59,7 @@ impl Collected {
             });
         let holes: Vec<_> = holes.collect();
         self.polys.push(Poly {
-            rings: self.local(&[frame.map(|p| text::place(t, p)).to_vec()]),
+            rings: self.local(&[frame.map(|p| ecad_text::place(t, p)).to_vec()]),
             cut: self.local(&holes),
             class: Class::Graphic,
             layer: t.layer.0 as usize,
@@ -72,15 +71,11 @@ impl Collected {
 
 /// The strokes of a text as lines on the board.
 fn lines<'a>(t: &'a Text, strokes: &'a [Vec<[f64; 2]>]) -> impl Iterator<Item = Solid> + 'a {
-    let r = text::pen(&t.style) as f64 / 2.0;
-    let line = move |a, b| Solid::Line {
-        a: text::place(t, a),
-        b: text::place(t, b),
+    let r = ecad_text::pen(&t.style) as f64 / 2.0;
+    ecad_text::segments(strokes).map(move |(a, b)| Solid::Line {
+        a: ecad_text::place(t, a),
+        b: ecad_text::place(t, b),
         r,
-    };
-    strokes.iter().flat_map(move |s| {
-        let dot = (s.len() == 1).then(|| line(s[0], s[0]));
-        s.windows(2).map(move |w| line(w[0], w[1])).chain(dot)
     })
 }
 

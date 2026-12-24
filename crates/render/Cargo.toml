@@ -10,6 +10,7 @@ bytemuck = { version = "1.25", features = ["derive"] }
 ecad-model = { path = "../model" }
 ecad-nets = { path = "../nets" }
 ecad-step = { path = "../step" }
+ecad-text = { path = "../text" }
 glam = { version = "0.33", features = ["bytemuck"] }
 i_overlay = "9.4"
 i_triangle = "0.53"

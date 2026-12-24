@@ -4,8 +4,6 @@ use std::collections::{BTreeSet, HashMap};
 
 use rayon::prelude::*;
 
-use crate::text;
-
 /// Pixels of the letter picture for the height of a letter.
 const EM: usize = 40;
 /// The furthest distance it holds, as a share of a letter's height.
@@ -52,7 +50,7 @@ impl Letters {
             if let Some(&cell) = self.cells.get(&c) {
                 out.letters.push((cell, out.width));
             }
-            out.width += text::glyph(text::glyph_index(c)).width as f32;
+            out.width += ecad_text::glyph(c).width as f32;
         }
         out.bars.extend(bar.map(|from| (from, out.width)));
         out
@@ -82,7 +80,7 @@ fn places(used: BTreeSet<char>) -> (HashMap<char, [u16; 4]>, usize) {
     let (mut x, mut y) = (0, 0);
     let mut cells = HashMap::new();
     for c in used {
-        let width = text::glyph(text::glyph_index(c)).width + 2.0 * LEFT;
+        let width = ecad_text::glyph(c).width + 2.0 * LEFT;
         let wide = (width * EM as f64).ceil().max(1.0) as usize;
         if x + wide > SIDE {
             (x, y) = (0, y + tall);
@@ -99,14 +97,8 @@ fn places(used: BTreeSet<char>) -> (HashMap<char, [u16; 4]>, usize) {
 
 /// How far each pixel is from the strokes of a letter, brightest on them.
 fn distances(c: char, wide: usize, high: usize) -> Vec<u8> {
-    let strokes = &text::glyph(text::glyph_index(c)).strokes;
-    let lines: Vec<_> = strokes
-        .iter()
-        .flat_map(|s| {
-            let dot = (s.len() == 1).then(|| (s[0], s[0]));
-            s.windows(2).map(|p| (p[0], p[1])).chain(dot)
-        })
-        .collect();
+    let strokes = &ecad_text::glyph(c).strokes;
+    let lines: Vec<_> = ecad_text::segments(strokes).collect();
     let place = |v: usize| (v as f64 + 0.5) / EM as f64;
     let pixels = (0..high).flat_map(|y| (0..wide).map(move |x| (x, y)));
     pixels
