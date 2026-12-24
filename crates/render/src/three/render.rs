@@ -988,11 +988,11 @@ impl Renderer {
         let (runs, picked_runs, instances) = self.choose(&frame, view);
         self.instances.write(device, queue, &instances);
         self.write_map(device, queue, encoder, gpu, view, &mut frame, key);
-        // Shadows go as the parts that throw them do.
+        // Shadows go as the parts that throw them do, a little sooner, as nobody could see the last of them.
         let shade = if view.quality == Quality::Low || !frame.whole {
             0.0
         } else {
-            self.parts
+            ((self.parts - GHOST) / (1.0 - GHOST)).max(0.0)
         };
         let painting = self.painting.as_ref().map(|p| p.painting.clone());
         frame.globals.more = [frame.globals.more[0], shade, front, self.lit_by.max(self.painted_by)];
