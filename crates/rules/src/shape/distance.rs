@@ -245,6 +245,25 @@ fn area_to_simple(area: &Area, other: &Core, limit: f64) -> Option<Near> {
     best.get()
 }
 
+/// Whether all of `part` is inside `outer`.
+pub(super) fn encloses(outer: &Area, part: &Part) -> bool {
+    let reaches_side = |core: &Core| {
+        let bounds = Part::new(core.clone(), 0.0).bounds();
+        let limit = part.radius.max(1.0);
+        let mut reaches = false;
+        outer.visit(
+            |r| box_distance(r, &bounds) < limit,
+            |_, &(a, b)| reaches |= cores(&Core::Line(a, b), core, limit).is_some(),
+        );
+        reaches
+    };
+    let is_clear = match &part.core {
+        Core::Area(area) => !area.sides().iter().any(|&(a, b)| reaches_side(&Core::Line(a, b))),
+        other => !reaches_side(other),
+    };
+    is_clear && start_of(&part.core).is_some_and(|p| outer.contains(p))
+}
+
 fn areas(a: &Area, b: &Area, limit: f64) -> Option<Near> {
     if box_distance(&a.bounds(), &b.bounds()) >= limit {
         return None;

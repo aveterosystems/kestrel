@@ -9,7 +9,7 @@ use ecad_model::{
 };
 
 use super::text::{self, DrawText};
-use super::{Area, Core, Outline, Part, hole, pad};
+use super::{Core, Outline, Part, hole, pad};
 use crate::Item;
 
 /// How many lines stand in for a free curve.
@@ -168,9 +168,4 @@ fn curve([a, b, c, d]: &[Point; 4]) -> Vec<Point> {
         Point::new(blend(t, a.x, b.x, c.x, d.x), blend(t, a.y, b.y, c.y, d.y))
     };
     (0..=CURVE_STEPS).map(point).collect()
-}
-
-/// The outline a zone or rule area was drawn with, whatever is filled.
-pub(crate) fn zone_outline(z: &Zone) -> Area {
-    Area::new(z.outline.clone())
 }

@@ -87,15 +87,23 @@ impl Area {
     /// Smaller by `by` on every side, with its corners kept sharp. It is for amounts far below the
     /// size of the area, so sides never vanish.
     pub fn shrunk(&self, by: Nm) -> Self {
-        let outer = self.rings.first().map_or(0.0, |r| twice_area(r)).signum();
+        let around = |n: usize, p: Point| {
+            let others = self.rings.iter().enumerate().filter(|(other, _)| *other != n);
+            others.filter(|(_, ring)| is_inside(ring, p)).count()
+        };
         let shrunk = |(n, ring): (usize, &Vec<Point>)| {
             // The way round decides which side is the inside, and holes grow.
-            let turn = twice_area(ring).signum();
-            let inwards = if n == 0 { outer } else { -turn };
+            let is_hole = ring.first().is_some_and(|&p| around(n, p) % 2 == 1);
+            let inwards = twice_area(ring).signum() * if is_hole { -1.0 } else { 1.0 };
             moved_sides(ring, by as f64 * inwards)
         };
         Self::new(self.rings.iter().enumerate().map(shrunk).collect())
     }
+}
+
+fn is_inside(ring: &[Point], p: Point) -> bool {
+    let sides = ring.iter().zip(ring.iter().cycle().skip(1));
+    sides.filter(|(a, b)| crosses_ray(p, **a, **b)).count() % 2 == 1
 }
 
 fn boxes<T>(of: &[T], bounds: impl Fn(&T) -> Rect) -> Vec<Rect> {

@@ -84,7 +84,7 @@ fn distances_agree_with_what_can_be_worked_out_by_hand() {
 fn gear(x: f64, y: f64, teeth: usize) -> Vec<Point> {
     let corner = |n: usize| {
         let angle = n as f64 / teeth as f64 * std::f64::consts::TAU;
-        let radius = if n % 2 == 0 { 5.0 } else { 4.0 };
+        let radius = if n.is_multiple_of(2) { 5.0 } else { 4.0 };
         p(x + radius * angle.cos(), y + radius * angle.sin())
     };
     (0..teeth).map(corner).collect()
@@ -124,7 +124,7 @@ fn a_shrunk_area_lets_go_of_what_only_touches_it() {
     let mut turned = square(4.0, 4.0, 2.0);
     turned.reverse();
     let other = Area::new(vec![square(0.0, 0.0, 10.0), turned]).shrunk(500);
-    assert_eq!(other.contains(Point::new(3_999_900, 5_000_000)), false);
+    assert!(!other.contains(Point::new(3_999_900, 5_000_000)));
 }
 
 fn pad_with(shape: PadShape, size: (f64, f64), angle: f64) -> Pad {

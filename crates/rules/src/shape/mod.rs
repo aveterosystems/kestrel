@@ -65,6 +65,10 @@ impl Part {
         Self::new(Core::Area(Arc::new(Area::new(rings))), radius)
     }
 
+    pub fn is_inside(&self, area: &Area) -> bool {
+        distance::encloses(area, self)
+    }
+
     pub fn bounds(&self) -> Rect {
         let core = match &self.core {
             Core::Point(p) => Rect::around([*p]),
