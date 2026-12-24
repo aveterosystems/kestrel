@@ -28,5 +28,12 @@ pub(crate) enum Palette {
     RouteHalo,
     LitRoute,
     LitRouteHalo,
+    /// Marks where something is wrong.
+    Flag,
+    FlagHalo,
+    WarningFlag,
+    WarningFlagHalo,
+    /// Round the one that is looked at.
+    FlagGlow,
 }
-pub(crate) const PALETTE: usize = LAYERS + 15;
+pub(crate) const PALETTE: usize = LAYERS + 20;

@@ -1,0 +1,103 @@
+//! The finding that is looked at, in the properties panel.
+
+use ecad_model::Severity;
+use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
+
+use super::finding::{Finding, Place};
+use crate::{
+    layout::TableTab,
+    panels::properties::rows::{pairs, row},
+    widgets::{button, link, swatch, tip},
+    workspace::Workspace,
+};
+
+impl Workspace {
+    /// `None` when no finding is looked at.
+    pub(crate) fn finding_properties(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Vec<AnyElement>> {
+        let (place, count) = self.place_in_kind()?;
+        let (chosen, finding) = self.chosen_finding()?;
+        let (set, finding) = (chosen.set, finding.clone());
+        let severity = match finding.severity {
+            Severity::Error => "Error",
+            Severity::Warning => "Warning",
+            Severity::Excluded | Severity::Ignore => "Accepted",
+        };
+        let steps = [("prevfound", "Previous"), ("nextfound", "Next")].map(|(id, name)| {
+            button(id, name, &self.theme)
+                .tooltip(tip(&self.theme, format!("{name} finding"), self.keys.text(id)))
+                .on_click(cx.listener(move |this, _, window, cx| this.run(id, window, cx)))
+        });
+        let about = format!("{severity}, {place} of {count}");
+        let mut out = vec![self.heading(finding.kind.title(), about, steps.into())];
+        if self.is_out_of_date(set) {
+            let note = "The board has changed since. This may no longer be so.";
+            let note = div().px(px(14.)).pb(px(8.)).text_color(self.theme.warn).child(note);
+            out.push(note.into_any_element());
+        }
+        let facts = self.finding_facts(&finding, cx);
+        out.push(self.section("Finding", "", facts, window, cx));
+        if !finding.between.is_empty() {
+            let line = |words: &String| div().py(px(2.)).child(words.clone()).into_any_element();
+            let lines = finding.between.iter().take(MOST).map(line).collect();
+            let more = finding.between.len().saturating_sub(MOST);
+            let note = if more > 0 {
+                format!("{more} more")
+            } else {
+                String::new()
+            };
+            out.push(self.section("Between", note, lines, window, cx));
+        }
+        Some(out)
+    }
+
+    fn finding_facts(&self, finding: &Finding, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let theme = &self.theme;
+        let [actual, needs] = finding.figures(self.unit());
+        let mut rows = vec![];
+        if finding.found.is_some() {
+            let figure = div()
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(theme.err)
+                .child(actual);
+            rows.push(("Actual".into(), figure.into_any_element()));
+        }
+        if finding.wanted.is_some() {
+            rows.push(row("Needs", needs));
+        }
+        if let Some(rule) = &finding.rule {
+            let open = |this: &mut Self, _: &gpui::ClickEvent, window: &mut Window, cx: &mut Context<Self>| {
+                this.show_table(TableTab::Rules, window, cx);
+            };
+            let link = link("setby", rule.clone(), theme)
+                .whitespace_normal()
+                .on_click(cx.listener(open));
+            rows.push(("Set by".into(), div().flex().child(link).into_any_element()));
+        }
+        match finding.place {
+            Place::Board { layer: Some(layer), .. } => {
+                let name = self.design.layer_name(layer).to_owned();
+                let place = div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(swatch(self.colour_of(layer)));
+                rows.push(("Where".into(), place.child(name).into_any_element()));
+            }
+            Place::Board { layer: None, .. } => {}
+            Place::Sheet { sheet, .. } => rows.push(row("Sheet", self.design.sheet_name(sheet).to_owned())),
+        }
+        let mut out = vec![];
+        if finding.has_own_text() {
+            out.push(div().mb(px(6.)).child(finding.text.clone()).into_any_element());
+        }
+        out.push(pairs(theme, rows));
+        out
+    }
+}
+
+/// How many of the things it is about are listed.
+const MOST: usize = 40;

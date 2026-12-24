@@ -1,12 +1,17 @@
 use std::sync::Arc;
 
+use ecad_check::drc;
 use ecad_connect::Connectivity;
 
 use crate::{
+    checks::finding::{Amount, Finding, Findings, Kind, Place},
     design::{Design, connections::Connections, names::length},
     example,
     layout::TableTab,
-    panels::tables::columns::{TABS, Table},
+    panels::tables::{
+        columns::{TABS, Table},
+        found::{Folding, Found, Show},
+    },
     settings::Unit,
 };
 
@@ -17,6 +22,7 @@ fn table(design: &Design, tab: TableTab) -> Table<'_> {
         tab,
         grouped: false,
         to_route: false,
+        found: None,
         unit: Unit::Mm,
     }
 }
@@ -117,5 +123,54 @@ fn twenty_thousand_rows() {
             let n = t.order(sort, ask).len();
             println!("{tab:?} {what}: {n} of {} rows in {:.1?}", t.len(), start.elapsed());
         }
+    }
+    let findings = Findings::new((0..20_000).map(finding).collect());
+    let t = Table {
+        found: Some(Found {
+            findings: &findings,
+            show: Show::All,
+            by_kind: true,
+        }),
+        ..table(&d, TableTab::Drc)
+    };
+    for (what, sort, ask) in [
+        ("group", None, ""),
+        ("sort", Some((3, false)), ""),
+        ("filter", None, "track 12"),
+    ] {
+        let start = std::time::Instant::now();
+        let rows = t.order(sort, ask);
+        let ordered = start.elapsed();
+        let seen = Folding::default().seen(&rows, &findings, true).len();
+        println!(
+            "Findings {what}: {seen} rows in {ordered:.1?}, folded in {:.1?}",
+            start.elapsed() - ordered
+        );
+    }
+}
+
+/// One of many made-up findings of four kinds.
+fn finding(n: usize) -> Finding {
+    let kind = [
+        drc::Kind::SilkOverlap,
+        drc::Kind::SilkOverMask,
+        drc::Kind::Clearance,
+        drc::Kind::Short,
+    ][n % 4];
+    Finding {
+        kind: Kind::Board(kind),
+        severity: kind.usual_severity(),
+        text: kind.title().to_owned(),
+        between: vec![format!("Track {n}"), "Track, GND".to_owned()],
+        items: vec![],
+        symbols: vec![],
+        nets: vec![],
+        place: Place::Board {
+            at: ecad_model::Point::ZERO,
+            layer: None,
+        },
+        found: Some(Amount::Length(n as i64 * 7919 % 100_000)),
+        wanted: None,
+        rule: None,
     }
 }

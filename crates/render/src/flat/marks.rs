@@ -1,21 +1,32 @@
 //! Things in progress, drawn over everything else.
 
+use std::sync::Arc;
+
 use ecad_model::*;
 
 use super::{
     palette::Palette,
     prims::{Class, Ink, Prim},
 };
-use crate::geometry::{self, Solid};
+use crate::{
+    camera::Camera,
+    geometry::{self, Solid},
+};
 
 /// Something in progress, drawn over everything. Sizes on screen do not change with the zoom.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Mark {
     /// A measuring line, with a dot at each end.
     Measure(Point, Point),
     Line(Point, Point, Tone),
     Dot(Point, Tone),
     Ring(Point, Nm, Tone),
+    /// The place of what is wrong and looked at.
+    Spot(Point),
+    /// A distance that is wrong, from edge to edge.
+    Gap(Point, Point),
+    /// A few words beside a place.
+    Words(Point, Arc<str>),
     /// The box that selects. Dashed means it takes whatever it touches.
     Box {
         area: Rect,
@@ -32,7 +43,7 @@ pub enum Tone {
 }
 
 /// Adds all marks, as large on screen whatever the zoom.
-pub(crate) fn draw(all: &[Mark], ratio: f32, origin: Point, out: &mut Vec<Ink>) {
+pub(crate) fn draw(all: &[Mark], camera: &Camera, ratio: f32, origin: Point, out: &mut Vec<Ink>) {
     let tone = |t: Tone| match t {
         Tone::Ink => Palette::Ink,
         Tone::Gold => Palette::Gold,
@@ -55,7 +66,62 @@ pub(crate) fn draw(all: &[Mark], ratio: f32, origin: Point, out: &mut Vec<Ink>) 
                 line: 1.5 * ratio,
                 ..Default::default()
             })),
+            Mark::Gap(a, b) => gap([a, b], ratio, origin, out),
+            Mark::Spot(at) => spot(at, ratio, origin, out),
+            Mark::Words(at, ref words) => write(words, at, camera, ratio, origin, out),
             Mark::Box { area, touching } => selection(area, touching, ratio, origin, out),
+        }
+    }
+}
+
+/// A line with a dot at each end, with ground round it and a glow round its middle.
+fn gap([a, b]: [Point; 2], ratio: f32, origin: Point, out: &mut Vec<Ink>) {
+    let middle = a + Point::new((b.x - a.x) / 2, (b.y - a.y) / 2);
+    line(middle, middle, origin, Palette::FlagGlow, 36.0 * ratio, 0.0, out);
+    for (colour, wide, dot) in [(Palette::Ground, 5.0, 8.0), (Palette::Error, 2.0, 5.0)] {
+        line(a, b, origin, colour, wide * ratio, 0.0, out);
+        for end in [a, b] {
+            line(end, end, origin, colour, dot * ratio, 0.0, out);
+        }
+    }
+}
+
+/// A ring round a dot, with ground round the ring and a glow round it all.
+fn spot(at: Point, ratio: f32, origin: Point, out: &mut Vec<Ink>) {
+    // The colour, pixels from the middle, and pixels of line or none for a disc.
+    let rings = [
+        (Palette::FlagGlow, 9.0, 0.0),
+        (Palette::Ground, 5.0, 3.4),
+        (Palette::Ink, 5.0, 1.7),
+        (Palette::Ink, 2.2, 0.0),
+    ];
+    for (colour, radius, ring) in rings {
+        line(at, at, origin, colour, 2.0 * radius * ratio, 0.0, out);
+        if let Some(last) = out.last_mut() {
+            last.line = ring * ratio;
+        }
+    }
+}
+
+/// Words to the right of a place and above it, in strokes as every letter in a drawing.
+fn write(words: &str, at: Point, camera: &Camera, ratio: f32, origin: Point, out: &mut Vec<Ink>) {
+    const HIGH: f64 = 12.0;
+    let nanometres = f64::from(ratio) / camera.scale;
+    let flip = if camera.flipped { -1.0 } else { 1.0 };
+    let place = |[x, y]: [f64; 2]| {
+        let by = [(13.0 + x * HIGH) * flip, y * HIGH - 9.0].map(|pixels| (pixels * nanometres).round() as Nm);
+        at + Point::new(by[0], by[1])
+    };
+    let (mut strokes, mut along) = (vec![], 0.0);
+    for letter in words.chars() {
+        let glyph = ecad_text::glyph(letter);
+        let lines = ecad_text::segments(&glyph.strokes);
+        strokes.extend(lines.map(|(a, b)| [a, b].map(|p| place([p[0] + along, p[1]]))));
+        along += glyph.width;
+    }
+    for (colour, width) in [(Palette::Ground, 5.0), (Palette::Ink, 1.5)] {
+        for &[a, b] in &strokes {
+            line(a, b, origin, colour, width * ratio, 0.0, out);
         }
     }
 }

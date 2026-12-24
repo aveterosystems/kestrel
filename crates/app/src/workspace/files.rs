@@ -82,11 +82,12 @@ impl Workspace {
         .detach();
     }
 
-    pub(super) fn set_design(&mut self, design: Design, file: Option<PathBuf>, cx: &mut Context<Self>) {
+    pub(crate) fn set_design(&mut self, design: Design, file: Option<PathBuf>, cx: &mut Context<Self>) {
         self.solo = None;
         if let Err(e) = self.save_setup() {
             self.flash(format!("The last simulation setup could not be saved: {e}"), cx);
         }
+        self.forget_checks(cx);
         self.editing.open(&design);
         self.simulation = Simulation::new(&design);
         self.board_shows = BoardShows::new(&design);

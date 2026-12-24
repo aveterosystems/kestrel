@@ -52,6 +52,9 @@ impl Workspace {
         } else {
             Selection::of(change.added.iter().copied())
         };
+        if !matches!(self.selection, Selection::Nothing) {
+            self.leave_finding(cx);
+        }
         self.pointer.over = None;
         self.editing.revision += 1;
         self.editing.version += 1;

@@ -51,6 +51,8 @@ fn palette(view: &SheetView) -> [Colour; PALETTE] {
         (Palette::Action, t.action),
         (Palette::ActionFaint, weaker(t.action, 0.1)),
         (Palette::Faint, t.quiet),
+        (Palette::Ink, t.ink),
+        (Palette::FlagGlow, weaker(t.error, 0.25)),
     ] {
         out[place as usize] = colour;
     }

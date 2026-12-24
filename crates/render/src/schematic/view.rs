@@ -7,7 +7,7 @@ use ecad_nets::Item;
 use super::{SheetLight, SheetTheme};
 use crate::{
     camera::{Camera, Grid},
-    flat::marks::Mark,
+    flat::{flags::Flags, marks::Mark},
 };
 
 /// Everything about a picture but the sheet itself. Changing any of it is cheap.
@@ -23,6 +23,8 @@ pub struct SheetView {
     pub light: Option<Arc<SheetLight>>,
     pub selected: Arc<Vec<Item>>,
     pub hovered: Option<Item>,
+    /// Where something is wrong.
+    pub flags: Arc<Flags>,
     pub marks: Vec<Mark>,
     /// Seconds on any clock, for movement. `None` shows how everything ends up, as reduced motion wants.
     pub time: Option<f64>,
@@ -39,6 +41,7 @@ impl SheetView {
             light: None,
             selected: Arc::default(),
             hovered: None,
+            flags: Arc::default(),
             marks: vec![],
             time: None,
         }

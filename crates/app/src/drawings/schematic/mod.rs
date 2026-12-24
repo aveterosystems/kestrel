@@ -17,8 +17,10 @@ use std::sync::Arc;
 use ecad_canvas::{Canvas, Draw, FORMAT, Frame, wgpu};
 use ecad_model::{Nm, Point, Rect};
 use ecad_nets::Item;
-use ecad_render::{GpuSheet, Grid, Mark, SheetLight, SheetRenderer, SheetScene, SheetTheme, SheetView};
+use ecad_render::{Flags, GpuSheet, Grid, Mark, SheetLight, SheetRenderer, SheetScene, SheetTheme, SheetView};
 use gpui::{App, AppContext, Entity};
+
+pub(crate) use describe::thing_name;
 
 use crate::drawings::{
     card::{Card, Loaded, clear},
@@ -29,7 +31,7 @@ use crate::drawings::{
 pub(crate) const GRID: Nm = 1_270_000;
 
 /// The most interface pixels a millimetre takes when something is brought into view.
-const CLOSE: f64 = 9.;
+pub(crate) const CLOSE: f64 = 9.;
 
 /// Everything on show that does not move by itself.
 #[derive(Clone, PartialEq)]
@@ -37,6 +39,7 @@ struct SheetLook {
     pub(super) theme: Arc<SheetTheme>,
     pub(super) selected: Arc<Vec<Item>>,
     pub(super) hovered: Option<Item>,
+    flags: Arc<Flags>,
     marks: Vec<Mark>,
 }
 
@@ -65,6 +68,7 @@ impl SheetDraw {
             light: self.light.clone(),
             selected: look.selected.clone(),
             hovered: look.hovered,
+            flags: look.flags.clone(),
             marks: look.marks.clone(),
             time: self.eye.time(),
         }
@@ -116,6 +120,7 @@ pub(crate) fn canvas(scene: Option<Arc<SheetScene>>, cx: &mut App) -> Entity<Can
                 theme: Arc::new(SheetTheme::dark()),
                 selected: Arc::default(),
                 hovered: None,
+                flags: Arc::default(),
                 marks: vec![],
             },
             light: None,

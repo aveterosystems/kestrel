@@ -3,6 +3,7 @@
 use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, Role, Styled, Window, div, prelude::*, px};
 
 use crate::{
+    checks::Set,
     layout::{Panel, TableTab},
     panels::tables::{TablesPanel, columns::TABS},
     widgets::{field, follows, glide, icon_button, icons, press, quiet, tip, underline},
@@ -62,7 +63,15 @@ impl Workspace {
                 let about = "One row for each value and footprint";
                 out.push(self.row_switch("group", "Group", about, on, |t| t.grouped = !t.grouped, cx));
             }
+            Some(TableTab::Drc | TableTab::Erc) => {
+                let on = self.tables.by_kind;
+                let about = "Findings of one kind under one heading";
+                out.push(self.row_switch("bykind", "Group", about, on, |t| t.by_kind = !t.by_kind, cx));
+            }
             _ => {}
+        }
+        if let Some(set) = tab.and_then(Set::of) {
+            out.extend(self.checks_head(set, cx));
         }
         out
     }

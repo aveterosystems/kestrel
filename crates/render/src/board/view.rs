@@ -7,7 +7,7 @@ use ecad_model::*;
 use super::{GpuPatch, Item, Light, Painting, Ratsnest, Theme};
 use crate::{
     camera::{Camera, Grid},
-    flat::marks::Mark,
+    flat::{flags::Flags, marks::Mark},
 };
 
 /// What the layers other than the active one look like.
@@ -72,6 +72,8 @@ pub struct View {
     pub hovered: Option<Item>,
     /// Those of lit nets stand out from the rest.
     pub ratsnest: Arc<Ratsnest>,
+    /// Where something is wrong.
+    pub flags: Arc<Flags>,
     /// How far the moving ends of the connections still to route are from their places.
     pub pulled: Point,
     pub marks: Vec<Mark>,
@@ -112,6 +114,7 @@ impl View {
             selected: Arc::default(),
             hovered: None,
             ratsnest: Arc::default(),
+            flags: Arc::default(),
             pulled: Point::ZERO,
             marks: vec![],
             time: None,

@@ -10,6 +10,7 @@ use crate::{
     design::{
         Design,
         board_file::{BoardFile, Stamp},
+        demands::Demands,
     },
     settings,
 };
@@ -40,11 +41,13 @@ pub(crate) fn open_design(path: &Path) -> Result<Design, String> {
     }
     note_repairs(board.as_ref(), schematic.as_ref(), &mut notes);
 
+    let demands = Demands::read(path, board.as_ref(), schematic.as_ref(), &notes);
     let models = board.as_ref().map(LoadedBoard::models).unwrap_or_default();
     let mut design = Design::new(
         board.as_ref().map(|b| b.board.clone()).unwrap_or_default(),
         schematic.map(|s| s.schematic).unwrap_or_default(),
     );
+    design.demands = Arc::new(demands);
     design.file = board
         .filter(|_| design.has_board)
         .zip(stamp)

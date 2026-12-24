@@ -11,6 +11,7 @@ mod common;
 mod drawn;
 mod embedded;
 mod format;
+mod installed;
 mod libraries;
 mod notes;
 mod project;
