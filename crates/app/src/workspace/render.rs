@@ -20,7 +20,7 @@ use crate::{
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let began = Instant::now();
-        self.native_menus(cx);
+        self.update_system_menus(cx);
         let title = format!("{} – {}", self.design.name, crate::NAME);
         if title != self.title {
             window.set_window_title(&title);
@@ -91,7 +91,7 @@ impl Render for Workspace {
                 } else {
                     1.
                 };
-                panels.push(self.panel(*p, tabs, *r, o, window, cx));
+                panels.push(self.panel_view(*p, tabs, *r, o, window, cx));
             }
         }
         let gaps: Vec<_> = self
@@ -112,7 +112,7 @@ impl Render for Workspace {
             .track_focus(&self.focus)
             .capture_any_mouse_down(|e, _, cx| cx.set_global(Pressed(e.position)))
             .on_action(cx.listener(|this, a: &Run, window, cx| this.run(a.id, window, cx)))
-            .on_action(cx.listener(|this, a: &OpenRecent, _, cx| this.open(a.path.clone(), cx)))
+            .on_action(cx.listener(|this, a: &OpenRecent, _, cx| this.open_file(a.path.clone(), cx)))
             .size_full()
             .relative()
             .overflow_hidden()
@@ -123,14 +123,14 @@ impl Render for Workspace {
             .text_size(px(12.5))
             .line_height(px(17.5))
             .child(self.title_bar(window, cx))
-            .children(self.drawings(now.panes, cx))
+            .children(self.panes_view(now.panes, cx))
             .child(bar)
             .children(panels)
             .children(gaps)
-            .child(self.status(window, cx))
-            .children(self.carried(window, cx))
+            .child(self.status_bar(window, cx))
+            .children(self.carried_view(window, cx))
             .children(self.hint_bar(window, cx))
-            .children(self.over_view(window, cx))
+            .children(self.overlay_view(window, cx))
             .children(self.toast_view(window, cx))
             .children(self.drag_layer(cx))
             .child(
@@ -141,7 +141,7 @@ impl Render for Workspace {
                     .drag_over::<ExternalPaths>(move |s, _, _, _| s.bg(hint))
                     .on_drop(cx.listener(|this, files: &ExternalPaths, _, cx| {
                         if let Some(p) = files.paths().first() {
-                            this.open(p.clone(), cx);
+                            this.open_file(p.clone(), cx);
                         }
                     })),
             )

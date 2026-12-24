@@ -28,7 +28,7 @@ impl Workspace {
         }
     }
 
-    pub fn signals(&self) -> bool {
+    pub fn showing_signals(&self) -> bool {
         self.view == View::Simulate && self.sim == ResultKind::Signals
     }
 
@@ -47,17 +47,17 @@ impl Workspace {
             self.pick = Selection::Nothing;
             self.simulate(self.sim, cx);
         } else {
-            self.sim_leave(cx);
+            self.leave_results(cx);
         }
         if v == View::Schematic && self.list == BrowseList::Sheets {
             self.list = BrowseList::Nets;
-            self.fill_list(cx);
+            self.fill_browser(cx);
         }
         self.next_move = Some((280, SWAP));
         cx.notify();
     }
 
-    pub(crate) fn set_tool(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn take_tool(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         let place = index(id).map(|i| COMMANDS[i].place);
         if place == Some(Place::Schematic) && !(self.view == View::Split && !self.set.layout.twin) {
             self.set_view(View::Schematic, cx);
@@ -77,7 +77,7 @@ impl Workspace {
     }
 
     /// Puts the tool in hand away.
-    pub fn set_select(&mut self, cx: &mut Context<Self>) {
+    pub fn put_tool_away(&mut self, cx: &mut Context<Self>) {
         self.tool = "select";
         self.measure = None;
         cx.notify();

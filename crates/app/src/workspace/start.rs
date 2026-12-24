@@ -55,19 +55,19 @@ impl Workspace {
         let _subs = vec![
             cx.subscribe_in(&inputs.browse, window, |this, _, e: &InputEvent, _, cx| {
                 if matches!(e, InputEvent::Change) {
-                    this.fill_list(cx);
+                    this.fill_browser(cx);
                 }
             }),
             cx.subscribe_in(&inputs.dock, window, |this, input, e: &InputEvent, _, cx| {
                 if matches!(e, InputEvent::Change) {
                     let ask = input.read(cx).value().to_string();
-                    this.dock_ask(ask);
+                    this.filter_table(ask);
                     cx.notify();
                 }
             }),
             cx.subscribe_in(&inputs.palette, window, |this, _, e: &InputEvent, window, cx| match e {
-                InputEvent::Change => this.find(cx),
-                InputEvent::PressEnter { .. } => this.palette_go(None, window, cx),
+                InputEvent::Change => this.search_palette(cx),
+                InputEvent::PressEnter { .. } => this.run_palette_row(None, window, cx),
                 _ => {}
             }),
             cx.subscribe_in(&inputs.keys, window, |_, _, _: &InputEvent, _, cx| cx.notify()),
@@ -83,7 +83,7 @@ impl Workspace {
             }),
             cx.intercept_keystrokes(move |e, window, cx| {
                 if weak
-                    .update(cx, |this, cx| this.key(e, window, cx))
+                    .update(cx, |this, cx| this.key_pressed(e, window, cx))
                     .is_ok_and(|used| used)
                 {
                     cx.stop_propagation();
@@ -96,12 +96,12 @@ impl Workspace {
                 let now = [f(b.origin.x), f(b.origin.y), f(b.size.width), f(b.size.height)];
                 if this.set.window != Some(now) {
                     this.set.window = Some(now);
-                    this.keep(cx);
+                    this.save_settings_soon(cx);
                 }
             }),
             cx.observe_window_activation(window, |_, _, cx| cx.notify()),
             cx.on_app_quit(|this, _| {
-                this.save();
+                this.save_settings();
                 // There is no window left to say so in.
                 if let Err(e) = this.save_setup() {
                     eprintln!("Could not save the simulation setup: {e}");
@@ -180,9 +180,9 @@ impl Workspace {
             _subs,
         };
         this.focus.focus(window, cx);
-        this.paint_base(cx);
-        this.bind(cx);
-        this.fill_list(cx);
+        this.style_text_boxes(cx);
+        this.bind_keys(cx);
+        this.fill_browser(cx);
         if let Some(note) = note {
             this.flash(note, cx);
         }

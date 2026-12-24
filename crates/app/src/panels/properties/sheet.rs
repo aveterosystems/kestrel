@@ -8,7 +8,7 @@ use crate::{
 };
 
 impl Workspace {
-    pub(super) fn sheet_props(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn sheet_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let (t, d) = (self.t.clone(), self.design.clone());
         let count = d.schematic.instances.len();
         if count == 0 {
@@ -43,11 +43,11 @@ impl Workspace {
         let rows = parts.iter().take(SOME).map(|&i| {
             let f = &d.board.footprints[i];
             let (name, value) = (f.reference().to_owned(), f.value().to_owned());
-            list_line(("part", i), name, value, false, self.row(), &self.t)
+            list_line(("part", i), name, value, false, self.row_height(), &self.t)
                 .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Parts(vec![i]), false, cx)))
         });
-        let mut out = vec![Self::wide(rows.collect())];
-        out.extend(self.more(parts.len()));
+        let mut out = vec![Self::wide_rows(rows.collect())];
+        out.extend(self.cut_short_note(parts.len()));
         out
     }
 }

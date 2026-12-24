@@ -10,8 +10,8 @@ use crate::{
 };
 
 impl Workspace {
-    pub fn under_on_sheet(&self, item: Item) -> Option<UnderPointer> {
-        let (name, about) = self.drawn_name(self.sheet, item)?;
+    pub fn describe_on_sheet(&self, item: Item) -> Option<UnderPointer> {
+        let (name, about) = self.sheet_thing_name(self.sheet, item)?;
         let about = if matches!(item, Item::Sheet(_)) {
             "Double-click to open".into()
         } else {
@@ -21,7 +21,7 @@ impl Workspace {
     }
 
     /// The name of what is on the schematic, and a line about it.
-    fn drawn_name(&self, at: usize, item: Item) -> Option<(String, String)> {
+    fn sheet_thing_name(&self, at: usize, item: Item) -> Option<(String, String)> {
         let d = &self.design;
         let page = Page {
             nets: Some(&d.nets),
@@ -75,9 +75,9 @@ impl Workspace {
 
     /// The name of something selected that is only on the schematic, a line about it, the sheet it opens and the nets
     /// it carries.
-    pub fn drawn_about(&self, (at, item): (u32, Item)) -> (String, String, Option<usize>, Vec<NetId>) {
+    pub fn sheet_thing_about(&self, (at, item): (u32, Item)) -> (String, String, Option<usize>, Vec<NetId>) {
         let (d, at) = (&self.design, at as usize);
-        let (name, about) = self.drawn_name(at, item).unwrap_or_default();
+        let (name, about) = self.sheet_thing_name(at, item).unwrap_or_default();
         let opens = if let Item::Sheet(i) = item {
             d.child(at, i)
         } else {

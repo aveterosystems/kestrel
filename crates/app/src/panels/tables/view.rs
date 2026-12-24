@@ -110,12 +110,16 @@ impl Workspace {
                                 .focus_visible(move |s| s.shadow(focus))
                                 .on_key_down(cx.listener(move |this, e: &KeyDownEvent, _, cx| {
                                     let n = this.dock.rows.len();
-                                    let at = this.dock.rows.iter().position(|r| this.row_on(dock, *r as usize));
+                                    let at = this
+                                        .dock
+                                        .rows
+                                        .iter()
+                                        .position(|r| this.table_row_selected(dock, *r as usize));
                                     let Some(to) = step(at, n, e) else { return };
                                     cx.stop_propagation();
                                     this.dock.scroll.scroll_to_item(to, ScrollStrategy::Nearest);
                                     let row = this.dock.rows[to] as usize;
-                                    this.pick_row(dock, row, false, cx);
+                                    this.choose_table_row(dock, row, false, cx);
                                 }))
                                 .child(list),
                         ),
@@ -137,7 +141,7 @@ impl Workspace {
         let row = *self.dock.rows.get(i)? as usize;
         let t = &self.t;
         let table = self.table(&self.design, dock);
-        let on = self.row_on(dock, row);
+        let on = self.table_row_selected(dock, row);
         let cells = table.columns().iter().enumerate().map(|(c, column)| {
             let cell = table.cell(row, c);
             let ink = match cell.tone {
@@ -162,7 +166,7 @@ impl Workspace {
                 .aria_selected(on)
                 .relative()
                 .w_full()
-                .h(px(self.row()))
+                .h(px(self.row_height()))
                 .flex()
                 .items_center()
                 .rounded(px(8.))
@@ -173,16 +177,16 @@ impl Workspace {
                 .on_click(cx.listener(move |this, e: &gpui::ClickEvent, window, cx| {
                     this.dock_focus.focus(window, cx);
                     let m = e.modifiers();
-                    this.pick_row(dock, row, m.shift || m.platform || m.control, cx);
+                    this.choose_table_row(dock, row, m.shift || m.platform || m.control, cx);
                 }))
                 .into_any_element(),
         )
     }
 
-    fn row_on(&self, dock: TableTab, row: usize) -> bool {
+    fn table_row_selected(&self, dock: TableTab, row: usize) -> bool {
         let f = &self.design.facts;
         match (dock, &self.pick) {
-            (TableTab::Nets, _) => f.net_list.get(row).copied() == self.picked_net() && self.picked_net().is_some(),
+            (TableTab::Nets, _) => f.net_list.get(row).copied() == self.selected_net() && self.selected_net().is_some(),
             (TableTab::Parts, Selection::Parts(p)) if self.dock.grouped => {
                 f.bom.get(row).is_some_and(|g| g.parts.iter().all(|x| p.contains(x)))
             }
@@ -202,7 +206,7 @@ impl Workspace {
         }
     }
 
-    fn pick_row(&mut self, dock: TableTab, row: usize, add: bool, cx: &mut Context<Self>) {
+    fn choose_table_row(&mut self, dock: TableTab, row: usize, add: bool, cx: &mut Context<Self>) {
         let d = self.design.clone();
         let f = &d.facts;
         match dock {

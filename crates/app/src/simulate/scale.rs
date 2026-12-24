@@ -10,7 +10,7 @@ use crate::{
 
 impl Workspace {
     /// What the colours mean, over a corner of the board.
-    pub fn sim_scale(&self) -> Option<Div> {
+    pub fn results_scale(&self) -> Option<Div> {
         let s = self.simulation.shown.as_ref()?;
         let Scale { lo, top, highest, .. } = s.scale;
         let steps = (0..5).rev().map(|k| {

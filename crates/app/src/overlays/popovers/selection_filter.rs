@@ -9,9 +9,9 @@ use crate::{
 };
 
 impl Workspace {
-    pub(super) fn filter_pop(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn selection_filter_popover(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let t = &self.t;
-        let mut out = vec![self.head("Clicks and boxes select").into_any_element()];
+        let mut out = vec![self.popover_heading("Clicks and boxes select").into_any_element()];
         for (i, name) in SELECTABLE.into_iter().enumerate() {
             out.push(
                 div()

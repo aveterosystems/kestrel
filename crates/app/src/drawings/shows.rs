@@ -126,7 +126,7 @@ impl Workspace {
     pub fn save_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(name) = name_from(&self.inputs.view, window, cx) {
             self.set.views.insert(name.clone(), self.shows.save());
-            self.keep(cx);
+            self.save_settings_soon(cx);
             self.flash(format!("Saved the view {name}."), cx);
         }
     }

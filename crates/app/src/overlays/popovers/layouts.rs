@@ -9,9 +9,9 @@ use crate::{
 };
 
 impl Workspace {
-    pub(super) fn layout_pop(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn layouts_popover(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let t = self.t.clone();
-        let mut out = vec![self.head("Layout").into_any_element()];
+        let mut out = vec![self.popover_heading("Layout").into_any_element()];
         let over = t.ink;
         out.push(
             div()
@@ -47,23 +47,23 @@ impl Workspace {
                 }),
                 cx.listener(move |this, _, _, cx| {
                     this.set.layouts.remove(&gone);
-                    this.keep(cx);
+                    this.save_settings_soon(cx);
                     cx.notify();
                 }),
             ));
         }
         let save = cx.listener(|this, _, window, cx| this.save_layout(window, cx));
         out.push(self.save_row(&self.inputs.layout, save, window, cx));
-        out.push(self.head("Panels").into_any_element());
+        out.push(self.popover_heading("Panels").into_any_element());
         for p in Panel::ALL {
             let on = self.set.layout.is_on(p);
             out.push(
                 tick(panel_id(p), p.title(), on, &t)
-                    .on_click(cx.listener(move |this, _, _, cx| this.relay(cx, |l| l.show(p, !l.is_on(p)))))
+                    .on_click(cx.listener(move |this, _, _, cx| this.change_layout(cx, |l| l.show(p, !l.is_on(p)))))
                     .into_any_element(),
             );
         }
-        out.push(self.head("Two drawings").into_any_element());
+        out.push(self.popover_heading("Two drawings").into_any_element());
         out.push(
             seg(
                 "stack",
@@ -72,11 +72,11 @@ impl Workspace {
                 Some(usize::from(self.set.layout.stack)),
                 &t,
                 cx,
-                |this, i, _, cx| this.relay(cx, |l| l.stack = i == 1),
+                |this, i, _, cx| this.change_layout(cx, |l| l.stack = i == 1),
             )
             .into_any_element(),
         );
-        out.push(self.head("Rows").into_any_element());
+        out.push(self.popover_heading("Rows").into_any_element());
         out.push(
             seg(
                 "compact",
@@ -85,7 +85,7 @@ impl Workspace {
                 Some(usize::from(self.set.layout.compact)),
                 &t,
                 cx,
-                |this, i, _, cx| this.relay(cx, |l| l.compact = i == 1),
+                |this, i, _, cx| this.change_layout(cx, |l| l.compact = i == 1),
             )
             .into_any_element(),
         );

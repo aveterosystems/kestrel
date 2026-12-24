@@ -13,7 +13,7 @@ use crate::{
 
 impl Workspace {
     /// True when the key was used here and should go no further.
-    pub(crate) fn key(&mut self, e: &KeystrokeEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn key_pressed(&mut self, e: &KeystrokeEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let k = &e.keystroke;
         let plain = !k.modifiers.modified();
         if self.capture.is_some() {
@@ -25,7 +25,7 @@ impl Workspace {
             return true;
         }
         if self.over.as_ref().is_some_and(|o| o.closing.is_none()) {
-            return self.over_key(k, window, cx);
+            return self.overlay_key(k, window, cx);
         }
         let typing = e.context_stack.iter().any(|c| c.contains("Input"));
         if typing {
@@ -44,7 +44,7 @@ impl Workspace {
             return false;
         }
         let held = self.held.take().map(|h| h.0);
-        match self.keys.press(held.as_deref(), &chord, |c| self.applies(c)) {
+        match self.keys.press(held.as_deref(), &chord, |c| self.applies_here(c)) {
             Press::Run(id) => self.run(id, window, cx),
             Press::Wait(first) => {
                 self.held = Some((first, Instant::now()));
@@ -59,7 +59,7 @@ impl Workspace {
             Press::Cancel => {}
             Press::Nothing if chord == "Escape" => {
                 if self.tool != "select" {
-                    self.set_select(cx);
+                    self.put_tool_away(cx);
                 } else {
                     self.select(Selection::Nothing, true, cx);
                 }
@@ -69,16 +69,16 @@ impl Workspace {
                 self.canvas_menu(at.x + at.w / 2., at.y + at.h / 2., window, cx);
             }
             Press::Nothing
-                if self.panes_focus[1].is_focused(window) && self.drawing_key(self.on_pane(1), &chord, cx) => {}
+                if self.panes_focus[1].is_focused(window) && self.drawing_key(self.drawing_in_pane(1), &chord, cx) => {}
             Press::Nothing
-                if self.panes_focus[0].is_focused(window) && self.drawing_key(self.on_pane(0), &chord, cx) => {}
+                if self.panes_focus[0].is_focused(window) && self.drawing_key(self.drawing_in_pane(0), &chord, cx) => {}
             Press::Nothing => return false,
         }
         cx.notify();
         true
     }
 
-    pub fn rekeyed(&mut self, id: &'static str, keys: &str, cx: &mut Context<Self>) {
+    pub fn change_shortcut(&mut self, id: &'static str, keys: &str, cx: &mut Context<Self>) {
         let note = match self.keys.set(id, keys) {
             Changed::Set => "Shortcut changed.".to_owned(),
             Changed::Cleared => "Shortcut cleared.".to_owned(),
@@ -105,12 +105,12 @@ impl Workspace {
 
     pub fn keys_changed(&mut self, cx: &mut Context<Self>) {
         self.set.keys = self.keys.own().clone();
-        self.bind(cx);
-        self.keep(cx);
+        self.bind_keys(cx);
+        self.save_settings_soon(cx);
         cx.notify();
     }
 
-    pub fn bind(&mut self, cx: &mut Context<Self>) {
+    pub fn bind_keys(&mut self, cx: &mut Context<Self>) {
         cx.clear_key_bindings();
         cx.bind_keys(self.base_keys.iter().cloned());
         let ours = self.keys.native().into_iter().filter_map(|(id, stroke)| {

@@ -8,7 +8,7 @@ use crate::{
 };
 
 impl Workspace {
-    pub(super) fn tools_pop(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn toolbar_tools_popover(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let t = &self.t;
         let l = &self.set.layout;
         let set = if self.view == View::Schematic {
@@ -16,7 +16,7 @@ impl Workspace {
         } else {
             crate::shell::toolbar::BOARD_TOOLS
         };
-        let mut out = vec![self.head("On the toolbar").into_any_element()];
+        let mut out = vec![self.popover_heading("On the toolbar").into_any_element()];
         out.extend(set.into_iter().filter(|id| *id != "select").map(|id| {
             tick(
                 id,
@@ -29,17 +29,17 @@ impl Workspace {
                 if !hidden.remove(id) {
                     hidden.insert(id.to_owned());
                 }
-                this.keep(cx);
+                this.save_settings_soon(cx);
                 cx.notify();
             }))
             .into_any_element()
         }));
-        out.push(self.head("Look").into_any_element());
+        out.push(self.popover_heading("Look").into_any_element());
         out.push(
             tick("names", "Show the names", l.tool_names, t)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.set.layout.tool_names = !this.set.layout.tool_names;
-                    this.keep(cx);
+                    this.save_settings_soon(cx);
                     cx.notify();
                 }))
                 .into_any_element(),

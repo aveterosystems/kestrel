@@ -11,12 +11,12 @@ use crate::{
 
 impl Workspace {
     /// The likeliest thing at a place that the filter lets through.
-    pub fn thing_at(&self, at: Point, cx: &App) -> Option<Item> {
+    pub fn board_thing_at(&self, at: Point, cx: &App) -> Option<Item> {
         let list = self.board.read(cx).drawer().pick(at);
-        list.into_iter().map(owner).find(|i| self.lets(*i))
+        list.into_iter().map(owner).find(|i| self.filter_allows(*i))
     }
 
-    pub fn lets(&self, item: Item) -> bool {
+    pub fn filter_allows(&self, item: Item) -> bool {
         let [parts, pads, tracks, vias, areas] = self.shows.filter;
         match item {
             Item::Footprint(_) => parts,
@@ -29,14 +29,14 @@ impl Workspace {
     }
 
     /// What a click on something selects. A pad stands for its part first, and for its net once the part is selected.
-    fn meant(&self, item: Item, net: bool) -> Selection {
+    fn board_item_meant(&self, item: Item, net: bool) -> Selection {
         let on = self.design.scene.net(item);
         match item {
             Item::Track(i) => Selection::Tracks(vec![i as usize]),
             Item::Via(i) => Selection::Vias(vec![i as usize]),
             Item::Footprint(i) => Selection::Parts(vec![i as usize]),
             Item::Pad(i, _) => {
-                let net = net || !self.shows.filter[0] || self.picked_parts().contains(&(i as usize));
+                let net = net || !self.shows.filter[0] || self.selected_parts().contains(&(i as usize));
                 if net && on != NetId::NONE {
                     Selection::Net(on)
                 } else {
@@ -50,7 +50,7 @@ impl Workspace {
 
     /// What a click on something, or on nothing, selects.
     pub fn board_meant(&self, thing: Option<Item>, net: bool) -> Selection {
-        thing.map_or(Selection::Nothing, |i| self.meant(i, net))
+        thing.map_or(Selection::Nothing, |i| self.board_item_meant(i, net))
     }
 
     pub fn board_click(&mut self, at: Point, thing: Option<Item>, add: bool, net: bool, cx: &mut Context<Self>) {
@@ -65,7 +65,7 @@ impl Workspace {
         let pick = match thing {
             // Adding is always about parts and copper, never a whole net.
             Some(Item::Pad(i, _)) if add => Selection::Parts(vec![i as usize]),
-            Some(i) => self.meant(i, net),
+            Some(i) => self.board_item_meant(i, net),
             None => Selection::Nothing,
         };
         if add && matches!(pick, Selection::Nothing | Selection::Net(_)) {
@@ -85,7 +85,11 @@ impl Workspace {
         // shortcut: a selection holds one kind of thing, so parts win over tracks and tracks over vias. Mixed ones
         // are needed once copper can be edited.
         let kind = |f: fn(Item) -> Option<u32>| -> Vec<usize> {
-            let mut l: Vec<_> = list.iter().filter(|i| self.lets(**i)).filter_map(|i| f(*i)).collect();
+            let mut l: Vec<_> = list
+                .iter()
+                .filter(|i| self.filter_allows(**i))
+                .filter_map(|i| f(*i))
+                .collect();
             l.dedup();
             l.into_iter().map(|i| i as usize).collect()
         };
@@ -101,9 +105,9 @@ impl Workspace {
     }
 
     /// How far it is between the two ends being measured.
-    pub fn span_note(&self) -> Option<UnderPointer> {
+    pub fn measured_note(&self) -> Option<UnderPointer> {
         let u = self.unit();
-        let (a, b, _) = self.span().filter(|_| self.tool == "measure")?;
+        let (a, b, _) = self.measured_span().filter(|_| self.tool == "measure")?;
         let by = b - a;
         Some(UnderPointer {
             name: u.full(a.distance(b), 3),
@@ -111,7 +115,7 @@ impl Workspace {
         })
     }
 
-    pub fn under_on_board(&self, item: Item) -> Option<UnderPointer> {
+    pub fn describe_on_board(&self, item: Item) -> Option<UnderPointer> {
         let (d, u) = (&self.design, self.unit());
         let net = d.net_name(d.scene.net(item));
         let (name, about) = match item {

@@ -129,11 +129,11 @@ fn the_pointer_selects_moves_and_measures(cx: &mut TestAppContext) {
     cx.simulate_mouse_move(b, left, none);
     cx.simulate_mouse_up(b, left, none);
     cx.run_until_parked();
-    let all = view.read_with(cx, |this, _| this.picked_parts().len());
+    let all = view.read_with(cx, |this, _| this.selected_parts().len());
     assert_eq!(all, d.board.footprints.len());
     let shift = Modifiers { shift: true, ..none };
     click(cx, p, shift);
-    view.read_with(cx, |this, _| assert_eq!(this.picked_parts().len(), all - 1));
+    view.read_with(cx, |this, _| assert_eq!(this.selected_parts().len(), all - 1));
 
     // The right button drags the board along with the pointer, and opens no menu.
     let right = MouseButton::Right;

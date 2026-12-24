@@ -36,9 +36,9 @@ pub enum Popover {
 }
 
 impl Workspace {
-    pub fn open_pop(&mut self, pop: Popover, at: Option<Rect>, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn open_popover(&mut self, pop: Popover, at: Option<Rect>, window: &mut Window, cx: &mut Context<Self>) {
         let mid = f32::from(window.viewport_size().width) / 2. - 126.;
-        self.open_over(
+        self.open_overlay(
             OverlayContent::Popover(pop),
             at.unwrap_or(Rect::new(mid, 62., 0., 0.)),
             window,
@@ -46,14 +46,14 @@ impl Workspace {
         );
     }
 
-    pub(super) fn pop_view(&mut self, pop: Popover, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    pub(super) fn popover_view(&mut self, pop: Popover, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let t = self.t.clone();
         let list: Vec<AnyElement> = match pop {
-            Popover::View => self.view_pop(window, cx),
-            Popover::Filter => self.filter_pop(cx),
-            Popover::Layout => self.layout_pop(window, cx),
-            Popover::Looks => self.looks_pop(cx),
-            Popover::Tools => self.tools_pop(cx),
+            Popover::View => self.board_view_popover(window, cx),
+            Popover::Filter => self.selection_filter_popover(cx),
+            Popover::Layout => self.layouts_popover(window, cx),
+            Popover::Looks => self.appearance_popover(cx),
+            Popover::Tools => self.toolbar_tools_popover(cx),
         };
         let name = match pop {
             Popover::View => "What the board shows",
@@ -82,7 +82,7 @@ impl Workspace {
         ))
     }
 
-    fn head(&self, name: &'static str) -> Div {
+    fn popover_heading(&self, name: &'static str) -> Div {
         div()
             .flex()
             .justify_between()

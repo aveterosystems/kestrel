@@ -78,7 +78,7 @@ pub fn run(view: Entity<Workspace>, window: &mut Window, cx: &mut gpui::App) {
     window
         .spawn(cx, async move |cx| {
             cx.background_executor().timer(ms(1500)).await;
-            let _ = view.update_in(cx, |this, window, cx| this.show_dock(TableTab::Tracks, window, cx));
+            let _ = view.update_in(cx, |this, window, cx| this.show_table(TableTab::Tracks, window, cx));
             cx.background_executor().timer(ms(1500)).await;
             let start = view.update_in(cx, |this, _, _| (this.set.layout.clone(), this.frame.clone()));
             let Ok((layout, frame)) = start else { return };
@@ -118,7 +118,7 @@ pub fn run(view: Entity<Workspace>, window: &mut Window, cx: &mut gpui::App) {
                 let from = Instant::now();
                 this.solid.read(cx).drawer().hit([500., 350.]);
                 pick.borrow_mut().push(from.elapsed().as_secs_f64() * 1000.);
-                this.solid(cx, |s| s.eye.turn([3., 2. * f64::from((t * 2.).cos())]));
+                this.update_board_3d(cx, |s| s.eye.turn([3., 2. * f64::from((t * 2.).cos())]));
             })
             .await;
             report("Turning the board in 3D, GPU for a picture", gpu.take());

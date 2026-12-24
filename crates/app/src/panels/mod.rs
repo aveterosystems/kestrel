@@ -27,7 +27,7 @@ pub use layers::SoloLayer;
 impl Workspace {
     /// A panel, or the front one of several that share its place.
     #[allow(clippy::too_many_arguments)]
-    pub fn panel(
+    pub fn panel_view(
         &mut self,
         p: Panel,
         tabs: &[Panel],
@@ -45,15 +45,15 @@ impl Workspace {
 
         let mut heads = vec![];
         if tabbed {
-            heads.push(self.strip(p, tabs, folded, window, cx));
+            heads.push(self.tab_strip(p, tabs, folded, window, cx));
         }
         if own_head && !(tabbed && folded) || !tabbed {
-            heads.push(self.head_of(p, tabbed, folded, window, cx));
+            heads.push(self.panel_header(p, tabbed, folded, window, cx));
         }
         let body = (!folded).then(|| match p {
             Panel::Layers => self.layers_body(window, cx),
             Panel::Browse => self.browse_body(window, cx),
-            Panel::Props => self.props_body(window, cx),
+            Panel::Props => self.properties_body(window, cx),
             Panel::Health => self.health_body(window, cx),
             Panel::History => div()
                 .px(px(14.))
@@ -71,18 +71,24 @@ impl Workspace {
             .flex()
             .flex_col()
             .overflow_hidden()
-            .rounded(px(self.radius()))
+            .rounded(px(self.corner_radius()))
             .bg(t.panel)
             .opacity(if carried { 0.35 } else { opacity })
             .children(heads)
             .when(!folded, |s| s.child(div().flex_none().h(px(8.))))
             .children(body)
-            .child(div().absolute().inset_0().rounded(px(self.radius())).shadow(t.edge()))
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded(px(self.corner_radius()))
+                    .shadow(t.edge()),
+            )
             .into_any_element()
     }
 
     /// Tells the layout how tall a panel's contents are, so it can be just that tall.
-    pub fn measured(&self, p: Panel, body: Div, cx: &mut Context<Self>) -> Div {
+    pub fn measure_panel(&self, p: Panel, body: Div, cx: &mut Context<Self>) -> Div {
         let view = cx.entity().downgrade();
         let known = self.natural.get(&p).copied();
         body.on_children_prepainted(move |b, _, cx| {

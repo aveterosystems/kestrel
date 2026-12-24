@@ -46,7 +46,7 @@ impl Workspace {
                 .tooltip(tip(&t, name, this.keys.text(id)))
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle_side(side, cx)))
         };
-        let flat = self.view == View::Schematic || self.signals();
+        let flat = self.view == View::Schematic || self.showing_signals();
 
         let tools = if self.view == View::Simulate {
             let on = SIMS.iter().position(|s| s.0 == self.sim);
@@ -92,7 +92,7 @@ impl Workspace {
                 .when(self.view != View::Schematic, |s| {
                     s.child(
                         opens(button, cx, |this, at, window, cx| {
-                            this.open_pop(Popover::Filter, Some(at), window, cx);
+                            this.open_popover(Popover::Filter, Some(at), window, cx);
                         })
                         .h(px(30.))
                         .px(px(if narrow { 6. } else { 8. }))
@@ -161,7 +161,7 @@ impl Workspace {
                     MouseButton::Right,
                     cx.listener(|this, e: &MouseDownEvent, window, cx| {
                         let at = Rect::new(e.position.x.into(), e.position.y.into(), 0., 0.);
-                        this.open_pop(Popover::Tools, Some(at), window, cx);
+                        this.open_popover(Popover::Tools, Some(at), window, cx);
                     }),
                 ),
             )
@@ -222,7 +222,7 @@ impl Workspace {
         let t = &self.t;
         let on = self.tool == id;
         let name = tool_name(id);
-        let ready = self.available(id);
+        let ready = self.is_available(id);
         let over = t.ink;
         press(id, name, t)
             .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })

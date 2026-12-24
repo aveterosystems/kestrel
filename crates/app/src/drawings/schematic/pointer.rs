@@ -22,13 +22,13 @@ impl Workspace {
     }
 
     /// The part behind a symbol of this sheet.
-    fn part_at(&self, symbol: u32) -> Option<usize> {
-        let page = self.page()?;
+    fn sheet_part_at(&self, symbol: u32) -> Option<usize> {
+        let page = self.sheet_page()?;
         let y = page.sheet().symbols.get(symbol as usize)?;
         self.design.facts.part_of.get(page.reference(y)).copied()
     }
 
-    fn net_at(&self, item: Item) -> Option<NetId> {
+    fn sheet_net_at(&self, item: Item) -> Option<NetId> {
         let n = self.sheet_scene()?.net(item)?;
         let net = self.design.facts.net_of.get(n.0 as usize).copied();
         net.filter(|n| *n != NetId::NONE)
@@ -36,13 +36,13 @@ impl Workspace {
 
     /// What a click on something selects. As on the board, a pin stands for its part first, and for its net once the
     /// part is selected.
-    fn drawn_meant(&self, item: Item, net: bool) -> Selection {
-        let on = self.net_at(item).map(Selection::Net);
+    fn sheet_item_meant(&self, item: Item, net: bool) -> Selection {
+        let on = self.sheet_net_at(item).map(Selection::Net);
         let alone = || Selection::Drawn(vec![(self.sheet as u32, item)]);
         match item {
             Item::Symbol(i) | Item::Pin(i, _) => {
-                let part = self.part_at(i);
-                let picked = part.is_some_and(|p| self.picked_parts().contains(&p));
+                let part = self.sheet_part_at(i);
+                let picked = part.is_some_and(|p| self.selected_parts().contains(&p));
                 match (part, on) {
                     (_, Some(on)) if matches!(item, Item::Pin(..)) && (net || picked) => on,
                     (Some(p), _) => Selection::Parts(vec![p]),
@@ -56,14 +56,14 @@ impl Workspace {
 
     pub fn sheet_meant(&self, at: Point, net: bool, cx: &App) -> Selection {
         self.sheet_thing(at, cx)
-            .map_or(Selection::Nothing, |i| self.drawn_meant(i, net))
+            .map_or(Selection::Nothing, |i| self.sheet_item_meant(i, net))
     }
 
     pub fn sheet_click(&mut self, at: Point, add: bool, net: bool, cx: &mut Context<Self>) {
         let pick = match self.sheet_thing(at, cx) {
             // Adding is always about parts, never a whole net.
-            Some(Item::Pin(i, _)) if add => self.drawn_meant(Item::Symbol(i), false),
-            Some(i) => self.drawn_meant(i, net),
+            Some(Item::Pin(i, _)) if add => self.sheet_item_meant(Item::Symbol(i), false),
+            Some(i) => self.sheet_item_meant(i, net),
             None => Selection::Nothing,
         };
         if add && matches!(pick, Selection::Nothing | Selection::Net(_)) {
@@ -81,7 +81,7 @@ impl Workspace {
             .iter()
             .filter_map(|i| {
                 if let Item::Symbol(i) = i {
-                    self.part_at(*i)
+                    self.sheet_part_at(*i)
                 } else {
                     None
                 }
@@ -106,8 +106,8 @@ impl Workspace {
     }
 
     /// Opens the child sheet under the pointer. True when there was one.
-    pub fn enter_at(&mut self, e: &MouseDownEvent, cx: &mut Context<Self>) -> bool {
-        let Some(at) = self.spot(DrawingId::Sheet, e.position, cx) else {
+    pub fn enter_child_sheet(&mut self, e: &MouseDownEvent, cx: &mut Context<Self>) -> bool {
+        let Some(at) = self.drawing_position(DrawingId::Sheet, e.position, cx) else {
             return false;
         };
         let child = match self.sheet_thing(at, cx) {

@@ -22,7 +22,7 @@ impl Workspace {
         self.picked_at = Instant::now();
         self.all_pins = false;
         self.scroll("props").set_offset(Point::default());
-        let on: Vec<usize> = match (&self.pick, self.picked_net()) {
+        let on: Vec<usize> = match (&self.pick, self.selected_net()) {
             (Selection::Parts(p), _) => d
                 .board
                 .footprints
@@ -37,7 +37,7 @@ impl Workspace {
         {
             self.set_sheet(*first, cx);
         }
-        if !here && let Some(row) = self.list_row() {
+        if !here && let Some(row) = self.selected_browse_row() {
             self.list_scroll.scroll_to_item(row, ScrollStrategy::Nearest);
         }
         let place = |on| from.filter(|f| f.0 == on).map(|f| f.1);
@@ -66,7 +66,7 @@ impl Workspace {
 
     /// Adds a part to the selection, or takes it out.
     pub fn toggle_part(&mut self, i: usize, cx: &mut Context<Self>) {
-        let mut parts = self.picked_parts().to_vec();
+        let mut parts = self.selected_parts().to_vec();
         match parts.iter().position(|p| *p == i) {
             Some(k) => {
                 parts.remove(k);

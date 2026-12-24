@@ -158,11 +158,11 @@ impl Workspace {
         self.set.unit
     }
 
-    pub fn row(&self) -> f32 {
+    pub fn row_height(&self) -> f32 {
         if self.set.layout.compact { 22. } else { 25. }
     }
 
-    pub fn radius(&self) -> f32 {
+    pub fn corner_radius(&self) -> f32 {
         if self.set.layout.compact { 8. } else { 10. }
     }
 }

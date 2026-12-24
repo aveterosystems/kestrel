@@ -54,7 +54,7 @@ impl Workspace {
                     cx.stop_propagation();
                     if e.click_count == 2 {
                         this.drag = None;
-                        this.relay(cx, |l| l.reset(gap));
+                        this.change_layout(cx, |l| l.reset(gap));
                         return;
                     }
                     this.drag = Some(Drag::Gap {
@@ -76,7 +76,7 @@ impl Workspace {
                 };
                 cx.stop_propagation();
                 this.set.layout = this.set.layout.resized(gap, &this.frame, x, y);
-                this.keep(cx);
+                this.save_settings_soon(cx);
                 cx.notify();
             }))
             .child(

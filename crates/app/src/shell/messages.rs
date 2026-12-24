@@ -51,7 +51,7 @@ impl Workspace {
         let (first, since) = self.held.as_ref()?;
         let t = &self.t;
         let p = progress(*since, 280, window, cx);
-        let list = self.keys.after(first, |c| self.applies(c));
+        let list = self.keys.after(first, |c| self.applies_here(c));
         let bar = div()
             .id("hint")
             .role(Role::Status)
@@ -70,7 +70,7 @@ impl Workspace {
             .shadow(t.lift())
             .child(div().px(px(8.)).font_weight(FontWeight::SEMIBOLD).child(show(first)))
             .children(list.into_iter().map(|(key, c)| {
-                let can = self.available(c.id);
+                let can = self.is_available(c.id);
                 press(c.id, c.title, t)
                     .when(!can, |s| s.text_color(t.ink3).aria_description("Not available"))
                     .h(px(28.))

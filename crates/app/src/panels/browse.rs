@@ -32,7 +32,7 @@ impl Workspace {
             return scroller("sheets", &scroll, div().px(px(6.)).pb(px(6.)).children(rows)).into_any_element();
         }
         let n = self.rows.len();
-        let (scroll, high, focus) = (self.list_scroll.clone(), self.row(), ring(&t));
+        let (scroll, high, focus) = (self.list_scroll.clone(), self.row_height(), ring(&t));
         let list = uniform_list(
             "list",
             n,
@@ -70,15 +70,15 @@ impl Workspace {
                     .tab_index(0)
                     .focus_visible(move |s| s.shadow(focus))
                     .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
-                        let Some(to) = step(this.list_row(), this.rows.len(), e) else {
+                        let Some(to) = step(this.selected_browse_row(), this.rows.len(), e) else {
                             return;
                         };
                         cx.stop_propagation();
                         this.list_scroll.scroll_to_item(to, ScrollStrategy::Nearest);
-                        this.list_pick(to, false, window, cx);
+                        this.choose_browse_row(to, false, window, cx);
                     }))
                     .child(glide_row(
-                        self.list_row(),
+                        self.selected_browse_row(),
                         high,
                         6.,
                         scroll.clone(),
@@ -90,7 +90,7 @@ impl Workspace {
             .into_any_element()
     }
 
-    pub(super) fn list_tabs(&mut self, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(super) fn browse_tabs(&mut self, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.t.clone();
         let lists = [
             (BrowseList::Nets, "Nets"),
@@ -128,7 +128,7 @@ impl Workspace {
                             .browse
                             .clone()
                             .update(cx, |i, cx| i.set_placeholder(ask, window, cx));
-                        this.fill_list(cx);
+                        this.fill_browser(cx);
                     }))
             }))
     }
@@ -145,40 +145,40 @@ impl Workspace {
                 } else {
                     String::new()
                 };
-                (d.net_name(n), small, self.picked_net() == Some(n), ("net", i))
+                (d.net_name(n), small, self.selected_net() == Some(n), ("net", i))
             }
             _ => {
                 let p = *d.facts.part_list.get(i)?;
                 let f = &d.board.footprints[p];
-                let on = self.picked_parts().contains(&p);
+                let on = self.selected_parts().contains(&p);
                 (f.reference().to_owned(), f.value().to_owned(), on, ("part", i))
             }
         };
         // The sliding highlight marks the first of a selection; the rest mark themselves.
-        let more = on && self.list_row() != Some(row);
+        let more = on && self.selected_browse_row() != Some(row);
         let t = &self.t;
         Some(
             div()
                 .px(px(6.))
                 .child(
-                    list_line(id, name, small, on, self.row(), t)
+                    list_line(id, name, small, on, self.row_height(), t)
                         .role(Role::ListBoxOption)
                         .tab_stop(false)
                         .when(more, |s| s.bg(t.pick))
                         .on_click(cx.listener(move |this, e: &gpui::ClickEvent, window, cx| {
                             let m = e.modifiers();
-                            this.list_pick(row, m.shift || m.platform || m.control, window, cx);
+                            this.choose_browse_row(row, m.shift || m.platform || m.control, window, cx);
                         }))
                         .on_mouse_down(
                             MouseButton::Right,
                             cx.listener(move |this, e: &MouseDownEvent, window, cx| {
-                                this.list_pick(row, false, window, cx);
-                                let list = match (this.picked_net(), this.picked_parts().first().copied()) {
+                                this.choose_browse_row(row, false, window, cx);
+                                let list = match (this.selected_net(), this.selected_parts().first().copied()) {
                                     (Some(n), _) => this.net_menu(n),
                                     (_, Some(p)) => this.part_menu(p),
                                     _ => return,
                                 };
-                                this.open_at(list, e.position.x.into(), e.position.y.into(), window, cx);
+                                this.open_menu_at(list, e.position.x.into(), e.position.y.into(), window, cx);
                             }),
                         ),
                 )
@@ -195,7 +195,7 @@ impl Workspace {
             .map(|&SheetLine { at: i, deep, parts }| {
                 let n = if parts > 0 { parts.to_string() } else { String::new() };
                 let on = i == self.sheet;
-                list_line(("sheet", i), d.sheet_name(i).to_owned(), n, on, self.row(), t)
+                list_line(("sheet", i), d.sheet_name(i).to_owned(), n, on, self.row_height(), t)
                     .pl(px(12. + 12. * deep.min(8) as f32))
                     .when(on, |s| s.bg(t.pick))
                     .on_click(cx.listener(move |this, _, _, cx| this.show_sheet(i, cx)))
@@ -204,7 +204,7 @@ impl Workspace {
     }
 
     /// Works out which nets or parts the browser lists.
-    pub fn fill_list(&mut self, cx: &mut Context<Self>) {
+    pub fn fill_browser(&mut self, cx: &mut Context<Self>) {
         let ask = self.inputs.browse.read(cx).value().trim().to_lowercase();
         let d = &self.design;
         let all = |n: usize, has: &dyn Fn(usize) -> bool| -> Vec<u32> {
@@ -224,23 +224,23 @@ impl Workspace {
     }
 
     /// The row of the browser that holds the selection.
-    pub fn list_row(&self) -> Option<usize> {
+    pub fn selected_browse_row(&self) -> Option<usize> {
         let f = &self.design.facts;
         let at = |want: &dyn Fn(usize) -> bool| self.rows.iter().position(|r| want(*r as usize));
         match self.list {
             BrowseList::Nets => {
-                let n = self.picked_net()?;
+                let n = self.selected_net()?;
                 at(&|i| f.net_list[i] == n)
             }
             BrowseList::Parts => {
-                let p = self.picked_parts().first()?;
+                let p = self.selected_parts().first()?;
                 at(&|i| f.part_list[i] == *p)
             }
             BrowseList::Sheets => at(&|i| i == self.sheet),
         }
     }
 
-    pub fn list_pick(&mut self, row: usize, add: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn choose_browse_row(&mut self, row: usize, add: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(&i) = self.rows.get(row) else { return };
         self.list_focus.focus(window, cx);
         let f = &self.design.facts;

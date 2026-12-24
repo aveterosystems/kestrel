@@ -65,13 +65,13 @@ impl Workspace {
         }
     }
 
-    pub fn dock_ask(&mut self, ask: String) {
+    pub fn filter_table(&mut self, ask: String) {
         if let Some(d) = self.set.layout.dock {
             self.dock.asks.insert(d, ask);
         }
     }
 
-    pub fn dock_name(&self) -> &'static str {
+    pub fn table_file_name(&self) -> &'static str {
         match self.set.layout.dock {
             Some(TableTab::Nets) => "nets",
             Some(TableTab::Tracks) => "tracks",
@@ -123,15 +123,15 @@ impl Workspace {
         }));
     }
 
-    pub fn show_dock(&mut self, dock: TableTab, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn show_table(&mut self, dock: TableTab, window: &mut Window, cx: &mut Context<Self>) {
         let was = self.set.layout.is_seen(Panel::Tables);
         let asked = self.dock.ask(dock);
         self.inputs.dock.update(cx, |i, cx| i.set_value(asked, window, cx));
         if was {
             self.set.layout.dock = Some(dock);
-            self.keep(cx);
+            self.save_settings_soon(cx);
         } else {
-            self.relay(cx, |l| {
+            self.change_layout(cx, |l| {
                 l.dock = Some(dock);
                 l.show(Panel::Tables, true);
             });

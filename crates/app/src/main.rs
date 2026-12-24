@@ -102,7 +102,7 @@ fn follow(workspace: &mut Workspace, arguments: Arguments, window: &mut Window, 
     match arguments.file {
         Some(file) => {
             workspace.to_select = arguments.select;
-            workspace.open(file, cx);
+            workspace.open_file(file, cx);
         }
         None => workspace.select_named(arguments.select, cx),
     }

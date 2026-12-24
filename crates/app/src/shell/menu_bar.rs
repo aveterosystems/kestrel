@@ -16,7 +16,7 @@ impl Workspace {
     /// The menus, where the system has no bar of its own for them.
     pub(super) fn menu_bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let t = &self.t;
-        let open = self.open_bar();
+        let open = self.open_bar_menu();
         let (ml, view) = (if cfg!(target_os = "macos") { 0. } else { -8. }, cx.entity());
         div()
             .id("menus")
@@ -28,8 +28,8 @@ impl Workspace {
                 let me = open == Some(i);
                 let (button, view) = (press(("menu", i), *name, t), view.clone());
                 opens(button, cx, move |this, at, window, cx| {
-                    if this.open_bar() == Some(i) {
-                        this.close(window, cx);
+                    if this.open_bar_menu() == Some(i) {
+                        this.close_overlay(window, cx);
                     } else {
                         this.open_menu_bar(i, at, window, cx);
                     }

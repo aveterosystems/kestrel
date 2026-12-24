@@ -15,27 +15,27 @@ impl Workspace {
         self.sim = what;
         self.simulation.choose = true;
         self.set_view(View::Simulate, cx);
-        self.sim_ask(cx);
-        self.sim_paint(cx);
+        self.ask_solver(cx);
+        self.paint_results(cx);
         cx.notify();
     }
 
     /// Takes the results off the board again.
-    pub fn sim_leave(&mut self, cx: &mut Context<Self>) {
+    pub fn leave_results(&mut self, cx: &mut Context<Self>) {
         self.simulation.painting = None;
         self.simulation.shown = None;
-        self.board(cx, |b| b.painting = None);
+        self.update_board(cx, |b| b.painting = None);
     }
 
-    pub(super) fn sim_net(&mut self, net: NetId, cx: &mut Context<Self>) {
+    pub(super) fn show_net_results(&mut self, net: NetId, cx: &mut Context<Self>) {
         self.simulation.net = Some(net);
         self.simulation.choose = true;
-        self.sim_paint(cx);
+        self.paint_results(cx);
         cx.notify();
     }
 
     /// Asks the solver, unless it has already answered this or is working on it.
-    pub(super) fn sim_ask(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn ask_solver(&mut self, cx: &mut Context<Self>) {
         let s = &mut self.simulation;
         let Some(study) = s.study(self.sim).filter(|_| self.design.has_board) else {
             if let Some(e) = &s.engine {
@@ -57,11 +57,11 @@ impl Workspace {
         s.step = Some("Starting");
         // The test clock allows no other threads, so there a test answers the question itself.
         if cfg!(not(test)) {
-            self.sim_send(study, cx);
+            self.send_to_solver(study, cx);
         }
     }
 
-    fn sim_send(&mut self, study: Study, cx: &mut Context<Self>) {
+    fn send_to_solver(&mut self, study: Study, cx: &mut Context<Self>) {
         let s = &mut self.simulation;
         if s.engine.is_none() {
             let (send, news) = async_channel::unbounded();
@@ -80,7 +80,7 @@ impl Workspace {
             };
             let listen = cx.spawn(async move |this, cx| {
                 while let Ok((n, what)) = news.recv().await {
-                    if this.update(cx, |this, cx| this.sim_news(n, what, cx)).is_err() {
+                    if this.update(cx, |this, cx| this.hear_from_solver(n, what, cx)).is_err() {
                         return;
                     }
                 }
@@ -92,7 +92,7 @@ impl Workspace {
         }
     }
 
-    pub(super) fn sim_news(&mut self, number: u64, news: News, cx: &mut Context<Self>) {
+    pub(super) fn hear_from_solver(&mut self, number: u64, news: News, cx: &mut Context<Self>) {
         let s = &mut self.simulation;
         // Words from a question that has been replaced since.
         if number != s.asked {
@@ -116,7 +116,7 @@ impl Workspace {
                 if results.heat.is_some() {
                     s.heat = Some(answer(setup));
                 }
-                self.sim_paint(cx);
+                self.paint_results(cx);
             }
             News::Failed(why) => {
                 s.step = None;
@@ -133,7 +133,7 @@ impl Workspace {
                 } else {
                     s.power = None;
                 }
-                self.sim_paint(cx);
+                self.paint_results(cx);
             }
         }
         cx.notify();

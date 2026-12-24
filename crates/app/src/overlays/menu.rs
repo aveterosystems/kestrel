@@ -58,7 +58,7 @@ impl MenuLine {
 
 impl Workspace {
     /// Which menu of the bar is open.
-    pub fn open_bar(&self) -> Option<usize> {
+    pub fn open_bar_menu(&self) -> Option<usize> {
         match &self.over {
             Some(Overlay {
                 what: OverlayContent::Menu(_, bar),
@@ -74,20 +74,20 @@ impl Workspace {
             .iter()
             .map(|id| self.command_item(id));
         let list = list.collect();
-        self.open_over(OverlayContent::Menu(list, Some(menu)), at, window, cx);
+        self.open_overlay(OverlayContent::Menu(list, Some(menu)), at, window, cx);
     }
 
     pub fn open_recent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let list = self.set.recent.iter().map(|p| {
             let path = p.clone();
             let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
-            Some(MenuLine::new(name, move |this, _, cx| this.open(path.clone(), cx)))
+            Some(MenuLine::new(name, move |this, _, cx| this.open_file(path.clone(), cx)))
         });
         let mut list: Vec<_> = list.collect();
         if list.is_empty() {
             list.push(Some(MenuLine::head("Nothing opened yet")));
         }
-        self.open_over(
+        self.open_overlay(
             OverlayContent::Menu(list, None),
             Rect::new(16., 36., 0., 0.),
             window,
@@ -95,7 +95,7 @@ impl Workspace {
         );
     }
 
-    pub fn open_at(
+    pub fn open_menu_at(
         &mut self,
         list: Vec<Option<MenuLine>>,
         x: f32,
@@ -103,7 +103,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.open_over(
+        self.open_overlay(
             OverlayContent::Menu(list, None),
             Rect::new(x, y - 4., 0., 0.),
             window,
@@ -115,14 +115,14 @@ impl Workspace {
         let c = &COMMANDS[index(id)?];
         let mut item = MenuLine::new(c.title, move |this, window, cx| this.run(id, window, cx))
             .keys(self.keys.text(id))
-            .on(self.ticked(id));
-        if !self.available(id) {
+            .on(self.is_ticked(id));
+        if !self.is_available(id) {
             item.act = None;
         }
         Some(item)
     }
 
-    pub(super) fn menu_go(&mut self, row: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn run_menu_line(&mut self, row: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(Overlay {
             what: OverlayContent::Menu(list, _),
             ..
@@ -132,7 +132,7 @@ impl Workspace {
         };
         let act = list.get(row).cloned().flatten().and_then(|i| i.act);
         if let Some(act) = act {
-            self.close(window, cx);
+            self.close_overlay(window, cx);
             act(self, window, cx);
             cx.notify();
         }
@@ -210,7 +210,7 @@ impl Workspace {
                     // On release, so one press can open the menu, slide down it and let go.
                     .on_mouse_up(
                         MouseButton::Left,
-                        cx.listener(move |this, _, window, cx| this.menu_go(i, window, cx)),
+                        cx.listener(move |this, _, window, cx| this.run_menu_line(i, window, cx)),
                     ),
             );
         }

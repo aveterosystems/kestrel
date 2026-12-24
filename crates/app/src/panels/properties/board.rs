@@ -14,7 +14,7 @@ use crate::{
 };
 
 impl Workspace {
-    pub(super) fn board_props(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn board_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let (t, d, u) = (self.t.clone(), self.design.clone(), self.unit());
         let f = &d.facts;
         let layers = format!("{} layers", f.copper.len());

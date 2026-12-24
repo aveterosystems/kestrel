@@ -12,7 +12,7 @@ use crate::{
 
 impl Workspace {
     /// Cuts more or less of the board away, from the side that is nearer to the viewer.
-    pub(super) fn solid_cut(&mut self, cut: f32, along: bool, cx: &mut Context<Self>) {
+    pub(super) fn cut_board_3d(&mut self, cut: f32, along: bool, cx: &mut Context<Self>) {
         (self.body.cut, self.body.along) = (cut, along);
         let axis = if along { Axis::Y } else { Axis::X };
         let eye = &self.solid.read(cx).drawer().eye;
@@ -29,19 +29,19 @@ impl Workspace {
     }
 
     /// The controls over the board in 3D.
-    pub fn solid_tools(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub fn board_3d_tools(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let part = self.solid.read(cx).drawer().opacity();
         if part == 0. {
             return vec![];
         }
-        let mut out = self.solid_tags(cx);
-        out.push(self.solid_bar(cx).into_any_element());
-        out.push(self.solid_cube(cx).into_any_element());
+        let mut out = self.board_3d_tags(cx);
+        out.push(self.board_3d_bar(cx).into_any_element());
+        out.push(self.board_3d_cube(cx).into_any_element());
         vec![
             div()
                 .absolute()
                 .inset_0()
-                .rounded(px(self.radius()))
+                .rounded(px(self.corner_radius()))
                 .overflow_hidden()
                 .opacity(part)
                 .children(out)
@@ -49,7 +49,7 @@ impl Workspace {
         ]
     }
 
-    fn solid_bar(&self, cx: &mut Context<Self>) -> Div {
+    fn board_3d_bar(&self, cx: &mut Context<Self>) -> Div {
         let (t, b) = (&self.t, &self.body);
         let narrow = self.shown.panes[self.solid_at].w < 560.;
         let row = |name: &'static str, slider: gpui::Stateful<Div>| {
@@ -112,7 +112,7 @@ impl Workspace {
                     t,
                     cx,
                     move |this, v, _, cx| {
-                        this.solid_cut(v, along, cx);
+                        this.cut_board_3d(v, along, cx);
                     },
                 ),
             ))
@@ -127,7 +127,7 @@ impl Workspace {
                             button("way", if along { "Along" } else { "Across" }, false)
                                 .tooltip(tip(t, "Cut across the board, or along it", String::new()))
                                 .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.solid_cut(this.body.cut, !along, cx);
+                                    this.cut_board_3d(this.body.cut, !along, cx);
                                 })),
                         )
                     })
@@ -148,7 +148,7 @@ impl Workspace {
                             .on_click(cx.listener(|this, _, window, cx| this.run("bodies", window, cx))),
                     )
                     .child(opens(button("view", "View", false), cx, |this, at, window, cx| {
-                        this.open_pop(Popover::View, Some(at), window, cx);
+                        this.open_popover(Popover::View, Some(at), window, cx);
                     })),
             );
         div()
@@ -162,7 +162,7 @@ impl Workspace {
     }
 
     /// The name of each layer beside it, once the layers are far enough apart.
-    fn solid_tags(&self, cx: &App) -> Vec<AnyElement> {
+    fn board_3d_tags(&self, cx: &App) -> Vec<AnyElement> {
         let s = self.solid.read(cx).drawer();
         let (e, t) = (&s.eye, &self.t);
         let Some(made) = s.loaded.here().filter(|_| s.look.spread > 0.12) else {

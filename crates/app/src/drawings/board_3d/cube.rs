@@ -32,7 +32,7 @@ pub(super) const FACES: [(Face, &str); 6] = [
 
 impl Workspace {
     /// A cube that turns with the board. A click on a side turns the board to it.
-    pub(super) fn solid_cube(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn board_3d_cube(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let (view, t) = (cx.entity(), self.t.clone());
         let solid = self.solid.clone();
         div()
@@ -63,7 +63,7 @@ impl Workspace {
                                 return;
                             }
                             if let Some((face, _)) = at.iter().rev().find(|s| inside(&s.1, e.position)) {
-                                view.update(cx, |this, cx| this.solid(cx, |s| s.eye.face_on(*face)));
+                                view.update(cx, |this, cx| this.update_board_3d(cx, |s| s.eye.face_on(*face)));
                                 cx.stop_propagation();
                             }
                         });

@@ -14,13 +14,13 @@ use crate::{
 impl Workspace {
     /// The board, filling its pane, with everything the pointer does on it. In 3D it lies over the flat drawing.
     pub fn board_view(&self, cx: &mut Context<Self>) -> AnyElement {
-        let solid = self.solid_view(1, cx);
-        let on = self.on_pane(1);
+        let solid = self.board_3d_view(1, cx);
+        let on = self.drawing_in_pane(1);
         if let Some((view, true)) = solid {
             return self.drawing_view(on, vec![view], None, cx);
         }
         let look = self.board_look(cx);
-        let radius = px(self.radius());
+        let radius = px(self.corner_radius());
         self.board.update(cx, |b, cx| {
             b.set_radius(radius);
             if b.drawer().look != look {
@@ -58,7 +58,7 @@ impl Workspace {
         let [tracks, pads, vias, areas, dim] = s.strength;
         let usual = Strengths::default();
         let mut marks = vec![];
-        if let Some((a, b, _)) = self.span().filter(|_| self.tool == "measure") {
+        if let Some((a, b, _)) = self.measured_span().filter(|_| self.tool == "measure") {
             marks.push(Mark::Measure(a, b));
         }
         if let Some((area, touching)) = self.drag_box(DrawingId::Board, cx) {
@@ -88,7 +88,7 @@ impl Workspace {
             names: on("names"),
             part_names: on("refs"),
             flipped: s.flipped,
-            selected: self.picked_items(),
+            selected: self.selected_items(),
             hovered: match self.hovered {
                 Some(Thing::Board(i)) => Some(i),
                 _ => None,
@@ -117,7 +117,7 @@ impl Workspace {
         to
     }
 
-    pub fn picked_items(&self) -> Arc<Vec<Item>> {
+    pub fn selected_items(&self) -> Arc<Vec<Item>> {
         Arc::new(match &self.pick {
             Selection::Nothing | Selection::Net(_) | Selection::Drawn(_) => vec![],
             Selection::Tracks(l) => l.iter().map(|&i| Item::Track(i as u32)).collect(),

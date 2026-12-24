@@ -14,7 +14,7 @@ use crate::{
 };
 
 impl Workspace {
-    pub fn over_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub fn overlay_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let o = self.over.as_ref()?;
         let (mut seen, mut rise) = (
             progress(o.since, 200, window, cx),
@@ -44,11 +44,11 @@ impl Workspace {
         let (body, modal) = if is(&OverlayContent::Palette(None)) {
             (self.palette_view(window, cx), Some(68.))
         } else if is(&OverlayContent::Keys) {
-            (self.keys_view(window, cx), Some(high * 0.07))
+            (self.shortcuts_view(window, cx), Some(high * 0.07))
         } else if is(&OverlayContent::About) {
             (self.about_view(cx), Some(high * 0.22))
         } else if let Some(p) = pop {
-            (self.pop_view(p, window, cx), None)
+            (self.popover_view(p, window, cx), None)
         } else {
             (self.menu_view(window, cx), None)
         };
@@ -77,7 +77,7 @@ impl Workspace {
             .top(px(if bar.is_some() { TITLE } else { 0. }))
             .when(!closing, |s| {
                 s.occlude().on_any_mouse_down(cx.listener(|this, _, window, cx| {
-                    this.close(window, cx);
+                    this.close_overlay(window, cx);
                     cx.stop_propagation();
                 }))
             });
@@ -109,7 +109,7 @@ impl Workspace {
         Some(layer.into_any_element())
     }
 
-    pub(super) fn sheet_head(&self, name: &'static str, cx: &mut Context<Self>) -> Div {
+    pub(super) fn window_heading(&self, name: &'static str, cx: &mut Context<Self>) -> Div {
         div()
             .flex()
             .justify_between()
@@ -123,7 +123,7 @@ impl Workspace {
             )
             .child(
                 icon_button("close", "Close", icons::CLOSE, false, &self.t)
-                    .on_click(cx.listener(|this, _, window, cx| this.close(window, cx))),
+                    .on_click(cx.listener(|this, _, window, cx| this.close_overlay(window, cx))),
             )
     }
 }

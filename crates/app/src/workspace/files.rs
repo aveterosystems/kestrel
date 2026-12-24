@@ -16,7 +16,7 @@ use crate::{
 };
 
 impl Workspace {
-    pub(crate) fn ask_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn ask_for_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let asked = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,
@@ -28,7 +28,7 @@ impl Workspace {
             let _ = this.update_in(cx, |this, _, cx| match answer {
                 Ok(Some(paths)) => {
                     if let Some(p) = paths.into_iter().next() {
-                        this.open(p, cx);
+                        this.open_file(p, cx);
                     }
                 }
                 Ok(None) => {}
@@ -38,7 +38,7 @@ impl Workspace {
         .detach();
     }
 
-    pub fn open(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+    pub fn open_file(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         self.flash(format!("Opening {name}."), cx);
         let read = {
@@ -55,7 +55,7 @@ impl Workspace {
                 Ok(d) => {
                     this.set.opened(&path);
                     this.menu_stamp.clear();
-                    this.keep(cx);
+                    this.save_settings_soon(cx);
                     match d.note.clone() {
                         Some(note) => this.flash(note, cx),
                         None => this.toast = None,
@@ -92,7 +92,7 @@ impl Workspace {
             (true, true) => self.set_view(View::Board, cx),
             _ => {}
         }
-        self.fill_list(cx);
+        self.fill_browser(cx);
         cx.notify();
     }
 

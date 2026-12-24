@@ -10,10 +10,10 @@ use crate::{
 
 impl Workspace {
     /// Changes the layout and lets everything slide to its new place.
-    pub fn relay(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Layout)) {
+    pub fn change_layout(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Layout)) {
         f(&mut self.set.layout);
         self.next_move = Some((320, EASE));
-        self.keep(cx);
+        self.save_settings_soon(cx);
         cx.notify();
     }
 
@@ -22,12 +22,12 @@ impl Workspace {
             self.flash("No panels there. Drag one over, or pick one from the Window menu.", cx);
             return;
         }
-        self.relay(cx, |l| l.off[side as usize] = !l.off[side as usize]);
+        self.change_layout(cx, |l| l.off[side as usize] = !l.off[side as usize]);
     }
 
     /// Keeps the toolbar and row size as they are, since those are taste and not place.
     pub fn use_layout(&mut self, to: Layout, cx: &mut Context<Self>) {
-        self.relay(cx, |l| {
+        self.change_layout(cx, |l| {
             let old = std::mem::replace(l, to);
             l.compact = old.compact;
             if l.hidden_tools.is_empty() {
@@ -40,7 +40,7 @@ impl Workspace {
     pub fn save_layout(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(name) = name_from(&self.inputs.layout, window, cx) {
             self.set.layouts.insert(name.clone(), self.set.layout.clone());
-            self.keep(cx);
+            self.save_settings_soon(cx);
             self.flash(format!("Saved the layout {name}."), cx);
         }
     }

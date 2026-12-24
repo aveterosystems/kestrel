@@ -87,7 +87,7 @@ impl Workspace {
                 }
                 *now = Some(at);
             }
-            Some(Drag::Drawing { .. }) => return self.drawing_drag(at, cx),
+            Some(Drag::Drawing { .. }) => return self.drawing_dragged(at, cx),
             None => return,
         }
         cx.notify();
@@ -99,7 +99,7 @@ impl Workspace {
                 if !land {
                     self.set.layout = *layout;
                 }
-                self.keep(cx);
+                self.save_settings_soon(cx);
             }
             Some(Drag::Panel {
                 panel,
@@ -107,7 +107,7 @@ impl Workspace {
                 at: Some(_),
                 ..
             }) if land => {
-                self.relay(cx, |l| l.apply(panel, d.go));
+                self.change_layout(cx, |l| l.apply(panel, d.go));
                 let note = match d.go {
                     DropMove::To(s, _) => Some(format!("{} moved to the {}.", panel.title(), s.name())),
                     DropMove::Join(to) => Some(format!("{} is now a tab beside {}.", panel.title(), to.title())),
@@ -123,13 +123,13 @@ impl Workspace {
             }) if land => {
                 let other = self.shown.panes[usize::from(!second)];
                 if other.contains(at.x.into(), at.y.into()) {
-                    self.relay(cx, |l| {
+                    self.change_layout(cx, |l| {
                         l.swap = !l.swap;
                         l.split = 1. - l.split;
                     });
                 }
             }
-            Some(d @ Drag::Drawing { .. }) if land => self.drawing_up(d, window, cx),
+            Some(d @ Drag::Drawing { .. }) if land => self.drawing_released(d, window, cx),
             _ => {}
         }
         cx.notify();

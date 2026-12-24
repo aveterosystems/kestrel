@@ -25,7 +25,7 @@ fn solve(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
         let mut solver = ecad_sim::Solver::new(&w.design.board);
         let made = solver.solve(&setup, study, &Aim::default(), &ecad_sim::Control::default(), |_| ());
         let news = made.map_or_else(News::Failed, News::Answer);
-        w.sim_news(w.simulation.asked, news, cx);
+        w.hear_from_solver(w.simulation.asked, news, cx);
     });
     cx.run_until_parked();
 }
@@ -73,15 +73,15 @@ fn a_real_board_is_solved_and_its_setup_kept(cx: &mut TestAppContext) {
         // The regulator's coil feeds the net through a jumper.
         assert_eq!(r.source, Some(part("JP1")));
         assert_eq!(r.volts, None);
-        let mut loads: Vec<_> = r.loads.iter().map(|p| w.sim_reference(*p)).collect();
+        let mut loads: Vec<_> = r.loads.iter().map(|p| w.part_reference(*p)).collect();
         loads.sort();
         assert_eq!(loads, ["U1", "U2", "U4", "U6"]);
         assert!(w.simulation.study(ResultKind::Drop).is_none());
         let u1 = part("U1");
-        w.sim_typed(Figure::Volts(vdd), "3.3", cx);
-        w.sim_typed(Figure::Takes(vdd, u1), "300m", cx);
+        w.figure_typed(Figure::Volts(vdd), "3.3", cx);
+        w.figure_typed(Figure::Takes(vdd, u1), "300m", cx);
         // The file has a stand-in for the size of its vias.
-        w.sim_typed(Figure::Hole, "0.2", cx);
+        w.figure_typed(Figure::Hole, "0.2", cx);
         let s = &w.simulation.setup;
         let back = |p: &Option<ecad_sim::Pins>| p.as_ref().map(|p| (p.part.clone(), p.net.clone()));
         assert_eq!(back(&s.sources[0].to), Some(("U2".into(), "GND".into())));
@@ -119,7 +119,7 @@ fn the_example_is_solved_again_when_a_figure_changes(cx: &mut TestAppContext) {
     let vdd = view.update(cx, |w, cx| {
         let vdd = w.design.board.net("VDD").unwrap();
         w.simulate(ResultKind::Drop, cx);
-        w.sim_net(vdd, cx);
+        w.show_net_results(vdd, cx);
         vdd
     });
     solve(&view, cx);
@@ -136,7 +136,7 @@ fn the_example_is_solved_again_when_a_figure_changes(cx: &mut TestAppContext) {
         let lost = w.simulation.worst("VDD").unwrap();
         // Something that is no figure changes nothing, and is not asked.
         let u1 = load(w);
-        w.sim_typed(Figure::Takes(vdd, u1), "lots", cx);
+        w.figure_typed(Figure::Takes(vdd, u1), "lots", cx);
         assert!(w.simulation.question.is_none());
         // Five times the current loses five times the voltage. All of it, as both supplies share the ground.
         for l in w.simulation.setup.loads.clone() {
@@ -145,13 +145,13 @@ fn the_example_is_solved_again_when_a_figure_changes(cx: &mut TestAppContext) {
                 w.design.board.net(&l.from.net).unwrap(),
                 w.design.facts.part_of[&*l.from.part],
             );
-            w.sim_typed(Figure::Takes(net, part), &(a * 5.).to_string(), cx);
+            w.figure_typed(Figure::Takes(net, part), &(a * 5.).to_string(), cx);
         }
         lost
     });
     // An answer to a question that has been replaced since is not shown.
     let old = view.update(cx, |w, cx| {
-        w.sim_news(w.simulation.asked - 1, News::Failed(Failure::NotSolved), cx);
+        w.hear_from_solver(w.simulation.asked - 1, News::Failed(Failure::NotSolved), cx);
         w.simulation.problems.is_empty()
     });
     assert!(old);
@@ -166,7 +166,7 @@ fn the_example_is_solved_again_when_a_figure_changes(cx: &mut TestAppContext) {
         w.simulation.setup.loads.truncate(1);
         let last = w.simulation.setup.loads[0].from.part.clone();
         let last = w.design.facts.part_of[&*last];
-        w.sim_typed(Figure::Takes(vdd, last), "", cx);
+        w.figure_typed(Figure::Takes(vdd, last), "", cx);
         assert!(w.simulation.study(ResultKind::Drop).is_none() && w.simulation.question.is_none());
         w.set_view(View::Board, cx);
         assert!(w.simulation.shown.is_none());
@@ -180,7 +180,7 @@ fn a_figure_typed_in_the_panel_reaches_the_solver(cx: &mut TestAppContext) {
     let what = view.update(cx, |w, cx| {
         w.simulate(ResultKind::Drop, cx);
         let vdd = w.design.board.net("VDD").unwrap();
-        w.sim_net(vdd, cx);
+        w.show_net_results(vdd, cx);
         Figure::Takes(vdd, w.design.facts.part_of["U2"])
     });
     cx.run_until_parked();
@@ -213,7 +213,7 @@ fn the_board_answers_the_pointer(cx: &mut TestAppContext) {
     let vdd = view.update(cx, |w, cx| {
         w.simulate(ResultKind::Drop, cx);
         let vdd = w.design.board.net("VDD").unwrap();
-        w.sim_net(vdd, cx);
+        w.show_net_results(vdd, cx);
         vdd
     });
     solve(&view, cx);
@@ -228,25 +228,25 @@ fn the_board_answers_the_pointer(cx: &mut TestAppContext) {
         w.set_layer(top, cx);
         // The voltage at a pin of the last part, which the setup says loses the most.
         w.pointer = Some((DrawingId::Board, place(w, "J5", "VDD")));
-        let said: f64 = w.sim_note().unwrap().name.trim_end_matches(" V").parse().unwrap();
+        let said: f64 = w.results_note().unwrap().name.trim_end_matches(" V").parse().unwrap();
         let lost = w.simulation.worst("VDD").unwrap().0;
         assert!((3.3 - said - lost).abs() < 2e-4, "{said} {lost}");
         // The board itself, beside the copper of this net.
         w.pointer = Some((DrawingId::Board, Point::mm(-5., -5.)));
-        assert!(w.sim_note().is_none());
+        assert!(w.results_note().is_none());
         // A part that is on the net joins its loads once, one that is not only says so.
         let c1 = w.design.facts.part_of["C1"];
         let at = place(w, "C1", "VDD");
-        w.sim_click(w.thing_at(at, cx), cx);
-        w.sim_click(w.thing_at(at, cx), cx);
+        w.results_click(w.board_thing_at(at, cx), cx);
+        w.results_click(w.board_thing_at(at, cx), cx);
         let loads = |w: &Workspace| w.simulation.rails.iter().find(|r| r.net == vdd).unwrap().loads.clone();
         assert_eq!(loads(w).iter().filter(|p| **p == c1).count(), 1);
         let (before, at) = (loads(w).len(), place(w, "J3", "GND"));
-        w.sim_click(w.thing_at(at, cx), cx);
+        w.results_click(w.board_thing_at(at, cx), cx);
         assert_eq!(loads(w).len(), before);
         w.simulate(ResultKind::Heat, cx);
-        w.sim_click(w.thing_at(at, cx), cx);
-        assert_eq!(w.sim_warm()[0], w.design.facts.part_of["J3"]);
+        w.results_click(w.board_thing_at(at, cx), cx);
+        assert_eq!(w.warm_parts()[0], w.design.facts.part_of["J3"]);
     });
 }
 
@@ -254,13 +254,13 @@ fn the_board_answers_the_pointer(cx: &mut TestAppContext) {
 fn a_long_list_shows_its_start_and_what_matters(cx: &mut TestAppContext) {
     let (view, cx) = open(example::design(), cx);
     view.update(cx, |w, cx| {
-        let (few, more) = w.sim_few("rails", (0..20).collect(), |i| i == 15, cx);
+        let (few, more) = w.first_few("rails", (0..20).collect(), |i| i == 15, cx);
         assert_eq!(few, [0, 1, 2, 3, 4, 5, 6, 7, 15]);
         assert!(more.is_some());
         w.simulation.all.insert("rails");
-        let (all, fewer) = w.sim_few("rails", (0..20).collect(), |_| false, cx);
+        let (all, fewer) = w.first_few("rails", (0..20).collect(), |_| false, cx);
         assert_eq!((all.len(), fewer.is_some()), (20, true));
-        let (short, none) = w.sim_few("warm", vec![1, 2], |_: i32| false, cx);
+        let (short, none) = w.first_few("warm", vec![1, 2], |_: i32| false, cx);
         assert_eq!((short.len(), none.is_some()), (2, false));
     });
 }

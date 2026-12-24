@@ -52,7 +52,7 @@ impl Workspace {
     }
 
     /// Which drawing an area of the window shows.
-    pub fn on_pane(&self, i: usize) -> DrawingId {
+    pub fn drawing_in_pane(&self, i: usize) -> DrawingId {
         match i {
             _ if self.solid_on && self.solid_at == i => DrawingId::Solid,
             0 => DrawingId::Sheet,
@@ -61,9 +61,9 @@ impl Workspace {
     }
 
     /// The drawing that commands go to.
-    pub fn active(&self) -> DrawingId {
+    pub fn active_drawing(&self) -> DrawingId {
         let twin = self.view == View::Split && self.set.layout.twin;
-        self.on_pane(usize::from(!self.sheet_active() && !(twin && self.on_sheet)))
+        self.drawing_in_pane(usize::from(!self.sheet_active() && !(twin && self.on_sheet)))
     }
 
     /// `None` for the board in 3D, which is looked at in another way.

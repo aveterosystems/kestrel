@@ -25,14 +25,14 @@ impl Workspace {
     /// The contents of one drawing area, which fill it.
     ///
     /// This is the one place to put the canvases. An element here has to round its own corners by
-    /// `self.radius()`, as clipping is always to a plain rectangle.
-    fn drawing(&self, what: PaneContent, cx: &mut Context<Self>) -> AnyElement {
+    /// `self.corner_radius()`, as clipping is always to a plain rectangle.
+    fn pane_content(&self, what: PaneContent, cx: &mut Context<Self>) -> AnyElement {
         let text = match what {
             PaneContent::Board if self.design.has_board => return self.board_view(cx),
             PaneContent::Board => "There is no board in this design.",
             PaneContent::Schematic if !self.design.sheets.is_empty() => return self.sheet_view(cx),
             PaneContent::Schematic => "There is no schematic in this design.",
-            PaneContent::Board3d if self.design.has_board => return self.solid_pane(cx),
+            PaneContent::Board3d if self.design.has_board => return self.board_3d_pane(cx),
             PaneContent::Board3d => "There is no board in this design.",
             PaneContent::Signals => "Signal results appear here once the solver is connected.",
         };
@@ -49,8 +49,8 @@ impl Workspace {
             .into_any_element()
     }
 
-    pub fn drawings(&mut self, panes: [Rect; 2], cx: &mut Context<Self>) -> Vec<AnyElement> {
-        self.solid_sync(cx);
+    pub fn panes_view(&mut self, panes: [Rect; 2], cx: &mut Context<Self>) -> Vec<AnyElement> {
+        self.sync_board_3d(cx);
         let twin = self.set.layout.twin && self.view != View::Schematic;
         let what = [
             if twin {
@@ -58,7 +58,7 @@ impl Workspace {
             } else {
                 PaneContent::Schematic
             },
-            if self.signals() {
+            if self.showing_signals() {
                 PaneContent::Signals
             } else {
                 PaneContent::Board
@@ -67,13 +67,13 @@ impl Workspace {
         let mut out = vec![];
         for (i, r) in panes.into_iter().enumerate() {
             if r.w > 1. && r.h > 1. {
-                out.push(self.pane(i, what[i], r, cx));
+                out.push(self.pane_view(i, what[i], r, cx));
             }
         }
         out
     }
 
-    fn pane(&mut self, i: usize, what: PaneContent, r: Rect, cx: &mut Context<Self>) -> AnyElement {
+    fn pane_view(&mut self, i: usize, what: PaneContent, r: Rect, cx: &mut Context<Self>) -> AnyElement {
         let t = self.t.clone();
         let split = self.view == View::Split;
         let solid = self.solid_on && self.solid_at == i;
@@ -90,10 +90,10 @@ impl Workspace {
             && !self.set.layout.is_seen(Panel::Layers)
             && self.view != View::Schematic;
         let ring = t.act;
-        let drawing = self.drawing(what, cx);
+        let drawing = self.pane_content(what, cx);
         place(r)
             .id(("pane", i))
-            .rounded(px(self.radius()))
+            .rounded(px(self.corner_radius()))
             .overflow_hidden()
             .bg(t.ground)
             .child(
@@ -104,7 +104,7 @@ impl Workspace {
                     .track_focus(&self.panes_focus[i])
                     .tab_index(0)
                     .size_full()
-                    .rounded(px(self.radius()))
+                    .rounded(px(self.corner_radius()))
                     .border_2()
                     .border_color(gpui::transparent_black())
                     .focus_visible(move |s| s.border_color(ring))
@@ -124,19 +124,25 @@ impl Workspace {
                     })
                     .child(drawing),
             )
-            .child(div().absolute().inset_0().rounded(px(self.radius())).shadow(t.edge()))
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded(px(self.corner_radius()))
+                    .shadow(t.edge()),
+            )
             .children(
-                self.sim_scale()
+                self.results_scale()
                     .filter(|_| what == PaneContent::Board && self.view == View::Simulate),
             )
-            .when(split, |s| s.child(self.chip(i, what, cx)))
+            .when(split, |s| s.child(self.pane_name_view(i, what, cx)))
             .when(bar, |s| s.child(self.layer_bar(cx)))
-            .when(self.solid_at == i, |s| s.children(self.solid_tools(cx)))
+            .when(self.solid_at == i, |s| s.children(self.board_3d_tools(cx)))
             .into_any_element()
     }
 
     /// The name of a drawing, which can be carried to swap the two over.
-    fn chip(&self, i: usize, what: PaneContent, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn pane_name_view(&self, i: usize, what: PaneContent, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = &self.t;
         let twin = self.set.layout.twin;
         let (name, about) = match (i, twin) {
@@ -200,7 +206,7 @@ impl Workspace {
                             Some(item.on(k == this.sheet))
                         });
                         let list = list.collect();
-                        this.open_over(OverlayContent::Menu(list, None), at, window, cx);
+                        this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
                     }))
                 },
             )

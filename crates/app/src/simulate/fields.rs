@@ -14,7 +14,7 @@ use crate::{
 
 impl Workspace {
     /// A box to type a figure in, made when it is first shown.
-    pub(super) fn sim_field(
+    pub(super) fn figure_field(
         &mut self,
         what: Figure,
         name: impl Into<SharedString>,
@@ -36,7 +36,7 @@ impl Workspace {
             cx.subscribe_in(&made, window, move |this, input, e: &InputEvent, _, cx| {
                 if matches!(e, InputEvent::Change) {
                     let typed = input.read(cx).value().to_string();
-                    this.sim_typed(what, &typed, cx);
+                    this.figure_typed(what, &typed, cx);
                 }
             })
             .detach();
@@ -51,7 +51,7 @@ impl Workspace {
             .when(*bad, |s| s.border_color(err))
     }
 
-    pub(super) fn sim_typed(&mut self, what: Figure, typed: &str, cx: &mut Context<Self>) {
+    pub(super) fn figure_typed(&mut self, what: Figure, typed: &str, cx: &mut Context<Self>) {
         let typed = typed.trim();
         let blank = typed.is_empty();
         let rail = |this: &Self, net| this.simulation.rails.iter().find(|r| r.net == net).cloned();
@@ -65,9 +65,9 @@ impl Workspace {
                         .iter_mut()
                         .filter(|o| o.net == net)
                         .for_each(|o| *o = r.clone());
-                    let used = self.sim_feeds(net).is_some() || self.sim_drawn(&r);
+                    let used = self.fed_net(net).is_some() || self.draw_of(&r);
                     if let (Some(part), true) = (r.source, used) {
-                        self.sim_change(cx, |s| s.feed(net, part, v));
+                        self.change_setup(cx, |s| s.feed(net, part, v));
                     }
                 }
                 v.is_some()
@@ -75,28 +75,28 @@ impl Workspace {
             Figure::Takes(net, part) => {
                 let v = demand(typed);
                 if let (true, Some(r)) = (v.is_some() || blank, rail(self, net)) {
-                    self.sim_change(cx, |s| s.draw(&r, part, v));
+                    self.change_setup(cx, |s| s.draw(&r, part, v));
                 }
                 v.is_some() || blank
             }
             Figure::Watts(part) => {
                 let v = figure(typed.trim_end_matches(['W', 'w'])).filter(|v| (0. ..=10_000.).contains(v));
                 if v.is_some() || blank {
-                    self.sim_change(cx, |s| s.warm(part, v));
+                    self.change_setup(cx, |s| s.warm(part, v));
                 }
                 v.is_some() || blank
             }
             Figure::Air => {
                 let v = figure(typed).filter(|v| (-60. ..=150.).contains(v));
                 if let Some(v) = v {
-                    self.sim_change(cx, |s| s.setup.air.ambient_c = v);
+                    self.change_setup(cx, |s| s.setup.air.ambient_c = v);
                 }
                 v.is_some()
             }
             Figure::Hole => {
                 let v = figure(typed.trim_end_matches("mm")).filter(|v| (0.05..=10.).contains(v));
                 if v.is_some() || blank {
-                    self.sim_change(cx, |s| s.setup.copper.unset_hole_mm = v);
+                    self.change_setup(cx, |s| s.setup.copper.unset_hole_mm = v);
                 }
                 v.is_some() || blank
             }

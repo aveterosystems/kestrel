@@ -31,20 +31,20 @@ use crate::{
 };
 
 impl Workspace {
-    pub fn props_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub fn properties_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let p = self.settled(window, cx);
         let list = match (&self.pick, self.view) {
-            (_, View::Simulate) => self.sim_props(window, cx),
-            (Selection::Parts(l), _) if l.len() == 1 => self.part_props(l[0], window, cx),
+            (_, View::Simulate) => self.results_properties(window, cx),
+            (Selection::Parts(l), _) if l.len() == 1 => self.part_properties(l[0], window, cx),
             (Selection::Parts(l) | Selection::Tracks(l) | Selection::Vias(l), _) if l.len() > 1 => {
-                self.many_props(window, cx)
+                self.many_properties(window, cx)
             }
-            (Selection::Drawn(l), _) => self.drawn_props(l[0], window, cx),
-            (Selection::Nothing, View::Schematic) => self.sheet_props(window, cx),
-            (Selection::Nothing, _) => self.board_props(window, cx),
-            _ => match self.picked_net() {
-                Some(n) => self.net_props(n, window, cx),
-                None => self.board_props(window, cx),
+            (Selection::Drawn(l), _) => self.drawn_properties(l[0], window, cx),
+            (Selection::Nothing, View::Schematic) => self.sheet_properties(window, cx),
+            (Selection::Nothing, _) => self.board_properties(window, cx),
+            _ => match self.selected_net() {
+                Some(n) => self.net_properties(n, window, cx),
+                None => self.board_properties(window, cx),
             },
         };
         let scroll = self.scroll("props");
@@ -88,8 +88,8 @@ impl Workspace {
     }
 
     /// A button that runs a command, grey while there is nothing behind it.
-    fn act(&self, id: &'static str, name: &'static str, cx: &mut Context<Self>) -> Stateful<Div> {
-        let ready = self.available(id);
+    fn command_button(&self, id: &'static str, name: &'static str, cx: &mut Context<Self>) -> Stateful<Div> {
+        let ready = self.is_available(id);
         let about = if ready {
             name.to_owned()
         } else {
@@ -140,7 +140,7 @@ impl Workspace {
     }
 
     /// Rows that reach the edges of the panel, as a list does.
-    pub fn wide(rows: Vec<Stateful<Div>>) -> AnyElement {
+    pub fn wide_rows(rows: Vec<Stateful<Div>>) -> AnyElement {
         div().mx(px(-9.)).children(rows).into_any_element()
     }
 
@@ -151,13 +151,13 @@ impl Workspace {
             .flex()
             .child(
                 link("rules", name, &self.t)
-                    .on_click(cx.listener(|this, _, window, cx| this.show_dock(TableTab::Rules, window, cx))),
+                    .on_click(cx.listener(|this, _, window, cx| this.show_table(TableTab::Rules, window, cx))),
             )
             .into_any_element()
     }
 
     /// Says so when a list has been cut short.
-    fn more(&self, n: usize) -> Option<AnyElement> {
+    fn cut_short_note(&self, n: usize) -> Option<AnyElement> {
         (n > SOME).then(|| {
             div()
                 .mt(px(6.))

@@ -10,7 +10,7 @@ use crate::{
 
 impl Workspace {
     /// What is under the pointer while a panel or a drawing is carried, and where it would land.
-    pub fn carried(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Div> {
+    pub fn carried_view(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Div> {
         let (name, at, land, join) = match &self.drag {
             Some(Drag::Panel {
                 panel,
@@ -45,7 +45,7 @@ impl Workspace {
             );
             out.push(
                 place(crate::widgets::rect(b))
-                    .rounded(px(if join { self.radius() } else { 12. }))
+                    .rounded(px(if join { self.corner_radius() } else { 12. }))
                     .bg(t.act.opacity(0.26))
                     .border_2()
                     .border_color(t.act),

@@ -76,7 +76,7 @@ fn the_schematic_and_the_board_select_together(cx: &mut TestAppContext) {
         assert_eq!(this.pick, Selection::Net(gnd));
         let light = this.paper.read(cx).drawer().light.clone().unwrap();
         assert_eq!(this.design.nets.name(light.nets[0]), "GND");
-        assert_eq!(this.lit(), [gnd]);
+        assert_eq!(this.lit_nets(), [gnd]);
     });
     // Going to another sheet by hand keeps the net lit there.
     view.update(cx, |this, cx| {

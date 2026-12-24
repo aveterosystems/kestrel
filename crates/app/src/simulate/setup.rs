@@ -156,7 +156,7 @@ impl Supplies<'_> {
 
 impl Workspace {
     /// Changes the setup, keeps it, and asks again.
-    pub(super) fn sim_change(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Supplies)) {
+    pub(super) fn change_setup(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Supplies)) {
         let design = self.design.clone();
         let before = self.simulation.setup.clone();
         f(&mut Supplies {
@@ -174,7 +174,7 @@ impl Workspace {
                 });
             }));
         }
-        self.sim_ask(cx);
+        self.ask_solver(cx);
         cx.notify();
     }
 
@@ -188,25 +188,25 @@ impl Workspace {
     }
 
     /// What the setup says feeds a net.
-    pub(super) fn sim_feeds(&self, net: NetId) -> Option<&ecad_sim::Supply> {
-        let name = self.sim_net_name(net);
+    pub(super) fn fed_net(&self, net: NetId) -> Option<&ecad_sim::Supply> {
+        let name = self.full_net_name(net);
         self.simulation.setup.sources.iter().find(|s| s.from.net == name)
     }
 
     /// Something already takes current from a net.
-    pub(super) fn sim_drawn(&self, r: &Rail) -> bool {
-        let name = self.sim_net_name(r.net);
+    pub(super) fn draw_of(&self, r: &Rail) -> bool {
+        let name = self.full_net_name(r.net);
         self.simulation.setup.loads.iter().any(|l| l.from.net == name)
     }
 
-    pub(super) fn sim_source(&mut self, net: NetId, part: usize, cx: &mut Context<Self>) {
+    pub(super) fn source_menu(&mut self, net: NetId, part: usize, cx: &mut Context<Self>) {
         let rail = rail(&mut self.simulation.rails, net);
         rail.source = Some(part);
         rail.loads.retain(|l| *l != part);
         let volts = rail.volts;
-        let volts = self.sim_feeds(net).map(|s| s.volts).or(volts);
+        let volts = self.fed_net(net).map(|s| s.volts).or(volts);
         match volts {
-            Some(v) => self.sim_change(cx, |s| s.feed(net, part, v)),
+            Some(v) => self.change_setup(cx, |s| s.feed(net, part, v)),
             None => cx.notify(),
         }
     }

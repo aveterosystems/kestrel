@@ -40,15 +40,15 @@ pub(crate) struct ShownResult {
 
 impl Workspace {
     /// Paints what is on show, away from the interface thread.
-    pub(super) fn sim_paint(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn paint_results(&mut self, cx: &mut Context<Self>) {
         let (what, s) = (self.sim, &self.simulation);
         let results = s.answer(what).map(|a| a.results.clone());
         let net = s.net.unwrap_or_default();
         let (Some(results), View::Simulate) = (results, self.view) else {
-            self.sim_leave(cx);
+            self.leave_results(cx);
             return;
         };
-        let ground = is_ground(&self.sim_net_name(net));
+        let ground = is_ground(&self.full_net_name(net));
         let scene = self.design.scene.clone();
         let made = cx.background_spawn(async move {
             let picture = if what == ResultKind::Heat {
@@ -64,13 +64,15 @@ impl Workspace {
         self.simulation.painting = Some(cx.spawn(async move |this, cx| {
             let made = made.await;
             let _ = this.update(cx, |this, cx| match made {
-                Some((painting, scale, busiest)) => this.sim_show(painting, ShownResult { scale, what }, busiest, cx),
-                None => this.sim_leave(cx),
+                Some((painting, scale, busiest)) => {
+                    this.show_painting(painting, ShownResult { scale, what }, busiest, cx)
+                }
+                None => this.leave_results(cx),
             });
         }));
     }
 
-    fn sim_show(
+    fn show_painting(
         &mut self,
         painting: Arc<Painting>,
         shown: ShownResult,
@@ -78,7 +80,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.simulation.shown = Some(shown);
-        self.board(cx, |b| b.painting = Some(painting));
+        self.update_board(cx, |b| b.painting = Some(painting));
         if std::mem::take(&mut self.simulation.choose)
             && let Some(l) = busiest.and_then(|l| self.design.copper_at(l))
         {

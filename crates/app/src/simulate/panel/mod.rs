@@ -32,11 +32,11 @@ const SOME: usize = 60;
 const FEW: usize = 8;
 
 impl Workspace {
-    pub fn sim_props(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub fn results_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         if !self.design.has_board {
             return vec![self.heading("No board", "This design has only a schematic.", vec![])];
         }
-        let mut out = vec![self.sim_head(cx)];
+        let mut out = vec![self.results_heading(cx)];
         if self.sim == ResultKind::Signals {
             return out;
         }
@@ -50,7 +50,7 @@ impl Workspace {
             .map(|(i, p)| {
                 let place = p.at.map(|at| {
                     link(("problem", i), "Go to", &t)
-                        .on_click(cx.listener(move |this, _, _, cx| this.sim_go(at, None, cx)))
+                        .on_click(cx.listener(move |this, _, _, cx| this.go_to_problem(at, None, cx)))
                 });
                 let words = div().child(p.text.clone());
                 div().mb(px(8.)).child(words).children(place).into_any_element()
@@ -59,17 +59,17 @@ impl Workspace {
         if !problems.is_empty() {
             out.push(self.section("To put right", "", problems, window, cx));
         }
-        out.extend(self.sim_holes(window, cx));
+        out.extend(self.holes_section(window, cx));
         if self.sim == ResultKind::Heat {
             out.extend(self.heat_sections(window, cx));
         } else {
             out.extend(self.power_sections(window, cx));
         }
-        out.extend(self.sim_method(window, cx));
+        out.extend(self.method_section(window, cx));
         out
     }
 
-    fn sim_head(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn results_heading(&self, cx: &mut Context<Self>) -> AnyElement {
         let s = &self.simulation;
         let (title, about) = match self.sim {
             ResultKind::Current => (
@@ -100,15 +100,18 @@ impl Workspace {
             };
         };
         let go = |at: Point, layer, cx: &mut Context<Self>| {
-            vec![button("go", "Go to", &self.t).on_click(cx.listener(move |this, _, _, cx| this.sim_go(at, layer, cx)))]
+            vec![
+                button("go", "Go to", &self.t)
+                    .on_click(cx.listener(move |this, _, _, cx| this.go_to_problem(at, layer, cx))),
+            ]
         };
         let net = s.net.unwrap_or_default();
-        let full = self.sim_net_name(net);
+        let full = self.full_net_name(net);
         match self.sim {
             ResultKind::Heat => {
                 let hot = a.results.heat.as_ref().and_then(|h| h.hottest.first());
                 hot.map(|h| {
-                    let about = format!("Hottest point,{}", self.sim_nearest(h.at));
+                    let about = format!("Hottest point,{}", self.nearest_first(h.at));
                     self.heading(show(ResultKind::Heat, h.celsius), about, go(h.at, Some(h.layer), cx))
                 })
             }
@@ -121,13 +124,13 @@ impl Workspace {
                 worst.map(|w| {
                     self.heading(
                         show(ResultKind::Current, w.density),
-                        format!("Busiest place,{}. {}.", self.sim_nearest(w.at), w.cause),
+                        format!("Busiest place,{}. {}.", self.nearest_first(w.at), w.cause),
                         go(w.at, w.layer, cx),
                     )
                 })
             }
             _ => s.worst(&full).map(|(lost, part, volts)| {
-                let back = self.sim_feeds(net).is_some_and(|s| s.to.is_some());
+                let back = self.fed_net(net).is_some_and(|s| s.to.is_some());
                 let way = if back { " and back" } else { "" };
                 let within = if lost <= MOST_LOST * volts.abs() {
                     "Within"
@@ -136,7 +139,7 @@ impl Workspace {
                 };
                 let at = self.design.facts.part_of.get(&*part).copied();
                 let buttons = at.map(|p| {
-                    button("go", "Go to", &self.t).on_click(cx.listener(move |this, _, _, cx| this.sim_part(p, cx)))
+                    button("go", "Go to", &self.t).on_click(cx.listener(move |this, _, _, cx| this.show_part(p, cx)))
                 });
                 let limit = MOST_LOST * 100.;
                 let about = format!("Lost on the way to {part}{way}. {within} the {limit:.0}% limit.");
@@ -154,8 +157,8 @@ impl Workspace {
         })
     }
 
-    fn sim_part_line(&self, p: usize, value: AnyElement, typed: Div, cx: &mut Context<Self>) -> AnyElement {
-        let name = self.sim_reference(p);
+    fn result_part_line(&self, p: usize, value: AnyElement, typed: Div, cx: &mut Context<Self>) -> AnyElement {
+        let name = self.part_reference(p);
         let about = self.design.board.footprints[p].value().to_owned();
         let part = div()
             .flex()
@@ -163,7 +166,7 @@ impl Workspace {
             .child(
                 link(("load", p), name, &self.t)
                     .flex_none()
-                    .on_click(cx.listener(move |this, _, _, cx| this.sim_part(p, cx))),
+                    .on_click(cx.listener(move |this, _, _, cx| this.show_part(p, cx))),
             )
             .child(div().min_w_0().truncate().text_color(self.t.ink3).child(about));
         cells(vec![
@@ -176,7 +179,7 @@ impl Workspace {
     }
 
     /// The first few of a list, those the user has to do with, and a way to see the rest.
-    pub(super) fn sim_few<T: Copy>(
+    pub(super) fn first_few<T: Copy>(
         &self,
         id: &'static str,
         list: Vec<T>,
@@ -204,7 +207,7 @@ impl Workspace {
         (few, more)
     }
 
-    fn sim_nearest(&self, at: Point) -> String {
+    fn nearest_first(&self, at: Point) -> String {
         let d = &self.design;
         let away = |p: &&usize| {
             let r = d.scene.item_bounds(Drawn::Footprint(**p as u32));
@@ -214,10 +217,10 @@ impl Workspace {
             (edge.distance(at) as i64, middle.distance(at) as i64)
         };
         let near = d.facts.part_list.iter().min_by_key(away);
-        near.map_or(String::new(), |p| format!(" near {}", self.sim_reference(*p)))
+        near.map_or(String::new(), |p| format!(" near {}", self.part_reference(*p)))
     }
 
-    fn sim_holes(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn holes_section(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let vias = self.design.board.vias.iter();
         let odd = vias.filter(|v| ecad_sim::odd_hole(v)).count();
         if odd == 0 {
@@ -227,7 +230,7 @@ impl Workspace {
             let size = this.simulation.setup.copper.unset_hole_mm;
             size.map_or(String::new(), |v| v.to_string())
         };
-        let size = self.sim_field(Figure::Hole, "Size for unset holes", value, window, cx);
+        let size = self.figure_field(Figure::Hole, "Size for unset holes", value, window, cx);
         let facts = vec![("Take as, mm".into(), size.w(px(76.)).into_any_element())];
         let about = format!("{odd} vias have no real hole size in the file.");
         let about = div().mb(px(6.)).text_color(self.t.ink2).child(about).into_any_element();
@@ -236,7 +239,7 @@ impl Workspace {
     }
 
     /// How it was worked out, what was taken for granted and what was left out.
-    fn sim_method(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn method_section(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let a = self.simulation.answer(self.sim)?;
         let r = &a.results;
         let error = match self.sim {
@@ -268,12 +271,12 @@ impl Workspace {
         Some(self.section("Method", note, body, window, cx))
     }
 
-    pub(super) fn sim_net_name(&self, net: NetId) -> String {
+    pub(super) fn full_net_name(&self, net: NetId) -> String {
         let n = self.design.board.nets.get(net.0 as usize);
         n.map_or(String::new(), |n| n.name.to_string())
     }
 
-    pub(super) fn sim_reference(&self, part: usize) -> String {
+    pub(super) fn part_reference(&self, part: usize) -> String {
         let f = self.design.board.footprints.get(part);
         f.map_or(String::new(), |f| f.reference().to_owned())
     }

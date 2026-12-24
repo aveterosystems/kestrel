@@ -13,10 +13,10 @@ use crate::{
 };
 
 impl Workspace {
-    pub(super) fn view_pop(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn board_view_popover(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let t = &self.t;
         let count = self.shows.seen.len();
-        let mut out = vec![self.head("Layers").into_any_element()];
+        let mut out = vec![self.popover_heading("Layers").into_any_element()];
         /// Whether a layer shows, given its role and whether it is on the outside.
         type Keep = fn(&str, bool) -> bool;
         let presets: [(&str, Keep); 4] = [
@@ -66,14 +66,14 @@ impl Workspace {
                 }),
                 cx.listener(move |this, _, _, cx| {
                     this.set.views.remove(&gone);
-                    this.keep(cx);
+                    this.save_settings_soon(cx);
                     cx.notify();
                 }),
             ));
         }
         let save = cx.listener(|this, _, window, cx| this.save_view(window, cx));
         out.push(self.save_row(&self.inputs.view, save, window, cx));
-        out.push(self.head("Strength").into_any_element());
+        out.push(self.popover_heading("Strength").into_any_element());
         for (i, name) in STRENGTHS.into_iter().enumerate() {
             let v = self.shows.strength[i];
             out.push(
@@ -95,7 +95,7 @@ impl Workspace {
                 .into_any_element(),
             );
         }
-        out.push(self.head("Show").into_any_element());
+        out.push(self.popover_heading("Show").into_any_element());
         out.extend(EXTRAS.map(|(id, name, _)| {
             tick(id, name, self.shows.extras.contains(id), t)
                 .on_click(cx.listener(move |this, _, _, cx| this.show_extra(id, cx)))
@@ -103,7 +103,7 @@ impl Workspace {
         }));
         if self.solid_on {
             let b = &self.body;
-            out.push(self.head("In 3D").into_any_element());
+            out.push(self.popover_heading("In 3D").into_any_element());
             type Of = fn(&mut Options3d) -> &mut bool;
             let list: [(&str, bool, Of); 3] = [
                 ("Parts", b.parts, |b| &mut b.parts),
@@ -119,7 +119,7 @@ impl Workspace {
                     }))
                     .into_any_element()
             }));
-            out.push(self.head("Mask colour").into_any_element());
+            out.push(self.popover_heading("Mask colour").into_any_element());
             let dots = MASKS.iter().enumerate().map(|(i, &(name, colour))| {
                 let on = b.colour == Some(i);
                 press(name, name, t)

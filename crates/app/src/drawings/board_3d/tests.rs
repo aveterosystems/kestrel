@@ -150,18 +150,18 @@ fn the_board_goes_into_3d_and_turns_with_the_pointer(cx: &mut TestAppContext) {
     let (view, cx) = crate::workspace::tests::open(crate::example::design(), cx);
     cx.simulate_resize(size(px(1480.), px(872.)));
     view.update_in(cx, |this, window, cx| {
-        assert!(!this.applies(&crate::commands::COMMANDS[crate::commands::index("see-top").unwrap()]));
+        assert!(!this.applies_here(&crate::commands::COMMANDS[crate::commands::index("see-top").unwrap()]));
         this.run("d3", window, cx);
     });
     cx.run_until_parked();
     view.update(cx, |this, cx| {
         assert_eq!(
-            (this.solid_on, this.solid_at, this.active()),
+            (this.solid_on, this.solid_at, this.active_drawing()),
             (true, 1, DrawingId::Solid)
         );
         let r = this.frame.panes[1];
         this.shown.panes[1] = r;
-        this.solid(cx, |s| {
+        this.update_board_3d(cx, |s| {
             let made = drawing().eye;
             (s.eye.volume, s.eye.faces) = (made.volume, made.faces);
             s.eye.still = true;
@@ -195,24 +195,27 @@ fn the_board_goes_into_3d_and_turns_with_the_pointer(cx: &mut TestAppContext) {
     // The cut takes the side nearer to the viewer, which is the front here.
     view.update_in(cx, |this, window, cx| {
         this.run("see-iso", window, cx);
-        this.solid_cut(0.25, true, cx);
+        this.cut_board_3d(0.25, true, cx);
         let o = this.design.scene.outline;
         let at = this.body.at.unwrap();
         assert_eq!(at.axis, Axis::Y);
         assert!((at.at - (o.max.y - (o.max.y - o.min.y) / 4)).abs() < 1000);
-        this.solid_cut(0., true, cx);
+        this.cut_board_3d(0., true, cx);
         assert!(this.body.at.is_none());
         this.run("vtwin", window, cx);
     });
     cx.run_until_parked();
     view.update_in(cx, |this, window, cx| {
         assert_eq!((this.solid_on, this.solid_at), (true, 0));
-        assert_eq!([this.on_pane(0), this.on_pane(1)], [DrawingId::Solid, DrawingId::Board]);
+        assert_eq!(
+            [this.drawing_in_pane(0), this.drawing_in_pane(1)],
+            [DrawingId::Solid, DrawingId::Board]
+        );
         this.run("d2", window, cx);
         this.run("vsplit", window, cx);
     });
     cx.run_until_parked();
     view.read_with(cx, |this, _| {
-        assert!(!this.solid_on && this.on_pane(0) == DrawingId::Sheet)
+        assert!(!this.solid_on && this.drawing_in_pane(0) == DrawingId::Sheet)
     });
 }

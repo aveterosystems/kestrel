@@ -17,7 +17,7 @@ use crate::{
 };
 
 impl Workspace {
-    pub(super) fn many_props(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn many_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let (t, d, u) = (self.t.clone(), self.design.clone(), self.unit());
         let pick = self.pick.clone();
         let mut on_nets: Vec<(NetId, usize)> = vec![];
@@ -34,7 +34,7 @@ impl Workspace {
                     .mx(px(-6.))
                     .children(icons::ALIGN.iter().map(|(id, body)| {
                         let name = crate::commands::index(id).map_or("", |i| crate::commands::COMMANDS[i].title);
-                        let ready = self.available(id);
+                        let ready = self.is_available(id);
                         let id = *id;
                         press(id, name, &t)
                             .when(!ready, |s| s.aria_description("Not available"))
@@ -57,16 +57,27 @@ impl Workspace {
                 });
                 let rows = groups.enumerate().map(|(k, (g, parts))| {
                     let names: Vec<_> = parts.iter().map(|p| d.board.footprints[*p].reference()).collect();
-                    list_line(("group", k), names.join(", "), g.value.clone(), false, self.row(), &t).on_click(
+                    list_line(
+                        ("group", k),
+                        names.join(", "),
+                        g.value.clone(),
+                        false,
+                        self.row_height(),
+                        &t,
+                    )
+                    .on_click(
                         cx.listener(move |this, _, _, cx| this.select(Selection::Parts(parts.clone()), false, cx)),
                     )
                 });
-                let rows = vec![Self::wide(rows.collect())];
+                let rows = vec![Self::wide_rows(rows.collect())];
                 sections.push(self.section("Parts", l.len().to_string(), rows, window, cx));
                 (
                     l.len(),
                     "parts",
-                    vec![self.act("rotate", "Rotate", cx), self.act("lock", "Lock", cx)],
+                    vec![
+                        self.command_button("rotate", "Rotate", cx),
+                        self.command_button("lock", "Lock", cx),
+                    ],
                 )
             }
             Selection::Tracks(l) => {
@@ -87,11 +98,19 @@ impl Workspace {
                 ];
                 tracks.iter().for_each(|t| add(t.net));
                 sections.push(self.section("Tracks", u.name(), vec![pairs_two(&t, rows)], window, cx));
-                (l.len(), "tracks", vec![self.act("delete", "Delete copper", cx)])
+                (
+                    l.len(),
+                    "tracks",
+                    vec![self.command_button("delete", "Delete copper", cx)],
+                )
             }
             Selection::Vias(l) => {
                 l.iter().filter_map(|i| d.board.vias.get(*i)).for_each(|v| add(v.net));
-                (l.len(), "vias", vec![self.act("delete", "Delete copper", cx)])
+                (
+                    l.len(),
+                    "vias",
+                    vec![self.command_button("delete", "Delete copper", cx)],
+                )
             }
             _ => return vec![],
         };
@@ -102,13 +121,13 @@ impl Workspace {
                     d.net_name(n),
                     count.to_string(),
                     false,
-                    self.row(),
+                    self.row_height(),
                     &t,
                 )
                 .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Net(n), false, cx)))
             });
-            let mut rows = vec![Self::wide(rows.collect())];
-            rows.extend(self.more(on_nets.len()));
+            let mut rows = vec![Self::wide_rows(rows.collect())];
+            rows.extend(self.cut_short_note(on_nets.len()));
             sections.push(self.section("On nets", on_nets.len().to_string(), rows, window, cx));
         }
         let mut out = vec![self.heading(format!("{n} selected"), format!("{n} {what}"), buttons)];

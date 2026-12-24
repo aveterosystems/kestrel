@@ -29,7 +29,7 @@ impl Workspace {
         let _ = window;
         if self.view == View::Schematic {
             let rows = self.sheet_rows(cx);
-            let body = self.measured(Panel::Layers, div().flex().flex_col().px(px(6.)).children(rows), cx);
+            let body = self.measure_panel(Panel::Layers, div().flex().flex_col().px(px(6.)).children(rows), cx);
             return scroller("sheets", &scroll, body).into_any_element();
         }
         let others = [OtherLayers::Show, OtherLayers::Dim, OtherLayers::Hide];
@@ -62,7 +62,7 @@ impl Workspace {
                 .flex_1(),
             )
             .child(opens(view, cx, |this, at, window, cx| {
-                this.open_pop(Popover::View, Some(at), window, cx);
+                this.open_popover(Popover::View, Some(at), window, cx);
             }));
 
         let d = self.design.clone();
@@ -139,16 +139,16 @@ impl Workspace {
                 div()
                     .flex()
                     .items_center()
-                    .h(px(self.row() - 1.))
+                    .h(px(self.row_height() - 1.))
                     .child(bar)
                     .child(
                         layer_name(id, name, side, false, &t)
                             .text_color(if on { t.ink2 } else { t.ink3 })
                             .on_click(show),
                     )
-                    .child(self.eye((id, 0usize).into(), name, on).on_click(eye))
+                    .child(self.layer_eye((id, 0usize).into(), name, on).on_click(eye))
             }));
-        let body = self.measured(
+        let body = self.measure_panel(
             Panel::Layers,
             div().flex().flex_col().child(mode).child(stack).child(also),
             cx,
@@ -156,7 +156,7 @@ impl Workspace {
         scroller("layers", &scroll, body).into_any_element()
     }
 
-    fn eye(&self, id: ElementId, name: &str, on: bool) -> Stateful<Div> {
+    fn layer_eye(&self, id: ElementId, name: &str, on: bool) -> Stateful<Div> {
         let t = &self.t;
         let over = t.ink;
         press(id, format!("Show {name}"), t)
@@ -179,7 +179,7 @@ impl Workspace {
         let round = [if first { 6. } else { 0. }, if last { 6. } else { 0. }];
         div()
             .flex()
-            .h(px(self.row() - 1.))
+            .h(px(self.row_height() - 1.))
             .child(stripe(self.layer_colour(i), t.panel, if seen { 1. } else { 0.22 }, round).h_full())
             .child(
                 layer_name(("layer", i), name.clone(), d.facts.role[i].clone(), on, t)
@@ -196,12 +196,12 @@ impl Workspace {
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| this.hold_layer(i, cx)),
                     )
-                    .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| this.let_go(cx)))
-                    .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, cx| this.let_go(cx)))
+                    .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| this.release_layer(cx)))
+                    .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, cx| this.release_layer(cx)))
                     .on_click(cx.listener(move |this, _, _, cx| this.set_layer(i, cx))),
             )
             .child(
-                self.eye(("eye", i).into(), &name, seen)
+                self.layer_eye(("eye", i).into(), &name, seen)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(s) = this.shows.seen.get_mut(i) {
                             *s = !*s;
@@ -229,7 +229,7 @@ impl Workspace {
         });
     }
 
-    fn let_go(&mut self, cx: &mut Context<Self>) {
+    fn release_layer(&mut self, cx: &mut Context<Self>) {
         if let Some(was) = self.solo.take().and_then(|s| s.was) {
             self.shows.seen = was;
             cx.notify();

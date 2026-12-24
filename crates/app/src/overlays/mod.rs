@@ -59,7 +59,7 @@ pub struct Overlay {
 }
 
 impl Workspace {
-    pub fn open_over(&mut self, what: OverlayContent, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn open_overlay(&mut self, what: OverlayContent, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
         // Going from one straight to the next, the keyboard still returns to where it began.
         let back = match self.over.take() {
             Some(o) if o.closing.is_none() => o.back,
@@ -88,7 +88,7 @@ impl Workspace {
         cx.notify();
     }
 
-    pub fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn close_overlay(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.capture = None;
         if let Some(o) = &mut self.over
             && o.closing.is_none()

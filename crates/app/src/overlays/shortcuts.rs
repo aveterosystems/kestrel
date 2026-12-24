@@ -30,7 +30,7 @@ impl Workspace {
         if c.got.is_empty() && (chord == "Escape" || chord == "Backspace") {
             self.capture = None;
             if chord == "Backspace" {
-                self.rekeyed(id, "", cx);
+                self.change_shortcut(id, "", cx);
             }
             cx.notify();
             return;
@@ -39,13 +39,13 @@ impl Workspace {
         let all = c.got.join(" ");
         if c.got.len() == 2 {
             self.capture = None;
-            self.rekeyed(id, &all, cx);
+            self.change_shortcut(id, &all, cx);
         } else {
             c.timer = Some(cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(ms(900)).await;
                 let _ = this.update(cx, |this, cx| {
                     if this.capture.take().is_some() {
-                        this.rekeyed(id, &all, cx);
+                        this.change_shortcut(id, &all, cx);
                     }
                 });
             }));
@@ -53,7 +53,7 @@ impl Workspace {
         cx.notify();
     }
 
-    pub(super) fn keys_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    pub(super) fn shortcuts_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let t = self.t.clone();
         let ask = self.inputs.keys.read(cx).value().trim().to_lowercase();
         let screen = window.viewport_size();
@@ -101,7 +101,7 @@ impl Workspace {
                         .flex()
                         .gap(px(20.))
                         .mb(px(3.))
-                        .children(row.iter().map(|c| self.key_row(c, cx)))
+                        .children(row.iter().map(|c| self.shortcut_row(c, cx)))
                         .children((row.len()..columns).map(|_| div().flex_1())),
                 );
             }
@@ -136,7 +136,7 @@ impl Workspace {
             .rounded(px(14.))
             .bg(t.float)
             .shadow(t.lift())
-            .child(self.sheet_head("Shortcuts", cx))
+            .child(self.window_heading("Shortcuts", cx))
             .child(
                 div()
                     .flex()
@@ -168,7 +168,7 @@ impl Workspace {
             ))
     }
 
-    fn key_row(&self, c: &'static Command, cx: &mut Context<Self>) -> Div {
+    fn shortcut_row(&self, c: &'static Command, cx: &mut Context<Self>) -> Div {
         let t = &self.t;
         let id = c.id;
         let waiting = self.capture.as_ref().filter(|w| w.id == id);

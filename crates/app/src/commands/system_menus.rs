@@ -21,7 +21,7 @@ struct Unready {
 
 impl Workspace {
     /// Hands the menus to the system again when a tick, a shortcut or the view has changed.
-    pub(crate) fn native_menus(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn update_system_menus(&mut self, cx: &mut Context<Self>) {
         if self.own_menus && !cfg!(target_os = "macos") {
             return;
         }
@@ -29,7 +29,7 @@ impl Workspace {
         let mut stamp = vec![schematic];
         for (m, _) in MENUS.iter().enumerate() {
             for id in menu_items(m, schematic) {
-                stamp.extend([self.ticked(id), self.available(id)]);
+                stamp.extend([self.is_ticked(id), self.is_available(id)]);
             }
         }
         if stamp == self.menu_stamp {
@@ -37,7 +37,10 @@ impl Workspace {
         }
         self.menu_stamp = stamp;
         let menus = MENUS.iter().enumerate().map(|(m, (name, _))| {
-            let mut items: Vec<MenuItem> = menu_items(m, schematic).iter().map(|id| self.native_item(id)).collect();
+            let mut items: Vec<MenuItem> = menu_items(m, schematic)
+                .iter()
+                .map(|id| self.system_menu_line(id))
+                .collect();
             if m == 0 && cfg!(target_os = "macos") {
                 let services = MenuItem::os_submenu("Services", gpui::SystemMenuType::Services);
                 let at = items.len().saturating_sub(1);
@@ -49,7 +52,7 @@ impl Workspace {
         cx.set_menus(menus);
     }
 
-    fn native_item(&self, id: &'static str) -> MenuItem {
+    fn system_menu_line(&self, id: &'static str) -> MenuItem {
         let Some(c) = index(id).map(|i| &COMMANDS[i]) else {
             return MenuItem::separator();
         };
@@ -63,7 +66,7 @@ impl Workspace {
         // The system can only show a key it can press itself, so pairs and plain letters go in the
         // name.
         let first = self.keys.of(id).first();
-        let can = self.available(id);
+        let can = self.is_available(id);
         let native = can && first.is_some_and(|k| self.keys.native().iter().any(|(i, _)| *i == id) && !k.contains(' '));
         let name = match first {
             Some(k) if !native => format!("{}   ({})", c.title, show(k)),
@@ -79,6 +82,6 @@ impl Workspace {
         } else {
             MenuItem::action(name, Unready { id })
         };
-        item.checked(self.ticked(id)).disabled(!can)
+        item.checked(self.is_ticked(id)).disabled(!can)
     }
 }

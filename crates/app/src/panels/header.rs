@@ -13,7 +13,7 @@ use crate::{
 };
 
 impl Workspace {
-    fn bar(&self, p: Panel, line: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn header_bar(&self, p: Panel, line: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         div()
             .id("head")
             .group("head")
@@ -28,7 +28,7 @@ impl Workspace {
             .cursor_grab()
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(move |this, e: &MouseDownEvent, _, cx| this.grab(p, e, cx)),
+                cx.listener(move |this, e: &MouseDownEvent, _, cx| this.grab_panel(p, e, cx)),
             )
             .on_mouse_down(
                 MouseButton::Right,
@@ -39,7 +39,7 @@ impl Workspace {
             )
     }
 
-    fn grab(&mut self, panel: Panel, e: &MouseDownEvent, cx: &mut Context<Self>) {
+    fn grab_panel(&mut self, panel: Panel, e: &MouseDownEvent, cx: &mut Context<Self>) {
         self.drag = Some(Drag::Panel {
             panel,
             from: e.position,
@@ -50,7 +50,7 @@ impl Workspace {
         cx.notify();
     }
 
-    fn dots(&self, p: Panel, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn panel_menu_button(&self, p: Panel, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let t = &self.t;
         let button = icon_button(
             ("dots", p as usize),
@@ -68,7 +68,7 @@ impl Workspace {
     }
 
     /// The tabs of panels that share a place.
-    pub(super) fn strip(
+    pub(super) fn tab_strip(
         &mut self,
         p: Panel,
         tabs: &[Panel],
@@ -102,24 +102,24 @@ impl Workspace {
                     .child(x.title())
                     .on_mouse_down(
                         MouseButton::Left,
-                        cx.listener(move |this, e: &MouseDownEvent, _, cx| this.grab(x, e, cx)),
+                        cx.listener(move |this, e: &MouseDownEvent, _, cx| this.grab_panel(x, e, cx)),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if x == p {
                             return;
                         }
                         this.set.layout.bring_up(x);
-                        this.keep(cx);
+                        this.save_settings_soon(cx);
                         cx.notify();
                     }))
             }));
-        self.bar(p, !folded, cx)
+        self.header_bar(p, !folded, cx)
             .child(list)
-            .child(self.dots(p, cx))
+            .child(self.panel_menu_button(p, cx))
             .into_any_element()
     }
 
-    pub(super) fn head_of(
+    pub(super) fn panel_header(
         &mut self,
         p: Panel,
         tabbed: bool,
@@ -128,9 +128,9 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let t = self.t.clone();
-        let mut bar = self.bar(p, !folded, cx);
+        let mut bar = self.header_bar(p, !folded, cx);
         match p {
-            Panel::Browse => bar = bar.child(self.list_tabs(cx)),
+            Panel::Browse => bar = bar.child(self.browse_tabs(cx)),
             Panel::Tables => {
                 bar = bar.gap(px(5.)).children(self.tables_head(window, cx));
             }
@@ -148,16 +148,16 @@ impl Workspace {
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(title)
                         .child(caret(("fold", p as usize).into(), folded, "head", &t, window, cx))
-                        .on_click(cx.listener(move |this, _, _, cx| this.relay(cx, |l| l.toggle_fold(p)))),
+                        .on_click(cx.listener(move |this, _, _, cx| this.change_layout(cx, |l| l.toggle_fold(p)))),
                 );
                 bar = bar.child(div().flex_1());
             }
         }
         if !tabbed {
-            bar = bar.child(self.dots(p, cx));
+            bar = bar.child(self.panel_menu_button(p, cx));
         }
         if p == Panel::Tables {
-            bar = bar.child(self.tables_close(cx));
+            bar = bar.child(self.tables_close_button(cx));
         }
         bar.into_any_element()
     }

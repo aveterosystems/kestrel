@@ -12,12 +12,12 @@ use crate::{
 };
 
 impl Workspace {
-    pub(super) fn looks_pop(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn appearance_popover(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let t = &self.t;
         let looks = &self.set.looks;
         let s = looks.scheme();
         let paint = self.over.as_ref().and_then(|o| o.paint);
-        let mut out = vec![self.head("Appearance").into_any_element()];
+        let mut out = vec![self.popover_heading("Appearance").into_any_element()];
         out.push(
             seg(
                 "mode",
@@ -30,7 +30,7 @@ impl Workspace {
             )
             .into_any_element(),
         );
-        out.push(self.head("Scheme").into_any_element());
+        out.push(self.popover_heading("Scheme").into_any_element());
         let named = |n: &str| looks.scheme == n || (looks.scheme.is_empty() && n == SCHEMES[0].0);
         out.push(
             div()
@@ -63,7 +63,7 @@ impl Workspace {
                 }))
                 .into_any_element(),
         );
-        out.push(self.head("Your own").into_any_element());
+        out.push(self.popover_heading("Your own").into_any_element());
         let own = move |this: &mut Self, cx: &mut Context<Self>, f: &dyn Fn(&mut Scheme)| {
             this.restyle(cx, |l| {
                 let mut s = l.scheme();
@@ -106,7 +106,7 @@ impl Workspace {
         }
 
         out.push(
-            self.head("Layer colours")
+            self.popover_heading("Layer colours")
                 .child(
                     quiet("reset", "Reset", false, t)
                         .font_weight(FontWeight::NORMAL)

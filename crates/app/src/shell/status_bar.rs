@@ -12,7 +12,7 @@ use crate::{
 };
 
 impl Workspace {
-    pub fn status(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub fn status_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let t = self.t.clone();
         let g = self.set.layout.gap();
         let wide = f32::from(window.viewport_size().width);
@@ -40,11 +40,11 @@ impl Workspace {
         // The figures are about the drawing under the pointer, or else the one last clicked in.
         let on = match self.pointer {
             Some((on, _)) => on,
-            None => self.active(),
+            None => self.active_drawing(),
         };
         let flat = match on {
             DrawingId::Sheet => !self.design.sheets.is_empty(),
-            DrawingId::Board | DrawingId::Solid => !self.signals() && self.design.has_board,
+            DrawingId::Board | DrawingId::Solid => !self.showing_signals() && self.design.has_board,
         };
         let zoom = self.eye_of(on, cx).filter(|_| flat).and_then(|e| e.zoom());
         // Where the pointer is, and how far that is from the last click.
@@ -86,13 +86,13 @@ impl Workspace {
                         .border_color(t.ink3),
                 )
                 .child(div().relative().child("No checks run"))
-                .on_click(cx.listener(|this, _, window, cx| this.toggle_dock(TableTab::Drc, window, cx))),
+                .on_click(cx.listener(|this, _, window, cx| this.toggle_table(TableTab::Drc, window, cx))),
             )
             .child(div().w(px(4.)))
             .children(docks.map(|(d, name)| {
                 item(name, name, open == Some(d))
                     .child(div().relative().child(name))
-                    .on_click(cx.listener(move |this, _, window, cx| this.toggle_dock(d, window, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| this.toggle_table(d, window, cx)))
             }))
             .child(div().flex_1())
             .when(wide > 900., |s| s.children(place))
@@ -115,7 +115,7 @@ impl Workspace {
                                 )
                             })
                             .collect();
-                        this.open_over(OverlayContent::Menu(list, None), at, window, cx);
+                        this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
                     },
                 ))
             })
@@ -129,11 +129,11 @@ impl Workspace {
             .children(zoom.map(|z| div().min_w(px(44.)).text_right().child(format!("{:.0}%", z * 100.))))
     }
 
-    fn toggle_dock(&mut self, d: TableTab, window: &mut Window, cx: &mut Context<Self>) {
+    fn toggle_table(&mut self, d: TableTab, window: &mut Window, cx: &mut Context<Self>) {
         if self.set.layout.dock == Some(d) && self.set.layout.is_seen(crate::layout::Panel::Tables) {
-            self.relay(cx, |l| l.dock = None);
+            self.change_layout(cx, |l| l.dock = None);
         } else {
-            self.show_dock(d, window, cx);
+            self.show_table(d, window, cx);
         }
     }
 }

@@ -71,12 +71,12 @@ impl Selection {
 
 impl Workspace {
     /// The parts, tracks or vias behind the selection, if it is of that kind.
-    pub fn picked_parts(&self) -> &[usize] {
+    pub fn selected_parts(&self) -> &[usize] {
         if let Selection::Parts(p) = &self.pick { p } else { &[] }
     }
 
     /// The net the selection is on, if it is on just one.
-    pub fn picked_net(&self) -> Option<NetId> {
+    pub fn selected_net(&self) -> Option<NetId> {
         let b = &self.design.board;
         let one = |mut nets: Vec<NetId>| {
             nets.dedup();
@@ -91,7 +91,7 @@ impl Workspace {
     }
 
     /// The nets to light: the one that is selected, or those on a bus that is.
-    pub fn lit(&self) -> Vec<NetId> {
+    pub fn lit_nets(&self) -> Vec<NetId> {
         let d = &self.design;
         let net = |n: ecad_nets::Net| d.facts.net_of.get(n.0 as usize).copied();
         let nets: Vec<NetId> = match &self.pick {
@@ -99,7 +99,7 @@ impl Workspace {
                 let on = l.iter().filter_map(|&(at, i)| d.nets.net(at as usize, i));
                 on.flat_map(|b| d.nets.members(b)).filter_map(|n| net(*n)).collect()
             }
-            _ => self.picked_net().into_iter().collect(),
+            _ => self.selected_net().into_iter().collect(),
         };
         nets.into_iter().filter(|n| *n != NetId::NONE).collect()
     }

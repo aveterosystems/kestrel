@@ -15,7 +15,7 @@ use crate::{
 
 impl Workspace {
     /// Whether a command means anything in this view.
-    pub fn applies(&self, c: &Command) -> bool {
+    pub fn applies_here(&self, c: &Command) -> bool {
         match c.place {
             Place::Anywhere => true,
             Place::Board => self.view != View::Schematic,
@@ -24,7 +24,7 @@ impl Workspace {
         }
     }
 
-    pub fn available(&self, id: &str) -> bool {
+    pub fn is_available(&self, id: &str) -> bool {
         let has_table = !matches!(
             self.set.layout.dock,
             None | Some(TableTab::Rules | TableTab::Drc | TableTab::Erc)
@@ -39,7 +39,7 @@ impl Workspace {
             }
     }
 
-    pub fn ticked(&self, id: &str) -> bool {
+    pub fn is_ticked(&self, id: &str) -> bool {
         let l = &self.set.layout;
         let sim = |s| self.view == View::Simulate && self.sim == s;
         let panel = |id: &str| Panel::ALL.into_iter().find(|p| panel_id(*p) == id);
@@ -70,7 +70,7 @@ impl Workspace {
             return;
         };
         self.held = None;
-        self.close(window, cx);
+        self.close_overlay(window, cx);
         if !c.ready {
             self.flash(format!("{} is not built yet.", c.title), cx);
             return;
@@ -88,23 +88,25 @@ impl Workspace {
             "vsplit" | "vtwin" => {
                 self.set.layout.twin = id == "vtwin";
                 self.set_view(View::Split, cx);
-                self.keep(cx);
+                self.save_settings_soon(cx);
             }
             "vboard" => self.set_view(View::Board, cx),
             "d2" => self.three_d = false,
             "d3" => {
                 self.three_d = true;
-                if self.view == View::Schematic || self.signals() || (self.view == View::Split && self.set.layout.twin)
+                if self.view == View::Schematic
+                    || self.showing_signals()
+                    || (self.view == View::Split && self.set.layout.twin)
                 {
                     self.set_view(View::Board, cx);
                 }
             }
-            "fit" => match self.active() {
-                DrawingId::Solid => self.solid(cx, |s| s.eye.fit()),
+            "fit" => match self.active_drawing() {
+                DrawingId::Solid => self.update_board_3d(cx, |s| s.eye.fit()),
                 on => self.move_view(on, cx, Eye::fit),
             },
-            "see-top" | "see-bottom" | "see-iso" | "ortho" | "bodies" => self.solid_run(id, cx),
-            "flip" => self.turn_over(cx),
+            "see-top" | "see-bottom" | "see-iso" | "ortho" | "bodies" => self.run_board_3d(id, cx),
+            "flip" => self.turn_board_over(cx),
             "upsheet" => {
                 if let Some(up) = self.parent_sheet() {
                     self.set_sheet(up, cx);
@@ -123,29 +125,29 @@ impl Workspace {
             "down" => self.step_layer(1, cx),
             "up" => self.step_layer(-1, cx),
             "similar" => self.select_similar(cx),
-            "props" => self.relay(cx, |l| l.show(Panel::Props, true)),
+            "props" => self.change_layout(cx, |l| l.show(Panel::Props, true)),
             "find" => self.open_palette(None, window, cx),
             "jumppart" => self.open_palette(Some(FoundKind::Part), window, cx),
             "jumpnet" => self.open_palette(Some(FoundKind::Net), window, cx),
-            "viewopts" => self.open_pop(Popover::View, None, window, cx),
-            "filter" => self.open_pop(Popover::Filter, None, window, cx),
-            "layout" => self.open_pop(Popover::Layout, None, window, cx),
-            "looks" => self.open_pop(Popover::Looks, None, window, cx),
-            "toolbar" => self.open_pop(Popover::Tools, None, window, cx),
-            "keys" => self.open_over(OverlayContent::Keys, Rect::default(), window, cx),
-            "about" => self.open_over(OverlayContent::About, Rect::default(), window, cx),
+            "viewopts" => self.open_popover(Popover::View, None, window, cx),
+            "filter" => self.open_popover(Popover::Filter, None, window, cx),
+            "layout" => self.open_popover(Popover::Layout, None, window, cx),
+            "looks" => self.open_popover(Popover::Looks, None, window, cx),
+            "toolbar" => self.open_popover(Popover::Tools, None, window, cx),
+            "keys" => self.open_overlay(OverlayContent::Keys, Rect::default(), window, cx),
+            "about" => self.open_overlay(OverlayContent::About, Rect::default(), window, cx),
             "recent" => self.open_recent(window, cx),
-            "drc" => self.show_dock(TableTab::Drc, window, cx),
-            "erc" => self.show_dock(TableTab::Erc, window, cx),
-            "nets" => self.show_dock(TableTab::Nets, window, cx),
-            "rules" => self.show_dock(TableTab::Rules, window, cx),
+            "drc" => self.show_table(TableTab::Drc, window, cx),
+            "erc" => self.show_table(TableTab::Erc, window, cx),
+            "nets" => self.show_table(TableTab::Nets, window, cx),
+            "rules" => self.show_table(TableTab::Rules, window, cx),
             "parts" | "bom" => {
                 self.dock.grouped = id == "bom";
-                self.show_dock(TableTab::Parts, window, cx);
+                self.show_table(TableTab::Parts, window, cx);
             }
-            "tracks" => self.show_dock(TableTab::Tracks, window, cx),
-            "vias" => self.show_dock(TableTab::Vias, window, cx),
-            "stack" => self.show_dock(TableTab::Stack, window, cx),
+            "tracks" => self.show_table(TableTab::Tracks, window, cx),
+            "vias" => self.show_table(TableTab::Vias, window, cx),
+            "stack" => self.show_table(TableTab::Stack, window, cx),
             "csv" => self.save_table(window, cx),
             "image" => self.save_picture(window, cx),
             "simdrop" => sim(self, ResultKind::Drop, cx),
@@ -154,15 +156,15 @@ impl Workspace {
             "simsig" => sim(self, ResultKind::Signals, cx),
             "units" => {
                 self.set.unit = if self.unit() == Unit::Mm { Unit::Mil } else { Unit::Mm };
-                self.keep(cx);
+                self.save_settings_soon(cx);
             }
-            "bare" => self.relay(cx, Layout::bare),
+            "bare" => self.change_layout(cx, Layout::bare),
             "sideleft" => self.toggle_side(Side::Left, cx),
             "sideright" => self.toggle_side(Side::Right, cx),
             "theme" => self.restyle(cx, |l| {
                 l.mode = if l.mode == Mode::Dark { Mode::Light } else { Mode::Dark };
             }),
-            "open" => self.ask_open(window, cx),
+            "open" => self.ask_for_file(window, cx),
             "quit" => cx.quit(),
             _ => {
                 if let Some(name) = id.strip_prefix("lay-").filter(|n| BUILT_IN.contains(n)) {
@@ -171,9 +173,9 @@ impl Workspace {
                     .into_iter()
                     .find(|p| id.strip_prefix("panel-") == Some(panel_id(*p)))
                 {
-                    self.relay(cx, |l| l.show(p, !l.is_on(p)));
+                    self.change_layout(cx, |l| l.show(p, !l.is_on(p)));
                 } else {
-                    self.set_tool(id, window, cx);
+                    self.take_tool(id, window, cx);
                 }
             }
         }

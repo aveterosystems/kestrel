@@ -10,22 +10,22 @@ use crate::{
 };
 
 impl Workspace {
-    pub(super) fn part_props(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn part_properties(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let (t, d, u) = (self.t.clone(), self.design.clone(), self.unit());
         let Some(f) = d.board.footprints.get(i) else {
             return vec![];
         };
-        let mut buttons = vec![self.act("rotate", "Rotate", cx)];
+        let mut buttons = vec![self.command_button("rotate", "Rotate", cx)];
         if self.view == View::Schematic {
-            buttons.push(self.act("mirror", "Mirror", cx));
+            buttons.push(self.command_button("mirror", "Mirror", cx));
             if d.has_board {
-                buttons.push(self.act("vboard", "On board", cx));
+                buttons.push(self.command_button("vboard", "On board", cx));
             }
         } else {
-            buttons.push(self.act("lock", if f.locked { "Unlock" } else { "Lock" }, cx));
-            buttons.push(self.act("side", "Other side", cx));
+            buttons.push(self.command_button("lock", if f.locked { "Unlock" } else { "Lock" }, cx));
+            buttons.push(self.command_button("side", "Other side", cx));
             if self.view == View::Board {
-                buttons.push(self.act("vsch", "In schematic", cx));
+                buttons.push(self.command_button("vsch", "In schematic", cx));
             }
         }
         let mut out = vec![self.heading(f.reference().to_owned(), f.value().to_owned(), buttons)];

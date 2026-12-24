@@ -31,7 +31,7 @@ impl Workspace {
                     .when(on == Some(i), |s| s.font_weight(FontWeight::MEDIUM))
                     .hover(move |s| s.text_color(over))
                     .child(*name)
-                    .on_click(cx.listener(move |this, _, window, cx| this.show_dock(d, window, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| this.show_table(d, window, cx)))
             }));
         let scroll = self.scroll("docktabs");
         let mut out = vec![
@@ -70,10 +70,10 @@ impl Workspace {
         out
     }
 
-    pub fn tables_close(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub fn tables_close_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         icon_button("closedock", "Close tables", icons::CLOSE, true, &self.t)
             .opacity(0.55)
             .group_hover("panel", |s| s.opacity(1.))
-            .on_click(cx.listener(|this, _, _, cx| this.relay(cx, |l| l.show(Panel::Tables, false))))
+            .on_click(cx.listener(|this, _, _, cx| this.change_layout(cx, |l| l.show(Panel::Tables, false))))
     }
 }

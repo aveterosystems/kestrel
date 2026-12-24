@@ -18,21 +18,21 @@ use crate::{
 };
 
 impl Workspace {
-    pub(super) fn net_props(&mut self, n: NetId, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn net_properties(&mut self, n: NetId, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let (t, d, u) = (self.t.clone(), self.design.clone(), self.unit());
         let net = d.net(n);
         let class = d.class_name(n);
         let mut buttons = vec![];
         if d.has_board {
-            buttons.push(self.act("route", "Route", cx));
+            buttons.push(self.command_button("route", "Route", cx));
         }
         match self.view {
-            View::Schematic if d.has_board => buttons.push(self.act("vboard", "On board", cx)),
-            View::Board => buttons.push(self.act("vsch", "In schematic", cx)),
+            View::Schematic if d.has_board => buttons.push(self.command_button("vboard", "On board", cx)),
+            View::Board => buttons.push(self.command_button("vsch", "In schematic", cx)),
             _ => {}
         }
         if d.has_board && self.view != View::Schematic && !self.solid_on {
-            buttons.push(self.act("d3", "See in 3D", cx));
+            buttons.push(self.command_button("d3", "See in 3D", cx));
         }
         let mut out = vec![self.heading(d.net_name(n), format!("Net, {class} class"), buttons)];
 
@@ -94,13 +94,19 @@ impl Workspace {
 
         if let Some(sheets) = d.facts.sheets_of.get(&n).filter(|s| !s.is_empty()) {
             let rows = sheets.iter().map(|&s| {
-                list_line(("sheet", s), d.sheet_name(s).to_owned(), "", false, self.row(), &t).on_click(cx.listener(
-                    move |this, _, _, cx| {
-                        this.show_sheet(s, cx);
-                    },
-                ))
+                list_line(
+                    ("sheet", s),
+                    d.sheet_name(s).to_owned(),
+                    "",
+                    false,
+                    self.row_height(),
+                    &t,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.show_sheet(s, cx);
+                }))
             });
-            let rows = vec![Self::wide(rows.collect())];
+            let rows = vec![Self::wide_rows(rows.collect())];
             out.push(self.section("Sheets", sheets.len().to_string(), rows, window, cx));
         }
 
@@ -126,7 +132,7 @@ impl Workspace {
                 )
             })
             .collect();
-        pins.extend(self.more(net.pins.len()));
+        pins.extend(self.cut_short_note(net.pins.len()));
         out.push(self.section("Connects", net.pins.len().to_string(), pins, window, cx));
 
         let at = d.board.nets.get(n.0 as usize).map_or(0, |n| n.class) as usize;

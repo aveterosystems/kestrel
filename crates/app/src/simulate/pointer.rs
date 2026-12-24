@@ -12,7 +12,7 @@ use crate::{
 
 impl Workspace {
     /// The value under the pointer.
-    pub fn sim_note(&self) -> Option<UnderPointer> {
+    pub fn results_note(&self) -> Option<UnderPointer> {
         let (_, at) = self.pointer.filter(|p| p.0 == DrawingId::Board)?;
         let shown = self.simulation.shown.as_ref()?;
         let results = &self.simulation.answer(shown.what)?.results;
@@ -49,7 +49,7 @@ impl Workspace {
     }
 
     /// A click on the board adds a part to the list that is on show, or goes to another power net.
-    pub fn sim_click(&mut self, thing: Option<Drawn>, cx: &mut Context<Self>) {
+    pub fn results_click(&mut self, thing: Option<Drawn>, cx: &mut Context<Self>) {
         let part = match thing {
             Some(Drawn::Footprint(p) | Drawn::Pad(p, _) | Drawn::Property(p, _) | Drawn::PartText(p, _)) => {
                 Some(p as usize)
@@ -58,16 +58,16 @@ impl Workspace {
         };
         match (self.sim, part) {
             (ResultKind::Heat, Some(p)) => {
-                if !self.sim_warm().contains(&p) {
+                if !self.warm_parts().contains(&p) {
                     self.simulation.warm.insert(0, p);
                 }
-                let name = self.sim_reference(p);
+                let name = self.part_reference(p);
                 self.flash(format!("Give {name} a power in the list."), cx);
             }
             (ResultKind::Drop | ResultKind::Current, Some(p)) => {
                 let Some(net) = self.simulation.net else { return };
                 let on = self.design.board.footprints[p].pads.iter().any(|d| d.net == net);
-                let (name, about) = (self.sim_reference(p), self.design.net_name(net));
+                let (name, about) = (self.part_reference(p), self.design.net_name(net));
                 let rail = rail(&mut self.simulation.rails, net);
                 if !on {
                     self.flash(format!("{name} has no pin on {about}."), cx);
@@ -79,10 +79,10 @@ impl Workspace {
             (ResultKind::Drop | ResultKind::Current, None) => {
                 let net = thing.map(|t| self.design.scene.net(t)).filter(|n| *n != NetId::NONE);
                 if let Some(net) = net.filter(|n| Some(*n) != self.simulation.net) {
-                    if !is_ground(&self.sim_net_name(net)) {
+                    if !is_ground(&self.full_net_name(net)) {
                         rail(&mut self.simulation.rails, net);
                     }
-                    self.sim_net(net, cx);
+                    self.show_net_results(net, cx);
                 }
             }
             _ => {}
@@ -91,18 +91,18 @@ impl Workspace {
     }
 
     /// Goes to a place on the board.
-    pub(super) fn sim_go(&mut self, at: Point, layer: Option<LayerId>, cx: &mut Context<Self>) {
+    pub(super) fn go_to_problem(&mut self, at: Point, layer: Option<LayerId>, cx: &mut Context<Self>) {
         if let Some(l) = layer.and_then(|l| self.design.copper_at(l)) {
             self.set_layer(l, cx);
         }
         let area = Area::around([at]).grown(mm(4.));
-        self.board(cx, |b| b.eye.reveal(area, crate::drawings::board::CLOSE));
+        self.update_board(cx, |b| b.eye.reveal(area, crate::drawings::board::CLOSE));
         cx.notify();
     }
 
-    pub(super) fn sim_part(&mut self, part: usize, cx: &mut Context<Self>) {
+    pub(super) fn show_part(&mut self, part: usize, cx: &mut Context<Self>) {
         let area = self.design.scene.item_bounds(Drawn::Footprint(part as u32));
-        self.board(cx, |b| b.eye.reveal(area, crate::drawings::board::CLOSE));
+        self.update_board(cx, |b| b.eye.reveal(area, crate::drawings::board::CLOSE));
         cx.notify();
     }
 }

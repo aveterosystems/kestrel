@@ -16,7 +16,7 @@ impl Workspace {
             .rounded(px(14.))
             .bg(t.float)
             .shadow(t.lift())
-            .child(self.sheet_head(NAME, cx))
+            .child(self.window_heading(NAME, cx))
             .child(line(format!("Version {}, an early build.", env!("CARGO_PKG_VERSION"))))
             .child(line(
                 "It shows a design and lets you arrange the window. Drawing, editing, checks and simulation are not \

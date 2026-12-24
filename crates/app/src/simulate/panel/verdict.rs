@@ -15,14 +15,14 @@ use crate::{
 
 impl Workspace {
     /// Results against their limits, for the list of what is right and wrong with the board.
-    pub fn sim_health(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub fn results_health(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let s = &self.simulation;
-        let solved = |r: &&Rail| s.worst(&self.sim_net_name(r.net)).is_some();
+        let solved = |r: &&Rail| s.worst(&self.full_net_name(r.net)).is_some();
         let mut rows: Vec<Stateful<Div>> = s
             .rails
             .iter()
             .filter(solved)
-            .map(|r| self.sim_line(r.net, cx))
+            .map(|r| self.verdict_line(r.net, cx))
             .collect();
         let heat = s
             .heat
@@ -30,12 +30,12 @@ impl Workspace {
             .and_then(|a| a.results.heat.as_ref()?.hottest.first().cloned());
         rows.extend(heat.map(|h| {
             let small = format!("{:.1} of {HOTTEST:.0} °C", h.celsius);
-            list_line("hottest", "Hottest point", small, false, self.row(), &self.t)
+            list_line("hottest", "Hottest point", small, false, self.row_height(), &self.t)
                 .child(self.verdict(h.celsius <= HOTTEST))
                 .on_click(cx.listener(|this, _, _, cx| this.simulate(ResultKind::Heat, cx)))
         }));
         if !rows.is_empty() {
-            return vec![Self::wide(rows)];
+            return vec![Self::wide_rows(rows)];
         }
         let say = |s: &'static str| div().text_color(self.t.ink2).child(s).into_any_element();
         if !self.design.has_board {
@@ -58,9 +58,9 @@ impl Workspace {
             .child(if good { "Pass" } else { "Fail" })
     }
 
-    pub(super) fn sim_line(&self, net: NetId, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(super) fn verdict_line(&self, net: NetId, cx: &mut Context<Self>) -> Stateful<Div> {
         let s = &self.simulation;
-        let full = self.sim_net_name(net);
+        let full = self.full_net_name(net);
         let worst = s.worst(&full);
         let on = self.view == View::Simulate && self.sim != ResultKind::Heat && s.net == Some(net);
         let small = worst.as_ref().map_or(String::new(), |(lost, _, volts)| {
@@ -72,7 +72,7 @@ impl Workspace {
             net_short(&full),
             small,
             on,
-            self.row(),
+            self.row_height(),
             &self.t,
         )
         .when(on, |s| s.bg(self.t.pick))
@@ -81,12 +81,12 @@ impl Workspace {
             if this.view != View::Simulate || this.sim == ResultKind::Heat {
                 this.simulate(ResultKind::Drop, cx);
             }
-            this.sim_net(net, cx);
+            this.show_net_results(net, cx);
         }))
     }
 
     /// The parts that can be given a power: those that have one or were picked, and then those that take current.
-    pub(crate) fn sim_warm(&self) -> Vec<usize> {
+    pub(crate) fn warm_parts(&self) -> Vec<usize> {
         let (s, d) = (&self.simulation, &self.design);
         let mut out: Vec<usize> = s.warm.clone();
         let mut rest: Vec<usize> = s.rails.iter().flat_map(|r| &r.loads).copied().collect();

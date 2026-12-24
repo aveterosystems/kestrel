@@ -16,7 +16,7 @@ impl Workspace {
     /// The schematic, filling its pane, with everything the pointer does on it.
     pub fn sheet_view(&self, cx: &mut Context<Self>) -> AnyElement {
         let look = self.sheet_look(cx);
-        let radius = px(self.radius());
+        let radius = px(self.corner_radius());
         let still = cx.reduce_motion();
         self.paper.update(cx, |b, cx| {
             b.set_radius(radius);
@@ -71,7 +71,7 @@ impl Workspace {
     }
 
     /// The selected net under its name in the schematic, or whatever wires and buses are selected there.
-    pub(super) fn lit_on_sheet(&self) -> Vec<Net> {
+    pub(super) fn lit_items_on_sheet(&self) -> Vec<Net> {
         let d = &self.design;
         match &self.pick {
             Selection::Drawn(l) => {
@@ -80,17 +80,20 @@ impl Workspace {
                     .collect()
             }
             _ => {
-                let names = self.lit().into_iter().filter_map(|n| d.board.nets.get(n.0 as usize));
+                let names = self
+                    .lit_nets()
+                    .into_iter()
+                    .filter_map(|n| d.board.nets.get(n.0 as usize));
                 names.filter_map(|n| d.nets.named(&n.name)).collect()
             }
         }
     }
 
     pub(super) fn light_sheet(&self, from: Option<Point>, cx: &mut Context<Self>) {
-        let nets = self.lit_on_sheet();
+        let nets = self.lit_items_on_sheet();
         let scene = self.sheet_scene().filter(|_| !nets.is_empty());
         let light = scene.map(|s| Arc::new(s.light(&nets, from)));
-        self.paper(cx, |b| b.light = light);
+        self.update_sheet(cx, |b| b.light = light);
     }
 
     /// What is selected on this sheet.

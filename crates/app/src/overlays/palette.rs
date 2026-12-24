@@ -40,7 +40,7 @@ pub struct Found {
 
 impl Workspace {
     pub fn open_palette(&mut self, kind: Option<FoundKind>, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_over(OverlayContent::Palette(kind), Rect::default(), window, cx);
+        self.open_overlay(OverlayContent::Palette(kind), Rect::default(), window, cx);
         let ask = match kind {
             Some(FoundKind::Part) => "Jump to a part",
             Some(FoundKind::Net) => "Jump to a net",
@@ -51,11 +51,11 @@ impl Workspace {
             i.set_placeholder(ask, window, cx);
             i.focus(window, cx);
         });
-        self.find(cx);
+        self.search_palette(cx);
     }
 
     /// Fills the palette with what matches.
-    pub fn find(&mut self, cx: &mut Context<Self>) {
+    pub fn search_palette(&mut self, cx: &mut Context<Self>) {
         let ask = self.inputs.palette.read(cx).value().trim().to_lowercase();
         let Some(Overlay {
             what: OverlayContent::Palette(only),
@@ -130,12 +130,12 @@ impl Workspace {
         cx.notify();
     }
 
-    pub fn palette_go(&mut self, row: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn run_palette_row(&mut self, row: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(over) = &self.over else { return };
         let Some(go) = row.or(over.at_row).and_then(|r| over.found.get(r)).map(|f| f.go) else {
             return;
         };
-        self.close(window, cx);
+        self.close_overlay(window, cx);
         match go {
             Destination::Run(id) => self.run(id, window, cx),
             Destination::Part(i) => {
@@ -208,7 +208,7 @@ impl Workspace {
                                 "found",
                                 n,
                                 cx.processor(|this, range: std::ops::Range<usize>, _, cx| {
-                                    range.filter_map(|i| this.found_row(i, cx)).collect()
+                                    range.filter_map(|i| this.palette_row(i, cx)).collect()
                                 }),
                             )
                             .track_scroll(&scroll)
@@ -220,7 +220,7 @@ impl Workspace {
             )
     }
 
-    fn found_row(&self, i: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn palette_row(&self, i: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
         let t = &self.t;
         let over = self.over.as_ref()?;
         let f = over.found.get(i)?;
@@ -250,7 +250,7 @@ impl Workspace {
                         cx.notify();
                     }
                 }))
-                .on_click(cx.listener(move |this, _, window, cx| this.palette_go(Some(i), window, cx)))
+                .on_click(cx.listener(move |this, _, window, cx| this.run_palette_row(Some(i), window, cx)))
                 .child(div().flex_1().min_w_0().truncate().child(f.name.clone()))
                 .when(!f.sub.is_empty(), |s| s.child(small(f.sub.clone())))
                 .when(!f.keys.is_empty(), |s| {

@@ -17,7 +17,7 @@ use crate::{
 
 impl Workspace {
     /// Changes how the schematic is drawn or looked at, and draws it again.
-    pub fn paper(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut SheetDraw)) {
+    pub fn update_sheet(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut SheetDraw)) {
         self.paper.update(cx, |b, cx| f(b.change(cx)));
     }
 
@@ -25,7 +25,7 @@ impl Workspace {
         self.design.sheets.get(self.sheet)?.as_ref()
     }
 
-    pub(super) fn page(&self) -> Option<Page<'_>> {
+    pub(super) fn sheet_page(&self) -> Option<Page<'_>> {
         Page::new(&self.design.schematic, self.sheet)
     }
 
@@ -41,7 +41,7 @@ impl Workspace {
             self.hovered = None;
         }
         self.mark = self.mark.filter(|m| m.0 != DrawingId::Sheet);
-        self.paper(cx, |b| {
+        self.update_sheet(cx, |b| {
             b.eye.arrive(whole(scene.as_deref()));
             b.scene = scene;
         });
@@ -74,10 +74,10 @@ impl Workspace {
         let mut area = Rect::EMPTY;
         let mut add = |i: Item| area = area.union(scene.item_bounds(i));
         self.picked_symbols().into_iter().for_each(&mut add);
-        for n in self.lit_on_sheet() {
+        for n in self.lit_items_on_sheet() {
             let here = self.design.nets.items(n).iter().filter(|i| i.0 as usize == self.sheet);
             here.for_each(|i| add(i.1));
         }
-        self.paper(cx, |b| b.eye.reveal(area, CLOSE));
+        self.update_sheet(cx, |b| b.eye.reveal(area, CLOSE));
     }
 }

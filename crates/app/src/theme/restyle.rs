@@ -8,13 +8,13 @@ impl Workspace {
     pub fn restyle(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut crate::theme::Looks)) {
         f(&mut self.set.looks);
         self.t = Theme::new(&self.set.looks);
-        self.paint_base(cx);
-        self.keep(cx);
+        self.style_text_boxes(cx);
+        self.save_settings_soon(cx);
         cx.notify();
     }
 
     /// Gives the text boxes and scroll bars our colours.
-    pub(crate) fn paint_base(&self, cx: &mut Context<Self>) {
+    pub(crate) fn style_text_boxes(&self, cx: &mut Context<Self>) {
         let t = &self.t;
         let theme = gpui_base::Theme::global_mut(cx);
         theme.appearance = if t.dark {

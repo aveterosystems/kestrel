@@ -18,16 +18,16 @@ pub struct UnderPointer {
 }
 
 impl Workspace {
-    pub(super) fn drawing_hover(&mut self, on: DrawingId, at: gpui::Point<Pixels>, cx: &mut Context<Self>) {
+    pub(super) fn drawing_hovered(&mut self, on: DrawingId, at: gpui::Point<Pixels>, cx: &mut Context<Self>) {
         if self.drag.is_some() {
             return;
         }
-        let place = self.spot(on, at, cx);
+        let place = self.drawing_position(on, at, cx);
         self.pointer = place.map(|p| (on, p));
         self.pointer_at = at;
         self.hovered = match (on, place) {
             (DrawingId::Sheet, Some(place)) => self.sheet_thing(place, cx).map(Thing::Sheet),
-            _ => self.thing_under(on, at, cx).map(Thing::Board),
+            _ => self.board_thing_under(on, at, cx).map(Thing::Board),
         }
         .filter(|_| self.tool == "select");
         cx.notify();
@@ -35,7 +35,7 @@ impl Workspace {
 
     /// Follows a press on a drawing. The left button draws a box and the others drag the view. In 3D the left one
     /// turns the board, and so does the right one with Shift.
-    pub fn drawing_drag(&mut self, at: gpui::Point<Pixels>, cx: &mut Context<Self>) {
+    pub fn drawing_dragged(&mut self, at: gpui::Point<Pixels>, cx: &mut Context<Self>) {
         let Some(Drag::Drawing {
             on,
             button,
@@ -58,16 +58,16 @@ impl Workspace {
         *last = at;
         self.hovered = None;
         if on == DrawingId::Solid && (button == MouseButton::Left || shift) {
-            self.solid(cx, |s| s.eye.turn(pixels(by)));
+            self.update_board_3d(cx, |s| s.eye.turn(pixels(by)));
         } else if button != MouseButton::Left {
             self.pan_view(on, pixels(by), cx);
         }
-        self.pointer = self.spot(on, at, cx).map(|p| (on, p));
+        self.pointer = self.drawing_position(on, at, cx).map(|p| (on, p));
         cx.notify();
     }
 
     /// The end of a press on a drawing: a click, a menu, a box, or nothing after the view was dragged.
-    pub fn drawing_up(&mut self, drag: Drag, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn drawing_released(&mut self, drag: Drag, window: &mut Window, cx: &mut Context<Self>) {
         let Drag::Drawing {
             on,
             button,
@@ -83,11 +83,11 @@ impl Workspace {
         if on == DrawingId::Solid && moved {
             return;
         }
-        let at = self.spot(on, from, cx);
+        let at = self.drawing_position(on, from, cx);
         match (button, moved, at) {
             (MouseButton::Left, false, _) if self.view == View::Simulate => {
-                let thing = self.thing_under(on, from, cx);
-                self.sim_click(thing, cx);
+                let thing = self.board_thing_under(on, from, cx);
+                self.results_click(thing, cx);
             }
             // There is nothing to select or change on results.
             (MouseButton::Left | MouseButton::Right, ..) if self.view == View::Simulate => {}
@@ -95,12 +95,14 @@ impl Workspace {
             (MouseButton::Left, false, Some(at)) => match on {
                 DrawingId::Sheet => self.sheet_click(at, add, net, cx),
                 DrawingId::Board | DrawingId::Solid => {
-                    let thing = self.thing_under(on, from, cx);
+                    let thing = self.board_thing_under(on, from, cx);
                     self.board_click(at, thing, add, net, cx);
                 }
             },
             (MouseButton::Left, true, Some(at)) if self.tool == "select" => {
-                let Some(end) = self.spot(on, last, cx) else { return };
+                let Some(end) = self.drawing_position(on, last, cx) else {
+                    return;
+                };
                 let area = Rect::around([at, end]);
                 let touching = last.x < from.x;
                 let pick = match on {
@@ -120,12 +122,12 @@ impl Workspace {
             }
             (MouseButton::Right, false, at) => {
                 if self.tool != "select" {
-                    self.set_select(cx);
+                    self.put_tool_away(cx);
                     return;
                 }
                 let pick = match (on, at) {
                     (DrawingId::Sheet, Some(at)) => self.sheet_meant(at, net, cx),
-                    _ => self.board_meant(self.thing_under(on, from, cx), net),
+                    _ => self.board_meant(self.board_thing_under(on, from, cx), net),
                 };
                 if pick != Selection::Nothing && !self.pick.holds(&pick) {
                     // The board in 3D is the same board, so its places count for both.
@@ -139,24 +141,24 @@ impl Workspace {
     }
 
     /// The likeliest thing on the board at a place in the window.
-    fn thing_under(&self, on: DrawingId, at: gpui::Point<Pixels>, cx: &App) -> Option<ecad_render::Item> {
+    fn board_thing_under(&self, on: DrawingId, at: gpui::Point<Pixels>, cx: &App) -> Option<ecad_render::Item> {
         match on {
             DrawingId::Solid => {
-                let hit = self.solid.read(cx).drawer().hit(self.on_canvas(on, at))?;
-                hit.0.map(owner).filter(|i| self.lets(*i))
+                let hit = self.solid.read(cx).drawer().hit(self.canvas_position(on, at))?;
+                hit.0.map(owner).filter(|i| self.filter_allows(*i))
             }
-            _ => self.thing_at(self.spot(on, at, cx)?, cx),
+            _ => self.board_thing_at(self.drawing_position(on, at, cx)?, cx),
         }
     }
 
-    pub(super) fn under(&self) -> Option<UnderPointer> {
+    pub(super) fn under_pointer(&self) -> Option<UnderPointer> {
         if self.view == View::Simulate {
-            return self.sim_note();
+            return self.results_note();
         }
         match self.hovered {
-            Some(Thing::Sheet(i)) => self.under_on_sheet(i),
-            Some(Thing::Board(i)) => self.under_on_board(i),
-            None => self.span_note(),
+            Some(Thing::Sheet(i)) => self.describe_on_sheet(i),
+            Some(Thing::Board(i)) => self.describe_on_board(i),
+            None => self.measured_note(),
         }
     }
 
@@ -193,7 +195,10 @@ impl Workspace {
                 button: MouseButton::Left,
                 ..
             }) if *here == on => {
-                let area = Rect::around([self.spot(on, *from, cx)?, self.spot(on, *last, cx)?]);
+                let area = Rect::around([
+                    self.drawing_position(on, *from, cx)?,
+                    self.drawing_position(on, *last, cx)?,
+                ]);
                 Some((area, last.x < from.x))
             }
             _ => None,
@@ -201,15 +206,15 @@ impl Workspace {
     }
 
     /// Where a place in the window is on a drawing's canvas.
-    pub fn on_canvas(&self, on: DrawingId, at: gpui::Point<Pixels>) -> [f64; 2] {
+    pub fn canvas_position(&self, on: DrawingId, at: gpui::Point<Pixels>) -> [f64; 2] {
         let r = self.shown.panes[self.pane_of(on)];
         let [x, y] = pixels(at);
         [x - f64::from(r.x), y - f64::from(r.y)]
     }
 
     /// Where on the drawing that is. In 3D there may be nothing there.
-    pub fn spot(&self, on: DrawingId, at: gpui::Point<Pixels>, cx: &App) -> Option<Point> {
-        let at = self.on_canvas(on, at);
+    pub fn drawing_position(&self, on: DrawingId, at: gpui::Point<Pixels>, cx: &App) -> Option<Point> {
+        let at = self.canvas_position(on, at);
         match self.eye_of(on, cx) {
             Some(eye) => Some(eye.place(at)),
             None => self.solid.read(cx).drawer().hit(at).map(|h| h.1),

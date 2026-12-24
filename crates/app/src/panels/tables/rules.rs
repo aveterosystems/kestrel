@@ -62,7 +62,7 @@ impl Workspace {
                 } else {
                     String::new()
                 };
-                list_line(i, *name, n, on, self.row(), &t)
+                list_line(i, *name, n, on, self.row_height(), &t)
                     .role(Role::Tab)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.rule_tab = i;

@@ -38,20 +38,20 @@ impl Table<'_> {
 }
 
 impl Workspace {
-    pub fn dock_csv(&self) -> Option<String> {
+    pub fn table_csv(&self) -> Option<String> {
         let table = self.table(&self.design, self.set.layout.dock?);
         (!table.columns().is_empty()).then(|| table.csv(&self.dock.rows))
     }
 
     pub(crate) fn save_table(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(text) = self.dock_csv() else {
+        let Some(text) = self.table_csv() else {
             self.flash("Open a table first.", cx);
             return;
         };
         let what = if self.dock.grouped && self.set.layout.dock == Some(TableTab::Parts) {
             "bom"
         } else {
-            self.dock_name()
+            self.table_file_name()
         };
         let name = format!("{}-{what}.csv", self.design.name.replace([' ', '/'], "-"));
         self.save_as(name, move || Ok(text.into_bytes()), window, cx);
