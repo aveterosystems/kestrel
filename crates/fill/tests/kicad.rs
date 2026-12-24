@@ -7,9 +7,11 @@ mod support;
 use std::collections::BTreeMap;
 use std::time::Instant;
 
+use clipper2_rust::ClipType;
 use ecad_fill::AreaId;
-use ecad_model::{Point, ZoneFill};
-use support::compare::{Difference, difference, paths};
+use ecad_model::{LayerId, Point, ZoneFill};
+use support::compare::{Difference, combine, difference, paths};
+use support::holes::poured_over;
 use support::{Case, refilled_boards};
 
 /// The fills of every area by layer: whose they are, and what KiCad and we make of it.
@@ -45,8 +47,8 @@ fn by_part(case: &Case) -> BTreeMap<(AreaId, u8), (Vec<ZoneFill>, Vec<ZoneFill>)
 #[test]
 #[ignore = "needs the corpus, and KiCad on the first run"]
 fn beside_kicad() {
-    println!("| Board | Parts | mm² | Apart, % | Worst part, % | Furthest, mm | Seconds |");
-    println!("|---|---|---|---|---|---|---|");
+    println!("| Board | Parts | mm² | Apart, % | Less bare holes, % | Worst part, % | Furthest, mm | Seconds |");
+    println!("|---|---|---|---|---|---|---|---|");
     let detail = std::env::var("ECAD_BOARD").is_ok_and(|b| !b.is_empty());
     let mut all = Difference::default();
     let mut close = 0;
@@ -57,9 +59,13 @@ fn beside_kicad() {
         let parts = by_part(&case);
         let took = start.elapsed().as_secs_f64();
         let mut sum = Difference::default();
-        let mut worst: f64 = 0.0;
+        let (mut worst, mut whole): (f64, f64) = (0.0, 0.0);
         for (&(id, layer), (ours, theirs)) in &parts {
-            let d = difference(&paths(ours), &paths(theirs));
+            let (ours_whole, theirs_whole) = (paths(ours), paths(theirs));
+            whole += difference(&ours_whole, &theirs_whole).apart;
+            let holes = poured_over(&case, LayerId(layer));
+            let less_holes = |fill| combine(ClipType::Difference, fill, &holes);
+            let d = difference(&less_holes(&ours_whole), &less_holes(&theirs_whole));
             let share = 100.0 * d.apart / d.theirs.max(d.ours).max(1.0);
             worst = worst.max(share);
             if detail && (share > 0.02 || d.distance > 20_000.0) {
@@ -89,17 +95,18 @@ fn beside_kicad() {
         let share = 100.0 * sum.apart / sum.theirs.max(1.0);
         close += usize::from(share < 0.1);
         println!(
-            "| {} | {} | {:.1} | {share:.4} | {worst:.3} | {:.4} | {took:.2} |",
+            "| {} | {} | {:.1} | {:.4} | {share:.4} | {worst:.3} | {:.4} | {took:.2} |",
             path.file_stem().unwrap().to_string_lossy(),
             parts.len(),
             sum.theirs / 1e12,
+            100.0 * whole / sum.theirs.max(1.0),
             sum.distance / 1e6,
         );
         all.theirs += sum.theirs;
         all.apart += sum.apart;
     }
     println!(
-        "{close} of {} boards within 0.1 %, and {:.4} % of all copper apart",
+        "{close} of {} boards within 0.1 % and {:.4} % of all copper apart, bare holes left out",
         boards.len(),
         100.0 * all.apart / all.theirs.max(1.0)
     );

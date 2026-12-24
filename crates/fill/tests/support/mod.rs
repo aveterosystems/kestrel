@@ -3,10 +3,12 @@
 //! - `settings`: what the board model leaves out, from the file itself
 //! - `rules`: clearances from net classes and the items' own settings
 //! - `compare`: how far two fills are apart
+//! - `holes`: bare holes that KiCad 10.0.0 pours over
 //! - `spacing`: how close copper really is to everything else
 #![allow(dead_code)]
 
 pub mod compare;
+pub mod holes;
 pub mod rules;
 pub mod settings;
 pub mod spacing;

@@ -9,7 +9,7 @@ pub struct Rules {
     nets: Vec<Nm>,
     /// Between any copper.
     least: Nm,
-    hole: Nm,
+    pub hole: Nm,
     edge: Nm,
     pub largest: Nm,
 }
