@@ -7,6 +7,7 @@ Written 2026-12-24. This is the whole way from today's impedance solver to a cha
 - [Where we are](#where-we-are)
 - [How it works](#how-it-works)
 - [What has to be known](#what-has-to-be-known)
+- [The order](#the-order)
 - [The steps](#the-steps)
 - [How we prove it](#how-we-prove-it)
 - [In the window](#in-the-window)
@@ -25,6 +26,8 @@ Written 2026-12-24. This is the whole way from today's impedance solver to a cha
 | Fast serial links (Ethernet, PCIe, USB) | Pass or fail by the standard's own method, with the margin | 7 |
 | Slower lines (clocks, SPI, memory control) | Ringing, overshoot, edge timing, and which resistor mends it | 8 |
 | Memory buses (DDR4 and later) | Eye and timing of each byte lane | Later |
+
+A review of the layout comes before all of these, as it needs no driver, no standard and no 3D solver: see [the order](#the-order).
 
 **Not in this plan:** radiated emissions, antennas, and what happens inside a chip.
 
@@ -144,9 +147,32 @@ Both need data that is **causal, passive and reciprocal**. Triverio and others (
 
 KiCad files hold the stackup, the signal chains and the `Sim.*` fields that point at IBIS files. Roughness, tolerances and standards have no place there, so they go in the project's setup file beside the ones for power and heat. Stackups with these figures filled in can be saved and used again, since a designer uses the same maker for years.
 
+## The order
+
+Three releases, each useful by itself:
+
+| | Release | What a designer gets | Steps |
+|---|---|---|---|
+| 1 | **Signal review** | A list of places on the board where a signal is harmed, with what to do: no way back for its current, a layer change that loses power between the planes, impedance off its target, skew, crosstalk | R, 1, 3 |
+| 2 | **Waveforms** | Ringing, overshoot and which resistor mends it | 2, 4, 8 |
+| 3 | **Channel sign-off** | Vias in 3D, the whole channel, and the verdict of the standard | 0, 5, 6, 7, 9, 10 |
+
+**The rule for stopping.** If a result cannot be shown to be right against something outside Kestrel, it does not go in the window. If that holds for a whole step, the step stops and we say so. A review never says that a link passes.
+
 ## The steps
 
 Each ends with a test against something outside Kestrel, and nothing shows in the window before its test passes. Sizes compare the steps with each other and are a judgement.
+
+### Step R: signal review (medium): first release
+
+1. **Layer changes.** The power that a signal loses between two planes where its ground vias are missing or too far. The method, its proof and where it ends are in [RETURN_PATHS.md](RETURN_PATHS.md).
+2. **Broken ways back** along a track: planes that end, slots, and copper that is joined to nothing.
+3. **Impedance, skew and crosstalk** from the 2D solver that exists, as findings instead of tables.
+4. **Which signals are fast** is read from net classes, names and parts, shown, and can be corrected.
+5. Each finding says where, how much, how sure, and what would mend it. The figure decides the order, and never a fixed distance.
+
+**Outside truth:** NGSolve in 3D for every kind of layer change that a finding may speak of.
+**Done when:** on the seven demo boards an experienced designer agrees with nine of ten findings (**target**). A finding that nobody would act on counts as wrong.
 
 ### Step 0: prove the 3D solver (small, decides the rest)
 
@@ -218,7 +244,7 @@ The language that all later steps speak.
 **Outside truth:** exact cases, then Palace against openEMS on a set of twelve blocks, then the measured boards.
 **Done when:** on all twelve, the two solvers differ by less than 0.1 dB in what passes and 1 dB in what reflects above −30 dB, up to each block's stated top frequency (**target**). Blocks that cannot do this are listed with the reason.
 
-### Step 6: the whole channel (medium): first release
+### Step 6: the whole channel (medium)
 
 1. Join lines, blocks, parts and packages into one network, with the neighbours that disturb it.
 2. The figures: insertion loss, return loss, crosstalk at the near and far end and its sum, mode conversion, skew, delay.
@@ -283,7 +309,7 @@ The language that all later steps speak.
 - **IBIS-AMI**, the makers' own models of receivers. They are programs for Windows and Linux (`.dll`, `.so`) and do not run on a Mac. Running one means running a stranger's code, so it needs its own process and a clear question first. Until then, the standard's reference receiver is used.
 - **Supply and signals together**, once the impedance of the power network is there.
 
-### Order
+### What waits for what
 
 ```
 0 trial ───────────────→ 5 blocks ─┐
@@ -341,15 +367,15 @@ None that we have been able to look into gives a differential via with its shape
 | Crate | New? | Holds |
 |---|---|---|
 | `sim`, module `impedance` | | Laminate and copper by frequency (1), lines as S-parameters (3) |
-| `network` | Yes | S-parameters, joining, Touchstone, quality, fit, steps and pulses (2). Knows nothing of boards |
+| `sim`, folder `signals` | | The review (R), joining it all, figures, limits, COM, eye, waveforms, range (6 to 9). Apart from the other solvers, so that work on them does not collide |
+| `sim`, folder `network` | | S-parameters, joining, Touchstone, quality, fit, steps and pulses (2). Knows nothing of boards |
+| `sim`, folder `ibis` | | Reading IBIS files (8) |
 | `model`, `kicad` | | Signals, `net_chains`, `spec_frequency`, `dielectric_model`, links to model files (1, 4) |
 | `connect` | | Finding paths through series parts (4) |
 | `blocks` | Yes | Cutting out a block, its mesh, running Palace and openEMS, the store (5) |
-| `ibis` | Yes | Reading IBIS files (8) |
-| `channel` | Yes | Joining it all, figures, limits, COM, eye, waveforms, range (6 to 9) |
 | `app` | | `simulate/signals`, which is there already |
 
-A crate is made in the step that first needs it. Everything runs without a window. Results go into the setup file only as the last verdict with its date; the solved blocks go into the system's cache and can be deleted at any time.
+`blocks` is made in step 5 and not before, as it runs other programs. Everything runs without a window. Results go into the setup file only as the last verdict with its date; the solved blocks go into the system's cache and can be deleted at any time.
 
 **Dependencies:** `faer` for complex matrices, as [PLAN.md](PLAN.md#building-blocks) foresees, and `rustfft` for pulses. scikit-rf, Octave, ngspice and SiCoPR are only for our tests and are never shipped.
 
@@ -373,7 +399,7 @@ A crate is made in the step that first needs it. Everything runs without a windo
 | 1 | 3D in phase 5 instead of 7? | **Yes**, and [PLAN.md](PLAN.md) says so now. Without vias there is no verdict |
 | 2 | Which standard first? **[open]** | Ethernet, as it is the only one whose code and channels are open. Then USB, then PCI Express |
 | 3 | 3D solver inside the program or as a download? **[open]** | A download, after step 0 has shown its size |
-| 4 | Start steps 0 and 1 now? **[open]** | Yes. Step 0 can change everything after it, and step 1 mends figures that people see today |
+| 4 | What comes first? | **The review**, decided 2026-12-24. It helps most boards and needs nothing that is not known |
 | 5 | Our own test board? **[open]** | Yes, designed during step 5. Get quotes for boards, cut and measurement first |
 | 6 | Join PCI-SIG? **[open]** | Not before step 7 works for Ethernet. The fee is said to be $5,000 a year |
 
