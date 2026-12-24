@@ -59,10 +59,11 @@ fn the_keyboard_goes_through_the_list(cx: &mut TestAppContext) {
     view.read_with(cx, |this, _| {
         assert_eq!(this.changing_items(), Some(vec![]));
         assert_eq!(this.changing_symbols().map(|s| s.len()), Some(1));
-        assert!(this.view == View::Split);
+        assert!(this.view == View::Schematic);
     });
     cx.simulate_keystrokes("down");
     view.read_with(cx, |this, _| {
+        assert!(this.view == View::Board);
         assert_eq!(this.outlined(), [Item::Footprint(1)]);
         assert_eq!(this.chosen_symbols(), []);
     });

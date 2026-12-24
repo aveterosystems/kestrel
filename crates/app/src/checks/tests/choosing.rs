@@ -40,7 +40,7 @@ fn a_finding_on_a_sheet_opens_the_schematic(cx: &mut TestAppContext) {
     view.update(cx, |this, cx| {
         this.set_view(View::Board, cx);
         this.choose_finding(Set::Schematic, 0, cx);
-        assert_eq!(this.view, View::Split);
+        assert_eq!(this.view, View::Schematic);
         assert_eq!(this.chosen_symbols().len(), 1);
         assert_eq!(this.chosen_marks(DrawingId::Sheet).len(), 1);
         // A part with no footprint can only be shown on its sheet.

@@ -22,10 +22,13 @@ impl Workspace {
         let Some(difference) = review.proposal(at).map(|p| p.difference.clone()) else {
             return;
         };
-        let twin = self.view == View::Split && self.settings.layout.twin;
-        if self.design.has_board && (twin || matches!(self.view, View::Simulate)) {
-            self.settings.layout.twin = false;
-            self.set_view(View::Split, cx);
+        let on_board = self.design.has_board && difference.footprint.is_some();
+        match self.view {
+            View::Split => self.settings.layout.twin = false,
+            View::Board | View::Simulate if !on_board => self.set_view(View::Schematic, cx),
+            View::Simulate => self.set_view(View::Board, cx),
+            View::Schematic if on_board && difference.symbols.is_empty() => self.set_view(View::Board, cx),
+            _ => {}
         }
         self.see_on_board(&difference, cx);
         self.see_on_sheet(&difference, cx);

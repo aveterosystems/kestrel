@@ -9,7 +9,7 @@ use crate::{
     editing::recovery::Recovery,
     layout::{Panel, Side, TableTab},
     settings::Settings,
-    workspace::{Workspace, selection::Selection},
+    workspace::{Workspace, selection::Selection, views::View},
 };
 
 /// A window for tests.
@@ -134,6 +134,33 @@ fn what_is_to_route_arrives_and_can_be_listed(cx: &mut TestAppContext) {
             .collect();
         assert!(listed.contains(&net));
         assert_eq!(listed.len(), this.connections.as_ref().unwrap().open_nets);
+    });
+}
+
+#[gpui::test]
+fn one_drawing_is_shown_until_both_are_asked_for(cx: &mut TestAppContext) {
+    let full = crate::example::design();
+    let only_sheets = Design::new(Board::default(), full.schematic.clone());
+    let nothing = Design::new(Board::default(), Schematic::default());
+    for (design, first) in [
+        (nothing, View::Board),
+        (only_sheets, View::Schematic),
+        (full, View::Board),
+    ] {
+        let (view, cx) = open(design, cx);
+        view.read_with(cx, |this, _| assert_eq!(this.view, first));
+    }
+    let (view, cx) = open(crate::example::design(), cx);
+    view.update(cx, |this, cx| {
+        // A sheet chosen in a list takes the place of the board.
+        this.show_sheet(0, cx);
+        assert_eq!(this.view, View::Schematic);
+        // Whoever shows both keeps both, and the board in 3D makes room for the sheet.
+        this.set_view(View::Split, cx);
+        this.settings.layout.twin = true;
+        this.show_sheet(0, cx);
+        assert_eq!(this.view, View::Split);
+        assert!(!this.settings.layout.twin);
     });
 }
 
