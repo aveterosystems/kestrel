@@ -96,7 +96,7 @@ impl Layout {
 
     /// Whether a panel takes the height of its contents rather than a share.
     fn fits(&self, panel: Panel) -> bool {
-        matches!(panel, Panel::Layers | Panel::Health) && !self.grow.contains_key(&panel)
+        panel == Panel::Layers && !self.grow.contains_key(&panel)
     }
 
     fn column(&self, side: Side, area: Rect, natural: &BTreeMap<Panel, f32>, frame: &mut Frame) {

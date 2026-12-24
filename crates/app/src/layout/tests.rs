@@ -13,7 +13,7 @@ use crate::layout::{
 const WIN: (f32, f32) = (1480., 872.);
 
 fn frame(layout: &Layout) -> Frame {
-    layout.arrange(WIN, Panes::Both, &[(Layers, 435.), (Health, 200.)].into())
+    layout.arrange(WIN, Panes::Both, &[(Layers, 435.)].into())
 }
 
 /// Every panel sits in exactly one place, whatever has been done to the layout.
@@ -64,11 +64,11 @@ fn random_moves_never_lose_a_panel_or_overlap() {
     };
     let mut layout = Layout::default();
     for _ in 0..4000 {
-        let p = Panel::ALL[roll(6)];
+        let p = Panel::ALL[roll(Panel::ALL.len())];
         match roll(9) {
             0 | 1 => layout.move_to(p, Side::ALL[roll(3)], roll(6)),
             2 | 3 => {
-                let to = Panel::ALL[roll(6)];
+                let to = Panel::ALL[roll(Panel::ALL.len())];
                 if to != p {
                     layout.join(p, to);
                 }
@@ -109,12 +109,13 @@ fn tabs_share_a_spot_and_only_the_front_one_shows() {
 #[test]
 fn panels_move_along_a_side_with_their_tabs() {
     let mut layout = Layout::default();
-    layout.show(Health, true);
-    assert_eq!(layout.groups(Side::Left), [vec![Layers], vec![Browse, Health]]);
-    layout.nudge(Health, false);
-    assert_eq!(layout.groups(Side::Left), [vec![Browse, Health], vec![Layers]]);
+    layout.join(History, Browse);
+    layout.show(History, true);
+    assert_eq!(layout.groups(Side::Left), [vec![Layers], vec![Browse, History]]);
+    layout.nudge(History, false);
+    assert_eq!(layout.groups(Side::Left), [vec![Browse, History], vec![Layers]]);
     layout.nudge(Browse, false);
-    assert_eq!(layout.groups(Side::Left), [vec![Browse, Health], vec![Layers]]);
+    assert_eq!(layout.groups(Side::Left), [vec![Browse, History], vec![Layers]]);
 }
 
 #[test]
@@ -161,7 +162,7 @@ fn a_header_joins_an_edge_inserts_and_the_middle_does_nothing() {
 #[test]
 fn a_layout_survives_a_save_and_a_load() {
     let mut l = built_in("Review");
-    l.join(History, Health);
+    l.join(History, Layers);
     l.size[0] = 300.;
     l.hidden_tools.insert("via".into());
     let v = serde_json::to_value(&l).expect("plain data");
@@ -176,6 +177,8 @@ fn older_and_damaged_layouts_still_open() {
         json!({"zones": 4, "size": "wide", "split": {}, "off": [1, 2]}),
         json!({"zones": [["layers", "layers", "minimap"], ["props"]], "tabs": ["layers", 9]}),
         json!({"zones": [[], [], [], ["layers"]], "grow": {"layers": -5.0}, "split": 1e9}),
+        // Of before there was one place for the checks and one for the rules.
+        json!({"zones": [["health", "layers"], ["props"]], "tabs": ["health"], "front": ["health"], "dock": "rules"}),
         json!({"size": [1e30, -4.0, 0.0], "hidden": ["tables", "nothing"]}),
     ] {
         let l = Layout::read(&v);

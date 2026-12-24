@@ -3,6 +3,7 @@
 use gpui::{Context, Window};
 
 use crate::{
+    board_setup::SetupPage,
     checks::Set,
     commands::{COMMANDS, Command, Place, index},
     drawings::{DrawingId, eye::Eye, shows::OtherLayers},
@@ -27,11 +28,10 @@ impl Workspace {
     }
 
     pub(crate) fn is_available(&self, id: &str) -> bool {
-        let has_table = !matches!(self.settings.layout.dock, None | Some(TableTab::Rules));
         index(id).is_some_and(|i| COMMANDS[i].ready)
             && self.why_not(id).is_none()
             && match id {
-                "csv" => has_table,
+                "csv" => self.settings.layout.dock.is_some(),
                 "recent" => !self.settings.recent.is_empty(),
                 "similar" => matches!(
                     self.selection,
@@ -79,8 +79,9 @@ impl Workspace {
             "simcurrent" => sim(ResultKind::Current),
             "simheat" => sim(ResultKind::Heat),
             "simsig" => sim(ResultKind::Signals),
-            "sideleft" => !layout.off[0],
-            "sideright" => !layout.off[1],
+            "sideleft" => self.shows_side(Side::Left),
+            "sideright" => self.shows_side(Side::Right),
+            "sidebottom" => self.shows_side(Side::Bottom),
             _ => id
                 .strip_prefix("panel-")
                 .and_then(panel)
@@ -201,14 +202,15 @@ impl Workspace {
                 self.show_table(TableTab::Nets, window, cx);
             }
             "toroute" => self.show_to_route(window, cx),
-            "rules" => self.show_table(TableTab::Rules, window, cx),
+            "setup" => self.open_setup(None, window, cx),
+            "stack" => self.open_setup(Some(SetupPage::Stack), window, cx),
+            "rules" => self.open_setup(Some(SetupPage::Classes), window, cx),
             "parts" | "bom" => {
                 self.tables.grouped = id == "bom";
                 self.show_table(TableTab::Parts, window, cx);
             }
             "tracks" => self.show_table(TableTab::Tracks, window, cx),
             "vias" => self.show_table(TableTab::Vias, window, cx),
-            "stack" => self.show_table(TableTab::Stack, window, cx),
             "csv" => self.save_table(window, cx),
             "image" => self.save_picture(window, cx),
             "simdrop" => sim(self, ResultKind::Drop, cx),
@@ -220,8 +222,10 @@ impl Workspace {
                 self.save_settings_soon(cx);
             }
             "bare" => self.change_layout(cx, Layout::bare),
-            "sideleft" => self.toggle_side(Side::Left, cx),
-            "sideright" => self.toggle_side(Side::Right, cx),
+            "sideleft" => self.toggle_side(Side::Left, window, cx),
+            "sideright" => self.toggle_side(Side::Right, window, cx),
+            "sidebottom" => self.toggle_side(Side::Bottom, window, cx),
+            "panel-tables" if !self.settings.layout.is_on(Panel::Tables) => self.open_tables(window, cx),
             "theme" => self.restyle(cx, |l| {
                 l.mode = if l.mode == Mode::Dark { Mode::Light } else { Mode::Dark };
             }),

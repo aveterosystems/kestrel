@@ -1,4 +1,4 @@
-//! The tabs of the tables, and the filter over them.
+//! The tabs of the tables, and what is beside them: which checks, the filter, and what the rows are.
 
 use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, Role, Styled, Window, div, prelude::*, px};
 
@@ -6,7 +6,7 @@ use crate::{
     checks::Set,
     layout::{Panel, TableTab},
     panels::tables::{TablesPanel, columns::TABS},
-    widgets::{field, follows, glide, icon_button, icons, press, quiet, tip, underline},
+    widgets::{Seg, choice, field, follows, glide, icon_button, icons, press, quiet, seg, tip, underline},
     workspace::Workspace,
 };
 
@@ -14,7 +14,10 @@ impl Workspace {
     pub(crate) fn tables_head(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = self.theme.clone();
         let tab = self.settings.layout.dock;
-        let on = TABS.iter().position(|x| Some(x.0) == tab);
+        let set = tab.and_then(Set::of);
+        // Both sets of checks are behind the one tab.
+        let shown = set.map_or(tab, |_| Some(TableTab::Drc));
+        let on = TABS.iter().position(|x| Some(x.0) == shown);
         let tabs = glide("docktabs", on, underline(&theme))
             .role(Role::TabList)
             .aria_label("Tables")
@@ -32,7 +35,10 @@ impl Workspace {
                     .when(on == Some(i), |s| s.font_weight(FontWeight::MEDIUM))
                     .hover(move |s| s.text_color(over))
                     .child(*name)
-                    .on_click(cx.listener(move |this, _, window, cx| this.show_table(d, window, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        let tab = Set::of(d).map_or(d, |_| this.checks_tab());
+                        this.show_table(tab, window, cx);
+                    }))
             }));
         let scroll = self.scroll("docktabs");
         let mut out = vec![
@@ -43,8 +49,8 @@ impl Workspace {
             )
             .into_any_element(),
         ];
-        let table = tab.is_some_and(|d| !self.table(&self.design, d).columns().is_empty());
-        if table {
+        out.extend(set.and_then(|set| self.set_switch(set, cx)));
+        if tab.is_some() {
             out.push(
                 field(&self.inputs.tables, &theme, window, cx)
                     .w(px(120.))
@@ -70,10 +76,34 @@ impl Workspace {
             }
             _ => {}
         }
-        if let Some(set) = tab.and_then(Set::of) {
+        if let Some(set) = set {
             out.extend(self.checks_head(set, cx));
         }
         out
+    }
+
+    /// Whether the checks of the board or those of the schematic are listed, for a design with both.
+    fn set_switch(&self, set: Set, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !Set::ALL.into_iter().all(|set| self.can_check(set)) {
+            return None;
+        }
+        let names = [("Board", Set::Board), ("Schematic", Set::Schematic)].map(|(name, set)| {
+            let found = self.checks.of(set).findings.as_ref();
+            choice(found.map_or(name.to_owned(), |found| format!("{name} {}", found.open())))
+        });
+        let pick = |this: &mut Self, at: usize, window: &mut Window, cx: &mut Context<Self>| {
+            this.show_table(Set::ALL[at].tab(), window, cx);
+        };
+        let switch = seg(
+            "sets",
+            Seg::Plain,
+            names.into(),
+            Some(set as usize),
+            &self.theme,
+            cx,
+            pick,
+        );
+        Some(switch.aria_label("What was checked").into_any_element())
     }
 
     /// A button that turns something about the rows on and off.

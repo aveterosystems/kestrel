@@ -12,6 +12,7 @@
 //! - `board_update`: making the board as its schematic has it
 //! - `export`: the files for the board maker and the assembler
 //! - `commands`, `keys`: everything the user can ask for, and the shortcuts for it
+//! - `board_setup`: the layers of the board, and the rules its copper keeps to
 //!
 //! What is on screen:
 //! - `shell`: the title bar, toolbar, status bar and messages
@@ -29,6 +30,7 @@
 
 mod arguments;
 mod background;
+mod board_setup;
 mod board_update;
 mod checks;
 mod commands;

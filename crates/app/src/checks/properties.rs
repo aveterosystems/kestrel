@@ -5,7 +5,6 @@ use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, Styled, 
 
 use super::finding::{Finding, Place};
 use crate::{
-    layout::TableTab,
     panels::properties::rows::{pairs, row},
     widgets::{button, link, marked, swatch, tip},
     workspace::Workspace,
@@ -68,9 +67,10 @@ impl Workspace {
         if finding.wanted.is_some() {
             rows.push(row("Needs", needs));
         }
-        if let Some(rule) = &finding.rule {
-            let open = |this: &mut Self, _: &gpui::ClickEvent, window: &mut Window, cx: &mut Context<Self>| {
-                this.show_table(TableTab::Rules, window, cx);
+        if let Some((rule, page)) = &finding.rule {
+            let page = *page;
+            let open = move |this: &mut Self, _: &gpui::ClickEvent, window: &mut Window, cx: &mut Context<Self>| {
+                this.open_setup(Some(page), window, cx);
             };
             let link = link("setby", rule.clone(), theme)
                 .whitespace_normal()

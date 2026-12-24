@@ -10,7 +10,7 @@ use gpui::{AppContext, Context, Task};
 
 use super::{
     Set,
-    finding::{Amount, Finding, Findings, Kind, Place},
+    finding::{Amount, Finding, Findings, Place},
     gap::{self, Gap},
 };
 use crate::{
@@ -254,15 +254,6 @@ impl Workspace {
             .filter(|spot| spot.0 as usize == self.sheet)
             .map(|spot| spot.1)
             .collect()
-    }
-
-    /// Lists the findings of one kind and goes to the first.
-    pub(crate) fn go_to_kind(&mut self, set: Set, kind: Kind, cx: &mut Context<Self>) {
-        let findings = self.checks.of(set).findings.clone();
-        let first = findings.and_then(|f| f.all.iter().position(|f| f.kind == kind && !f.is_accepted()));
-        if let Some(first) = first {
-            self.choose_finding(set, first, cx);
-        }
     }
 
     /// The place of the one that is looked at among those of its kind, and how many of those there are.

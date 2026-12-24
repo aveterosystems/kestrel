@@ -7,6 +7,7 @@ pub(crate) const CLOSE: &str = r#"<path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/>"#;
 pub(crate) const SEARCH: &str = r#"<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/>"#;
 pub(crate) const LEFT: &str = r#"<path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3zM6.5 3v10"/>"#;
 pub(crate) const RIGHT: &str = r#"<path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3zM9.5 3v10"/>"#;
+pub(crate) const BOTTOM: &str = r#"<path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3zM2.5 9.5h11"/>"#;
 pub(crate) const FLIP: &str = r#"<path d="M8 2v12M6 5 2.5 8 6 11zM10 5l3.5 3L10 11z"/>"#;
 pub(crate) const FIT: &str = r#"<path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"/>"#;
 pub(crate) const RUN: &str = r#"<path d="M5.5 3.8v8.4L12 8z"/>"#;

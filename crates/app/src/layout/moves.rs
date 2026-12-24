@@ -148,7 +148,7 @@ impl Layout {
 
     pub(crate) fn show(&mut self, panel: Panel, on: bool) {
         if panel == Panel::Tables {
-            self.dock = on.then(|| self.dock.unwrap_or(TableTab::Nets));
+            self.dock = on.then(|| self.dock.unwrap_or(TableTab::Drc));
         } else if on {
             self.hidden.remove(&panel);
         } else {

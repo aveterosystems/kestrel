@@ -1,8 +1,8 @@
 //! How much is left to route, as the panels and the status bar say it.
 
-use gpui::{AnyElement, Context, Div, FontWeight, Hsla, IntoElement, ParentElement, Styled, div, prelude::*, px};
+use gpui::{AnyElement, Context, Div, Hsla, IntoElement, ParentElement, Styled, div, prelude::*, px};
 
-use crate::{panels::section::list_line, widgets::press, workspace::Workspace};
+use crate::{widgets::press, workspace::Workspace};
 
 impl Workspace {
     /// How many connections are left on the whole board. `None` until that is known.
@@ -43,20 +43,6 @@ impl Workspace {
             .child(self.routing_figure())
             .on_click(cx.listener(|this, _, window, cx| this.run("toroute", window, cx)))
             .into_any_element()
-    }
-
-    /// The line of the health panel. A click lists the nets.
-    pub(super) fn routing_health(&self, cx: &mut Context<Self>) -> AnyElement {
-        let nets = self.connections.as_ref().map_or(0, |c| c.open_nets);
-        let on = match nets {
-            0 => String::new(),
-            1 => "1 net".to_owned(),
-            _ => format!("{nets} nets"),
-        };
-        let line = list_line("toroute", "To route", on, false, self.row_height(), &self.theme)
-            .child(self.routing_figure().font_weight(FontWeight::MEDIUM))
-            .on_click(cx.listener(|this, _, window, cx| this.run("toroute", window, cx)));
-        Self::wide_rows(vec![line])
     }
 
     /// A ring in the colour of the figure, and the figure in words.

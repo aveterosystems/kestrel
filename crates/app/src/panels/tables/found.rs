@@ -105,7 +105,7 @@ impl Table<'_> {
                 number: Some(finding.wanted.map_or(-1., |wanted| wanted.amount.number())),
                 ..plain(needs)
             },
-            "Set by" => plain(finding.rule.clone().unwrap_or_default()),
+            "Set by" => plain(finding.rule.as_ref().map_or(String::new(), |rule| rule.0.clone())),
             _ => match finding.place {
                 Place::Sheet { sheet, .. } => plain(self.design.sheet_name(sheet).to_owned()),
                 Place::Board { layer: Some(layer), .. } => Cell {

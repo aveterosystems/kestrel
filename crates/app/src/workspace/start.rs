@@ -6,6 +6,7 @@ use gpui::{AppContext, Context, Role, Subscription, Window};
 use gpui_base::input::{InputAccessibility, InputEvent, InputState};
 
 use crate::{
+    board_setup::SetupPage,
     board_update::BoardUpdate,
     checks::Checks,
     design::Design,
@@ -91,17 +92,9 @@ impl Workspace {
             sliding: Sliding::default(),
             browser: Browser::new(cx),
             solo: None,
-            closed_sections: [
-                "Copper by layer",
-                "Stackup",
-                "Library",
-                "Rules",
-                "Method",
-                "More choices",
-            ]
-            .into(),
+            closed_sections: ["Copper by layer", "Library", "Rules", "Method", "More choices"].into(),
             all_pins: false,
-            rule_tab: 0,
+            setup_page: SetupPage::default(),
             tables: TablesPanel::default(),
             scrolls: BTreeMap::new(),
             overlay: None,

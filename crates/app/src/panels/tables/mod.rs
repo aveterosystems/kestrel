@@ -1,8 +1,7 @@
-//! The tables panel: nets, parts, tracks, vias, the layer stack, checks and rules.
+//! The tables panel: what the checks found, and all nets, parts, tracks and vias.
 //!
 //! - `columns` and `cells`: what each table holds; `found`: those of what the checks found; `order`: filtering and sorting it; `csv`: saving it
 //! - `view`: the rows on screen; `head`: the tabs and the filter over them
-//! - `rules`: the page of design rules
 
 pub(crate) mod cells;
 mod columns;
@@ -10,7 +9,6 @@ mod csv;
 pub(crate) mod found;
 mod head;
 mod order;
-mod rules;
 #[cfg(test)]
 mod tests;
 pub(crate) mod view;
@@ -170,7 +168,6 @@ impl Workspace {
         match self.settings.layout.dock {
             Some(TableTab::Nets) => "nets",
             Some(TableTab::Tracks) => "tracks",
-            Some(TableTab::Stack) => "layer-stack",
             Some(TableTab::Vias) => "vias",
             Some(TableTab::Drc) => "board-checks",
             Some(TableTab::Erc) => "schematic-checks",
@@ -283,5 +280,19 @@ impl Workspace {
             });
         }
         cx.notify();
+    }
+
+    /// The checks of the drawing that is worked on.
+    pub(crate) fn checks_tab(&self) -> TableTab {
+        match self.sheet_active() {
+            true => TableTab::Erc,
+            false => TableTab::Drc,
+        }
+    }
+
+    /// Brings the tables back as they were left, or with the checks.
+    pub(crate) fn open_tables(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let tab = self.settings.layout.dock.unwrap_or(self.checks_tab());
+        self.show_table(tab, window, cx);
     }
 }

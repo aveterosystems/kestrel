@@ -7,7 +7,7 @@
 //! - `stale`: dropping them when the board is edited
 //! - `picture`: turning an answer into colours over the board; `scale`: the bar that says what the colours mean
 //! - `pointer`: what the pointer finds on the painted board, and clicks on it
-//! - `panel`: the figures, in the health and properties panels; `drawn_text`: words in its drawings
+//! - `panel`: the figures, in the properties panel; `drawn_text`: words in its drawings
 //! - `signals`: impedance along lines, which has a solver, colours and marks of its own
 
 mod drawn_text;

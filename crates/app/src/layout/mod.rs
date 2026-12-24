@@ -28,27 +28,18 @@ pub(crate) enum Panel {
     Layers,
     Browse,
     Props,
-    Health,
     History,
     Tables,
 }
 
 impl Panel {
-    pub(crate) const ALL: [Self; 6] = [
-        Self::Layers,
-        Self::Browse,
-        Self::Props,
-        Self::Health,
-        Self::History,
-        Self::Tables,
-    ];
+    pub(crate) const ALL: [Self; 5] = [Self::Layers, Self::Browse, Self::Props, Self::History, Self::Tables];
 
     pub(crate) fn title(self) -> &'static str {
         match self {
             Self::Layers => "Layers",
             Self::Browse => "Nets and parts",
             Self::Props => "Properties",
-            Self::Health => "Health",
             Self::History => "History",
             Self::Tables => "Tables",
         }
@@ -60,7 +51,6 @@ pub(crate) fn panel_id(panel: Panel) -> &'static str {
         Panel::Layers => "layers",
         Panel::Browse => "browse",
         Panel::Props => "props",
-        Panel::Health => "health",
         Panel::History => "history",
         Panel::Tables => "tables",
     }
@@ -90,10 +80,8 @@ pub(crate) enum TableTab {
     Drc,
     Erc,
     Nets,
-    Rules,
     Parts,
     Tracks,
-    Stack,
     Vias,
 }
 

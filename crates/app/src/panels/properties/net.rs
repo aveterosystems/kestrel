@@ -199,7 +199,7 @@ impl Workspace {
             row("Via", show(rules.via_size, 2)),
             row("Hole", show(rules.via_drill, 2)),
         ];
-        let body = vec![pairs_two(&theme, rows), self.rules_link("All rules", cx)];
+        let body = vec![pairs_two(&theme, rows), self.command_link("rules", "All rules", cx)];
         Some(self.section("Rules", class, body, window, cx))
     }
 }

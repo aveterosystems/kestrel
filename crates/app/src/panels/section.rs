@@ -134,7 +134,7 @@ pub(crate) fn list_line(
 }
 
 /// Something that scrolls down, filling what is left of its panel.
-pub(super) fn scroller(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement) -> Div {
+pub(crate) fn scroller(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement) -> Div {
     div()
         .relative()
         .flex_1()

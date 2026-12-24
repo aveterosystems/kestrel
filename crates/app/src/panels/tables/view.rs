@@ -1,6 +1,5 @@
 //! The rows of a table on screen, and choosing one.
 
-use ecad_model::StackKind;
 use gpui::{
     AnyElement, ClickEvent, Context, Div, IntoElement, KeyDownEvent, ParentElement, Role, ScrollStrategy, Styled, div,
     prelude::*, px, relative, uniform_list,
@@ -25,15 +24,8 @@ impl Workspace {
             return div().into_any_element();
         };
         let empty = |text: &'static str| div().px(px(14.)).py(px(10.)).text_color(theme.ink2).child(text);
-        match tab {
-            TableTab::Rules => return self.rules_body(cx),
-            TableTab::Drc | TableTab::Erc => {
-                let set = Set::of(tab).filter(|set| self.checks.of(*set).findings.is_none());
-                if let Some(set) = set {
-                    return self.no_findings_yet(set, cx);
-                }
-            }
-            _ => {}
+        if let Some(set) = Set::of(tab).filter(|set| self.checks.of(*set).findings.is_none()) {
+            return self.no_findings_yet(set, cx);
         }
         self.order_rows(tab, cx);
         let columns = self.table(&self.design, tab).columns().len();
@@ -232,11 +224,6 @@ impl Workspace {
             (TableTab::Parts, Selection::Parts(p)) => facts.part_list.get(row).is_some_and(|x| p.contains(x)),
             (TableTab::Tracks, Selection::Tracks(t)) => t.contains(&row),
             (TableTab::Vias, Selection::Vias(v)) => v.contains(&row),
-            (TableTab::Stack, _) => {
-                let at = self.design.board.stackup.get(row).map(|s| s.kind);
-                let on = facts.copper.get(self.board_shows.layer).copied().map(StackKind::Copper);
-                at.is_some() && at == on
-            }
             (TableTab::Drc | TableTab::Erc, _) => {
                 let chosen = self.chosen_finding().map(|(chosen, _)| (chosen.set.tab(), chosen.at));
                 chosen == Some((tab, row))
@@ -271,17 +258,8 @@ impl Workspace {
                 self.select(Selection::Tracks(vec![row]), false, cx);
             }
             TableTab::Vias => self.select(Selection::Vias(vec![row]), false, cx),
-            TableTab::Stack => {
-                let kind = design.board.stackup.get(row).map(|s| s.kind);
-                if let Some(StackKind::Copper(l)) = kind
-                    && let Some(i) = design.copper_at(l)
-                {
-                    self.set_layer(i, cx);
-                }
-            }
             TableTab::Drc => self.choose_finding(Set::Board, row, cx),
             TableTab::Erc => self.choose_finding(Set::Schematic, row, cx),
-            TableTab::Rules => {}
         }
     }
 }

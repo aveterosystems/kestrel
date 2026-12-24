@@ -61,7 +61,7 @@ fn figures_add_up() {
 fn the_length_of_a_net_counts_its_vias() {
     let d = crate::example::design();
     let connections = Connections::new(Connectivity::new(&d.board), &d.board);
-    assert_eq!((connections.missing, connections.open_nets), (0, 0));
+    assert_eq!((connections.missing, connections.open_nets()), (0, 0));
     let mut with_vias = 0;
     for (net, facts) in (0..).map(NetId).zip(&d.facts.nets).skip(1) {
         let long = connections.length_of(net);
