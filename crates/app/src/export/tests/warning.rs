@@ -40,10 +40,7 @@ fn a_board_with_faults_says_so_and_can_still_be_exported(cx: &mut TestAppContext
             words.contains(&"One copper area is not filled, and will be missing."),
             "{words:?}"
         );
-        assert!(
-            words.contains(&"1 kind of thing will be missing or not exact."),
-            "{words:?}"
-        );
+        assert!(words.contains(&"1 thing will be missing or not exact."), "{words:?}");
     });
     click("Export files", cx);
     view.update(cx, |this, _| {

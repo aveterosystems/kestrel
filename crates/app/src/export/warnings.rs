@@ -69,7 +69,7 @@ impl Workspace {
         }
         let unread = self.export.unread.len();
         if unread > 0 {
-            let words = format!("{} will be missing or not exact.", counted(unread, "kind of thing"));
+            let words = format!("{} will be missing or not exact.", counted(unread, "thing"));
             let name = if self.export.lists_unread { "Hide" } else { "See what" };
             warn(Severity::Warning, words, Some((name, Lead::Unread)));
         }
