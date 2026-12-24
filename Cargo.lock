@@ -1430,8 +1430,12 @@ dependencies = [
 name = "ecad-fill"
 version = "0.0.0"
 dependencies = [
+ "clipper2-rust",
+ "ecad-kicad",
  "ecad-model",
- "ecad-rules",
+ "i_overlay",
+ "rayon",
+ "rstar",
 ]
 
 [[package]]
