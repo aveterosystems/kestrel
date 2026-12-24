@@ -1,96 +1,19 @@
 //! Things that go with the pointer: dragged from their place, moved by the keyboard, or on their way off the
 //! clipboard. The board itself only changes when they land, which is one step.
 
-use ecad_edit::{Axis, Change, Command, Item, Outcome, Pivot, grip, movable};
-use ecad_model::{Board, Point, mm};
+use ecad_edit::{Command, Item, Outcome, Pivot, grip, movable};
+use ecad_model::{Point, mm};
 use gpui::{Context, Modifiers, Window};
 
 use crate::{
     drawings::DrawingId,
+    editing::{
+        carried::Carried,
+        places::{is_on_edge, kept, snapped, way},
+    },
     keys::{KeySet, Press},
     workspace::{Selection, View, Workspace, drawn, editable},
 };
-
-/// What goes with the pointer.
-#[derive(Clone)]
-pub(crate) struct Carried {
-    /// By the numbers of the board they are on now, which has whatever was pasted.
-    items: Vec<Item>,
-    /// What has already happened to them, each from the board of the one before.
-    outcomes: Vec<Outcome>,
-    /// What the step will be called.
-    name: &'static str,
-    /// Where the pointer took hold of them. `None` until it is over the board.
-    grab: Option<Point>,
-    /// Where the pointer was last, and the keys held then.
-    at: Option<(Point, Modifiers)>,
-    /// How far they are from their place.
-    pub by: Point,
-    /// The way they keep to while Alt is held.
-    along: Option<Axis>,
-    /// They stay with the pointer only as long as its button is down.
-    pub held: bool,
-    /// Things that were to come along but are locked.
-    locked: Vec<Item>,
-}
-
-/// The board with what is carried, as far as it is drawn from the board.
-pub(super) struct Now {
-    pub board: Board,
-    pub changes: Vec<Change>,
-    /// These are at their old place, and are drawn as far from it as they are carried.
-    pub moving: Vec<Item>,
-}
-
-impl Carried {
-    pub(super) fn board<'a>(&'a self, base: &'a Board) -> &'a Board {
-        self.outcomes.last().map_or(base, |o| &o.board)
-    }
-
-    /// Whether they are not on the board of the design yet.
-    pub(super) fn is_new(&self) -> bool {
-        self.outcomes.first().is_some_and(|o| !o.change.added.is_empty())
-    }
-
-    /// A text of a part cannot be drawn apart from its part, so it is moved on the board for every step.
-    pub(super) fn now(&self, base: &Board) -> Now {
-        let is_text = |i: &Item| matches!(i, Item::Property(..));
-        let (texts, moving): (Vec<Item>, Vec<Item>) = self.items.iter().partition(|i| is_text(i));
-        let mut now = Now {
-            board: self.board(base).clone(),
-            changes: self.outcomes.iter().map(|o| o.change.clone()).collect(),
-            moving,
-        };
-        if !texts.is_empty()
-            && let Ok(moved) = (Command::Move {
-                items: texts,
-                by: self.by,
-            })
-            .on(&now.board)
-        {
-            now.board = moved.board;
-            now.changes.push(moved.change);
-        }
-        now
-    }
-
-    /// The whole board as it would be if they landed here, for what is worked out from it.
-    pub(crate) fn landed(&self, base: &Board) -> Board {
-        let board = self.board(base);
-        self.shift().on(board).map_or_else(|_| board.clone(), |o| o.board)
-    }
-
-    fn shift(&self) -> Command {
-        Command::Move {
-            items: self.items.clone(),
-            by: self.by,
-        }
-    }
-
-    pub(crate) fn items(&self) -> &[Item] {
-        &self.items
-    }
-}
 
 impl Workspace {
     /// Takes up what is under a pointer that was pressed and moved: the selection if it is part of that, and
@@ -212,10 +135,7 @@ impl Workspace {
             _ => "",
         };
         match (chord, bound) {
-            ("Escape", _) => {
-                self.end_drag(false, window, cx);
-                self.put_back(cx);
-            }
+            ("Escape", _) => self.put_back(cx),
             ("Enter", _) => {
                 self.land(cx);
                 self.end_drag(false, window, cx);
@@ -285,7 +205,9 @@ impl Workspace {
 
     /// Puts what is carried back where it came from.
     pub(crate) fn put_back(&mut self, cx: &mut Context<Self>) {
-        if self.editing.carried.take().is_some() {
+        if let Some(carried) = self.editing.carried.take() {
+            // The button may still be down, and drags nothing any more.
+            self.drag = self.drag.take().filter(|_| !carried.held);
             self.nothing_carried(cx);
         }
     }
@@ -325,64 +247,5 @@ impl Workspace {
     /// Whether the board is on show and can be changed.
     pub(super) fn can_edit(&self) -> bool {
         self.design.has_board && matches!(self.view, View::Split | View::Board)
-    }
-}
-
-/// The way something has gone the furthest.
-fn way(by: Point) -> Option<Axis> {
-    (by != Point::ZERO).then(|| if by.x.abs() >= by.y.abs() { Axis::X } else { Axis::Y })
-}
-
-/// The part of a move that goes one way.
-fn kept(along: Option<Axis>, by: Point) -> Point {
-    match along {
-        Some(Axis::X) => Point::new(by.x, 0),
-        Some(Axis::Y) => Point::new(0, by.y),
-        None => by,
-    }
-}
-
-/// The nearest point of the grid, which starts at the corner of the page.
-pub(super) fn snapped(p: Point, grid: i64) -> Point {
-    let near = |v: i64| (v + grid / 2).div_euclid(grid.max(1)) * grid;
-    Point::new(near(p.x), near(p.y))
-}
-
-/// Whether a place is within reach of the outline of an area.
-fn is_on_edge(outline: &[Vec<Point>], at: Point, near: f64) -> bool {
-    outline.iter().any(|ring| {
-        let ends = ring.iter().zip(ring.iter().cycle().skip(1));
-        ends.into_iter().any(|(&a, &b)| {
-            let (along, to) = (b - a, at - a);
-            let long = (along.x as f64).powi(2) + (along.y as f64).powi(2);
-            let share = (to.x as f64 * along.x as f64 + to.y as f64 * along.y as f64) / long.max(1.);
-            let share = share.clamp(0., 1.);
-            let off = [
-                to.x as f64 - along.x as f64 * share,
-                to.y as f64 - along.y as f64 * share,
-            ];
-            off[0].hypot(off[1]) <= near
-        })
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn places_go_to_the_nearest_point_of_the_grid() {
-        let at = |x, y| snapped(Point::new(x, y), 100);
-        assert_eq!(at(149, 151), Point::new(100, 200));
-        assert_eq!(at(-149, -151), Point::new(-100, -200));
-        assert_eq!(at(0, -30), Point::ZERO);
-    }
-
-    #[test]
-    fn an_area_is_held_by_its_edge() {
-        let ring = [(0, 0), (1000, 0), (1000, 1000), (0, 1000)].map(|(x, y)| Point::new(x, y));
-        let on = |x, y| is_on_edge(&[ring.to_vec()], Point::new(x, y), 20.);
-        assert!(on(500, 15) && on(-10, 500) && on(5, 990));
-        assert!(!on(500, 500) && !on(500, -30) && !on(1100, 0));
     }
 }

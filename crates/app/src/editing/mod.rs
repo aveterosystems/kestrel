@@ -4,16 +4,19 @@
 //!
 //! - `steps`: making a change, undoing it, and taking everything else along
 //! - `catch_up`: drawing the changed board at once, and working the rest out again in the background
-//! - `carry`: things that go with the pointer, from the drawing or off the clipboard
+//! - `carry`: things that go with the pointer, from the drawing or off the clipboard; `carried`: what they are, and
+//!   the board with them on it; `places`: the grid they keep to
 //! - `commands`: the commands that edit, when they can run and what they do
 //! - `saving`: writing the board to its file, and asking before changes are lost
 //! - `amount`: reading lengths and angles with units and sums; `boxes`: the boxes they are typed in
 
 mod amount;
 pub(crate) mod boxes;
+mod carried;
 mod carry;
 mod catch_up;
 mod commands;
+mod places;
 mod saving;
 mod steps;
 #[cfg(test)]
@@ -27,7 +30,7 @@ use gpui::Task;
 
 use crate::design::{Design, board_file::Stamp};
 use boxes::Boxes;
-use carry::Carried;
+use carried::Carried;
 pub(crate) use saving::Then;
 
 /// The board of the open design with its way back, and what is being done to it.
@@ -97,6 +100,11 @@ impl Editing {
 
     pub(crate) fn history(&self) -> &History {
         &self.history
+    }
+
+    /// Whether the drawing and the figures still have to catch up with the board.
+    pub(crate) fn is_behind(&self) -> bool {
+        !self.since.is_empty()
     }
 
     /// Whether there are changes that are not in the file.

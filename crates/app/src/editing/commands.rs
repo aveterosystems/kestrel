@@ -9,7 +9,7 @@ use gpui::{Context, SharedString};
 use crate::{
     commands::{COMMANDS, index},
     drawings::DrawingId,
-    editing::carry::snapped,
+    editing::places::snapped,
     workspace::{Selection, Workspace},
 };
 
