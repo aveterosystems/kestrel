@@ -10,7 +10,6 @@ use ecad_model::{Board, Footprint, LayerId, Side, to_mm};
 use super::{csv, natural};
 use crate::gerber::time;
 use crate::options::Options;
-use crate::variables::fill_in;
 
 /// The parts to place, the top side first and then by reference.
 pub(crate) struct Positions {
@@ -85,7 +84,7 @@ impl Positions {
 }
 
 fn row(part: &Footprint, board: &Board, options: &Options) -> Row {
-    let text = |t: &str| fill_in(t, LayerId(0), Some(part), board);
+    let text = |t: &str| ecad_text::fill_in(t, LayerId(0), Some(part), board).text;
     let at = part.place.at - options.origin;
     let angle = part.place.angle.rem_euclid(360.0);
     Row {

@@ -3,7 +3,6 @@
 use ecad_model::{Board, HAlign, LayerId, LayerKind, MM, Nm, Point, Rect, Text, TextStyle, VAlign, to_mm};
 
 use super::holes::{Pass, PassKind, Tool};
-use crate::font;
 use crate::gerber::{document, of_file};
 use crate::image::{Ink, Mark, Owner, circle, marks};
 use crate::options::Options;
@@ -141,10 +140,9 @@ fn words(text: &str, at: Point) -> Vec<Ink> {
         visible: true,
         src: None,
     };
-    let strokes = font::strokes(&text.text, &text.style);
-    let sides = strokes.iter().flat_map(|s| s.windows(2));
-    sides
-        .map(|w| line(font::place(&text, w[0]), font::place(&text, w[1])))
+    let strokes = ecad_text::strokes(&text.text, &text.style);
+    ecad_text::segments(&strokes)
+        .map(|(a, b)| line(ecad_text::place(&text, a), ecad_text::place(&text, b)))
         .collect()
 }
 

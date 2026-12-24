@@ -5,7 +5,6 @@ use std::sync::Arc;
 use ecad_model::{Board, Footprint, LayerId};
 
 use super::{csv, natural};
-use crate::variables::fill_in;
 
 /// A column of the parts list.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,7 +55,7 @@ impl Column {
             Self::DoNotFit => "",
             Self::Property(name) => part.property(name).unwrap_or(""),
         };
-        fill_in(text, LayerId(0), Some(part), board)
+        ecad_text::fill_in(text, LayerId(0), Some(part), board).text
     }
 }
 
@@ -67,7 +66,7 @@ pub(crate) fn list(board: &Board, columns: &[Column]) -> String {
         .footprints
         .iter()
         .filter(bought)
-        .map(|f| (fill_in(f.reference(), LayerId(0), Some(f), board), &**f))
+        .map(|f| (ecad_text::fill_in(f.reference(), LayerId(0), Some(f), board).text, &**f))
         .collect();
     parts.sort_by(|a, b| natural(&a.0, &b.0));
     let mut kinds: Vec<(Vec<String>, Vec<String>)> = vec![];

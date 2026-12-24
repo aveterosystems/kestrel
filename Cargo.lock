@@ -1405,6 +1405,7 @@ dependencies = [
  "crc32fast",
  "ecad-kicad",
  "ecad-model",
+ "ecad-text",
  "flate2",
  "i_overlay",
  "rayon",
