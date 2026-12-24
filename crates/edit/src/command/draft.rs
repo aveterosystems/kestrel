@@ -1,0 +1,188 @@
+//! A board that a command is working on, and what it has touched so far.
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use ecad_model::*;
+
+use super::{New, Outcome};
+use crate::change::Change;
+use crate::history::without;
+use crate::item::Item;
+use crate::motion::*;
+
+pub(super) struct Draft {
+    pub board: Board,
+    pub sides: Sides,
+    changed: BTreeSet<Item>,
+    removed: Vec<Item>,
+    added: Vec<Item>,
+}
+
+impl Draft {
+    pub fn new(board: &Board) -> Self {
+        Self {
+            board: board.clone(),
+            sides: Sides::of(board),
+            changed: BTreeSet::new(),
+            removed: Vec::new(),
+            added: Vec::new(),
+        }
+    }
+
+    pub fn track(&mut self, n: u32) -> &mut Track {
+        self.changed.insert(Item::Track(n));
+        &mut Arc::make_mut(&mut self.board.tracks)[n as usize]
+    }
+
+    pub fn via(&mut self, n: u32) -> &mut Via {
+        self.changed.insert(Item::Via(n));
+        &mut Arc::make_mut(&mut self.board.vias)[n as usize]
+    }
+
+    pub fn zone(&mut self, n: u32) -> &mut Zone {
+        self.changed.insert(Item::Zone(n));
+        Arc::make_mut(&mut Arc::make_mut(&mut self.board.zones)[n as usize])
+    }
+
+    pub fn part(&mut self, n: u32) -> &mut Footprint {
+        self.changed.insert(Item::Footprint(n));
+        Arc::make_mut(&mut Arc::make_mut(&mut self.board.footprints)[n as usize])
+    }
+
+    pub fn shape(&mut self, n: u32) -> &mut Shape {
+        self.changed.insert(Item::Shape(n));
+        &mut Arc::make_mut(&mut self.board.shapes)[n as usize]
+    }
+
+    pub fn text(&mut self, n: u32) -> &mut Text {
+        self.changed.insert(Item::Text(n));
+        &mut Arc::make_mut(&mut self.board.texts)[n as usize]
+    }
+
+    /// Moves items.
+    pub fn carry(&mut self, items: &[Item], motion: Motion) {
+        // Borrowed apart from the board, which the items below are borrowed from.
+        let sides = std::mem::take(&mut self.sides);
+        let free = self.board.free_texts.clone();
+        for &item in items {
+            match item {
+                Item::Track(n) => move_track(self.track(n), motion, &sides),
+                Item::Via(n) => move_via(self.via(n), motion, &sides),
+                Item::Zone(n) => move_zone(self.zone(n), motion, &sides),
+                Item::Footprint(n) => move_part(self.part(n), &free, motion, &sides),
+                Item::Shape(n) => move_shape(self.shape(n), motion, &sides),
+                Item::Text(n) => move_text(self.text(n), motion, &sides),
+                Item::Property(f, p) => {
+                    let part = self.part(f);
+                    let place = part.place;
+                    if let Some(t) = part.properties.get_mut(p as usize).and_then(|p| p.text.as_mut()) {
+                        let free = t.src.is_some_and(|n| free.contains(&n));
+                        move_part_text(t, free, &place, motion, &sides);
+                    }
+                }
+            }
+        }
+        self.sides = sides;
+    }
+
+    pub fn lock(&mut self, item: Item, locked: bool) {
+        match item {
+            Item::Track(n) => self.track(n).locked = locked,
+            Item::Via(n) => self.via(n).locked = locked,
+            Item::Zone(n) => self.zone(n).locked = locked,
+            Item::Footprint(n) => self.part(n).locked = locked,
+            Item::Shape(n) => {
+                let src = self.numbered(item.src(&self.board));
+                self.shape(n).src = Some(src);
+                self.mark_locked(src, locked);
+            }
+            Item::Text(n) => {
+                let src = self.numbered(item.src(&self.board));
+                self.text(n).src = Some(src);
+                self.mark_locked(src, locked);
+            }
+            Item::Property(f, _) => {
+                if let Some(src) = item.src(&self.board) {
+                    self.part(f);
+                    self.mark_locked(src, locked);
+                }
+            }
+        }
+    }
+
+    fn mark_locked(&mut self, src: u32, locked: bool) {
+        if locked != self.board.locked.contains(&src) {
+            let marks = Arc::make_mut(&mut self.board.locked);
+            let _ = if locked { marks.insert(src) } else { marks.remove(&src) };
+        }
+    }
+
+    /// The number of an item, or a new one if it has none.
+    fn numbered(&mut self, src: Source) -> u32 {
+        src.unwrap_or_else(|| self.number(None))
+    }
+
+    /// A number for something new, which may be a copy.
+    pub fn number(&mut self, copy_of: Source) -> u32 {
+        let made = Arc::make_mut(&mut self.board.made);
+        made.push(copy_of);
+        MADE + (made.len() as u32 - 1)
+    }
+
+    pub fn remove(&mut self, items: Vec<Item>) {
+        self.removed.extend(items);
+    }
+
+    /// Puts an item at the end of its list.
+    pub fn add(&mut self, new: New) -> Item {
+        fn push<T: Clone>(list: &mut Arc<Vec<T>>, item: T) -> u32 {
+            let list = Arc::make_mut(list);
+            list.push(item);
+            list.len() as u32 - 1
+        }
+        let board = &mut self.board;
+        let item = match new {
+            New::Track(t) => Item::Track(push(&mut board.tracks, t)),
+            New::Via(v) => Item::Via(push(&mut board.vias, v)),
+            New::Zone(z) => Item::Zone(push(&mut board.zones, z)),
+            New::Footprint(f) => Item::Footprint(push(&mut board.footprints, f)),
+            New::Shape(s) => Item::Shape(push(&mut board.shapes, s)),
+            New::Text(t) => Item::Text(push(&mut board.texts, t)),
+        };
+        self.added.push(item);
+        item
+    }
+
+    /// Takes the removed items out and says what became different from the board before.
+    pub fn finish(mut self, before: &Board, mut locked: Vec<Item>) -> Outcome {
+        locked.sort_unstable();
+        self.changed
+            .retain(|&i| i.is_on(before) && differs(before, &self.board, i));
+        self.removed.sort_unstable();
+        without(&mut self.board, &self.removed);
+        self.added.sort_unstable();
+        let changed = self.changed.into_iter().collect();
+        Outcome {
+            change: Change::between(before, &self.board, changed, self.removed, self.added),
+            board: self.board,
+            locked,
+        }
+    }
+}
+
+fn differs(old: &Board, new: &Board, item: Item) -> bool {
+    let relocked = |src: Source| src.is_some_and(|n| old.locked.contains(&n) != new.locked.contains(&n));
+    match item {
+        Item::Track(n) => old.tracks[n as usize] != new.tracks[n as usize],
+        Item::Via(n) => old.vias[n as usize] != new.vias[n as usize],
+        Item::Zone(n) => old.zones[n as usize] != new.zones[n as usize],
+        Item::Footprint(n) | Item::Property(n, _) => {
+            let (old, new) = (&old.footprints[n as usize], &new.footprints[n as usize]);
+            let texts = || new.properties.iter().filter_map(|p| p.text.as_ref()).chain(&new.texts);
+            old != new || texts().any(|t| relocked(t.src))
+        }
+        Item::Shape(n) => old.shapes[n as usize] != new.shapes[n as usize] || relocked(item.src(new)),
+        Item::Text(n) => old.texts[n as usize] != new.texts[n as usize] || relocked(item.src(new)),
+    }
+}

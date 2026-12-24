@@ -18,5 +18,6 @@ pub use schematic::*;
 pub use settings::*;
 
 /// Where an item came from in its file, so a save can change that place and leave the rest alone.
-/// `None` for things made in the app. The number means something only to the file crate.
+/// `None` or a number from [`MADE`] up for things made in the app. The rest means something only to the
+/// file crate.
 pub type Source = Option<u32>;

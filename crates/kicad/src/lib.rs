@@ -3,6 +3,7 @@
 //! A [`Tree`] holds a file exactly as written. [`load_board`] and [`load_schematic`] build the
 //! model from trees and hand the trees back, so an edit goes through [`Tree::replace`],
 //! [`Tree::insert`] and [`Tree::remove`] with the `src` number of the item, then [`save`].
+//! For a board [`write_board`] does that, from the board as it was edited.
 
 mod alternates;
 mod board;
@@ -17,6 +18,7 @@ mod save;
 mod schematic;
 mod settings;
 mod tree;
+mod write;
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -29,6 +31,7 @@ pub use save::{Lock, Saved, lock_on, save};
 pub use schematic::{LoadedSchematic, LoadedSymbols, SheetFile, load_schematic, load_symbols};
 pub use settings::{load_erc_settings, load_settings};
 pub use tree::{Children, Node, Repair, RepairKind, Tree};
+pub use write::write_board;
 
 /// The newest formats this crate knows, from KiCad 10.0.
 pub const BOARD_VERSION: u32 = 20260206;

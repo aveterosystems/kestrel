@@ -1,0 +1,208 @@
+use super::*;
+use std::collections::HashSet;
+use std::sync::Arc;
+
+fn sides() -> Sides {
+    let layer = |name: &str, kind| Layer {
+        name: name.into(),
+        title: None,
+        kind,
+        side: Side::Inner,
+    };
+    let copper = LayerKind::Copper(CopperUse::Signal);
+    Sides::of(&Board {
+        layers: Arc::new(vec![
+            layer("F.Cu", copper),
+            layer("In1.Cu", copper),
+            layer("In2.Cu", copper),
+            layer("B.Cu", copper),
+            layer("F.SilkS", LayerKind::Silk),
+            layer("B.SilkS", LayerKind::Silk),
+            layer("Dwgs.User", LayerKind::User),
+        ]),
+        ..Default::default()
+    })
+}
+
+fn text(angle: f64, h: HAlign, layer: u8) -> Text {
+    Text {
+        text: "R1".into(),
+        at: Point::new(100, 20),
+        angle,
+        style: TextStyle {
+            size: (MM, MM),
+            thickness: None,
+            bold: false,
+            italic: false,
+            mirrored: false,
+            h,
+            v: VAlign::Top,
+            face: None,
+        },
+        layer: LayerId(layer),
+        knockout: false,
+        outlines: None,
+        visible: true,
+        src: Some(7),
+    }
+}
+
+fn part(text: Text, shape: PadShape) -> Footprint {
+    Footprint {
+        library: "a:b".into(),
+        uuid: "".into(),
+        place: Placement {
+            at: Point::new(1000, 1000),
+            angle: 30.0,
+        },
+        side: Side::Top,
+        locked: false,
+        properties: vec![],
+        description: None,
+        path: None,
+        flags: FootprintFlags::default(),
+        pads: vec![Pad {
+            number: "1".into(),
+            kind: PadKind::Smd,
+            shape,
+            at: Point::new(500, 100),
+            angle: 30.0,
+            size: (100, 50),
+            offset: Point::new(5, 7),
+            drill: None,
+            layers: LayerSet(1),
+            net: NetId::NONE,
+            function: None,
+            mask_margin: None,
+            paste_margin: None,
+            paste_ratio: None,
+            clearance: None,
+            src: None,
+        }],
+        shapes: vec![],
+        texts: vec![text],
+        zones: vec![],
+        models: vec![],
+        net_ties: vec![],
+        clearance: None,
+        src: None,
+    }
+}
+
+#[test]
+fn a_part_turned_over_is_its_mirror_image() {
+    let mut f = part(text(0.0, HAlign::Left, 4), PadShape::Rect);
+    let pad_before = f.place.apply(f.pads[0].at);
+    let about = Point::new(1500, 0);
+    move_part(&mut f, &HashSet::new(), Motion::Over(about), &sides());
+    let pad = f.place.apply(f.pads[0].at);
+    let mirrored = Point::new(2 * about.x - pad_before.x, pad_before.y);
+    assert!(pad.distance(mirrored) <= 2.0, "{pad:?} {mirrored:?}");
+    assert_eq!((f.side, f.place.angle), (Side::Bottom, 150.0));
+    assert_eq!((f.pads[0].layers, f.pads[0].angle), (LayerSet(8), 150.0));
+    assert_eq!((f.texts[0].layer, f.texts[0].style.mirrored), (LayerId(5), true));
+}
+
+#[test]
+fn turning_over_twice_changes_nothing() {
+    let shape = PadShape::Chamfered {
+        ratio: 0.2,
+        round: 0.0,
+        corners: [true, false, false, true],
+    };
+    for angle in [0.0, 90.0, 30.0, -45.0] {
+        for h in [HAlign::Left, HAlign::Right] {
+            let before = part(text(angle, h, 4), shape.clone());
+            let mut f = before.clone();
+            for _ in 0..2 {
+                move_part(&mut f, &HashSet::new(), Motion::Over(Point::ZERO), &sides());
+            }
+            assert_eq!(f, before);
+        }
+    }
+}
+
+#[test]
+fn texts_of_parts_stay_readable_unless_free() {
+    let turn = Motion::Turn {
+        about: Point::ZERO,
+        angle: 180.0,
+    };
+    let mut f = part(text(0.0, HAlign::Left, 4), PadShape::Rect);
+    move_part(&mut f, &HashSet::new(), turn, &sides());
+    let t = &f.texts[0];
+    assert_eq!((t.angle, t.style.h, t.style.v), (0.0, HAlign::Right, VAlign::Bottom));
+
+    let mut f = part(text(0.0, HAlign::Left, 4), PadShape::Rect);
+    move_part(&mut f, &HashSet::from([7]), turn, &sides());
+    let t = &f.texts[0];
+    assert_eq!((t.angle, t.style.h, t.style.v), (180.0, HAlign::Left, VAlign::Top));
+}
+
+#[test]
+fn texts_are_mirrored_only_on_layers_with_a_side() {
+    for (layer, other, mirrored) in [(4, 5, true), (6, 6, false)] {
+        let mut t = text(20.0, HAlign::Left, layer);
+        move_text(&mut t, Motion::Over(Point::ZERO), &sides());
+        assert_eq!((t.at, t.angle), (Point::new(-100, 20), 340.0));
+        assert_eq!((t.layer.0, t.style.mirrored), (other, mirrored));
+    }
+}
+
+#[test]
+fn a_blind_via_joins_the_opposite_layers() {
+    let mut via = Via {
+        at: Point::ZERO,
+        size: 10,
+        drill: 5,
+        kind: ViaKind::Blind,
+        span: (LayerId(0), LayerId(1)),
+        pads: LayerSet(0b11),
+        net: NetId::NONE,
+        locked: false,
+        src: None,
+    };
+    move_via(&mut via, Motion::Over(Point::ZERO), &sides());
+    assert_eq!((via.span, via.pads), ((LayerId(2), LayerId(3)), LayerSet(0b1100)));
+}
+
+#[test]
+fn a_box_turned_by_an_odd_angle_becomes_an_outline() {
+    let square = |radius| Shape {
+        kind: ShapeKind::Rect {
+            a: Point::ZERO,
+            b: Point::new(MM, MM),
+            radius,
+        },
+        width: 0,
+        style: LineStyle::Solid,
+        fill: Fill::Solid,
+        layer: LayerId(0),
+        net: NetId::NONE,
+        src: None,
+    };
+    let turn = |angle| Motion::Turn {
+        about: Point::ZERO,
+        angle,
+    };
+    let mut s = square(0);
+    move_shape(&mut s, turn(90.0), &sides());
+    let (a, b) = (Point::ZERO, Point::new(MM, -MM));
+    assert_eq!(s.kind, ShapeKind::Rect { a, b, radius: 0 });
+    move_shape(&mut s, turn(45.0), &sides());
+    assert!(matches!(&s.kind, ShapeKind::Polygon(p) if p[0].len() == 4));
+
+    // The rounded box loses the corners of the square but for a quarter circle in each.
+    let mut s = square(MM / 4);
+    move_shape(&mut s, turn(45.0), &sides());
+    let ShapeKind::Polygon(p) = &s.kind else {
+        panic!("{s:?}")
+    };
+    let ring = p[0].iter().zip(p[0].iter().cycle().skip(1));
+    let area = ring
+        .map(|(a, b)| a.x as f64 * b.y as f64 - b.x as f64 * a.y as f64)
+        .sum::<f64>()
+        / 2e12;
+    let exact = 1.0 - (4.0 - std::f64::consts::PI) / 16.0;
+    assert!((area.abs() - exact).abs() < 0.01, "{area} {exact}");
+}

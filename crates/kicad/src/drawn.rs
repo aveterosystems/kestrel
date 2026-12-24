@@ -220,7 +220,10 @@ impl<'a> Reader<'a> {
             out.shapes
                 .push(self.line(a, b, width, s.style.unwrap_or_default(), layer, node));
         }
-        out.texts.extend(cells.into_iter().filter_map(|c| c.text));
+        // Whatever changes a table changes all of it, so its texts go by its number and not their own.
+        let src = Some(node.id());
+        out.texts
+            .extend(cells.into_iter().filter_map(|c| c.text).map(|t| Text { src, ..t }));
     }
 
     pub fn target(&self, node: Node<'a>, out: &mut Out<'a>) {
@@ -384,6 +387,7 @@ impl<'a> Reader<'a> {
             let text = self.text(t, value, &on_board, &mut out.notes);
             out.texts.extend(text.map(|t| Text {
                 at: frame.local(t.at),
+                src: Some(node.id()),
                 ..t
             }));
         }

@@ -1,5 +1,6 @@
 //! A printed circuit board.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use crate::{Arc3, Nm, Placement, Point, Source};
@@ -497,14 +498,50 @@ pub struct Board {
     pub shapes: Arc<Vec<Shape>>,
     pub texts: Arc<Vec<Text>>,
     pub groups: Arc<Vec<Group>>,
+    /// What each thing made in the app is a copy of, if of anything. It has the number [`MADE`] plus
+    /// its place here as its `src`.
+    pub made: Arc<Vec<Source>>,
+    /// Drawings and texts that are locked, by `src`, as they have no field for it.
+    pub locked: Arc<HashSet<u32>>,
+    /// Texts in footprints that may turn upside down with the part, by `src`. The others stay readable.
+    pub free_texts: Arc<HashSet<u32>>,
 }
 
+/// A `src` from here up is of something made in the app, see [`Board::made`].
+pub const MADE: u32 = 1 << 31;
+
 impl Board {
+    /// The place in the file that something is from, or was copied from.
+    pub fn origin(&self, src: Source) -> Source {
+        match src?.checked_sub(MADE) {
+            Some(n) => *self.made.get(n as usize)?,
+            None => src,
+        }
+    }
+
     pub fn layer(&self, name: &str) -> Option<LayerId> {
         self.layers
             .iter()
             .position(|l| &*l.name == name)
             .map(|i| LayerId(i as u8))
+    }
+
+    /// The layer something is on once it is turned over. One that belongs to no side is its own opposite.
+    pub fn opposite(&self, layer: LayerId) -> LayerId {
+        let Some(l) = self.layers.get(layer.0 as usize) else {
+            return layer;
+        };
+        if matches!(l.kind, LayerKind::Copper(_)) {
+            return LayerId(self.copper().count() as u8 - 1 - layer.0);
+        }
+        // shortcut: pairs among the user's own layers are not known, read their front and back types from
+        // the file once a board with such a pair turns up.
+        let other = match l.name.split_once('.') {
+            Some(("F", kind)) => self.layer(&format!("B.{kind}")),
+            Some(("B", kind)) => self.layer(&format!("F.{kind}")),
+            _ => None,
+        };
+        other.unwrap_or(layer)
     }
 
     /// Whether there is anything to look at.
@@ -555,6 +592,27 @@ mod tests {
         });
         assert_eq!((board.nets.len(), before.nets.len()), (2, 1));
         assert!(Arc::ptr_eq(&board.tracks, &before.tracks));
+    }
+
+    #[test]
+    fn layers_have_an_opposite() {
+        let layer = |name: &str| Layer {
+            name: name.into(),
+            title: None,
+            kind: if name.ends_with(".Cu") {
+                LayerKind::Copper(CopperUse::Signal)
+            } else {
+                LayerKind::User
+            },
+            side: Side::Inner,
+        };
+        let names = "F.Cu In1.Cu In2.Cu B.Cu F.Mask B.Mask Dwgs.User F.Fab";
+        let board = Board {
+            layers: Arc::new(names.split(' ').map(layer).collect()),
+            ..Default::default()
+        };
+        let opposites = (0..8).map(|n| board.opposite(LayerId(n)).0);
+        assert_eq!(opposites.collect::<Vec<_>>(), [3, 2, 1, 0, 5, 4, 6, 7]);
     }
 
     #[test]
