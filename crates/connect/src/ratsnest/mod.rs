@@ -23,8 +23,8 @@ pub(crate) struct Link {
 
 /// The missing connections of one net.
 pub(crate) fn links(items: &Items, clusters: &[Vec<Slot>]) -> Vec<Link> {
-    // A piece of a zone that joins nothing was left there on purpose.
-    let joins = |cluster: &&Vec<Slot>| !matches!(cluster[..], [only] if items[only].is_fill());
+    // Zones that lead to nothing else were left there on purpose.
+    let joins = |cluster: &&Vec<Slot>| !cluster.iter().all(|&slot| items[slot].is_fill());
     let clusters: Vec<_> = clusters.iter().filter(joins).collect();
     if clusters.len() < 2 {
         return Vec::new();

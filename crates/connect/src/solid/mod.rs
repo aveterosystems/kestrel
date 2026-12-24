@@ -74,8 +74,11 @@ impl Solid {
 }
 
 fn close(a: Stroke, b: Stroke, reach: f64) -> bool {
+    // Files round to a nanometre, so an overlap this small says nothing. Copper poured right up to
+    // the wall of a hole is not joined to it.
+    const ROUNDING: f64 = 2.0;
     let gap = a.gap(b);
-    gap == 0.0 || gap < reach
+    gap == 0.0 || gap + ROUNDING < reach
 }
 
 impl Core {

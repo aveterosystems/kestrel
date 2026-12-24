@@ -18,6 +18,11 @@ pub enum ItemId {
     },
     /// Copper drawn on the board itself.
     Shape(usize),
+    /// Copper drawn in a footprint. As in KiCad it joins nothing, so it can only be part of a short.
+    Drawn {
+        footprint: usize,
+        shape: usize,
+    },
     /// One filled piece of a zone.
     Fill {
         zone: usize,
@@ -46,6 +51,10 @@ pub(crate) struct Item {
     parts: Vec<(LayerSet, Copper)>,
     /// Every layer it has copper on.
     pub layers: LayerSet,
+    /// Where touching it joins it.
+    // shortcut: a pad with no plated hole joins on its first layer only, as in KiCad, since nothing
+    // links its sides. Make an item of each side if copper on the other one has to join too.
+    joins: LayerSet,
     pub bounds: Rect,
     /// Where lines of the ratsnest may end.
     pub anchors: Vec<Point>,
@@ -69,7 +78,16 @@ impl Item {
             }
             ItemId::Shape(i) => {
                 let shape = board.shapes.get(i)?;
-                copper.contains(shape.layer).then(|| Self::shape(id, shape))
+                let on_board = Placement::default();
+                copper.contains(shape.layer).then(|| Self::shape(id, shape, &on_board))
+            }
+            ItemId::Drawn { footprint, shape } => {
+                let footprint = board.footprints.get(footprint)?;
+                let shape = footprint.shapes.get(shape).filter(|s| copper.contains(s.layer))?;
+                let mut item = Self::shape(id, shape, &footprint.place);
+                (item.net, item.carried) = (NetId::NONE, NetId::NONE);
+                item.joins = LayerSet::default();
+                Some(item)
             }
             ItemId::Fill { zone, fill } => {
                 let zone = board.zones.get(zone)?;
@@ -87,6 +105,7 @@ impl Item {
             bounds: copper.bounds(),
             parts: vec![(layers, copper)],
             layers,
+            joins: layers,
             anchors,
             touching: Vec::new(),
             cluster: 0,
@@ -113,24 +132,24 @@ impl Item {
     }
 
     fn pad(id: ItemId, pad: &Pad, place: &Placement, copper: LayerSet) -> Option<Self> {
-        let mut layers = LayerSet(pad.layers.0 & copper.0);
-        // shortcut: without a plated hole nothing joins the sides of a pad, and as in KiCad only its
-        // first layer counts. Make an item of each layer if a short on another one is ever missed.
-        if pad.kind != PadKind::Through {
-            layers = layers.iter().take(1).collect();
-            layers.iter().next()?;
+        let layers = LayerSet(pad.layers.0 & copper.0);
+        if layers == LayerSet::default() && pad.kind != PadKind::Through {
+            return None;
         }
         let solids = Copper::Solids(solid::pad(pad, place));
         let mut item = Self::with(id, pad.net, layers, solids, vec![solid::pad_centre(pad, place)]);
         if let (PadKind::Through, Some(hole)) = (pad.kind, solid::pad_hole(pad, place)) {
             item.add_barrel(hole, copper);
         }
+        if pad.kind != PadKind::Through {
+            item.joins = layers.iter().take(1).collect();
+        }
         Some(item)
     }
 
-    fn shape(id: ItemId, shape: &Shape) -> Self {
+    fn shape(id: ItemId, shape: &Shape, place: &Placement) -> Self {
         let mut solids = Vec::new();
-        solid::shape(shape, &Placement::default(), &mut solids);
+        solid::shape(shape, place, &mut solids);
         let layers = LayerSet::from_iter([shape.layer]);
         Self::with(id, shape.net, layers, Copper::Solids(solids), shape_anchors(shape))
     }
@@ -148,6 +167,7 @@ impl Item {
         if bare != LayerSet::default() {
             self.bounds = self.bounds.union(wall.bounds);
             self.layers.0 |= bare.0;
+            self.joins.0 |= bare.0;
             self.parts.push((bare, Copper::Solids(vec![wall])));
         }
     }
@@ -173,7 +193,7 @@ impl Item {
 
     /// Whether touching joins the two, as it does unless both hold on to nets of their own.
     pub fn may_join(&self, other: &Self) -> bool {
-        !(self.is_fixed() && other.is_fixed() && self.net != other.net)
+        self.joins.0 & other.joins.0 != 0 && !(self.is_fixed() && other.is_fixed() && self.net != other.net)
     }
 
     /// The first layer on which the two share a point of copper.
