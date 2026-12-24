@@ -6,7 +6,7 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div,
 use crate::{
     layout::Panel,
     panels::{
-        properties::rows::{cells, pairs_two, row, text},
+        properties::rows::{cells, grey, pairs_two, row, text},
         tables::cells::stack_name,
     },
     widgets::swatch,
@@ -17,11 +17,11 @@ impl Workspace {
     pub(super) fn board_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = self.theme.clone();
         let design = self.design.clone();
-        let u = self.unit();
+        let unit = self.unit();
         let facts = &design.facts;
         let layers = format!("{} layers", facts.copper.len());
         let about = facts.size.map_or(layers.clone(), |(w, h)| {
-            format!("{} × {}, {layers}", u.show(w as f64, 1), u.full(h as f64, 1))
+            format!("{} × {}, {layers}", unit.show(w as f64, 1), unit.full(h as f64, 1))
         });
         let mut by = vec![(0., 0); facts.copper.len()];
         for n in &facts.nets {
@@ -45,14 +45,25 @@ impl Workspace {
         if !self.settings.layout.is_seen(Panel::Health) {
             out.extend(self.health_sections(window, cx));
         }
-        let grey = |s: &'static str| div().text_color(theme.ink3).child(s).into_any_element();
-        let show = |v: Option<Nm>| text(v.map_or("–".to_owned(), |v| u.show(v as f64, 3)));
+        out.push(self.net_classes(window, cx));
+        let bars = self.layer_bars(&by);
+        out.push(self.section("Copper by layer", unit.name(), vec![bars], window, cx));
+
+        out.push(self.stackup(window, cx));
+        out
+    }
+
+    fn net_classes(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let theme = self.theme.clone();
+        let design = self.design.clone();
+        let unit = self.unit();
+        let show = |v: Option<Nm>| text(v.map_or("–".to_owned(), |v| unit.show(v as f64, 3)));
         let mut classes = vec![
             self.rules_link("All rules", cx),
             cells(vec![
-                (0., grey("Class")),
-                (-74., grey("Width")),
-                (-74., grey("Clearance")),
+                (0., grey("Class", &theme)),
+                (-74., grey("Width", &theme)),
+                (-74., grey("Clearance", &theme)),
             ])
             .into_any_element(),
         ];
@@ -64,24 +75,26 @@ impl Workspace {
             ])
             .into_any_element()
         }));
-        let unit = u.name();
-        out.push(self.section("Net classes", unit, classes, window, cx));
-        let bars = self.layer_bars(&by);
-        out.push(self.section("Copper by layer", unit, vec![bars], window, cx));
+        self.section("Net classes", unit.name(), classes, window, cx)
+    }
 
+    fn stackup(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let theme = self.theme.clone();
+        let design = self.design.clone();
+        let unit = self.unit();
         let mut stack = vec![
             cells(vec![
-                (84., grey("Layer")),
-                (0., grey("Material")),
-                (-40., grey("µm")),
-                (-36., grey("εr")),
+                (84., grey("Layer", &theme)),
+                (0., grey("Material", &theme)),
+                (-40., grey("µm", &theme)),
+                (-36., grey("εr", &theme)),
             ])
             .into_any_element(),
         ];
         let mut sum = 0;
-        for s in design.board.stackup.iter().filter(|s| s.thickness > 0) {
-            sum += s.thickness;
-            let colour = if let StackKind::Copper(l) = s.kind {
+        for ply in design.board.stackup.iter().filter(|p| p.thickness > 0) {
+            sum += ply.thickness;
+            let colour = if let StackKind::Copper(l) = ply.kind {
                 Some(self.colour_of(l))
             } else {
                 None
@@ -91,19 +104,18 @@ impl Workspace {
                 .items_center()
                 .gap(px(6.))
                 .children(colour.map(swatch))
-                .child(stack_name(s).to_owned());
+                .child(stack_name(ply).to_owned());
             let plain = if colour.is_some() { "Copper" } else { "Mask" };
             stack.push(
                 cells(vec![
                     (84., name.into_any_element()),
-                    (0., text(s.material.as_deref().unwrap_or(plain).to_owned())),
-                    (-40., text(format!("{:.0}", s.thickness as f64 / 1e3))),
-                    (-36., text(s.permittivity.map_or(String::new(), |e| e.to_string()))),
+                    (0., text(ply.material.as_deref().unwrap_or(plain).to_owned())),
+                    (-40., text(format!("{:.0}", ply.thickness as f64 / 1e3))),
+                    (-36., text(ply.permittivity.map_or(String::new(), |e| e.to_string()))),
                 ])
                 .into_any_element(),
             );
         }
-        out.push(self.section("Stackup", u.full(sum as f64, 2), stack, window, cx));
-        out
+        self.section("Stackup", unit.full(sum as f64, 2), stack, window, cx)
     }
 }

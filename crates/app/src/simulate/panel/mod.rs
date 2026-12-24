@@ -1,9 +1,11 @@
 //! The results in the panels at the side. This file holds what every kind of result shares.
 //!
+//! - `heading`: the result in one figure, at the top
 //! - `verdict`: whether the board passes, in the health panel
 //! - `power`: voltage drop and current density
 //! - `heat`: temperatures
 
+mod heading;
 mod heat;
 mod power;
 mod verdict;
@@ -13,16 +15,10 @@ use ecad_render::Item as Drawn;
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    design::names::net_short,
     panels::properties::rows::{cells, pairs, row, text},
-    simulate::{
-        Figure, MOST_LOST, ResultKind,
-        fields::figure_of,
-        figures::{millivolts, show},
-        is_ground,
-    },
+    simulate::{Figure, ResultKind, fields::figure_of},
     theme::Theme,
-    widgets::{button, link},
+    widgets::link,
     workspace::Workspace,
 };
 
@@ -68,95 +64,6 @@ impl Workspace {
         }
         out.extend(self.method_section(window, cx));
         out
-    }
-
-    fn results_heading(&self, cx: &mut Context<Self>) -> AnyElement {
-        let simulation = &self.simulation;
-        let (title, about) = match self.result_kind {
-            ResultKind::Current => (
-                "Current",
-                "Give at least one part a current to see how it spreads through the copper.",
-            ),
-            ResultKind::Heat => (
-                "Heat",
-                "Give at least one part a power, or a net a load, to see how warm the board gets.",
-            ),
-            ResultKind::Signals => ("Signals", "Signals cannot be simulated yet."),
-            ResultKind::Drop => (
-                "Voltage drop",
-                "Give at least one part a current to see how much voltage is lost on the way.",
-            ),
-        };
-        if !simulation.problems.is_empty() {
-            return self.heading(
-                "Not solved",
-                "Put this right first, then it runs again by itself.",
-                vec![],
-            );
-        }
-        let Some(a) = simulation.answer(self.result_kind) else {
-            return match simulation.step {
-                Some(step) => self.heading("Solving…", format!("{step}."), vec![]),
-                None => self.heading(title, about, vec![]),
-            };
-        };
-        let go = |at: Point, layer, cx: &mut Context<Self>| {
-            vec![
-                button("go", "Go to", &self.theme)
-                    .on_click(cx.listener(move |this, _, _, cx| this.go_to_place(at, layer, cx))),
-            ]
-        };
-        let net = simulation.net.unwrap_or_default();
-        let full = self.full_net_name(net);
-        match self.result_kind {
-            ResultKind::Heat => {
-                let hot = a.results.heat.as_ref().and_then(|h| h.hottest.first());
-                hot.map(|h| {
-                    let about = format!("Hottest point,{}", self.near_part(h.at));
-                    self.heading(show(ResultKind::Heat, h.celsius), about, go(h.at, Some(h.layer), cx))
-                })
-            }
-            ResultKind::Current => {
-                let worst = a
-                    .results
-                    .power
-                    .as_ref()
-                    .and_then(|p| p.worst.iter().find(|w| w.net == net));
-                worst.map(|w| {
-                    self.heading(
-                        show(ResultKind::Current, w.density),
-                        format!("Busiest place,{}. {}.", self.near_part(w.at), w.cause),
-                        go(w.at, w.layer, cx),
-                    )
-                })
-            }
-            _ => simulation.worst(&full).map(|(lost, part, volts)| {
-                let back = self.supply_of(net).is_some_and(|s| s.to.is_some());
-                let way = if back { " and back" } else { "" };
-                let within = if lost <= MOST_LOST * volts.abs() {
-                    "Within"
-                } else {
-                    "Over"
-                };
-                let at = self.design.facts.part_of.get(&*part).copied();
-                let buttons = at.map(|p| {
-                    button("go", "Go to", &self.theme)
-                        .on_click(cx.listener(move |this, _, _, cx| this.show_part(p, cx)))
-                });
-                let limit = MOST_LOST * 100.;
-                let about = format!("Lost on the way to {part}{way}. {within} the {limit:.0}% limit.");
-                self.heading(millivolts(lost), about, buttons.into_iter().collect())
-            }),
-        }
-        .unwrap_or_else(|| {
-            let ground = is_ground(&full);
-            let about = if ground {
-                "The way back to the sources. The colours show how far it rises."
-            } else {
-                "Nothing takes current from this net yet."
-            };
-            self.heading(net_short(&full), about, vec![])
-        })
     }
 
     fn result_part_line(&self, p: usize, value: AnyElement, typed: Div, cx: &mut Context<Self>) -> AnyElement {
@@ -286,11 +193,6 @@ impl Workspace {
         let footprint = self.design.board.footprints.get(part);
         footprint.map_or(String::new(), |f| f.reference().to_owned())
     }
-}
-
-/// The title of a column.
-fn grey(text: &'static str, theme: &Theme) -> AnyElement {
-    div().text_color(theme.ink3).child(text).into_any_element()
 }
 
 /// A line under a list that says what can be done with it.

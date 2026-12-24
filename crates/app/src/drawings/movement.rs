@@ -47,33 +47,7 @@ impl Workspace {
         for button in [MouseButton::Left, MouseButton::Middle, MouseButton::Right] {
             body = body.on_mouse_down(
                 button,
-                cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                    this.pointer.over = None;
-                    if drawing == DrawingId::Sheet
-                        && button == MouseButton::Left
-                        && e.click_count == 2
-                        && this.enter_child_sheet(e, cx)
-                    {
-                        return;
-                    }
-                    match drawing {
-                        DrawingId::Solid => {
-                            let at = this.canvas_position(drawing, e.position);
-                            this.update_board_3d(cx, |s| s.grab(at));
-                        }
-                        _ => this.move_view(drawing, cx, Eye::halt),
-                    }
-                    this.drag = Some(Drag::Drawing {
-                        drawing,
-                        button,
-                        from: e.position,
-                        last: e.position,
-                        moved: false,
-                        add: e.modifiers.shift,
-                        net: e.modifiers.secondary(cx),
-                    });
-                    cx.notify();
-                }),
+                cx.listener(move |this, e, _, cx| this.drawing_pressed(drawing, button, e, cx)),
             );
         }
         body.on_mouse_move(
@@ -85,28 +59,59 @@ impl Workspace {
                 cx.notify();
             }
         }))
-        .on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| {
-            let at = this.canvas_position(drawing, e.position);
-            let zoom = e.modifiers.control || e.modifiers.platform;
-            match e.delta {
-                // A trackpad moves the drawing and a wheel zooms it, unless a key says otherwise.
-                ScrollDelta::Pixels(d) if !zoom => this.pan_view(drawing, pixels(d), cx),
-                ScrollDelta::Pixels(d) => {
-                    let by = f64::from(f32::from(d.y)).clamp(-120., 120.);
-                    this.zoom_view(drawing, at, (by * 0.006).exp(), false, cx);
-                }
-                ScrollDelta::Lines(d) => {
-                    let by = f64::from(d.y).clamp(-4., 4.);
-                    this.zoom_view(drawing, at, (by * 0.3).exp(), true, cx);
-                }
-            }
-            this.drawing_hovered(drawing, e.position, cx);
-        }))
+        .on_scroll(cx.listener(move |this, e, _, cx| this.drawing_scrolled(drawing, e, cx)))
         .on_pinch(cx.listener(move |this, e: &PinchEvent, _, cx| {
             let at = this.canvas_position(drawing, e.position);
             this.zoom_view(drawing, at, f64::from(1. + e.delta).max(0.1), false, cx);
         }))
         .into_any_element()
+    }
+
+    /// The start of a click, a box or a drag. A double-click on a sheet's box goes into that sheet.
+    fn drawing_pressed(&mut self, drawing: DrawingId, button: MouseButton, e: &MouseDownEvent, cx: &mut Context<Self>) {
+        self.pointer.over = None;
+        if drawing == DrawingId::Sheet
+            && button == MouseButton::Left
+            && e.click_count == 2
+            && self.enter_child_sheet(e, cx)
+        {
+            return;
+        }
+        match drawing {
+            DrawingId::Solid => {
+                let at = self.canvas_position(drawing, e.position);
+                self.update_board_3d(cx, |s| s.grab(at));
+            }
+            _ => self.move_view(drawing, cx, Eye::halt),
+        }
+        self.drag = Some(Drag::Drawing {
+            drawing,
+            button,
+            from: e.position,
+            last: e.position,
+            moved: false,
+            add: e.modifiers.shift,
+            net: e.modifiers.secondary(cx),
+        });
+        cx.notify();
+    }
+
+    fn drawing_scrolled(&mut self, drawing: DrawingId, e: &ScrollEvent, cx: &mut Context<Self>) {
+        let at = self.canvas_position(drawing, e.position);
+        let zoom = e.modifiers.control || e.modifiers.platform;
+        match e.delta {
+            // A trackpad moves the drawing and a wheel zooms it, unless a key says otherwise.
+            ScrollDelta::Pixels(d) if !zoom => self.pan_view(drawing, pixels(d), cx),
+            ScrollDelta::Pixels(d) => {
+                let by = f64::from(f32::from(d.y)).clamp(-120., 120.);
+                self.zoom_view(drawing, at, (by * 0.006).exp(), false, cx);
+            }
+            ScrollDelta::Lines(d) => {
+                let by = f64::from(d.y).clamp(-4., 4.);
+                self.zoom_view(drawing, at, (by * 0.3).exp(), true, cx);
+            }
+        }
+        self.drawing_hovered(drawing, e.position, cx);
     }
 
     /// Moves one of the flat drawings.

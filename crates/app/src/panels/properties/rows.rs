@@ -67,3 +67,8 @@ pub fn cells(list: Vec<(f32, AnyElement)>) -> Div {
                 .child(c)
         }))
 }
+
+/// The title of a column.
+pub fn grey(text: &'static str, theme: &Theme) -> AnyElement {
+    div().text_color(theme.ink3).child(text).into_any_element()
+}

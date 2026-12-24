@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use gpui::{Context, Div, MouseButton, Role, SharedString, Styled, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, Div, MouseButton, Role, SharedString, Styled, Window, div, prelude::*, px};
 
 use crate::{
     commands::{COMMANDS, index, menus::menu_items},
@@ -166,60 +166,62 @@ impl Workspace {
                 body = body.child(div().h(px(1.)).my(px(6.)).mx(px(10.)).bg(theme.line));
                 continue;
             };
-            if item.head {
-                body = body.child(
-                    div()
-                        .px(px(10.))
-                        .py(px(4.))
-                        .text_color(theme.ink3)
-                        .child(item.name.clone()),
-                );
-                continue;
-            }
-            let can = item.act.is_some();
-            let on = can && *at_row == Some(i);
-            body = body.child(
-                div()
-                    .id(i)
-                    .role(Role::MenuItem)
-                    .aria_label(item.name.clone())
-                    .when(!can, |s| s.aria_description("Not available"))
-                    .aria_keyshortcuts(item.keys.clone())
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .h(px(28.))
-                    .pl(px(12.))
-                    .pr(px(10.))
-                    .rounded(px(7.))
-                    .whitespace_nowrap()
-                    .when(!can, |s| s.text_color(theme.ink3))
-                    .when(can, |s| s.cursor_pointer())
-                    .when(on, |s| s.bg(theme.pick).text_color(theme.pick_ink))
-                    .child(
-                        div()
-                            .w(px(18.))
-                            .flex_none()
-                            .text_color(theme.act)
-                            .when(item.on, |s| s.child(icon(icons::TICK).size(px(14.)))),
-                    )
-                    .child(div().flex_1().child(item.name.clone()))
-                    .child(div().pl(px(24.)).text_color(theme.ink3).child(item.keys.clone()))
-                    .on_mouse_move(cx.listener(move |this, _, _, cx| {
-                        if let Some(o) = &mut this.overlay
-                            && o.at_row != Some(i)
-                        {
-                            o.at_row = Some(i);
-                            cx.notify();
-                        }
-                    }))
-                    // On release, so one press can open the menu, slide down it and let go.
-                    .on_mouse_up(
-                        MouseButton::Left,
-                        cx.listener(move |this, _, window, cx| this.run_menu_line(i, window, cx)),
-                    ),
-            );
+            body = body.child(self.menu_line(i, item, *at_row == Some(i), cx));
         }
         div().child(body)
+    }
+
+    fn menu_line(&self, i: usize, item: &MenuLine, chosen: bool, cx: &mut Context<Self>) -> AnyElement {
+        let theme = &self.theme;
+        if item.head {
+            return div()
+                .px(px(10.))
+                .py(px(4.))
+                .text_color(theme.ink3)
+                .child(item.name.clone())
+                .into_any_element();
+        }
+        let can = item.act.is_some();
+        let on = can && chosen;
+        div()
+            .id(i)
+            .role(Role::MenuItem)
+            .aria_label(item.name.clone())
+            .when(!can, |s| s.aria_description("Not available"))
+            .aria_keyshortcuts(item.keys.clone())
+            .flex()
+            .flex_none()
+            .items_center()
+            .h(px(28.))
+            .pl(px(12.))
+            .pr(px(10.))
+            .rounded(px(7.))
+            .whitespace_nowrap()
+            .when(!can, |s| s.text_color(theme.ink3))
+            .when(can, |s| s.cursor_pointer())
+            .when(on, |s| s.bg(theme.pick).text_color(theme.pick_ink))
+            .child(
+                div()
+                    .w(px(18.))
+                    .flex_none()
+                    .text_color(theme.act)
+                    .when(item.on, |s| s.child(icon(icons::TICK).size(px(14.)))),
+            )
+            .child(div().flex_1().child(item.name.clone()))
+            .child(div().pl(px(24.)).text_color(theme.ink3).child(item.keys.clone()))
+            .on_mouse_move(cx.listener(move |this, _, _, cx| {
+                if let Some(o) = &mut this.overlay
+                    && o.at_row != Some(i)
+                {
+                    o.at_row = Some(i);
+                    cx.notify();
+                }
+            }))
+            // On release, so one press can open the menu, slide down it and let go.
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(move |this, _, window, cx| this.run_menu_line(i, window, cx)),
+            )
+            .into_any_element()
     }
 }

@@ -10,7 +10,7 @@ use crate::{
     design::names::net_short,
     overlays::{MenuLine, OverlayContent},
     panels::{
-        properties::rows::{cells, pairs, row},
+        properties::rows::{cells, grey, pairs, row},
         section::list_line,
     },
     simulate::{
@@ -18,7 +18,7 @@ use crate::{
         fields::figure_of,
         figures::{show, written},
         is_ground, losses,
-        panel::{grey, remark},
+        panel::remark,
         rails::Rail,
     },
     widgets::{chooser, opens},
