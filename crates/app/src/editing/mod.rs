@@ -9,7 +9,7 @@
 //! - `groups`: selecting a group as one, and going inside
 //! - `commands`: the commands that edit, when they can run and what they do
 //! - `saving`: writing the board to its file, and asking before changes are lost; `recovery`: a copy for when the
-//!   program stops before that
+//!   program stops before that; `copying`: the whole project under another name
 //! - `amount`: reading lengths and angles with units and sums; `boxes`: the boxes they are typed in
 
 mod amount;
@@ -18,6 +18,7 @@ mod carried;
 mod carry;
 mod catch_up;
 mod commands;
+mod copying;
 mod groups;
 mod places;
 pub(crate) mod recovery;

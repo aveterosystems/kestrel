@@ -202,6 +202,8 @@ impl Workspace {
             }),
             "open" => self.ask_for_file(window, cx),
             "save" => self.save(Then::Nothing, window, cx),
+            "saveas" => self.save_project_as(true, window, cx),
+            "savecopy" => self.save_project_as(false, window, cx),
             "quit" => self.leave(Then::Quit, window, cx),
             _ => {
                 if let Some(name) = id.strip_prefix("lay-").filter(|n| BUILT_IN.contains(n)) {

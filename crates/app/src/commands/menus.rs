@@ -8,8 +8,8 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
     (
         "File",
         &[
-            "new", "open", "recent", "import", "", "save", "saveas", "compare", "", "export", "outputs", "bom", "csv",
-            "image", "print",
+            "new", "open", "recent", "import", "", "save", "saveas", "savecopy", "compare", "", "export", "outputs",
+            "bom", "csv", "image", "print",
         ],
     ),
     (
