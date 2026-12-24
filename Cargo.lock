@@ -1402,7 +1402,14 @@ dependencies = [
 name = "ecad-fab"
 version = "0.0.0"
 dependencies = [
+ "crc32fast",
+ "ecad-kicad",
  "ecad-model",
+ "flate2",
+ "i_overlay",
+ "rayon",
+ "rstar",
+ "serde_json",
 ]
 
 [[package]]
