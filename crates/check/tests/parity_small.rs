@@ -98,7 +98,8 @@ fn a_missing_part_comes_with_all_it_needs() {
     let found = differences(&property("Maker", "Acme"), &board(&[]), Match::Links);
     let [
         Difference {
-            change: Change::Add(part),
+            change: Change::Add,
+            part: Some(part),
             footprint: None,
             text,
             ..
@@ -109,6 +110,7 @@ fn a_missing_part_comes_with_all_it_needs() {
     };
     assert_eq!((&*part.reference, &*part.value, &*part.footprint), ("R1", "R", "L:R_1"));
     assert_eq!(part.links, ["/R1-1"]);
+    assert_eq!((&*part.sheet, &*part.sheet_file), ("/", "t.kicad_sch"));
     assert_eq!(part.fields[0], ("Maker".into(), "Acme".into()));
     let pins: Vec<_> = part.pins.iter().map(|p| (&*p.number, &*p.net)).collect();
     assert_eq!(pins, [("1", "/A"), ("2", "/B")]);
@@ -125,7 +127,7 @@ fn a_part_keeps_its_place_under_a_new_reference() {
     // The reference alone finds nothing.
     let by_reference = changes("", &renamed, Match::References);
     assert!(
-        matches!(by_reference[..], [Change::Add(_), Change::Remove]),
+        matches!(by_reference[..], [Change::Add, Change::Remove]),
         "{by_reference:?}"
     );
     // A symbol that was drawn again is found by its reference, and linked.

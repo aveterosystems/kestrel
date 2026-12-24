@@ -121,8 +121,23 @@ fn part(uses: &[Use], nets: &Nets, unconnected: &HashSet<Net>) -> Part {
             .map(|u| (u.page.instance as u32, Item::Symbol(u.index as u32)))
             .collect(),
         links: uses.iter().map(link).collect(),
+        sheet: sheet_name(&main.page),
+        sheet_file: main.page.sheet().file.clone(),
         pins: pins_of(uses, nets, unconnected),
     }
+}
+
+/// The names of the sheets from the top one down to this.
+fn sheet_name(page: &Page) -> String {
+    let all = &page.schematic.instances;
+    let mut names = vec![];
+    let mut at = all.get(page.instance);
+    while let Some((own, above)) = at.and_then(|own| Some((own, own.parent?))) {
+        names.push(&*own.name);
+        at = all.get(above);
+    }
+    let below: String = names.iter().rev().map(|name| format!("{name}/")).collect();
+    format!("/{below}")
 }
 
 /// The uuids of the sheets below the top one, then of the symbol.
@@ -183,6 +198,7 @@ fn pins_of(uses: &[Use], nets: &Nets, unconnected: &HashSet<Net>) -> Vec<PartPin
                 let own = PartPin {
                     number: number.clone(),
                     function: pin.name.to_string(),
+                    kind: pin.kind,
                     net: name.into(),
                     no_connect: pin.kind == PinKind::NoConnect || net.is_some_and(|n| unconnected.contains(&n)),
                 };

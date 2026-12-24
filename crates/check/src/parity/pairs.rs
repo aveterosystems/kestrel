@@ -5,6 +5,7 @@
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use ecad_model::{Board, Footprint};
 
@@ -17,7 +18,7 @@ pub(super) struct Pairs {
     pub left: Vec<(usize, Change)>,
 }
 
-pub(super) fn pair(parts: &[Part], board: &Board, by: Match) -> Pairs {
+pub(super) fn pair(parts: &[Arc<Part>], board: &Board, by: Match) -> Pairs {
     let mut of_parts = vec![None; parts.len()];
     let mut taken = HashSet::new();
     let mut take = |fits: &dyn Fn(&Footprint) -> Option<usize>| {

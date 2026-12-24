@@ -89,7 +89,10 @@ fn as_kicad(d: &Difference, board: &Board) -> Option<Bare> {
     let mut at = footprint.map(|f| f.place.at);
     let settings = |mark| format!("Footprint attributes don't match symbol: '{mark}' settings differ");
     let text = match &d.change {
-        Change::Add(part) => format!("Missing footprint {} ({})", part.reference, part.value),
+        Change::Add => {
+            let part = d.part.as_ref()?;
+            format!("Missing footprint {} ({})", part.reference, part.value)
+        }
         Change::Remove => "Extra footprint".into(),
         Change::RemoveRepeated(_) => "Duplicate footprints".into(),
         // KiCad names the reference where it means the value.

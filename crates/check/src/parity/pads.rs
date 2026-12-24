@@ -38,7 +38,7 @@ pub(super) fn net_of<'b>(pad: &Pad, board: &'b Board) -> &'b str {
 }
 
 /// Whether a pad stands for a pin at all: bare holes and openings in the paste do not.
-fn can_join(pad: &Pad, board: &Board) -> bool {
+pub fn can_join(pad: &Pad, board: &Board) -> bool {
     pad.kind != PadKind::Unplated && board.copper().any(|l| pad.layers.contains(l))
 }
 
