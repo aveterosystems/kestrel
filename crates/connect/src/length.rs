@@ -41,9 +41,10 @@ impl Connectivity {
     pub fn length_of(&self, net: NetId) -> Length {
         let depths = depths(&self.board);
         let mut length = Length::default();
+        let mut tracks = 0.0;
         for slot in self.members(net) {
             match self.items[slot].id {
-                ItemId::Track(i) => length.tracks += whole(&self.board.tracks[i].shape),
+                ItemId::Track(i) => tracks += self.outside_pads(i, slot),
                 ItemId::Via(_) => {
                     let used = self
                         .items
@@ -56,6 +57,7 @@ impl Connectivity {
                 _ => {}
             }
         }
+        length.tracks = whole_number(tracks);
         length
     }
 
@@ -101,8 +103,8 @@ impl Connectivity {
         let mut length = step.length;
         match here.id {
             ItemId::Track(i) => {
-                let shape = &self.board.tracks[i].shape;
-                length.tracks += (along(shape, leave) - along(shape, step.at)).abs();
+                let came = step.from.map(|slot| &self.items[slot]);
+                length.tracks += self.run(i, (step.at, came), (leave, Some(there)));
             }
             ItemId::Via(_) => {
                 let depths = [step.layer, layer].map(|l| depth(depths, l?));
@@ -110,6 +112,11 @@ impl Connectivity {
                 length.via_count += 1;
             }
             _ => {}
+        }
+        // Between a pad and a track, the run along the track has this.
+        let has_track = matches!(here.id, ItemId::Track(_)) || matches!(there.id, ItemId::Track(_));
+        if !(has_track && (here.is_pad() || there.is_pad())) {
+            length.tracks += whole_number(leave.distance(enter));
         }
         Step {
             total: length.total(),
@@ -119,6 +126,46 @@ impl Connectivity {
             at: enter,
             layer,
         }
+    }
+
+    /// How far it is along a track from one place to another, and on to the middle of a pad there.
+    fn run(&self, track: usize, from: (Point, Option<&Item>), to: (Point, Option<&Item>)) -> Nm {
+        let track = &self.board.tracks[track];
+        let [near, far] = [from.0, to.0].map(|p| along(&track.shape, p));
+        let pad = |item: Option<&'_ Item>, near, far| match item.filter(|item| item.is_pad()) {
+            Some(pad) => way_out(pad, track, near, far),
+            None => (near, 0.0),
+        };
+        let ((start, before), (end, after)) = (pad(from.1, near, far), pad(to.1, far, near));
+        // Pads that overlap leave nothing in between.
+        let between = if (end - start) * (far - near) > 0.0 {
+            (end - start).abs()
+        } else {
+            0.0
+        };
+        whole_number(before + between + after)
+    }
+
+    /// The length of a track without what is under pads, and from there straight to their middles.
+    fn outside_pads(&self, track: usize, slot: Slot) -> f64 {
+        let track = &self.board.tracks[track];
+        let whole = whole(&track.shape);
+        let (mut ends, mut to_middles) = ([0.0, whole], 0.0);
+        for (_, pad) in self.items.connected(slot).filter(|(_, other)| other.is_pad()) {
+            for (end, far) in [(0, whole), (1, 0.0)] {
+                let near = whole - far;
+                if !is_on(pad, track, near) {
+                    continue;
+                }
+                if is_on(pad, track, far) {
+                    return 0.0;
+                }
+                let (out, to_middle) = way_out(pad, track, near, far);
+                ends[end] = out;
+                to_middles += to_middle;
+            }
+        }
+        (ends[1] - ends[0]).max(0.0) + to_middles
     }
 
     /// Where two joined items meet: the place on each of them.
@@ -149,21 +196,57 @@ fn flat(shape: &TrackShape) -> Vec<Point> {
     }
 }
 
-fn whole(shape: &TrackShape) -> Nm {
-    let length = match shape {
-        TrackShape::Line { start, end } => start.distance(*end),
-        TrackShape::Arc(arc) => arc.length(),
-    };
+/// Walks along a track from a place on a pad. Gives where it leaves the pad, and how far that is from
+/// the pad's middle.
+fn way_out(pad: &Item, track: &Track, near: f64, far: f64) -> (f64, f64) {
+    let (mut on, mut off) = (near, far);
+    if is_on(pad, track, far) {
+        on = far;
+    } else if is_on(pad, track, near) {
+        while (off - on).abs() > 0.5 {
+            let middle = (on + off) / 2.0;
+            *(if is_on(pad, track, middle) { &mut on } else { &mut off }) = middle;
+        }
+    }
+    let middle = pad.anchors.first().copied().unwrap_or_default();
+    let edge = place(&track.shape, on);
+    (along(&track.shape, edge), middle.distance(edge))
+}
+
+fn is_on(pad: &Item, track: &Track, along: f64) -> bool {
+    pad.covers(place(&track.shape, along), 0.0, LayerSet::from_iter([track.layer]))
+}
+
+fn whole_number(length: f64) -> Nm {
     length.round() as Nm
 }
 
+fn whole(shape: &TrackShape) -> f64 {
+    match shape {
+        TrackShape::Line { start, end } => start.distance(*end),
+        TrackShape::Arc(arc) => arc.length(),
+    }
+}
+
 /// How far from the start of a track a place on it is.
-fn along(shape: &TrackShape, p: Point) -> Nm {
-    let length = match shape {
+fn along(shape: &TrackShape, p: Point) -> f64 {
+    match shape {
         TrackShape::Line { start, .. } => start.distance(p),
         TrackShape::Arc(arc) => Bow::new(arc).map_or_else(|| arc.start.distance(p), |bow| bow.along(p)),
+    }
+}
+
+/// The place on a track so far from its start.
+fn place(shape: &TrackShape, along: f64) -> Point {
+    let on_line = |start: Point, end: Point| {
+        let share = along / start.distance(end).max(1.0);
+        let step = |by: Nm| (by as f64 * share).round() as Nm;
+        start + Point::new(step(end.x - start.x), step(end.y - start.y))
     };
-    length.round() as Nm
+    match shape {
+        TrackShape::Line { start, end } => on_line(*start, *end),
+        TrackShape::Arc(arc) => Bow::new(arc).map_or_else(|| on_line(arc.start, arc.end), |bow| bow.place(along)),
+    }
 }
 
 fn nearest_on_path(p: Point, path: &[Point]) -> Point {

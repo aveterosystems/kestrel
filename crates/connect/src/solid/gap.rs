@@ -75,6 +75,12 @@ impl Bow {
         self.radius * ((angle - self.from) * self.by.signum()).rem_euclid(TAU)
     }
 
+    /// The place so far along the arc.
+    pub fn place(&self, along: f64) -> Point {
+        let (x, y) = self.at(self.from + along / self.radius * self.by.signum());
+        Point::new(x.round() as Nm, y.round() as Nm)
+    }
+
     fn gap_to_line(&self, a: Point, b: Point) -> f64 {
         let ends = [
             self.gap_to_point(a.x as f64, a.y as f64),
