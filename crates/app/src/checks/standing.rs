@@ -87,12 +87,8 @@ impl Workspace {
         }
         if !is_whole {
             // Without a count, as one note may name several checks.
-            let link = link(("missed", set as usize), "See what was not checked", &self.theme).on_click(cx.listener(
-                move |this, _, window, cx| {
-                    this.checks.all_missed = true;
-                    this.list_findings(set, Show::All, window, cx);
-                },
-            ));
+            let link = link(("missed", set as usize), "See what was not checked", &self.theme)
+                .on_click(cx.listener(move |this, _, window, cx| this.list_missed(set, window, cx)));
             body.push(div().mt(px(4.)).flex().child(link).into_any_element());
         }
         self.section(name, total, body, window, cx)
@@ -222,7 +218,7 @@ fn counted(count: usize, name: &str) -> String {
     }
 }
 
-pub(super) fn capital(words: &str) -> String {
+pub(crate) fn capital(words: &str) -> String {
     let mut letters = words.chars();
     letters
         .next()

@@ -20,7 +20,7 @@ const NET_LIST = NET.filter(n => n.i && !B.nets[n.i].startsWith('unconnected'));
 const PART_LIST = B.parts.filter(p => p.pads.length && p.ref);
 const byName = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true });
 const SHEET_OF = new Map(SCH.sheets.flatMap((s, i) => s.syms.filter(y => !y.pw).map(y => [y.ref, i])));
-const symOf = ref => SCH.sheets[SHEET_OF.get(ref)]?.syms.find(y => y.ref === ref);
+const symOf = ref => SCH.sheets[SHEET_OF.get(ref)]?.syms.find(y => y.ref === ref) || TEMPLATE.get(ref)?.y;
 const CU_T = B.stackup.find(s => s.type === 'copper').t;
 // IPC-2221: current that warms a track by 10 °C. Outer layers cool better than inner ones.
 const ampacity = (w, l) => (l === 0 || l === 7 ? 0.048 : 0.024) * 10 ** 0.44 * ((w / 0.0254) * (CU_T / 0.0254)) ** 0.725;

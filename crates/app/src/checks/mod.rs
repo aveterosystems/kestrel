@@ -21,7 +21,7 @@ mod names;
 mod properties;
 mod run;
 mod schematic;
-mod standing;
+pub(crate) mod standing;
 mod table;
 #[cfg(test)]
 mod tests;
@@ -32,6 +32,8 @@ use ecad_check::drc::{Checked, Progress};
 use ecad_kicad::FootprintFiles;
 use ecad_model::Board;
 use gpui::Task;
+
+pub(crate) use run::{in_background, on_few_cores};
 
 use crate::{
     checks::{choose::Chosen, finding::Findings, marks::Marked},

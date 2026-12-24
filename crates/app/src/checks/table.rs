@@ -96,10 +96,16 @@ impl Workspace {
     }
 
     /// Opens the table of a set with some of its findings.
-    pub(super) fn list_findings(&mut self, set: Set, show: Show, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn list_findings(&mut self, set: Set, show: Show, window: &mut Window, cx: &mut Context<Self>) {
         self.tables.show[set as usize] = show;
         self.filter_findings(set, String::new());
         self.show_table(set.tab(), window, cx);
+    }
+
+    /// Opens the table of a set with all that was not checked over it.
+    pub(crate) fn list_missed(&mut self, set: Set, window: &mut Window, cx: &mut Context<Self>) {
+        self.checks.all_missed = true;
+        self.list_findings(set, Show::All, window, cx);
     }
 
     /// The table with a line over it when there is more to know than what its rows say.

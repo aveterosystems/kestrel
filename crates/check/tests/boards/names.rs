@@ -43,6 +43,20 @@ pub fn name_in_report(item: &Value, board: &Words) -> String {
     }
 }
 
+/// The nets of what a report tells of, in brackets as KiCad does.
+pub fn nets_in_report(item: &Value) -> String {
+    let told = item["description"].as_str().unwrap();
+    let net = told.split_once('[').and_then(|(_, rest)| rest.rsplit_once(']'));
+    net.map_or("<no net>", |(net, _)| net).to_owned()
+}
+
+/// Our name for the net of an item, in the same way.
+pub fn net_of(loaded: &LoadedBoard, id: ItemId) -> String {
+    let net = id.find(&loaded.board).and_then(|item| item.net(&loaded.board));
+    let name = net.map_or("", |net| &loaded.board.nets[net.0 as usize].name);
+    if name.is_empty() { "<no net>" } else { name }.to_owned()
+}
+
 /// Our name for an item.
 pub fn name_of(loaded: &LoadedBoard, id: ItemId) -> String {
     let item = id.find(&loaded.board).expect("an item of this board");

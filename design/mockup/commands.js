@@ -1,11 +1,11 @@
-// Commands and their keys, menus, multiple selection, and the library and export windows.
+// Commands and their keys, menus, multiple selection, and the export window.
 'use strict';
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 const notBuilt = t => () => flash(`${t} is shown for layout. It is not built in this mockup.`);
 
 /* ---- one list of commands: menus, palette, tooltips and keys all read it ----
    k holds the Altium Designer keys. "P T" means P, then T. "on" limits a command to one view. */
-const LAYOUT_NAMES = { Standard: 1, Routing: 1, Review: 1, Focus: 1 }, PANEL_NAMES = { layers: 'Layers', browse: 'Nets and parts', props: 'Properties', health: 'Health', history: 'History', tables: 'Tables' };
+const LAYOUT_NAMES = { Standard: 1, Routing: 1, Review: 1, Focus: 1 }, PANEL_NAMES = { layers: 'Layers', browse: 'Nets and parts', props: 'Properties', health: 'Health', history: 'History', library: 'Parts library', tables: 'Tables' };
 const CMDS = [
   { id: 'route', t: 'Route a track', k: 'P T|Ctrl+W', f: () => setTool('route'), on: 'board' },
   { id: 'pair', t: 'Route a differential pair', k: 'P I', f: () => setTool('pair'), on: 'board' },
@@ -95,7 +95,7 @@ const CMDS = [
     pastemany: 'Paste as an array', group: 'Group',
     keepout: 'Keep-out area', hole: 'Mounting hole', text: 'Text', dim: 'Dimension', shape: 'Line or shape', outline: 'Board outline', testpoint: 'Test point', stitch: 'Via stitching',
     multi: 'Route several nets together', fanout: 'Fan out a part', auto: 'Route the selected nets', tidy: 'Tidy tracks', tear: 'Teardrops', refill: 'Refill copper areas', push: 'Push other tracks aside',
-    variants: 'Variants', rooms: 'Repeat a layout', back: 'Update schematic from board', annotate: 'Number the parts', library: 'Libraries',
+    variants: 'Variants', rooms: 'Repeat a layout', back: 'Update schematic from board', annotate: 'Number the parts',
     circuit: 'Circuit simulation', crosstalk: 'Crosstalk', emc: 'Emissions', enclosure: 'Add an enclosure', window2: 'Move view to a new window', script: 'Scripts and plug-ins',
   }).map(([id, t]) => ({ id, t, k: '', f: notBuilt(t), todo: true, on: ['stitch', 'refill', 'enclosure'].includes(id) ? 'board' : undefined })),
   ...Object.entries({ bus: ['Bus', 'P B'], sheet: ['Sheet', 'P S'] }).map(([id, [t, k]]) => ({ id, t, k, f: notBuilt(t), on: 'sch', todo: true })),
@@ -109,7 +109,7 @@ const MENUS = {
   View: ['vsch', 'vboard', 'vsplit', 'vtwin', null, 'd2', 'd3', 'ortho', 'bodies', null, 'lall', 'ldim', 'lonly', 'viewopts', null, 'fit', 'flip', 'units'],
   Place: () => MENU_PLACE[S.view === 'sch' ? 0 : 1],
   Route: ['route', 'pair', 'multi', 'tune', null, 'walk', 'mark', 'push', 'follow', null, 'fanout', 'auto', 'tidy', 'refill', 'stitch', 'tear'],
-  Design: ['nets', 'rules', 'stack', 'variants', null, 'update', 'back', 'annotate', 'rooms', null, 'drc', 'erc', null, 'library', 'parts'],
+  Design: ['nets', 'rules', 'stack', 'variants', null, 'update', 'back', 'annotate', 'rooms', null, 'drc', 'erc', null, 'part', 'parts'],
   Simulate: ['simdrop', 'simcurrent', 'simheat', 'simsig', null, 'circuit', 'crosstalk', 'emc'],
   Window: ['lay-Standard', 'lay-Routing', 'lay-Review', 'lay-Focus', 'layout', null, ...Object.keys(PANEL_NAMES).map(k => 'panel-' + k), null, 'sideleft', 'sideright', 'bare', 'toolbar', 'window2'],
   Help: ['find', 'keys', 'about'],
@@ -279,32 +279,17 @@ for (const id in POPS) {
   el.addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (!d) return; e.stopPropagation(); if (d.preset) B.layers.forEach((_, l) => { S.vis[l] = PRESETS[d.preset](l); }), S.vis[S.layer] || (S.layer = S.vis.indexOf(true)), show3(); if (d.myview) useView(PREFS.views[d.myview]); if (d.dropview) { delete PREFS.views[d.dropview]; keep(); } if ('saveview' in d) { const n = $('#viewName').value.trim(); if (!n) { $('#viewName').focus(); return; } PREFS.views[n] = viewState(); keep(); flash(`Saved the view ${n}.`); } if (d.mask) { S.d3.color = d.mask; view3d.paint(); } if ('only' in d) for (const k in S.filter) S.filter[k] = !d.only || k === d.only; fillPop(el); refresh(); });
 }
 
-/* ---- library: search, look, place ---- */
-let libAt = null;
-const library = () => bomRows().map(g => { const p = partByRef.get(g.refs[0]), y = symOf(p.like || p.ref); return { ...g, p, y, hay: [g.val, g.fp, g.about, g.refs.join(' ')].join(' ').toLowerCase() }; });
-function openLibrary() { $('#library').showModal(); const i = $('#libInput'); i.value = ''; i.focus(); libList(); }
-function libList() {
-  const q = $('#libInput').value.toLowerCase().split(/\s+/).filter(Boolean), L = library().filter(g => q.every(w => g.hay.includes(w))); if (!L.some(g => g.p.ref === libAt)) libAt = L[0]?.p.ref ?? null;
-  $('#libList').innerHTML = L.map(g => `<button class="row" role="option" data-lib="${g.p.ref}" aria-selected="${g.p.ref === libAt}" ${g.p.ref === libAt ? 'aria-current="true"' : ''}><span>${esc(g.val)}</span><small>${esc(g.fp)}</small></button>`).join('') || '<p class="none">No part matches. This list holds the parts already in the project.</p>'; libShow();
-}
-function libShow() {
-  const g = library().find(g => g.p.ref === libAt), el = $('#libShow'); if (!g) { el.innerHTML = ''; return; } const pads = new Set(g.p.pads.map(q => q.n).filter(Boolean)).size, b = g.p.box;
-  el.innerHTML = `<h2>${esc(g.val)}</h2><p>${esc(g.about || 'No description')}</p><div class="pair"><figure><canvas id="libSym"></canvas><figcaption>Symbol</figcaption></figure><figure><canvas id="libFp"></canvas><figcaption>Footprint</figcaption></figure></div>${kv([['Footprint', esc(g.fp)], ['Pads', pads], ['Size', `${fmt(b[2] - b[0], 2)} × ${fmtU(b[3] - b[1], 2)}`], ['Used by', esc(g.refs.join(', '))]])}<div class="btns"><button class="btn main" data-place="${g.p.ref}">${schActive() ? 'Place in the schematic' : 'Place on board'}</button>${/^http/.test(g.y?.ds) ? `<a class="btn" href="${esc(g.y.ds)}" target="_blank" rel="noopener noreferrer">Datasheet</a>` : ''}</div>`;
-  preview(g.p, $('#libFp')); const cv = $('#libSym'); if (!g.y) return; const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(devicePixelRatio || 1, 2), c = cv.getContext('2d'), q = schem.symBox(g.y), s = Math.min((w - 40) / (q[2] - q[0]), (h - 40) / (q[3] - q[1]), 14); cv.width = w * d; cv.height = h * d; c.setTransform(d * s, 0, 0, d * s, d * (w / 2 - (q[0] + q[2]) / 2 * s), d * (h / 2 - (q[1] + q[3]) / 2 * s)); c.lineCap = c.lineJoin = 'round';
-  schem.symbol(c, { ...g.y, txt: [] }, { sym: css('--sym'), line: css('--symline'), ink: css('--ink'), ink2: css('--ink2'), small: s > 3.2, px: 1 / s });
-}
+/* ---- a part follows the pointer until it is placed ---- */
 function placePart(like) {
   if (schActive()) { schPart(like); return; }
-  const src = partByRef.get(like), p = structuredClone(src), pre = like.match(/^\D+/)[0]; let n = 1; while (partByRef.has(pre + n)) n++;
+  const src = partByRef.get(like) || TEMPLATE.get(like).p, p = structuredClone(src), pre = src.ref.match(/^\D+/)[0]; let n = 1; while (partByRef.has(pre + n)) n++;
   p.ref = pre + n; p.like = src.like || like; p.added = true; p.moved = p.locked = false; for (const q of p.pads) { q.net = 0; delete q.ox; delete q.oy; }
-  $('#library').close(); if (S.view === 'sch' || S.view === 'sim') setView('board'); if (S.dim === 3) setDim(2); B.parts.push(p); partByRef.set(p.ref, p); PART_LIST.push(p); S.sel = partItem(p.ref); S.tool = 'select'; S.ghost = p; board.hl = schem.hl = null; board.movePart(p, board.cam.x - p.x, board.cam.y - p.y); refresh();
+  if (S.view === 'sch' || S.view === 'sim') setView('board'); if (S.dim === 3) setDim(2); B.parts.push(p); partByRef.set(p.ref, p); PART_LIST.push(p); S.sel = partItem(p.ref); S.tool = 'select'; S.ghost = p; board.hl = schem.hl = null; board.movePart(p, board.cam.x - p.x, board.cam.y - p.y); refresh();
 }
 function dropGhost(keep) {
   const p = S.ghost;
   S.ghost = null; if (keep) { facts(); liveCheck(); pushUndo('Place ' + p.ref); board.ping(p.x, p.y); flash(`Placed ${p.ref}.`); } else { B.parts.splice(B.parts.indexOf(p), 1); PART_LIST.splice(PART_LIST.indexOf(p), 1); partByRef.delete(p.ref); if (S.sel?.ref === p.ref) S.sel = null; board.buildPads(); facts(); } refresh();
 }
-$('#libInput').addEventListener('input', libList);
-$('#library').addEventListener('keydown', e => { if (e.key === 'Enter' && libAt && e.target.id === 'libInput') { e.preventDefault(); placePart(libAt); return; } const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const r = $$('#libList .row'), i = r.findIndex(b => b.dataset.lib === libAt), n = r[clamp(i + d, 0, r.length - 1)]; if (n) { libAt = n.dataset.lib; libList(); $('#libList [aria-current]').scrollIntoView({ block: 'nearest' }); } });
 
 /* ---- export ---- */
 const cell = v => { v = String(v ?? ''); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };

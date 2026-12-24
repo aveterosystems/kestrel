@@ -10,6 +10,7 @@
 //! - `about`: what this program is
 //!
 //! The window that updates the board from the schematic is in `board_update`.
+//! The Export window is in `export`.
 
 mod about;
 mod context_menus;
@@ -47,6 +48,8 @@ pub(crate) enum OverlayContent {
     About,
     /// The window of `board_update`.
     Update,
+    /// The window of `export`.
+    Export,
 }
 
 /// What is open over the window now.
@@ -76,6 +79,7 @@ impl Workspace {
         let menu = matches!(what, OverlayContent::Menu(..));
         self.scrolls.remove("pop");
         self.scrolls.remove("shortcuts");
+        self.scrolls.remove("export");
         self.overlay = Some(Overlay {
             what,
             at,
@@ -112,6 +116,19 @@ impl Workspace {
     pub(crate) fn scroll_overlay_to(&self, line: usize, how: ScrollStrategy) {
         if let Some(overlay) = &self.overlay {
             overlay.scroll.scroll_to_item(line, how);
+        }
+    }
+
+    /// Whether this is open and not on its way out.
+    pub(crate) fn shows_export(&self) -> bool {
+        let open = self.overlay.as_ref().filter(|o| o.closing.is_none());
+        open.is_some_and(|o| matches!(o.what, OverlayContent::Export))
+    }
+
+    /// Takes the keyboard back to the Export window when the button that had it goes, so that Enter goes on.
+    pub(crate) fn focus_export(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(overlay) = self.overlay.as_ref().filter(|_| self.shows_export()) {
+            overlay.focus.focus(window, cx);
         }
     }
 

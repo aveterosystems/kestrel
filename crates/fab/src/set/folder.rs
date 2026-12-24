@@ -5,14 +5,15 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::File;
+use super::{File, go_on};
+use crate::progress::Progress;
 
 /// Endings of files a board maker would take for part of the set.
 const ENDINGS: [&str; 3] = ["gbr", "drl", "gbrjob"];
 
 /// Writes the files, and gives the names of others in the folder that could be taken for part of the
 /// set.
-pub(super) fn write(folder: &Path, files: &[File]) -> io::Result<Vec<String>> {
+pub(super) fn write(folder: &Path, files: &[File], progress: &Progress) -> io::Result<Vec<String>> {
     let is_new = !folder.exists();
     // Beside or inside the folder, so moving never copies.
     let draft = Draft::new(if is_new {
@@ -21,6 +22,7 @@ pub(super) fn write(folder: &Path, files: &[File]) -> io::Result<Vec<String>> {
         folder.join(part_name())
     })?;
     for file in files {
+        go_on(progress)?;
         fs::write(draft.0.join(&file.name), &file.contents)?;
     }
     if is_new {

@@ -9,7 +9,8 @@ use std::path::Path;
 use flate2::Compression;
 use flate2::write::DeflateEncoder;
 
-use super::{File, folder};
+use super::{File, earlier, folder, go_on};
+use crate::progress::Progress;
 
 /// The version of the format that has deflate, and the flag for names in UTF-8.
 const VERSION: u16 = 20;
@@ -22,20 +23,23 @@ const DEFLATE: u16 = 8;
 /// 1 January 1980 at midnight, the first moment the format knows.
 const DATE: [u16; 2] = [0, 0x21];
 
-pub(super) fn write(path: &Path, files: &[File]) -> io::Result<()> {
-    let contents = archive(files)?;
+/// Writes the zip file, and gives the sum over it.
+pub(super) fn write(path: &Path, files: &[File], progress: &Progress) -> io::Result<u32> {
+    let contents = archive(files, progress)?;
+    let sum = earlier::sum(&contents);
     let draft = folder::beside(path)?;
     let result = fs::write(&draft, contents).and_then(|()| fs::rename(&draft, path));
     if result.is_err() {
         // The first error is the one worth telling.
         let _ = fs::remove_file(&draft);
     }
-    result
+    result.map(|()| sum)
 }
 
-fn archive(files: &[File]) -> io::Result<Vec<u8>> {
+fn archive(files: &[File], progress: &Progress) -> io::Result<Vec<u8>> {
     let (mut out, mut index) = (vec![], vec![]);
     for file in files {
+        go_on(progress)?;
         let start = size(out.len())?;
         let mut encoder = DeflateEncoder::new(vec![], Compression::default());
         encoder.write_all(file.contents.as_bytes())?;

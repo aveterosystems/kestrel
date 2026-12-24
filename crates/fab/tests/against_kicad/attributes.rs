@@ -16,7 +16,7 @@ fn attributes_are_the_same() {
             continue;
         };
         println!("== {}", export.name);
-        let set = ecad_fab::make(&loaded.board, &exports::options(""));
+        let set = exports::ours(&export, &loaded.board, &exports::options(""));
         // KiCad gives its vias the net of the pad they touch, whatever the file says.
         let joined_anew = export.name.contains("issue25670");
         for layer in loaded.board.layers.iter() {

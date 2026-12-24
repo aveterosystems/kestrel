@@ -6,7 +6,7 @@ use std::{
     time::SystemTime,
 };
 
-use ecad_kicad::{BOARD_VERSION, LoadedBoard};
+use ecad_kicad::{BOARD_VERSION, LoadedBoard, Note, Plotting};
 use ecad_model::Board;
 
 /// What a file is known by: when it was last written, and its length.
@@ -69,6 +69,16 @@ impl BoardFile {
     /// How many places were damaged and put right to read it.
     pub(crate) fn repairs(&self) -> usize {
         self.loaded.tree.repairs().len()
+    }
+
+    /// What was in the file and is not in the board, or not exactly.
+    pub(crate) fn notes(&self) -> &[Note] {
+        &self.loaded.notes
+    }
+
+    /// What the file says of the files to be made for the maker.
+    pub(crate) fn plotting(&self) -> Plotting {
+        self.loaded.plotting()
     }
 
     /// Writes the board to the file. `known` is what the file was last known by, and without it whatever is there

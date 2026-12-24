@@ -1,7 +1,7 @@
 //! What a project asks for and nothing here looks for yet.
 
 use ecad_model::Severity;
-use ecad_rules::{Constraint, Rules};
+use ecad_rules::Rules;
 
 use super::Kind;
 use super::severities::Severities;
@@ -18,7 +18,6 @@ pub fn left_out(rules: &Rules) -> Vec<Kind> {
 
 fn is_asked_for(kind: Kind, rules: &Rules) -> bool {
     match kind {
-        Kind::Creepage => rules.has_custom(Constraint::Creepage),
         Kind::TuningProfileTracks => rules
             .settings()
             .tuning_profiles

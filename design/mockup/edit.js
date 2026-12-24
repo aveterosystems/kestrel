@@ -106,7 +106,7 @@ function joinUp(sh, syms, wires) {
 }
 // Gives pins without a net at this point the name.
 function nameAt(p, name, sh = schem.sh) { put(sh.syms, sh.syms.map(y => y.pw || !y.pins.some(q => !q[6] && at2(q, p)) ? y : { ...y, pins: y.pins.map(q => !q[6] && at2(q, p) ? Object.assign([...q], { 6: name }) : q) })); }
-function schPart(like) { const y = symOf(partByRef.get(like)?.like || like); $('#library').close(); if (y) schGhost({ syms: [y], wires: [], labels: [] }); }
+function schPart(like) { const y = symOf(partByRef.get(like)?.like || like); if (y) schGhost({ syms: [y], wires: [], labels: [] }); }
 function powerMenu() { const b = $('#tools [data-tool="power"]') || $('#tools'), r = b.getBoundingClientRect(), all = new Map(SCH.sheets.flatMap(s => s.syms).filter(y => y.pw).map(y => [y.val, y])); openMenu([...all].map(([v, y]) => [v, () => schGhost({ syms: [y], wires: [], labels: [] })]), r.left, r.bottom + 4); }
 function paintGhost(c, k) { const g = S.schGhost; if (!g) return; c.save(); c.translate(...g.d); c.globalAlpha = 0.8; c.strokeStyle = css('--wire'); c.lineWidth = Math.max(0.17, 1.1 * k.px); c.beginPath(); for (const w of g.wires) { c.moveTo(w[0], w[1]); c.lineTo(w[2], w[3]); } c.stroke(); for (const y of g.syms) schem.symbol(c, { ...y }, k); for (const l of g.labels) schem.label(c, l, css('--wire')); c.restore(); }
 function paintPicked(c, px) { const sel = schPicked(), gold = css('--gold'); c.strokeStyle = gold; c.lineCap = 'round'; c.lineWidth = 0.25 + 2.6 * px; for (const w of sel.wires) { c.beginPath(); c.moveTo(w[0], w[1]); c.lineTo(w[2], w[3]); c.stroke(); } c.lineWidth = 2 * px; for (const y of sel.syms) if (y.pw) { const b = schem.symBox(y); c.strokeRect(b[0] - 0.6, b[1] - 0.6, b[2] - b[0] + 1.2, b[3] - b[1] + 1.2); } for (const l of sel.labels) schem.label(c, l, gold); }
@@ -115,7 +115,7 @@ function paintPicked(c, px) { const sel = schPicked(), gold = css('--gold'); c.s
 // What the board needs to match the schematic. Nothing changes until it is accepted in the list.
 function boardChanges() {
   const all = SCH.sheets.flatMap(s => s.syms).filter(y => !y.pw), syms = all.filter(y => y.pins.length), refs = new Set(all.map(y => y.ref)), out = [], seen = new Set();
-  for (const y of syms) if (!partByRef.has(y.ref) && partByRef.has(y.like) && !seen.has(y.ref)) { seen.add(y.ref); out.push({ kind: 'Add', t: y.ref, note: y.val, y }); }
+  for (const y of syms) if (!partByRef.has(y.ref) && (partByRef.has(y.like) || TEMPLATE.has(y.like)) && !seen.has(y.ref)) { seen.add(y.ref); out.push({ kind: 'Add', t: y.ref, note: y.val, y }); }
   for (const p of B.parts) if (p.ref && p.pads.length && SHEET_OF.has(p.ref) && !refs.has(p.ref)) out.push({ kind: 'Remove', t: p.ref, note: p.val || symOf(p.ref)?.val || '', p });
   const said = n => namePlain(netShort(n)); for (const c of pinChanges()) if (!FROMFILE.has(c.key)) out.push({ ...c, kind: !c.have ? 'Connect' : c.want ? 'Change net' : 'Disconnect', t: `${c.p.ref} pin ${c.q.n}`, note: c.have && c.want ? `${said(c.have)} to ${said(c.want)}` : said(c.want || c.have) }); return out;
 }
@@ -135,7 +135,7 @@ function applyChanges(yes) {
   const out = boardChanges(), pick = k => out.filter((c, i) => yes.has(i) && c.kind === k), added = [], nets = [], gone = pick('Remove').map(c => c.p);
   const netFor = name => { let i = netIndex(name); if (i < 0) { i = B.nets.push(name) - 1; const n = { i, name: netName(i), rats: [] }; NET.push(n); NET_LIST.push(n); } return i; };
   for (const { y } of pick('Add')) {
-    const src = partByRef.get(y.like), p = structuredClone(src); Object.assign(p, { ref: y.ref, like: y.like, added: true, moved: false, locked: false }); for (const q of p.pads) { q.net = 0; delete q.ox; delete q.oy; } if (p.s) mirrorPart(p); B.parts.push(p); partByRef.set(p.ref, p); PART_LIST.push(p); board.movePart(p, EDGE_BOX[0] + 4 + added.length * 4 - p.x, EDGE_BOX[3] + 5 - p.y, true); added.push(p);
+    const src = partByRef.get(y.like) || TEMPLATE.get(y.like).p, p = structuredClone(src); Object.assign(p, { ref: y.ref, like: y.like, added: true, moved: false, locked: false }); for (const q of p.pads) { q.net = 0; delete q.ox; delete q.oy; } if (p.s) mirrorPart(p); B.parts.push(p); partByRef.set(p.ref, p); PART_LIST.push(p); board.movePart(p, EDGE_BOX[0] + 4 + added.length * 4 - p.x, EDGE_BOX[3] + 5 - p.y, true); added.push(p);
     for (const q of p.pads) { const net = pinFor(y, q)?.[6]; if (!looseNet(net)) { q.net = netFor(net); nets.push(q.net); } }
   }
   const moves = new Map(); for (const c of pick('Change net')) (moves.get(c.q.net) || moves.set(c.q.net, new Set()).get(c.q.net)).add(c.want);

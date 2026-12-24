@@ -157,7 +157,7 @@ Phases come from [PLAN.md](PLAN.md). "Stated" means the plan promises it without
 | Live checks | Yes | On demand; router stops violations | Clearance, holes, rings, width, edge, length, courtyards | 2 |
 | Full check and list | Yes | Yes | Live for those; the rest are stored KiCad results | 2 |
 | Accept a violation | Waive | Exclude | Allow one or all alike, with a reason | 2 |
-| Creepage | Yes | Yes, by custom rule | No | 5 |
+| Creepage | Yes | Yes, by custom rule | No | 5, built early |
 | Return path check | Yes | Unconfirmed | No | 6 to decide |
 | 3D part spacing rule | Yes | Unconfirmed | No | 6 to decide |
 | Edit the stackup | Yes, materials library | Yes, in Board Setup | Thickness and material values | 2 |

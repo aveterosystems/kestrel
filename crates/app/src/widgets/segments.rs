@@ -69,7 +69,9 @@ pub(crate) fn seg<V: 'static>(
             let me = on == Some(i);
             let over = theme.ink;
             let pick = pick.clone();
+            let selector = c.name.to_string();
             press(i, c.name.clone(), theme)
+                .debug_selector(|| selector)
                 .role(Role::RadioButton)
                 .aria_toggled(if me { Toggled::True } else { Toggled::False })
                 .h(px(inner))
