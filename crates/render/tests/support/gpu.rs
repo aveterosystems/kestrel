@@ -192,36 +192,40 @@ pub fn with_gpu(f: impl FnOnce(&mut Gpu)) {
     }
 }
 
-/// Cards round differently, so a pixel may differ a little anywhere, and a lot in a few places along edges.
-pub fn compare(name: &str, new: &Picture) {
+/// How a new picture differs from the stored one of that name, or nothing if it does so little enough. Each limit is
+/// a difference in one pixel, and the share of all pixels that may differ by more.
+pub fn difference(name: &str, new: &Picture, limits: [(u8, f64); 2]) -> Option<String> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/pictures")
         .join(name)
         .with_extension("png");
     if std::env::var("PICTURES").is_ok_and(|v| v == "write") {
         new.save(&path);
-        return;
+        return None;
     }
     let old = Picture::load(&path).unwrap_or_else(|| panic!("{} is missing", path.display()));
     assert_eq!(old.size, new.size, "{name}");
     let far = |(a, b): (&[u8; 4], &[u8; 4])| a.iter().zip(b).map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0);
-    let all: Vec<u8> = old
-        .data
-        .as_chunks()
-        .0
-        .iter()
-        .zip(new.data.as_chunks().0)
-        .map(far)
-        .collect();
-    let share = |least: u8| all.iter().filter(|&&d| d > least).count() as f64 / all.len() as f64;
-    if share(8) > 0.01 || share(48) > 0.001 {
-        let out = std::env::temp_dir().join(format!("{name}.png"));
-        new.save(&out);
-        panic!(
-            "{name}: {:.2}% of pixels differ, {:.2}% by a lot. The new one is {}",
-            share(8) * 100.0,
-            share(48) * 100.0,
-            out.display()
-        );
+    let (old, all) = (old.data.as_chunks().0, new.data.as_chunks().0);
+    let shares = limits.map(|(least, _)| {
+        let differ = old.iter().zip(all).filter(|&pair| far(pair) > least).count();
+        differ as f64 / all.len() as f64
+    });
+    if shares[0] <= limits[0].1 && shares[1] <= limits[1].1 {
+        return None;
+    }
+    let out = std::env::temp_dir().join(format!("{name}.png"));
+    new.save(&out);
+    let [some, much] = shares.map(|share| share * 100.0);
+    Some(format!(
+        "{name}: {some:.2}% of pixels differ, {much:.2}% by a lot. The new one is {}",
+        out.display()
+    ))
+}
+
+/// Cards round differently, so a pixel may differ a little anywhere, and a lot in a few places along edges.
+pub fn compare(name: &str, new: &Picture) {
+    if let Some(difference) = difference(name, new, [(8, 0.01), (48, 0.001)]) {
+        panic!("{difference}");
     }
 }

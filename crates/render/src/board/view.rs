@@ -1,0 +1,147 @@
+//! What is on screen: which layers show and how, and what is picked out.
+
+use std::sync::Arc;
+
+use ecad_model::*;
+
+use super::{Item, Light, Painting, Theme};
+use crate::{
+    camera::{Camera, Grid},
+    flat::marks::Mark,
+};
+
+/// What the layers other than the active one look like.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum LayerMode {
+    All,
+    /// Others keep only this much of their strength, and lose their filled areas.
+    Dim(f32),
+    /// Only the active layer and the board's edge.
+    Only,
+}
+
+/// How strongly each kind of copper shows on the active layer, from 0 to 1.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Strengths {
+    pub tracks: f32,
+    pub pads: f32,
+    pub vias: f32,
+    pub areas: f32,
+    /// The borders of zones and rule areas.
+    pub outlines: f32,
+}
+
+impl Default for Strengths {
+    fn default() -> Self {
+        Self {
+            tracks: 1.0,
+            pads: 1.0,
+            vias: 1.0,
+            areas: 0.24,
+            outlines: 0.5,
+        }
+    }
+}
+
+/// Everything about a picture but the board itself. Changing any of it is cheap.
+#[derive(Clone, Debug)]
+pub struct View {
+    pub camera: Camera,
+    /// How wide the board looks as it turns over like a card: 1 when it lies flat, and never 0.
+    pub width: f32,
+    /// Real pixels for each one the user counts in, for line widths and letters.
+    pub pixel_ratio: f32,
+    pub visible: LayerSet,
+    pub active: LayerId,
+    pub mode: LayerMode,
+    pub strengths: Strengths,
+    pub theme: Arc<Theme>,
+    pub grid: Option<Grid>,
+    /// Net names on tracks and pads, and pad numbers, once there is room for them.
+    pub names: bool,
+    pub part_names: bool,
+    /// The lit nets, from [`Scene::light`](crate::Scene::light).
+    pub light: Option<Arc<Light>>,
+    /// Results over the copper, from [`Scene::paint`](crate::Scene::paint). While there are any, no net is lit.
+    pub painting: Option<Arc<Painting>>,
+    pub selected: Arc<Vec<Item>>,
+    pub hovered: Option<Item>,
+    /// Pairs of places that still have to be joined.
+    pub ratsnest: Arc<Vec<(Point, Point)>>,
+    pub marks: Vec<Mark>,
+    /// Seconds on any clock, for movement. `None` shows how everything ends up, as reduced motion wants.
+    pub time: Option<f64>,
+}
+
+impl View {
+    /// The whole board from above in the dark theme, with copper, the top printing and the edge.
+    pub fn new(board: &Board, camera: Camera) -> Self {
+        let show = |(i, l): (usize, &Layer)| {
+            let near = if camera.flipped { Side::Bottom } else { Side::Top };
+            let on =
+                matches!(l.kind, LayerKind::Copper(_) | LayerKind::Edge) || l.kind == LayerKind::Silk && l.side == near;
+            on.then_some(LayerId(i as u8))
+        };
+        let copper = if camera.flipped {
+            board.copper().last()
+        } else {
+            board.copper().next()
+        };
+        Self {
+            camera,
+            width: 1.0,
+            pixel_ratio: 1.0,
+            visible: board.layers.iter().take(128).enumerate().filter_map(show).collect(),
+            active: copper.unwrap_or(LayerId(0)),
+            mode: LayerMode::Dim(0.26),
+            strengths: Strengths::default(),
+            theme: Arc::new(Theme::dark(board)),
+            grid: None,
+            names: true,
+            part_names: true,
+            light: None,
+            painting: None,
+            selected: Arc::default(),
+            hovered: None,
+            ratsnest: Arc::default(),
+            marks: vec![],
+            time: None,
+        }
+    }
+
+    /// Whether anything of a layer is seen.
+    pub fn shows(&self, board: &Board, l: LayerId) -> bool {
+        self.level(board, l).0 > 0.0
+    }
+
+    /// How strongly a layer's items and its filled areas show.
+    pub(crate) fn level(&self, board: &Board, l: LayerId) -> (f32, f32) {
+        let layer = |l: LayerId| board.layers.get(l.0 as usize);
+        let Some(this) = layer(l).filter(|_| l == self.active || self.visible.contains(l)) else {
+            return (0.0, 0.0);
+        };
+        if this.kind == LayerKind::Edge {
+            return (1.0, 1.0);
+        }
+        let copper = matches!(this.kind, LayerKind::Copper(_));
+        // Printing and mask go with the outer copper they lie on.
+        let partner = !copper
+            && layer(self.active).is_some_and(|a| a.side == this.side && matches!(a.kind, LayerKind::Copper(_)));
+        match self.mode {
+            LayerMode::Only if l == self.active => (1.0, (self.strengths.areas * 1.6).min(1.0)),
+            LayerMode::Only => (0.0, 0.0),
+            _ if l == self.active || partner => (1.0, self.strengths.areas),
+            LayerMode::All => (0.8, self.strengths.areas * 0.3),
+            LayerMode::Dim(to) => (to, 0.0),
+        }
+    }
+
+    /// How strongly rings show when they are not on the active layer.
+    pub(crate) fn others(&self) -> f32 {
+        match self.mode {
+            LayerMode::All => 0.8,
+            LayerMode::Dim(to) => to,
+            LayerMode::Only => 0.0,
+        }
+    }
+}

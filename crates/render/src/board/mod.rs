@@ -1,0 +1,30 @@
+//! A board seen from straight above: what is on it, how it is drawn, and what can be picked.
+//!
+//! - `scene`: the board as lists the graphics card can draw
+//! - `items`, `index` and `layers`: the things on it, where they are, and what kind of layer they are on
+//! - `view` and `theme`: how it is looked at, and its colours
+//! - `labels`: names of nets, pads and parts
+//! - `light`: how light travels along a net
+//! - `paint`: results over the copper
+//! - `pick`: what is under a point or in a box
+//! - `render`: the drawing itself
+
+mod index;
+pub(crate) mod items;
+mod labels;
+pub(crate) mod layers;
+mod light;
+pub(crate) mod paint;
+mod pick;
+pub(crate) mod render;
+pub(crate) mod scene;
+mod theme;
+mod view;
+
+pub use items::Item;
+pub use light::Light;
+pub use paint::{Painting, RAMP, Square, Through};
+pub use render::{GpuScene, Renderer};
+pub use scene::Scene;
+pub use theme::Theme;
+pub use view::{LayerMode, Strengths, View};

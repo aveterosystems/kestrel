@@ -1,7 +1,7 @@
 //! Draws a board in 3D to a PNG: `picture3d board.kicad_pcb out.png [key=value]...`
 //! Keys: from=top|bottom|front|back|left|right|corner, turn=azimuth,tilt (degrees), at=x,y (mm), width=mm, flat,
 //! cut=x|y,mm, spread=mm, layer=F.Cu, only, show=layer,layer, net=name, start=x,y, light-theme, mask=rrggbb,
-//! parts=0..1, blocks, paste, low, select=R1,R2, hover=R3, size=w,h, ratio, cache=folder.
+//! parts=0..1, blocks, paste, low, select=R1,R2, hover=R3, size=w,h, ratio, cache=folder, results=drop|current|heat.
 
 use std::{path::Path, sync::Arc, time::Instant};
 
@@ -10,6 +10,8 @@ use ecad_render::{Item, LayerMode, Theme, rgb, three::*};
 
 #[path = "../tests/support/gpu.rs"]
 mod gpu;
+#[path = "support/results.rs"]
+mod results;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -53,7 +55,6 @@ fn main() {
         start.elapsed(),
         done.failed.len()
     );
-    done.failed.iter().take(5).for_each(|f| println!("  {f}"));
 
     let size = pair("size").map_or([1600, 1000], |(w, h)| [w as u32, h as u32]);
     let face = match get("from") {
@@ -130,6 +131,9 @@ fn main() {
         let net = board.nets.iter().position(|n| &*n.name == name).expect("no such net");
         let from = pair("start").map(|(x, y)| Point::mm(x, y));
         view.light = Some(Arc::new(scene.flat.light(&[NetId(net as u32)], from)));
+    }
+    if let Some(what) = get("results") {
+        view.painting = Some(Arc::new(results::paint(path, &scene.flat, what)));
     }
     let mut renderer = gpu.renderer_3d();
     gpu.draw_3d(&mut renderer, &on_card, &view, size)

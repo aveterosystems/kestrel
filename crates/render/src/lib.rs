@@ -2,27 +2,34 @@
 //!
 //! [`Scene::build`] does the slow work and belongs on a background thread, as does [`GpuScene::new`].
 //! After that a [`Renderer`] draws a [`View`] of it, and nothing in a view needs either again.
-//! For a sheet it is the same with [`SheetScene`], [`GpuSheet`], [`SheetRenderer`] and [`SheetView`].
+//! For a sheet it is the same with [`SheetScene`], [`GpuSheet`], [`SheetRenderer`] and [`SheetView`],
+//! and for a board in 3D with the types of [`three`].
 
-mod geo;
-mod labels;
-mod light;
-mod mesh;
-mod paint;
-mod pick;
-mod render;
-mod scene;
-mod sheet;
-mod text;
+// What is drawn.
+mod board;
+mod schematic;
 pub mod three;
-mod view;
 
-pub use light::Light;
-pub use paint::{Painting, RAMP, Square, Through};
-pub use render::{
-    GpuScene, Renderer, TooLarge,
-    sheet::{GpuSheet, SheetRenderer},
+// How it is looked at.
+mod camera;
+mod colour;
+mod settle;
+
+// What they are drawn with.
+mod flat;
+mod geometry;
+mod gpu;
+mod mesh;
+mod text;
+
+#[cfg(test)]
+mod direct3d;
+
+pub use board::{
+    GpuScene, Item, LayerMode, Light, Painting, RAMP, Renderer, Scene, Square, Strengths, Theme, Through, View,
 };
-pub use scene::{Item, Scene};
-pub use sheet::{SheetLight, SheetScene, SheetTheme, SheetView};
-pub use view::{Camera, Colour, Grid, LayerMode, Mark, Strengths, Theme, Tone, View, rgb};
+pub use camera::{Camera, Grid};
+pub use colour::{Colour, rgb};
+pub use flat::marks::{Mark, Tone};
+pub use gpu::TooLarge;
+pub use schematic::{GpuSheet, SheetLight, SheetRenderer, SheetScene, SheetTheme, SheetView};
