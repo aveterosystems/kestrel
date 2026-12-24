@@ -63,5 +63,13 @@ Someone new should find any piece of code from the folder and file names alone.
 
 - Anything with a branch, a loop or a formula gets a test that would fail if it were wrong. Prefer checks against an outside truth: `kicad-cli`, an exact answer, a published figure.
 - Large files come from `scripts/corpus.sh`, which puts KiCad's demo and test projects in `~/.cache/ecad-corpus` (or `$ECAD_CORPUS`). Tests that need them are `#[ignore]`d, and run with `cargo test --release -- --ignored`. Never copy those files into this repository.
+- **Try every feature by hand before you call it done.** Passing tests are not enough. For anything that shows in the window:
+  - Build the app from the exact state you hand over and use the feature as a designer would, with real clicks and keys on a copy of a real board. Setting its state from code or a saved setting does not count.
+  - Try what it is for, both sides of every limit, input that should be refused, undo, and closing and opening the project again.
+  - Take a picture of each state and look at it: nothing cut off, wrapped, cramped or out of line, at the usual panel width, in dark and in light.
+  - Send input only to the app you started, with your own settings file (`ECAD_SETTINGS`), and quit it afterwards.
+  - Fix what you find, add the test that would have caught it, and try again.
+  - The report and the pull request say what was tried and what was seen, with the pictures in the report. What was not tried is named. A feature nobody has tried is not merged.
+- For an engine without a window, run it on a real board and check its answer against an outside truth.
 - Before you finish: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`.
 - Report what you measured and what you did not check. Do not round up.
