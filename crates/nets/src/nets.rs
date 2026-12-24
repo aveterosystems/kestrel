@@ -89,7 +89,7 @@ impl Nets {
         self.of.get(instance)?.get(&item).copied()
     }
 
-    /// As on the board, such as `/power/VIN`. Show it through [`unescape`].
+    /// As on the board, such as `/power/VIN`. Show it through [`unescape`](crate::unescape).
     pub fn name(&self, net: Net) -> &str {
         self.nets.get(net.0 as usize).map_or("", |n| &n.name)
     }
