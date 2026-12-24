@@ -27,7 +27,7 @@ impl Owner {
             | Item::Property(n, _)
             | Item::PartText(n, _) => (6, n),
         };
-        Self(kind << 29 | number & (1 << 29) - 1)
+        Self((kind << 29) | (number & ((1 << 29) - 1)))
     }
 }
 
