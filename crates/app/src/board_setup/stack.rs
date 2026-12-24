@@ -12,7 +12,8 @@ impl Page<'_> {
         if stack.is_empty() {
             return vec![self.note("This design has no layer stack.")];
         }
-        let rows = stack.iter().map(|ply| {
+        // Silkscreen and paste are listed in the file without a thickness of their own.
+        let rows = stack.iter().filter(|ply| ply.thickness > 0).map(|ply| {
             let layer = copper_of(ply);
             let name = div()
                 .flex()

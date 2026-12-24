@@ -51,7 +51,7 @@ impl Workspace {
     pub(crate) fn setup_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let screen = window.viewport_size();
         let wide = 920_f32.min(f32::from(screen.width) - 32.);
-        let high = 560_f32.min(f32::from(screen.height) - 40.);
+        let high = 640_f32.min(f32::from(screen.height) - 40.);
         let theme = self.theme.clone();
         let page = self.setup_body();
         let scroll = self.scroll("setup");

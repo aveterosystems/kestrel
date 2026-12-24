@@ -33,7 +33,7 @@ impl Page<'_> {
             .id("grid")
             .role(Role::Grid)
             .child(line(titles, words, 28.).text_color(self.theme.ink3))
-            .children(rows.into_iter().map(|row| line(row, words, 32.)))
+            .children(rows.into_iter().map(|row| line(row, words, 28.)))
             .into_any_element()
     }
 }
