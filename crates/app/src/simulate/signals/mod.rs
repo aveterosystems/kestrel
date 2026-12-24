@@ -31,7 +31,7 @@ use ecad_sim::Problem;
 use gpui::Task;
 
 pub(super) use asking::USUAL_TOLERANCE;
-pub(super) use follow::{Followed, Look, Travel};
+pub(super) use follow::{Followed, Look};
 pub(super) use judge::{Fault, Judged, MOST_OUTSIDE, Place, ohms};
 pub(super) use pairs::{Signal, signal_name, signal_of, signals};
 pub(super) use width::{Calculator, Question, Worked};

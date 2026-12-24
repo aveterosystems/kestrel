@@ -48,6 +48,26 @@ pub(in crate::simulate) struct Travel {
     pub unknown: f64,
 }
 
+impl Travel {
+    /// Seconds from end to end, if any of it is known.
+    pub(in crate::simulate) fn known_delay(&self) -> Option<f64> {
+        (self.length > self.unknown).then_some(self.delay)
+    }
+
+    /// Decibels in all and in each 100 mm, if any of it is known.
+    pub(in crate::simulate) fn known_loss(&self) -> Option<[f64; 2]> {
+        let known = self.length - self.unknown;
+        (known > 0.).then(|| [self.loss, self.loss / known * 1e8])
+    }
+
+    /// How much longer this one is than the other, and later if all of both is known.
+    pub(in crate::simulate) fn apart(&self, other: &Self) -> (f64, Option<f64>) {
+        let whole = self.unknown + other.unknown == 0.;
+        let later = whole.then(|| (self.delay - other.delay).abs());
+        ((self.length - other.length).abs(), later)
+    }
+}
+
 impl Followed {
     /// Down one net of the line, at one frequency.
     pub(in crate::simulate) fn travel(&self, net: NetId, hertz: f64) -> Travel {

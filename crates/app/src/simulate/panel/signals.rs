@@ -9,7 +9,7 @@ use crate::{
         Figure,
         fields::figure_of,
         panel::remark,
-        signals::{Followed, Judged, Look, MOST_OUTSIDE, Signal, Travel, USUAL_TOLERANCE, signal_name},
+        signals::{Followed, Judged, Look, MOST_OUTSIDE, Signal, USUAL_TOLERANCE, signal_name},
     },
     workspace::Workspace,
 };
@@ -84,8 +84,26 @@ impl Workspace {
                 MOST_OUTSIDE * 100.
             ),
         };
-        let body = vec![pairs(&self.theme, rows), remark(about, &self.theme)];
+        let mut body = vec![pairs(&self.theme, rows)];
+        body.extend(self.unfilled_areas());
+        body.push(remark(about, &self.theme));
         self.section("Impedance", "", body, window, cx)
+    }
+
+    /// Areas without their filling make a way back look missing, so this stands beside the verdict.
+    fn unfilled_areas(&self) -> Option<AnyElement> {
+        let doubts = &self.simulation.lines.found.as_ref()?.along.first()?.1.doubts;
+        let words = match &doubts[..] {
+            [] => return None,
+            [one] => one.text.clone(),
+            many => format!(
+                "{} copper areas have never been filled, so a way back can look missing. Fill all areas, then open the \
+                 board again.",
+                many.len()
+            ),
+        };
+        let warning = div().mt(px(6.)).text_color(self.theme.err);
+        Some(warning.child(text(words)).into_any_element())
     }
 
     fn travel_section(&mut self, found: &Followed, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -94,39 +112,33 @@ impl Workspace {
         let typed = self.figure_field(Figure::Hertz, "Frequency for the loss in gigahertz", value, window, cx);
         let unit = self.unit();
         let own = found.travel(found.signal.net, hertz);
-        let way = |t: &Travel| format!("{}, {}", unit.full(t.length, 2), seconds(t.delay));
+        let time = |delay: Option<f64>| delay.map_or("not known".to_owned(), seconds);
+        let way = |length: f64, delay: Option<f64>| format!("{}, {}", unit.full(length, 2), time(delay));
+        let mut unknown = own.unknown;
         let mut rows = match found.signal.partner {
             None => vec![
                 row("Length", unit.full(own.length, 2)),
-                row("Delay", seconds(own.delay)),
+                row("Delay", own.known_delay().map_or("Not known".to_owned(), seconds)),
             ],
             Some(partner) => {
                 let other = found.travel(partner, hertz);
-                let apart = Travel {
-                    length: (own.length - other.length).abs(),
-                    delay: (own.delay - other.delay).abs(),
-                    ..own
-                };
+                unknown += other.unknown;
+                let (longer, later) = own.apart(&other);
                 vec![
-                    row("Positive", way(&own)),
-                    row("Negative", way(&other)),
-                    row("Difference", way(&apart)),
+                    row("Positive", way(own.length, own.known_delay())),
+                    row("Negative", way(other.length, other.known_delay())),
+                    row("Difference", way(longer, later)),
                 ]
             }
         };
         rows.push(("At, GHz".into(), typed.w(px(76.)).into_any_element()));
-        let each = if own.length > own.unknown {
-            own.loss / (own.length - own.unknown) * 1e8
-        } else {
-            0.
-        };
-        rows.push(row(
-            "Loss",
-            format!("{} dB, {} dB in 100 mm", figure_of(own.loss), figure_of(each)),
-        ));
+        let loss = own.known_loss().map_or("Not known".to_owned(), |[all, each]| {
+            format!("{} dB, {} dB in 100 mm", figure_of(all), figure_of(each))
+        });
+        rows.push(row("Loss", loss));
         let mut body = vec![pairs(&self.theme, rows)];
-        if own.unknown > 0. {
-            let length = unit.full(own.unknown, 2);
+        if unknown > 0. {
+            let length = unit.full(unknown, 2);
             body.push(remark(
                 format!("{length} has no impedance, so its delay and loss are not in here."),
                 &self.theme,
@@ -202,11 +214,8 @@ impl Workspace {
         }
         let smooth = "Copper is taken as smooth, as its roughness is not read from the board yet. Real copper loses \
                       more above a few GHz.";
-        let doubts = along.doubts.iter().map(|d| d.text.clone());
-        let mut words: Vec<String> = doubts
-            .chain([smooth.to_owned()])
-            .chain(along.assumptions.clone())
-            .collect();
+        let mut words = vec![smooth.to_owned()];
+        words.extend(along.assumptions.iter().cloned());
         for more in answer.iter().flat_map(|a| &a.trust.assumptions) {
             if !words.contains(more) {
                 words.push(more.clone());

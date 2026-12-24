@@ -13,7 +13,7 @@ use ecad_sim::{
 use gpui::{Entity, TestAppContext, VisualTestContext};
 
 use super::{
-    follow::{Bench, follow},
+    follow::{Bench, Travel, follow},
     judge::{Fault, judge},
 };
 use crate::{
@@ -115,6 +115,34 @@ fn what_is_wrong_with_both_tracks_of_a_pair_is_said_once() {
         found.places.last().map(|p| (p.fault, p.net)),
         Some((Fault::Apart, PARTNER))
     );
+}
+
+#[test]
+fn a_delay_that_nobody_worked_out_is_not_nought() {
+    let known = Travel {
+        length: 1e7,
+        delay: 6e-11,
+        loss: 0.05,
+        unknown: 0.,
+    };
+    let partly = Travel {
+        delay: 3e-11,
+        unknown: 5e6,
+        ..known
+    };
+    let unknown = Travel {
+        delay: 0.,
+        loss: 0.,
+        unknown: 1e7,
+        ..known
+    };
+    assert_eq!((unknown.known_delay(), unknown.known_loss()), (None, None));
+    assert_eq!(partly.known_delay(), Some(3e-11));
+    // 0.05 dB in 10 mm, and in the 5 mm that are known.
+    assert!((known.known_loss().unwrap()[1] - 0.5).abs() < 1e-9);
+    assert!((partly.known_loss().unwrap()[1] - 1.).abs() < 1e-9);
+    assert_eq!(known.apart(&partly), (0., None));
+    assert_eq!(known.apart(&known), (0., Some(0.)));
 }
 
 fn settle(cx: &mut VisualTestContext) {
