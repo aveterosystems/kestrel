@@ -40,7 +40,9 @@ impl Export {
     /// KiCad names a file after what the user calls the layer.
     pub fn gerber(&self, layer: &Layer) -> Option<String> {
         let titled = layer.title.as_ref().map(|t| t.replace(['.', '/', '\\', ':'], "_"));
-        let names = titled.into_iter().chain([friendly(layer)]);
+        let names = titled
+            .into_iter()
+            .chain([friendly(layer), layer.name.replace('.', "_")]);
         names
             .map(|n| self.folder.join(format!("gerbers/board-{n}.gbr")))
             .find_map(|p| std::fs::read_to_string(p).ok())

@@ -128,8 +128,9 @@ fn edges(rings: &[Ring]) -> Edges {
 pub struct Difference {
     /// The area only one of them has, as a share of the second.
     pub share: f64,
-    /// Square millimetres.
-    pub area: f64,
+    /// Square millimetres that only the first has, and only the second.
+    pub extra: f64,
+    pub missing: f64,
     /// How far the edge of one is from the edge of the other at most, in micrometres.
     pub distance: f64,
     /// Where that is, in millimetres.
@@ -143,7 +144,8 @@ pub fn difference(a: &[Ring], b: &[Ring]) -> Difference {
     let whole = size(b);
     let mut out = Difference {
         share: if area == 0.0 { 0.0 } else { area / whole.max(1.0) },
-        area: area / 1e12,
+        extra: size(&combine(a, b, OverlayRule::Difference)) / 1e12,
+        missing: size(&combine(b, a, OverlayRule::Difference)) / 1e12,
         ..Default::default()
     };
     if only.is_empty() {
