@@ -19,6 +19,9 @@ pub enum Setting {
     Value(Arc<str>),
     /// Of a part, via or text.
     At(Point),
+    /// Of a part, via or text, which keeps its height on the board.
+    X(Nm),
+    Y(Nm),
     /// Of a part or text, as it is drawn on the board.
     Angle(f64),
     /// Of a part. It is turned over about its own place.
@@ -59,6 +62,7 @@ pub(super) fn set(draft: &mut Draft, units: &[Vec<Item>], to: &Setting) -> Resul
 fn check(board: &Board, to: &Setting) -> Result<(), Error> {
     match *to {
         Setting::At(p) => check_place(p),
+        Setting::X(v) | Setting::Y(v) => check_place(Point::new(v, v)),
         Setting::Angle(angle) => check_angle(angle),
         Setting::Side(Side::Inner) => Err(Error::Unfit("A part is on the top or the bottom.")),
         Setting::Width(width) => check_width(width),
@@ -73,11 +77,17 @@ fn set_one(draft: &mut Draft, item: Item, to: &Setting) -> Result<bool, Error> {
     match (to, item) {
         (Setting::Reference(words), Item::Footprint(n)) => return set_property(draft, n, "Reference", words),
         (Setting::Value(words), Item::Footprint(n)) => return set_property(draft, n, "Value", words),
-        (Setting::At(to), _) => {
+        (Setting::At(_) | Setting::X(_) | Setting::Y(_), _) => {
             let Some(at) = place(&draft.board, item) else {
                 return Ok(false);
             };
-            draft.carry(&[item], Motion::Shift(*to - at));
+            let to = match *to {
+                Setting::X(x) => Point::new(x, at.y),
+                Setting::Y(y) => Point::new(at.x, y),
+                Setting::At(to) => to,
+                _ => at,
+            };
+            draft.carry(&[item], Motion::Shift(to - at));
         }
         (Setting::Angle(to), _) => {
             let (Some(at), Some(angle)) = (place(&draft.board, item), angle(&draft.board, item)) else {
