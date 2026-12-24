@@ -8,6 +8,7 @@
 //! What is done with it:
 //! - `workspace`: the state of the window. Every feature below adds its own methods to it.
 //! - `editing`: changing the board, undoing it and saving it
+//! - `board_update`: making the board as its schematic has it
 //! - `export`: the files for the board maker and the assembler
 //! - `commands`, `keys`: everything the user can ask for, and the shortcuts for it
 //!
@@ -23,6 +24,7 @@
 //! `arguments`, `fonts` and `measure` are for starting the app and timing it.
 
 mod arguments;
+mod board_update;
 mod checks;
 mod commands;
 mod design;

@@ -134,6 +134,7 @@ mod tests {
             models: vec![],
             net_ties: vec![],
             clearance: None,
+            template: None,
             src: None,
         })
     }

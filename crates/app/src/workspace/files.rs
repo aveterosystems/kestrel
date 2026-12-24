@@ -109,6 +109,7 @@ impl Workspace {
         self.tool = "select";
         self.pointer.forget_design();
         self.connect(cx);
+        self.watch_new_schematic(cx);
         self.board_opened(cx);
         self.set_sheet(0, cx);
         match (self.design.has_board, self.design.sheets.is_empty()) {

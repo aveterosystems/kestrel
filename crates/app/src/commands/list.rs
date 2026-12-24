@@ -16,7 +16,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("copy", "Copy", "Ctrl+C"),
     cmd("paste", "Paste", "Ctrl+V"),
     cmd("duplicate", "Duplicate", "").board(),
-    cmd("update", "Update board from schematic", "D U").later(),
+    cmd("update", "Update board from schematic", "D U"),
     cmd("select", "Select", ""),
     cmd("measure", "Measure", "Ctrl+M|R M").board(),
     cmd("find", "Search or run a command", "Ctrl+K").quiet(),

@@ -20,7 +20,12 @@ pub(super) struct Thing<'a> {
     pub locked: bool,
 }
 
-impl Thing<'_> {
+impl<'a> Thing<'a> {
+    /// The part, if it is to be written from its library's file.
+    pub fn with_template(&self) -> Option<&'a Arc<Footprint>> {
+        self.parts.first().copied().filter(|f| f.template.is_some())
+    }
+
     pub fn counts(&self) -> [usize; 7] {
         [
             self.tracks.len(),
@@ -72,22 +77,22 @@ impl<'a> Things<'a> {
         things
     }
 
-    /// What is in a part goes by the number of what it is a copy of, since a copy starts from that.
-    pub fn inside(part: &'a Footprint, board: &Board) -> Self {
+    /// What is in a part goes by its place in the file it starts from, which `origin` gives.
+    pub fn inside(part: &'a Footprint, board: &Board, origin: impl Fn(Source) -> Source) -> Self {
         let mut things = Self::default();
         let properties = part.properties.iter().filter_map(|p| p.text.as_ref());
         for t in properties.chain(&part.texts) {
-            let thing = things.at(board.origin(t.src));
+            let thing = things.at(origin(t.src));
             thing.texts.push(t);
             thing.locked = t.src.is_some_and(|n| board.locked.contains(&n));
         }
         for s in &part.shapes {
-            let thing = things.at(s.src);
+            let thing = things.at(origin(s.src));
             thing.shapes.push(s);
             thing.locked = s.src.is_some_and(|n| board.locked.contains(&n));
         }
-        part.pads.iter().for_each(|p| things.at(p.src).pads.push(p));
-        part.zones.iter().for_each(|z| things.at(z.src).zones.push(z));
+        part.pads.iter().for_each(|p| things.at(origin(p.src)).pads.push(p));
+        part.zones.iter().for_each(|z| things.at(origin(z.src)).zones.push(z));
         things
     }
 

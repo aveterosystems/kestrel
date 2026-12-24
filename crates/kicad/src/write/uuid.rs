@@ -9,6 +9,7 @@ use super::{UNSAVED, Writer};
 use crate::{Error, Node, Tree};
 
 /// Makes uuids from the file and an item's number, so that saving a board twice gives the same names.
+#[derive(Clone, Copy)]
 pub(super) struct Uuids {
     file: u64,
 }

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use ecad_model::*;
 
 use super::{New, Outcome, group};
-use crate::change::Change;
+use crate::change::{Change, split};
 use crate::history::without;
 use crate::item::Item;
 use crate::motion::*;
@@ -175,7 +175,28 @@ impl Draft {
         self.removed.sort_unstable();
         without(&mut self.board, &self.removed);
         self.added.sort_unstable();
-        let changed = self.changed.into_iter().collect();
+        // They stand behind everything that was there, so all that went of their kind went before them.
+        let gone = |kind: fn(u32) -> Item| {
+            let below = |to: Item| self.removed.partition_point(|&r| r < to);
+            (below(kind(u32::MAX)) - below(kind(0))) as u32
+        };
+        for item in &mut self.added {
+            let (kind, number) = split(*item);
+            *item = kind(number - gone(kind));
+        }
+        let mut changed: Vec<Item> = self.changed.into_iter().collect();
+        // A step that changes some things and removes others moves the numbers of what it changed. So those count as
+        // removed as they were, and added as they are.
+        if !self.removed.is_empty() {
+            let new = |&item: &Item| {
+                let (kind, number) = split(item);
+                kind(number - self.removed.iter().filter(|&&r| kind(0) <= r && r < item).count() as u32)
+            };
+            self.added.extend(changed.iter().map(new));
+            self.added.sort_unstable();
+            self.removed.append(&mut changed);
+            self.removed.sort_unstable();
+        }
         Outcome {
             change: Change::between(before, &self.board, changed, self.removed, self.added),
             board: self.board,

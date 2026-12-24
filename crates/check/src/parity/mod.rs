@@ -19,12 +19,13 @@ mod sentences;
 
 use std::sync::Arc;
 
-use ecad_model::{Board, Schematic};
+use ecad_model::{Board, PinKind, Schematic};
 use ecad_nets::Nets;
 
 use crate::erc::Spot;
 
 pub use net_names::{NewName, renamed_nets};
+pub use pads::can_join;
 
 /// How a part finds its footprint.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,15 +56,20 @@ pub struct Part {
     pub symbols: Vec<Spot>,
     /// What [`Footprint::path`](ecad_model::Footprint::path) is for each of `symbols`.
     pub links: Vec<String>,
+    /// The sheet the main one is on, as KiCad has it on the board: `/Power/`, and `/` for the top.
+    pub sheet: String,
+    /// The file of that sheet.
+    pub sheet_file: Arc<str>,
     pub pins: Vec<PartPin>,
 }
 
 /// A pin of a part, which is one pad of its footprint.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct PartPin {
     pub number: String,
     /// The pin's name, for [`Pad::function`](ecad_model::Pad::function).
     pub function: String,
+    pub kind: PinKind,
     /// As on the board. Empty when it has none.
     pub net: Arc<str>,
     /// Marked as joining nothing.
@@ -83,7 +89,7 @@ pub enum Mark {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Change {
     /// Place a footprint for a part that has none.
-    Add(Box<Part>),
+    Add,
     /// Take away a footprint that no part asks for.
     Remove,
     /// Take away a footprint whose reference another one, given here, already has.
@@ -122,6 +128,8 @@ pub struct Difference {
     pub change: Change,
     /// The reference of the part, or of the footprint when no part asks for it.
     pub reference: String,
+    /// The part itself. `None` when no part asks for the footprint.
+    pub part: Option<Arc<Part>>,
     /// The symbols of the part. Empty when no part asks for the footprint.
     pub symbols: Vec<Spot>,
     /// A place in [`Board::footprints`]. `None` when it is still to be placed.
@@ -136,7 +144,7 @@ impl Change {
     /// KiCad does not check.
     pub fn key(&self) -> Option<&'static str> {
         Some(match self {
-            Self::Add(_) => "missing_footprint",
+            Self::Add => "missing_footprint",
             Self::Remove => "extra_footprint",
             Self::RemoveRepeated(_) => "duplicate_footprints",
             Self::SetValue(_) | Self::Replace(_) | Self::SetMark(..) => "footprint_symbol_mismatch",
@@ -151,13 +159,13 @@ impl Change {
 /// Everything on the board that is not as the schematic has it. `nets` must be of this schematic.
 /// Parts come in the order of the sheets, then footprints that no part asks for.
 pub fn compare(schematic: &Schematic, nets: &Nets, board: &Board, by: Match) -> Vec<Difference> {
-    let parts = parts::parts(schematic, nets);
+    let parts: Vec<Arc<Part>> = parts::parts(schematic, nets).into_iter().map(Arc::new).collect();
     let pairs = pairs::pair(&parts, board, by);
     let mut found = vec![];
     for (part, footprint) in parts.iter().zip(&pairs.of_parts) {
         let mut changes = vec![];
         match footprint {
-            None => changes.push(Change::Add(Box::new(part.clone()))),
+            None => changes.push(Change::Add),
             Some(at) => {
                 let footprint = &board.footprints[*at];
                 if by == Match::Links {
@@ -168,14 +176,10 @@ pub fn compare(schematic: &Schematic, nets: &Nets, board: &Board, by: Match) -> 
             }
         }
         found.extend(changes.into_iter().map(|change| Difference {
-            text: sentences::sentence(
-                &change,
-                &part.reference,
-                footprint.map(|f| &*board.footprints[f]),
-                board,
-            ),
+            text: sentences::sentence(&change, Some(part), footprint.map(|f| &*board.footprints[f]), board),
             change,
             reference: part.reference.clone(),
+            part: Some(part.clone()),
             symbols: part.symbols.clone(),
             footprint: *footprint,
         }));
@@ -183,9 +187,10 @@ pub fn compare(schematic: &Schematic, nets: &Nets, board: &Board, by: Match) -> 
     found.extend(pairs.left.into_iter().map(|(at, change)| {
         let footprint = &*board.footprints[at];
         Difference {
-            text: sentences::sentence(&change, footprint.reference(), Some(footprint), board),
+            text: sentences::sentence(&change, None, Some(footprint), board),
             change,
             reference: footprint.reference().to_owned(),
+            part: None,
             symbols: vec![],
             footprint: Some(at),
         }

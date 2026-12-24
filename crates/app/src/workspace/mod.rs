@@ -34,6 +34,7 @@ use gpui::{Entity, FocusHandle, KeyBinding, ScrollHandle, Subscription, Task};
 use gpui_base::input::InputState;
 
 use crate::{
+    board_update::BoardUpdate,
     checks::Checks,
     design::{Design, connections::Connections},
     drawings::{
@@ -76,6 +77,7 @@ pub(crate) struct Workspace {
     /// Goes up when the connections have caught up with the board.
     pub connected: u64,
     pub editing: Editing,
+    pub board_update: BoardUpdate,
     pub export: Export,
     pub file: Option<PathBuf>,
     /// A net or part to select when the design being opened is ready.

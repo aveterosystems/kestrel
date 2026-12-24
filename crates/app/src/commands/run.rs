@@ -169,6 +169,7 @@ impl Workspace {
             "looks" => self.open_popover(Popover::Looks, None, window, cx),
             "toolbar" => self.open_popover(Popover::Tools, None, window, cx),
             "keys" => self.open_overlay(OverlayContent::Keys, Rect::default(), window, cx),
+            "update" => self.review_update(window, cx),
             "export" => self.open_export(window, cx),
             "about" => self.open_overlay(OverlayContent::About, Rect::default(), window, cx),
             "recent" => self.open_recent(window, cx),

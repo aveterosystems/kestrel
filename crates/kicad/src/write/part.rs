@@ -8,6 +8,9 @@ use super::thing::Things;
 use super::{UNSAVED, Writer};
 use crate::{Error, Node, quote};
 
+/// What stands before the path in a part.
+const BEFORE_PATH: [&str; 8] = ["layer", "uuid", "tstamp", "at", "descr", "tags", "property", "fp_text"];
+
 /// How the part moved that something is in, and where it is now.
 pub(super) struct Moved {
     pub motion: Motion,
@@ -30,8 +33,34 @@ impl Writer<'_> {
         if old.locked != new.locked {
             self.names.flag(f, node, "locked", new.locked)?;
         }
-        undrawn_properties(f, node, old, new)?;
-        self.insides(f, node, old, new)
+        if old.path != new.path {
+            f.word(node, "path", &BEFORE_PATH, new.path.as_deref())?;
+        }
+        change_marks(f, node, &old.flags, &new.flags)?;
+        if new.properties.len() == old.properties.len() {
+            undrawn_properties(f, node, old, new)?;
+            return self.insides(f, node, old, new);
+        }
+        // Fields that came after it was read.
+        let mut kept = new.clone();
+        let added = kept.properties.split_off(old.properties.len());
+        undrawn_properties(f, node, old, &kept)?;
+        self.insides(f, node, old, &kept)?;
+        added
+            .iter()
+            .try_for_each(|p| f.insert(node, &BEFORE_PATH[..7], &self.fresh_property(p, new)))
+    }
+
+    /// A property that is nowhere in a file yet.
+    pub fn fresh_property(&self, p: &Property, part: &Footprint) -> String {
+        let start = format!("property {} {}", quote(&p.name), quote(&p.value));
+        // Before KiCad 8 no property was drawn.
+        let drawn = p.text.as_ref().filter(|_| self.names.version >= 20230620);
+        let Some(text) = drawn else {
+            return format!("({start})");
+        };
+        let mut name = || self.names.uuid(&self.uuids.make(text.src.unwrap_or(0), 0));
+        self.fresh_text(text, &start, "", &mut name, Some(&part.place))
     }
 
     fn insides(&self, f: &mut Fragment, node: Node, old: &Footprint, new: &Footprint) -> Result<(), Error> {
@@ -39,7 +68,11 @@ impl Writer<'_> {
             motion: Motion::of_part(old, new),
             place: new.place,
         };
-        let (before, after) = (Things::inside(old, self.old), Things::inside(new, self.new));
+        let before = Things::inside(old, self.old, |src| self.old.origin(src));
+        let after = Things::inside(new, self.new, |src| match self.places.get(&src?) {
+            Some(&place) => Some(place),
+            None => self.new.origin(src),
+        });
         if before.by_src.len() != after.by_src.len() || !after.unnumbered.is_empty() {
             return Err(UNSAVED);
         }
@@ -68,15 +101,57 @@ fn check(old: &Footprint, new: &Footprint) -> Result<(), Error> {
     };
     let same = old.library == new.library
         && old.description == new.description
-        && old.path == new.path
-        && old.flags == new.flags
         && old.models == new.models
         && old.net_ties == new.net_ties
         && old.clearance == new.clearance
         // A copy has none until it is saved.
         && (old.uuid == new.uuid || new.uuid.is_empty())
-        && names(old) == names(new);
+        && names(new).starts_with(&names(old));
     if same { Ok(()) } else { Err(UNSAVED) }
+}
+
+/// Changes the words that say which lists leave a part out, and lets others be.
+fn change_marks(f: &mut Fragment, node: Node, old: &FootprintFlags, new: &FootprintFlags) -> Result<(), Error> {
+    if old == new {
+        return Ok(());
+    }
+    let mut words: Vec<String> = Vec::new();
+    let list = node.get("attr");
+    let known = flag_words(new);
+    let says = |word: &str| known.iter().find(|(_, name)| *name == word);
+    for word in list.into_iter().flat_map(Node::args).map(|w| w.text().into_owned()) {
+        // An old word for two of the others.
+        if word != "virtual" && says(&word).is_none_or(|(on, _)| *on) {
+            words.push(word);
+        }
+    }
+    for (_, name) in known.iter().filter(|(on, _)| *on) {
+        if !words.iter().any(|w| w == name) {
+            words.push((*name).to_owned());
+        }
+    }
+    let text = format!("(attr {})", words.join(" "));
+    match list {
+        Some(list) if words.is_empty() => f.remove(list),
+        Some(list) => f.replace(list, &text),
+        None if words.is_empty() => Ok(()),
+        None => {
+            let after = ["path", "sheetname", "sheetfile", "units", "clearance", "zone_connect"];
+            f.insert(node, &[&BEFORE_PATH[..], &after].concat(), &text)
+        }
+    }
+}
+
+/// The words of a file for what a part is, and whether they hold.
+pub(super) fn flag_words(flags: &FootprintFlags) -> [(bool, &'static str); 6] {
+    [
+        (flags.smd, "smd"),
+        (flags.through_hole, "through_hole"),
+        (flags.board_only, "board_only"),
+        (flags.not_in_positions, "exclude_from_pos_files"),
+        (flags.not_in_bom, "exclude_from_bom"),
+        (flags.do_not_fit, "dnp"),
+    ]
 }
 
 /// Changes what the properties say that are not drawn. The others are texts like any other.

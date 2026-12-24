@@ -8,8 +8,8 @@
 //! `fragment` changes the text of one item, `names` knows what layers and nets are called in the file,
 //! `motion` finds how something was moved and `points` writes outlines. `copper`, `zone`, `shape`, `text`,
 //! `part` and `pad` change items of their kind, and `carried` moves the ones the model has only as lines and
-//! texts. `fresh` and `fresh_part` write new items, `place` puts them in, `uuid` names them, `groups` says who is
-//! with whom, and `marks` reads what the model keeps by number.
+//! texts. `fresh` and `fresh_part` write new items, `template` writes parts from their library's file, `place`
+//! puts them in, `uuid` names them, `groups` says who is with whom, and `marks` reads what the model keeps by number.
 
 mod carried;
 mod copper;
@@ -25,6 +25,7 @@ mod part;
 mod place;
 mod points;
 mod shape;
+mod template;
 mod text;
 mod thing;
 mod uuid;
@@ -60,8 +61,9 @@ pub fn write_board(loaded: &LoadedBoard, edited: &Board) -> Result<Tree, Error> 
         tree: &loaded.tree,
         old: &loaded.board,
         new: edited,
-        names: Names::new(&loaded.tree, edited),
+        names: &Names::new(&loaded.tree, edited),
         uuids: Uuids::of(&loaded.tree),
+        places: HashMap::new(),
     };
     writer.check_settings()?;
     writer.write()
@@ -72,8 +74,10 @@ struct Writer<'a> {
     tree: &'a Tree,
     old: &'a Board,
     new: &'a Board,
-    names: Names<'a>,
+    names: &'a Names<'a>,
     uuids: Uuids,
+    /// Where in the tree things are that were made from it but have numbers of their own.
+    places: HashMap<u32, u32>,
 }
 
 impl<'a> Writer<'a> {
@@ -86,7 +90,8 @@ impl<'a> Writer<'a> {
             && old.stackup == new.stackup
             && old.finish == new.finish
             && old.limits == new.limits
-            && old.classes == new.classes
+            // Those of new nets are in the project's file and not in this one.
+            && new.classes.starts_with(&old.classes)
             && new.nets.starts_with(&old.nets);
         if same { Ok(()) } else { Err(UNSAVED) }
     }
@@ -98,7 +103,12 @@ impl<'a> Writer<'a> {
         let is_nameless = |src: u32, node: Node| grouped.contains(&src) && groups::name(node).is_none();
         for &src in &before.order {
             let node = self.node(src)?;
-            match (&before.by_src[&src], after.by_src.get(&src)) {
+            let after = after.by_src.get(&src);
+            if let Some(part) = after.and_then(Thing::with_template) {
+                tree.edit(node.span(), self.started_from_library(part, src, false)?)?;
+                continue;
+            }
+            match (&before.by_src[&src], after) {
                 (_, None) => tree.remove(src)?,
                 (old, Some(new)) if old == new && !self.is_relocked(new) && !is_nameless(src, node) => {}
                 (old, Some(new)) => {
@@ -118,15 +128,18 @@ impl<'a> Writer<'a> {
         for &src in after.order.iter().filter(|src| !before.by_src.contains_key(src)) {
             let thing = &after.by_src[&src];
             let known = added.len();
-            match self.new.origin(Some(src)) {
-                Some(origin) => {
+            match (thing.with_template(), self.new.origin(Some(src))) {
+                (Some(part), _) => {
+                    added.push((place::rank(b"footprint"), self.started_from_library(part, src, true)?));
+                }
+                (None, Some(origin)) => {
                     let node = self.node(origin)?;
                     let old = before.by_src.get(&origin).ok_or(UNSAVED)?;
                     let mut fragment = Fragment::of(self.tree, node)?;
                     self.change(&mut fragment, node, old, thing, None)?;
                     added.push((place::rank(node.head()), self.rename(fragment.finish()?, src)?));
                 }
-                None => added.extend(self.fresh(thing, src)?),
+                (None, None) => added.extend(self.fresh(thing, src)?),
             }
             if let Some((_, text)) = added.get(known).filter(|_| grouped.contains(&src)) {
                 let text = Tree::parse(text.clone().into_bytes())?;

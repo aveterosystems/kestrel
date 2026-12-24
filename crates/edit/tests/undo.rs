@@ -55,6 +55,29 @@ fn doing_nothing_is_no_step() {
 }
 
 #[test]
+fn nets_of_the_schematic_stay_and_are_no_step() {
+    let mut h = history();
+    let first = h.board().nets.len();
+    let class = NetClass::default();
+    let net = |name: &str| (Arc::from(name), class.clone());
+    let update = Update {
+        nets: vec![net("new")],
+        copper: vec![(Item::Track(0), NetId(first as u32))],
+        ..Default::default()
+    };
+    h.apply(&Command::Update(Arc::new(update))).unwrap();
+    let version = h.version();
+    h.add_nets(vec![net("drawn"), net("new")]);
+    let names = |h: &History| -> Vec<String> { h.board().nets[first..].iter().map(|n| n.name.to_string()).collect() };
+    assert_eq!((names(&h), h.version()), (vec!["new".into(), "drawn".into()], version));
+    h.undo().unwrap();
+    assert_eq!(names(&h), ["drawn", "new"]);
+    h.redo().unwrap();
+    assert_eq!(names(&h), ["new", "drawn"]);
+    assert_eq!(h.board().tracks[0].net, NetId(first as u32));
+}
+
+#[test]
 fn many_short_moves_are_one_step() {
     let mut h = history();
     let before = h.board().clone();

@@ -194,6 +194,9 @@ fn without_numbers(z: &Zone) -> Zone {
 
 fn part_words(b: &Board, f: &Footprint) -> (Footprint, Vec<Arc<str>>, Vec<bool>) {
     let net = |n: NetId| b.nets[n.0 as usize].name.clone();
+    // Those of a footprint from a library are in its order in the file.
+    let mut f = f.clone();
+    f.properties.sort_by(|a, b| a.name.cmp(&b.name));
     let nets = f
         .pads
         .iter()
@@ -205,11 +208,10 @@ fn part_words(b: &Board, f: &Footprint) -> (Footprint, Vec<Arc<str>>, Vec<bool>)
         t.src
             .map_or([false; 2], |n| [b.locked.contains(&n), b.free_texts.contains(&n)])
     };
-    let marks = texts.flat_map(marks).collect();
+    let marks: Vec<bool> = texts.flat_map(marks).collect();
     // Whether a ring is needed on a layer depends on what is joined there.
     let copper: LayerSet = b.copper().collect();
-    let mut f = f.clone();
-    (f.src, f.uuid) = (None, "".into());
+    (f.src, f.uuid, f.template) = (None, "".into(), None);
     f.pads.iter_mut().for_each(|p| {
         (p.src, p.net) = (None, NetId::NONE);
         if p.kind == PadKind::Through {

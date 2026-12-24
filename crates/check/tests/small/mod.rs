@@ -85,13 +85,17 @@ pub fn label(kind: &str, text: &str, (x, y): (f64, f64)) -> String {
 
 pub fn schematic(items: &[String]) -> (Schematic, Nets) {
     let folder = Folder::new("small");
-    let file = folder.0.join("t.kicad_sch");
+    schematic_in(&folder, items);
+    let schematic = load_schematic(&folder.0.join("t.kicad_sch")).unwrap().schematic;
+    let nets = Nets::build(&schematic);
+    (schematic, nets)
+}
+
+/// Writes such a sheet into a folder, as `t.kicad_sch`.
+pub fn schematic_in(folder: &Folder, items: &[String]) {
     let items = items.concat();
     let text = format!(
         "(kicad_sch (version 20250114) (generator \"eeschema\") (uuid \"top\") (paper \"A4\") {LIBRARY} {items})"
     );
-    std::fs::write(&file, text).unwrap();
-    let schematic = load_schematic(&file).unwrap().schematic;
-    let nets = Nets::build(&schematic);
-    (schematic, nets)
+    std::fs::write(folder.0.join("t.kicad_sch"), text).unwrap();
 }

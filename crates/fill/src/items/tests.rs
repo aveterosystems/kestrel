@@ -122,6 +122,7 @@ fn footprint(pad: Pad) -> Footprint {
         models: Vec::new(),
         net_ties: Vec::new(),
         clearance: None,
+        template: None,
         src: None,
     }
 }

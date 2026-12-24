@@ -20,6 +20,7 @@ impl Workspace {
         match overlay.what {
             OverlayContent::Menu(_, bar) => self.menu_key(keystroke, bar, window, cx),
             OverlayContent::Palette(_) => self.palette_key(keystroke, window, cx),
+            OverlayContent::Update => self.update_key(&keystroke.key, window, cx),
             // With the keyboard on a button, that is what Enter presses.
             OverlayContent::Export if keystroke.key == "enter" && overlay.focus.is_focused(window) => {
                 self.export_main(window, cx);

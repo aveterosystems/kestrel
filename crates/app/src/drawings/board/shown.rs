@@ -51,13 +51,14 @@ pub(super) struct Shown {
 }
 
 impl Shown {
-    pub(super) fn new(scene: Arc<Scene>) -> Self {
+    /// `version` is that of the board the scene was made from.
+    pub(super) fn new(scene: Arc<Scene>, version: u64) -> Self {
         let wanted = Moment {
             scene,
             patch: None,
             changes: Arc::default(),
             carries: false,
-            version: 0,
+            version,
         };
         Self {
             wanted,

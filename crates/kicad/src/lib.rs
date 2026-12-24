@@ -37,6 +37,7 @@ pub use format::{length, number, quote};
 pub use libraries::{KicadFolders, load_libraries};
 pub use notes::{Note, NoteKind};
 pub use plotting::Plotting;
+pub use project::NetClasses;
 pub use project_copy::ProjectFiles;
 pub use save::{Lock, Saved, lock_on, save};
 pub use schematic::{LoadedSchematic, LoadedSymbols, SheetFile, load_schematic, load_symbols};

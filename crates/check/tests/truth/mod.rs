@@ -92,22 +92,27 @@ pub fn electrical(path: &Path, all_on: bool) -> Option<Value> {
 /// What KiCad finds on a board, with everything that differs from its schematic, whatever the
 /// project ignores.
 pub fn parity(board: &Path) -> Option<Value> {
-    const KINDS: [&str; 7] = [
-        "missing_footprint",
-        "extra_footprint",
-        "duplicate_footprints",
-        "footprint_symbol_mismatch",
-        "footprint_symbol_field_mismatch",
-        "footprint_filters_mismatch",
-        "net_conflict",
-    ];
-    let prepare = |board: &Path| set_severity(board, BOARD_SEVERITIES, &KINDS, "error");
-    report(
-        "parity-all-10.0.0",
-        board,
-        &["pcb", "drc", "--schematic-parity"],
-        prepare,
-    )
+    let prepare = |board: &Path| set_severity(board, BOARD_SEVERITIES, &PARITY_KINDS, "error");
+    report("parity-all-10.0.0", board, &PARITY, prepare)
+}
+
+const PARITY: [&str; 3] = ["pcb", "drc", "--schematic-parity"];
+const PARITY_KINDS: [&str; 7] = [
+    "missing_footprint",
+    "extra_footprint",
+    "duplicate_footprints",
+    "footprint_symbol_mismatch",
+    "footprint_symbol_field_mismatch",
+    "footprint_filters_mismatch",
+    "net_conflict",
+];
+
+/// The same for a copy that a test made and may write to, with its schematic beside it.
+pub fn parity_of_copy(board: &Path) -> Option<Value> {
+    set_severity(board, BOARD_SEVERITIES, &PARITY_KINDS, "error");
+    let answer = board.with_extension("answer.json");
+    ask(board, &answer, &PARITY);
+    serde_json::from_slice(&std::fs::read(answer).ok()?).ok()
 }
 
 /// What KiCad finds of `kinds` on a board, whatever the project ignores. Nothing else is looked for.
@@ -136,16 +141,20 @@ fn report(kind: &str, path: &Path, arguments: &[&str], prepare: impl Fn(&Path)) 
         let project = asked.with_extension("kicad_pro");
         let before = std::fs::read(&project).ok();
         prepare(&asked);
-        let mut command = Command::new(program());
-        command.env("KICAD_CONFIG_HOME", &SETTINGS.0).args(arguments);
-        command.args(["--format", "json", "--severity-all", "-o"]);
-        command.arg(&kept).arg(&asked);
-        // Only a crash gives no code, and the next try often works.
-        (0..6).find_map(|_| command.output().unwrap().status.code());
+        ask(&asked, &kept, arguments);
         match before {
             Some(text) => std::fs::write(project, text).unwrap(),
             None => drop(std::fs::remove_file(project)),
         }
     }
     serde_json::from_slice(&std::fs::read(kept).ok()?).ok()
+}
+
+fn ask(path: &Path, answer: &Path, arguments: &[&str]) {
+    let mut command = Command::new(program());
+    command.env("KICAD_CONFIG_HOME", &SETTINGS.0).args(arguments);
+    command.args(["--format", "json", "--severity-all", "-o"]);
+    command.arg(answer).arg(path);
+    // Only a crash gives no code, and the next try often works.
+    (0..6).find_map(|_| command.output().unwrap().status.code());
 }

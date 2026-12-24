@@ -2,7 +2,7 @@
 
 use ecad_model::{Nm, Point};
 
-use crate::{Error, Node, Tree, length, number};
+use crate::{Error, Node, Tree, length, number, quote};
 
 /// A small tree of its own for one item. Edits are given with the nodes of the whole file.
 ///
@@ -89,6 +89,18 @@ impl Fragment {
         match parent.get(name) {
             Some(list) if list.arg(0).is_some() => self.length(list, 0, value),
             _ => self.insert(parent, after, &format!("({name} {})", length(value))),
+        }
+    }
+
+    /// Gives a setting such as `(path "/1")` other words, adds it after one of `after`, or takes it out.
+    pub fn word(&mut self, parent: Node, name: &str, after: &[&str], words: Option<&str>) -> Result<(), Error> {
+        match (parent.get(name), words) {
+            (Some(list), None) => self.remove(list),
+            (None, None) => Ok(()),
+            (old, Some(words)) => match old.and_then(|list| list.arg(0)) {
+                Some(old) => self.replace(old, &quote(words)),
+                None => self.insert(parent, after, &format!("({name} {})", quote(words))),
+            },
         }
     }
 

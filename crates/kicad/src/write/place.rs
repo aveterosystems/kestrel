@@ -39,15 +39,15 @@ impl Writer<'_> {
 }
 
 /// How the file is laid out.
-struct Layout {
-    newline: &'static str,
+pub(super) struct Layout {
+    pub newline: &'static str,
     /// What stands before an item.
     indent: String,
-    tabs: bool,
+    pub tabs: bool,
 }
 
 impl Layout {
-    fn of(tree: &Tree) -> Self {
+    pub fn of(tree: &Tree) -> Self {
         let text = &tree.text;
         let end = text.iter().position(|&b| b == b'\n');
         let newline = if end.is_some_and(|n| n > 0 && text[n - 1] == b'\r') {

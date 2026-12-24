@@ -2,7 +2,8 @@
 //!
 //! `mod` holds the commands and carries out the plain ones. `draft` keeps track of what a command touches,
 //! `units` finds what belongs together and what is locked, `group` makes and breaks up groups, `arrange` aligns
-//! and spaces, `setting` changes one property, `add` checks and adds new items, `copy` duplicates and pastes, and `foreign` makes what
+//! and spaces, `setting` changes one property, `add` checks and adds new items, `update` brings parts and nets up
+//! to date, `copy` duplicates and pastes, and `foreign` makes what
 //! comes from another board fit.
 
 mod add;
@@ -13,6 +14,7 @@ mod foreign;
 mod group;
 mod setting;
 mod units;
+mod update;
 
 use std::fmt;
 use std::sync::Arc;
@@ -30,6 +32,11 @@ pub use add::New;
 pub use copy::Clipboard;
 pub use setting::Setting;
 pub use units::movable;
+pub(crate) use update::add_net;
+pub use update::{PadUpdate, PartUpdate, Update};
+
+/// The name of [`Command::Update`].
+pub(crate) const UPDATE: &str = "Update from schematic";
 
 /// One change to a board. Places are on the board, in nanometres, and angles in degrees, anticlockwise.
 ///
@@ -91,6 +98,13 @@ pub enum Command {
         to: Setting,
     },
     Add(Vec<New>),
+    /// What a new track leads to: it comes, and what it replaces goes.
+    Route {
+        remove: Vec<Item>,
+        add: Vec<New>,
+    },
+    /// Makes parts and nets as the schematic has them, locked or not.
+    Update(Arc<Update>),
 }
 
 /// What items turn about.
@@ -215,6 +229,11 @@ impl Command {
                 setting::set(&mut draft, &units.free, to)?;
             }
             Self::Add(new) => add::add(&mut draft, new)?,
+            Self::Route { remove, add } => {
+                draft.remove(units(remove)?.concat());
+                add::add(&mut draft, add)?;
+            }
+            Self::Update(to) => update::update(&mut draft, to)?,
         }
         let outcome = draft.finish(board, locked);
         let after = outcome.change.after;
@@ -242,6 +261,8 @@ impl Command {
             Self::Space { .. } => "Space evenly",
             Self::Set { .. } => "Change properties",
             Self::Add(_) => "Add",
+            Self::Route { .. } => "Route",
+            Self::Update(_) => UPDATE,
         }
     }
 }

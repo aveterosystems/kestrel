@@ -101,6 +101,8 @@ impl<'a> Foreign<'a> {
     }
 
     fn part(&mut self, f: &mut Footprint, draft: &mut Draft) {
+        // What is left out here would still be in there.
+        f.template = None;
         for pad in &mut f.pads {
             pad.src = None;
             pad.layers = self.set(pad.layers);

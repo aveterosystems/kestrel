@@ -5,7 +5,8 @@
 //! - `facts`: what the panels and tables show, worked out when a design is opened
 //! - `demands`: what the project asks of the design, for the checks
 //! - `connections`: what is joined on the board and what is still to route, worked out after it is opened
-//! - `join`: a board made up for a schematic that has none
+//! - `join`: the nets of the schematic on the board, and a board made up for a schematic that has none
+//! - `sheet_files`: the files of the schematic, and reading them again when they have changed
 //! - `electrical`: how much current copper carries, its resistance and its impedance
 //! - `names`: how nets, footprints and lengths are written, and the order of names
 
@@ -17,13 +18,15 @@ pub(crate) mod facts;
 mod join;
 pub(crate) mod names;
 pub(crate) mod open;
+pub(crate) mod sheet_files;
 #[cfg(test)]
 mod tests;
 
 use std::{path::PathBuf, sync::Arc};
 
 use ecad_edit::Change;
-use ecad_model::{Board, LayerId, NetId, Schematic};
+use ecad_kicad::NetClasses;
+use ecad_model::{Board, LayerId, NetClass, NetId, Schematic};
 use ecad_nets::Nets;
 use ecad_render::{Scene, SheetScene, three::Library};
 use ecad_sim::Setup;
@@ -33,8 +36,9 @@ use crate::design::{
     board_file::BoardFile,
     demands::Demands,
     facts::{Facts, NetFacts},
-    join::joined,
+    join::{joined, with_nets},
     names::{net_marked, net_short},
+    sheet_files::SheetFiles,
 };
 
 /// The design that is open. A clone of it costs next to nothing, so an edit makes a new one.
@@ -46,9 +50,10 @@ pub(crate) struct Design {
     pub board: Board,
     /// There is a board to look at.
     pub has_board: bool,
-    /// Where the board is kept. The example has no file, and nor has a schematic without a board.
+    /// Where the board is kept, also when nothing is on it yet. The example has no file.
     pub file: Option<Arc<BoardFile>>,
     pub schematic: Arc<Schematic>,
+    pub sheet_files: Arc<SheetFiles>,
     /// The nets of the schematic. Those of the board go by the same names.
     pub nets: Arc<Nets>,
     /// After an edit these lag behind the board until they have been worked out again, but keep to its numbers.
@@ -67,8 +72,25 @@ pub(crate) struct Design {
     pub note: Option<String>,
 }
 
+/// The class of every net of a design that has no project file.
+pub(crate) fn usual_class() -> NetClass {
+    NetClass {
+        name: "Default".into(),
+        ..Default::default()
+    }
+}
+
 impl Design {
     pub(crate) fn new(board: Board, schematic: impl Into<Arc<Schematic>>) -> Self {
+        Self::with_classes(board, schematic, &mut |_| usual_class())
+    }
+
+    /// `class_of` gives the class of a net that is only on the schematic so far.
+    pub(crate) fn with_classes(
+        board: Board,
+        schematic: impl Into<Arc<Schematic>>,
+        class_of: &mut dyn FnMut(&str) -> NetClass,
+    ) -> Self {
         let schematic = schematic.into();
         let name = if board.title.title.is_empty() {
             "Untitled"
@@ -78,7 +100,7 @@ impl Design {
         let name = name.to_owned();
         let has_board = board.is_drawn();
         let nets = Arc::new(Nets::build(&schematic));
-        let board = joined(board, &schematic, &nets);
+        let board = joined(board, &schematic, &nets, class_of);
         let one = |i| SheetScene::build(&schematic, i, &nets).map(Arc::new);
         let (scene, sheets) = rayon::join(
             || Arc::new(Scene::build(&board)),
@@ -93,6 +115,7 @@ impl Design {
             has_board,
             file: None,
             schematic,
+            sheet_files: Arc::default(),
             nets,
             setup: Setup::default(),
             setup_file: None,
@@ -100,6 +123,23 @@ impl Design {
             demands: Arc::default(),
             note: None,
         }
+    }
+
+    /// The design with the empty board of its file, for a schematic whose board is still to be made. `None` when there
+    /// is no file, or a board to look at already.
+    pub(crate) fn begun(&self) -> Option<Self> {
+        let file = self.file.as_ref().filter(|_| !self.has_board)?;
+        let mut classes = NetClasses::read(&file.path);
+        let board = with_nets(file.board().clone(), &self.schematic, &self.nets, &mut |net| {
+            classes.of(net)
+        });
+        Some(Self {
+            facts: Arc::new(Facts::new(&board, &self.schematic, &self.nets)),
+            scene: Arc::new(Scene::build(&board)),
+            board,
+            has_board: true,
+            ..self.clone()
+        })
     }
 
     /// The design with its board after an edit. What else is known of it still has to catch up.

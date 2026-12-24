@@ -15,7 +15,7 @@ use ecad_render::{Patch, Scene};
 use gpui::{AppContext, Context};
 
 use crate::{
-    design::{Design, facts::Facts},
+    design::{Design, facts::Facts, sheet_files::SheetsAgain},
     drawings::board::shown::Moment,
     workspace::{View, Workspace, drawn},
 };
@@ -107,6 +107,20 @@ impl Workspace {
                 }
             });
         }));
+    }
+
+    /// Goes over to a schematic that was read again, for the board as it is now. There is nothing to undo about that.
+    pub(crate) fn schematic_changed(&mut self, again: SheetsAgain, cx: &mut Context<Self>) {
+        self.editing.add_nets(again.new_nets);
+        self.design = Arc::new(Design {
+            board: self.editing.history.board().clone(),
+            schematic: again.schematic,
+            sheet_files: again.files,
+            nets: again.nets,
+            sheets: again.sheets,
+            ..(*self.design).clone()
+        });
+        self.caught_up(again.facts, again.scene, cx);
     }
 
     fn caught_up(&mut self, facts: Arc<Facts>, scene: Arc<Scene>, cx: &mut Context<Self>) {

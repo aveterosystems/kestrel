@@ -3,10 +3,15 @@
 use ecad_model::Board;
 
 use crate::change::Change;
+use crate::command::UPDATE;
 use crate::item::Item;
 
 /// `name` is that of the command, and the change led from the first board to the second.
 pub(crate) fn label(name: &str, change: &Change, old: &Board, new: &Board) -> String {
+    // Such a step is known by where it is from, as it can be anything on the board.
+    if name == UPDATE {
+        return name.to_owned();
+    }
     let gone: Vec<Item> = change.changed.iter().chain(&change.removed).copied().collect();
     let (items, board) = if gone.is_empty() {
         (&change.added, new)

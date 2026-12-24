@@ -7,7 +7,7 @@ use std::sync::Arc;
 use ecad_model::*;
 
 use crate::change::Change;
-use crate::command::{Command, Error, Outcome};
+use crate::command::{Command, Error, Outcome, add_net};
 use crate::item::Item;
 use crate::label::label;
 
@@ -17,6 +17,8 @@ pub struct History {
     board: Board,
     done: Vec<Step>,
     undone: Vec<Step>,
+    /// Nets that the board has in every state.
+    known: Vec<(Arc<str>, NetClass)>,
     /// How many steps there have ever been.
     steps: u64,
 }
@@ -75,6 +77,25 @@ impl History {
         whole.change
     }
 
+    /// Adds nets that are only on the schematic so far, with their classes, but for those the board has. That is no
+    /// step, as nothing is on them yet, and they stay whichever way the steps go.
+    pub fn add_nets(&mut self, nets: Vec<(Arc<str>, NetClass)>) {
+        self.known.extend(nets);
+        self.add_known();
+    }
+
+    fn add_known(&mut self) {
+        if self.known.is_empty() {
+            return;
+        }
+        let mut names: HashSet<Arc<str>> = self.board.nets.iter().map(|net| net.name.clone()).collect();
+        for (name, class) in &self.known {
+            if names.insert(name.clone()) {
+                add_net(&mut self.board, name, class);
+            }
+        }
+    }
+
     fn keep(&mut self, outcome: &Outcome, name: &'static str) {
         if outcome.change.is_empty() {
             return;
@@ -97,6 +118,7 @@ impl History {
     pub fn undo(&mut self) -> Option<Change> {
         let mut step = self.done.pop()?;
         let change = step.reverse(&mut self.board);
+        self.add_known();
         self.undone.push(step);
         Some(change)
     }
@@ -105,6 +127,7 @@ impl History {
     pub fn redo(&mut self) -> Option<Change> {
         let mut step = self.undone.pop()?;
         let change = step.reverse(&mut self.board);
+        self.add_known();
         self.done.push(step);
         Some(change)
     }
@@ -156,6 +179,7 @@ struct Step {
     shapes: Held<Shape>,
     texts: Held<Text>,
     nets: Arc<Vec<Net>>,
+    classes: Arc<Vec<NetClass>>,
     groups: Arc<Vec<Group>>,
     made: Arc<Vec<Source>>,
     locked: Arc<HashSet<u32>>,
@@ -216,6 +240,7 @@ impl Step {
             shapes: held!(Shape, shapes),
             texts: held!(Text, texts),
             nets: before.nets.clone(),
+            classes: before.classes.clone(),
             groups: before.groups.clone(),
             made: before.made.clone(),
             locked: before.locked.clone(),
@@ -240,6 +265,7 @@ impl Step {
         }
         each_list!(reverse);
         std::mem::swap(&mut self.nets, &mut board.nets);
+        std::mem::swap(&mut self.classes, &mut board.classes);
         std::mem::swap(&mut self.groups, &mut board.groups);
         std::mem::swap(&mut self.made, &mut board.made);
         std::mem::swap(&mut self.locked, &mut board.locked);

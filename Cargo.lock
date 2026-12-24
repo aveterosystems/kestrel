@@ -1356,6 +1356,7 @@ dependencies = [
  "ecad-rules",
  "ecad-sim",
  "ecad-text",
+ "ecad-update",
  "gpui",
  "gpui-base",
  "gpui_platform",
@@ -1530,6 +1531,19 @@ version = "0.0.0"
 dependencies = [
  "ecad-kicad",
  "ecad-model",
+]
+
+[[package]]
+name = "ecad-update"
+version = "0.0.0"
+dependencies = [
+ "ecad-check",
+ "ecad-connect",
+ "ecad-edit",
+ "ecad-kicad",
+ "ecad-model",
+ "ecad-nets",
+ "serde_json",
 ]
 
 [[package]]

@@ -36,7 +36,7 @@ impl Workspace {
             OverlayContent::Menu(_, b) => (None, *b),
             _ => (None, None),
         };
-        let in_middle = matches!(overlay.what, OverlayContent::Export);
+        let in_middle = matches!(overlay.what, OverlayContent::Export | OverlayContent::Update);
         let screen = window.viewport_size();
         let high = f32::from(screen.height);
         // How far from the top the ones over a dimmed window are.
@@ -44,9 +44,14 @@ impl Workspace {
             OverlayContent::Palette(_) => Some(68.),
             OverlayContent::Keys => Some(high * 0.07),
             OverlayContent::About => Some(high * 0.22),
-            // This one stands in the middle, as it is as high as what is in it.
-            OverlayContent::Export => Some(0.),
+            // These stand in the middle, as they are as high as what is in them.
+            OverlayContent::Export | OverlayContent::Update => Some(0.),
             OverlayContent::Popover(_) | OverlayContent::Menu(..) => None,
+        };
+        let (aside, dim) = if matches!(overlay.what, OverlayContent::Update) {
+            self.update_aside(window, cx)
+        } else {
+            (0., 1.)
         };
         let body = self.overlay_body(window, cx);
 
@@ -80,13 +85,13 @@ impl Workspace {
             });
         let layer = if let Some(top) = modal {
             layer
-                .bg(hsla(0.61, 0.14, 0.025, if dark { 0.42 } else { 0.32 } * seen))
+                .bg(hsla(0.61, 0.14, 0.025, if dark { 0.42 } else { 0.32 } * seen * dim))
                 .flex()
                 .justify_center()
                 .items_start()
                 .when(in_middle, |s| s.items_center())
                 .px(px(16.))
-                .child(div().mt(px(top + shift)).child(body))
+                .child(div().relative().left(px(aside)).mt(px(top + shift)).child(body))
         } else {
             // Near the foot of the window there is only room above the button.
             let up = at.y > high * 0.6;
@@ -112,6 +117,7 @@ impl Workspace {
             Some(OverlayContent::Palette(_)) => self.palette_view(cx),
             Some(OverlayContent::Keys) => self.shortcuts_view(window, cx),
             Some(OverlayContent::About) => self.about_view(cx),
+            Some(OverlayContent::Update) => self.update_view(window, cx),
             Some(OverlayContent::Export) => self.export_view(window, cx),
             Some(&OverlayContent::Popover(popover)) => self.popover_view(popover, window, cx),
             Some(OverlayContent::Menu(..)) | None => self.menu_view(window, cx),

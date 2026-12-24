@@ -17,6 +17,7 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `app` | The window: `ecad-app`, the program itself. |
 | `connect`, `rules`, `check` | Which copper is joined, what the design rules ask for, and the checks built on both. |
 | `fill`, `edit`, `fab` | Filling copper areas, changes with undo, and the files a maker needs. |
+| `update` | Turns accepted differences between a board and its schematic into one step of `edit`. |
 
 A design goes through them in one direction:
 
@@ -30,6 +31,7 @@ KiCad files → kicad → model → nets ─→ render → canvas → app
 - `connect` takes the board from `model`, and what it finds goes to `app` in the background once a design is open.
 - An edit goes from `app` to `edit`, which gives back the board as it is then and a `Change` that says what was touched. `kicad` writes the difference into the file.
 - `check` goes by what `rules` says the project asks for. The app runs it in the background once what is joined is known, and keeps the checked board, so that after a change only what is near it is checked again.
+- Updating the board from its schematic goes from `check`, which finds what differs, to `update`, which makes a list to accept from it and one command of `edit` out of what was accepted.
 - `fab` makes a whole set of files in memory from the board as it was when they were asked for, and only then writes them. The app keeps the sums of what it wrote, so that it asks before it replaces a file that is not from an export.
 - The app does not use `fill` yet.
 - Engine crates know nothing of the window, so each can be tested without one. Only `app` and `canvas` import GPUI.
@@ -100,6 +102,11 @@ All paths are below `crates/app/src`.
 | When a command that edits can run, and what it does | `editing/commands.rs` |
 | Figures typed in the panel, with units and sums | `editing/boxes.rs`, `editing/amount.rs` |
 | Saving, and asking before changes are lost | `editing/saving.rs`, `design/board_file.rs` |
+| **Updating the board from its schematic** | |
+| Finding what differs, and the window that lists it | `board_update/look.rs`, `board_update/view.rs` |
+| What each change means, why one cannot be made, and where new parts go | `sentences.rs`, `obstacle.rs` and `packing.rs` in `crates/update/src` |
+| Making the accepted changes as one step | `board_update/make.rs`, worked out by `plan.rs` in `crates/update/src` |
+| Noticing that another program has changed the schematic | `board_update/watch.rs`, `design/sheet_files.rs` |
 | The recovery copy, and finding one | `editing/recovery/` |
 | Saving the project under another name, or a copy | `editing/copying.rs`, and `project_copy.rs` in `crates/kicad` |
 | **Drawings** | |

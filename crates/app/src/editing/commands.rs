@@ -49,6 +49,9 @@ impl Workspace {
         if id == "save" {
             return self.why_not_save();
         }
+        if id == "update" {
+            return self.why_no_update();
+        }
         if matches!(id, "saveas" | "savecopy") {
             return self.why_not_copy();
         }

@@ -62,6 +62,11 @@ impl BoardFile {
         }
     }
 
+    /// The board as it was read.
+    pub(crate) fn board(&self) -> &Board {
+        &self.loaded.board
+    }
+
     pub(crate) fn name(&self) -> String {
         self.path.file_name().unwrap_or_default().to_string_lossy().into_owned()
     }

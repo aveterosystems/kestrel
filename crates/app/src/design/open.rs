@@ -2,7 +2,7 @@
 
 use std::{fs, io::ErrorKind, path::Path, sync::Arc, thread};
 
-use ecad_kicad::{LoadedBoard, LoadedSchematic};
+use ecad_kicad::{LoadedBoard, LoadedSchematic, NetClasses};
 use ecad_render::three::Library;
 use ecad_sim::Setup;
 
@@ -11,6 +11,7 @@ use crate::{
         Design,
         board_file::{BoardFile, Stamp},
         demands::Demands,
+        sheet_files::SheetFiles,
     },
     editing::RecoveryCopy,
     settings,
@@ -45,12 +46,16 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>) -> Result<Desi
 
     let demands = Demands::read(path, board.as_ref(), schematic.as_ref(), &notes);
     let models = board.as_ref().map(LoadedBoard::models).unwrap_or_default();
-    let mut design = Design::new(
+    let sheet_files = schematic.as_ref().map(SheetFiles::of).unwrap_or_default();
+    let mut classes = NetClasses::read(&board_path);
+    let mut design = Design::with_classes(
         board.as_ref().map(|b| b.board.clone()).unwrap_or_default(),
         schematic.map(|s| s.schematic).unwrap_or_default(),
+        &mut |net| classes.of(net),
     );
     design.demands = Arc::new(demands);
-    design.file = board.filter(|_| design.has_board).zip(stamp).map(|(board, stamp)| {
+    design.sheet_files = Arc::new(sheet_files);
+    design.file = board.zip(stamp).map(|(board, stamp)| {
         let mut file = BoardFile::new(board_path, board, stamp);
         if let Some(copy) = copy {
             (file.is_restored, file.repairs) = (true, copy.about.repairs);

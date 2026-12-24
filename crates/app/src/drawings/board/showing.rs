@@ -23,10 +23,10 @@ impl Workspace {
     /// Goes over to the design that is open now.
     pub(crate) fn board_opened(&mut self, cx: &mut Context<Self>) {
         self.lighting = None;
-        let scene = self.design.scene.clone();
+        let (scene, version) = (self.design.scene.clone(), self.editing.version);
         self.update_board(cx, |b| {
             b.eye.show(scene.outline);
-            (b.shown, b.light, b.painting) = (Shown::new(scene), None, None);
+            (b.shown, b.light, b.painting) = (Shown::new(scene, version), None, None);
         });
         self.board_3d_opened(cx);
     }
@@ -143,5 +143,21 @@ impl Workspace {
             b.or(self.pointer.spot.filter(|p| p.0 == DrawingId::Board).map(|p| p.1))?,
             b.is_some(),
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{example, workspace::tests::open};
+
+    /// What is selected is only outlined on a drawing with the numbers that the selection goes by.
+    #[gpui::test]
+    fn a_design_that_was_opened_shows_what_is_selected(cx: &mut gpui::TestAppContext) {
+        let (view, cx) = open(example::design(), cx);
+        view.update(cx, |this, cx| {
+            this.set_design(example::design(), None, cx);
+            let drawn = this.board_canvas.read(cx).drawer().shown.wanted.version;
+            assert_eq!(drawn, this.editing.version);
+        });
     }
 }

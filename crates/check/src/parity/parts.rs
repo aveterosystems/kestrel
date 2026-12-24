@@ -25,13 +25,29 @@ struct Use<'a> {
 
 /// Every part that belongs on the board, in the order of the sheets.
 pub(super) fn parts(schematic: &Schematic, nets: &Nets) -> Vec<Part> {
-    let unconnected: HashSet<Net> = nets
-        .all()
-        .filter(|&n| nets.items(n).iter().any(|i| matches!(i.1, Item::NoConnect(_))))
-        .collect();
+    let unconnected = nets.all().filter(|&n| joins_nothing(schematic, nets, n)).collect();
     let gathered = gather(schematic, nets);
     let wanted = gathered.iter().filter(|uses| is_on_board(&uses[0]));
     wanted.map(|uses| part(uses, nets, &unconnected)).collect()
+}
+
+/// Whether a net is marked as not connected, and is one of a single pin or of pins that lie on each other.
+fn joins_nothing(schematic: &Schematic, nets: &Nets, net: Net) -> bool {
+    let items = nets.items(net);
+    if !items.iter().any(|i| matches!(i.1, Item::NoConnect(_))) {
+        return false;
+    }
+    let mut all = items.iter().filter_map(|&(at, item)| {
+        let Item::Pin(symbol, place) = item else { return None };
+        let page = Page::new(schematic, at as usize)?;
+        let own = page.sheet().symbols.get(symbol as usize)?;
+        let pin = pins(page.sheet(), own, page.unit(own)).nth(place as usize)?;
+        Some((page.reference(own), pin))
+    });
+    let Some((reference, pin)) = all.next() else {
+        return true;
+    };
+    all.all(|(r, p)| r == reference && (p.number == pin.number || (p.at, &p.name) == (pin.at, &pin.name)))
 }
 
 /// The symbols of each part, the main one first: the one with the lowest uuid on its first sheet.
@@ -121,8 +137,23 @@ fn part(uses: &[Use], nets: &Nets, unconnected: &HashSet<Net>) -> Part {
             .map(|u| (u.page.instance as u32, Item::Symbol(u.index as u32)))
             .collect(),
         links: uses.iter().map(link).collect(),
+        sheet: sheet_name(&main.page),
+        sheet_file: main.page.sheet().file.clone(),
         pins: pins_of(uses, nets, unconnected),
     }
+}
+
+/// The names of the sheets from the top one down to this.
+fn sheet_name(page: &Page) -> String {
+    let all = &page.schematic.instances;
+    let mut names = vec![];
+    let mut at = all.get(page.instance);
+    while let Some((own, above)) = at.and_then(|own| Some((own, own.parent?))) {
+        names.push(&*own.name);
+        at = all.get(above);
+    }
+    let below: String = names.iter().rev().map(|name| format!("{name}/")).collect();
+    format!("/{below}")
 }
 
 /// The uuids of the sheets below the top one, then of the symbol.
@@ -183,6 +214,7 @@ fn pins_of(uses: &[Use], nets: &Nets, unconnected: &HashSet<Net>) -> Vec<PartPin
                 let own = PartPin {
                     number: number.clone(),
                     function: pin.name.to_string(),
+                    kind: pin.kind,
                     net: name.into(),
                     no_connect: pin.kind == PinKind::NoConnect || net.is_some_and(|n| unconnected.contains(&n)),
                 };

@@ -81,8 +81,11 @@ impl Picture {
         let lines = lines(footprint, board, inks);
         let all = pads.iter().flat_map(|p| &p.1).chain(lines.iter().flat_map(|l| &l.0));
         let area = Area::around(all.copied());
+        if area.is_empty() {
+            return None;
+        }
         let (w, h) = ((area.max.x - area.min.x) as f32, (area.max.y - area.min.y) as f32);
-        if area.is_empty() || w <= 0. || h <= 0. {
+        if w <= 0. || h <= 0. {
             return None;
         }
         let scale = ((f32::from(b.size.width) - 20.) / w).min((f32::from(b.size.height) - 16.) / h);

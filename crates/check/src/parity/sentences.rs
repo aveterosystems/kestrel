@@ -4,16 +4,21 @@ use ecad_model::{Board, Footprint};
 use ecad_nets::unescape;
 
 use super::pads::net_of;
-use super::{Change, Mark};
+use super::{Change, Mark, Part};
 
-/// What differs, in a sentence. `reference` is that of the part, and `footprint` the one on the
-/// board, if there is one.
-pub(super) fn sentence(change: &Change, reference: &str, footprint: Option<&Footprint>, board: &Board) -> String {
+/// What differs, in a sentence. `part` is missing when no part asks for the footprint, and `footprint` when
+/// it is still to be placed.
+pub(super) fn sentence(change: &Change, part: Option<&Part>, footprint: Option<&Footprint>, board: &Board) -> String {
+    let own_reference = footprint.map_or("", |f| f.reference());
+    let reference = part.map_or(own_reference, |p| &p.reference);
     let or_none = |text: &str| if text.is_empty() { "none".into() } else { unescape(text) };
     let own = |name: &str| or_none(footprint.and_then(|f| f.property(name)).unwrap_or(""));
     let library = or_none(footprint.map_or("", |f| &f.library));
     match change {
-        Change::Add(part) => format!("{reference} ({}) is not on the board.", part.value),
+        Change::Add => {
+            let value = part.map_or("", |p| &p.value);
+            format!("{reference} ({value}) is not on the board.")
+        }
         Change::Remove => format!("{reference} is not in the schematic."),
         Change::RemoveRepeated(_) => format!("{reference} is on the board more than once."),
         Change::Rename(to) => format!("{} is called {to} in the schematic.", own("Reference")),
