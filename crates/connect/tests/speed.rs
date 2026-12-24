@@ -37,6 +37,9 @@ fn times() {
             whole.1,
         );
 
+        let copied = middle((0..9).map(|_| time(&mut || drop(state.clone()))).collect());
+        println!("  copying the state: {:.1?}, worst {:.1?}", copied.0, copied.1);
+
         // The part with the most pads, and one with a few hundred, 0.1 mm further on each frame.
         let mut order: Vec<_> = (0..board.footprints.len()).collect();
         order.sort_by_key(|&i| board.footprints[i].pads.len());
