@@ -21,13 +21,13 @@ const E: Severity = Severity::Error;
 /// In the order of [`PinKind`].
 const USUAL: PinMatrix = [
     [O, O, O, O, O, O, W, O, O, O, O, E],
-    [O, E, O, W, O, O, W, W, E, E, E, E],
+    [O, E, O, W, O, O, W, O, E, E, E, E],
     [O, O, O, O, O, O, W, O, W, O, W, E],
     [O, W, O, O, O, O, W, W, E, W, W, E],
     [O, O, O, O, O, O, W, O, O, O, O, E],
     [O, O, O, O, O, O, O, O, O, O, O, E],
     [W, W, W, W, W, O, W, W, W, W, W, E],
-    [O, W, O, W, O, O, W, O, O, O, O, E],
+    [O, O, O, W, O, O, W, O, O, O, O, E],
     [O, E, W, E, O, O, W, O, E, E, E, E],
     [O, E, O, W, O, O, W, O, E, O, O, E],
     [O, E, W, W, O, O, W, O, E, O, O, E],

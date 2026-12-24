@@ -41,7 +41,8 @@ fn stands_for_bus(c: &Checker, group: &Group, item: Item) -> Option<bool> {
         }
         _ => return None,
     };
-    Some(is_bus(&escape(&text)))
+    // A name with a sum that was not worked out could be either.
+    (!text.contains("@{")).then(|| is_bus(&escape(&text)))
 }
 
 /// A bus and a wire cannot be one.
