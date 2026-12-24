@@ -108,8 +108,9 @@ fn load(files: &Files) -> (Board, DesignSettings) {
         shared: Path::new("/nowhere").into(),
     };
     let path = files.0.join("board.kicad_pcb");
-    let found = FootprintFiles::default().find(&path, &board, &nowhere, &|| false);
-    settings.library_footprints = Some(Arc::new(found.unwrap().footprints));
+    let wanted = board.footprints.iter().map(|f| &f.library);
+    let found = FootprintFiles::default().find(&path, &board.layers, wanted, &nowhere, &|| false);
+    settings.library_footprints = Some(Arc::new(found.unwrap()));
     (board, settings)
 }
 

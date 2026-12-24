@@ -30,7 +30,7 @@ mod write;
 
 pub use board::{LoadedBoard, load_board};
 pub use error::Error;
-pub use footprint_files::{FootprintFiles, FoundFootprints};
+pub use footprint_files::FootprintFiles;
 pub use format::{length, number, quote};
 pub use libraries::{KicadFolders, load_libraries};
 pub use notes::{Note, NoteKind};

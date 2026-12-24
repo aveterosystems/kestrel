@@ -14,7 +14,6 @@ mod hole_size;
 mod hole_to_hole;
 mod isolated_copper;
 mod lengths;
-mod library;
 mod loose;
 mod mask;
 mod necks;
@@ -40,6 +39,7 @@ use ecad_rules::{Answer, Item, ItemId};
 pub(super) use copper::is_free;
 
 use super::change::Change;
+use super::library::LIBRARY;
 use super::scene::Tile;
 use super::{Finding, Kind, Limit, Scene};
 
@@ -107,20 +107,20 @@ pub(super) const ALL: &[Check] = &[
     forbidden::TEXT_ON_EDGE,
     pads::PADS,
     footprints::FOOTPRINTS,
-    library::LIBRARY,
+    LIBRARY,
     variables::VARIABLES,
     assertions::ASSERTIONS,
 ];
 
 /// The items to look at that `wanted` accepts, as subjects.
-fn items(scene: &Scene, wanted: fn(&Scene, Item) -> bool) -> Vec<Subject> {
+pub(super) fn items(scene: &Scene, wanted: fn(&Scene, Item) -> bool) -> Vec<Subject> {
     let all = scene.to_check.iter().copied();
     let wanted = all.filter(|id| scene.item(*id).is_some_and(|item| wanted(scene, item)));
     wanted.map(Subject::Item).collect()
 }
 
 /// The item a subject is, for checks of items.
-fn item_of<'a>(scene: &Scene<'a>, subject: Subject) -> Option<(ItemId, Item<'a>)> {
+pub(super) fn item_of<'a>(scene: &Scene<'a>, subject: Subject) -> Option<(ItemId, Item<'a>)> {
     let (Subject::Item(id) | Subject::Joined(id, _)) = subject else {
         return None;
     };
@@ -155,7 +155,7 @@ fn too_near(clearance: Nm) -> f64 {
 }
 
 /// The reach of a check that looks at one thing alone.
-fn never_near(_: &Scene) -> Nm {
+pub(super) fn never_near(_: &Scene) -> Nm {
     0
 }
 

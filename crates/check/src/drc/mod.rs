@@ -7,7 +7,7 @@
 //! - `finding`: one thing that is wrong
 //! - `polygon`: outlines as polygons, for what is only seen on all the copper of a net together
 //! - `scene`: the board as the checks see it
-//! - `checks`: the checks themselves, one idea in each file
+//! - `checks`: the checks themselves, one idea in each file; `library`: one that needs several
 //! - `severities`: how bad each kind is in this project, and which findings it accepts
 //! - `change`: what is different between two boards
 //! - `stale`: what has to be checked again after a change
@@ -17,6 +17,7 @@ mod change;
 mod checks;
 mod finding;
 mod kind;
+mod library;
 mod polygon;
 mod run;
 mod scene;

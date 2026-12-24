@@ -37,6 +37,12 @@ pub struct LibraryFootprint {
     pub pads: HashMap<u32, PadDetails>,
 }
 
-/// By the library and name of each footprint of a board, as in [`Footprint::library`], what its library
-/// has under that name, or why there is nothing. One that is not here could not be looked for.
-pub type LibraryFootprints = HashMap<Arc<str>, Result<Arc<LibraryFootprint>, Arc<str>>>;
+/// What the libraries have for the footprints of a board.
+#[derive(Clone, Debug, Default)]
+pub struct LibraryFootprints {
+    /// By library and name, as in [`Footprint::library`]: what the library has under that name, or why there is
+    /// nothing. One that is not here could not be looked for.
+    pub by_name: HashMap<Arc<str>, Result<Arc<LibraryFootprint>, Arc<str>>>,
+    /// The names of libraries of a kind that cannot be read, so that nobody knows what they hold.
+    pub unread: Vec<Arc<str>>,
+}

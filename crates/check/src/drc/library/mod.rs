@@ -17,7 +17,8 @@ mod zones;
 
 use ecad_rules::Item;
 
-use super::{Check, Finding, Kind, item_of, items, never_near};
+use super::checks::{Check, item_of, items, never_near};
+use super::{Finding, Kind, Scene};
 
 pub(super) const LIBRARY: Check = Check {
     kinds: &[Kind::LibraryMissing, Kind::LibraryMismatch],
@@ -29,7 +30,7 @@ pub(super) const LIBRARY: Check = Check {
         };
         // Without the libraries nobody knows, and whoever runs the checks says so.
         let libraries = scene.rules.settings().library_footprints.as_ref();
-        let kind = match libraries.and_then(|all| all.get(&own.library)) {
+        let kind = match libraries.and_then(|all| all.by_name.get(&own.library)) {
             Some(Err(why)) => return out.push(at(own, Kind::LibraryMissing, id).noting(&**why)),
             Some(Ok(library)) if !alike::is_alike(scene, own, library) => Kind::LibraryMismatch,
             _ => return,
