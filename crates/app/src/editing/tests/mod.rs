@@ -3,11 +3,12 @@
 //! This file holds the window and the hand that works in it.
 //!
 //! - `moving`: dragging, and giving it up; `changing`: figures in the panel, copying and deleting
-//! - `keeping`: saving, and asking before anything is lost
+//! - `keeping`: saving, and asking before anything is lost; `recovery`: what is kept when the program stops
 
 mod changing;
 mod keeping;
 mod moving;
+mod recovery;
 
 use std::{
     fs,
@@ -24,7 +25,7 @@ use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, po
 use crate::{
     design::{facts::Facts, open::open_design},
     drawings::DrawingId,
-    editing::boxes::Figure,
+    editing::{boxes::Figure, recovery::Recovery},
     settings::Unit,
     workspace::{Selection, View, Workspace, tests::open},
 };
@@ -56,6 +57,11 @@ impl Copy {
         self.0.join("small.kicad_pcb")
     }
 
+    /// Where the window keeps recovery copies.
+    fn recovery(&self) -> PathBuf {
+        self.0.join("recovery")
+    }
+
     fn text(&self) -> String {
         fs::read_to_string(self.path()).unwrap()
     }
@@ -80,6 +86,7 @@ fn window<'a>(file: &Copy, cx: &'a mut TestAppContext) -> Window<'a> {
     cx.simulate_resize(size(px(1480.), px(872.)));
     view.update(cx, |this, cx| {
         this.file = Some(file.path());
+        this.editing.recovery = Recovery::new(Some(file.recovery()));
         this.board_shows.filter = [true; 5];
         this.board_shows.grid = 1.;
         // Not by its command, as the drawings would still be sliding when they are clicked.

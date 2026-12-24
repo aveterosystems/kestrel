@@ -6,6 +6,7 @@ use gpui::{Entity, Modifiers, MouseButton, TestAppContext, point, px, size};
 use crate::{
     commands::COMMANDS,
     design::Design,
+    editing::recovery::Recovery,
     layout::{Panel, Side, TableTab},
     settings::Settings,
     workspace::{Workspace, selection::Selection},
@@ -17,8 +18,9 @@ pub(crate) fn open(design: Design, cx: &mut gpui::TestAppContext) -> (Entity<Wor
     cx.update(gpui_base::init);
     cx.add_window_view(|window, cx| {
         let mut w = Workspace::new(design, (Settings::default(), None), true, window, cx);
-        // So that no test writes to the settings of whoever runs it.
+        // So that no test writes to the settings of whoever runs it, or to the copies of their boards.
         w.settings_file.path = None;
+        w.editing.recovery = Recovery::new(None);
         w
     })
 }

@@ -23,7 +23,7 @@ mod write;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-pub use board::{LoadedBoard, load_board};
+pub use board::{LoadedBoard, load_board, load_board_copy};
 pub use format::{length, number, quote};
 pub use libraries::{KicadFolders, load_libraries};
 pub use notes::{Note, NoteKind};

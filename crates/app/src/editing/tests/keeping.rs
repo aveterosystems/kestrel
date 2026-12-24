@@ -41,7 +41,24 @@ fn unsaved_changes_are_asked_about(cx: &mut TestAppContext) {
     view.read_with(cx, |this, _| assert_eq!(this.file, Some(file.path())));
     assert_eq!(place(&other.board(), "R1").0, 110.);
     // With nothing to lose nobody is asked.
-    assert!(cx.simulate_close());
+    assert!(cx.simulate_close() && cx.simulate_system_quit());
+}
+
+#[gpui::test]
+fn the_system_is_told_to_wait_while_there_are_changes(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    view.update(cx, |this, cx| this.select(Selection::Parts(vec![0]), false, cx));
+    run(&view, cx, "rotate");
+    assert!(!cx.simulate_system_quit() && cx.has_pending_prompt());
+    cx.simulate_prompt_answer("Cancel");
+    cx.run_until_parked();
+    // It asks again each time.
+    assert!(!cx.simulate_system_quit() && cx.has_pending_prompt());
+    cx.simulate_prompt_answer("Save");
+    cx.run_until_parked();
+    assert_eq!(place(&file.board(), "R1").2, 90.);
+    assert!(cx.simulate_system_quit());
 }
 
 #[gpui::test]

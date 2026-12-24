@@ -7,7 +7,8 @@
 //! - `carry`: things that go with the pointer, from the drawing or off the clipboard; `carried`: what they are, and
 //!   the board with them on it; `places`: the grid they keep to
 //! - `commands`: the commands that edit, when they can run and what they do
-//! - `saving`: writing the board to its file, and asking before changes are lost
+//! - `saving`: writing the board to its file, and asking before changes are lost; `recovery`: a copy for when the
+//!   program stops before that
 //! - `amount`: reading lengths and angles with units and sums; `boxes`: the boxes they are typed in
 
 mod amount;
@@ -17,6 +18,7 @@ mod carry;
 mod catch_up;
 mod commands;
 mod places;
+pub(crate) mod recovery;
 mod saving;
 mod steps;
 #[cfg(test)]
@@ -31,6 +33,8 @@ use gpui::Task;
 use crate::design::{Design, board_file::Stamp};
 use boxes::Boxes;
 use carried::Carried;
+use recovery::Recovery;
+pub(crate) use recovery::RecoveryCopy;
 pub(crate) use saving::Then;
 
 /// The board of the open design with its way back, and what is being done to it.
@@ -59,6 +63,7 @@ pub(crate) struct Editing {
     repairs_known: bool,
     saving: Option<Task<()>>,
     asking: Option<Task<()>>,
+    pub recovery: Recovery,
     /// Goes up when the facts of the design have caught up.
     pub caught_up: u64,
     boxes: Boxes,
@@ -77,11 +82,16 @@ impl Editing {
             patching: None,
             patch_again: false,
             catching_up: None,
-            saved: 0,
+            // What was restored is in no file yet, however many steps are undone.
+            saved: design
+                .file
+                .as_ref()
+                .map_or(0, |f| if f.is_restored { u64::MAX } else { 0 }),
             known: design.file.as_ref().map(|f| f.stamp),
             repairs_known: false,
             saving: None,
             asking: None,
+            recovery: Recovery::default(),
             caught_up: 0,
             boxes: Boxes::default(),
         }
@@ -89,11 +99,14 @@ impl Editing {
 
     /// Starts over with another design. Numbers go on, so that nothing mistakes its board for the last one.
     pub(crate) fn open(&mut self, design: &Design) {
+        // Whoever had changes was asked about them before it came to this.
+        self.recovery.forget();
         *self = Self {
             revision: self.revision + 1,
             version: self.version + 1,
             caught_up: self.caught_up + 1,
             clipboard: self.clipboard.take(),
+            recovery: Recovery::new(self.recovery.root.take()),
             ..Self::new(design)
         };
     }

@@ -134,6 +134,22 @@ pub(crate) fn path() -> Option<PathBuf> {
     Some(base.join(NAME).join("settings.json"))
 }
 
+/// The folder for copies of boards that are not saved yet.
+pub(crate) fn recovery() -> Option<PathBuf> {
+    let var = |k| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+    if let Some(p) = var("ECAD_SETTINGS") {
+        return Some(p.with_extension("recovery"));
+    }
+    let base = if cfg!(target_os = "macos") {
+        var("HOME")?.join("Library/Application Support")
+    } else if cfg!(windows) {
+        var("LOCALAPPDATA")?
+    } else {
+        var("XDG_STATE_HOME").or_else(|| Some(var("HOME")?.join(".local/state")))?
+    };
+    Some(base.join(NAME).join("recovery"))
+}
+
 /// A folder for what can be made again, which the system or the user may empty.
 pub(crate) fn cache() -> Option<PathBuf> {
     let var = |k| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);

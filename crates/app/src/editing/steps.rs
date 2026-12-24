@@ -65,6 +65,7 @@ impl Workspace {
         self.connect_changed(cx);
         self.patch_board(cx);
         self.catch_up(cx);
+        self.keep_recovery(cx);
         cx.notify();
     }
 
