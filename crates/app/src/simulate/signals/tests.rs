@@ -1,6 +1,7 @@
 use std::{
     collections::HashSet,
     fs,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -16,6 +17,7 @@ use super::{
     judge::{Fault, judge},
 };
 use crate::{
+    drawings::shows::OtherLayers,
     example,
     simulate::{
         Figure, ResultKind,
@@ -180,6 +182,22 @@ fn the_example_shows_its_pair_and_holds_it_against_a_target(cx: &mut TestAppCont
         assert_eq!(w.width_question().map(|q| (q.paired, q.ohms)), Some((true, usual)));
     });
     settle(cx);
+    view.update(cx, |w, _| {
+        // On the outside it shows in 3D as it is. Inside, the other layers have to go first.
+        assert!(!w.line_hides_inside());
+        let inner = w.design.facts.copper[1];
+        let found = Arc::get_mut(w.simulation.lines.found.as_mut().unwrap()).unwrap();
+        found
+            .along
+            .iter_mut()
+            .flat_map(|a| &mut a.1.pieces)
+            .for_each(|p| p.layer = inner);
+        assert!(w.line_hides_inside());
+        w.simulation.lines.look.as_mut().unwrap().piece.layer = inner;
+        w.show_only_its_layer();
+        assert_eq!((w.board_shows.layer, w.board_shows.others), (1, OtherLayers::Hide));
+        assert!(!w.line_hides_inside());
+    });
     view.update(cx, |w, cx| {
         let scale = w.simulation.shown.as_ref().unwrap().scale;
         assert!((scale.lo - usual * 0.7).abs() < 1e-6 && (scale.top - usual * 1.3).abs() < 1e-6);

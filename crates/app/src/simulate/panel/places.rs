@@ -23,7 +23,7 @@ impl Workspace {
         let rows = listed.into_iter().enumerate().map(|(i, p)| self.place_line(i, p, cx));
         let mut body = vec![Self::wide_rows(rows.collect())];
         body.extend(more);
-        let about = "The numbers are on the board as well. The worst come first: no way back, then what is furthest off \
+        let about = "The numbers are on the board as well, where there is room. The worst come first: no way back, then what is furthest off \
                      over the longest way.";
         body.push(remark(about, &self.theme));
         Some(self.section("Worst places", "", body, window, cx))

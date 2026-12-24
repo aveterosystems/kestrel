@@ -4,6 +4,7 @@
 //! - `verdict`: whether the board passes, in the health panel
 //! - `power`: voltage drop and current density
 //! - `heat`: temperatures
+//! - `signal_heading`: the impedance of a line in one figure
 //! - `signals`: a line's target, its length, delay and loss, and its crosstalk
 //! - `places`: the worst places of a line, and the list of lines
 //! - `cross_section`: the cut across a line, drawn to scale
@@ -14,6 +15,7 @@ mod heading;
 mod heat;
 mod places;
 mod power;
+mod signal_heading;
 mod signals;
 mod verdict;
 mod width;

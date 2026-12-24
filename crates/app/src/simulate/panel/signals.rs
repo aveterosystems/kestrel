@@ -1,6 +1,6 @@
 //! A line held against its target, its length, delay and loss, and what its neighbour leaves on it.
 
-use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Stateful, Styled, Window, div, px};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, px};
 
 use crate::{
     design::names::net_short,
@@ -15,54 +15,6 @@ use crate::{
 };
 
 impl Workspace {
-    /// The impedance and whether it is good, or why there is none.
-    pub(super) fn signal_heading(&self, cx: &mut Context<Self>) -> AnyElement {
-        let lines = &self.simulation.lines;
-        let Some(signal) = lines.chosen else {
-            return self.heading(
-                "Signals",
-                "No net on this board has tracks that could be a line.",
-                vec![],
-            );
-        };
-        let name = signal_name(&self.design, signal);
-        if let Some(problem) = lines.problems.first() {
-            return self.heading(name, problem.text.clone(), vec![]);
-        }
-        if lines.found.is_none() {
-            return self.heading(name, format!("{}…", lines.step.unwrap_or("Starting")), vec![]);
-        }
-        let judged = &lines.judged;
-        let title = match judged.usual {
-            Some(z) => format!("{z:.1} Ω"),
-            None if judged.missing > 0. => "No return path".to_owned(),
-            None => "No impedance".to_owned(),
-        };
-        let kind = if signal.partner.is_some() { ", differential" } else { "" };
-        let about = format!("{name}{kind}. {}", self.signal_verdict(signal, judged));
-        let mut buttons: Vec<Stateful<Div>> = vec![];
-        if !self.board_3d.shown {
-            buttons.push(self.command_button("d3", "See in 3D", cx));
-        }
-        self.heading(title, about, buttons)
-    }
-
-    /// Whether the line is as it should be, in a sentence.
-    fn signal_verdict(&self, signal: Signal, judged: &Judged) -> String {
-        if judged.missing > 0. {
-            let length = self.unit().full(judged.missing, 2);
-            return format!("{length} of its tracks have no copper that brings the current back.");
-        }
-        let Some(target) = self.target_of(signal) else {
-            return "Half of its length is above this and half below.".into();
-        };
-        let wanted = format!("{} Ω ± {} %", target.ohms, plain(target.tolerance * 100.));
-        match judged.usual {
-            None => "None of it could be worked out.".into(),
-            Some(_) => format!("{:.0} % of its length is within {wanted}.", within(judged)),
-        }
-    }
-
     pub(super) fn signal_sections(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let lines = &self.simulation.lines;
         let (chosen, found) = (lines.chosen, lines.found.clone());
@@ -299,7 +251,7 @@ fn noise(look: &Look, loud: usize) -> Option<Noise> {
 }
 
 /// Per cent of the length that is within the tolerance, never rounded up to all of it.
-fn within(judged: &Judged) -> f64 {
+pub(super) fn within(judged: &Judged) -> f64 {
     ((1. - judged.outside) * 100.).floor()
 }
 
