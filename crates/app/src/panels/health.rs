@@ -1,4 +1,4 @@
-//! The health panel: whether the design passes its checks.
+//! The health panel: whether the design passes its checks, and what is left to route.
 
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div};
 
@@ -6,7 +6,12 @@ use crate::{layout::Panel, panels::section::scroller, workspace::Workspace};
 
 impl Workspace {
     pub(super) fn health_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let list = self.health_sections(window, cx);
+        let mut list = self.health_sections(window, cx);
+        // The board's own properties say this already where they stand in for this panel.
+        if self.design.has_board {
+            let routing = self.routing_health(cx);
+            list.insert(1, self.section("Routing", "", vec![routing], window, cx));
+        }
         let scroll = self.scroll("health");
         let body = self.measure_panel(Panel::Health, div().flex().flex_col().children(list), cx);
         scroller("health", &scroll, body).into_any_element()

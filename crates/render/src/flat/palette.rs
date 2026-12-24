@@ -23,5 +23,10 @@ pub(crate) enum Palette {
     OnCopper,
     OnGold,
     Halo,
+    /// Connections still to route, and those of the lit nets.
+    Route,
+    RouteHalo,
+    LitRoute,
+    LitRouteHalo,
 }
-pub(crate) const PALETTE: usize = LAYERS + 11;
+pub(crate) const PALETTE: usize = LAYERS + 15;

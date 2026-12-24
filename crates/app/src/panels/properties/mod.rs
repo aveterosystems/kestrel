@@ -67,6 +67,14 @@ impl Workspace {
         buttons: Vec<Stateful<Div>>,
     ) -> AnyElement {
         let about = about.into();
+        let about = div().when(!about.is_empty(), |s| {
+            s.mt(px(1.)).text_color(self.theme.ink2).child(about)
+        });
+        self.heading_about(title, about, buttons)
+    }
+
+    /// The same with a line in a colour of its own.
+    fn heading_about(&self, title: impl Into<SharedString>, about: Div, buttons: Vec<Stateful<Div>>) -> AnyElement {
         div()
             .px(px(14.))
             .pt(px(2.))
@@ -78,9 +86,7 @@ impl Workspace {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(title.into()),
             )
-            .when(!about.is_empty(), |s| {
-                s.child(div().mt(px(1.)).text_color(self.theme.ink2).child(about))
-            })
+            .child(about)
             .when(!buttons.is_empty(), |s| {
                 s.child(div().mt(px(10.)).flex().flex_wrap().gap(px(5.)).children(buttons))
             })

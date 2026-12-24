@@ -1,6 +1,6 @@
 //! The line at the foot of the window: what is selected, where the pointer is, and the tables.
 
-use gpui::{App, Context, Div, IntoElement, ParentElement, Stateful, Styled, Window, div, prelude::*, px};
+use gpui::{App, Context, Div, Hsla, IntoElement, ParentElement, Stateful, Styled, Window, div, prelude::*, px};
 
 use crate::{
     drawings::{DrawingId, schematic, shows::GRIDS},
@@ -48,18 +48,19 @@ impl Workspace {
                     matches!(open, Some(TableTab::Drc | TableTab::Erc)),
                     &theme,
                 )
-                .child(
-                    div()
-                        .relative()
-                        .size(px(8.))
-                        .mr(px(7.))
-                        .rounded(px(4.))
-                        .border_2()
-                        .border_color(theme.ink3),
-                )
+                .child(state_ring(theme.ink3))
                 .child(div().relative().child("No checks run"))
                 .on_click(cx.listener(|this, _, window, cx| this.toggle_table(TableTab::Drc, window, cx))),
             )
+            .when(self.design.has_board, |s| {
+                let (colour, words) = self.routing_status();
+                s.child(
+                    status_item("toroute", "List the nets left to route", false, &theme)
+                        .child(state_ring(colour))
+                        .child(div().relative().child(words))
+                        .on_click(cx.listener(|this, _, window, cx| this.run("toroute", window, cx))),
+                )
+            })
             .child(div().w(px(4.)))
             .children(tabs.map(|(tab, name)| {
                 status_item(name, name, open == Some(tab), &theme)
@@ -161,4 +162,15 @@ fn status_item(id: &'static str, name: &'static str, on: bool, theme: &Theme) ->
         .when(on, |s| s.bg(theme.thumb).text_color(theme.ink))
         .hover(move |s| s.text_color(over))
         .when(!on, |s| s.child(wash(theme.raised, 6.)))
+}
+
+/// How something stands, by its colour.
+fn state_ring(colour: Hsla) -> Div {
+    div()
+        .relative()
+        .size(px(8.))
+        .mr(px(7.))
+        .rounded(px(4.))
+        .border_2()
+        .border_color(colour)
 }

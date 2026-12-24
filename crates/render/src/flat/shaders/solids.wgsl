@@ -31,7 +31,7 @@ struct Globals {
     // For each layer: channel, strength of items, strength of areas, and half its thinnest line in pixels.
     // For lit copper the last is its place in the grid of distances.
     layers: array<vec4f, 132>,
-    palette: array<vec4f, 143>,
+    palette: array<vec4f, 147>,
     // For painted results: their place among the masks, how strongly they show, and the step between contour lines.
     paint: vec4f,
     ramp: array<vec4f, 5>,

@@ -34,7 +34,14 @@ impl Workspace {
         self.order_rows(tab, cx);
         let columns = self.table(&self.design, tab).columns().len();
         let n = self.tables.rows.len();
-        let busy = self.tables.task.is_some() && n == 0 && self.tables.ask(tab).is_empty();
+        let (all, to_route) = (self.tables.ask(tab).is_empty(), self.table(&self.design, tab).to_route);
+        let nothing = if all && (self.tables.task.is_some() || to_route && self.connections.is_none()) {
+            "Working…"
+        } else if all && to_route {
+            "Nothing is left to route."
+        } else {
+            "No rows match the filter."
+        };
         let focus = ring(&theme);
         let list = uniform_list(
             "rows",
@@ -60,13 +67,7 @@ impl Workspace {
                         .flex()
                         .flex_col()
                         .child(self.column_titles(tab, cx))
-                        .when(n == 0, |s| {
-                            s.child(empty(if busy {
-                                "Working…"
-                            } else {
-                                "No rows match the filter."
-                            }))
-                        })
+                        .when(n == 0, |s| s.child(empty(nothing)))
                         .child(
                             div()
                                 .id("table")

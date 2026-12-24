@@ -87,7 +87,6 @@ pub(super) fn net_facts(board: &Board, copper: &[LayerId]) -> Vec<NetFacts> {
         } else {
             (net.width.0.min(track.width), net.width.1.max(track.width))
         };
-        net.length += long;
         net.tracks += 1;
         net.amps = Some(net.amps.map_or(amps, |a| a.min(amps)));
         if let Some(i) = copper.iter().position(|c| *c == track.layer) {

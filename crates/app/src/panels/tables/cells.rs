@@ -68,10 +68,20 @@ impl Table<'_> {
                     ..Default::default()
                 }
             }
-            5 => number(net.length, unit.show(net.length, 2)),
+            5 => self.connections.map_or_else(unknown, |c| {
+                let long = c.length_of(id).total() as f64;
+                number(long, unit.show(long, 2))
+            }),
             6 if net.tracks == 0 => number(0., ""),
             6 => number(net.width.0 as f64, widths(net.width, unit)),
             7 => net.amps.map_or(number(0., ""), |a| number(a, format!("{a:.2} A"))),
+            8 => self.connections.map_or_else(unknown, |c| {
+                let missing = c.missing_on(id);
+                Cell {
+                    tone: if missing > 0 { Tone::Bad } else { Tone::Muted },
+                    ..number(missing as f64, missing.to_string())
+                }
+            }),
             _ => unknown(),
         })
     }

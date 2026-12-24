@@ -1,11 +1,14 @@
 use std::sync::Arc;
 
+use ecad_connect::Connectivity;
 use ecad_model::{Board, LayerId, NetId, Schematic, mm};
 
 use crate::design::{
     Design,
+    connections::Connections,
     electrical::{ampacity, microstrip, ohms},
     names::{by_name, length, net_short},
+    open::open_design,
 };
 
 #[test]
@@ -41,7 +44,7 @@ fn names_sort_and_read_the_way_people_write_them() {
 #[test]
 fn figures_add_up() {
     let d = crate::example::design();
-    let all: f64 = d.facts.nets.iter().map(|n| n.length).sum();
+    let all: f64 = d.facts.nets.iter().flat_map(|n| &n.by_layer).map(|b| b.0).sum();
     let direct: f64 = d.board.tracks.iter().map(length).sum();
     assert!((all - direct).abs() < 1.);
     assert_eq!(d.facts.nets.iter().map(|n| n.vias).sum::<usize>(), d.board.vias.len());
@@ -51,6 +54,49 @@ fn figures_add_up() {
     );
     assert_eq!(d.facts.size, Some((mm(58.4), mm(22.9))));
     assert_eq!(d.facts.role[..3], ["Top", "Ground", "Power"]);
+}
+
+#[test]
+fn the_length_of_a_net_counts_its_vias() {
+    let d = crate::example::design();
+    let connections = Connections::new(Connectivity::new(&d.board), &d.board);
+    assert_eq!((connections.missing, connections.open_nets), (0, 0));
+    let mut with_vias = 0;
+    for (net, facts) in (0..).map(NetId).zip(&d.facts.nets).skip(1) {
+        let long = connections.length_of(net);
+        assert_eq!((long.via_count, long.total()), (facts.vias, long.tracks + long.vias));
+        // What lies inside a pad does not count.
+        assert!(long.tracks as f64 <= facts.by_layer.iter().map(|b| b.0).sum::<f64>() + 1.);
+        assert!(long.vias <= mm(1.6) * facts.vias as i64);
+        with_vias += usize::from(long.vias > 0);
+    }
+    assert!(with_vias > 0);
+}
+
+#[test]
+#[ignore = "needs the corpus"]
+fn what_is_to_route_is_what_kicad_says() {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let root = std::env::var("ECAD_CORPUS").unwrap_or(format!("{home}/.cache/ecad-corpus"));
+    // As kicad-cli 10 counts them, with those that the project leaves out of its checks.
+    for (name, missing) in [
+        ("issue22267", 81),
+        ("issue2904", 50),
+        ("issue17429", 35),
+        ("issue25580", 24),
+        ("issue16182", 16),
+        ("issue7004", 10),
+    ] {
+        let d = open_design(format!("{root}/kicad/qa/data/pcbnew/{name}.kicad_pcb").as_ref()).unwrap();
+        let connections = Connections::new(Connectivity::new(&d.board), &d.board);
+        assert_eq!(connections.missing, missing, "{name}");
+        let listed = d.facts.net_list.iter().map(|&net| connections.missing_on(net));
+        assert_eq!(
+            listed.sum::<usize>(),
+            missing,
+            "{name}: the list has to add up to the figure"
+        );
+    }
 }
 
 #[test]

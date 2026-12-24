@@ -81,8 +81,10 @@ impl Workspace {
         self.edition += 1;
         self.file = file;
         self.selection = Selection::Nothing;
+        self.tables.to_route = false;
         self.tool = "select";
         self.pointer.forget_design();
+        self.connect(cx);
         self.board_opened(cx);
         self.set_sheet(0, cx);
         match (self.design.has_board, self.design.sheets.is_empty()) {

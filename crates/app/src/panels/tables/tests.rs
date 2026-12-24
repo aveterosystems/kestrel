@@ -1,5 +1,9 @@
+use std::sync::Arc;
+
+use ecad_connect::Connectivity;
+
 use crate::{
-    design::{Design, names::length},
+    design::{Design, connections::Connections, names::length},
     example,
     layout::TableTab,
     panels::tables::columns::{TABS, Table},
@@ -9,8 +13,10 @@ use crate::{
 fn table(design: &Design, tab: TableTab) -> Table<'_> {
     Table {
         design,
+        connections: None,
         tab,
         grouped: false,
+        to_route: false,
         unit: Unit::Mm,
     }
 }
@@ -51,10 +57,9 @@ fn every_cell_of_every_table_can_be_asked_for() {
         for grouped in [false, true] {
             for unit in [Unit::Mm, Unit::Mil] {
                 let t = Table {
-                    design: &d,
-                    tab,
                     grouped,
                     unit,
+                    ..table(&d, tab)
                 };
                 for r in 0..t.len() + 1 {
                     for c in 0..t.columns().len() + 1 {
@@ -64,6 +69,29 @@ fn every_cell_of_every_table_can_be_asked_for() {
             }
         }
     }
+}
+
+#[test]
+fn only_nets_with_work_left_are_listed_when_asked_for() {
+    let mut d = example::design();
+    Arc::make_mut(&mut d.board.tracks).clear();
+    let connections = Connections::new(Connectivity::new(&d.board), &d.board);
+    let mut t = table(&d, TableTab::Nets);
+    // Until it is known, no figure stands in for it.
+    assert_eq!([5, 8].map(|column| t.cell(0, column).text), ["–", "–"]);
+    t.to_route = true;
+    assert!(t.order(None, "").is_empty());
+
+    t.connections = Some(&connections);
+    let missing: Vec<f64> = t
+        .order(Some((8, true)), "")
+        .iter()
+        .map(|row| t.cell(*row as usize, 8).number.unwrap())
+        .collect();
+    assert_eq!(missing.len(), connections.open_nets);
+    assert!(missing.windows(2).all(|two| two[0] >= two[1]) && missing.last() >= Some(&1.));
+    assert_eq!(missing.iter().sum::<f64>(), connections.missing as f64);
+    assert!(missing.len() < t.len());
 }
 
 #[test]

@@ -6,8 +6,10 @@
 //! - `views`: which drawings show, and the tool in hand
 //! - `selection`: what is selected; `select`: selecting it
 //! - `files`: opening and saving
+//! - `connecting`: working out what is joined on the board
 //! - `drag`: whatever is being dragged
 
+mod connecting;
 mod drag;
 mod files;
 mod motion;
@@ -32,7 +34,7 @@ use gpui::{Entity, FocusHandle, KeyBinding, ScrollHandle, Subscription, Task};
 use gpui_base::input::InputState;
 
 use crate::{
-    design::Design,
+    design::{Design, connections::Connections},
     drawings::{
         board::{BoardDraw, SharedBoardOnCard},
         board_3d::Board3d,
@@ -60,6 +62,10 @@ pub(crate) struct Workspace {
     pub design: Arc<Design>,
     /// Goes up with every design opened, so anything worked out from the last one is dropped.
     pub edition: u32,
+    /// What is joined on the board. `None` until that is known, and without a board.
+    pub connections: Option<Arc<Connections>>,
+    /// Works that out. It stops when another design is opened.
+    connecting: Option<Task<()>>,
     pub file: Option<PathBuf>,
     /// A net or part to select when the design being opened is ready.
     pub select_when_open: Option<String>,
