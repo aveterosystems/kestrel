@@ -33,6 +33,42 @@ pub(super) struct GpuRatsnest {
     lit_by: Option<Arc<Light>>,
 }
 
+impl GpuRatsnest {
+    fn new(device: &wgpu::Device, scene: &Scene, view: &View, made_for: (usize, f32)) -> Self {
+        let colours = [Palette::RouteHalo, Palette::Route];
+        let lines = inks(view.ratsnest.lines(), scene.origin, view.pixel_ratio, colours);
+        Self {
+            from: view.ratsnest.clone(),
+            made_for,
+            all: (buffer(device, &lines, wgpu::BufferUsages::VERTEX), lines.len() as u32),
+            density: density(&view.ratsnest, &scene.outline),
+            lit: Stream::new(device),
+            lit_by: None,
+        }
+    }
+
+    /// Copies the lines of the lit nets if the light is not the one they were last copied for.
+    fn light(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene, light: Option<&Arc<Light>>) {
+        if self.lit_by.as_ref().map(Arc::as_ptr) == light.map(Arc::as_ptr) {
+            return;
+        }
+        let nets = light.iter().flat_map(|l| &l.nets);
+        let lines: Vec<_> = nets.flat_map(|&net| self.from.of(net)).copied().collect();
+        let colours = [Palette::LitRouteHalo, Palette::LitRoute];
+        let inks = inks(&lines, scene.origin, self.made_for.1, colours);
+        self.lit.write(device, queue, &inks);
+        self.lit_by = light.cloned();
+    }
+
+    /// How strongly all lines show, and how strongly what lies round them. That goes first, as it covers most and
+    /// tells faint lines apart least.
+    fn strength(&self, view: &View) -> [f32; 2] {
+        let covered = self.density * WIDTH * view.pixel_ratio / view.camera.scale as f32;
+        let line = (CROWDED / covered.max(CROWDED)).max(FAINTEST);
+        [line, (line * 2.0 - 1.0).max(0.0)]
+    }
+}
+
 impl Renderer {
     /// Copies the connections to the graphics card when they are new, and those of the lit nets when the light is.
     pub(super) fn write_ratsnest(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene, view: &View) {
@@ -43,28 +79,10 @@ impl Renderer {
         }
         let old = |r: &GpuRatsnest| !Arc::ptr_eq(&r.from, &view.ratsnest);
         if !view.ratsnest.is_empty() && self.ratsnest.as_ref().is_none_or(old) {
-            let colours = [Palette::RouteHalo, Palette::Route];
-            let lines = inks(view.ratsnest.lines(), scene.origin, view.pixel_ratio, colours);
-            self.ratsnest = Some(GpuRatsnest {
-                from: view.ratsnest.clone(),
-                made_for,
-                all: (buffer(device, &lines, wgpu::BufferUsages::VERTEX), lines.len() as u32),
-                density: density(&view.ratsnest, &scene.outline),
-                lit: Stream::new(device),
-                lit_by: None,
-            });
+            self.ratsnest = Some(GpuRatsnest::new(device, scene, view, made_for));
         }
-        let light = self.light.as_ref().map(|l| &l.light);
-        if let Some(ratsnest) = &mut self.ratsnest
-            && ratsnest.lit_by.as_ref().map(Arc::as_ptr) != light.map(Arc::as_ptr)
-        {
-            let nets = light.iter().flat_map(|l| &l.nets);
-            let lines: Vec<_> = nets.flat_map(|&net| ratsnest.from.of(net)).copied().collect();
-            let colours = [Palette::LitRouteHalo, Palette::LitRoute];
-            ratsnest
-                .lit
-                .write(device, queue, &inks(&lines, scene.origin, view.pixel_ratio, colours));
-            ratsnest.lit_by = light.cloned();
+        if let Some(ratsnest) = &mut self.ratsnest {
+            ratsnest.light(device, queue, scene, self.light.as_ref().map(|l| &l.light));
         }
     }
 
@@ -73,23 +91,24 @@ impl Renderer {
         let (ink, ground) = (view.theme.ink, view.theme.ground);
         // They step back just as the copper under them does.
         let kept = self.ratsnest_by * (1.0 - veil(view, (front * 3.0).min(1.0) * self.lit_by)[3]);
-        let covered =
-            self.ratsnest.as_ref().map_or(0.0, |r| r.density) * WIDTH * view.pixel_ratio / view.camera.scale as f32;
-        let clear = (CROWDED / covered.max(CROWDED)).max(FAINTEST);
+        let [line, halo] = self.ratsnest.as_ref().map_or([0.0; 2], |r| r.strength(view));
         let lit = self.ratsnest_by * self.lit_by;
         [
-            (Palette::Route, weaker(ink, kept * clear)),
-            (Palette::RouteHalo, weaker(ground, kept * clear * clear)),
+            (Palette::Route, weaker(ink, kept * line)),
+            (Palette::RouteHalo, weaker(ground, kept * halo)),
             (Palette::LitRoute, weaker(ink, lit)),
             (Palette::LitRouteHalo, weaker(ground, lit)),
         ]
     }
 
-    pub(super) fn draw_ratsnest(&self, pass: &mut wgpu::RenderPass) {
+    pub(super) fn draw_ratsnest(&self, pass: &mut wgpu::RenderPass, view: &View) {
         let Some(ratsnest) = &self.ratsnest else { return };
+        let (lines, count) = &ratsnest.all;
+        // What lies round the lines is the first half, which costs time even where it does not show.
+        let first = if ratsnest.strength(view)[1] > 0.0 { 0 } else { count / 2 };
         pass.set_pipeline(&self.flat.pipelines.ink);
-        pass.set_vertex_buffer(0, ratsnest.all.0.slice(..));
-        pass.draw(0..4, 0..ratsnest.all.1);
+        pass.set_vertex_buffer(0, lines.slice(..));
+        pass.draw(0..4, first..*count);
         self.flat.draw_inks(pass, &ratsnest.lit);
     }
 }

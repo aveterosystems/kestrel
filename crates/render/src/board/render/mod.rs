@@ -124,7 +124,7 @@ impl Renderer {
                 self.draw_marks(&mut on, gpu, &frame.seen, 0..scene.spans);
             }
             if i + 1 == passes.len() {
-                self.draw_over(&mut on, gpu, &frame.seen);
+                self.draw_over(&mut on, gpu, view, &frame.seen);
             }
         }
         busy
@@ -189,10 +189,10 @@ impl Renderer {
     }
 
     /// What lies over all layers: holes, connections still to route, outlines, names and marks in progress.
-    fn draw_over(&self, pass: &mut wgpu::RenderPass, gpu: &GpuScene, seen: &Seen) {
+    fn draw_over(&self, pass: &mut wgpu::RenderPass, gpu: &GpuScene, view: &View, seen: &Seen) {
         let scene = &gpu.scene;
         self.draw_marks(pass, gpu, seen, scene.spans..scene.marks.len() as u32);
-        self.draw_ratsnest(pass);
+        self.draw_ratsnest(pass, view);
         self.flat.draw_inks(pass, &self.still);
         if let Some((_, bind)) = self.letters_bind.as_ref().filter(|_| self.letters.len > 0) {
             pass.set_pipeline(&self.flat.pipelines.letter);
