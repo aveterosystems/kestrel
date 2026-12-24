@@ -118,6 +118,14 @@ fn at_an_angle_they_have_the_colours_of_the_scale() {
                 assert!(near(pixel(&p, x, y), ramp(i), 3), "{:?} {:?}", pixel(&p, x, y), ramp(i));
             }
         }
+        // Results can bring colours of their own.
+        let turned = std::array::from_fn(|i| RAMP[4 - i]);
+        let layers = vec![(top, Through::Nets, squares(|x, _| x))];
+        v.painting = Some(Arc::new(scene.flat.paint(&[NetId(1)], layers, 0.0).in_colours(turned)));
+        let p = gpu.draw_3d(&mut renderer, &on_card, &v, SIZE);
+        let [x, y] = over(&scene, &v, top, 5.0, 10.0);
+        assert!(near(pixel(&p, x, y), ramp(3), 3), "{:?}", pixel(&p, x, y));
+        v.painting = Some(across(&scene));
         // The part has turned to glass: the pad below it, which is of the net, can be seen and picked.
         v.spread = 0.0;
         let p = over(&scene, &v, top, 5.2, 3.0);

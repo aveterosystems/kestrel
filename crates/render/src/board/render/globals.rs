@@ -40,7 +40,7 @@ impl Renderer {
             classes: [s.tracks, s.pads, s.vias, 1.0, 1.0, s.outlines, 1.0, 1.0],
             layers,
             palette: palette(view),
-            ramp: RAMP,
+            ramp: view.painting.as_ref().map_or(RAMP, |p| p.ramp),
             ..seen
         }
     }
