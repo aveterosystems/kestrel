@@ -5,6 +5,7 @@ mod background;
 mod control;
 mod copper;
 mod heat;
+pub mod impedance;
 mod map;
 mod notes;
 mod outline;

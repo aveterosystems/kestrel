@@ -1,0 +1,113 @@
+//! A line at one frequency: what it loses to its copper and insulation, and what the field inside
+//! the copper adds to its impedance.
+
+use std::f64::consts::{PI, TAU};
+
+use super::field::Field;
+use super::stackup::skin_resistance;
+use super::{MAGNETIC, RESISTIVITY};
+
+/// Decibels in a neper.
+const DECIBELS: f64 = 8.685_889_638;
+
+/// A sine wave of one frequency on a line. Losses are in decibels per metre.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Wave {
+    /// Size of the impedance, in ohms.
+    pub impedance: f64,
+    /// Seconds per metre.
+    pub delay: f64,
+    pub copper_loss: f64,
+    pub dielectric_loss: f64,
+    pub loss: f64,
+}
+
+/// A mode as a lossy line. All in SI units per metre.
+#[derive(Clone, Debug)]
+pub(super) struct Losses {
+    inductance: f64,
+    capacitance: f64,
+    /// Siemens per metre for each radian per second.
+    leakage: f64,
+    /// Resistance of the tracks to steady current.
+    direct: f64,
+    /// Times the resistance of a square of skin, for each roughness of copper.
+    tracks: Vec<(f64, f64)>,
+    returns: Vec<(f64, f64)>,
+}
+
+impl Losses {
+    pub fn new(
+        field: &Field,
+        direct: &[f64],
+        currents: &[f64],
+        volts: &[f64],
+        inductance: f64,
+        capacitance: f64,
+    ) -> Self {
+        let part = |tracks: bool| {
+            let mine = field.crowding.iter().filter(|c| c.track.is_some() == tracks);
+            mine.map(|c| (c.roughness, c.shape.between(currents, currents)))
+                .collect()
+        };
+        Self {
+            inductance,
+            capacitance,
+            leakage: field.leakage.between(volts, volts),
+            direct: direct.iter().zip(currents).map(|(r, i)| r * i * i).sum(),
+            tracks: part(true),
+            returns: part(false),
+        }
+    }
+
+    /// Ohms per metre. Steady current and thin skin are joined by their cubes, which stays within
+    /// 7 % of the filament model in `tests/skin_effect.py` from 1 MHz up, and 1.3 % from 300 MHz.
+    pub fn resistance(&self, hertz: f64) -> f64 {
+        let depth = (RESISTIVITY / (PI * hertz * MAGNETIC)).sqrt();
+        let square = skin_resistance(hertz);
+        let sum = |parts: &[(f64, f64)]| -> f64 { parts.iter().map(|(r, k)| square * k * rough(*r, depth)).sum() };
+        (self.direct.powi(3) + sum(&self.tracks).powi(3)).cbrt() + sum(&self.returns)
+    }
+
+    /// Resistance as a share of the line's reactance.
+    pub fn drag(&self, hertz: f64) -> f64 {
+        self.resistance(hertz) / (TAU * hertz * self.inductance)
+    }
+
+    /// Henries per metre, with the field inside the copper. That field stores as much as the skin
+    /// loses. It stops growing where the skin would be deeper than the copper.
+    pub fn inductance(&self, hertz: f64) -> f64 {
+        let sum = |parts: &[(f64, f64)]| -> f64 { parts.iter().map(|(_, squares)| squares).sum() };
+        let tracks = sum(&self.tracks);
+        let filled = (self.direct / (tracks * skin_resistance(1.0))).powi(2);
+        let hertz = hertz.max(filled);
+        self.inductance + skin_resistance(hertz) * (tracks + sum(&self.returns)) / (TAU * hertz)
+    }
+
+    pub fn at(&self, hertz: f64) -> Wave {
+        let turn = TAU * hertz;
+        let (l, c) = (self.inductance(hertz) * turn, self.capacitance * turn);
+        // The decay and the turn of a wave: the root of (r + jl)(g + jc).
+        let travel = |r: f64, g: f64| {
+            let real = r * g - l * c;
+            let turning = r * c + g * l;
+            let phase = ((real.hypot(turning) - real) / 2.0).sqrt();
+            // Written so that a small loss is not the difference of two large numbers.
+            (DECIBELS * turning / (2.0 * phase), phase)
+        };
+        let (r, g) = (self.resistance(hertz), self.leakage * turn);
+        let (loss, phase) = travel(r, g);
+        Wave {
+            impedance: (r.hypot(l) / g.hypot(c)).sqrt(),
+            delay: phase / turn,
+            copper_loss: travel(r, 0.0).0,
+            dielectric_loss: travel(0.0, g).0,
+            loss,
+        }
+    }
+}
+
+/// How much further current has to go over rough copper, by Hammerstad's formula. It never passes 2.
+fn rough(roughness: f64, depth: f64) -> f64 {
+    1.0 + 2.0 / PI * (1.4 * (roughness / depth).powi(2)).atan()
+}
