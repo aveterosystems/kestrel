@@ -10,6 +10,32 @@ const PARALLEL: f64 = 0.866;
 /// From one place on a cut to another, in nanometres from the track's middle.
 pub(super) type Span = [f64; 2];
 
+/// Whether a net's tracks can be looked at as lines. They cannot if its filled areas hold more
+/// copper than they do, as those of a power net do. Such tracks only join areas and pads.
+pub fn is_line(board: &Board, net: NetId) -> bool {
+    let zones = board.zones.iter().chain(board.footprints.iter().flat_map(|f| &f.zones));
+    let ours = zones.filter(|z| z.net == net && z.keepout.is_none() && !z.teardrop);
+    // An area that was never filled still says what the net is for.
+    let sizes = ours.map(|z| match z.fills.as_slice() {
+        [] => z.outline.iter().map(|o| area(o)).sum(),
+        fills => fills.iter().map(|f| area(&f.outline)).sum::<f64>(),
+    });
+    let tracks = board.tracks.iter().filter(|t| t.net == net);
+    let lengths = tracks.map(|t| match &t.shape {
+        TrackShape::Line { start, end } => start.distance(*end) * t.width as f64,
+        TrackShape::Arc(arc) => arc.length() * t.width as f64,
+    });
+    sizes.sum::<f64>() <= lengths.sum()
+}
+
+fn area(outline: &[Point]) -> f64 {
+    let ends = outline.iter().zip(outline.iter().cycle().skip(1));
+    let twice: f64 = ends
+        .map(|(a, b)| a.x as f64 * b.y as f64 - b.x as f64 * a.y as f64)
+        .sum();
+    twice.abs() / 2.0
+}
+
 /// A closed outline of a copper area.
 struct Ring {
     net: NetId,
@@ -30,6 +56,13 @@ pub(super) struct BoardCopper {
     strokes: HashMap<LayerId, Vec<Stroke>>,
     /// Nets with a filled area. Their tracks carry return current too.
     grounds: HashSet<NetId>,
+}
+
+/// Tracks beside a cut's own.
+pub(super) struct Beside {
+    /// Those that carry return current, joined.
+    pub grounds: Vec<Span>,
+    pub signals: Vec<(NetId, Span)>,
 }
 
 /// A line across the board. Both directions have a length of one.
@@ -125,9 +158,8 @@ impl BoardCopper {
         within(out, reach)
     }
 
-    /// Tracks of other nets that run beside a cut's own: those that carry return current, joined,
-    /// and those with a signal of their own.
-    pub fn beside(&self, ruler: &Ruler, layer: LayerId, reach: f64, net: NetId) -> (Vec<Span>, Vec<(NetId, Span)>) {
+    /// Tracks of other nets that run beside a cut's own.
+    pub fn beside(&self, ruler: &Ruler, layer: LayerId, reach: f64, net: NetId) -> Beside {
         let near = ruler.bounds(reach);
         let (mut grounds, mut signals) = (Vec::new(), Vec::new());
         for stroke in self.strokes.get(&layer).into_iter().flatten().filter(|s| s.net != net) {
@@ -149,7 +181,10 @@ impl BoardCopper {
                 signals.push((stroke.net, span));
             }
         }
-        (within(grounds, reach), signals)
+        Beside {
+            grounds: within(grounds, reach),
+            signals,
+        }
     }
 }
 

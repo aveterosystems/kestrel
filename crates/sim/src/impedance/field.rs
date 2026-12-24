@@ -38,10 +38,11 @@ struct Charges(Vec<Vec<f64>>);
 
 /// `None` when the equations have no answer.
 pub(super) fn solve(shape: &Shape, fineness: f64) -> Option<Field> {
-    let all = panels(shape, fineness);
-    let copper: Vec<Panel> = all.iter().copied().filter(|p| is_copper(shape, p)).collect();
-    let (charges, lost) = charges(shape, &all, true)?;
-    let (air_charges, _) = charges_in_air(shape, &copper)?;
+    // Copper first, because its equations by themselves are those of the same copper in air.
+    let mut all = panels(shape, fineness);
+    all.sort_by_key(|p| !is_copper(shape, p));
+    let copper = &all[..all.partition_point(|p| is_copper(shape, p))];
+    let [charges, lost, air_charges] = charges(shape, &all, copper.len())?;
     let track = |p: &Panel| match shape.edges[p.edge].face {
         Face::Copper { track, outside, .. } => Some((track?, outside)),
         Face::Insulation { .. } => None,
@@ -63,8 +64,8 @@ pub(super) fn solve(shape: &Shape, fineness: f64) -> Option<Field> {
     let leakage = sum(&all, &|drive, k, m| {
         m.permittivity * (m.loss_tangent * charges.0[drive][k] + lost.0[drive][k])
     });
-    let in_air = sum(&copper, &|drive, k, _| air_charges.0[drive][k]);
-    let crowding = crowding(shape, &copper, &air_charges, &in_air)?;
+    let in_air = sum(copper, &|drive, k, _| air_charges.0[drive][k]);
+    let crowding = crowding(shape, copper, &air_charges, &in_air)?;
     Some(Field {
         capacitance,
         in_air,
@@ -77,32 +78,30 @@ fn is_copper(shape: &Shape, panel: &Panel) -> bool {
     matches!(shape.edges[panel.edge].face, Face::Copper { .. })
 }
 
-fn charges_in_air(shape: &Shape, copper: &[Panel]) -> Option<(Charges, Charges)> {
-    charges(shape, copper, false)
-}
-
-/// The charges, and how they change along with each dielectric constant times its loss tangent.
-fn charges(shape: &Shape, panels: &[Panel], lossy: bool) -> Option<(Charges, Charges)> {
-    let n = panels.len();
-    let factors = Factors::new(equations(shape, panels))?;
-    let mut charges = Vec::new();
-    let mut lost = Vec::new();
+/// The charges, how they change along with each dielectric constant times its loss tangent, and
+/// those on copper alone in air.
+fn charges(shape: &Shape, panels: &[Panel], copper: usize) -> Option<[Charges; 3]> {
+    let factors = Factors::new(equations(shape, panels, copper), copper + 1)?;
+    // The far voltage stands between the charges on copper and those on insulation.
+    let solve = |mut right: Vec<f64>| {
+        right.insert(copper, 0.0);
+        let mut found = factors.solve(&right);
+        found.remove(copper);
+        found
+    };
+    let mut out = [const { Charges(vec![]) }; 3];
     for drive in 0..shape.direct.len() {
         let at_one_volt = |p: &Panel| match shape.edges[p.edge].face {
             Face::Copper { track, .. } if track == Some(drive) => 1.0,
             _ => 0.0,
         };
-        let mut right: Vec<f64> = panels.iter().map(at_one_volt).collect();
-        right.push(0.0);
-        let found = factors.solve(&right);
-        if lossy {
-            let mut right: Vec<f64> = (0..n).map(|k| -found[k] * loss_change(shape, &panels[k])).collect();
-            right.push(0.0);
-            lost.push(factors.solve(&right));
-        }
-        charges.push(found);
+        let found = solve(panels.iter().map(at_one_volt).collect());
+        let change = |(p, charge): (&Panel, &f64)| -charge * loss_change(shape, p);
+        out[1].0.push(solve(panels.iter().zip(&found).map(change).collect()));
+        out[2].0.push(solve(panels[..copper].iter().map(at_one_volt).collect()));
+        out[0].0.push(found);
     }
-    Some((Charges(charges), Charges(lost)))
+    Some(out)
 }
 
 /// The two dielectric constants at a face, kept apart so that a face where only the loss changes
@@ -123,36 +122,35 @@ fn loss_change(shape: &Shape, panel: &Panel) -> f64 {
     (dl + dr) / 2.0 - (dl - dr) * (l + r) / (2.0 * (l - r))
 }
 
-/// One row for each panel, and a last one that keeps the whole charge at zero. The last unknown is
-/// the voltage far away.
-fn equations(shape: &Shape, panels: &[Panel]) -> Square {
-    let n = panels.len();
-    let mut out = Square::zero(n + 1);
+/// One row for each panel, and one after those on copper that keeps the whole charge at zero. The
+/// unknown in that place is the voltage far away.
+fn equations(shape: &Shape, panels: &[Panel], copper: usize) -> Square {
+    let mut out = Square::zero(panels.len() + 1);
+    let place = |i: usize| i + usize::from(i >= copper);
     for (i, target) in panels.iter().enumerate() {
-        let row = out.row_mut(i);
+        let row = out.row_mut(place(i));
         match shape.edges[target.edge].face {
             Face::Copper { .. } => {
-                for (cell, source) in row.iter_mut().zip(panels) {
-                    *cell = voltage(source, target.middle);
+                for (j, source) in panels.iter().enumerate() {
+                    row[place(j)] = voltage(source, target.middle);
                 }
-                row[n] = 1.0;
+                row[copper] = 1.0;
             }
             Face::Insulation { left, right } => {
                 let (l, r) = sides(left, right);
                 let across = [-target.along[1], target.along[0]];
-                for (j, (cell, source)) in row.iter_mut().zip(panels).enumerate() {
-                    // A flat panel makes no field across itself at its middle.
-                    if i != j {
-                        let e = push(source, target.middle);
-                        *cell = (l - r) * (e[0] * across[0] + e[1] * across[1]);
-                    }
+                // A flat panel makes no field across itself at its middle.
+                for (j, source) in panels.iter().enumerate().filter(|(j, _)| *j != i) {
+                    let e = push(source, target.middle);
+                    row[place(j)] = (l - r) * (e[0] * across[0] + e[1] * across[1]);
                 }
-                row[i] = (l + r) / 2.0;
+                row[place(i)] = (l + r) / 2.0;
             }
         }
     }
-    for (cell, p) in out.row_mut(n).iter_mut().zip(panels) {
-        *cell = p.length;
+    let lengths = out.row_mut(copper);
+    for (j, p) in panels.iter().enumerate() {
+        lengths[place(j)] = p.length;
     }
     out
 }

@@ -242,32 +242,64 @@ Eleven usual lines on a board of four layers. Halving the panels moves impedance
 
 ### On a real board
 
-`along_net` cuts the board across each track every 0.25 mm and solves what the cut meets: copper areas and tracks above, below and beside, and the nearest track on each side. Each piece says how its current gets back: under a whole plane, a partial one, beside the track, not at all, or open only for the net's own hole.
+A `Follower` cuts the board across each track every 0.25 mm and solves what the cut meets: copper areas and tracks above, below and beside, and the nearest track on each side. Each piece says how its current gets back: under a whole plane, a partial one, beside the track, not at all, or open only for the net's own hole.
 
 Three pairs of CM5 Minima, mean over the length where the pair runs together over a plane:
 
 | Pair | Here | Length |
 |---|---|---|
-| USB2P | 93.9 Ω | 10.5 mm |
-| ETH TRD0 | 102.1 Ω | 38.7 mm |
-| PCIe TX | 92.8 Ω | 48.3 mm |
+| USB2P | 94.0 Ω | 10.3 mm |
+| ETH TRD0 | 102.4 Ω | 39.3 mm |
+| PCIe TX | 92.9 Ω | 48.3 mm |
 
-On 32 nets sampled from CM5 Minima and the Jetson baseboard, 4157 pieces in all, every impedance lay between 3 and 200 Ω, and the 27 without one had no return copper or lay inside copper of their own net.
+Nobody has measured these for us, so they show only that the figures are sensible.
 
-Nobody has measured these for us, so they show only that the figures are sensible. How far we look and which small openings we ignore was checked against much stricter settings on 617 cuts. Over a whole plane that moves a pair by 0.012 % in the middle case, 0.17 % at 99 in 100 and 0.6 % at worst. At the edge of a hole it is up to 6 %.
+**Which nets.** A net whose filled areas hold more copper than its tracks, such as GND, is turned down at once: its tracks only join areas and pads, and are no lines. An area that was never filled counts by its outline. `is_line` tells this beforehand. It leaves 93 of 96 nets with tracks on CM5 Minima and 834 of 865 on the Jetson baseboard. A power net drawn with tracks alone is still followed, though its figure means little.
+
+**What is left out.** Most cuts differ by a hair, so each is brought to its simplest form and solved once:
+
+- Copper hidden behind nearer copper does nothing, so what lies there is taken as filled.
+- The field over a plane fades with the square of the distance. Openings and pieces of copper that are too small for what is left of it are left out, and places are rounded to steps that grow alike.
+- On the track's own layer nothing counts beyond four times the way to the plane, or behind other copper.
+- Mirror images are the same section.
+- The grid is coarser, at 0.6 of the usual fineness. That alone moves the figures by up to 0.26 %.
+
+**What that gives away.** Twelve nets of the two boards, 737 mm of figures, against a look with everything much closer (`tests/care.rs`): half within 0.15 %, 99 % within 0.27 %, and 0.14 mm of the length off by more than 0.5 %. The worst is 1.6 %, at one of the net's own holes. The first version of this code, which did not weigh by the field, was up to 6 % off beside holes, and 31 % at one.
 
 ### Speed
 
-Best of ten runs on an M4 Pro with 14 cores. **The machine was not quiet: its load was 31 to 40**, so these are upper limits and not fair timings.
+On an M4 Pro with 14 cores. **The machine was never quiet**: its load was 19 to 46, and these runs were held to two threads at low priority. So the counts and the processor time say more than the clock.
 
-| Work | Time |
+| Work | Time by the clock |
 |---|---|
-| One line, the eleven usual ones | 1.0 to 19.8 ms |
-| Width for an impedance | 10 to 229 ms |
-| Chart of 50 widths of a pair | 84 ms |
-| One net of CM5 Minima | 0.5 to 1.0 s, one run |
+| One line, the eleven usual ones | 0.6 to 10 ms |
+| Width for an impedance | 5 to 93 ms |
+| Chart of 50 widths of a pair | 108 ms |
+| One pair of CM5 Minima, the three above | 0.08 to 0.19 s |
+| One of seven signal nets of the Jetson baseboard | 0.35 to 2 s |
+| The same net again, with nothing new to solve | 0.03 to 0.18 s |
 
-**A dense board takes far longer.** On the Jetson baseboard a cut meets about twelve pieces of return copper. Held to two threads at low priority on the busy machine, seven of sixteen sampled nets took over 3 s: six signals 7 to 31 s, and GND, with 2224 different cuts, over 3 minutes. Nearly all of it is solving. No time was taken on a quiet machine. `along_net` cannot be stopped half-way yet, so run it in the background and only on nets whose impedance matters.
+Nearly all of the time goes on solving full matrices, which grows with the cube of their size. Before and after, for the twelve nets above:
+
+| | Before | After |
+|---|---|---|
+| Cuts | 2654 | 2654 |
+| Different sections, net by net | 1012 | 1002 |
+| Unknowns in one, Jetson | 940 to 1060 | about 500 |
+| Processor time, eight Jetson nets | 122 s | 12.4 s |
+
+The gain comes from smaller sections, from working on the matrix in blocks of eight columns, and from sharing one matrix between the board's insulation and air. **The number of different sections hardly fell**: those left are cuts through the holes in the planes, and each really is different.
+
+Every signal net of a board, one after the other with one `Follower`:
+
+| Board | Nets | Different sections | Time by the clock, two threads |
+|---|---|---|---|
+| CM5 Minima | 93 | 3 515 | 11 s |
+| Jetson baseboard | 834 | 41 155 | 6 min 54 s |
+
+Both together took 719 s of processor time. The net with the most new sections took 5.1 s by the clock. **Shared evenly by 14 cores**, that would be under a minute for both boards, and a quarter of a second for the largest of the eight nets above. That is a sum and not a measurement.
+
+A `Follower` can be stopped between two sections, keeps what it has solved, and says which step it is at. It has to be made anew when the stackup changes.
 
 ### What you must know
 
