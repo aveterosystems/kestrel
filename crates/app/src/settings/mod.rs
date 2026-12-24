@@ -29,6 +29,8 @@ pub(crate) struct Settings {
     pub layout: Layout,
     /// Layouts the user named.
     pub layouts: BTreeMap<String, Layout>,
+    /// The layout of each view, if each has its own.
+    pub by_view: Option<BTreeMap<String, Layout>>,
     /// Views of the board the user named.
     pub views: BTreeMap<String, BoardView>,
     pub looks: Looks,
@@ -61,6 +63,7 @@ impl Default for Settings {
         Self {
             layout: Layout::default(),
             layouts: BTreeMap::new(),
+            by_view: None,
             views: BTreeMap::new(),
             looks: Looks::default(),
             key_set: KeySet::default(),
@@ -80,9 +83,12 @@ impl Settings {
         if let Some(l) = value.get("layout") {
             s.layout = Layout::read(l);
         }
-        if let Some(all) = value.get("layouts").and_then(Value::as_object) {
-            s.layouts = all.iter().map(|(k, l)| (k.clone(), Layout::read(l))).collect();
-        }
+        let layouts = |key: &str| {
+            let all = value.get(key).and_then(Value::as_object)?;
+            Some(all.iter().map(|(k, l)| (k.clone(), Layout::read(l))).collect())
+        };
+        s.layouts = layouts("layouts").unwrap_or_default();
+        s.by_view = layouts("by_view");
         if let Some(all) = value.get("views").and_then(Value::as_object) {
             let good = |(k, v): (&String, &Value)| Some((k.clone(), BoardView::deserialize(v).ok()?));
             s.views = all.iter().filter_map(good).collect();

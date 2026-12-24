@@ -13,6 +13,8 @@ mod order;
 mod tests;
 pub(crate) mod view;
 
+pub(crate) use columns::TABS;
+
 use std::{collections::BTreeMap, sync::Arc};
 
 use gpui::{AppContext, Context, ScrollStrategy, Task, UniformListScrollHandle, Window};

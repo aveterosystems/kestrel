@@ -25,6 +25,7 @@ impl SettingsFile {
 impl Workspace {
     /// Saves soon, so a drag does not write the file at every step.
     pub(crate) fn save_settings_soon(&mut self, cx: &mut Context<Self>) {
+        self.keep_arrangement();
         self.settings_file.saving = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(ms(500)).await;
             let _ = this.update(cx, |this, _| this.save_settings());

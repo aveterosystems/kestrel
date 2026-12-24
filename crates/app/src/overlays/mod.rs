@@ -35,7 +35,7 @@ use crate::{
 
 pub(crate) use menu::MenuLine;
 pub(crate) use palette::FoundKind;
-pub(crate) use popovers::Popover;
+pub(crate) use popovers::{Page, Popover, customises};
 pub(crate) use shortcuts::ShortcutCapture;
 pub(crate) use window::INSET;
 

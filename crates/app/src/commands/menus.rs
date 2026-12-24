@@ -134,7 +134,6 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "sideright",
             "sidebottom",
             "bare",
-            "toolbar",
             "window2",
         ],
     ),

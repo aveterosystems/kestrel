@@ -7,7 +7,7 @@ use crate::{
     commands::COMMANDS,
     design::Design,
     editing::recovery::Recovery,
-    layout::{Panel, Side, TableTab},
+    layout::{Panel, Part, Side, TableTab},
     settings::Settings,
     workspace::{Workspace, selection::Selection, views::View},
 };
@@ -231,4 +231,61 @@ fn the_checks_that_open_are_those_of_the_drawing_that_is_worked_on(cx: &mut Test
             assert_eq!(this.settings.layout.dock, None);
         });
     }
+}
+
+/// Runs these one after the other, and says whether the layers and a table are then on show, and the grid at the foot.
+fn after(
+    view: &Entity<Workspace>,
+    commands: [&'static str; 2],
+    cx: &mut gpui::VisualTestContext,
+) -> (bool, bool, bool) {
+    view.update_in(cx, |this, window, cx| {
+        for command in commands.into_iter().filter(|command| !command.is_empty()) {
+            this.run(command, window, cx);
+        }
+        let layout = &this.settings.layout;
+        (
+            layout.is_on(Panel::Layers),
+            layout.is_on(Panel::Tables),
+            layout.has(Part::Foot, "grid"),
+        )
+    })
+}
+
+#[gpui::test]
+fn each_view_keeps_a_layout_of_its_own_when_asked_to(cx: &mut TestAppContext) {
+    let (view, cx) = open(crate::example::design(), cx);
+    cx.simulate_resize(size(px(1480.), px(872.)));
+    // One for all until asked.
+    assert_eq!(after(&view, ["vsch", "tracks"], cx), (true, true, true));
+    assert_eq!(after(&view, ["vboard", ""], cx), (true, true, true));
+    view.update(cx, |this, cx| this.arrange_views_apart(true, cx));
+    // The first time a view is opened it begins with the layout that was there.
+    assert_eq!(after(&view, ["vsch", "panel-tables"], cx), (true, false, true));
+    assert_eq!(after(&view, ["vboard", "panel-layers"], cx), (false, true, true));
+    assert_eq!(after(&view, ["vsch", ""], cx), (true, false, true));
+    // What is left out is left out everywhere.
+    view.update(cx, |this, cx| {
+        this.settings.layout.leave_out(Part::Foot, "grid", true);
+        this.save_settings_soon(cx);
+        let kept = serde_json::to_value(&this.settings).expect("plain data");
+        assert_eq!(Settings::read(&kept), this.settings);
+    });
+    assert_eq!(after(&view, ["vboard", ""], cx), (false, true, false));
+    view.update(cx, |this, cx| this.arrange_views_apart(false, cx));
+    assert_eq!(after(&view, ["vsch", ""], cx), (false, true, false));
+}
+
+#[gpui::test]
+fn what_is_left_out_is_not_drawn(cx: &mut TestAppContext) {
+    let (view, cx) = open(crate::example::design(), cx);
+    cx.simulate_resize(size(px(1480.), px(872.)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("Routing").is_some());
+    view.update(cx, |this, cx| {
+        this.settings.layout.leave_out(Part::Properties, "Routing", true);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("Routing").is_none() && cx.debug_bounds("Simulation").is_some());
 }

@@ -1,15 +1,14 @@
 //! The tools over the drawings.
 
 use gpui::{
-    Context, Div, FontWeight, IntoElement, MouseButton, MouseDownEvent, ParentElement, Role, Stateful, Styled, div,
-    prelude::*, px,
+    Context, Div, FontWeight, IntoElement, MouseButton, ParentElement, Role, Stateful, Styled, div, prelude::*, px,
 };
 
 use crate::{
     commands::{COMMANDS, index},
     drawings::shows::SELECTABLE,
     layout::{Rect, Side},
-    overlays::Popover,
+    overlays::{Page, Popover, customises},
     shell::title_bar::SIMS,
     widgets::{Seg, choice, follows, glide, icon, icon_button, icons, opens, place, plate, press, seg, tip, wash},
     workspace::{View, Workspace},
@@ -88,13 +87,7 @@ impl Workspace {
                         .flex_none()
                         .gap(px(1.)),
                 )
-                .on_mouse_down(
-                    MouseButton::Right,
-                    cx.listener(|this, e: &MouseDownEvent, window, cx| {
-                        let at = Rect::new(e.position.x.into(), e.position.y.into(), 0., 0.);
-                        this.open_popover(Popover::Tools, Some(at), window, cx);
-                    }),
-                ),
+                .on_mouse_down(MouseButton::Right, customises(Page::Toolbar, cx)),
             )
             .child(
                 div()

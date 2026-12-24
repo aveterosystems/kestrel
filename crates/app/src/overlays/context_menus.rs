@@ -7,7 +7,7 @@ use crate::{
     commands::COMMANDS,
     drawings::DrawingId,
     layout::{Layout, Panel, Rect},
-    overlays::{MenuLine, OverlayContent},
+    overlays::{MenuLine, OverlayContent, Page, Popover},
     workspace::{Selection, View, Workspace},
 };
 
@@ -154,6 +154,15 @@ impl Workspace {
         let fold = if layout.fold.contains(&panel) { "Unfold" } else { "Fold" };
         list.push(relay(fold.into(), Layout::toggle_fold));
         list.push(relay("Hide".into(), |l, p| l.show(p, false)));
+        let page = match panel {
+            Panel::Tables => Page::Tables,
+            Panel::Props => Page::Properties,
+            _ => Page::Layout,
+        };
+        list.push(None);
+        list.push(Some(MenuLine::new("Customise", move |this, window, cx| {
+            this.open_popover(Popover::Customise(page), Some(at), window, cx);
+        })));
         self.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
     }
 }

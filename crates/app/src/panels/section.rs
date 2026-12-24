@@ -8,6 +8,7 @@ use gpui::{
 use gpui_base::Scrollbar;
 
 use crate::{
+    layout::Part,
     theme::Theme,
     widgets::{EASE, eased, follows, icons, marked, press, turned, wash},
     workspace::Workspace,
@@ -23,6 +24,9 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        if !self.settings.layout.has(Part::Properties, name) {
+            return div().into_any_element();
+        }
         let theme = self.theme.clone();
         let shut = self.closed_sections.contains(name);
         let key = |k: &str| SharedString::from(format!("{k} {name}"));

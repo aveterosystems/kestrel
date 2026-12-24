@@ -38,7 +38,9 @@ impl Workspace {
             return;
         }
         self.put_back(cx);
+        self.keep_arrangement();
         self.view = v;
+        self.bring_arrangement();
         self.tool = "select";
         if v == View::Simulate {
             self.look_at_selected_net();

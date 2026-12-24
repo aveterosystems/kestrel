@@ -1,6 +1,6 @@
 //! Which tools the toolbar shows.
 
-use gpui::{AnyElement, Context, IntoElement, Styled, div, prelude::*, px};
+use gpui::{AnyElement, Context, IntoElement, prelude::*};
 
 use crate::{
     widgets::{heading, tick},
@@ -8,7 +8,7 @@ use crate::{
 };
 
 impl Workspace {
-    pub(super) fn toolbar_tools_popover(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn toolbar_page(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = &self.theme;
         let layout = &self.settings.layout;
         let set = if self.view == View::Schematic {
@@ -16,7 +16,7 @@ impl Workspace {
         } else {
             crate::shell::toolbar::BOARD_TOOLS
         };
-        let mut out = vec![heading("On the toolbar").into_any_element()];
+        let mut out = vec![];
         out.extend(set.into_iter().filter(|id| *id != "select").map(|id| {
             tick(
                 id,
@@ -42,13 +42,6 @@ impl Workspace {
                     this.save_settings_soon(cx);
                     cx.notify();
                 }))
-                .into_any_element(),
-        );
-        out.push(
-            div()
-                .mt(px(8.))
-                .text_color(theme.ink3)
-                .child("Everything stays in the menus and search.")
                 .into_any_element(),
         );
         out

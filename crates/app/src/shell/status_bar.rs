@@ -1,12 +1,14 @@
 //! The line at the foot of the window: how the design stands, where the pointer is, the grid and the zoom.
 
-use gpui::{App, Context, Div, Hsla, IntoElement, ParentElement, Stateful, Styled, Window, div, prelude::*, px};
+use gpui::{
+    App, Context, Div, Hsla, IntoElement, MouseButton, ParentElement, Stateful, Styled, Window, div, prelude::*, px,
+};
 
 use crate::{
     checks::Set,
     drawings::{DrawingId, schematic, shows::GRIDS},
-    layout::Panel,
-    overlays::{MenuLine, OverlayContent},
+    layout::{Panel, Part},
+    overlays::{MenuLine, OverlayContent, Page, customises},
     refilling::Wanted,
     settings::Unit,
     theme::Theme,
@@ -21,6 +23,9 @@ impl Workspace {
         let wide = f32::from(window.viewport_size().width);
         let unit = self.unit();
         let on = self.status_drawing();
+        let layout = self.settings.layout.clone();
+        let has = |name: &str| layout.has(Part::Foot, name);
+        let grid = wide > 760. && has("grid");
         div()
             .id("status")
             .absolute()
@@ -35,7 +40,8 @@ impl Workspace {
             .pr(px(gap + 6.))
             .text_color(theme.ink2)
             .whitespace_nowrap()
-            .child(
+            .on_mouse_down(MouseButton::Right, customises(Page::Foot, cx))
+            .children(has("checks").then(|| {
                 status_item("checks", "List what the checks found", self.lists_findings(), &theme)
                     .gap(px(10.))
                     .children(self.checks_status().into_iter().map(|(colour, filled, words)| {
@@ -44,9 +50,9 @@ impl Workspace {
                     }))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.toggle_checks(window, cx);
-                    })),
-            )
-            .when(self.design.has_board, |s| {
+                    }))
+            }))
+            .when(self.design.has_board && has("toroute"), |s| {
                 let (colour, words) = self.routing_status();
                 s.child(
                     status_item("toroute", "List the nets left to route", false, &theme)
@@ -85,23 +91,24 @@ impl Workspace {
                         this.go_outside(cx);
                     }))
             }))
-            .when(wide > 900., |s| s.children(self.pointer_place(on)))
-            .when(wide > 760. && on == DrawingId::Sheet, |s| {
+            .when(wide > 900. && has("pointer"), |s| s.children(self.pointer_place(on)))
+            .when(grid && on == DrawingId::Sheet, |s| {
                 let step = unit.show(schematic::GRID as f64, 3);
                 s.child(div().mr(px(10.)).child(format!("Grid {step}")))
             })
-            .when(wide > 760. && on == DrawingId::Board, |s| {
+            .when(grid && on == DrawingId::Board, |s| {
                 s.child(div().mr(px(6.)).child("Grid")).child(self.grid_chooser(cx))
             })
-            .child(
+            .children(has("units").then(|| {
                 status_item("unit", "Switch units", false, &theme)
                     .ml(px(2.))
                     .child(div().relative().child(if unit == Unit::Mm { "mm" } else { "mil" }))
                     .tooltip(tip(&theme, "Switch units", self.keys.text("units")))
-                    .on_click(cx.listener(|this, _, window, cx| this.run("units", window, cx))),
-            )
+                    .on_click(cx.listener(|this, _, window, cx| this.run("units", window, cx)))
+            }))
             .children(
                 self.zoom_of(on, cx)
+                    .filter(|_| has("zoom"))
                     .map(|z| div().min_w(px(44.)).text_right().child(format!("{:.0}%", z * 100.))),
             )
     }
