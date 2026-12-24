@@ -76,7 +76,9 @@ impl Workspace {
                 let is_first = this.connections.is_none();
                 match found {
                     Ok(found) => {
-                        this.connections = Some(Arc::new(found));
+                        let old = this.connections.replace(Arc::new(found));
+                        // Freeing those of a big board takes most of a frame.
+                        cx.background_spawn(async move { drop(old) }).detach();
                         // The tables show what holds for the board, and not for every step of a move.
                         this.connected += u64::from(!is_carried);
                     }
