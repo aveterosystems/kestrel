@@ -28,6 +28,7 @@ impl Renderer {
         let light = view.light.as_ref().filter(|_| view.painting.is_none());
         settle.show(&mut self.lit_by, light.is_some());
         settle.show(&mut self.ratsnest_by, !view.ratsnest.is_empty());
+        self.flagged.settle(&mut settle, &view.flags);
         settle.show(&mut self.painted_by, view.painting.is_some());
         if self.painted_by == 0.0 {
             self.painting = None;

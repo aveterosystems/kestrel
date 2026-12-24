@@ -14,12 +14,14 @@ use gpui::{AppContext, Context, Task};
 use crate::{design::connections::Connections, workspace::Workspace};
 
 impl Workspace {
-    /// Starts over with the design that is open now. Until it is done, nothing is said about what is to route.
+    /// Starts over with the design that is open now. Until it is done, nothing is said about what is to route. The
+    /// checks wait for it, so that the board is on screen before they begin.
     pub(super) fn connect(&mut self, cx: &mut Context<Self>) {
         self.connections = None;
         self.connecting = None;
         self.connect_again = false;
         if !self.design.has_board {
+            self.check_all(cx);
             return;
         }
         let design = self.design.clone();
@@ -71,6 +73,7 @@ impl Workspace {
             // The window may be gone by now.
             let _ = this.update(cx, |this, cx| {
                 this.connecting = None;
+                let is_first = this.connections.is_none();
                 match found {
                     Ok(found) => {
                         this.connections = Some(Arc::new(found));
@@ -85,7 +88,10 @@ impl Workspace {
                 if std::mem::take(&mut this.connect_again) {
                     this.connect_changed(cx);
                 }
-                cx.notify();
+                // After an edit they follow once the board has settled.
+                if is_first {
+                    this.check_all(cx);
+                }
             });
         });
         self.connecting = Some(taken_in);

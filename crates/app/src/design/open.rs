@@ -10,18 +10,15 @@ use crate::{
     design::{
         Design,
         board_file::{BoardFile, Stamp},
+        demands::Demands,
     },
     editing::RecoveryCopy,
     settings,
 };
 
-/// Reads a KiCad project from any one of its files. This is the one place files come in: it runs off
-/// the interface thread, and an error is shown to the user as it stands.
-pub(crate) fn open_design(path: &Path) -> Result<Design, String> {
-    open_with(path, None)
-}
-
-/// The same, with the board as it is in a recovery copy.
+/// Reads a KiCad project from any one of its files, with the board as it is in a recovery copy if there is one to
+/// restore. This is the one place files come in: it runs off the interface thread, and an error is shown to the user as
+/// it stands.
 pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>) -> Result<Design, String> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     if !path.exists() {
@@ -46,11 +43,13 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>) -> Result<Desi
     }
     note_repairs(board.as_ref(), schematic.as_ref(), &mut notes);
 
+    let demands = Demands::read(path, board.as_ref(), schematic.as_ref(), &notes);
     let models = board.as_ref().map(LoadedBoard::models).unwrap_or_default();
     let mut design = Design::new(
         board.as_ref().map(|b| b.board.clone()).unwrap_or_default(),
         schematic.map(|s| s.schematic).unwrap_or_default(),
     );
+    design.demands = Arc::new(demands);
     design.file = board.filter(|_| design.has_board).zip(stamp).map(|(board, stamp)| {
         let mut file = BoardFile::new(board_path, board, stamp);
         if let Some(copy) = copy {
@@ -68,6 +67,12 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>) -> Result<Desi
     design.name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
     design.note = (!notes.is_empty()).then(|| notes.join(" "));
     Ok(design)
+}
+
+/// The same without a recovery copy.
+#[cfg(test)]
+pub(crate) fn open_design(path: &Path) -> Result<Design, String> {
+    open_with(path, None)
 }
 
 /// A file that was read, one that failed, or none if it is not there.

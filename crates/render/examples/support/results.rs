@@ -8,7 +8,7 @@ use ecad_model::*;
 use ecad_render::{Painting, Scene, Square, Through};
 use ecad_sim::*;
 
-#[path = "../../../sim/tests/common/cases.rs"]
+#[path = "../../../sim/tests/demo_boards/mod.rs"]
 mod cases;
 
 /// `what` is drop, current or heat.

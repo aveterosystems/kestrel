@@ -1,6 +1,7 @@
 //! What every cell of every table says.
 
-use ecad_model::{LayerId, LayerSet, NetId, StackKind};
+use ecad_model::{LayerId, LayerSet, NetId, Severity, StackKind};
+use ecad_text::plain;
 
 use crate::{
     design::{
@@ -32,6 +33,8 @@ pub(crate) struct Cell {
     /// Sorts by this where there is one, else by the text.
     pub number: Option<f64>,
     pub swatches: Vec<LayerId>,
+    /// A mark for how bad it is goes before the text.
+    pub mark: Option<Severity>,
     pub tone: Tone,
 }
 
@@ -55,7 +58,8 @@ impl Table<'_> {
             TableTab::Tracks => self.track_cell(row, column),
             TableTab::Stack => self.stack_cell(row, column),
             TableTab::Vias => self.via_cell(row, column),
-            TableTab::Drc | TableTab::Erc | TableTab::Rules => None,
+            TableTab::Drc | TableTab::Erc => self.finding_cell(row, column),
+            TableTab::Rules => None,
         }
     }
 
@@ -91,7 +95,13 @@ impl Table<'_> {
                     ..number(missing as f64, missing.to_string())
                 }
             }),
-            _ => unknown(),
+            _ => self.found.map_or_else(unknown, |found| {
+                let wrong = found.findings.on_net(id);
+                Cell {
+                    tone: if wrong > 0 { Tone::Bad } else { Tone::Muted },
+                    ..number(wrong as f64, wrong.to_string())
+                }
+            }),
         })
     }
 
@@ -220,7 +230,12 @@ fn text(t: impl Into<String>) -> Cell {
 }
 
 fn net_name(design: &Design, net: NetId) -> Cell {
-    let (name, marked) = (design.net_name(net), design.net_marked(net));
+    with_marks(design.net_marked(net))
+}
+
+/// Text that may hold KiCad's marks.
+pub(super) fn with_marks(marked: String) -> Cell {
+    let name = plain(&marked);
     Cell {
         marked: (marked != name).then_some(marked),
         ..text(name)

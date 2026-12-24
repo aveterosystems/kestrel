@@ -95,6 +95,7 @@ fn ours(gpu: &mut gpu::Gpu, scene: SheetScene, scale: f64, size: [u32; 2]) -> Ve
         bus: ink,
         gold: ink,
         error: ink,
+        warning: ink,
         action: ink,
     });
     let picture = gpu.draw_sheet(&sheet, &view, size);

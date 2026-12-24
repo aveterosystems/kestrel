@@ -7,7 +7,7 @@ use std::sync::Arc;
 use ecad_model::*;
 
 use super::groups::{is_group, members, name};
-use crate::common::arc_str;
+use crate::values::shared_text;
 use crate::{Node, Tree};
 
 /// Finds the drawings and texts that are locked, the texts of parts that need not stay readable, and the groups.
@@ -74,7 +74,7 @@ fn read_groups(tree: &Tree, board: &Board) -> Vec<Group> {
         Group {
             name: title
                 .or_else(|| node.get("name")?.arg(0))
-                .map(arc_str)
+                .map(shared_text)
                 .unwrap_or_default(),
             has_more: held.len() < all.len(),
             members: held,

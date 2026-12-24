@@ -8,7 +8,7 @@ use gpui::{AnyElement, App, Context, IntoElement, px};
 
 use crate::{
     drawings::{DrawingId, Thing, board::BoardLook, card::colour, shows::OtherLayers},
-    workspace::{View, Workspace, drawn},
+    workspace::{Selection, View, Workspace, drawn},
 };
 
 impl Workspace {
@@ -62,9 +62,11 @@ impl Workspace {
             };
             show.then_some(id)
         });
+        // What is looked at has to be seen.
+        let visible = visible.chain(self.chosen_layer());
         let [tracks, pads, vias, areas, dim] = shows.strength;
         let usual = Strengths::default();
-        let mut marks = vec![];
+        let mut marks = self.chosen_marks(DrawingId::Board);
         if let Some((a, b, _)) = self.measured_span().filter(|_| self.tool == "measure") {
             marks.push(Mark::Measure(a, b));
         }
@@ -107,6 +109,10 @@ impl Workspace {
                 Some(c) if on("ratsnest") && self.view != View::Simulate => c.ratsnest.clone(),
                 _ => Arc::default(),
             },
+            flags: match self.view {
+                View::Simulate => Arc::default(),
+                _ => self.flags_on(DrawingId::Board),
+            },
             marks,
             still: cx.reduce_motion(),
         }
@@ -127,6 +133,7 @@ impl Workspace {
         to.faint = colour(theme.ink3);
         to.gold = colour(theme.gold);
         to.error = colour(theme.err);
+        to.warning = colour(theme.warn);
         to.action = colour(theme.act);
         for (i, l) in self.design.facts.copper.iter().enumerate() {
             if let Some(c) = to.layers.get_mut(l.0 as usize) {
@@ -137,6 +144,9 @@ impl Workspace {
     }
 
     pub(crate) fn selected_items(&self) -> Arc<Vec<Item>> {
-        Arc::new(self.selection.things().into_iter().map(drawn).collect())
+        Arc::new(match &self.selection {
+            Selection::Nothing => self.chosen_items(),
+            selection => selection.things().into_iter().map(drawn).collect(),
+        })
     }
 }

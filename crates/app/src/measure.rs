@@ -6,6 +6,7 @@ use ecad_model::Point;
 use gpui::{Entity, Modifiers, Window, point, px};
 
 use crate::{
+    checks::Set,
     drawings::DrawingId,
     layout::{Gap, Side, TableTab},
     widgets::ms,
@@ -113,12 +114,66 @@ async fn drag_part(what: &str, pads: usize, view: &Entity<Workspace>, cx: &mut g
         }
         let all = from.elapsed().as_secs_f64() * 1000.;
         println!("{name} {what}: {held:.1} ms, and everything has caught up after {all:.0} ms");
+        let is_checked =
+            |this: &Workspace| !this.checks.of(Set::Board).is_running() && !this.is_out_of_date(Set::Board);
+        while !view.read_with(cx, |this, _| is_checked(this)) && from.elapsed().as_secs() < 60 {
+            cx.background_executor().timer(ms(5)).await;
+        }
+        let checked = from.elapsed().as_secs_f64() * 1000.;
+        let count = view.read_with(cx, |this, _| {
+            let found = this.checks.of(Set::Board).findings.as_ref();
+            found.map_or(0, |found| found.all.len())
+        });
+        println!("{name} {what}: the checks have followed after {checked:.0} ms, with {count} findings");
     }
 }
 
-pub(crate) fn run(view: Entity<Workspace>, window: &mut Window, cx: &mut gpui::App) {
+/// Says how long the checks take after a design has come on screen, and their tables after that. With a file it waits
+/// for the design in it.
+async fn checks(view: &Entity<Workspace>, has_file: bool, cx: &mut gpui::AsyncWindowContext) {
+    let mut begun = Instant::now();
+    let mut left = vec![Set::Board, Set::Schematic];
+    let mut is_open = false;
+    while !left.is_empty() && begun.elapsed().as_secs() < 120 {
+        cx.background_executor().timer(ms(2)).await;
+        view.update(cx, |this, _| {
+            if !is_open && (this.edition > 0 || !has_file) {
+                (is_open, begun) = (true, Instant::now());
+            }
+            left.retain(|set| {
+                let findings = this.checks.of(*set).findings.as_ref().filter(|_| is_open);
+                if let Some(found) = findings {
+                    println!(
+                        "{set:?} checks: {} findings after {:.1?}",
+                        found.all.len(),
+                        begun.elapsed()
+                    );
+                }
+                findings.is_none()
+            });
+        });
+    }
+    for set in Set::ALL {
+        let begun = Instant::now();
+        let _ = view.update_in(cx, |this, window, cx| {
+            this.tables.by_kind = false;
+            this.show_table(set.tab(), window, cx);
+        });
+        while view.update(cx, |this, _| !this.tables.lists(set.tab())) && begun.elapsed().as_secs() < 5 {
+            cx.background_executor().timer(ms(1)).await;
+        }
+        println!("{set:?} checks: the table shows after {:.1?}", begun.elapsed());
+        frames("Scrolling the findings", view, cx, |this, t, _| {
+            this.tables.scroll_to(point(px(0.), px(-3000. * t)));
+        })
+        .await;
+    }
+}
+
+pub(crate) fn run(view: Entity<Workspace>, has_file: bool, window: &mut Window, cx: &mut gpui::App) {
     window
         .spawn(cx, async move |cx| {
+            checks(&view, has_file, cx).await;
             cx.background_executor().timer(ms(1500)).await;
             let _ = view.update_in(cx, |this, window, cx| this.show_table(TableTab::Tracks, window, cx));
             cx.background_executor().timer(ms(1500)).await;

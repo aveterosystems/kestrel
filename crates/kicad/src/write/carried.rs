@@ -13,7 +13,7 @@ use super::part::Moved;
 use super::points::{move_points, points_of, pts};
 use super::thing::Thing;
 use super::{UNSAVED, Writer};
-use crate::common::{first_length, point};
+use crate::values::{first_length, point};
 use crate::{Error, Node};
 
 /// How something on the board moved.

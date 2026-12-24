@@ -14,6 +14,7 @@
 //! - `shell`: the title bar, toolbar, status bar and messages
 //! - `layout`, `panels`: where the panels go, and what is in them
 //! - `drawings`: the board, the schematic and the board in 3D
+//! - `checks`: what is wrong with the board and the schematic
 //! - `simulate`: voltage drop, current and heat over the board, and the impedance of its tracks
 //! - `overlays`: menus, the palette, shortcuts and small windows
 //! - `widgets`: the small pieces all of these are made of
@@ -21,6 +22,7 @@
 //! `arguments`, `fonts` and `measure` are for starting the app and timing it.
 
 mod arguments;
+mod checks;
 mod commands;
 mod design;
 mod drawings;
@@ -79,7 +81,7 @@ fn open_window(arguments: Arguments, start: Instant, cx: &mut App) {
             window.on_next_frame(move |_, _| {
                 println!("First frame {:.0} ms after main", start.elapsed().as_secs_f64() * 1000.);
             });
-            measure::run(view.clone(), window, cx);
+            measure::run(view.clone(), arguments.file.is_some(), window, cx);
         }
         quit_from_the_menus(&view, window, cx);
         view.update(cx, |workspace, cx| follow(workspace, arguments, window, cx));

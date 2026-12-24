@@ -33,6 +33,14 @@ impl Renderer {
         for (place, colour) in self.ratsnest_colours(view, frame.front) {
             palette[place as usize] = colour;
         }
+        let t = &view.theme;
+        let colours = [t.ground, t.error, t.warning];
+        let flags = self
+            .flagged
+            .colours(colours, &scene.outline, &view.camera, view.pixel_ratio, self.lit_by);
+        for (place, colour) in flags {
+            palette[place as usize] = colour;
+        }
         Globals {
             flip: seen.flip * view.width,
             // Rounded places can be a few nanometres off a straight edge.
@@ -113,6 +121,7 @@ fn palette(view: &View) -> [Colour; PALETTE] {
         (Palette::OnCopper as usize, t.on_copper),
         (Palette::OnGold as usize, t.on_gold),
         (Palette::Halo as usize, t.ground),
+        (Palette::FlagGlow as usize, weaker(t.error, 0.25)),
     ] {
         out[place] = colour;
     }

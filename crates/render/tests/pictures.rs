@@ -370,6 +370,22 @@ fn marks_grid_and_names() {
 }
 
 #[test]
+fn what_is_wrong_is_marked() {
+    check("flags", PADS, [480, 300], |_, v| {
+        let on = |list: &[(f64, f64)]| list.iter().map(|&(x, y)| Point::mm(x, y)).collect();
+        v.flags = Arc::new(Flags {
+            errors: on(&[(4.0, 4.0), (24.0, 20.0)]),
+            warnings: on(&[(28.0, 4.0), (28.0, 20.0)]),
+        });
+        v.marks = vec![
+            Mark::Gap(Point::mm(8.0, 8.0), Point::mm(11.0, 8.0)),
+            Mark::Words(Point::mm(9.5, 8.0), "0.120 mm".into()),
+            Mark::Spot(Point::mm(20.0, 20.0)),
+        ];
+    });
+}
+
+#[test]
 fn lines_are_exact_at_the_closest_zoom_and_never_vanish_at_the_furthest() {
     with_gpu(|gpu| {
         // A slanted track 500 mm long, seen at 4 nm for each pixel.

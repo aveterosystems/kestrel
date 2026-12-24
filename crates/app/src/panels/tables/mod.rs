@@ -1,12 +1,13 @@
 //! The tables panel: nets, parts, tracks, vias, the layer stack, checks and rules.
 //!
-//! - `columns` and `cells`: what each table holds; `order`: filtering and sorting it; `csv`: saving it
+//! - `columns` and `cells`: what each table holds; `found`: those of what the checks found; `order`: filtering and sorting it; `csv`: saving it
 //! - `view`: the rows on screen; `head`: the tabs and the filter over them
 //! - `rules`: the page of design rules
 
 pub(crate) mod cells;
 mod columns;
 mod csv;
+pub(crate) mod found;
 mod head;
 mod order;
 mod rules;
@@ -19,9 +20,14 @@ use std::{collections::BTreeMap, sync::Arc};
 use gpui::{AppContext, Context, ScrollStrategy, Task, UniformListScrollHandle, Window};
 
 use crate::{
+    checks::{Set, finding::Findings},
     design::Design,
     layout::{Panel, TableTab},
-    panels::tables::{columns::Table, view::LONG},
+    panels::tables::{
+        columns::Table,
+        found::{Folding, Found, Show},
+        view::LONG,
+    },
     settings::Unit,
     workspace::Workspace,
 };
@@ -35,6 +41,8 @@ struct Stamp {
     unit: Unit,
     /// Whether it is known yet what is joined.
     connected: bool,
+    show: Show,
+    by_kind: bool,
     /// Which state of the board they are of, and of what is worked out from it.
     board: [u64; 3],
 }
@@ -46,10 +54,11 @@ struct List {
     grouped: bool,
     to_route: bool,
     edition: u32,
+    /// Which run of the checks it is about.
+    run: u32,
 }
 
 /// The state of the tables panel.
-#[derive(Default)]
 pub(crate) struct TablesPanel {
     pub grouped: bool,
     /// Only the nets that have connections left to route.
@@ -57,10 +66,37 @@ pub(crate) struct TablesPanel {
     /// The column each table is sorted by, and whether it runs downwards.
     sort: BTreeMap<TableTab, (usize, bool)>,
     asks: BTreeMap<TableTab, String>,
+    /// Which findings each table of the checks lists.
+    pub show: [Show; 2],
+    /// Those of one kind under a heading of their own.
+    pub by_kind: bool,
+    pub folding: Folding,
+    /// The rows on show.
     pub rows: Arc<Vec<u32>>,
+    /// The same with those under folded headings.
+    pub all_rows: Arc<Vec<u32>>,
     stamp: Option<Stamp>,
     task: Option<Task<()>>,
     scroll: UniformListScrollHandle,
+}
+
+impl Default for TablesPanel {
+    fn default() -> Self {
+        Self {
+            grouped: false,
+            to_route: false,
+            sort: BTreeMap::new(),
+            asks: BTreeMap::new(),
+            show: [Show::All; 2],
+            by_kind: true,
+            folding: Folding::default(),
+            rows: Arc::default(),
+            all_rows: Arc::default(),
+            stamp: None,
+            task: None,
+            scroll: UniformListScrollHandle::new(),
+        }
+    }
 }
 
 impl TablesPanel {
@@ -70,6 +106,15 @@ impl TablesPanel {
 
     pub(crate) fn scroll_to(&self, at: gpui::Point<gpui::Pixels>) {
         self.scroll.0.borrow().base_handle.set_offset(at);
+    }
+
+    /// Whether the rows are those of this table, as they now stand in it.
+    pub(crate) fn lists(&self, tab: TableTab) -> bool {
+        self.stamp.as_ref().is_some_and(|stamp| stamp.list.tab == tab) && self.task.is_none()
+    }
+
+    pub(crate) fn reveal(&self, row: usize) {
+        self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
     }
 
     fn sorted(&self, tab: TableTab) -> Option<(usize, bool)> {
@@ -86,14 +131,32 @@ impl Workspace {
             tab,
             grouped: self.tables.grouped,
             to_route: self.tables.to_route && tab == TableTab::Nets,
+            found: self.findings_behind(tab).map(|findings| Found {
+                findings,
+                show: self.show_in(tab),
+                by_kind: self.tables.by_kind,
+            }),
             unit: self.unit(),
         }
+    }
+
+    /// The findings a table tells of. The table of nets counts those on the board.
+    fn findings_behind(&self, tab: TableTab) -> Option<&Arc<Findings>> {
+        self.checks.of(Set::of(tab).unwrap_or(Set::Board)).findings.as_ref()
+    }
+
+    fn show_in(&self, tab: TableTab) -> Show {
+        Set::of(tab).map_or(Show::All, |set| self.tables.show[set as usize])
     }
 
     pub(crate) fn filter_table(&mut self, ask: String) {
         if let Some(d) = self.settings.layout.dock {
             self.tables.asks.insert(d, ask);
         }
+    }
+
+    pub(crate) fn filter_findings(&mut self, set: Set, ask: String) {
+        self.tables.asks.insert(set.tab(), ask);
     }
 
     /// Lists the nets that still have something to route.
@@ -109,6 +172,8 @@ impl Workspace {
             Some(TableTab::Tracks) => "tracks",
             Some(TableTab::Stack) => "layer-stack",
             Some(TableTab::Vias) => "vias",
+            Some(TableTab::Drc) => "board-checks",
+            Some(TableTab::Erc) => "schematic-checks",
             _ => "parts",
         }
     }
@@ -120,6 +185,7 @@ impl Workspace {
             grouped: self.tables.grouped,
             to_route: self.table(&self.design, tab).to_route,
             edition: self.edition,
+            run: self.checks.of(Set::of(tab).unwrap_or(Set::Board)).run,
         };
         Stamp {
             list,
@@ -127,6 +193,8 @@ impl Workspace {
             ask: self.tables.ask(tab),
             unit: self.unit(),
             connected: self.connections.is_some(),
+            show: self.show_in(tab),
+            by_kind: self.tables.by_kind,
             board: [self.editing.revision, self.editing.caught_up, self.connected],
         }
     }
@@ -138,7 +206,7 @@ impl Workspace {
             return;
         }
         if self.tables.stamp.as_ref().is_none_or(|s| s.list != stamp.list) {
-            self.tables.rows = Arc::default();
+            (self.tables.rows, self.tables.all_rows) = Default::default();
             self.tables.scroll.scroll_to_item(0, ScrollStrategy::Top);
         }
         self.tables.stamp = Some(stamp.clone());
@@ -152,10 +220,12 @@ impl Workspace {
         }
         let table = self.table(&self.design, tab);
         if table.len() <= LONG {
-            self.tables.rows = Arc::new(table.order(stamp.sort, &stamp.ask));
+            let rows = table.order(stamp.sort, &stamp.ask);
+            self.take_rows(tab, rows);
             return;
         }
         let (design, connections) = (self.design.clone(), self.connections.clone());
+        let findings = self.findings_behind(tab).cloned();
         let work = cx.background_spawn(async move {
             let table = Table {
                 design: &design,
@@ -163,6 +233,11 @@ impl Workspace {
                 tab,
                 grouped: stamp.list.grouped,
                 to_route: stamp.list.to_route,
+                found: findings.as_deref().map(|findings| Found {
+                    findings,
+                    show: stamp.show,
+                    by_kind: stamp.by_kind,
+                }),
                 unit: stamp.unit,
             };
             table.order(stamp.sort, &stamp.ask)
@@ -170,11 +245,28 @@ impl Workspace {
         self.tables.task = Some(cx.spawn(async move |this, cx| {
             let rows = work.await;
             let _ = this.update(cx, |this, cx| {
-                this.tables.rows = Arc::new(rows);
+                this.take_rows(tab, rows);
                 this.tables.task = None;
                 cx.notify();
             });
         }));
+    }
+
+    /// Shows rows that have been put in order.
+    fn take_rows(&mut self, tab: TableTab, rows: Vec<u32>) {
+        self.tables.all_rows = Arc::new(rows);
+        self.fold_rows(tab);
+    }
+
+    /// Leaves out the rows under headings that are folded.
+    pub(crate) fn fold_rows(&mut self, tab: TableTab) {
+        let is_filtered = !self.tables.ask(tab).is_empty();
+        let findings = Set::of(tab).and_then(|_| self.findings_behind(tab).cloned());
+        let tables = &mut self.tables;
+        tables.rows = match findings {
+            Some(findings) => Arc::new(tables.folding.seen(&tables.all_rows, &findings, is_filtered)),
+            None => tables.all_rows.clone(),
+        };
     }
 
     pub(crate) fn show_table(&mut self, tab: TableTab, window: &mut Window, cx: &mut Context<Self>) {

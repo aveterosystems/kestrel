@@ -1,7 +1,4 @@
-//! Numbers, strings and layout as KiCad writes them.
-//!
-//! `prettify` is ported from KiCad's `common/io/kicad/kicad_io_utils.cpp`.
-//! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
+//! Numbers and strings as KiCad writes them.
 
 use ecad_model::{MM, Nm};
 
@@ -85,78 +82,6 @@ pub fn quote(text: &str) -> String {
     out
 }
 
-/// Lays a list out over lines, for a place that is already `depth` lists deep.
-pub(crate) fn prettify(source: &str, depth: usize) -> String {
-    const XY_COLUMN: usize = 99;
-    const WRAP_COLUMN: usize = 72;
-    let bytes = source.as_bytes();
-    let space = |b: u8| matches!(b, b' ' | b'\t' | b'\n' | b'\r');
-    let mut out = Vec::with_capacity(source.len() * 2);
-    let (mut level, mut column) = (depth, depth);
-    let (mut last, mut slashes) = (0u8, 0);
-    let (mut quoted, mut spaced, mut wrapped, mut in_xy) = (false, false, false, false);
-    let line = |out: &mut Vec<u8>, level: usize| {
-        out.push(b'\n');
-        out.resize(out.len() + level, b'\t');
-    };
-    for (i, &b) in bytes.iter().enumerate() {
-        if space(b) && !quoted {
-            let next = bytes[i..].iter().copied().find(|&b| !space(b)).unwrap_or(0);
-            if !spaced && level > depth && last != b'(' && next != b')' && next != b'(' {
-                if in_xy || column < WRAP_COLUMN {
-                    out.push(b' ');
-                    column += 1;
-                } else {
-                    line(&mut out, level);
-                    column = level;
-                    wrapped = true;
-                }
-                spaced = true;
-            }
-            continue;
-        }
-        spaced = false;
-        if b == b'(' && !quoted {
-            let is_xy = bytes[i..].starts_with(b"(xy ");
-            if out.is_empty() {
-                out.push(b'(');
-                column += 1;
-            } else if in_xy && is_xy && column < XY_COLUMN {
-                out.extend_from_slice(b" (");
-                column += 2;
-            } else {
-                line(&mut out, level);
-                out.push(b'(');
-                column = level + 1;
-            }
-            in_xy = is_xy;
-            level += 1;
-        } else if b == b')' && !quoted {
-            level = level.saturating_sub(1);
-            if last == b')' || wrapped {
-                line(&mut out, level);
-                column = level;
-                wrapped = false;
-            }
-            out.push(b')');
-            column += 1;
-        } else {
-            if b == b'\\' {
-                slashes += 1;
-            } else if b == b'"' && slashes % 2 == 0 {
-                quoted = !quoted;
-            }
-            if b != b'\\' {
-                slashes = 0;
-            }
-            out.push(b);
-            column += 1;
-        }
-        last = b;
-    }
-    String::from_utf8(out).unwrap_or_else(|_| source.to_owned())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -190,12 +115,5 @@ mod tests {
         assert_eq!(number(0.00001), "0.00001");
         assert_eq!(number(-0.0), "0");
         assert_eq!(number(270.0), "270");
-    }
-
-    #[test]
-    fn layout_follows_kicad() {
-        let zone = "(zone (net 1) (polygon (pts (xy 1 2) (xy 3 4))) (name \"a (b\"))";
-        let want = "(zone\n\t\t(net 1)\n\t\t(polygon\n\t\t\t(pts\n\t\t\t\t(xy 1 2) (xy 3 4)\n\t\t\t)\n\t\t)\n\t\t(name \"a (b\")\n\t)";
-        assert_eq!(prettify(zone, 1), want);
     }
 }

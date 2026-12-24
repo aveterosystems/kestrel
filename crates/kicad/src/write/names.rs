@@ -6,7 +6,7 @@ use std::sync::Arc;
 use ecad_model::*;
 
 use super::fragment::Fragment;
-use crate::common::new_overbars;
+use crate::values::new_overbars;
 use crate::{Error, Node, Tree, quote};
 
 pub(super) struct Names<'a> {

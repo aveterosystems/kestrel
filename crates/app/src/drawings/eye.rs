@@ -256,6 +256,16 @@ impl Eye {
     /// Flies to an area unless all of it can be seen already at a size that can be read. `most` is how many
     /// interface pixels a millimetre may take, so that a tiny part is not blown up to fill the view.
     pub(crate) fn reveal(&mut self, area: Rect, most: f64) {
+        self.show_at(area, most, 0.04);
+    }
+
+    /// The same, coming closer when the area fills only a small part of the view, as for a place to look into.
+    pub(crate) fn look_into(&mut self, area: Rect, most: f64) {
+        self.show_at(area, most, 0.15);
+    }
+
+    /// `least` is the share of the view an area has to fill to count as seen.
+    fn show_at(&mut self, area: Rect, most: f64, least: f64) {
         if area.is_empty() || self.size[0] == 0 {
             return;
         }
@@ -263,7 +273,7 @@ impl Eye {
         let seen = now.area(self.size);
         let share = |a: Nm, b: Nm| a as f64 / (b as f64).max(1.);
         let (is, all) = (area.max - area.min, seen.max - seen.min);
-        let small = share(is.x, all.x).max(share(is.y, all.y)) < 0.04;
+        let small = share(is.x, all.x).max(share(is.y, all.y)) < least;
         if seen.contains(area.min) && seen.contains(area.max) && !small {
             return;
         }

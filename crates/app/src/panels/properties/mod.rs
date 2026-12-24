@@ -38,14 +38,17 @@ impl Workspace {
         let list = match (&self.selection, self.view) {
             (_, View::Simulate) => self.results_properties(window, cx),
             _ if self.is_group() => self.many_properties(window, cx),
+            (Selection::Nothing, view) => match self.finding_properties(window, cx) {
+                Some(list) => list,
+                None if view == View::Schematic => self.sheet_properties(window, cx),
+                None => self.board_properties(window, cx),
+            },
             (Selection::Parts(l), _) if l.len() == 1 => self.part_properties(l[0], window, cx),
             (Selection::Parts(l) | Selection::Tracks(l) | Selection::Vias(l), _) if l.len() > 1 => {
                 self.many_properties(window, cx)
             }
             (Selection::Things(_), _) => self.many_properties(window, cx),
             (Selection::Drawn(l), _) => self.drawn_properties(l[0], window, cx),
-            (Selection::Nothing, View::Schematic) => self.sheet_properties(window, cx),
-            (Selection::Nothing, _) => self.board_properties(window, cx),
             _ => match self.selected_net() {
                 Some(n) => self.net_properties(n, window, cx),
                 None => self.board_properties(window, cx),
@@ -72,7 +75,7 @@ impl Workspace {
     ) -> AnyElement {
         let about = about.into();
         let about = div().when(!about.is_empty(), |s| {
-            s.mt(px(1.)).text_color(self.theme.ink2).child(about)
+            s.mt(px(1.)).text_color(self.theme.ink2).child(marked(about))
         });
         self.heading_about(title, about, buttons)
     }

@@ -1,11 +1,12 @@
 //! Saving so that a crash, a full disk or a newer KiCad never costs a file.
 
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File, OpenOptions, Permissions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use crate::tree::head_and_version;
-use crate::{Error, Tree, known_version};
+use crate::versions::known_version;
+use crate::{Error, Tree};
 
 /// Who has a file open in KiCad.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,65 +57,24 @@ fn refuse_newer(head: &[u8], version: u32, path: &Path) -> Result<(), Error> {
 /// its name as KiCad does, and only then puts the new one in place.
 pub fn save(tree: &Tree, path: &Path) -> Result<Saved, Error> {
     let fail = |e| Error::file(path, e);
-    // Saving through a link must change the file it points to and leave the link.
-    let target = match fs::canonicalize(path) {
-        Ok(real) => real,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => path.to_owned(),
-        Err(e) => return Err(fail(e)),
-    };
+    let target = behind_links(path).map_err(fail)?;
     refuse_newer(tree.root().head(), tree.version(), path)?;
-    let before = match fs::read(&target) {
-        Ok(bytes) => Some(bytes),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
-        Err(e) => return Err(fail(e)),
-    };
-    let permissions = match before {
-        Some(_) => Some(fs::metadata(&target).map_err(fail)?.permissions()),
-        None => None,
-    };
-    if permissions.as_ref().is_some_and(|p| p.readonly()) {
+    let previous = Previous::read(&target).map_err(fail)?;
+    let permissions = previous.as_ref().map(|p| &p.permissions);
+    if permissions.is_some_and(Permissions::readonly) {
         return Err(Error::ReadOnly(path.to_owned()));
     }
-    // A newer KiCad may have saved the file since it was read here.
-    if let Some(old) = &before {
-        let (head, version) = head_and_version(old);
-        refuse_newer(head, version, path)?;
-    }
-
-    let name = target.file_name().unwrap_or_default().to_owned();
-    let beside = |suffix: String| {
-        let mut n = name.clone();
-        n.push(suffix);
-        target.with_file_name(n)
-    };
-    let temporary = beside(format!(".{}.tmp", std::process::id()));
-    let write = |to: &Path, bytes: &[u8]| -> io::Result<()> {
-        let mut file = OpenOptions::new().write(true).create_new(true).open(to)?;
-        let done = file.write_all(bytes).and_then(|()| file.sync_all());
-        drop(file);
-        let done = done.and_then(|()| permissions.clone().map_or(Ok(()), |p| fs::set_permissions(to, p)));
-        if done.is_err() {
-            let _ = fs::remove_file(to);
-        }
-        done
-    };
-    let place = |from: &Path, to: &Path| {
-        fs::rename(from, to).inspect_err(|_| {
-            let _ = fs::remove_file(from);
-        })
-    };
     let mut backup = None;
-    if let Some(bytes) = &before {
+    if let Some(previous) = &previous {
+        // A newer KiCad may have saved the file since it was read here.
+        let (head, version) = head_and_version(&previous.bytes);
+        refuse_newer(head, version, path)?;
         // The backup goes in by a rename too, so the last good one is never half written over.
-        let kept = beside("-bak".into());
-        write(&temporary, bytes)
-            .and_then(|()| place(&temporary, &kept))
-            .map_err(fail)?;
+        let kept = with_ending(&target, "-bak");
+        put_in_place(&previous.bytes, &kept, &target, permissions).map_err(fail)?;
         backup = Some(kept);
     }
-    write(&temporary, &tree.to_bytes())
-        .and_then(|()| place(&temporary, &target))
-        .map_err(fail)?;
+    put_in_place(&tree.to_bytes(), &target, &target, permissions).map_err(fail)?;
     // The rename itself lasts once the folder is written. Not every system lets a folder be opened.
     if let Some(folder) = target.parent()
         && let Ok(folder) = File::open(folder)
@@ -125,6 +85,54 @@ pub fn save(tree: &Tree, path: &Path) -> Result<Saved, Error> {
         backup,
         lock: lock_on(&target),
     })
+}
+
+/// The file as it was before it is saved.
+struct Previous {
+    bytes: Vec<u8>,
+    permissions: Permissions,
+}
+
+impl Previous {
+    /// `None` when there is no such file yet.
+    fn read(path: &Path) -> io::Result<Option<Self>> {
+        let bytes = match fs::read(path) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        let permissions = fs::metadata(path)?.permissions();
+        Ok(Some(Self { bytes, permissions }))
+    }
+}
+
+/// Saving through a link must change the file it points to and leave the link.
+fn behind_links(path: &Path) -> io::Result<PathBuf> {
+    match fs::canonicalize(path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(path.to_owned()),
+        found => found,
+    }
+}
+
+fn with_ending(path: &Path, ending: &str) -> PathBuf {
+    let mut name = path.file_name().unwrap_or_default().to_owned();
+    name.push(ending);
+    path.with_file_name(name)
+}
+
+/// Writes a temporary file beside `target` and gives it the name `to`, so that there is never half
+/// a file under that name.
+fn put_in_place(bytes: &[u8], to: &Path, target: &Path, permissions: Option<&Permissions>) -> io::Result<()> {
+    let temporary = with_ending(target, &format!(".{}.tmp", std::process::id()));
+    let mut file = OpenOptions::new().write(true).create_new(true).open(&temporary)?;
+    let written = file.write_all(bytes).and_then(|()| file.sync_all());
+    drop(file);
+    written
+        .and_then(|()| permissions.map_or(Ok(()), |p| fs::set_permissions(&temporary, p.clone())))
+        .and_then(|()| fs::rename(&temporary, to))
+        .inspect_err(|_| {
+            let _ = fs::remove_file(&temporary);
+        })
 }
 
 #[cfg(test)]

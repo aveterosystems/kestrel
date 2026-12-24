@@ -18,6 +18,7 @@ impl Workspace {
         self.put_back(cx);
         let from = self.pointer.clicked.take();
         self.pointer.last_click = from.or(self.pointer.last_click);
+        self.leave_finding(cx);
         if pick == self.selection {
             // It may be the only thing in a group that was gone into.
             return self.find_groups();

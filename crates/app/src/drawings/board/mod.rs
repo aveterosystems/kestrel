@@ -18,7 +18,8 @@ use ecad_canvas::{Canvas, Draw, FORMAT, Frame, wgpu};
 use ecad_edit::Change;
 use ecad_model::{LayerId, LayerSet, Point, Rect};
 use ecad_render::{
-    GpuScene, Grid, Item, LayerMode, Light, Mark, Painting, Ratsnest, Renderer, Scene, Strengths, Theme, View, three,
+    Flags, GpuScene, Grid, Item, LayerMode, Light, Mark, Painting, Ratsnest, Renderer, Scene, Strengths, Theme, View,
+    three,
 };
 use gpui::{App, AppContext, Entity};
 
@@ -48,6 +49,7 @@ struct BoardLook {
     /// The version of the board whose numbers those two are.
     pub version: u64,
     pub ratsnest: Arc<Ratsnest>,
+    pub flags: Arc<Flags>,
     /// How far the ends of connections on what is carried are from where they were worked out.
     pub pulled: Point,
     pub marks: Vec<Mark>,
@@ -141,6 +143,7 @@ impl BoardDraw {
             hovered: None,
             version: 0,
             ratsnest: Arc::default(),
+            flags: Arc::default(),
             pulled: Point::ZERO,
             marks: vec![],
             still: false,
@@ -217,6 +220,7 @@ impl BoardDraw {
             selected: look.selected.clone(),
             hovered: look.hovered,
             ratsnest: look.ratsnest.clone(),
+            flags: look.flags.clone(),
             pulled: look.pulled,
             marks: look.marks.clone(),
             time: self.eye.time(),

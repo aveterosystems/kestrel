@@ -5,6 +5,7 @@ use crate::{
         connections::Connections,
         names::{by_name, is_found},
     },
+    layout::TableTab,
     panels::tables::{cells::Cell, columns::Table},
 };
 
@@ -13,14 +14,28 @@ impl Table<'_> {
     pub(crate) fn order(&self, sort: Option<(usize, bool)>, ask: &str) -> Vec<u32> {
         let ask = ask.trim().to_lowercase();
         let columns = self.columns().len();
-        let has =
-            |row: &u32| ask.is_empty() || (0..columns).any(|c| is_found(self.cell(*row as usize, c).shown(), &ask));
+        let is_of_checks = matches!(self.tab, TableTab::Drc | TableTab::Erc);
+        let has = |row: &u32| {
+            ask.is_empty()
+                || (0..columns).any(|c| is_found(self.cell(*row as usize, c).shown(), &ask))
+                || is_of_checks && self.kind_title(*row).to_lowercase().contains(&ask)
+        };
         let to_route = |row: &u32| {
             let net = self.design.facts.net_list.get(*row as usize);
             let missing = |c: &Connections| net.is_some_and(|&net| c.missing_on(net) > 0);
             !self.to_route || self.connections.is_some_and(missing)
         };
-        let rows: Vec<u32> = (0..self.len() as u32).filter(to_route).filter(has).collect();
+        let shown = |row: &u32| !is_of_checks || self.lets_through(*row);
+        let rows: Vec<u32> = (0..self.len() as u32)
+            .filter(to_route)
+            .filter(shown)
+            .filter(has)
+            .collect();
+        let rows = self.sorted(rows, sort);
+        if is_of_checks { self.with_headings(rows) } else { rows }
+    }
+
+    fn sorted(&self, rows: Vec<u32>, sort: Option<(usize, bool)>) -> Vec<u32> {
         let Some((column, down)) = sort else { return rows };
         let mut keyed: Vec<(Cell, u32)> = rows.into_iter().map(|r| (self.cell(r as usize, column), r)).collect();
         keyed.sort_by(|(a, i), (b, j)| {

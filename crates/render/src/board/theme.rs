@@ -18,6 +18,7 @@ pub struct Theme {
     /// Lit pads and whatever is selected.
     pub gold: Colour,
     pub error: Colour,
+    pub warning: Colour,
     /// The box that selects.
     pub action: Colour,
     /// Around lit tracks.
@@ -44,6 +45,7 @@ impl Theme {
             ring: rgb(0xd9a640),
             gold: rgb(0xf0b93a),
             error: rgb(0xff7f6b),
+            warning: rgb(0xf0a552),
             action: rgb(0xf0b93a),
             glow: rgb(0xfff3cf),
             on_copper: rgb(0x0d0e10),
@@ -74,6 +76,7 @@ impl Theme {
             ring: rgb(0xb98412),
             gold: rgb(0xd99a00),
             error: rgb(0xc8321c),
+            warning: rgb(0x9a4b00),
             action: rgb(0xb98412),
             glow: rgb(0x13211f),
             on_copper: rgb(0xffffff),

@@ -1345,12 +1345,14 @@ version = "0.0.0"
 dependencies = [
  "async-channel",
  "ecad-canvas",
+ "ecad-check",
  "ecad-connect",
  "ecad-edit",
  "ecad-kicad",
  "ecad-model",
  "ecad-nets",
  "ecad-render",
+ "ecad-rules",
  "ecad-sim",
  "ecad-text",
  "gpui",
@@ -1465,6 +1467,7 @@ version = "0.0.0"
 dependencies = [
  "ecad-kicad",
  "ecad-model",
+ "ecad-text",
  "rstar",
 ]
 

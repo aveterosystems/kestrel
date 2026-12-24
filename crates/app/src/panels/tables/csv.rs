@@ -2,7 +2,13 @@
 
 use gpui::{Context, Window};
 
-use crate::{layout::TableTab, panels::tables::columns::Table, workspace::Workspace};
+use ecad_model::Severity;
+
+use crate::{
+    layout::TableTab,
+    panels::tables::{cells::Cell, columns::Table, found::is_heading},
+    workspace::Workspace,
+};
 
 impl Table<'_> {
     pub(super) fn csv(&self, rows: &[u32]) -> String {
@@ -14,8 +20,17 @@ impl Table<'_> {
             }
         };
         let columns = self.columns();
-        let mut out = columns.iter().map(|c| cell(c.title)).collect::<Vec<_>>().join(",") + "\r\n";
-        for &r in rows {
+        let is_of_checks = matches!(self.tab, TableTab::Drc | TableTab::Erc);
+        let titles = columns.iter().map(|c| cell(c.title));
+        let mut out = is_of_checks
+            .then(|| "Severity".to_owned())
+            .into_iter()
+            .chain(titles)
+            .collect::<Vec<_>>()
+            .join(",");
+        out += "\r\n";
+        for &r in rows.iter().filter(|r| !is_of_checks || !is_heading(**r)) {
+            let severity = is_of_checks.then(|| severity_word(&self.cell(r as usize, 0)).to_owned());
             let line = (0..columns.len()).map(|c| {
                 let v = self.cell(r as usize, c);
                 // The coloured squares have no text of their own, so their names go in.
@@ -31,16 +46,26 @@ impl Table<'_> {
                     cell(&v.text)
                 }
             });
-            out += &(line.collect::<Vec<_>>().join(",") + "\r\n");
+            out += &(severity.into_iter().chain(line).collect::<Vec<_>>().join(",") + "\r\n");
         }
         out
+    }
+}
+
+/// The mark in a cell, in a word.
+fn severity_word(cell: &Cell) -> &'static str {
+    match cell.mark {
+        Some(Severity::Error) => "Error",
+        Some(Severity::Warning) => "Warning",
+        Some(Severity::Excluded) => "Accepted",
+        _ => "",
     }
 }
 
 impl Workspace {
     fn table_csv(&self) -> Option<String> {
         let table = self.table(&self.design, self.settings.layout.dock?);
-        (!table.columns().is_empty()).then(|| table.csv(&self.tables.rows))
+        (!table.columns().is_empty()).then(|| table.csv(&self.tables.all_rows))
     }
 
     pub(crate) fn save_table(&mut self, window: &mut Window, cx: &mut Context<Self>) {
