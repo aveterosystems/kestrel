@@ -21,9 +21,9 @@ pub mod stroke_font;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use ecad_fill::{Control, Filled, Job, Settings, Strokes, fill};
+use ecad_fill::{AreaId, Control, Filled, Job, Settings, Strokes, fill};
 use ecad_kicad::load_board;
-use ecad_model::{Board, Footprint, Text};
+use ecad_model::{Board, Footprint, Text, Zone};
 
 pub fn kicad() -> String {
     std::env::var("KICAD_CLI").unwrap_or_else(|_| "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli".into())
@@ -109,6 +109,13 @@ impl Case {
             rules: rules::Rules::new(&loaded.board),
             board: loaded.board,
         })
+    }
+
+    pub fn zone(&self, id: AreaId) -> &Zone {
+        match id.footprint {
+            None => &self.board.zones[id.index as usize],
+            Some(f) => &self.board.footprints[f as usize].zones[id.index as usize],
+        }
     }
 
     pub fn job<T>(&self, work: impl FnOnce(&Job) -> T) -> T {

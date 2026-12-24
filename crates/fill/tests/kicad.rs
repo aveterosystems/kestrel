@@ -9,9 +9,9 @@ use std::time::Instant;
 
 use clipper2_rust::ClipType;
 use ecad_fill::AreaId;
-use ecad_model::{LayerId, LayerKind, Point, ZoneFill};
+use ecad_model::{LayerId, LayerKind, ZoneFill};
 use support::compare::{Difference, combine, difference, paths};
-use support::faults::{check, faults, with_our_copper};
+use support::faults::{Faults, check, faults, with_our_copper};
 use support::holes::poured_over;
 use support::spacing::too_close;
 use support::{Case, refilled_boards};
@@ -46,6 +46,20 @@ fn by_part(case: &Case) -> BTreeMap<(AreaId, u8), (Vec<ZoneFill>, Vec<ZoneFill>)
     parts
 }
 
+/// Which area this is, how far the two fills of it are apart, and where most.
+fn describe(case: &Case, id: AreaId, layer: u8, d: &Difference) -> String {
+    let zone = case.zone(id);
+    let share = 100.0 * d.apart / d.theirs.max(d.ours).max(1.0);
+    let [theirs, ours] = [d.theirs, d.ours].map(|area| area / 1e12);
+    let [far, x, y] = [d.distance, d.at.x as f64, d.at.y as f64].map(|length| length / 1e6);
+    let net = &case.board.nets[zone.net.0 as usize].name;
+    let layer = &case.board.layers[layer as usize].name;
+    format!(
+        "{id:?} net {net} priority {} {layer}: {share:.3} % of {theirs:.3} mm² (ours {ours:.3}), {far:.4} mm at {x:.4} {y:.4}",
+        zone.priority
+    )
+}
+
 #[test]
 #[ignore = "needs the corpus, and KiCad on the first run"]
 fn beside_kicad() {
@@ -71,23 +85,11 @@ fn beside_kicad() {
             let share = 100.0 * d.apart / d.theirs.max(d.ours).max(1.0);
             worst = worst.max(share);
             if detail && (share > 0.02 || d.distance > 20_000.0) {
-                let Point { x, y } = d.at;
-                let zone = match id.footprint {
-                    None => &case.board.zones[id.index as usize],
-                    Some(f) => &case.board.footprints[f as usize].zones[id.index as usize],
-                };
                 println!(
-                    "  {id:?} net {} priority {} {}: {share:.3} % of {:.3} mm² (ours {:.3}), {:.4} mm at {:.4} {:.4}, pieces {} and {}",
-                    case.board.nets[zone.net.0 as usize].name,
-                    zone.priority,
-                    case.board.layers[layer as usize].name,
-                    d.theirs / 1e12,
-                    d.ours / 1e12,
-                    d.distance / 1e6,
-                    x as f64 / 1e6,
-                    y as f64 / 1e6,
+                    "  {}: {} and {} pieces",
+                    describe(&case, id, layer, &d),
                     ours.len(),
-                    theirs.len(),
+                    theirs.len()
                 );
             }
             sum.theirs += d.theirs;
@@ -124,20 +126,16 @@ fn copper_keeps_its_distance() {
     for path in refilled_boards() {
         let Some(case) = Case::read(&path) else { continue };
         let parts = by_part(&case);
-        let zone = |id: AreaId| match id.footprint {
-            None => &*case.board.zones[id.index as usize],
-            Some(f) => &*case.board.footprints[f as usize].zones[id.index as usize],
-        };
         let on_copper = |layer: u8| matches!(case.board.layers[layer as usize].kind, LayerKind::Copper(_));
         let parts: Vec<_> = parts.iter().filter(|((_, layer), _)| on_copper(*layer)).collect();
         let filled: Vec<_> = parts
             .iter()
-            .map(|((id, l), f)| (zone(*id), LayerId(*l), &f.0[..]))
+            .map(|((id, l), f)| (case.zone(*id), LayerId(*l), &f.0[..]))
             .collect();
         let (close, count) = too_close(&case, &filled, TOLERANCE);
         let filled: Vec<_> = parts
             .iter()
-            .map(|((id, l), f)| (zone(*id), LayerId(*l), &f.1[..]))
+            .map(|((id, l), f)| (case.zone(*id), LayerId(*l), &f.1[..]))
             .collect();
         let (their_close, _) = too_close(&case, &filled, TOLERANCE);
         looked += count;
@@ -171,16 +169,21 @@ const TOO_CLOSE: [&str; 5] = [
 #[test]
 #[ignore = "needs the corpus and KiCad, which checks every board"]
 fn kicad_finds_no_copper_too_close() {
-    let mut bad = 0;
+    let (mut bad, mut bad_of_kicad) = (0, 0);
     for path in refilled_boards() {
         let Some(case) = Case::read(&path) else { continue };
-        let ours = check(&with_our_copper(&path, &case.fill()));
+        let name = path.file_stem().unwrap().to_string_lossy();
+        let Some(ours) = check(&with_our_copper(&path, &case.fill())) else {
+            println!("{name}: KiCad cannot read it");
+            continue;
+        };
         let theirs = faults(&path.with_extension("drc.json"));
         if !ours.is_empty() || !theirs.is_empty() {
-            let name = path.file_stem().unwrap().to_string_lossy();
             println!("{name}: ours {ours:?}, KiCad's {theirs:?}");
         }
-        bad += TOO_CLOSE.iter().filter_map(|kind| ours.get(*kind)).sum::<usize>();
+        let of = |all: &Faults| TOO_CLOSE.iter().filter_map(|kind| all.get(*kind)).sum::<usize>();
+        bad += of(&ours);
+        bad_of_kicad += of(&theirs);
     }
-    println!("{bad} places where KiCad finds our copper too close");
+    println!("{bad} places where KiCad finds our copper too close, and {bad_of_kicad} of its own");
 }

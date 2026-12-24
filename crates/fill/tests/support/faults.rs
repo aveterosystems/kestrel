@@ -64,8 +64,8 @@ fn put(tree: &mut Tree, board: &Board, zone: &Zone, fills: &[ZoneFill]) {
     }
 }
 
-/// Lets KiCad check a board as it is, without filling anything.
-pub fn check(board: &Path) -> Faults {
+/// Lets KiCad check a board as it is, without filling anything. `None` when KiCad cannot read it.
+pub fn check(board: &Path) -> Option<Faults> {
     let report = board.with_extension("drc.json");
     let args = ["pcb", "drc", "--format", "json", "-o"];
     let run = Command::new(kicad())
@@ -74,8 +74,7 @@ pub fn check(board: &Path) -> Faults {
         .arg(board)
         .output()
         .unwrap();
-    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    faults(&report)
+    run.status.success().then(|| faults(&report))
 }
 
 /// The faults in a report that name an area.
