@@ -8,12 +8,7 @@ use super::{Change, Mark, Part};
 
 /// What differs, in a sentence. `part` is missing when no part asks for the footprint, and `footprint` when
 /// it is still to be placed.
-pub(super) fn sentence(
-    change: &Change,
-    part: Option<&Part>,
-    footprint: Option<&Footprint>,
-    board: &Board,
-) -> String {
+pub(super) fn sentence(change: &Change, part: Option<&Part>, footprint: Option<&Footprint>, board: &Board) -> String {
     let own_reference = footprint.map_or("", |f| f.reference());
     let reference = part.map_or(own_reference, |p| &p.reference);
     let or_none = |text: &str| if text.is_empty() { "none".into() } else { unescape(text) };

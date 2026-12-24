@@ -176,12 +176,7 @@ pub fn compare(schematic: &Schematic, nets: &Nets, board: &Board, by: Match) -> 
             }
         }
         found.extend(changes.into_iter().map(|change| Difference {
-            text: sentences::sentence(
-                &change,
-                Some(part),
-                footprint.map(|f| &*board.footprints[f]),
-                board,
-            ),
+            text: sentences::sentence(&change, Some(part), footprint.map(|f| &*board.footprints[f]), board),
             change,
             reference: part.reference.clone(),
             part: Some(part.clone()),

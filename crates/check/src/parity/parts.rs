@@ -25,13 +25,29 @@ struct Use<'a> {
 
 /// Every part that belongs on the board, in the order of the sheets.
 pub(super) fn parts(schematic: &Schematic, nets: &Nets) -> Vec<Part> {
-    let unconnected: HashSet<Net> = nets
-        .all()
-        .filter(|&n| nets.items(n).iter().any(|i| matches!(i.1, Item::NoConnect(_))))
-        .collect();
+    let unconnected = nets.all().filter(|&n| joins_nothing(schematic, nets, n)).collect();
     let gathered = gather(schematic, nets);
     let wanted = gathered.iter().filter(|uses| is_on_board(&uses[0]));
     wanted.map(|uses| part(uses, nets, &unconnected)).collect()
+}
+
+/// Whether a net is marked as not connected, and is one of a single pin or of pins that lie on each other.
+fn joins_nothing(schematic: &Schematic, nets: &Nets, net: Net) -> bool {
+    let items = nets.items(net);
+    if !items.iter().any(|i| matches!(i.1, Item::NoConnect(_))) {
+        return false;
+    }
+    let mut all = items.iter().filter_map(|&(at, item)| {
+        let Item::Pin(symbol, place) = item else { return None };
+        let page = Page::new(schematic, at as usize)?;
+        let own = page.sheet().symbols.get(symbol as usize)?;
+        let pin = pins(page.sheet(), own, page.unit(own)).nth(place as usize)?;
+        Some((page.reference(own), pin))
+    });
+    let Some((reference, pin)) = all.next() else {
+        return true;
+    };
+    all.all(|(r, p)| r == reference && (p.number == pin.number || (p.at, &p.name) == (pin.at, &pin.name)))
 }
 
 /// The symbols of each part, the main one first: the one with the lowest uuid on its first sheet.
