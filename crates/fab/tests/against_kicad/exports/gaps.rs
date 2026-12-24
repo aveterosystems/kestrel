@@ -4,7 +4,7 @@
 use ecad_model::{Board, Layer, LayerKind};
 
 /// What starts such a thing in a board file, a word it must hold, and why it differs.
-const ON_ONE_LAYER: [(&str, &str, &str); 14] = [
+const ON_ONE_LAYER: [(&str, &str, &str); 12] = [
     ("dimension", "", "dimensions are drawn anew when KiCad reads them"),
     ("gr_text_box", "", "lines of text boxes are not broken"),
     ("fp_text_box", "", "lines of text boxes are not broken"),
@@ -14,8 +14,6 @@ const ON_ONE_LAYER: [(&str, &str, &str); 14] = [
     ("gr_text", "(face", "the font is not on this computer"),
     ("fp_text", "(face", "the font is not on this computer"),
     ("property", "(face", "the font is not on this computer"),
-    ("gr_text", "${DRC_", "10.0.0 draws notes to the rule checks"),
-    ("gr_text", "${ERC_", "10.0.0 draws notes to the rule checks"),
     (
         "gr_text",
         VARIABLE,
