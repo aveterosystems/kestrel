@@ -1,0 +1,263 @@
+//! The palette: searching everything, or only parts or nets.
+
+use ecad_model::NetId;
+use gpui::{
+    AnyElement, Context, Div, IntoElement, Role, ScrollStrategy, Styled, Window, div, prelude::*, px, uniform_list,
+};
+use gpui_base::Scrollbar;
+
+use crate::{
+    commands::COMMANDS,
+    layout::Rect,
+    overlays::{Over, What, fuzzy},
+    workspace::{Pick, View, Workspace},
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Command,
+    Part,
+    Net,
+    Sheet,
+}
+
+#[derive(Clone, Copy)]
+enum Go {
+    Run(&'static str),
+    Part(usize),
+    Net(NetId),
+    Sheet(usize),
+}
+
+#[derive(Clone)]
+pub struct Found {
+    name: String,
+    sub: String,
+    keys: String,
+    kind: Kind,
+    go: Go,
+}
+
+impl Workspace {
+    pub fn open_palette(&mut self, kind: Option<Kind>, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_over(What::Palette(kind), Rect::default(), window, cx);
+        let ask = match kind {
+            Some(Kind::Part) => "Jump to a part",
+            Some(Kind::Net) => "Jump to a net",
+            _ => "Search or run a command",
+        };
+        self.inputs.palette.clone().update(cx, |i, cx| {
+            i.set_value("", window, cx);
+            i.set_placeholder(ask, window, cx);
+            i.focus(window, cx);
+        });
+        self.find(cx);
+    }
+
+    /// Fills the palette with what matches.
+    pub fn find(&mut self, cx: &mut Context<Self>) {
+        let ask = self.inputs.palette.read(cx).value().trim().to_lowercase();
+        let Some(Over {
+            what: What::Palette(only),
+            ..
+        }) = &self.over
+        else {
+            return;
+        };
+        let only = *only;
+        let want = |k: Kind| only.is_none_or(|o| o == k);
+        let d = self.design.clone();
+        let mut all: Vec<Found> = vec![];
+        if want(Kind::Command) {
+            let listed = COMMANDS.iter().filter(|c| c.ready && !c.hide);
+            all.extend(listed.map(|c| Found {
+                name: c.title.into(),
+                sub: String::new(),
+                keys: self.keys.text(c.id),
+                kind: Kind::Command,
+                go: Go::Run(c.id),
+            }));
+        }
+        if want(Kind::Part) {
+            all.extend(d.facts.part_list.iter().map(|&i| Found {
+                name: d.board.footprints[i].reference().into(),
+                sub: d.board.footprints[i].value().into(),
+                keys: String::new(),
+                kind: Kind::Part,
+                go: Go::Part(i),
+            }));
+        }
+        if want(Kind::Net) {
+            all.extend(d.facts.net_list.iter().map(|&n| {
+                let pins = d.net(n).pins.len();
+                Found {
+                    name: d.net_name(n),
+                    sub: format!("{pins} {}", if pins == 1 { "pin" } else { "pins" }),
+                    keys: String::new(),
+                    kind: Kind::Net,
+                    go: Go::Net(n),
+                }
+            }));
+        }
+        if want(Kind::Sheet) {
+            all.extend(d.facts.sheet_list.iter().map(|l| l.at).map(|i| Found {
+                name: d.sheet_name(i).into(),
+                sub: String::new(),
+                keys: String::new(),
+                kind: Kind::Sheet,
+                go: Go::Sheet(i),
+            }));
+        }
+        if !ask.is_empty() {
+            let mut scored: Vec<(i32, Found)> = all
+                .into_iter()
+                .filter_map(|f| {
+                    let name = fuzzy::score(&f.name.to_lowercase(), &ask);
+                    // A part found by its value counts for less than one found by name.
+                    let sub = (f.kind == Kind::Part).then(|| fuzzy::score(&f.sub.to_lowercase(), &ask));
+                    Some((name.max(sub.flatten().map(|s| s - 5))?, f))
+                })
+                .collect();
+            scored.sort_by(|(a, x), (b, y)| b.cmp(a).then(x.name.len().cmp(&y.name.len())));
+            all = scored.into_iter().map(|(_, f)| f).collect();
+        }
+        all.truncate(40);
+        if let Some(over) = &mut self.over {
+            over.at_row = (!all.is_empty()).then_some(0);
+            over.found = all;
+            over.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        }
+        cx.notify();
+    }
+
+    pub fn palette_go(&mut self, row: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(over) = &self.over else { return };
+        let Some(go) = row.or(over.at_row).and_then(|r| over.found.get(r)).map(|f| f.go) else {
+            return;
+        };
+        self.close(window, cx);
+        match go {
+            Go::Run(id) => self.run(id, window, cx),
+            Go::Part(i) => {
+                if self.view == View::Simulate {
+                    self.set_view(View::Board, cx);
+                }
+                self.select(Pick::Parts(vec![i]), false, cx);
+            }
+            Go::Net(n) => {
+                if self.view == View::Simulate {
+                    self.set_view(View::Split, cx);
+                }
+                self.select(Pick::Net(n), false, cx);
+            }
+            Go::Sheet(i) => {
+                self.show_sheet(i, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    pub(super) fn palette_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let t = self.t.clone();
+        let Some(over) = &self.over else { return div() };
+        let (n, scroll) = (over.found.len(), over.scroll.clone());
+        let high = (n.max(1) as f32 * 32. + 14.).min(416.);
+        let input = gpui_base::input::Input::new(&self.inputs.palette);
+        let _ = window;
+        div()
+            .w(px(580.))
+            .max_w_full()
+            .overflow_hidden()
+            .rounded(px(14.))
+            .bg(t.float)
+            .shadow(t.lift())
+            .child(
+                div()
+                    .h(px(50.))
+                    .px(px(20.))
+                    .flex()
+                    .items_center()
+                    .text_size(px(15.))
+                    .line_height(px(21.))
+                    .border_b_1()
+                    .border_color(t.line)
+                    .child(input),
+            )
+            .child(
+                div()
+                    .relative()
+                    .h(px(high))
+                    .px(px(7.))
+                    .id("results")
+                    .role(Role::ListBox)
+                    .aria_label("Results")
+                    .when(n == 0, |s| {
+                        s.child(
+                            div()
+                                .h(px(32.))
+                                .mt(px(7.))
+                                .px(px(13.))
+                                .flex()
+                                .items_center()
+                                .child("No match"),
+                        )
+                    })
+                    .when(n > 0, |s| {
+                        s.child(
+                            uniform_list(
+                                "found",
+                                n,
+                                cx.processor(|this, range: std::ops::Range<usize>, _, cx| {
+                                    range.filter_map(|i| this.found_row(i, cx)).collect()
+                                }),
+                            )
+                            .track_scroll(&scroll)
+                            .py(px(7.))
+                            .size_full(),
+                        )
+                        .child(div().absolute().inset_0().child(Scrollbar::vertical(&scroll)))
+                    }),
+            )
+    }
+
+    fn found_row(&self, i: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let t = &self.t;
+        let over = self.over.as_ref()?;
+        let f = over.found.get(i)?;
+        let on = over.at_row == Some(i);
+        let small = |s: String| div().flex_none().text_size(px(12.)).text_color(t.ink3).child(s);
+        let kind = ["Command", "Part", "Net", "Sheet"][f.kind as usize];
+        Some(
+            div()
+                .id(i)
+                .role(Role::ListBoxOption)
+                .aria_label(f.name.clone())
+                .aria_selected(on)
+                .flex()
+                .items_center()
+                .gap(px(12.))
+                .w_full()
+                .h(px(32.))
+                .px(px(13.))
+                .rounded(px(8.))
+                .cursor_pointer()
+                .when(on, |s| s.bg(t.pick).text_color(t.pick_ink))
+                .on_mouse_move(cx.listener(move |this, _, _, cx| {
+                    if let Some(o) = &mut this.over
+                        && o.at_row != Some(i)
+                    {
+                        o.at_row = Some(i);
+                        cx.notify();
+                    }
+                }))
+                .on_click(cx.listener(move |this, _, window, cx| this.palette_go(Some(i), window, cx)))
+                .child(div().flex_1().min_w_0().truncate().child(f.name.clone()))
+                .when(!f.sub.is_empty(), |s| s.child(small(f.sub.clone())))
+                .when(!f.keys.is_empty(), |s| {
+                    s.child(div().flex_none().text_color(t.ink3).child(f.keys.clone()))
+                })
+                .child(small(kind.into()))
+                .into_any_element(),
+        )
+    }
+}

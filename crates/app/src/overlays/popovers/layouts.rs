@@ -1,0 +1,136 @@
+//! Layouts to choose from, saved layouts, and which panels show.
+
+use gpui::{AnyElement, Bounds, Context, IntoElement, Styled, Window, canvas, div, fill, point, prelude::*, px, size};
+
+use crate::{
+    layout::{BUILT_IN, Layout, Panel, built_in},
+    widgets::{Seg, choice, press, seg, tick, wash},
+    workspace::{Workspace, panel_id},
+};
+
+impl Workspace {
+    pub(super) fn layout_pop(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let t = self.t.clone();
+        let mut out = vec![self.head("Layout").into_any_element()];
+        let over = t.ink;
+        out.push(
+            div()
+                .flex()
+                .gap(px(6.))
+                .children(BUILT_IN.map(|name| {
+                    press(name, format!("{name} layout"), &t)
+                        .flex_1()
+                        .flex_col()
+                        .pt(px(5.))
+                        .pb(px(4.))
+                        .rounded(px(7.))
+                        .text_size(px(11.5))
+                        .text_color(t.ink2)
+                        .hover(move |s| s.text_color(over))
+                        .child(wash(t.raised, 7.))
+                        .child(thumbnail(&built_in(name), t.line, t.ink3))
+                        .child(div().relative().child(name))
+                        .on_click(cx.listener(move |this, _, _, cx| this.use_layout(built_in(name), cx)))
+                }))
+                .into_any_element(),
+        );
+        for (i, name) in self.set.layouts.keys().cloned().enumerate() {
+            let (mine, gone) = (name.clone(), name.clone());
+            out.push(self.saved_row(
+                i,
+                "layout",
+                name,
+                cx.listener(move |this, _, _, cx| {
+                    if let Some(l) = this.set.layouts.get(&mine).cloned() {
+                        this.use_layout(l, cx);
+                    }
+                }),
+                cx.listener(move |this, _, _, cx| {
+                    this.set.layouts.remove(&gone);
+                    this.keep(cx);
+                    cx.notify();
+                }),
+            ));
+        }
+        let save = cx.listener(|this, _, window, cx| this.save_layout(window, cx));
+        out.push(self.save_row(&self.inputs.layout, save, window, cx));
+        out.push(self.head("Panels").into_any_element());
+        for p in Panel::ALL {
+            let on = self.set.layout.is_on(p);
+            out.push(
+                tick(panel_id(p), p.title(), on, &t)
+                    .on_click(cx.listener(move |this, _, _, cx| this.relay(cx, |l| l.show(p, !l.is_on(p)))))
+                    .into_any_element(),
+            );
+        }
+        out.push(self.head("Two drawings").into_any_element());
+        out.push(
+            seg(
+                "stack",
+                Seg::Wide,
+                vec![choice("Side by side"), choice("Stacked")],
+                Some(usize::from(self.set.layout.stack)),
+                &t,
+                cx,
+                |this, i, _, cx| this.relay(cx, |l| l.stack = i == 1),
+            )
+            .into_any_element(),
+        );
+        out.push(self.head("Rows").into_any_element());
+        out.push(
+            seg(
+                "compact",
+                Seg::Wide,
+                vec![choice("Comfortable"), choice("Compact")],
+                Some(usize::from(self.set.layout.compact)),
+                &t,
+                cx,
+                |this, i, _, cx| this.relay(cx, |l| l.compact = i == 1),
+            )
+            .into_any_element(),
+        );
+        out.push(
+            div()
+                .mt(px(12.))
+                .text_color(t.ink3)
+                .child(
+                    "Drag a panel by its header to move it, or drop it on another header to make tabs. Drag the gaps \
+                     to resize. Double-click a gap to put it back.",
+                )
+                .into_any_element(),
+        );
+        out
+    }
+}
+
+/// A small picture of a layout: the drawings in the middle and the sides round them.
+fn thumbnail(l: &Layout, line: gpui::Hsla, ink: gpui::Hsla) -> impl IntoElement + use<> {
+    use crate::layout::Side;
+    let on = |s: Side| !l.off[s as usize] && !l.groups(s).is_empty();
+    let left = if on(Side::Left) { 11. } else { 0. };
+    let right = if on(Side::Right) { 13. } else { 0. };
+    let foot = if on(Side::Bottom) { 9. } else { 0. };
+    canvas(
+        |_, _, _| {},
+        move |b, _, window, _| {
+            let mut put = |x: f32, y: f32, w: f32, h: f32, c| {
+                let r = Bounds::new(b.origin + point(px(x), px(y)), size(px(w), px(h)));
+                window.paint_quad(fill(r, c).corner_radii(px(1.5)));
+            };
+            let wide = 48. - left - right;
+            put(left, 0., wide, 32. - foot, ink);
+            if left > 0. {
+                put(0., 0., left - 1.5, 32., line);
+            }
+            if right > 0. {
+                put(48. - right + 1.5, 0., right - 1.5, 32., line);
+            }
+            if foot > 0. {
+                put(left, 33.5 - foot, wide, foot - 1.5, line);
+            }
+        },
+    )
+    .w(px(48.))
+    .h(px(32.))
+    .mb(px(4.))
+}

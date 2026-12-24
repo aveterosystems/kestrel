@@ -1,0 +1,47 @@
+//! What clicks and boxes can select.
+
+use gpui::{AnyElement, Context, IntoElement, Styled, div, prelude::*, px};
+
+use crate::{
+    widgets::{button, quiet, tick},
+    workspace::{FILTERS, Workspace},
+};
+
+impl Workspace {
+    pub(super) fn filter_pop(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let t = &self.t;
+        let mut out = vec![self.head("Clicks and boxes select").into_any_element()];
+        for (i, name) in FILTERS.into_iter().enumerate() {
+            out.push(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(
+                        tick(name, name, self.shows.filter[i], t).on_click(cx.listener(move |this, _, _, cx| {
+                            this.shows.filter[i] = !this.shows.filter[i];
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        quiet(("only", i), "Only", false, t).on_click(cx.listener(move |this, _, _, cx| {
+                            this.shows.filter = std::array::from_fn(|k| k == i);
+                            cx.notify();
+                        })),
+                    )
+                    .into_any_element(),
+            );
+        }
+        out.push(
+            button("every", "Everything", t)
+                .mt(px(8.))
+                .w_full()
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.shows.filter = [true; 5];
+                    cx.notify();
+                }))
+                .into_any_element(),
+        );
+        out
+    }
+}

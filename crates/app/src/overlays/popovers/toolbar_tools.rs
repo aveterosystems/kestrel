@@ -1,0 +1,56 @@
+//! Which tools the toolbar shows.
+
+use gpui::{AnyElement, Context, IntoElement, Styled, div, prelude::*, px};
+
+use crate::{
+    widgets::tick,
+    workspace::{View, Workspace},
+};
+
+impl Workspace {
+    pub(super) fn tools_pop(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let t = &self.t;
+        let l = &self.set.layout;
+        let set = if self.view == View::Schematic {
+            crate::shell::toolbar::SHEET_TOOLS
+        } else {
+            crate::shell::toolbar::BOARD_TOOLS
+        };
+        let mut out = vec![self.head("On the toolbar").into_any_element()];
+        out.extend(set.into_iter().filter(|id| *id != "select").map(|id| {
+            tick(
+                id,
+                crate::shell::toolbar::tool_name(id),
+                !l.hidden_tools.contains(id),
+                t,
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                let hidden = &mut this.set.layout.hidden_tools;
+                if !hidden.remove(id) {
+                    hidden.insert(id.to_owned());
+                }
+                this.keep(cx);
+                cx.notify();
+            }))
+            .into_any_element()
+        }));
+        out.push(self.head("Look").into_any_element());
+        out.push(
+            tick("names", "Show the names", l.tool_names, t)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.set.layout.tool_names = !this.set.layout.tool_names;
+                    this.keep(cx);
+                    cx.notify();
+                }))
+                .into_any_element(),
+        );
+        out.push(
+            div()
+                .mt(px(8.))
+                .text_color(t.ink3)
+                .child("Everything stays in the menus and search.")
+                .into_any_element(),
+        );
+        out
+    }
+}

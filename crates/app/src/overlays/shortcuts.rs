@@ -1,0 +1,239 @@
+//! The list of shortcuts, and giving a command new keys.
+
+use gpui::{Context, Div, FontWeight, Styled, Task, Window, div, prelude::*, px};
+
+use crate::{
+    NAME,
+    commands::{
+        COMMANDS, Command, index,
+        menus::{MENUS, menu_items},
+    },
+    keys::{KeySet, show},
+    widgets::{Seg, button, choice, field, follows, ms, press, quiet, seg, wash},
+    workspace::Workspace,
+};
+
+/// New keys on their way in for a command.
+pub struct Capture {
+    pub id: &'static str,
+    got: Vec<String>,
+    timer: Option<Task<()>>,
+}
+
+impl Workspace {
+    /// One key or a pair. Backspace clears the shortcut and Escape leaves it alone.
+    pub fn capture_key(&mut self, chord: Option<String>, cx: &mut Context<Self>) {
+        let (Some(c), Some(chord)) = (&mut self.capture, chord) else {
+            return;
+        };
+        let id = c.id;
+        if c.got.is_empty() && (chord == "Escape" || chord == "Backspace") {
+            self.capture = None;
+            if chord == "Backspace" {
+                self.rekeyed(id, "", cx);
+            }
+            cx.notify();
+            return;
+        }
+        c.got.push(chord);
+        let all = c.got.join(" ");
+        if c.got.len() == 2 {
+            self.capture = None;
+            self.rekeyed(id, &all, cx);
+        } else {
+            c.timer = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(ms(900)).await;
+                let _ = this.update(cx, |this, cx| {
+                    if this.capture.take().is_some() {
+                        this.rekeyed(id, &all, cx);
+                    }
+                });
+            }));
+        }
+        cx.notify();
+    }
+
+    pub(super) fn keys_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let t = self.t.clone();
+        let ask = self.inputs.keys.read(cx).value().trim().to_lowercase();
+        let screen = window.viewport_size();
+        let (w, h) = (f32::from(screen.width).min(892.) - 32., f32::from(screen.height) * 0.86);
+        let columns = (((w - 52.) + 20.) / 250.).floor().max(1.) as usize;
+
+        let mut seen = std::collections::BTreeSet::new();
+        // Room at the left for the key buttons, which start a little before the text.
+        let mut body = div().pl(px(7.)).pr(px(4.)).pb(px(24.));
+        let mut any = false;
+        let groups = MENUS
+            .iter()
+            .enumerate()
+            .map(|(i, m)| (m.0, [menu_items(i, false), menu_items(i, true)].concat()))
+            .chain([("Everything else", COMMANDS.iter().map(|c| c.id).collect())]);
+        for (name, ids) in groups {
+            let list: Vec<&'static Command> = ids
+                .into_iter()
+                .filter_map(|id| index(id).map(|i| &COMMANDS[i]))
+                .filter(|c| c.ready && seen.insert(c.id))
+                .filter(|c| {
+                    ask.is_empty()
+                        || c.title.to_lowercase().contains(&ask)
+                        || self
+                            .keys
+                            .of(c.id)
+                            .iter()
+                            .any(|k| k.to_lowercase().starts_with(&ask) || show(k).to_lowercase() == ask)
+                })
+                .collect();
+            if list.is_empty() {
+                continue;
+            }
+            any = true;
+            body = body.child(
+                div()
+                    .mt(px(16.))
+                    .mb(px(6.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(name),
+            );
+            for row in list.chunks(columns) {
+                body = body.child(
+                    div()
+                        .flex()
+                        .gap(px(20.))
+                        .mb(px(3.))
+                        .children(row.iter().map(|c| self.key_row(c, cx)))
+                        .children((row.len()..columns).map(|_| div().flex_1())),
+                );
+            }
+        }
+        if !any {
+            body = body.child(div().mt(px(16.)).text_color(t.ink3).child("No shortcut matches."));
+        }
+        let own = !self.keys.own().is_empty();
+        let on = KeySet::ALL.iter().position(|s| *s == self.set.key_set);
+        let sets = seg(
+            "sets",
+            Seg::Plain,
+            KeySet::ALL.iter().map(|s| choice(s.title())).collect(),
+            on,
+            &t,
+            cx,
+            |this, i, _, cx| {
+                this.set.key_set = KeySet::ALL[i];
+                this.keys = crate::keys::Keys::new(this.set.key_set, this.set.keys.clone());
+                this.keys_changed(cx);
+            },
+        )
+        .aria_label("Keys from");
+        div()
+            .w(px(w))
+            .h(px(h))
+            .flex()
+            .flex_col()
+            .pt(px(22.))
+            .pl(px(26.))
+            .pr(px(22.))
+            .rounded(px(14.))
+            .bg(t.float)
+            .shadow(t.lift())
+            .child(self.sheet_head("Shortcuts", cx))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .mt(px(10.))
+                    .mb(px(8.))
+                    .child(field(&self.inputs.keys, &t, window, cx).h(px(30.)).flex_1().min_w_0())
+                    .child(div().text_color(t.ink3).child("Keys from"))
+                    .child(sets)
+                    .when(own, |s| {
+                        s.child(
+                            button("resetkeys", "Reset all", &t).on_click(cx.listener(|this, _, _, cx| {
+                                this.keys.reset_all();
+                                this.keys_changed(cx);
+                                this.flash("All shortcuts are back to the set you chose.", cx);
+                            })),
+                        )
+                    }),
+            )
+            .child(div().text_color(t.ink2).child(format!(
+                "Click a shortcut to change it, and Backspace to clear it. Press the first key of a pair, such as P, \
+                 and {NAME} lists what can follow."
+            )))
+            .child(follows(
+                div().id("shortcuts").flex_1().min_h_0().overflow_y_scroll().ml(px(-7.)),
+                &self.scroll("shortcuts"),
+                body,
+            ))
+    }
+
+    fn key_row(&self, c: &'static Command, cx: &mut Context<Self>) -> Div {
+        let t = &self.t;
+        let id = c.id;
+        let waiting = self.capture.as_ref().filter(|w| w.id == id);
+        let text = match waiting {
+            Some(w) if w.got.is_empty() => "Press keys".to_owned(),
+            Some(w) => show(&w.got.join(" ")),
+            None => self.keys.text(id),
+        };
+        let (wait, unset) = (waiting.is_some(), text.is_empty());
+        let over = t.gold_text;
+        div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .gap(px(10.))
+            .line_height(px(19.))
+            .child(
+                div().w(px(104.)).flex_none().child(
+                    press(
+                        ("key", index(id).unwrap_or(0)),
+                        format!("Keys for {}: {text}", c.title),
+                        t,
+                    )
+                    .max_w_full()
+                    .w_auto()
+                    .ml(px(-7.))
+                    .px(px(7.))
+                    .rounded(px(6.))
+                    .font_weight(if unset {
+                        FontWeight::NORMAL
+                    } else {
+                        FontWeight::SEMIBOLD
+                    })
+                    .when(unset, |s| s.text_color(t.ink3))
+                    .when(wait, |s| s.bg(t.raised).text_color(t.gold_text))
+                    .hover(move |s| s.text_color(over))
+                    .child(wash(t.raised, 6.))
+                    .child(div().relative().child(if unset { "Set".to_owned() } else { text }))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.capture = Some(Capture {
+                            id,
+                            got: vec![],
+                            timer: None,
+                        });
+                        cx.notify();
+                    })),
+                ),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .text_color(t.ink2)
+                    .child(div().min_w_0().child(c.title))
+                    .when(self.keys.own().contains_key(id), |s| {
+                        s.child(
+                            quiet(("unkey", index(id).unwrap_or(0)), "Reset", false, t)
+                                .h(px(19.))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.keys.reset(id);
+                                    this.keys_changed(cx);
+                                })),
+                        )
+                    }),
+            )
+    }
+}

@@ -5,7 +5,6 @@ mod design;
 mod dock;
 mod drawing;
 mod example;
-mod fuzzy;
 mod keys;
 mod layout;
 mod measure;

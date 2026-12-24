@@ -1,5 +1,3 @@
-//! Finding things by typing a few of their letters.
-
 /// How well `text` answers `ask`, or `None` when its letters are not all there in order.
 /// Both must be lower case. Whole words and word starts beat letters scattered about.
 pub fn score(text: &str, ask: &str) -> Option<i32> {

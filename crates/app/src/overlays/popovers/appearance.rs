@@ -1,0 +1,142 @@
+//! Dark or light, the colour scheme, and the colour of each layer.
+
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, Styled, div, linear_color_stop, linear_gradient, prelude::*, px,
+};
+
+use crate::{
+    overlays::popovers::{Paint, slide_row},
+    theme::{Mode, SCHEMES, Scheme, hex, oklch},
+    widgets::{Seg, choice, press, quiet, seg, slider},
+    workspace::Workspace,
+};
+
+impl Workspace {
+    pub(super) fn looks_pop(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let t = &self.t;
+        let looks = &self.set.looks;
+        let s = looks.scheme();
+        let paint = self.over.as_ref().and_then(|o| o.paint);
+        let mut out = vec![self.head("Appearance").into_any_element()];
+        out.push(
+            seg(
+                "mode",
+                Seg::Wide,
+                vec![choice("Dark"), choice("Light")],
+                Some(usize::from(looks.mode == Mode::Light)),
+                t,
+                cx,
+                |this, i, _, cx| this.restyle(cx, |l| l.mode = if i == 0 { Mode::Dark } else { Mode::Light }),
+            )
+            .into_any_element(),
+        );
+        out.push(self.head("Scheme").into_any_element());
+        let named = |n: &str| looks.scheme == n || (looks.scheme.is_empty() && n == SCHEMES[0].0);
+        out.push(
+            div()
+                .flex()
+                .gap(px(8.))
+                .py(px(3.))
+                .children(SCHEMES.map(|(name, v)| {
+                    let on = looks.own.is_none() && named(name);
+                    let (a, b) = (oklch(0.42, v.chroma * 0.0026, v.hue), hex(v.accent));
+                    press(name, name, t)
+                        .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
+                        .size(px(22.))
+                        .rounded(px(11.))
+                        .bg(linear_gradient(
+                            135.,
+                            linear_color_stop(a, 0.49),
+                            linear_color_stop(b, 0.51),
+                        ))
+                        .when(on, |s| {
+                            let ring = div().absolute().inset(px(-4.)).rounded(px(15.)).border_2();
+                            s.child(ring.border_color(t.ink))
+                        })
+                        .tooltip(crate::widgets::tip(t, name, String::new()))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.restyle(cx, |l| {
+                                l.scheme = name.into();
+                                l.own = None;
+                            });
+                        }))
+                }))
+                .into_any_element(),
+        );
+        out.push(self.head("Your own").into_any_element());
+        let own = move |this: &mut Self, cx: &mut Context<Self>, f: &dyn Fn(&mut Scheme)| {
+            this.restyle(cx, |l| {
+                let mut s = l.scheme();
+                f(&mut s);
+                l.own = Some(s);
+            });
+        };
+        out.push(
+            slide_row(
+                "Tint",
+                slider("tint", "Tint", s.hue / 360., false, t, cx, move |this, v, _, cx| {
+                    own(this, cx, &|s| s.hue = v * 360.);
+                }),
+            )
+            .into_any_element(),
+        );
+        out.push(
+            slide_row(
+                "Strength",
+                slider(
+                    "chroma",
+                    "Strength",
+                    s.chroma / 50.,
+                    false,
+                    t,
+                    cx,
+                    move |this, v, _, cx| {
+                        own(this, cx, &|s| s.chroma = v * 50.);
+                    },
+                ),
+            )
+            .into_any_element(),
+        );
+        out.push(
+            self.colour_row("Accent".into(), Paint::Accent, s.accent, cx)
+                .into_any_element(),
+        );
+        if paint == Some(Paint::Accent) {
+            out.push(self.colour_editor(Paint::Accent, s.accent, cx).into_any_element());
+        }
+
+        out.push(
+            self.head("Layer colours")
+                .child(
+                    quiet("reset", "Reset", false, t)
+                        .font_weight(FontWeight::NORMAL)
+                        .on_click(cx.listener(|this, _, _, cx| this.restyle(cx, |l| l.my_layers().clear()))),
+                )
+                .into_any_element(),
+        );
+        let d = &self.design;
+        let count = d.facts.copper.len();
+        for pair in (0..count).collect::<Vec<_>>().chunks(2) {
+            out.push(
+                div()
+                    .flex()
+                    .gap(px(14.))
+                    .children(pair.iter().map(|&i| {
+                        let name = d.layer_name(d.facts.copper[i]).to_owned();
+                        self.colour_row(name.into(), Paint::Layer(i), looks.layer(i, count), cx)
+                    }))
+                    .when(pair.len() == 1, |s| s.child(div().flex_1()))
+                    .into_any_element(),
+            );
+            if let Some(Paint::Layer(i)) = paint
+                && pair.contains(&i)
+            {
+                out.push(
+                    self.colour_editor(Paint::Layer(i), looks.layer(i, count), cx)
+                        .into_any_element(),
+                );
+            }
+        }
+        out
+    }
+}
