@@ -157,3 +157,5 @@ All paths are below `crates/app/src`.
 
 On a pull request CI builds and tests only the crates it changes and those that build on them, which
 `scripts/affected-crates.sh` works out. On `main` it tests everything.
+
+Pull requests are not tested on a Mac by CI: run the full tests on one by hand before you open one.
