@@ -4,10 +4,7 @@ use gpui::Keystroke;
 
 use crate::{
     commands::{COMMANDS, Command, Place, index},
-    keys::{
-        names::{split, stroke},
-        *,
-    },
+    keys::{names::split, *},
 };
 
 fn keys(set: KeySet) -> Keys {
@@ -142,6 +139,7 @@ fn a_mac_shows_command_only_where_mac_apps_use_it() {
     assert_eq!((name("cmd-k"), name("ctrl-k")), ("Ctrl+K".into(), "Ctrl+K".into()));
     // The system's close, never "route a track".
     assert_eq!(name("cmd-w"), "Cmd+W");
+    use crate::keys::names::stroke;
     assert_eq!(stroke("Ctrl+Shift+Z"), "cmd-shift-z");
     assert_eq!(stroke("Ctrl+W"), "ctrl-w");
 }
