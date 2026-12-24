@@ -8,8 +8,10 @@ use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Stateful, Style
 use crate::{
     design::net_short,
     overlays::{Item, What},
-    panels::list_line,
-    props::{cells, pairs, row},
+    panels::{
+        properties::rows::{cells, pairs, row},
+        section::list_line,
+    },
     simulate::{
         Figure, Sim,
         fields::figure_of,

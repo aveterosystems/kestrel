@@ -10,7 +10,7 @@ use std::{
 };
 
 use ecad_canvas::Canvas;
-use ecad_model::{NetId, Point as Spot, Side as BoardSide};
+use ecad_model::{NetId, Point as Spot};
 use ecad_nets::Item as Drawn;
 use gpui::{
     App, AppContext, Context, CursorStyle, Entity, ExternalPaths, FocusHandle, Focusable, FontFeatures, HitboxBehavior,
@@ -25,8 +25,7 @@ use gpui_base::{
 
 use crate::{
     commands::{COMMANDS, OpenRecent, Place, Run, index},
-    design::{Design, footprint_name, open_design},
-    dock::DockView,
+    design::{Design, open_design},
     drawings::{
         On, Thing,
         board::{self, BoardDraw, OnCard},
@@ -35,9 +34,9 @@ use crate::{
         shows::Shows,
     },
     keys::Keys,
-    layout::{Dock, Drop, Frame, Gap, Layout, Move, Panel, Panes, Rect, Side},
+    layout::{Drop, Frame, Gap, Layout, Move, Panel, Panes, Rect, Side},
     overlays::{Capture, Over},
-    panels::Solo,
+    panels::{Solo, browse::List, tables::DockView},
     settings::{self, Settings, Unit},
     shell::messages::Toast,
     simulate::{Sim, Simulation},
@@ -51,13 +50,6 @@ pub enum View {
     Split,
     Board,
     Simulate,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum List {
-    Nets,
-    Parts,
-    Sheets,
 }
 
 /// What is selected, by position in the design. Lists are never empty.
@@ -579,22 +571,6 @@ impl Workspace {
         (!name.is_empty()).then_some(name)
     }
 
-    pub fn show_dock(&mut self, dock: Dock, window: &mut Window, cx: &mut Context<Self>) {
-        let was = self.set.layout.is_seen(Panel::Tables);
-        let asked = self.dock.ask(dock);
-        self.inputs.dock.update(cx, |i, cx| i.set_value(asked, window, cx));
-        if was {
-            self.set.layout.dock = Some(dock);
-            self.keep(cx);
-        } else {
-            self.relay(cx, |l| {
-                l.dock = Some(dock);
-                l.show(Panel::Tables, true);
-            });
-        }
-        cx.notify();
-    }
-
     // ---- views and tools ----
 
     pub fn set_view(&mut self, v: View, cx: &mut Context<Self>) {
@@ -839,20 +815,6 @@ impl Workspace {
         cx.notify();
     }
 
-    pub(crate) fn save_table(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(text) = self.dock_csv() else {
-            self.flash("Open a table first.", cx);
-            return;
-        };
-        let what = if self.dock.grouped && self.set.layout.dock == Some(Dock::Parts) {
-            "bom"
-        } else {
-            self.dock_name()
-        };
-        let name = format!("{}-{what}.csv", self.design.name.replace([' ', '/'], "-"));
-        self.save_as(name, move || Ok(text.into_bytes()), window, cx);
-    }
-
     /// Asks where a file should go and writes it there.
     pub fn save_as(
         &mut self,
@@ -1028,74 +990,6 @@ impl Workspace {
     }
 
     // ---- lists ----
-
-    /// Works out which nets or parts the browser lists.
-    pub fn fill_list(&mut self, cx: &mut Context<Self>) {
-        let ask = self.inputs.browse.read(cx).value().trim().to_lowercase();
-        let d = &self.design;
-        let all = |n: usize, has: &dyn Fn(usize) -> bool| -> Vec<u32> {
-            (0..n).filter(|i| ask.is_empty() || has(*i)).map(|i| i as u32).collect()
-        };
-        self.rows = match self.list {
-            List::Nets => all(d.facts.net_list.len(), &|i| {
-                d.net_name(d.facts.net_list[i]).to_lowercase().contains(&ask)
-            }),
-            List::Parts => all(d.facts.part_list.len(), &|i| {
-                let f = &d.board.footprints[d.facts.part_list[i]];
-                format!("{} {}", f.reference(), f.value()).to_lowercase().contains(&ask)
-            }),
-            List::Sheets => d.facts.sheet_list.iter().map(|l| l.at as u32).collect(),
-        };
-        cx.notify();
-    }
-
-    /// The row of the browser that holds the selection.
-    pub fn list_row(&self) -> Option<usize> {
-        let f = &self.design.facts;
-        let at = |want: &dyn Fn(usize) -> bool| self.rows.iter().position(|r| want(*r as usize));
-        match self.list {
-            List::Nets => {
-                let n = self.picked_net()?;
-                at(&|i| f.net_list[i] == n)
-            }
-            List::Parts => {
-                let p = self.picked_parts().first()?;
-                at(&|i| f.part_list[i] == *p)
-            }
-            List::Sheets => at(&|i| i == self.sheet),
-        }
-    }
-
-    pub fn list_pick(&mut self, row: usize, add: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(&i) = self.rows.get(row) else { return };
-        self.list_focus.focus(window, cx);
-        let f = &self.design.facts;
-        match self.list {
-            List::Nets => self.select(Pick::Net(f.net_list[i as usize]), true, cx),
-            List::Parts => {
-                let p = f.part_list[i as usize];
-                if add {
-                    self.toggle_part(p, cx);
-                } else {
-                    self.select(Pick::Parts(vec![p]), true, cx);
-                }
-            }
-            List::Sheets => self.show_sheet(i as usize, cx),
-        }
-        cx.notify();
-    }
-
-    pub fn part_side(&self, i: usize) -> &'static str {
-        if self.design.board.footprints[i].side == BoardSide::Bottom {
-            "Bottom"
-        } else {
-            "Top"
-        }
-    }
-
-    pub fn part_footprint(&self, i: usize) -> &str {
-        footprint_name(&self.design.board.footprints[i].library)
-    }
 }
 
 /// Puts something at a place in the window.

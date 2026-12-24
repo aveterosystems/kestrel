@@ -7,7 +7,7 @@ use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Sta
 
 use crate::{
     design::net_short,
-    panels::list_line,
+    panels::section::list_line,
     simulate::{HOTTEST, MOST_LOST, Sim, fields::figure_of, rails::Rail},
     widgets::link,
     workspace::{View, Workspace},

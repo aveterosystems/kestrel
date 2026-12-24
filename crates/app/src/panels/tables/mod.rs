@@ -1,0 +1,141 @@
+//! The tables panel: nets, parts, tracks, vias, the layer stack, checks and rules.
+//!
+//! - `columns` and `cells`: what each table holds; `order`: filtering and sorting it; `csv`: saving it
+//! - `view`: the rows on screen; `head`: the tabs and the filter over them
+//! - `rules`: the page of design rules
+
+pub(super) mod cells;
+mod columns;
+mod csv;
+mod head;
+mod order;
+mod rules;
+#[cfg(test)]
+mod tests;
+pub(super) mod view;
+
+use std::{collections::BTreeMap, sync::Arc};
+
+use gpui::{AppContext, Context, ScrollStrategy, Task, UniformListScrollHandle, Window};
+
+use crate::{
+    design::Design,
+    layout::{Dock, Panel},
+    panels::tables::{columns::Table, view::LONG},
+    settings::Unit,
+    workspace::Workspace,
+};
+
+type Stamp = (Dock, bool, Option<(usize, bool)>, String, Unit, u32);
+
+#[derive(Default)]
+pub struct DockView {
+    pub grouped: bool,
+    /// The column each table is sorted by, and whether it runs downwards.
+    sort: BTreeMap<Dock, (usize, bool)>,
+    asks: BTreeMap<Dock, String>,
+    pub rows: Arc<Vec<u32>>,
+    stamp: Option<Stamp>,
+    task: Option<Task<()>>,
+    scroll: UniformListScrollHandle,
+}
+
+impl DockView {
+    pub fn ask(&self, dock: Dock) -> String {
+        self.asks.get(&dock).cloned().unwrap_or_default()
+    }
+
+    pub fn scroll_to(&self, at: gpui::Point<gpui::Pixels>) {
+        self.scroll.0.borrow().base_handle.set_offset(at);
+    }
+
+    fn sorted(&self, dock: Dock) -> Option<(usize, bool)> {
+        let first = matches!(dock, Dock::Nets) || (dock == Dock::Parts && !self.grouped);
+        self.sort.get(&dock).copied().or(first.then_some((0, false)))
+    }
+}
+
+impl Workspace {
+    fn table<'a>(&self, design: &'a Design, dock: Dock) -> Table<'a> {
+        Table {
+            design,
+            dock,
+            grouped: self.dock.grouped,
+            unit: self.unit(),
+        }
+    }
+
+    pub fn dock_ask(&mut self, ask: String) {
+        if let Some(d) = self.set.layout.dock {
+            self.dock.asks.insert(d, ask);
+        }
+    }
+
+    pub fn dock_name(&self) -> &'static str {
+        match self.set.layout.dock {
+            Some(Dock::Nets) => "nets",
+            Some(Dock::Tracks) => "tracks",
+            Some(Dock::Stack) => "layer-stack",
+            Some(Dock::Vias) => "vias",
+            _ => "parts",
+        }
+    }
+
+    /// Puts the rows in order again when anything they depend on has changed.
+    fn order_rows(&mut self, dock: Dock, cx: &mut Context<Self>) {
+        let (sort, ask) = (self.dock.sorted(dock), self.dock.ask(dock));
+        let stamp = (dock, self.dock.grouped, sort, ask.clone(), self.unit(), self.edition);
+        if self.dock.stamp.as_ref() == Some(&stamp) {
+            return;
+        }
+        let same = self
+            .dock
+            .stamp
+            .as_ref()
+            .is_some_and(|s| (s.0, s.1, s.5) == (stamp.0, stamp.1, stamp.5));
+        self.dock.stamp = Some(stamp);
+        if !same {
+            self.dock.rows = Arc::default();
+            self.dock.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        }
+        let (grouped, unit) = (self.dock.grouped, self.unit());
+        if self.table(&self.design, dock).len() <= LONG {
+            self.dock.task = None;
+            self.dock.rows = Arc::new(self.table(&self.design, dock).order(sort, &ask));
+            return;
+        }
+        let design = self.design.clone();
+        let work = cx.background_spawn(async move {
+            let table = Table {
+                design: &design,
+                dock,
+                grouped,
+                unit,
+            };
+            table.order(sort, &ask)
+        });
+        self.dock.task = Some(cx.spawn(async move |this, cx| {
+            let rows = work.await;
+            let _ = this.update(cx, |this, cx| {
+                this.dock.rows = Arc::new(rows);
+                cx.notify();
+            });
+        }));
+    }
+
+    pub fn show_dock(&mut self, dock: Dock, window: &mut Window, cx: &mut Context<Self>) {
+        let was = self.set.layout.is_seen(Panel::Tables);
+        let asked = self.dock.ask(dock);
+        self.inputs.dock.update(cx, |i, cx| i.set_value(asked, window, cx));
+        if was {
+            self.set.layout.dock = Some(dock);
+            self.keep(cx);
+        } else {
+            self.relay(cx, |l| {
+                l.dock = Some(dock);
+                l.show(Panel::Tables, true);
+            });
+        }
+        cx.notify();
+    }
+}

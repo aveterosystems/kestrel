@@ -1,6 +1,5 @@
 mod commands;
 mod design;
-mod dock;
 mod drawings;
 mod example;
 mod keys;
@@ -8,11 +7,9 @@ mod layout;
 mod measure;
 mod overlays;
 mod panels;
-mod props;
 mod settings;
 mod shell;
 mod simulate;
-mod tables;
 mod theme;
 mod widgets;
 mod workspace;

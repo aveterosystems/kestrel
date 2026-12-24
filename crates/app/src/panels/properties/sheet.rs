@@ -1,0 +1,53 @@
+//! The sheet on show, when nothing on it is selected.
+
+use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*};
+
+use crate::{
+    panels::{properties::SOME, section::list_line},
+    workspace::{Pick, Workspace},
+};
+
+impl Workspace {
+    pub(super) fn sheet_props(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let (t, d) = (self.t.clone(), self.design.clone());
+        let count = d.schematic.instances.len();
+        if count == 0 {
+            return vec![self.heading("No schematic", "This design has only a board.", vec![])];
+        }
+        let mut out = vec![self.heading(
+            d.sheet_name(self.sheet).to_owned(),
+            format!("Sheet {} of {count}", self.sheet + 1),
+            vec![],
+        )];
+        let on = |i: &&usize| {
+            let on = d.facts.symbols.get(d.board.footprints[**i].reference());
+            on.is_some_and(|l| l.iter().any(|s| s.0 == self.sheet))
+        };
+        let parts: Vec<usize> = d.facts.part_list.iter().filter(on).copied().collect();
+        let body = if parts.is_empty() {
+            vec![div().text_color(t.ink2).child("Only sheets here.").into_any_element()]
+        } else {
+            self.part_rows(&parts, cx)
+        };
+        out.push(self.section("Parts", parts.len().to_string(), body, window, cx));
+        let say = div()
+            .text_color(t.ink2)
+            .child("No checks have been run.")
+            .into_any_element();
+        out.push(self.section("Checks", "", vec![say], window, cx));
+        out
+    }
+
+    fn part_rows(&self, parts: &[usize], cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let d = &self.design;
+        let rows = parts.iter().take(SOME).map(|&i| {
+            let f = &d.board.footprints[i];
+            let (name, value) = (f.reference().to_owned(), f.value().to_owned());
+            list_line(("part", i), name, value, false, self.row(), &self.t)
+                .on_click(cx.listener(move |this, _, _, cx| this.select(Pick::Parts(vec![i]), false, cx)))
+        });
+        let mut out = vec![Self::wide(rows.collect())];
+        out.extend(self.more(parts.len()));
+        out
+    }
+}

@@ -3,7 +3,7 @@
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    props::{cells, pairs, row},
+    panels::properties::rows::{cells, pairs, row},
     simulate::{Figure, fields::figure_of},
     workspace::Workspace,
 };

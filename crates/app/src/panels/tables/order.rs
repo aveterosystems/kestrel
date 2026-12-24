@@ -1,0 +1,29 @@
+//! Filtering and sorting a table.
+
+use crate::{
+    design::by_name,
+    panels::tables::{cells::Cell, columns::Table},
+};
+
+impl Table<'_> {
+    /// The rows to show, in order: those with the asked-for text in any column, sorted.
+    pub fn order(&self, sort: Option<(usize, bool)>, ask: &str) -> Vec<u32> {
+        let ask = ask.trim().to_lowercase();
+        let columns = self.columns().len();
+        let has = |row: &u32| {
+            ask.is_empty() || (0..columns).any(|c| self.cell(*row as usize, c).text.to_lowercase().contains(&ask))
+        };
+        let rows: Vec<u32> = (0..self.len() as u32).filter(has).collect();
+        let Some((column, down)) = sort else { return rows };
+        let mut keyed: Vec<(Cell, u32)> = rows.into_iter().map(|r| (self.cell(r as usize, column), r)).collect();
+        keyed.sort_by(|(a, i), (b, j)| {
+            let order = match (a.number, b.number) {
+                (Some(x), Some(y)) => x.total_cmp(&y),
+                _ => by_name(&a.text, &b.text),
+            };
+            // Equal rows keep their own order either way up.
+            (if down { order.reverse() } else { order }).then(i.cmp(j))
+        });
+        keyed.into_iter().map(|(_, r)| r).collect()
+    }
+}

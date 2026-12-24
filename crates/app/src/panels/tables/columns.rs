@@ -1,0 +1,139 @@
+//! Which columns each table has.
+
+use crate::{design::Design, layout::Dock, settings::Unit};
+
+pub struct Column {
+    pub title: &'static str,
+    /// Share of the width in per cent. The rest is split between those without one.
+    pub width: Option<f32>,
+    pub right: bool,
+}
+
+/// One table over one design.
+#[derive(Clone, Copy)]
+pub struct Table<'a> {
+    pub design: &'a Design,
+    pub dock: Dock,
+    /// Parts with one row for each value and footprint.
+    pub grouped: bool,
+    pub unit: Unit,
+}
+
+pub const TABS: [(Dock, &str); 8] = [
+    (Dock::Drc, "Board checks"),
+    (Dock::Erc, "Schematic checks"),
+    (Dock::Nets, "Nets"),
+    (Dock::Rules, "Rules"),
+    (Dock::Parts, "Parts"),
+    (Dock::Tracks, "Tracks"),
+    (Dock::Stack, "Layer stack"),
+    (Dock::Vias, "Vias"),
+];
+
+impl Table<'_> {
+    pub fn columns(&self) -> &'static [Column] {
+        match self.dock {
+            Dock::Nets => {
+                &const {
+                    [
+                        col("Net", 0.),
+                        col("Class", 10.),
+                        num("Pins", 7.),
+                        num("Vias", 7.),
+                        col("Layers", 10.),
+                        num("Length", 9.),
+                        num("Width", 12.),
+                        num("Carries", 9.),
+                        num("To route", 9.),
+                        num("Checks", 9.),
+                    ]
+                }
+            }
+            Dock::Parts if self.grouped => {
+                &const {
+                    [
+                        num("Qty", 7.),
+                        col("Parts", 24.),
+                        col("Value", 18.),
+                        col("Footprint", 22.),
+                        col("Description", 0.),
+                    ]
+                }
+            }
+            Dock::Parts => {
+                &const {
+                    [
+                        col("Part", 10.),
+                        col("Value", 22.),
+                        col("Footprint", 0.),
+                        col("Sheet", 14.),
+                        num("Pads", 9.),
+                    ]
+                }
+            }
+            Dock::Tracks => {
+                &const {
+                    [
+                        col("Net", 0.),
+                        col("Layer", 14.),
+                        num("Width", 13.),
+                        num("Length", 13.),
+                        num("Resistance", 16.),
+                        num("Max current", 16.),
+                    ]
+                }
+            }
+            Dock::Stack => {
+                &const {
+                    [
+                        col("Layer", 20.),
+                        col("Material", 0.),
+                        num("Thickness, µm", 15.),
+                        num("εr", 12.),
+                        num("50 Ω width", 14.),
+                        num("45 Ω width", 14.),
+                    ]
+                }
+            }
+            Dock::Vias => {
+                &const {
+                    [
+                        col("Net", 0.),
+                        num("Diameter", 18.),
+                        num("Hole", 18.),
+                        num("Position", 24.),
+                    ]
+                }
+            }
+            Dock::Drc | Dock::Erc | Dock::Rules => &[],
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        let d = self.design;
+        match self.dock {
+            Dock::Nets => d.facts.net_list.len(),
+            Dock::Parts if self.grouped => d.facts.bom.len(),
+            Dock::Parts => d.facts.part_list.len(),
+            Dock::Tracks => d.board.tracks.len(),
+            Dock::Stack => d.board.stackup.len(),
+            Dock::Vias => d.board.vias.len(),
+            Dock::Drc | Dock::Erc | Dock::Rules => 0,
+        }
+    }
+}
+
+const fn col(title: &'static str, width: f32) -> Column {
+    Column {
+        title,
+        width: if width > 0. { Some(width) } else { None },
+        right: false,
+    }
+}
+
+const fn num(title: &'static str, width: f32) -> Column {
+    Column {
+        right: true,
+        ..col(title, width)
+    }
+}

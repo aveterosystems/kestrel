@@ -1,0 +1,79 @@
+//! The tabs of the tables, and the filter over them.
+
+use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, Role, Styled, Window, div, prelude::*, px};
+
+use crate::{
+    layout::{Dock, Panel},
+    panels::tables::columns::TABS,
+    widgets::{field, follows, glide, icon_button, icons, press, quiet, tip, underline},
+    workspace::Workspace,
+};
+
+impl Workspace {
+    pub fn tables_head(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let t = self.t.clone();
+        let dock = self.set.layout.dock;
+        let on = TABS.iter().position(|x| Some(x.0) == dock);
+        let tabs = glide("docktabs", on, underline(&t))
+            .role(Role::TabList)
+            .aria_label("Tables")
+            .flex()
+            .flex_none()
+            .h_full()
+            .children(TABS.iter().enumerate().map(|(i, (d, name))| {
+                let (d, over) = (*d, t.ink);
+                press(i, *name, &t)
+                    .role(Role::Tab)
+                    .aria_selected(on == Some(i))
+                    .h_full()
+                    .px(px(10.))
+                    .text_color(if on == Some(i) { t.ink } else { t.ink3 })
+                    .when(on == Some(i), |s| s.font_weight(FontWeight::MEDIUM))
+                    .hover(move |s| s.text_color(over))
+                    .child(*name)
+                    .on_click(cx.listener(move |this, _, window, cx| this.show_dock(d, window, cx)))
+            }));
+        let scroll = self.scroll("docktabs");
+        let mut out = vec![
+            follows(
+                div().id("tabscroll").flex_1().min_w_0().h_full().overflow_x_scroll(),
+                &scroll,
+                tabs,
+            )
+            .into_any_element(),
+        ];
+        let table = dock.is_some_and(|d| !self.table(&self.design, d).columns().is_empty());
+        if table {
+            out.push(
+                field(&self.inputs.dock, &t, window, cx)
+                    .w(px(120.))
+                    .flex_none()
+                    .into_any_element(),
+            );
+        }
+        if dock == Some(Dock::Parts) {
+            out.push(
+                quiet("group", "Group", self.dock.grouped, &t)
+                    .aria_toggled(if self.dock.grouped {
+                        gpui::Toggled::True
+                    } else {
+                        gpui::Toggled::False
+                    })
+                    .tooltip(tip(&t, "One row for each value and footprint", String::new()))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.dock.grouped = !this.dock.grouped;
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+            );
+        }
+        out
+    }
+
+    pub fn tables_close(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        icon_button("closedock", "Close tables", icons::CLOSE, true, &self.t)
+            .opacity(0.55)
+            .group_hover("panel", |s| s.opacity(1.))
+            .on_click(cx.listener(|this, _, _, cx| this.relay(cx, |l| l.show(Panel::Tables, false))))
+    }
+}

@@ -14,7 +14,7 @@ use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, Window,
 
 use crate::{
     design::net_short,
-    props::{cells, pairs, row, text},
+    panels::properties::rows::{cells, pairs, row, text},
     simulate::{
         Figure, MOST_LOST, Sim,
         fields::figure_of,
