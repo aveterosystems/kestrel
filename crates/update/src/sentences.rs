@@ -31,7 +31,8 @@ pub(crate) fn note(difference: &Difference, board: &Board) -> String {
         Change::Rename(to) => format!("to {to}"),
         Change::Link(_) => "Another symbol".to_owned(),
         Change::SetValue(to) => from_to(footprint.map_or("", |f| f.value()), to),
-        Change::Replace(to) => from_to(footprint.map_or("", |f| short_name(&f.library)), short_name(to)),
+        // Two of these names never fit beside each other, and the sentence has both.
+        Change::Replace(to) => format!("to {}", short_name(to)),
         Change::SetField { name, value } => format!("{name}: {}", or_nothing(value)),
         Change::SetMark(mark, on) => {
             let mark = match mark {
