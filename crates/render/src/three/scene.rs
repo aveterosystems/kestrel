@@ -143,6 +143,13 @@ impl Scene {
     pub fn faces(&self) -> [f64; 2] {
         self.stack.faces().map(|z| z * MM as f64)
     }
+
+    /// How high the top of a copper layer is with the layers `spread` apart, in nanometres.
+    pub fn height_of(&self, layer: LayerId, spread: f64) -> Option<f64> {
+        let i = self.stack.copper.iter().position(|l| *l == layer)?;
+        let up = (self.stack.copper.len() - 1) as f64 / 2.0 - i as f64;
+        Some(self.stack.copper_at(i)[0] * MM as f64 + up * spread)
+    }
 }
 
 /// Holes of parts, then vias, and how many are the first kind.

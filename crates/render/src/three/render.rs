@@ -147,7 +147,8 @@ pub(super) fn block_place(scene: &Scene, part: u32) -> Option<DAffine3> {
     let board = &scene.flat.board;
     let f = board.footprints.get(part as usize)?;
     let r = scene.flat.item_bounds(Item::Footprint(part));
-    if r.is_empty() || f.pads.is_empty() {
+    // One that names no model has nothing to stand there, such as a hole.
+    if r.is_empty() || f.pads.is_empty() || f.models.is_empty() {
         return None;
     }
     let origin = scene.flat.origin;

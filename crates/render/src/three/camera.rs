@@ -6,7 +6,7 @@ use std::f64::consts::PI;
 
 use glam::{DMat3, DQuat, DVec3};
 
-use crate::view;
+use crate::{three::view::Axis, view};
 
 /// Ways to look that people have names for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -178,6 +178,18 @@ impl Camera {
     pub fn angles(&self) -> [f64; 2] {
         let [r, _, b] = basis(self.turn);
         [(-r.y).atan2(r.x), b.z.clamp(-1.0, 1.0).acos()]
+    }
+
+    /// Which way along an axis of the board goes towards the viewer, as a sign.
+    pub fn nearer(&self, axis: Axis) -> f64 {
+        let [_, up, to] = self.axes();
+        // The viewer's way round the board, which is there even straight above it.
+        let round = [0, 1].map(|i| to[i] * up[2] - up[i] * to[2]);
+        if round[(axis == Axis::Y) as usize] < -1e-6 {
+            -1.0
+        } else {
+            1.0
+        }
     }
 
     /// How much nearer a nanometre towards the viewer is, as a share of the whole distance.
