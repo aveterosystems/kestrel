@@ -192,3 +192,19 @@ fn text_and_other_drawings_follow_the_limits_of_silkscreen() {
     };
     assert_eq!((ask(SILK), ask(TOP)), (Some(mm(0.8)), None));
 }
+
+#[test]
+fn rules_look_into_the_areas_and_courtyards_they_name() {
+    let rules = rules(
+        r#"(rule area (condition "A.intersectsArea('Quiet*')") (constraint clearance (min 1mm)))
+        (rule part (condition "!(A.Type == 'Via') && B.insideCourtyard('U1')") (constraint clearance (min 1mm)))
+        (rule way (condition "A.fromTo('U1-*', 'U2-*')") (constraint length (max 9mm)))"#,
+        |_| {},
+    );
+    let area = |name| rules.look_into(Item::Zone(&zone(name, GND, (0.0, 0.0), 1.0), None));
+    assert!(area("Quiet corner") && !area("Loud"));
+    let part = |name| rules.look_into(Item::Footprint(&footprint(name, (0.0, 0.0), Vec::new())));
+    assert!(part("U1") && !part("U2"));
+    // Lengths are for whole nets anyway.
+    assert!(!rules.depend_on_ways());
+}

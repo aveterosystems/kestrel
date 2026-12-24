@@ -114,6 +114,18 @@ fn the_tree_finds_the_same_as_asking_every_side() {
 }
 
 #[test]
+fn what_is_near_a_place_stays_as_it_is_with_fewer_sides() {
+    let area = Area::new(vec![gear(0.0, 0.0, 700)]);
+    let place = Rect::around([p(3.0, -1.0), p(6.0, 1.0)]);
+    let near = Area::new(area.near(&place));
+    assert!(near.rings()[0].len() < 300, "{}", near.rings()[0].len());
+    for step in 0..900 {
+        let at = p(3.0 + (step % 30) as f64 * 0.1, -1.0 + (step / 30) as f64 * 0.066);
+        assert_eq!(near.contains(at), area.contains(at), "{at:?}");
+    }
+}
+
+#[test]
 fn a_shrunk_area_lets_go_of_what_only_touches_it() {
     let ring = Area::new(vec![square(0.0, 0.0, 10.0), square(4.0, 4.0, 2.0)]);
     let smaller = ring.shrunk(500);
