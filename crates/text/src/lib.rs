@@ -1,5 +1,5 @@
-//! Texts on a board or a sheet: what they say, and the lines a pen draws for them in KiCad's stroke
-//! font.
+//! Texts on a board or a sheet: what they say, where each letter goes, and the lines a pen draws for them in
+//! KiCad's stroke font.
 //!
 //! In reading order:
 //! - `variables`: filling in `${REFERENCE}` and the like on a board. Those of a sheet need its nets, so
@@ -10,18 +10,21 @@
 //! - `line`: setting one line, letter by letter.
 //! - `markup`: bars over, raised and lowered letters.
 //! - `glyphs`: the letters themselves, from `newstroke.txt`.
+//! - `plex`: the letters of IBM Plex Sans Condensed as outlines, for whoever puts them where KiCad's would go.
 
 mod escapes;
 mod glyphs;
 mod layout;
 mod line;
 mod markup;
+pub mod plex;
 mod variables;
 mod wrap;
 
 pub use escapes::unescape;
 pub use glyphs::{Glyph, glyph, missing};
-pub use layout::{Stroke, extent, pen, place, segments, strokes, width};
+pub use layout::{Stroke, TILT, extent, letter_strokes, marks, pen, place, segments, strokes, width};
+pub use line::Mark;
 pub use markup::{Piece, Script, pieces, plain};
 pub use variables::{Filled, fill_in};
 pub use wrap::wrap;

@@ -1571,6 +1571,7 @@ version = "0.1.0"
 dependencies = [
  "ecad-kicad",
  "ecad-model",
+ "ttf-parser",
 ]
 
 [[package]]
