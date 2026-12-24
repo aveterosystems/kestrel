@@ -202,11 +202,19 @@ pub fn timed<T>(work: impl FnOnce() -> T) -> Timed<T> {
     }
 }
 
+#[cfg(unix)]
 fn time_at_work() -> Duration {
     let mut now = libc::timespec { tv_sec: 0, tv_nsec: 0 };
     // SAFETY: the clock exists on every system the tests run on, and `now` is there for the whole call.
     unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut now) };
     Duration::new(now.tv_sec as u64, now.tv_nsec as u32)
+}
+
+/// Windows counts the work of a thread too coarsely for a single move, so there it is the time that passed.
+#[cfg(not(unix))]
+fn time_at_work() -> Duration {
+    static START: std::sync::LazyLock<std::time::Instant> = std::sync::LazyLock::new(std::time::Instant::now);
+    START.elapsed()
 }
 
 /// A way from one pad to another through the tracks and vias that are there, as the places and layers that

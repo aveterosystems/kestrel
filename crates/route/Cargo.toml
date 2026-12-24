@@ -16,8 +16,10 @@ rstar = "0.14"
 ecad-check = { path = "../check" }
 ecad-kicad = { path = "../kicad" }
 ecad-text = { path = "../text" }
-libc = "0.2"
 serde_json = "1"
+
+[target.'cfg(unix)'.dev-dependencies]
+libc = "0.2"
 
 [lints]
 workspace = true
