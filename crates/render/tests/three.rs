@@ -5,27 +5,17 @@
 use std::{
     f64::consts::PI,
     sync::{
-        Arc, Mutex, PoisonError,
+        Arc,
         atomic::{AtomicUsize, Ordering::Relaxed},
     },
 };
 
 use ecad_model::*;
 use ecad_render::{Item, LayerMode, RAMP, Square, Through, three::*};
-use gpu::{Gpu, Picture};
+use gpu::{Gpu, Picture, difference, with_gpu};
 
 #[path = "support/gpu.rs"]
 mod gpu;
-
-/// One card for all tests, since some drivers dislike many at once.
-fn with_gpu(f: impl FnOnce(&mut Gpu)) {
-    static GPU: Mutex<Option<Option<Gpu>>> = Mutex::new(None);
-    let mut gpu = GPU.lock().unwrap_or_else(PoisonError::into_inner);
-    match gpu.get_or_insert_with(Gpu::open) {
-        Some(gpu) => f(gpu),
-        None => eprintln!("There is no graphics card here, so nothing was drawn."),
-    }
-}
 
 /// Copper at known heights from the middle of the laminate, which is 1.5 mm thick with its inner copper.
 const STACK: &str = r#"(stackup
@@ -161,9 +151,14 @@ fn straight_down_everything_is_where_the_2d_canvas_draws_it() {
             (three.visible, three.parts) = (only, 0.0);
             let three = gpu.draw_3d(&mut renderer, &on_card, &three, size);
             // The middle of the letters, and how many pixels they have. 2D mixes colours as they are written, 3D as light.
-            let letters = |p: &Picture, power: f64| {
+            let letters = |p: &Picture, power: f64, view: &str| {
                 let value = |x: usize, y: usize| (pixel(p, x, y)[2] as f64 / 255.0).powf(power);
                 let [plain, white] = [value(100, 250), value(207, 150)];
+                assert!(
+                    white - plain > 0.1,
+                    "{} drew no letters in {view}: {white} on {plain}",
+                    gpu.name
+                );
                 let mut sum = [0.0; 3];
                 for (x, y) in (60..280).flat_map(|y| (0..size[0] as usize).map(move |x| (x, y))) {
                     let w = (value(x, y) - plain) / (white - plain);
@@ -173,7 +168,7 @@ fn straight_down_everything_is_where_the_2d_canvas_draws_it() {
                 }
                 [sum[0], sum[1] / sum[0], sum[2] / sum[0]]
             };
-            let (a, b) = (letters(&two, 1.0), letters(&three, 2.2));
+            let (a, b) = (letters(&two, 1.0, "2D"), letters(&three, 2.2, "3D"));
             assert!(a[0] > 10_000.0 && (a[0] / b[0] - 1.0).abs() < 0.02, "{a:?} {b:?}");
             assert!((a[1] - b[1]).abs() < 0.1 && (a[2] - b[2]).abs() < 0.1, "{a:?} {b:?}");
         }
@@ -462,47 +457,18 @@ fn results_have_the_colours_of_their_scale_and_of_the_2d_canvas() {
 }
 
 /// Cards round differently, so a pixel may differ a little anywhere, and a lot in a few places along edges.
-fn compare(name: &str, new: &Picture) {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/pictures")
-        .join(name)
-        .with_extension("png");
-    if std::env::var("PICTURES").is_ok_and(|v| v == "write") {
-        new.save(&path);
-        return;
-    }
-    let old = Picture::load(&path).unwrap_or_else(|| panic!("{} is missing", path.display()));
-    assert_eq!(old.size, new.size, "{name}");
-    let far = |i: usize| {
-        old.data[i * 4..][..4]
-            .iter()
-            .zip(&new.data[i * 4..][..4])
-            .map(|(a, b)| a.abs_diff(*b))
-            .max()
-    };
-    let all: Vec<u8> = (0..old.data.len() / 4).filter_map(far).collect();
-    let share = |least: u8| all.iter().filter(|d| **d > least).count() as f64 / all.len() as f64;
-    if share(10) > 0.02 || share(60) > 0.003 {
-        let out = std::env::temp_dir().join(format!("{name}.png"));
-        new.save(&out);
-        let [some, much] = [share(10), share(60)].map(|s| s * 100.0);
-        panic!(
-            "{name}: {some:.2}% of pixels differ, {much:.2}% by a lot. The new one is {}",
-            out.display()
-        );
-    }
-}
-
 #[test]
 fn pictures() {
     with_gpu(|gpu| {
         let (scene, on_card) = ready(gpu);
         let size = [420, 280];
         let mut renderer = gpu.renderer_3d();
+        let mut wrong = vec![];
         let mut check = |name: &str, face: Face, change: &dyn Fn(&mut View)| {
             let mut v = View::new(&scene, Camera::fit(&scene.volume(), face, size, 24.0, LENS));
             change(&mut v);
-            compare(name, &gpu.draw_3d(&mut renderer, &on_card, &v, size));
+            let new = gpu.draw_3d(&mut renderer, &on_card, &v, size);
+            wrong.extend(difference(name, &new, [(10, 0.02), (60, 0.003)]));
         };
         check("3d-corner", Face::Corner, &|v| {
             v.selected = Arc::new(vec![Item::Footprint(0)])
@@ -540,5 +506,6 @@ fn pictures() {
             v.paste = true;
             v.mask = Some([0.1, 0.1, 0.1, 1.0]);
         });
+        assert!(wrong.is_empty(), "on {}:\n{}", gpu.name, wrong.join("\n"));
     });
 }
