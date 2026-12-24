@@ -6,10 +6,7 @@ use ecad_model::*;
 use ecad_nets::{Item, Net, Nets, Page};
 use rstar::{RTree, primitives::GeomWithData, primitives::Rectangle};
 
-use super::{
-    draw,
-    painter::{Drawing, Painter},
-};
+use super::{draw, painter::Painter, steps::Drawing};
 use crate::geometry::Solid;
 
 /// Everything on one use of a sheet, ready for the graphics card. Slow to make, so make it on a background thread.

@@ -11,7 +11,7 @@ mod upload;
 
 use std::{ops::Range, sync::Arc};
 
-use super::{SheetLight, SheetScene, SheetView, painter::Drawing};
+use super::{SheetLight, SheetScene, SheetView, steps::Drawing};
 use crate::{
     flat::{Flat, composite::Composite, globals::Globals, marks, seen::Seen},
     gpu::begin_clear,

@@ -11,7 +11,7 @@ mod paths;
 use ecad_model::*;
 use ecad_nets::Net;
 
-use super::{SheetScene, painter::Drawing};
+use super::{SheetScene, steps::Drawing};
 use crate::flat::prims::Prim;
 use found::Found;
 

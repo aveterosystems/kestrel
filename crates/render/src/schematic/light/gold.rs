@@ -12,7 +12,8 @@ use crate::{
     mesh::local,
     schematic::{
         draw,
-        painter::{Drawing, Level, Painter, Shade, Step, WIRE},
+        painter::{Level, Painter, Shade, WIRE},
+        steps::{Drawing, Step},
     },
 };
 

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::{
     gpu::{TooLarge, buffer},
-    schematic::{SheetLight, SheetScene, painter::Drawing},
+    schematic::{SheetLight, SheetScene, steps::Drawing},
 };
 
 const VERTEX: wgpu::BufferUsages = wgpu::BufferUsages::VERTEX;
@@ -67,6 +67,7 @@ pub(super) struct GpuSheetLight {
 }
 
 impl GpuSheetLight {
+    /// Copies a light to the graphics card.
     pub fn new(device: &wgpu::Device, light: &Arc<SheetLight>, scene: &Arc<SheetScene>, from: Option<f64>) -> Self {
         Self {
             from,

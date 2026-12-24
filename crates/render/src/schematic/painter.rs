@@ -1,24 +1,28 @@
 //! Collects what is drawn as lists for the graphics card, and where each item can be clicked.
 
-use std::ops::Range;
-
 use ecad_model::*;
 use ecad_nets::Item;
 
 use crate::{
     flat::prims::{Class, Ink, Prim},
     geometry::Solid,
-    mesh::{self, Local, Vertex, local},
+    mesh::{self, local},
+    schematic::steps::{Drawing, Step},
 };
 
+/// A thousandth of an inch.
 pub const MIL: Nm = 25_400;
 /// The usual width of lines and letters.
 pub const PEN: Nm = 6 * MIL;
 
-/// How thin each kind of line may get on screen. The renderer fills in how many pixels each stands for.
+// How thin each kind of line may get on screen. The renderer fills in how many pixels each stands for.
+/// Wires and buses.
 pub const WIRE: Class = Class::Track;
+/// Lines of symbols, labels and drawings.
 pub const LINE: Class = Class::Graphic;
+/// The strokes of letters.
 pub const LETTER: Class = Class::Pad;
+/// The frame around the sheet.
 pub const FRAME: Class = Class::Outline;
 
 /// Places in the shader's palette.
@@ -57,28 +61,6 @@ pub enum Level {
     Cross,
 }
 
-/// Things drawn together, so that a frame can skip what is out of view: triangles, then solids over them.
-#[derive(Clone, Debug)]
-pub struct Step {
-    pub indices: Range<u32>,
-    pub inks: Range<u32>,
-    pub min: Local,
-    pub max: Local,
-    /// The largest fading size in it. Zero if anything in it never fades.
-    pub size: f32,
-    /// When the light gets to its triangles.
-    pub far: u32,
-}
-
-/// Lists for the graphics card.
-#[derive(Debug, Default)]
-pub struct Drawing {
-    pub inks: Vec<Ink>,
-    pub vertices: Vec<Vertex>,
-    pub indices: Vec<u32>,
-    pub steps: Vec<Step>,
-}
-
 /// Collects what is drawn, and where each item can be clicked.
 pub struct Painter {
     pub origin: Point,
@@ -92,6 +74,7 @@ pub struct Painter {
 }
 
 impl Painter {
+    /// Nothing yet, on a sheet whose places are counted from `origin`.
     pub fn new(origin: Point) -> Self {
         Self {
             origin,
@@ -107,44 +90,25 @@ impl Painter {
     pub fn add(&mut self, level: Level, class: Class, colour: u32, size: Nm, solids: &[Solid]) {
         let gold = self.lit && colour != Shade::Body as u32;
         let colour = if gold { Shade::Gold as u32 } else { colour };
-        let out = &mut self.drawing;
-        let (first, corners) = (out.inks.len() as u32, out.indices.len() as u32);
-        let mask = self.far | self.far << 16;
-        for s in solids {
-            if let Solid::Poly(rings) = s {
-                let ring = |r: &Vec<Point>| r.iter().map(|&p| local(p, self.origin)).collect();
-                let rings: Vec<_> = rings.iter().map(ring).collect();
-                for m in mesh::fill(&rings, &[], colour, &[0.0]) {
-                    let v = out.vertices.len() as u32;
-                    out.vertices.extend(m.vertices);
-                    out.indices.extend(m.indices.iter().map(|i| i + v));
-                    out.inks.extend(m.edges.iter().map(|e| Ink {
-                        prim: Prim {
-                            mask,
-                            ..Prim::edge(e, class, 0)
-                        },
-                        colour,
-                        ..Default::default()
-                    }));
-                }
-            } else {
-                out.inks.extend(Prim::new(s, class, 0, self.origin).map(|prim| Ink {
-                    prim: Prim {
-                        mask,
+        let (first, corners) = (self.drawing.inks.len() as u32, self.drawing.indices.len() as u32);
+        for solid in solids {
+            match solid {
+                Solid::Poly(rings) => self.fill(rings, class, colour),
+                _ => {
+                    let prim = Prim::new(solid, class, 0, self.origin).map(|prim| Prim {
                         e: if size > 0 { size as f32 } else { prim.e },
                         ..prim
-                    },
-                    colour,
-                    ..Default::default()
-                }));
+                    });
+                    prim.into_iter().for_each(|prim| self.ink(prim, colour));
+                }
             }
         }
         let bounds = solids.iter().fold(Rect::EMPTY, |r, s| r.union(s.bounds()));
         if !bounds.is_empty() {
             self.levels.push(level);
-            out.steps.push(Step {
-                indices: corners..out.indices.len() as u32,
-                inks: first..out.inks.len() as u32,
+            self.drawing.steps.push(Step {
+                indices: corners..self.drawing.indices.len() as u32,
+                inks: first..self.drawing.inks.len() as u32,
                 min: local(bounds.min, self.origin),
                 max: local(bounds.max, self.origin),
                 size: size as f32,
@@ -153,56 +117,37 @@ impl Painter {
         }
     }
 
+    /// An area as triangles, with a soft line along its edge.
+    fn fill(&mut self, rings: &[Vec<Point>], class: Class, colour: u32) {
+        let ring = |r: &Vec<Point>| r.iter().map(|&p| local(p, self.origin)).collect();
+        let rings: Vec<_> = rings.iter().map(ring).collect();
+        for mesh in mesh::fill(&rings, &[], colour, &[0.0]) {
+            let first = self.drawing.vertices.len() as u32;
+            self.drawing.vertices.extend(mesh.vertices);
+            self.drawing.indices.extend(mesh.indices.iter().map(|i| first + i));
+            for edge in &mesh.edges {
+                self.ink(Prim::edge(edge, class, 0), colour);
+            }
+        }
+    }
+
+    fn ink(&mut self, prim: Prim, colour: u32) {
+        let mask = self.far | self.far << 16;
+        self.drawing.inks.push(Ink {
+            prim: Prim { mask, ..prim },
+            colour,
+            ..Default::default()
+        });
+    }
+
+    /// Says where an item can be clicked.
     pub fn hit(&mut self, item: Item, solid: Solid) {
         self.hits.push((item, solid));
     }
 
-    /// Puts things in the order they are drawn, with neighbours together.
+    /// Everything in the order it is drawn, and where each item can be clicked.
     pub fn finish(self) -> (Drawing, Vec<(Item, Solid)>) {
-        const MOST: u32 = 256;
-        let old = self.drawing;
-        // Squares of about 17 mm, numbered so that those close together mostly have close numbers.
-        let square = |s: &Step| {
-            let [x, y] = [0, 1].map(|i| (s.min[i] >> 24) + 64);
-            (0..8).fold(0, |n, i| n | (x >> i & 1) << (2 * i) | (y >> i & 1) << (2 * i + 1))
-        };
-        let mut order: Vec<_> = (0..old.steps.len())
-            .map(|i| {
-                let near = if self.levels[i] == Level::Fill {
-                    0
-                } else {
-                    square(&old.steps[i])
-                };
-                (self.levels[i], near, i)
-            })
-            .collect();
-        order.sort_unstable();
-        let mut inks = Vec::with_capacity(old.inks.len());
-        let mut steps: Vec<Step> = vec![];
-        let mut last = None;
-        for (level, _, i) in order {
-            let s = &old.steps[i];
-            let first = inks.len() as u32;
-            inks.extend_from_slice(&old.inks[s.inks.start as usize..s.inks.end as usize]);
-            let run = first..inks.len() as u32;
-            match steps.last_mut() {
-                Some(l) if s.indices.is_empty() && last == Some(level) && run.end - l.inks.start < MOST => {
-                    l.inks.end = run.end;
-                    for i in 0..2 {
-                        l.min[i] = l.min[i].min(s.min[i]);
-                        l.max[i] = l.max[i].max(s.max[i]);
-                    }
-                    l.size = if l.size == 0.0 || s.size == 0.0 {
-                        0.0
-                    } else {
-                        l.size.max(s.size)
-                    };
-                }
-                _ => steps.push(Step { inks: run, ..s.clone() }),
-            }
-            last = Some(level);
-        }
-        (Drawing { inks, steps, ..old }, self.hits)
+        (self.drawing.ordered(&self.levels), self.hits)
     }
 
     /// A line through some points.
