@@ -14,6 +14,7 @@ use serde_json::Value;
 
 #[path = "../../kicad/tests/common/mod.rs"]
 mod common;
+mod known;
 mod truth;
 use common::{corpus, files};
 use truth::{PARTS, folders, report};
@@ -25,6 +26,7 @@ struct Bare {
     severity: String,
     at: Vec<Point>,
     text: String,
+    hidden: bool,
 }
 
 fn severity(of: Severity) -> String {
@@ -37,12 +39,20 @@ fn severity(of: Severity) -> String {
     name.into()
 }
 
+/// Whether KiCad 10.0.0 may lose one of these for the other: it kept one of all on a sheet that are
+/// equally far from the corner of the page (`CompareMarkers` in erc_settings.cpp, mended after it).
+fn hides(a: &Finding, b: &Finding) -> bool {
+    let far = |p: Point| i128::from(p.x).pow(2) + i128::from(p.y).pow(2);
+    a.instance == b.instance && a.at != b.at && far(a.at) == far(b.at)
+}
+
 fn ours(schematic: &Schematic, found: &[Finding]) -> Vec<Bare> {
     let bare = |f: &Finding| Bare {
         kind: f.kind.key().into(),
         severity: severity(f.severity),
         at: f.items.iter().filter_map(|&i| place(schematic, i)).collect(),
         text: f.text.clone(),
+        hidden: found.iter().any(|other| hides(other, f)),
     };
     found.iter().map(bare).collect()
 }
@@ -64,6 +74,7 @@ fn theirs(report: &Value) -> Vec<Bare> {
             .map(|i| Point::new(nm(&i["pos"]["x"]), nm(&i["pos"]["y"])))
             .collect(),
         text: v["description"].as_str().unwrap().into(),
+        hidden: false,
     };
     all.map(bare).collect()
 }
@@ -136,6 +147,8 @@ struct Row {
     /// Those of `same` that name another item.
     elsewhere: usize,
     severities: usize,
+    /// Those of `ours` that KiCad found and lost.
+    hidden: usize,
 }
 
 #[test]
@@ -144,6 +157,7 @@ fn findings_are_those_of_kicad() {
     let mut table: BTreeMap<String, Row> = BTreeMap::new();
     let mut slowest = (Duration::ZERO, String::new());
     let mut unasked = vec![];
+    let mut left: BTreeMap<(char, String, String), usize> = BTreeMap::new();
     for path in tops() {
         let name = path.strip_prefix(corpus()).unwrap().display().to_string();
         let Some(report) = report("erc-10.0.0", &path, &["sch", "erc"]) else {
@@ -174,23 +188,32 @@ fn findings_are_those_of_kicad() {
             }
             row.severities += usize::from(a.severity == b.severity);
         }
-        for (sign, list) in [("+", &extra), ("-", &missing)] {
+        for (sign, list) in [('+', &extra), ('-', &missing)] {
             for f in list {
+                if f.hidden {
+                    table.entry(f.kind.clone()).or_default().hidden += 1;
+                    continue;
+                }
+                *left.entry((sign, f.kind.clone(), name.clone())).or_default() += 1;
                 let at: Vec<_> = f.at.iter().map(|p| (p.x as f64 / 1e6, p.y as f64 / 1e6)).collect();
                 println!("{sign} {name} {} {} {at:?}", f.kind, f.text);
             }
         }
     }
     println!(
-        "{:28}{:>8}{:>8}{:>8}{:>10}{:>10}",
-        "kind", "KiCad", "ours", "same", "severity", "elsewhere"
+        "{:28}{:>8}{:>8}{:>8}{:>10}{:>10}{:>8}",
+        "kind", "KiCad", "ours", "same", "severity", "elsewhere", "hidden"
     );
     for (kind, r) in &table {
         println!(
-            "{kind:28}{:>8}{:>8}{:>8}{:>10}{:>10}",
-            r.theirs, r.ours, r.same, r.severities, r.elsewhere
+            "{kind:28}{:>8}{:>8}{:>8}{:>10}{:>10}{:>8}",
+            r.theirs, r.ours, r.same, r.severities, r.elsewhere, r.hidden
         );
     }
     println!("slowest: {:?} {}", slowest.0, slowest.1);
     println!("KiCad gave no answer for {unasked:?}");
+    let unknown: Vec<_> = left.iter().filter(|(k, n)| !known::is_known(k, **n)).collect();
+    println!("differences without a known reason: {unknown:#?}");
+    assert!(!table.is_empty() && unknown.is_empty());
+    assert!(table.values().all(|r| r.same == r.severities), "severities differ");
 }
