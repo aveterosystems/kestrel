@@ -55,7 +55,6 @@ fn main() {
         start.elapsed(),
         done.failed.len()
     );
-    done.failed.iter().take(0).for_each(|f| println!("  {f}"));
 
     let size = pair("size").map_or([1600, 1000], |(w, h)| [w as u32, h as u32]);
     let face = match get("from") {
