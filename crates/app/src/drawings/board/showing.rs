@@ -17,7 +17,7 @@ use crate::{
 impl Workspace {
     /// Changes how the board is drawn or looked at, and draws it again.
     pub fn update_board(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut BoardDraw)) {
-        self.board.update(cx, |b, cx| f(b.change(cx)));
+        self.board_canvas.update(cx, |b, cx| f(b.change(cx)));
     }
 
     /// Goes over to the design that is open now.
@@ -62,7 +62,7 @@ impl Workspace {
         }
         let mut area = Rect::EMPTY;
         let mut add = |i: Item| area = area.union(scene.item_bounds(i));
-        match &self.pick {
+        match &self.selection {
             Selection::Nothing | Selection::Drawn(_) => {}
             Selection::Tracks(l) => l.iter().for_each(|&i| add(Item::Track(i as u32))),
             Selection::Vias(l) => l.iter().for_each(|&i| add(Item::Via(i as u32))),
@@ -95,8 +95,8 @@ impl Workspace {
     /// Whether the drawing being worked on shows the bottom of the board.
     fn sees_bottom(&self, cx: &App) -> bool {
         match self.active_drawing() {
-            DrawingId::Solid => self.solid.read(cx).drawer().eye.below(),
-            _ => self.shows.flipped,
+            DrawingId::Solid => self.board_3d.canvas.read(cx).drawer().eye.below(),
+            _ => self.board_shows.flipped,
         }
     }
 
@@ -107,26 +107,26 @@ impl Workspace {
 
     /// Turns every drawing of the board to one side of it.
     fn see_board_side(&mut self, below: bool, cx: &mut Context<Self>) {
-        if self.solid_on && self.solid.read(cx).drawer().eye.below() != below {
+        if self.board_3d.shown && self.board_3d.canvas.read(cx).drawer().eye.below() != below {
             self.update_board_3d(cx, |s| s.eye.turn_over());
         }
-        if self.shows.flipped != below {
-            self.shows.flipped = below;
-            if self.solid_on && self.solid_at == 1 {
+        if self.board_shows.flipped != below {
+            self.board_shows.flipped = below;
+            if self.board_3d.shown && self.board_3d.pane == 1 {
                 // It is out of sight, so it does not have to be seen turning.
                 self.update_board(cx, |b| b.eye.flip(below));
             }
-            let last = self.shows.seen.len().saturating_sub(1);
+            let last = self.board_shows.seen.len().saturating_sub(1);
             self.set_layer(if below { last } else { 0 }, cx);
         }
     }
 
     /// The two ends being measured, and whether the second is placed. Until then it follows the pointer.
     pub(super) fn measured_span(&self) -> Option<(Point, Point, bool)> {
-        let (a, b) = self.measure?;
+        let (a, b) = self.pointer.measured?;
         Some((
             a,
-            b.or(self.pointer.filter(|p| p.0 == DrawingId::Board).map(|p| p.1))?,
+            b.or(self.pointer.spot.filter(|p| p.0 == DrawingId::Board).map(|p| p.1))?,
             b.is_some(),
         ))
     }

@@ -14,8 +14,8 @@ use crate::{
 
 impl Workspace {
     pub(super) fn board_view_popover(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let t = &self.t;
-        let count = self.shows.seen.len();
+        let t = &self.theme;
+        let count = self.board_shows.seen.len();
         let mut out = vec![self.popover_heading("Layers").into_any_element()];
         /// Whether a layer shows, given its role and whether it is on the outside.
         type Keep = fn(&str, bool) -> bool;
@@ -40,10 +40,10 @@ impl Workspace {
                                 .collect();
                             // The layer being worked on has to be one that shows.
                             if let Some(first) = seen.iter().position(|s| *s) {
-                                if !seen[this.shows.layer] {
-                                    this.shows.layer = first;
+                                if !seen[this.board_shows.layer] {
+                                    this.board_shows.layer = first;
                                 }
-                                this.shows.seen = seen;
+                                this.board_shows.seen = seen;
                             } else {
                                 this.flash(format!("No layer is named {}.", name.to_lowercase()), cx);
                             }
@@ -52,20 +52,20 @@ impl Workspace {
                 }))
                 .into_any_element(),
         );
-        for (i, name) in self.set.views.keys().cloned().enumerate() {
+        for (i, name) in self.settings.views.keys().cloned().enumerate() {
             let (mine, gone) = (name.clone(), name.clone());
             out.push(self.saved_row(
                 i,
                 "view",
                 name,
                 cx.listener(move |this, _, _, cx| {
-                    if let Some(v) = this.set.views.get(&mine) {
-                        this.shows.load(v);
+                    if let Some(v) = this.settings.views.get(&mine) {
+                        this.board_shows.load(v);
                     }
                     cx.notify();
                 }),
                 cx.listener(move |this, _, _, cx| {
-                    this.set.views.remove(&gone);
+                    this.settings.views.remove(&gone);
                     this.save_settings_soon(cx);
                     cx.notify();
                 }),
@@ -75,12 +75,12 @@ impl Workspace {
         out.push(self.save_row(&self.inputs.view, save, window, cx));
         out.push(self.popover_heading("Strength").into_any_element());
         for (i, name) in STRENGTHS.into_iter().enumerate() {
-            let v = self.shows.strength[i];
+            let v = self.board_shows.strength[i];
             out.push(
                 slide_row(
                     name,
                     slider(("strength", i), name, v, true, t, cx, move |this, v, _, cx| {
-                        this.shows.strength[i] = v;
+                        this.board_shows.strength[i] = v;
                         cx.notify();
                     }),
                 )
@@ -97,12 +97,12 @@ impl Workspace {
         }
         out.push(self.popover_heading("Show").into_any_element());
         out.extend(EXTRAS.map(|(id, name, _)| {
-            tick(id, name, self.shows.extras.contains(id), t)
+            tick(id, name, self.board_shows.extras.contains(id), t)
                 .on_click(cx.listener(move |this, _, _, cx| this.show_extra(id, cx)))
                 .into_any_element()
         }));
-        if self.solid_on {
-            let b = &self.body;
+        if self.board_3d.shown {
+            let b = &self.board_3d.options;
             out.push(self.popover_heading("In 3D").into_any_element());
             type Of = fn(&mut Options3d) -> &mut bool;
             let list: [(&str, bool, Of); 3] = [
@@ -113,7 +113,7 @@ impl Workspace {
             out.extend(list.map(|(name, on, of)| {
                 tick(name, name, on, t)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        let on = of(&mut this.body);
+                        let on = of(&mut this.board_3d.options);
                         *on = !*on;
                         cx.notify();
                     }))
@@ -132,8 +132,8 @@ impl Workspace {
                     .when(on, |s| s.border_2().border_color(t.act))
                     .tooltip(tip(t, name, String::new()))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.body.colour = (!on).then_some(i);
-                        this.body.mask = true;
+                        this.board_3d.options.colour = (!on).then_some(i);
+                        this.board_3d.options.mask = true;
                         cx.notify();
                     }))
             });

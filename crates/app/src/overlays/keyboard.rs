@@ -11,7 +11,7 @@ use crate::{
 
 impl Workspace {
     pub fn overlay_key(&mut self, k: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(over) = &mut self.over else { return false };
+        let Some(over) = &mut self.overlay else { return false };
         if k.key == "escape" {
             self.close_overlay(window, cx);
             return true;
@@ -91,7 +91,7 @@ impl Workspace {
             what: OverlayContent::Menu(list, _),
             at_row,
             ..
-        }) = &mut self.over
+        }) = &mut self.overlay
         else {
             return;
         };

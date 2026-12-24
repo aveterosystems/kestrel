@@ -48,10 +48,10 @@ impl Workspace {
 
     /// What can follow the first key of a pair.
     pub fn hint_bar(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (first, since) = self.held.as_ref()?;
-        let t = &self.t;
-        let p = progress(*since, 280, window, cx);
-        let list = self.keys.after(first, |c| self.applies_here(c));
+        let held = self.held.as_ref()?;
+        let t = &self.theme;
+        let p = progress(held.since, 280, window, cx);
+        let list = self.keys.after(&held.keys, |c| self.applies_here(c));
         let bar = div()
             .id("hint")
             .role(Role::Status)
@@ -68,7 +68,12 @@ impl Workspace {
             .rounded(px(10.))
             .bg(t.float)
             .shadow(t.lift())
-            .child(div().px(px(8.)).font_weight(FontWeight::SEMIBOLD).child(show(first)))
+            .child(
+                div()
+                    .px(px(8.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(show(&held.keys)),
+            )
             .children(list.into_iter().map(|(key, c)| {
                 let can = self.is_available(c.id);
                 press(c.id, c.title, t)
@@ -103,7 +108,7 @@ impl Workspace {
             }
             p = 1. - out;
         }
-        let t = &self.t;
+        let t = &self.theme;
         let up = if self.held.is_some() { 100. } else { 62. };
         let text = div()
             .id("toast")

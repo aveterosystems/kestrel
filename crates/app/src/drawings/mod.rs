@@ -47,14 +47,14 @@ impl Workspace {
         match on {
             DrawingId::Sheet => 0,
             DrawingId::Board => 1,
-            DrawingId::Solid => self.solid_at,
+            DrawingId::Solid => self.board_3d.pane,
         }
     }
 
     /// Which drawing an area of the window shows.
     pub fn drawing_in_pane(&self, i: usize) -> DrawingId {
         match i {
-            _ if self.solid_on && self.solid_at == i => DrawingId::Solid,
+            _ if self.board_3d.shown && self.board_3d.pane == i => DrawingId::Solid,
             0 => DrawingId::Sheet,
             _ => DrawingId::Board,
         }
@@ -62,15 +62,15 @@ impl Workspace {
 
     /// The drawing that commands go to.
     pub fn active_drawing(&self) -> DrawingId {
-        let twin = self.view == View::Split && self.set.layout.twin;
+        let twin = self.view == View::Split && self.settings.layout.twin;
         self.drawing_in_pane(usize::from(!self.sheet_active() && !(twin && self.on_sheet)))
     }
 
     /// `None` for the board in 3D, which is looked at in another way.
     pub fn eye_of<'a>(&self, on: DrawingId, cx: &'a App) -> Option<&'a Eye> {
         match on {
-            DrawingId::Sheet => Some(&self.paper.read(cx).drawer().eye),
-            DrawingId::Board => Some(&self.board.read(cx).drawer().eye),
+            DrawingId::Sheet => Some(&self.sheet_canvas.read(cx).drawer().eye),
+            DrawingId::Board => Some(&self.board_canvas.read(cx).drawer().eye),
             DrawingId::Solid => None,
         }
     }

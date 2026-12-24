@@ -59,7 +59,7 @@ impl MenuLine {
 impl Workspace {
     /// Which menu of the bar is open.
     pub fn open_bar_menu(&self) -> Option<usize> {
-        match &self.over {
+        match &self.overlay {
             Some(Overlay {
                 what: OverlayContent::Menu(_, bar),
                 closing: None,
@@ -78,7 +78,7 @@ impl Workspace {
     }
 
     pub fn open_recent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let list = self.set.recent.iter().map(|p| {
+        let list = self.settings.recent.iter().map(|p| {
             let path = p.clone();
             let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
             Some(MenuLine::new(name, move |this, _, cx| this.open_file(path.clone(), cx)))
@@ -126,7 +126,7 @@ impl Workspace {
         let Some(Overlay {
             what: OverlayContent::Menu(list, _),
             ..
-        }) = &self.over
+        }) = &self.overlay
         else {
             return;
         };
@@ -139,13 +139,13 @@ impl Workspace {
     }
 
     pub(super) fn menu_view(&self, window: &Window, cx: &mut Context<Self>) -> Div {
-        let t = &self.t;
+        let t = &self.theme;
         let Some(Overlay {
             what: OverlayContent::Menu(list, bar),
             at_row,
             at,
             ..
-        }) = &self.over
+        }) = &self.overlay
         else {
             return div();
         };
@@ -200,7 +200,7 @@ impl Workspace {
                     .child(div().flex_1().child(item.name.clone()))
                     .child(div().pl(px(24.)).text_color(t.ink3).child(item.keys.clone()))
                     .on_mouse_move(cx.listener(move |this, _, _, cx| {
-                        if let Some(o) = &mut this.over
+                        if let Some(o) = &mut this.overlay
                             && o.at_row != Some(i)
                         {
                             o.at_row = Some(i);

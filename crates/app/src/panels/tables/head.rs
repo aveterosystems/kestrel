@@ -11,8 +11,8 @@ use crate::{
 
 impl Workspace {
     pub fn tables_head(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let t = self.t.clone();
-        let dock = self.set.layout.dock;
+        let t = self.theme.clone();
+        let dock = self.settings.layout.dock;
         let on = TABS.iter().position(|x| Some(x.0) == dock);
         let tabs = glide("docktabs", on, underline(&t))
             .role(Role::TabList)
@@ -45,7 +45,7 @@ impl Workspace {
         let table = dock.is_some_and(|d| !self.table(&self.design, d).columns().is_empty());
         if table {
             out.push(
-                field(&self.inputs.dock, &t, window, cx)
+                field(&self.inputs.tables, &t, window, cx)
                     .w(px(120.))
                     .flex_none()
                     .into_any_element(),
@@ -53,15 +53,15 @@ impl Workspace {
         }
         if dock == Some(TableTab::Parts) {
             out.push(
-                quiet("group", "Group", self.dock.grouped, &t)
-                    .aria_toggled(if self.dock.grouped {
+                quiet("group", "Group", self.tables.grouped, &t)
+                    .aria_toggled(if self.tables.grouped {
                         gpui::Toggled::True
                     } else {
                         gpui::Toggled::False
                     })
                     .tooltip(tip(&t, "One row for each value and footprint", String::new()))
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.dock.grouped = !this.dock.grouped;
+                        this.tables.grouped = !this.tables.grouped;
                         cx.notify();
                     }))
                     .into_any_element(),
@@ -71,7 +71,7 @@ impl Workspace {
     }
 
     pub fn tables_close_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        icon_button("closedock", "Close tables", icons::CLOSE, true, &self.t)
+        icon_button("closedock", "Close tables", icons::CLOSE, true, &self.theme)
             .opacity(0.55)
             .group_hover("panel", |s| s.opacity(1.))
             .on_click(cx.listener(|this, _, _, cx| this.change_layout(cx, |l| l.show(Panel::Tables, false))))

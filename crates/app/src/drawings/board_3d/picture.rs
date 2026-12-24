@@ -87,7 +87,7 @@ impl Board3dDraw {
 
 impl Workspace {
     pub fn save_picture(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let made = self.solid.update(cx, |s, cx| s.change(cx).picture());
+        let made = self.board_3d.canvas.update(cx, |s, cx| s.change(cx).picture());
         match made {
             Some(make) => {
                 let name = format!("{}-3d.png", self.design.name.replace([' ', '/'], "-"));

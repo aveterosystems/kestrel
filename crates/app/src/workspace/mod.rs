@@ -28,121 +28,107 @@ use std::{
 };
 
 use ecad_canvas::Canvas;
-use ecad_model::Point as Spot;
-use gpui::{Entity, FocusHandle, KeyBinding, Pixels, Point, ScrollHandle, Subscription, Task, UniformListScrollHandle};
-use gpui_base::{input::InputState, motion::Easing};
+use gpui::{Entity, FocusHandle, KeyBinding, ScrollHandle, Subscription, Task};
+use gpui_base::input::InputState;
 
 use crate::{
     design::Design,
     drawings::{
-        DrawingId, Thing,
         board::{BoardDraw, SharedBoardOnCard},
-        board_3d::{Board3dDraw, Options3d},
+        board_3d::Board3d,
+        pointer::Pointer,
         schematic::SheetDraw,
         shows::BoardShows,
     },
-    keys::Keys,
+    keys::{Keys, press::HeldKeys},
     layout::{Frame, Panel},
     overlays::{Overlay, ShortcutCapture},
-    panels::{SoloLayer, browse::BrowseList, tables::TablesPanel},
-    settings::{Settings, Unit},
+    panels::{SoloLayer, browse::Browser, tables::TablesPanel},
+    settings::{Settings, Unit, keep::SettingsFile},
     shell::messages::Toast,
     simulate::{ResultKind, Simulation},
     theme::Theme,
-    workspace::motion::{DrawnPlaces, Moving},
+    workspace::motion::Sliding,
 };
 
 pub use drag::Drag;
 pub use selection::Selection;
 pub use views::View;
 
+/// The state of the window.
 pub struct Workspace {
     pub design: Arc<Design>,
     /// Goes up with every design opened, so anything worked out from the last one is dropped.
     pub edition: u32,
     pub file: Option<PathBuf>,
-    pub set: Settings,
-    pub(crate) store: Option<PathBuf>,
-    pub(crate) saving: Option<Task<()>>,
-    pub keys: Keys,
-    pub(crate) base_keys: Vec<KeyBinding>,
-    pub t: Theme,
+    /// A net or part to select when the design being opened is ready.
+    pub select_when_open: Option<String>,
+
+    pub settings: Settings,
+    pub settings_file: SettingsFile,
+    pub theme: Theme,
 
     pub view: View,
-    pub three_d: bool,
-    pub sim: ResultKind,
-    pub simulation: Simulation,
+    pub split_in_3d: bool,
     pub tool: &'static str,
-    pub shows: BoardShows,
-    pub pick: Selection,
-    pub picked_at: Instant,
+    pub selection: Selection,
+    pub selected_at: Instant,
+    pub result_kind: ResultKind,
+    pub simulation: Simulation,
+
+    pub board_canvas: Entity<Canvas<BoardDraw>>,
+    pub board_shows: BoardShows,
+    pub board_3d: Board3d,
+    pub on_card: SharedBoardOnCard,
+    /// Lights up what is selected a little later, so that the light can spread.
+    pub lighting: Option<Task<()>>,
+    pub sheet_canvas: Entity<Canvas<SheetDraw>>,
     pub sheet: usize,
     /// The schematic was the last drawing clicked in, so its keys come first.
     pub on_sheet: bool,
-
-    pub board: Entity<Canvas<BoardDraw>>,
-    /// The board in 3D, which shows in one pane at a time: which that is or was last, and whether it shows now.
-    pub solid: Entity<Canvas<Board3dDraw>>,
-    pub solid_at: usize,
-    pub solid_on: bool,
-    pub body: Options3d,
-    pub loaded: SharedBoardOnCard,
-    pub paper: Entity<Canvas<SheetDraw>>,
-    /// What the pointer is over on a drawing, where on which drawing, and where in the window.
-    pub hovered: Option<Thing>,
-    pub pointer: Option<(DrawingId, Spot)>,
-    pub pointer_at: Point<Pixels>,
-    /// Where a selection being made was clicked, which its net lights up from.
-    pub clicked: Option<(DrawingId, Spot)>,
-    /// Where the last click was, which the status bar measures from.
-    pub mark: Option<(DrawingId, Spot)>,
-    /// The start of a measurement, and its end once that is placed.
-    pub measure: Option<(Spot, Option<Spot>)>,
-    pub lighting: Option<Task<()>>,
-    /// A net or part to select when the design being opened is ready.
-    pub to_select: Option<String>,
-
-    pub list: BrowseList,
-    pub rows: Vec<u32>,
-    pub shut: BTreeSet<&'static str>,
-    pub all_pins: bool,
-    pub rule_tab: usize,
-    pub dock: TablesPanel,
-
-    pub frame: Frame,
-    pub shown: DrawnPlaces,
-    pub natural: BTreeMap<Panel, f32>,
-    moving: Option<Moving>,
-    pub(crate) next_move: Option<(u64, Easing)>,
+    pub pointer: Pointer,
     pub drag: Option<Drag>,
 
-    pub over: Option<Overlay>,
+    pub frame: Frame,
+    /// How high each panel would like to be.
+    pub natural_heights: BTreeMap<Panel, f32>,
+    pub sliding: Sliding,
+
+    pub browser: Browser,
+    pub solo: Option<SoloLayer>,
+    pub closed_sections: BTreeSet<&'static str>,
+    pub all_pins: bool,
+    pub rule_tab: usize,
+    pub tables: TablesPanel,
+    pub scrolls: BTreeMap<&'static str, ScrollHandle>,
+
+    pub keys: Keys,
+    pub(crate) base_keys: Vec<KeyBinding>,
     /// The command being given new keys, and those pressed so far.
     pub capture: Option<ShortcutCapture>,
-    pub solo: Option<SoloLayer>,
-    pub held: Option<(String, Instant)>,
-    pub(crate) held_timer: Option<Task<()>>,
+    pub held: Option<HeldKeys>,
+
+    pub overlay: Option<Overlay>,
     pub toast: Option<Toast>,
 
     pub inputs: Inputs,
     pub focus: FocusHandle,
     pub panes_focus: [FocusHandle; 2],
-    pub list_focus: FocusHandle,
-    pub dock_focus: FocusHandle,
-    pub list_scroll: UniformListScrollHandle,
-    pub scrolls: BTreeMap<&'static str, ScrollHandle>,
+    pub tables_focus: FocusHandle,
+
     /// Draws the menu bar in the window, as on Windows and Linux.
     pub own_menus: bool,
     pub(crate) menu_stamp: Vec<bool>,
     title: String,
     /// Called once each frame has been laid out, by the measuring run.
     pub probe: Option<Rc<dyn Fn(Instant)>>,
-    _subs: Vec<Subscription>,
+    _subscriptions: Vec<Subscription>,
 }
 
+/// The boxes the user types in.
 pub struct Inputs {
     pub browse: Entity<InputState>,
-    pub dock: Entity<InputState>,
+    pub tables: Entity<InputState>,
     pub palette: Entity<InputState>,
     pub keys: Entity<InputState>,
     pub layout: Entity<InputState>,
@@ -155,14 +141,14 @@ impl Workspace {
     }
 
     pub fn unit(&self) -> Unit {
-        self.set.unit
+        self.settings.unit
     }
 
     pub fn row_height(&self) -> f32 {
-        if self.set.layout.compact { 22. } else { 25. }
+        if self.settings.layout.compact { 22. } else { 25. }
     }
 
     pub fn corner_radius(&self) -> f32 {
-        if self.set.layout.compact { 8. } else { 10. }
+        if self.settings.layout.compact { 8. } else { 10. }
     }
 }

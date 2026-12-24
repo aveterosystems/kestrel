@@ -10,7 +10,7 @@ use crate::{
 
 impl Workspace {
     pub(super) fn layouts_popover(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let t = self.t.clone();
+        let t = self.theme.clone();
         let mut out = vec![self.popover_heading("Layout").into_any_element()];
         let over = t.ink;
         out.push(
@@ -34,19 +34,19 @@ impl Workspace {
                 }))
                 .into_any_element(),
         );
-        for (i, name) in self.set.layouts.keys().cloned().enumerate() {
+        for (i, name) in self.settings.layouts.keys().cloned().enumerate() {
             let (mine, gone) = (name.clone(), name.clone());
             out.push(self.saved_row(
                 i,
                 "layout",
                 name,
                 cx.listener(move |this, _, _, cx| {
-                    if let Some(l) = this.set.layouts.get(&mine).cloned() {
+                    if let Some(l) = this.settings.layouts.get(&mine).cloned() {
                         this.use_layout(l, cx);
                     }
                 }),
                 cx.listener(move |this, _, _, cx| {
-                    this.set.layouts.remove(&gone);
+                    this.settings.layouts.remove(&gone);
                     this.save_settings_soon(cx);
                     cx.notify();
                 }),
@@ -56,7 +56,7 @@ impl Workspace {
         out.push(self.save_row(&self.inputs.layout, save, window, cx));
         out.push(self.popover_heading("Panels").into_any_element());
         for p in Panel::ALL {
-            let on = self.set.layout.is_on(p);
+            let on = self.settings.layout.is_on(p);
             out.push(
                 tick(panel_id(p), p.title(), on, &t)
                     .on_click(cx.listener(move |this, _, _, cx| this.change_layout(cx, |l| l.show(p, !l.is_on(p)))))
@@ -69,7 +69,7 @@ impl Workspace {
                 "stack",
                 Seg::Wide,
                 vec![choice("Side by side"), choice("Stacked")],
-                Some(usize::from(self.set.layout.stack)),
+                Some(usize::from(self.settings.layout.stack)),
                 &t,
                 cx,
                 |this, i, _, cx| this.change_layout(cx, |l| l.stack = i == 1),
@@ -82,7 +82,7 @@ impl Workspace {
                 "compact",
                 Seg::Wide,
                 vec![choice("Comfortable"), choice("Compact")],
-                Some(usize::from(self.set.layout.compact)),
+                Some(usize::from(self.settings.layout.compact)),
                 &t,
                 cx,
                 |this, i, _, cx| this.change_layout(cx, |l| l.compact = i == 1),

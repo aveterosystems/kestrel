@@ -18,17 +18,17 @@ impl Workspace {
         let look = self.sheet_look(cx);
         let radius = px(self.corner_radius());
         let still = cx.reduce_motion();
-        self.paper.update(cx, |b, cx| {
+        self.sheet_canvas.update(cx, |b, cx| {
             b.set_radius(radius);
             if b.drawer().look != look || b.drawer().eye.still != still {
                 let b = b.change(cx);
                 (b.look, b.eye.still) = (look, still);
             }
         });
-        let failed = self.paper.read(cx).drawer().loaded.failed().map(str::to_owned);
+        let failed = self.sheet_canvas.read(cx).drawer().loaded.failed().map(str::to_owned);
         self.drawing_view(
             DrawingId::Sheet,
-            vec![self.paper.clone().into_any_element()],
+            vec![self.sheet_canvas.clone().into_any_element()],
             failed,
             cx,
         )
@@ -39,7 +39,7 @@ impl Workspace {
         SheetLook {
             theme: Arc::new(self.sheet_theme()),
             selected: Arc::new(self.picked_symbols()),
-            hovered: match self.hovered {
+            hovered: match self.pointer.over {
                 Some(Thing::Sheet(i)) => Some(i),
                 _ => None,
             },
@@ -51,7 +51,7 @@ impl Workspace {
     }
 
     fn sheet_theme(&self) -> SheetTheme {
-        let t = &self.t;
+        let t = &self.theme;
         let usual = if t.dark {
             SheetTheme::dark()
         } else {
@@ -73,7 +73,7 @@ impl Workspace {
     /// The selected net under its name in the schematic, or whatever wires and buses are selected there.
     pub(super) fn lit_items_on_sheet(&self) -> Vec<Net> {
         let d = &self.design;
-        match &self.pick {
+        match &self.selection {
             Selection::Drawn(l) => {
                 let on = l.iter().filter_map(|&(at, i)| d.nets.net(at as usize, i));
                 on.flat_map(|n| std::iter::once(n).chain(d.nets.members(n).iter().copied()))
@@ -99,7 +99,7 @@ impl Workspace {
     /// What is selected on this sheet.
     pub(super) fn picked_symbols(&self) -> Vec<Item> {
         let d = &self.design;
-        match &self.pick {
+        match &self.selection {
             Selection::Parts(l) => l
                 .iter()
                 .filter_map(|&i| d.facts.symbols.get(d.board.footprints.get(i)?.reference()))

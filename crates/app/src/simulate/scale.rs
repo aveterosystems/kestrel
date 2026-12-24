@@ -41,7 +41,7 @@ impl Workspace {
                 }
             },
         );
-        let t = &self.t;
+        let t = &self.theme;
         Some(
             div()
                 .absolute()

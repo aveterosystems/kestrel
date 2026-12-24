@@ -156,11 +156,11 @@ fn the_board_goes_into_3d_and_turns_with_the_pointer(cx: &mut TestAppContext) {
     cx.run_until_parked();
     view.update(cx, |this, cx| {
         assert_eq!(
-            (this.solid_on, this.solid_at, this.active_drawing()),
+            (this.board_3d.shown, this.board_3d.pane, this.active_drawing()),
             (true, 1, DrawingId::Solid)
         );
         let r = this.frame.panes[1];
-        this.shown.panes[1] = r;
+        this.sliding.drawn.panes[1] = r;
         this.update_board_3d(cx, |s| {
             let made = drawing().eye;
             (s.eye.volume, s.eye.faces) = (made.volume, made.faces);
@@ -170,9 +170,9 @@ fn the_board_goes_into_3d_and_turns_with_the_pointer(cx: &mut TestAppContext) {
             s.eye.fit();
         });
     });
-    let angles = |this: &Workspace, cx: &App| this.solid.read(cx).drawer().eye.camera.angles();
+    let angles = |this: &Workspace, cx: &App| this.board_3d.canvas.read(cx).drawer().eye.camera.angles();
     let was = view.read_with(cx, angles);
-    let r = view.read_with(cx, |this, _| this.shown.panes[1]);
+    let r = view.read_with(cx, |this, _| this.sliding.drawn.panes[1]);
     let from = point(px(r.x + r.w / 2.), px(r.y + r.h / 2.));
     let to = from + point(px(r.h / 8.), px(-r.h / 16.));
     let none = Modifiers::default();
@@ -187,26 +187,26 @@ fn the_board_goes_into_3d_and_turns_with_the_pointer(cx: &mut TestAppContext) {
     // Turning it over does the same to the flat drawing, which it lies down on later.
     view.update_in(cx, |this, window, cx| {
         this.run("flip", window, cx);
-        assert!(this.shows.flipped && this.solid.read(cx).drawer().eye.below());
+        assert!(this.board_shows.flipped && this.board_3d.canvas.read(cx).drawer().eye.below());
         assert!(this.eye_of(DrawingId::Board, cx).unwrap().goal().flipped);
         this.run("flip", window, cx);
-        assert!(!this.shows.flipped);
+        assert!(!this.board_shows.flipped);
     });
     // The cut takes the side nearer to the viewer, which is the front here.
     view.update_in(cx, |this, window, cx| {
         this.run("see-iso", window, cx);
         this.cut_board_3d(0.25, true, cx);
         let o = this.design.scene.outline;
-        let at = this.body.at.unwrap();
+        let at = this.board_3d.options.at.unwrap();
         assert_eq!(at.axis, Axis::Y);
         assert!((at.at - (o.max.y - (o.max.y - o.min.y) / 4)).abs() < 1000);
         this.cut_board_3d(0., true, cx);
-        assert!(this.body.at.is_none());
+        assert!(this.board_3d.options.at.is_none());
         this.run("vtwin", window, cx);
     });
     cx.run_until_parked();
     view.update_in(cx, |this, window, cx| {
-        assert_eq!((this.solid_on, this.solid_at), (true, 0));
+        assert_eq!((this.board_3d.shown, this.board_3d.pane), (true, 0));
         assert_eq!(
             [this.drawing_in_pane(0), this.drawing_in_pane(1)],
             [DrawingId::Solid, DrawingId::Board]
@@ -216,6 +216,6 @@ fn the_board_goes_into_3d_and_turns_with_the_pointer(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     view.read_with(cx, |this, _| {
-        assert!(!this.solid_on && this.drawing_in_pane(0) == DrawingId::Sheet)
+        assert!(!this.board_3d.shown && this.drawing_in_pane(0) == DrawingId::Sheet)
     });
 }

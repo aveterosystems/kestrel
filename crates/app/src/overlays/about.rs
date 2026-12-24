@@ -6,7 +6,7 @@ use crate::{NAME, widgets::link, workspace::Workspace};
 
 impl Workspace {
     pub(super) fn about_view(&self, cx: &mut Context<Self>) -> Div {
-        let t = &self.t;
+        let t = &self.theme;
         let line = |s: String| div().mt(px(8.)).text_color(t.ink2).child(s);
         div()
             .w(px(440.))

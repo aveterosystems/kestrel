@@ -18,8 +18,8 @@ pub(super) const LONG: usize = 5000;
 
 impl Workspace {
     pub fn tables_body(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let t = self.t.clone();
-        let Some(dock) = self.set.layout.dock else {
+        let t = self.theme.clone();
+        let Some(dock) = self.settings.layout.dock else {
             return div().into_any_element();
         };
         let empty = |text: &'static str| div().px(px(14.)).py(px(10.)).text_color(t.ink2).child(text);
@@ -32,9 +32,9 @@ impl Workspace {
         }
         self.order_rows(dock, cx);
         let table = self.table(&self.design, dock);
-        let sort = self.dock.sorted(dock);
+        let sort = self.tables.sorted(dock);
         let columns = table.columns();
-        let n = self.dock.rows.len();
+        let n = self.tables.rows.len();
         let head = div()
             .id("columns")
             .flex()
@@ -57,14 +57,14 @@ impl Workspace {
                         .hover(move |s| s.text_color(over))
                         .child(div().min_w_0().truncate().child(format!("{}{arrow}", c.title)))
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            let was = this.dock.sorted(dock);
+                            let was = this.tables.sorted(dock);
                             let down = was.is_some_and(|w| w.0 == i && !w.1);
-                            this.dock.sort.insert(dock, (i, down));
+                            this.tables.sort.insert(dock, (i, down));
                             cx.notify();
                         })),
                 )
             }));
-        let busy = self.dock.task.is_some() && n == 0 && self.dock.ask(dock).is_empty();
+        let busy = self.tables.task.is_some() && n == 0 && self.tables.ask(dock).is_empty();
         let focus = ring(&t);
         let list = uniform_list(
             "rows",
@@ -73,7 +73,7 @@ impl Workspace {
                 range.filter_map(|i| this.table_row(dock, i, cx)).collect()
             }),
         )
-        .track_scroll(&self.dock.scroll)
+        .track_scroll(&self.tables.scroll)
         .size_full();
         div()
             .relative()
@@ -102,23 +102,23 @@ impl Workspace {
                                 .id("table")
                                 .role(Role::Grid)
                                 .aria_label("Rows")
-                                .track_focus(&self.dock_focus)
+                                .track_focus(&self.tables_focus)
                                 .tab_index(0)
                                 .flex_1()
                                 .min_h_0()
                                 .rounded(px(8.))
                                 .focus_visible(move |s| s.shadow(focus))
                                 .on_key_down(cx.listener(move |this, e: &KeyDownEvent, _, cx| {
-                                    let n = this.dock.rows.len();
+                                    let n = this.tables.rows.len();
                                     let at = this
-                                        .dock
+                                        .tables
                                         .rows
                                         .iter()
                                         .position(|r| this.table_row_selected(dock, *r as usize));
                                     let Some(to) = step(at, n, e) else { return };
                                     cx.stop_propagation();
-                                    this.dock.scroll.scroll_to_item(to, ScrollStrategy::Nearest);
-                                    let row = this.dock.rows[to] as usize;
+                                    this.tables.scroll.scroll_to_item(to, ScrollStrategy::Nearest);
+                                    let row = this.tables.rows[to] as usize;
                                     this.choose_table_row(dock, row, false, cx);
                                 }))
                                 .child(list),
@@ -132,14 +132,14 @@ impl Workspace {
                     .bottom_0()
                     .left_0()
                     .right_0()
-                    .child(Scrollbar::vertical(&self.dock.scroll)),
+                    .child(Scrollbar::vertical(&self.tables.scroll)),
             )
             .into_any_element()
     }
 
     fn table_row(&self, dock: TableTab, i: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let row = *self.dock.rows.get(i)? as usize;
-        let t = &self.t;
+        let row = *self.tables.rows.get(i)? as usize;
+        let t = &self.theme;
         let table = self.table(&self.design, dock);
         let on = self.table_row_selected(dock, row);
         let cells = table.columns().iter().enumerate().map(|(c, column)| {
@@ -175,7 +175,7 @@ impl Workspace {
                 .when(!on, |s| s.child(wash(t.raised, 8.)))
                 .children(cells)
                 .on_click(cx.listener(move |this, e: &gpui::ClickEvent, window, cx| {
-                    this.dock_focus.focus(window, cx);
+                    this.tables_focus.focus(window, cx);
                     let m = e.modifiers();
                     this.choose_table_row(dock, row, m.shift || m.platform || m.control, cx);
                 }))
@@ -185,9 +185,9 @@ impl Workspace {
 
     fn table_row_selected(&self, dock: TableTab, row: usize) -> bool {
         let f = &self.design.facts;
-        match (dock, &self.pick) {
+        match (dock, &self.selection) {
             (TableTab::Nets, _) => f.net_list.get(row).copied() == self.selected_net() && self.selected_net().is_some(),
-            (TableTab::Parts, Selection::Parts(p)) if self.dock.grouped => {
+            (TableTab::Parts, Selection::Parts(p)) if self.tables.grouped => {
                 f.bom.get(row).is_some_and(|g| g.parts.iter().all(|x| p.contains(x)))
             }
             (TableTab::Parts, Selection::Parts(p)) => f.part_list.get(row).is_some_and(|x| p.contains(x)),
@@ -197,7 +197,7 @@ impl Workspace {
                 let at = self.design.board.stackup.get(row).map(|s| s.kind);
                 let on = f
                     .copper
-                    .get(self.shows.layer)
+                    .get(self.board_shows.layer)
                     .copied()
                     .map(ecad_model::StackKind::Copper);
                 at.is_some() && at == on
@@ -215,7 +215,7 @@ impl Workspace {
                     self.select(Selection::Net(n), false, cx);
                 }
             }
-            TableTab::Parts if self.dock.grouped => {
+            TableTab::Parts if self.tables.grouped => {
                 if let Some(g) = f.bom.get(row) {
                     self.select(Selection::Parts(g.parts.clone()), false, cx);
                 }

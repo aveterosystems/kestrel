@@ -17,7 +17,7 @@ fn settle(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
     cx.run_until_parked();
     view.update(cx, |this, cx| {
         let r = this.frame.panes[0];
-        this.shown.panes[0] = r;
+        this.sliding.drawn.panes[0] = r;
         this.move_view(DrawingId::Sheet, cx, |e| {
             e.still = true;
             e.next([r.w as u32, r.h as u32], 1.);
@@ -30,7 +30,7 @@ fn at(view: &Entity<Workspace>, cx: &VisualTestContext, p: Point) -> gpui::Point
     view.read_with(cx, |this, cx| {
         let ([x, y], r) = (
             this.eye_of(DrawingId::Sheet, cx).unwrap().on_canvas(p),
-            this.shown.panes[0],
+            this.sliding.drawn.panes[0],
         );
         point(px(x as f32 + r.x), px(y as f32 + r.y))
     })
@@ -69,21 +69,21 @@ fn the_schematic_and_the_board_select_together(cx: &mut TestAppContext) {
     });
     view.update(cx, |this, cx| this.select(Selection::Nothing, true, cx));
     click(&view, cx, middle);
-    view.read_with(cx, |this, _| assert_eq!(this.pick, Selection::Parts(vec![part])));
+    view.read_with(cx, |this, _| assert_eq!(this.selection, Selection::Parts(vec![part])));
     // The pin of a part that is selected already means its net, which lights up on both.
     click(&view, cx, pin);
     view.read_with(cx, |this, cx| {
-        assert_eq!(this.pick, Selection::Net(gnd));
-        let light = this.paper.read(cx).drawer().light.clone().unwrap();
+        assert_eq!(this.selection, Selection::Net(gnd));
+        let light = this.sheet_canvas.read(cx).drawer().light.clone().unwrap();
         assert_eq!(this.design.nets.name(light.nets[0]), "GND");
         assert_eq!(this.lit_nets(), [gnd]);
     });
     // Going to another sheet by hand keeps the net lit there.
     view.update(cx, |this, cx| {
         this.set_sheet(1, cx);
-        assert!(this.paper.read(cx).drawer().light.is_some());
+        assert!(this.sheet_canvas.read(cx).drawer().light.is_some());
         this.select(Selection::Nothing, true, cx);
-        assert!(this.paper.read(cx).drawer().light.is_none());
+        assert!(this.sheet_canvas.read(cx).drawer().light.is_none());
     });
 }
 
@@ -98,7 +98,7 @@ fn a_double_click_opens_a_child_sheet_and_a_key_goes_back(cx: &mut TestAppContex
     });
     click(&view, cx, middle);
     view.read_with(cx, |this, _| {
-        assert_eq!(this.pick, Selection::Drawn(vec![(0, Item::Sheet(2))]))
+        assert_eq!(this.selection, Selection::Drawn(vec![(0, Item::Sheet(2))]))
     });
     let e = MouseDownEvent {
         button: MouseButton::Left,
@@ -111,7 +111,7 @@ fn a_double_click_opens_a_child_sheet_and_a_key_goes_back(cx: &mut TestAppContex
     cx.run_until_parked();
     view.read_with(cx, |this, _| {
         assert_eq!(this.design.sheet_name(this.sheet), "USB and debug");
-        assert_eq!(this.pick, Selection::Nothing);
+        assert_eq!(this.selection, Selection::Nothing);
     });
     cx.simulate_keystrokes("alt-backspace");
     view.read_with(cx, |this, _| assert_eq!(this.sheet, 0));

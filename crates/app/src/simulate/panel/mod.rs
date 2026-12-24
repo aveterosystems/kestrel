@@ -37,10 +37,10 @@ impl Workspace {
             return vec![self.heading("No board", "This design has only a schematic.", vec![])];
         }
         let mut out = vec![self.results_heading(cx)];
-        if self.sim == ResultKind::Signals {
+        if self.result_kind == ResultKind::Signals {
             return out;
         }
-        let t = self.t.clone();
+        let t = self.theme.clone();
         if self.file.is_some() && self.design.setup_file.is_none() {
             let why = "The simulation setup beside this project could not be read. It is left as it is, and nothing you change here is kept.";
             out.push(div().mb(px(12.)).text_color(t.err).child(why).into_any_element());
@@ -60,7 +60,7 @@ impl Workspace {
             out.push(self.section("To put right", "", problems, window, cx));
         }
         out.extend(self.holes_section(window, cx));
-        if self.sim == ResultKind::Heat {
+        if self.result_kind == ResultKind::Heat {
             out.extend(self.heat_sections(window, cx));
         } else {
             out.extend(self.power_sections(window, cx));
@@ -71,7 +71,7 @@ impl Workspace {
 
     fn results_heading(&self, cx: &mut Context<Self>) -> AnyElement {
         let s = &self.simulation;
-        let (title, about) = match self.sim {
+        let (title, about) = match self.result_kind {
             ResultKind::Current => (
                 "Current",
                 "Give at least one part a current to see how it spreads through the copper.",
@@ -93,7 +93,7 @@ impl Workspace {
                 vec![],
             );
         }
-        let Some(a) = s.answer(self.sim) else {
+        let Some(a) = s.answer(self.result_kind) else {
             return match s.step {
                 Some(step) => self.heading("Solving…", format!("{step}."), vec![]),
                 None => self.heading(title, about, vec![]),
@@ -101,13 +101,13 @@ impl Workspace {
         };
         let go = |at: Point, layer, cx: &mut Context<Self>| {
             vec![
-                button("go", "Go to", &self.t)
+                button("go", "Go to", &self.theme)
                     .on_click(cx.listener(move |this, _, _, cx| this.go_to_problem(at, layer, cx))),
             ]
         };
         let net = s.net.unwrap_or_default();
         let full = self.full_net_name(net);
-        match self.sim {
+        match self.result_kind {
             ResultKind::Heat => {
                 let hot = a.results.heat.as_ref().and_then(|h| h.hottest.first());
                 hot.map(|h| {
@@ -139,7 +139,8 @@ impl Workspace {
                 };
                 let at = self.design.facts.part_of.get(&*part).copied();
                 let buttons = at.map(|p| {
-                    button("go", "Go to", &self.t).on_click(cx.listener(move |this, _, _, cx| this.show_part(p, cx)))
+                    button("go", "Go to", &self.theme)
+                        .on_click(cx.listener(move |this, _, _, cx| this.show_part(p, cx)))
                 });
                 let limit = MOST_LOST * 100.;
                 let about = format!("Lost on the way to {part}{way}. {within} the {limit:.0}% limit.");
@@ -164,11 +165,11 @@ impl Workspace {
             .flex()
             .gap(px(7.))
             .child(
-                link(("load", p), name, &self.t)
+                link(("load", p), name, &self.theme)
                     .flex_none()
                     .on_click(cx.listener(move |this, _, _, cx| this.show_part(p, cx))),
             )
-            .child(div().min_w_0().truncate().text_color(self.t.ink3).child(about));
+            .child(div().min_w_0().truncate().text_color(self.theme.ink3).child(about));
         cells(vec![
             (0., part.into_any_element()),
             (-62., value),
@@ -195,7 +196,7 @@ impl Workspace {
             } else {
                 format!("Show all {count}")
             };
-            let link = link(id, words, &self.t).on_click(cx.listener(move |this, _, _, cx| {
+            let link = link(id, words, &self.theme).on_click(cx.listener(move |this, _, _, cx| {
                 let all = &mut this.simulation.all;
                 if !all.remove(id) {
                     all.insert(id);
@@ -233,16 +234,20 @@ impl Workspace {
         let size = self.figure_field(Figure::Hole, "Size for unset holes", value, window, cx);
         let facts = vec![("Take as, mm".into(), size.w(px(76.)).into_any_element())];
         let about = format!("{odd} vias have no real hole size in the file.");
-        let about = div().mb(px(6.)).text_color(self.t.ink2).child(about).into_any_element();
-        let body = vec![about, pairs(&self.t, facts)];
+        let about = div()
+            .mb(px(6.))
+            .text_color(self.theme.ink2)
+            .child(about)
+            .into_any_element();
+        let body = vec![about, pairs(&self.theme, facts)];
         Some(self.section("Unset holes", "", body, window, cx))
     }
 
     /// How it was worked out, what was taken for granted and what was left out.
     fn method_section(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let a = self.simulation.answer(self.sim)?;
+        let a = self.simulation.answer(self.result_kind)?;
         let r = &a.results;
-        let error = match self.sim {
+        let error = match self.result_kind {
             ResultKind::Heat => r.heat.as_ref()?.error,
             _ => r.power.as_ref()?.error,
         };
@@ -252,7 +257,7 @@ impl Workspace {
             format!("{:.1} s", r.seconds)
         };
         let mut body = vec![pairs(
-            &self.t,
+            &self.theme,
             vec![
                 row("Squares", r.squares.to_string()),
                 row("Time", time),
@@ -263,7 +268,7 @@ impl Workspace {
         body.extend(words.map(|w| {
             div()
                 .mt(px(6.))
-                .text_color(self.t.ink2)
+                .text_color(self.theme.ink2)
                 .child(text(w.clone()))
                 .into_any_element()
         }));

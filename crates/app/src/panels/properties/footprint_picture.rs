@@ -8,7 +8,7 @@ use crate::{theme::Theme, workspace::Workspace};
 impl Workspace {
     pub(super) fn footprint_picture(&self, i: usize) -> AnyElement {
         let d = self.design.clone();
-        let t = self.t.clone();
+        let t = self.theme.clone();
         let copper = self.layer_colour(if d.board.footprints[i].side == Side::Bottom {
             d.facts.copper.len().saturating_sub(1)
         } else {

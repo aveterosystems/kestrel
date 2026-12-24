@@ -6,8 +6,8 @@ use crate::{theme::Theme, workspace::Workspace};
 
 impl Workspace {
     pub fn restyle(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut crate::theme::Looks)) {
-        f(&mut self.set.looks);
-        self.t = Theme::new(&self.set.looks);
+        f(&mut self.settings.looks);
+        self.theme = Theme::new(&self.settings.looks);
         self.style_text_boxes(cx);
         self.save_settings_soon(cx);
         cx.notify();
@@ -15,7 +15,7 @@ impl Workspace {
 
     /// Gives the text boxes and scroll bars our colours.
     pub(crate) fn style_text_boxes(&self, cx: &mut Context<Self>) {
-        let t = &self.t;
+        let t = &self.theme;
         let theme = gpui_base::Theme::global_mut(cx);
         theme.appearance = if t.dark {
             gpui_base::ThemeAppearance::Dark

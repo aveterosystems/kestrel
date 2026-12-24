@@ -18,8 +18,8 @@ use crate::{
 
 impl Workspace {
     pub(super) fn many_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let (t, d, u) = (self.t.clone(), self.design.clone(), self.unit());
-        let pick = self.pick.clone();
+        let (t, d, u) = (self.theme.clone(), self.design.clone(), self.unit());
+        let pick = self.selection.clone();
         let mut on_nets: Vec<(NetId, usize)> = vec![];
         let mut add = |n: NetId| match on_nets.iter_mut().find(|x| x.0 == n) {
             Some(x) => x.1 += 1,

@@ -3,7 +3,7 @@
 //! - `unit`: millimetres or mils
 //! - `keep`: saving soon after a change
 
-mod keep;
+pub(crate) mod keep;
 #[cfg(test)]
 mod tests;
 mod unit;

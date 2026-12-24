@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use gpui::{Context, KeyBinding, KeystrokeEvent, Window};
+use gpui::{Context, KeyBinding, KeystrokeEvent, Task, Window};
 
 use crate::{
     commands::Run,
@@ -10,6 +10,14 @@ use crate::{
     widgets::ms,
     workspace::{Selection, Workspace},
 };
+
+/// The first keys of a shortcut that has more to come.
+pub struct HeldKeys {
+    pub keys: String,
+    pub since: Instant,
+    /// Lets go of them when nothing follows.
+    _timer: Task<()>,
+}
 
 impl Workspace {
     /// True when the key was used here and should go no further.
@@ -24,7 +32,7 @@ impl Workspace {
             self.end_drag(false, window, cx);
             return true;
         }
-        if self.over.as_ref().is_some_and(|o| o.closing.is_none()) {
+        if self.overlay.as_ref().is_some_and(|o| o.closing.is_none()) {
             return self.overlay_key(k, window, cx);
         }
         let typing = e.context_stack.iter().any(|c| c.contains("Input"));
@@ -43,18 +51,22 @@ impl Workspace {
         if self.held.is_none() && matches!(chord.as_str(), "Space" | "Enter") && !on_drawing {
             return false;
         }
-        let held = self.held.take().map(|h| h.0);
+        let held = self.held.take().map(|h| h.keys);
         match self.keys.press(held.as_deref(), &chord, |c| self.applies_here(c)) {
             Press::Run(id) => self.run(id, window, cx),
             Press::Wait(first) => {
-                self.held = Some((first, Instant::now()));
-                self.held_timer = Some(cx.spawn(async move |this, cx| {
+                let timer = cx.spawn(async move |this, cx| {
                     cx.background_executor().timer(ms(6000)).await;
                     let _ = this.update(cx, |this, cx| {
                         this.held = None;
                         cx.notify();
                     });
-                }));
+                });
+                self.held = Some(HeldKeys {
+                    keys: first,
+                    since: Instant::now(),
+                    _timer: timer,
+                });
             }
             Press::Cancel => {}
             Press::Nothing if chord == "Escape" => {
@@ -65,7 +77,7 @@ impl Workspace {
                 }
             }
             Press::Nothing if chord == "Shift+F10" || chord == "Contextmenu" => {
-                let at = self.shown.panes[usize::from(!self.sheet_active())];
+                let at = self.sliding.drawn.panes[usize::from(!self.sheet_active())];
                 self.canvas_menu(at.x + at.w / 2., at.y + at.h / 2., window, cx);
             }
             Press::Nothing
@@ -104,7 +116,7 @@ impl Workspace {
     }
 
     pub fn keys_changed(&mut self, cx: &mut Context<Self>) {
-        self.set.keys = self.keys.own().clone();
+        self.settings.keys = self.keys.own().clone();
         self.bind_keys(cx);
         self.save_settings_soon(cx);
         cx.notify();

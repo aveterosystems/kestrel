@@ -13,10 +13,10 @@ use crate::{
 
 impl Workspace {
     pub fn status_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let t = self.t.clone();
-        let g = self.set.layout.gap();
+        let t = self.theme.clone();
+        let g = self.settings.layout.gap();
         let wide = f32::from(window.viewport_size().width);
-        let open = self.set.layout.dock;
+        let open = self.settings.layout.dock;
         let item = |id: &'static str, name: &'static str, on: bool| {
             let over = t.ink;
             press(id, name, &t)
@@ -34,11 +34,11 @@ impl Workspace {
             (TableTab::Tracks, "Tracks"),
             (TableTab::Vias, "Vias"),
         ];
-        let grid = self.shows.grid;
+        let grid = self.board_shows.grid;
         let unit = self.unit();
         let shown = move |g: f32| unit.show(f64::from(g) * 1e6, 3);
         // The figures are about the drawing under the pointer, or else the one last clicked in.
-        let on = match self.pointer {
+        let on = match self.pointer.spot {
             Some((on, _)) => on,
             None => self.active_drawing(),
         };
@@ -49,9 +49,10 @@ impl Workspace {
         let zoom = self.eye_of(on, cx).filter(|_| flat).and_then(|e| e.zoom());
         // Where the pointer is, and how far that is from the last click.
         let pair = |p: ecad_model::Point| format!("{}, {}", unit.show(p.x as f64, 2), unit.show(p.y as f64, 2));
-        let place = self.pointer.filter(|_| flat).map(|(_, p)| {
+        let place = self.pointer.spot.filter(|_| flat).map(|(_, p)| {
             div().flex().gap(px(10.)).mr(px(14.)).child(pair(p)).children(
-                self.mark
+                self.pointer
+                    .last_click
                     .filter(|m| (m.0 == DrawingId::Sheet) == (on == DrawingId::Sheet))
                     .map(|(_, m)| div().text_color(t.ink3).child(format!("Δ {}", pair(p - m)))),
             )
@@ -110,8 +111,8 @@ impl Workspace {
                             .map(|g| {
                                 let v = *g;
                                 Some(
-                                    MenuLine::new(shown(v), move |this, _, _| this.shows.grid = v)
-                                        .on(v == this.shows.grid),
+                                    MenuLine::new(shown(v), move |this, _, _| this.board_shows.grid = v)
+                                        .on(v == this.board_shows.grid),
                                 )
                             })
                             .collect();
@@ -130,7 +131,7 @@ impl Workspace {
     }
 
     fn toggle_table(&mut self, d: TableTab, window: &mut Window, cx: &mut Context<Self>) {
-        if self.set.layout.dock == Some(d) && self.set.layout.is_seen(crate::layout::Panel::Tables) {
+        if self.settings.layout.dock == Some(d) && self.settings.layout.is_seen(crate::layout::Panel::Tables) {
             self.change_layout(cx, |l| l.dock = None);
         } else {
             self.show_table(d, window, cx);

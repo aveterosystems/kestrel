@@ -53,7 +53,7 @@ impl Workspace {
             let found = read.await;
             let _ = this.update(cx, |this, cx| match found {
                 Ok(d) => {
-                    this.set.opened(&path);
+                    this.settings.opened(&path);
                     this.menu_stamp.clear();
                     this.save_settings_soon(cx);
                     match d.note.clone() {
@@ -61,7 +61,7 @@ impl Workspace {
                         None => this.toast = None,
                     }
                     this.set_design(d, Some(path), cx);
-                    let name = this.to_select.take();
+                    let name = this.select_when_open.take();
                     this.select_named(name, cx);
                 }
                 Err(e) => this.flash(e, cx),
@@ -76,19 +76,18 @@ impl Workspace {
             self.flash(format!("The last simulation setup could not be saved: {e}"), cx);
         }
         self.simulation = Simulation::new(&d);
-        self.shows = BoardShows::new(&d);
+        self.board_shows = BoardShows::new(&d);
         self.design = Arc::new(d);
         self.edition += 1;
         self.file = file;
-        self.pick = Selection::Nothing;
+        self.selection = Selection::Nothing;
         self.tool = "select";
-        (self.hovered, self.pointer, self.clicked) = (None, None, None);
-        (self.mark, self.measure) = (None, None);
+        self.pointer.forget_design();
         self.board_opened(cx);
         self.set_sheet(0, cx);
         match (self.design.has_board, self.design.sheets.is_empty()) {
             (false, false) => self.set_view(View::Schematic, cx),
-            _ if self.view == View::Simulate => self.simulate(self.sim, cx),
+            _ if self.view == View::Simulate => self.simulate(self.result_kind, cx),
             (true, true) => self.set_view(View::Board, cx),
             _ => {}
         }

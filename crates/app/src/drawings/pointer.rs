@@ -17,15 +17,40 @@ pub struct UnderPointer {
     pub about: String,
 }
 
+/// Where the pointer is, and what it did last.
+#[derive(Default)]
+pub struct Pointer {
+    /// What it is over on a drawing, where on which drawing that is, and where in the window.
+    pub over: Option<Thing>,
+    pub spot: Option<(DrawingId, Point)>,
+    pub position: gpui::Point<Pixels>,
+    /// Where a selection being made was clicked, which its net lights up from.
+    pub clicked: Option<(DrawingId, Point)>,
+    /// Where the last click was, which the status bar measures from.
+    pub last_click: Option<(DrawingId, Point)>,
+    /// The start of a measurement, and its end once that is placed.
+    pub measured: Option<(Point, Option<Point>)>,
+}
+
+impl Pointer {
+    /// Drops every place on the last design. Where it is in the window stays true.
+    pub fn forget_design(&mut self) {
+        *self = Self {
+            position: self.position,
+            ..Self::default()
+        };
+    }
+}
+
 impl Workspace {
     pub(super) fn drawing_hovered(&mut self, on: DrawingId, at: gpui::Point<Pixels>, cx: &mut Context<Self>) {
         if self.drag.is_some() {
             return;
         }
         let place = self.drawing_position(on, at, cx);
-        self.pointer = place.map(|p| (on, p));
-        self.pointer_at = at;
-        self.hovered = match (on, place) {
+        self.pointer.spot = place.map(|p| (on, p));
+        self.pointer.position = at;
+        self.pointer.over = match (on, place) {
             (DrawingId::Sheet, Some(place)) => self.sheet_thing(place, cx).map(Thing::Sheet),
             _ => self.board_thing_under(on, at, cx).map(Thing::Board),
         }
@@ -56,13 +81,13 @@ impl Workspace {
         }
         let by = at - *last;
         *last = at;
-        self.hovered = None;
+        self.pointer.over = None;
         if on == DrawingId::Solid && (button == MouseButton::Left || shift) {
             self.update_board_3d(cx, |s| s.eye.turn(pixels(by)));
         } else if button != MouseButton::Left {
             self.pan_view(on, pixels(by), cx);
         }
-        self.pointer = self.drawing_position(on, at, cx).map(|p| (on, p));
+        self.pointer.spot = self.drawing_position(on, at, cx).map(|p| (on, p));
         cx.notify();
     }
 
@@ -112,12 +137,12 @@ impl Workspace {
                 if add && pick == Selection::Nothing {
                     return;
                 }
-                let pick = if add && self.pick != Selection::Nothing {
-                    self.pick.merged(pick)
+                let pick = if add && self.selection != Selection::Nothing {
+                    self.selection.merged(pick)
                 } else {
                     pick
                 };
-                self.clicked = Some((on, area.min));
+                self.pointer.clicked = Some((on, area.min));
                 self.select(pick, false, cx);
             }
             (MouseButton::Right, false, at) => {
@@ -129,9 +154,10 @@ impl Workspace {
                     (DrawingId::Sheet, Some(at)) => self.sheet_meant(at, net, cx),
                     _ => self.board_meant(self.board_thing_under(on, from, cx), net),
                 };
-                if pick != Selection::Nothing && !self.pick.holds(&pick) {
+                if pick != Selection::Nothing && !self.selection.holds(&pick) {
                     // The board in 3D is the same board, so its places count for both.
-                    self.clicked = at.map(|at| (if on == DrawingId::Solid { DrawingId::Board } else { on }, at));
+                    self.pointer.clicked =
+                        at.map(|at| (if on == DrawingId::Solid { DrawingId::Board } else { on }, at));
                     self.select(pick, false, cx);
                 }
                 self.canvas_menu(from.x.into(), from.y.into(), window, cx);
@@ -144,7 +170,12 @@ impl Workspace {
     fn board_thing_under(&self, on: DrawingId, at: gpui::Point<Pixels>, cx: &App) -> Option<ecad_render::Item> {
         match on {
             DrawingId::Solid => {
-                let hit = self.solid.read(cx).drawer().hit(self.canvas_position(on, at))?;
+                let hit = self
+                    .board_3d
+                    .canvas
+                    .read(cx)
+                    .drawer()
+                    .hit(self.canvas_position(on, at))?;
                 hit.0.map(owner).filter(|i| self.filter_allows(*i))
             }
             _ => self.board_thing_at(self.drawing_position(on, at, cx)?, cx),
@@ -155,7 +186,7 @@ impl Workspace {
         if self.view == View::Simulate {
             return self.results_note();
         }
-        match self.hovered {
+        match self.pointer.over {
             Some(Thing::Sheet(i)) => self.describe_on_sheet(i),
             Some(Thing::Board(i)) => self.describe_on_board(i),
             None => self.measured_note(),
@@ -163,7 +194,7 @@ impl Workspace {
     }
 
     pub(super) fn pointer_note(&self, n: UnderPointer) -> impl IntoElement + use<> {
-        let t = &self.t;
+        let t = &self.theme;
         let body: Div = div()
             .px(px(9.))
             .py(px(5.))
@@ -177,7 +208,7 @@ impl Workspace {
             });
         gpui::deferred(
             anchored()
-                .position(self.pointer_at)
+                .position(self.pointer.position)
                 .offset(point(px(16.), px(18.)))
                 .snap_to_window_with_margin(px(6.))
                 .child(body),
@@ -207,7 +238,7 @@ impl Workspace {
 
     /// Where a place in the window is on a drawing's canvas.
     pub fn canvas_position(&self, on: DrawingId, at: gpui::Point<Pixels>) -> [f64; 2] {
-        let r = self.shown.panes[self.pane_of(on)];
+        let r = self.sliding.drawn.panes[self.pane_of(on)];
         let [x, y] = pixels(at);
         [x - f64::from(r.x), y - f64::from(r.y)]
     }
@@ -217,7 +248,7 @@ impl Workspace {
         let at = self.canvas_position(on, at);
         match self.eye_of(on, cx) {
             Some(eye) => Some(eye.place(at)),
-            None => self.solid.read(cx).drawer().hit(at).map(|h| h.1),
+            None => self.board_3d.canvas.read(cx).drawer().hit(at).map(|h| h.1),
         }
     }
 }

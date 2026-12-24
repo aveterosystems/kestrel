@@ -21,9 +21,9 @@ impl Workspace {
             Some(Drag::Pane {
                 second, at: Some(at), ..
             }) => {
-                let other = self.shown.panes[usize::from(!second)];
+                let other = self.sliding.drawn.panes[usize::from(!second)];
                 let over = other.contains(at.x.into(), at.y.into());
-                let name = match (second, self.set.layout.twin) {
+                let name = match (second, self.settings.layout.twin) {
                     (true, _) => "Board",
                     (false, true) => "3D",
                     (false, false) => "Schematic",
@@ -32,7 +32,7 @@ impl Workspace {
             }
             _ => return vec![],
         };
-        let t = &self.t;
+        let t = &self.theme;
         let mut out = vec![];
         if let Some(r) = land {
             let to = Bounds::new(point(px(r.x), px(r.y)), size(px(r.w), px(r.h)));

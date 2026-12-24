@@ -22,14 +22,14 @@ use crate::{
 impl Workspace {
     /// Changes how the board in 3D is drawn or looked at, and draws it again.
     pub fn update_board_3d(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut Board3dDraw)) {
-        self.solid.update(cx, |b, cx| f(b.change(cx)));
+        self.board_3d.canvas.update(cx, |b, cx| f(b.change(cx)));
     }
 
     /// Goes over to the design that is open now.
     pub fn board_3d_opened(&mut self, cx: &mut Context<Self>) {
         let (scene, library) = (self.design.scene.clone(), self.design.library.clone());
-        self.body = Options3d::default();
-        self.solid_on = false;
+        self.board_3d.options = Options3d::default();
+        self.board_3d.shown = false;
         self.update_board_3d(cx, |s| {
             (s.scene, s.library, s.light, s.slow) = (scene, library, None, 0);
             s.eye = Eye3d::new(s.scene.outline);
@@ -39,30 +39,30 @@ impl Workspace {
 
     /// Shows or puts away the board in 3D when what the window shows has changed.
     pub fn sync_board_3d(&mut self, cx: &mut Context<Self>) {
-        let twin = self.set.layout.twin && self.view == View::Split;
+        let twin = self.settings.layout.twin && self.view == View::Split;
         let to = match self.design.has_board {
             true if twin => Some(0),
-            true if self.three_d && !self.showing_signals() => Some(1),
+            true if self.split_in_3d && !self.showing_signals() => Some(1),
             _ => None,
         };
-        let flat = self.board.read(cx).drawer().eye.goal();
-        match (self.solid_on, to) {
+        let flat = self.board_canvas.read(cx).drawer().eye.goal();
+        match (self.board_3d.shown, to) {
             (false, Some(pane)) => {
                 self.update_board_3d(cx, |s| s.enter((pane == 1).then_some(flat)));
-                self.solid_at = pane;
+                self.board_3d.pane = pane;
             }
-            (true, Some(pane)) => self.solid_at = pane,
+            (true, Some(pane)) => self.board_3d.pane = pane,
             (true, None) => {
-                let flat = (self.solid_at == 1).then_some(flat);
+                let flat = (self.board_3d.pane == 1).then_some(flat);
                 self.update_board_3d(cx, |s| s.leave(flat));
             }
             (false, None) => {}
         }
-        self.solid_on = to.is_some();
+        self.board_3d.shown = to.is_some();
     }
 
     fn board_3d_look(&self, cx: &App) -> Look3d {
-        let (s, d, b) = (&self.shows, &self.design, &self.body);
+        let (s, d, b) = (&self.board_shows, &self.design, &self.board_3d.options);
         let on = |id| s.extras.contains(id);
         let layers = d.board.layers.iter().take(128).enumerate();
         let visible = layers.filter_map(|(i, l)| {
@@ -92,7 +92,7 @@ impl Workspace {
             spread: f64::from(b.spread),
             cut: b.at,
             selected: self.selected_items(),
-            hovered: match self.hovered {
+            hovered: match self.pointer.over {
                 Some(Thing::Board(i)) => Some(i),
                 _ => None,
             },
@@ -102,25 +102,29 @@ impl Workspace {
 
     /// The board in 3D for one of the panes, if it shows there now, and whether it covers all that is under it.
     pub fn board_3d_view(&self, pane: usize, cx: &mut Context<Self>) -> Option<(AnyElement, bool)> {
-        let part = self.solid.read(cx).drawer().opacity();
-        if self.solid_at != pane || !self.solid_on && part == 0. {
+        let part = self.board_3d.canvas.read(cx).drawer().opacity();
+        if self.board_3d.pane != pane || !self.board_3d.shown && part == 0. {
             return None;
         }
         let look = self.board_3d_look(cx);
         let radius = px(self.corner_radius());
-        self.solid.update(cx, |b, cx| {
+        self.board_3d.canvas.update(cx, |b, cx| {
             b.set_radius(radius);
             if b.drawer().look != look {
                 b.change(cx).look_at(look);
             }
         });
-        let body = div().absolute().inset_0().opacity(part).child(self.solid.clone());
+        let body = div()
+            .absolute()
+            .inset_0()
+            .opacity(part)
+            .child(self.board_3d.canvas.clone());
         Some((body.into_any_element(), part == 1.))
     }
 
     /// The board in 3D in an area of its own.
     pub fn board_3d_pane(&self, cx: &mut Context<Self>) -> AnyElement {
-        let failed = self.solid.read(cx).drawer().failed().map(str::to_owned);
+        let failed = self.board_3d.canvas.read(cx).drawer().failed().map(str::to_owned);
         let list = self.board_3d_view(0, cx).into_iter().map(|v| v.0).collect();
         self.drawing_view(DrawingId::Solid, list, failed, cx)
     }
@@ -131,11 +135,11 @@ impl Workspace {
             "see-bottom" => self.update_board_3d(cx, |s| s.eye.face_on(Face::Bottom)),
             "see-iso" => self.update_board_3d(cx, |s| s.eye.face_on(Face::Corner)),
             "ortho" => {
-                self.body.flat = !self.body.flat;
-                let flat = self.body.flat;
+                self.board_3d.options.flat = !self.board_3d.options.flat;
+                let flat = self.board_3d.options.flat;
                 self.update_board_3d(cx, |s| s.eye.lens(flat));
             }
-            "bodies" => self.body.parts = !self.body.parts,
+            "bodies" => self.board_3d.options.parts = !self.board_3d.options.parts,
             _ => {}
         }
         cx.notify();

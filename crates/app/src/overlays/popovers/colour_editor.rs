@@ -24,8 +24,8 @@ impl Workspace {
         colour: u32,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let t = &self.t;
-        let open = self.over.as_ref().is_some_and(|o| o.paint == Some(what));
+        let t = &self.theme;
+        let open = self.overlay.as_ref().is_some_and(|o| o.paint == Some(what));
         let id = match what {
             ColourOf::Accent => 1000,
             ColourOf::Layer(i) => i,
@@ -47,7 +47,7 @@ impl Workspace {
                     .border_1()
                     .border_color(if open { t.ink } else { t.line })
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        if let Some(o) = &mut this.over {
+                        if let Some(o) = &mut this.overlay {
                             o.paint = if o.paint == Some(what) { None } else { Some(what) };
                         }
                         cx.notify();
@@ -56,7 +56,7 @@ impl Workspace {
     }
 
     pub(super) fn colour_editor(&self, what: ColourOf, colour: u32, cx: &mut Context<Self>) -> Div {
-        let t = &self.t;
+        let t = &self.theme;
         let (l, c, h) = to_oklch(colour);
         let set = move |this: &mut Self, cx: &mut Context<Self>, colour: u32| {
             this.restyle(cx, |looks| match what {

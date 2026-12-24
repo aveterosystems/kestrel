@@ -19,7 +19,7 @@ use crate::{
 
 impl Workspace {
     pub(super) fn net_properties(&mut self, n: NetId, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let (t, d, u) = (self.t.clone(), self.design.clone(), self.unit());
+        let (t, d, u) = (self.theme.clone(), self.design.clone(), self.unit());
         let net = d.net(n);
         let class = d.class_name(n);
         let mut buttons = vec![];
@@ -31,12 +31,12 @@ impl Workspace {
             View::Board => buttons.push(self.command_button("vsch", "In schematic", cx)),
             _ => {}
         }
-        if d.has_board && self.view != View::Schematic && !self.solid_on {
+        if d.has_board && self.view != View::Schematic && !self.board_3d.shown {
             buttons.push(self.command_button("d3", "See in 3D", cx));
         }
         let mut out = vec![self.heading(d.net_name(n), format!("Net, {class} class"), buttons)];
 
-        match &self.pick {
+        match &self.selection {
             Selection::Tracks(l) => {
                 if let Some(track) = l.first().and_then(|i| d.board.tracks.get(*i)) {
                     let long = length(track);

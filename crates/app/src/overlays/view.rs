@@ -15,7 +15,7 @@ use crate::{
 
 impl Workspace {
     pub fn overlay_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let o = self.over.as_ref()?;
+        let o = self.overlay.as_ref()?;
         let (mut seen, mut rise) = (
             progress(o.since, 200, window, cx),
             POP.sample(progress(o.since, 300, window, cx)),
@@ -23,7 +23,7 @@ impl Workspace {
         if let Some(at) = o.closing {
             let p = progress(at, 130, window, cx);
             if p >= 1. {
-                self.over = None;
+                self.overlay = None;
                 return None;
             }
             seen *= 1. - p;
@@ -66,7 +66,7 @@ impl Workspace {
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(body);
         let body = body.focus_trap("trap", &focus);
-        let dark = self.t.dark;
+        let dark = self.theme.dark;
         let layer = div()
             .id("scrim")
             .absolute()
@@ -122,7 +122,7 @@ impl Workspace {
                     .child(name),
             )
             .child(
-                icon_button("close", "Close", icons::CLOSE, false, &self.t)
+                icon_button("close", "Close", icons::CLOSE, false, &self.theme)
                     .on_click(cx.listener(|this, _, window, cx| this.close_overlay(window, cx))),
             )
     }

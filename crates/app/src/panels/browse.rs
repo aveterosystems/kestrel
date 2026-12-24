@@ -1,8 +1,9 @@
 //! The browser: lists of nets, parts and sheets to choose from.
 
 use gpui::{
-    AnyElement, Context, Div, FontWeight, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, ParentElement, Role,
-    ScrollStrategy, Stateful, Styled, Window, div, prelude::*, px, uniform_list,
+    AnyElement, Context, Div, FocusHandle, FontWeight, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
+    ParentElement, Role, ScrollStrategy, Stateful, Styled, UniformListScrollHandle, Window, div, prelude::*, px,
+    uniform_list,
 };
 use gpui_base::Scrollbar;
 
@@ -23,16 +24,36 @@ pub enum BrowseList {
     Sheets,
 }
 
+/// The state of the browser.
+pub struct Browser {
+    pub list: BrowseList,
+    /// The nets or parts that match what was typed, by number.
+    pub rows: Vec<u32>,
+    pub scroll: UniformListScrollHandle,
+    pub focus: FocusHandle,
+}
+
+impl Browser {
+    pub fn new(cx: &mut Context<Workspace>) -> Self {
+        Self {
+            list: BrowseList::Nets,
+            rows: vec![],
+            scroll: UniformListScrollHandle::new(),
+            focus: cx.focus_handle(),
+        }
+    }
+}
+
 impl Workspace {
     pub(super) fn browse_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let t = self.t.clone();
-        if self.list == BrowseList::Sheets {
+        let t = self.theme.clone();
+        if self.browser.list == BrowseList::Sheets {
             let rows = self.sheet_rows(cx);
             let scroll = self.scroll("browse");
             return scroller("sheets", &scroll, div().px(px(6.)).pb(px(6.)).children(rows)).into_any_element();
         }
-        let n = self.rows.len();
-        let (scroll, high, focus) = (self.list_scroll.clone(), self.row_height(), ring(&t));
+        let n = self.browser.rows.len();
+        let (scroll, high, focus) = (self.browser.scroll.clone(), self.row_height(), ring(&t));
         let list = uniform_list(
             "list",
             n,
@@ -61,20 +82,24 @@ impl Workspace {
                 div()
                     .id("browse")
                     .role(Role::ListBox)
-                    .aria_label(if self.list == BrowseList::Nets { "Nets" } else { "Parts" })
+                    .aria_label(if self.browser.list == BrowseList::Nets {
+                        "Nets"
+                    } else {
+                        "Parts"
+                    })
                     .relative()
                     .flex_1()
                     .min_h_0()
                     .rounded(px(8.))
-                    .track_focus(&self.list_focus)
+                    .track_focus(&self.browser.focus)
                     .tab_index(0)
                     .focus_visible(move |s| s.shadow(focus))
                     .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
-                        let Some(to) = step(this.selected_browse_row(), this.rows.len(), e) else {
+                        let Some(to) = step(this.selected_browse_row(), this.browser.rows.len(), e) else {
                             return;
                         };
                         cx.stop_propagation();
-                        this.list_scroll.scroll_to_item(to, ScrollStrategy::Nearest);
+                        this.browser.scroll.scroll_to_item(to, ScrollStrategy::Nearest);
                         this.choose_browse_row(to, false, window, cx);
                     }))
                     .child(glide_row(
@@ -91,14 +116,14 @@ impl Workspace {
     }
 
     pub(super) fn browse_tabs(&mut self, cx: &mut Context<Self>) -> Stateful<Div> {
-        let t = self.t.clone();
+        let t = self.theme.clone();
         let lists = [
             (BrowseList::Nets, "Nets"),
             (BrowseList::Parts, "Parts"),
             (BrowseList::Sheets, "Sheets"),
         ];
         let n = if self.view == View::Schematic { 2 } else { 3 };
-        let on = lists.iter().position(|l| l.0 == self.list);
+        let on = lists.iter().position(|l| l.0 == self.browser.list);
         glide("lists", on, underline(&t))
             .role(Role::TabList)
             .aria_label("Lists")
@@ -118,7 +143,7 @@ impl Workspace {
                     .hover(move |s| s.text_color(over))
                     .child(name)
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.list = list;
+                        this.browser.list = list;
                         let ask = if list == BrowseList::Parts {
                             "Filter parts"
                         } else {
@@ -134,9 +159,9 @@ impl Workspace {
     }
 
     fn browse_row(&self, row: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let i = *self.rows.get(row)? as usize;
+        let i = *self.browser.rows.get(row)? as usize;
         let d = &self.design;
-        let (name, small, on, id) = match self.list {
+        let (name, small, on, id) = match self.browser.list {
             BrowseList::Nets => {
                 let n = *d.facts.net_list.get(i)?;
                 let long = d.net(n).length;
@@ -156,7 +181,7 @@ impl Workspace {
         };
         // The sliding highlight marks the first of a selection; the rest mark themselves.
         let more = on && self.selected_browse_row() != Some(row);
-        let t = &self.t;
+        let t = &self.theme;
         Some(
             div()
                 .px(px(6.))
@@ -187,7 +212,7 @@ impl Workspace {
     }
 
     pub(super) fn sheet_rows(&self, cx: &mut Context<Self>) -> Vec<Stateful<Div>> {
-        let t = &self.t;
+        let t = &self.theme;
         let d = &self.design;
         d.facts
             .sheet_list
@@ -210,7 +235,7 @@ impl Workspace {
         let all = |n: usize, has: &dyn Fn(usize) -> bool| -> Vec<u32> {
             (0..n).filter(|i| ask.is_empty() || has(*i)).map(|i| i as u32).collect()
         };
-        self.rows = match self.list {
+        self.browser.rows = match self.browser.list {
             BrowseList::Nets => all(d.facts.net_list.len(), &|i| {
                 d.net_name(d.facts.net_list[i]).to_lowercase().contains(&ask)
             }),
@@ -226,8 +251,8 @@ impl Workspace {
     /// The row of the browser that holds the selection.
     pub fn selected_browse_row(&self) -> Option<usize> {
         let f = &self.design.facts;
-        let at = |want: &dyn Fn(usize) -> bool| self.rows.iter().position(|r| want(*r as usize));
-        match self.list {
+        let at = |want: &dyn Fn(usize) -> bool| self.browser.rows.iter().position(|r| want(*r as usize));
+        match self.browser.list {
             BrowseList::Nets => {
                 let n = self.selected_net()?;
                 at(&|i| f.net_list[i] == n)
@@ -241,10 +266,10 @@ impl Workspace {
     }
 
     pub fn choose_browse_row(&mut self, row: usize, add: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(&i) = self.rows.get(row) else { return };
-        self.list_focus.focus(window, cx);
+        let Some(&i) = self.browser.rows.get(row) else { return };
+        self.browser.focus.focus(window, cx);
         let f = &self.design.facts;
-        match self.list {
+        match self.browser.list {
             BrowseList::Nets => self.select(Selection::Net(f.net_list[i as usize]), true, cx),
             BrowseList::Parts => {
                 let p = f.part_list[i as usize];

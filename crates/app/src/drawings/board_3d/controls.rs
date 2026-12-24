@@ -13,9 +13,9 @@ use crate::{
 impl Workspace {
     /// Cuts more or less of the board away, from the side that is nearer to the viewer.
     pub(super) fn cut_board_3d(&mut self, cut: f32, along: bool, cx: &mut Context<Self>) {
-        (self.body.cut, self.body.along) = (cut, along);
+        (self.board_3d.options.cut, self.board_3d.options.along) = (cut, along);
         let axis = if along { Axis::Y } else { Axis::X };
-        let eye = &self.solid.read(cx).drawer().eye;
+        let eye = &self.board_3d.canvas.read(cx).drawer().eye;
         let i = usize::from(along);
         let (low, high) = (eye.volume.min[i], eye.volume.max[i]);
         let part = (high - low) * f64::from(cut);
@@ -24,13 +24,13 @@ impl Workspace {
         } else {
             high - part
         };
-        self.body.at = (cut > 0.).then_some(Cut { axis, at: at as Nm });
+        self.board_3d.options.at = (cut > 0.).then_some(Cut { axis, at: at as Nm });
         cx.notify();
     }
 
     /// The controls over the board in 3D.
     pub fn board_3d_tools(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let part = self.solid.read(cx).drawer().opacity();
+        let part = self.board_3d.canvas.read(cx).drawer().opacity();
         if part == 0. {
             return vec![];
         }
@@ -50,8 +50,8 @@ impl Workspace {
     }
 
     fn board_3d_bar(&self, cx: &mut Context<Self>) -> Div {
-        let (t, b) = (&self.t, &self.body);
-        let narrow = self.shown.panes[self.solid_at].w < 560.;
+        let (t, b) = (&self.theme, &self.board_3d.options);
+        let narrow = self.sliding.drawn.panes[self.board_3d.pane].w < 560.;
         let row = |name: &'static str, slider: gpui::Stateful<Div>| {
             div()
                 .flex()
@@ -61,7 +61,7 @@ impl Workspace {
                 .child(name)
                 .child(div().flex().w(px(if narrow { 52. } else { 92. })).child(slider))
         };
-        let missing = self.solid.read(cx).drawer().missing();
+        let missing = self.board_3d.canvas.read(cx).drawer().missing();
         let about = match missing {
             0 => "Show parts".to_owned(),
             1 => "Show parts. One 3D model could not be found, so a plain block stands for it.".to_owned(),
@@ -97,7 +97,7 @@ impl Workspace {
                     t,
                     cx,
                     |this, v, _, cx| {
-                        this.body.spread = v;
+                        this.board_3d.options.spread = v;
                         cx.notify();
                     },
                 ),
@@ -127,7 +127,7 @@ impl Workspace {
                             button("way", if along { "Along" } else { "Across" }, false)
                                 .tooltip(tip(t, "Cut across the board, or along it", String::new()))
                                 .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.cut_board_3d(this.body.cut, !along, cx);
+                                    this.cut_board_3d(this.board_3d.options.cut, !along, cx);
                                 })),
                         )
                     })
@@ -163,15 +163,15 @@ impl Workspace {
 
     /// The name of each layer beside it, once the layers are far enough apart.
     fn board_3d_tags(&self, cx: &App) -> Vec<AnyElement> {
-        let s = self.solid.read(cx).drawer();
-        let (e, t) = (&s.eye, &self.t);
+        let s = self.board_3d.canvas.read(cx).drawer();
+        let (e, t) = (&s.eye, &self.theme);
         let Some(made) = s.loaded.here().filter(|_| s.look.spread > 0.12) else {
             return vec![];
         };
         let v = &e.volume;
         let corners = [0, 1, 2, 3].map(|k| [0, 1].map(|i| if k >> i & 1 == 0 { v.min[i] } else { v.max[i] }));
         let tag = |(i, l): (usize, &LayerId)| {
-            if !self.shows.seen.get(i).copied().unwrap_or(true) {
+            if !self.board_shows.seen.get(i).copied().unwrap_or(true) {
                 return None;
             }
             let z = made.solid.scene.height_of(*l, s.spread())?;

@@ -9,7 +9,7 @@ use crate::{
 
 impl Workspace {
     pub(super) fn sheet_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let (t, d) = (self.t.clone(), self.design.clone());
+        let (t, d) = (self.theme.clone(), self.design.clone());
         let count = d.schematic.instances.len();
         if count == 0 {
             return vec![self.heading("No schematic", "This design has only a board.", vec![])];
@@ -43,7 +43,7 @@ impl Workspace {
         let rows = parts.iter().take(SOME).map(|&i| {
             let f = &d.board.footprints[i];
             let (name, value) = (f.reference().to_owned(), f.value().to_owned());
-            list_line(("part", i), name, value, false, self.row_height(), &self.t)
+            list_line(("part", i), name, value, false, self.row_height(), &self.theme)
                 .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Parts(vec![i]), false, cx)))
         });
         let mut out = vec![Self::wide_rows(rows.collect())];

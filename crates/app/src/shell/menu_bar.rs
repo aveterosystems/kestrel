@@ -15,7 +15,7 @@ use crate::{
 impl Workspace {
     /// The menus, where the system has no bar of its own for them.
     pub(super) fn menu_bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let t = &self.t;
+        let t = &self.theme;
         let open = self.open_bar_menu();
         let (ml, view) = (if cfg!(target_os = "macos") { 0. } else { -8. }, cx.entity());
         div()

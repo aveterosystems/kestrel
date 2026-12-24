@@ -60,19 +60,19 @@ impl Workspace {
         Table {
             design,
             dock,
-            grouped: self.dock.grouped,
+            grouped: self.tables.grouped,
             unit: self.unit(),
         }
     }
 
     pub fn filter_table(&mut self, ask: String) {
-        if let Some(d) = self.set.layout.dock {
-            self.dock.asks.insert(d, ask);
+        if let Some(d) = self.settings.layout.dock {
+            self.tables.asks.insert(d, ask);
         }
     }
 
     pub fn table_file_name(&self) -> &'static str {
-        match self.set.layout.dock {
+        match self.settings.layout.dock {
             Some(TableTab::Nets) => "nets",
             Some(TableTab::Tracks) => "tracks",
             Some(TableTab::Stack) => "layer-stack",
@@ -83,25 +83,25 @@ impl Workspace {
 
     /// Puts the rows in order again when anything they depend on has changed.
     fn order_rows(&mut self, dock: TableTab, cx: &mut Context<Self>) {
-        let (sort, ask) = (self.dock.sorted(dock), self.dock.ask(dock));
-        let stamp = (dock, self.dock.grouped, sort, ask.clone(), self.unit(), self.edition);
-        if self.dock.stamp.as_ref() == Some(&stamp) {
+        let (sort, ask) = (self.tables.sorted(dock), self.tables.ask(dock));
+        let stamp = (dock, self.tables.grouped, sort, ask.clone(), self.unit(), self.edition);
+        if self.tables.stamp.as_ref() == Some(&stamp) {
             return;
         }
         let same = self
-            .dock
+            .tables
             .stamp
             .as_ref()
             .is_some_and(|s| (s.0, s.1, s.5) == (stamp.0, stamp.1, stamp.5));
-        self.dock.stamp = Some(stamp);
+        self.tables.stamp = Some(stamp);
         if !same {
-            self.dock.rows = Arc::default();
-            self.dock.scroll.scroll_to_item(0, ScrollStrategy::Top);
+            self.tables.rows = Arc::default();
+            self.tables.scroll.scroll_to_item(0, ScrollStrategy::Top);
         }
-        let (grouped, unit) = (self.dock.grouped, self.unit());
+        let (grouped, unit) = (self.tables.grouped, self.unit());
         if self.table(&self.design, dock).len() <= LONG {
-            self.dock.task = None;
-            self.dock.rows = Arc::new(self.table(&self.design, dock).order(sort, &ask));
+            self.tables.task = None;
+            self.tables.rows = Arc::new(self.table(&self.design, dock).order(sort, &ask));
             return;
         }
         let design = self.design.clone();
@@ -114,21 +114,21 @@ impl Workspace {
             };
             table.order(sort, &ask)
         });
-        self.dock.task = Some(cx.spawn(async move |this, cx| {
+        self.tables.task = Some(cx.spawn(async move |this, cx| {
             let rows = work.await;
             let _ = this.update(cx, |this, cx| {
-                this.dock.rows = Arc::new(rows);
+                this.tables.rows = Arc::new(rows);
                 cx.notify();
             });
         }));
     }
 
     pub fn show_table(&mut self, dock: TableTab, window: &mut Window, cx: &mut Context<Self>) {
-        let was = self.set.layout.is_seen(Panel::Tables);
-        let asked = self.dock.ask(dock);
-        self.inputs.dock.update(cx, |i, cx| i.set_value(asked, window, cx));
+        let was = self.settings.layout.is_seen(Panel::Tables);
+        let asked = self.tables.ask(dock);
+        self.inputs.tables.update(cx, |i, cx| i.set_value(asked, window, cx));
         if was {
-            self.set.layout.dock = Some(dock);
+            self.settings.layout.dock = Some(dock);
             self.save_settings_soon(cx);
         } else {
             self.change_layout(cx, |l| {

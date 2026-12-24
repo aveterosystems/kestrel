@@ -18,7 +18,8 @@ impl Workspace {
     ) -> Vec<AnyElement> {
         let (name, about, opens, nets) = self.sheet_thing_about(it);
         let open = opens.map(|i| {
-            button("enter", "Open sheet", &self.t).on_click(cx.listener(move |this, _, _, cx| this.show_sheet(i, cx)))
+            button("enter", "Open sheet", &self.theme)
+                .on_click(cx.listener(move |this, _, _, cx| this.show_sheet(i, cx)))
         });
         let mut out = vec![self.heading(name, about, open.into_iter().collect())];
         if !nets.is_empty() {
@@ -30,7 +31,7 @@ impl Workspace {
                     "",
                     false,
                     row,
-                    &self.t,
+                    &self.theme,
                 )
                 .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Net(n), false, cx)))
             });

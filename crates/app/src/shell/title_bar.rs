@@ -26,7 +26,7 @@ pub(super) const SIMS: [(ResultKind, &str); 4] = [
 
 impl Workspace {
     pub fn title_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let t = self.t.clone();
+        let t = self.theme.clone();
         let wide = f32::from(window.viewport_size().width);
         let mac = cfg!(target_os = "macos");
         let start = if mac && !window.is_fullscreen() { 86. } else { 24. };
@@ -59,7 +59,7 @@ impl Workspace {
             .items_center()
             .gap(px(16.))
             .pl(px(16.))
-            .pr(px(self.set.layout.gap()))
+            .pr(px(self.settings.layout.gap()))
             .on_mouse_down(MouseButton::Left, |e, window, _| {
                 if e.click_count == 2 {
                     window.titlebar_double_click();

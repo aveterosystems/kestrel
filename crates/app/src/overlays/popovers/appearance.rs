@@ -13,10 +13,10 @@ use crate::{
 
 impl Workspace {
     pub(super) fn appearance_popover(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let t = &self.t;
-        let looks = &self.set.looks;
+        let t = &self.theme;
+        let looks = &self.settings.looks;
         let s = looks.scheme();
-        let paint = self.over.as_ref().and_then(|o| o.paint);
+        let paint = self.overlay.as_ref().and_then(|o| o.paint);
         let mut out = vec![self.popover_heading("Appearance").into_any_element()];
         out.push(
             seg(

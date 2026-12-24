@@ -2,63 +2,112 @@
 
 use std::{collections::BTreeMap, sync::Arc, time::Instant};
 
-use gpui::{AppContext, Context, Point, Role, UniformListScrollHandle, Window};
+use gpui::{AppContext, Context, Role, Subscription, Window};
 use gpui_base::input::{InputAccessibility, InputEvent, InputState};
 
 use crate::{
     design::Design,
     drawings::{
         board::{self, SharedBoardOnCard},
-        board_3d::{self, Options3d},
+        board_3d::Board3d,
+        pointer::Pointer,
         schematic,
         shows::BoardShows,
     },
     keys::Keys,
     layout::Frame,
-    panels::{browse::BrowseList, tables::TablesPanel},
-    settings::{self, Settings},
+    panels::{browse::Browser, tables::TablesPanel},
+    settings::{Settings, keep::SettingsFile},
     simulate::{ResultKind, Simulation},
     theme::Theme,
-    workspace::{Inputs, Workspace, motion::DrawnPlaces, selection::Selection, views::View},
+    workspace::{Inputs, Workspace, motion::Sliding, selection::Selection, views::View},
 };
 
 impl Workspace {
     /// `note` is something to tell the user about the settings, such as that they were damaged.
     pub fn new(
         design: Design,
-        (set, note): (Settings, Option<String>),
+        (settings, note): (Settings, Option<String>),
         own_menus: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let store = settings::path();
-        let mut input = |label: &'static str| {
-            cx.new(|cx| {
-                let mut s = InputState::new(window, cx).placeholder(label);
-                s.set_accessibility(
-                    InputAccessibility::new(Some(Role::TextInput))
-                        .with_label(Some(label.into()))
-                        .with_placeholder(Some(label.into())),
-                );
-                s
-            })
+        let inputs = Inputs::new(window, cx);
+        let subscriptions = Self::subscribe(&inputs, window, cx);
+        let on_card = SharedBoardOnCard::default();
+        let simulation = Simulation::new(&design);
+        let base_keys = cx.key_bindings().borrow().bindings().cloned().collect();
+        let mut this = Self {
+            board_shows: BoardShows::new(&design),
+            board_canvas: board::canvas(design.scene.clone(), on_card.clone(), cx),
+            board_3d: Board3d::new(&design, on_card.clone(), cx),
+            on_card,
+            lighting: None,
+            sheet_canvas: schematic::canvas(design.sheets.first().cloned().flatten(), cx),
+            sheet: 0,
+            on_sheet: false,
+            pointer: Pointer::default(),
+            drag: None,
+            design: Arc::new(design),
+            edition: 0,
+            file: None,
+            select_when_open: None,
+            keys: Keys::new(settings.key_set, settings.keys.clone()),
+            base_keys,
+            capture: None,
+            held: None,
+            theme: Theme::new(&settings.looks),
+            settings,
+            settings_file: SettingsFile::new(),
+            view: View::Split,
+            split_in_3d: false,
+            tool: "select",
+            selection: Selection::Nothing,
+            selected_at: Instant::now(),
+            result_kind: ResultKind::Drop,
+            simulation,
+            frame: Frame::default(),
+            natural_heights: BTreeMap::new(),
+            sliding: Sliding::default(),
+            browser: Browser::new(cx),
+            solo: None,
+            closed_sections: ["Copper by layer", "Stackup", "Library", "Rules", "Method"].into(),
+            all_pins: false,
+            rule_tab: 0,
+            tables: TablesPanel::default(),
+            scrolls: BTreeMap::new(),
+            overlay: None,
+            toast: None,
+            inputs,
+            focus: cx.focus_handle(),
+            panes_focus: [cx.focus_handle(), cx.focus_handle()],
+            tables_focus: cx.focus_handle(),
+            own_menus,
+            menu_stamp: vec![],
+            title: String::new(),
+            probe: None,
+            _subscriptions: subscriptions,
         };
-        let inputs = Inputs {
-            browse: input("Filter nets"),
-            dock: input("Filter"),
-            palette: input("Search or run a command"),
-            keys: input("Search by name or key"),
-            layout: input("Name this layout"),
-            view: input("Name this view"),
-        };
+        this.focus.focus(window, cx);
+        this.style_text_boxes(cx);
+        this.bind_keys(cx);
+        this.fill_browser(cx);
+        if let Some(note) = note {
+            this.flash(note, cx);
+        }
+        this
+    }
+
+    /// What the window listens to.
+    fn subscribe(inputs: &Inputs, window: &mut Window, cx: &mut Context<Self>) -> Vec<Subscription> {
         let weak = cx.weak_entity();
-        let _subs = vec![
+        vec![
             cx.subscribe_in(&inputs.browse, window, |this, _, e: &InputEvent, _, cx| {
                 if matches!(e, InputEvent::Change) {
                     this.fill_browser(cx);
                 }
             }),
-            cx.subscribe_in(&inputs.dock, window, |this, input, e: &InputEvent, _, cx| {
+            cx.subscribe_in(&inputs.tables, window, |this, input, e: &InputEvent, _, cx| {
                 if matches!(e, InputEvent::Change) {
                     let ask = input.read(cx).value().to_string();
                     this.filter_table(ask);
@@ -94,8 +143,8 @@ impl Workspace {
                 let b = window.window_bounds().get_bounds();
                 let f = f32::from;
                 let now = [f(b.origin.x), f(b.origin.y), f(b.size.width), f(b.size.height)];
-                if this.set.window != Some(now) {
-                    this.set.window = Some(now);
+                if this.settings.window != Some(now) {
+                    this.settings.window = Some(now);
                     this.save_settings_soon(cx);
                 }
             }),
@@ -108,84 +157,30 @@ impl Workspace {
                 }
                 async {}
             }),
-        ];
+        ]
+    }
+}
 
-        let loaded = SharedBoardOnCard::default();
-        let simulation = Simulation::new(&design);
-        let base_keys = cx.key_bindings().borrow().bindings().cloned().collect();
-        let mut this = Self {
-            shows: BoardShows::new(&design),
-            board: board::canvas(design.scene.clone(), loaded.clone(), cx),
-            solid: board_3d::canvas_of(&design, loaded.clone(), cx),
-            solid_at: 1,
-            solid_on: false,
-            body: Options3d::default(),
-            loaded,
-            paper: schematic::canvas(design.sheets.first().cloned().flatten(), cx),
-            hovered: None,
-            pointer: None,
-            pointer_at: Point::default(),
-            clicked: None,
-            mark: None,
-            measure: None,
-            lighting: None,
-            to_select: None,
-            design: Arc::new(design),
-            edition: 0,
-            file: None,
-            keys: Keys::new(set.key_set, set.keys.clone()),
-            base_keys,
-            t: Theme::new(&set.looks),
-            set,
-            store,
-            saving: None,
-            view: View::Split,
-            three_d: false,
-            sim: ResultKind::Drop,
-            simulation,
-            tool: "select",
-            pick: Selection::Nothing,
-            picked_at: Instant::now(),
-            sheet: 0,
-            on_sheet: false,
-            list: BrowseList::Nets,
-            rows: vec![],
-            shut: ["Copper by layer", "Stackup", "Library", "Rules", "Method"].into(),
-            all_pins: false,
-            rule_tab: 0,
-            dock: TablesPanel::default(),
-            frame: Frame::default(),
-            shown: DrawnPlaces::default(),
-            natural: BTreeMap::new(),
-            moving: None,
-            next_move: None,
-            drag: None,
-            over: None,
-            capture: None,
-            solo: None,
-            held: None,
-            held_timer: None,
-            toast: None,
-            inputs,
-            focus: cx.focus_handle(),
-            panes_focus: [cx.focus_handle(), cx.focus_handle()],
-            list_focus: cx.focus_handle(),
-            dock_focus: cx.focus_handle(),
-            list_scroll: UniformListScrollHandle::new(),
-            scrolls: BTreeMap::new(),
-            own_menus,
-            menu_stamp: vec![],
-            title: String::new(),
-            probe: None,
-            _subs,
+impl Inputs {
+    fn new(window: &mut Window, cx: &mut Context<Workspace>) -> Self {
+        let mut input = |label: &'static str| {
+            cx.new(|cx| {
+                let mut s = InputState::new(window, cx).placeholder(label);
+                s.set_accessibility(
+                    InputAccessibility::new(Some(Role::TextInput))
+                        .with_label(Some(label.into()))
+                        .with_placeholder(Some(label.into())),
+                );
+                s
+            })
         };
-        this.focus.focus(window, cx);
-        this.style_text_boxes(cx);
-        this.bind_keys(cx);
-        this.fill_browser(cx);
-        if let Some(note) = note {
-            this.flash(note, cx);
+        Self {
+            browse: input("Filter nets"),
+            tables: input("Filter"),
+            palette: input("Search or run a command"),
+            keys: input("Search by name or key"),
+            layout: input("Name this layout"),
+            view: input("Name this view"),
         }
-        this
     }
 }

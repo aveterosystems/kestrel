@@ -9,8 +9,8 @@ use crate::{
 
 impl Workspace {
     pub(super) fn toolbar_tools_popover(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let t = &self.t;
-        let l = &self.set.layout;
+        let t = &self.theme;
+        let l = &self.settings.layout;
         let set = if self.view == View::Schematic {
             crate::shell::toolbar::SHEET_TOOLS
         } else {
@@ -25,7 +25,7 @@ impl Workspace {
                 t,
             )
             .on_click(cx.listener(move |this, _, _, cx| {
-                let hidden = &mut this.set.layout.hidden_tools;
+                let hidden = &mut this.settings.layout.hidden_tools;
                 if !hidden.remove(id) {
                     hidden.insert(id.to_owned());
                 }
@@ -38,7 +38,7 @@ impl Workspace {
         out.push(
             tick("names", "Show the names", l.tool_names, t)
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.set.layout.tool_names = !this.set.layout.tool_names;
+                    this.settings.layout.tool_names = !this.settings.layout.tool_names;
                     this.save_settings_soon(cx);
                     cx.notify();
                 }))

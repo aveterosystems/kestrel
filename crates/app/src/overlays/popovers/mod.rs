@@ -47,7 +47,7 @@ impl Workspace {
     }
 
     pub(super) fn popover_view(&mut self, pop: Popover, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let t = self.t.clone();
+        let t = self.theme.clone();
         let list: Vec<AnyElement> = match pop {
             Popover::View => self.board_view_popover(window, cx),
             Popover::Filter => self.selection_filter_popover(cx),
@@ -102,7 +102,7 @@ impl Workspace {
         again: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         delete: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> AnyElement {
-        let t = &self.t;
+        let t = &self.theme;
         div()
             .flex()
             .items_center()
@@ -139,8 +139,8 @@ impl Workspace {
             .flex()
             .gap(px(4.))
             .mt(px(6.))
-            .child(field(name, &self.t, window, cx).flex_1().min_w_0())
-            .child(button("save", "Save", &self.t).on_click(save))
+            .child(field(name, &self.theme, window, cx).flex_1().min_w_0())
+            .child(button("save", "Save", &self.theme).on_click(save))
             .into_any_element()
     }
 }

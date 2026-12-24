@@ -30,18 +30,18 @@ impl Workspace {
             .and_then(|a| a.results.heat.as_ref()?.hottest.first().cloned());
         rows.extend(heat.map(|h| {
             let small = format!("{:.1} of {HOTTEST:.0} °C", h.celsius);
-            list_line("hottest", "Hottest point", small, false, self.row_height(), &self.t)
+            list_line("hottest", "Hottest point", small, false, self.row_height(), &self.theme)
                 .child(self.verdict(h.celsius <= HOTTEST))
                 .on_click(cx.listener(|this, _, _, cx| this.simulate(ResultKind::Heat, cx)))
         }));
         if !rows.is_empty() {
             return vec![Self::wide_rows(rows)];
         }
-        let say = |s: &'static str| div().text_color(self.t.ink2).child(s).into_any_element();
+        let say = |s: &'static str| div().text_color(self.theme.ink2).child(s).into_any_element();
         if !self.design.has_board {
             return vec![say("There is no board to simulate.")];
         }
-        let start = link("simulate", "Set up power and heat", &self.t)
+        let start = link("simulate", "Set up power and heat", &self.theme)
             .on_click(cx.listener(|this, _, _, cx| this.simulate(ResultKind::Drop, cx)));
         vec![
             say("Nothing has been solved."),
@@ -54,7 +54,7 @@ impl Workspace {
             .relative()
             .flex_none()
             .font_weight(FontWeight::MEDIUM)
-            .text_color(if good { self.t.ok } else { self.t.err })
+            .text_color(if good { self.theme.ok } else { self.theme.err })
             .child(if good { "Pass" } else { "Fail" })
     }
 
@@ -62,7 +62,7 @@ impl Workspace {
         let s = &self.simulation;
         let full = self.full_net_name(net);
         let worst = s.worst(&full);
-        let on = self.view == View::Simulate && self.sim != ResultKind::Heat && s.net == Some(net);
+        let on = self.view == View::Simulate && self.result_kind != ResultKind::Heat && s.net == Some(net);
         let small = worst.as_ref().map_or(String::new(), |(lost, _, volts)| {
             format!("{} of {:.0} mV", figure_of(lost * 1e3), MOST_LOST * volts.abs() * 1e3)
         });
@@ -73,12 +73,12 @@ impl Workspace {
             small,
             on,
             self.row_height(),
-            &self.t,
+            &self.theme,
         )
-        .when(on, |s| s.bg(self.t.pick))
+        .when(on, |s| s.bg(self.theme.pick))
         .children(verdict)
         .on_click(cx.listener(move |this, _, _, cx| {
-            if this.view != View::Simulate || this.sim == ResultKind::Heat {
+            if this.view != View::Simulate || this.result_kind == ResultKind::Heat {
                 this.simulate(ResultKind::Drop, cx);
             }
             this.show_net_results(net, cx);

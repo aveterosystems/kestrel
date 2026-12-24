@@ -80,16 +80,16 @@ pub fn run(view: Entity<Workspace>, window: &mut Window, cx: &mut gpui::App) {
             cx.background_executor().timer(ms(1500)).await;
             let _ = view.update_in(cx, |this, window, cx| this.show_table(TableTab::Tracks, window, cx));
             cx.background_executor().timer(ms(1500)).await;
-            let start = view.update_in(cx, |this, _, _| (this.set.layout.clone(), this.frame.clone()));
+            let start = view.update_in(cx, |this, _, _| (this.settings.layout.clone(), this.frame.clone()));
             let Ok((layout, frame)) = start else { return };
             let back = layout.clone();
             frames("Dragging the left gap", &view, cx, move |this, t, _| {
-                this.set.layout = layout.resized(Gap::Side(Side::Left), &frame, 90. * (t * 3.).sin(), 0.);
+                this.settings.layout = layout.resized(Gap::Side(Side::Left), &frame, 90. * (t * 3.).sin(), 0.);
             })
             .await;
-            let _ = view.update_in(cx, |this, _, _| this.set.layout = back);
+            let _ = view.update_in(cx, |this, _, _| this.settings.layout = back);
             frames("Scrolling the table of tracks", &view, cx, |this, t, _| {
-                this.dock.scroll_to(point(px(0.), px(-3000. * t)));
+                this.tables.scroll_to(point(px(0.), px(-3000. * t)));
             })
             .await;
             let _ = view.update_in(cx, |this, window, cx| this.run("vboard", window, cx));
@@ -99,7 +99,7 @@ pub fn run(view: Entity<Workspace>, window: &mut Window, cx: &mut gpui::App) {
             frames("Moving over the board", &view, cx, move |this, t, cx| {
                 times
                     .borrow_mut()
-                    .push(this.board.read(cx).gpu_time().as_secs_f64() * 1000.);
+                    .push(this.board_canvas.read(cx).gpu_time().as_secs_f64() * 1000.);
                 this.move_view(DrawingId::Board, cx, |b| {
                     b.pan([8. * f64::from((t * 2.).cos()), 5. * f64::from((t * 3.).cos())]);
                     b.zoom_at([500., 300.], 1. + 0.03 * f64::from((t * 1.5).cos()));
@@ -114,9 +114,9 @@ pub fn run(view: Entity<Workspace>, window: &mut Window, cx: &mut gpui::App) {
             frames("Turning the board in 3D", &view, cx, move |this, t, cx| {
                 times
                     .borrow_mut()
-                    .push(this.solid.read(cx).gpu_time().as_secs_f64() * 1000.);
+                    .push(this.board_3d.canvas.read(cx).gpu_time().as_secs_f64() * 1000.);
                 let from = Instant::now();
-                this.solid.read(cx).drawer().hit([500., 350.]);
+                this.board_3d.canvas.read(cx).drawer().hit([500., 350.]);
                 pick.borrow_mut().push(from.elapsed().as_secs_f64() * 1000.);
                 this.update_board_3d(cx, |s| s.eye.turn([3., 2. * f64::from((t * 2.).cos())]));
             })
@@ -135,7 +135,7 @@ pub fn run(view: Entity<Workspace>, window: &mut Window, cx: &mut gpui::App) {
             frames("Moving over a sheet", &view, cx, move |this, t, cx| {
                 times
                     .borrow_mut()
-                    .push(this.paper.read(cx).gpu_time().as_secs_f64() * 1000.);
+                    .push(this.sheet_canvas.read(cx).gpu_time().as_secs_f64() * 1000.);
                 this.move_view(DrawingId::Sheet, cx, |b| {
                     b.pan([8. * f64::from((t * 2.).cos()), 5. * f64::from((t * 3.).cos())]);
                     b.zoom_at([500., 300.], 1. + 0.03 * f64::from((t * 1.5).cos()));

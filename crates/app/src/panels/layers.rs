@@ -24,7 +24,7 @@ pub struct SoloLayer {
 
 impl Workspace {
     pub(super) fn layers_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let t = self.t.clone();
+        let t = self.theme.clone();
         let scroll = self.scroll("layers");
         let _ = window;
         if self.view == View::Schematic {
@@ -33,7 +33,7 @@ impl Workspace {
             return scroller("sheets", &scroll, body).into_any_element();
         }
         let others = [OtherLayers::Show, OtherLayers::Dim, OtherLayers::Hide];
-        let on = others.iter().position(|o| *o == self.shows.others);
+        let on = others.iter().position(|o| *o == self.board_shows.others);
         let keys = self.keys.text("others");
         let list = [
             ("All", "Show every layer"),
@@ -55,7 +55,7 @@ impl Workspace {
             .pb(px(8.))
             .child(
                 seg("others", Seg::Wide, list.into(), on, &t, cx, move |this, i, _, cx| {
-                    this.shows.others = others[i];
+                    this.board_shows.others = others[i];
                     cx.notify();
                 })
                 .aria_label("Other layers")
@@ -78,7 +78,7 @@ impl Workspace {
         } else {
             d.facts.copper.iter().map(|l| StackKind::Copper(*l)).collect()
         };
-        let mine = d.facts.copper.get(self.shows.layer).copied();
+        let mine = d.facts.copper.get(self.board_shows.layer).copied();
         let on = kinds.iter().position(|k| Some(*k) == mine.map(StackKind::Copper));
         let last = kinds.len().saturating_sub(1);
         let pick = t.pick;
@@ -113,7 +113,7 @@ impl Workspace {
         .pr(px(6.))
         .children(rows);
 
-        let side = if self.shows.flipped { "Bottom" } else { "Top" };
+        let side = if self.board_shows.flipped { "Bottom" } else { "Top" };
         let also = [
             ("silk", "Silkscreen", t.silk, ""),
             ("courtyard", "Courtyards", t.ink3, ""),
@@ -126,7 +126,7 @@ impl Workspace {
             .pl(px(10.))
             .pr(px(6.))
             .children(also.map(|(id, name, colour, side)| {
-                let on = self.shows.extras.contains(id);
+                let on = self.board_shows.extras.contains(id);
                 let bar = div().w(px(26.)).flex_none().px(px(3.)).child(
                     div()
                         .h(px(4.))
@@ -157,7 +157,7 @@ impl Workspace {
     }
 
     fn layer_eye(&self, id: ElementId, name: &str, on: bool) -> Stateful<Div> {
-        let t = &self.t;
+        let t = &self.theme;
         let over = t.ink;
         press(id, format!("Show {name}"), t)
             .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
@@ -171,11 +171,11 @@ impl Workspace {
     }
 
     fn layer_row(&self, i: usize, first: bool, last: bool, cx: &mut Context<Self>) -> Div {
-        let t = &self.t;
+        let t = &self.theme;
         let d = &self.design;
         let name = d.layer_name(d.facts.copper[i]).to_owned();
-        let seen = self.shows.seen.get(i).copied().unwrap_or(true);
-        let on = i == self.shows.layer;
+        let seen = self.board_shows.seen.get(i).copied().unwrap_or(true);
+        let on = i == self.board_shows.layer;
         let round = [if first { 6. } else { 0. }, if last { 6. } else { 0. }];
         div()
             .flex()
@@ -203,7 +203,7 @@ impl Workspace {
             .child(
                 self.layer_eye(("eye", i).into(), &name, seen)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        if let Some(s) = this.shows.seen.get_mut(i) {
+                        if let Some(s) = this.board_shows.seen.get_mut(i) {
                             *s = !*s;
                         }
                         cx.notify();
@@ -215,8 +215,8 @@ impl Workspace {
         let timer = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(ms(350)).await;
             let _ = this.update(cx, |this, cx| {
-                let alone = (0..this.shows.seen.len()).map(|k| k == i).collect();
-                let was = std::mem::replace(&mut this.shows.seen, alone);
+                let alone = (0..this.board_shows.seen.len()).map(|k| k == i).collect();
+                let was = std::mem::replace(&mut this.board_shows.seen, alone);
                 if let Some(s) = &mut this.solo {
                     s.was = Some(was);
                 }
@@ -231,7 +231,7 @@ impl Workspace {
 
     fn release_layer(&mut self, cx: &mut Context<Self>) {
         if let Some(was) = self.solo.take().and_then(|s| s.was) {
-            self.shows.seen = was;
+            self.board_shows.seen = was;
             cx.notify();
         }
     }

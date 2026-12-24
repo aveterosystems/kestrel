@@ -44,14 +44,14 @@ impl Workspace {
             .justify_center()
             .px(px(16.))
             .text_center()
-            .text_color(self.t.ink3)
+            .text_color(self.theme.ink3)
             .child(text)
             .into_any_element()
     }
 
     pub fn panes_view(&mut self, panes: [Rect; 2], cx: &mut Context<Self>) -> Vec<AnyElement> {
         self.sync_board_3d(cx);
-        let twin = self.set.layout.twin && self.view != View::Schematic;
+        let twin = self.settings.layout.twin && self.view != View::Schematic;
         let what = [
             if twin {
                 PaneContent::Board3d
@@ -74,9 +74,9 @@ impl Workspace {
     }
 
     fn pane_view(&mut self, i: usize, what: PaneContent, r: Rect, cx: &mut Context<Self>) -> AnyElement {
-        let t = self.t.clone();
+        let t = self.theme.clone();
         let split = self.view == View::Split;
-        let solid = self.solid_on && self.solid_at == i;
+        let solid = self.board_3d.shown && self.board_3d.pane == i;
         let name = match what {
             PaneContent::Board if solid => "Board in 3D",
             PaneContent::Schematic => "Schematic drawing",
@@ -87,7 +87,7 @@ impl Workspace {
         let bar = i == 1
             && what != PaneContent::Signals
             && !solid
-            && !self.set.layout.is_seen(Panel::Layers)
+            && !self.settings.layout.is_seen(Panel::Layers)
             && self.view != View::Schematic;
         let ring = t.act;
         let drawing = self.pane_content(what, cx);
@@ -137,14 +137,14 @@ impl Workspace {
             )
             .when(split, |s| s.child(self.pane_name_view(i, what, cx)))
             .when(bar, |s| s.child(self.layer_bar(cx)))
-            .when(self.solid_at == i, |s| s.children(self.board_3d_tools(cx)))
+            .when(self.board_3d.pane == i, |s| s.children(self.board_3d_tools(cx)))
             .into_any_element()
     }
 
     /// The name of a drawing, which can be carried to swap the two over.
     fn pane_name_view(&self, i: usize, what: PaneContent, cx: &mut Context<Self>) -> Stateful<Div> {
-        let t = &self.t;
-        let twin = self.set.layout.twin;
+        let t = &self.theme;
+        let twin = self.settings.layout.twin;
         let (name, about) = match (i, twin) {
             (1, _) => ("Board", "Drag to swap sides"),
             (_, true) => ("3D", "Drag to swap sides. Click to show the schematic here instead."),
@@ -214,10 +214,10 @@ impl Workspace {
 
     /// The layer controls on the drawing, for when the Layers panel is out of the way.
     fn layer_bar(&self, cx: &mut Context<Self>) -> Div {
-        let t = &self.t;
+        let t = &self.theme;
         let d = &self.design;
         let others = [OtherLayers::Show, OtherLayers::Dim, OtherLayers::Hide];
-        let on = others.iter().position(|o| *o == self.shows.others);
+        let on = others.iter().position(|o| *o == self.board_shows.others);
         let modes = seg(
             "others",
             Seg::Plain,
@@ -226,13 +226,13 @@ impl Workspace {
             t,
             cx,
             move |this, i, _, cx| {
-                this.shows.others = others[i];
+                this.board_shows.others = others[i];
                 cx.notify();
             },
         );
         let layers = d.facts.copper.iter().enumerate().map(|(i, l)| {
-            let on = i == self.shows.layer;
-            let seen = self.shows.seen.get(i).copied().unwrap_or(true);
+            let on = i == self.board_shows.layer;
+            let seen = self.board_shows.seen.get(i).copied().unwrap_or(true);
             let name = d.layer_name(*l).to_owned();
             press(("layer", i), name.clone(), t)
                 .aria_selected(on)

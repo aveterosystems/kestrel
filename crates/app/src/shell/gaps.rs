@@ -16,7 +16,7 @@ impl Workspace {
     /// A gap between panels. It resizes by drag and by the arrow keys, and a double-click puts it
     /// back.
     pub fn gap_handle(&self, gap: Gap, r: Rect, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let t = &self.t;
+        let t = &self.theme;
         let tall = r.h > r.w;
         let held = matches!(self.drag, Some(Drag::Gap { gap: g, .. }) if g == gap);
         let (grip, act) = (t.ink3, t.act);
@@ -60,7 +60,7 @@ impl Workspace {
                     this.drag = Some(Drag::Gap {
                         gap,
                         from: e.position,
-                        layout: Box::new(this.set.layout.clone()),
+                        layout: Box::new(this.settings.layout.clone()),
                         frame: Box::new(this.frame.clone()),
                     });
                     cx.notify();
@@ -75,7 +75,7 @@ impl Workspace {
                     _ => return,
                 };
                 cx.stop_propagation();
-                this.set.layout = this.set.layout.resized(gap, &this.frame, x, y);
+                this.settings.layout = this.settings.layout.resized(gap, &this.frame, x, y);
                 this.save_settings_soon(cx);
                 cx.notify();
             }))

@@ -18,7 +18,7 @@ use crate::{
 impl Workspace {
     /// Changes how the schematic is drawn or looked at, and draws it again.
     pub fn update_sheet(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut SheetDraw)) {
-        self.paper.update(cx, |b, cx| f(b.change(cx)));
+        self.sheet_canvas.update(cx, |b, cx| f(b.change(cx)));
     }
 
     pub(super) fn sheet_scene(&self) -> Option<&Arc<SheetScene>> {
@@ -33,14 +33,14 @@ impl Workspace {
     pub fn set_sheet(&mut self, i: usize, cx: &mut Context<Self>) {
         self.sheet = i;
         let scene = self.sheet_scene().cloned();
-        let now = self.paper.read(cx).drawer().scene.as_ref();
+        let now = self.sheet_canvas.read(cx).drawer().scene.as_ref();
         if now.map(Arc::as_ptr) == scene.as_ref().map(Arc::as_ptr) {
             return;
         }
-        if matches!(self.hovered, Some(Thing::Sheet(_))) {
-            self.hovered = None;
+        if matches!(self.pointer.over, Some(Thing::Sheet(_))) {
+            self.pointer.over = None;
         }
-        self.mark = self.mark.filter(|m| m.0 != DrawingId::Sheet);
+        self.pointer.last_click = self.pointer.last_click.filter(|m| m.0 != DrawingId::Sheet);
         self.update_sheet(cx, |b| {
             b.eye.arrive(whole(scene.as_deref()));
             b.scene = scene;
@@ -52,9 +52,9 @@ impl Workspace {
     /// The same, making sure that the schematic can be seen.
     pub fn show_sheet(&mut self, i: usize, cx: &mut Context<Self>) {
         self.set_sheet(i, cx);
-        let seen = self.view == View::Schematic || (self.view == View::Split && !self.set.layout.twin);
+        let seen = self.view == View::Schematic || (self.view == View::Split && !self.settings.layout.twin);
         if !seen {
-            self.set.layout.twin = false;
+            self.settings.layout.twin = false;
             self.set_view(View::Split, cx);
         }
         cx.notify();

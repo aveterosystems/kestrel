@@ -54,7 +54,7 @@ impl Workspace {
     }
 
     pub(super) fn shortcuts_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let t = self.t.clone();
+        let t = self.theme.clone();
         let ask = self.inputs.keys.read(cx).value().trim().to_lowercase();
         let screen = window.viewport_size();
         let (w, h) = (f32::from(screen.width).min(892.) - 32., f32::from(screen.height) * 0.86);
@@ -110,7 +110,7 @@ impl Workspace {
             body = body.child(div().mt(px(16.)).text_color(t.ink3).child("No shortcut matches."));
         }
         let own = !self.keys.own().is_empty();
-        let on = KeySet::ALL.iter().position(|s| *s == self.set.key_set);
+        let on = KeySet::ALL.iter().position(|s| *s == self.settings.key_set);
         let sets = seg(
             "sets",
             Seg::Plain,
@@ -119,8 +119,8 @@ impl Workspace {
             &t,
             cx,
             |this, i, _, cx| {
-                this.set.key_set = KeySet::ALL[i];
-                this.keys = crate::keys::Keys::new(this.set.key_set, this.set.keys.clone());
+                this.settings.key_set = KeySet::ALL[i];
+                this.keys = crate::keys::Keys::new(this.settings.key_set, this.settings.keys.clone());
                 this.keys_changed(cx);
             },
         )
@@ -169,7 +169,7 @@ impl Workspace {
     }
 
     fn shortcut_row(&self, c: &'static Command, cx: &mut Context<Self>) -> Div {
-        let t = &self.t;
+        let t = &self.theme;
         let id = c.id;
         let waiting = self.capture.as_ref().filter(|w| w.id == id);
         let text = match waiting {

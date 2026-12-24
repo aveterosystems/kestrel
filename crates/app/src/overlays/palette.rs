@@ -60,7 +60,7 @@ impl Workspace {
         let Some(Overlay {
             what: OverlayContent::Palette(only),
             ..
-        }) = &self.over
+        }) = &self.overlay
         else {
             return;
         };
@@ -122,7 +122,7 @@ impl Workspace {
             all = scored.into_iter().map(|(_, f)| f).collect();
         }
         all.truncate(40);
-        if let Some(over) = &mut self.over {
+        if let Some(over) = &mut self.overlay {
             over.at_row = (!all.is_empty()).then_some(0);
             over.found = all;
             over.scroll.scroll_to_item(0, ScrollStrategy::Top);
@@ -131,7 +131,7 @@ impl Workspace {
     }
 
     pub fn run_palette_row(&mut self, row: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(over) = &self.over else { return };
+        let Some(over) = &self.overlay else { return };
         let Some(go) = row.or(over.at_row).and_then(|r| over.found.get(r)).map(|f| f.go) else {
             return;
         };
@@ -158,8 +158,8 @@ impl Workspace {
     }
 
     pub(super) fn palette_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let t = self.t.clone();
-        let Some(over) = &self.over else { return div() };
+        let t = self.theme.clone();
+        let Some(over) = &self.overlay else { return div() };
         let (n, scroll) = (over.found.len(), over.scroll.clone());
         let high = (n.max(1) as f32 * 32. + 14.).min(416.);
         let input = gpui_base::input::Input::new(&self.inputs.palette);
@@ -221,8 +221,8 @@ impl Workspace {
     }
 
     fn palette_row(&self, i: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let t = &self.t;
-        let over = self.over.as_ref()?;
+        let t = &self.theme;
+        let over = self.overlay.as_ref()?;
         let f = over.found.get(i)?;
         let on = over.at_row == Some(i);
         let small = |s: String| div().flex_none().text_size(px(12.)).text_color(t.ink3).child(s);
@@ -243,7 +243,7 @@ impl Workspace {
                 .cursor_pointer()
                 .when(on, |s| s.bg(t.pick).text_color(t.pick_ink))
                 .on_mouse_move(cx.listener(move |this, _, _, cx| {
-                    if let Some(o) = &mut this.over
+                    if let Some(o) = &mut this.overlay
                         && o.at_row != Some(i)
                     {
                         o.at_row = Some(i);

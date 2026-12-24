@@ -16,9 +16,33 @@ mod picture;
 mod tests;
 mod view;
 
+use ecad_canvas::Canvas;
 use ecad_render::three::Cut;
+use gpui::{Context, Entity};
+
+use crate::{design::Design, drawings::board::SharedBoardOnCard, workspace::Workspace};
 
 pub use draw::{Board3dDraw, canvas_of};
+
+/// The board in 3D, which shows in one pane at a time.
+pub struct Board3d {
+    pub canvas: Entity<Canvas<Board3dDraw>>,
+    /// The pane it is in, or was in last.
+    pub pane: usize,
+    pub shown: bool,
+    pub options: Options3d,
+}
+
+impl Board3d {
+    pub fn new(design: &Design, on_card: SharedBoardOnCard, cx: &mut Context<Workspace>) -> Self {
+        Self {
+            canvas: canvas_of(design, on_card, cx),
+            pane: 1,
+            shown: false,
+            options: Options3d::default(),
+        }
+    }
+}
 
 /// What the user chose for the board in 3D.
 #[derive(Clone)]

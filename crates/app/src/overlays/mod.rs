@@ -61,7 +61,7 @@ pub struct Overlay {
 impl Workspace {
     pub fn open_overlay(&mut self, what: OverlayContent, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
         // Going from one straight to the next, the keyboard still returns to where it began.
-        let back = match self.over.take() {
+        let back = match self.overlay.take() {
             Some(o) if o.closing.is_none() => o.back,
             _ => window.focused(cx),
         };
@@ -70,7 +70,7 @@ impl Workspace {
         let menu = matches!(what, OverlayContent::Menu(..));
         self.scrolls.remove("pop");
         self.scrolls.remove("shortcuts");
-        self.over = Some(Overlay {
+        self.overlay = Some(Overlay {
             what,
             at,
             since: Instant::now(),
@@ -90,7 +90,7 @@ impl Workspace {
 
     pub fn close_overlay(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.capture = None;
-        if let Some(o) = &mut self.over
+        if let Some(o) = &mut self.overlay
             && o.closing.is_none()
         {
             o.closing = Some(Instant::now());

@@ -19,7 +19,7 @@ const RULES: [&str; 5] = [
 
 impl Workspace {
     pub(super) fn rules_body(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let t = self.t.clone();
+        let t = self.theme.clone();
         let d = self.design.clone();
         let b = &d.board;
         let u = self.unit();

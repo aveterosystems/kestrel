@@ -39,8 +39,8 @@ impl Table<'_> {
 
 impl Workspace {
     pub fn table_csv(&self) -> Option<String> {
-        let table = self.table(&self.design, self.set.layout.dock?);
-        (!table.columns().is_empty()).then(|| table.csv(&self.dock.rows))
+        let table = self.table(&self.design, self.settings.layout.dock?);
+        (!table.columns().is_empty()).then(|| table.csv(&self.tables.rows))
     }
 
     pub(crate) fn save_table(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -48,7 +48,7 @@ impl Workspace {
             self.flash("Open a table first.", cx);
             return;
         };
-        let what = if self.dock.grouped && self.set.layout.dock == Some(TableTab::Parts) {
+        let what = if self.tables.grouped && self.settings.layout.dock == Some(TableTab::Parts) {
             "bom"
         } else {
             self.table_file_name()

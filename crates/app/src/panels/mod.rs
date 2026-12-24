@@ -36,8 +36,8 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let t = self.t.clone();
-        let folded = self.set.layout.fold.contains(&p);
+        let t = self.theme.clone();
+        let folded = self.settings.layout.fold.contains(&p);
         let carried = matches!(&self.drag, Some(Drag::Panel { panel, at: Some(_), .. }) if *panel == p);
         let tabbed = tabs.len() > 1;
         // These two have tabs of their own in place of a title.
@@ -90,7 +90,7 @@ impl Workspace {
     /// Tells the layout how tall a panel's contents are, so it can be just that tall.
     pub fn measure_panel(&self, p: Panel, body: Div, cx: &mut Context<Self>) -> Div {
         let view = cx.entity().downgrade();
-        let known = self.natural.get(&p).copied();
+        let known = self.natural_heights.get(&p).copied();
         body.on_children_prepainted(move |b, _, cx| {
             let (Some(first), Some(last)) = (b.first(), b.last()) else {
                 return;
@@ -102,7 +102,7 @@ impl Workspace {
             let view = view.clone();
             cx.defer(move |cx| {
                 let _ = view.update(cx, |this, cx| {
-                    this.natural.insert(p, high);
+                    this.natural_heights.insert(p, high);
                     cx.notify();
                 });
             });

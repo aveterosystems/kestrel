@@ -6,15 +6,11 @@ use gpui::{
     App, Context, ExternalPaths, FocusHandle, Focusable, FontFeatures, IntoElement, ParentElement, Render, Styled,
     Window, canvas, div, prelude::*, px,
 };
-use gpui_base::motion::Easing;
 
 use crate::{
     commands::{OpenRecent, Run},
-    widgets::{Pressed, progress},
-    workspace::{
-        Workspace,
-        motion::{DrawnPlaces, Moving},
-    },
+    widgets::Pressed,
+    workspace::Workspace,
 };
 
 impl Render for Workspace {
@@ -29,69 +25,12 @@ impl Render for Workspace {
 
         let size = window.viewport_size();
         let size = (f32::from(size.width), f32::from(size.height));
-        self.frame = self.set.layout.arrange(size, self.panes(), &self.natural);
-        if let Some((time, ease)) = self.next_move.take()
-            && !cx.reduce_motion()
-            && self.shown.bar.w > 0.
-        {
-            self.moving = Some(Moving {
-                from: self.shown.clone(),
-                at: Instant::now(),
-                time,
-                ease,
-            });
-        }
-
-        // Where each thing is on its way from the old place to the new one.
-        let mut now = DrawnPlaces {
-            panels: self.frame.panels.clone(),
-            bar: self.frame.bar,
-            panes: self.frame.panes,
-        };
-        let mut leaving = vec![];
-        let mut fade = 1.;
-        let mut fresh = vec![];
-        if let Some(m) = &self.moving {
-            let p = progress(m.at, m.time, window, cx);
-            if p >= 1. {
-                self.moving = None;
-            } else {
-                let k = m.ease.sample(p);
-                fade = Easing::EaseOut.sample((p * m.time as f32 / 200.).min(1.));
-                for (panel, _, r) in &mut now.panels {
-                    match m.from.panels.iter().find(|f| f.0 == *panel) {
-                        Some(f) => *r = f.2.mix(r, k),
-                        None => fresh.push(*panel),
-                    }
-                }
-                if fade < 1. {
-                    leaving.extend(
-                        m.from
-                            .panels
-                            .iter()
-                            .filter(|f| self.frame.panel(f.0).is_none())
-                            .cloned(),
-                    );
-                }
-                now.bar = m.from.bar.mix(&now.bar, k);
-                for (r, f) in now.panes.iter_mut().zip(&m.from.panes) {
-                    *r = f.mix(r, k);
-                }
-            }
-        }
-        self.shown = now.clone();
-
+        self.frame = self.settings.layout.arrange(size, self.panes(), &self.natural_heights);
+        let step = self.sliding.step(&self.frame, window, cx);
         let mut panels = vec![];
-        for (list, out) in [(&leaving, true), (&now.panels, false)] {
+        for (list, leaving) in [(&step.leaving, true), (&step.now.panels, false)] {
             for (p, tabs, r) in list {
-                let o = if out {
-                    1. - fade
-                } else if fresh.contains(p) {
-                    fade
-                } else {
-                    1.
-                };
-                panels.push(self.panel_view(*p, tabs, *r, o, window, cx));
+                panels.push(self.panel_view(*p, tabs, *r, step.opacity(*p, leaving), window, cx));
             }
         }
         let gaps: Vec<_> = self
@@ -102,9 +41,9 @@ impl Render for Workspace {
             .map(|(g, r)| self.gap_handle(g, r, cx))
             .collect();
 
-        let t = self.t.clone();
+        let t = self.theme.clone();
         let hint = t.act.opacity(0.26);
-        let bar = self.toolbar(now.bar, window, cx);
+        let bar = self.toolbar(step.now.bar, window, cx);
         let probe = self.probe.clone();
         div()
             .id("window")
@@ -123,7 +62,7 @@ impl Render for Workspace {
             .text_size(px(12.5))
             .line_height(px(17.5))
             .child(self.title_bar(window, cx))
-            .children(self.panes_view(now.panes, cx))
+            .children(self.panes_view(step.now.panes, cx))
             .child(bar)
             .children(panels)
             .children(gaps)

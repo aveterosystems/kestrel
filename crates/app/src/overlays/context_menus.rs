@@ -64,7 +64,7 @@ impl Workspace {
                 "image",
             ],
         };
-        let list = match (&self.pick, self.selected_net()) {
+        let list = match (&self.selection, self.selected_net()) {
             (Selection::Parts(p), _) => self.part_menu(p[0]),
             (_, Some(n)) => self.net_menu(n),
             _ => ids
@@ -81,7 +81,7 @@ impl Workspace {
     }
 
     pub fn panel_menu(&mut self, p: Panel, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
-        let l = &self.set.layout;
+        let l = &self.settings.layout;
         let side = l.side_of(p);
         let groups = l.groups(side);
         let i = groups.iter().position(|g| g.contains(&p)).unwrap_or(0);

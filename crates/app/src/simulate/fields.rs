@@ -43,8 +43,8 @@ impl Workspace {
             self.simulation.fields.insert(what, (made, false));
         }
         let (state, bad) = &self.simulation.fields[&what];
-        let err = self.t.err;
-        field(state, &self.t, window, cx)
+        let err = self.theme.err;
+        field(state, &self.theme, window, cx)
             .h(px(21.))
             .px(px(6.))
             .rounded(px(5.))

@@ -13,11 +13,11 @@ use crate::{
 impl Workspace {
     /// The value under the pointer.
     pub fn results_note(&self) -> Option<UnderPointer> {
-        let (_, at) = self.pointer.filter(|p| p.0 == DrawingId::Board)?;
+        let (_, at) = self.pointer.spot.filter(|p| p.0 == DrawingId::Board)?;
         let shown = self.simulation.shown.as_ref()?;
         let results = &self.simulation.answer(shown.what)?.results;
         let d = &self.design;
-        let active = d.facts.copper.get(self.shows.layer).copied()?;
+        let active = d.facts.copper.get(self.board_shows.layer).copied()?;
         if shown.what == ResultKind::Heat {
             let v = results.heat.as_ref()?.at(active, at)?;
             return Some(UnderPointer {
@@ -28,7 +28,7 @@ impl Workspace {
         let power = results.power.as_ref()?;
         let net = self.simulation.net?;
         let on = |l: LayerId| {
-            let seen = d.copper_at(l).and_then(|i| self.shows.seen.get(i)).copied();
+            let seen = d.copper_at(l).and_then(|i| self.board_shows.seen.get(i)).copied();
             let map = power.maps.iter().find(|m| m.net == Some(net) && m.layer == l)?;
             map.at(at).filter(|_| seen == Some(true)).map(|v| (l, v))
         };
@@ -56,7 +56,7 @@ impl Workspace {
             }
             _ => None,
         };
-        match (self.sim, part) {
+        match (self.result_kind, part) {
             (ResultKind::Heat, Some(p)) => {
                 if !self.warm_parts().contains(&p) {
                     self.simulation.warm.insert(0, p);

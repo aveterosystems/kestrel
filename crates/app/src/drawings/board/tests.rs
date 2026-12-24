@@ -54,7 +54,7 @@ fn the_pointer_selects_moves_and_measures(cx: &mut TestAppContext) {
     let (view, cx) = crate::workspace::tests::open(crate::example::design(), cx);
     cx.simulate_resize(size(px(1480.), px(872.)));
     view.update(cx, |this, cx| {
-        this.shows.filter = [true; 5];
+        this.board_shows.filter = [true; 5];
         // Not by its command, as the drawings would still be sliding when they are clicked.
         this.view = crate::workspace::View::Board;
         cx.notify();
@@ -63,7 +63,7 @@ fn the_pointer_selects_moves_and_measures(cx: &mut TestAppContext) {
     // There is no graphics card in a test, so the canvas is told its size.
     let to = |this: &mut Workspace, cx: &mut Context<Workspace>| {
         let r = this.frame.panes[1];
-        this.shown.panes[1] = r;
+        this.sliding.drawn.panes[1] = r;
         this.move_view(DrawingId::Board, cx, |e| {
             e.next([r.w as u32, r.h as u32], 1.);
         });
@@ -71,9 +71,9 @@ fn the_pointer_selects_moves_and_measures(cx: &mut TestAppContext) {
     view.update(cx, to);
     let at = |view: &Entity<Workspace>, cx: &mut VisualTestContext, p: Point| {
         view.read_with(cx, |this, cx| {
-            let b = this.board.read(cx).drawer();
+            let b = this.board_canvas.read(cx).drawer();
             let [x, y] = b.eye.on_canvas(p);
-            let r = this.shown.panes[1];
+            let r = this.sliding.drawn.panes[1];
             point(px(r.x + x as f32), px(r.y + y as f32))
         })
     };
@@ -98,24 +98,24 @@ fn the_pointer_selects_moves_and_measures(cx: &mut TestAppContext) {
     let p = at(&view, cx, place);
     click(cx, p, none);
     view.read_with(cx, |this, cx| {
-        assert_eq!(this.pick, Selection::Parts(vec![part]));
-        assert!(this.board.read(cx).drawer().light.is_none());
+        assert_eq!(this.selection, Selection::Parts(vec![part]));
+        assert!(this.board_canvas.read(cx).drawer().light.is_none());
     });
     click(cx, p, none);
     view.read_with(cx, |this, cx| {
-        assert_eq!(this.pick, Selection::Net(f.pads[pad].net));
-        let light = this.board.read(cx).drawer().light.clone().unwrap();
+        assert_eq!(this.selection, Selection::Net(f.pads[pad].net));
+        let light = this.board_canvas.read(cx).drawer().light.clone().unwrap();
         assert_eq!(light.nets, [f.pads[pad].net]);
     });
 
     // Nothing is outside the board. The view does not move by any of this.
-    let still = view.read_with(cx, |this, cx| this.board.read(cx).drawer().eye.camera());
-    let edge = view.read_with(cx, |this, _| this.shown.panes[1]);
+    let still = view.read_with(cx, |this, cx| this.board_canvas.read(cx).drawer().eye.camera());
+    let edge = view.read_with(cx, |this, _| this.sliding.drawn.panes[1]);
     click(cx, point(px(edge.x + 6.), px(edge.y + 60.)), none);
     view.read_with(cx, |this, cx| {
-        assert_eq!(this.pick, Selection::Nothing);
-        assert!(this.board.read(cx).drawer().light.is_none());
-        assert_eq!(this.board.read(cx).drawer().eye.camera(), still);
+        assert_eq!(this.selection, Selection::Nothing);
+        assert!(this.board_canvas.read(cx).drawer().light.is_none());
+        assert_eq!(this.board_canvas.read(cx).drawer().eye.camera(), still);
     });
 
     // A box over everything, and with Shift a part taken out again.
@@ -146,11 +146,11 @@ fn the_pointer_selects_moves_and_measures(cx: &mut TestAppContext) {
         (f32::from(now.x) - 50.).abs() < 0.1 && (f32::from(now.y) - 30.).abs() < 0.1,
         "{now:?}"
     );
-    view.read_with(cx, |this, _| assert!(this.over.is_none() && this.drag.is_none()));
+    view.read_with(cx, |this, _| assert!(this.overlay.is_none() && this.drag.is_none()));
     // Without a drag it opens one.
     cx.simulate_mouse_down(p, right, none);
     cx.simulate_mouse_up(p, right, none);
-    view.read_with(cx, |this, _| assert!(this.over.is_some()));
+    view.read_with(cx, |this, _| assert!(this.overlay.is_some()));
     cx.simulate_keystrokes("escape");
 
     // Measuring takes two clicks, and Escape puts it away.
@@ -162,7 +162,7 @@ fn the_pointer_selects_moves_and_measures(cx: &mut TestAppContext) {
         click(cx, p, none);
     }
     view.read_with(cx, |this, _| {
-        let (a, b) = this.measure.unwrap();
+        let (a, b) = this.pointer.measured.unwrap();
         assert!((a.distance(b.unwrap()) - 30e6).abs() < 1e5);
     });
 }

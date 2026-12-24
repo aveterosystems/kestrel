@@ -24,7 +24,7 @@ use crate::{
 
 impl Workspace {
     pub(super) fn power_sections(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let t = self.t.clone();
+        let t = self.theme.clone();
         let grey = |s: &'static str| div().text_color(t.ink3).child(s).into_any_element();
         let say = |s: String| div().mt(px(6.)).text_color(t.ink3).child(s).into_any_element();
         let s = &self.simulation;
@@ -105,7 +105,7 @@ impl Workspace {
         }
         out.push(self.section("Supply", net_short(&full), vec![pairs(&t, facts)], window, cx));
 
-        if self.sim == ResultKind::Current {
+        if self.result_kind == ResultKind::Current {
             let places = power.iter().flat_map(|p| &p.worst).filter(|w| w.net == net).enumerate();
             let rows: Vec<Stateful<Div>> = places
                 .map(|(i, w)| {

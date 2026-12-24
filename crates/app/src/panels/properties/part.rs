@@ -11,7 +11,7 @@ use crate::{
 
 impl Workspace {
     pub(super) fn part_properties(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let (t, d, u) = (self.t.clone(), self.design.clone(), self.unit());
+        let (t, d, u) = (self.theme.clone(), self.design.clone(), self.unit());
         let Some(f) = d.board.footprints.get(i) else {
             return vec![];
         };

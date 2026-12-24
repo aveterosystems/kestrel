@@ -12,17 +12,17 @@ use crate::{
 impl Workspace {
     /// Selects something. `here` is set when it was clicked in a list, which then keeps its place.
     pub fn select(&mut self, pick: Selection, here: bool, cx: &mut Context<Self>) {
-        let from = self.clicked.take();
-        self.mark = from.or(self.mark);
-        if pick == self.pick {
+        let from = self.pointer.clicked.take();
+        self.pointer.last_click = from.or(self.pointer.last_click);
+        if pick == self.selection {
             return;
         }
         let d = self.design.clone();
-        self.pick = pick;
-        self.picked_at = Instant::now();
+        self.selection = pick;
+        self.selected_at = Instant::now();
         self.all_pins = false;
         self.scroll("props").set_offset(Point::default());
-        let on: Vec<usize> = match (&self.pick, self.selected_net()) {
+        let on: Vec<usize> = match (&self.selection, self.selected_net()) {
             (Selection::Parts(p), _) => d
                 .board
                 .footprints
@@ -38,7 +38,7 @@ impl Workspace {
             self.set_sheet(*first, cx);
         }
         if !here && let Some(row) = self.selected_browse_row() {
-            self.list_scroll.scroll_to_item(row, ScrollStrategy::Nearest);
+            self.browser.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
         }
         let place = |on| from.filter(|f| f.0 == on).map(|f| f.1);
         self.show_on_board(place(DrawingId::Board), cx);
@@ -85,7 +85,7 @@ impl Workspace {
         let b = &self.design.board;
         let alike =
             |n: usize, same: &mut dyn FnMut(usize) -> bool| -> Vec<usize> { (0..n).filter(|i| same(*i)).collect() };
-        let (pick, what) = match &self.pick {
+        let (pick, what) = match &self.selection {
             Selection::Parts(p) => {
                 let me = &b.footprints[p[0]];
                 let list = alike(b.footprints.len(), &mut |i| {

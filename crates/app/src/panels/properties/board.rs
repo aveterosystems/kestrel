@@ -15,7 +15,7 @@ use crate::{
 
 impl Workspace {
     pub(super) fn board_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let (t, d, u) = (self.t.clone(), self.design.clone(), self.unit());
+        let (t, d, u) = (self.theme.clone(), self.design.clone(), self.unit());
         let f = &d.facts;
         let layers = format!("{} layers", f.copper.len());
         let about = f.size.map_or(layers.clone(), |(w, h)| {
@@ -40,7 +40,7 @@ impl Workspace {
             ],
         );
         out.push(self.section("Routing", "", vec![routing], window, cx));
-        if !self.set.layout.is_seen(Panel::Health) {
+        if !self.settings.layout.is_seen(Panel::Health) {
             out.extend(self.health_sections(window, cx));
         }
         let grey = |s: &'static str| div().text_color(t.ink3).child(s).into_any_element();

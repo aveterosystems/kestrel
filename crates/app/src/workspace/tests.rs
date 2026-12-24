@@ -16,7 +16,7 @@ pub fn open(d: Design, cx: &mut gpui::TestAppContext) -> (Entity<Workspace>, &mu
     cx.add_window_view(|window, cx| {
         let mut w = Workspace::new(d, (Settings::default(), None), true, window, cx);
         // So that no test writes to the settings of whoever runs it.
-        w.store = None;
+        w.settings_file.path = None;
         w
     })
 }
@@ -74,7 +74,7 @@ fn a_header_dragged_across_moves_its_panel(cx: &mut TestAppContext) {
     cx.simulate_mouse_move(at(1300., 500.), left, Modifiers::default());
     cx.simulate_mouse_up(at(1300., 500.), left, Modifiers::default());
     view.update(cx, |this, _| {
-        assert_eq!(this.set.layout.side_of(Panel::Layers), Side::Right)
+        assert_eq!(this.settings.layout.side_of(Panel::Layers), Side::Right)
     });
 }
 

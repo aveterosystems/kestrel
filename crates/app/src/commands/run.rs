@@ -20,41 +20,44 @@ impl Workspace {
             Place::Anywhere => true,
             Place::Board => self.view != View::Schematic,
             Place::Schematic => self.sheet_active(),
-            Place::ThreeD => self.solid_on && self.view != View::Schematic,
+            Place::ThreeD => self.board_3d.shown && self.view != View::Schematic,
         }
     }
 
     pub fn is_available(&self, id: &str) -> bool {
         let has_table = !matches!(
-            self.set.layout.dock,
+            self.settings.layout.dock,
             None | Some(TableTab::Rules | TableTab::Drc | TableTab::Erc)
         );
         index(id).is_some_and(|i| COMMANDS[i].ready)
             && match id {
                 "csv" => has_table,
-                "recent" => !self.set.recent.is_empty(),
-                "similar" => !matches!(self.pick, Selection::Nothing | Selection::Net(_) | Selection::Drawn(_)),
+                "recent" => !self.settings.recent.is_empty(),
+                "similar" => !matches!(
+                    self.selection,
+                    Selection::Nothing | Selection::Net(_) | Selection::Drawn(_)
+                ),
                 "upsheet" => self.parent_sheet().is_some(),
                 _ => true,
             }
     }
 
     pub fn is_ticked(&self, id: &str) -> bool {
-        let l = &self.set.layout;
-        let sim = |s| self.view == View::Simulate && self.sim == s;
+        let l = &self.settings.layout;
+        let sim = |s| self.view == View::Simulate && self.result_kind == s;
         let panel = |id: &str| Panel::ALL.into_iter().find(|p| panel_id(*p) == id);
         match id {
             "vsch" => self.view == View::Schematic,
             "vsplit" => self.view == View::Split && !l.twin,
             "vtwin" => self.view == View::Split && l.twin,
             "vboard" => self.view == View::Board,
-            "d2" => !self.three_d,
-            "d3" => self.three_d,
-            "ortho" => !self.body.flat,
-            "bodies" => self.body.parts,
-            "lall" => self.shows.others == OtherLayers::Show,
-            "ldim" => self.shows.others == OtherLayers::Dim,
-            "lonly" => self.shows.others == OtherLayers::Hide,
+            "d2" => !self.split_in_3d,
+            "d3" => self.split_in_3d,
+            "ortho" => !self.board_3d.options.flat,
+            "bodies" => self.board_3d.options.parts,
+            "lall" => self.board_shows.others == OtherLayers::Show,
+            "ldim" => self.board_shows.others == OtherLayers::Dim,
+            "lonly" => self.board_shows.others == OtherLayers::Hide,
             "simdrop" => sim(ResultKind::Drop),
             "simcurrent" => sim(ResultKind::Current),
             "simheat" => sim(ResultKind::Heat),
@@ -86,17 +89,17 @@ impl Workspace {
         match id {
             "vsch" => self.set_view(View::Schematic, cx),
             "vsplit" | "vtwin" => {
-                self.set.layout.twin = id == "vtwin";
+                self.settings.layout.twin = id == "vtwin";
                 self.set_view(View::Split, cx);
                 self.save_settings_soon(cx);
             }
             "vboard" => self.set_view(View::Board, cx),
-            "d2" => self.three_d = false,
+            "d2" => self.split_in_3d = false,
             "d3" => {
-                self.three_d = true;
+                self.split_in_3d = true;
                 if self.view == View::Schematic
                     || self.showing_signals()
-                    || (self.view == View::Split && self.set.layout.twin)
+                    || (self.view == View::Split && self.settings.layout.twin)
                 {
                     self.set_view(View::Board, cx);
                 }
@@ -113,15 +116,15 @@ impl Workspace {
                 }
             }
             "others" => {
-                self.shows.others = match self.shows.others {
+                self.board_shows.others = match self.board_shows.others {
                     OtherLayers::Show => OtherLayers::Dim,
                     OtherLayers::Dim => OtherLayers::Hide,
                     OtherLayers::Hide => OtherLayers::Show,
                 }
             }
-            "lall" => self.shows.others = OtherLayers::Show,
-            "ldim" => self.shows.others = OtherLayers::Dim,
-            "lonly" => self.shows.others = OtherLayers::Hide,
+            "lall" => self.board_shows.others = OtherLayers::Show,
+            "ldim" => self.board_shows.others = OtherLayers::Dim,
+            "lonly" => self.board_shows.others = OtherLayers::Hide,
             "down" => self.step_layer(1, cx),
             "up" => self.step_layer(-1, cx),
             "similar" => self.select_similar(cx),
@@ -142,7 +145,7 @@ impl Workspace {
             "nets" => self.show_table(TableTab::Nets, window, cx),
             "rules" => self.show_table(TableTab::Rules, window, cx),
             "parts" | "bom" => {
-                self.dock.grouped = id == "bom";
+                self.tables.grouped = id == "bom";
                 self.show_table(TableTab::Parts, window, cx);
             }
             "tracks" => self.show_table(TableTab::Tracks, window, cx),
@@ -155,7 +158,7 @@ impl Workspace {
             "simheat" => sim(self, ResultKind::Heat, cx),
             "simsig" => sim(self, ResultKind::Signals, cx),
             "units" => {
-                self.set.unit = if self.unit() == Unit::Mm { Unit::Mil } else { Unit::Mm };
+                self.settings.unit = if self.unit() == Unit::Mm { Unit::Mil } else { Unit::Mm };
                 self.save_settings_soon(cx);
             }
             "bare" => self.change_layout(cx, Layout::bare),

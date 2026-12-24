@@ -12,7 +12,7 @@ use crate::{
 impl Workspace {
     /// The likeliest thing at a place that can be selected.
     pub fn sheet_thing(&self, at: Point, cx: &App) -> Option<Item> {
-        let b = self.paper.read(cx).drawer();
+        let b = self.sheet_canvas.read(cx).drawer();
         let list = b.scene.as_ref()?.pick(&b.view(), at, b.eye.near());
         // A part's own texts stand for the part.
         let owner = |i| if let Item::Field(s, _) = i { Item::Symbol(s) } else { i };
@@ -69,8 +69,8 @@ impl Workspace {
         if add && matches!(pick, Selection::Nothing | Selection::Net(_)) {
             return;
         }
-        let pick = if add { self.pick.joined(pick) } else { pick };
-        self.clicked = Some((DrawingId::Sheet, at));
+        let pick = if add { self.selection.joined(pick) } else { pick };
+        self.pointer.clicked = Some((DrawingId::Sheet, at));
         self.select(pick, false, cx);
     }
 
@@ -115,7 +115,7 @@ impl Workspace {
             _ => None,
         };
         let Some(child) = child else { return false };
-        if matches!(self.pick, Selection::Drawn(_)) {
+        if matches!(self.selection, Selection::Drawn(_)) {
             self.select(Selection::Nothing, true, cx);
         }
         self.set_sheet(child, cx);

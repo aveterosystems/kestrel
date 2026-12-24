@@ -10,7 +10,7 @@ use crate::{
 
 impl Workspace {
     pub(super) fn heat_sections(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let t = self.t.clone();
+        let t = self.theme.clone();
         let grey = |s: &'static str| div().text_color(t.ink3).child(s).into_any_element();
         let say = |s: String| div().mt(px(6.)).text_color(t.ink3).child(s).into_any_element();
         let heat = self.simulation.heat.as_ref();

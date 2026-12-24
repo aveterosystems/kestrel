@@ -93,11 +93,11 @@ impl BoardShows {
 
 impl Workspace {
     pub fn step_layer(&mut self, by: isize, cx: &mut Context<Self>) {
-        let n = self.shows.seen.len();
+        let n = self.board_shows.seen.len();
         if n == 0 {
             return;
         }
-        let l = (self.shows.layer as isize + by).rem_euclid(n as isize) as usize;
+        let l = (self.board_shows.layer as isize + by).rem_euclid(n as isize) as usize;
         self.set_layer(l, cx);
         let d = &self.design;
         let note = format!(
@@ -109,34 +109,36 @@ impl Workspace {
     }
 
     pub fn set_layer(&mut self, l: usize, cx: &mut Context<Self>) {
-        self.shows.layer = l;
-        if let Some(seen) = self.shows.seen.get_mut(l) {
+        self.board_shows.layer = l;
+        if let Some(seen) = self.board_shows.seen.get_mut(l) {
             *seen = true;
         }
         cx.notify();
     }
 
     pub fn show_extra(&mut self, id: &'static str, cx: &mut Context<Self>) {
-        if !self.shows.extras.remove(id) {
-            self.shows.extras.insert(id);
+        if !self.board_shows.extras.remove(id) {
+            self.board_shows.extras.insert(id);
         }
         cx.notify();
     }
 
     pub fn save_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(name) = name_from(&self.inputs.view, window, cx) {
-            self.set.views.insert(name.clone(), self.shows.save());
+            self.settings.views.insert(name.clone(), self.board_shows.save());
             self.save_settings_soon(cx);
             self.flash(format!("Saved the view {name}."), cx);
         }
     }
 
     pub fn layer_colour(&self, i: usize) -> gpui::Hsla {
-        crate::theme::hex(self.set.looks.layer(i, self.design.facts.copper.len()))
+        crate::theme::hex(self.settings.looks.layer(i, self.design.facts.copper.len()))
     }
 
     pub fn colour_of(&self, l: LayerId) -> gpui::Hsla {
-        self.design.copper_at(l).map_or(self.t.ink3, |i| self.layer_colour(i))
+        self.design
+            .copper_at(l)
+            .map_or(self.theme.ink3, |i| self.layer_colour(i))
     }
 }
 

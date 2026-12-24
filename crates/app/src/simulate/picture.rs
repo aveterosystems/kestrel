@@ -41,7 +41,7 @@ pub(crate) struct ShownResult {
 impl Workspace {
     /// Paints what is on show, away from the interface thread.
     pub(super) fn paint_results(&mut self, cx: &mut Context<Self>) {
-        let (what, s) = (self.sim, &self.simulation);
+        let (what, s) = (self.result_kind, &self.simulation);
         let results = s.answer(what).map(|a| a.results.clone());
         let net = s.net.unwrap_or_default();
         let (Some(results), View::Simulate) = (results, self.view) else {

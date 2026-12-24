@@ -34,10 +34,10 @@ pub fn tool_name(id: &str) -> &'static str {
 
 impl Workspace {
     pub fn toolbar(&mut self, r: Rect, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let t = self.t.clone();
+        let t = self.theme.clone();
         let narrow = r.w < 620.;
         let side = |id: &'static str, side: Side, body: &'static str, this: &Self, cx: &mut Context<Self>| {
-            let on = !this.set.layout.off[side as usize];
+            let on = !this.settings.layout.off[side as usize];
             let name = if side == Side::Left { "Left side" } else { "Right side" };
             icon_button(id, format!("Show or hide the {} side", side.name()), body, false, &t)
                 .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
@@ -49,7 +49,7 @@ impl Workspace {
         let flat = self.view == View::Schematic || self.showing_signals();
 
         let tools = if self.view == View::Simulate {
-            let on = SIMS.iter().position(|s| s.0 == self.sim);
+            let on = SIMS.iter().position(|s| s.0 == self.result_kind);
             glide("modes", on, plate(&t, t.thumb, 8., true)).children(SIMS.iter().enumerate().map(
                 |(i, (mode, name))| {
                     let (me, mode, over) = (on == Some(i), *mode, t.ink);
@@ -75,13 +75,13 @@ impl Workspace {
             };
             let list: Vec<_> = set
                 .into_iter()
-                .filter(|id| *id == self.tool || !self.set.layout.hidden_tools.contains(*id))
+                .filter(|id| *id == self.tool || !self.settings.layout.hidden_tools.contains(*id))
                 .collect();
             let on = list.iter().position(|id| *id == self.tool);
-            let few = self.shows.filter.iter().any(|f| !f);
+            let few = self.board_shows.filter.iter().any(|f| !f);
             let picked: Vec<_> = SELECTABLE
                 .iter()
-                .zip(self.shows.filter)
+                .zip(self.board_shows.filter)
                 .filter(|(_, on)| *on)
                 .map(|(n, _)| *n)
                 .collect();
@@ -194,7 +194,7 @@ impl Workspace {
                                 "dims",
                                 Seg::Bar,
                                 list.collect(),
-                                Some(usize::from(self.three_d)),
+                                Some(usize::from(self.split_in_3d)),
                                 &t,
                                 cx,
                                 |this, i, window, cx| this.run(["d2", "d3"][i], window, cx),
@@ -219,7 +219,7 @@ impl Workspace {
     }
 
     fn tool_button(&self, id: &'static str, narrow: bool, cx: &mut Context<Self>) -> Stateful<Div> {
-        let t = &self.t;
+        let t = &self.theme;
         let on = self.tool == id;
         let name = tool_name(id);
         let ready = self.is_available(id);
@@ -236,7 +236,7 @@ impl Workspace {
             .hover(move |s| s.text_color(over))
             .when(!on, |s| s.child(wash(t.raised, 8.)))
             .child(icon(icons::tool(id)))
-            .when((on || self.set.layout.tool_names) && !narrow, |s| {
+            .when((on || self.settings.layout.tool_names) && !narrow, |s| {
                 s.child(
                     div()
                         .relative()

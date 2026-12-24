@@ -12,7 +12,7 @@ use crate::{
 impl Workspace {
     /// Goes to another kind of result, or comes into the view.
     pub fn simulate(&mut self, what: ResultKind, cx: &mut Context<Self>) {
-        self.sim = what;
+        self.result_kind = what;
         self.simulation.choose = true;
         self.set_view(View::Simulate, cx);
         self.ask_solver(cx);
@@ -37,7 +37,7 @@ impl Workspace {
     /// Asks the solver, unless it has already answered this or is working on it.
     pub(super) fn ask_solver(&mut self, cx: &mut Context<Self>) {
         let s = &mut self.simulation;
-        let Some(study) = s.study(self.sim).filter(|_| self.design.has_board) else {
+        let Some(study) = s.study(self.result_kind).filter(|_| self.design.has_board) else {
             if let Some(e) = &s.engine {
                 e.0.stop();
             }
@@ -45,7 +45,9 @@ impl Workspace {
             s.problems.clear();
             return;
         };
-        let known = s.answer(self.sim).is_some_and(|a| a.results.last && a.setup == s.setup);
+        let known = s
+            .answer(self.result_kind)
+            .is_some_and(|a| a.results.last && a.setup == s.setup);
         let asked = s.question.as_ref().is_some_and(|(setup, was)| {
             *setup == s.setup && (*was == study || (*was == Study::Both && s.problems.is_empty()))
         });
@@ -128,7 +130,7 @@ impl Workspace {
                         at: None,
                     }],
                 };
-                if self.sim == ResultKind::Heat {
+                if self.result_kind == ResultKind::Heat {
                     s.heat = None;
                 } else {
                     s.power = None;

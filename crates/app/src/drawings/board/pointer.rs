@@ -12,12 +12,12 @@ use crate::{
 impl Workspace {
     /// The likeliest thing at a place that the filter lets through.
     pub fn board_thing_at(&self, at: Point, cx: &App) -> Option<Item> {
-        let list = self.board.read(cx).drawer().pick(at);
+        let list = self.board_canvas.read(cx).drawer().pick(at);
         list.into_iter().map(owner).find(|i| self.filter_allows(*i))
     }
 
     pub fn filter_allows(&self, item: Item) -> bool {
-        let [parts, pads, tracks, vias, areas] = self.shows.filter;
+        let [parts, pads, tracks, vias, areas] = self.board_shows.filter;
         match item {
             Item::Footprint(_) => parts,
             Item::Pad(..) => pads,
@@ -36,7 +36,7 @@ impl Workspace {
             Item::Via(i) => Selection::Vias(vec![i as usize]),
             Item::Footprint(i) => Selection::Parts(vec![i as usize]),
             Item::Pad(i, _) => {
-                let net = net || !self.shows.filter[0] || self.selected_parts().contains(&(i as usize));
+                let net = net || !self.board_shows.filter[0] || self.selected_parts().contains(&(i as usize));
                 if net && on != NetId::NONE {
                     Selection::Net(on)
                 } else {
@@ -55,7 +55,7 @@ impl Workspace {
 
     pub fn board_click(&mut self, at: Point, thing: Option<Item>, add: bool, net: bool, cx: &mut Context<Self>) {
         if self.tool == "measure" {
-            self.measure = match self.measure {
+            self.pointer.measured = match self.pointer.measured {
                 Some((a, None)) => Some((a, Some(at))),
                 _ => Some((at, None)),
             };
@@ -71,15 +71,15 @@ impl Workspace {
         if add && matches!(pick, Selection::Nothing | Selection::Net(_)) {
             return;
         }
-        let pick = if add { self.pick.joined(pick) } else { pick };
-        self.clicked = Some((DrawingId::Board, at));
+        let pick = if add { self.selection.joined(pick) } else { pick };
+        self.pointer.clicked = Some((DrawingId::Board, at));
         self.select(pick, false, cx);
     }
 
     /// Takes what is in a box: whole things when it was drawn to the right, and all it touches when to the left.
     pub fn board_box(&self, area: Rect, touching: bool, cx: &App) -> Selection {
         let list = {
-            let b = self.board.read(cx).drawer();
+            let b = self.board_canvas.read(cx).drawer();
             b.scene.pick_box(&b.view(), area, touching)
         };
         // shortcut: a selection holds one kind of thing, so parts win over tracks and tracks over vias. Mixed ones

@@ -19,8 +19,8 @@ impl Workspace {
         failed: Option<String>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let t = &self.t;
-        let here = self.pointer.is_some_and(|p| p.0 == on) && self.drag.is_none();
+        let t = &self.theme;
+        let here = self.pointer.spot.is_some_and(|p| p.0 == on) && self.drag.is_none();
         let note = self.under_pointer().filter(|_| here);
         let mut body = div()
             .id("canvas")
@@ -48,7 +48,7 @@ impl Workspace {
             body = body.on_mouse_down(
                 button,
                 cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                    this.hovered = None;
+                    this.pointer.over = None;
                     if on == DrawingId::Sheet
                         && button == MouseButton::Left
                         && e.click_count == 2
@@ -78,8 +78,8 @@ impl Workspace {
         }
         body.on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| this.drawing_hovered(on, e.position, cx)))
             .on_hover(cx.listener(move |this, over: &bool, _, cx| {
-                if !over && this.drag.is_none() && this.pointer.is_some_and(|p| p.0 == on) {
-                    (this.hovered, this.pointer) = (None, None);
+                if !over && this.drag.is_none() && this.pointer.spot.is_some_and(|p| p.0 == on) {
+                    (this.pointer.over, this.pointer.spot) = (None, None);
                     cx.notify();
                 }
             }))
@@ -141,7 +141,7 @@ impl Workspace {
             "Down" => [0., -40.],
             "PageUp" | "PageDown" => {
                 let by = if chord == "PageUp" { 1.25 } else { 0.8 };
-                let r = self.shown.panes[self.pane_of(on)];
+                let r = self.sliding.drawn.panes[self.pane_of(on)];
                 self.zoom_view(on, [r.w, r.h].map(|v| f64::from(v) / 2.), by, true, cx);
                 return true;
             }

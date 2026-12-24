@@ -21,23 +21,23 @@ impl Workspace {
         }
         let look = self.board_look(cx);
         let radius = px(self.corner_radius());
-        self.board.update(cx, |b, cx| {
+        self.board_canvas.update(cx, |b, cx| {
             b.set_radius(radius);
             if b.drawer().look != look {
                 b.change(cx).look_at(look);
             }
         });
-        let mut failed = self.loaded.borrow().failed().map(str::to_owned);
+        let mut failed = self.on_card.borrow().failed().map(str::to_owned);
         if on == DrawingId::Solid {
-            failed = failed.or(self.solid.read(cx).drawer().failed().map(str::to_owned));
+            failed = failed.or(self.board_3d.canvas.read(cx).drawer().failed().map(str::to_owned));
         }
-        let mut list = vec![self.board.clone().into_any_element()];
+        let mut list = vec![self.board_canvas.clone().into_any_element()];
         list.extend(solid.map(|s| s.0));
         self.drawing_view(on, list, failed, cx)
     }
 
     fn board_look(&self, cx: &App) -> BoardLook {
-        let (s, d) = (&self.shows, &self.design);
+        let (s, d) = (&self.board_shows, &self.design);
         let near = if s.flipped { Side::Bottom } else { Side::Top };
         let on = |id| s.extras.contains(id);
         let layers = d.board.layers.iter().take(128).enumerate();
@@ -89,7 +89,7 @@ impl Workspace {
             part_names: on("refs"),
             flipped: s.flipped,
             selected: self.selected_items(),
-            hovered: match self.hovered {
+            hovered: match self.pointer.over {
                 Some(Thing::Board(i)) => Some(i),
                 _ => None,
             },
@@ -99,7 +99,7 @@ impl Workspace {
     }
 
     pub fn board_theme(&self) -> Theme {
-        let (t, b) = (&self.t, &self.design.board);
+        let (t, b) = (&self.theme, &self.design.board);
         let mut to = if t.dark { Theme::dark(b) } else { Theme::light(b) };
         to.ground = colour(t.ground);
         to.board = colour(if t.dark { t.field } else { t.float });
@@ -118,7 +118,7 @@ impl Workspace {
     }
 
     pub fn selected_items(&self) -> Arc<Vec<Item>> {
-        Arc::new(match &self.pick {
+        Arc::new(match &self.selection {
             Selection::Nothing | Selection::Net(_) | Selection::Drawn(_) => vec![],
             Selection::Tracks(l) => l.iter().map(|&i| Item::Track(i as u32)).collect(),
             Selection::Vias(l) => l.iter().map(|&i| Item::Via(i as u32)).collect(),

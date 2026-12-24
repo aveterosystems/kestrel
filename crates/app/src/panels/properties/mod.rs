@@ -33,7 +33,7 @@ use crate::{
 impl Workspace {
     pub fn properties_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let p = self.settled(window, cx);
-        let list = match (&self.pick, self.view) {
+        let list = match (&self.selection, self.view) {
             (_, View::Simulate) => self.results_properties(window, cx),
             (Selection::Parts(l), _) if l.len() == 1 => self.part_properties(l[0], window, cx),
             (Selection::Parts(l) | Selection::Tracks(l) | Selection::Vias(l), _) if l.len() > 1 => {
@@ -79,7 +79,7 @@ impl Workspace {
                     .child(title.into()),
             )
             .when(!about.is_empty(), |s| {
-                s.child(div().mt(px(1.)).text_color(self.t.ink2).child(about))
+                s.child(div().mt(px(1.)).text_color(self.theme.ink2).child(about))
             })
             .when(!buttons.is_empty(), |s| {
                 s.child(div().mt(px(10.)).flex().flex_wrap().gap(px(5.)).children(buttons))
@@ -95,18 +95,21 @@ impl Workspace {
         } else {
             format!("{name}, not built yet")
         };
-        button(id, name, &self.t)
+        button(id, name, &self.theme)
             .when(!ready, |s| s.aria_description("Not available"))
             .when(!ready, |s| s.opacity(0.5))
-            .tooltip(tip(&self.t, about, self.keys.text(id)))
+            .tooltip(tip(&self.theme, about, self.keys.text(id)))
             .on_click(cx.listener(move |this, _, window, cx| this.run(id, window, cx)))
     }
 
     fn net_link(&self, id: impl Into<ElementId>, n: NetId, cx: &mut Context<Self>) -> AnyElement {
         if n == NetId::NONE || !self.design.facts.net_list.contains(&n) {
-            return div().text_color(self.t.ink3).child("Not connected").into_any_element();
+            return div()
+                .text_color(self.theme.ink3)
+                .child("Not connected")
+                .into_any_element();
         }
-        link(id, self.design.net_name(n), &self.t)
+        link(id, self.design.net_name(n), &self.theme)
             .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Net(n), false, cx)))
             .into_any_element()
     }
@@ -150,7 +153,7 @@ impl Workspace {
             .mb(px(6.))
             .flex()
             .child(
-                link("rules", name, &self.t)
+                link("rules", name, &self.theme)
                     .on_click(cx.listener(|this, _, window, cx| this.show_table(TableTab::Rules, window, cx))),
             )
             .into_any_element()
@@ -161,7 +164,7 @@ impl Workspace {
         (n > SOME).then(|| {
             div()
                 .mt(px(6.))
-                .text_color(self.t.ink3)
+                .text_color(self.theme.ink3)
                 .child(format!("And {} more, listed in the tables.", n - SOME))
                 .into_any_element()
         })

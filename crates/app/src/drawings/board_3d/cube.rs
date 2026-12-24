@@ -33,8 +33,8 @@ pub(super) const FACES: [(Face, &str); 6] = [
 impl Workspace {
     /// A cube that turns with the board. A click on a side turns the board to it.
     pub(super) fn board_3d_cube(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let (view, t) = (cx.entity(), self.t.clone());
-        let solid = self.solid.clone();
+        let (view, t) = (cx.entity(), self.theme.clone());
+        let solid = self.board_3d.canvas.clone();
         div()
             .id("cube")
             .role(Role::Group)

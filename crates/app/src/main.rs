@@ -101,7 +101,7 @@ fn open_window(arguments: Arguments, start: Instant, cx: &mut App) {
 fn follow(workspace: &mut Workspace, arguments: Arguments, window: &mut Window, cx: &mut Context<Workspace>) {
     match arguments.file {
         Some(file) => {
-            workspace.to_select = arguments.select;
+            workspace.select_when_open = arguments.select;
             workspace.open_file(file, cx);
         }
         None => workspace.select_named(arguments.select, cx),

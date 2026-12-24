@@ -72,7 +72,11 @@ impl Selection {
 impl Workspace {
     /// The parts, tracks or vias behind the selection, if it is of that kind.
     pub fn selected_parts(&self) -> &[usize] {
-        if let Selection::Parts(p) = &self.pick { p } else { &[] }
+        if let Selection::Parts(p) = &self.selection {
+            p
+        } else {
+            &[]
+        }
     }
 
     /// The net the selection is on, if it is on just one.
@@ -82,7 +86,7 @@ impl Workspace {
             nets.dedup();
             (nets.len() == 1).then(|| nets[0])
         };
-        match &self.pick {
+        match &self.selection {
             Selection::Net(n) => Some(*n),
             Selection::Tracks(t) => one(t.iter().filter_map(|i| Some(b.tracks.get(*i)?.net)).collect()),
             Selection::Vias(v) => one(v.iter().filter_map(|i| Some(b.vias.get(*i)?.net)).collect()),
@@ -94,7 +98,7 @@ impl Workspace {
     pub fn lit_nets(&self) -> Vec<NetId> {
         let d = &self.design;
         let net = |n: ecad_nets::Net| d.facts.net_of.get(n.0 as usize).copied();
-        let nets: Vec<NetId> = match &self.pick {
+        let nets: Vec<NetId> = match &self.selection {
             Selection::Drawn(l) => {
                 let on = l.iter().filter_map(|&(at, i)| d.nets.net(at as usize, i));
                 on.flat_map(|b| d.nets.members(b)).filter_map(|n| net(*n)).collect()

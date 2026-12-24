@@ -22,8 +22,8 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let t = self.t.clone();
-        let shut = self.shut.contains(name);
+        let t = self.theme.clone();
+        let shut = self.closed_sections.contains(name);
         let key = |k: &str| SharedString::from(format!("{k} {name}"));
         let open = eased(key("open"), f32::from(u8::from(!shut)), 260, EASE, window, cx);
         let note = note.into();
@@ -48,8 +48,8 @@ impl Workspace {
                             .child(name)
                             .child(caret(key("turn").into(), shut, "section", &t, window, cx))
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                if !this.shut.remove(name) {
-                                    this.shut.insert(name);
+                                if !this.closed_sections.remove(name) {
+                                    this.closed_sections.insert(name);
                                 }
                                 cx.notify();
                             })),
@@ -74,7 +74,7 @@ impl Workspace {
 
     /// Whether the properties are still settling in after a new selection, from 0 to 1.
     pub fn settled(&self, window: &Window, cx: &gpui::App) -> f32 {
-        crate::widgets::progress(self.picked_at, 170, window, cx)
+        crate::widgets::progress(self.selected_at, 170, window, cx)
     }
 }
 

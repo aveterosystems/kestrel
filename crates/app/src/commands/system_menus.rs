@@ -57,11 +57,15 @@ impl Workspace {
             return MenuItem::separator();
         };
         if id == "recent" {
-            let files = self.set.recent.iter().map(|p| {
+            let files = self.settings.recent.iter().map(|p| {
                 let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
                 MenuItem::action(name, OpenRecent { path: p.clone() })
             });
-            return MenuItem::submenu(Menu::new(c.title).items(files).disabled(self.set.recent.is_empty()));
+            return MenuItem::submenu(
+                Menu::new(c.title)
+                    .items(files)
+                    .disabled(self.settings.recent.is_empty()),
+            );
         }
         // The system can only show a key it can press itself, so pairs and plain letters go in the
         // name.

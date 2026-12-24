@@ -24,7 +24,7 @@ impl Workspace {
             .h(px(HEAD))
             .pl(px(5.))
             .pr(px(6.))
-            .when(line, |s| s.border_b_1().border_color(self.t.line))
+            .when(line, |s| s.border_b_1().border_color(self.theme.line))
             .cursor_grab()
             .on_mouse_down(
                 MouseButton::Left,
@@ -51,7 +51,7 @@ impl Workspace {
     }
 
     fn panel_menu_button(&self, p: Panel, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let t = &self.t;
+        let t = &self.theme;
         let button = icon_button(
             ("dots", p as usize),
             format!("{} panel options", p.title()),
@@ -76,7 +76,7 @@ impl Workspace {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let t = self.t.clone();
+        let t = self.theme.clone();
         let on = tabs.iter().position(|x| *x == p);
         let list = glide(("strip", tabs[0] as usize), on, plate(&t, t.thumb, 6., true))
             .role(Role::TabList)
@@ -108,7 +108,7 @@ impl Workspace {
                         if x == p {
                             return;
                         }
-                        this.set.layout.bring_up(x);
+                        this.settings.layout.bring_up(x);
                         this.save_settings_soon(cx);
                         cx.notify();
                     }))
@@ -127,7 +127,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let t = self.t.clone();
+        let t = self.theme.clone();
         let mut bar = self.header_bar(p, !folded, cx);
         match p {
             Panel::Browse => bar = bar.child(self.browse_tabs(cx)),

@@ -5,7 +5,7 @@
 //! - `press`: what happens when a key is pressed in the window
 
 mod names;
-mod press;
+pub(crate) mod press;
 mod sets;
 #[cfg(test)]
 mod tests;

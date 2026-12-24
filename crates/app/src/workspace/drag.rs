@@ -66,8 +66,8 @@ impl Workspace {
                 frame,
             }) => {
                 let d = at - *from;
-                self.set.layout = layout.resized(*gap, frame, d.x.into(), d.y.into());
-                self.moving = None;
+                self.settings.layout = layout.resized(*gap, frame, d.x.into(), d.y.into());
+                self.sliding.moving = None;
             }
             Some(Drag::Panel {
                 panel,
@@ -79,7 +79,7 @@ impl Workspace {
                     return;
                 }
                 *now = Some(at);
-                *drop = self.set.layout.spot(*panel, &self.frame, x, y);
+                *drop = self.settings.layout.spot(*panel, &self.frame, x, y);
             }
             Some(Drag::Pane { from, at: now, .. }) => {
                 if now.is_none() && !far(from) {
@@ -97,7 +97,7 @@ impl Workspace {
         match self.drag.take() {
             Some(Drag::Gap { layout, .. }) => {
                 if !land {
-                    self.set.layout = *layout;
+                    self.settings.layout = *layout;
                 }
                 self.save_settings_soon(cx);
             }
@@ -121,7 +121,7 @@ impl Workspace {
             Some(Drag::Pane {
                 second, at: Some(at), ..
             }) if land => {
-                let other = self.shown.panes[usize::from(!second)];
+                let other = self.sliding.drawn.panes[usize::from(!second)];
                 if other.contains(at.x.into(), at.y.into()) {
                     self.change_layout(cx, |l| {
                         l.swap = !l.swap;
@@ -146,8 +146,8 @@ impl Workspace {
             Drag::Gap { gap, .. } => {
                 let flat = match gap {
                     Gap::Side(s) => *s == Side::Bottom,
-                    Gap::Panel(p) => self.set.layout.side_of(*p) != Side::Bottom,
-                    Gap::Split => self.set.layout.stack,
+                    Gap::Panel(p) => self.settings.layout.side_of(*p) != Side::Bottom,
+                    Gap::Split => self.settings.layout.stack,
                 };
                 (
                     if flat {
