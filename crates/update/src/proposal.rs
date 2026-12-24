@@ -102,13 +102,20 @@ impl Proposal {
     pub fn list(differences: Vec<Difference>, board: &Board, footprints: &LibraryFootprints) -> Vec<Self> {
         let mut all: Vec<Self> = differences
             .into_iter()
-            .map(|difference| Self {
-                kind: Kind::of(&difference, board),
-                subject: sentences::subject(&difference, board),
-                note: sentences::note(&difference, board),
-                meaning: sentences::meaning(&difference),
-                obstacle: obstacle(&difference, board, footprints),
-                difference,
+            .map(|difference| {
+                let obstacle = obstacle(&difference, board, footprints);
+                Self {
+                    kind: Kind::of(&difference, board),
+                    subject: sentences::subject(&difference, board),
+                    note: sentences::note(&difference, board),
+                    // What it would do is no use to know when it cannot be done.
+                    meaning: match obstacle {
+                        Some(_) => difference.text.clone(),
+                        None => sentences::meaning(&difference),
+                    },
+                    obstacle,
+                    difference,
+                }
             })
             .collect();
         all.sort_by_key(|p| p.kind);
