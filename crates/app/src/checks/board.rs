@@ -8,14 +8,14 @@ use ecad_check::{
 };
 use ecad_kicad::FootprintFiles;
 use ecad_model::{Board, DesignSettings, Footprint, NetId, Nm, Severity, Text};
-use ecad_rules::{Item, ItemId, Rules, shape::Strokes};
+use ecad_rules::{Item, ItemId, Reason, Rules, shape::Strokes};
 
 use super::{
     finding::{Amount, Finding, Findings, Kind, Place, Wanted},
     libraries, names,
     standing::capital,
 };
-use crate::design::Design;
+use crate::{board_setup::SetupPage, design::Design};
 
 /// What came of checking a board. Both are missing when it was stopped before there was anything.
 pub(super) struct Outcome {
@@ -124,7 +124,16 @@ fn from_engine(found: &drc::Finding, design: &Design, rules: &Rules) -> Finding 
             .wanted
             .filter(|_| has_figures)
             .map(|limit| Wanted::new(limit, amount)),
-        rule: (found.reason != ecad_rules::Reason::Nothing).then(|| capital(&rule)),
+        rule: (found.reason != Reason::Nothing).then(|| (capital(&rule), page_of(found.reason))),
+    }
+}
+
+/// Where the board setup shows what somebody asks for. The project's own rules have no page yet.
+fn page_of(reason: Reason) -> SetupPage {
+    match reason {
+        Reason::Board => SetupPage::Limits,
+        Reason::Keepout(_) => SetupPage::Areas,
+        _ => SetupPage::Classes,
     }
 }
 

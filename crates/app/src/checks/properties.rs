@@ -67,9 +67,10 @@ impl Workspace {
         if finding.wanted.is_some() {
             rows.push(row("Needs", needs));
         }
-        if let Some(rule) = &finding.rule {
-            let open = |this: &mut Self, _: &gpui::ClickEvent, window: &mut Window, cx: &mut Context<Self>| {
-                this.run("rules", window, cx);
+        if let Some((rule, page)) = &finding.rule {
+            let page = *page;
+            let open = move |this: &mut Self, _: &gpui::ClickEvent, window: &mut Window, cx: &mut Context<Self>| {
+                this.open_setup(Some(page), window, cx);
             };
             let link = link("setby", rule.clone(), theme)
                 .whitespace_normal()

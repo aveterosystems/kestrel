@@ -19,6 +19,7 @@ use super::{
     strokes_of,
 };
 use crate::{
+    board_setup::SetupPage,
     design::{Design, open::open_design},
     drawings::DrawingId,
     layout::TableTab,
@@ -128,7 +129,10 @@ fn opening_a_design_checks_it(cx: &mut TestAppContext) {
         assert_eq!(close.figures(this.unit()), ["0.100 mm", "≥ 0.200 mm"]);
         assert_eq!(close.between, ["Track, A", "Track, B"]);
         assert!(
-            close.rule.as_ref().is_some_and(|rule| rule.contains("Default")),
+            close
+                .rule
+                .as_ref()
+                .is_some_and(|(rule, page)| rule.contains("Default") && *page == SetupPage::Classes),
             "{:?}",
             close.rule
         );

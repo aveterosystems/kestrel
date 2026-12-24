@@ -12,7 +12,7 @@ use ecad_check::{
 use ecad_model::{LayerId, NetId, Nm, Point, Severity};
 use ecad_rules::ItemId;
 
-use crate::settings::Unit;
+use crate::{board_setup::SetupPage, settings::Unit};
 
 /// What kind of thing is wrong.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -69,8 +69,8 @@ pub(crate) struct Finding {
     pub place: Place,
     pub found: Option<Amount>,
     pub wanted: Option<Wanted>,
-    /// Who asks for it.
-    pub rule: Option<String>,
+    /// Who asks for it, and the page of the board setup that says so.
+    pub rule: Option<(String, SetupPage)>,
 }
 
 /// What was asked for: at least or at most this much.
