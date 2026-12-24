@@ -20,7 +20,7 @@ mod rings;
 mod tests;
 mod text;
 
-pub use area::{Area, twice_area};
+pub use area::{Area, Side, twice_area};
 pub use distance::{Near, crossing};
 pub use items::{drawing, of_zone_layer, outline, track, via};
 pub use pads::{hole, pad};

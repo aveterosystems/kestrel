@@ -2,15 +2,18 @@
 //!
 //! - `index`: what is where on one layer
 //! - `boundary`: the edge of the board
+//! - `joints`: what copper joins an item to
 //! - `openings`: where the solder mask leaves things bare
 
 mod boundary;
 mod index;
+mod joints;
 mod openings;
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use ecad_connect::Connectivity;
 use ecad_model::{Board, LayerId, LayerKind, LayerSet, NetId, Pad, PadKind, PadShape, Point, Rect, Side, Zone};
 use ecad_rules::shape::{self, Outline};
 use ecad_rules::{Item, ItemId, Rules};
@@ -25,6 +28,7 @@ type OnLayers = Vec<(LayerId, Arc<Outline>)>;
 pub(super) struct Scene<'a> {
     pub rules: &'a Rules,
     pub board: &'a Board,
+    pub connected: &'a Connectivity,
     /// Everything but zones, by layer. Pads and vias with a hole are on every copper layer it goes
     /// through, with the hole alone where they have no copper.
     layers: Vec<Index>,
@@ -46,7 +50,7 @@ pub(super) type ZoneOutlines = HashMap<usize, (Arc<Zone>, OnLayers)>;
 
 impl<'a> Scene<'a> {
     /// `zones` are those of an earlier scene, or none.
-    pub fn new(rules: &'a Rules, zones: &ZoneOutlines) -> Self {
+    pub fn new(rules: &'a Rules, connected: &'a Connectivity, zones: &ZoneOutlines) -> Self {
         let board = rules.board();
         let ids: Vec<ItemId> = ItemId::all(board).collect();
         let on_layers = ids.par_iter().map(|&id| (id, outlines(rules, id))).collect::<Vec<_>>();
@@ -77,6 +81,7 @@ impl<'a> Scene<'a> {
         Self {
             rules,
             board,
+            connected,
             layers: layers.into_par_iter().map(Index::new).collect(),
             fills: fills.into_par_iter().map(Index::new).collect(),
             holes,

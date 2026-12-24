@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
+use ecad_connect::Connectivity;
 use ecad_model::Severity;
 use ecad_rules::Rules;
 use rayon::prelude::*;
@@ -42,6 +43,7 @@ type Place = (usize, Subject);
 /// A board that has been checked.
 pub struct Checked {
     rules: Rules,
+    connected: Connectivity,
     findings: HashMap<Place, Vec<Finding>>,
     zones: ZoneOutlines,
 }
@@ -52,7 +54,8 @@ const BLOCK: usize = 64;
 impl Checked {
     /// Checks a whole board. `None` when it was stopped.
     pub fn new(rules: Rules, progress: &Progress) -> Option<Self> {
-        let scene = Scene::new(&rules, &ZoneOutlines::new());
+        let connected = Connectivity::new(rules.board());
+        let scene = Scene::new(&rules, &connected, &ZoneOutlines::new());
         let severities = Severities::new(&rules);
         let wanted = |check: &checks::Check| check.kinds.iter().any(|k| severities.of(*k) != Severity::Ignore);
         let on = checks::ALL.iter().enumerate().filter(|(_, check)| wanted(check));
@@ -61,7 +64,12 @@ impl Checked {
             .collect();
         let findings = run(&scene, &severities, &places, progress)?;
         let zones = scene.into_zone_outlines();
-        Some(Self { rules, findings, zones })
+        Some(Self {
+            rules,
+            connected,
+            findings,
+            zones,
+        })
     }
 
     pub fn rules(&self) -> &Rules {

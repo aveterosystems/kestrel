@@ -5,6 +5,7 @@
 //!
 //! - `kind`: every kind of finding, with its usual severity
 //! - `finding`: one thing that is wrong
+//! - `polygon`: outlines as polygons, for what is only seen on all the copper of a net together
 //! - `scene`: the board as the checks see it
 //! - `checks`: the checks themselves, one idea in each file
 //! - `run`: runs them on all cores
@@ -12,6 +13,7 @@
 mod checks;
 mod finding;
 mod kind;
+mod polygon;
 mod run;
 mod scene;
 

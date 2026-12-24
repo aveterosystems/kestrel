@@ -9,11 +9,14 @@ mod footprints;
 mod forbidden;
 mod hole_size;
 mod hole_to_hole;
+mod isolated_copper;
 mod mask;
 mod net_tie;
+mod off_centre;
 mod outline;
 mod pads;
 mod silk;
+mod spokes;
 mod texts;
 mod track_angle;
 mod track_size;
@@ -53,6 +56,9 @@ pub(super) const ALL: &[Check] = &[
     track_size::SEGMENT_LENGTH,
     track_size::VIA_DIAMETER,
     track_angle::TRACK_ANGLE,
+    off_centre::OFF_CENTRE,
+    isolated_copper::ISOLATED,
+    spokes::STARVED,
     edge::EDGE,
     outline::OUTLINE,
     courtyards::DRAWN,

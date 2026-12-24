@@ -6,6 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+clipper2-rust = "2.0"
 ecad-connect = { path = "../connect" }
 ecad-model = { path = "../model" }
 ecad-nets = { path = "../nets" }
