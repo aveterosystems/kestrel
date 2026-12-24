@@ -8,7 +8,7 @@ use ecad_render::three::{Camera, Face, LENS, Volume};
 use crate::drawings::{
     board::CLOSE,
     board_3d::draw::{ENTER, LOOK},
-    eye::{FLY, MARGIN},
+    eye::{FLY, Held, MARGIN},
 };
 
 /// Where the board is looked at from.
@@ -20,8 +20,7 @@ pub(crate) struct Eye3d {
     pub(super) faces: [f64; 2],
     /// How far the board reaches up and down past that with its layers apart, in nanometres.
     pub(super) reach: f64,
-    /// All of it is in view, and stays so until the user moves it.
-    pub(super) fitted: bool,
+    pub(super) held: Held,
     /// What it turns about while it is dragged.
     pub(super) pivot: [f64; 3],
     pub(super) size: [u32; 2],
@@ -53,7 +52,7 @@ impl Eye3d {
             volume,
             faces: [0.; 2],
             reach: 0.,
-            fitted: true,
+            held: Held::All,
             pivot: [0.; 3],
             size: [0; 2],
             ratio: 1.,
@@ -90,12 +89,15 @@ impl Eye3d {
         }
         if self.size != size {
             self.size = size;
-            if self.fitted {
-                let to = self.whole(self.goal());
-                match &mut self.flight {
-                    Some(f) => f.to = to,
-                    None => self.camera = to,
-                }
+            let to = match self.held {
+                Held::All => Some(self.whole(self.goal())),
+                Held::Area(area, most) => Some(self.close_to(area, most)),
+                Held::Nothing => None,
+            };
+            match (to, &mut self.flight) {
+                (Some(to), Some(f)) => f.to = to,
+                (Some(to), None) => self.camera = to,
+                _ => {}
             }
         }
         self.clock += self.drawn.elapsed().as_secs_f64().min(1. / 30.);
@@ -138,7 +140,7 @@ impl Eye3d {
     }
 
     pub(crate) fn fit(&mut self) {
-        self.fitted = true;
+        self.held = Held::All;
         self.fly(self.whole(self.goal()), FLY, false);
     }
 
@@ -146,7 +148,7 @@ impl Eye3d {
     pub(crate) fn look(&mut self, [azimuth, tilt]: [f64; 2], time: f64) {
         let mut to = self.goal();
         to.look(azimuth, tilt, to.centre);
-        self.fitted = true;
+        self.held = Held::All;
         self.fly(self.whole(to), time, true);
     }
 
@@ -178,14 +180,14 @@ impl Eye3d {
     }
 
     pub(crate) fn pan(&mut self, by: [f64; 2]) {
-        (self.fitted, self.flight) = (false, None);
+        (self.held, self.flight) = (Held::Nothing, None);
         let by = by.map(|v| v * self.ratio);
         self.camera.pan(by, self.pivot, self.size);
     }
 
     /// Turns the board with the pointer. Half the height of the view is half way round.
     pub(crate) fn turn(&mut self, by: [f64; 2]) {
-        (self.fitted, self.flight) = (false, None);
+        (self.held, self.flight) = (Held::Nothing, None);
         let [round, over] = by.map(|v| -v * self.ratio * 2. * PI / f64::from(self.size[1].max(1)));
         self.camera.orbit(round, over, self.pivot);
     }
@@ -195,23 +197,35 @@ impl Eye3d {
         if area.is_empty() || self.size[0] == 0 {
             return;
         }
-        let mut to = self.goal();
-        let (a, b) = (area.min, area.max);
-        let at = [(a.x + b.x) as f64 / 2., (a.y + b.y) as f64 / 2., self.face()];
+        let now = self.goal();
+        let (at, long) = self.spot(area);
         let least = f64::from(self.size[0].min(self.size[1]));
-        let long = ((b.x - a.x).max(b.y - a.y) as f64).max(1.);
-        let seen = to.to_pixel(at, self.size).is_some_and(|p| {
+        let seen = now.to_pixel(at, self.size).is_some_and(|p| {
             let edge = least * 0.1;
             (0..2).all(|i| (edge..f64::from(self.size[i]) - edge).contains(&p[i]))
         });
-        let share = long * to.scale_at(at, self.size) / f64::from(self.size[0].max(self.size[1]));
+        let share = long * now.scale_at(at, self.size) / f64::from(self.size[0].max(self.size[1]));
         if seen && (0.04..1.).contains(&share) {
             return;
         }
+        self.held = Held::Area(area, CLOSE);
+        self.fly(self.close_to(area, CLOSE), ENTER, true);
+    }
+
+    /// The middle of an area on the side that is seen, and its longer side.
+    fn spot(&self, area: Rect) -> ([f64; 3], f64) {
+        let (a, b) = (area.min, area.max);
+        let at = [(a.x + b.x) as f64 / 2., (a.y + b.y) as f64 / 2., self.face()];
+        (at, ((b.x - a.x).max(b.y - a.y) as f64).max(1.))
+    }
+
+    fn close_to(&self, area: Rect, most: f64) -> Camera {
+        let mut to = self.goal();
+        let (at, long) = self.spot(area);
+        let least = f64::from(self.size[0].min(self.size[1]));
         to.centre = at;
-        to.scale = (least * 0.4 / long).min(CLOSE * self.ratio / 1e6);
-        self.fitted = false;
-        self.fly(to, ENTER, true);
+        to.scale = (least * 0.4 / long).min(most * self.ratio / 1e6);
+        to
     }
 }
 

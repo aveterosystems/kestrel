@@ -113,6 +113,13 @@ fn the_view_turns_over_and_brings_things_in() {
     let p = [r.min.x as f64 + 1e6, r.min.y as f64 + 5e5, design.eye.faces[0]];
     let p = design.eye.camera.to_pixel(p, SIZE).unwrap();
     assert!((p[0] - 500.).hypot(p[1] - 350.) < 1., "{p:?}");
+    // The same when it was told so out of sight, where it had next to no size.
+    let close = design.eye.camera;
+    design.eye.fit();
+    design.eye.next([4, SIZE[1]], 1.);
+    design.eye.reveal(part);
+    design.eye.next(SIZE, 1.);
+    assert!((design.eye.camera.scale / close.scale - 1.).abs() < 1e-9 && design.eye.camera.centre == close.centre);
     // Layers pulled apart still fit, for as long as nobody has moved the view.
     design.eye.fit();
     design.look_at(Look3d {

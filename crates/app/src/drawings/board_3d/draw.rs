@@ -21,6 +21,7 @@ use crate::drawings::{
         follow::{Next, on_card},
     },
     card::{Card, Loaded, clear},
+    eye::Held,
 };
 
 /// How long it takes to tilt up from the flat drawing and to lie down again, to turn to a named side, and to show or
@@ -177,7 +178,7 @@ impl Board3dDraw {
             (_, None) => Stage::Gone(Instant::now()),
             (_, Some(flat)) => {
                 let z = self.eye.faces[usize::from(flat.flipped)];
-                self.eye.fitted = false;
+                self.eye.held = Held::Nothing;
                 self.eye.fly(Camera::over(&flat, z, self.eye.goal().lens), LEAVE, true);
                 Stage::Going
             }
@@ -269,7 +270,7 @@ impl Board3dDraw {
         if apart {
             let gaps = self.scene.board.copper().count().saturating_sub(1) as f64;
             self.eye.reach = self.spread() * gaps / 2.;
-            if self.eye.fitted && self.eye.size[0] > 0 {
+            if self.eye.held == Held::All && self.eye.size[0] > 0 {
                 (self.eye.camera, self.eye.flight) = (self.eye.whole(self.eye.goal()), None);
             }
         }
@@ -289,7 +290,7 @@ impl Board3dDraw {
             }
             None => {
                 self.eye.camera.look(to[0], to[1], self.eye.camera.centre);
-                self.eye.fitted = true;
+                self.eye.held = Held::All;
                 self.eye.camera = self.eye.whole(self.eye.camera);
             }
         }
