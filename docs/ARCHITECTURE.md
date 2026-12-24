@@ -18,6 +18,7 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `connect`, `rules`, `check` | Which copper is joined, what the design rules ask for, and the checks built on both. |
 | `fill`, `edit`, `fab` | Filling copper areas, changes with undo, and the files a maker needs. |
 | `update` | Turns accepted differences between a board and its schematic into one step of `edit`. |
+| `route` | Laying tracks and vias by hand. It gives previews while the pointer moves, and one `edit` command at the end. |
 
 A design goes through them in one direction:
 
@@ -33,7 +34,7 @@ KiCad files → kicad → model → nets ─→ render → canvas → app
 - `check` goes by what `rules` says the project asks for. The app runs it in the background once what is joined is known, and keeps the checked board, so that after a change only what is near it is checked again.
 - Updating the board from its schematic goes from `check`, which finds what differs, to `update`, which makes a list to accept from it and one command of `edit` out of what was accepted.
 - `fab` makes a whole set of files in memory from the board as it was when they were asked for, and only then writes them. The app keeps the sums of what it wrote, so that it asks before it replaces a file that is not from an export.
-- The app does not use `fill` yet.
+- The app does not use `fill` and `route` yet.
 - Engine crates know nothing of the window, so each can be tested without one. Only `app` and `canvas` import GPUI.
 - Long work (opening, building a scene, solving, painting results, sorting long tables, finding what is joined, checking, exporting) runs away from the interface thread, and the window takes in the answer when it comes.
 

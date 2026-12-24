@@ -1,0 +1,96 @@
+//! The board as the router sees it: everything that a track may have to keep away from, found by place.
+//!
+//! - `thing`: one thing to keep away from, and its exact outlines
+//! - `index`: finds what is near a leg
+//! - `watched`: places that the project's own rules look into, where they can ask for something else
+//! - `pour`: the filled copper of areas, which is in nobody's way but can be started from and ended on
+
+mod index;
+mod pour;
+mod thing;
+mod watched;
+
+use std::sync::Arc;
+
+use ecad_model::{Board, LayerSet, NetId, Nm, Point, Rect};
+use ecad_rules::{Item, Rules};
+
+use index::Index;
+pub(crate) use index::Leg;
+use pour::Pours;
+pub(crate) use thing::{Kind, Thing};
+use watched::Watched;
+
+/// Made once for a state of the board, and shared by all routes on it.
+pub struct World {
+    rules: Arc<Rules>,
+    things: Vec<Thing>,
+    index: Index,
+    watched: Watched,
+    pours: Pours,
+    copper: LayerSet,
+}
+
+impl World {
+    /// Finds a place for everything on the board of these rules.
+    pub fn new(rules: Arc<Rules>) -> Self {
+        let board = rules.board();
+        let things = thing::all(&rules);
+        let copper = board.copper().collect();
+        Self {
+            index: Index::new(&things, copper),
+            things,
+            watched: Watched::new(&rules),
+            pours: Pours::new(board),
+            copper,
+            rules,
+        }
+    }
+
+    /// The rules it was made with.
+    pub fn rules(&self) -> &Rules {
+        &self.rules
+    }
+
+    /// The board as it was then.
+    pub fn board(&self) -> &Board {
+        self.rules.board()
+    }
+
+    pub(crate) fn copper(&self) -> LayerSet {
+        self.copper
+    }
+
+    pub(crate) fn thing(&self, n: u32) -> &Thing {
+        &self.things[n as usize]
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.things.len()
+    }
+
+    /// The item a thing is, or is a part of.
+    pub(crate) fn item(&self, n: u32) -> Option<Item<'_>> {
+        self.thing(n).id.find(self.board())
+    }
+
+    /// Everything on some of `layers` with a box within `reach` of the leg from `a` to `b`.
+    pub(crate) fn near(&self, a: Point, b: Point, reach: Nm, layers: LayerSet) -> impl Iterator<Item = u32> + '_ {
+        let all = self.index.near(a, b, reach, layers);
+        all.filter(move |&n| self.thing(n).layers.0 & layers.0 != 0)
+    }
+
+    pub(crate) fn watched(&self) -> &Watched {
+        &self.watched
+    }
+
+    /// The filled area of a net that a place is in.
+    pub(crate) fn pour_at(&self, at: Point, layers: LayerSet, net: Option<NetId>) -> Option<pour::Hit> {
+        self.pours.at(self.board(), at, layers, net)
+    }
+}
+
+/// A box round a leg.
+pub(crate) fn box_of(a: Point, b: Point) -> Rect {
+    Rect::around([a, b])
+}

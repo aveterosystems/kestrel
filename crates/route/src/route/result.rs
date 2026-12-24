@@ -1,0 +1,108 @@
+//! What is drawn while going, and the command that lays it.
+
+use ecad_edit::{Command, New};
+use ecad_model::{Point, Track, TrackShape, Via};
+use ecad_rules::ItemId;
+
+use super::Route;
+use super::replaced::{self, Replaced};
+use super::stage::Stage;
+use crate::clash::Clash;
+use crate::shape::{Corners, Path};
+
+/// Tracks and vias.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Laid {
+    pub tracks: Vec<Track>,
+    pub vias: Vec<Via>,
+}
+
+/// A route as it is now. Nothing of it is on the board yet.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Preview {
+    /// What clicks have fixed.
+    pub fixed: Laid,
+    /// What the next click would add.
+    pub head: Laid,
+    /// Where the head ends.
+    pub end: Point,
+    /// What it ends on.
+    pub on: Option<ItemId>,
+    /// Whether it ends where the pointer is, or in the middle of what is under it.
+    pub arrives: bool,
+    /// What it is too close to, the worst first. Only [`Mode::Mark`](super::Mode::Mark) lets that happen.
+    pub clashes: Vec<Clash>,
+}
+
+impl Route {
+    /// What to draw now, without moving.
+    pub fn preview(&self) -> Preview {
+        let head = &self.head;
+        let end = head.path.end().unwrap_or(self.start_of_head());
+        let via = self.drill().filter(|_| head.has_via);
+        Preview {
+            fixed: self.laid(),
+            head: Laid {
+                tracks: head.shapes.iter().map(|&shape| self.pen.track(shape)).collect(),
+                vias: via.map(|drill| drill.via(end)).into_iter().collect(),
+            },
+            end,
+            on: head.on.map(|spot| spot.item),
+            arrives: head.arrives,
+            clashes: head.clashes.clone(),
+        }
+    }
+
+    /// What clicks have fixed, with the pieces that go straight on joined to one.
+    fn laid(&self) -> Laid {
+        let mut laid = Laid::default();
+        let mut run: Vec<&Stage> = Vec::new();
+        for stage in &self.stages {
+            if run.last().is_some_and(|last| !goes_on(last, stage)) {
+                laid.tracks.extend(joined(&run));
+                run.clear();
+            }
+            run.push(stage);
+            laid.vias.extend(stage.via);
+        }
+        laid.tracks.extend(joined(&run));
+        laid
+    }
+
+    /// Lays what clicks have fixed, as one step. Old tracks that it makes needless go with it. `None` when
+    /// nothing is fixed.
+    pub fn command(&self) -> Option<Command> {
+        let laid = self.laid();
+        if laid == Laid::default() {
+            return None;
+        }
+        let old = match self.options.removes_loops {
+            true => replaced::by(self, &laid),
+            false => Replaced::default(),
+        };
+        let tracks = laid.tracks.into_iter().chain(old.kept).map(New::Track);
+        Some(Command::Route {
+            remove: old.items,
+            add: tracks.chain(laid.vias.into_iter().map(New::Via)).collect(),
+        })
+    }
+}
+
+fn goes_on(last: &Stage, next: &Stage) -> bool {
+    let is_sharp = |stage: &Stage| stage.corners != Corners::Rounded;
+    last.pen == next.pen && last.via.is_none() && is_sharp(last) && is_sharp(next)
+}
+
+/// Stages of one track without corners that are none, and without loops.
+fn joined(run: &[&Stage]) -> Vec<Track> {
+    let Some(first) = run.first() else {
+        return Vec::new();
+    };
+    if let [one] = run {
+        return one.shapes.iter().map(|&shape| one.pen.track(shape)).collect();
+    }
+    let points = run.iter().flat_map(|stage| stage.path.points().iter().copied());
+    let path = Path::through(points).without_loops();
+    let legs = path.legs().map(|(start, end)| TrackShape::Line { start, end });
+    legs.map(|shape| first.pen.track(shape)).collect()
+}

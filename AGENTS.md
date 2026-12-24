@@ -18,6 +18,7 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/fill` | Filling copper areas | model, rules |
 | `crates/edit` | Every change to a board as a command, with undo | model, rules |
 | `crates/update` | Turning accepted differences from the schematic into one step on the board | model, check, connect, edit |
+| `crates/route` | Laying tracks and vias by hand, with every rule kept | model, rules, connect, edit |
 | `crates/fab` | Gerber, drill, position and parts list files | model, text |
 | `crates/sim` | Power, heat and later signals | model |
 | `crates/canvas` | Showing wgpu pictures inside a GPUI window. Knows nothing about boards. | GPUI |

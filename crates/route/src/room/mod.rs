@@ -1,0 +1,116 @@
+//! Whether there is room for a track or via, by the exact outlines of everything and by what the rules ask
+//! for between the two.
+//!
+//! - `demand`: what the rules ask for between the track or via and one thing
+//! - `hits`: what a leg is too close to
+//! - `rings`: where a leg can pass things
+//! - `nearest`: the nearest place with room
+
+mod demand;
+mod hits;
+mod nearest;
+mod rings;
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use ecad_model::{LayerSet, Nm, Point};
+use ecad_rules::{Constraint, ItemId};
+
+use crate::shape::Corners;
+use crate::tool::Tool;
+use crate::world::World;
+use demand::Need;
+pub(crate) use nearest::nearest;
+
+/// Something in the way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Obstacle {
+    /// A thing of the [`World`].
+    Thing(u32),
+    /// A place where one of the project's own rules does not allow it, by the corners of its box.
+    Place(Point, Point),
+}
+
+/// The room for one track or via. It remembers what it has found, as neighbouring places of the pointer ask
+/// the same things again.
+pub(crate) struct Room {
+    world: Arc<World>,
+    tool: Tool,
+    corners: Corners,
+    layers: LayerSet,
+    reach: Nm,
+    /// What is on the board but goes.
+    without: Option<ItemId>,
+    has_bans: bool,
+    needs: Vec<Option<Need>>,
+    legs: HashMap<(Point, Point), Option<Obstacle>>,
+    rings: HashMap<Obstacle, Arc<[Point]>>,
+    /// How many things have been looked at, which is what takes the time.
+    looked_at: u64,
+}
+
+/// Past this many legs the memory starts afresh.
+const REMEMBERED: usize = 200_000;
+
+impl Room {
+    pub fn new(world: Arc<World>, tool: Tool, corners: Corners) -> Self {
+        let largest = |constraint| world.rules().largest(constraint);
+        let mut asked = vec![
+            Constraint::Clearance,
+            Constraint::HoleClearance,
+            Constraint::EdgeClearance,
+        ];
+        asked.extend([Constraint::PhysicalClearance, Constraint::PhysicalHoleClearance]);
+        if matches!(tool, Tool::Via(_)) {
+            asked.push(Constraint::HoleToHole);
+        }
+        let farthest = asked.into_iter().map(largest).max().unwrap_or(0);
+        Self {
+            layers: tool.layers(&world),
+            reach: tool.half() + farthest,
+            without: None,
+            has_bans: world.rules().has_custom(Constraint::Disallow),
+            needs: vec![None; world.len()],
+            legs: HashMap::new(),
+            rings: HashMap::new(),
+            looked_at: 0,
+            world,
+            tool,
+            corners,
+        }
+    }
+
+    /// The room there is once `item` is gone.
+    pub fn without(self, item: Option<ItemId>) -> Self {
+        Self { without: item, ..self }
+    }
+
+    pub fn tool(&self) -> &Tool {
+        &self.tool
+    }
+
+    /// Goes up with the time that is spent, and is the same on every machine.
+    pub fn work(&self) -> u64 {
+        self.looked_at
+    }
+
+    /// Whether nothing is in the way of a leg, or of a via when it starts and ends in one place.
+    pub fn is_clear(&mut self, a: Point, b: Point) -> bool {
+        self.first(a, b).is_none()
+    }
+
+    /// The first thing in the way when going from `a` to `b`.
+    pub fn first(&mut self, a: Point, b: Point) -> Option<Obstacle> {
+        self.looked_at += 1;
+        if let Some(known) = self.legs.get(&(a, b)) {
+            return *known;
+        }
+        if self.legs.len() > REMEMBERED {
+            self.legs.clear();
+        }
+        let found = self.find_first(a, b);
+        self.legs.insert((a, b), found);
+        found
+    }
+}
