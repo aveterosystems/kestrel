@@ -40,6 +40,8 @@ Linux)
     # Laid out so that it can be unpacked over ~/.local or /usr/local.
     mkdir -p "$out/$name/bin" "$out/$name/share/applications" "$out/$name/share/icons/hicolor/scalable/apps"
     cp target/release/ecad-app "$out/$name/bin/kestrel"
+    # What is for a debugger makes it five times as large. The names in a crash report stay.
+    strip --strip-debug "$out/$name/bin/kestrel"
     cp packaging/linux/kestrel.desktop "$out/$name/share/applications/"
     cp design/logo/icon.svg "$out/$name/share/icons/hicolor/scalable/apps/kestrel.svg"
     licences "$out/$name/share/doc/kestrel"
