@@ -378,7 +378,7 @@ impl<'a> Reader<'a> {
         let (mut wires, mut junctions, mut crosses) = (Vec::new(), Vec::new(), Vec::new());
         let (mut entries, mut labels, mut children) = (Vec::new(), Vec::new(), Vec::new());
         let (mut shapes, mut texts, mut aliases) = (Vec::new(), Vec::new(), Vec::new());
-        let mut symbols = Vec::new();
+        let (mut symbols, mut areas) = (Vec::new(), Vec::new());
         for node in root.args() {
             match node.head() {
                 b"uuid" => sheet.uuid = first_str(node),
@@ -414,6 +414,7 @@ impl<'a> Reader<'a> {
                                 let from = shapes.len();
                                 self.shape(c, as_is, &mut shapes);
                                 close(&mut shapes, from);
+                                areas.push(from as u32);
                             }
                             _ => self.flag(c),
                         }
@@ -479,6 +480,7 @@ impl<'a> Reader<'a> {
         sheet.labels = Arc::new(labels);
         sheet.children = Arc::new(children);
         sheet.shapes = Arc::new(shapes);
+        sheet.rule_areas = Arc::new(areas);
         sheet.texts = Arc::new(texts);
         sheet.bus_aliases = Arc::new(aliases);
         part

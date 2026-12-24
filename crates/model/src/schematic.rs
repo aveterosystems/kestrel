@@ -40,6 +40,8 @@ pub struct Sheet {
     pub labels: Arc<Vec<Label>>,
     pub children: Arc<Vec<ChildSheet>>,
     pub shapes: Arc<Vec<SchShape>>,
+    /// Shapes that are the outline of an area with rules of its own, as places in `shapes`.
+    pub rule_areas: Arc<Vec<u32>>,
     pub texts: Arc<Vec<SchText>>,
     pub bus_aliases: Arc<Vec<BusAlias>>,
 }
