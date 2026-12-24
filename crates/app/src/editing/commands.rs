@@ -168,7 +168,7 @@ impl Workspace {
         let right = if self.board_shows.flipped { -right } else { right };
         let by = Point::new(right * grid, down * grid);
         let items = self.selection.things();
-        self.edit(&Command::Move { items, by }, cx);
+        self.edit_by_key(&Command::Move { items, by }, cx);
     }
 
     fn rotate(&mut self, angle: f64, cx: &mut Context<Self>) {

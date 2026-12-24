@@ -26,11 +26,11 @@ mod steps;
 #[cfg(test)]
 mod tests;
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Instant};
 
 use ecad_edit::{Change, Clipboard, History};
 use ecad_model::Point;
-use gpui::Task;
+use gpui::{Task, UniformListScrollHandle};
 
 use crate::design::{Design, board_file::Stamp};
 use boxes::Boxes;
@@ -44,6 +44,10 @@ pub(crate) use saving::Then;
 pub(crate) struct Editing {
     /// The only place where the board changes. `Design::board` is a copy of it, which costs nothing.
     history: History,
+    /// Where the list of its steps is scrolled to.
+    pub steps_scroll: UniformListScrollHandle,
+    /// The last step made with an arrow key, and when. Another one soon after it joins it.
+    nudged: Option<(u64, Instant)>,
     /// What has changed since the scene and the facts of the design were worked out.
     since: Vec<Change>,
     /// Goes up with every change, back and forth alike.
@@ -77,6 +81,8 @@ impl Editing {
     pub(crate) fn new(design: &Design) -> Self {
         Self {
             history: History::new(design.board.clone()),
+            steps_scroll: UniformListScrollHandle::new(),
+            nudged: None,
             since: vec![],
             revision: 0,
             version: 0,

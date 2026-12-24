@@ -4,6 +4,7 @@
 //!
 //! - `moving`: dragging, and giving it up; `changing`: figures in the panel, copying and deleting
 //! - `grouping`: groups that go as one, and going inside them
+//! - `undoing`: quick nudges, and the list of steps
 //! - `keeping`: saving, and asking before anything is lost; `recovery`: what is kept when the program stops
 
 mod changing;
@@ -11,6 +12,7 @@ mod grouping;
 mod keeping;
 mod moving;
 mod recovery;
+mod undoing;
 
 use std::{
     fs,
