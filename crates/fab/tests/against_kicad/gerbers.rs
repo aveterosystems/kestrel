@@ -34,7 +34,7 @@ fn gerbers_show_the_same() {
         let file = std::fs::read_to_string(export.board()).unwrap();
         let options = exports::options(&file);
         let start = Instant::now();
-        let set = ecad_fab::make(&loaded.board, &options);
+        let set = exports::ours(&export, &loaded.board, &options);
         println!("== {} {:.2?}", export.name, start.elapsed());
         keep(&export, &set);
         for layer in loaded.board.layers.iter() {

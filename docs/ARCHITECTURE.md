@@ -30,9 +30,10 @@ KiCad files → kicad → model → nets ─→ render → canvas → app
 - `connect` takes the board from `model`, and what it finds goes to `app` in the background once a design is open.
 - An edit goes from `app` to `edit`, which gives back the board as it is then and a `Change` that says what was touched. `kicad` writes the difference into the file.
 - `check` goes by what `rules` says the project asks for. The app runs it in the background once what is joined is known, and keeps the checked board, so that after a change only what is near it is checked again.
-- The app does not use `fill` and `fab` yet.
+- `fab` makes a whole set of files in memory from the board as it was when they were asked for, and only then writes them. The app keeps the sums of what it wrote, so that it asks before it replaces a file that is not from an export.
+- The app does not use `fill` yet.
 - Engine crates know nothing of the window, so each can be tested without one. Only `app` and `canvas` import GPUI.
-- Long work (opening, building a scene, solving, painting results, sorting long tables, finding what is joined, checking) runs away from the interface thread, and the window takes in the answer when it comes.
+- Long work (opening, building a scene, solving, painting results, sorting long tables, finding what is joined, checking, exporting) runs away from the interface thread, and the window takes in the answer when it comes.
 
 ## Inside the app
 
@@ -96,6 +97,10 @@ All paths are below `crates/app/src`.
 | How much is left to route, in the panels and the status bar | `panels/routing.rs` |
 | Properties of what is selected | `panels/properties/` |
 | Tables, saving one as CSV, the rules page | `panels/tables/` |
+| **Export** | |
+| The Export window, its folded choices, and what was written | `export/view.rs`, `export/more.rs`, `export/outcome.rs` |
+| What to know before files are made | `export/warnings.rs`, `export/unread.rs` for what was not read of the board |
+| Making the files, stopping, and asking before others are replaced | `export/run.rs`, `export/places.rs` |
 | **Checks** | |
 | Running the checks, stopping them, and what a finding holds | `checks/run.rs`, `checks/finding.rs` |
 | What the project asks of a design, and what could not be read of it | `design/demands.rs` |

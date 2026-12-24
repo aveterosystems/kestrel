@@ -36,6 +36,7 @@ impl Workspace {
             OverlayContent::Menu(_, b) => (None, *b),
             _ => (None, None),
         };
+        let in_middle = matches!(overlay.what, OverlayContent::Export);
         let screen = window.viewport_size();
         let high = f32::from(screen.height);
         // How far from the top the ones over a dimmed window are.
@@ -43,6 +44,8 @@ impl Workspace {
             OverlayContent::Palette(_) => Some(68.),
             OverlayContent::Keys => Some(high * 0.07),
             OverlayContent::About => Some(high * 0.22),
+            // This one stands in the middle, as it is as high as what is in it.
+            OverlayContent::Export => Some(0.),
             OverlayContent::Popover(_) | OverlayContent::Menu(..) => None,
         };
         let body = self.overlay_body(window, cx);
@@ -81,6 +84,7 @@ impl Workspace {
                 .flex()
                 .justify_center()
                 .items_start()
+                .when(in_middle, |s| s.items_center())
                 .px(px(16.))
                 .child(div().mt(px(top + shift)).child(body))
         } else {
@@ -108,6 +112,7 @@ impl Workspace {
             Some(OverlayContent::Palette(_)) => self.palette_view(cx),
             Some(OverlayContent::Keys) => self.shortcuts_view(window, cx),
             Some(OverlayContent::About) => self.about_view(cx),
+            Some(OverlayContent::Export) => self.export_view(window, cx),
             Some(&OverlayContent::Popover(popover)) => self.popover_view(popover, window, cx),
             Some(OverlayContent::Menu(..)) | None => self.menu_view(window, cx),
         }

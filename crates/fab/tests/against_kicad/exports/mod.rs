@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 
-use ecad_fab::{Options, Program};
+use ecad_fab::{File, Options, Program, Set};
 use ecad_model::{Board, Layer, LayerKind, PadShape, Point};
 
 pub mod gaps;
@@ -153,6 +153,28 @@ pub fn options(file: &str) -> Options {
         tent_top: !open && !tenting.starts_with("(frontno)"),
         tent_bottom: !open && !tenting.starts_with("(frontno)(backno)") && !tenting.starts_with("(frontyes)(backno)"),
         ..Options::new("board", program)
+    }
+}
+
+/// Our files of a board. `OURS=<folder>` takes them from there instead of making them, such as those that the window
+/// has made.
+pub fn ours(export: &Export, board: &Board, options: &Options) -> Set {
+    let Some(folder) = std::env::var_os("OURS") else {
+        return ecad_fab::make(board, options);
+    };
+    let folder = Path::new(&folder).join(&export.name);
+    let entries = std::fs::read_dir(&folder).unwrap_or_else(|e| panic!("{}: {e}", folder.display()));
+    let file = |entry: std::io::Result<std::fs::DirEntry>| {
+        let path = entry.unwrap().path();
+        File {
+            name: path.file_name().unwrap().to_string_lossy().into_owned(),
+            about: String::new(),
+            contents: std::fs::read_to_string(path).unwrap(),
+        }
+    };
+    Set {
+        files: entries.map(file).collect(),
+        findings: vec![],
     }
 }
 

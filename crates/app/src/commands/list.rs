@@ -87,7 +87,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("vias", "Table of vias", ""),
     cmd("stack", "Layer stack and impedance", "D K"),
     cmd("bom", "Bill of materials", "R I"),
-    cmd("export", "Export files", "F F").later(),
+    cmd("export", "Export files", "F F"),
     cmd("image", "Save a picture of the 3D view", "").in_3d(),
     cmd("simdrop", "Voltage drop", ""),
     cmd("simcurrent", "Current density", ""),

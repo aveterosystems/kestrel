@@ -5,6 +5,7 @@ use std::sync::Arc;
 use ecad_model::{Board, Footprint, LayerId};
 
 use super::{csv, natural};
+use crate::options::Options;
 
 /// A column of the parts list.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,9 +60,13 @@ impl Column {
     }
 }
 
-/// The list as a CSV file. Parts that are only on the board or marked as not to be bought are left out.
-pub(crate) fn list(board: &Board, columns: &[Column]) -> String {
-    let bought = |f: &&Arc<Footprint>| !f.flags.not_in_bom && !f.flags.board_only;
+/// The list as a CSV file. Parts that are only on the board or marked as not to be bought are left out, and those
+/// that are not fitted if the options say so.
+pub(crate) fn list(board: &Board, options: &Options) -> String {
+    let columns = &options.columns;
+    let bought = |f: &&Arc<Footprint>| {
+        !f.flags.not_in_bom && !f.flags.board_only && (options.list_not_fitted || !f.flags.do_not_fit)
+    };
     let mut parts: Vec<(String, &Footprint)> = board
         .footprints
         .iter()
@@ -96,6 +101,7 @@ pub(crate) fn list(board: &Board, columns: &[Column]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Program;
     use ecad_model::{FootprintFlags, Placement, Property, Side};
 
     fn part(reference: &str, value: &str, maker: &str, do_not_fit: bool) -> Arc<Footprint> {
@@ -143,11 +149,19 @@ mod tests {
             footprints: Arc::new(parts),
             ..Default::default()
         };
+        let program = Program {
+            vendor: "V".into(),
+            name: "N".into(),
+            version: "1".into(),
+        };
+        let mut options = Options::new("parts", program);
         assert_eq!(
-            list(&board, &Column::USUAL),
+            list(&board, &options),
             "References,Quantity,Value,Footprint,\"Do not fit\"\n\"R2, R10\",2,10k,R_0402,\nR3,1,10k,R_0402,DNF\n"
         );
-        let maker = [Column::References, Column::Property("MPN".into())];
-        assert_eq!(list(&board, &maker), "References,MPN\nR2,B\nR3,B\nR10,A\n");
+        options.columns = vec![Column::References, Column::Property("MPN".into())];
+        assert_eq!(list(&board, &options), "References,MPN\nR2,B\nR3,B\nR10,A\n");
+        options.list_not_fitted = false;
+        assert_eq!(list(&board, &options), "References,MPN\nR2,B\nR10,A\n");
     }
 }
