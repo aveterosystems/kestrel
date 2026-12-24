@@ -30,7 +30,8 @@ fn how_long_a_set_takes() {
         let whole = best(&|| {
             export(&loaded.board, &options, &Target::Folder(folder.clone())).unwrap();
         });
-        println!("{}: {whole:.1?}", board.name);
+        let read = best(&|| drop(ecad_kicad::load_board(&board.board())));
+        println!("{}: {whole:.1?}, and {read:.1?} to read the board", board.name);
         for (i, layer) in loaded.board.layers.iter().enumerate() {
             let mut layers = LayerSet::default();
             layers.insert(LayerId(i as u8));
