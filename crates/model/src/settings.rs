@@ -1,0 +1,135 @@
+//! What a project asks of a board, beyond what [`Board`](crate::Board) itself holds: its custom
+//! rules, how strict its checks are, and the settings single pads and zones have for themselves.
+
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use crate::{Nm, PadJoin, Point, Source};
+
+/// How much a broken rule matters.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Severity {
+    Ignore,
+    /// Found, but the project accepts it.
+    Excluded,
+    Warning,
+    Error,
+}
+
+/// Something the checks find that the user has accepted.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Exclusion {
+    /// What kind of finding, in KiCad's words, such as `clearance`.
+    pub kind: Arc<str>,
+    pub at: Point,
+    /// The one or two items it is about.
+    pub items: Vec<Source>,
+    pub comment: Arc<str>,
+}
+
+/// Limits for the whole board that [`Limits`](crate::Limits) has no place for. `None` means the
+/// file does not say.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MoreLimits {
+    pub connection_width: Option<Nm>,
+    pub micro_via_size: Option<Nm>,
+    pub micro_via_drill: Option<Nm>,
+    pub silk_clearance: Option<Nm>,
+    pub text_height: Option<Nm>,
+    pub text_thickness: Option<Nm>,
+    pub mask_to_copper: Option<Nm>,
+    /// How many spokes must join a pad to its zone.
+    pub spokes: Option<i64>,
+    /// Whether the height of a via counts towards the length of a net.
+    pub count_via_height: Option<bool>,
+}
+
+/// What a net class has beyond [`NetClass`](crate::NetClass).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MicroViaClass {
+    pub size: Option<Nm>,
+    pub drill: Option<Nm>,
+}
+
+/// What a pad is for, when that changes how it is checked.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PadUse {
+    #[default]
+    Plain,
+    Bga,
+    GlobalFiducial,
+    LocalFiducial,
+    TestPoint,
+    Heatsink,
+    /// Cut through by the board's edge.
+    Castellated,
+    Mechanical,
+    PressFit,
+}
+
+/// How a pad or footprint asks to be joined to zones. `None` leaves it to the zone.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ZoneWishes {
+    pub join: Option<PadJoin>,
+    pub spoke_width: Option<Nm>,
+    pub spoke_gap: Option<Nm>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PadDetails {
+    pub zones: ZoneWishes,
+    pub used_as: PadUse,
+    /// The kind of pin in the schematic, in KiCad's words.
+    pub pin_type: Arc<str>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FootprintDetails {
+    pub zones: ZoneWishes,
+    pub no_courtyard: bool,
+    pub mask_bridges: bool,
+    pub classes: Vec<Arc<str>>,
+}
+
+/// Whether solder mask covers a via, on top and on the bottom.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tented {
+    pub top: bool,
+    pub bottom: bool,
+}
+
+impl Default for Tented {
+    fn default() -> Self {
+        Self {
+            top: true,
+            bottom: true,
+        }
+    }
+}
+
+/// Settings of single items are found by the item's [`Source`]. An item that is not listed, or that
+/// was made in the app, has the usual ones.
+#[derive(Clone, Debug, Default)]
+pub struct DesignSettings {
+    /// The project's own rules, as written in its `.kicad_dru` file.
+    pub custom_rules: Option<Arc<str>>,
+    /// By the kind of finding, in KiCad's words.
+    pub severities: HashMap<Arc<str>, Severity>,
+    pub exclusions: Vec<Exclusion>,
+    pub limits: MoreLimits,
+    /// By the name of the net class.
+    pub micro_vias: HashMap<Arc<str>, MicroViaClass>,
+    /// What `${NAME}` stands for.
+    pub variables: HashMap<Arc<str>, Arc<str>>,
+    /// One opening in the solder mask may join pads of one footprint.
+    pub mask_bridges_in_footprints: bool,
+    pub tented: Tented,
+    pub pads: HashMap<u32, PadDetails>,
+    pub footprints: HashMap<u32, FootprintDetails>,
+    /// Only vias that differ from `tented`.
+    pub vias: HashMap<u32, Tented>,
+    /// The names of the groups an item is in, the closest first.
+    pub groups: HashMap<u32, Vec<Arc<str>>>,
+    /// Tracks that are bent to give their net its length.
+    pub tuned: HashSet<u32>,
+}

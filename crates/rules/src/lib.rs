@@ -1,1 +1,25 @@
-//! What the design rules ask for between two things. The one place that answers it, for the checks, the filler and the router.
+//! What the design rules ask for between two things on a board, and why.
+//!
+//! - [`item`]: the things rules are asked about
+//! - [`shape`]: their exact outlines, and how far they are apart
+//! - `constraint`: the kinds of things a rule can ask for
+//! - `expression`: the language of conditions
+//! - `facts`: what rules need to know about a board
+//! - `custom`: the project's own rule file
+//! - `engine`: puts it all together in [`Rules`]
+
+mod constraint;
+mod custom;
+mod engine;
+mod expression;
+mod facts;
+pub mod item;
+#[cfg(test)]
+mod sample;
+pub mod shape;
+
+pub use constraint::Constraint;
+pub use custom::Problem;
+pub use engine::{Answer, ClassPart, Reason, Rules};
+pub use facts::{Courtyards, Pair};
+pub use item::{Item, ItemId};

@@ -6,10 +6,17 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+clipper2-rust = "2.0"
 ecad-connect = { path = "../connect" }
 ecad-model = { path = "../model" }
 ecad-nets = { path = "../nets" }
 ecad-rules = { path = "../rules" }
+rayon = "1.12"
+rstar = "0.14"
+
+[dev-dependencies]
+ecad-kicad = { path = "../kicad" }
+serde_json = "1"
 
 [lints]
 workspace = true

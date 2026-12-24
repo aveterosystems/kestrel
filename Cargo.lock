@@ -882,6 +882,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
+name = "clipper2-rust"
+version = "2.0.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e2051deceb1032218f832cefd81bcfb63522641251ab1a9bdf96ff2f43767e6f"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
 name = "cmov"
 version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1372,10 +1381,15 @@ dependencies = [
 name = "ecad-check"
 version = "0.0.0"
 dependencies = [
+ "clipper2-rust",
  "ecad-connect",
+ "ecad-kicad",
  "ecad-model",
  "ecad-nets",
  "ecad-rules",
+ "rayon",
+ "rstar",
+ "serde_json",
 ]
 
 [[package]]
