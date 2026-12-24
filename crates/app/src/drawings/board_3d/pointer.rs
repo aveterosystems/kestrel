@@ -12,7 +12,8 @@ impl Board3dDraw {
     /// What is under a pointer, counted in interface pixels from the canvas's corner, and where on the board that is.
     pub(crate) fn hit(&self, at: [f64; 2]) -> Option<(Option<Item>, Point)> {
         let hit = self.touch(at)?;
-        Some((hit.item, Point::new(hit.at[0] as Nm, hit.at[1] as Nm)))
+        let item = hit.item.and_then(|i| self.now(i));
+        Some((item, Point::new(hit.at[0] as Nm, hit.at[1] as Nm)))
     }
 
     fn touch(&self, at: [f64; 2]) -> Option<Hit> {

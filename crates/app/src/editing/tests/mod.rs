@@ -1,0 +1,162 @@
+//! Whole tasks in the window, with real keys and a real pointer, checked against the file they end up in.
+//!
+//! This file holds the window and the hand that works in it.
+//!
+//! - `moving`: dragging, and giving it up; `changing`: figures in the panel, copying and deleting
+//! - `keeping`: saving, and asking before anything is lost
+
+mod changing;
+mod keeping;
+mod moving;
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicU32, Ordering},
+};
+
+use ecad_edit::Item;
+use ecad_model::{Board, Point, Side, mm};
+use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px, size};
+
+use crate::{
+    design::open::open_design,
+    drawings::DrawingId,
+    editing::boxes::Figure,
+    settings::Unit,
+    workspace::{Selection, View, Workspace, tests::open},
+};
+
+const NONE: Modifiers = Modifiers {
+    control: false,
+    alt: false,
+    shift: false,
+    platform: false,
+    function: false,
+};
+const LEFT: MouseButton = MouseButton::Left;
+
+/// A copy of the small board in a folder of its own, which goes away with the test.
+struct Copy(PathBuf);
+
+impl Copy {
+    fn new() -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let number = NEXT.fetch_add(1, Ordering::Relaxed);
+        let folder = std::env::temp_dir().join(format!("ecad-editing-{}-{number}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../edit/tests/files/small.kicad_pcb");
+        fs::copy(from, folder.join("small.kicad_pcb")).unwrap();
+        Self(folder)
+    }
+
+    fn path(&self) -> PathBuf {
+        self.0.join("small.kicad_pcb")
+    }
+
+    fn text(&self) -> String {
+        fs::read_to_string(self.path()).unwrap()
+    }
+
+    /// What the file holds now.
+    fn board(&self) -> Board {
+        ecad_kicad::load_board(&self.path()).unwrap().board
+    }
+}
+
+impl Drop for Copy {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+type Window<'a> = (Entity<Workspace>, &'a mut VisualTestContext);
+
+/// A window with the board of a file and nothing else in it.
+fn window<'a>(file: &Copy, cx: &'a mut TestAppContext) -> Window<'a> {
+    let (view, cx) = open(open_design(&file.path()).unwrap(), cx);
+    cx.simulate_resize(size(px(1480.), px(872.)));
+    view.update(cx, |this, cx| {
+        this.file = Some(file.path());
+        this.board_shows.filter = [true; 5];
+        this.board_shows.grid = 1.;
+        // Not by its command, as the drawings would still be sliding when they are clicked.
+        this.view = View::Board;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    // There is no graphics card in a test, so the canvas is told its size.
+    view.update(cx, |this, cx| {
+        let r = this.frame.panes[1];
+        this.sliding.drawn.panes[1] = r;
+        this.move_view(DrawingId::Board, cx, |e| {
+            e.next([r.w as u32, r.h as u32], 1.);
+        });
+    });
+    (view, cx)
+}
+
+/// Where a place on the board is in the window.
+fn spot(view: &Entity<Workspace>, cx: &VisualTestContext, x: f64, y: f64) -> gpui::Point<gpui::Pixels> {
+    view.read_with(cx, |this, cx| {
+        let on = this
+            .board_canvas
+            .read(cx)
+            .drawer()
+            .eye
+            .on_canvas(Point::new(mm(x), mm(y)));
+        let r = this.sliding.drawn.panes[1];
+        point(px(r.x + on[0] as f32), px(r.y + on[1] as f32))
+    })
+}
+
+fn click(view: &Entity<Workspace>, cx: &mut VisualTestContext, x: f64, y: f64) {
+    let at = spot(view, cx, x, y);
+    cx.simulate_mouse_move(at, None, NONE);
+    cx.simulate_mouse_down(at, LEFT, NONE);
+    cx.simulate_mouse_up(at, LEFT, NONE);
+    cx.run_until_parked();
+}
+
+/// Presses at the first place and moves to the last by way of the others, without letting go.
+fn drag(view: &Entity<Workspace>, cx: &mut VisualTestContext, way: &[(f64, f64)], held: Modifiers) {
+    let mut way = way
+        .iter()
+        .map(|&(x, y)| spot(view, cx, x, y))
+        .collect::<Vec<_>>()
+        .into_iter();
+    let from = way.next().unwrap();
+    cx.simulate_mouse_move(from, None, NONE);
+    cx.simulate_mouse_down(from, LEFT, NONE);
+    for to in way {
+        cx.simulate_mouse_move(to, LEFT, held);
+        cx.run_until_parked();
+    }
+}
+
+fn let_go(cx: &mut VisualTestContext) {
+    cx.simulate_mouse_up(point(px(700.), px(400.)), LEFT, NONE);
+    cx.run_until_parked();
+}
+
+/// Where a part is on the board of the window, in millimetres, and its angle.
+fn part(view: &Entity<Workspace>, cx: &VisualTestContext, name: &str) -> (f64, f64, f64) {
+    view.read_with(cx, |this, _| place(&this.design.board, name))
+}
+
+fn place(board: &Board, name: &str) -> (f64, f64, f64) {
+    let part = board.footprints.iter().find(|f| f.reference() == name).unwrap();
+    let at = part.place.at;
+    (at.x as f64 / 1e6, at.y as f64 / 1e6, part.place.angle)
+}
+
+fn said(view: &Entity<Workspace>, cx: &VisualTestContext) -> String {
+    view.read_with(cx, |this, _| {
+        this.toast.as_ref().map_or(String::new(), |t| t.text.to_string())
+    })
+}
+
+fn run(view: &Entity<Workspace>, cx: &mut VisualTestContext, id: &'static str) {
+    view.update_in(cx, |this, window, cx| this.run(id, window, cx));
+    cx.run_until_parked();
+}

@@ -1,0 +1,278 @@
+//! The commands that edit: when they can run, what they are called, and what they do.
+
+use std::sync::Arc;
+
+use ecad_edit::{Axis, Clipboard, Command, Edge, Item, Pivot, grip};
+use ecad_model::{Point, Rect, mm};
+use gpui::{Context, SharedString};
+
+use crate::{
+    commands::{COMMANDS, index},
+    drawings::DrawingId,
+    editing::carry::snapped,
+    workspace::{Selection, Workspace},
+};
+
+/// The commands that change something about what is selected.
+const ON_SELECTION: [&str; 17] = [
+    "cut",
+    "copy",
+    "delete",
+    "move",
+    "duplicate",
+    "rotate",
+    "rotateback",
+    "side",
+    "lock",
+    "al-left",
+    "al-right",
+    "al-top",
+    "al-bottom",
+    "al-centre",
+    "al-middle",
+    "al-across",
+    "al-down",
+];
+
+impl Workspace {
+    /// Whether a command changes the board or takes it as it is.
+    pub(crate) fn edits(&self, id: &str) -> bool {
+        ON_SELECTION.contains(&id) || matches!(id, "undo" | "redo" | "paste" | "save")
+    }
+
+    /// Why an editing command cannot run now, in words for the user. `None` when it can, and for every other command.
+    pub(crate) fn why_not(&self, id: &str) -> Option<String> {
+        let on_selection = ON_SELECTION.contains(&id);
+        if id == "save" {
+            return self.why_not_save();
+        }
+        if !self.edits(id) {
+            return None;
+        }
+        if !self.design.has_board {
+            return Some("There is no board to change.".into());
+        }
+        if !self.can_edit() {
+            return Some("That works on the board. Go to it first.".into());
+        }
+        if matches!(id, "move" | "duplicate" | "paste") && self.drawing_in_pane(1) != DrawingId::Board {
+            return Some("Show the board in 2D first, to place things there.".into());
+        }
+        if on_selection {
+            if self.sheet_active() {
+                return Some("Nothing can be changed on a schematic yet.".into());
+            }
+            let least = match id {
+                "al-across" | "al-down" => 3,
+                _ if id.starts_with("al-") => 2,
+                _ => 1,
+            };
+            let what = ["something", "two or more things", "three or more things"][least - 1];
+            let too_few = self.selection.things().len() < least;
+            return too_few.then(|| format!("Select {what} on the board first."));
+        }
+        match id {
+            "undo" if self.editing.history.to_undo().is_none() => Some("There is nothing to undo.".into()),
+            "redo" if self.editing.history.to_redo().is_none() => Some("There is nothing to redo.".into()),
+            "paste" if self.editing.clipboard.is_none() => Some("Nothing has been copied yet.".into()),
+            _ => None,
+        }
+    }
+
+    /// What a command is called now, such as "Undo move".
+    pub(crate) fn command_title(&self, id: &str) -> SharedString {
+        let plain = index(id).map_or("", |i| COMMANDS[i].title);
+        let history = &self.editing.history;
+        let step = match id {
+            "undo" => history.to_undo(),
+            "redo" => history.to_redo(),
+            _ => None,
+        };
+        if id == "lock" && self.selection.len() > 0 {
+            return if self.all_locked() { "Unlock" } else { "Lock" }.into();
+        }
+        match step {
+            Some(step) => format!("{plain} {}", step.to_lowercase()).into(),
+            None => plain.into(),
+        }
+    }
+
+    /// Runs an editing command. False when it is not one.
+    pub(crate) fn run_edit(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
+        let items = self.selection.things();
+        match id {
+            "undo" => self.undo(cx),
+            "redo" => self.redo(cx),
+            "copy" => self.copy_things(cx),
+            "cut" => {
+                self.copy_things(cx);
+                self.delete_things(cx);
+            }
+            "paste" => self.paste(cx),
+            "duplicate" => {
+                let by = Point::ZERO;
+                self.carry_new(&Command::Duplicate { items, by }, self.pointer_on_board(), cx);
+            }
+            "delete" => self.delete_things(cx),
+            "move" => self.carry_selection(cx),
+            "rotate" => self.rotate(90., cx),
+            "rotateback" => self.rotate(-90., cx),
+            "side" => {
+                let about = self.pivot(&items);
+                self.edit(&Command::TurnOver { items, about }, cx);
+            }
+            "lock" => self.lock_things(cx),
+            "al-across" | "al-down" => {
+                let along = if id == "al-across" { Axis::X } else { Axis::Y };
+                self.edit(&Command::Space { items, along }, cx);
+            }
+            _ => match edge(id, self.board_shows.flipped) {
+                Some(to) => drop(self.edit(&Command::Align { items, to }, cx)),
+                None => return false,
+            },
+        }
+        true
+    }
+
+    /// Moves the selection with the arrow keys. True when there is something to move and it was one of them.
+    pub(crate) fn nudge_key(&mut self, chord: &str, cx: &mut Context<Self>) -> bool {
+        // Altium's own keys for this are those with Ctrl.
+        let key = chord.strip_prefix("Ctrl+").unwrap_or(chord);
+        let (steps, key) = key.strip_prefix("Shift+").map_or((1, key), |k| (10, k));
+        let way = match key {
+            "Left" => [-steps, 0],
+            "Right" => [steps, 0],
+            "Up" => [0, -steps],
+            "Down" => [0, steps],
+            _ => return false,
+        };
+        let can = self.why_not("move").is_none();
+        if can {
+            self.nudge(way, cx);
+        }
+        can
+    }
+
+    /// Moves the selection by some steps of the grid, to the right and down as it is seen.
+    fn nudge(&mut self, [right, down]: [i64; 2], cx: &mut Context<Self>) {
+        let grid = mm(f64::from(self.board_shows.grid));
+        let right = if self.board_shows.flipped { -right } else { right };
+        let by = Point::new(right * grid, down * grid);
+        let items = self.selection.things();
+        self.edit(&Command::Move { items, by }, cx);
+    }
+
+    fn rotate(&mut self, angle: f64, cx: &mut Context<Self>) {
+        let items = self.selection.things();
+        let about = self.pivot(&items);
+        // The same way round as it is seen, from below as well.
+        let angle = if self.board_shows.flipped { -angle } else { angle };
+        self.edit(&Command::Rotate { items, angle, about }, cx);
+    }
+
+    /// One thing turns about itself, and several about a point of the grid in the middle of their places. So what
+    /// was on the grid stays on it.
+    fn pivot(&self, items: &[Item]) -> Pivot {
+        if items.len() == 1 {
+            return Pivot::Each;
+        }
+        let places = items.iter().map(|&i| grip(&self.design.board, i));
+        Pivot::Point(snapped(
+            middle(Rect::around(places)),
+            mm(f64::from(self.board_shows.grid)),
+        ))
+    }
+
+    fn copy_things(&mut self, cx: &mut Context<Self>) {
+        let things = self.selection.things();
+        match Clipboard::copy(self.editing.history.board(), &things) {
+            Ok(copied) => {
+                self.editing.clipboard = Some(Arc::new(copied));
+                let what = count(things.len());
+                self.flash(format!("Copied {what}."), cx);
+            }
+            Err(why) => self.flash(why.to_string(), cx),
+        }
+    }
+
+    fn paste(&mut self, cx: &mut Context<Self>) {
+        let Some(clipboard) = self.editing.clipboard.clone() else {
+            return;
+        };
+        let middle = middle(clipboard.area());
+        let by = Point::ZERO;
+        self.carry_new(&Command::Paste { clipboard, by }, Some(middle), cx);
+        let at = self
+            .pointer_on_board()
+            .unwrap_or_else(|| self.board_canvas.read(cx).drawer().eye.middle());
+        self.carry_to(at, gpui::Modifiers::default(), cx);
+    }
+
+    fn delete_things(&mut self, cx: &mut Context<Self>) {
+        let items = self.selection.things();
+        let Some(change) = self.edit(&Command::Delete { items }, cx) else {
+            return;
+        };
+        let copper = |i: &Item| matches!(i, Item::Track(_) | Item::Via(_) | Item::Zone(_));
+        let n = change.removed.len();
+        // What stayed because it is locked has been said, and matters more.
+        if self.selection == Selection::Nothing {
+            let note = match n {
+                1 => "Deleted.".to_owned(),
+                _ if change.removed.iter().all(copper) => format!("Deleted {n} pieces of copper."),
+                _ => format!("Deleted {n} things."),
+            };
+            self.flash(note, cx);
+        }
+    }
+
+    /// Locks everything that is selected, or unlocks it if all of it is locked.
+    fn lock_things(&mut self, cx: &mut Context<Self>) {
+        let items = self.selection.things();
+        let locked = !self.all_locked();
+        let n = items.len();
+        let name = super::steps::name_of(&self.design, items[0]);
+        if self.edit(&Command::Lock { items, locked }, cx).is_some() {
+            let what = if locked { "locked" } else { "unlocked" };
+            let note = if n == 1 {
+                format!("{name} is {what}.")
+            } else {
+                format!("{n} things {what}.")
+            };
+            self.flash(note, cx);
+        }
+    }
+
+    /// Whether all that is selected is locked already.
+    pub(crate) fn all_locked(&self) -> bool {
+        let things = self.selection.things();
+        !things.is_empty() && things.iter().all(|i| i.is_locked(&self.design.board))
+    }
+}
+
+/// The edge a command lines things up by. From below, left and right change places.
+fn edge(id: &str, flipped: bool) -> Option<Edge> {
+    Some(match id {
+        "al-left" if flipped => Edge::Right,
+        "al-right" if flipped => Edge::Left,
+        "al-left" => Edge::Left,
+        "al-right" => Edge::Right,
+        "al-top" => Edge::Top,
+        "al-bottom" => Edge::Bottom,
+        "al-centre" => Edge::Centre,
+        "al-middle" => Edge::Middle,
+        _ => return None,
+    })
+}
+
+fn middle(area: Rect) -> Point {
+    Point::new((area.min.x + area.max.x) / 2, (area.min.y + area.max.y) / 2)
+}
+
+fn count(n: usize) -> String {
+    if n == 1 {
+        "one thing".into()
+    } else {
+        format!("{n} things")
+    }
+}

@@ -7,6 +7,7 @@
 //!
 //! What is done with it:
 //! - `workspace`: the state of the window. Every feature below adds its own methods to it.
+//! - `editing`: changing the board, undoing it and saving it
 //! - `commands`, `keys`: everything the user can ask for, and the shortcuts for it
 //!
 //! What is on screen:
@@ -23,6 +24,7 @@ mod arguments;
 mod commands;
 mod design;
 mod drawings;
+mod editing;
 mod example;
 mod fonts;
 mod keys;
@@ -40,10 +42,13 @@ mod workspace;
 use std::{borrow::Cow, time::Instant};
 
 use gpui::{
-    App, AppContext, Bounds, Context, QuitMode, TitlebarOptions, Window, WindowBounds, WindowOptions, point, px, size,
+    App, AppContext, Bounds, Context, Entity, QuitMode, TitlebarOptions, Window, WindowBounds, WindowOptions, point,
+    px, size,
 };
 
-use crate::{arguments::Arguments, commands::Run, fonts::FONTS, settings::Settings, workspace::Workspace};
+use crate::{
+    arguments::Arguments, commands::Run, editing::Then, fonts::FONTS, settings::Settings, workspace::Workspace,
+};
 
 /// The product's name. A placeholder until the real one is chosen.
 const NAME: &str = "Via";
@@ -57,11 +62,6 @@ fn main() {
         if let Err(e) = cx.text_system().add_fonts(FONTS.map(Cow::Borrowed).to_vec()) {
             eprintln!("Could not load the fonts: {e}");
         }
-        cx.on_action(|a: &Run, cx| {
-            if a.id == "quit" {
-                cx.quit();
-            }
-        });
         open_window(arguments, start, cx);
     });
 }
@@ -81,6 +81,7 @@ fn open_window(arguments: Arguments, start: Instant, cx: &mut App) {
             });
             measure::run(view.clone(), window, cx);
         }
+        quit_from_the_menus(&view, window, cx);
         view.update(cx, |workspace, cx| follow(workspace, arguments, window, cx));
         cx.new(|cx| gpui_base::Root::new(view, window, cx))
     });
@@ -97,12 +98,32 @@ fn open_window(arguments: Arguments, start: Instant, cx: &mut App) {
     .detach();
 }
 
+/// The menu bar of a Mac can quit without the window being the one in front, and that has to ask about changes as well.
+fn quit_from_the_menus(view: &Entity<Workspace>, window: &Window, cx: &mut App) {
+    let (view, window) = (view.downgrade(), window.window_handle());
+    cx.on_action(move |a: &Run, cx| {
+        if a.id != "quit" {
+            return;
+        }
+        let view = view.clone();
+        // The window may be in the middle of something, and cannot be asked then.
+        cx.defer(move |cx| {
+            let asked = window.update(cx, |_, window, cx| {
+                view.update(cx, |this, cx| this.leave(Then::Quit, window, cx)).is_ok()
+            });
+            if !asked.unwrap_or(false) {
+                cx.quit();
+            }
+        });
+    });
+}
+
 /// Opens the file, selects the part or net and runs the commands that were asked for.
 fn follow(workspace: &mut Workspace, arguments: Arguments, window: &mut Window, cx: &mut Context<Workspace>) {
     match arguments.file {
         Some(file) => {
             workspace.select_when_open = arguments.select;
-            workspace.open_file(file, cx);
+            workspace.open_file(file, window, cx);
         }
         None => workspace.select_named(arguments.select, cx),
     }

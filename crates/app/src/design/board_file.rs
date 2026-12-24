@@ -1,0 +1,91 @@
+//! The file a board is from, and saving the board there.
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    time::SystemTime,
+};
+
+use ecad_kicad::{BOARD_VERSION, LoadedBoard};
+use ecad_model::Board;
+
+/// What a file is known by: when it was last written, and its length.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Stamp {
+    written: SystemTime,
+    length: u64,
+}
+
+impl Stamp {
+    /// `None` when there is no such file, or the system does not say.
+    pub(crate) fn of(path: &Path) -> Option<Self> {
+        let about = fs::metadata(path).ok()?;
+        Some(Self {
+            written: about.modified().ok()?,
+            length: about.len(),
+        })
+    }
+}
+
+/// A board file as it was read. Every save writes it anew with what is different since.
+pub(crate) struct BoardFile {
+    pub path: PathBuf,
+    /// What the file was known by when it was read.
+    pub stamp: Stamp,
+    loaded: LoadedBoard,
+}
+
+/// What became of a save.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Saving {
+    /// It is saved. `elsewhere` says that KiCad has the file open as well.
+    Done { stamp: Option<Stamp>, elsewhere: bool },
+    /// Another program has written the file meanwhile, so nothing was saved.
+    ChangedOnDisk,
+    /// Nothing was saved, for this reason.
+    Failed(String),
+}
+
+impl BoardFile {
+    pub(crate) fn new(path: PathBuf, loaded: LoadedBoard, stamp: Stamp) -> Self {
+        Self { path, stamp, loaded }
+    }
+
+    pub(crate) fn name(&self) -> String {
+        self.path.file_name().unwrap_or_default().to_string_lossy().into_owned()
+    }
+
+    /// Why it can never be saved, if it cannot.
+    pub(crate) fn refuses(&self) -> Option<&'static str> {
+        (self.loaded.tree.version() > BOARD_VERSION)
+            .then_some("It was made by a newer KiCad, and saving it here could lose some of it.")
+    }
+
+    /// How many places were damaged and put right to read it.
+    pub(crate) fn repairs(&self) -> usize {
+        self.loaded.tree.repairs().len()
+    }
+
+    /// Writes the board to the file. `known` is what the file was last known by, and without it whatever is there
+    /// now is written over. Takes a while for a large board.
+    pub(crate) fn save(&self, board: &Board, known: Option<Stamp>) -> Saving {
+        if let Some(why) = self.refuses() {
+            return Saving::Failed(why.into());
+        }
+        let made = match ecad_kicad::write_board(&self.loaded, board) {
+            Ok(made) => made,
+            Err(e) => return Saving::Failed(e.to_string()),
+        };
+        // Looked at as late as can be. A file that is gone is no reason to stop: there is nothing to lose.
+        if known.is_some() && Stamp::of(&self.path).is_some_and(|now| known != Some(now)) {
+            return Saving::ChangedOnDisk;
+        }
+        match ecad_kicad::save(&made, &self.path) {
+            Ok(saved) => Saving::Done {
+                stamp: Stamp::of(&self.path),
+                elsewhere: saved.lock.is_some(),
+            },
+            Err(e) => Saving::Failed(e.to_string()),
+        }
+    }
+}

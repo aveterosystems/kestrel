@@ -61,7 +61,7 @@ impl Workspace {
                 .px(px(14.))
                 .py(px(2.))
                 .text_color(theme.ink2)
-                .child("No changes yet. Each edit will be listed here, so you can step back to it.")
+                .child("Changes are not listed here yet. Undo and redo go through them one by one.")
                 .into_any_element(),
             Panel::Tables => self.tables_body(cx),
         });

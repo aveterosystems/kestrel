@@ -119,7 +119,7 @@ impl Workspace {
     fn near_part(&self, at: Point) -> String {
         let design = &self.design;
         let away = |p: &&usize| {
-            let r = design.scene.item_bounds(Drawn::Footprint(**p as u32));
+            let r = Drawn::Footprint(**p as u32).bounds(&design.board);
             // Inside a part comes first, and there the one whose middle is nearest.
             let edge = Point::new(at.x.clamp(r.min.x, r.max.x), at.y.clamp(r.min.y, r.max.y));
             let middle = Point::new(r.min.x.midpoint(r.max.x), r.min.y.midpoint(r.max.y));

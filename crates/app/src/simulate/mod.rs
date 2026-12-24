@@ -4,6 +4,7 @@
 //! - `setup`: writing what the user says into the solver's setup, and saving it
 //! - `figures`: reading and writing figures with units; `fields`: the boxes they are typed in
 //! - `solver`: asking the solver, and taking in its answers
+//! - `stale`: dropping them when the board is edited
 //! - `picture`: turning an answer into colours over the board; `scale`: the bar that says what the colours mean
 //! - `pointer`: what the pointer finds on the painted board, and clicks on it
 //! - `panel`: the figures, in the health and properties panels
@@ -17,6 +18,7 @@ pub(crate) mod rails;
 mod scale;
 pub(crate) mod setup;
 mod solver;
+mod stale;
 #[cfg(test)]
 mod tests;
 

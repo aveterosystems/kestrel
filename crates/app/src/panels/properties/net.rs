@@ -5,6 +5,7 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div,
 
 use crate::{
     design::{facts::NetFacts, names::length},
+    editing::boxes::Figure,
     panels::{
         properties::{
             SOME,
@@ -13,7 +14,7 @@ use crate::{
         section::list_line,
         tables::cells::{areas, widths},
     },
-    widgets::{link, swatch},
+    widgets::link,
     workspace::{Selection, View, Workspace},
 };
 
@@ -75,17 +76,8 @@ impl Workspace {
         let theme = self.theme.clone();
         let design = self.design.clone();
         let unit = self.unit();
-        let long = length(track);
-        let layer = div()
-            .flex()
-            .items_center()
-            .gap(px(6.))
-            .child(swatch(self.colour_of(track.layer)))
-            .child(design.layer_name(track.layer).to_owned());
         let rows = vec![
-            row("Width", unit.show(track.width as f64, 3)),
-            ("Layer".into(), layer.into_any_element()),
-            row("Length", unit.show(long, 2)),
+            row("Length", unit.show(length(track), 2)),
             row("Carries", format!("{:.2} A", design.amps(track))),
         ];
         let note = div()
@@ -93,20 +85,21 @@ impl Workspace {
             .text_color(theme.ink3)
             .child("Current for a 10 °C rise, by IPC-2221.")
             .into_any_element();
-        let body = vec![pairs_two(&theme, rows), note];
+        let body = vec![self.width_and_layer(true, window, cx), pairs_two(&theme, rows), note];
         self.section("This track", unit.name(), body, window, cx)
     }
 
     fn this_via(&mut self, via: &Via, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let theme = self.theme.clone();
         let unit = self.unit();
-        let hole = if via.drill > 0 {
-            text(unit.show(via.drill as f64, 3))
-        } else {
-            div().text_color(theme.err).child("Not set").into_any_element()
-        };
-        let rows = vec![row("Diameter", unit.show(via.size as f64, 3)), ("Hole".into(), hole)];
-        self.section("This via", unit.name(), vec![pairs_two(&theme, rows)], window, cx)
+        let boxes = self.figure_boxes(&[Figure::ViaSize, Figure::ViaHole], window, cx);
+        let place = self.figure_boxes(&[Figure::X, Figure::Y], window, cx).mt(px(7.));
+        let mut body = vec![boxes.into_any_element(), place.into_any_element()];
+        if via.drill == 0 {
+            let note = "The file gives this hole no size.";
+            body.push(div().mt(px(7.)).text_color(theme.err).child(note).into_any_element());
+        }
+        self.section("This via", unit.name(), body, window, cx)
     }
 
     fn net_routing(&mut self, id: NetId, net: &NetFacts, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {

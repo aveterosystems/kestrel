@@ -14,6 +14,7 @@ use crate::{
         schematic,
         shows::BoardShows,
     },
+    editing::{Editing, Then},
     keys::Keys,
     layout::Frame,
     panels::{browse::Browser, tables::TablesPanel},
@@ -48,10 +49,13 @@ impl Workspace {
             on_sheet: false,
             pointer: Pointer::default(),
             drag: None,
+            editing: Editing::new(&design),
             design: Arc::new(design),
             edition: 0,
             connections: None,
             connecting: None,
+            connect_again: false,
+            connected: 0,
             file: None,
             select_when_open: None,
             keys: Keys::new(settings.key_set, settings.keys.clone()),
@@ -85,12 +89,23 @@ impl Workspace {
             panes_focus: [cx.focus_handle(), cx.focus_handle()],
             tables_focus: cx.focus_handle(),
             own_menus,
-            menu_stamp: vec![],
-            title: String::new(),
+            menu_stamp: Default::default(),
+            title: Default::default(),
             probe: None,
             _subscriptions: subscriptions,
         };
         this.focus.focus(window, cx);
+        let weak = cx.weak_entity();
+        window.on_window_should_close(cx, move |window, cx| {
+            let ask = |this: &mut Self, cx: &mut Context<Self>| {
+                let ask = this.has_changes();
+                if ask {
+                    this.leave(Then::Close, window, cx);
+                }
+                !ask
+            };
+            weak.update(cx, ask).unwrap_or(true)
+        });
         this.style_text_boxes(cx);
         this.bind_keys(cx);
         this.fill_browser(cx);

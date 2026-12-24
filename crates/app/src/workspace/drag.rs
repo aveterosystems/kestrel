@@ -1,8 +1,8 @@
 //! Whatever is being dragged: a gap, a panel, a drawing's name, or something on a drawing.
 
 use gpui::{
-    Context, CursorStyle, HitboxBehavior, IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point,
-    Styled, Window, canvas,
+    Context, CursorStyle, HitboxBehavior, IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, Pixels, Point, Styled, Window, canvas,
 };
 
 use crate::{
@@ -53,7 +53,7 @@ impl Drag {
 }
 
 impl Workspace {
-    fn drag_to(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+    fn drag_to(&mut self, at: Point<Pixels>, modifiers: Modifiers, cx: &mut Context<Self>) {
         let far = |from: &Point<Pixels>| {
             let d = at - *from;
             f32::from(d.x).hypot(f32::from(d.y)) >= 7.
@@ -88,7 +88,7 @@ impl Workspace {
                 }
                 *now = Some(at);
             }
-            Some(Drag::Drawing { .. }) => return self.drawing_dragged(at, cx),
+            Some(Drag::Drawing { .. }) => return self.drawing_dragged(at, modifiers, cx),
             None => return,
         }
         cx.notify();
@@ -128,6 +128,13 @@ impl Workspace {
                         l.swap = !l.swap;
                         l.split = 1. - l.split;
                     });
+                }
+            }
+            Some(Drag::Drawing { .. }) if self.is_held() => {
+                if land {
+                    self.land(cx);
+                } else {
+                    self.put_back(cx);
                 }
             }
             Some(d @ Drag::Drawing { .. }) if land => self.drawing_released(d, window, cx),
@@ -175,12 +182,28 @@ impl Workspace {
                         if phase.capture() {
                             view.update(cx, |this, cx| {
                                 if e.pressed_button == Some(held) {
-                                    this.drag_to(e.position, cx);
+                                    this.drag_to(e.position, e.modifiers, cx);
                                 } else {
                                     // The button came up outside the window.
                                     this.end_drag(false, window, cx);
                                 }
                             });
+                        }
+                    });
+                    let pressed = up.clone();
+                    window.on_mouse_event(move |e: &MouseDownEvent, phase, window, cx| {
+                        // The other button gives up what this one drags.
+                        if phase.capture() && e.button == MouseButton::Right && held == MouseButton::Left {
+                            let given_up = pressed.update(cx, |this, cx| {
+                                let held = this.is_held();
+                                if held {
+                                    this.end_drag(false, window, cx);
+                                }
+                                held
+                            });
+                            if given_up {
+                                cx.stop_propagation();
+                            }
                         }
                     });
                     window.on_mouse_event(move |e: &MouseUpEvent, phase, window, cx| {

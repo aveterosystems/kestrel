@@ -42,6 +42,7 @@ impl Workspace {
         if v == self.view {
             return;
         }
+        self.put_back(cx);
         self.view = v;
         self.tool = "select";
         if v == View::Simulate {
@@ -66,6 +67,7 @@ impl Workspace {
         if place == Some(Place::Board) && matches!(self.view, View::Schematic | View::Simulate) {
             self.set_view(View::Board, cx);
         }
+        self.put_back(cx);
         self.tool = id;
         self.pointer.measured = None;
         let sheet = place == Some(Place::Schematic);

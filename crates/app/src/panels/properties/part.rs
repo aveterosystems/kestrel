@@ -5,6 +5,7 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div,
 
 use crate::{
     design::names::{by_name, unbarred},
+    editing::boxes::Figure,
     panels::properties::rows::{Rows, cells, pairs, row, text},
     widgets::link,
     workspace::{View, Workspace},
@@ -28,7 +29,7 @@ impl Workspace {
         // Without a board a part has no copper and no place.
         if design.has_board {
             out.push(self.footprint_picture(part));
-            out.push(self.part_position(part, footprint, window, cx));
+            out.push(self.part_position(part, window, cx));
         }
         out.push(self.part_pins(footprint, window, cx));
         out.push(self.part_library(part, footprint, window, cx));
@@ -53,40 +54,11 @@ impl Workspace {
         self.heading(footprint.reference().to_owned(), footprint.value().to_owned(), buttons)
     }
 
-    fn part_position(
-        &mut self,
-        part: usize,
-        footprint: &Footprint,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn part_position(&mut self, part: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let theme = self.theme.clone();
         let unit = self.unit();
-        let at = footprint.place.at;
-        let boxes = [
-            ("X", unit.show(at.x as f64, 3)),
-            ("Y", unit.show(at.y as f64, 3)),
-            ("Angle", format!("{}", (footprint.place.angle * 100.).round() / 100.)),
-        ];
-        let boxes = div()
-            .flex()
-            .gap(px(6.))
-            .children(boxes.map(|(name, v)| {
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(div().text_size(px(12.)).text_color(theme.ink3).mb(px(1.)).child(name))
-                    .child(
-                        div()
-                            .h(px(27.))
-                            .px(px(9.))
-                            .flex()
-                            .items_center()
-                            .rounded(px(7.))
-                            .bg(theme.field)
-                            .child(v),
-                    )
-            }))
+        let boxes = self
+            .figure_boxes(&[Figure::X, Figure::Y, Figure::Angle], window, cx)
             .into_any_element();
         let note = format!("{}, {}", self.part_side(part), unit.name());
         let height = self.board_3d.canvas.read(cx).drawer().height(part);

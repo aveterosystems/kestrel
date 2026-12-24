@@ -50,9 +50,9 @@ impl Workspace {
                 cx.listener(move |this, e, _, cx| this.drawing_pressed(drawing, button, e, cx)),
             );
         }
-        body.on_mouse_move(
-            cx.listener(move |this, e: &MouseMoveEvent, _, cx| this.drawing_hovered(drawing, e.position, cx)),
-        )
+        body.on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| {
+            this.drawing_hovered(drawing, e.position, e.modifiers, cx)
+        }))
         .on_hover(cx.listener(move |this, over: &bool, _, cx| {
             if !over && this.drag.is_none() && this.pointer.spot.is_some_and(|p| p.0 == drawing) {
                 (this.pointer.over, this.pointer.spot) = (None, None);
@@ -70,6 +70,10 @@ impl Workspace {
     /// The start of a click, a box or a drag. A double-click on a sheet's box goes into that sheet.
     fn drawing_pressed(&mut self, drawing: DrawingId, button: MouseButton, e: &MouseDownEvent, cx: &mut Context<Self>) {
         self.pointer.over = None;
+        if self.editing.carried.is_some() && button != MouseButton::Middle {
+            self.drop_carried(drawing, button, e, cx);
+            return;
+        }
         if drawing == DrawingId::Sheet
             && button == MouseButton::Left
             && e.click_count == 2
@@ -96,6 +100,18 @@ impl Workspace {
         cx.notify();
     }
 
+    /// The left button leaves what is carried under the pointer, and the right one puts it back.
+    fn drop_carried(&mut self, drawing: DrawingId, button: MouseButton, e: &MouseDownEvent, cx: &mut Context<Self>) {
+        if button == MouseButton::Right {
+            self.put_back(cx);
+        } else if drawing == DrawingId::Board
+            && let Some(place) = self.drawing_position(drawing, e.position, cx)
+        {
+            self.carry_to(place, e.modifiers, cx);
+            self.land(cx);
+        }
+    }
+
     fn drawing_scrolled(&mut self, drawing: DrawingId, e: &ScrollEvent, cx: &mut Context<Self>) {
         let at = self.canvas_position(drawing, e.position);
         let zoom = e.modifiers.control || e.modifiers.platform;
@@ -111,7 +127,7 @@ impl Workspace {
                 self.zoom_view(drawing, at, (by * 0.3).exp(), true, cx);
             }
         }
-        self.drawing_hovered(drawing, e.position, cx);
+        self.drawing_hovered(drawing, e.position, e.modifiers, cx);
     }
 
     /// Moves one of the flat drawings.
@@ -139,8 +155,11 @@ impl Workspace {
         }
     }
 
-    /// Moves a view by the keyboard. True when the key was one of those that do.
+    /// Moves a view by the keyboard, or what is selected on it. True when the key was one of those that do.
     pub(crate) fn drawing_key(&mut self, drawing: DrawingId, chord: &str, cx: &mut Context<Self>) -> bool {
+        if drawing == DrawingId::Board && self.nudge_key(chord, cx) {
+            return true;
+        }
         let step = match chord {
             "Left" => [40., 0.],
             "Right" => [-40., 0.],

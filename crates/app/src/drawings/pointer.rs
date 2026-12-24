@@ -2,8 +2,8 @@
 
 use ecad_model::{Point, Rect};
 use gpui::{
-    App, Context, Div, FontWeight, IntoElement, MouseButton, ParentElement, Pixels, Styled, Window, anchored, div,
-    point, prelude::*, px,
+    App, Context, Div, FontWeight, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Styled, Window,
+    anchored, div, point, prelude::*, px,
 };
 
 use crate::{
@@ -43,13 +43,25 @@ impl Pointer {
 }
 
 impl Workspace {
-    pub(super) fn drawing_hovered(&mut self, drawing: DrawingId, at: gpui::Point<Pixels>, cx: &mut Context<Self>) {
+    pub(super) fn drawing_hovered(
+        &mut self,
+        drawing: DrawingId,
+        at: gpui::Point<Pixels>,
+        modifiers: Modifiers,
+        cx: &mut Context<Self>,
+    ) {
         if self.drag.is_some() {
             return;
         }
         let place = self.drawing_position(drawing, at, cx);
         self.pointer.spot = place.map(|p| (drawing, p));
         self.pointer.position = at;
+        if self.editing.carried.is_some() {
+            if let (DrawingId::Board, Some(place)) = (drawing, place) {
+                self.carry_to(place, modifiers, cx);
+            }
+            return;
+        }
         self.pointer.over = match (drawing, place) {
             (DrawingId::Sheet, Some(place)) => self.sheet_thing(place, cx).map(Thing::Sheet),
             _ => self.board_thing_under(drawing, at, cx).map(Thing::Board),
@@ -58,9 +70,9 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Follows a press on a drawing. The left button draws a box and the others drag the view. In 3D the left one
+    /// Follows a press on a drawing. The left button moves what is under it or draws a box, and the others drag the view. In 3D the left one
     /// turns the board, and so does the right one with Shift.
-    pub(crate) fn drawing_dragged(&mut self, at: gpui::Point<Pixels>, cx: &mut Context<Self>) {
+    pub(crate) fn drawing_dragged(&mut self, at: gpui::Point<Pixels>, modifiers: Modifiers, cx: &mut Context<Self>) {
         let Some(Drag::Drawing {
             drawing,
             button,
@@ -75,20 +87,40 @@ impl Workspace {
         };
         let (drawing, button, shift) = (*drawing, *button, *shift);
         let way = at - *from;
-        *moved |= f32::from(way.x).hypot(f32::from(way.y)) > 4.;
+        let from = *from;
+        let began = !*moved && f32::from(way.x).hypot(f32::from(way.y)) > 4.;
+        *moved |= began;
         if !*moved {
             return;
         }
         let by = at - *last;
         *last = at;
+        let place = self.drawing_position(drawing, at, cx);
+        if drawing == DrawingId::Board && button == MouseButton::Left {
+            if began && self.tool == "select" && self.picked_up(from, modifiers, cx) {
+                // A thing that is locked cannot be dragged, and no box is meant by that either.
+                self.drag = self.drag.take().filter(|_| self.is_held());
+            }
+            if let Some(place) = place.filter(|_| self.is_held()) {
+                self.pointer.spot = Some((drawing, place));
+                self.pointer.position = at;
+                return self.carry_to(place, modifiers, cx);
+            }
+        }
         self.pointer.over = None;
         if drawing == DrawingId::Solid && (button == MouseButton::Left || shift) {
             self.update_board_3d(cx, |s| s.eye.turn(pixels(by)));
         } else if button != MouseButton::Left {
             self.pan_view(drawing, pixels(by), cx);
         }
-        self.pointer.spot = self.drawing_position(drawing, at, cx).map(|p| (drawing, p));
+        self.pointer.spot = place.map(|p| (drawing, p));
         cx.notify();
+    }
+
+    /// Takes up what was pressed on the board. The view may have moved since, but only by what is on screen now.
+    fn picked_up(&mut self, from: gpui::Point<Pixels>, modifiers: Modifiers, cx: &mut Context<Self>) -> bool {
+        self.drawing_position(DrawingId::Board, from, cx)
+            .is_some_and(|from| self.pick_up(from, modifiers, cx))
     }
 
     /// The end of a press on a drawing: a click, a menu, a box, or nothing after the view was dragged.
@@ -242,7 +274,7 @@ impl Workspace {
                 moved: true,
                 button: MouseButton::Left,
                 ..
-            }) if *here == drawing => {
+            }) if *here == drawing && !self.is_held() => {
                 let area = Rect::around([
                     self.drawing_position(drawing, *from, cx)?,
                     self.drawing_position(drawing, *last, cx)?,

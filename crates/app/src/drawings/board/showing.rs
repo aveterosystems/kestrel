@@ -9,9 +9,9 @@ use gpui::{App, AppContext, Context};
 use crate::{
     drawings::{
         DrawingId,
-        board::{BoardDraw, CLOSE},
+        board::{BoardDraw, CLOSE, Of, shown::Shown},
     },
-    workspace::{Selection, Workspace},
+    workspace::{Selection, Workspace, drawn},
 };
 
 impl Workspace {
@@ -26,7 +26,7 @@ impl Workspace {
         let scene = self.design.scene.clone();
         self.update_board(cx, |b| {
             b.eye.show(scene.outline);
-            (b.scene, b.light, b.painting) = (scene, None, None);
+            (b.shown, b.light, b.painting) = (Shown::new(scene), None, None);
         });
         self.board_3d_opened(cx);
     }
@@ -34,22 +34,7 @@ impl Workspace {
     /// Lights the net that is selected, from the place that was clicked if there was one, and otherwise brings what
     /// is selected into view.
     pub(crate) fn show_on_board(&mut self, from: Option<Point>, cx: &mut Context<Self>) {
-        let scene = self.design.scene.clone();
-        self.lighting = None;
-        let nets = self.lit_nets();
-        if nets.is_empty() {
-            self.light_board(None, cx);
-        } else {
-            let made = cx.background_spawn({
-                let scene = scene.clone();
-                async move { Arc::new(scene.light(&nets, from)) }
-            });
-            self.lighting = Some(cx.spawn(async move |this, cx| {
-                let light = made.await;
-                // The window may be gone by now.
-                let _ = this.update(cx, |this, cx| this.light_board(Some(light), cx));
-            }));
-        }
+        self.light_selected(from, cx);
         if from.is_some() {
             return;
         }
@@ -61,12 +46,8 @@ impl Workspace {
             self.see_board_side(f.side == Side::Bottom, cx);
         }
         let mut area = Rect::EMPTY;
-        let mut add = |i: Item| area = area.union(scene.item_bounds(i));
+        let mut add = |i: Item| area = area.union(i.bounds(&design.board));
         match &self.selection {
-            Selection::Nothing | Selection::Drawn(_) => {}
-            Selection::Tracks(l) => l.iter().for_each(|&i| add(Item::Track(i as u32))),
-            Selection::Vias(l) => l.iter().for_each(|&i| add(Item::Via(i as u32))),
-            Selection::Parts(l) => l.iter().for_each(|&i| add(Item::Footprint(i as u32))),
             Selection::Net(n) => {
                 let board = &design.board;
                 (0..)
@@ -83,8 +64,29 @@ impl Workspace {
                     .iter()
                     .for_each(|&(p, k)| add(Item::Pad(p as u32, k as u32)));
             }
+            _ => self.selection.things().into_iter().map(drawn).for_each(add),
         }
         self.reveal_on_board(area, cx);
+    }
+
+    /// Lights the net that is selected. It goes out from a place if there is one.
+    pub(crate) fn light_selected(&mut self, from: Option<Point>, cx: &mut Context<Self>) {
+        self.lighting = None;
+        let nets = self.lit_nets();
+        if nets.is_empty() {
+            self.light_board(None, cx);
+            return;
+        }
+        let scene = self.design.scene.clone();
+        let made = cx.background_spawn(async move {
+            let what = Arc::new(scene.light(&nets, from));
+            Of { scene, what }
+        });
+        self.lighting = Some(cx.spawn(async move |this, cx| {
+            let light = made.await;
+            // The window may be gone by now.
+            let _ = this.update(cx, |this, cx| this.light_board(Some(light), cx));
+        }));
     }
 
     /// Brings an area into view on every drawing of the board.
@@ -94,12 +96,12 @@ impl Workspace {
     }
 
     /// Paints results over every drawing of the board, or takes them off.
-    pub(crate) fn paint_board(&self, painting: Option<Arc<Painting>>, cx: &mut Context<Self>) {
+    pub(crate) fn paint_board(&self, painting: Option<Of<Painting>>, cx: &mut Context<Self>) {
         self.update_board_3d(cx, |s| s.painting = painting.clone());
         self.update_board(cx, |b| b.painting = painting);
     }
 
-    fn light_board(&self, light: Option<Arc<Light>>, cx: &mut Context<Self>) {
+    fn light_board(&self, light: Option<Of<Light>>, cx: &mut Context<Self>) {
         self.update_board_3d(cx, |s| s.light = light.clone());
         self.update_board(cx, |b| b.light = light);
     }

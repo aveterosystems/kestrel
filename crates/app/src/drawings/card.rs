@@ -64,6 +64,11 @@ impl<S: Send + Sync + 'static, G: Send + 'static> Loaded<S, G> {
         card
     }
 
+    /// Whether it is made, or being made, for this scene.
+    pub(crate) fn holds(&self, device: &wgpu::Device, scene: &Arc<S>) -> bool {
+        matches!(&self.0, Some((d, s, _)) if d == device && Arc::ptr_eq(s, scene))
+    }
+
     pub(crate) fn here(&self) -> Option<&G> {
         match &self.0 {
             Some((_, _, Card::Here(g))) => Some(g),

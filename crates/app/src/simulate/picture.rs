@@ -8,6 +8,7 @@ use ecad_sim::{Heat, Map, Power};
 use gpui::{Context, prelude::*};
 
 use crate::{
+    drawings::board::Of,
     simulate::{ResultKind, is_ground},
     workspace::{View, Workspace},
 };
@@ -41,7 +42,7 @@ pub(super) struct ShownResult {
 
 impl Workspace {
     /// Paints what is on show, away from the interface thread.
-    pub(super) fn paint_results(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn paint_results(&mut self, cx: &mut Context<Self>) {
         let (what, s) = (self.result_kind, &self.simulation);
         let results = s.answer(what).map(|a| a.results.clone());
         let net = s.net.unwrap_or_default();
@@ -60,7 +61,8 @@ impl Workspace {
             let Scale { lo, top, step, .. } = picture.scale;
             let nets: &[NetId] = if what == ResultKind::Heat { &[] } else { &[net] };
             let painting = scene.paint(nets, picture.layers, (step / (top - lo)) as f32);
-            Some((Arc::new(painting), picture.scale, picture.busiest))
+            let what = Arc::new(painting);
+            Some((Of { scene, what }, picture.scale, picture.busiest))
         });
         self.simulation.painting = Some(cx.spawn(async move |this, cx| {
             let made = made.await;
@@ -75,7 +77,7 @@ impl Workspace {
 
     fn show_painting(
         &mut self,
-        painting: Arc<Painting>,
+        painting: Of<Painting>,
         shown: ShownResult,
         busiest: Option<LayerId>,
         cx: &mut Context<Self>,
