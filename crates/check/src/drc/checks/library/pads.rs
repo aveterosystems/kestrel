@@ -1,8 +1,8 @@
 //! Whether two footprints have the same pads.
 
-use ecad_model::{LayerSet, Pad, PadDetails, PadShape, Shape};
+use ecad_model::{LayerSet, Pad, PadDetails, PadShape, Shape, UnusedRings};
 
-use super::alike::are_on_same_layers;
+use super::alike::Leeway;
 use super::pairs::{are_close, pair_up};
 use super::shapes::is_same_kind;
 
@@ -15,15 +15,19 @@ pub(super) struct Described<'a> {
     pub angle: f64,
 }
 
-/// `may_have` are layers that only the board's own pads may be on.
-pub(super) fn are_alike(own: &[Described], library: &[Described], may_have: LayerSet) -> bool {
+/// Only pads that lose their unused rings may lack layers.
+pub(super) fn are_alike(own: &[Described], library: &[Described], leeway: Leeway) -> bool {
     pair_up(own, library, |a, b| {
+        let may_lack = match a.details.unused_rings {
+            UnusedRings::Keep => LayerSet::default(),
+            UnusedRings::Remove | UnusedRings::KeepEnds => leeway.may_lack,
+        };
         a.number == b.number
             && are_close(a.pad.at, b.pad.at)
             && are_close(a.pad.offset, b.pad.offset)
             && (a.pad.kind, a.pad.size, a.pad.drill) == (b.pad.kind, b.pad.size, b.pad.drill)
             && is_same_angle(a.angle, b.angle)
-            && are_on_same_layers(a.pad.layers, b.pad.layers, may_have)
+            && Leeway { may_lack, ..leeway }.covers(a.pad.layers, b.pad.layers)
             && has_same_details(&a.details, &b.details)
             && is_same_shape(&a.pad.shape, &b.pad.shape)
     })

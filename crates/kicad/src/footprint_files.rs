@@ -201,7 +201,7 @@ mod tests {
             shared: folder.join("none"),
         };
         let mut files = FootprintFiles::default();
-        let mut find = |files: &mut FootprintFiles| files.find(&folder.join("b"), &board, &folders, &|| false).unwrap();
+        let find = |files: &mut FootprintFiles| files.find(&folder.join("b"), &board, &folders, &|| false).unwrap();
         let found = find(&mut files);
         let why = |id: &str| found.footprints[id].as_ref().map(|_| ()).unwrap_err().to_string();
         let read: &Arc<LibraryFootprint> = found.footprints["own:R"].as_ref().unwrap();

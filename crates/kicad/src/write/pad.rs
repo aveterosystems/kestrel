@@ -9,7 +9,7 @@ use ecad_model::*;
 use super::fragment::Fragment;
 use super::part::Moved;
 use super::{UNSAVED, Writer};
-use crate::common::{first_number, point};
+use crate::values::{first_number, point};
 use crate::{Error, Node, number};
 
 impl Writer<'_> {

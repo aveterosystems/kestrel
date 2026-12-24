@@ -6,7 +6,7 @@
 
 use ecad_model::{Board, Point, Stray};
 
-use crate::common::{arc_str, point};
+use crate::values::{point, shared_text};
 use crate::{Node, Tree};
 
 pub(super) fn find(tree: &Tree, board: &Board) -> Vec<Stray> {
@@ -25,7 +25,7 @@ pub(super) fn find(tree: &Tree, board: &Board) -> Vec<Stray> {
 
 fn stray(item: Node, footprint: Option<u32>, board: &Board) -> Option<Stray> {
     let layers = item.get("layer").or_else(|| item.get("layers"))?;
-    let mut inner = layers.args().filter(is_inner_copper).map(arc_str);
+    let mut inner = layers.args().filter(is_inner_copper).map(shared_text);
     let layer = inner.find(|name| board.layer(name).is_none())?;
     // Pads and zones are cut down to the layers there are, and a footprint is on none itself.
     let what = match item.head() {
@@ -59,7 +59,6 @@ fn is_inner_copper(name: &Node) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::board::read_board;
 
     #[test]
     fn what_is_on_a_missing_copper_layer_is_found() {
@@ -71,9 +70,11 @@ mod tests {
             (zone (layer "In2.Cu") (polygon (pts (xy 0 0) (xy 1 0) (xy 1 1))))
             (footprint "X" (layer "F.Cu") (at 60 60) (pad "1" smd rect (at 1 0) (size 1 1) (layers "In2.Cu"))
                 (fp_poly (pts (xy 7 8) (xy 9 9) (xy 7 9)) (layer "In30.Cu"))))"#;
-        let tree = Tree::parse(text.as_bytes().to_vec()).unwrap();
-        let (board, _) = read_board(&tree, None);
-        let found = find(&tree, &board);
+        let path = std::env::temp_dir().join(format!("strays-{}.kicad_pcb", std::process::id()));
+        std::fs::write(&path, text).unwrap();
+        let loaded = crate::load_board(&path).unwrap();
+        std::fs::remove_file(path).unwrap();
+        let found = find(&loaded.tree, &loaded.board);
         let told = found.iter().map(|s| (&*s.what, &*s.layer, s.at, s.footprint.is_some()));
         assert_eq!(
             told.collect::<Vec<_>>(),

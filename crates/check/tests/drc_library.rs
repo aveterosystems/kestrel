@@ -18,7 +18,8 @@ const PART: &str = r#"(attr smd)
     (fp_poly (pts (xy 0 0) (xy 0.3 0) (xy 0.2 0.4)) (stroke (width 0.1) (type solid)) (fill yes) (layer "F.Cu"))
     (pad "1" smd roundrect (at -1 0.2) (size 0.8 0.9) (layers "F.Cu" "F.Mask") (roundrect_rratio 0.25))
     (pad "2" smd rect (at 1 0 90) (size 0.8 0.9) (layers "F.Cu" "F.Mask"))
-    (pad "3" thru_hole oval (at 0 1) (size 1 0.6) (drill 0.3) (layers "*.Cu" "*.Mask"))"#;
+    (pad "3" thru_hole oval (at 0 1) (size 1 0.6) (drill 0.3) (layers "*.Cu" "*.Mask") (remove_unused_layers yes))
+    (pad "" np_thru_hole circle (at 0 -1) (size 0.4 0.4) (drill 0.4) (layers "*.Cu" "*.Mask"))"#;
 
 /// The same on the bottom, as KiCad writes it.
 const TURNED: &str = r#"(attr smd)
@@ -27,10 +28,13 @@ const TURNED: &str = r#"(attr smd)
     (fp_poly (pts (xy 0 0) (xy 0.3 0) (xy 0.2 -0.4)) (stroke (width 0.1) (type solid)) (fill yes) (layer "B.Cu"))
     (pad "1" smd roundrect (at -1 -0.2 30) (size 0.8 0.9) (layers "B.Cu" "B.Mask") (roundrect_rratio 0.25))
     (pad "2" smd rect (at 1 0 300) (size 0.8 0.9) (layers "B.Cu" "B.Mask"))
-    (pad "3" thru_hole oval (at 0 -1 30) (size 1 0.6) (drill 0.3) (layers "*.Cu" "*.Mask"))"#;
+    (pad "3" thru_hole oval (at 0 -1 30) (size 1 0.6) (drill 0.3) (layers "*.Cu" "*.Mask") (remove_unused_layers yes))
+    (pad "" np_thru_hole circle (at 0 1 30) (size 0.4 0.4) (drill 0.4) (layers "*.Cu" "*.Mask"))"#;
 
 /// What a board may change without a word, and what it may not.
-const FINE: [(&str, &str); 6] = [
+const FINE: [(&str, &str); 7] = [
+    // KiCad gives no number to a hole without copper.
+    ("(pad \"\"", "(pad \"9\""),
     ("\"old\"", "\"new\""),
     ("(width 0.12)", "(width 0.2)"),
     (
@@ -41,7 +45,8 @@ const FINE: [(&str, &str); 6] = [
     ("(xy 0 0) (xy 0.3 0) (xy 0.2 0.4)", "(xy 0.3 0) (xy 0.2 0.4) (xy 0 0)"),
     ("(attr smd)", "(attr smd exclude_from_bom)"),
 ];
-const CHANGED: [(&str, &str); 16] = [
+const CHANGED: [(&str, &str); 17] = [
+    (" (remove_unused_layers yes)", ""),
     ("(attr smd)", "(attr through_hole)"),
     ("(attr smd)", "(attr smd allow_soldermask_bridges)"),
     ("(attr smd)", "(attr smd) (net_tie_pad_groups \"1,2\")"),
@@ -70,13 +75,26 @@ fn placed(library: &str, name: &str, part: &str, (x, y, angle): (usize, usize, u
     )
 }
 
+/// A keepout, which a board's file has where it is on the board.
+fn area(layer: &str, corners: [(i32, i32); 3]) -> String {
+    let corners: String = corners.iter().map(|(x, y)| format!("(xy {x} {y})")).collect();
+    format!(
+        "(attr smd) (zone (net 0) (net_name \"\") (layer \"{layer}\") (hatch edge 0.5)
+        (connect_pads (clearance 0)) (min_thickness 0.25)
+        (keepout (tracks not_allowed) (vias allowed) (pads allowed) (copperpour allowed) (footprints allowed))
+        (fill (thermal_gap 0.5) (thermal_bridge_width 0.5)) (polygon (pts {corners})))"
+    )
+}
+
 /// The project with its library, and with a row of footprints from `parts` of it.
 fn project(parts: &[String]) -> Files {
     let files = Files::new("library", &parts.concat(), "", "", "[]");
     let library = files.0.join("own.pretty");
     std::fs::create_dir_all(&library).unwrap();
-    let text = format!("(footprint \"R\" (version 20241229) (generator \"test\") (layer \"F.Cu\") {PART})");
-    std::fs::write(library.join("R.kicad_mod"), text).unwrap();
+    for (name, part) in [("R", PART), ("Z", &area("F.Cu", [(0, 0), (2, 0), (2, 1)]))] {
+        let text = format!("(footprint \"{name}\" (version 20241229) (generator \"test\") (layer \"F.Cu\") {part})");
+        std::fs::write(library.join(format!("{name}.kicad_mod")), text).unwrap();
+    }
     let table = "(fp_lib_table (version 7) (lib (name \"own\")(type \"KiCad\")(uri \"${KIPRJMOD}/own.pretty\")\
                  (options \"\")(descr \"\")))";
     std::fs::write(files.0.join("fp-lib-table"), table).unwrap();
@@ -129,6 +147,7 @@ fn turned_footprints_are_as_in_the_library() {
     let angled = PART
         .replace("(at -1 0.2)", "(at -1 0.2 30)")
         .replace("(at 0 1)", "(at 0 1 30)");
+    let angled = angled.replace("(at 0 -1)", "(at 0 -1 30)");
     let angled = angled.replace("(at 1 0 90)", "(at 1 0 120)");
     let parts = [
         placed("own", "R", &angled, (0, 40, 30), "F.Cu"),
@@ -144,6 +163,30 @@ fn turned_footprints_are_as_in_the_library() {
     let (board, settings) = load(&project(&parts));
     let found = of_library(&full(&board, &settings));
     assert_eq!(found, [(Kind::LibraryMismatch, "own:R".to_owned(), 2)]);
+}
+
+#[test]
+fn areas_are_compared_where_they_are_in_the_footprint() {
+    let angled = area("F.Cu", [(0, 80), (0, 78), (1, 78)]);
+    let turned = area("B.Cu", [(10, 80), (12, 80), (12, 79)]);
+    let on_top = area("F.Cu", [(20, 80), (22, 80), (22, 81)]);
+    let parts = [
+        placed("own", "Z", &angled, (0, 80, 90), "F.Cu"),
+        placed("own", "Z", &turned, (10, 80, 0), "B.Cu"),
+        placed("own", "Z", &on_top, (20, 80, 0), "F.Cu"),
+        placed("own", "Z", &on_top, (30, 80, 0), "F.Cu"),
+        placed(
+            "own",
+            "Z",
+            &on_top.replace("(vias allowed)", "(vias not_allowed)"),
+            (20, 80, 0),
+            "F.Cu",
+        ),
+    ];
+    let (board, settings) = load(&project(&parts));
+    let found = of_library(&full(&board, &settings));
+    let mismatch = |n: usize| (Kind::LibraryMismatch, "own:Z".to_owned(), n);
+    assert_eq!(found, [mismatch(3), mismatch(2)]);
 }
 
 #[test]

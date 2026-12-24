@@ -6,7 +6,7 @@ use super::fragment::Fragment;
 use super::motion::Motion;
 use super::points::{change_outline, points_of, pts};
 use super::{UNSAVED, Writer};
-use crate::common::{first_number, point};
+use crate::values::{first_number, point};
 use crate::{Error, Node, number};
 
 /// Whether a word starts one of the drawings of a board or part.

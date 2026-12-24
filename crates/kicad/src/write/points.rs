@@ -4,7 +4,7 @@ use ecad_model::*;
 
 use super::fragment::Fragment;
 use super::motion::Motion;
-use crate::common::point;
+use crate::values::point;
 use crate::{Error, Node, length};
 
 /// A place as the list `name`.

@@ -38,11 +38,15 @@ pub(super) fn is_alike(scene: &Scene, own: &Footprint, library: &LibraryFootprin
         && pads::are_alike(
             &described(own, copper, own_details),
             &described(other, copper, library_details),
-            // A footprint that does not name its layers takes all that the board has.
-            if details.has_own_layers {
-                LayerSet::default()
-            } else {
-                inner
+            Leeway {
+                // A footprint that does not name its layers takes all that the board has.
+                may_have: if details.has_own_layers {
+                    LayerSet::default()
+                } else {
+                    inner
+                },
+                // The board reader has taken away rings that nothing is joined to.
+                may_lack: copper,
             },
         )
         && zones::are_alike(own, other, inner)
@@ -53,8 +57,13 @@ fn described<'a>(
     copper: LayerSet,
     details: impl Fn(Source) -> Option<&'a PadDetails>,
 ) -> Vec<Described<'a>> {
-    // Without copper there is nothing to number, whatever the file says.
-    let is_numbered = |pad: &Pad| pad.kind != PadKind::Unplated && pad.layers.0 & copper.0 != 0;
+    // Without copper there is nothing to number, whatever the file says. A plated hole has some, even where
+    // its rings are gone.
+    let is_numbered = |pad: &Pad| match pad.kind {
+        PadKind::Through => true,
+        PadKind::Unplated => false,
+        PadKind::Smd | PadKind::Edge => pad.layers.0 & copper.0 != 0,
+    };
     let describe = |pad: &'a Pad| Described {
         pad,
         number: if is_numbered(pad) { &pad.number } else { "" },
@@ -64,7 +73,15 @@ fn described<'a>(
     footprint.pads.iter().map(describe).collect()
 }
 
-/// Whether two sets of layers are the same, but for some that only the board's own copy may have.
-pub(super) fn are_on_same_layers(own: LayerSet, library: LayerSet, may_have: LayerSet) -> bool {
-    own.0 & !may_have.0 == library.0 & !may_have.0 && library.0 & !own.0 == 0
+/// The layers on which a board's own copy may differ.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Leeway {
+    pub may_have: LayerSet,
+    pub may_lack: LayerSet,
+}
+
+impl Leeway {
+    pub fn covers(self, own: LayerSet, library: LayerSet) -> bool {
+        own.0 & !library.0 & !self.may_have.0 == 0 && library.0 & !own.0 & !self.may_lack.0 == 0
+    }
 }
