@@ -117,10 +117,17 @@ fn one_net_at_a_time() {
     for (name, partner) in ON_JETSON {
         let mut follower = Follower::new(stack.clone());
         let partner = partner.map(|n| board.net(n).unwrap());
-        let start = Instant::now();
         let net = board.net(name).unwrap();
-        follower.along_net(&board, net, partner, &Control::default()).unwrap();
-        println!("{name}: {} sections in {:.0?}", follower.solved(), start.elapsed());
+        let mut follow = || {
+            let start = Instant::now();
+            follower.along_net(&board, net, partner, &Control::default()).unwrap();
+            start.elapsed()
+        };
+        let [first, again] = [follow(), follow()];
+        println!(
+            "{name}: {} sections in {first:.0?}, again in {again:.0?}",
+            follower.solved()
+        );
     }
 }
 
