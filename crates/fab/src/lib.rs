@@ -1,6 +1,32 @@
-//! What a board maker and an assembler need, made from a board.
+//! What a board maker and an assembler need, made from a board: Gerber X2 files of every layer with a
+//! job file, Excellon drill files with maps, part positions and a parts list.
 //!
-//! - `font`, `variables`: texts as the lines a pen draws.
+//! [`export`] writes them all into a folder or a zip file, and tells what it wrote and what is not in
+//! the files as it was meant. [`make`] gives the same files in memory.
+//!
+//! In reading order:
+//! - `options`: what the caller chooses.
+//! - `finding`: what the caller should tell the user.
+//! - `set`: the whole set of files, and writing it.
+//! - `image`: what is on a layer.
+//! - `gerber`: writing a layer as a Gerber file.
+//! - `drill`: Excellon files and drill maps.
+//! - `job`: the Gerber job file.
+//! - `assembly`: part positions and the parts list.
+//! - `font`, `variables`: texts.
 
+mod assembly;
+mod drill;
+mod finding;
 mod font;
+mod gerber;
+mod image;
+mod job;
+mod options;
+mod set;
 mod variables;
+
+pub use assembly::Column;
+pub use finding::{Finding, FindingKind};
+pub use options::{Options, Program};
+pub use set::{File, Report, Set, Target, Written, export, make};
