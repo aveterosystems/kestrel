@@ -3,9 +3,12 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use ecad_model::{PinKind, Sheet, Symbol, SymbolDef, SymbolInstance};
+use ecad_model::{PinDef, PinKind, Sheet, Symbol, SymbolDef, SymbolInstance};
 
 use super::sheet::Part;
+
+/// The version of the top sheet from which a power symbol names its net itself.
+pub(crate) const PINS_NAME_POWER_BEFORE: u32 = 20230221;
 
 /// What KiCad 6 keeps in the top sheet about one use of a symbol.
 pub(super) struct OldSymbol {
@@ -28,7 +31,7 @@ impl Old {
     pub fn of(top: &mut Part, version: u32) -> Self {
         Self {
             symbols: std::mem::take(&mut top.old_symbols),
-            pins_name_power: version < 20230221,
+            pins_name_power: version < PINS_NAME_POWER_BEFORE,
             top_uuid: top.sheet.uuid.clone(),
         }
     }
@@ -46,7 +49,7 @@ pub(super) fn settle(mut sheet: Sheet, uses: &[&Arc<str>], old: &Old) -> Sheet {
     for symbol in Arc::make_mut(&mut sheet.symbols) {
         name_in_every_use(symbol, uses, old);
         let def = symbol.def.map(|n| &sheet.library[n]);
-        if let Some(def) = def.filter(|def| def.power && old.pins_name_power) {
+        if let Some(def) = def.filter(|_| old.pins_name_power) {
             show_net_of_pin(symbol, def);
         }
     }
@@ -88,12 +91,16 @@ fn take_old_values(symbol: &mut Symbol, old: &OldSymbol) {
     }
 }
 
+/// The pin that names the net of a power symbol in such a file.
+pub(crate) fn naming_pin(def: &SymbolDef) -> Option<&PinDef> {
+    let pin = def.units.iter().flat_map(|unit| &unit.pins).next();
+    pin.filter(|pin| def.power && pin.kind == PinKind::PowerIn && !pin.visible)
+}
+
 /// The hidden pin of an old power symbol named the net, whatever the symbol said. KiCad shows that name.
 fn show_net_of_pin(symbol: &mut Symbol, def: &SymbolDef) {
-    let pin = def.units.iter().flat_map(|unit| &unit.pins).next();
-    let pin = pin.filter(|pin| pin.kind == PinKind::PowerIn && !pin.visible);
     let value = symbol.properties.iter_mut().find(|p| &*p.name == "Value");
-    if let Some((pin, value)) = pin.zip(value) {
+    if let Some((pin, value)) = naming_pin(def).zip(value) {
         value.text.text = pin.name.clone();
     }
 }

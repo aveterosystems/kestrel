@@ -41,7 +41,7 @@ pub(super) fn sentence(change: &Change, part: Option<&Part>, footprint: Option<&
         }
         Change::SetMark(mark, on) => {
             let mark = match mark {
-                Mark::DoNotFit => "do not fit",
+                Mark::DoNotFit => "do not place",
                 Mark::NotInBom => "not in the parts list",
                 Mark::NotInPositions => "not in the position files",
             };

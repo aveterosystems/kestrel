@@ -1,8 +1,8 @@
 //! Names for new items.
 
 use std::collections::HashMap;
-use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
+use std::collections::hash_map::{DefaultHasher, RandomState};
+use std::hash::{BuildHasher, Hash, Hasher};
 
 use super::names::alike;
 use super::{UNSAVED, Writer};
@@ -26,6 +26,13 @@ impl Uuids {
         )
             .hash(&mut hasher);
         Self { file: hasher.finish() }
+    }
+
+    /// For a file that starts empty, which would have the names of every other one.
+    pub fn random() -> Self {
+        Self {
+            file: RandomState::new().hash_one(std::time::SystemTime::now()),
+        }
     }
 
     /// The name of the thing numbered `n` in the item with the number `src`.
@@ -59,10 +66,22 @@ impl Writer<'_> {
     ///
     /// shortcut: a zone on the board has a name of its own already, and one in a part does not, give it one
     /// once a copied part with zones of the same priority as others has to be filled in KiCad's order.
-    pub fn rename(&self, text: String, src: u32, mut own: Option<String>) -> Result<String, Error> {
+    pub fn rename(&self, text: String, src: u32, own: Option<String>) -> Result<String, Error> {
+        self.uuids.rename(text, src, own.as_deref())
+    }
+}
+
+impl Uuids {
+    /// Gives a copy and everything in it new names. `own` is the one for the item itself, if it has one already.
+    pub fn rename(&self, text: String, src: u32, own: Option<&str>) -> Result<String, Error> {
         let copy = Tree::parse(text.into_bytes())?;
         let mut renamed = copy.clone();
         let mut names: HashMap<String, String> = HashMap::new();
+        let named = copy.root().args().find(|n| matches!(n.head(), b"uuid" | b"tstamp"));
+        let old = named.and_then(|n| n.arg(0));
+        if let Some((old, own)) = old.zip(own) {
+            names.insert(old.text().into_owned(), own.to_owned());
+        }
         let nodes = || (0..).map_while(|id| copy.node(id)).filter(|n| n.is_list());
         for word in nodes()
             .filter(|n| matches!(n.head(), b"uuid" | b"tstamp"))
@@ -70,7 +89,7 @@ impl Writer<'_> {
         {
             let count = names.len() as u32;
             let new = names.entry(word.text().into_owned());
-            let new = new.or_insert_with(|| own.take().unwrap_or_else(|| self.uuids.make(src, count)));
+            let new = new.or_insert_with(|| self.make(src, count));
             renamed.replace(word.id(), &alike(word, new))?;
         }
         // Groups in a part speak of its insides by name.

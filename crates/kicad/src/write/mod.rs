@@ -10,6 +10,7 @@
 //! `part` and `pad` change items of their kind, and `carried` moves the ones the model has only as lines and
 //! texts. `fresh` and `fresh_part` write new items, `template` writes parts from their library's file, `place`
 //! puts them in, `uuid` names them, `groups` says who is with whom, and `marks` reads what the model keeps by number.
+//! `new_project` makes the files of an empty one.
 
 mod carried;
 mod copper;
@@ -20,11 +21,13 @@ mod groups;
 mod marks;
 mod motion;
 mod names;
+mod new_project;
 mod pad;
 mod part;
 mod place;
 mod points;
 mod pour;
+mod schematic;
 mod shape;
 mod template;
 mod text;
@@ -48,6 +51,8 @@ use thing::{Thing, Things};
 use uuid::Uuids;
 
 pub(crate) use marks::read_marks;
+pub use new_project::new_project;
+pub use schematic::{new_sheet_path, write_schematic};
 
 /// An edit of something the model holds, but that no command makes yet.
 const UNSAVED: Error = Error::Edit("this kind of change cannot be saved yet");

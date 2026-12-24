@@ -2,7 +2,6 @@
 
 use ecad_model::*;
 use ecad_nets::Item;
-use rstar::AABB;
 
 use super::{SheetScene, SheetView};
 use crate::geometry::Solid;
@@ -22,17 +21,20 @@ fn rank(item: Item, slack: f64) -> (u32, f64) {
 }
 
 impl SheetScene {
+    /// What may be in a box. A sheet has some thousand things on it, which are gone through in no time.
     fn near(&self, area: &Rect) -> impl Iterator<Item = &(Item, Solid)> {
-        let area = AABB::from_corners([area.min.x, area.min.y], [area.max.x, area.max.y]);
-        let found = self.index.locate_in_envelope_intersecting(area);
-        found.map(|e| &self.hits[e.data as usize])
+        self.hits.iter().filter(move |hit| {
+            let r = hit.1.bounds();
+            r.min.x <= area.max.x && r.max.x >= area.min.x && r.min.y <= area.max.y && r.max.y >= area.min.y
+        })
     }
 
     /// What can be clicked at a place, the likeliest first. `tolerance` is in pixels.
     pub fn pick(&self, view: &SheetView, at: Point, tolerance: f64) -> Vec<Item> {
         let slack = (tolerance / view.camera.scale).min(1e15);
+        let reach = Rect::around([at]).grown(slack.ceil() as Nm);
         let mut found: Vec<(u32, f64, Item)> = self
-            .near(&Rect::around([at]).grown(slack.ceil() as Nm))
+            .near(&reach)
             .filter_map(|(item, solid)| {
                 let (rank, reach) = rank(*item, slack);
                 let miss = solid.distance(at).max(0.0);

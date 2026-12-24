@@ -36,7 +36,7 @@ pub(crate) fn note(difference: &Difference, board: &Board) -> String {
         Change::SetField { name, value } => format!("{name}: {}", or_nothing(value)),
         Change::SetMark(mark, on) => {
             let mark = match mark {
-                Mark::DoNotFit => "Do not fit",
+                Mark::DoNotFit => "Do not place",
                 Mark::NotInBom => "Not in the parts list",
                 Mark::NotInPositions => "Not in the position files",
             };

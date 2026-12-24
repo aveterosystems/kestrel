@@ -5,8 +5,6 @@
 //! Copyright (C) 2011 Wayne Stambaugh <stambaughw@gmail.com>
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 
-use std::collections::HashSet;
-
 use ecad_model::*;
 use ecad_nets::{Item, Owner};
 
@@ -69,7 +67,7 @@ fn written<'a>(c: &Checker<'a>, instance: u32) -> Vec<Written<'a>> {
                 spot,
                 at: label.at,
                 owner,
-                text: &p.value,
+                text: &p.text.text,
                 field: Some(&p.name),
             });
         }
@@ -97,24 +95,15 @@ fn written<'a>(c: &Checker<'a>, instance: u32) -> Vec<Written<'a>> {
             });
         }
     }
-    // The loader lists what labels show among the texts as well.
-    let on_labels: HashSet<&str> = sheet
-        .labels
-        .iter()
-        .flat_map(|l| &l.properties)
-        .map(|p| &*p.value)
-        .collect();
     for (i, text) in sheet.texts.iter().enumerate() {
-        if !on_labels.contains(&*text.text) {
-            let spot = (instance, Item::Text(i as u32));
-            all.push(Written {
-                spot,
-                at: text.at,
-                owner: Owner::Sheet,
-                text: &text.text,
-                field: None,
-            });
-        }
+        let spot = (instance, Item::Text(i as u32));
+        all.push(Written {
+            spot,
+            at: text.at,
+            owner: Owner::Sheet,
+            text: &text.text,
+            field: None,
+        });
     }
     all
 }

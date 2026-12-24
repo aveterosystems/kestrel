@@ -12,8 +12,10 @@
 //!   of it.
 //! - `names` escapes names as KiCad does, and `bus` reads what a bus label stands for.
 //! - `graph` finds what is joined, and names it.
+//! - `changes` says what became of the nets when the schematic was edited.
 
 mod bus;
+mod changes;
 mod graph;
 mod group;
 mod item;
@@ -23,6 +25,7 @@ mod page;
 mod symbol;
 
 pub use bus::is_bus;
+pub use changes::{NetChange, net_changes};
 pub use ecad_text::unescape;
 pub use graph::{bus_group, touches};
 pub use group::Group;

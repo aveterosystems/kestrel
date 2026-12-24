@@ -4,6 +4,7 @@
 //!
 //! - `pins` checks that turned and mirrored symbols meet their wires.
 //! - `netlists` compares parts with KiCad's netlist, by the form that `listed` gives them.
+//! - `written` saves changed, copied and new items and reads them back.
 //! - `drawings` compares sheets with what KiCad plots, as `plotted` reads it.
 
 #[path = "../common/mod.rs"]
@@ -13,6 +14,7 @@ mod listed;
 mod netlists;
 mod pins;
 mod plotted;
+mod written;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

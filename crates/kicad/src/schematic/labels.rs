@@ -1,6 +1,6 @@
 //! Labels, net class flags and the pins of child sheets.
 
-use ecad_model::{Label, LabelKind, PortShape, Property, SchText};
+use ecad_model::{Label, LabelKind, PortShape};
 
 use super::reader::{DEFAULT_TEXT_SIZE, DrawnIn, Reader};
 use super::texts::{level_or_up, not_mirrored};
@@ -8,8 +8,7 @@ use crate::Node;
 use crate::values::{angle, effects, point};
 
 impl<'a> Reader<'a> {
-    /// `texts` gets the visible properties, since the model keeps no place for them on a label.
-    pub fn label(&mut self, node: Node<'a>, texts: &mut Vec<SchText>) -> Option<Label> {
+    pub fn label(&mut self, node: Node<'a>) -> Option<Label> {
         let (mut at, mut turned, mut looks, mut shape) = (None, 0.0, None, PortShape::Passive);
         let mut properties = Vec::new();
         let is_flag = matches!(node.head(), b"directive_label" | b"netclass_flag");
@@ -23,17 +22,7 @@ impl<'a> Reader<'a> {
                 b"shape" if is_flag => self.notes.approximate("the shape of a net class flag", word),
                 b"shape" => shape = self.port_shape(word.arg(0), node),
                 b"length" => self.notes.approximate("the length of a net class flag", word),
-                b"property" => {
-                    let property = self.property(word, DrawnIn::Sheet);
-                    properties.push(Property {
-                        name: property.name,
-                        value: property.text.text.clone(),
-                        text: None,
-                    });
-                    if property.text.visible && !property.text.text.is_empty() {
-                        texts.push(property.text);
-                    }
-                }
+                b"property" => properties.push(self.property(word, DrawnIn::Sheet)),
                 b"iref" => {}
                 _ => self.flag(word),
             }

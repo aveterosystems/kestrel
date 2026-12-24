@@ -1,4 +1,4 @@
-//! Every change to a board as a command that can be undone.
+//! Every change to a board as a command that can be undone, and in [`schematic`] every change to a schematic.
 //!
 //! A [`Command`] says what to do to which items. [`Command::on`] works out the board as it would be, which
 //! is the preview of a drag. [`History::apply`] does the same and remembers how to go back: one command is
@@ -12,7 +12,8 @@
 //! The copper of areas follows from the rest of the board. [`History::follow`] takes it over once it is worked out,
 //! and it then comes and goes with the step before it.
 //!
-//! In reading order: `item`, `groups`, `command`, `motion`, `bounds`, `change`, `copper`, `label`, `history`.
+//! In reading order: `item`, `groups`, `command`, `motion`, `bounds`, `change`, `copper`, `label`, `history`,
+//! and then `schematic`.
 
 mod bounds;
 mod change;
@@ -23,6 +24,7 @@ mod history;
 mod item;
 mod label;
 mod motion;
+pub mod schematic;
 
 pub use bounds::{around, body, grip};
 pub use change::{Change, Touched};

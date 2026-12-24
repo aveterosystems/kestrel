@@ -35,6 +35,11 @@ pub fn label(p: &mut Painter, page: &Page, i: usize) {
     };
     let words = page.shown(Owner::Label(i), &l.text);
     port(p, l, &words, l.kind, usual as u32, item);
+    for f in l.properties.iter().filter(|f| f.text.visible) {
+        let words = page.shown(Owner::Label(i), &f.text.text);
+        let area = p.words(Shade::Quiet as u32, &words, f.text.at, f.text.angle, &f.text.style);
+        area.into_iter().for_each(|a| p.hit(item, a));
+    }
 }
 
 /// A label, or a pin of a child sheet.

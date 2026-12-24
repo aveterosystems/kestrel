@@ -19,7 +19,7 @@ mod drivers;
 mod jumpers;
 mod numbering;
 mod one_sheet;
-mod sets;
+pub(crate) mod sets;
 mod sheets;
 mod subgraph;
 mod touching;

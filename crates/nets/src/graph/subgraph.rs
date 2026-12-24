@@ -88,6 +88,8 @@ pub(super) struct Subgraph {
     pub connection: Connection,
     /// Whether it can be joined by name.
     pub strong: bool,
+    /// Whether it is a pin of a child sheet that shares its name with something it does not touch.
+    pub numbered: bool,
     /// Whether more than one name could join it to others.
     pub several: bool,
     /// Whether its name stays within its sheet.
@@ -115,6 +117,7 @@ impl Subgraph {
             driver: None,
             connection,
             strong: false,
+            numbered: false,
             several: false,
             local: false,
             dirty: true,

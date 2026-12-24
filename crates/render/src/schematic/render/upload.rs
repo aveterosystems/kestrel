@@ -14,8 +14,10 @@ pub struct GpuSheet {
     /// What it was copied from.
     pub scene: Arc<SheetScene>,
     pub(super) drawing: GpuDrawing,
+    pub(super) over: GpuDrawing,
 }
 
+#[derive(Clone)]
 pub(super) struct GpuDrawing {
     pub inks: wgpu::Buffer,
     pub vertices: wgpu::Buffer,
@@ -44,7 +46,17 @@ impl GpuSheet {
         TooLarge::check(device, &sizes)?;
         Ok(Self {
             drawing: GpuDrawing::new(device, d),
+            over: GpuDrawing::new(device, &scene.over),
             scene,
+        })
+    }
+
+    /// The same sheet after an edit, with only what changed copied. `None` when `scene` was drawn as a whole since.
+    pub fn followed(&self, device: &wgpu::Device, scene: &Arc<SheetScene>) -> Option<Self> {
+        Arc::ptr_eq(&self.scene.drawing, &scene.drawing).then(|| Self {
+            drawing: self.drawing.clone(),
+            over: GpuDrawing::new(device, &scene.over),
+            scene: scene.clone(),
         })
     }
 

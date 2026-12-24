@@ -94,9 +94,10 @@ impl Workspace {
         let copied = cx.background_spawn(async move {
             let board = edited.map(|file| match file.refuses() {
                 Some(why) => Err(why.to_owned()),
-                None => file.text(&board),
+                None => file.text(&board).map(|text| (file.path.clone(), text)),
             });
-            files.copy_to(&to, board.transpose()?).map_err(|e| e.to_string())
+            let edited = board.transpose()?.into_iter().collect();
+            files.copy_to(&to, edited).map_err(|e| e.to_string())
         });
         self.flash(format!("Copying the project to {name}."), cx);
         cx.spawn_in(window, async move |this, cx| {

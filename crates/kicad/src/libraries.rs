@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use ecad_model::{Libraries, Library, Schematic, SymbolDef};
 
-use crate::load_symbols;
 use crate::tree::{Node, Tree};
+use crate::{Error, load_symbols};
 
 /// Where KiCad keeps what belongs to no project.
 #[derive(Clone, Debug)]
@@ -173,6 +173,24 @@ impl Places<'_> {
         });
         Library::Read(names.collect())
     }
+}
+
+const NO_SYMBOL: Error = Error::Edit("no library in use has that symbol");
+
+/// One symbol by its full name, such as `Device:R`, as [`crate::LoadedSymbols::with_text`] gives it.
+pub fn load_symbol(top: &Path, folders: &KicadFolders, id: &str) -> Result<SymbolDef, Error> {
+    let project = top.parent().unwrap_or(Path::new(""));
+    let (library, name) = id.split_once(':').ok_or(NO_SYMBOL)?;
+    let mut rows = Places { project, folders }.table("sym-lib-table");
+    let row = rows.remove(library).filter(|row| !row.off).ok_or(NO_SYMBOL)?;
+    let loaded = load_symbols(Path::new(&row.path))?;
+    let is_it = |s: &SymbolDef| s.id.rsplit(':').next() == Some(name);
+    let at = loaded.symbols.iter().position(is_it).ok_or(NO_SYMBOL)?;
+    // The project may call the library something else than its file is called.
+    Ok(SymbolDef {
+        id: id.into(),
+        ..loaded.with_text(at)?
+    })
 }
 
 fn first(node: Node, name: &str) -> Option<String> {

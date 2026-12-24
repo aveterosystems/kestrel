@@ -22,20 +22,31 @@ pub(super) fn rank(head: &[u8]) -> u8 {
 
 impl Writer<'_> {
     /// Adds the texts of new items, each with the rank of its kind.
-    pub fn insert(&self, tree: &mut Tree, mut added: Vec<(u8, String)>) -> Result<(), Error> {
-        added.sort_by_key(|(rank, _)| *rank);
-        let layout = Layout::of(self.tree);
-        for new in added.chunk_by(|a, b| a.0 == b.0) {
-            // Numbers and versions stand alone, so only lists count.
-            let before = |n: &Node| n.is_list() && rank(n.head()) <= new[0].0;
-            let last = self.tree.root().args().filter(before).last();
-            let at = last.or_else(|| self.tree.root().children().next());
-            let at = at.ok_or(Error::Edit("the file has no list to add to"))?.span().end;
-            let lines: String = new.iter().map(|(_, text)| layout.line(text)).collect();
-            tree.edit(at..at, lines)?;
-        }
-        Ok(())
+    pub fn insert(&self, tree: &mut Tree, added: Vec<(u8, String)>) -> Result<(), Error> {
+        insert(self.tree, tree, added, rank)
     }
+}
+
+/// Adds the texts of new items to `tree`, which is `file` with edits. Each has a rank, and `rank` gives that of
+/// a list with this first word.
+pub(super) fn insert(
+    file: &Tree,
+    tree: &mut Tree,
+    mut added: Vec<(u8, String)>,
+    rank: impl Fn(&[u8]) -> u8,
+) -> Result<(), Error> {
+    added.sort_by_key(|(rank, _)| *rank);
+    let layout = Layout::of(file);
+    for new in added.chunk_by(|a, b| a.0 == b.0) {
+        // Numbers and versions stand alone, so only lists count.
+        let before = |n: &Node| n.is_list() && rank(n.head()) <= new[0].0;
+        let last = file.root().args().filter(before).last();
+        let at = last.or_else(|| file.root().children().next());
+        let at = at.ok_or(Error::Edit("the file has no list to add to"))?.span().end;
+        let lines: String = new.iter().map(|(_, text)| layout.line(text)).collect();
+        tree.edit(at..at, lines)?;
+    }
+    Ok(())
 }
 
 /// How the file is laid out.

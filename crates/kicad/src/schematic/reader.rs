@@ -15,10 +15,11 @@ pub(super) const DEFAULT_TEXT_SIZE: Nm = 1_270_000;
 pub(super) const NEWER: &str = "a format newer than this app knows";
 
 /// The names KiCad gives a meaning to.
-pub(super) const STANDARD_PROPERTIES: [&str; 5] = ["Reference", "Value", "Footprint", "Datasheet", "Description"];
+pub(crate) const STANDARD_PROPERTIES: [&str; 5] = ["Reference", "Value", "Footprint", "Datasheet", "Description"];
 
 /// The files beside this one add the reading itself.
 pub(super) struct Reader<'a> {
+    pub tree: &'a Tree,
     pub version: u32,
     /// The project a schematic belongs to.
     pub project: Cow<'a, str>,
@@ -45,6 +46,7 @@ impl DrawnIn {
 impl<'a> Reader<'a> {
     pub fn new(tree: &'a Tree) -> Self {
         Self {
+            tree,
             version: tree.version(),
             project: Cow::Borrowed(""),
             notes: Notes::default(),
@@ -85,7 +87,7 @@ impl<'a> Reader<'a> {
 }
 
 /// What an item says, among the lists that say how it is drawn.
-pub(super) fn words_of(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {
+pub(crate) fn words_of(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {
     node.args().filter(|word| !word.is_list() && word.raw() != b"private")
 }
 
@@ -95,6 +97,6 @@ pub(super) fn whole_number(node: Option<Node>, usual: u32) -> u32 {
 }
 
 /// Some files write the slash in a name in another way.
-pub(super) fn with_slashes(name: &str) -> Arc<str> {
+pub(crate) fn with_slashes(name: &str) -> Arc<str> {
     name.replace("{slash}", "/").into()
 }
