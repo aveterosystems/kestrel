@@ -102,6 +102,49 @@ impl Locator {
     }
 }
 
+impl Locator {
+    /// Whether a shape touches the copper.
+    pub fn meets(&self, shape: &[Ring]) -> bool {
+        let crossed = shape.iter().any(|ring| {
+            let next = ring.iter().cycle().skip(1);
+            ring.iter().zip(next).any(|(&a, &b)| self.crosses(a, b))
+        });
+        crossed || shape.iter().filter_map(|r| r.first()).any(|&p| self.contains(p)) || self.holds_no_more_than(shape)
+    }
+
+    /// Whether some of the copper lies wholly inside the shape.
+    fn holds_no_more_than(&self, shape: &[Ring]) -> bool {
+        let bounds = Rect::around(shape.iter().flatten().copied());
+        let starts = self.bands.iter().flatten().filter(|e| e.from == 0);
+        let mut near = starts.filter(|e| bounds.contains(e.a)).peekable();
+        near.peek().is_some() && {
+            let inside = Self::new(shape);
+            near.any(|e| inside.contains(e.a))
+        }
+    }
+
+    fn crosses(&self, a: Point, b: Point) -> bool {
+        let line = Rect::around([a, b]);
+        if !line.intersects(&self.bounds) {
+            return false;
+        }
+        let band = |y: Nm| ((y.clamp(self.bounds.min.y, self.bounds.max.y) - self.bounds.min.y) / self.height) as usize;
+        self.bands[band(line.min.y)..=band(line.max.y)]
+            .iter()
+            .flatten()
+            .any(|e| line.intersects(&Rect::around([e.a, e.b])) && lines_cross(a, b, e.a, e.b))
+    }
+}
+
+/// Whether two lines meet, touching ends included.
+fn lines_cross(a: Point, b: Point, c: Point, d: Point) -> bool {
+    let side = |o: Point, p: Point, q: Point| {
+        let (u, v) = (p - o, q - o);
+        (u.x as i128 * v.y as i128 - u.y as i128 * v.x as i128).signum()
+    };
+    side(a, b, c) * side(a, b, d) <= 0 && side(c, d, a) * side(c, d, b) <= 0
+}
+
 pub(crate) fn distance_to_line(p: Point, a: Point, b: Point) -> f64 {
     let (d, q) = (b - a, p - a);
     let (dx, dy, qx, qy) = (d.x as f64, d.y as f64, q.x as f64, q.y as f64);

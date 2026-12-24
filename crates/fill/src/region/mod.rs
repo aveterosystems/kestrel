@@ -24,7 +24,7 @@ pub(crate) use offset::Corner;
 pub(crate) use pieces::{Piece, cut_open};
 
 use clipper2_rust::{ClipType, Clipper64, FillRule, Path64, Paths64, Point64};
-use ecad_model::{Point, Rect};
+use ecad_model::{Nm, Point, Rect};
 
 use crate::outline::Ring;
 
@@ -99,6 +99,7 @@ impl Region {
         self.rings.is_empty()
     }
 
+    #[cfg(test)]
     pub fn area(&self) -> f64 {
         self.rings.iter().map(|r| ring_area(r)).sum()
     }
@@ -120,6 +121,23 @@ impl Region {
             return self.clone();
         }
         combine(ClipType::Difference, &self.rings, holes)
+    }
+
+    /// Without outlines smaller than `size` in both directions.
+    pub fn without_specks(mut self, size: Nm) -> Self {
+        let extent = |r: &Ring| Rect::around(r.iter().copied());
+        let is_speck = |r: &Rect| (r.max.x - r.min.x).max(r.max.y - r.min.y) < size;
+        let outlines = self.rings.iter().filter(|r| ring_area(r) >= 0.0).map(extent);
+        let specks: Vec<Rect> = outlines.filter(is_speck).collect();
+        if !specks.is_empty() {
+            let inside = |s: &Rect, r: &Rect| s.contains(r.min) && s.contains(r.max);
+            self.rings.retain(|ring| {
+                let r = extent(ring);
+                // The holes of a speck go with it.
+                !is_speck(&r) || !specks.iter().any(|s| inside(s, &r))
+            });
+        }
+        self
     }
 
     pub fn within(&self, other: &Self) -> Self {

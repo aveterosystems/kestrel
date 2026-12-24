@@ -1,6 +1,6 @@
 //! The board's own shape, from what is drawn on its edge.
 
-use ecad_model::{Board, LayerId, LayerKind, Nm, Placement, Point, Shape, ShapeKind};
+use ecad_model::{Board, LayerId, LayerKind, Placement, Point, Shape, ShapeKind};
 
 use crate::items::{flat_curve, place_of, plain_box};
 use crate::outline::{Ring, TOLERANCE, circle_inside};
@@ -78,19 +78,11 @@ fn turned_to(mut line: Ring, start: Point) -> Ring {
     line
 }
 
-/// The most a piece of copper may lie outside the board before all of it goes, as a share.
-pub(crate) const MOST_OUTSIDE: f64 = 0.5;
-
-/// Whether a piece is large enough to be worth asking whether it is on the board.
-pub(crate) fn worth_asking(area: f64, min_width: Nm) -> bool {
-    area >= 3.0 * min_width as f64 * min_width as f64
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
 
-    use ecad_model::{Fill, Layer, LineStyle, MM, NetId, Side};
+    use ecad_model::{Fill, Layer, LineStyle, MM, NetId, Nm, Side};
 
     use super::*;
 

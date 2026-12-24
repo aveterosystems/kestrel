@@ -19,7 +19,7 @@ pub use lettering::Strokes;
 pub(crate) use drawing::{drawing_outline, flat_curve, plain_box};
 pub(crate) use lettering::{letters, text_box};
 pub(crate) use nearby::{EdgeLine, Entry, Nearby};
-pub(crate) use pad::{hole_outline, pad_middle, pad_outline};
+pub(crate) use pad::{hole_outline, pad_middle, pad_outline, upright_outline};
 pub(crate) use track::{track_outline, via_hole_outline, via_outline};
 
 use ecad_model::{Footprint, NetId, Pad, Placement, Shape, Text, Track, Via, Zone};
