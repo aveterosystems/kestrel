@@ -40,34 +40,8 @@ fn variable(name: &str, layer: LayerId, part: Option<&Footprint>, board: &Board)
         let l = board.layers.get(layer.0 as usize)?;
         return Some(l.title.as_ref().unwrap_or(&l.name).to_string());
     }
-    if let Some(f) = part {
-        let (library, short) = f.library.split_once(':').unwrap_or(("", &f.library));
-        let pad = |rest: &str| f.pads.iter().find(|p| Some(&*p.number) == rest.strip_suffix(')'));
-        let net = |p: &Pad| {
-            board
-                .nets
-                .get(p.net.0 as usize)
-                .map_or("".into(), |n| n.name.to_string())
-        };
-        let found = match name {
-            "REFERENCE" => Some(f.reference().to_owned()),
-            "VALUE" => Some(f.value().to_owned()),
-            "FOOTPRINT_LIBRARY" => Some(library.to_owned()),
-            "FOOTPRINT_NAME" => Some(short.to_owned()),
-            _ => match name.split_once('(') {
-                Some(("NET_NAME", n)) => pad(n).map(net),
-                Some(("SHORT_NET_NAME", n)) => pad(n).map(net).map(|n| n.rsplit('/').next().unwrap_or("").to_owned()),
-                Some(("PIN_NAME", n)) => pad(n).map(|p| p.function.as_deref().unwrap_or("").to_owned()),
-                _ => f
-                    .properties
-                    .iter()
-                    .find(|p| p.name.eq_ignore_ascii_case(name))
-                    .map(|p| p.value.to_string()),
-            },
-        };
-        if found.is_some() {
-            return found;
-        }
+    if let Some(found) = part.and_then(|f| of_part(name, f, board)) {
+        return Some(found);
     }
     if let Some((reference, rest)) = name.split_once(':') {
         let f = board
@@ -86,4 +60,30 @@ fn variable(name: &str, layer: LayerId, part: Option<&Footprint>, board: &Board)
         "PAPER" => t.paper.to_string(),
         _ => t.comments.get(comment?.checked_sub(1)?)?.to_string(),
     })
+}
+
+/// What a name stands for on a part: one of its own values, or something of one of its pads.
+fn of_part(name: &str, part: &Footprint, board: &Board) -> Option<String> {
+    let (library, short) = part.library.split_once(':').unwrap_or(("", &part.library));
+    let pad = |rest: &str| part.pads.iter().find(|p| Some(&*p.number) == rest.strip_suffix(')'));
+    let net = |p: &Pad| {
+        let net = board.nets.get(p.net.0 as usize);
+        net.map_or("".into(), |n| n.name.to_string())
+    };
+    match name {
+        "REFERENCE" => return Some(part.reference().to_owned()),
+        "VALUE" => return Some(part.value().to_owned()),
+        "FOOTPRINT_LIBRARY" => return Some(library.to_owned()),
+        "FOOTPRINT_NAME" => return Some(short.to_owned()),
+        _ => {}
+    }
+    match name.split_once('(') {
+        Some(("NET_NAME", n)) => pad(n).map(net),
+        Some(("SHORT_NET_NAME", n)) => pad(n).map(net).map(|n| n.rsplit('/').next().unwrap_or("").to_owned()),
+        Some(("PIN_NAME", n)) => pad(n).map(|p| p.function.as_deref().unwrap_or("").to_owned()),
+        _ => {
+            let own = part.properties.iter().find(|p| p.name.eq_ignore_ascii_case(name));
+            own.map(|p| p.value.to_string())
+        }
+    }
 }
