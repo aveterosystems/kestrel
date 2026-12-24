@@ -281,33 +281,35 @@ impl Workspace {
     ) -> bool {
         let blank = typed.is_empty();
         let ohms = figure(typed.trim_end_matches(['Ω', 'R'])).filter(|v| (1. ..=1000.).contains(v));
-        let signal = self.simulation.lines.chosen;
-        match (what, signal) {
-            (Figure::Target(_), Some(signal)) if ohms.is_some() || blank => {
+        match what {
+            Figure::Target(net) if ohms.is_some() || blank => {
+                // A box is left by choosing another line, so that one is not to be asked.
+                let signal = signal_of(&self.design, net);
                 let tolerance = |t: Option<&Target>| t.map_or(USUAL_TOLERANCE, |t| t.tolerance);
                 self.set_target(signal, |t| Some((ohms?, tolerance(t))), cx);
                 true
             }
-            (Figure::Tolerance(_), Some(signal)) => {
+            Figure::Tolerance(net) => {
+                let signal = signal_of(&self.design, net);
                 let share = figure(typed.trim_end_matches('%')).filter(|v| (0.1..=100.).contains(v));
                 if let Some(share) = share {
                     self.set_target(signal, |t| Some((t?.ohms, share / 100.)), cx);
                 }
                 share.is_some()
             }
-            (Figure::Hertz, _) => {
+            Figure::Hertz => {
                 let hertz = hertz(typed);
                 if let Some(hertz) = hertz {
                     self.change_signals(cx, |s| s.hertz = hertz);
                 }
                 hertz.is_some()
             }
-            (Figure::WidthOhms(_), _) if ohms.is_some() || blank => {
+            Figure::WidthOhms(_) if ohms.is_some() || blank => {
                 self.simulation.lines.calculator.ohms = ohms;
                 self.ask_for_width(cx);
                 true
             }
-            (Figure::WidthGap(_), _) => {
+            Figure::WidthGap(_) => {
                 let gap = length(typed, self.unit()).filter(|g| (mm(0.01)..=mm(5.)).contains(g));
                 self.simulation.lines.calculator.gap = gap;
                 self.ask_for_width(cx);

@@ -210,6 +210,14 @@ fn the_example_shows_its_pair_and_holds_it_against_a_target(cx: &mut TestAppCont
         let found = w.target_of(usb).cloned().unwrap();
         assert_eq!((found.net.as_str(), found.tolerance), ("USB.D+", 0.15));
         assert!(w.simulation.lines.verdicts.contains_key(&usb));
+        // A target is for the line it was typed for, though another is on show by now.
+        let other = *w.all_signals().iter().find(|s| s.partner.is_none()).unwrap();
+        w.simulation.lines.chosen = Some(other);
+        w.figure_typed(Figure::Tolerance(usb.net), "12", cx);
+        assert_eq!(w.target_of(usb).map(|t| t.tolerance), Some(0.12));
+        assert!(w.target_of(other).is_none());
+        w.simulation.lines.chosen = Some(usb);
+        w.figure_typed(Figure::Tolerance(usb.net), "15", cx);
         // The question for the width goes by the target.
         assert_eq!(w.width_question().map(|q| (q.paired, q.ohms)), Some((true, usual)));
     });

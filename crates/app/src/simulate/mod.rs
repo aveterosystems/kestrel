@@ -29,8 +29,7 @@ use std::collections::{HashMap, HashSet};
 
 use ecad_model::NetId;
 use ecad_sim::{Background, Power, Problem, Results, Setup, Study};
-use gpui::{Entity, Task};
-use gpui_base::input::InputState;
+use gpui::Task;
 
 use crate::{
     design::Design,
@@ -96,7 +95,7 @@ pub(crate) struct Simulation {
     painting: Option<Task<()>>,
     /// The layer that says the most should come up with the next picture.
     choose: bool,
-    fields: HashMap<Figure, (Entity<InputState>, bool)>,
+    fields: HashMap<Figure, fields::Field>,
     /// Parts that had a power when the design was opened, and those the user picked since.
     warm: Vec<usize>,
     /// The lists that show everything, not only the first few.

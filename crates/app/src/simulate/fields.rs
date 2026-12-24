@@ -1,6 +1,7 @@
-//! The boxes figures are typed in.
+//! The boxes figures are typed in. A figure counts once it is entered or its box is left, so that half of a number never
+//! does.
 
-use gpui::{Context, Div, SharedString, Styled, Window, prelude::*, px};
+use gpui::{Context, Div, Entity, SharedString, Styled, Window, prelude::*, px};
 use gpui_base::input::{InputEvent, InputState};
 
 use crate::{
@@ -11,6 +12,15 @@ use crate::{
     widgets::field,
     workspace::Workspace,
 };
+
+/// A box, and what became of the words in it.
+pub(super) struct Field {
+    pub input: Entity<InputState>,
+    /// The words that count now.
+    taken: String,
+    /// What was entered cannot be used.
+    pub wrong: bool,
+}
 
 impl Workspace {
     /// A box to type a figure in, made when it is first shown.
@@ -30,25 +40,56 @@ impl Workspace {
                 s.set_accessibility(
                     gpui_base::input::InputAccessibility::new(Some(gpui::Role::TextInput)).with_label(Some(name)),
                 );
-                s.set_value(value, window, cx);
+                s.set_value(value.clone(), window, cx);
                 s
             });
             cx.subscribe_in(&made, window, move |this, input, e: &InputEvent, _, cx| {
-                if matches!(e, InputEvent::Change) {
-                    let typed = input.read(cx).value().to_string();
-                    this.figure_typed(what, &typed, cx);
+                let words = input.read(cx).value().trim().to_owned();
+                match e {
+                    InputEvent::PressEnter { .. } => this.setup_figure_entered(what, &words, false, cx),
+                    InputEvent::Blur => this.setup_figure_entered(what, &words, true, cx),
+                    _ => {}
                 }
             })
             .detach();
-            self.simulation.fields.insert(what, (made, false));
+            let made = Field {
+                input: made,
+                taken: value,
+                wrong: false,
+            };
+            self.simulation.fields.insert(what, made);
         }
-        let (state, bad) = &self.simulation.fields[&what];
+        let Field { input, wrong, .. } = &self.simulation.fields[&what];
         let err = self.theme.err;
-        field(state, &self.theme, window, cx)
+        field(input, &self.theme, window, cx)
             .h(px(21.))
             .px(px(6.))
             .rounded(px(5.))
-            .when(*bad, |s| s.border_color(err))
+            .when(*wrong, |s| s.border_color(err))
+    }
+
+    fn setup_figure_entered(&mut self, what: Figure, words: &str, leaving: bool, cx: &mut Context<Self>) {
+        // A box that is gone was about something that is no longer on show.
+        let Some(field) = self.simulation.fields.get_mut(&what) else {
+            return;
+        };
+        if field.taken == words {
+            field.wrong = false;
+            return cx.notify();
+        }
+        self.figure_typed(what, words, cx);
+        match self.simulation.fields.get_mut(&what) {
+            Some(field) if !field.wrong => field.taken = words.to_owned(),
+            Some(_) if leaving => {
+                // It is made again with the figure that still counts.
+                self.simulation.fields.remove(&what);
+                self.flash(
+                    format!("“{words}” cannot be used here. The figure stays as it was."),
+                    cx,
+                );
+            }
+            _ => {}
+        }
     }
 
     pub(super) fn figure_typed(&mut self, what: Figure, typed: &str, cx: &mut Context<Self>) {
@@ -105,7 +146,7 @@ impl Workspace {
             }
         };
         if let Some(f) = self.simulation.fields.get_mut(&what) {
-            f.1 = !good;
+            f.wrong = !good;
         }
         cx.notify();
     }
