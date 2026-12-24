@@ -46,8 +46,9 @@ pub fn too_close(case: &Case, filled: &[Filled], tolerance: f64) -> (Vec<Close>,
         let others = filled.iter().filter(|o| !std::ptr::eq(o.0, area) && o.1 == layer);
         solids.extend(others.flat_map(|(other, _, fills)| fills.iter().map(|f| of_fill(other, f))));
         for solid in &solids {
-            let net = solid.item.net();
-            if solid.part != Part::Edge && net == area.net && net != NetId::NONE {
+            // Areas without a net run into each other, and teardrops into the tracks they are for.
+            let joins = area.net != NetId::NONE || area.teardrop || matches!(solid.item, Item::Area(_));
+            if solid.part != Part::Edge && solid.item.net() == area.net && joins {
                 continue;
             }
             let ask = Ask {

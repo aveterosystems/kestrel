@@ -86,6 +86,32 @@ fn grown_boxes_keep_their_distance() {
 }
 
 #[test]
+fn round_corners_of_every_size_keep_their_distance() {
+    let half = (MM, MM / 2);
+    for radius in (0..=10).map(|n| n * MM / 20) {
+        for grow in (1..=40).map(|n| n * 25_300) {
+            let shape = BoxShape {
+                size: (2 * half.0, 2 * half.1),
+                radius,
+                cuts: [0; 4],
+            };
+            // The outline has to stay this far from the middle of every round corner.
+            let wanted = (radius + grow) as f64;
+            let middle = Point::new(half.0 - radius, half.1 - radius);
+            for middle in [
+                middle,
+                -middle,
+                Point::new(-middle.x, middle.y),
+                Point::new(middle.x, -middle.y),
+            ] {
+                let (near, _) = range(&grown_box(&shape, grow), middle);
+                assert!((near - wanted).abs() < 2.0, "{radius} {grow}: {near} is not {wanted}");
+            }
+        }
+    }
+}
+
+#[test]
 fn round_and_cut_corners_take_away_what_they_should() {
     let shape = |radius, cuts| BoxShape {
         size: (2 * MM, MM),

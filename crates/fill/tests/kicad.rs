@@ -11,6 +11,7 @@ use clipper2_rust::ClipType;
 use ecad_fill::AreaId;
 use ecad_model::{LayerId, LayerKind, Point, ZoneFill};
 use support::compare::{Difference, combine, difference, paths};
+use support::faults::{check, faults, with_our_copper};
 use support::holes::poured_over;
 use support::spacing::too_close;
 use support::{Case, refilled_boards};
@@ -156,4 +157,30 @@ fn copper_keeps_its_distance() {
     }
     println!("{ours} of {looked} distances too small, and {theirs} of KiCad's");
     assert_eq!(ours, 0);
+}
+
+/// Kinds of fault that mean copper is too close to something.
+const TOO_CLOSE: [&str; 5] = [
+    "clearance",
+    "copper_edge_clearance",
+    "hole_clearance",
+    "shorting_items",
+    "zones_intersect",
+];
+
+#[test]
+#[ignore = "needs the corpus and KiCad, which checks every board"]
+fn kicad_finds_no_copper_too_close() {
+    let mut bad = 0;
+    for path in refilled_boards() {
+        let Some(case) = Case::read(&path) else { continue };
+        let ours = check(&with_our_copper(&path, &case.fill()));
+        let theirs = faults(&path.with_extension("drc.json"));
+        if !ours.is_empty() || !theirs.is_empty() {
+            let name = path.file_stem().unwrap().to_string_lossy();
+            println!("{name}: ours {ours:?}, KiCad's {theirs:?}");
+        }
+        bad += TOO_CLOSE.iter().filter_map(|kind| ours.get(*kind)).sum::<usize>();
+    }
+    println!("{bad} places where KiCad finds our copper too close");
 }

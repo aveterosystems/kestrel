@@ -126,8 +126,10 @@ fn add_corner(ring: &mut Ring, before: (f64, f64), corner: Corner, after: (f64, 
         return ring.push(place(radius * half, radius));
     };
     let angle = |n: usize| first + n as f64 * step;
-    let near = angle(skipped);
-    let start = (reach - radius) / (1.0 - near.cos()) * near.sin();
+    // Where the line between the last point outside the side and the first inside crosses it.
+    let (last, next) = (skipped.checked_sub(1).map_or(0.0, angle), angle(skipped));
+    let share = (last.cos() - radius / reach) / (last.cos() - next.cos());
+    let start = reach * (last.sin() + share * (next.sin() - last.sin()));
     ring.push(place(start, radius));
     ring.extend((skipped..points - skipped).map(|n| place(reach * angle(n).sin(), reach * angle(n).cos())));
     // The same place on the side after the corner.
