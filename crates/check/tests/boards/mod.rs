@@ -1,21 +1,17 @@
 //! KiCad's own boards, and how texts on them are drawn.
 
-#[path = "../../../render/src/text/mod.rs"]
-#[allow(dead_code)]
-mod text;
-
 use std::path::{Path, PathBuf};
 
 use ecad_model::{Board, Footprint, Text};
 use ecad_rules::shape::Strokes;
 
 pub fn draw(board: &Board, text: &Text, footprint: Option<&Footprint>) -> Strokes {
-    let words = text::resolve(&text.text, text.layer, footprint, board);
-    let lines = text::strokes(&words, &text.style);
-    let place = |line: &Vec<[f64; 2]>| line.iter().map(|&at| text::place(text, at)).collect();
+    let words = ecad_text::fill_in(&text.text, text.layer, footprint, board).text;
+    let lines = ecad_text::strokes(&words, &text.style);
+    let place = |line: &Vec<[f64; 2]>| line.iter().map(|&at| ecad_text::place(text, at)).collect();
     Strokes {
         lines: lines.iter().map(place).collect(),
-        width: text::pen(&text.style),
+        width: ecad_text::pen(&text.style),
     }
 }
 

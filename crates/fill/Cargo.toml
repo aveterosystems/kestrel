@@ -13,6 +13,7 @@ rstar = "0.14"
 
 [dev-dependencies]
 ecad-kicad = { path = "../kicad" }
+ecad-text = { path = "../text" }
 i_overlay = "9.4"
 
 [lints]

@@ -14,9 +14,6 @@ pub mod holes;
 pub mod rules;
 pub mod settings;
 pub mod spacing;
-#[path = "../../../render/src/text/mod.rs"]
-#[allow(clippy::all, unused)]
-pub mod stroke_font;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -138,13 +135,13 @@ impl Case {
         if text.outlines.is_some() {
             return Strokes::default();
         }
-        let words = stroke_font::resolve(&text.text, text.layer, footprint, &self.board);
-        let lines = stroke_font::strokes(&words, &text.style).into_iter();
+        let words = ecad_text::fill_in(&text.text, text.layer, footprint, &self.board).text;
+        let lines = ecad_text::strokes(&words, &text.style).into_iter();
         Strokes {
             lines: lines
-                .map(|line| line.into_iter().map(|p| stroke_font::place(text, p)).collect())
+                .map(|line| line.into_iter().map(|p| ecad_text::place(text, p)).collect())
                 .collect(),
-            pen: stroke_font::pen(&text.style),
+            pen: ecad_text::pen(&text.style),
         }
     }
 }

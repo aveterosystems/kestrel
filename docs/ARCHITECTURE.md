@@ -10,6 +10,7 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `kicad` | Reads KiCad files into the model, keeps the text as written, and puts changes back without losing anything. |
 | `nets` | Works out what joins what in a schematic, under KiCad's names. |
 | `step` | Turns the solids in STEP files into coloured triangles. |
+| `text` | What the texts of a board say, breaking them into lines, and the strokes of their letters. |
 | `render` | Draws boards and sheets with wgpu, flat and in 3D, into any texture. |
 | `sim` | Voltage drop, current and heat on the real copper of a board. |
 | `canvas` | Shows a wgpu picture inside a GPUI window. |
