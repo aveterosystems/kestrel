@@ -9,6 +9,7 @@ mod files;
 
 use std::path::{Path, PathBuf};
 
+use compare::assert_same;
 use ecad_edit::*;
 use ecad_kicad::{LoadedBoard, load_board};
 use ecad_model::*;
@@ -49,4 +50,30 @@ pub fn all_items(b: &Board) -> Vec<Item> {
         drawn.map(move |(p, _)| Item::Property(f, p))
     });
     whole.chain(texts).collect()
+}
+
+pub fn history() -> History {
+    History::new(load(&small()).board)
+}
+
+pub const R1: Item = Item::Footprint(0);
+pub const J1: Item = Item::Footprint(1);
+
+pub fn part<'a>(b: &'a Board, name: &str) -> &'a Footprint {
+    b.footprints.iter().find(|f| f.reference() == name).unwrap()
+}
+
+/// Applies a command, and checks that undoing and redoing it gives the very same boards.
+pub fn step(h: &mut History, command: Command) -> Outcome {
+    let before = h.board().clone();
+    let outcome = h.apply(&command).unwrap_or_else(|e| panic!("{command:?}: {e}"));
+    let after = h.board().clone();
+    if !outcome.change.is_empty() {
+        let back = h.undo().unwrap();
+        assert_same(h.board(), &before);
+        assert_eq!((back.before, back.after), (outcome.change.after, outcome.change.before));
+        assert_eq!(h.redo().unwrap(), outcome.change);
+    }
+    assert_same(h.board(), &after);
+    outcome
 }

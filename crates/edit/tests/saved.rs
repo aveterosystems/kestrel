@@ -44,8 +44,6 @@ fn differences<'a>(a: &'a str, b: &'a str) -> (Vec<&'a str>, Vec<&'a str>) {
     (a[..a.len() - tail].to_vec(), b[..b.len() - tail].to_vec())
 }
 
-const R1: Item = Item::Footprint(0);
-
 #[test]
 fn a_moved_part_changes_one_line() {
     let loaded = load(&small());

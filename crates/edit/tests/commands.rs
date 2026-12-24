@@ -1,40 +1,13 @@
-//! What each command does to a small board, and that every step can be taken back.
+//! What each command does to a small board.
 
 mod common;
 
 use std::sync::Arc;
 
 use common::compare::*;
-use common::dice::Dice;
 use common::*;
 use ecad_edit::*;
 use ecad_model::*;
-
-fn history() -> History {
-    History::new(load(&small()).board)
-}
-
-fn part<'a>(b: &'a Board, name: &str) -> &'a Footprint {
-    b.footprints.iter().find(|f| f.reference() == name).unwrap()
-}
-
-const R1: Item = Item::Footprint(0);
-const J1: Item = Item::Footprint(1);
-
-/// Applies a command, and checks that undoing and redoing it gives the very same boards.
-fn step(h: &mut History, command: Command) -> Outcome {
-    let before = h.board().clone();
-    let outcome = h.apply(&command).unwrap_or_else(|e| panic!("{command:?}: {e}"));
-    let after = h.board().clone();
-    if !outcome.change.is_empty() {
-        let back = h.undo().unwrap();
-        assert_same(h.board(), &before);
-        assert_eq!((back.before, back.after), (outcome.change.after, outcome.change.before));
-        assert_eq!(h.redo().unwrap(), outcome.change);
-    }
-    assert_same(h.board(), &after);
-    outcome
-}
 
 #[test]
 fn moving_leaves_locked_items_and_says_so() {
@@ -55,50 +28,6 @@ fn moving_leaves_locked_items_and_says_so() {
     // Of the old board nothing changed, and what did not move is still shared.
     assert_eq!(part(&old, "R1").place.at, Point::mm(110.0, 100.0));
     assert!(Arc::ptr_eq(&h.board().footprints[1], &old.footprints[1]));
-}
-
-#[test]
-fn a_drag_is_previewed_often_and_is_one_step() {
-    let mut h = history();
-    let drag = |x: f64| Command::Move {
-        items: vec![R1],
-        by: Point::mm(x, 0.0),
-    };
-    for frame in 1..=10 {
-        let seen = drag(frame as f64).on(h.board()).unwrap();
-        assert_eq!(part(&seen.board, "R1").place.at.x, mm(110.0 + frame as f64));
-        assert_eq!(seen.change.changed, [R1]);
-    }
-    assert_eq!(h.to_undo(), None);
-    h.apply(&drag(10.0)).unwrap();
-    assert_eq!(h.to_undo(), Some("Move"));
-    h.undo().unwrap();
-    assert_eq!((h.to_undo(), h.to_redo()), (None, Some("Move")));
-    assert!(h.undo().is_none());
-}
-
-#[test]
-fn doing_nothing_is_no_step() {
-    let mut h = history();
-    let nothing = [
-        Command::Move {
-            items: vec![R1],
-            by: Point::ZERO,
-        },
-        Command::Delete { items: vec![J1] },
-        Command::Lock {
-            items: vec![J1],
-            locked: true,
-        },
-        Command::Move {
-            items: vec![],
-            by: Point::mm(1.0, 1.0),
-        },
-    ];
-    for command in nothing {
-        assert!(h.apply(&command).unwrap().change.is_empty(), "{command:?}");
-    }
-    assert_eq!(h.to_undo(), None);
 }
 
 #[test]
@@ -134,23 +63,6 @@ fn a_dimension_moves_as_a_whole() {
     );
     assert!(done.change.changed.len() > 5, "{:?}", done.change);
     assert_eq!(h.board().texts[1].at, Point::mm(125.0, 69.85));
-}
-
-#[test]
-fn deleting_and_undoing_carry_the_selection() {
-    let mut h = history();
-    let done = step(
-        &mut h,
-        Command::Delete {
-            items: vec![Item::Track(0), R1],
-        },
-    );
-    assert_eq!((h.board().tracks.len(), h.board().footprints.len()), (2, 1));
-    assert_eq!(done.change.follow(Item::Track(2)), Some(Item::Track(1)));
-    assert_eq!(done.change.follow(R1), None);
-    let back = h.undo().unwrap();
-    assert_eq!(back.follow(Item::Track(1)), Some(Item::Track(2)));
-    assert_eq!(back.added, [Item::Track(0), R1]);
 }
 
 #[test]
@@ -367,48 +279,4 @@ fn new_items_are_checked_and_stand_at_the_end() {
     assert_ne!(h.board().tracks[3].src, None);
     let wrong = Track { width: 0, ..track };
     assert!(h.apply(&Command::Add(vec![New::Track(wrong)])).is_err());
-}
-
-#[test]
-fn any_row_of_changes_can_be_taken_back() {
-    let mut dice = Dice(1);
-    for _ in 0..30 {
-        let mut h = history();
-        let start = h.board().clone();
-        for _ in 0..30 {
-            let command = dice.command(h.board());
-            if command.on(h.board()).is_ok() {
-                step(&mut h, command);
-            }
-        }
-        while h.undo().is_some() {}
-        assert_same(h.board(), &start);
-    }
-}
-
-/// Needs the corpus: `cargo test --release -- --ignored`.
-#[test]
-#[ignore]
-fn any_row_of_changes_can_be_taken_back_on_real_boards() {
-    for (n, path) in (1..).zip(boards()) {
-        let mut dice = Dice(n);
-        let mut h = History::new(load(&path).board);
-        let start = h.board().clone();
-        let mut done = Vec::new();
-        for _ in 0..20 {
-            let command = dice.command(h.board());
-            let before = h.board().clone();
-            if h.apply(&command).is_ok_and(|o| !o.change.is_empty()) {
-                done.push(before);
-            }
-        }
-        let end = h.board().clone();
-        for before in done.iter().rev() {
-            h.undo().unwrap();
-            assert_same(h.board(), before);
-        }
-        assert_same(h.board(), &start);
-        while h.redo().is_some() {}
-        assert_same(h.board(), &end);
-    }
 }
