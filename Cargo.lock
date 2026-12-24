@@ -1380,8 +1380,8 @@ dependencies = [
 name = "ecad-edit"
 version = "0.0.0"
 dependencies = [
+ "ecad-kicad",
  "ecad-model",
- "ecad-rules",
 ]
 
 [[package]]

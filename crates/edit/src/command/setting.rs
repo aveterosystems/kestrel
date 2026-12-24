@@ -1,0 +1,234 @@
+//! One property of the selected items.
+
+use std::sync::Arc;
+
+use ecad_model::*;
+
+use super::add::{check_hole, check_layer, check_net, check_width, is_copper};
+use super::draft::Draft;
+use super::{Error, check_angle, check_place};
+use crate::item::Item;
+use crate::motion::Motion;
+
+/// A property and its new value.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Setting {
+    /// Of a part, such as `R12`.
+    Reference(Arc<str>),
+    /// Of a part, such as `10k`.
+    Value(Arc<str>),
+    /// Of a part, via or text.
+    At(Point),
+    /// Of a part or text, as it is drawn on the board.
+    Angle(f64),
+    /// Of a part. It is turned over about its own place.
+    Side(Side),
+    /// Of a track, or of the line of a drawing.
+    Width(Nm),
+    ViaSize(Nm),
+    ViaDrill(Nm),
+    /// Of a track, zone, drawing or text.
+    Layer(LayerId),
+    /// Of a track, via, zone or drawing on copper.
+    Net(NetId),
+}
+
+const WHOLE: Error = Error::Unfit("A dimension, text box or table can be moved, but not changed here.");
+
+/// Changes every unit that has the setting. Fails when none has it.
+pub(super) fn set(draft: &mut Draft, units: &[Vec<Item>], to: &Setting) -> Result<(), Error> {
+    check(&draft.board, to)?;
+    let mut any = units.is_empty();
+    for unit in units {
+        any |= match *unit.as_slice() {
+            [item] => set_one(draft, item, to)?,
+            [item, Item::Shape(mask)] if is_mask(&draft.board, mask) => set_with_mask(draft, item, mask, to)?,
+            _ => match to {
+                Setting::Width(_) | Setting::Layer(_) | Setting::Net(_) => return Err(WHOLE),
+                _ => false,
+            },
+        };
+    }
+    if any {
+        Ok(())
+    } else {
+        Err(Error::Unfit("Nothing that is selected has this property."))
+    }
+}
+
+fn check(board: &Board, to: &Setting) -> Result<(), Error> {
+    match *to {
+        Setting::At(p) => check_place(p),
+        Setting::Angle(angle) => check_angle(angle),
+        Setting::Side(Side::Inner) => Err(Error::Unfit("A part is on the top or the bottom.")),
+        Setting::Width(width) => check_width(width),
+        Setting::Layer(layer) => check_layer(board, layer),
+        Setting::Net(net) => check_net(board, net),
+        _ => Ok(()),
+    }
+}
+
+/// Whether the item has the setting at all.
+fn set_one(draft: &mut Draft, item: Item, to: &Setting) -> Result<bool, Error> {
+    match (to, item) {
+        (Setting::Reference(words), Item::Footprint(n)) => return set_property(draft, n, "Reference", words),
+        (Setting::Value(words), Item::Footprint(n)) => return set_property(draft, n, "Value", words),
+        (Setting::At(to), _) => {
+            let Some(at) = place(&draft.board, item) else {
+                return Ok(false);
+            };
+            draft.carry(&[item], Motion::Shift(*to - at));
+        }
+        (Setting::Angle(to), _) => {
+            let (Some(at), Some(angle)) = (place(&draft.board, item), angle(&draft.board, item)) else {
+                return Ok(false);
+            };
+            let angle = to - angle;
+            draft.carry(&[item], Motion::Turn { about: at, angle });
+        }
+        (Setting::Side(side), Item::Footprint(n)) => {
+            let part = &draft.board.footprints[n as usize];
+            if part.side != *side {
+                let at = part.place.at;
+                draft.carry(&[item], Motion::Over(at));
+            }
+        }
+        (Setting::Width(width), Item::Track(n)) => draft.track(n).width = *width,
+        (Setting::Width(width), Item::Shape(n)) => draft.shape(n).width = *width,
+        (Setting::ViaSize(size), Item::Via(n)) => {
+            let via = draft.via(n);
+            check_hole(*size, via.drill)?;
+            via.size = *size;
+        }
+        (Setting::ViaDrill(drill), Item::Via(n)) => {
+            let via = draft.via(n);
+            check_hole(via.size, *drill)?;
+            via.drill = *drill;
+        }
+        (Setting::Layer(layer), _) => return set_layer(draft, item, *layer),
+        (Setting::Net(net), _) => return Ok(set_net(draft, item, *net)),
+        _ => return Ok(false),
+    }
+    Ok(true)
+}
+
+fn set_property(draft: &mut Draft, part: u32, name: &str, words: &Arc<str>) -> Result<bool, Error> {
+    let found = &draft.board.footprints[part as usize].properties;
+    let Some(place) = found.iter().position(|p| &*p.name == name) else {
+        return Ok(false);
+    };
+    let f = draft.part(part);
+    // Drawn letters that the file worked out no longer hold, here and wherever the property is quoted.
+    let variable = format!("${{{}}}", name.to_uppercase());
+    let texts = f
+        .properties
+        .iter_mut()
+        .filter_map(|p| p.text.as_mut())
+        .chain(&mut f.texts);
+    texts
+        .filter(|t| t.text.contains(&variable))
+        .for_each(|t| t.outlines = None);
+    let property = &mut f.properties[place];
+    property.value = words.clone();
+    if let Some(t) = property.text.as_mut().filter(|t| t.text != *words) {
+        t.text = words.clone();
+        t.outlines = None;
+    }
+    Ok(true)
+}
+
+/// The place on the board of what has one.
+fn place(board: &Board, item: Item) -> Option<Point> {
+    Some(match item {
+        Item::Footprint(n) => board.footprints[n as usize].place.at,
+        Item::Via(n) => board.vias[n as usize].at,
+        Item::Text(n) => board.texts[n as usize].at,
+        Item::Property(f, _) => board.footprints[f as usize].place.apply(item.property(board)?.at),
+        _ => return None,
+    })
+}
+
+fn angle(board: &Board, item: Item) -> Option<f64> {
+    Some(match item {
+        Item::Footprint(n) => board.footprints[n as usize].place.angle,
+        Item::Text(n) => board.texts[n as usize].angle,
+        Item::Property(..) => item.property(board)?.angle,
+        _ => return None,
+    })
+}
+
+fn set_layer(draft: &mut Draft, item: Item, layer: LayerId) -> Result<bool, Error> {
+    let copper = is_copper(&draft.board, layer);
+    match item {
+        Item::Track(n) if copper => draft.track(n).layer = layer,
+        Item::Track(_) => return Err(Error::Unfit("A track belongs on copper.")),
+        Item::Shape(n) => {
+            let shape = draft.shape(n);
+            shape.layer = layer;
+            if !copper {
+                shape.net = NetId::NONE;
+            }
+        }
+        Item::Text(n) => draft.text(n).layer = layer,
+        Item::Zone(n) => {
+            let zone = draft.zone(n);
+            zone.layers = std::iter::once(layer).collect();
+            // Copper on another layer says nothing about this one, so the zone waits for a new filling.
+            zone.fills.retain(|f| f.layer == layer);
+            if !copper {
+                zone.net = NetId::NONE;
+            }
+        }
+        _ => return Ok(false),
+    }
+    Ok(true)
+}
+
+fn set_net(draft: &mut Draft, item: Item, net: NetId) -> bool {
+    match item {
+        Item::Track(n) => draft.track(n).net = net,
+        Item::Via(n) => draft.via(n).net = net,
+        Item::Zone(n) => {
+            let zone = &draft.board.zones[n as usize];
+            if zone.keepout.is_some() || !zone.layers.iter().any(|l| is_copper(&draft.board, l)) {
+                return false;
+            }
+            draft.zone(n).net = net;
+        }
+        Item::Shape(n) if is_copper(&draft.board, draft.board.shapes[n as usize].layer) => draft.shape(n).net = net,
+        _ => return false,
+    }
+    true
+}
+
+fn is_mask(board: &Board, shape: u32) -> bool {
+    let layer = board.shapes[shape as usize].layer;
+    board
+        .layers
+        .get(layer.0 as usize)
+        .is_some_and(|l| l.kind == LayerKind::Mask)
+}
+
+/// Changes a track or drawing on copper together with the opening above it in the mask.
+fn set_with_mask(draft: &mut Draft, item: Item, mask: u32, to: &Setting) -> Result<bool, Error> {
+    let main = |board: &Board| match item {
+        Item::Track(n) => (board.tracks[n as usize].width, board.tracks[n as usize].layer),
+        Item::Shape(n) => (board.shapes[n as usize].width, board.shapes[n as usize].layer),
+        _ => (0, LayerId(0)),
+    };
+    let (old_width, old_layer) = main(&draft.board);
+    if !set_one(draft, item, to)? {
+        return Ok(false);
+    }
+    let (width, layer) = main(&draft.board);
+    draft.shape(mask).width += width - old_width;
+    if layer == old_layer {
+        return Ok(true);
+    }
+    if layer != draft.sides.opposite(old_layer) {
+        return Err(Error::Unfit("Only an outer copper layer has a mask to open."));
+    }
+    let other = draft.sides.opposite(draft.board.shapes[mask as usize].layer);
+    draft.shape(mask).layer = other;
+    Ok(true)
+}

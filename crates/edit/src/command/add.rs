@@ -1,0 +1,179 @@
+//! New items, checked so that nothing gets onto a board that a file cannot hold.
+
+use std::sync::Arc;
+
+use ecad_model::*;
+
+use super::draft::Draft;
+use super::{Error, check_angle};
+
+/// Something to put on a board. Its `src` is given when it is added, and so are the pads of a via.
+#[derive(Clone, Debug, PartialEq)]
+pub enum New {
+    Track(Track),
+    Via(Via),
+    Zone(Arc<Zone>),
+    Footprint(Arc<Footprint>),
+    Shape(Shape),
+    Text(Text),
+}
+
+impl New {
+    /// A piece of the board's outline or a cut-out in it, drawn as KiCad does.
+    pub fn outline(board: &Board, kind: ShapeKind) -> Result<Self, Error> {
+        let edge = board.layers.iter().position(|l| l.kind == LayerKind::Edge);
+        Ok(Self::Shape(Shape {
+            kind,
+            width: MM / 20,
+            style: LineStyle::Solid,
+            fill: Fill::None,
+            layer: LayerId(edge.ok_or_else(|| Error::NoLayer("Edge.Cuts".into()))? as u8),
+            net: NetId::NONE,
+            src: None,
+        }))
+    }
+
+    pub(super) fn set_src(&mut self, src: Source) {
+        match self {
+            Self::Track(t) => t.src = src,
+            Self::Via(v) => v.src = src,
+            Self::Zone(z) => Arc::make_mut(z).src = src,
+            Self::Footprint(f) => Arc::make_mut(f).src = src,
+            Self::Shape(s) => s.src = src,
+            Self::Text(t) => t.src = src,
+        }
+    }
+}
+
+pub(super) fn add(draft: &mut Draft, items: &[New]) -> Result<(), Error> {
+    for new in items {
+        let mut new = new.clone();
+        settle(&draft.board, &mut new)?;
+        new.set_src(Some(draft.number(None)));
+        draft.add(new);
+    }
+    Ok(())
+}
+
+/// Checks a new item, and fills in what follows from the rest of it.
+fn settle(board: &Board, new: &mut New) -> Result<(), Error> {
+    match new {
+        New::Track(t) => {
+            check_copper(board, t.layer)?;
+            check_net(board, t.net)?;
+            check_width(t.width)
+        }
+        New::Via(v) => {
+            check_net(board, v.net)?;
+            check_hole(v.size, v.drill)?;
+            settle_span(board, v)
+        }
+        New::Zone(z) => {
+            check_net(board, z.net)?;
+            z.layers.iter().try_for_each(|l| check_layer(board, l))?;
+            if z.layers == LayerSet::default() {
+                return Err(Error::Unfit("A zone needs a layer."));
+            }
+            check_outline(&z.outline)
+        }
+        New::Shape(s) => {
+            check_layer(board, s.layer)?;
+            check_net(board, s.net)?;
+            check_shape(s)
+        }
+        New::Text(t) => {
+            check_layer(board, t.layer)?;
+            check_angle(t.angle)?;
+            match t.style.size {
+                _ if t.text.is_empty() => Err(Error::Unfit("A text needs at least one letter.")),
+                (w, h) if w <= 0 || h <= 0 => Err(Error::Unfit("A text needs a size above zero.")),
+                _ => Ok(()),
+            }
+        }
+        New::Footprint(f) => {
+            check_angle(f.place.angle)?;
+            f.pads.iter().try_for_each(|p| check_net(board, p.net))
+        }
+    }
+}
+
+/// A through via runs from one outer layer to the other whatever it says, and every via has all its pads.
+pub(super) fn settle_span(board: &Board, v: &mut Via) -> Result<(), Error> {
+    if v.kind == ViaKind::Through {
+        let last = board.copper().last().ok_or(Error::Unfit("The board has no copper."))?;
+        v.span = (LayerId(0), last);
+    }
+    check_copper(board, v.span.0)?;
+    check_copper(board, v.span.1)?;
+    if v.span.0 >= v.span.1 {
+        return Err(Error::Unfit("A via runs from a layer to one further down."));
+    }
+    v.pads = board.copper().filter(|l| (v.span.0..=v.span.1).contains(l)).collect();
+    Ok(())
+}
+
+pub(super) fn check_layer(board: &Board, layer: LayerId) -> Result<(), Error> {
+    match board.layers.get(layer.0 as usize) {
+        Some(_) => Ok(()),
+        None => Err(Error::NoLayer(format!("number {}", layer.0).into())),
+    }
+}
+
+pub(super) fn is_copper(board: &Board, layer: LayerId) -> bool {
+    let found = board.layers.get(layer.0 as usize);
+    found.is_some_and(|l| matches!(l.kind, LayerKind::Copper(_)))
+}
+
+fn check_copper(board: &Board, layer: LayerId) -> Result<(), Error> {
+    check_layer(board, layer)?;
+    if is_copper(board, layer) {
+        Ok(())
+    } else {
+        Err(Error::Unfit("Tracks and vias belong on copper."))
+    }
+}
+
+pub(super) fn check_net(board: &Board, net: NetId) -> Result<(), Error> {
+    if net == NetId::NONE || (net.0 as usize) < board.nets.len() {
+        Ok(())
+    } else {
+        Err(Error::NoNet(net))
+    }
+}
+
+pub(super) fn check_width(width: Nm) -> Result<(), Error> {
+    if width > 0 {
+        Ok(())
+    } else {
+        Err(Error::Unfit("The width has to be above zero."))
+    }
+}
+
+pub(super) fn check_hole(size: Nm, drill: Nm) -> Result<(), Error> {
+    if 0 < drill && drill < size {
+        Ok(())
+    } else {
+        Err(Error::Unfit("The hole of a via has to be smaller than the via."))
+    }
+}
+
+fn check_outline(polygon: &Polygon) -> Result<(), Error> {
+    if !polygon.is_empty() && polygon.iter().all(|ring| ring.len() >= 3) {
+        Ok(())
+    } else {
+        Err(Error::Unfit("An outline needs at least three corners."))
+    }
+}
+
+fn check_shape(s: &Shape) -> Result<(), Error> {
+    if s.width < 0 || (s.width == 0 && s.fill == Fill::None) {
+        return Err(Error::Unfit("A drawing needs a line width or a filling."));
+    }
+    match &s.kind {
+        // A file has one ring for each drawn outline.
+        ShapeKind::Polygon(polygon) if polygon.len() > 1 => Err(Error::Unfit("A drawn outline cannot have holes.")),
+        ShapeKind::Polygon(polygon) => check_outline(polygon),
+        ShapeKind::Circle { radius, .. } if *radius <= 0 => Err(Error::Unfit("A circle needs a size above zero.")),
+        _ => Ok(()),
+    }
+}

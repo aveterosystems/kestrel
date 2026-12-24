@@ -1,0 +1,84 @@
+//! Parts, whose insides are relative to their place.
+//!
+//! Ported from `FOOTPRINT::Flip` in KiCad's `pcbnew/footprint.cpp` and `PAD::Flip` in `pcbnew/pad.cpp`.
+//! Copyright (C) 2017 Jean-Pierre Charras. Copyright The KiCad Developers, see AUTHORS.txt for
+//! contributors. GPL-3.0-or-later.
+
+use std::collections::HashSet;
+use std::sync::Arc;
+
+use ecad_model::*;
+
+use super::text::{move_outlines, turn_over, turn_reading};
+use super::{Motion, Sides, half_turn, move_shape, move_zone, tidy};
+
+/// Moves a part with everything in it. `free` are the texts that need not stay readable.
+pub(crate) fn move_part(f: &mut Footprint, free: &HashSet<u32>, motion: Motion, sides: &Sides) {
+    f.place.at = motion.point(f.place.at);
+    for zone in &mut f.zones {
+        move_zone(Arc::make_mut(zone), motion, sides);
+    }
+    if matches!(motion, Motion::Shift(_)) {
+        return;
+    }
+    let texts = f
+        .properties
+        .iter_mut()
+        .filter_map(|p| p.text.as_mut())
+        .chain(&mut f.texts);
+    for t in texts {
+        let free = t.src.is_some_and(|n| free.contains(&n));
+        turn_reading(t, free, motion);
+        if motion.is_over() {
+            t.at = turned_over(t.at);
+            move_outlines(t, turned_over);
+        }
+        turn_over(t, motion, sides);
+    }
+    if !motion.is_over() {
+        f.place.angle = half_turn(motion.angle(f.place.angle));
+        for pad in &mut f.pads {
+            pad.angle = tidy(motion.angle(pad.angle)).rem_euclid(360.0);
+        }
+        return;
+    }
+    // KiCad turns a part over its level line and then by half a turn, so inside it only y changes sign.
+    f.place.angle = half_turn(180.0 - f.place.angle);
+    f.side = match f.side {
+        Side::Top => Side::Bottom,
+        Side::Bottom => Side::Top,
+        Side::Inner => Side::Inner,
+    };
+    f.pads.iter_mut().for_each(|p| turn_pad_over(p, sides));
+    f.shapes.iter_mut().for_each(|s| turn_shape_over(s, sides));
+}
+
+/// A place in a part, once the part is on the other side.
+fn turned_over(p: Point) -> Point {
+    Point::new(p.x, -p.y)
+}
+
+fn turn_shape_over(s: &mut Shape, sides: &Sides) {
+    move_shape(s, Motion::Over(Point::ZERO), sides);
+    move_shape(
+        s,
+        Motion::Turn {
+            about: Point::ZERO,
+            angle: 180.0,
+        },
+        sides,
+    );
+}
+
+fn turn_pad_over(p: &mut Pad, sides: &Sides) {
+    p.at = turned_over(p.at);
+    p.angle = tidy(180.0 - p.angle).rem_euclid(360.0);
+    p.offset = turned_over(p.offset);
+    p.layers = p.layers.iter().map(|l| sides.opposite(l)).collect();
+    match &mut p.shape {
+        PadShape::Trapezoid { delta } => *delta = turned_over(*delta),
+        PadShape::Chamfered { corners, .. } => corners.reverse(),
+        PadShape::Custom { parts, .. } => parts.iter_mut().for_each(|s| turn_shape_over(s, sides)),
+        PadShape::Circle | PadShape::Rect | PadShape::Oval | PadShape::RoundRect { .. } => {}
+    }
+}
