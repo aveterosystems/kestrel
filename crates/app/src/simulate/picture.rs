@@ -3,11 +3,12 @@
 use std::sync::Arc;
 
 use ecad_model::{LayerId, NetId};
-use ecad_render::{Painting, Square, Through};
+use ecad_render::{Colour, Painting, RAMP, Square, Through};
 use ecad_sim::{Heat, Map, Power};
 use gpui::{Context, prelude::*};
 
 use crate::{
+    drawings::board::Of,
     simulate::{ResultKind, is_ground},
     workspace::{View, Workspace},
 };
@@ -16,11 +17,14 @@ use crate::{
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Scale {
     pub(super) lo: f64,
-    /// Where the colours stop, and the highest there is.
+    /// Where the colours stop.
     pub(super) top: f64,
+    /// The lowest and the highest there are.
+    pub(super) lowest: f64,
     pub(super) highest: f64,
     /// From one contour line to the next, or zero.
-    step: f64,
+    pub(super) step: f64,
+    pub(super) colours: [Colour; 5],
 }
 
 type Layers = Vec<(LayerId, Through, Vec<Square>)>;
@@ -41,7 +45,10 @@ pub(super) struct ShownResult {
 
 impl Workspace {
     /// Paints what is on show, away from the interface thread.
-    pub(super) fn paint_results(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn paint_results(&mut self, cx: &mut Context<Self>) {
+        if self.result_kind == ResultKind::Signals {
+            return self.paint_signal(cx);
+        }
         let (what, s) = (self.result_kind, &self.simulation);
         let results = s.answer(what).map(|a| a.results.clone());
         let net = s.net.unwrap_or_default();
@@ -60,27 +67,28 @@ impl Workspace {
             let Scale { lo, top, step, .. } = picture.scale;
             let nets: &[NetId] = if what == ResultKind::Heat { &[] } else { &[net] };
             let painting = scene.paint(nets, picture.layers, (step / (top - lo)) as f32);
-            Some((Arc::new(painting), picture.scale, picture.busiest))
+            let what = Arc::new(painting);
+            Some((Of { scene, what }, picture.scale, picture.busiest))
         });
         self.simulation.painting = Some(cx.spawn(async move |this, cx| {
             let made = made.await;
             let _ = this.update(cx, |this, cx| match made {
                 Some((painting, scale, busiest)) => {
-                    this.show_painting(painting, ShownResult { scale, what }, busiest, cx)
+                    this.show_painting(painting, Some(ShownResult { scale, what }), busiest, cx)
                 }
                 None => this.leave_results(cx),
             });
         }));
     }
 
-    fn show_painting(
+    pub(super) fn show_painting(
         &mut self,
-        painting: Arc<Painting>,
-        shown: ShownResult,
+        painting: Of<Painting>,
+        shown: Option<ShownResult>,
         busiest: Option<LayerId>,
         cx: &mut Context<Self>,
     ) {
-        self.simulation.shown = Some(shown);
+        self.simulation.shown = shown;
         self.paint_board(Some(painting), cx);
         if std::mem::take(&mut self.simulation.choose)
             && let Some(l) = busiest.and_then(|l| self.design.copper_at(l))
@@ -135,8 +143,10 @@ fn picture_of_power(power: &Power, net: NetId, ground: bool, current: bool) -> O
         scale: Scale {
             lo: 0.,
             top,
+            lowest: 0.,
             highest,
             step: 0.,
+            colours: RAMP,
         },
         busiest,
     })
@@ -169,8 +179,10 @@ fn picture_of_heat(heat: &Heat) -> Option<Picture> {
         scale: Scale {
             lo,
             top,
+            lowest: lo,
             highest: hi,
             step,
+            colours: RAMP,
         },
         busiest: None,
     })

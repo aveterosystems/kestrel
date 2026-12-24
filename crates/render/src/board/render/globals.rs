@@ -44,8 +44,18 @@ impl Renderer {
             classes: [s.tracks, s.pads, s.vias, 1.0, 1.0, s.outlines, 1.0, 1.0],
             layers,
             palette,
-            ramp: RAMP,
+            ramp: view.painting.as_ref().map_or(RAMP, |p| p.ramp),
             ..seen
+        }
+    }
+
+    /// The same for something whose own middle is elsewhere.
+    pub(super) fn moved(&self, base: &Globals, view: &View, origin: Point, size: [u32; 2]) -> Globals {
+        let seen = Globals::seen(&view.camera, origin, size, view.pixel_ratio);
+        Globals {
+            centre: seen.centre,
+            part: seen.part,
+            ..*base
         }
     }
 

@@ -1,12 +1,18 @@
 //! Reading a design from its files.
 
-use std::{fs, io::ErrorKind, path::Path, thread};
+use std::{fs, io::ErrorKind, path::Path, sync::Arc, thread};
 
 use ecad_kicad::{LoadedBoard, LoadedSchematic};
 use ecad_render::three::Library;
 use ecad_sim::Setup;
 
-use crate::{design::Design, settings};
+use crate::{
+    design::{
+        Design,
+        board_file::{BoardFile, Stamp},
+    },
+    settings,
+};
 
 /// Reads a KiCad project from any one of its files. This is the one place files come in: it runs off
 /// the interface thread, and an error is shown to the user as it stands.
@@ -19,6 +25,9 @@ pub(crate) fn open_design(path: &Path) -> Result<Design, String> {
     if !["kicad_pro", "kicad_pcb", "kicad_sch"].contains(&&*kind) {
         return Err(format!("{name} is not a KiCad project, board or schematic."));
     }
+    // Taken before it is read, so that a change made meanwhile is noticed when it is saved.
+    let board_path = path.with_extension("kicad_pcb");
+    let stamp = Stamp::of(&board_path);
     let (board, schematic) = read_both(path).ok_or(format!("The schematic of {name} could not be read."))?;
     let mut notes = vec![];
     // The file that was asked for has to open. The one beside it may fail.
@@ -33,9 +42,13 @@ pub(crate) fn open_design(path: &Path) -> Result<Design, String> {
 
     let models = board.as_ref().map(LoadedBoard::models).unwrap_or_default();
     let mut design = Design::new(
-        board.map(|b| b.board).unwrap_or_default(),
+        board.as_ref().map(|b| b.board.clone()).unwrap_or_default(),
         schematic.map(|s| s.schematic).unwrap_or_default(),
     );
+    design.file = board
+        .filter(|_| design.has_board)
+        .zip(stamp)
+        .map(|(board, stamp)| Arc::new(BoardFile::new(board_path, board, stamp)));
     read_setup(path, &mut design, &mut notes);
     design.library = Library {
         project: path.parent().unwrap_or(Path::new("")).to_owned(),

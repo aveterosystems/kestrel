@@ -8,7 +8,7 @@ use gpui::{AnyElement, App, Context, IntoElement, px};
 
 use crate::{
     drawings::{DrawingId, Thing, board::BoardLook, card::colour, shows::OtherLayers},
-    workspace::{Selection, View, Workspace},
+    workspace::{View, Workspace, drawn},
 };
 
 impl Workspace {
@@ -17,7 +17,9 @@ impl Workspace {
         let solid = self.board_3d_view(1, cx);
         let on = self.drawing_in_pane(1);
         if let Some((view, true)) = solid {
-            return self.drawing_view(on, vec![view], None, cx);
+            let mut list = vec![view];
+            list.extend(self.signal_marks(on, cx));
+            return self.drawing_view(on, list, None, cx);
         }
         let look = self.board_look(cx);
         let radius = px(self.corner_radius());
@@ -33,6 +35,7 @@ impl Workspace {
         }
         let mut list = vec![self.board_canvas.clone().into_any_element()];
         list.extend(solid.map(|s| s.0));
+        list.extend(self.signal_marks(on, cx));
         self.drawing_view(on, list, failed, cx)
     }
 
@@ -92,11 +95,13 @@ impl Workspace {
             names: on("names"),
             part_names: on("refs"),
             flipped: shows.flipped,
-            selected: self.selected_items(),
+            selected: Arc::new(self.outlined()),
             hovered: match self.pointer.over {
                 Some(Thing::Board(i)) => Some(i),
                 _ => None,
             },
+            version: self.editing.version,
+            pulled: self.editing.pulled,
             ratsnest: match &self.connections {
                 // Results are about the copper that is there.
                 Some(c) if on("ratsnest") && self.view != View::Simulate => c.ratsnest.clone(),
@@ -132,11 +137,6 @@ impl Workspace {
     }
 
     pub(crate) fn selected_items(&self) -> Arc<Vec<Item>> {
-        Arc::new(match &self.selection {
-            Selection::Nothing | Selection::Net(_) | Selection::Drawn(_) => vec![],
-            Selection::Tracks(l) => l.iter().map(|&i| Item::Track(i as u32)).collect(),
-            Selection::Vias(l) => l.iter().map(|&i| Item::Via(i as u32)).collect(),
-            Selection::Parts(l) => l.iter().map(|&i| Item::Footprint(i as u32)).collect(),
-        })
+        Arc::new(self.selection.things().into_iter().map(drawn).collect())
     }
 }

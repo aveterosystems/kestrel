@@ -19,7 +19,10 @@ mod writer;
 
 use ecad_model::*;
 
-use super::{Scene, View};
+use super::{
+    Scene, View,
+    scene::{Hidden, Owner},
+};
 use crate::{
     flat::{Letter, prims::Ink},
     mesh::Local,
@@ -28,6 +31,7 @@ use letters::Word;
 use writer::Writer;
 
 struct TrackName {
+    of: Owner,
     a: Local,
     b: Local,
     width: f32,
@@ -37,6 +41,7 @@ struct TrackName {
 }
 
 struct PadName {
+    of: Owner,
     at: Local,
     /// Width and height as they lie on the board.
     size: [f32; 2],
@@ -47,6 +52,7 @@ struct PadName {
 }
 
 struct PartName {
+    of: Owner,
     min: Local,
     max: Local,
     side: Side,
@@ -70,19 +76,24 @@ pub(crate) struct Labels {
 }
 
 impl Labels {
-    /// Letters for this picture, and the bars over them.
+    /// Letters for this picture, and the bars over them. `moved` is how far everything named has moved, and
+    /// what is hidden has no name.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn frame(
         &self,
         scene: &Scene,
         view: &View,
         size: [u32; 2],
+        moved: Point,
+        hidden: Option<&Hidden>,
         letters: &mut Vec<Letter>,
         bars: &mut Vec<Ink>,
     ) {
-        let mut writer = Writer::new(view, size, self.origin, letters, bars);
+        let mut writer = Writer::new(view, size, self.origin + moved, letters, bars);
+        let shown = |of: Owner| hidden.is_none_or(|h| !h.owners.contains(&of));
         // The larger names go first, and nothing is written over another.
-        self.write_parts(scene, view, &mut writer);
-        self.write_tracks(scene, view, &mut writer);
-        self.write_pads(scene, view, &mut writer);
+        self.write_parts(scene, view, &shown, &mut writer);
+        self.write_tracks(scene, view, &shown, &mut writer);
+        self.write_pads(scene, view, &shown, &mut writer);
     }
 }

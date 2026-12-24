@@ -169,6 +169,11 @@ impl Eye {
         }
     }
 
+    /// The drawing has grown or shrunk. Nothing moves until all of it is asked for.
+    pub(crate) fn reaches(&mut self, all: Rect) {
+        self.all = all;
+    }
+
     /// The same, but arriving from a little further away.
     pub(super) fn arrive(&mut self, all: Rect) {
         self.show(all);
@@ -188,9 +193,13 @@ impl Eye {
         self.camera.to_board(self.pixel(at), self.size)
     }
 
+    /// The place in the drawing in the middle of what shows.
+    pub(crate) fn middle(&self) -> Point {
+        self.camera.to_board(self.size.map(|v| f64::from(v) / 2.), self.size)
+    }
+
     /// The other way round.
-    #[cfg(test)]
-    pub(super) fn on_canvas(&self, p: Point) -> [f64; 2] {
+    pub(crate) fn on_canvas(&self, p: Point) -> [f64; 2] {
         self.camera.to_pixel(p, self.size).map(|v| v / self.ratio)
     }
 

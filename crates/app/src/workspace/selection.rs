@@ -2,8 +2,10 @@
 
 use std::collections::HashSet;
 
+use ecad_edit::{Change, Item};
 use ecad_model::NetId;
 use ecad_nets::Item as Drawn;
+use ecad_render::Item as OnBoard;
 
 use crate::workspace::Workspace;
 
@@ -16,6 +18,8 @@ pub(crate) enum Selection {
     Tracks(Vec<usize>),
     Vias(Vec<usize>),
     Parts(Vec<usize>),
+    /// Things on the board that are not all tracks, all vias or all parts.
+    Things(Vec<Item>),
     /// Things on the schematic that are neither a part nor a net of the design, such as a child sheet or a bus. Each
     /// goes with the use of its sheet.
     Drawn(Vec<(u32, Drawn)>),
@@ -27,7 +31,48 @@ impl Selection {
             Self::Nothing => 0,
             Self::Net(_) => 1,
             Self::Tracks(l) | Self::Vias(l) | Self::Parts(l) => l.len(),
+            Self::Things(l) => l.len(),
             Self::Drawn(l) => l.len(),
+        }
+    }
+
+    /// Things on the board, in the order given and each of them once.
+    pub(crate) fn of(things: impl IntoIterator<Item = Item>) -> Self {
+        let mut seen = HashSet::new();
+        let list: Vec<Item> = things.into_iter().filter(|i| seen.insert(*i)).collect();
+        let all = |number: fn(Item) -> Option<u32>| -> Option<Vec<usize>> {
+            list.iter().map(|i| number(*i).map(|n| n as usize)).collect()
+        };
+        if list.is_empty() {
+            Self::Nothing
+        } else if let Some(tracks) = all(|i| if let Item::Track(n) = i { Some(n) } else { None }) {
+            Self::Tracks(tracks)
+        } else if let Some(vias) = all(|i| if let Item::Via(n) = i { Some(n) } else { None }) {
+            Self::Vias(vias)
+        } else if let Some(parts) = all(|i| if let Item::Footprint(n) = i { Some(n) } else { None }) {
+            Self::Parts(parts)
+        } else {
+            Self::Things(list)
+        }
+    }
+
+    /// The things on the board that are selected. A net as a whole is not one.
+    pub(crate) fn things(&self) -> Vec<Item> {
+        let all = |l: &[usize], kind: fn(u32) -> Item| l.iter().map(|&n| kind(n as u32)).collect();
+        match self {
+            Self::Nothing | Self::Net(_) | Self::Drawn(_) => vec![],
+            Self::Tracks(l) => all(l, Item::Track),
+            Self::Vias(l) => all(l, Item::Via),
+            Self::Parts(l) => all(l, Item::Footprint),
+            Self::Things(l) => l.clone(),
+        }
+    }
+
+    /// The same things after a change of the board. What was deleted is no longer in it.
+    pub(crate) fn follow(&self, change: &Change) -> Self {
+        match self {
+            Self::Nothing | Self::Net(_) | Self::Drawn(_) => self.clone(),
+            _ => Self::of(self.things().into_iter().filter_map(|i| change.follow(i))),
         }
     }
 
@@ -40,11 +85,14 @@ impl Selection {
             kept.chain(added).copied().collect()
         }
         let all = match (self, other) {
-            (Self::Parts(a), Self::Parts(b)) => Self::Parts(mix(a, b, without)),
-            (Self::Tracks(a), Self::Tracks(b)) => Self::Tracks(mix(a, b, without)),
-            (Self::Vias(a), Self::Vias(b)) => Self::Vias(mix(a, b, without)),
             (Self::Drawn(a), Self::Drawn(b)) => Self::Drawn(mix(a, b, without)),
-            _ => return None,
+            _ => {
+                let (a, b) = (self.things(), other.things());
+                if a.is_empty() || b.is_empty() {
+                    return None;
+                }
+                Self::of(mix(&a, &b, without))
+            }
         };
         Some(if all.len() == 0 { Self::Nothing } else { all })
     }
@@ -65,6 +113,34 @@ impl Selection {
             self.with(&new, true).unwrap_or_default()
         } else {
             self.merged(new)
+        }
+    }
+}
+
+/// What the drawing calls something on the board.
+pub(crate) fn drawn(thing: Item) -> OnBoard {
+    match thing {
+        Item::Track(n) => OnBoard::Track(n),
+        Item::Via(n) => OnBoard::Via(n),
+        Item::Zone(n) => OnBoard::Zone(n),
+        Item::Footprint(n) => OnBoard::Footprint(n),
+        Item::Shape(n) => OnBoard::Shape(n),
+        Item::Text(n) => OnBoard::Text(n),
+        Item::Property(n, k) => OnBoard::Property(n, k),
+    }
+}
+
+/// What can be edited of something that was picked: a pad is part of its footprint, for one.
+pub(crate) fn editable(item: OnBoard) -> Item {
+    match item {
+        OnBoard::Track(n) => Item::Track(n),
+        OnBoard::Via(n) => Item::Via(n),
+        OnBoard::Zone(n) => Item::Zone(n),
+        OnBoard::Shape(n) => Item::Shape(n),
+        OnBoard::Text(n) => Item::Text(n),
+        OnBoard::Property(n, k) => Item::Property(n, k),
+        OnBoard::Footprint(n) | OnBoard::Pad(n, _) | OnBoard::PartZone(n, _) | OnBoard::PartText(n, _) => {
+            Item::Footprint(n)
         }
     }
 }
@@ -90,6 +166,12 @@ impl Workspace {
             Selection::Net(n) => Some(*n),
             Selection::Tracks(t) => one(t.iter().filter_map(|i| Some(board.tracks.get(*i)?.net)).collect()),
             Selection::Vias(v) => one(v.iter().filter_map(|i| Some(board.vias.get(*i)?.net)).collect()),
+            // A part among them is on many nets.
+            Selection::Things(l) if !l.iter().any(|i| matches!(i, Item::Footprint(_))) => one(l
+                .iter()
+                .map(|i| drawn(*i).net(board))
+                .filter(|n| *n != NetId::NONE)
+                .collect()),
             _ => None,
         }
     }
@@ -121,7 +203,11 @@ mod tests {
         assert_eq!(parts(&[1, 2]).joined(parts(&[3])), parts(&[1, 2, 3]));
         assert_eq!(parts(&[1, 2]).joined(parts(&[1])), parts(&[2]));
         assert_eq!(parts(&[1]).joined(parts(&[1])), Selection::Nothing);
-        assert_eq!(parts(&[1]).joined(Selection::Vias(vec![1])), Selection::Vias(vec![1]));
+        let mixed = parts(&[1]).joined(Selection::Vias(vec![1]));
+        assert_eq!(mixed, Selection::Things(vec![Item::Footprint(1), Item::Via(1)]));
+        assert_eq!(mixed.joined(parts(&[1])), Selection::Vias(vec![1]));
+        let bus = Selection::Drawn(vec![(0, Drawn::Wire(1))]);
+        assert_eq!(parts(&[1]).joined(bus.clone()), bus);
         assert_eq!(parts(&[4, 1]).merged(parts(&[1, 2])), parts(&[4, 1, 2]));
         assert!(parts(&[1, 2]).holds(&parts(&[2])) && !Selection::Nothing.holds(&parts(&[2])));
         assert_eq!(

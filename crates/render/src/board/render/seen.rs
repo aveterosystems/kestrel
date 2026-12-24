@@ -3,7 +3,10 @@
 use std::ops::Range;
 
 use crate::{
-    board::{Scene, scene::Chunk},
+    board::{
+        Scene,
+        scene::{Chunk, Hidden, without},
+    },
     flat::seen::Seen,
 };
 
@@ -12,6 +15,12 @@ use crate::{
 pub(crate) struct Draws {
     pub prims: Vec<Range<u32>>,
     pub corners: Vec<Range<u32>>,
+}
+
+impl Draws {
+    pub fn is_empty(&self) -> bool {
+        self.prims.is_empty() && self.corners.is_empty()
+    }
 }
 
 impl Seen {
@@ -41,6 +50,15 @@ impl Seen {
             out.corners.extend(filled.corners);
         }
         out
+    }
+
+    /// The same for a layer of a scene with parts of it hidden.
+    pub(super) fn shown(&self, scene: &Scene, layer: usize, detail: usize, areas: bool, hidden: &Hidden) -> Draws {
+        let all = self.layer(scene, layer, detail, areas);
+        Draws {
+            prims: without(&all.prims, &hidden.prims),
+            corners: without(&all.corners, &hidden.corners),
+        }
     }
 
     /// Only the filled areas of a layer.

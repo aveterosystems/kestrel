@@ -28,6 +28,7 @@ use units::Units;
 pub use add::New;
 pub use copy::Clipboard;
 pub use setting::Setting;
+pub use units::movable;
 
 /// One change to a board. Places are on the board, in nanometres, and angles in degrees, anticlockwise.
 ///

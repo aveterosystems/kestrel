@@ -1346,6 +1346,7 @@ dependencies = [
  "async-channel",
  "ecad-canvas",
  "ecad-connect",
+ "ecad-edit",
  "ecad-kicad",
  "ecad-model",
  "ecad-nets",

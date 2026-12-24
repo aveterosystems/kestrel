@@ -97,7 +97,7 @@ impl Globals {
             layers,
             levels,
             board: view.theme.board,
-            ramp: RAMP,
+            ramp: view.painting.as_ref().map_or(RAMP, |p| p.ramp),
             ..sight.globals(low, high)
         }
     }

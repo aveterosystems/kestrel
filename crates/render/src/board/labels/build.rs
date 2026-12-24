@@ -11,6 +11,7 @@ use crate::{
         Item,
         index::Index,
         items::{bounds, solids},
+        scene::Owner,
     },
     geometry,
     mesh::local,
@@ -34,12 +35,12 @@ impl Names {
 impl Labels {
     pub(crate) fn build(board: &Board, index: &Index, origin: Point) -> Self {
         let mut names = Names {
-            all: board.nets.iter().map(|n| short(&n.name)).collect(),
+            all: net_names(board),
             place: HashMap::new(),
         };
         let (mut parts, mut pads) = (vec![], vec![]);
         for (i, f) in (0..).zip(board.footprints.iter()) {
-            parts.extend(part_name(f, board, origin, &mut names));
+            parts.extend(part_name(i, f, board, origin, &mut names));
             pad_names(i, f, board, origin, &mut names, &mut pads);
         }
         parts.sort_by_key(|p| Reverse(p.pads));
@@ -59,6 +60,19 @@ impl Labels {
     }
 }
 
+/// The name of each net that is on something here. The rest need no letters.
+fn net_names(board: &Board) -> Vec<String> {
+    let mut used = vec![false; board.nets.len()];
+    let pads = board.footprints.iter().flat_map(|f| &f.pads).map(|p| p.net);
+    for net in board.tracks.iter().map(|t| t.net).chain(pads) {
+        if let Some(used) = used.get_mut(net.0 as usize) {
+            *used = true;
+        }
+    }
+    let name = |(n, used): (&Net, bool)| if used { short(&n.name) } else { String::new() };
+    board.nets.iter().zip(used).map(name).collect()
+}
+
 /// KiCad writes a slash inside a name as `{slash}`, and starts a name with its sheet.
 pub(super) fn short(name: &str) -> String {
     let name = name.trim_start_matches('/').rsplit('/').next().unwrap_or(name);
@@ -70,7 +84,7 @@ pub(super) fn short(name: &str) -> String {
     }
 }
 
-fn part_name(f: &Footprint, board: &Board, origin: Point, names: &mut Names) -> Option<PartName> {
+fn part_name(i: u32, f: &Footprint, board: &Board, origin: Point, names: &mut Names) -> Option<PartName> {
     let area = part_area(f, board);
     if area.is_empty() || f.pads.len() < 2 || f.reference().is_empty() {
         return None;
@@ -78,6 +92,7 @@ fn part_name(f: &Footprint, board: &Board, origin: Point, names: &mut Names) -> 
     let field = f.properties.iter().find(|p| &*p.name == "Reference");
     let printed = field.and_then(|p| p.text.as_ref()).filter(|t| t.visible);
     Some(PartName {
+        of: Owner::of(Item::Footprint(i)),
         min: local(area.min, origin),
         max: local(area.max, origin),
         side: f.side,
@@ -141,6 +156,7 @@ fn pad_names(i: u32, f: &Footprint, board: &Board, origin: Point, names: &mut Na
         });
         if !hidden {
             out.push(PadName {
+                of: Owner::of(Item::Footprint(i)),
                 at: local(centre, origin),
                 size: [(r.max.x - r.min.x) as f32, (r.max.y - r.min.y) as f32],
                 hole: hole.map_or(0.0, |h| (h.max.x - h.min.x).min(h.max.y - h.min.y) as f32),
@@ -154,7 +170,7 @@ fn pad_names(i: u32, f: &Footprint, board: &Board, origin: Point, names: &mut Na
 
 /// By layer, widest first.
 fn track_names(board: &Board, index: &Index, origin: Point) -> Vec<Vec<TrackName>> {
-    let name = |t: &Track| {
+    let name = |(i, t): (usize, &Track)| {
         let TrackShape::Line { start, end } = t.shape else {
             // A bend is too short to hold a name.
             return None;
@@ -162,6 +178,7 @@ fn track_names(board: &Board, index: &Index, origin: Point) -> Vec<Vec<TrackName
         let known = t.net != NetId::NONE && (t.net.0 as usize) < board.nets.len();
         (known && start.distance(end) > 2.0 * t.width as f64).then(|| {
             let name = TrackName {
+                of: Owner::of(Item::Track(i as u32)),
                 a: local(start, origin),
                 b: local(end, origin),
                 width: t.width as f32,
@@ -171,7 +188,7 @@ fn track_names(board: &Board, index: &Index, origin: Point) -> Vec<Vec<TrackName
             (t.layer.0 as usize, name)
         })
     };
-    let named: Vec<_> = board.tracks.par_iter().filter_map(name).collect();
+    let named: Vec<_> = board.tracks.par_iter().enumerate().filter_map(name).collect();
     let mut out: Vec<Vec<TrackName>> = board.layers.iter().map(|_| vec![]).collect();
     for (layer, t) in named {
         if let Some(l) = out.get_mut(layer) {

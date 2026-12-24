@@ -30,7 +30,11 @@ impl Workspace {
         let wide = f32::from(window.viewport_size().width);
         let mac = cfg!(target_os = "macos");
         let start = if mac && !window.is_fullscreen() { 86. } else { 24. };
-        let state = if self.file.is_some() { "Saved" } else { "Example" };
+        let state = match (&self.file, self.editing.is_unsaved()) {
+            (None, _) => "Example",
+            (_, true) => "Edited",
+            _ => "Saved",
+        };
         div()
             .id("title")
             .absolute()
@@ -85,7 +89,7 @@ impl Workspace {
                     .items_center()
                     .gap(px(4.))
                     .child(self.find_button(wide <= 1160., cx))
-                    .when(cfg!(not(target_os = "macos")), |s| s.child(window_buttons(&theme))),
+                    .when(cfg!(not(target_os = "macos")), |s| s.child(window_buttons(self, cx))),
             )
     }
 

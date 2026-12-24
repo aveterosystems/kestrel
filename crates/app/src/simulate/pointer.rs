@@ -14,6 +14,9 @@ impl Workspace {
     /// The value under the pointer.
     pub(crate) fn results_note(&self) -> Option<UnderPointer> {
         let (_, at) = self.pointer.spot.filter(|p| p.0 != DrawingId::Sheet)?;
+        if self.result_kind == ResultKind::Signals {
+            return self.signal_note(at);
+        }
         let shown = self.simulation.shown.as_ref()?;
         let results = &self.simulation.answer(shown.what)?.results;
         let design = &self.design;
@@ -57,6 +60,7 @@ impl Workspace {
             _ => None,
         };
         match (self.result_kind, part) {
+            (ResultKind::Signals, _) => self.signals_click(thing, cx),
             (ResultKind::Heat, Some(p)) => {
                 if !self.warm_parts().contains(&p) {
                     self.simulation.warm.insert(0, p);
@@ -77,7 +81,7 @@ impl Workspace {
                 }
             }
             (ResultKind::Drop | ResultKind::Current, None) => {
-                let net = thing.map(|t| self.design.scene.net(t)).filter(|n| *n != NetId::NONE);
+                let net = thing.map(|t| t.net(&self.design.board)).filter(|n| *n != NetId::NONE);
                 if let Some(net) = net.filter(|n| Some(*n) != self.simulation.net) {
                     if !is_ground(&self.full_net_name(net)) {
                         rail(&mut self.simulation.rails, net);
@@ -85,7 +89,7 @@ impl Workspace {
                     self.show_net_results(net, cx);
                 }
             }
-            _ => {}
+            (ResultKind::Heat, None) => {}
         }
         cx.notify();
     }
@@ -100,7 +104,7 @@ impl Workspace {
     }
 
     pub(super) fn show_part(&mut self, part: usize, cx: &mut Context<Self>) {
-        let area = self.design.scene.item_bounds(Drawn::Footprint(part as u32));
+        let area = Drawn::Footprint(part as u32).bounds(&self.design.board);
         self.reveal_on_board(area, cx);
         cx.notify();
     }

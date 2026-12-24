@@ -6,45 +6,44 @@ use gpui::{App, Context};
 
 use crate::{
     drawings::{DrawingId, pointer::UnderPointer},
-    workspace::{Selection, Workspace},
+    workspace::{Selection, Workspace, editable},
 };
 
 impl Workspace {
     /// The likeliest thing at a place that the filter lets through.
     pub(crate) fn board_thing_at(&self, at: Point, cx: &App) -> Option<Item> {
         let list = self.board_canvas.read(cx).drawer().pick(at);
-        list.into_iter().map(owner).find(|i| self.filter_allows(*i))
+        list.into_iter()
+            .map(owner)
+            .find(|i| self.filter_allows(*i) && editable(*i).is_on(&self.design.board))
     }
 
     pub(crate) fn filter_allows(&self, item: Item) -> bool {
         let [parts, pads, tracks, vias, areas] = self.board_shows.filter;
         match item {
-            Item::Footprint(_) => parts,
+            Item::Footprint(_) | Item::Property(..) | Item::PartText(..) => parts,
             Item::Pad(..) => pads,
             Item::Track(_) => tracks,
             Item::Via(_) => vias,
-            Item::Zone(_) | Item::PartZone(..) => areas && self.design.scene.net(item) != NetId::NONE,
-            _ => false,
+            Item::Zone(_) | Item::PartZone(..) => areas && item.net(&self.design.board) != NetId::NONE,
+            Item::Shape(_) | Item::Text(_) => true,
         }
     }
 
     /// What a click on something selects. A pad stands for its part first, and for its net once the part is selected.
     fn board_item_meant(&self, item: Item, net: bool) -> Selection {
-        let on = self.design.scene.net(item);
-        match item {
-            Item::Track(i) => Selection::Tracks(vec![i as usize]),
-            Item::Via(i) => Selection::Vias(vec![i as usize]),
-            Item::Footprint(i) => Selection::Parts(vec![i as usize]),
-            Item::Pad(i, _) => {
-                let net = net || !self.board_shows.filter[0] || self.selected_parts().contains(&(i as usize));
-                if net && on != NetId::NONE {
-                    Selection::Net(on)
-                } else {
-                    Selection::Parts(vec![i as usize])
-                }
-            }
-            _ if on != NetId::NONE => Selection::Net(on),
-            _ => Selection::Nothing,
+        let on = item.net(&self.design.board);
+        let net = on != NetId::NONE
+            && match item {
+                Item::Pad(i, _) => net || !self.board_shows.filter[0] || self.selected_parts().contains(&(i as usize)),
+                Item::PartZone(..) => true,
+                Item::Zone(_) => net,
+                _ => false,
+            };
+        if net {
+            Selection::Net(on)
+        } else {
+            Selection::of([editable(item)])
         }
     }
 
@@ -64,7 +63,7 @@ impl Workspace {
         }
         let pick = match thing {
             // Adding is always about parts and copper, never a whole net.
-            Some(Item::Pad(i, _)) if add => Selection::Parts(vec![i as usize]),
+            Some(i) if add => Selection::of([editable(i)]),
             Some(i) => self.board_item_meant(i, net),
             None => Selection::Nothing,
         };
@@ -78,30 +77,19 @@ impl Workspace {
 
     /// Takes what is in a box: whole things when it was drawn to the right, and all it touches when to the left.
     pub(crate) fn board_box(&self, area: Rect, touching: bool, cx: &App) -> Selection {
-        let list = {
-            let b = self.board_canvas.read(cx).drawer();
-            b.scene.pick_box(&b.view(), area, touching)
-        };
-        // shortcut: a selection holds one kind of thing, so parts win over tracks and tracks over vias. Mixed ones
-        // are needed once copper can be edited.
-        let kind = |f: fn(Item) -> Option<u32>| -> Vec<usize> {
-            let mut l: Vec<_> = list
-                .iter()
-                .filter(|i| self.filter_allows(**i))
-                .filter_map(|i| f(*i))
-                .collect();
-            l.dedup();
-            l.into_iter().map(|i| i as usize).collect()
-        };
-        let parts = kind(|i| if let Item::Footprint(i) = i { Some(i) } else { None });
-        let tracks = kind(|i| if let Item::Track(i) = i { Some(i) } else { None });
-        let vias = kind(|i| if let Item::Via(i) = i { Some(i) } else { None });
-        match (parts.is_empty(), tracks.is_empty(), vias.is_empty()) {
-            (false, ..) => Selection::Parts(parts),
-            (_, false, _) => Selection::Tracks(tracks),
-            (.., false) => Selection::Vias(vias),
-            _ => Selection::Nothing,
-        }
+        let b = self.board_canvas.read(cx).drawer();
+        let list = b
+            .pick_box(area, touching)
+            .into_iter()
+            .filter(|i| self.filter_allows(*i));
+        let whole = list.filter(|i| match i {
+            // The texts of a part go with it.
+            Item::Pad(..) | Item::PartZone(..) | Item::Property(..) | Item::PartText(..) => false,
+            // Planes are under everything, so touching one says nothing.
+            Item::Zone(_) => !touching,
+            _ => editable(*i).is_on(&self.design.board),
+        });
+        Selection::of(whole.map(editable))
     }
 
     /// How far it is between the two ends being measured.
@@ -122,7 +110,7 @@ impl Workspace {
     pub(crate) fn describe_on_board(&self, item: Item) -> Option<UnderPointer> {
         let design = &self.design;
         let unit = self.unit();
-        let net = design.net_name(design.scene.net(item));
+        let net = design.net_name(item.net(&design.board));
         let (name, about) = match item {
             Item::Track(i) => {
                 let t = design.board.tracks.get(i as usize)?;
@@ -142,16 +130,29 @@ impl Workspace {
                 let f = design.board.footprints.get(i as usize)?;
                 (f.reference().to_owned(), f.value().to_owned())
             }
+            Item::Property(i, k) => {
+                let f = design.board.footprints.get(i as usize)?;
+                let what = &f.properties.get(k as usize)?.name;
+                (f.reference().to_owned(), format!("{what}, as a text"))
+            }
+            Item::Shape(i) => {
+                let shape = design.board.shapes.get(i as usize)?;
+                ("Drawing".to_owned(), design.layer_name(shape.layer).to_owned())
+            }
+            Item::Text(i) => {
+                let t = design.board.texts.get(i as usize)?;
+                ("Text".to_owned(), design.layer_name(t.layer).to_owned())
+            }
             _ => (net, "Copper area".to_owned()),
         };
         Some(UnderPointer { name, about })
     }
 }
 
-/// A part's own texts stand for the part.
+/// Texts of a part that are not one of its properties stand for the part.
 pub(crate) fn owner(i: Item) -> Item {
     match i {
-        Item::Property(f, _) | Item::PartText(f, _) => Item::Footprint(f),
+        Item::PartText(f, _) => Item::Footprint(f),
         i => i,
     }
 }

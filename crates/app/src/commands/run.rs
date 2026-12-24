@@ -5,6 +5,7 @@ use gpui::{Context, Window};
 use crate::{
     commands::{COMMANDS, Command, Place, index},
     drawings::{DrawingId, eye::Eye, shows::OtherLayers},
+    editing::Then,
     layout::{BUILT_IN, Layout, Panel, Rect, Side, TableTab, built_in, panel_id},
     overlays::{FoundKind, OverlayContent, Popover},
     settings::Unit,
@@ -30,17 +31,27 @@ impl Workspace {
             None | Some(TableTab::Rules | TableTab::Drc | TableTab::Erc)
         );
         index(id).is_some_and(|i| COMMANDS[i].ready)
+            && self.why_not(id).is_none()
             && match id {
                 "csv" => has_table,
                 "recent" => !self.settings.recent.is_empty(),
-                "similar" => !matches!(
+                "similar" => matches!(
                     self.selection,
-                    Selection::Nothing | Selection::Net(_) | Selection::Drawn(_)
+                    Selection::Parts(_) | Selection::Tracks(_) | Selection::Vias(_)
                 ),
                 "toroute" => self.design.has_board,
                 "upsheet" => self.parent_sheet().is_some(),
                 _ => true,
             }
+    }
+
+    /// What to say about a button for a command, with why it cannot be used if it cannot.
+    pub(crate) fn about_command(&self, id: &str, name: &str) -> String {
+        match self.why_not(id) {
+            _ if self.is_available(id) => name.to_owned(),
+            Some(why) => format!("{name}. {why}"),
+            None => format!("{name}, not built yet"),
+        }
     }
 
     pub(crate) fn is_ticked(&self, id: &str) -> bool {
@@ -82,6 +93,18 @@ impl Workspace {
             self.flash(format!("{} is not built yet.", c.title), cx);
             return;
         }
+        // What is still on its way would land in the middle of the change.
+        if self.edits(id) {
+            self.put_back(cx);
+        }
+        if let Some(why) = self.why_not(id) {
+            self.flash(why, cx);
+            return;
+        }
+        if self.run_edit(id, cx) {
+            cx.notify();
+            return;
+        }
         // Results can be seen from below as well.
         let stays = self.view == View::Simulate && id == "flip";
         if c.place == Place::Board && matches!(self.view, View::Schematic | View::Simulate) && !stays {
@@ -100,11 +123,9 @@ impl Workspace {
             "vboard" => self.set_view(View::Board, cx),
             "d2" => self.split_in_3d = false,
             "d3" => {
+                self.put_back(cx);
                 self.split_in_3d = true;
-                if self.view == View::Schematic
-                    || self.showing_signals()
-                    || (self.view == View::Split && self.settings.layout.twin)
-                {
+                if self.view == View::Schematic || (self.view == View::Split && self.settings.layout.twin) {
                     self.set_view(View::Board, cx);
                 }
             }
@@ -176,7 +197,8 @@ impl Workspace {
                 l.mode = if l.mode == Mode::Dark { Mode::Light } else { Mode::Dark };
             }),
             "open" => self.ask_for_file(window, cx),
-            "quit" => cx.quit(),
+            "save" => self.save(Then::Nothing, window, cx),
+            "quit" => self.leave(Then::Quit, window, cx),
             _ => {
                 if let Some(name) = id.strip_prefix("lay-").filter(|n| BUILT_IN.contains(n)) {
                     self.use_layout(built_in(name), cx);

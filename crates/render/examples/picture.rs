@@ -93,7 +93,7 @@ fn main() {
             scene
                 .pick(&view, from.unwrap(), 5.0)
                 .into_iter()
-                .map(|i| scene.net(i))
+                .map(|i| i.net(&scene.board))
                 .find(|n| *n != NetId::NONE)
         };
         let net = named.or_else(picked).expect("no net there");

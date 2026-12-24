@@ -42,6 +42,13 @@ impl Units {
     }
 }
 
+/// What a command about some items would touch, and what it would leave alone because it is locked. Things that
+/// belong together are all in there when one of them is asked for.
+pub fn movable(board: &Board, items: &[Item]) -> Result<(Vec<Item>, Vec<Item>), Error> {
+    let units = Units::of(board, items)?;
+    Ok((units.free.concat(), units.locked.concat()))
+}
+
 /// Fills in every item that has one of these numbers.
 fn gather(board: &Board, together: &mut BTreeMap<u32, Vec<Item>>) {
     let mut add = |src: Source, item: Item| {

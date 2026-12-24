@@ -15,6 +15,11 @@ impl Workspace {
         self.result_kind = what;
         self.simulation.choose = true;
         self.set_view(View::Simulate, cx);
+        if what == ResultKind::Signals {
+            self.open_signals(cx);
+        } else {
+            self.simulation.lines.rest();
+        }
         self.ask_solver(cx);
         self.paint_results(cx);
         cx.notify();

@@ -77,7 +77,7 @@ impl Workspace {
             )
             .children(list.into_iter().map(|(key, c)| {
                 let can = self.is_available(c.id);
-                press(c.id, c.title, theme)
+                press(c.id, self.command_title(c.id), theme)
                     .when(!can, |s| s.text_color(theme.ink3).aria_description("Not available"))
                     .h(px(28.))
                     .px(px(10.))
@@ -92,7 +92,7 @@ impl Workspace {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(show(&key)),
                     )
-                    .child(div().relative().child(c.title))
+                    .child(div().relative().child(self.command_title(c.id)))
                     .on_click(cx.listener(move |this, _, window, cx| this.run(c.id, window, cx)))
             }));
         Some(foot(46., p, bar).into_any_element())

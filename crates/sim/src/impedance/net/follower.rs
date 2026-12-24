@@ -19,8 +19,8 @@ use crate::{Control, Failure, Problem};
 /// Works out impedance along nets. Hold on to it for as long as the stackup stays the same: what was
 /// solved once is not solved again for the next net, or after an edit.
 pub struct Follower {
-    stack: Stackup,
-    care: Care,
+    pub(super) stack: Stackup,
+    pub(super) care: Care,
     solved: HashMap<Section, Ohms>,
 }
 

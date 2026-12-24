@@ -28,7 +28,8 @@ KiCad files → kicad → model → nets ─→ render → canvas → app
 ```
 
 - `connect` takes the board from `model`, and what it finds goes to `app` in the background once a design is open.
-- The app does not use `rules`, `check`, `fill`, `edit` and `fab` yet.
+- An edit goes from `app` to `edit`, which gives back the board as it is then and a `Change` that says what was touched. `kicad` writes the difference into the file.
+- The app does not use `check`, `fill` and `fab` yet.
 - Engine crates know nothing of the window, so each can be tested without one. Only `app` and `canvas` import GPUI.
 - Long work (opening, building a scene, solving, painting results, sorting long tables, finding what is joined) runs away from the interface thread, and the window takes in the answer when it comes.
 
@@ -37,6 +38,17 @@ KiCad files → kicad → model → nets ─→ render → canvas → app
 `workspace/mod.rs` holds `Workspace`, the state of the window. Each feature is a folder that adds its own methods to `Workspace` and, where it has state, its own struct in it (`Pointer`, `Board3d`, `Simulation`, `TablesPanel` and so on). The `mod.rs` of a folder says what each file in it holds.
 
 Menus, the toolbar, the palette and shortcuts all run a **command** by its id. `commands/run.rs` sends it to the feature that does it, which changes the state and asks for a new frame. `workspace/render.rs` then puts the window together from all the parts.
+
+### What happens after an edit
+
+`editing/` owns the `History` of the open design, and nothing else changes the board. After each step `Workspace::changed` takes everything along:
+
+1. The design gets the new board at once, and the selection, the lists and the panels go over to its numbers by `Change::follow`.
+2. The drawing keeps the scene it has, without what has changed. A small scene of that, a **patch**, goes over it. The same is done for what is being dragged, whose patch only gets another place for each step of the pointer.
+3. In the background the facts, the whole scene and the connections to route are worked out again. When nothing has changed meanwhile they take over, and the patch goes.
+4. Answers of the solver are dropped.
+
+Whatever has to follow edits one day, such as checks and refilled areas, can start from the same `Change`.
 
 ## Where do I find…
 
@@ -59,13 +71,20 @@ All paths are below `crates/app/src`.
 | The panel or drawing under the pointer while it is dragged | `workspace/drag.rs`, `shell/carried.rs` |
 | The slide to a new layout | `workspace/motion.rs` |
 | **Designs** | |
-| Opening, saving and recent files | `workspace/files.rs`, `design/open.rs` |
+| Opening and recent files | `workspace/files.rs`, `design/open.rs` |
 | Lengths, counts and names that panels show | `design/facts/`, `design/names.rs` |
 | What is joined and what is still to route | `design/connections.rs`, worked out by `workspace/connecting.rs` |
 | What is selected | `workspace/selection.rs`, `workspace/select.rs` |
+| **Editing** | |
+| Making a change, undoing it, and what follows it | `editing/steps.rs`, `editing/catch_up.rs` |
+| Dragging, pasting, the grid | `editing/carry.rs`, `editing/places.rs` |
+| When a command that edits can run, and what it does | `editing/commands.rs` |
+| Figures typed in the panel, with units and sums | `editing/boxes.rs`, `editing/amount.rs` |
+| Saving, and asking before changes are lost | `editing/saving.rs`, `design/board_file.rs` |
 | **Drawings** | |
 | Which drawing shows where | `workspace/views.rs`, `drawings/panes.rs` |
 | Zooming and panning | `drawings/movement.rs`, `drawings/eye.rs` |
+| What of the board is drawn while it changes | `drawings/board/shown.rs`, `drawings/board_3d/follow.rs` |
 | Clicks, boxes and what lights up | `drawings/pointer.rs`, then `pointer.rs` and `look.rs` of the drawing |
 | Which layers show, dimming, the selection filter | `drawings/shows.rs` |
 | Going from sheet to sheet | `drawings/schematic/sheets.rs` |
@@ -77,8 +96,13 @@ All paths are below `crates/app/src`.
 | Tables, saving one as CSV, the rules page | `panels/tables/` |
 | **Simulate** | |
 | Supplies and loads, guessed and typed in | `simulate/rails.rs`, `simulate/setup.rs` |
-| Running the solver | `simulate/solver.rs` |
+| Running the power and heat solver | `simulate/solver.rs` |
 | Colours over the board and their scale | `simulate/picture.rs`, `simulate/scale.rs` |
+| Which nets are pairs, and the list of lines | `simulate/signals/pairs.rs` |
+| Choosing a line and working out its impedance | `simulate/signals/asking.rs`, `simulate/signals/follow.rs` |
+| Whether a line passes, and its worst places | `simulate/signals/judge.rs` |
+| Impedance on the board, and marks where the return path is missing | `simulate/signals/squares.rs`, `simulate/signals/marks.rs` |
+| The width for a wanted impedance | `simulate/signals/width.rs`, `simulate/panel/width.rs` |
 | The figures in the panels | `simulate/panel/` |
 | **Over the window** | |
 | Palette, list of shortcuts, About | `overlays/palette.rs`, `overlays/shortcuts.rs`, `overlays/about.rs` |

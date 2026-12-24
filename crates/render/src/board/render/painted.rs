@@ -13,7 +13,7 @@ use crate::{
         globals::Globals,
         palette::{BOARD, LAYERS, LIT},
     },
-    gpu::{begin_clear, uniform},
+    gpu::begin_clear,
 };
 
 const U32: wgpu::IndexFormat = wgpu::IndexFormat::Uint32;
@@ -30,9 +30,7 @@ impl Renderer {
         painted: &[Painted],
     ) {
         while self.painted.len() < painted.len() {
-            let own = uniform(device, size_of::<Globals>() as u64);
-            let bind = self.flat.bind(device, &own, &self.flat.no_field);
-            self.painted.push((own, bind));
+            self.painted.push(self.flat.own_globals(device));
         }
         for (i, p) in painted.iter().enumerate() {
             let globals = self.painted_globals(base, scene, view, p, i);

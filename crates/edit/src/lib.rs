@@ -18,8 +18,8 @@ mod history;
 mod item;
 mod motion;
 
-pub use bounds::{around, body};
-pub use change::Change;
-pub use command::{Clipboard, Command, Edge, Error, New, Outcome, Pivot, Setting};
+pub use bounds::{around, body, grip};
+pub use change::{Change, Touched};
+pub use command::{Clipboard, Command, Edge, Error, New, Outcome, Pivot, Setting, movable};
 pub use history::History;
 pub use item::{Axis, Item};
