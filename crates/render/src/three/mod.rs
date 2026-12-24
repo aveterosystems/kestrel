@@ -4,6 +4,7 @@ mod camera;
 mod frame;
 mod parts;
 mod pick;
+mod pipelines;
 mod render;
 mod scene;
 mod shape;
