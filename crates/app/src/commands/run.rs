@@ -3,6 +3,7 @@
 use gpui::{Context, Window};
 
 use crate::{
+    checks::Set,
     commands::{COMMANDS, Command, Place, index},
     drawings::{DrawingId, eye::Eye, shows::OtherLayers},
     editing::Then,
@@ -26,10 +27,7 @@ impl Workspace {
     }
 
     pub(crate) fn is_available(&self, id: &str) -> bool {
-        let has_table = !matches!(
-            self.settings.layout.dock,
-            None | Some(TableTab::Rules | TableTab::Drc | TableTab::Erc)
-        );
+        let has_table = !matches!(self.settings.layout.dock, None | Some(TableTab::Rules));
         index(id).is_some_and(|i| COMMANDS[i].ready)
             && self.why_not(id).is_none()
             && match id {
@@ -40,6 +38,10 @@ impl Workspace {
                     Selection::Parts(_) | Selection::Tracks(_) | Selection::Vias(_)
                 ),
                 "toroute" => self.design.has_board,
+                "drc" => self.can_check(Set::Board),
+                "erc" => self.can_check(Set::Schematic),
+                "nextfound" | "prevfound" => self.has_findings(),
+                "stopchecks" => Set::ALL.iter().any(|set| self.checks.of(*set).is_running()),
                 "upsheet" => self.parent_sheet().is_some(),
                 _ => true,
             }
@@ -165,8 +167,14 @@ impl Workspace {
             "keys" => self.open_overlay(OverlayContent::Keys, Rect::default(), window, cx),
             "about" => self.open_overlay(OverlayContent::About, Rect::default(), window, cx),
             "recent" => self.open_recent(window, cx),
-            "drc" => self.show_table(TableTab::Drc, window, cx),
-            "erc" => self.show_table(TableTab::Erc, window, cx),
+            "drc" | "erc" => {
+                let set = if id == "drc" { Set::Board } else { Set::Schematic };
+                self.run_checks(set, cx);
+                self.show_table(set.tab(), window, cx);
+            }
+            "nextfound" => self.step_finding(true, cx),
+            "prevfound" => self.step_finding(false, cx),
+            "stopchecks" => self.stop_checks(cx),
             "nets" => {
                 self.tables.to_route = false;
                 self.show_table(TableTab::Nets, window, cx);

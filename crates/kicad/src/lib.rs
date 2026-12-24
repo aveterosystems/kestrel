@@ -16,6 +16,7 @@ mod versions;
 // From the text to the model.
 mod board;
 mod embedded;
+mod installed;
 mod libraries;
 mod notes;
 mod project;

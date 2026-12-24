@@ -135,6 +135,7 @@ impl Workspace {
         if self.view == View::Simulate {
             self.paint_results(cx);
         }
+        self.check_changes(cx);
         cx.notify();
     }
 }

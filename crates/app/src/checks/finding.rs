@@ -1,0 +1,215 @@
+//! One thing that is wrong, in the same shape whichever check found it, and lists of them.
+
+use std::{
+    cmp::Reverse,
+    collections::{BTreeMap, HashMap},
+};
+
+use ecad_check::{
+    drc::{self, Limit},
+    erc,
+};
+use ecad_model::{LayerId, NetId, Nm, Point, Severity};
+use ecad_rules::ItemId;
+
+use crate::settings::Unit;
+
+/// What kind of thing is wrong.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) enum Kind {
+    Board(drc::Kind),
+    Schematic(erc::Kind),
+}
+
+impl Kind {
+    /// What is wrong with everything of this kind, in a few words.
+    pub(crate) fn title(self) -> &'static str {
+        match self {
+            Self::Board(kind) => kind.title(),
+            Self::Schematic(kind) => kind.title(),
+        }
+    }
+}
+
+/// Where to look at something that is wrong.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Place {
+    Board {
+        at: Point,
+        layer: Option<LayerId>,
+    },
+    /// A use of a sheet, by its place in the schematic.
+    Sheet {
+        sheet: usize,
+        at: Point,
+    },
+}
+
+/// A figure that was measured or asked for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Amount {
+    Length(Nm),
+    Count(i64),
+    Degrees(i64),
+}
+
+/// Something that is wrong. It holds all that is shown of it, so that it can be read after the design has changed.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Finding {
+    pub kind: Kind,
+    pub severity: Severity,
+    /// What is wrong, in a sentence.
+    pub text: String,
+    /// The things it is about, in words.
+    pub between: Vec<String>,
+    /// The same things on the board and on the sheets.
+    pub items: Vec<ItemId>,
+    pub symbols: Vec<erc::Spot>,
+    pub nets: Vec<NetId>,
+    pub place: Place,
+    pub found: Option<Amount>,
+    pub wanted: Option<Wanted>,
+    /// Who asks for it.
+    pub rule: Option<String>,
+}
+
+/// What was asked for: at least or at most this much.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Wanted {
+    pub least: bool,
+    pub amount: Amount,
+}
+
+impl Amount {
+    pub(crate) fn number(self) -> f64 {
+        let (Self::Length(n) | Self::Count(n) | Self::Degrees(n)) = self;
+        n as f64
+    }
+
+    /// A length and its limit get as many digits as it takes to tell them apart.
+    fn show(self, unit: Unit, digits: usize) -> String {
+        match self {
+            Self::Length(nm) if unit == Unit::Mil => format!("{:.*} mil", digits - 2, nm as f64 / 25_400.),
+            Self::Length(nm) => unit.full(nm as f64, digits),
+            Self::Count(n) => n.to_string(),
+            Self::Degrees(n) => format!("{n}°"),
+        }
+    }
+}
+
+impl Wanted {
+    pub(super) fn new(limit: Limit, amount: impl Fn(Nm) -> Amount) -> Self {
+        let (least, value) = match limit {
+            Limit::AtLeast(value) => (true, value),
+            Limit::AtMost(value) => (false, value),
+        };
+        Self {
+            least,
+            amount: amount(value),
+        }
+    }
+}
+
+impl Finding {
+    /// The value found and the value asked for.
+    pub(crate) fn figures(&self, unit: Unit) -> [String; 2] {
+        let show = |digits| {
+            let found = self.found.map_or(String::new(), |found| found.show(unit, digits));
+            (
+                found,
+                self.wanted.map_or(String::new(), |w| w.amount.show(unit, digits)),
+            )
+        };
+        let differ = self.found != self.wanted.map(|w| w.amount);
+        let (found, wanted) = (3..6)
+            .map(show)
+            .find(|(a, b)| a != b || !differ)
+            .unwrap_or_else(|| show(6));
+        let sign = self.wanted.map_or("", |w| if w.least { "≥ " } else { "≤ " });
+        [found, format!("{sign}{wanted}")]
+    }
+
+    /// The things it is about in one line. Long lists are cut short, as a net can have hundreds of pads.
+    pub(crate) fn between_words(&self) -> String {
+        const MOST: usize = 4;
+        match self.between.len() {
+            0..=MOST => self.between.join(" and "),
+            n => format!("{} and {} more", self.between[..MOST].join(", "), n - MOST),
+        }
+    }
+
+    /// It says more than all others of its kind.
+    pub(crate) fn has_own_text(&self) -> bool {
+        self.text != self.kind.title()
+    }
+
+    pub(crate) fn is_accepted(&self) -> bool {
+        self.severity == Severity::Excluded
+    }
+}
+
+/// All findings of one kind.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct KindFound {
+    pub kind: Kind,
+    /// That of the worst.
+    pub severity: Severity,
+    pub open: usize,
+}
+
+/// What one set of checks found: the worst kinds first, and all of a kind together.
+#[derive(Debug, Default)]
+pub(crate) struct Findings {
+    pub all: Vec<Finding>,
+    pub errors: usize,
+    pub warnings: usize,
+    pub accepted: usize,
+    /// The kinds with anything that is not accepted.
+    pub kinds: Vec<KindFound>,
+    by_net: HashMap<NetId, usize>,
+}
+
+impl Findings {
+    pub(crate) fn new(mut all: Vec<Finding>) -> Self {
+        let mut worst: BTreeMap<Kind, Severity> = BTreeMap::new();
+        for finding in &all {
+            let worst = worst.entry(finding.kind).or_insert(finding.severity);
+            *worst = finding.severity.max(*worst);
+        }
+        let place = |f: &Finding| (Reverse(worst[&f.kind]), f.kind, Reverse(f.severity));
+        all.sort_by_key(place);
+        let mut out = Self::default();
+        for finding in &all {
+            match finding.severity {
+                Severity::Error => out.errors += 1,
+                Severity::Warning => out.warnings += 1,
+                Severity::Excluded | Severity::Ignore => out.accepted += 1,
+            }
+            if finding.is_accepted() {
+                continue;
+            }
+            match out.kinds.last_mut().filter(|last| last.kind == finding.kind) {
+                Some(last) => last.open += 1,
+                None => out.kinds.push(KindFound {
+                    kind: finding.kind,
+                    severity: worst[&finding.kind],
+                    open: 1,
+                }),
+            }
+            for &net in &finding.nets {
+                *out.by_net.entry(net).or_default() += 1;
+            }
+        }
+        out.all = all;
+        out
+    }
+
+    /// How many that are not accepted are on a net.
+    pub(crate) fn on_net(&self, net: NetId) -> usize {
+        self.by_net.get(&net).copied().unwrap_or(0)
+    }
+
+    pub(crate) fn open(&self) -> usize {
+        self.errors + self.warnings
+    }
+}

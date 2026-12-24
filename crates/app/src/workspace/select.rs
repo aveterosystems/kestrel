@@ -15,6 +15,7 @@ impl Workspace {
         self.put_back(cx);
         let from = self.pointer.clicked.take();
         self.pointer.last_click = from.or(self.pointer.last_click);
+        self.leave_finding(cx);
         if pick == self.selection {
             return;
         }

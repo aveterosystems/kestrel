@@ -13,7 +13,7 @@ use std::{ops::Range, sync::Arc};
 
 use super::{SheetLight, SheetScene, SheetView, steps::Drawing};
 use crate::{
-    flat::{Flat, composite::Composite, globals::Globals, marks, seen::Seen},
+    flat::{Flat, composite::Composite, flags::Flagged, globals::Globals, marks, seen::Seen},
     gpu::begin_clear,
     settle::{self, Settle},
 };
@@ -30,6 +30,7 @@ pub struct SheetRenderer {
     lit: Option<GpuSheetLight>,
     /// How strongly the light shows, so it can fade away.
     lit_by: f32,
+    flagged: Flagged,
     last: Option<f64>,
 }
 
@@ -42,6 +43,7 @@ impl SheetRenderer {
             flat,
             lit: None,
             lit_by: 0.0,
+            flagged: Flagged::default(),
             last: None,
         }
     }
@@ -82,6 +84,7 @@ impl SheetRenderer {
             self.steps(&mut pass, &lit.light.gold, &lit.gold, &seen);
         }
         pass.set_bind_group(0, &self.flat.bind, &[]);
+        self.flagged.draw(&mut pass, &self.flat);
         self.flat.draw_inks(&mut pass, &self.flat.moving);
         busy
     }
@@ -96,6 +99,7 @@ impl SheetRenderer {
         }
         let mut settle = Settle::since(&mut self.last, view.time);
         settle.show(&mut self.lit_by, view.light.is_some());
+        self.flagged.settle(&mut settle, &view.flags);
         if self.lit_by == 0.0 {
             self.lit = None;
         }
@@ -118,11 +122,22 @@ impl SheetRenderer {
     ) {
         let mut inks = vec![];
         outlines(scene, view, &mut inks);
-        marks::draw(&view.marks, view.pixel_ratio, scene.origin, &mut inks);
+        marks::draw(&view.marks, &view.camera, view.pixel_ratio, scene.origin, &mut inks);
+        let drawing = std::ptr::from_ref(scene) as usize;
+        self.flagged
+            .write(device, &view.flags, drawing, scene.origin, view.pixel_ratio);
         self.flat.moving.write(device, queue, &inks);
         self.flat.make_room(device, size, usize::from(self.lit.is_some()));
 
-        let globals = globals(scene, view, size);
+        let mut globals = globals(scene, view, size);
+        let t = &view.theme;
+        let colours = [t.ground, t.error, t.warning];
+        let flags = self
+            .flagged
+            .colours(colours, &scene.page, &view.camera, view.pixel_ratio, self.lit_by);
+        for (place, colour) in flags {
+            globals.palette[place as usize] = colour;
+        }
         self.flat.write_globals(queue, &self.flat.globals, &globals);
         let mut ground = Composite::over(view.theme.ground, &[]);
         ground.set_grid(view.grid, &view.camera, view.pixel_ratio, view.theme.grid);

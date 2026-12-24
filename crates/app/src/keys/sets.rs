@@ -73,6 +73,8 @@ impl KeySet {
                 ("d3", "Alt+3|3"),
                 ("fit", "Home|Ctrl+Home"),
                 ("update", "F8"),
+                ("nextfound", "F9"),
+                ("prevfound", "Shift+F9"),
                 ("find", "Ctrl+K|Ctrl+F"),
                 ("redo", "Ctrl+Y"),
                 ("flip", ""),

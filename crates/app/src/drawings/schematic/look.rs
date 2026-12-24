@@ -43,9 +43,11 @@ impl Workspace {
                 Some(Thing::Sheet(i)) => Some(i),
                 _ => None,
             },
+            flags: self.flags_on(DrawingId::Sheet),
             marks: boxed
                 .map(|(area, touching)| Mark::Box { area, touching })
                 .into_iter()
+                .chain(self.chosen_marks(DrawingId::Sheet))
                 .collect(),
         }
     }
@@ -65,6 +67,7 @@ impl Workspace {
             zone: colour(theme.ink3),
             gold: colour(theme.gold),
             error: colour(theme.err),
+            warning: colour(theme.warn),
             action: colour(theme.act),
             ..usual
         }
@@ -108,6 +111,7 @@ impl Workspace {
                 .map(|s| Item::Symbol(s.1))
                 .collect(),
             Selection::Drawn(l) => l.iter().filter(|i| i.0 as usize == self.sheet).map(|i| i.1).collect(),
+            Selection::Nothing => self.chosen_symbols(),
             _ => vec![],
         }
     }

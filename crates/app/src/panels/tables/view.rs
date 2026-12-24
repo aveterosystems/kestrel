@@ -8,8 +8,9 @@ use gpui::{
 use gpui_base::Scrollbar;
 
 use crate::{
+    checks::{Set, marks::severity_mark},
     layout::TableTab,
-    panels::tables::cells::Tone,
+    panels::tables::{cells::Tone, found::is_heading},
     widgets::{press, ring, swatch, wash},
     workspace::{Selection, Workspace},
 };
@@ -27,7 +28,10 @@ impl Workspace {
         match tab {
             TableTab::Rules => return self.rules_body(cx),
             TableTab::Drc | TableTab::Erc => {
-                return empty("No checks have been run. The checker is not connected yet.").into_any_element();
+                let set = Set::of(tab).filter(|set| self.checks.of(*set).findings.is_none());
+                if let Some(set) = set {
+                    return self.no_findings_yet(set, cx);
+                }
             }
             _ => {}
         }
@@ -39,6 +43,8 @@ impl Workspace {
             "Working…"
         } else if all && to_route {
             "Nothing is left to route."
+        } else if all && Set::of(tab).is_some() {
+            "Nothing was found."
         } else {
             "No rows match the filter."
         };
@@ -52,7 +58,7 @@ impl Workspace {
         )
         .track_scroll(&self.tables.scroll)
         .size_full();
-        div()
+        let body = div()
             .relative()
             .flex_1()
             .min_h_0()
@@ -61,7 +67,11 @@ impl Workspace {
                     div()
                         .h_full()
                         .w_full()
-                        .min_w(px(if columns > 7 { 620. } else { 420. }))
+                        .min_w(px(if columns > 7 || tab == TableTab::Drc {
+                            620.
+                        } else {
+                            420.
+                        }))
                         .px(px(6.))
                         .pb(px(6.))
                         .flex()
@@ -93,7 +103,11 @@ impl Workspace {
                     .right_0()
                     .child(Scrollbar::vertical(&self.tables.scroll)),
             )
-            .into_any_element()
+            .into_any_element();
+        match Set::of(tab) {
+            Some(set) => self.with_state(set, body, cx),
+            None => body,
+        }
     }
 
     /// The titles over the columns, which sort by them.
@@ -135,12 +149,15 @@ impl Workspace {
 
     /// Moves the choice up and down the table.
     fn table_key(&mut self, tab: TableTab, e: &KeyDownEvent, cx: &mut Context<Self>) {
-        let at = self
-            .tables
-            .rows
-            .iter()
-            .position(|r| self.table_row_selected(tab, *r as usize));
-        let Some(to) = step(at, self.tables.rows.len(), e) else {
+        let rows = &self.tables.rows;
+        let at = rows.iter().position(|r| self.table_row_selected(tab, *r as usize));
+        // Headings are passed over.
+        let down = !matches!(e.keystroke.key.as_str(), "up" | "pageup" | "end");
+        let to = step(at, rows.len(), e).and_then(|to| match down {
+            true => (to..rows.len()).find(|i| !is_heading(rows[*i])),
+            false => (0..=to).rev().find(|i| !is_heading(rows[*i])),
+        });
+        let Some(to) = to else {
             return;
         };
         cx.stop_propagation();
@@ -150,7 +167,11 @@ impl Workspace {
     }
 
     fn table_row(&self, tab: TableTab, i: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let row = *self.tables.rows.get(i)? as usize;
+        let row = *self.tables.rows.get(i)?;
+        if is_heading(row) {
+            return self.heading_row(tab, row, cx);
+        }
+        let row = row as usize;
         let theme = &self.theme;
         let table = self.table(&self.design, tab);
         let on = self.table_row_selected(tab, row);
@@ -163,11 +184,14 @@ impl Workspace {
             };
             share(column.width)
                 .px(px(12.))
+                // Under a heading, rows stand in from it.
+                .when(c == 0 && table.is_grouped(), |s| s.pl(px(33.)))
                 .flex()
                 .items_center()
                 .gap(px(6.))
                 .when(column.right, |s| s.justify_end())
                 .when_some(ink, |s, ink| s.text_color(ink))
+                .children(cell.mark.map(|severity| severity_mark(severity, theme)))
                 .children(cell.swatches.iter().map(|l| swatch(self.colour_of(*l))))
                 .child(div().min_w_0().truncate().child(cell.text))
         });
@@ -213,6 +237,10 @@ impl Workspace {
                 let on = facts.copper.get(self.board_shows.layer).copied().map(StackKind::Copper);
                 at.is_some() && at == on
             }
+            (TableTab::Drc | TableTab::Erc, _) => {
+                let chosen = self.chosen_finding().map(|(chosen, _)| (chosen.set.tab(), chosen.at));
+                chosen == Some((tab, row))
+            }
             _ => false,
         }
     }
@@ -251,7 +279,9 @@ impl Workspace {
                     self.set_layer(i, cx);
                 }
             }
-            TableTab::Drc | TableTab::Erc | TableTab::Rules => {}
+            TableTab::Drc => self.choose_finding(Set::Board, row, cx),
+            TableTab::Erc => self.choose_finding(Set::Schematic, row, cx),
+            TableTab::Rules => {}
         }
     }
 }
