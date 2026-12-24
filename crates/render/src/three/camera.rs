@@ -6,7 +6,7 @@ use std::f64::consts::PI;
 
 use glam::{DMat3, DQuat, DVec3};
 
-use crate::{three::view::Axis, view};
+use crate::{camera, three::view::Axis};
 
 /// Ways to look that people have names for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,7 +100,7 @@ impl Face {
 
 impl Camera {
     /// Straight down on the surface at height `z`, or up at it when the 2D camera is flipped.
-    pub fn over(flat: &view::Camera, z: f64, lens: f64) -> Self {
+    pub fn over(flat: &camera::Camera, z: f64, lens: f64) -> Self {
         let [azimuth, tilt] = if flat.flipped { Face::Bottom } else { Face::Top }.angles();
         Self {
             centre: [flat.centre[0], flat.centre[1], z],
@@ -111,7 +111,7 @@ impl Camera {
     }
 
     /// The 2D camera that shows the surface at height `z` the same way, once this one looks straight at it.
-    pub fn flat(&self, z: f64) -> view::Camera {
+    pub fn flat(&self, z: f64) -> camera::Camera {
         let [_, _, b] = basis(self.turn);
         // Along the line of sight to the surface, where there is one.
         let along = if b.z.abs() > 1e-6 {
@@ -119,7 +119,7 @@ impl Camera {
         } else {
             0.0
         };
-        view::Camera {
+        camera::Camera {
             centre: [self.centre[0] + b.x * along, self.centre[1] + b.y * along],
             scale: self.scale,
             flipped: b.z < 0.0,
@@ -309,7 +309,7 @@ mod tests {
     fn straight_down_is_the_2d_picture() {
         for flipped in [false, true] {
             for lens in [0.0, LENS] {
-                let flat = view::Camera {
+                let flat = camera::Camera {
                     centre: [81e6, -23e6],
                     scale: 3e-5,
                     flipped,
@@ -351,7 +351,7 @@ mod tests {
     fn what_is_held_stays_under_the_pointer() {
         for lens in [0.0, LENS] {
             let mut c = Camera::over(
-                &view::Camera {
+                &camera::Camera {
                     centre: [0.0, 0.0],
                     scale: 2e-5,
                     flipped: false,

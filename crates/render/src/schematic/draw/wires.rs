@@ -1,0 +1,80 @@
+//! Wires, buses, and what stands on them.
+
+use ecad_model::*;
+use ecad_nets::{Item, Page};
+
+use super::is_bus;
+use crate::{
+    geometry::{self, Solid},
+    schematic::painter::{LINE, Level, MIL, PEN, Painter, Shade, WIRE, own},
+};
+
+/// How wide a wire or bus is drawn.
+pub fn wire_width(w: &Wire) -> Nm {
+    match w.kind {
+        _ if w.width > 0 => w.width,
+        WireKind::Wire => PEN,
+        WireKind::Bus => 2 * PEN,
+    }
+}
+
+pub fn wire(p: &mut Painter, w: &Wire, i: u32) {
+    let usual = if w.kind == WireKind::Bus {
+        Shade::Bus
+    } else {
+        Shade::Wire
+    };
+    let colour = w.colour.map_or(usual as u32, |c| own(c, false));
+    let width = wire_width(w);
+    let line = Shape {
+        kind: ShapeKind::Line {
+            start: w.start,
+            end: w.end,
+        },
+        width,
+        style: w.style,
+        fill: Fill::None,
+        layer: LayerId(0),
+        net: NetId::NONE,
+        src: None,
+    };
+    let mut solids = vec![];
+    geometry::shape(&line, &Placement::default(), &mut solids);
+    p.add(Level::Line, WIRE, colour, 0, &solids);
+    let hit = Solid::Line {
+        a: w.start,
+        b: w.end,
+        r: width as f64 / 2.0,
+    };
+    p.hit(Item::Wire(i), hit);
+}
+
+/// The short slanted line from a bus to a wire.
+pub fn bus_entry(p: &mut Painter, (a, b): (Point, Point), i: u32) {
+    p.strokes(WIRE, Shade::Wire as u32, PEN, &[a, b]);
+    p.hit(Item::BusEntry(i), Solid::Line { a, b, r: 0.0 });
+}
+
+/// The dot where wires join.
+pub fn dot(j: &Junction) -> Solid {
+    let d = if j.diameter > 0 { j.diameter } else { 36 * MIL };
+    Solid::disc(j.at, d as f64 / 2.0)
+}
+
+pub fn junction(p: &mut Painter, page: &Page, j: &Junction, i: u32) {
+    let dot = dot(j);
+    let on_bus = is_bus(page, Item::Junction(i));
+    let colour = if on_bus { Shade::Bus } else { Shade::Wire };
+    p.add(Level::Dot, WIRE, colour as u32, 0, std::slice::from_ref(&dot));
+    p.hit(Item::Junction(i), dot);
+}
+
+/// The cross that says a pin is meant to stay open.
+pub fn no_connect(p: &mut Painter, at: Point, i: u32) {
+    let r = 24 * MIL;
+    let ends = [(1, 1), (1, -1)].map(|(x, y)| Point::new(x * r, y * r));
+    for d in ends {
+        p.strokes(LINE, Shade::Quiet as u32, PEN, &[at - d, at + d]);
+    }
+    p.hit(Item::NoConnect(i), Solid::upright(&Rect::around([at]).grown(r)));
+}

@@ -2,7 +2,7 @@
 
 use ecad_model::*;
 
-use crate::view::{Colour, rgb};
+use crate::colour::{Colour, rgb};
 
 /// What a layer is where the file says nothing, in millimetres: 35 um copper, 10 um mask.
 const COPPER: f64 = 0.035;

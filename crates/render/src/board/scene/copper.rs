@@ -1,0 +1,156 @@
+//! Pads, vias and zones as solids, with their holes.
+
+use std::f64::consts::PI;
+
+use ecad_model::*;
+
+use super::collect::{Collected, Poly};
+use crate::{
+    board::layers::{copper_mask, exists, is_copper},
+    flat::{
+        palette::{Palette, THROUGH, VIAS},
+        prims::{Class, Ink, Prim},
+    },
+    geometry::{self, Solid},
+};
+
+impl Collected {
+    pub(super) fn pad(&mut self, pad: &Pad, place: &Placement, board: &Board) {
+        let mask = copper_mask(board, pad.layers);
+        let bare = pad.kind == PadKind::Unplated && pad.drill.is_some_and(|d| d.0 >= pad.size.0 && d.1 >= pad.size.1);
+        if mask != 0 && !bare {
+            let through = pad.drill.is_some() || mask.count_ones() > 1;
+            let own = pad.layers.iter().find(|&l| is_copper(board, l) && !through);
+            let layer = own.map_or(THROUGH, |l| l.0 as usize);
+            self.solids(&geometry::pad(pad, place, (0, 0)), Class::Pad, layer, mask);
+        }
+        for l in pad.layers.iter() {
+            if let Some(grow) = margin(pad, l, board) {
+                let solids = geometry::pad(pad, place, grow);
+                self.solids(&solids, Class::Graphic, l.0 as usize, u32::MAX);
+            }
+        }
+        if let Some(hole) = geometry::pad_hole(pad, place) {
+            self.pad_hole(&hole, bare);
+        }
+    }
+
+    /// `bare` holes have no copper round them, so they get an outline.
+    fn pad_hole(&mut self, hole: &Solid, bare: bool) {
+        let Some(prim) = Prim::new(hole, Class::Pad, THROUGH, self.origin) else {
+            return;
+        };
+        let ink = Ink {
+            prim,
+            colour: Palette::Hole as u32,
+            ..Default::default()
+        };
+        self.marks.push(ink);
+        if bare {
+            self.marks.push(Ink {
+                colour: Palette::Faint as u32,
+                line: 1.0,
+                ..ink
+            });
+        }
+    }
+
+    pub(super) fn via(&mut self, v: &Via, board: &Board) {
+        let mask = copper_mask(board, v.pads);
+        let r = v.size as f64 / 2.0;
+        self.solids(&[Solid::disc(v.at, r)], Class::Via, VIAS, mask);
+        let hole = v.drill as f64 / 2.0;
+        let mut ink = |solid: Solid, colour| {
+            let prim = Prim::new(&solid, Class::Via, VIAS, self.origin).map(|p| Prim { mask, ..p });
+            self.marks.extend(prim.map(|prim| Ink {
+                prim,
+                colour,
+                ..Default::default()
+            }));
+        };
+        if v.kind != ViaKind::Through {
+            // The upper half of the ring takes the colour of its first layer, the lower half that of its last.
+            let (mid, wide) = ((r + hole) / 2.0, (r - hole) / 2.0 * 0.6);
+            for (layer, up) in [(v.span.0, -1.0), (v.span.1, 1.0)] {
+                let arc = Solid::Arc {
+                    c: v.at,
+                    radius: mid,
+                    mid: up * PI / 2.0,
+                    half: PI / 2.0 - 0.35,
+                    r: wide / 2.0,
+                    back: false,
+                };
+                ink(arc, layer.0 as u32);
+            }
+        }
+        if hole > 0.0 {
+            ink(Solid::disc(v.at, hole), Palette::Hole as u32);
+        }
+    }
+
+    /// `own` is its place among the zones of the board itself, whose fills can be lit.
+    pub(super) fn zone(&mut self, z: &Zone, own: Option<u32>, place: &Placement, board: &Board) {
+        for (i, f) in (0..).zip(&z.fills).filter(|(_, f)| exists(board, f.layer)) {
+            let class = if z.teardrop {
+                // It is part of its track, not an area.
+                Class::Track
+            } else if is_copper(board, f.layer) {
+                Class::Area
+            } else {
+                Class::Graphic
+            };
+            self.polys.push(Poly {
+                rings: self.local(std::slice::from_ref(&f.outline)),
+                cut: vec![],
+                class,
+                layer: f.layer.0 as usize,
+                fill: own.map(|zone| (z.net, (zone, i))),
+                mask: u32::MAX,
+            });
+        }
+        if !z.teardrop {
+            self.zone_edge(z, place);
+        }
+    }
+
+    /// The border of a zone, with hatching inside when it keeps things out.
+    fn zone_edge(&mut self, z: &Zone, place: &Placement) {
+        let ring = |r: &Vec<Point>| r.iter().map(|&p| place.apply(p)).collect();
+        let rings: Polygon = z.outline.iter().map(ring).collect();
+        let pitch = MM / 2;
+        let hatch = if z.keepout.is_some() {
+            geometry::hatch_lines(&rings, &[1], pitch)
+        } else {
+            vec![]
+        };
+        for l in z.layers.iter() {
+            let line = |(a, b), size| {
+                let solid = Solid::Line { a, b, r: 0.0 };
+                let prim = Prim::new(&solid, Class::Outline, l.0 as usize, self.origin);
+                prim.map(|p| Prim { e: size, ..p })
+            };
+            let border = rings.iter().flat_map(|r| geometry::edges(r));
+            self.plain.extend(border.filter_map(|s| line(s, 0.0)));
+            self.plain
+                .extend(hatch.iter().filter_map(|&s| line(s, pitch as f32 / 2.0)));
+        }
+    }
+}
+
+/// How much larger than its copper a pad is on another layer. `None` on copper itself.
+fn margin(pad: &Pad, l: LayerId, board: &Board) -> Option<(Nm, Nm)> {
+    Some(match board.layers.get(l.0 as usize)?.kind {
+        LayerKind::Copper(_) => return None,
+        LayerKind::Mask => {
+            let m = pad.mask_margin.unwrap_or(board.limits.mask_margin);
+            (m, m)
+        }
+        LayerKind::Paste => {
+            let m = pad.paste_margin.unwrap_or(board.limits.paste_margin);
+            let ratio = pad.paste_ratio.unwrap_or(board.limits.paste_ratio);
+            let side = |s: Nm| m + (s as f64 * ratio).round() as Nm;
+            (side(pad.size.0), side(pad.size.1))
+        }
+        _ => (0, 0),
+    })
+}

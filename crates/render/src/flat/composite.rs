@@ -1,0 +1,67 @@
+//! How one pass puts layers together, over the ground and its grid.
+
+use bytemuck::{Pod, Zeroable};
+use ecad_model::*;
+
+use crate::{
+    camera::{Camera, Grid},
+    colour::Colour,
+};
+
+/// Layers put together in one pass: four mask pictures of four channels.
+pub(crate) const BATCH: usize = 16;
+
+/// As `Sheet` in `layers.wgsl`, which says what each is for.
+#[repr(C)]
+#[derive(Clone, Copy, Default, Pod, Zeroable)]
+pub(crate) struct Composite {
+    pub under: Colour,
+    pub grid_colour: Colour,
+    pub grid: [f32; 4],
+    pub grid_at: [f32; 4],
+    pub board: Colour,
+    pub counts: [u32; 4],
+    pub colours: [Colour; BATCH],
+}
+
+impl Composite {
+    /// Lays some colours over what is there, after hiding it by the strength of `under`.
+    pub(crate) fn over(under: Colour, colours: &[Colour]) -> Self {
+        let mut out = Self {
+            under,
+            counts: [colours.len() as u32, 0, 0, 0],
+            ..Default::default()
+        };
+        out.colours[..colours.len()].copy_from_slice(colours);
+        out
+    }
+
+    pub(crate) fn set_grid(&mut self, grid: Option<Grid>, camera: &Camera, ratio: f32, colour: Colour) {
+        if let Some(grid) = grid.filter(|grid| grid.step > 0) {
+            let (scale, ratio) = (camera.scale, ratio as f64);
+            // Tens of steps stand in for single ones once those are too close to tell apart.
+            let mut step = grid.step as f64;
+            while step * scale < 6.0 * ratio {
+                step *= 10.0;
+            }
+            let near = |step: f64| {
+                let off = |origin: Nm, centre: f64| (((origin as f64 - centre).rem_euclid(step)) * scale) as f32;
+                [
+                    off(grid.origin.x, camera.centre[0]),
+                    off(grid.origin.y, camera.centre[1]),
+                ]
+            };
+            let (fine, clear) = (near(step), near(step * 10.0));
+            let t = ((step * scale / ratio - 6.0) / 8.0).clamp(0.0, 1.0);
+            self.grid = [
+                (step * scale) as f32,
+                (step * 10.0 * scale) as f32,
+                (t * t * (3.0 - 2.0 * t)) as f32,
+                0.0,
+            ];
+            self.grid_at = [fine[0], fine[1], clear[0], clear[1]];
+            self.grid_colour = colour;
+            self.counts[1] = grid.lines as u32;
+        }
+    }
+}

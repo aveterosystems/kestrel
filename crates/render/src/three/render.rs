@@ -12,12 +12,18 @@ use glam::{DAffine3, DVec3, Vec3};
 use wgpu::util::DeviceExt;
 
 use crate::{
+    board::{
+        GpuScene as FlatGpu, Item, LayerMode, Light, Painting,
+        items::solids,
+        render::{Draws, GpuPainting},
+    },
+    flat::{
+        palette::LIT,
+        prims::{Class, Prim},
+        seen::Seen,
+    },
     geometry::{self, Solid},
-    light::Light,
-    paint::Painting,
-    pick::solids,
-    render::{Draws, GpuPainting, GpuScene as FlatGpu, Seen, Stream, array_view, buffer, picture},
-    scene::{Class, Item, LIT, Prim},
+    gpu::{Stream, array_view, buffer, picture},
     three::{
         frame::{Cover, Frame, Globals, Job, Plan, Rows, Slot},
         parts::{GpuShape, Library, Progress, Shapes},
@@ -26,7 +32,6 @@ use crate::{
         shape::{LEVELS, STRAY, Shape},
         view::{Quality, View},
     },
-    view::LayerMode,
 };
 
 /// Texels along the longer side of the map of heights, and how often it is halved.

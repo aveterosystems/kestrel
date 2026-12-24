@@ -77,3 +77,12 @@ pub(crate) fn place(t: &Text, [x, y]: [f64; 2]) -> Point {
     let x = if t.style.mirrored { -x } else { x };
     Point::new(x.round() as Nm, y.round() as Nm).rotated(t.angle) + t.at
 }
+
+/// The corners of the box around some strokes.
+pub(crate) fn extent(strokes: &[Vec<[f64; 2]>]) -> Option<([f64; 2], [f64; 2])> {
+    let mut all = strokes.iter().flatten();
+    let first = *all.next()?;
+    Some(all.fold((first, first), |(a, b), p| {
+        ([a[0].min(p[0]), a[1].min(p[1])], [b[0].max(p[0]), b[1].max(p[1])])
+    }))
+}

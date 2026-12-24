@@ -8,10 +8,9 @@ use std::{panic::resume_unwind, thread};
 use wgpu::VertexStepMode::{Instance as Each, Vertex as Every};
 
 use crate::{
+    flat::prims::{Prim, Tile},
+    gpu::{globals_binding, picture_binding, sampler_binding},
     mesh::Vertex,
-    paint::Tile,
-    render::{globals_binding, picture_binding, sampler_binding},
-    scene::Prim,
     three::{
         frame::{Face, Globals, Slot},
         render::{Instance, Last},

@@ -7,16 +7,18 @@ use ecad_model::*;
 use glam::DVec3;
 
 use crate::{
-    light::Light,
-    paint::{Painted, Painting, RAMP, Through},
-    render::Seen,
-    scene::{Class, THROUGH, VIAS},
+    board::{LayerMode, Light, Painting, RAMP, Through, paint::Painted},
+    colour::Colour,
+    flat::{
+        palette::{LIT, THROUGH, VIAS},
+        prims::Class,
+        seen::Seen,
+    },
     three::{
         scene::{Hole, Scene},
         stack::{Finish, PASTE, PLATING, Sheet},
         view::{Axis, Quality, View},
     },
-    view::{Colour, LayerMode},
 };
 
 pub const SLABS: usize = 80;
@@ -347,7 +349,7 @@ impl<'a> Frame<'a> {
                 linear(stack.silk[1]),
                 finish,
                 [0.93, 0.55, 0.38, 0.30],
-                linear(crate::view::rgb(0xb9ac82)),
+                linear(crate::rgb(0xb9ac82)),
                 linear(theme.gold),
                 linear(theme.action),
                 linear(theme.ink),
@@ -511,7 +513,7 @@ impl<'a> Frame<'a> {
     fn lit(&self, light: &Light, i: usize, z: f64, areas: f32) -> Option<(Slot, Vec<Cover>)> {
         let id = self.scene.stack.copper[i];
         let bit = 1u32 << i;
-        let own = |r: &(usize, u32, _)| r.1 & bit != 0 && (r.0 == crate::scene::LIT || r.0 == id.0 as usize);
+        let own = |r: &(usize, u32, _)| r.1 & bit != 0 && (r.0 == LIT || r.0 == id.0 as usize);
         let areas_here = light.fills.iter().any(|&f| self.scene.flat.fills[f].layer == id);
         if !areas_here && !light.runs.iter().any(own) {
             return None;

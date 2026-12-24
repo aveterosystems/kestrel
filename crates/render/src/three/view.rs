@@ -5,11 +5,9 @@ use std::sync::Arc;
 use ecad_model::*;
 
 use crate::{
-    light::Light,
-    paint::Painting,
-    scene::Item,
+    board::{Item, LayerMode, Light, Painting, Theme},
+    colour::Colour,
     three::{camera::Camera, scene::Scene},
-    view::{Colour, LayerMode, Theme},
 };
 
 /// Which way the board is cut through.

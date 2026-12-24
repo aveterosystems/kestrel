@@ -15,9 +15,9 @@ use i_overlay::{
 use i_triangle::int::unchecked::IntUncheckedTriangulatable;
 
 use crate::{
+    board::{self, layers::copper_mask, scene::edge::edge_rings},
     geometry,
     mesh::{Local, local},
-    scene::{self, copper_mask, edge_rings},
     three::{
         camera::Volume,
         parts::{Placed, place},
@@ -60,7 +60,7 @@ pub struct Wall {
 }
 
 pub struct Scene {
-    pub flat: Arc<scene::Scene>,
+    pub flat: Arc<board::Scene>,
     pub stack: Stack,
     /// The board's face, corners in millimetres and triangles.
     pub(crate) face: (Vec<[f32; 2]>, Vec<u32>),
@@ -85,7 +85,7 @@ fn ring(points: &[Point], origin: Point) -> Ring {
 
 impl Scene {
     /// Everything but the models themselves, which [`GpuScene::load`](super::GpuScene::load) brings later.
-    pub fn build(flat: Arc<scene::Scene>) -> Self {
+    pub fn build(flat: Arc<board::Scene>) -> Self {
         let board = &flat.board;
         let stack = Stack::new(board);
         let origin = flat.origin;

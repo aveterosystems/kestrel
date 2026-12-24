@@ -4,7 +4,7 @@ use ecad_model::*;
 use glam::{DAffine3, DVec3};
 
 use crate::{
-    scene::Item,
+    board::{self, Item, LayerMode},
     three::{
         render::{GpuScene, block_place},
         scene::Scene,
@@ -12,7 +12,6 @@ use crate::{
         stack::Sheet,
         view::{Axis, View},
     },
-    view::{self, LayerMode},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -121,12 +120,12 @@ fn on_board(scene: &Scene, p: DVec3) -> bool {
 fn flat(scene: &Scene, view: &View, layers: LayerSet, p: DVec3, scale: f64, tolerance: f64) -> Option<Item> {
     let board = &scene.flat.board;
     let o = scene.flat.origin;
-    let camera = view::Camera {
+    let camera = crate::Camera {
         centre: [0.0; 2],
         scale,
         flipped: view.camera.axes()[2][2] < 0.0,
     };
-    let mut v = view::View::new(board, camera);
+    let mut v = board::View::new(board, camera);
     v.visible = layers;
     v.active = layers
         .iter()

@@ -1,0 +1,49 @@
+// Marks in one colour, straight onto the picture.
+struct Ink {
+    @location(6) colour: u32,
+    @location(7) grow: f32,
+    @location(8) line: f32,
+    @location(9) dash: f32,
+}
+
+@vertex
+fn ink_vertex(@builtin(vertex_index) vertex: u32, prim: Prim, ink: Ink) -> Shape {
+    var s = 1.0;
+    if prim.mask != 0xffffffffu {
+        s = strength(prim.bits, prim.mask);
+        // A hole is a hole, however faint its ring.
+        if ink.colour >= 132u {
+            s = min(s * 1e6, 1.0);
+        }
+    }
+    // A line with no width of its own is as wide as its pixels say.
+    var out = cover(vertex, prim, ink.grow + ink.line, s, select(0.5, 0.0, prim.r == 0.0));
+    out.more.z = ink.grow;
+    out.paint = vec4f(f32(ink.colour), ink.line, ink.dash, 0.0);
+    return out;
+}
+
+fn finish(colour: vec3f, alpha: f32) -> vec4f {
+    if g.linear == 0.0 {
+        return vec4f(colour, 1.0) * alpha;
+    }
+    let low = colour / 12.92;
+    let high = pow((colour + 0.055) / 1.055, vec3f(2.4));
+    return vec4f(select(high, low, colour <= vec3f(0.04045)), 1.0) * alpha;
+}
+
+@fragment
+fn ink_fragment(s: Shape) -> @location(0) vec4f {
+    let m = measure(s);
+    var d = m.x - s.more.z;
+    if s.paint.y > 0.0 {
+        d = abs(d) - s.paint.y * 0.5;
+    }
+    var alpha = clamp(0.5 - d, 0.0, 1.0) * s.more.w;
+    if s.paint.z > 0.0 {
+        let along = m.y * length(s.b - s.a) / s.paint.z;
+        alpha *= clamp((0.5 - abs(fract(along * 0.5) * 2.0 - 0.5)) * s.paint.z + 0.5, 0.0, 1.0);
+    }
+    let colour = g.palette[u32(s.paint.x)];
+    return finish(colour.rgb, alpha * colour.a);
+}

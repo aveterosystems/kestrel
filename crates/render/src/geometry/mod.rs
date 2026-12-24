@@ -57,6 +57,17 @@ impl Solid {
         Self::Line { a: c, b: c, r }
     }
 
+    /// The box that fills a rectangle.
+    pub(crate) fn upright(area: &Rect) -> Self {
+        let half = |a: Nm, b: Nm| (b - a) as f64 / 2.0;
+        Self::Box {
+            c: Point::new(area.min.x.midpoint(area.max.x), area.min.y.midpoint(area.max.y)),
+            half: (half(area.min.x, area.max.x), half(area.min.y, area.max.y)),
+            r: 0.0,
+            angle: 0.0,
+        }
+    }
+
     /// A drawn arc `r` to either side. One too wide for the graphics card becomes short lines.
     pub(crate) fn arc(arc: &Arc3, r: f64) -> Vec<Self> {
         match arc.sweep() {
