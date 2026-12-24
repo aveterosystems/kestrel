@@ -29,6 +29,7 @@ impl Default for Layout {
             twin: false,
             hidden_tools: BTreeSet::new(),
             tool_names: false,
+            left_out: BTreeSet::new(),
         }
     }
 }
@@ -93,6 +94,7 @@ impl Layout {
         take(value, "twin", &mut l.twin);
         take(value, "hidden_tools", &mut l.hidden_tools);
         take(value, "tool_names", &mut l.tool_names);
+        take(value, "left_out", &mut l.left_out);
 
         let mut seen = BTreeSet::new();
         for z in &mut l.zones {

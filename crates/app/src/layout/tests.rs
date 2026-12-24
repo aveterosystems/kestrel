@@ -5,7 +5,7 @@ use serde_json::json;
 use crate::layout::{
     DropMove, Frame, Gap, Layout,
     Panel::{self, *},
-    Panes, Rect, Side, TableTab,
+    Panes, Part, Rect, Side, TableTab,
     arrange::STATUS,
     built_in,
 };
@@ -165,6 +165,7 @@ fn a_layout_survives_a_save_and_a_load() {
     l.join(History, Layers);
     l.size[0] = 300.;
     l.hidden_tools.insert("via".into());
+    l.leave_out(Part::Foot, "grid", true);
     let v = serde_json::to_value(&l).expect("plain data");
     assert_eq!(Layout::read(&v), l);
 }
@@ -199,4 +200,16 @@ fn a_small_window_keeps_room_for_the_drawings() {
     };
     let f = l.arrange((900., 560.), Panes::Both, &BTreeMap::new());
     assert!(f.stage.w >= 299. && f.panes[0].h >= 100., "{f:?}");
+}
+
+#[test]
+fn what_is_left_out_of_one_place_stays_in_another() {
+    let mut l = Layout::default();
+    l.leave_out(Part::Tables, "Parts", true);
+    l.leave_out(Part::Foot, "grid", true);
+    assert!(!l.has(Part::Tables, "Parts") && l.has(Part::Properties, "Parts"));
+    l.show_all(Part::Tables);
+    assert!(l.has(Part::Tables, "Parts") && !l.has(Part::Foot, "grid"));
+    l.leave_out(Part::Foot, "grid", false);
+    assert_eq!(l, Layout::default());
 }

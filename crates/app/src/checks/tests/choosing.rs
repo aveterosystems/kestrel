@@ -5,6 +5,8 @@ fn choosing_a_finding_goes_there_and_lights_it(cx: &mut TestAppContext) {
     let (view, cx) = shown("choosing", true, cx);
     view.update_in(cx, |this, window, cx| {
         this.select(Selection::Vias(vec![]), false, cx);
+        // The board has a layout of its own, without the list.
+        this.arrange_views_apart(true, cx);
         this.set_view(View::Schematic, cx);
         this.show_table(TableTab::Drc, window, cx);
         let all = found(this, Set::Board);
@@ -18,6 +20,7 @@ fn choosing_a_finding_goes_there_and_lights_it(cx: &mut TestAppContext) {
     cx.run_until_parked();
     view.update(cx, |this, cx| {
         assert_eq!((this.view, &this.selection), (View::Board, &Selection::Nothing));
+        assert_eq!(this.settings.layout.dock, Some(TableTab::Drc));
         let mut lit = this.selected_items().to_vec();
         lit.sort_by_key(|item| format!("{item:?}"));
         assert_eq!(lit, [ecad_render::Item::Track(0), ecad_render::Item::Track(1)]);

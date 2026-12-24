@@ -15,6 +15,7 @@ use super::{
 };
 use crate::{
     drawings::{board::CLOSE, schematic},
+    layout::Panel,
     workspace::{Selection, View, Workspace},
 };
 
@@ -54,12 +55,20 @@ impl Workspace {
         self.selected_at = Instant::now();
         self.scroll("props").set_offset(gpui::Point::default());
         self.show_in_table(set, at);
+        let table = self.settings.layout.dock;
         match finding.place {
             Place::Board { at, .. } => self.go_on_board(finding, at, cx),
             Place::Sheet { sheet, at } => {
                 self.show_sheet(sheet, cx);
                 self.go_on_sheet(finding, Some(at), cx);
             }
+        }
+        // The list it was chosen from stays open, also if the other view has a layout of its own.
+        if table.is_some() && self.settings.layout.dock != table {
+            self.change_layout(cx, |l| {
+                l.dock = table;
+                l.show(Panel::Tables, true);
+            });
         }
         cx.notify();
     }

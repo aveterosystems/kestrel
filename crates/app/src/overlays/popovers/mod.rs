@@ -1,15 +1,16 @@
 //! The small windows that open under a button. This file opens them, frames them and holds the rows they share.
 //!
 //! - `board_view`: what the board shows; `selection_filter`: what a click can select
-//! - `layouts`: layouts and panels; `toolbar_tools`: which tools the toolbar shows
+//! - `customise`: what the window shows; its pages `layout_page`: layouts and panels, and `toolbar_page`: the tools
 //! - `appearance`: dark or light, schemes and colours; `colour_editor`: changing one colour
 
 mod appearance;
 mod board_view;
 mod colour_editor;
-mod layouts;
+mod customise;
+mod layout_page;
 mod selection_filter;
-mod toolbar_tools;
+mod toolbar_page;
 
 use gpui::{AnyElement, App, ClickEvent, Context, Div, Entity, IntoElement, Role, Styled, Window, div, prelude::*, px};
 use gpui_base::input::InputState;
@@ -22,15 +23,15 @@ use crate::{
 };
 
 pub(crate) use colour_editor::ColourOf;
+pub(crate) use customise::{Page, customises};
 
 /// The small windows that open under a button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Popover {
     View,
     Filter,
-    Layout,
     Looks,
-    Tools,
+    Customise(Page),
 }
 
 impl Workspace {
@@ -49,16 +50,14 @@ impl Workspace {
         let list: Vec<AnyElement> = match pop {
             Popover::View => self.board_view_popover(window, cx),
             Popover::Filter => self.selection_filter_popover(cx),
-            Popover::Layout => self.layouts_popover(window, cx),
             Popover::Looks => self.appearance_popover(cx),
-            Popover::Tools => self.toolbar_tools_popover(cx),
+            Popover::Customise(page) => self.customise_popover(page, window, cx),
         };
         let name = match pop {
             Popover::View => "What the board shows",
             Popover::Filter => "Selection filter",
-            Popover::Layout => "Layout and panels",
             Popover::Looks => "Appearance",
-            Popover::Tools => "Tools on the toolbar",
+            Popover::Customise(_) => "Customise",
         };
         let high = f32::from(window.viewport_size().height) - 60.;
         div().child(follows(
@@ -66,7 +65,11 @@ impl Workspace {
                 .id("pop")
                 .role(Role::Dialog)
                 .aria_label(name)
-                .w(px(252.))
+                .w(px(if matches!(pop, Popover::Customise(_)) {
+                    340.
+                } else {
+                    252.
+                }))
                 .max_h(px(high))
                 .overflow_y_scroll()
                 .px(px(14.))

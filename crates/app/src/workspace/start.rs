@@ -109,6 +109,7 @@ impl Workspace {
             probe: None,
             _subscriptions: subscriptions,
         };
+        this.bring_arrangement();
         this.focus.focus(window, cx);
         let weak = cx.weak_entity();
         window.on_window_should_close(cx, move |window, cx| {

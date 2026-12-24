@@ -4,11 +4,12 @@
 //! - `moves`: moving, joining, hiding and folding panels
 //! - `arrange`: the place of everything in a window of a given size
 //! - `resize`: dragging a gap; `dropping`: where a panel being dragged would land
-//! - `change`: changing the layout of the window
+//! - `change`: changing the layout of the window; `left_out`: what is left out of it, and one for each view
 
 pub(crate) mod arrange;
 mod change;
 mod dropping;
+mod left_out;
 mod moves;
 mod resize;
 mod saved;
@@ -19,6 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+pub(crate) use left_out::Part;
 pub(crate) use saved::{BUILT_IN, built_in};
 
 /// The panels round the drawings.
@@ -139,6 +141,8 @@ pub(crate) struct Layout {
     pub twin: bool,
     pub hidden_tools: BTreeSet<String>,
     pub tool_names: bool,
+    /// What else the user has left out, by its place and name.
+    pub left_out: BTreeSet<String>,
 }
 
 /// A gap between two things, dragged to resize them.

@@ -34,7 +34,7 @@ impl Workspace {
         self.change_layout(cx, |l| l.off[side as usize] = !l.off[side as usize]);
     }
 
-    /// Keeps the toolbar and row size as they are, since those are taste and not place.
+    /// Keeps the row size and what is left out as they are, since those are taste and not place.
     pub(crate) fn use_layout(&mut self, to: Layout, cx: &mut Context<Self>) {
         self.change_layout(cx, |l| {
             let old = std::mem::replace(l, to);
@@ -43,6 +43,9 @@ impl Workspace {
                 l.hidden_tools = old.hidden_tools;
             }
             l.tool_names |= old.tool_names;
+            if l.left_out.is_empty() {
+                l.left_out = old.left_out;
+            }
         });
     }
 

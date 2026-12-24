@@ -33,7 +33,7 @@ pub(super) struct Table<'a> {
 }
 
 /// The tabs. That of the checks holds two tables, one for the board and one for the schematic.
-pub(super) const TABS: [(TableTab, &str); 5] = [
+pub(crate) const TABS: [(TableTab, &str); 5] = [
     (TableTab::Drc, "Checks"),
     (TableTab::Nets, "Nets"),
     (TableTab::Parts, "Parts"),
