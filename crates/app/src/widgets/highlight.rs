@@ -7,12 +7,12 @@ use crate::{theme::Theme, widgets::motion::eased};
 
 /// Shows where the keyboard is. It is drawn inside, as a shadow outside would also fill whatever has
 /// no colour of its own.
-pub fn ring(theme: &Theme) -> Vec<BoxShadow> {
+pub(crate) fn ring(theme: &Theme) -> Vec<BoxShadow> {
     vec![BoxShadow::new(px(0.), px(0.), theme.act).spread_radius(px(2.)).inset()]
 }
 
 /// The colour that fades in behind something under the pointer.
-pub fn wash(colour: Hsla, radius: f32) -> impl IntoElement {
+pub(crate) fn wash(colour: Hsla, radius: f32) -> impl IntoElement {
     canvas(
         |b, window, _| window.insert_hitbox(b, HitboxBehavior::Normal),
         move |b, hit, window, cx| {

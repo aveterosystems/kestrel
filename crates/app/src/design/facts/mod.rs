@@ -11,8 +11,9 @@ use std::{collections::HashMap, sync::Arc};
 use ecad_model::{Board, LayerId, NetId, Nm, Schematic};
 use ecad_nets::Nets;
 
+/// What is known of one net.
 #[derive(Clone, Debug, Default)]
-pub struct NetFacts {
+pub(crate) struct NetFacts {
     pub length: f64,
     pub tracks: usize,
     pub vias: usize,
@@ -27,7 +28,7 @@ pub struct NetFacts {
 
 /// Parts that share a value and a footprint.
 #[derive(Clone, Debug, PartialEq)]
-pub struct BomLine {
+pub(crate) struct BomLine {
     pub parts: Vec<usize>,
     pub refs: String,
     pub value: String,
@@ -37,15 +38,16 @@ pub struct BomLine {
 
 /// A use of a sheet, as a tree of them is written down.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SheetLine {
+pub(crate) struct SheetLine {
     /// A place in [`Schematic::instances`].
     pub at: usize,
     pub deep: usize,
     pub parts: usize,
 }
 
+/// What the panels and tables show of a design.
 #[derive(Clone, Debug, Default)]
-pub struct Facts {
+pub(crate) struct Facts {
     pub copper: Vec<LayerId>,
     /// What each copper layer is for, in a word.
     pub role: Vec<String>,
@@ -70,7 +72,7 @@ pub struct Facts {
 }
 
 impl Facts {
-    pub fn new(board: &Board, schematic: &Schematic, drawn: &Nets) -> Self {
+    pub(crate) fn new(board: &Board, schematic: &Schematic, drawn: &Nets) -> Self {
         let copper = board::copper_from_the_top(board);
         let part_list = board::parts(board);
         let symbols = schematic::symbols(schematic);

@@ -14,7 +14,7 @@ use crate::{
 
 impl Workspace {
     /// The schematic, filling its pane, with everything the pointer does on it.
-    pub fn sheet_view(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn sheet_view(&self, cx: &mut Context<Self>) -> AnyElement {
         let look = self.sheet_look(cx);
         let radius = px(self.corner_radius());
         let still = cx.reduce_motion();

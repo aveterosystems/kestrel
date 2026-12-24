@@ -9,7 +9,7 @@ use crate::design::{Design, names::net_short};
 
 /// A net that carries power, as far as the design itself says.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Rail {
+pub(crate) struct Rail {
     pub net: NetId,
     /// As its name says, such as 3.3 for +3V3.
     pub volts: Option<f64>,
@@ -19,7 +19,7 @@ pub struct Rail {
     pub loads: Vec<usize>,
 }
 
-pub fn is_ground(net: &str) -> bool {
+pub(crate) fn is_ground(net: &str) -> bool {
     let n = net_short(net).to_uppercase();
     n.contains("GND") || n.starts_with("VSS") || n == "0V" || n == "EARTH"
 }
@@ -127,7 +127,7 @@ pub(super) fn regulator(design: &Design, source: usize, net: NetId) -> Option<us
     None
 }
 
-pub fn rails(design: &Design) -> Vec<Rail> {
+pub(crate) fn rails(design: &Design) -> Vec<Rail> {
     let kinds = kinds(design);
     let parts = &design.board.footprints;
     let letters = |p: usize| letters(design, p);

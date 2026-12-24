@@ -6,16 +6,16 @@ use crate::theme::Theme;
 
 pub(super) type Rows = Vec<(SharedString, AnyElement)>;
 
-pub fn text(s: impl Into<SharedString>) -> AnyElement {
+pub(crate) fn text(s: impl Into<SharedString>) -> AnyElement {
     div().min_w_0().child(s.into()).into_any_element()
 }
 
-pub fn row(name: impl Into<SharedString>, value: impl Into<SharedString>) -> (SharedString, AnyElement) {
+pub(crate) fn row(name: impl Into<SharedString>, value: impl Into<SharedString>) -> (SharedString, AnyElement) {
     (name.into(), text(value))
 }
 
 /// Names with their values, one to a line.
-pub fn pairs(theme: &Theme, rows: Rows) -> AnyElement {
+pub(crate) fn pairs(theme: &Theme, rows: Rows) -> AnyElement {
     div()
         .line_height(px(21.))
         .children(rows.into_iter().map(|(name, value)| {
@@ -50,7 +50,7 @@ pub(super) fn pairs_two(theme: &Theme, rows: Rows) -> AnyElement {
 }
 
 /// A line of a small table. A width of 0 takes what is left, and a negative one is right-aligned.
-pub fn cells(list: Vec<(f32, AnyElement)>) -> Div {
+pub(crate) fn cells(list: Vec<(f32, AnyElement)>) -> Div {
     let last = list.len().saturating_sub(1);
     div()
         .flex()
@@ -69,6 +69,6 @@ pub fn cells(list: Vec<(f32, AnyElement)>) -> Div {
 }
 
 /// The title of a column.
-pub fn grey(text: &'static str, theme: &Theme) -> AnyElement {
+pub(crate) fn grey(text: &'static str, theme: &Theme) -> AnyElement {
     div().text_color(theme.ink3).child(text).into_any_element()
 }

@@ -12,21 +12,21 @@ const OUNCE: Nm = 35_000;
 
 impl Design {
     /// Thickness of a copper layer.
-    pub fn foil(&self, layer: LayerId) -> Nm {
+    pub(crate) fn foil(&self, layer: LayerId) -> Nm {
         foil(&self.board, layer)
     }
 
-    pub fn amps(&self, track: &Track) -> f64 {
+    pub(crate) fn amps(&self, track: &Track) -> f64 {
         ampacity(track.width, self.foil(track.layer), self.outer(track.layer))
     }
 
-    pub fn outer(&self, l: LayerId) -> bool {
+    pub(crate) fn outer(&self, l: LayerId) -> bool {
         self.facts.copper.first() == Some(&l) || self.facts.copper.last() == Some(&l)
     }
 
     /// The width that gives a surface track this impedance over the next copper layer, or `None`
     /// on inner layers and where the file does not say enough.
-    pub fn width_for(&self, ohms: f64, l: LayerId) -> Option<Nm> {
+    pub(crate) fn width_for(&self, ohms: f64, l: LayerId) -> Option<Nm> {
         if !self.outer(l) || self.facts.copper.len() < 2 {
             return None;
         }
@@ -64,13 +64,13 @@ pub(super) fn microstrip(w: f64, h: f64, t: f64, er: f64) -> f64 {
 }
 
 /// IPC-2221: the current that warms a track by 10 °C. Outer layers cool better than inner ones.
-pub fn ampacity(width: Nm, thick: Nm, outer: bool) -> f64 {
+pub(super) fn ampacity(width: Nm, thick: Nm, outer: bool) -> f64 {
     let mil = |v: Nm| v as f64 / 25_400.;
     let k = if outer { 0.048 } else { 0.024 };
     k * 10f64.powf(0.44) * (mil(width) * mil(thick)).max(0.).powf(0.725)
 }
 
-pub fn ohms(length: f64, width: Nm, thick: Nm) -> f64 {
+pub(crate) fn ohms(length: f64, width: Nm, thick: Nm) -> f64 {
     let area = width as f64 * thick as f64 * 1e-18;
     if area > 0. {
         COPPER * length * 1e-9 / area
@@ -79,7 +79,7 @@ pub fn ohms(length: f64, width: Nm, thick: Nm) -> f64 {
     }
 }
 
-pub(super) fn foil(board: &Board, layer: LayerId) -> Nm {
+pub(crate) fn foil(board: &Board, layer: LayerId) -> Nm {
     let found = board
         .stackup
         .iter()

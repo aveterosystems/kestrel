@@ -10,7 +10,7 @@ const COMMAND_KEYS: [&str; 10] = ["K", "Z", "A", "Y", "X", "C", "V", "S", "O", "
 
 /// The name of a key as shortcuts are written here, such as `Ctrl+Shift+L`, or `None` for a
 /// modifier on its own.
-pub fn chord(keystroke: &Keystroke) -> Option<String> {
+pub(crate) fn chord(keystroke: &Keystroke) -> Option<String> {
     let m = &keystroke.modifiers;
     let key = match keystroke.key.as_str() {
         "" | "shift" | "control" | "alt" | "platform" | "function" | "cmd" | "fn" => return None,
@@ -42,7 +42,7 @@ pub fn chord(keystroke: &Keystroke) -> Option<String> {
 }
 
 /// A shortcut as people read it on this system.
-pub fn show(keys: &str) -> String {
+pub(crate) fn show(keys: &str) -> String {
     keys.split(' ').map(show_one).collect::<Vec<_>>().join(" ")
 }
 
@@ -70,14 +70,14 @@ fn show_one(k: &str) -> String {
     }
 }
 
-pub(super) fn split(k: &str) -> (Vec<&str>, &str) {
+pub(crate) fn split(k: &str) -> (Vec<&str>, &str) {
     // The last character may itself be a plus.
     let at = k[..k.len().saturating_sub(1)].rfind('+').map_or(0, |i| i + 1);
     (k[..at].split('+').filter(|m| !m.is_empty()).collect(), &k[at..])
 }
 
 /// The same shortcut in GPUI's spelling.
-pub(super) fn stroke(k: &str) -> String {
+pub(crate) fn stroke(k: &str) -> String {
     let (mods, key) = split(k);
     let mut s = String::new();
     for m in mods {

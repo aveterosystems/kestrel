@@ -10,7 +10,7 @@ use crate::{
 
 impl Workspace {
     /// What is under the pointer while a panel or a drawing is carried, and where it would land.
-    pub fn carried_view(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Div> {
+    pub(crate) fn carried_view(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Div> {
         let (name, at, land, join) = match &self.drag {
             Some(Drag::Panel {
                 panel,

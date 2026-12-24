@@ -38,7 +38,7 @@ impl Workspace {
         .detach();
     }
 
-    pub fn open_file(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+    pub(crate) fn open_file(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         self.flash(format!("Opening {name}."), cx);
         let read = {
@@ -70,7 +70,7 @@ impl Workspace {
         .detach();
     }
 
-    pub fn set_design(&mut self, design: Design, file: Option<PathBuf>, cx: &mut Context<Self>) {
+    pub(super) fn set_design(&mut self, design: Design, file: Option<PathBuf>, cx: &mut Context<Self>) {
         self.solo = None;
         if let Err(e) = self.save_setup() {
             self.flash(format!("The last simulation setup could not be saved: {e}"), cx);
@@ -96,7 +96,7 @@ impl Workspace {
     }
 
     /// Asks where a file should go and writes it there.
-    pub fn save_as(
+    pub(crate) fn save_as(
         &mut self,
         name: String,
         make: impl FnOnce() -> Result<Vec<u8>, String> + Send + 'static,

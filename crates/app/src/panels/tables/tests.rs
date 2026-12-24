@@ -6,10 +6,10 @@ use crate::{
     settings::Unit,
 };
 
-fn table(design: &Design, dock: TableTab) -> Table<'_> {
+fn table(design: &Design, tab: TableTab) -> Table<'_> {
     Table {
         design,
-        dock,
+        tab,
         grouped: false,
         unit: Unit::Mm,
     }
@@ -47,12 +47,12 @@ fn a_filter_looks_in_every_column() {
 #[test]
 fn every_cell_of_every_table_can_be_asked_for() {
     let d = example::design();
-    for (dock, _) in TABS {
+    for (tab, _) in TABS {
         for grouped in [false, true] {
             for unit in [Unit::Mm, Unit::Mil] {
                 let t = Table {
                     design: &d,
-                    dock,
+                    tab,
                     grouped,
                     unit,
                 };
@@ -82,12 +82,12 @@ fn a_saved_table_quotes_what_needs_it() {
 #[ignore = "a timing, run with --release --nocapture"]
 fn twenty_thousand_rows() {
     let d = example::big(20_000);
-    for dock in [TableTab::Nets, TableTab::Tracks] {
-        let t = table(&d, dock);
+    for tab in [TableTab::Nets, TableTab::Tracks] {
+        let t = table(&d, tab);
         for (what, sort, ask) in [("sort", Some((0, false)), ""), ("filter", None, "lane12")] {
             let start = std::time::Instant::now();
             let n = t.order(sort, ask).len();
-            println!("{dock:?} {what}: {n} of {} rows in {:.1?}", t.len(), start.elapsed());
+            println!("{tab:?} {what}: {n} of {} rows in {:.1?}", t.len(), start.elapsed());
         }
     }
 }

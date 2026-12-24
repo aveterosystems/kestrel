@@ -14,20 +14,22 @@ use crate::{
     },
 };
 
-pub struct Choice {
+/// One choice in a row of them.
+pub(crate) struct Choice {
     pub name: SharedString,
     pub tip: Option<(SharedString, String)>,
 }
 
-pub fn choice(name: impl Into<SharedString>) -> Choice {
+pub(crate) fn choice(name: impl Into<SharedString>) -> Choice {
     Choice {
         name: name.into(),
         tip: None,
     }
 }
 
+/// How a row of choices looks.
 #[derive(Clone, Copy, PartialEq)]
-pub enum Seg {
+pub(crate) enum Seg {
     /// In a panel, in the toolbar, or in the title bar.
     Plain,
     Bar,
@@ -37,7 +39,7 @@ pub enum Seg {
 }
 
 /// Buttons of which one is on.
-pub fn seg<V: 'static>(
+pub(crate) fn seg<V: 'static>(
     id: &'static str,
     kind: Seg,
     list: Vec<Choice>,

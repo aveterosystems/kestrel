@@ -6,24 +6,24 @@ use ecad_model::{Nm, Point, Rect};
 use ecad_render::Camera;
 
 /// Room left round a drawing that is fitted to its view, in interface pixels.
-pub const MARGIN: f64 = 26.;
+pub(super) const MARGIN: f64 = 26.;
 
 /// How close to something a click has to be, in interface pixels.
-pub const NEAR: f64 = 4.;
+pub(super) const NEAR: f64 = 4.;
 
 /// Interface pixels in a millimetre at 100 %, as on paper at 96 to the inch.
 const LIFE_SIZE: f64 = 96. / 25.4;
 
 /// How long the view takes to fly somewhere, and to follow one notch of a wheel, in seconds.
-pub const FLY: f64 = 0.42;
+pub(super) const FLY: f64 = 0.42;
 
-pub const NOTCH: f64 = 0.14;
+pub(super) const NOTCH: f64 = 0.14;
 
 /// And how long the board takes to turn over.
 const TURN: f64 = 0.34;
 
 /// Where a drawing is looked at from.
-pub struct Eye {
+pub(crate) struct Eye {
     pub(super) camera: Camera,
     /// All there is to see, which fitting shows.
     all: Rect,
@@ -42,7 +42,8 @@ pub struct Eye {
     pub(super) drawn: Instant,
 }
 
-pub(crate) struct Flight {
+/// A move from one view to another.
+pub(super) struct Flight {
     from: Camera,
     to: Camera,
     at: Instant,
@@ -50,7 +51,7 @@ pub(crate) struct Flight {
 }
 
 impl Eye {
-    pub fn new(all: Rect) -> Self {
+    pub(crate) fn new(all: Rect) -> Self {
         Self {
             camera: Camera::fit(all, [1000, 1000], MARGIN, false),
             all,
@@ -65,31 +66,31 @@ impl Eye {
         }
     }
 
-    pub fn camera(&self) -> Camera {
+    pub(super) fn camera(&self) -> Camera {
         self.camera
     }
 
-    pub fn ratio(&self) -> f64 {
+    pub(crate) fn ratio(&self) -> f64 {
         self.ratio
     }
 
     /// The clock for whatever moves in the drawing itself. `None` for reduced motion.
-    pub fn time(&self) -> Option<f64> {
+    pub(crate) fn time(&self) -> Option<f64> {
         (!self.still).then_some(self.clock)
     }
 
     /// Size on screen compared with real life, or `None` before the canvas has a size.
-    pub fn zoom(&self) -> Option<f64> {
+    pub(crate) fn zoom(&self) -> Option<f64> {
         (self.size[0] > 0).then(|| self.camera.scale * 1e6 / self.ratio / LIFE_SIZE)
     }
 
     /// How far it has turned over, from 0 to 1.
-    pub fn turned(&self) -> Option<f64> {
+    pub(crate) fn turned(&self) -> Option<f64> {
         self.turning.map(|t| (t.elapsed().as_secs_f64() / TURN).min(1.))
     }
 
     /// How wide the drawing looks as it turns over like a card. It is thinnest half way, when the sides change places.
-    pub fn width(&self) -> f32 {
+    pub(crate) fn width(&self) -> f32 {
         let k = self.turned().unwrap_or(1.);
         let eased = if k < 0.5 {
             2. * k * k
@@ -100,7 +101,7 @@ impl Eye {
     }
 
     /// Starts to turn over, or goes back if it is past half way. False if it should happen at once.
-    pub fn turn_over(&mut self) -> bool {
+    pub(super) fn turn_over(&mut self) -> bool {
         if self.still || self.size[0] == 0 {
             self.turning = None;
             return false;
@@ -115,7 +116,7 @@ impl Eye {
     }
 
     /// Takes a canvas's size and moves on to the next picture. True while the view is on its way somewhere.
-    pub fn next(&mut self, size: [u32; 2], ratio: f64) -> bool {
+    pub(crate) fn next(&mut self, size: [u32; 2], ratio: f64) -> bool {
         if self.ratio != ratio {
             let by = ratio / self.ratio;
             self.camera.scale *= by;
@@ -148,7 +149,7 @@ impl Eye {
     }
 
     /// Looks at the other side, or back.
-    pub fn flip(&mut self, flipped: bool) {
+    pub(crate) fn flip(&mut self, flipped: bool) {
         self.camera.flipped = flipped;
         if let Some(f) = &mut self.flight {
             (f.from.flipped, f.to.flipped) = (flipped, flipped);
@@ -156,12 +157,12 @@ impl Eye {
     }
 
     /// Where it looks from once it has arrived.
-    pub fn goal(&self) -> Camera {
+    pub(super) fn goal(&self) -> Camera {
         self.flight.as_ref().map_or(self.camera, |f| f.to)
     }
 
     /// Goes over to another drawing at once, with all of it in view.
-    pub fn show(&mut self, all: Rect) {
+    pub(crate) fn show(&mut self, all: Rect) {
         (self.all, self.fitted, self.flight) = (all, true, None);
         if self.size[0] > 0 {
             self.camera = self.whole();
@@ -169,7 +170,7 @@ impl Eye {
     }
 
     /// The same, but arriving from a little further away.
-    pub fn arrive(&mut self, all: Rect) {
+    pub(super) fn arrive(&mut self, all: Rect) {
         self.show(all);
         if self.size[0] > 0 && !self.still {
             let to = self.camera;
@@ -183,18 +184,18 @@ impl Eye {
     }
 
     /// The place in the drawing under a pointer, counted in interface pixels from the canvas's corner.
-    pub fn place(&self, at: [f64; 2]) -> Point {
+    pub(crate) fn place(&self, at: [f64; 2]) -> Point {
         self.camera.to_board(self.pixel(at), self.size)
     }
 
     /// The other way round.
     #[cfg(test)]
-    pub fn on_canvas(&self, p: Point) -> [f64; 2] {
+    pub(super) fn on_canvas(&self, p: Point) -> [f64; 2] {
         self.camera.to_pixel(p, self.size).map(|v| v / self.ratio)
     }
 
     /// How far from something a click may be, in device pixels.
-    pub fn near(&self) -> f64 {
+    pub(crate) fn near(&self) -> f64 {
         NEAR * self.ratio
     }
 
@@ -215,7 +216,7 @@ impl Eye {
         }
     }
 
-    pub fn fit(&mut self) {
+    pub(crate) fn fit(&mut self) {
         self.fitted = true;
         self.fly(self.whole(), FLY);
     }
@@ -225,12 +226,12 @@ impl Eye {
         self.flight = None;
     }
 
-    pub fn pan(&mut self, by: [f64; 2]) {
+    pub(crate) fn pan(&mut self, by: [f64; 2]) {
         (self.fitted, self.flight) = (false, None);
         self.camera.pan(self.pixel(by));
     }
 
-    pub fn zoom_at(&mut self, at: [f64; 2], factor: f64) {
+    pub(crate) fn zoom_at(&mut self, at: [f64; 2], factor: f64) {
         (self.fitted, self.flight) = (false, None);
         self.camera.zoom(self.pixel(at), self.size, factor);
     }
@@ -245,7 +246,7 @@ impl Eye {
 
     /// Flies to an area unless all of it can be seen already at a size that can be read. `most` is how many
     /// interface pixels a millimetre may take, so that a tiny part is not blown up to fill the view.
-    pub fn reveal(&mut self, area: Rect, most: f64) {
+    pub(crate) fn reveal(&mut self, area: Rect, most: f64) {
         if area.is_empty() || self.size[0] == 0 {
             return;
         }

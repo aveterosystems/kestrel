@@ -15,7 +15,7 @@ use crate::{
 
 impl Workspace {
     /// Whether a command means anything in this view.
-    pub fn applies_here(&self, command: &Command) -> bool {
+    pub(crate) fn applies_here(&self, command: &Command) -> bool {
         match command.place {
             Place::Anywhere => true,
             Place::Board => self.view != View::Schematic,
@@ -24,7 +24,7 @@ impl Workspace {
         }
     }
 
-    pub fn is_available(&self, id: &str) -> bool {
+    pub(crate) fn is_available(&self, id: &str) -> bool {
         let has_table = !matches!(
             self.settings.layout.dock,
             None | Some(TableTab::Rules | TableTab::Drc | TableTab::Erc)
@@ -42,7 +42,7 @@ impl Workspace {
             }
     }
 
-    pub fn is_ticked(&self, id: &str) -> bool {
+    pub(crate) fn is_ticked(&self, id: &str) -> bool {
         let layout = &self.settings.layout;
         let sim = |s| self.view == View::Simulate && self.result_kind == s;
         let panel = |id: &str| Panel::ALL.into_iter().find(|p| panel_id(*p) == id);
@@ -71,7 +71,7 @@ impl Workspace {
         }
     }
 
-    pub fn run(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn run(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(c) = index(id).map(|i| &COMMANDS[i]) else {
             return;
         };

@@ -10,7 +10,7 @@ mod footprint_picture;
 mod many;
 mod net;
 mod part;
-pub mod rows;
+pub(crate) mod rows;
 mod sheet;
 
 use ecad_model::{NetId, Side};
@@ -31,7 +31,7 @@ use crate::{
 };
 
 impl Workspace {
-    pub fn properties_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn properties_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let p = self.settled(window, cx);
         let list = match (&self.selection, self.view) {
             (_, View::Simulate) => self.results_properties(window, cx),
@@ -60,7 +60,7 @@ impl Workspace {
     }
 
     /// The name of the thing, a line about it, and what can be done with it.
-    pub fn heading(
+    pub(crate) fn heading(
         &self,
         title: impl Into<SharedString>,
         about: impl Into<SharedString>,
@@ -144,7 +144,7 @@ impl Workspace {
     }
 
     /// Rows that reach the edges of the panel, as a list does.
-    pub fn wide_rows(rows: Vec<Stateful<Div>>) -> AnyElement {
+    pub(crate) fn wide_rows(rows: Vec<Stateful<Div>>) -> AnyElement {
         div().mx(px(-9.)).children(rows).into_any_element()
     }
 
@@ -171,7 +171,7 @@ impl Workspace {
         })
     }
 
-    pub fn part_side(&self, i: usize) -> &'static str {
+    fn part_side(&self, i: usize) -> &'static str {
         if self.design.board.footprints[i].side == Side::Bottom {
             "Bottom"
         } else {
@@ -179,7 +179,7 @@ impl Workspace {
         }
     }
 
-    pub fn part_footprint(&self, i: usize) -> &str {
+    fn part_footprint(&self, i: usize) -> &str {
         footprint_name(&self.design.board.footprints[i].library)
     }
 }

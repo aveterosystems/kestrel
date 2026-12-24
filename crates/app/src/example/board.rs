@@ -30,7 +30,7 @@ impl NetList {
         Self(vec![Net::default(), ground])
     }
 
-    pub(super) fn number(&mut self, name: &str) -> NetId {
+    pub(crate) fn number(&mut self, name: &str) -> NetId {
         if name.is_empty() {
             return NetId::NONE;
         }
@@ -48,7 +48,7 @@ impl NetList {
     }
 }
 
-pub(super) fn build() -> (Board, Schematic) {
+pub(crate) fn build() -> (Board, Schematic) {
     let mut nets = NetList::new();
     let (footprints, pads) = footprints(&mut nets);
     let (vdd, vsys) = (nets.number("VDD"), nets.number("VSYS"));

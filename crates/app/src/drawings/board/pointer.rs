@@ -11,12 +11,12 @@ use crate::{
 
 impl Workspace {
     /// The likeliest thing at a place that the filter lets through.
-    pub fn board_thing_at(&self, at: Point, cx: &App) -> Option<Item> {
+    pub(crate) fn board_thing_at(&self, at: Point, cx: &App) -> Option<Item> {
         let list = self.board_canvas.read(cx).drawer().pick(at);
         list.into_iter().map(owner).find(|i| self.filter_allows(*i))
     }
 
-    pub fn filter_allows(&self, item: Item) -> bool {
+    pub(crate) fn filter_allows(&self, item: Item) -> bool {
         let [parts, pads, tracks, vias, areas] = self.board_shows.filter;
         match item {
             Item::Footprint(_) => parts,
@@ -49,11 +49,11 @@ impl Workspace {
     }
 
     /// What a click on something, or on nothing, selects.
-    pub fn board_meant(&self, thing: Option<Item>, net: bool) -> Selection {
+    pub(crate) fn board_meant(&self, thing: Option<Item>, net: bool) -> Selection {
         thing.map_or(Selection::Nothing, |i| self.board_item_meant(i, net))
     }
 
-    pub fn board_click(&mut self, at: Point, thing: Option<Item>, add: bool, net: bool, cx: &mut Context<Self>) {
+    pub(crate) fn board_click(&mut self, at: Point, thing: Option<Item>, add: bool, net: bool, cx: &mut Context<Self>) {
         if self.tool == "measure" {
             self.pointer.measured = match self.pointer.measured {
                 Some((a, None)) => Some((a, Some(at))),
@@ -77,7 +77,7 @@ impl Workspace {
     }
 
     /// Takes what is in a box: whole things when it was drawn to the right, and all it touches when to the left.
-    pub fn board_box(&self, area: Rect, touching: bool, cx: &App) -> Selection {
+    pub(crate) fn board_box(&self, area: Rect, touching: bool, cx: &App) -> Selection {
         let list = {
             let b = self.board_canvas.read(cx).drawer();
             b.scene.pick_box(&b.view(), area, touching)
@@ -105,7 +105,7 @@ impl Workspace {
     }
 
     /// How far it is between the two ends being measured.
-    pub fn measured_note(&self) -> Option<UnderPointer> {
+    pub(crate) fn measured_note(&self) -> Option<UnderPointer> {
         let unit = self.unit();
         let (a, b, _) = self.measured_span().filter(|_| self.tool == "measure")?;
         let by = b - a;
@@ -119,7 +119,7 @@ impl Workspace {
         })
     }
 
-    pub fn describe_on_board(&self, item: Item) -> Option<UnderPointer> {
+    pub(crate) fn describe_on_board(&self, item: Item) -> Option<UnderPointer> {
         let design = &self.design;
         let unit = self.unit();
         let net = design.net_name(design.scene.net(item));
@@ -149,7 +149,7 @@ impl Workspace {
 }
 
 /// A part's own texts stand for the part.
-pub fn owner(i: Item) -> Item {
+pub(crate) fn owner(i: Item) -> Item {
     match i {
         Item::Property(f, _) | Item::PartText(f, _) => Item::Footprint(f),
         i => i,

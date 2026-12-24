@@ -10,10 +10,10 @@ use crate::{
 };
 
 impl Workspace {
-    pub fn tables_head(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(crate) fn tables_head(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = self.theme.clone();
-        let dock = self.settings.layout.dock;
-        let on = TABS.iter().position(|x| Some(x.0) == dock);
+        let tab = self.settings.layout.dock;
+        let on = TABS.iter().position(|x| Some(x.0) == tab);
         let tabs = glide("docktabs", on, underline(&theme))
             .role(Role::TabList)
             .aria_label("Tables")
@@ -42,7 +42,7 @@ impl Workspace {
             )
             .into_any_element(),
         ];
-        let table = dock.is_some_and(|d| !self.table(&self.design, d).columns().is_empty());
+        let table = tab.is_some_and(|d| !self.table(&self.design, d).columns().is_empty());
         if table {
             out.push(
                 field(&self.inputs.tables, &theme, window, cx)
@@ -51,7 +51,7 @@ impl Workspace {
                     .into_any_element(),
             );
         }
-        if dock == Some(TableTab::Parts) {
+        if tab == Some(TableTab::Parts) {
             out.push(
                 quiet("group", "Group", self.tables.grouped, &theme)
                     .aria_toggled(if self.tables.grouped {
@@ -70,7 +70,7 @@ impl Workspace {
         out
     }
 
-    pub fn tables_close_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(crate) fn tables_close_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         icon_button("closedock", "Close tables", icons::CLOSE, true, &self.theme)
             .opacity(0.55)
             .group_hover("panel", |s| s.opacity(1.))

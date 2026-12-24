@@ -19,7 +19,7 @@ use crate::{
 };
 
 /// A box to type in.
-pub fn field(state: &Entity<InputState>, theme: &Theme, window: &Window, cx: &App) -> Div {
+pub(crate) fn field(state: &Entity<InputState>, theme: &Theme, window: &Window, cx: &App) -> Div {
     let focused = gpui::Focusable::focus_handle(state.read(cx), cx).is_focused(window);
     let over = theme.pick;
     div()
@@ -36,7 +36,7 @@ pub fn field(state: &Entity<InputState>, theme: &Theme, window: &Window, cx: &Ap
 }
 
 /// Opens something from a button, which is told where the button is.
-pub fn opens<V: 'static>(
+pub(crate) fn opens<V: 'static>(
     button: Stateful<Div>,
     cx: &mut Context<V>,
     open: impl Fn(&mut V, Rect, &mut Window, &mut Context<V>) + 'static,
@@ -53,7 +53,7 @@ pub fn opens<V: 'static>(
 }
 
 /// A button that shows a value and opens the list to choose it from.
-pub fn chooser(
+pub(crate) fn chooser(
     id: impl Into<ElementId>,
     name: impl Into<SharedString>,
     value: impl Into<SharedString>,

@@ -24,7 +24,7 @@ const STACK: [Ply; 15] = [
 ];
 
 /// The copper from the top, then the layers on the outside, and the edge last.
-pub(super) fn layers() -> Vec<Layer> {
+pub(crate) fn layers() -> Vec<Layer> {
     let layer = |name: &str, kind, side| Layer {
         name: name.into(),
         title: None,
@@ -55,7 +55,7 @@ pub(super) fn layers() -> Vec<Layer> {
     layers
 }
 
-pub(super) fn stackup() -> Vec<StackLayer> {
+pub(crate) fn stackup() -> Vec<StackLayer> {
     let mask = |name: &str| StackLayer {
         name: name.into(),
         kind: StackKind::Finish,

@@ -10,7 +10,7 @@ use crate::{design::Design, settings};
 
 /// Reads a KiCad project from any one of its files. This is the one place files come in: it runs off
 /// the interface thread, and an error is shown to the user as it stands.
-pub fn open_design(path: &Path) -> Result<Design, String> {
+pub(crate) fn open_design(path: &Path) -> Result<Design, String> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     if !path.exists() {
         return Err(format!("{name} is not there any more."));

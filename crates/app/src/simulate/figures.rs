@@ -5,7 +5,7 @@ use ecad_sim::Demand;
 use crate::simulate::ResultKind;
 
 /// A number, with m or µ behind it if it is a small one.
-pub fn figure(text: &str) -> Option<f64> {
+pub(super) fn figure(text: &str) -> Option<f64> {
     let text = text.trim();
     let (rest, by) = match text.strip_suffix('m') {
         Some(r) => (r, 1e3),
@@ -19,7 +19,7 @@ pub fn figure(text: &str) -> Option<f64> {
 }
 
 /// A current such as 0.5, 500m or 500 mA, or a power such as 2 W.
-pub fn demand(text: &str) -> Option<Demand> {
+pub(super) fn demand(text: &str) -> Option<Demand> {
     let text = text.trim();
     let (rest, watts) = match text.strip_suffix(['W', 'w']) {
         Some(r) => (r, true),
@@ -30,14 +30,14 @@ pub fn demand(text: &str) -> Option<Demand> {
 }
 
 /// A demand as it is typed.
-pub fn written(d: Demand) -> String {
+pub(super) fn written(d: Demand) -> String {
     match d {
         Demand::Amps(v) => v.to_string(),
         Demand::Watts(v) => format!("{v} W"),
     }
 }
 
-pub(super) fn show(what: ResultKind, v: f64) -> String {
+pub(crate) fn show(what: ResultKind, v: f64) -> String {
     match what {
         ResultKind::Heat => format!("{v:.1} °C"),
         ResultKind::Current => format!("{v:.1} A/mm²"),

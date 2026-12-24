@@ -11,7 +11,7 @@ use crate::{
 
 /// A colour open for editing.
 #[derive(Clone, Copy, PartialEq)]
-pub enum ColourOf {
+pub(crate) enum ColourOf {
     Accent,
     Layer(usize),
 }

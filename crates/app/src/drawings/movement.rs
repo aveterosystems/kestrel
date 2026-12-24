@@ -12,7 +12,7 @@ use crate::{
 
 impl Workspace {
     /// Canvases filling a pane, one over the other, with everything the pointer does on it.
-    pub fn drawing_view(
+    pub(super) fn drawing_view(
         &self,
         drawing: DrawingId,
         canvases: Vec<AnyElement>,
@@ -115,7 +115,7 @@ impl Workspace {
     }
 
     /// Moves one of the flat drawings.
-    pub fn move_view(&self, drawing: DrawingId, cx: &mut Context<Self>, change: impl FnOnce(&mut Eye)) {
+    pub(crate) fn move_view(&self, drawing: DrawingId, cx: &mut Context<Self>, change: impl FnOnce(&mut Eye)) {
         match drawing {
             DrawingId::Sheet => self.update_sheet(cx, |b| change(&mut b.eye)),
             DrawingId::Board => self.update_board(cx, |b| change(&mut b.eye)),
@@ -123,7 +123,7 @@ impl Workspace {
         }
     }
 
-    pub fn pan_view(&self, drawing: DrawingId, by: [f64; 2], cx: &mut Context<Self>) {
+    pub(super) fn pan_view(&self, drawing: DrawingId, by: [f64; 2], cx: &mut Context<Self>) {
         match drawing {
             DrawingId::Solid => self.update_board_3d(cx, |s| s.eye.pan(by)),
             _ => self.move_view(drawing, cx, |e| e.pan(by)),
@@ -140,7 +140,7 @@ impl Workspace {
     }
 
     /// Moves a view by the keyboard. True when the key was one of those that do.
-    pub fn drawing_key(&mut self, drawing: DrawingId, chord: &str, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn drawing_key(&mut self, drawing: DrawingId, chord: &str, cx: &mut Context<Self>) -> bool {
         let step = match chord {
             "Left" => [40., 0.],
             "Right" => [-40., 0.],

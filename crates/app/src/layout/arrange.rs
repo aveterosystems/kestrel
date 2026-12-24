@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 
 use crate::layout::{Frame, Gap, Layout, Panel, Panes, Rect, Side};
 
-pub const TITLE: f32 = 42.;
-pub const STATUS: f32 = 30.;
-pub const HEAD: f32 = 36.;
+pub(crate) const TITLE: f32 = 42.;
+pub(super) const STATUS: f32 = 30.;
+pub(crate) const HEAD: f32 = 36.;
 const FOLD_WIDTH: f32 = 190.;
 
 /// Smallest share of the window the drawings keep, whatever the panels ask for.
@@ -16,7 +16,7 @@ const PANES_MIN: f32 = 140.;
 impl Layout {
     /// Places everything. `natural` gives the height that fits a panel's contents, for the
     /// panels that take only what they need.
-    pub fn arrange(&self, (w, h): (f32, f32), panes: Panes, natural: &BTreeMap<Panel, f32>) -> Frame {
+    pub(crate) fn arrange(&self, (w, h): (f32, f32), panes: Panes, natural: &BTreeMap<Panel, f32>) -> Frame {
         let gap = self.gap();
         let mut frame = Frame {
             window: (w, h),
@@ -90,7 +90,7 @@ impl Layout {
         }
     }
 
-    pub fn gap(&self) -> f32 {
+    pub(crate) fn gap(&self) -> f32 {
         if self.compact { 4. } else { 6. }
     }
 

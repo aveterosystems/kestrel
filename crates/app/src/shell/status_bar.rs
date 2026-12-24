@@ -13,7 +13,7 @@ use crate::{
 };
 
 impl Workspace {
-    pub fn status_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(crate) fn status_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = self.theme.clone();
         let gap = self.settings.layout.gap();
         let wide = f32::from(window.viewport_size().width);

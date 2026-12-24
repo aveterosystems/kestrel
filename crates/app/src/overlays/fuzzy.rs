@@ -1,6 +1,6 @@
 /// How well `text` answers `ask`, or `None` when its letters are not all there in order.
 /// Both must be lower case. Whole words and word starts beat letters scattered about.
-pub fn score(text: &str, ask: &str) -> Option<i32> {
+pub(super) fn score(text: &str, ask: &str) -> Option<i32> {
     let ask = ask.trim();
     if ask.is_empty() {
         return Some(0);

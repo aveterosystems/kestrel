@@ -7,6 +7,7 @@ use gpui::{
 
 use crate::theme::Theme;
 
+/// The small label that explains what the pointer is over.
 struct Tip {
     theme: Theme,
     text: SharedString,
@@ -15,7 +16,7 @@ struct Tip {
 
 /// Where the mouse was last pressed.
 #[derive(Default)]
-pub struct Pressed(pub Point<Pixels>);
+pub(crate) struct Pressed(pub Point<Pixels>);
 
 impl Global for Pressed {}
 
@@ -47,7 +48,7 @@ impl Render for Tip {
     }
 }
 
-pub fn tip(
+pub(crate) fn tip(
     t: &Theme,
     text: impl Into<SharedString>,
     keys: String,

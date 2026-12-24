@@ -15,7 +15,7 @@ use crate::{
 
 impl Workspace {
     /// Results against their limits, for the list of what is right and wrong with the board.
-    pub fn results_health(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(crate) fn results_health(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let simulation = &self.simulation;
         let solved = |r: &&Rail| simulation.worst(&self.full_net_name(r.net)).is_some();
         let mut rows: Vec<Stateful<Div>> = simulation

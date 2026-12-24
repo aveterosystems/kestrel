@@ -15,7 +15,7 @@ use crate::{
 };
 
 /// A thing to press, with a name for screen readers. The caller adds the contents and `on_click`.
-pub fn press(id: impl Into<ElementId>, name: impl Into<SharedString>, theme: &Theme) -> Stateful<Div> {
+pub(crate) fn press(id: impl Into<ElementId>, name: impl Into<SharedString>, theme: &Theme) -> Stateful<Div> {
     let shadow = ring(theme);
     div()
         .id(id)
@@ -33,7 +33,7 @@ pub fn press(id: impl Into<ElementId>, name: impl Into<SharedString>, theme: &Th
         .child(asks_for_sight())
 }
 
-pub fn icon_button(
+pub(crate) fn icon_button(
     id: impl Into<ElementId>,
     name: impl Into<SharedString>,
     body: &'static str,
@@ -56,7 +56,7 @@ pub fn icon_button(
 }
 
 /// A bordered button with a word in it.
-pub fn button(id: impl Into<ElementId>, name: impl Into<SharedString>, theme: &Theme) -> Stateful<Div> {
+pub(crate) fn button(id: impl Into<ElementId>, name: impl Into<SharedString>, theme: &Theme) -> Stateful<Div> {
     let (name, over) = (name.into(), theme.pick_ink);
     press(id, name.clone(), theme)
         .h(px(27.))
@@ -71,7 +71,7 @@ pub fn button(id: impl Into<ElementId>, name: impl Into<SharedString>, theme: &T
 }
 
 /// A word that turns into a button under the pointer.
-pub fn quiet(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool, theme: &Theme) -> Stateful<Div> {
+pub(crate) fn quiet(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool, theme: &Theme) -> Stateful<Div> {
     let (name, over) = (name.into(), theme.ink);
     press(id, name.clone(), theme)
         .h(px(25.))
@@ -84,7 +84,7 @@ pub fn quiet(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool, 
         .child(div().relative().child(name))
 }
 
-pub fn link(id: impl Into<ElementId>, name: impl Into<SharedString>, theme: &Theme) -> Stateful<Div> {
+pub(crate) fn link(id: impl Into<ElementId>, name: impl Into<SharedString>, theme: &Theme) -> Stateful<Div> {
     let name = name.into();
     press(id, name.clone(), theme)
         .text_color(theme.link)
@@ -94,6 +94,6 @@ pub fn link(id: impl Into<ElementId>, name: impl Into<SharedString>, theme: &The
 }
 
 /// A square of a layer's colour.
-pub fn swatch(colour: Hsla) -> Div {
+pub(crate) fn swatch(colour: Hsla) -> Div {
     div().flex_none().size(px(9.)).rounded(px(3.)).bg(colour)
 }

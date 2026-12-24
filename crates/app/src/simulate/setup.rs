@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// The setup with what the design suggests filled in where the user has said nothing.
-pub struct Supplies<'a> {
+pub(crate) struct Supplies<'a> {
     pub design: &'a Design,
     pub setup: &'a mut Setup,
 }
@@ -42,7 +42,7 @@ impl Supplies<'_> {
     }
 
     /// Says what feeds a net, and at what voltage.
-    pub fn feed(&mut self, net: NetId, part: usize, volts: f64) {
+    pub(crate) fn feed(&mut self, net: NetId, part: usize, volts: f64) {
         let pins = self.pins(part, net);
         match self.setup.sources.iter_mut().find(|s| s.from.net == pins.net) {
             Some(s) => {
@@ -65,7 +65,7 @@ impl Supplies<'_> {
     }
 
     /// Says what a part takes from a net. Without a figure it is left out.
-    pub fn draw(&mut self, rail: &Rail, part: usize, draws: Option<Demand>) {
+    pub(crate) fn draw(&mut self, rail: &Rail, part: usize, draws: Option<Demand>) {
         let pins = self.pins(part, rail.net);
         let at = |l: &Load| l.from.net == pins.net && l.from.part == pins.part;
         let Some(draws) = draws else {
@@ -89,7 +89,7 @@ impl Supplies<'_> {
         self.join(rail.net);
     }
 
-    pub fn warm(&mut self, part: usize, watts: Option<f64>) {
+    pub(crate) fn warm(&mut self, part: usize, watts: Option<f64>) {
         let name = self.reference(part);
         let Some(watts) = watts else {
             self.setup.parts.retain(|p| p.part != name);
@@ -183,7 +183,7 @@ impl Workspace {
     }
 
     /// Saves the simulation setup beside the project, if it changed.
-    pub fn save_setup(&mut self) -> io::Result<()> {
+    pub(crate) fn save_setup(&mut self) -> io::Result<()> {
         if let (true, Some(path)) = (self.simulation.unsaved, &self.design.setup_file) {
             write(&self.simulation.setup, path)?;
         }

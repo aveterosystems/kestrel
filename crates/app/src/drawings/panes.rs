@@ -13,8 +13,9 @@ use crate::{
     workspace::{Drag, View, Workspace},
 };
 
+/// What an area for drawings holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PaneContent {
+enum PaneContent {
     Schematic,
     Board,
     Board3d,
@@ -49,7 +50,7 @@ impl Workspace {
             .into_any_element()
     }
 
-    pub fn panes_view(&mut self, panes: [Rect; 2], cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(crate) fn panes_view(&mut self, panes: [Rect; 2], cx: &mut Context<Self>) -> Vec<AnyElement> {
         self.sync_board_3d(cx);
         let twin = self.settings.layout.twin && self.view != View::Schematic;
         let what = [

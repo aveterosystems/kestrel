@@ -7,7 +7,7 @@ use crate::{
 
 impl Table<'_> {
     /// The rows to show, in order: those with the asked-for text in any column, sorted.
-    pub fn order(&self, sort: Option<(usize, bool)>, ask: &str) -> Vec<u32> {
+    pub(crate) fn order(&self, sort: Option<(usize, bool)>, ask: &str) -> Vec<u32> {
         let ask = ask.trim().to_lowercase();
         let columns = self.columns().len();
         let has = |row: &u32| {

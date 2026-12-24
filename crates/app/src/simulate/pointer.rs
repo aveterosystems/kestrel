@@ -12,7 +12,7 @@ use crate::{
 
 impl Workspace {
     /// The value under the pointer.
-    pub fn results_note(&self) -> Option<UnderPointer> {
+    pub(crate) fn results_note(&self) -> Option<UnderPointer> {
         let (_, at) = self.pointer.spot.filter(|p| p.0 == DrawingId::Board)?;
         let shown = self.simulation.shown.as_ref()?;
         let results = &self.simulation.answer(shown.what)?.results;
@@ -49,7 +49,7 @@ impl Workspace {
     }
 
     /// A click on the board adds a part to the list that is on show, or goes to another power net.
-    pub fn results_click(&mut self, thing: Option<Drawn>, cx: &mut Context<Self>) {
+    pub(crate) fn results_click(&mut self, thing: Option<Drawn>, cx: &mut Context<Self>) {
         let part = match thing {
             Some(Drawn::Footprint(p) | Drawn::Pad(p, _) | Drawn::Property(p, _) | Drawn::PartText(p, _)) => {
                 Some(p as usize)

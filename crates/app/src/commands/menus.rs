@@ -3,7 +3,7 @@
 use crate::NAME;
 
 /// The menu bar. An empty name is a line between groups.
-pub const MENUS: [(&str, &[&str]); 10] = [
+pub(crate) const MENUS: [(&str, &[&str]); 10] = [
     (NAME, &["about", "", "looks", "keys", "script", "", "quit"]),
     (
         "File",
@@ -121,7 +121,7 @@ const PLACE_BOARD: &[&str] = &[
 const PLACE_SCHEMATIC: &[&str] = &["symbol", "wire", "bus", "label", "power", "sheet", "nc", "", "text"];
 
 /// What a menu holds in this view. Only Place changes, as boards and sheets hold different things.
-pub fn menu_items(menu: usize, schematic: bool) -> &'static [&'static str] {
+pub(crate) fn menu_items(menu: usize, schematic: bool) -> &'static [&'static str] {
     if MENUS[menu].0 == "Place" && schematic {
         PLACE_SCHEMATIC
     } else {

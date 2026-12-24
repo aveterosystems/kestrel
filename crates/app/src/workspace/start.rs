@@ -25,7 +25,7 @@ use crate::{
 
 impl Workspace {
     /// `note` is something to tell the user about the settings, such as that they were damaged.
-    pub fn new(
+    pub(crate) fn new(
         design: Design,
         (settings, note): (Settings, Option<String>),
         own_menus: bool,

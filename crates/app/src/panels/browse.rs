@@ -17,15 +17,16 @@ use crate::{
     workspace::{Selection, View, Workspace},
 };
 
+/// The lists of the browser.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BrowseList {
+pub(crate) enum BrowseList {
     Nets,
     Parts,
     Sheets,
 }
 
 /// The state of the browser.
-pub struct Browser {
+pub(crate) struct Browser {
     pub list: BrowseList,
     /// The nets or parts that match what was typed, by number.
     pub rows: Vec<u32>,
@@ -34,7 +35,7 @@ pub struct Browser {
 }
 
 impl Browser {
-    pub fn new(cx: &mut Context<Workspace>) -> Self {
+    pub(crate) fn new(cx: &mut Context<Workspace>) -> Self {
         Self {
             list: BrowseList::Nets,
             rows: vec![],
@@ -242,7 +243,7 @@ impl Workspace {
     }
 
     /// Works out which nets or parts the browser lists.
-    pub fn fill_browser(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn fill_browser(&mut self, cx: &mut Context<Self>) {
         let ask = self.inputs.browse.read(cx).value().trim().to_lowercase();
         let design = &self.design;
         let all = |n: usize, has: &dyn Fn(usize) -> bool| -> Vec<u32> {
@@ -262,7 +263,7 @@ impl Workspace {
     }
 
     /// The row of the browser that holds the selection.
-    pub fn selected_browse_row(&self) -> Option<usize> {
+    pub(crate) fn selected_browse_row(&self) -> Option<usize> {
         let facts = &self.design.facts;
         let at = |want: &dyn Fn(usize) -> bool| self.browser.rows.iter().position(|r| want(*r as usize));
         match self.browser.list {
@@ -278,7 +279,7 @@ impl Workspace {
         }
     }
 
-    pub fn choose_browse_row(&mut self, row: usize, add: bool, window: &mut Window, cx: &mut Context<Self>) {
+    fn choose_browse_row(&mut self, row: usize, add: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(&i) = self.browser.rows.get(row) else { return };
         self.browser.focus.focus(window, cx);
         let facts = &self.design.facts;

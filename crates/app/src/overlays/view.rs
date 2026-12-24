@@ -14,7 +14,7 @@ use crate::{
 };
 
 impl Workspace {
-    pub fn overlay_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(crate) fn overlay_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let overlay = self.overlay.as_ref()?;
         let (mut seen, mut rise) = (
             progress(overlay.since, 200, window, cx),

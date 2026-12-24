@@ -18,7 +18,7 @@ use crate::{
 pub(super) const LONG: usize = 5000;
 
 impl Workspace {
-    pub fn tables_body(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn tables_body(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let theme = self.theme.clone();
         let Some(tab) = self.settings.layout.dock else {
             return div().into_any_element();
@@ -256,7 +256,7 @@ impl Workspace {
 }
 
 /// Where a list goes on this key, or `None` if the key means nothing to it.
-pub fn step(at: Option<usize>, n: usize, e: &KeyDownEvent) -> Option<usize> {
+pub(crate) fn step(at: Option<usize>, n: usize, e: &KeyDownEvent) -> Option<usize> {
     if n == 0 || e.keystroke.modifiers.modified() {
         return None;
     }

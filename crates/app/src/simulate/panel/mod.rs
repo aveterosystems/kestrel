@@ -29,7 +29,7 @@ const SOME: usize = 60;
 const FEW: usize = 8;
 
 impl Workspace {
-    pub fn results_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(crate) fn results_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         if !self.design.has_board {
             return vec![self.heading("No board", "This design has only a schematic.", vec![])];
         }

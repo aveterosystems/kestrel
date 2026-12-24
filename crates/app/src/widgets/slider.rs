@@ -18,7 +18,7 @@ use crate::{
 
 /// A slider from 0 to 1. It moves by drag, by click, and by the arrow keys. `fills` is for a value
 /// that is an amount, and not for one such as a hue.
-pub fn slider<V: 'static>(
+pub(crate) fn slider<V: 'static>(
     id: impl Into<ElementId>,
     name: &'static str,
     value: f32,

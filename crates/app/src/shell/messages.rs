@@ -14,7 +14,8 @@ use crate::{
     workspace::Workspace,
 };
 
-pub struct Toast {
+/// A message near the foot of the window.
+pub(crate) struct Toast {
     pub text: SharedString,
     pub at: Instant,
     pub gone: Option<Instant>,
@@ -22,7 +23,7 @@ pub struct Toast {
 }
 
 impl Workspace {
-    pub fn flash(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
+    pub(crate) fn flash(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
         let timer = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(ms(3200)).await;
             let _ = this.update(cx, |this, cx| {
@@ -41,13 +42,13 @@ impl Workspace {
         cx.notify();
     }
 
-    pub fn copy(&mut self, text: String, cx: &mut Context<Self>) {
+    pub(crate) fn copy(&mut self, text: String, cx: &mut Context<Self>) {
         cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
         self.flash(format!("Copied {text}."), cx);
     }
 
     /// What can follow the first key of a pair.
-    pub fn hint_bar(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(crate) fn hint_bar(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let held = self.held.as_ref()?;
         let theme = &self.theme;
         let p = progress(held.since, 280, window, cx);
@@ -97,7 +98,7 @@ impl Workspace {
         Some(foot(46., p, bar).into_any_element())
     }
 
-    pub fn toast_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(crate) fn toast_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let toast = self.toast.as_ref()?;
         let mut p = progress(toast.at, 280, window, cx);
         if let Some(gone) = toast.gone {

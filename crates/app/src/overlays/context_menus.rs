@@ -12,7 +12,7 @@ use crate::{
 };
 
 impl Workspace {
-    pub fn net_menu(&self, net: NetId) -> Vec<Option<MenuLine>> {
+    pub(crate) fn net_menu(&self, net: NetId) -> Vec<Option<MenuLine>> {
         let name = self.design.net_name(net);
         vec![
             self.command_item("route"),
@@ -28,7 +28,7 @@ impl Workspace {
         ]
     }
 
-    pub fn part_menu(&self, part: usize) -> Vec<Option<MenuLine>> {
+    pub(crate) fn part_menu(&self, part: usize) -> Vec<Option<MenuLine>> {
         let name = self.design.board.footprints[part].reference().to_owned();
         vec![
             self.command_item("rotate"),
@@ -45,7 +45,7 @@ impl Workspace {
         ]
     }
 
-    pub fn canvas_menu(&mut self, x: f32, y: f32, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn canvas_menu(&mut self, x: f32, y: f32, window: &mut Window, cx: &mut Context<Self>) {
         let ids: &[&str] = match self.active_drawing() {
             DrawingId::Sheet => &["symbol", "wire", "label", "power", "", "fit", "upsheet"],
             DrawingId::Board => &[
@@ -80,7 +80,7 @@ impl Workspace {
         self.open_menu_at(list, x, y, window, cx);
     }
 
-    pub fn panel_menu(&mut self, panel: Panel, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn panel_menu(&mut self, panel: Panel, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
         let layout = &self.settings.layout;
         let side = layout.side_of(panel);
         let groups = layout.groups(side);

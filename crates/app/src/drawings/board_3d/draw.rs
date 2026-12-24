@@ -33,7 +33,7 @@ const APART: f64 = 0.75;
 const SLOW: u128 = 24;
 
 /// Draws the board in 3D on a canvas.
-pub struct Board3dDraw {
+pub(crate) struct Board3dDraw {
     pub(super) scene: Arc<Scene>,
     pub(super) library: Library,
     pub(super) look: Look3d,
@@ -48,7 +48,7 @@ pub struct Board3dDraw {
 
 /// Everything on show that does not move by itself.
 #[derive(Clone, PartialEq)]
-pub(super) struct Look3d {
+pub(crate) struct Look3d {
     pub(super) visible: LayerSet,
     pub(super) active: LayerId,
     pub(super) mode: LayerMode,
@@ -89,7 +89,7 @@ pub(crate) struct Made {
 }
 
 impl Board3dDraw {
-    pub fn new(scene: Arc<Scene>, library: Library, shared: SharedBoardOnCard) -> Self {
+    pub(crate) fn new(scene: Arc<Scene>, library: Library, shared: SharedBoardOnCard) -> Self {
         Self {
             eye: Eye3d::new(scene.outline),
             look: Look3d {
@@ -147,7 +147,7 @@ impl Board3dDraw {
     }
 
     /// How much of it shows over what is under it, from 0 to 1.
-    pub fn opacity(&self) -> f32 {
+    pub(crate) fn opacity(&self) -> f32 {
         let part = |t: &Instant| match self.look.still {
             true => 1.,
             false => (t.elapsed().as_secs_f64() / FADE).min(1.) as f32,
@@ -160,16 +160,16 @@ impl Board3dDraw {
         }
     }
 
-    pub fn failed(&self) -> Option<&str> {
+    pub(crate) fn failed(&self) -> Option<&str> {
         self.loaded.failed()
     }
 
     /// How many parts' models could not be shown.
-    pub fn missing(&self) -> usize {
+    pub(crate) fn missing(&self) -> usize {
         self.loaded.here().map_or(0, |m| m.missing)
     }
 
-    pub(super) fn view(&self) -> View3 {
+    pub(crate) fn view(&self) -> View3 {
         let look = &self.look;
         let mut view = View3 {
             pixel_ratio: self.eye.ratio as f32,
@@ -200,7 +200,7 @@ impl Board3dDraw {
     }
 
     /// How far each layer is from the next, in nanometres.
-    pub(super) fn spread(&self) -> f64 {
+    pub(crate) fn spread(&self) -> f64 {
         let r = self.scene.outline;
         let long = (r.max.x - r.min.x).max(r.max.y - r.min.y).max(0) as f64;
         let gaps = self.scene.board.copper().count().saturating_sub(1);
@@ -211,7 +211,7 @@ impl Board3dDraw {
         }
     }
 
-    pub(super) fn look_at(&mut self, look: Look3d) {
+    pub(crate) fn look_at(&mut self, look: Look3d) {
         self.eye.still = look.still;
         let apart = look.spread != self.look.spread;
         self.look = look;
@@ -225,7 +225,7 @@ impl Board3dDraw {
     }
 
     /// Begins to show it once the graphics card has it.
-    pub(super) fn arrive(&mut self, from: Option<Flat2>) {
+    pub(crate) fn arrive(&mut self, from: Option<Flat2>) {
         self.stage = Stage::Here(Instant::now());
         let lens = self.eye.goal().lens;
         let flipped = from.is_some_and(|f| f.flipped);
@@ -321,7 +321,7 @@ impl Draw for Board3dDraw {
     }
 }
 
-pub fn canvas_of(
+pub(crate) fn canvas_of(
     design: &crate::design::Design,
     shared: SharedBoardOnCard,
     cx: &mut App,

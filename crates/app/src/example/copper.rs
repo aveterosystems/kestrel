@@ -76,7 +76,7 @@ pub(super) fn plane(net: NetId, on: &[u8]) -> Arc<Zone> {
     })
 }
 
-pub(super) fn line(a: (f64, f64), b: (f64, f64), width: f64, layer: LayerId, net: NetId) -> Track {
+pub(crate) fn line(a: (f64, f64), b: (f64, f64), width: f64, layer: LayerId, net: NetId) -> Track {
     Track {
         shape: TrackShape::Line {
             start: Point::mm(a.0, a.1),

@@ -16,12 +16,12 @@ use crate::{
 
 impl Workspace {
     /// Changes how the board is drawn or looked at, and draws it again.
-    pub fn update_board(&self, cx: &mut Context<Self>, change: impl FnOnce(&mut BoardDraw)) {
+    pub(crate) fn update_board(&self, cx: &mut Context<Self>, change: impl FnOnce(&mut BoardDraw)) {
         self.board_canvas.update(cx, |b, cx| change(b.change(cx)));
     }
 
     /// Goes over to the design that is open now.
-    pub fn board_opened(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn board_opened(&mut self, cx: &mut Context<Self>) {
         self.lighting = None;
         let scene = self.design.scene.clone();
         self.update_board(cx, |b| {
@@ -33,7 +33,7 @@ impl Workspace {
 
     /// Lights the net that is selected, from the place that was clicked if there was one, and otherwise brings what
     /// is selected into view.
-    pub fn show_on_board(&mut self, from: Option<Point>, cx: &mut Context<Self>) {
+    pub(crate) fn show_on_board(&mut self, from: Option<Point>, cx: &mut Context<Self>) {
         let scene = self.design.scene.clone();
         self.lighting = None;
         let nets = self.lit_nets();
@@ -101,7 +101,7 @@ impl Workspace {
         }
     }
 
-    pub fn turn_board_over(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn turn_board_over(&mut self, cx: &mut Context<Self>) {
         let below = !self.sees_bottom(cx);
         self.see_board_side(below, cx);
     }

@@ -14,7 +14,7 @@ use crate::{
 
 impl Workspace {
     /// A titled part of a panel that folds away.
-    pub fn section(
+    pub(crate) fn section(
         &mut self,
         name: &'static str,
         note: impl Into<SharedString>,
@@ -73,7 +73,7 @@ impl Workspace {
     }
 
     /// Whether the properties are still settling in after a new selection, from 0 to 1.
-    pub fn settled(&self, window: &Window, cx: &gpui::App) -> f32 {
+    pub(super) fn settled(&self, window: &Window, cx: &gpui::App) -> f32 {
         crate::widgets::progress(self.selected_at, 170, window, cx)
     }
 }
@@ -97,7 +97,7 @@ pub(super) fn caret(
 }
 
 /// A row of a list: a name, and something small after it.
-pub fn list_line(
+pub(crate) fn list_line(
     id: impl Into<ElementId>,
     name: impl Into<SharedString>,
     small: impl Into<SharedString>,
@@ -132,7 +132,7 @@ pub fn list_line(
 }
 
 /// Something that scrolls down, filling what is left of its panel.
-pub fn scroller(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement) -> Div {
+pub(super) fn scroller(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement) -> Div {
     div()
         .relative()
         .flex_1()

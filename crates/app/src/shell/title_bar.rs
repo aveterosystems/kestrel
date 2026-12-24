@@ -25,7 +25,7 @@ pub(super) const SIMS: [(ResultKind, &str); 4] = [
 ];
 
 impl Workspace {
-    pub fn title_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(crate) fn title_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = self.theme.clone();
         let wide = f32::from(window.viewport_size().width);
         let mac = cfg!(target_os = "macos");

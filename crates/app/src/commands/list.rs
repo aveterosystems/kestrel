@@ -2,7 +2,7 @@
 
 use crate::commands::{Command, Place};
 
-pub const COMMANDS: &[Command] = &[
+pub(crate) const COMMANDS: &[Command] = &[
     cmd("route", "Route a track", "P T|Ctrl+W").board().later(),
     cmd("pair", "Route a differential pair", "P I").board().later(),
     cmd("via", "Place a via", "P V").board().later(),

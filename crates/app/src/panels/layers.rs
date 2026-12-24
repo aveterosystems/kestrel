@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// A layer held down shows alone until it is let go.
-pub struct SoloLayer {
+pub(crate) struct SoloLayer {
     was: Option<Vec<bool>>,
     _timer: gpui::Task<()>,
 }

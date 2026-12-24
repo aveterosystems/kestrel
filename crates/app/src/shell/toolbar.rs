@@ -15,11 +15,11 @@ use crate::{
     workspace::{View, Workspace},
 };
 
-pub const BOARD_TOOLS: [&str; 8] = ["select", "route", "pair", "tune", "via", "zone", "part", "measure"];
-pub const SHEET_TOOLS: [&str; 8] = ["select", "wire", "bus", "label", "symbol", "power", "nc", "sheet"];
+pub(crate) const BOARD_TOOLS: [&str; 8] = ["select", "route", "pair", "tune", "via", "zone", "part", "measure"];
+pub(crate) const SHEET_TOOLS: [&str; 8] = ["select", "wire", "bus", "label", "symbol", "power", "nc", "sheet"];
 
 /// The short name a tool goes by on the toolbar.
-pub fn tool_name(id: &str) -> &'static str {
+pub(crate) fn tool_name(id: &str) -> &'static str {
     match id {
         "route" => "Route",
         "pair" => "Route pair",
@@ -50,7 +50,7 @@ fn tool_note(id: &str) -> &'static str {
 }
 
 impl Workspace {
-    pub fn toolbar(&mut self, rect: Rect, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(crate) fn toolbar(&mut self, rect: Rect, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = self.theme.clone();
         let narrow = rect.w < 620.;
         let tools = if self.view == View::Simulate {

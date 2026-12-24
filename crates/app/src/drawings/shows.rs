@@ -10,14 +10,14 @@ use crate::{design::Design, settings::BoardView, widgets::name_from, workspace::
 
 /// What happens to the layers other than the one being worked on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum OtherLayers {
+pub(crate) enum OtherLayers {
     Show,
     Dim,
     Hide,
 }
 
 /// Things the board can show besides copper, with whether each starts on.
-pub const EXTRAS: [(&str, &str, bool); 8] = [
+pub(crate) const EXTRAS: [(&str, &str, bool); 8] = [
     ("silk", "Silkscreen", true),
     ("refs", "Part names", true),
     ("names", "Net names on copper", true),
@@ -28,13 +28,13 @@ pub const EXTRAS: [(&str, &str, bool); 8] = [
     ("marks", "Errors", true),
 ];
 
-pub const SELECTABLE: [&str; 5] = ["Parts", "Pads", "Tracks", "Vias", "Copper areas"];
-pub const STRENGTHS: [&str; 5] = ["Tracks", "Pads", "Vias", "Areas", "Dimmed"];
-pub const GRIDS: [f32; 6] = [0.025, 0.05, 0.1, 0.25, 0.5, 1.27];
+pub(crate) const SELECTABLE: [&str; 5] = ["Parts", "Pads", "Tracks", "Vias", "Copper areas"];
+pub(crate) const STRENGTHS: [&str; 5] = ["Tracks", "Pads", "Vias", "Areas", "Dimmed"];
+pub(crate) const GRIDS: [f32; 6] = [0.025, 0.05, 0.1, 0.25, 0.5, 1.27];
 
 /// What the drawings are asked to show. The canvas reads this and nothing else of ours.
 #[derive(Clone, Debug)]
-pub struct BoardShows {
+pub(crate) struct BoardShows {
     /// The copper layer being worked on, and which can be seen, counted from the top.
     pub layer: usize,
     pub seen: Vec<bool>,
@@ -61,7 +61,7 @@ impl BoardShows {
         }
     }
 
-    pub fn save(&self) -> BoardView {
+    pub(crate) fn save(&self) -> BoardView {
         BoardView {
             layer: self.layer,
             seen: self.seen.clone(),
@@ -73,7 +73,7 @@ impl BoardShows {
     }
 
     /// Goes back to a saved view, which may be of a board with more or fewer layers.
-    pub fn load(&mut self, view: &BoardView) {
+    pub(crate) fn load(&mut self, view: &BoardView) {
         let count = self.seen.len();
         self.seen = (0..count).map(|i| view.seen.get(i).copied().unwrap_or(true)).collect();
         self.layer = view.layer.min(count.saturating_sub(1));
@@ -92,7 +92,7 @@ impl BoardShows {
 }
 
 impl Workspace {
-    pub fn step_layer(&mut self, by: isize, cx: &mut Context<Self>) {
+    pub(crate) fn step_layer(&mut self, by: isize, cx: &mut Context<Self>) {
         let n = self.board_shows.seen.len();
         if n == 0 {
             return;
@@ -108,7 +108,7 @@ impl Workspace {
         self.flash(note, cx);
     }
 
-    pub fn set_layer(&mut self, l: usize, cx: &mut Context<Self>) {
+    pub(crate) fn set_layer(&mut self, l: usize, cx: &mut Context<Self>) {
         self.board_shows.layer = l;
         if let Some(seen) = self.board_shows.seen.get_mut(l) {
             *seen = true;
@@ -116,14 +116,14 @@ impl Workspace {
         cx.notify();
     }
 
-    pub fn show_extra(&mut self, id: &'static str, cx: &mut Context<Self>) {
+    pub(crate) fn show_extra(&mut self, id: &'static str, cx: &mut Context<Self>) {
         if !self.board_shows.extras.remove(id) {
             self.board_shows.extras.insert(id);
         }
         cx.notify();
     }
 
-    pub fn save_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn save_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(name) = name_from(&self.inputs.view, window, cx) {
             self.settings.views.insert(name.clone(), self.board_shows.save());
             self.save_settings_soon(cx);
@@ -131,11 +131,11 @@ impl Workspace {
         }
     }
 
-    pub fn layer_colour(&self, i: usize) -> gpui::Hsla {
+    pub(crate) fn layer_colour(&self, i: usize) -> gpui::Hsla {
         crate::theme::hex(self.settings.looks.layer(i, self.design.facts.copper.len()))
     }
 
-    pub fn colour_of(&self, layer: LayerId) -> gpui::Hsla {
+    pub(crate) fn colour_of(&self, layer: LayerId) -> gpui::Hsla {
         self.design
             .copper_at(layer)
             .map_or(self.theme.ink3, |i| self.layer_colour(i))

@@ -11,7 +11,7 @@ use crate::{
 
 impl Workspace {
     /// Selects something. `here` is set when it was clicked in a list, which then keeps its place.
-    pub fn select(&mut self, pick: Selection, here: bool, cx: &mut Context<Self>) {
+    pub(crate) fn select(&mut self, pick: Selection, here: bool, cx: &mut Context<Self>) {
         let from = self.pointer.clicked.take();
         self.pointer.last_click = from.or(self.pointer.last_click);
         if pick == self.selection {
@@ -46,7 +46,7 @@ impl Workspace {
         cx.notify();
     }
 
-    pub fn select_named(&mut self, name: Option<String>, cx: &mut Context<Self>) {
+    pub(crate) fn select_named(&mut self, name: Option<String>, cx: &mut Context<Self>) {
         let Some(name) = name else { return };
         let facts = &self.design.facts;
         let part = |i: &&usize| self.design.board.footprints[**i].reference() == name;
@@ -65,7 +65,7 @@ impl Workspace {
     }
 
     /// Adds a part to the selection, or takes it out.
-    pub fn toggle_part(&mut self, i: usize, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_part(&mut self, i: usize, cx: &mut Context<Self>) {
         let mut parts = self.selected_parts().to_vec();
         match parts.iter().position(|p| *p == i) {
             Some(k) => {

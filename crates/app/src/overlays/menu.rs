@@ -16,7 +16,7 @@ type MenuAction = Rc<dyn Fn(&mut Workspace, &mut Window, &mut Context<Workspace>
 
 /// A line in a menu. `None` in a list of them is a line between groups.
 #[derive(Clone)]
-pub struct MenuLine {
+pub(crate) struct MenuLine {
     pub(super) name: SharedString,
     keys: String,
     on: bool,
@@ -26,7 +26,7 @@ pub struct MenuLine {
 }
 
 impl MenuLine {
-    pub fn new(
+    pub(crate) fn new(
         name: impl Into<SharedString>,
         act: impl Fn(&mut Workspace, &mut Window, &mut Context<Workspace>) + 'static,
     ) -> Self {
@@ -39,15 +39,15 @@ impl MenuLine {
         }
     }
 
-    pub fn on(self, on: bool) -> Self {
+    pub(crate) fn on(self, on: bool) -> Self {
         Self { on, ..self }
     }
 
-    pub fn keys(self, keys: String) -> Self {
+    pub(crate) fn keys(self, keys: String) -> Self {
         Self { keys, ..self }
     }
 
-    pub fn head(name: impl Into<SharedString>) -> Self {
+    pub(crate) fn head(name: impl Into<SharedString>) -> Self {
         Self {
             act: None,
             head: true,
@@ -58,7 +58,7 @@ impl MenuLine {
 
 impl Workspace {
     /// Which menu of the bar is open.
-    pub fn open_bar_menu(&self) -> Option<usize> {
+    pub(crate) fn open_bar_menu(&self) -> Option<usize> {
         match &self.overlay {
             Some(Overlay {
                 what: OverlayContent::Menu(_, bar),
@@ -69,7 +69,7 @@ impl Workspace {
         }
     }
 
-    pub fn open_menu_bar(&mut self, menu: usize, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_menu_bar(&mut self, menu: usize, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
         let list = menu_items(menu, self.sheet_active())
             .iter()
             .map(|id| self.command_item(id));
@@ -77,7 +77,7 @@ impl Workspace {
         self.open_overlay(OverlayContent::Menu(list, Some(menu)), at, window, cx);
     }
 
-    pub fn open_recent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_recent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let list = self.settings.recent.iter().map(|p| {
             let path = p.clone();
             let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
@@ -95,7 +95,7 @@ impl Workspace {
         );
     }
 
-    pub fn open_menu_at(
+    pub(crate) fn open_menu_at(
         &mut self,
         list: Vec<Option<MenuLine>>,
         x: f32,

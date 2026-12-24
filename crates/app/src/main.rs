@@ -46,7 +46,7 @@ use gpui::{
 use crate::{arguments::Arguments, commands::Run, fonts::FONTS, settings::Settings, workspace::Workspace};
 
 /// The product's name. A placeholder until the real one is chosen.
-pub(crate) const NAME: &str = "Via";
+const NAME: &str = "Via";
 
 fn main() {
     let start = Instant::now();

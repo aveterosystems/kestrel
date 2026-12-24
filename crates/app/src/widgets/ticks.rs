@@ -14,7 +14,7 @@ use crate::{
 };
 
 /// A switch with its name to the left.
-pub fn tick(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool, theme: &Theme) -> Stateful<Div> {
+pub(crate) fn tick(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool, theme: &Theme) -> Stateful<Div> {
     let name = name.into();
     let (track, knob_on, knob_off) = (theme.line, theme.act_ink, theme.ink);
     let act = theme.act;

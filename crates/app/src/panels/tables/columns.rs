@@ -2,7 +2,8 @@
 
 use crate::{design::Design, layout::TableTab, settings::Unit};
 
-pub struct Column {
+/// The heading of a column, and how it is laid out.
+pub(crate) struct Column {
     pub title: &'static str,
     /// Share of the width in per cent. The rest is split between those without one.
     pub width: Option<f32>,
@@ -11,15 +12,15 @@ pub struct Column {
 
 /// One table over one design.
 #[derive(Clone, Copy)]
-pub struct Table<'a> {
+pub(super) struct Table<'a> {
     pub design: &'a Design,
-    pub dock: TableTab,
+    pub tab: TableTab,
     /// Parts with one row for each value and footprint.
     pub grouped: bool,
     pub unit: Unit,
 }
 
-pub const TABS: [(TableTab, &str); 8] = [
+pub(super) const TABS: [(TableTab, &str); 8] = [
     (TableTab::Drc, "Board checks"),
     (TableTab::Erc, "Schematic checks"),
     (TableTab::Nets, "Nets"),
@@ -31,8 +32,8 @@ pub const TABS: [(TableTab, &str); 8] = [
 ];
 
 impl Table<'_> {
-    pub fn columns(&self) -> &'static [Column] {
-        match self.dock {
+    pub(crate) fn columns(&self) -> &'static [Column] {
+        match self.tab {
             TableTab::Nets => {
                 &const {
                     [
@@ -109,9 +110,9 @@ impl Table<'_> {
         }
     }
 
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         let design = self.design;
-        match self.dock {
+        match self.tab {
             TableTab::Nets => design.facts.net_list.len(),
             TableTab::Parts if self.grouped => design.facts.bom.len(),
             TableTab::Parts => design.facts.part_list.len(),

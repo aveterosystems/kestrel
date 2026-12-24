@@ -86,7 +86,7 @@ impl Board3dDraw {
 }
 
 impl Workspace {
-    pub fn save_picture(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn save_picture(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let made = self.board_3d.canvas.update(cx, |s, cx| s.change(cx).picture());
         match made {
             Some(make) => {

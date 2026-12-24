@@ -2,9 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 
+/// The program whose shortcuts are used.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum KeySet {
+pub(crate) enum KeySet {
     #[default]
     Altium,
     Orcad,
@@ -12,9 +13,9 @@ pub enum KeySet {
 }
 
 impl KeySet {
-    pub const ALL: [Self; 3] = [Self::Altium, Self::Orcad, Self::Kicad];
+    pub(crate) const ALL: [Self; 3] = [Self::Altium, Self::Orcad, Self::Kicad];
 
-    pub fn title(self) -> &'static str {
+    pub(crate) fn title(self) -> &'static str {
         ["Altium Designer", "OrCAD", "KiCad"][self as usize]
     }
 

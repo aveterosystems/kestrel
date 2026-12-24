@@ -12,14 +12,14 @@ use crate::{
 };
 
 /// What the pointer is over, for the note beside it.
-pub struct UnderPointer {
+pub(crate) struct UnderPointer {
     pub name: String,
     pub about: String,
 }
 
 /// Where the pointer is, and what it did last.
 #[derive(Default)]
-pub struct Pointer {
+pub(crate) struct Pointer {
     /// What it is over on a drawing, where on which drawing that is, and where in the window.
     pub over: Option<Thing>,
     pub spot: Option<(DrawingId, Point)>,
@@ -34,7 +34,7 @@ pub struct Pointer {
 
 impl Pointer {
     /// Drops every place on the last design. Where it is in the window stays true.
-    pub fn forget_design(&mut self) {
+    pub(crate) fn forget_design(&mut self) {
         *self = Self {
             position: self.position,
             ..Self::default()
@@ -60,7 +60,7 @@ impl Workspace {
 
     /// Follows a press on a drawing. The left button draws a box and the others drag the view. In 3D the left one
     /// turns the board, and so does the right one with Shift.
-    pub fn drawing_dragged(&mut self, at: gpui::Point<Pixels>, cx: &mut Context<Self>) {
+    pub(crate) fn drawing_dragged(&mut self, at: gpui::Point<Pixels>, cx: &mut Context<Self>) {
         let Some(Drag::Drawing {
             drawing,
             button,
@@ -92,7 +92,7 @@ impl Workspace {
     }
 
     /// The end of a press on a drawing: a click, a menu, a box, or nothing after the view was dragged.
-    pub fn drawing_released(&mut self, drag: Drag, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn drawing_released(&mut self, drag: Drag, window: &mut Window, cx: &mut Context<Self>) {
         let Drag::Drawing {
             drawing,
             button,
@@ -233,7 +233,7 @@ impl Workspace {
     }
 
     /// The box being drawn on this drawing, and whether it takes what it only touches.
-    pub fn drag_box(&self, drawing: DrawingId, cx: &App) -> Option<(Rect, bool)> {
+    pub(super) fn drag_box(&self, drawing: DrawingId, cx: &App) -> Option<(Rect, bool)> {
         match &self.drag {
             Some(Drag::Drawing {
                 drawing: here,
@@ -254,14 +254,14 @@ impl Workspace {
     }
 
     /// Where a place in the window is on a drawing's canvas.
-    pub fn canvas_position(&self, drawing: DrawingId, at: gpui::Point<Pixels>) -> [f64; 2] {
+    pub(super) fn canvas_position(&self, drawing: DrawingId, at: gpui::Point<Pixels>) -> [f64; 2] {
         let rect = self.sliding.drawn.panes[self.pane_of(drawing)];
         let [x, y] = pixels(at);
         [x - f64::from(rect.x), y - f64::from(rect.y)]
     }
 
     /// Where on the drawing that is. In 3D there may be nothing there.
-    pub fn drawing_position(&self, drawing: DrawingId, at: gpui::Point<Pixels>, cx: &App) -> Option<Point> {
+    pub(super) fn drawing_position(&self, drawing: DrawingId, at: gpui::Point<Pixels>, cx: &App) -> Option<Point> {
         let at = self.canvas_position(drawing, at);
         match self.eye_of(drawing, cx) {
             Some(eye) => Some(eye.place(at)),

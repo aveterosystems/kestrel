@@ -12,7 +12,7 @@ const PITCH: f64 = 2.54;
 /// Room between the edge of the paper and what is on it.
 const EDGE: f64 = 25.4;
 
-pub(super) fn sheets(title: Title) -> Schematic {
+pub(crate) fn sheets(title: Title) -> Schematic {
     let title = Title {
         paper: "A3".into(),
         ..title

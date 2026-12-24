@@ -2,28 +2,28 @@
 
 use gpui::{Canvas, Styled, TransformationMatrix, canvas, px, radians};
 
-pub const DOTS: &str = r#"<path d="M4 8h.01M8 8h.01M12 8h.01" stroke-width="2"/>"#;
-pub const CLOSE: &str = r#"<path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/>"#;
-pub const SEARCH: &str = r#"<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/>"#;
-pub const LEFT: &str = r#"<path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3zM6.5 3v10"/>"#;
-pub const RIGHT: &str = r#"<path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3zM9.5 3v10"/>"#;
-pub const FLIP: &str = r#"<path d="M8 2v12M6 5 2.5 8 6 11zM10 5l3.5 3L10 11z"/>"#;
-pub const FIT: &str = r#"<path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"/>"#;
-pub const FILTER: &str = r#"<path d="M2.5 3h11L9.5 8v5l-3-1.5V8z"/>"#;
+pub(crate) const DOTS: &str = r#"<path d="M4 8h.01M8 8h.01M12 8h.01" stroke-width="2"/>"#;
+pub(crate) const CLOSE: &str = r#"<path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/>"#;
+pub(crate) const SEARCH: &str = r#"<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/>"#;
+pub(crate) const LEFT: &str = r#"<path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3zM6.5 3v10"/>"#;
+pub(crate) const RIGHT: &str = r#"<path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3zM9.5 3v10"/>"#;
+pub(crate) const FLIP: &str = r#"<path d="M8 2v12M6 5 2.5 8 6 11zM10 5l3.5 3L10 11z"/>"#;
+pub(crate) const FIT: &str = r#"<path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"/>"#;
+pub(crate) const FILTER: &str = r#"<path d="M2.5 3h11L9.5 8v5l-3-1.5V8z"/>"#;
 
-pub const EYE: &str =
+pub(crate) const EYE: &str =
     r#"<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="1.9"/>"#;
-pub const EYE_OFF: &str =
+pub(crate) const EYE_OFF: &str =
     r#"<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><path d="M3 13 13 3"/>"#;
 /// Drawn pointing down, and turned for a closed section.
-pub const CARET: &str = r#"<path d="M5.2 6.6 8 9.4l2.8-2.8" stroke-width="1.5"/>"#;
-pub const TICK: &str = r#"<path d="M4 8.2l2.8 2.8L12 5.4" stroke-width="1.6"/>"#;
+pub(crate) const CARET: &str = r#"<path d="M5.2 6.6 8 9.4l2.8-2.8" stroke-width="1.5"/>"#;
+pub(crate) const TICK: &str = r#"<path d="M4 8.2l2.8 2.8L12 5.4" stroke-width="1.6"/>"#;
 #[cfg(not(target_os = "macos"))]
-pub const MINIMISE: &str = r#"<path d="M4 8h8"/>"#;
+pub(crate) const MINIMISE: &str = r#"<path d="M4 8h8"/>"#;
 #[cfg(not(target_os = "macos"))]
-pub const MAXIMISE: &str = r#"<path d="M4.5 4.5h7v7h-7z"/>"#;
+pub(crate) const MAXIMISE: &str = r#"<path d="M4.5 4.5h7v7h-7z"/>"#;
 
-pub fn tool(id: &str) -> &'static str {
+pub(crate) fn tool(id: &str) -> &'static str {
     match id {
         "select" => r#"<path d="M4 2.5v10l2.6-2.4 1.7 3.7 1.7-.8-1.7-3.6H12z"/>"#,
         "route" => {
@@ -47,7 +47,7 @@ pub fn tool(id: &str) -> &'static str {
     }
 }
 
-pub const ALIGN: [(&str, &str); 8] = [
+pub(crate) const ALIGN: [(&str, &str); 8] = [
     ("al-left", r#"<path d="M2.5 2v12M5 4.5h8v2.5H5zM5 9.5h5V12H5z"/>"#),
     ("al-centre", r#"<path d="M8 2v12M3.5 4.5h9V7h-9zM5 9.5h6V12H5z"/>"#),
     ("al-right", r#"<path d="M13.5 2v12M3 4.5h8V7H3zM6 9.5h5V12H6z"/>"#),
@@ -59,12 +59,12 @@ pub const ALIGN: [(&str, &str); 8] = [
 ];
 
 /// Takes the text colour of wherever it is put, which GPUI's own `svg` does not.
-pub fn icon(body: &'static str) -> Canvas<()> {
+pub(crate) fn icon(body: &'static str) -> Canvas<()> {
     turned(body, 0.)
 }
 
 /// An icon turned about its middle, in degrees.
-pub fn turned(body: &'static str, by: f32) -> Canvas<()> {
+pub(crate) fn turned(body: &'static str, by: f32) -> Canvas<()> {
     canvas(
         |_, _, _| {},
         move |b, (), window, cx| {

@@ -11,7 +11,7 @@ use crate::{
 
 impl Workspace {
     /// The likeliest thing at a place that can be selected.
-    pub fn sheet_thing(&self, at: Point, cx: &App) -> Option<Item> {
+    pub(crate) fn sheet_thing(&self, at: Point, cx: &App) -> Option<Item> {
         let b = self.sheet_canvas.read(cx).drawer();
         let list = b.scene.as_ref()?.pick(&b.view(), at, b.eye.near());
         // A part's own texts stand for the part.
@@ -54,12 +54,12 @@ impl Workspace {
         }
     }
 
-    pub fn sheet_meant(&self, at: Point, net: bool, cx: &App) -> Selection {
+    pub(crate) fn sheet_meant(&self, at: Point, net: bool, cx: &App) -> Selection {
         self.sheet_thing(at, cx)
             .map_or(Selection::Nothing, |i| self.sheet_item_meant(i, net))
     }
 
-    pub fn sheet_click(&mut self, at: Point, add: bool, net: bool, cx: &mut Context<Self>) {
+    pub(crate) fn sheet_click(&mut self, at: Point, add: bool, net: bool, cx: &mut Context<Self>) {
         let pick = match self.sheet_thing(at, cx) {
             // Adding is always about parts, never a whole net.
             Some(Item::Pin(i, _)) if add => self.sheet_item_meant(Item::Symbol(i), false),
@@ -75,7 +75,7 @@ impl Workspace {
     }
 
     /// What is in a box: parts if there are any, and otherwise the child sheets.
-    pub fn sheet_box(&self, area: Rect, touching: bool, _: &App) -> Selection {
+    pub(crate) fn sheet_box(&self, area: Rect, touching: bool, _: &App) -> Selection {
         let list = self.sheet_scene().map_or(vec![], |s| s.pick_box(area, touching));
         let mut parts: Vec<usize> = list
             .iter()
@@ -106,7 +106,7 @@ impl Workspace {
     }
 
     /// Opens the child sheet under the pointer. True when there was one.
-    pub fn enter_child_sheet(&mut self, e: &MouseDownEvent, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn enter_child_sheet(&mut self, e: &MouseDownEvent, cx: &mut Context<Self>) -> bool {
         let Some(at) = self.drawing_position(DrawingId::Sheet, e.position, cx) else {
             return false;
         };

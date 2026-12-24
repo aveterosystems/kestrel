@@ -33,9 +33,9 @@ impl Default for Layout {
     }
 }
 
-pub const BUILT_IN: [&str; 4] = ["Standard", "Routing", "Review", "Focus"];
+pub(crate) const BUILT_IN: [&str; 4] = ["Standard", "Routing", "Review", "Focus"];
 
-pub fn built_in(name: &str) -> Layout {
+pub(crate) fn built_in(name: &str) -> Layout {
     use Panel::*;
     let base = Layout::default();
     match name {
@@ -63,7 +63,7 @@ pub fn built_in(name: &str) -> Layout {
 impl Layout {
     /// Reads a saved layout, keeping what makes sense and filling in the rest, so an older or
     /// damaged one still opens.
-    pub fn read(value: &Value) -> Self {
+    pub(crate) fn read(value: &Value) -> Self {
         let mut l = Self::default();
         if let Some(zones) = value.get("zones").and_then(Value::as_array) {
             l.zones = Default::default();

@@ -12,6 +12,7 @@ use crate::{
     widgets::motion::{GLIDE, mix},
 };
 
+/// A mark on its way to what was chosen.
 struct Glide {
     from: Bounds<Pixels>,
     to: Bounds<Pixels>,
@@ -55,7 +56,7 @@ fn slide(to: Bounds<Pixels>, wide: Pixels, window: &mut Window, cx: &mut App) ->
 }
 
 /// A box whose highlight slides behind the chosen child. Children are added after, in order.
-pub fn glide(
+pub(crate) fn glide(
     id: impl Into<ElementId>,
     on: Option<usize>,
     draw: impl Fn(Bounds<Pixels>, &mut Window) + 'static,
@@ -84,7 +85,7 @@ pub fn glide(
 }
 
 /// The same highlight behind a row of a long list, which only draws the rows in sight.
-pub fn glide_row(
+pub(crate) fn glide_row(
     row: Option<usize>,
     height: f32,
     inset: f32,
@@ -109,7 +110,12 @@ pub fn glide_row(
     .inset_0()
 }
 
-pub fn plate(theme: &Theme, colour: Hsla, radius: f32, edge: bool) -> impl Fn(Bounds<Pixels>, &mut Window) + 'static {
+pub(crate) fn plate(
+    theme: &Theme,
+    colour: Hsla,
+    radius: f32,
+    edge: bool,
+) -> impl Fn(Bounds<Pixels>, &mut Window) + 'static {
     let line = theme.line;
     let shade =
         (edge && !theme.dark).then(|| BoxShadow::new(px(0.), px(1.), theme.ink.opacity(0.16)).blur_radius(px(3.)));
@@ -127,7 +133,7 @@ pub fn plate(theme: &Theme, colour: Hsla, radius: f32, edge: bool) -> impl Fn(Bo
 }
 
 /// The line under the open tab.
-pub fn underline(theme: &Theme) -> impl Fn(Bounds<Pixels>, &mut Window) + 'static {
+pub(crate) fn underline(theme: &Theme) -> impl Fn(Bounds<Pixels>, &mut Window) + 'static {
     let act = theme.act;
     move |b, window| {
         let line = Bounds::new(point(b.left(), b.bottom() - px(2.)), size(b.size.width, px(2.)));

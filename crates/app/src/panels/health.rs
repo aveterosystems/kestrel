@@ -12,7 +12,7 @@ impl Workspace {
         scroller("health", &scroll, body).into_any_element()
     }
 
-    pub fn health_sections(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn health_sections(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = self.theme.clone();
         let say = |s: &'static str| div().text_color(theme.ink2).child(s).into_any_element();
         vec![

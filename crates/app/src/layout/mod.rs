@@ -19,11 +19,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-pub use saved::{BUILT_IN, built_in};
+pub(crate) use saved::{BUILT_IN, built_in};
 
+/// The panels round the drawings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Panel {
+pub(crate) enum Panel {
     Layers,
     Browse,
     Props,
@@ -33,7 +34,7 @@ pub enum Panel {
 }
 
 impl Panel {
-    pub const ALL: [Self; 6] = [
+    pub(crate) const ALL: [Self; 6] = [
         Self::Layers,
         Self::Browse,
         Self::Props,
@@ -42,7 +43,7 @@ impl Panel {
         Self::Tables,
     ];
 
-    pub fn title(self) -> &'static str {
+    pub(crate) fn title(self) -> &'static str {
         match self {
             Self::Layers => "Layers",
             Self::Browse => "Nets and parts",
@@ -54,7 +55,7 @@ impl Panel {
     }
 }
 
-pub fn panel_id(panel: Panel) -> &'static str {
+pub(crate) fn panel_id(panel: Panel) -> &'static str {
     match panel {
         Panel::Layers => "layers",
         Panel::Browse => "browse",
@@ -65,18 +66,19 @@ pub fn panel_id(panel: Panel) -> &'static str {
     }
 }
 
+/// Where panels can stand.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Side {
+pub(crate) enum Side {
     Left,
     Right,
     Bottom,
 }
 
 impl Side {
-    pub const ALL: [Self; 3] = [Self::Left, Self::Right, Self::Bottom];
+    pub(crate) const ALL: [Self; 3] = [Self::Left, Self::Right, Self::Bottom];
 
-    pub fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         ["left", "right", "bottom"][self as usize]
     }
 }
@@ -84,7 +86,7 @@ impl Side {
 /// The tables that can fill the Tables panel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum TableTab {
+pub(crate) enum TableTab {
     Drc,
     Erc,
     Nets,
@@ -95,8 +97,9 @@ pub enum TableTab {
     Vias,
 }
 
+/// A box in the window, in pixels.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Rect {
+pub(crate) struct Rect {
     pub x: f32,
     pub y: f32,
     pub w: f32,
@@ -104,30 +107,31 @@ pub struct Rect {
 }
 
 impl Rect {
-    pub fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
+    pub(crate) fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
         Self { x, y, w, h }
     }
 
-    pub fn right(&self) -> f32 {
+    pub(crate) fn right(&self) -> f32 {
         self.x + self.w
     }
 
-    pub fn bottom(&self) -> f32 {
+    pub(crate) fn bottom(&self) -> f32 {
         self.y + self.h
     }
 
-    pub fn contains(&self, x: f32, y: f32) -> bool {
+    pub(crate) fn contains(&self, x: f32, y: f32) -> bool {
         x > self.x && x < self.right() && y > self.y && y < self.bottom()
     }
 
-    pub fn mix(&self, to: &Self, t: f32) -> Self {
+    pub(crate) fn mix(&self, to: &Self, t: f32) -> Self {
         let f = |a: f32, b: f32| a + (b - a) * t;
         Self::new(f(self.x, to.x), f(self.y, to.y), f(self.w, to.w), f(self.h, to.h))
     }
 }
 
+/// Which panels stand where, and how much room each has.
 #[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct Layout {
+pub(crate) struct Layout {
     pub zones: [Vec<Panel>; 3],
     /// Panels that share a spot with the one before them, as tabs.
     pub tabs: BTreeSet<Panel>,
@@ -151,7 +155,7 @@ pub struct Layout {
 
 /// A gap between two things, dragged to resize them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Gap {
+pub(crate) enum Gap {
     Side(Side),
     /// Above this panel, or to its left in the bottom row.
     Panel(Panel),
@@ -160,7 +164,7 @@ pub enum Gap {
 
 /// Where everything goes for one window size.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Frame {
+pub(crate) struct Frame {
     /// The front panel of each spot, with the tabs it shares the spot with.
     pub panels: Vec<(Panel, Vec<Panel>, Rect)>,
     pub gaps: Vec<(Gap, Rect)>,
@@ -173,28 +177,30 @@ pub struct Frame {
 }
 
 impl Frame {
-    pub fn panel(&self, p: Panel) -> Option<Rect> {
+    pub(crate) fn panel(&self, p: Panel) -> Option<Rect> {
         self.panels.iter().find(|(q, ..)| *q == p).map(|(.., r)| *r)
     }
 }
 
 /// Which of the two drawings a view shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Panes {
+pub(crate) enum Panes {
     First,
     Both,
     Second,
 }
 
+/// What letting go of a panel does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DropMove {
+pub(crate) enum DropMove {
     To(Side, usize),
     Join(Panel),
     Stay,
 }
 
+/// Where a panel lands when it is let go here, and the box that shows it.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DropSpot {
+pub(crate) struct DropSpot {
     pub rect: Rect,
     pub join: bool,
     pub go: DropMove,

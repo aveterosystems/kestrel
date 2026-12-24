@@ -24,10 +24,11 @@ use crate::{
     workspace::Workspace,
 };
 
-pub use colour_editor::ColourOf;
+pub(crate) use colour_editor::ColourOf;
 
+/// The small windows that open under a button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Popover {
+pub(crate) enum Popover {
     View,
     Filter,
     Layout,
@@ -36,7 +37,7 @@ pub enum Popover {
 }
 
 impl Workspace {
-    pub fn open_popover(&mut self, pop: Popover, at: Option<Rect>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_popover(&mut self, pop: Popover, at: Option<Rect>, window: &mut Window, cx: &mut Context<Self>) {
         let mid = f32::from(window.viewport_size().width) / 2. - 126.;
         self.open_overlay(
             OverlayContent::Popover(pop),

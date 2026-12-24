@@ -28,8 +28,9 @@ use crate::design::{
     names::net_short,
 };
 
+/// The design that is open.
 #[derive(Clone)]
-pub struct Design {
+pub(crate) struct Design {
     pub name: String,
     /// The board, with the nets that are only on the schematic so far. Without a board file it holds the schematic's
     /// parts as well, so that lists, tables and selection work the same for both.
@@ -54,7 +55,7 @@ pub struct Design {
 }
 
 impl Design {
-    pub fn new(board: Board, schematic: Schematic) -> Self {
+    pub(crate) fn new(board: Board, schematic: Schematic) -> Self {
         let name = if board.title.title.is_empty() {
             "Untitled"
         } else {
@@ -85,7 +86,7 @@ impl Design {
         }
     }
 
-    pub fn net_name(&self, n: NetId) -> String {
+    pub(crate) fn net_name(&self, n: NetId) -> String {
         self.board
             .nets
             .get(n.0 as usize)
@@ -93,7 +94,7 @@ impl Design {
             .map_or_else(|| "No net".to_owned(), |net| net_short(&net.name))
     }
 
-    pub fn class_name(&self, net: NetId) -> String {
+    pub(crate) fn class_name(&self, net: NetId) -> String {
         let class = self.board.nets.get(net.0 as usize).map_or(0, |n| n.class);
         self.board
             .classes
@@ -101,7 +102,7 @@ impl Design {
             .map_or("Default".to_owned(), |c| c.name.to_string())
     }
 
-    pub fn net(&self, n: NetId) -> &NetFacts {
+    pub(crate) fn net(&self, n: NetId) -> &NetFacts {
         const NONE: &NetFacts = &NetFacts {
             length: 0.,
             tracks: 0,
@@ -114,22 +115,22 @@ impl Design {
         self.facts.nets.get(n.0 as usize).unwrap_or(NONE)
     }
 
-    pub fn layer_name(&self, layer: LayerId) -> &str {
+    pub(crate) fn layer_name(&self, layer: LayerId) -> &str {
         self.board.layers.get(layer.0 as usize).map_or("", |l| &l.name)
     }
 
     /// Where a layer sits among the copper ones.
-    pub fn copper_at(&self, layer: LayerId) -> Option<usize> {
+    pub(crate) fn copper_at(&self, layer: LayerId) -> Option<usize> {
         self.facts.copper.iter().position(|c| *c == layer)
     }
 
     /// The first sheet a part is drawn on.
-    pub fn sheet_of(&self, reference: &str) -> Option<usize> {
+    pub(crate) fn sheet_of(&self, reference: &str) -> Option<usize> {
         self.facts.symbols.get(reference).map(|l| l[0].0)
     }
 
     /// The use of a sheet that a child sheet stands for.
-    pub fn child(&self, at: usize, child: u32) -> Option<usize> {
+    pub(crate) fn child(&self, at: usize, child: u32) -> Option<usize> {
         let all = &self.schematic.instances;
         let here = all.get(at)?;
         let c = self.schematic.sheets.get(here.sheet)?.children.get(child as usize)?;
@@ -137,7 +138,7 @@ impl Design {
         all.iter().position(|i| *i.path == *path)
     }
 
-    pub fn sheet_name(&self, i: usize) -> &str {
+    pub(crate) fn sheet_name(&self, i: usize) -> &str {
         self.schematic.instances.get(i).map_or("", |s| &s.name)
     }
 }

@@ -21,12 +21,12 @@ use crate::{
 
 impl Workspace {
     /// Changes how the board in 3D is drawn or looked at, and draws it again.
-    pub fn update_board_3d(&self, cx: &mut Context<Self>, change: impl FnOnce(&mut Board3dDraw)) {
+    pub(crate) fn update_board_3d(&self, cx: &mut Context<Self>, change: impl FnOnce(&mut Board3dDraw)) {
         self.board_3d.canvas.update(cx, |b, cx| change(b.change(cx)));
     }
 
     /// Goes over to the design that is open now.
-    pub fn board_3d_opened(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn board_3d_opened(&mut self, cx: &mut Context<Self>) {
         let (scene, library) = (self.design.scene.clone(), self.design.library.clone());
         self.board_3d.options = Options3d::default();
         self.board_3d.shown = false;
@@ -38,7 +38,7 @@ impl Workspace {
     }
 
     /// Shows or puts away the board in 3D when what the window shows has changed.
-    pub fn sync_board_3d(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn sync_board_3d(&mut self, cx: &mut Context<Self>) {
         let twin = self.settings.layout.twin && self.view == View::Split;
         let to = match self.design.has_board {
             true if twin => Some(0),
@@ -106,7 +106,7 @@ impl Workspace {
     }
 
     /// The board in 3D for one of the panes, if it shows there now, and whether it covers all that is under it.
-    pub fn board_3d_view(&self, pane: usize, cx: &mut Context<Self>) -> Option<(AnyElement, bool)> {
+    pub(crate) fn board_3d_view(&self, pane: usize, cx: &mut Context<Self>) -> Option<(AnyElement, bool)> {
         let part = self.board_3d.canvas.read(cx).drawer().opacity();
         if self.board_3d.pane != pane || !self.board_3d.shown && part == 0. {
             return None;
@@ -128,13 +128,13 @@ impl Workspace {
     }
 
     /// The board in 3D in an area of its own.
-    pub fn board_3d_pane(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn board_3d_pane(&self, cx: &mut Context<Self>) -> AnyElement {
         let failed = self.board_3d.canvas.read(cx).drawer().failed().map(str::to_owned);
         let list = self.board_3d_view(0, cx).into_iter().map(|v| v.0).collect();
         self.drawing_view(DrawingId::Solid, list, failed, cx)
     }
 
-    pub fn run_board_3d(&mut self, id: &str, cx: &mut Context<Self>) {
+    pub(crate) fn run_board_3d(&mut self, id: &str, cx: &mut Context<Self>) {
         match id {
             "see-top" => self.update_board_3d(cx, |s| s.eye.face_on(Face::Top)),
             "see-bottom" => self.update_board_3d(cx, |s| s.eye.face_on(Face::Bottom)),

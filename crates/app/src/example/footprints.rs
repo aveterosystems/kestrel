@@ -9,7 +9,7 @@ use crate::example::{board::NetList, parts::PARTS};
 /// Where the pads of each net are, in millimetres.
 pub(super) type PadsOfNets = BTreeMap<NetId, Vec<(f64, f64)>>;
 
-pub(super) fn footprints(nets: &mut NetList) -> (Vec<Arc<Footprint>>, PadsOfNets) {
+pub(crate) fn footprints(nets: &mut NetList) -> (Vec<Arc<Footprint>>, PadsOfNets) {
     let mut places = PadsOfNets::new();
     let made = PARTS.iter().map(|&(reference, value, library, about, _, at, pins)| {
         let pins: Vec<&str> = pins.split(' ').collect();

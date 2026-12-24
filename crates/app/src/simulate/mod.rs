@@ -35,10 +35,11 @@ use crate::{
     },
 };
 
-pub use rails::is_ground;
+pub(crate) use rails::is_ground;
 
+/// The results that can be on show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ResultKind {
+pub(crate) enum ResultKind {
     Drop,
     Current,
     Heat,
@@ -51,7 +52,7 @@ const HOTTEST: f64 = 85.;
 
 /// Something the user can type a figure for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Figure {
+enum Figure {
     Volts(NetId),
     Takes(NetId, usize),
     Watts(usize),
@@ -60,7 +61,8 @@ pub enum Figure {
     Hole,
 }
 
-pub struct Simulation {
+/// The state of the Simulate view.
+pub(crate) struct Simulation {
     pub rails: Vec<Rail>,
     /// The net that is on show.
     net: Option<NetId>,
@@ -94,7 +96,7 @@ struct Answer {
 }
 
 impl Simulation {
-    pub fn new(design: &Design) -> Self {
+    pub(crate) fn new(design: &Design) -> Self {
         let mut rails = if design.has_board { rails(design) } else { vec![] };
         let part = |name: &str| design.facts.part_of.get(name).copied();
         // What the setup says goes before what the design suggests.

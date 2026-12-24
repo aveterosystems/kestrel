@@ -124,7 +124,7 @@ pub(super) fn nets_to_list(board: &Board) -> Vec<NetId> {
     list
 }
 
-pub(super) fn parts(board: &Board) -> Vec<usize> {
+pub(crate) fn parts(board: &Board) -> Vec<usize> {
     let footprints = &board.footprints;
     let mut list: Vec<usize> = (0..footprints.len())
         .filter(|&i| !footprints[i].pads.is_empty() && !footprints[i].reference().is_empty())
@@ -134,7 +134,7 @@ pub(super) fn parts(board: &Board) -> Vec<usize> {
 }
 
 /// The parts to buy, with those of the same value and footprint on one line.
-pub(super) fn bom(board: &Board, parts: &[usize]) -> Vec<BomLine> {
+pub(crate) fn bom(board: &Board, parts: &[usize]) -> Vec<BomLine> {
     let mut groups: BTreeMap<(&str, &str), Vec<usize>> = BTreeMap::new();
     for &part in parts {
         let footprint = &board.footprints[part];

@@ -14,6 +14,7 @@ use crate::{theme::Theme as Colours, workspace::Workspace};
 const CUBE: f32 = 58.;
 const ROOM: f32 = 24.;
 
+/// One side of the cube, as it is drawn now.
 pub(crate) struct CubeSide {
     pub(super) face: Face,
     pub(super) edge: Vec<gpui::Point<Pixels>>,
@@ -75,7 +76,7 @@ impl Workspace {
 }
 
 /// The sides of the cube that can be seen.
-pub(super) fn cube(camera: &Camera, area: Bounds<Pixels>) -> Vec<CubeSide> {
+pub(crate) fn cube(camera: &Camera, area: Bounds<Pixels>) -> Vec<CubeSide> {
     let eye = camera.axes();
     let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let half = f64::from(CUBE) / 2.;
@@ -111,7 +112,7 @@ pub(super) fn cube(camera: &Camera, area: Bounds<Pixels>) -> Vec<CubeSide> {
     list.collect()
 }
 
-pub(super) fn inside(edge: &[gpui::Point<Pixels>], p: gpui::Point<Pixels>) -> bool {
+pub(crate) fn inside(edge: &[gpui::Point<Pixels>], p: gpui::Point<Pixels>) -> bool {
     let last = edge.iter().cycle().skip(edge.len().saturating_sub(1));
     last.zip(edge)
         .filter(|(a, b)| (a.y > p.y) != (b.y > p.y) && p.x < a.x + (b.x - a.x) * ((p.y - a.y) / (b.y - a.y)))
@@ -162,6 +163,7 @@ fn letters(word: &str, place: impl Fn(f64, f64) -> gpui::Point<Pixels>) -> Vec<P
     out
 }
 
+/// Takes the outline of a letter from the font and lays it on a side of the cube.
 struct Pen<F> {
     path: PathBuilder,
     place: F,

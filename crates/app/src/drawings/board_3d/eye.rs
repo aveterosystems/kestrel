@@ -12,7 +12,7 @@ use crate::drawings::{
 };
 
 /// Where the board is looked at from.
-pub struct Eye3d {
+pub(crate) struct Eye3d {
     pub(super) camera: Camera,
     pub(super) flight: Option<Flight>,
     /// The board, and the heights of its two faces.
@@ -33,6 +33,7 @@ pub struct Eye3d {
     pub(super) drawn: Instant,
 }
 
+/// A move from one view to another.
 pub(crate) struct Flight {
     from: Camera,
     to: Camera,
@@ -43,7 +44,7 @@ pub(crate) struct Flight {
 }
 
 impl Eye3d {
-    pub(super) fn new(outline: Rect) -> Self {
+    pub(crate) fn new(outline: Rect) -> Self {
         let [a, b] = [outline.min, outline.max].map(|p| [p.x as f64, p.y as f64, 0.]);
         let volume = Volume { min: a, max: b };
         Self {
@@ -62,22 +63,22 @@ impl Eye3d {
         }
     }
 
-    pub fn goal(&self) -> Camera {
+    pub(crate) fn goal(&self) -> Camera {
         self.flight.as_ref().map_or(self.camera, |f| f.to)
     }
 
     /// Whether it looks, or is about to look, at the bottom of the board.
-    pub fn below(&self) -> bool {
+    pub(crate) fn below(&self) -> bool {
         self.goal().angles()[1] > PI / 2. + 1e-6
     }
 
-    pub(super) fn face(&self) -> f64 {
+    pub(crate) fn face(&self) -> f64 {
         self.faces[usize::from(self.below())]
     }
 
     /// Takes a canvas's size and moves on to the next picture. True while the view is on its way somewhere, and once
     /// more when it is there, for what floats over the drawing.
-    pub(super) fn next(&mut self, size: [u32; 2], ratio: f64) -> bool {
+    pub(crate) fn next(&mut self, size: [u32; 2], ratio: f64) -> bool {
         if self.ratio != ratio {
             let by = ratio / self.ratio;
             self.camera.scale *= by;
@@ -114,7 +115,7 @@ impl Eye3d {
     }
 
     /// All of the board, seen the same way as by `camera`.
-    pub(super) fn whole(&self, mut camera: Camera) -> Camera {
+    pub(crate) fn whole(&self, mut camera: Camera) -> Camera {
         let mut all = self.volume;
         all.min[2] -= self.reach;
         all.max[2] += self.reach;
@@ -122,7 +123,7 @@ impl Eye3d {
         camera
     }
 
-    pub(super) fn fly(&mut self, to: Camera, time: f64, soft: bool) {
+    pub(crate) fn fly(&mut self, to: Camera, time: f64, soft: bool) {
         if self.still || self.size[0] == 0 {
             (self.camera, self.flight) = (to, None);
         } else {
@@ -136,25 +137,25 @@ impl Eye3d {
         }
     }
 
-    pub fn fit(&mut self) {
+    pub(crate) fn fit(&mut self) {
         self.fitted = true;
         self.fly(self.whole(self.goal()), FLY, false);
     }
 
     /// Turns to look from a given way, with all of the board in view.
-    pub(super) fn look(&mut self, [azimuth, tilt]: [f64; 2], time: f64) {
+    pub(crate) fn look(&mut self, [azimuth, tilt]: [f64; 2], time: f64) {
         let mut to = self.goal();
         to.look(azimuth, tilt, to.centre);
         self.fitted = true;
         self.fly(self.whole(to), time, true);
     }
 
-    pub fn face_on(&mut self, face: Face) {
+    pub(super) fn face_on(&mut self, face: Face) {
         self.look(face.angles(), LOOK);
     }
 
     /// Looks at the other side, as if the board were rolled over sideways.
-    pub fn turn_over(&mut self) {
+    pub(crate) fn turn_over(&mut self) {
         let mut to = self.goal();
         let [azimuth, tilt] = to.angles();
         to.look(azimuth + PI, PI - tilt, to.centre);
@@ -170,21 +171,21 @@ impl Eye3d {
         }
     }
 
-    pub fn pan(&mut self, by: [f64; 2]) {
+    pub(crate) fn pan(&mut self, by: [f64; 2]) {
         (self.fitted, self.flight) = (false, None);
         let by = by.map(|v| v * self.ratio);
         self.camera.pan(by, self.pivot, self.size);
     }
 
     /// Turns the board with the pointer. Half the height of the view is half way round.
-    pub fn turn(&mut self, by: [f64; 2]) {
+    pub(crate) fn turn(&mut self, by: [f64; 2]) {
         (self.fitted, self.flight) = (false, None);
         let [round, over] = by.map(|v| -v * self.ratio * 2. * PI / f64::from(self.size[1].max(1)));
         self.camera.orbit(round, over, self.pivot);
     }
 
     /// Flies to an area on the side that is seen, unless it can be seen already at a size that can be read.
-    pub fn reveal(&mut self, area: Rect) {
+    pub(crate) fn reveal(&mut self, area: Rect) {
         if area.is_empty() || self.size[0] == 0 {
             return;
         }
@@ -209,7 +210,7 @@ impl Eye3d {
 }
 
 /// From above and a little to the side, or the same from below.
-pub(super) fn corner(flipped: bool) -> [f64; 2] {
+pub(crate) fn corner(flipped: bool) -> [f64; 2] {
     let [azimuth, tilt] = Face::Corner.angles();
     if flipped {
         [azimuth + PI, PI - tilt]

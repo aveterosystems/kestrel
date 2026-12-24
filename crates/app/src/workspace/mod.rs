@@ -16,7 +16,7 @@ mod select;
 mod selection;
 mod start;
 #[cfg(test)]
-pub mod tests;
+pub(crate) mod tests;
 mod views;
 
 use std::{
@@ -51,12 +51,12 @@ use crate::{
     workspace::motion::Sliding,
 };
 
-pub use drag::Drag;
-pub use selection::Selection;
-pub use views::View;
+pub(crate) use drag::Drag;
+pub(crate) use selection::Selection;
+pub(crate) use views::View;
 
 /// The state of the window.
-pub struct Workspace {
+pub(crate) struct Workspace {
     pub design: Arc<Design>,
     /// Goes up with every design opened, so anything worked out from the last one is dropped.
     pub edition: u32,
@@ -126,7 +126,7 @@ pub struct Workspace {
 }
 
 /// The boxes the user types in.
-pub struct Inputs {
+pub(crate) struct Inputs {
     pub browse: Entity<InputState>,
     pub tables: Entity<InputState>,
     pub palette: Entity<InputState>,
@@ -136,19 +136,19 @@ pub struct Inputs {
 }
 
 impl Workspace {
-    pub fn scroll(&mut self, id: &'static str) -> ScrollHandle {
+    pub(crate) fn scroll(&mut self, id: &'static str) -> ScrollHandle {
         self.scrolls.entry(id).or_default().clone()
     }
 
-    pub fn unit(&self) -> Unit {
+    pub(crate) fn unit(&self) -> Unit {
         self.settings.unit
     }
 
-    pub fn row_height(&self) -> f32 {
+    pub(crate) fn row_height(&self) -> f32 {
         if self.settings.layout.compact { 22. } else { 25. }
     }
 
-    pub fn corner_radius(&self) -> f32 {
+    pub(crate) fn corner_radius(&self) -> f32 {
         if self.settings.layout.compact { 8. } else { 10. }
     }
 }

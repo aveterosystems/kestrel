@@ -11,7 +11,7 @@ use crate::{
 
 impl Workspace {
     /// Goes to another kind of result, or comes into the view.
-    pub fn simulate(&mut self, what: ResultKind, cx: &mut Context<Self>) {
+    pub(crate) fn simulate(&mut self, what: ResultKind, cx: &mut Context<Self>) {
         self.result_kind = what;
         self.simulation.choose = true;
         self.set_view(View::Simulate, cx);
@@ -21,7 +21,7 @@ impl Workspace {
     }
 
     /// Takes the results off the board again.
-    pub fn leave_results(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn leave_results(&mut self, cx: &mut Context<Self>) {
         self.simulation.painting = None;
         self.simulation.shown = None;
         self.update_board(cx, |b| b.painting = None);

@@ -29,7 +29,7 @@ impl Workspace {
     }
 
     /// The controls over the board in 3D.
-    pub fn board_3d_tools(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(crate) fn board_3d_tools(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let part = self.board_3d.canvas.read(cx).drawer().opacity();
         if part == 0. {
             return vec![];

@@ -10,7 +10,7 @@ use crate::design::{facts::SheetLine, names::by_name};
 /// The symbols of each reference: the use of the sheet, and the symbol's place on it.
 type Symbols = HashMap<Arc<str>, Vec<(usize, u32)>>;
 
-pub(super) fn symbols(schematic: &Schematic) -> Symbols {
+pub(crate) fn symbols(schematic: &Schematic) -> Symbols {
     let mut symbols = Symbols::new();
     for page in (0..schematic.instances.len()).filter_map(|i| Page::new(schematic, i)) {
         for (i, symbol) in (0..).zip(page.sheet().symbols.iter()) {
@@ -25,7 +25,7 @@ pub(super) fn symbols(schematic: &Schematic) -> Symbols {
 }
 
 /// Every use of a sheet under its parent, in page order, with how many parts it has.
-pub(super) fn sheet_list(schematic: &Schematic, symbols: &Symbols) -> Vec<SheetLine> {
+pub(crate) fn sheet_list(schematic: &Schematic, symbols: &Symbols) -> Vec<SheetLine> {
     let mut parts = vec![0; schematic.instances.len()];
     for uses in symbols.values() {
         let mut sheets: Vec<usize> = uses.iter().map(|u| u.0).collect();

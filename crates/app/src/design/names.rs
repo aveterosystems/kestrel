@@ -4,7 +4,7 @@ use std::cmp::Ordering;
 
 use ecad_model::{Track, TrackShape};
 
-pub fn length(track: &Track) -> f64 {
+pub(crate) fn length(track: &Track) -> f64 {
     match &track.shape {
         TrackShape::Line { start, end } => start.distance(*end),
         TrackShape::Arc(a) => a.length(),
@@ -12,7 +12,7 @@ pub fn length(track: &Track) -> f64 {
 }
 
 /// A name as people write it: no sheet path, and KiCad's marks taken out.
-pub fn net_short(n: &str) -> String {
+pub(crate) fn net_short(n: &str) -> String {
     if n.starts_with("unconnected-(") {
         return "Not connected".to_owned();
     }
@@ -23,7 +23,7 @@ pub fn net_short(n: &str) -> String {
 }
 
 /// KiCad writes a bar over RESET as ~{RESET}. This leaves only the name.
-pub fn unbarred(n: &str) -> String {
+pub(crate) fn unbarred(n: &str) -> String {
     let mut out = String::with_capacity(n.len());
     let mut rest = n.to_owned();
     while let Some(i) = rest.find("~{") {
@@ -41,7 +41,7 @@ pub fn unbarred(n: &str) -> String {
 }
 
 /// Orders names the way people do, with C2 before C10.
-pub fn by_name(a: &str, b: &str) -> Ordering {
+pub(crate) fn by_name(a: &str, b: &str) -> Ordering {
     let (mut x, mut y) = (a, b);
     loop {
         let (Some(c), Some(d)) = (x.chars().next(), y.chars().next()) else {
@@ -66,6 +66,6 @@ pub fn by_name(a: &str, b: &str) -> Ordering {
     }
 }
 
-pub fn footprint_name(library: &str) -> &str {
+pub(crate) fn footprint_name(library: &str) -> &str {
     library.split_once(':').map_or(library, |(_, n)| n)
 }

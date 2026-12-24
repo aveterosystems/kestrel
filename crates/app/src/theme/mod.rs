@@ -12,11 +12,12 @@ mod tests;
 
 use gpui::{BoxShadow, Hsla, hsla, px};
 
-pub use looks::{Looks, Mode, SCHEMES, Scheme};
-pub use oklch::{hex, oklch, to_hex, to_oklch};
+pub(crate) use looks::{Looks, Mode, SCHEMES, Scheme};
+pub(crate) use oklch::{hex, oklch, to_hex, to_oklch};
 
+/// Every colour of the window.
 #[derive(Clone, Debug)]
-pub struct Theme {
+pub(crate) struct Theme {
     pub dark: bool,
     pub base: Hsla,
     pub ground: Hsla,
@@ -43,7 +44,7 @@ pub struct Theme {
 }
 
 impl Theme {
-    pub fn new(looks: &Looks) -> Self {
+    pub(crate) fn new(looks: &Looks) -> Self {
         let Scheme { hue: h, chroma, accent } = looks.scheme();
         let c = chroma / 1000.;
         let n = |l: f32| oklch(l, c, h);
@@ -106,12 +107,12 @@ impl Theme {
     }
 
     /// The hairline edge round panels and controls.
-    pub fn edge(&self) -> Vec<BoxShadow> {
+    pub(crate) fn edge(&self) -> Vec<BoxShadow> {
         vec![BoxShadow::new(px(0.), px(0.), self.line).spread_radius(px(1.)).inset()]
     }
 
     /// The shadow under anything that floats.
-    pub fn lift(&self) -> Vec<BoxShadow> {
+    pub(crate) fn lift(&self) -> Vec<BoxShadow> {
         let ink = |a| {
             if self.dark {
                 hsla(0., 0., 0., a)

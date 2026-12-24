@@ -9,7 +9,7 @@ use crate::workspace::Workspace;
 
 /// What is selected, by position in the design. Lists are never empty.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub enum Selection {
+pub(crate) enum Selection {
     #[default]
     Nothing,
     Net(NetId),
@@ -22,7 +22,7 @@ pub enum Selection {
 }
 
 impl Selection {
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         match self {
             Self::Nothing => 0,
             Self::Net(_) => 1,
@@ -49,18 +49,18 @@ impl Selection {
         Some(if all.len() == 0 { Self::Nothing } else { all })
     }
 
-    pub fn holds(&self, some: &Self) -> bool {
+    pub(crate) fn holds(&self, some: &Self) -> bool {
         self.with(some, false)
             .map_or(self == some, |all| all.len() == self.len())
     }
 
     /// Everything in both, or only the second when they are different kinds of thing.
-    pub fn merged(&self, new: Self) -> Self {
+    pub(crate) fn merged(&self, new: Self) -> Self {
         self.with(&new, false).unwrap_or(new)
     }
 
     /// The first without the second if it was in there, and with it if not.
-    pub fn joined(&self, new: Self) -> Self {
+    pub(crate) fn joined(&self, new: Self) -> Self {
         if self.holds(&new) {
             self.with(&new, true).unwrap_or_default()
         } else {
@@ -71,7 +71,7 @@ impl Selection {
 
 impl Workspace {
     /// The parts, tracks or vias behind the selection, if it is of that kind.
-    pub fn selected_parts(&self) -> &[usize] {
+    pub(crate) fn selected_parts(&self) -> &[usize] {
         if let Selection::Parts(p) = &self.selection {
             p
         } else {
@@ -80,7 +80,7 @@ impl Workspace {
     }
 
     /// The net the selection is on, if it is on just one.
-    pub fn selected_net(&self) -> Option<NetId> {
+    pub(crate) fn selected_net(&self) -> Option<NetId> {
         let board = &self.design.board;
         let one = |mut nets: Vec<NetId>| {
             nets.dedup();
@@ -95,7 +95,7 @@ impl Workspace {
     }
 
     /// The nets to light: the one that is selected, or those on a bus that is.
-    pub fn lit_nets(&self) -> Vec<NetId> {
+    pub(crate) fn lit_nets(&self) -> Vec<NetId> {
         let design = &self.design;
         let net = |n: ecad_nets::Net| design.facts.net_of.get(n.0 as usize).copied();
         let nets: Vec<NetId> = match &self.selection {

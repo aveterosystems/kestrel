@@ -17,18 +17,19 @@ use crate::{
     keys::names::stroke,
 };
 
-pub use names::{chord, show};
-pub use sets::KeySet;
+pub(crate) use names::{chord, show};
+pub(crate) use sets::KeySet;
 
 /// The keys of every command, worked out from a set and the user's own changes.
-pub struct Keys {
+pub(crate) struct Keys {
     set: KeySet,
     own: BTreeMap<String, String>,
     of: Vec<Vec<String>>,
 }
 
+/// What a key press leads to.
 #[derive(Debug, PartialEq, Eq)]
-pub enum Press {
+pub(crate) enum Press {
     Run(&'static str),
     /// The first of a pair: show what can follow.
     Wait(String),
@@ -39,7 +40,7 @@ pub enum Press {
 
 /// What a change of shortcut did.
 #[derive(Debug, PartialEq, Eq)]
-pub enum Changed {
+pub(crate) enum Changed {
     Set,
     Cleared,
     /// Commands left with no keys at all.
@@ -49,13 +50,13 @@ pub enum Changed {
 }
 
 impl Keys {
-    pub fn new(set: KeySet, own: BTreeMap<String, String>) -> Self {
+    pub(crate) fn new(set: KeySet, own: BTreeMap<String, String>) -> Self {
         let mut keys = Self { set, own, of: vec![] };
         keys.work_out();
         keys
     }
 
-    pub fn own(&self) -> &BTreeMap<String, String> {
+    pub(crate) fn own(&self) -> &BTreeMap<String, String> {
         &self.own
     }
 
@@ -98,17 +99,17 @@ impl Keys {
             .collect();
     }
 
-    pub fn of(&self, id: &str) -> &[String] {
+    pub(crate) fn of(&self, id: &str) -> &[String] {
         index(id).map_or(&[], |i| &self.of[i])
     }
 
     /// The first shortcut of a command as it is written on this system, or nothing.
-    pub fn text(&self, id: &str) -> String {
+    pub(crate) fn text(&self, id: &str) -> String {
         self.of(id).first().map(|k| show(k)).unwrap_or_default()
     }
 
     /// What a key does, given the one held before it and which commands apply here.
-    pub fn press(&self, held: Option<&str>, chord: &str, here: impl Fn(&Command) -> bool) -> Press {
+    pub(crate) fn press(&self, held: Option<&str>, chord: &str, here: impl Fn(&Command) -> bool) -> Press {
         if held.is_some() && chord == "Escape" {
             return Press::Cancel;
         }
@@ -129,7 +130,7 @@ impl Keys {
     }
 
     /// Everything that can follow the first key of a pair.
-    pub fn after(&self, first: &str, here: impl Fn(&Command) -> bool) -> Vec<(String, &'static Command)> {
+    pub(crate) fn after(&self, first: &str, here: impl Fn(&Command) -> bool) -> Vec<(String, &'static Command)> {
         let rest = |k: &String| Some(k.strip_prefix(first)?.strip_prefix(' ')?.to_owned());
         COMMANDS
             .iter()
@@ -140,7 +141,7 @@ impl Keys {
     }
 
     /// Gives a command new keys, taking them from any other that would be in the way.
-    pub fn set(&mut self, id: &'static str, keys: &str) -> Changed {
+    pub(crate) fn set(&mut self, id: &'static str, keys: &str) -> Changed {
         let Some(me) = index(id) else { return Changed::Set };
         let had: Vec<usize> = (0..COMMANDS.len())
             .filter(|&i| i != me && COMMANDS[i].ready && !self.of[i].is_empty())
@@ -173,19 +174,19 @@ impl Keys {
         }
     }
 
-    pub fn reset(&mut self, id: &str) {
+    pub(crate) fn reset(&mut self, id: &str) {
         self.own.remove(id);
         self.work_out();
     }
 
-    pub fn reset_all(&mut self) {
+    pub(crate) fn reset_all(&mut self) {
         self.own.clear();
         self.work_out();
     }
 
     /// The shortcuts of one key the system can handle itself, so its menus show them. A plain
     /// letter is left out, as it would be taken from someone typing.
-    pub fn native(&self) -> Vec<(&'static str, String)> {
+    pub(crate) fn native(&self) -> Vec<(&'static str, String)> {
         let safe = |k: &&String| {
             !k.contains(' ')
                 && (k.starts_with("Ctrl+")

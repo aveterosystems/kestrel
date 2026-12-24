@@ -10,14 +10,14 @@ use ecad_render::Colour;
 use gpui::{Hsla, Rgba};
 
 /// Something made for the graphics card on another thread, as a large one takes a while.
-pub enum Card<G> {
+pub(crate) enum Card<G> {
     Waiting(Receiver<Result<G, String>>),
     Here(G),
     Failed(String),
 }
 
 impl<G: Send + 'static> Card<G> {
-    pub fn make(how: impl FnOnce() -> Result<G, String> + Send + 'static) -> Self {
+    pub(crate) fn make(how: impl FnOnce() -> Result<G, String> + Send + 'static) -> Self {
         let (send, receive) = channel();
         std::thread::spawn(move || {
             // Nobody is waiting any more if something else was opened meanwhile.
@@ -27,7 +27,7 @@ impl<G: Send + 'static> Card<G> {
     }
 
     /// Takes it over once it is made.
-    pub fn poll(&mut self) {
+    pub(super) fn poll(&mut self) {
         let Self::Waiting(r) = self else { return };
         *self = match r.try_recv() {
             Ok(Ok(g)) => Self::Here(g),
@@ -39,7 +39,7 @@ impl<G: Send + 'static> Card<G> {
 }
 
 /// The scene that is drawn, and what is on the graphics card for it.
-pub struct Loaded<S, G>(Option<(wgpu::Device, Arc<S>, Card<G>)>);
+pub(super) struct Loaded<S, G>(Option<(wgpu::Device, Arc<S>, Card<G>)>);
 
 impl<S, G> Default for Loaded<S, G> {
     fn default() -> Self {
@@ -49,7 +49,7 @@ impl<S, G> Default for Loaded<S, G> {
 
 impl<S: Send + Sync + 'static, G: Send + 'static> Loaded<S, G> {
     /// What there is for a scene. It is made when the scene is another one, or the graphics card.
-    pub fn get(
+    pub(crate) fn get(
         &mut self,
         device: &wgpu::Device,
         scene: &Arc<S>,
@@ -64,7 +64,7 @@ impl<S: Send + Sync + 'static, G: Send + 'static> Loaded<S, G> {
         card
     }
 
-    pub fn here(&self) -> Option<&G> {
+    pub(crate) fn here(&self) -> Option<&G> {
         match &self.0 {
             Some((_, _, Card::Here(g))) => Some(g),
             _ => None,
@@ -72,7 +72,7 @@ impl<S: Send + Sync + 'static, G: Send + 'static> Loaded<S, G> {
     }
 
     /// Why it cannot be drawn, if it cannot.
-    pub fn failed(&self) -> Option<&str> {
+    pub(crate) fn failed(&self) -> Option<&str> {
         match &self.0 {
             Some((_, _, Card::Failed(why))) => Some(why),
             _ => None,
@@ -80,7 +80,7 @@ impl<S: Send + Sync + 'static, G: Send + 'static> Loaded<S, G> {
     }
 }
 
-pub fn clear(frame: &mut Frame, [r, g, b, a]: Colour) {
+pub(crate) fn clear(frame: &mut Frame, [r, g, b, a]: Colour) {
     let [r, g, b, a] = [r, g, b, a].map(f64::from);
     frame.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -96,7 +96,7 @@ pub fn clear(frame: &mut Frame, [r, g, b, a]: Colour) {
     });
 }
 
-pub fn colour(c: Hsla) -> Colour {
+pub(crate) fn colour(c: Hsla) -> Colour {
     let c = Rgba::from(c);
     [c.r, c.g, c.b, c.a]
 }

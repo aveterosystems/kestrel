@@ -26,7 +26,7 @@ use crate::drawings::{
 };
 
 /// The grid schematics are drawn on: 50 mil.
-pub const GRID: Nm = 1_270_000;
+pub(crate) const GRID: Nm = 1_270_000;
 
 /// The most interface pixels a millimetre takes when something is brought into view.
 const CLOSE: f64 = 9.;
@@ -41,7 +41,7 @@ struct SheetLook {
 }
 
 /// Draws one use of a sheet on a canvas.
-pub struct SheetDraw {
+pub(crate) struct SheetDraw {
     scene: Option<Arc<SheetScene>>,
     look: SheetLook,
     light: Option<Arc<SheetLight>>,
@@ -107,7 +107,7 @@ impl Draw for SheetDraw {
     }
 }
 
-pub fn canvas(scene: Option<Arc<SheetScene>>, cx: &mut App) -> Entity<Canvas<SheetDraw>> {
+pub(crate) fn canvas(scene: Option<Arc<SheetScene>>, cx: &mut App) -> Entity<Canvas<SheetDraw>> {
     cx.new(|_| {
         Canvas::new(SheetDraw {
             eye: Eye::new(whole(scene.as_deref())),

@@ -10,7 +10,7 @@ use crate::drawings::{
 
 impl Board3dDraw {
     /// What is under a pointer, counted in interface pixels from the canvas's corner, and where on the board that is.
-    pub fn hit(&self, at: [f64; 2]) -> Option<(Option<Item>, Point)> {
+    pub(crate) fn hit(&self, at: [f64; 2]) -> Option<(Option<Item>, Point)> {
         let hit = self.touch(at)?;
         Some((hit.item, Point::new(hit.at[0] as Nm, hit.at[1] as Nm)))
     }
@@ -40,12 +40,12 @@ impl Board3dDraw {
     }
 
     /// Takes hold of the board where the pointer is.
-    pub fn grab(&mut self, at: [f64; 2]) {
+    pub(crate) fn grab(&mut self, at: [f64; 2]) {
         self.eye.flight = None;
         self.eye.pivot = self.anchor(at);
     }
 
-    pub fn zoom_at(&mut self, at: [f64; 2], factor: f64, step: bool) {
+    pub(crate) fn zoom_at(&mut self, at: [f64; 2], factor: f64, step: bool) {
         let anchor = self.anchor(at);
         self.eye.fitted = false;
         if step {

@@ -7,14 +7,14 @@ use gpui::{Context, Task};
 use crate::{widgets::ms, workspace::Workspace};
 
 /// Where the settings are saved. Without a place they are not.
-pub struct SettingsFile {
+pub(crate) struct SettingsFile {
     pub path: Option<PathBuf>,
     /// Saves them after a short wait.
     saving: Option<Task<()>>,
 }
 
 impl SettingsFile {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             path: super::path(),
             saving: None,
@@ -24,7 +24,7 @@ impl SettingsFile {
 
 impl Workspace {
     /// Saves soon, so a drag does not write the file at every step.
-    pub fn save_settings_soon(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn save_settings_soon(&mut self, cx: &mut Context<Self>) {
         self.settings_file.saving = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(ms(500)).await;
             let _ = this.update(cx, |this, _| this.save_settings());

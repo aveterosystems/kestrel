@@ -24,10 +24,10 @@ use gpui::{Context, Entity};
 
 use crate::{design::Design, drawings::board::SharedBoardOnCard, workspace::Workspace};
 
-pub use draw::{Board3dDraw, canvas_of};
+pub(crate) use draw::{Board3dDraw, canvas_of};
 
 /// The board in 3D, which shows in one pane at a time.
-pub struct Board3d {
+pub(crate) struct Board3d {
     pub canvas: Entity<Canvas<Board3dDraw>>,
     /// The pane it is in, or was in last.
     pub pane: usize,
@@ -36,7 +36,7 @@ pub struct Board3d {
 }
 
 impl Board3d {
-    pub fn new(design: &Design, on_card: SharedBoardOnCard, cx: &mut Context<Workspace>) -> Self {
+    pub(crate) fn new(design: &Design, on_card: SharedBoardOnCard, cx: &mut Context<Workspace>) -> Self {
         Self {
             canvas: canvas_of(design, on_card, cx),
             pane: 1,
@@ -48,7 +48,7 @@ impl Board3d {
 
 /// What the user chose for the board in 3D.
 #[derive(Clone)]
-pub struct Options3d {
+pub(crate) struct Options3d {
     /// How far the layers are apart and how much is cut away, from 0 to 1.
     pub spread: f32,
     pub cut: f32,
@@ -81,7 +81,7 @@ impl Default for Options3d {
 }
 
 /// Colours a solder mask comes in.
-pub const MASKS: [(&str, u32); 6] = [
+pub(crate) const MASKS: [(&str, u32); 6] = [
     ("Green", 0x0b5a33),
     ("Blue", 0x12386f),
     ("Black", 0x15171a),

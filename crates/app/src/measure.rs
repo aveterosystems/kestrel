@@ -74,7 +74,7 @@ fn step(each: Each, begun: Instant, window: &mut Window, cx: &mut gpui::Context<
     });
 }
 
-pub fn run(view: Entity<Workspace>, window: &mut Window, cx: &mut gpui::App) {
+pub(crate) fn run(view: Entity<Workspace>, window: &mut Window, cx: &mut gpui::App) {
     window
         .spawn(cx, async move |cx| {
             cx.background_executor().timer(ms(1500)).await;

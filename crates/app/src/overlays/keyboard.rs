@@ -11,7 +11,7 @@ use crate::{
 
 impl Workspace {
     /// True when the key was used here.
-    pub fn overlay_key(&mut self, keystroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn overlay_key(&mut self, keystroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(overlay) = &self.overlay else { return false };
         if keystroke.key == "escape" {
             self.close_overlay(window, cx);

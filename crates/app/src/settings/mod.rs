@@ -19,12 +19,13 @@ use serde_json::Value;
 
 use crate::{NAME, drawings::shows::OtherLayers, keys::KeySet, layout::Layout, theme::Looks};
 
-pub use unit::Unit;
+pub(crate) use unit::Unit;
 
 const RECENT: usize = 10;
 
+/// Everything that is remembered between runs.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
-pub struct Settings {
+pub(crate) struct Settings {
     pub layout: Layout,
     /// Layouts the user named.
     pub layouts: BTreeMap<String, Layout>,
@@ -42,7 +43,7 @@ pub struct Settings {
 
 /// What the board shows, saved under a name.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct BoardView {
+pub(crate) struct BoardView {
     pub layer: usize,
     pub seen: Vec<bool>,
     pub others: OtherLayers,
@@ -52,7 +53,7 @@ pub struct BoardView {
 }
 
 impl Settings {
-    pub fn read(value: &Value) -> Self {
+    pub(crate) fn read(value: &Value) -> Self {
         let mut s = Self::default();
         if let Some(l) = value.get("layout") {
             s.layout = Layout::read(l);
@@ -80,7 +81,7 @@ impl Settings {
 
     /// Never fails: a file that cannot be read is set aside, and the reason returned with the
     /// standard settings.
-    pub fn load(path: &Path) -> (Self, Option<String>) {
+    pub(crate) fn load(path: &Path) -> (Self, Option<String>) {
         let text = match fs::read(path) {
             Ok(t) => t,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return (Self::default(), None),
@@ -101,7 +102,7 @@ impl Settings {
     }
 
     /// Writes beside the old file first, so a crash cannot leave half a file.
-    pub fn save(&self, path: &Path) -> io::Result<()> {
+    pub(crate) fn save(&self, path: &Path) -> io::Result<()> {
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir)?;
         }
@@ -110,7 +111,7 @@ impl Settings {
         fs::rename(part, path)
     }
 
-    pub fn opened(&mut self, path: &Path) {
+    pub(crate) fn opened(&mut self, path: &Path) {
         self.recent.retain(|p| p != path);
         self.recent.insert(0, path.to_owned());
         self.recent.truncate(RECENT);
@@ -118,7 +119,7 @@ impl Settings {
 }
 
 /// Where the settings live. `None` when the system gives no home folder, and then nothing is kept.
-pub fn path() -> Option<PathBuf> {
+pub(crate) fn path() -> Option<PathBuf> {
     let var = |k| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
     if let Some(p) = var("ECAD_SETTINGS") {
         return Some(p);
@@ -134,7 +135,7 @@ pub fn path() -> Option<PathBuf> {
 }
 
 /// A folder for what can be made again, which the system or the user may empty.
-pub fn cache() -> Option<PathBuf> {
+pub(crate) fn cache() -> Option<PathBuf> {
     let var = |k| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
     let base = if cfg!(target_os = "macos") {
         var("HOME")?.join("Library/Caches")
@@ -147,14 +148,14 @@ pub fn cache() -> Option<PathBuf> {
 }
 
 /// Puts the value saved under `key` in `to`, if there is one and it is the right kind.
-pub fn take<T: DeserializeOwned>(v: &Value, key: &str, to: &mut T) {
+pub(crate) fn take<T: DeserializeOwned>(v: &Value, key: &str, to: &mut T) {
     if let Some(v) = v.get(key).and_then(|v| T::deserialize(v).ok()) {
         *to = v;
     }
 }
 
 /// Adds each entry of a saved list that still means something.
-pub fn take_list<T: DeserializeOwned>(value: &Value, to: &mut Vec<T>) {
+pub(crate) fn take_list<T: DeserializeOwned>(value: &Value, to: &mut Vec<T>) {
     to.extend(
         value
             .as_array()

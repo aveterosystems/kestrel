@@ -2,7 +2,7 @@
 
 /// Reference, value, footprint, what it is, sheet, place in millimetres, and its pins as
 /// `name=net`, numbered in order. An empty net leaves the pin loose.
-pub(super) type Part = (
+pub(crate) type Part = (
     &'static str,
     &'static str,
     &'static str,

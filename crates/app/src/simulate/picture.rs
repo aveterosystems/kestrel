@@ -33,7 +33,8 @@ struct Picture {
     busiest: Option<LayerId>,
 }
 
-pub(crate) struct ShownResult {
+/// The result on the board now, and the colours it is drawn in.
+pub(super) struct ShownResult {
     pub(super) scale: Scale,
     pub(super) what: ResultKind,
 }

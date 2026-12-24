@@ -5,7 +5,7 @@ use gpui::{Context, Window};
 use crate::{layout::TableTab, panels::tables::columns::Table, workspace::Workspace};
 
 impl Table<'_> {
-    pub fn csv(&self, rows: &[u32]) -> String {
+    pub(super) fn csv(&self, rows: &[u32]) -> String {
         let cell = |v: &str| {
             if v.contains(['"', ',', '\n', '\r']) {
                 format!("\"{}\"", v.replace('"', "\"\""))
@@ -38,7 +38,7 @@ impl Table<'_> {
 }
 
 impl Workspace {
-    pub fn table_csv(&self) -> Option<String> {
+    fn table_csv(&self) -> Option<String> {
         let table = self.table(&self.design, self.settings.layout.dock?);
         (!table.columns().is_empty()).then(|| table.csv(&self.tables.rows))
     }

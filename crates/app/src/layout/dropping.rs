@@ -4,7 +4,7 @@ use crate::layout::{DropMove, DropSpot, Frame, Layout, Panel, Rect, Side};
 
 impl Layout {
     /// Where a panel let go at this point would land, with the area to light up.
-    pub fn spot(&self, panel: Panel, frame: &Frame, x: f32, y: f32) -> Option<DropSpot> {
+    pub(crate) fn spot(&self, panel: Panel, frame: &Frame, x: f32, y: f32) -> Option<DropSpot> {
         let bar = frame.bar;
         let stage = Rect::new(bar.x, bar.y, bar.w, bar.h + frame.stage.h);
         let low = frame.panels.iter().filter(|(q, ..)| self.side_of(*q) == Side::Bottom);
@@ -93,7 +93,7 @@ impl Layout {
         })
     }
 
-    pub fn apply(&mut self, panel: Panel, go: DropMove) {
+    pub(crate) fn apply(&mut self, panel: Panel, go: DropMove) {
         match go {
             DropMove::To(side, i) => self.move_to(panel, side, i),
             DropMove::Join(to) => self.join(panel, to),

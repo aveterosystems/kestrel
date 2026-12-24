@@ -11,8 +11,9 @@ use crate::{
     workspace::{Workspace, selection::Selection},
 };
 
+/// What the window is for at the moment: the buttons in the title bar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum View {
+pub(crate) enum View {
     Schematic,
     Split,
     Board,
@@ -20,7 +21,7 @@ pub enum View {
 }
 
 impl Workspace {
-    pub fn panes(&self) -> Panes {
+    pub(crate) fn panes(&self) -> Panes {
         match self.view {
             View::Schematic => Panes::First,
             View::Split => Panes::Both,
@@ -28,16 +29,16 @@ impl Workspace {
         }
     }
 
-    pub fn showing_signals(&self) -> bool {
+    pub(crate) fn showing_signals(&self) -> bool {
         self.view == View::Simulate && self.result_kind == ResultKind::Signals
     }
 
     /// Whether commands go to the schematic rather than the board.
-    pub fn sheet_active(&self) -> bool {
+    pub(crate) fn sheet_active(&self) -> bool {
         self.view == View::Schematic || (self.view == View::Split && !self.settings.layout.twin && self.on_sheet)
     }
 
-    pub fn set_view(&mut self, v: View, cx: &mut Context<Self>) {
+    pub(crate) fn set_view(&mut self, v: View, cx: &mut Context<Self>) {
         if v == self.view {
             return;
         }
@@ -77,7 +78,7 @@ impl Workspace {
     }
 
     /// Puts the tool in hand away.
-    pub fn put_tool_away(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn put_tool_away(&mut self, cx: &mut Context<Self>) {
         self.tool = "select";
         self.pointer.measured = None;
         cx.notify();

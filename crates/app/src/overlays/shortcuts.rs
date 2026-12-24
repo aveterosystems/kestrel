@@ -16,7 +16,7 @@ use crate::{
 };
 
 /// New keys on their way in for a command.
-pub struct ShortcutCapture {
+pub(crate) struct ShortcutCapture {
     pub id: &'static str,
     got: Vec<String>,
     timer: Option<Task<()>>,
@@ -24,7 +24,7 @@ pub struct ShortcutCapture {
 
 impl Workspace {
     /// One key or a pair. Backspace clears the shortcut and Escape leaves it alone.
-    pub fn capture_key(&mut self, chord: Option<String>, cx: &mut Context<Self>) {
+    pub(crate) fn capture_key(&mut self, chord: Option<String>, cx: &mut Context<Self>) {
         let (Some(c), Some(chord)) = (&mut self.capture, chord) else {
             return;
         };

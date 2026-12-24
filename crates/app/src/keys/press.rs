@@ -12,7 +12,7 @@ use crate::{
 };
 
 /// The first keys of a shortcut that has more to come.
-pub struct HeldKeys {
+pub(crate) struct HeldKeys {
     pub keys: String,
     pub since: Instant,
     /// Lets go of them when nothing follows.
@@ -90,7 +90,7 @@ impl Workspace {
         true
     }
 
-    pub fn change_shortcut(&mut self, id: &'static str, keys: &str, cx: &mut Context<Self>) {
+    pub(crate) fn change_shortcut(&mut self, id: &'static str, keys: &str, cx: &mut Context<Self>) {
         let note = match self.keys.set(id, keys) {
             Changed::Set => "Shortcut changed.".to_owned(),
             Changed::Cleared => "Shortcut cleared.".to_owned(),
@@ -115,14 +115,14 @@ impl Workspace {
         self.flash(note, cx);
     }
 
-    pub fn keys_changed(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn keys_changed(&mut self, cx: &mut Context<Self>) {
         self.settings.keys = self.keys.own().clone();
         self.bind_keys(cx);
         self.save_settings_soon(cx);
         cx.notify();
     }
 
-    pub fn bind_keys(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn bind_keys(&mut self, cx: &mut Context<Self>) {
         cx.clear_key_bindings();
         cx.bind_keys(self.base_keys.iter().cloned());
         let ours = self.keys.native().into_iter().filter_map(|(id, stroke)| {

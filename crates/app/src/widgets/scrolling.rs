@@ -21,7 +21,7 @@ pub(super) fn asks_for_sight() -> impl IntoElement {
 }
 
 /// Fills something that scrolls, and moves it when the keyboard goes to a control out of sight.
-pub fn follows(outer: Stateful<Div>, scroll: &ScrollHandle, body: impl IntoElement) -> Stateful<Div> {
+pub(crate) fn follows(outer: Stateful<Div>, scroll: &ScrollHandle, body: impl IntoElement) -> Stateful<Div> {
     let own = scroll.clone();
     let drop_older = canvas(|_, window, _| _ = window.take_autoscroll(), |_, _, _, _| {});
     let follow = canvas(

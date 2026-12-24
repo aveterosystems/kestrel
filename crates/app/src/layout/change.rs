@@ -10,14 +10,14 @@ use crate::{
 
 impl Workspace {
     /// Changes the layout and lets everything slide to its new place.
-    pub fn change_layout(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Layout)) {
+    pub(crate) fn change_layout(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Layout)) {
         change(&mut self.settings.layout);
         self.sliding.next = Some((320, EASE));
         self.save_settings_soon(cx);
         cx.notify();
     }
 
-    pub fn toggle_side(&mut self, side: Side, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_side(&mut self, side: Side, cx: &mut Context<Self>) {
         if self.settings.layout.groups(side).is_empty() {
             self.flash("No panels there. Drag one over, or pick one from the Window menu.", cx);
             return;
@@ -26,7 +26,7 @@ impl Workspace {
     }
 
     /// Keeps the toolbar and row size as they are, since those are taste and not place.
-    pub fn use_layout(&mut self, to: Layout, cx: &mut Context<Self>) {
+    pub(crate) fn use_layout(&mut self, to: Layout, cx: &mut Context<Self>) {
         self.change_layout(cx, |l| {
             let old = std::mem::replace(l, to);
             l.compact = old.compact;
@@ -37,7 +37,7 @@ impl Workspace {
         });
     }
 
-    pub fn save_layout(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn save_layout(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(name) = name_from(&self.inputs.layout, window, cx) {
             self.settings.layouts.insert(name.clone(), self.settings.layout.clone());
             self.save_settings_soon(cx);

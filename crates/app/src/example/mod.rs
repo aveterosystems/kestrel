@@ -23,7 +23,7 @@ use crate::{
     simulate::{rails::Rail, setup::Supplies},
 };
 
-pub fn design() -> Design {
+pub(crate) fn design() -> Design {
     let (board, schematic) = build();
     let mut d = Design::new(board, schematic);
     let mut setup = Setup::default();
@@ -59,7 +59,7 @@ pub fn design() -> Design {
 }
 
 /// The same board with this many more nets and tracks, to see how the tables cope.
-pub fn big(rows: u32) -> Design {
+pub(crate) fn big(rows: u32) -> Design {
     let (mut board, schematic) = build();
     let first = board.nets.len() as u32;
     let nets = Arc::make_mut(&mut board.nets);

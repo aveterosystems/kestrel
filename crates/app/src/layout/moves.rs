@@ -3,14 +3,14 @@
 use crate::layout::{Layout, Panel, Side, TableTab};
 
 impl Layout {
-    pub fn side_of(&self, panel: Panel) -> Side {
+    pub(crate) fn side_of(&self, panel: Panel) -> Side {
         Side::ALL
             .into_iter()
             .find(|s| self.zones[*s as usize].contains(&panel))
             .unwrap_or(Side::Right)
     }
 
-    pub fn is_on(&self, panel: Panel) -> bool {
+    pub(crate) fn is_on(&self, panel: Panel) -> bool {
         if panel == Panel::Tables {
             self.dock.is_some()
         } else {
@@ -19,13 +19,13 @@ impl Layout {
     }
 
     /// Whether the panel's contents can be seen right now.
-    pub fn is_seen(&self, panel: Panel) -> bool {
+    pub(crate) fn is_seen(&self, panel: Panel) -> bool {
         let s = self.side_of(panel);
         self.is_on(panel) && !self.fold.contains(&panel) && !self.off[s as usize] && self.fronts(s).contains(&panel)
     }
 
     /// The spots on one side: each is a panel, or several sharing it as tabs.
-    pub fn groups(&self, side: Side) -> Vec<Vec<Panel>> {
+    pub(crate) fn groups(&self, side: Side) -> Vec<Vec<Panel>> {
         let mut all: Vec<Vec<Panel>> = vec![];
         for &p in &self.zones[side as usize] {
             match all.last_mut() {
@@ -40,7 +40,7 @@ impl Layout {
         all
     }
 
-    pub fn group_of(&self, panel: Panel) -> Vec<Panel> {
+    pub(super) fn group_of(&self, panel: Panel) -> Vec<Panel> {
         self.groups(self.side_of(panel))
             .into_iter()
             .find(|g| g.contains(&panel))
@@ -51,11 +51,11 @@ impl Layout {
         *group.iter().find(|p| self.front.contains(p)).unwrap_or(&group[0])
     }
 
-    pub fn fronts(&self, side: Side) -> Vec<Panel> {
+    pub(crate) fn fronts(&self, side: Side) -> Vec<Panel> {
         self.groups(side).iter().map(|g| self.front_of(g)).collect()
     }
 
-    pub fn bring_up(&mut self, panel: Panel) {
+    pub(crate) fn bring_up(&mut self, panel: Panel) {
         let g = self.group_of(panel);
         self.front.retain(|q| !g.contains(q));
         self.front.push(panel);
@@ -76,7 +76,7 @@ impl Layout {
         zone.remove(i);
     }
 
-    pub fn move_to(&mut self, panel: Panel, side: Side, index: usize) {
+    pub(crate) fn move_to(&mut self, panel: Panel, side: Side, index: usize) {
         self.lift(panel);
         let zone = &mut self.zones[side as usize];
         let i = index.min(zone.len());
@@ -89,7 +89,7 @@ impl Layout {
         self.off[side as usize] = false;
     }
 
-    pub fn join(&mut self, panel: Panel, to: Panel) {
+    pub(crate) fn join(&mut self, panel: Panel, to: Panel) {
         let Some(&last) = self.group_of(to).iter().rfind(|q| **q != panel) else {
             return;
         };
@@ -102,7 +102,7 @@ impl Layout {
         self.bring_up(panel);
     }
 
-    pub fn take_out(&mut self, panel: Panel) {
+    pub(crate) fn take_out(&mut self, panel: Panel) {
         let side = self.side_of(panel);
         let last = self.group_of(panel).last().copied().filter(|q| *q != panel);
         self.lift(panel);
@@ -115,7 +115,7 @@ impl Layout {
     }
 
     /// Moves a whole spot one place along its side.
-    pub fn nudge(&mut self, panel: Panel, later: bool) {
+    pub(crate) fn nudge(&mut self, panel: Panel, later: bool) {
         let side = self.side_of(panel);
         let groups = self.groups(side);
         let Some(i) = groups.iter().position(|g| g.contains(&panel)) else {
@@ -146,7 +146,7 @@ impl Layout {
         self.grow.clear();
     }
 
-    pub fn show(&mut self, panel: Panel, on: bool) {
+    pub(crate) fn show(&mut self, panel: Panel, on: bool) {
         if panel == Panel::Tables {
             self.dock = on.then(|| self.dock.unwrap_or(TableTab::Nets));
         } else if on {
@@ -161,14 +161,14 @@ impl Layout {
         }
     }
 
-    pub fn toggle_fold(&mut self, panel: Panel) {
+    pub(crate) fn toggle_fold(&mut self, panel: Panel) {
         if !self.fold.remove(&panel) {
             self.fold.insert(panel);
         }
     }
 
     /// F4: hides both sides, or brings both back if neither shows.
-    pub fn bare(&mut self) {
+    pub(crate) fn bare(&mut self) {
         let hide = !(self.off[0] && self.off[1]);
         self.off[0] = hide;
         self.off[1] = hide;

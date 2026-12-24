@@ -13,14 +13,16 @@ use crate::{
     workspace::{Selection, View, Workspace},
 };
 
+/// What the palette can find.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FoundKind {
+pub(crate) enum FoundKind {
     Command,
     Part,
     Net,
     Sheet,
 }
 
+/// Where a line of the palette leads.
 #[derive(Clone, Copy)]
 enum Destination {
     Run(&'static str),
@@ -29,8 +31,9 @@ enum Destination {
     Sheet(usize),
 }
 
+/// One line of the palette.
 #[derive(Clone)]
-pub struct Found {
+pub(super) struct Found {
     name: String,
     sub: String,
     keys: String,
@@ -39,7 +42,7 @@ pub struct Found {
 }
 
 impl Workspace {
-    pub fn open_palette(&mut self, kind: Option<FoundKind>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_palette(&mut self, kind: Option<FoundKind>, window: &mut Window, cx: &mut Context<Self>) {
         self.open_overlay(OverlayContent::Palette(kind), Rect::default(), window, cx);
         let ask = match kind {
             Some(FoundKind::Part) => "Jump to a part",
@@ -55,7 +58,7 @@ impl Workspace {
     }
 
     /// Fills the palette with what matches.
-    pub fn search_palette(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn search_palette(&mut self, cx: &mut Context<Self>) {
         let ask = self.inputs.palette.read(cx).value().trim().to_lowercase();
         let Some(Overlay {
             what: OverlayContent::Palette(only),
@@ -125,7 +128,7 @@ impl Workspace {
         all
     }
 
-    pub fn run_palette_row(&mut self, row: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn run_palette_row(&mut self, row: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(over) = &self.overlay else { return };
         let Some(go) = row.or(over.at_row).and_then(|r| over.found.get(r)).map(|f| f.go) else {
             return;

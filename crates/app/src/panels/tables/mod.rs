@@ -4,7 +4,7 @@
 //! - `view`: the rows on screen; `head`: the tabs and the filter over them
 //! - `rules`: the page of design rules
 
-pub(super) mod cells;
+pub(crate) mod cells;
 mod columns;
 mod csv;
 mod head;
@@ -12,7 +12,7 @@ mod order;
 mod rules;
 #[cfg(test)]
 mod tests;
-pub(super) mod view;
+pub(crate) mod view;
 
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -28,8 +28,9 @@ use crate::{
 
 type Stamp = (TableTab, bool, Option<(usize, bool)>, String, Unit, u32);
 
+/// The state of the tables panel.
 #[derive(Default)]
-pub struct TablesPanel {
+pub(crate) struct TablesPanel {
     pub grouped: bool,
     /// The column each table is sorted by, and whether it runs downwards.
     sort: BTreeMap<TableTab, (usize, bool)>,
@@ -41,37 +42,37 @@ pub struct TablesPanel {
 }
 
 impl TablesPanel {
-    pub fn ask(&self, dock: TableTab) -> String {
-        self.asks.get(&dock).cloned().unwrap_or_default()
+    pub(crate) fn ask(&self, tab: TableTab) -> String {
+        self.asks.get(&tab).cloned().unwrap_or_default()
     }
 
-    pub fn scroll_to(&self, at: gpui::Point<gpui::Pixels>) {
+    pub(crate) fn scroll_to(&self, at: gpui::Point<gpui::Pixels>) {
         self.scroll.0.borrow().base_handle.set_offset(at);
     }
 
-    fn sorted(&self, dock: TableTab) -> Option<(usize, bool)> {
-        let first = matches!(dock, TableTab::Nets) || (dock == TableTab::Parts && !self.grouped);
-        self.sort.get(&dock).copied().or(first.then_some((0, false)))
+    fn sorted(&self, tab: TableTab) -> Option<(usize, bool)> {
+        let first = matches!(tab, TableTab::Nets) || (tab == TableTab::Parts && !self.grouped);
+        self.sort.get(&tab).copied().or(first.then_some((0, false)))
     }
 }
 
 impl Workspace {
-    fn table<'a>(&self, design: &'a Design, dock: TableTab) -> Table<'a> {
+    fn table<'a>(&self, design: &'a Design, tab: TableTab) -> Table<'a> {
         Table {
             design,
-            dock,
+            tab,
             grouped: self.tables.grouped,
             unit: self.unit(),
         }
     }
 
-    pub fn filter_table(&mut self, ask: String) {
+    pub(crate) fn filter_table(&mut self, ask: String) {
         if let Some(d) = self.settings.layout.dock {
             self.tables.asks.insert(d, ask);
         }
     }
 
-    pub fn table_file_name(&self) -> &'static str {
+    fn table_file_name(&self) -> &'static str {
         match self.settings.layout.dock {
             Some(TableTab::Nets) => "nets",
             Some(TableTab::Tracks) => "tracks",
@@ -82,9 +83,9 @@ impl Workspace {
     }
 
     /// Puts the rows in order again when anything they depend on has changed.
-    fn order_rows(&mut self, dock: TableTab, cx: &mut Context<Self>) {
-        let (sort, ask) = (self.tables.sorted(dock), self.tables.ask(dock));
-        let stamp = (dock, self.tables.grouped, sort, ask.clone(), self.unit(), self.edition);
+    fn order_rows(&mut self, tab: TableTab, cx: &mut Context<Self>) {
+        let (sort, ask) = (self.tables.sorted(tab), self.tables.ask(tab));
+        let stamp = (tab, self.tables.grouped, sort, ask.clone(), self.unit(), self.edition);
         if self.tables.stamp.as_ref() == Some(&stamp) {
             return;
         }
@@ -99,16 +100,16 @@ impl Workspace {
             self.tables.scroll.scroll_to_item(0, ScrollStrategy::Top);
         }
         let (grouped, unit) = (self.tables.grouped, self.unit());
-        if self.table(&self.design, dock).len() <= LONG {
+        if self.table(&self.design, tab).len() <= LONG {
             self.tables.task = None;
-            self.tables.rows = Arc::new(self.table(&self.design, dock).order(sort, &ask));
+            self.tables.rows = Arc::new(self.table(&self.design, tab).order(sort, &ask));
             return;
         }
         let design = self.design.clone();
         let work = cx.background_spawn(async move {
             let table = Table {
                 design: &design,
-                dock,
+                tab,
                 grouped,
                 unit,
             };
@@ -123,16 +124,16 @@ impl Workspace {
         }));
     }
 
-    pub fn show_table(&mut self, dock: TableTab, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn show_table(&mut self, tab: TableTab, window: &mut Window, cx: &mut Context<Self>) {
         let was = self.settings.layout.is_seen(Panel::Tables);
-        let asked = self.tables.ask(dock);
+        let asked = self.tables.ask(tab);
         self.inputs.tables.update(cx, |i, cx| i.set_value(asked, window, cx));
         if was {
-            self.settings.layout.dock = Some(dock);
+            self.settings.layout.dock = Some(tab);
             self.save_settings_soon(cx);
         } else {
             self.change_layout(cx, |l| {
-                l.dock = Some(dock);
+                l.dock = Some(tab);
                 l.show(Panel::Tables, true);
             });
         }

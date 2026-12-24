@@ -13,7 +13,7 @@ use crate::{
 
 /// Everything on its way from where it was to where the layout wants it.
 #[derive(Default)]
-pub struct Sliding {
+pub(crate) struct Sliding {
     pub drawn: DrawnPlaces,
     pub(super) moving: Option<Moving>,
     /// How long the next change of layout takes, in milliseconds, and how it speeds up and slows down.
@@ -22,13 +22,14 @@ pub struct Sliding {
 
 /// Everything that slides when the layout changes, where it was last drawn.
 #[derive(Clone, Default)]
-pub struct DrawnPlaces {
+pub(crate) struct DrawnPlaces {
     pub panels: Vec<(Panel, Vec<Panel>, Rect)>,
     pub bar: Rect,
     pub panes: [Rect; 2],
 }
 
-pub(super) struct Moving {
+/// A slide to a new layout.
+pub(crate) struct Moving {
     pub(super) from: DrawnPlaces,
     pub(super) at: Instant,
     pub(super) time: u64,
@@ -36,7 +37,7 @@ pub(super) struct Moving {
 }
 
 /// Where everything is drawn in this frame.
-pub(super) struct Step {
+pub(crate) struct Step {
     pub(super) now: DrawnPlaces,
     /// Panels that were in the old layout only, and those in the new one only, which fade by `fade`.
     pub(super) leaving: Vec<(Panel, Vec<Panel>, Rect)>,
@@ -46,7 +47,7 @@ pub(super) struct Step {
 
 impl Sliding {
     /// Starts a move if one was asked for, and says how far everything has come.
-    pub(super) fn step(&mut self, frame: &Frame, window: &mut Window, cx: &mut Context<Workspace>) -> Step {
+    pub(crate) fn step(&mut self, frame: &Frame, window: &mut Window, cx: &mut Context<Workspace>) -> Step {
         if let Some((time, ease)) = self.next.take()
             && !cx.reduce_motion()
             && self.drawn.bar.w > 0.
@@ -103,7 +104,7 @@ impl Step {
     }
 
     /// How solid a panel is drawn.
-    pub(super) fn opacity(&self, panel: Panel, leaving: bool) -> f32 {
+    pub(crate) fn opacity(&self, panel: Panel, leaving: bool) -> f32 {
         if leaving {
             1. - self.fade
         } else if self.fresh.contains(&panel) {

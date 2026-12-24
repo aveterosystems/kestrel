@@ -15,7 +15,7 @@ mod fuzzy;
 mod keyboard;
 mod menu;
 mod palette;
-pub mod popovers;
+mod popovers;
 mod shortcuts;
 mod view;
 
@@ -29,12 +29,13 @@ use crate::{
     workspace::Workspace,
 };
 
-pub use menu::MenuLine;
-pub use palette::FoundKind;
-pub use popovers::Popover;
-pub use shortcuts::ShortcutCapture;
+pub(crate) use menu::MenuLine;
+pub(crate) use palette::FoundKind;
+pub(crate) use popovers::Popover;
+pub(crate) use shortcuts::ShortcutCapture;
 
-pub enum OverlayContent {
+/// What can open over the window.
+pub(crate) enum OverlayContent {
     /// The lines, and which menu of the bar they belong to.
     Menu(Vec<Option<MenuLine>>, Option<usize>),
     Popover(Popover),
@@ -44,7 +45,8 @@ pub enum OverlayContent {
     About,
 }
 
-pub struct Overlay {
+/// What is open over the window now.
+pub(crate) struct Overlay {
     what: OverlayContent,
     at: Rect,
     since: Instant,
@@ -59,7 +61,7 @@ pub struct Overlay {
 }
 
 impl Workspace {
-    pub fn open_overlay(&mut self, what: OverlayContent, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_overlay(&mut self, what: OverlayContent, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
         // Going from one straight to the next, the keyboard still returns to where it began.
         let back = match self.overlay.take() {
             Some(o) if o.closing.is_none() => o.back,
@@ -88,7 +90,7 @@ impl Workspace {
         cx.notify();
     }
 
-    pub fn close_overlay(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn close_overlay(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.capture = None;
         if let Some(o) = &mut self.overlay
             && o.closing.is_none()

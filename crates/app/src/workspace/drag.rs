@@ -11,7 +11,8 @@ use crate::{
     workspace::Workspace,
 };
 
-pub enum Drag {
+/// What is being dragged.
+pub(crate) enum Drag {
     Gap {
         gap: Gap,
         from: Point<Pixels>,
@@ -52,7 +53,7 @@ impl Drag {
 }
 
 impl Workspace {
-    pub fn drag_to(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+    fn drag_to(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
         let far = |from: &Point<Pixels>| {
             let d = at - *from;
             f32::from(d.x).hypot(f32::from(d.y)) >= 7.
@@ -93,7 +94,7 @@ impl Workspace {
         cx.notify();
     }
 
-    pub fn end_drag(&mut self, land: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn end_drag(&mut self, land: bool, window: &mut Window, cx: &mut Context<Self>) {
         match self.drag.take() {
             Some(Drag::Gap { layout, .. }) => {
                 if !land {

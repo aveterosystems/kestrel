@@ -9,7 +9,7 @@ use ecad_model::{
 use ecad_nets::{Item, Nets, Page, pins, property, stacked};
 
 /// Adds the nets that the board does not have yet, and the parts as well if there is no board.
-pub(super) fn joined(mut board: Board, schematic: &Schematic, nets: &Nets) -> Board {
+pub(crate) fn joined(mut board: Board, schematic: &Schematic, nets: &Nets) -> Board {
     let all = Arc::make_mut(&mut board.nets);
     if all.is_empty() {
         all.push(Net::default());

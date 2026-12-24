@@ -13,8 +13,9 @@ use crate::{
     settings::Unit,
 };
 
+/// How a cell is coloured.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Tone {
+pub(crate) enum Tone {
     #[default]
     Plain,
     Muted,
@@ -22,8 +23,9 @@ pub enum Tone {
     Bad,
 }
 
+/// What one cell of a table shows.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Cell {
+pub(crate) struct Cell {
     pub text: String,
     /// Sorts by this where there is one, else by the text.
     pub number: Option<f64>,
@@ -32,12 +34,12 @@ pub struct Cell {
 }
 
 impl Table<'_> {
-    pub fn cell(&self, row: usize, column: usize) -> Cell {
+    pub(crate) fn cell(&self, row: usize, column: usize) -> Cell {
         self.find(row, column).unwrap_or_default()
     }
 
     fn find(&self, row: usize, column: usize) -> Option<Cell> {
-        match self.dock {
+        match self.tab {
             TableTab::Nets => self.net_cell(row, column),
             TableTab::Parts if self.grouped => self.bom_cell(row, column),
             TableTab::Parts => self.part_cell(row, column),
@@ -216,7 +218,7 @@ fn unknown() -> Cell {
     }
 }
 
-pub fn widths((lo, hi): (i64, i64), unit: Unit) -> String {
+pub(crate) fn widths((lo, hi): (i64, i64), unit: Unit) -> String {
     if lo == hi {
         unit.show(lo as f64, 3)
     } else {
@@ -224,7 +226,7 @@ pub fn widths((lo, hi): (i64, i64), unit: Unit) -> String {
     }
 }
 
-pub fn stack_name(s: &ecad_model::StackLayer) -> &str {
+pub(crate) fn stack_name(s: &ecad_model::StackLayer) -> &str {
     match s.kind {
         StackKind::Core => "Core",
         StackKind::Prepreg => "Prepreg",
@@ -233,7 +235,7 @@ pub fn stack_name(s: &ecad_model::StackLayer) -> &str {
 }
 
 /// Copper areas a net fills, by layer.
-pub fn areas(design: &Design, net: NetId) -> LayerSet {
+pub(crate) fn areas(design: &Design, net: NetId) -> LayerSet {
     let mine = design
         .board
         .zones

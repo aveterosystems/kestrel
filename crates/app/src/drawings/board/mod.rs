@@ -5,7 +5,7 @@
 //! - `pointer`: what a click, a box or the pointer means here
 
 mod look;
-pub(super) mod pointer;
+pub(crate) mod pointer;
 mod showing;
 #[cfg(test)]
 mod tests;
@@ -25,11 +25,11 @@ use crate::drawings::{
 };
 
 /// The most interface pixels a millimetre takes when something is brought into view.
-pub const CLOSE: f64 = 60.;
+pub(crate) const CLOSE: f64 = 60.;
 
 /// Everything on show that does not move by itself.
 #[derive(Clone, PartialEq)]
-pub struct BoardLook {
+struct BoardLook {
     pub visible: LayerSet,
     pub active: LayerId,
     pub mode: LayerMode,
@@ -48,14 +48,14 @@ pub struct BoardLook {
 
 /// What the 2D and 3D drawings of the board share on the graphics card.
 #[derive(Default)]
-pub struct BoardOnCard {
+pub(crate) struct BoardOnCard {
     scene: Loaded<Scene, Arc<GpuScene>>,
     /// Draws in 3D. The system can take seconds over it the first time ever, so it is begun before anyone asks.
     pub solid: Option<(wgpu::Device, Card<three::Renderer>)>,
 }
 
 impl BoardOnCard {
-    pub fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+    pub(super) fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         if self.solid.as_ref().is_none_or(|s| s.0 != *device) {
             let (d, q) = (device.clone(), queue.clone());
             let made = Card::make(move || Ok(three::Renderer::new(&d, &q, FORMAT)));
@@ -64,7 +64,7 @@ impl BoardOnCard {
     }
 
     /// The board's scene on the graphics card, or on its way there.
-    pub fn scene(&mut self, frame: &Frame, scene: &Arc<Scene>) -> &mut Card<Arc<GpuScene>> {
+    pub(crate) fn scene(&mut self, frame: &Frame, scene: &Arc<Scene>) -> &mut Card<Arc<GpuScene>> {
         let queue = frame.queue.clone();
         self.scene.get(frame.device, scene, move |device, scene| {
             let made = GpuScene::new(device, &queue, scene);
@@ -73,15 +73,15 @@ impl BoardOnCard {
     }
 
     /// Why the board cannot be drawn, if it cannot.
-    pub fn failed(&self) -> Option<&str> {
+    pub(crate) fn failed(&self) -> Option<&str> {
         self.scene.failed()
     }
 }
 
-pub type SharedBoardOnCard = Rc<RefCell<BoardOnCard>>;
+pub(crate) type SharedBoardOnCard = Rc<RefCell<BoardOnCard>>;
 
 /// Draws the board on a canvas.
-pub struct BoardDraw {
+pub(crate) struct BoardDraw {
     scene: Arc<Scene>,
     look: BoardLook,
     /// What it changes to once the board has turned half way over.
@@ -95,7 +95,7 @@ pub struct BoardDraw {
 }
 
 impl BoardDraw {
-    pub fn new(scene: Arc<Scene>, loaded: SharedBoardOnCard) -> Self {
+    pub(crate) fn new(scene: Arc<Scene>, loaded: SharedBoardOnCard) -> Self {
         let eye = Eye::new(scene.outline);
         let look = BoardLook {
             visible: LayerSet::default(),
@@ -210,6 +210,6 @@ impl Draw for BoardDraw {
     }
 }
 
-pub fn canvas(scene: Arc<Scene>, loaded: SharedBoardOnCard, cx: &mut App) -> Entity<Canvas<BoardDraw>> {
+pub(crate) fn canvas(scene: Arc<Scene>, loaded: SharedBoardOnCard, cx: &mut App) -> Entity<Canvas<BoardDraw>> {
     cx.new(|_| Canvas::new(BoardDraw::new(scene, loaded)))
 }

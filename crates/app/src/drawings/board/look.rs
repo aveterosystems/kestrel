@@ -13,7 +13,7 @@ use crate::{
 
 impl Workspace {
     /// The board, filling its pane, with everything the pointer does on it. In 3D it lies over the flat drawing.
-    pub fn board_view(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn board_view(&self, cx: &mut Context<Self>) -> AnyElement {
         let solid = self.board_3d_view(1, cx);
         let on = self.drawing_in_pane(1);
         if let Some((view, true)) = solid {
@@ -102,7 +102,7 @@ impl Workspace {
         }
     }
 
-    pub fn board_theme(&self) -> Theme {
+    pub(crate) fn board_theme(&self) -> Theme {
         let theme = &self.theme;
         let board = &self.design.board;
         let mut to = if theme.dark {
@@ -126,7 +126,7 @@ impl Workspace {
         to
     }
 
-    pub fn selected_items(&self) -> Arc<Vec<Item>> {
+    pub(crate) fn selected_items(&self) -> Arc<Vec<Item>> {
         Arc::new(match &self.selection {
             Selection::Nothing | Selection::Net(_) | Selection::Drawn(_) => vec![],
             Selection::Tracks(l) => l.iter().map(|&i| Item::Track(i as u32)).collect(),

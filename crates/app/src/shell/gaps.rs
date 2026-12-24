@@ -15,7 +15,7 @@ use crate::{
 impl Workspace {
     /// A gap between panels. It resizes by drag and by the arrow keys, and a double-click puts it
     /// back.
-    pub fn gap_handle(&self, gap: Gap, rect: Rect, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(crate) fn gap_handle(&self, gap: Gap, rect: Rect, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = &self.theme;
         let tall = rect.h > rect.w;
         let held = matches!(self.drag, Some(Drag::Gap { gap: g, .. }) if g == gap);

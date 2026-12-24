@@ -6,13 +6,13 @@
 //! - `properties`: what is selected; `health`: whether the design passes its checks
 //! - `tables`: tables of everything in the design, and its rules
 
-pub mod browse;
+pub(crate) mod browse;
 mod header;
 mod health;
 mod layers;
-pub mod properties;
-pub mod section;
-pub mod tables;
+pub(crate) mod properties;
+pub(crate) mod section;
+pub(crate) mod tables;
 
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Role, Styled, Window, div, prelude::*, px};
 
@@ -22,12 +22,12 @@ use crate::{
     workspace::{Drag, Workspace},
 };
 
-pub use layers::SoloLayer;
+pub(crate) use layers::SoloLayer;
 
 impl Workspace {
     /// A panel, or the front one of several that share its place.
     #[allow(clippy::too_many_arguments)]
-    pub fn panel_view(
+    pub(crate) fn panel_view(
         &mut self,
         p: Panel,
         tabs: &[Panel],
@@ -88,7 +88,7 @@ impl Workspace {
     }
 
     /// Tells the layout how tall a panel's contents are, so it can be just that tall.
-    pub fn measure_panel(&self, panel: Panel, body: Div, cx: &mut Context<Self>) -> Div {
+    fn measure_panel(&self, panel: Panel, body: Div, cx: &mut Context<Self>) -> Div {
         let view = cx.entity().downgrade();
         let known = self.natural_heights.get(&panel).copied();
         body.on_children_prepainted(move |b, _, cx| {

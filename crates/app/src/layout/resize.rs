@@ -4,7 +4,7 @@ use crate::layout::{Frame, Gap, Layout, Panel, Rect, Side};
 
 impl Layout {
     /// The layout after a gap has been pulled by this much since `frame` was drawn.
-    pub fn resized(&self, gap: Gap, frame: &Frame, dx: f32, dy: f32) -> Self {
+    pub(crate) fn resized(&self, gap: Gap, frame: &Frame, dx: f32, dy: f32) -> Self {
         let mut l = self.clone();
         match gap {
             Gap::Split => {
@@ -52,7 +52,7 @@ impl Layout {
     }
 
     /// A double-click on a gap puts it back.
-    pub fn reset(&mut self, gap: Gap) {
+    pub(crate) fn reset(&mut self, gap: Gap) {
         match gap {
             Gap::Split => self.split = 0.5,
             Gap::Panel(_) => self.grow.clear(),

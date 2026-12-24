@@ -2,12 +2,12 @@
 
 use gpui::{Hsla, Rgba};
 
-pub fn hex(v: u32) -> Hsla {
+pub(crate) fn hex(v: u32) -> Hsla {
     gpui::rgb(v).into()
 }
 
 /// OKLCH to sRGB, by Björn Ottosson's matrices, clipped to what a screen can show.
-pub fn oklch(l: f32, c: f32, h: f32) -> Hsla {
+pub(crate) fn oklch(l: f32, c: f32, h: f32) -> Hsla {
     let (a, b) = (c * h.to_radians().cos(), c * h.to_radians().sin());
     let cube = |v: f32| v * v * v;
     let (x, y, z) = (
@@ -33,7 +33,7 @@ pub fn oklch(l: f32, c: f32, h: f32) -> Hsla {
 }
 
 /// The other way: lightness, chroma and hue of an sRGB colour.
-pub fn to_oklch(v: u32) -> (f32, f32, f32) {
+pub(crate) fn to_oklch(v: u32) -> (f32, f32, f32) {
     let c = gpui::rgb(v);
     let lin = |v: f32| {
         if v <= 0.040_45 {
@@ -52,7 +52,7 @@ pub fn to_oklch(v: u32) -> (f32, f32, f32) {
     (l, a.hypot(b), b.atan2(a).to_degrees().rem_euclid(360.))
 }
 
-pub fn to_hex(c: Hsla) -> u32 {
+pub(crate) fn to_hex(c: Hsla) -> u32 {
     let c = Rgba::from(c);
     let b = |v: f32| (v.clamp(0., 1.) * 255.).round() as u32;
     b(c.r) << 16 | b(c.g) << 8 | b(c.b)

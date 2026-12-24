@@ -8,15 +8,15 @@
 //! - `card`: getting a scene onto the graphics card
 //! - `board`, `schematic`, `board_3d`: the three drawings
 
-pub mod board;
-pub mod board_3d;
-pub(crate) mod card;
-pub mod eye;
+pub(crate) mod board;
+pub(crate) mod board_3d;
+mod card;
+pub(crate) mod eye;
 mod movement;
 mod panes;
 pub(crate) mod pointer;
-pub mod schematic;
-pub mod shows;
+pub(crate) mod schematic;
+pub(crate) mod shows;
 
 use gpui::App;
 
@@ -27,7 +27,7 @@ use crate::{
 
 /// Which of the drawings something is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DrawingId {
+pub(crate) enum DrawingId {
     Sheet,
     Board,
     /// The board in 3D.
@@ -36,7 +36,7 @@ pub enum DrawingId {
 
 /// Something the pointer can be over.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Thing {
+pub(crate) enum Thing {
     Board(ecad_render::Item),
     Sheet(ecad_nets::Item),
 }
@@ -52,7 +52,7 @@ impl Workspace {
     }
 
     /// Which drawing an area of the window shows.
-    pub fn drawing_in_pane(&self, i: usize) -> DrawingId {
+    pub(crate) fn drawing_in_pane(&self, i: usize) -> DrawingId {
         match i {
             _ if self.board_3d.shown && self.board_3d.pane == i => DrawingId::Solid,
             0 => DrawingId::Sheet,
@@ -61,13 +61,13 @@ impl Workspace {
     }
 
     /// The drawing that commands go to.
-    pub fn active_drawing(&self) -> DrawingId {
+    pub(crate) fn active_drawing(&self) -> DrawingId {
         let twin = self.view == View::Split && self.settings.layout.twin;
         self.drawing_in_pane(usize::from(!self.sheet_active() && !(twin && self.on_sheet)))
     }
 
     /// `None` for the board in 3D, which is looked at in another way.
-    pub fn eye_of<'a>(&self, drawing: DrawingId, cx: &'a App) -> Option<&'a Eye> {
+    pub(crate) fn eye_of<'a>(&self, drawing: DrawingId, cx: &'a App) -> Option<&'a Eye> {
         match drawing {
             DrawingId::Sheet => Some(&self.sheet_canvas.read(cx).drawer().eye),
             DrawingId::Board => Some(&self.board_canvas.read(cx).drawer().eye),

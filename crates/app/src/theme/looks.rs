@@ -7,9 +7,10 @@ use serde_json::Value;
 
 use crate::settings::take;
 
+/// Dark or light.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Mode {
+pub(crate) enum Mode {
     #[default]
     Dark,
     Light,
@@ -17,17 +18,17 @@ pub enum Mode {
 
 /// The three values a scheme is made of. `chroma` is in thousandths.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Scheme {
+pub(crate) struct Scheme {
     pub hue: f32,
     pub chroma: f32,
     pub accent: u32,
 }
 
-pub(super) const fn scheme(hue: f32, chroma: f32, accent: u32) -> Scheme {
+pub(crate) const fn scheme(hue: f32, chroma: f32, accent: u32) -> Scheme {
     Scheme { hue, chroma, accent }
 }
 
-pub const SCHEMES: [(&str, Scheme); 6] = [
+pub(crate) const SCHEMES: [(&str, Scheme); 6] = [
     ("Graphite", scheme(262., 8., 0xf0b93a)),
     ("Midnight", scheme(262., 30., 0x7db0ff)),
     ("Forest", scheme(168., 18., 0x79d3a2)),
@@ -46,7 +47,7 @@ const LIGHT_LAYERS: [u32; 8] = [
 
 /// What the user chose, as it is saved.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
-pub struct Looks {
+pub(crate) struct Looks {
     pub mode: Mode,
     /// The user's own values, or `None` while a built-in scheme is on.
     pub own: Option<Scheme>,
@@ -57,7 +58,7 @@ pub struct Looks {
 }
 
 impl Looks {
-    pub fn read(value: &Value) -> Self {
+    pub(crate) fn read(value: &Value) -> Self {
         let mut l = Self::default();
         take(value, "mode", &mut l.mode);
         take(value, "own", &mut l.own);
@@ -72,12 +73,12 @@ impl Looks {
         l
     }
 
-    pub fn scheme(&self) -> Scheme {
+    pub(crate) fn scheme(&self) -> Scheme {
         self.own
             .unwrap_or_else(|| SCHEMES.iter().find(|(n, _)| *n == self.scheme).unwrap_or(&SCHEMES[0]).1)
     }
 
-    pub fn my_layers(&mut self) -> &mut BTreeMap<usize, u32> {
+    pub(crate) fn my_layers(&mut self) -> &mut BTreeMap<usize, u32> {
         match self.mode {
             Mode::Dark => &mut self.dark_layers,
             Mode::Light => &mut self.light_layers,
@@ -85,7 +86,7 @@ impl Looks {
     }
 
     /// The colour of a copper layer. The last layer keeps the bottom's blue on boards of any size.
-    pub fn layer(&self, i: usize, count: usize) -> u32 {
+    pub(crate) fn layer(&self, i: usize, count: usize) -> u32 {
         let (mine, stock) = match self.mode {
             Mode::Dark => (&self.dark_layers, DARK_LAYERS),
             Mode::Light => (&self.light_layers, LIGHT_LAYERS),
