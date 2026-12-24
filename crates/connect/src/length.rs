@@ -1,7 +1,7 @@
 //! How long the copper of a net is, and the way from one pad to another.
 
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashSet};
+use std::collections::{BTreeSet, BinaryHeap, HashSet};
 
 use ecad_model::*;
 
@@ -39,17 +39,28 @@ struct Step {
 impl Connectivity {
     /// All tracks and vias of a net together. Filled zones have no length.
     pub fn length_of(&self, net: NetId) -> Length {
+        let members: BTreeSet<Slot> = self.members(net).collect();
+        self.length_among(&members)
+    }
+
+    /// Some tracks and vias of a net together, as if there were no others. A track that ends in a pad
+    /// is measured to its middle when that pad is among them.
+    pub fn length_of_items(&self, items: impl IntoIterator<Item = ItemId>) -> Length {
+        let members: BTreeSet<Slot> = items.into_iter().filter_map(|id| self.places.get(id)).collect();
+        self.length_among(&members)
+    }
+
+    fn length_among(&self, members: &BTreeSet<Slot>) -> Length {
         let depths = depths(&self.board);
         let mut length = Length::default();
         let mut tracks = 0.0;
-        for slot in self.members(net) {
+        for &slot in members {
             match self.items[slot].id {
-                ItemId::Track(i) => tracks += self.outside_pads(i, slot),
+                ItemId::Track(i) => tracks += self.outside_pads(i, slot, members),
                 ItemId::Via(_) => {
-                    let used = self
-                        .items
-                        .connected(slot)
-                        .filter(|(_, other)| other.layers.iter().count() == 1);
+                    let used = self.items.connected(slot).filter(|(other, item)| {
+                        only_layer(item).is_some() && (item.is_pad() || members.contains(other))
+                    });
                     let depths: Vec<Nm> = used.filter_map(|(_, o)| depth(&depths, o.first_layer()?)).collect();
                     length.vias += depths.iter().max().zip(depths.iter().min()).map_or(0, |(a, b)| a - b);
                     length.via_count += 1;
@@ -147,12 +158,13 @@ impl Connectivity {
     }
 
     /// The length of a track without what is under pads, and from there straight to their middles.
-    fn outside_pads(&self, track: usize, slot: Slot) -> f64 {
+    fn outside_pads(&self, track: usize, slot: Slot, members: &BTreeSet<Slot>) -> f64 {
         let track = &self.board.tracks[track];
         let whole = whole(&track.shape);
         // How much longer the way is at each end for going to the middle of a pad there.
         let mut longer = [f64::INFINITY; 2];
-        for (_, pad) in self.items.connected(slot).filter(|(_, other)| other.is_pad()) {
+        let pads = self.items.connected(slot).filter(|(_, other)| other.is_pad());
+        for (_, pad) in pads.filter(|(pad, _)| members.contains(pad)) {
             let is_on = [0.0, whole].map(|end| is_on(pad, track, end));
             if is_on == [true; 2] {
                 return 0.0;

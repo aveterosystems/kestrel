@@ -3,7 +3,9 @@
 //! - `names`: what the files are called.
 //! - `folder`: putting them in a folder, all or none.
 //! - `zip`: putting them in a zip file.
+//! - `earlier`: knowing the files of an earlier export again.
 
+mod earlier;
 mod folder;
 mod names;
 mod zip;
@@ -18,7 +20,10 @@ use rayon::prelude::*;
 use crate::assembly::{Positions, list};
 use crate::finding::{Finding, FindingKind};
 use crate::options::Options;
+use crate::progress::Progress;
 use crate::{drill, gerber, job};
+
+pub use earlier::{Sums, strangers};
 
 /// Every file in memory, and what to know about them.
 #[derive(Clone, Debug, Default)]
@@ -50,6 +55,8 @@ pub enum Target {
 pub struct Report {
     pub files: Vec<Written>,
     pub findings: Vec<Finding>,
+    /// What [`strangers`] knows these files by, at the next export to the same place.
+    pub sums: Sums,
 }
 
 /// One file that was written.
@@ -63,11 +70,19 @@ pub struct Written {
 
 /// Makes every file and writes them. After an error the target is as it was.
 pub fn export(board: &Board, options: &Options, target: &Target) -> io::Result<Report> {
-    let set = make(board, options);
+    write(make(board, options), target, &Progress::default())
+}
+
+/// Writes the files of a set. After an error the target is as it was, and so it is when it was stopped, for which
+/// the error is [`io::ErrorKind::Interrupted`].
+pub fn write(set: Set, target: &Target, progress: &Progress) -> io::Result<Report> {
     let mut findings = set.findings;
+    let mut sums = Sums::new();
     match target {
         Target::Folder(path) => {
-            let others = folder::write(path, &set.files)?;
+            let others = folder::write(path, &set.files, progress)?;
+            let sum = |f: &File| (f.name.clone(), earlier::sum(f.contents.as_bytes()));
+            sums.extend(set.files.iter().map(sum));
             findings.extend(others.into_iter().map(|name| Finding {
                 kind: FindingKind::OtherFile,
                 what: name,
@@ -75,7 +90,10 @@ pub fn export(board: &Board, options: &Options, target: &Target) -> io::Result<R
                 at: None,
             }));
         }
-        Target::Zip(path) => zip::write(path, &set.files)?,
+        Target::Zip(path) => {
+            let sum = zip::write(path, &set.files, progress)?;
+            sums.extend(earlier::name_of(path).map(|name| (name, sum)));
+        }
     }
     let written = |f: File| Written {
         bytes: f.contents.len(),
@@ -83,11 +101,25 @@ pub fn export(board: &Board, options: &Options, target: &Target) -> io::Result<R
         about: f.about,
     };
     let files = set.files.into_iter().map(written).collect();
-    Ok(Report { files, findings })
+    Ok(Report { files, findings, sums })
+}
+
+/// An error once the work was stopped.
+fn go_on(progress: &Progress) -> io::Result<()> {
+    if progress.is_stopped() {
+        return Err(io::ErrorKind::Interrupted.into());
+    }
+    Ok(())
 }
 
 /// Makes every file in memory. A layer for drawings is left out when nothing is on it.
 pub fn make(board: &Board, options: &Options) -> Set {
+    make_watched(board, options, &Progress::default()).unwrap_or_default()
+}
+
+/// The same, for a thread that others follow. `None` when it was stopped.
+pub fn make_watched(board: &Board, options: &Options, progress: &Progress) -> Option<Set> {
+    let contents = options.contents;
     let name = names::safe(&options.name);
     let mut set = Set::default();
     let note = |kind, what: &str| Finding {
@@ -98,21 +130,30 @@ pub fn make(board: &Board, options: &Options) -> Set {
     };
     let not_read = options.not_read.iter().map(|what| note(FindingKind::NotRead, what));
     set.findings.extend(not_read);
-    if !has_outline(board) {
-        set.findings.push(note(FindingKind::NoOutline, ""));
+    // Every layer is a step, and so are the drill files and those for the assembler.
+    progress.begin(if contents.board { board.layers.len() + 2 } else { 1 });
+    if contents.board {
+        if !has_outline(board) {
+            set.findings.push(note(FindingKind::NoOutline, ""));
+        }
+        let layers = add_layers(&mut set, board, options, &name, progress);
+        if progress.is_stopped() {
+            return None;
+        }
+        let job = job::document(board, &layers, options);
+        set.add(format!("{name}-job.gbrjob"), "Job file", job);
+        add_drills(&mut set, board, options, &name);
+        progress.step();
     }
-    let layers = add_layers(&mut set, board, options, &name);
-    let job = job::document(board, &layers, options);
-    set.add(format!("{name}-job.gbrjob"), "Job file", job);
-    add_drills(&mut set, board, options, &name);
     add_assembly(&mut set, board, options, &name);
+    progress.step();
     // The same copper area can be unfilled on many layers.
     let mut seen = HashSet::new();
     set.findings.retain(|f| {
         let place = f.at.map(|p| (p.x, p.y));
         seen.insert((f.kind, f.what.clone(), place))
     });
-    set
+    (!progress.is_stopped()).then_some(set)
 }
 
 fn add_drills(set: &mut Set, board: &Board, options: &Options, name: &str) {
@@ -126,21 +167,34 @@ fn add_drills(set: &mut Set, board: &Board, options: &Options, name: &str) {
 }
 
 fn add_assembly(set: &mut Set, board: &Board, options: &Options, name: &str) {
-    let positions = Positions::new(board, options);
-    set.add(format!("{name}-positions.csv"), "Part positions", positions.csv());
-    let about = "Part positions as KiCad writes them";
-    set.add(format!("{name}-positions.pos"), about, positions.ascii(options));
-    let parts = list(board, &options.columns);
-    set.add(format!("{name}-parts.csv"), "Parts list", parts);
+    if options.contents.positions {
+        let positions = Positions::new(board, options);
+        set.add(format!("{name}-positions.csv"), "Part positions", positions.csv());
+        let about = "Part positions as KiCad writes them";
+        set.add(format!("{name}-positions.pos"), about, positions.ascii(options));
+    }
+    if options.contents.parts {
+        set.add(format!("{name}-parts.csv"), "Parts list", list(board, options));
+    }
 }
 
 /// Adds the Gerber files, and gives the layers that have one with its name.
-fn add_layers(set: &mut Set, board: &Board, options: &Options, name: &str) -> Vec<(LayerId, String)> {
+fn add_layers(
+    set: &mut Set,
+    board: &Board,
+    options: &Options,
+    name: &str,
+    progress: &Progress,
+) -> Vec<(LayerId, String)> {
     let ids: Vec<LayerId> = (0..board.layers.len().min(128)).map(|i| LayerId(i as u8)).collect();
     let made: Vec<_> = ids
         .into_par_iter()
-        .filter(|&id| options.layers.contains(id))
-        .map(|id| (id, gerber::layer(board, id, options)))
+        .filter_map(|id| {
+            let is_wanted = options.layers.contains(id) && !progress.is_stopped();
+            let made = is_wanted.then(|| (id, gerber::layer(board, id, options)));
+            progress.step();
+            made
+        })
         .collect();
     let mut out = vec![];
     for (id, made) in made {

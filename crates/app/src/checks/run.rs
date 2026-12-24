@@ -101,10 +101,11 @@ impl Workspace {
         };
         let watched = progress.clone();
         let board = design.board.clone();
+        let files = self.checks.footprint_files.clone();
         let work = move || {
             // Something else may still be reading the last one, and then all is checked again.
             let last = last.and_then(|last| Arc::try_unwrap(last).ok());
-            on_few_cores(|| board::check(&design, &settings, last, &watched))
+            on_few_cores(|| board::check(&design, &settings, last, &files, &watched))
         };
         let found = in_background(work, cx);
         let task = cx.spawn(async move |this, cx| {
@@ -210,7 +211,7 @@ impl Workspace {
 }
 
 /// Does something slow behind everything else. `None` if it hit a fault, which must not take down the design.
-fn in_background<T: Send + 'static>(
+pub(crate) fn in_background<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
     cx: &Context<Workspace>,
 ) -> Task<Option<T>> {
@@ -219,7 +220,7 @@ fn in_background<T: Send + 'static>(
 }
 
 /// Leaves cores for the window and for whatever else the user is doing.
-fn on_few_cores<T: Send>(work: impl FnOnce() -> T + Send) -> T {
+pub(crate) fn on_few_cores<T: Send>(work: impl FnOnce() -> T + Send) -> T {
     let threads = rayon::current_num_threads().saturating_sub(2).max(1);
     match rayon::ThreadPoolBuilder::new().num_threads(threads).build() {
         Ok(pool) => pool.install(work),

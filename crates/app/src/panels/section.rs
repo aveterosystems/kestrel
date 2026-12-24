@@ -40,6 +40,7 @@ impl Workspace {
                     .items_center()
                     .child(
                         press(key("fold"), name, &theme)
+                            .debug_selector(|| name.into())
                             .aria_expanded(!shut)
                             .flex_1()
                             .h(px(32.))

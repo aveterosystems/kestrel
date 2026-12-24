@@ -10,6 +10,8 @@ use ecad_model::{DesignSettings, ErcSettings};
 pub(crate) struct Demands {
     pub board: Result<DesignSettings, String>,
     pub schematic: Result<ErcSettings, String>,
+    /// The file of the board. The project's list of footprint libraries is beside it.
+    pub board_file: Option<PathBuf>,
     /// The file of the top sheet. The project's list of libraries is beside it.
     pub top_sheet: Option<PathBuf>,
     /// What was not read of the files, or not as it stands there, in sentences. None of it can be checked.
@@ -22,6 +24,7 @@ impl Default for Demands {
         Self {
             board: Ok(DesignSettings::default()),
             schematic: Ok(ErcSettings::default()),
+            board_file: None,
             top_sheet: None,
             unread: vec![],
         }
@@ -37,10 +40,12 @@ impl Demands {
         notes: &[String],
     ) -> Self {
         let top_sheet = path.with_extension("kicad_sch");
-        let settings = board.map(|board| load_settings(&path.with_extension("kicad_pcb"), board));
+        let board_file = path.with_extension("kicad_pcb");
+        let settings = board.map(|board| load_settings(&board_file, board));
         Self {
             board: settings.unwrap_or(Ok(DesignSettings::default())).map_err(why),
             schematic: load_erc_settings(&top_sheet).map_err(why),
+            board_file: board.is_some().then_some(board_file),
             top_sheet: schematic.is_some().then_some(top_sheet),
             unread: notes.iter().cloned().chain(left_out(board, schematic)).collect(),
         }

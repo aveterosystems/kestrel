@@ -16,15 +16,9 @@ macro_rules! kinds {
         impl Kind {
             pub const ALL: &'static [Self] = &[$(Self::$name),*];
 
-            /// Those that nothing here looks for yet, so that nobody takes silence for an answer.
+            /// Those that nothing here looks for yet. [`left_out`](super::left_out()) has those that matter to a
+            /// project.
             pub const NOT_BUILT: &'static [Self] = &[
-                Self::DisabledLayer,
-                Self::DanglingVia,
-                Self::DanglingTrack,
-                Self::LibraryMissing,
-                Self::LibraryMismatch,
-                Self::Creepage,
-                Self::MissingTuningProfile,
                 Self::TuningProfileTracks,
                 Self::PostMachinedLayer,
             ];

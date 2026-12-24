@@ -1,5 +1,10 @@
 //! KiCad's own boards, and how texts on them are drawn.
 
+// Each test has its own need of this.
+#![allow(dead_code)]
+
+pub mod names;
+
 use std::path::{Path, PathBuf};
 
 use ecad_model::{Board, Footprint, Text};

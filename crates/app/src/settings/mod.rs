@@ -17,7 +17,7 @@ use std::{
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::{NAME, drawings::shows::OtherLayers, keys::KeySet, layout::Layout, theme::Looks};
+use crate::{NAME, drawings::shows::OtherLayers, export::Choices, keys::KeySet, layout::Layout, theme::Looks};
 
 pub(crate) use unit::Unit;
 
@@ -37,6 +37,8 @@ pub(crate) struct Settings {
     pub keys: BTreeMap<String, String>,
     pub unit: Unit,
     pub recent: Vec<PathBuf>,
+    /// What is chosen in the Export window.
+    pub export: Choices,
     /// Left, top, width and height of the window.
     pub window: Option<[f32; 4]>,
 }
@@ -71,6 +73,7 @@ impl Settings {
         take(value, "key_set", &mut s.key_set);
         take(value, "keys", &mut s.keys);
         take(value, "unit", &mut s.unit);
+        take(value, "export", &mut s.export);
         take(value, "window", &mut s.window);
         if let Some(l) = value.get("recent") {
             take_list(l, &mut s.recent);

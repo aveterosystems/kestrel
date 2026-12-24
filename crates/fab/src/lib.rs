@@ -2,7 +2,8 @@
 //! job file, Excellon drill files with maps, part positions and a parts list.
 //!
 //! [`export`] writes them all into a folder or a zip file, and tells what it wrote and what is not in
-//! the files as it was meant. [`make`] gives the same files in memory.
+//! the files as it was meant. [`make`] gives the same files in memory, and [`write`] puts them there. In
+//! between, [`strangers`] tells which files of others would be written over.
 //!
 //! ```no_run
 //! use ecad_fab::{Options, Program, Target, export};
@@ -24,6 +25,7 @@
 //! In reading order:
 //! - `options`: what the caller chooses.
 //! - `finding`: what the caller should tell the user.
+//! - `progress`: how far the work is, and stopping it.
 //! - `set`: the whole set of files, and writing it.
 //! - `image`: what is on a layer.
 //! - `gerber`: writing a layer as a Gerber file.
@@ -40,9 +42,11 @@ mod gerber;
 mod image;
 mod job;
 mod options;
+mod progress;
 mod set;
 
 pub use assembly::Column;
 pub use finding::{Finding, FindingKind};
-pub use options::{Options, Program};
-pub use set::{File, Report, Set, Target, Written, export, make};
+pub use options::{Contents, Options, Program};
+pub use progress::Progress;
+pub use set::{File, Report, Set, Sums, Target, Written, export, make, make_watched, strangers, write};

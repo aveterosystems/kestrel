@@ -72,6 +72,21 @@ pub(crate) fn button(id: impl Into<ElementId>, name: impl Into<SharedString>, th
         .child(div().relative().child(name))
 }
 
+/// The button for what a window is there to do.
+pub(crate) fn main_button(id: impl Into<ElementId>, name: impl Into<SharedString>, theme: &Theme) -> Stateful<Div> {
+    let name = name.into();
+    press(id, name.clone(), theme)
+        .h(px(27.))
+        .px(px(10.))
+        .justify_center()
+        .rounded(px(7.))
+        .bg(theme.act)
+        .text_color(theme.act_ink)
+        .font_weight(gpui::FontWeight::MEDIUM)
+        .hover(|s| s.opacity(0.92))
+        .child(name)
+}
+
 /// A word that turns into a button under the pointer.
 pub(crate) fn quiet(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool, theme: &Theme) -> Stateful<Div> {
     let (name, over) = (name.into(), theme.ink);

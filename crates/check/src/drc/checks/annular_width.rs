@@ -66,7 +66,8 @@ fn ring(footprint: &Footprint, pad: &Pad, layer: LayerId, wanted: f64) -> Option
     Some(distance_to_outside(&hole, &all, &Outline::new(holes)))
 }
 
-/// For shapes that are narrowest beside or above the hole.
+/// For shapes that are narrowest beside or above the hole. A hole that is wider than the pad there
+/// leaves no ring, where KiCad takes how far it sticks out for one.
 fn plain_ring(pad: &Pad) -> Option<f64> {
     let is_plain = match pad.shape {
         PadShape::Circle | PadShape::Oval | PadShape::Rect | PadShape::RoundRect { .. } => true,
@@ -80,7 +81,7 @@ fn plain_ring(pad: &Pad) -> Option<f64> {
         pad.size.1
     };
     let beside = (pad.size.0 - w) as f64 / 2.0;
-    Some(beside.min((height - h) as f64 / 2.0).abs())
+    Some(beside.min((height - h) as f64 / 2.0).max(0.0))
 }
 
 /// How many directions around a hole are looked at.

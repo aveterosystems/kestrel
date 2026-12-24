@@ -65,6 +65,11 @@ impl Part {
         Self::new(Core::Area(Arc::new(Area::new(rings))), radius)
     }
 
+    /// The shortest way to `other` if it is below `limit`. Things that overlap are 0 apart.
+    pub fn nearest(&self, other: &Self, limit: f64) -> Option<Near> {
+        distance::between(self, other, limit)
+    }
+
     pub fn is_inside(&self, area: &Area) -> bool {
         distance::encloses(area, self)
     }

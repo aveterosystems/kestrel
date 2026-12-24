@@ -35,7 +35,7 @@ impl Progress {
         self.done.load(Ordering::Relaxed) as f32 / all as f32
     }
 
-    fn is_stopped(&self) -> bool {
+    pub fn is_stopped(&self) -> bool {
         self.stopped.load(Ordering::Relaxed)
     }
 }

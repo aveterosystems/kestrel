@@ -2,16 +2,19 @@
 //! gives, and shows how long both take.
 //!
 //! Run it with `cargo test --release -p ecad-check --test drc_edit -- --ignored --nocapture`.
-//! `DRC_BOARD=vme-wren` looks at boards with that in their path alone.
+//! `DRC_BOARD=vme-wren` looks at boards with that in their path alone. `DRC_ALL=1` switches on what the projects ignore,
+//! and compares with libraries too.
 
 mod boards;
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use boards::{corpus, draw};
-use ecad_check::drc::{Checked, Progress};
-use ecad_model::{Board, Footprint, Point, Track, TrackShape};
+use ecad_check::drc::{Checked, Kind, Progress};
+use ecad_kicad::{FootprintFiles, KicadFolders};
+use ecad_model::{Board, DesignSettings, Footprint, Point, Severity, Track, TrackShape};
 use ecad_rules::Rules;
 
 /// Numbers that are the same on every run.
@@ -86,6 +89,23 @@ fn edit(board: &mut Board, what: usize, dice: &mut Dice) {
     }
 }
 
+fn switch_on(settings: &mut DesignSettings, board: &Board, path: &Path) {
+    settings.severities.retain(|_, severity| *severity != Severity::Ignore);
+    let error = |kind: &Kind| (kind.key().into(), Severity::Error);
+    let ignored = Kind::ALL
+        .iter()
+        .filter(|kind| kind.usual_severity() == Severity::Ignore);
+    settings.severities.extend(ignored.map(error));
+    let shared = PathBuf::from("/Applications/KiCad/KiCad.app/Contents/SharedSupport");
+    let folders = KicadFolders {
+        settings: shared.join("template"),
+        shared,
+    };
+    let wanted = board.footprints.iter().map(|f| &f.library);
+    let found = FootprintFiles::default().find(path, &board.layers, wanted, &folders, &|| false);
+    settings.library_footprints = found.map(Arc::new);
+}
+
 fn told(checked: &Checked) -> Vec<String> {
     let mut told: Vec<String> = checked.findings().iter().map(|f| format!("{f:?}")).collect();
     told.sort();
@@ -97,6 +117,7 @@ fn told(checked: &Checked) -> Vec<String> {
 fn after_an_edit_all_is_as_in_a_full_check() {
     let corpus = corpus();
     let only = std::env::var("DRC_BOARD").ok();
+    let is_all = std::env::var_os("DRC_ALL").is_some();
     let files = std::fs::read_dir(corpus.join("drc-10.0.0")).expect("the reports of kicad-cli");
     let mut names: Vec<String> = files
         .filter_map(|e| Some(e.ok()?.file_name().to_str()?.strip_suffix(".json")?.replace('+', "/")))
@@ -109,7 +130,10 @@ fn after_an_edit_all_is_as_in_a_full_check() {
         let Ok(loaded) = ecad_kicad::load_board(&path) else {
             continue;
         };
-        let settings = ecad_kicad::load_settings(&path, &loaded).expect("settings");
+        let mut settings = ecad_kicad::load_settings(&path, &loaded).expect("settings");
+        if is_all {
+            switch_on(&mut settings, &loaded.board, &path);
+        }
         let start = Instant::now();
         let mut board = loaded.board.clone();
         let mut checked = Checked::new(Rules::new(&board, &settings, draw), &Progress::default()).expect("not stopped");

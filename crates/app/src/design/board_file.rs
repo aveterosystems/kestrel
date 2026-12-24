@@ -6,7 +6,7 @@ use std::{
     time::SystemTime,
 };
 
-use ecad_kicad::{BOARD_VERSION, LoadedBoard};
+use ecad_kicad::{BOARD_VERSION, LoadedBoard, Note, Plotting};
 use ecad_model::Board;
 use serde::{Deserialize, Serialize};
 
@@ -76,6 +76,16 @@ impl BoardFile {
     pub(crate) fn text(&self, board: &Board) -> Result<Vec<u8>, String> {
         let made = ecad_kicad::write_board(&self.loaded, board).map_err(|e| e.to_string())?;
         Ok(made.to_bytes().into_owned())
+    }
+
+    /// What was in the file and is not in the board, or not exactly.
+    pub(crate) fn notes(&self) -> &[Note] {
+        &self.loaded.notes
+    }
+
+    /// What the file says of the files to be made for the maker.
+    pub(crate) fn plotting(&self) -> Plotting {
+        self.loaded.plotting()
     }
 
     /// Writes the board to the file. `known` is what the file was last known by, and without it whatever is there
