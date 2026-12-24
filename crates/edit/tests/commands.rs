@@ -281,3 +281,30 @@ fn new_items_are_checked_and_stand_at_the_end() {
     let wrong = Track { width: 0, ..track };
     assert!(h.apply(&Command::Add(vec![New::Track(wrong)])).is_err());
 }
+
+#[test]
+fn a_new_track_takes_the_place_of_an_old_one_in_one_step() {
+    let mut h = history();
+    let old = h.board().clone();
+    let longer = |t: Track| Track {
+        width: t.width * 2,
+        ..t
+    };
+    let new = longer(old.tracks[0]);
+    let done = step(
+        &mut h,
+        Command::Route {
+            remove: vec![Item::Track(0), Item::Track(2)],
+            add: vec![New::Track(new), New::Via(old.vias[0])],
+        },
+    );
+    // The third track is locked, so it stays.
+    assert_eq!(done.locked, [Item::Track(2)]);
+    assert_eq!(done.change.removed, [Item::Track(0)]);
+    assert_eq!(done.change.added, [Item::Track(2), Item::Via(old.vias.len() as u32)]);
+    assert_eq!(h.board().tracks[2].width, new.width);
+    assert_eq!(h.board().tracks[1], old.tracks[2]);
+    assert_eq!(done.change.follow(Item::Track(2)), Some(Item::Track(1)));
+    h.undo();
+    assert_same(h.board(), &old);
+}

@@ -117,7 +117,7 @@ impl Touched {
 }
 
 /// The kind of an item and its number in the list of that kind.
-fn split(item: Item) -> (fn(u32) -> Item, u32) {
+pub(crate) fn split(item: Item) -> (fn(u32) -> Item, u32) {
     match item {
         Item::Track(n) => (Item::Track, n),
         Item::Via(n) => (Item::Via, n),

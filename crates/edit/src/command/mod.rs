@@ -82,6 +82,11 @@ pub enum Command {
         to: Setting,
     },
     Add(Vec<New>),
+    /// What a new track leads to: it comes, and what it replaces goes.
+    Route {
+        remove: Vec<Item>,
+        add: Vec<New>,
+    },
 }
 
 /// What items turn about.
@@ -192,6 +197,10 @@ impl Command {
             Self::Space { items, along } => arrange::space(&mut draft, units(items)?, *along)?,
             Self::Set { items, to } => setting::set(&mut draft, &units(items)?, to)?,
             Self::Add(new) => add::add(&mut draft, new)?,
+            Self::Route { remove, add } => {
+                draft.remove(units(remove)?.concat());
+                add::add(&mut draft, add)?;
+            }
         }
         let outcome = draft.finish(board, locked);
         let after = outcome.change.after;
@@ -217,6 +226,7 @@ impl Command {
             Self::Space { .. } => "Space evenly",
             Self::Set { .. } => "Change properties",
             Self::Add(_) => "Add",
+            Self::Route { .. } => "Route",
         }
     }
 }

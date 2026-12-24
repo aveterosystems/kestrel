@@ -46,7 +46,7 @@ impl Dice {
         } else {
             Pivot::Point(self.point())
         };
-        match self.below(12) {
+        match self.below(13) {
             0 | 1 => Command::Move {
                 items: self.items(b, 20),
                 by: self.point(),
@@ -86,6 +86,19 @@ impl Dice {
                 items: self.items(b, 8),
                 along: self.pick(&[Axis::X, Axis::Y]),
             },
+            11 => {
+                let mut again = no_texts(self.items(b, 5));
+                let on = |i: &Item| match *i {
+                    Item::Track(n) => Some(New::Track(b.tracks[n as usize])),
+                    Item::Via(n) => Some(New::Via(b.vias[n as usize])),
+                    _ => None,
+                };
+                again.retain(|i| on(i).is_some());
+                Command::Route {
+                    add: again.iter().filter_map(on).collect(),
+                    remove: again,
+                }
+            }
             _ => Command::Set {
                 items: self.items(b, 1),
                 to: self.setting(b),
