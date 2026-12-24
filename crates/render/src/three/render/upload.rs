@@ -85,7 +85,7 @@ impl GpuScene {
 
     /// The shape of each model, once it is there.
     pub(in crate::three) fn shapes(&self) -> Vec<Option<Arc<GpuShape>>> {
-        self.shapes.ready().1
+        self.shapes.ready()
     }
 }
 
