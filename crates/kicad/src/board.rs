@@ -39,7 +39,8 @@ pub fn load_board(path: &Path) -> Result<LoadedBoard, Error> {
         Ok(project) => (project, false),
         Err(_) => (None, true),
     };
-    let (board, mut notes) = read_board(&tree, project);
+    let (mut board, mut notes) = read_board(&tree, project);
+    crate::write::read_marks(&tree, &mut board);
     if bad {
         notes.insert(0, Note::of_project());
     }
@@ -1407,6 +1408,7 @@ pub(crate) fn read_board(tree: &Tree, project: Option<Project>) -> (Board, Vec<N
         shapes: Arc::new(all.shapes),
         texts: Arc::new(all.texts),
         groups: Arc::new(all.groups),
+        ..Default::default()
     };
     (board, all.notes.finish(tree, 0))
 }

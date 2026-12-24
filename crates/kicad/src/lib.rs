@@ -14,6 +14,7 @@ mod project;
 mod save;
 mod schematic;
 mod tree;
+mod write;
 
 use std::fmt;
 use std::path::{Path, PathBuf};
