@@ -36,10 +36,10 @@ fn what_is_accepted_is_made_as_one_step(cx: &mut TestAppContext) {
             "{area:?}"
         );
     });
-    cx.simulate_keystrokes("cmd-s");
+    cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
     assert_eq!(parts(&project.saved()), [("R1", "1k"), ("R2", "22k")]);
-    cx.simulate_keystrokes("cmd-z");
+    cx.simulate_keystrokes("ctrl-z");
     cx.run_until_parked();
     view.read_with(cx, |this, _| {
         assert_eq!(parts(&this.design.board), [("R1", "1k"), ("R9", "9k")]);
@@ -117,7 +117,7 @@ fn an_empty_board_gets_all_parts(cx: &mut TestAppContext) {
         assert_eq!(parts(&this.design.board), [("R1", "10k"), ("R2", "22k")]);
         assert_eq!(this.selection, Selection::Parts(vec![0, 1]));
     });
-    cx.simulate_keystrokes("cmd-s");
+    cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
     let saved = project.saved();
     assert_eq!(parts(&saved), [("R1", "10k"), ("R2", "22k")]);

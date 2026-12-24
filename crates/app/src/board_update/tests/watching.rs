@@ -55,7 +55,7 @@ fn what_was_done_on_the_board_can_still_be_undone(cx: &mut TestAppContext) {
     project.write("t.kicad_sch", &sheet(&[("R1", "47k"), ("R2", "22k")]));
     wait(cx);
     assert!(is_shown("update offer", cx));
-    cx.simulate_keystrokes("cmd-z");
+    cx.simulate_keystrokes("ctrl-z");
     cx.run_until_parked();
     view.read_with(cx, |this, _| {
         assert_eq!(parts(&this.design.board), [("R1", "1k"), ("R9", "9k")])
