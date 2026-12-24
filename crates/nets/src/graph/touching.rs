@@ -53,6 +53,21 @@ pub(super) fn groups(page: Page) -> Vec<Vec<Item>> {
     groups.into_values().collect()
 }
 
+/// Whether an entry among the items of a wire ends on a bus among those of the other.
+pub(super) fn entry_between(sheet: &Sheet, wire: &[Item], bus: &[Item]) -> bool {
+    let entries = wire.iter().filter_map(|i| match i {
+        Item::BusEntry(e) => sheet.bus_entries.get(*e as usize),
+        _ => None,
+    });
+    let mut ends = entries.flat_map(|&(a, b)| [a, b]);
+    ends.any(|end| {
+        bus.iter().any(|i| match i {
+            Item::Wire(w) => sheet.wires.get(*w as usize).is_some_and(|w| on_bus(w, end)),
+            _ => false,
+        })
+    })
+}
+
 /// What stands at a point.
 #[derive(Clone, Copy, PartialEq)]
 enum End {
@@ -198,11 +213,12 @@ impl<'a> Lines<'a> {
     }
 
     fn bus_at(&self, p: Point) -> bool {
-        self.near(p).into_iter().any(|w| {
-            let w = &self.wires[w];
-            w.kind == WireKind::Bus && runs_by(w, p, bus_reach(w))
-        })
+        self.near(p).into_iter().any(|w| on_bus(&self.wires[w], p))
     }
+}
+
+fn on_bus(w: &Wire, p: Point) -> bool {
+    w.kind == WireKind::Bus && runs_by(w, p, bus_reach(w))
 }
 
 fn bus_reach(bus: &Wire) -> Nm {

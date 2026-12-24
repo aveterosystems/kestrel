@@ -65,7 +65,14 @@ fn the_copy_has_its_new_name_everywhere() {
     let quoted = name.replace('"', "\\\"");
     let new = dir.0.join(name);
     let edited = "(kicad_pcb (model \"${KIPRJMOD}/../3d/b.step\"))";
-    found.copy_to(&new, Some(edited.into())).unwrap();
+    let edited = vec![
+        (old.join("old.kicad_pcb"), edited.into()),
+        (
+            old.join("sub/new.kicad_sch"),
+            "(kicad_sch (instances (project \"old\")))".into(),
+        ),
+    ];
+    found.copy_to(&new, edited).unwrap();
     assert_eq!(
         names(&new),
         [
@@ -78,6 +85,7 @@ fn the_copy_has_its_new_name_everywhere() {
             "libs/a.pretty/old.kicad_mod",
             "old notes.txt",
             "old.kicad_sym",
+            "sub/new.kicad_sch",
             "sub/part.kicad_sch",
         ]
     );
@@ -95,6 +103,7 @@ fn the_copy_has_its_new_name_everywhere() {
     );
     let part = read("sub/part.kicad_sch");
     assert!(part.contains(&format!("(project \"{quoted}\"")) && part.contains("(project \"other\""));
+    assert!(read("sub/new.kicad_sch").contains(&format!("(project \"{quoted}\"")));
     assert!(read(&format!("{name}.kicad_sch")).contains("sub/part.kicad_sch"));
     assert_eq!(read("old notes.txt"), "about \"old.kicad_pcb\"");
     let table = read("fp-lib-table");
@@ -121,7 +130,7 @@ fn nothing_is_written_over_or_left_half_done() {
     let copy = |to: &str| {
         ProjectFiles::beside(&old.join("old.kicad_sch"))
             .unwrap()
-            .copy_to(&dir.0.join(to), None)
+            .copy_to(&dir.0.join(to), vec![])
     };
     assert!(matches!(copy("new"), Err(Error::Outside(sheet)) if sheet == "../far.kicad_sch"));
     assert!(matches!(copy("there"), Err(Error::File(..))));
@@ -186,7 +195,7 @@ fn kicad_reads_the_copy_like_the_original() {
         copy_folder(&corpus().join("demos").join(demo), &old);
         let from = old.join(demo).with_extension("kicad_sch");
         let new = dir.0.join("Renamed board");
-        ProjectFiles::beside(&from).unwrap().copy_to(&new, None).unwrap();
+        ProjectFiles::beside(&from).unwrap().copy_to(&new, vec![]).unwrap();
         let copy = new.join("Renamed board.kicad_sch");
         let list = dir.0.join("a.net");
         let (before, after) = (netlist(&from, &list), netlist(&copy, &list));

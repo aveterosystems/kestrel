@@ -1,12 +1,9 @@
 //! Symbols on a sheet.
-//!
-//! How texts turn with their symbol is ported from KiCad's `eeschema/sch_field.cpp`.
-//! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use ecad_model::{HAlign, Mirror, Nm, Placement, Point, SchText, Symbol, SymbolInstance, VAlign};
+use ecad_model::{Mirror, Placement, SchText, Symbol, SymbolInstance};
 
 use super::reader::{DrawnIn, Reader, whole_number, with_slashes};
 use crate::Node;
@@ -106,32 +103,10 @@ impl<'a> Reader<'a> {
 
 /// Turns the texts of a symbol with it, as far as KiCad does.
 fn keep_texts_readable(symbol: &mut Symbol) {
-    let turn = |p: Point| symbol.apply(p) - symbol.place.at;
-    let turned: Vec<_> = symbol.properties.iter().map(|p| as_drawn(&p.text, turn)).collect();
-    for (property, (angle, h, v)) in symbol.properties.iter_mut().zip(turned) {
+    let look = |text: &SchText| symbol.field_on_sheet((text.angle, text.style.h, text.style.v));
+    let turned: Vec<_> = symbol.properties.iter().map(|p| look(&p.text)).collect();
+    for (property, look) in symbol.properties.iter_mut().zip(turned) {
         let text = &mut property.text;
-        (text.angle, text.style.h, text.style.v) = (angle, h, v);
+        (text.angle, text.style.h, text.style.v) = look;
     }
-}
-
-/// How a text that turns with its symbol is drawn, since KiCad keeps it readable.
-fn as_drawn(text: &SchText, turn: impl Fn(Point) -> Point) -> (f64, HAlign, VAlign) {
-    const FAR: Nm = 1_000_000;
-    let steps = (text.angle / 90.0).round() * 90.0;
-    let along = turn(Point::new(FAR, 0).rotated(steps));
-    let down = turn(Point::new(0, FAR).rotated(steps));
-    let upward = along.x == 0;
-    let backwards = if upward { along.y > 0 } else { along.x < 0 };
-    let over = if upward { down.x < 0 } else { down.y < 0 };
-    let h = match text.style.h {
-        HAlign::Left if backwards => HAlign::Right,
-        HAlign::Right if backwards => HAlign::Left,
-        h => h,
-    };
-    let v = match text.style.v {
-        VAlign::Top if over => VAlign::Bottom,
-        VAlign::Bottom if over => VAlign::Top,
-        v => v,
-    };
-    (if upward { 90.0 } else { 0.0 }, h, v)
 }

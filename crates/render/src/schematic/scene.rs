@@ -4,9 +4,12 @@ use std::sync::Arc;
 
 use ecad_model::*;
 use ecad_nets::{Item, Net, Nets, Page};
-use rstar::{RTree, primitives::GeomWithData, primitives::Rectangle};
 
-use super::{draw, painter::Painter, steps::Drawing};
+use super::{
+    draw,
+    painter::Painter,
+    steps::{Drawing, Hidden},
+};
 use crate::geometry::Solid;
 
 /// Everything on one use of a sheet, ready for the graphics card. Slow to make, so make it on a background thread.
@@ -15,17 +18,22 @@ pub struct SheetScene {
     pub schematic: Schematic,
     /// A place in [`Schematic::instances`].
     pub instance: usize,
-    /// The nets of the whole schematic.
+    /// The nets of the whole schematic. There are none in a [patch](Self::patched).
     pub nets: Arc<Nets>,
     /// The sheet of paper.
     pub page: Rect,
     /// What is on it, without the frame. The whole page when there is nothing.
     pub bounds: Rect,
     pub(crate) origin: Point,
-    pub(crate) drawing: Drawing,
+    /// Everything there was when it was drawn as a whole.
+    pub(crate) drawing: Arc<Drawing>,
+    /// What of that has changed since, and what is there instead.
+    pub(super) hidden: Hidden,
+    pub(super) over: Drawing,
     /// Where each item can be clicked, by item.
     pub(super) hits: Vec<(Item, Solid)>,
-    pub(super) index: RTree<GeomWithData<Rectangle<[Nm; 2]>, u32>>,
+    /// The scene that was drawn as a whole, when this is a patch of it.
+    pub(super) whole: Option<Arc<SheetScene>>,
 }
 
 impl SheetScene {
@@ -44,13 +52,6 @@ impl SheetScene {
         let origin = p.origin;
         let (drawing, mut hits) = p.finish();
         hits.sort_by_key(|h| h.0);
-        let boxes = hits.iter().enumerate().map(|(i, (_, s))| {
-            let r = s.bounds();
-            GeomWithData::new(
-                Rectangle::from_corners([r.min.x, r.min.y], [r.max.x, r.max.y]),
-                i as u32,
-            )
-        });
         Some(Self {
             schematic: schematic.clone(),
             instance,
@@ -58,9 +59,11 @@ impl SheetScene {
             page: paper,
             bounds: if bounds.is_empty() { paper } else { bounds },
             origin,
-            drawing,
-            index: RTree::bulk_load(boxes.collect()),
+            drawing: Arc::new(drawing),
+            hidden: Hidden::default(),
+            over: Drawing::default(),
             hits,
+            whole: None,
         })
     }
 
@@ -76,6 +79,20 @@ impl SheetScene {
     /// The sheet this is a use of.
     pub fn sheet(&self) -> &Sheet {
         self.page().sheet()
+    }
+
+    /// The same after a change to other sheets alone.
+    pub fn with_nets(&self, schematic: &Schematic, nets: &Arc<Nets>) -> Self {
+        Self {
+            schematic: schematic.clone(),
+            nets: nets.clone(),
+            drawing: self.drawing.clone(),
+            hidden: Hidden::default(),
+            over: Drawing::default(),
+            hits: self.hits.clone(),
+            whole: None,
+            ..*self
+        }
     }
 
     /// How many solids and triangles there are.

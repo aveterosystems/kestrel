@@ -11,7 +11,10 @@ mod upload;
 
 use std::{ops::Range, sync::Arc};
 
-use super::{SheetLight, SheetScene, SheetView, steps::Drawing};
+use super::{
+    SheetLight, SheetScene, SheetView,
+    steps::{Drawing, Hidden},
+};
 use crate::{
     flat::{Flat, composite::Composite, flags::Flagged, globals::Globals, marks, seen::Seen},
     gpu::begin_clear,
@@ -74,14 +77,16 @@ impl SheetRenderer {
         self.write(device, queue, scene, view, size, front);
         self.draw_glow(encoder);
 
+        let all = Hidden::default();
         let mut pass = begin_clear(encoder, target);
         self.flat.lay(&mut pass, 0);
-        self.steps(&mut pass, &scene.drawing, &gpu.drawing, &seen);
+        self.steps(&mut pass, &scene.drawing, &gpu.drawing, &scene.hidden, &seen);
+        self.steps(&mut pass, &scene.over, &gpu.over, &all, &seen);
         if let Some(lit) = &self.lit {
             self.flat.lay(&mut pass, 1);
             pass.set_bind_group(0, &self.lit_bind, &[]);
-            self.steps(&mut pass, &lit.light.around, &lit.around, &seen);
-            self.steps(&mut pass, &lit.light.gold, &lit.gold, &seen);
+            self.steps(&mut pass, &lit.light.around, &lit.around, &all, &seen);
+            self.steps(&mut pass, &lit.light.gold, &lit.gold, &all, &seen);
         }
         pass.set_bind_group(0, &self.flat.bind, &[]);
         self.flagged.draw(&mut pass, &self.flat);
@@ -171,13 +176,13 @@ impl SheetRenderer {
     }
 
     /// Everything of a drawing that is in view, in order. Runs of solids that follow each other go in one draw.
-    fn steps(&self, pass: &mut wgpu::RenderPass, d: &Drawing, gpu: &GpuDrawing, seen: &Seen) {
+    fn steps(&self, pass: &mut wgpu::RenderPass, d: &Drawing, gpu: &GpuDrawing, hidden: &Hidden, seen: &Seen) {
         let mut waiting = 0..0;
         let flush = |pass: &mut wgpu::RenderPass, run: &Range<u32>| {
-            if !run.is_empty() {
+            for shown in hidden.shown(run.clone()) {
                 pass.set_pipeline(&self.flat.pipelines.page);
                 pass.set_vertex_buffer(0, gpu.inks.slice(..));
-                pass.draw(0..4, run.clone());
+                pass.draw(0..4, shown);
             }
         };
         for s in d.steps.iter().filter(|s| seen.sees(s.min, s.max, s.size)) {
@@ -186,7 +191,7 @@ impl SheetRenderer {
                 continue;
             }
             flush(pass, &waiting);
-            if !s.indices.is_empty() {
+            if !s.indices.is_empty() && !hidden.has_area(&s.indices) {
                 pass.set_pipeline(&self.flat.pipelines.page_area);
                 pass.set_vertex_buffer(0, gpu.vertices.slice(..));
                 pass.set_index_buffer(gpu.indices.slice(..), wgpu::IndexFormat::Uint32);

@@ -9,6 +9,7 @@
 //! - [`sheet_files`]: finds and reads the file of every sheet
 //! - [`sheet_uses`]: every place a sheet is used, since one file may be used many times
 //! - [`references`]: what each symbol is called in each of those places
+//! - [`more_sheets`]: files that a project takes in later
 //!
 //! What one file holds:
 //! - [`reader`]: what the files below share
@@ -16,12 +17,15 @@
 //! - [`wires`], [`labels`], [`symbols`], [`child_sheets`], [`shapes`], [`texts`], [`text_boxes`]
 //!   and [`properties`]: the items
 //! - [`library`] and [`pins`]: the drawings of symbols, in a sheet or in a library of their own
+//! - [`library_text`]: the text of such a symbol, for a sheet that takes it in
 //! - [`alternates`]: the functions chosen for pins that have several
 
 mod alternates;
 mod child_sheets;
 mod labels;
 mod library;
+mod library_text;
+mod more_sheets;
 mod pins;
 mod properties;
 mod reader;
@@ -45,7 +49,10 @@ use crate::notes::Note;
 use crate::project::Project;
 use crate::{Error, Tree};
 
-pub use library::{LoadedSymbols, load_symbols};
+pub use library::{LoadedSymbols, load_symbols, parse_symbols};
+pub use more_sheets::load_sheet;
+pub(crate) use reader::{STANDARD_PROPERTIES, with_slashes, words_of};
+pub(crate) use references::{PINS_NAME_POWER_BEFORE, naming_pin};
 
 pub struct SheetFile {
     pub path: PathBuf,
@@ -63,18 +70,34 @@ pub struct LoadedSchematic {
 
 /// Reads a sheet and every sheet below it, with bus aliases from the project file next to it.
 pub fn load_schematic(path: &Path) -> Result<LoadedSchematic, Error> {
+    load_schematic_copy(path, &[])
+}
+
+/// The same with some of the files read from copies of them. Each of `copies` names a file and where its copy is.
+pub fn load_schematic_copy(path: &Path, copies: &[(PathBuf, PathBuf)]) -> Result<LoadedSchematic, Error> {
     let project = Project::read(&path.with_extension("kicad_pro"));
-    let bad_project = project.is_err();
+    let mut loaded = with_sheets_below(path, project.as_ref().ok().and_then(Option::as_ref), copies)?;
+    if project.is_err() {
+        loaded.notes.insert(0, Note::of_project());
+    }
+    Ok(loaded)
+}
+
+fn with_sheets_below(
+    path: &Path,
+    project: Option<&Project>,
+    copies: &[(PathBuf, PathBuf)],
+) -> Result<LoadedSchematic, Error> {
     let SheetFiles {
         files,
         mut parts,
         mut notes,
-    } = sheet_files::read_all(path)?;
+    } = sheet_files::read_all(path, copies)?;
     let instances = sheet_uses::find(&parts, path, &mut notes);
     let old = references::Old::of(&mut parts[0], files[0].tree.version());
-    if let Ok(Some(project)) = project {
+    if let Some(project) = project {
         let aliases = Arc::make_mut(&mut parts[0].sheet.bus_aliases);
-        aliases.extend(project.bus_aliases);
+        aliases.extend(project.bus_aliases.iter().cloned());
     }
     let sheets = parts.into_iter().enumerate().map(|(n, part)| {
         let uses: Vec<_> = instances.iter().filter(|i| i.sheet == n).map(|i| &i.path).collect();
@@ -84,9 +107,6 @@ pub fn load_schematic(path: &Path) -> Result<LoadedSchematic, Error> {
         sheets: Arc::new(sheets.collect()),
         instances: Arc::new(instances),
     };
-    if bad_project {
-        notes.insert(0, Note::of_project());
-    }
     Ok(LoadedSchematic {
         schematic,
         files,

@@ -29,6 +29,20 @@ pub enum ShapeKind {
     Bezier([Point; 4]),
 }
 
+impl ShapeKind {
+    /// Changes every place that says where the shape is.
+    pub fn each_point(&mut self, change: impl FnMut(&mut Point)) {
+        match self {
+            Self::Line { start, end } => [start, end].into_iter().for_each(change),
+            Self::Arc(a) => [&mut a.start, &mut a.mid, &mut a.end].into_iter().for_each(change),
+            Self::Circle { centre, .. } => std::iter::once(centre).for_each(change),
+            Self::Rect { a, b, .. } => [a, b].into_iter().for_each(change),
+            Self::Polygon(rings) => rings.iter_mut().flatten().for_each(change),
+            Self::Bezier(points) => points.iter_mut().for_each(change),
+        }
+    }
+}
+
 /// How a line is broken up.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LineStyle {

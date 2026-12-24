@@ -111,6 +111,7 @@ impl<'a> Reader<'a> {
                     let from = shapes.len();
                     self.shape(word, DrawnIn::Sheet, shapes);
                     close(shapes, from);
+                    shapes[from..].iter_mut().for_each(|s| s.src = Some(node.id()));
                     areas.push(from as u32);
                 }
                 _ => self.flag(word),

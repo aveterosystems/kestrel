@@ -26,16 +26,29 @@ struct Files<'a> {
     folder: &'a Path,
     read: Vec<SheetFile>,
     places: HashMap<PathBuf, usize>,
+    copies: Copies,
 }
 
-pub(super) fn read_all(top: &Path) -> Result<SheetFiles, Error> {
+/// The files that are read from a copy, and where that is.
+struct Copies(HashMap<PathBuf, PathBuf>);
+
+impl Copies {
+    fn tree_of(&self, path: &Path) -> Result<Tree, Error> {
+        sheet_tree(self.0.get(&true_path(path)).map_or(path, |copy| copy))
+    }
+}
+
+pub(super) fn read_all(top: &Path, copies: &[(PathBuf, PathBuf)]) -> Result<SheetFiles, Error> {
+    let copies = copies.iter().map(|(path, copy)| (true_path(path), copy.clone()));
+    let copies = Copies(copies.collect());
     let mut files = Files {
         folder: top.parent().unwrap_or(Path::new("")),
         read: vec![SheetFile {
             path: top.to_owned(),
-            tree: sheet_tree(top)?,
+            tree: copies.tree_of(top)?,
         }],
-        places: HashMap::from([(without_dots(top), 0)]),
+        places: HashMap::from([(true_path(top), 0)]),
+        copies,
     };
     let project = top.file_stem().unwrap_or_default().to_string_lossy();
     let (mut parts, mut notes) = (Vec::new(), Vec::new());
@@ -60,15 +73,16 @@ impl Files<'_> {
         reader.project = Cow::Borrowed(project);
         let mut part = reader.sheet(file.tree.root());
         alternates::apply(&file.tree, &mut part.sheet);
+        part.sheet.origin = Some(place as u32);
         let shown = file.path.strip_prefix(self.folder).unwrap_or(&file.path);
         part.sheet.file = shown.to_string_lossy().replace('\\', "/").into();
         for (child, below) in part.sheet.children.iter().zip(&mut part.below) {
             let path = self.path_of(child, &file.path);
-            let known = self.places.get(&without_dots(&path)).copied();
+            let known = self.places.get(&true_path(&path)).copied();
             below.file = known.or_else(|| {
-                let tree = sheet_tree(&path).ok()?;
+                let tree = self.copies.tree_of(&path).ok()?;
                 let place = self.read.len() + found.len();
-                self.places.insert(without_dots(&path), place);
+                self.places.insert(true_path(&path), place);
                 found.push(SheetFile { path, tree });
                 Some(place)
             });
@@ -88,7 +102,7 @@ impl Files<'_> {
         let name = child.file.replace('\\', "/");
         let name = name.replace("${KIPRJMOD}", &self.folder.to_string_lossy());
         let beside = parent.parent().unwrap_or(self.folder).join(&name);
-        if beside.exists() {
+        if beside.exists() || self.copies.0.contains_key(&true_path(&beside)) {
             beside
         } else {
             self.folder.join(&name)
@@ -107,7 +121,12 @@ fn sheet_tree(path: &Path) -> Result<Tree, Error> {
     }
 }
 
-/// The path without `.` and `..`, so that a file is found again however it was named.
+/// One path for each file, however it was named. Two sheets for one file would write over each other.
+pub(super) fn true_path(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| without_dots(path))
+}
+
+/// The path without `.` and `..`.
 fn without_dots(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for part in path.components() {

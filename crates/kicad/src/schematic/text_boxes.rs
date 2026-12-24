@@ -98,6 +98,7 @@ impl<'a> Reader<'a> {
 
     pub fn table(&mut self, node: Node<'a>, shapes: &mut Vec<SchShape>, texts: &mut Vec<SchText>) {
         let mut cells = Vec::new();
+        let before_all = (shapes.len(), texts.len());
         for cell in node.get("cells").into_iter().flat_map(Node::args) {
             let covers = |n| cell.get("span").and_then(|s| s.arg(n)?.integer()).unwrap_or(1);
             let before = texts.len();
@@ -114,6 +115,10 @@ impl<'a> Reader<'a> {
             let corners = [a, Point::new(b.x, a.y), b, Point::new(a.x, b.y)];
             cells.push((corners, (covers(0), covers(1))));
         }
+        // Cells are not items of their own.
+        let (shapes_from, texts_from) = before_all;
+        shapes[shapes_from..].iter_mut().for_each(|s| s.src = Some(node.id()));
+        texts[texts_from..].iter_mut().for_each(|t| t.src = Some(node.id()));
         texts.retain(|t| !t.text.is_empty() || t.boxed.is_none());
         for (start, end, stroke) in table_rules(node, &cells, &mut self.notes) {
             shapes.push(SchShape {

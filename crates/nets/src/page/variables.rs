@@ -132,7 +132,7 @@ impl<'a> Page<'a> {
             ("NET_NAME" | "SHORT_NET_NAME", _) => self.net_name(Item::Label(index as u32), name),
             _ => {
                 let own = label.properties.iter().find(|p| *p.name == *name);
-                own.map(|p| p.value.to_string())
+                own.map(|p| p.text.text.to_string())
             }
         }
     }

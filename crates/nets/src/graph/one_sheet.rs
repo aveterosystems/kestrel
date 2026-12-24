@@ -10,6 +10,7 @@ use std::rc::Rc;
 use super::Graph;
 use super::connection::Connection;
 use super::subgraph::{Driver, Rank, Subgraph, link};
+use super::touching::entry_between;
 
 impl Graph<'_> {
     /// Joins by name, and gives names that would clash a number.
@@ -63,6 +64,10 @@ impl Graph<'_> {
                     continue;
                 }
                 if bus && !other.connection.is_bus() {
+                    // Its members are no more its own than its name is, unless their wires lead into it.
+                    if self.subgraphs[i].numbered && !self.leads_into(o, i) {
+                        continue;
+                    }
                     link(&mut self.subgraphs[i].neighbours, &member, o);
                     link(&mut self.subgraphs[o].buses, &member, i);
                 } else if other.connection.kind == kind {
@@ -73,6 +78,13 @@ impl Graph<'_> {
             }
         }
         took
+    }
+
+    /// Whether an entry joins the wire to the bus.
+    fn leads_into(&self, wire: usize, bus: usize) -> bool {
+        let (wire, bus) = (&self.subgraphs[wire], &self.subgraphs[bus]);
+        let sheet = &self.schematic.sheets[self.schematic.instances[bus.sheet].sheet];
+        entry_between(sheet, &wire.items, &bus.items)
     }
 
     /// The names it has besides the chosen one.

@@ -118,6 +118,10 @@ impl Tree {
         Cow::Owned(out)
     }
 
+    pub(crate) fn is_edited(&self) -> bool {
+        !self.edits.is_empty()
+    }
+
     /// The outermost lists. Every file but a rule file has just one.
     pub fn top(&self) -> Children<'_> {
         Children {

@@ -1,7 +1,7 @@
 //! Draws small sheets and compares them with the stored pictures in `tests/pictures`, then clicks on them.
 //! See `pictures.rs` for how to store new ones.
 
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use ecad_model::*;
 use ecad_nets::{Item, Nets};
@@ -125,6 +125,56 @@ fn a_click_finds_what_was_meant() {
     // A power symbol is on the net it names.
     assert_eq!(scene.net(Item::Symbol(3)), scene.nets.named("GND"));
     assert_eq!(scene.net(Item::Symbol(0)), None);
+}
+
+/// Every kind of thing is moved or taken away, one after the other, and each time it must look and behave as if the
+/// whole sheet had been drawn again.
+#[test]
+fn an_edited_sheet_is_as_if_drawn_anew() {
+    for text in [sheets::net(), sheets::buses(), sheets::child()] {
+        let was = Arc::new(scene(&text));
+        let mut schematic = was.schematic.clone();
+        let sheet = Arc::make_mut(&mut Arc::make_mut(&mut schematic.sheets)[0]);
+        let by = Point::mm(1.27, 2.54);
+        // One of the sheets has no wires.
+        let gone = sheet.wires.len().min(1);
+        Arc::make_mut(&mut sheet.wires).drain(..gone);
+        let mut fresh = HashSet::new();
+        for (symbol, n) in Arc::make_mut(&mut sheet.symbols).iter_mut().zip(0..).take(1) {
+            symbol.place.at = symbol.place.at + by;
+            fresh.insert(Item::Symbol(n));
+        }
+        for (label, n) in Arc::make_mut(&mut sheet.labels).iter_mut().zip(0..).take(1) {
+            label.at = label.at + by;
+            fresh.insert(Item::Label(n));
+        }
+        for (child, n) in Arc::make_mut(&mut sheet.children).iter_mut().zip(0..).take(1) {
+            child.at = child.at + by;
+            fresh.insert(Item::Sheet(n));
+        }
+        let now = |item| match item {
+            Item::Wire(0) => None,
+            Item::Wire(n) => Some(Item::Wire(n - 1)),
+            item => Some(item),
+        };
+        let patched = Arc::new(was.patched(&schematic, 0, &fresh, now).unwrap());
+        let anew = SheetScene::build(&schematic, 0, &Arc::new(Nets::build(&schematic))).unwrap();
+        assert_eq!(patched.bounds, anew.bounds);
+        let all = (0..anew.sheet().wires.len() as u32).map(Item::Wire).chain(fresh);
+        all.for_each(|i| assert_eq!(patched.item_bounds(i), anew.item_bounds(i), "{i:?}"));
+        with_gpu(|gpu| {
+            let size = [600, 480];
+            let view = SheetView::new(Camera::fit(was.page, size, 8.0, false));
+            let on_card = GpuSheet::new(&gpu.device, was.clone()).unwrap();
+            let patched = on_card.followed(&gpu.device, &patched).unwrap();
+            let (patched, anew) = (gpu.draw_sheet(&patched, &view, size), gpu.upload_sheet(anew));
+            let anew = gpu.draw_sheet(&anew, &view, size);
+            // Things that lie over each other may do so in another order until all is drawn again.
+            let far = |(a, b): (&u8, &u8)| a.abs_diff(*b) > 8;
+            let differ = patched.data.iter().zip(&anew.data).filter(|&p| far(p)).count();
+            assert!(differ < patched.data.len() / 2000, "{differ}");
+        });
+    }
 }
 
 #[test]

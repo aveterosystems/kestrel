@@ -31,23 +31,42 @@ pub use wires::{dot, wire_width};
 /// Everything on one use of a sheet but its frame.
 pub fn sheet(p: &mut Painter, page: &Page) {
     let sheet = page.sheet();
-    for (s, i) in sheet.shapes.iter().zip(0..) {
-        let solids = shapes::shape(p, s, |p| p, Shade::Graphic as u32, 0);
-        solids.into_iter().for_each(|s| p.hit(Item::Shape(i), s));
+    fn each<T>(list: &[T], kind: fn(u32) -> Item) -> impl Iterator<Item = Item> + use<T> {
+        (0..list.len() as u32).map(kind)
     }
-    (0..sheet.children.len()).for_each(|i| child::child(p, page, i));
-    sheet.wires.iter().zip(0..).for_each(|(w, i)| wires::wire(p, w, i));
-    let entries = sheet.bus_entries.iter().zip(0..);
-    entries.for_each(|(&ends, i)| wires::bus_entry(p, ends, i));
-    let junctions = sheet.junctions.iter().zip(0..);
-    junctions.for_each(|(j, i)| wires::junction(p, page, j, i));
-    let crosses = sheet.no_connects.iter().zip(0..);
-    crosses.for_each(|(&at, i)| wires::no_connect(p, at, i));
-    (0..sheet.symbols.len()).for_each(|i| symbol(p, page, i));
-    (0..sheet.labels.len()).for_each(|i| label(p, page, i));
-    for (t, i) in sheet.texts.iter().zip(0..).filter(|(t, _)| t.visible) {
-        text(p, page, t, i);
+    each(&sheet.shapes, Item::Shape)
+        .chain(each(&sheet.children, Item::Sheet))
+        .chain(each(&sheet.wires, Item::Wire))
+        .chain(each(&sheet.bus_entries, Item::BusEntry))
+        .chain(each(&sheet.junctions, Item::Junction))
+        .chain(each(&sheet.no_connects, Item::NoConnect))
+        .chain(each(&sheet.symbols, Item::Symbol))
+        .chain(each(&sheet.labels, Item::Label))
+        .chain(each(&sheet.texts, Item::Text))
+        .for_each(|item| one(p, page, item));
+}
+
+/// One thing that is on the sheet, with all its parts.
+pub fn one(p: &mut Painter, page: &Page, item: Item) {
+    let sheet = page.sheet();
+    p.owner = Some(item);
+    match item {
+        Item::Shape(i) => {
+            let solids = shapes::shape(p, &sheet.shapes[i as usize], |p| p, Shade::Graphic as u32, 0);
+            solids.into_iter().for_each(|s| p.hit(item, s));
+        }
+        Item::Sheet(i) => child::child(p, page, i as usize),
+        Item::Wire(i) => wires::wire(p, &sheet.wires[i as usize], i),
+        Item::BusEntry(i) => wires::bus_entry(p, sheet.bus_entries[i as usize], i),
+        Item::Junction(i) => wires::junction(p, page, &sheet.junctions[i as usize], i),
+        Item::NoConnect(i) => wires::no_connect(p, sheet.no_connects[i as usize], i),
+        Item::Symbol(i) => symbol(p, page, i as usize),
+        Item::Label(i) => label(p, page, i as usize),
+        Item::Text(i) if sheet.texts[i as usize].visible => text(p, page, &sheet.texts[i as usize], i),
+        // The others are parts of something.
+        _ => {}
     }
+    p.owner = None;
 }
 
 /// A text of the sheet itself, in a box or without one.
@@ -65,8 +84,21 @@ fn text(p: &mut Painter, page: &Page, t: &SchText, i: u32) {
     area.into_iter().for_each(|a| p.hit(Item::Text(i), a));
 }
 
-/// Whether what an item is on is a bus.
+/// Whether what an item is on is a bus. Until the nets are known again after an edit, that goes by what is there.
 fn is_bus(page: &Page, item: Item) -> bool {
-    let bus = |n| page.nets.zip(n).is_some_and(|(nets, n)| !nets.members(n).is_empty());
-    bus(page.nets.and_then(|n| n.net(page.instance, item)))
+    let sheet = page.sheet();
+    match (page.nets, item) {
+        (Some(nets), _) => {
+            let net = nets.net(page.instance, item);
+            net.is_some_and(|n| !nets.members(n).is_empty())
+        }
+        (None, Item::Junction(i)) => {
+            let at = sheet.junctions[i as usize].at;
+            let mut buses = sheet.wires.iter().filter(|w| w.kind == WireKind::Bus);
+            buses.any(|w| ecad_nets::touches(w.start, w.end, at, 0))
+        }
+        (None, Item::Label(i)) => ecad_nets::is_bus(&sheet.labels[i as usize].text),
+        (None, Item::SheetPin(i, k)) => ecad_nets::is_bus(&sheet.children[i as usize].pins[k as usize].text),
+        _ => false,
+    }
 }

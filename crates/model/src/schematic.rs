@@ -1,8 +1,9 @@
 //! A schematic: sheets, and the symbols and wires on them.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
-use crate::{Fill, LineStyle, Nm, Placement, Point, Property, ShapeKind, Source, TextStyle, Title};
+use crate::{Fill, LineStyle, Nm, Placement, Point, ShapeKind, Source, TextStyle, Title};
 
 /// Cloning shares the lists, as with [`crate::Board`].
 #[derive(Clone, Debug, Default)]
@@ -38,7 +39,11 @@ pub struct Sheet {
     pub wires: Arc<Vec<Wire>>,
     pub junctions: Arc<Vec<Junction>>,
     pub no_connects: Arc<Vec<Point>>,
+    /// Where the mark at the same place in `no_connects` is from.
+    pub no_connect_sources: Arc<Vec<Source>>,
     pub bus_entries: Arc<Vec<(Point, Point)>>,
+    /// Where the entry at the same place in `bus_entries` is from.
+    pub bus_entry_sources: Arc<Vec<Source>>,
     pub labels: Arc<Vec<Label>>,
     pub children: Arc<Vec<ChildSheet>>,
     pub shapes: Arc<Vec<SchShape>>,
@@ -46,6 +51,13 @@ pub struct Sheet {
     pub rule_areas: Arc<Vec<u32>>,
     pub texts: Arc<Vec<SchText>>,
     pub bus_aliases: Arc<Vec<BusAlias>>,
+    /// What is locked, by `src`. Files of KiCad 10 cannot hold this, so it lasts as long as the app is open.
+    pub locked: Arc<HashSet<u32>>,
+    /// Which of the files that were read the `src` numbers here belong to. `None` for a sheet made in the app.
+    pub origin: Option<u32>,
+    /// What each thing made in the app is a copy of, if of anything, as a sheet with that `origin` and a `src`
+    /// in it. It has the number [`crate::MADE`] plus its place here as its own `src`.
+    pub made: Arc<Vec<Option<(u32, u32)>>>,
 }
 
 /// A short name for a list of nets that share a bus.
@@ -114,7 +126,7 @@ pub struct Label {
     pub at: Point,
     pub angle: f64,
     pub style: TextStyle,
-    pub properties: Vec<Property>,
+    pub properties: Vec<SchProperty>,
     pub src: Source,
 }
 
@@ -202,6 +214,28 @@ pub struct SymbolDef {
     /// The place in [`Sheet::library`] of the symbol as the library has it, when other functions
     /// were chosen for some pins of this one.
     pub plain: Option<usize>,
+    /// What pins can do instead of what the library first gives them.
+    pub functions: Vec<PinFunction>,
+    /// The symbol as its file has it, for putting it into another one with all that the model leaves out.
+    pub written: Option<Written>,
+}
+
+/// Another function that can be chosen for a pin.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PinFunction {
+    /// The number of the pin.
+    pub pin: Arc<str>,
+    pub name: Arc<str>,
+    pub kind: PinKind,
+    pub shape: PinShape,
+}
+
+/// A piece of a file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Written {
+    pub text: Arc<str>,
+    /// The version of the format it is in.
+    pub version: u32,
 }
 
 /// The drawing of one unit. Coordinates have y pointing down, like everything else here,
@@ -304,17 +338,4 @@ pub struct SymbolInstance {
     pub path: Arc<str>,
     pub reference: Arc<str>,
     pub unit: u32,
-}
-
-impl Symbol {
-    /// From the symbol's own coordinates to the sheet: turned first, then mirrored, then moved.
-    pub fn apply(&self, p: Point) -> Point {
-        let p = p.rotated(self.place.angle);
-        let p = match self.mirror {
-            Mirror::None => p,
-            Mirror::X => Point::new(p.x, -p.y),
-            Mirror::Y => Point::new(-p.x, p.y),
-        };
-        p + self.place.at
-    }
 }

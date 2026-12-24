@@ -7,11 +7,12 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use ecad_model::{SymbolDef, UnitDef};
+use ecad_model::{PinFunction, SymbolDef, UnitDef};
 
+use super::pins::{pin_kind, pin_shape};
 use super::reader::{DrawnIn, NEWER, Reader, STANDARD_PROPERTIES, with_slashes};
 use crate::notes::Note;
-use crate::values::{first_length, first_text, shared_text};
+use crate::values::{first_length, first_text, raw_arg, shared_text};
 use crate::{Error, Node, SYMBOLS_VERSION, Tree};
 
 pub struct LoadedSymbols {
@@ -23,7 +24,13 @@ pub struct LoadedSymbols {
 
 /// Reads a symbol library.
 pub fn load_symbols(path: &Path) -> Result<LoadedSymbols, Error> {
-    let tree = Tree::read(path)?;
+    let text = std::fs::read(path).map_err(|e| Error::file(path, e))?;
+    parse_symbols(text, path).map_err(|e| e.at(path))
+}
+
+/// Reads the text of a symbol library, or of a few symbols out of one. The library is called after `path`.
+pub fn parse_symbols(text: Vec<u8>, path: &Path) -> Result<LoadedSymbols, Error> {
+    let tree = Tree::parse(text)?;
     if tree.root().head() != b"kicad_symbol_lib" {
         return Err(Error::WrongKind {
             path: path.to_owned(),
@@ -113,6 +120,7 @@ impl<'a> Reader<'a> {
             match word.head() {
                 b"arc" | b"bezier" | b"circle" | b"pin" | b"polyline" | b"rectangle" | b"text" | b"text_box" => {
                     self.drawing(word, &mut loose);
+                    symbol.functions.extend(functions(word));
                 }
                 _ => self.symbol_def_word(word, &mut symbol),
             }
@@ -141,7 +149,10 @@ impl<'a> Reader<'a> {
             b"property" => symbol.properties.push(self.property(word, DrawnIn::Symbol)),
             // Read once the rest is known.
             b"extends" => {}
-            b"symbol" => symbol.units.extend(self.unit(word, &symbol.id)),
+            b"symbol" => {
+                symbol.units.extend(self.unit(word, &symbol.id));
+                symbol.functions.extend(word.all("pin").flat_map(functions));
+            }
             b"body_styles" => {
                 if !word.has("demorgan") {
                     self.notes.left_out(word);
@@ -210,6 +221,19 @@ fn empty_unit(unit: u32, body: u32) -> UnitDef {
         body,
         ..Default::default()
     }
+}
+
+/// What else a pin can do.
+fn functions(pin: Node<'_>) -> impl Iterator<Item = PinFunction> {
+    let number = pin.get("number").map(first_text).unwrap_or_default();
+    pin.all("alternate").filter_map(move |word| {
+        Some(PinFunction {
+            pin: number.clone(),
+            name: first_text(word),
+            kind: pin_kind(raw_arg(word, 1))?,
+            shape: pin_shape(raw_arg(word, 2))?,
+        })
+    })
 }
 
 fn hides(node: Node) -> bool {

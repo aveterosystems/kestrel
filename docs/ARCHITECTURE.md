@@ -16,7 +16,7 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `canvas` | Shows a wgpu picture inside a GPUI window. |
 | `app` | The window: `ecad-app`, the program itself. |
 | `connect`, `rules`, `check` | Which copper is joined, what the design rules ask for, and the checks built on both. |
-| `fill`, `edit`, `fab` | Filling copper areas, changes with undo, and the files a maker needs. |
+| `fill`, `edit`, `fab` | Filling copper areas, changes of boards and schematics with undo, and the files a maker needs. |
 | `update` | Turns accepted differences between a board and its schematic into one step of `edit`. |
 | `route` | Laying tracks and vias by hand. It gives previews while the pointer moves, and one `edit` command at the end. |
 
@@ -38,6 +38,16 @@ KiCad files → kicad → model → nets ─→ render → canvas → app
 - The app does not use `route` yet.
 - Engine crates know nothing of the window, so each can be tested without one. Only `app` and `canvas` import GPUI.
 - Long work (opening, building a scene, solving, painting results, sorting long tables, finding what is joined, filling areas, checking, exporting) runs away from the interface thread, and the window takes in the answer when it comes.
+
+### How a schematic is edited
+
+`edit::schematic` works as the board does, with a `Command`, a `Change` and a `History` of its own. The window does not use it yet.
+
+- `Command::on` gives the schematic as it would be, for the preview of a drag, and `History::apply` makes the same a step.
+- A command keeps the wires of what it touched in order: `wiring/` puts dots where KiCad does, joins pieces of one line, and keeps wires on what is dragged. It leads them around what they must not join. The rest of the sheet stays as it is, and `Command::Tidy` does all of it.
+- `nets::net_changes` says which nets a step changed, from the `Nets` before and after.
+- `kicad::write_schematic` compares the schematic with what was loaded and gives only the files that differ, each for `save`. It always starts from the loaded files. A new sheet gets the file it names, so ask `new_sheet_path` for a free one first.
+- `kicad::load_sheet` reads a sheet from another file, for `Command::AddSheet` or to paste from it.
 
 ## Inside the app
 

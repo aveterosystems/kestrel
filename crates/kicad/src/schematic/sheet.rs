@@ -3,9 +3,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use ecad_model::{BusAlias, ChildSheet, Junction, Label, Point, SchShape, SchText, Sheet, Wire, WireKind};
+use ecad_model::{BusAlias, ChildSheet, Junction, Label, Point, SchShape, SchText, Sheet, Source, Wire, WireKind};
 
 use super::child_sheets::{Below, ByPath, page_name};
+use super::library_text;
 use super::reader::{DrawnIn, NEWER, Reader, whole_number};
 use super::references::OldSymbol;
 use crate::values::{first_text, paper, read_title};
@@ -30,8 +31,8 @@ struct Items<'a> {
     symbols: Vec<Node<'a>>,
     wires: Vec<Wire>,
     junctions: Vec<Junction>,
-    no_connects: Vec<Point>,
-    bus_entries: Vec<(Point, Point)>,
+    no_connects: Vec<(Point, Source)>,
+    bus_entries: Vec<((Point, Point), Source)>,
     labels: Vec<Label>,
     children: Vec<ChildSheet>,
     shapes: Vec<SchShape>,
@@ -59,8 +60,10 @@ impl<'a> Reader<'a> {
         sheet.symbols = Arc::new(symbols.filter_map(|s| self.symbol(s, &by_name)).collect());
         sheet.wires = Arc::new(items.wires);
         sheet.junctions = Arc::new(items.junctions);
-        sheet.no_connects = Arc::new(items.no_connects);
-        sheet.bus_entries = Arc::new(items.bus_entries);
+        let (places, sources) = items.no_connects.into_iter().unzip();
+        (sheet.no_connects, sheet.no_connect_sources) = (Arc::new(places), Arc::new(sources));
+        let (ends, sources) = items.bus_entries.into_iter().unzip();
+        (sheet.bus_entries, sheet.bus_entry_sources) = (Arc::new(ends), Arc::new(sources));
         sheet.labels = Arc::new(items.labels);
         sheet.children = Arc::new(items.children);
         sheet.shapes = Arc::new(items.shapes);
@@ -83,7 +86,13 @@ impl<'a> Reader<'a> {
                 }
             }
             b"title_block" => read_title(node, &mut sheet.title, &mut self.notes),
-            b"lib_symbols" => sheet.library = Arc::new(self.library(node).into_iter().map(Arc::new).collect()),
+            b"lib_symbols" => {
+                let mut symbols = self.library(node);
+                for (symbol, text) in symbols.iter_mut().zip(node.all("symbol")) {
+                    symbol.written = library_text::written(self.tree, text);
+                }
+                sheet.library = Arc::new(symbols.into_iter().map(Arc::new).collect());
+            }
             b"sheet_instances" => part.old_pages = self.old_pages(node, &sheet.uuid),
             b"symbol_instances" => part.old_symbols.extend(node.all("path").map(old_symbol)),
             b"embedded_fonts" | b"host" => {}
@@ -98,10 +107,16 @@ impl<'a> Reader<'a> {
             b"wire" => items.wires.extend(self.wire(node, WireKind::Wire)),
             b"bus" => items.wires.extend(self.wire(node, WireKind::Bus)),
             b"junction" => items.junctions.extend(self.junction(node)),
-            b"no_connect" => items.no_connects.extend(self.no_connect(node)),
-            b"bus_entry" => items.bus_entries.extend(self.bus_entry(node)),
+            b"no_connect" => {
+                let mark = self.no_connect(node);
+                items.no_connects.extend(mark.map(|at| (at, Some(node.id()))));
+            }
+            b"bus_entry" => {
+                let entry = self.bus_entry(node);
+                items.bus_entries.extend(entry.map(|ends| (ends, Some(node.id()))));
+            }
             b"label" | b"global_label" | b"hierarchical_label" | b"directive_label" | b"netclass_flag" => {
-                items.labels.extend(self.label(node, &mut items.texts));
+                items.labels.extend(self.label(node));
             }
             b"text" => items.texts.extend(self.text(node, DrawnIn::Sheet, 1.0)),
             b"text_box" => self.text_box(node, DrawnIn::Sheet, &mut items.shapes, &mut items.texts),

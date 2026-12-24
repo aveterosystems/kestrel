@@ -1,0 +1,25 @@
+//! Changes to schematics, on small sheets made by hand and on KiCad's own projects.
+//!
+//! `cargo test --release -p ecad-edit --test schematics -- --ignored --nocapture` runs those that need the
+//! projects and KiCad.
+
+mod copying;
+mod corpus;
+mod drawing;
+mod library_parts;
+mod made_up;
+mod moving;
+mod netlists;
+mod numbering;
+mod old_files;
+mod placing;
+mod properties;
+mod saved;
+mod sheet_files;
+mod small;
+mod taken_in;
+mod times;
+mod wiring;
+
+#[path = "../../../kicad/tests/common/mod.rs"]
+mod common;

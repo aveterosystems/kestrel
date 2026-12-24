@@ -48,6 +48,7 @@ impl Graph<'_> {
                 all.retain(|&s| s != i);
             }
             self.by_name.insert(connection.full.clone(), vec![i]);
+            self.subgraphs[i].numbered = true;
         }
         self.let_sheet_pin_join(i);
     }

@@ -3,7 +3,7 @@
 //! As KiCad does it: everything in the project's folder goes along, the files named after the project get the new
 //! name, and so does the project where the sheets name it, as they keep the references of their symbols by it.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
@@ -75,9 +75,9 @@ impl ProjectFiles {
         self.files.len()
     }
 
-    /// Makes the copy in a new folder with the name of the new project. `board` is what the board file is to hold, if
-    /// that is not what it holds now. Nothing is left behind when it fails.
-    pub fn copy_to(&self, folder: &Path, board: Option<Vec<u8>>) -> Result<(), Error> {
+    /// Makes the copy in a new folder with the name of the new project. `edited` are files with what they are to
+    /// hold, where that is not what they hold now. Nothing is left behind when it fails.
+    pub fn copy_to(&self, folder: &Path, edited: Vec<(PathBuf, Vec<u8>)>) -> Result<(), Error> {
         let there = |e: io::ErrorKind| Error::file(folder, e.into());
         let name = folder
             .file_name()
@@ -89,7 +89,7 @@ impl ProjectFiles {
         let unfinished = folder.with_file_name(format!(".{name}.{}.tmp", std::process::id()));
         fs::create_dir(&unfinished).map_err(|e| Error::file(folder, e))?;
         let done = self
-            .fill(&unfinished, folder, name, board)
+            .fill(&unfinished, folder, name, self.inside(edited)?)
             .and_then(|()| fs::rename(&unfinished, folder).map_err(|e| Error::file(folder, e)));
         if done.is_err() {
             let _ = fs::remove_dir_all(&unfinished);
@@ -97,12 +97,26 @@ impl ProjectFiles {
         done
     }
 
+    /// Edited files by where they are from the project's folder on.
+    fn inside(&self, edited: Vec<(PathBuf, Vec<u8>)>) -> Result<BTreeMap<PathBuf, Vec<u8>>, Error> {
+        let place = |(path, text): (PathBuf, Vec<u8>)| {
+            // It need not be there yet, but the folder it goes into is.
+            let folder = fs::canonicalize(path.parent().unwrap_or(Path::new(""))).map_err(|e| Error::file(&path, e))?;
+            let whole = folder.join(path.file_name().unwrap_or_default());
+            let whole = fs::canonicalize(&whole).unwrap_or(whole);
+            let inside = whole.strip_prefix(&self.folder);
+            let inside = inside.map_err(|_| Error::Outside(path.to_string_lossy().into()))?;
+            Ok((inside.to_owned(), text))
+        };
+        edited.into_iter().map(place).collect()
+    }
+
     /// Puts every file into `to`, which will be `folder` in the end.
-    fn fill(&self, to: &Path, folder: &Path, name: &str, mut board: Option<Vec<u8>>) -> Result<(), Error> {
+    fn fill(&self, to: &Path, folder: &Path, name: &str, mut edited: BTreeMap<PathBuf, Vec<u8>>) -> Result<(), Error> {
         let mut taken = HashSet::new();
-        let board_file = PathBuf::from(format!("{}.kicad_pcb", self.name));
-        let is_gone = board.is_some() && !self.files.contains(&board_file);
-        for file in self.files.iter().chain(is_gone.then_some(&board_file)) {
+        let new = edited.keys().filter(|file| !self.files.contains(file));
+        let new: Vec<PathBuf> = new.cloned().collect();
+        for file in self.files.iter().chain(&new) {
             let (from, new) = (self.folder.join(file), self.renamed(file, name));
             // The folder may hold another project of just that name. Not all systems tell capitals apart.
             if !taken.insert(new.to_string_lossy().to_lowercase()) {
@@ -111,7 +125,7 @@ impl ProjectFiles {
             let to = to.join(&new);
             let place = |e| Error::file(&folder.join(&new), e);
             fs::create_dir_all(to.parent().unwrap_or(Path::new(""))).map_err(place)?;
-            let edited = if *file == board_file { board.take() } else { None };
+            let edited = edited.remove(file);
             if edited.is_none() && !names_things(file) {
                 fs::copy(&from, &to).map_err(place)?;
                 continue;

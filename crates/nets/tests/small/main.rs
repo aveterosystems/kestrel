@@ -1,77 +1,18 @@
 //! The rules one at a time, on sheets small enough to work out by hand.
+//!
+//! `files` writes the sheets, and `by_name` asks KiCad as well.
 
-use ecad_kicad::load_schematic;
 use ecad_model::Schematic;
-use ecad_nets::{Item, Nets, Owner, Page};
+use ecad_nets::{Item, Nets, Owner, Page, net_changes};
 
-#[path = "../../kicad/tests/common/mod.rs"]
+#[path = "../../../kicad/tests/common/mod.rs"]
 mod common;
-use common::Folder;
+#[path = "../pads/mod.rs"]
+mod pads;
 
-const LIBRARY: &str = r##"(lib_symbols
-  (symbol "R" (property "Reference" "R") (symbol "R_1_1"
-    (pin passive line (at -2.54 0 0) (length 1.27) (name "~") (number "1"))
-    (pin passive line (at 2.54 0 180) (length 1.27) (name "~") (number "2"))))
-  (symbol "GND" (power) (property "Reference" "#PWR") (symbol "GND_1_1"
-    (pin power_in line (at 0 0 90) (length 0) (name "GND") (number "1"))))
-  (symbol "HERE" (power local) (property "Reference" "#PWR") (symbol "HERE_1_1"
-    (pin power_in line (at 0 0 90) (length 0) (name "HERE") (number "1"))))
-  (symbol "MCU" (property "Reference" "U") (symbol "MCU_1_1"
-    (pin input line (at 0 0 90) (length 0) (name "PA1") (number "1")
-      (alternate "TX" output line) (alternate "NC" no_connect line))))
-  (symbol "JP" (jumper_pin_groups ("1" "3")) (duplicate_pin_numbers_are_jumpers yes)
-    (property "Reference" "JP") (symbol "JP_1_1"
-    (pin passive line (at 0 0 0) (length 0) (name "") (number "1"))
-    (pin passive line (at 0 -10 0) (length 0) (name "") (number "2"))
-    (pin passive line (at 0 -20 0) (length 0) (name "") (number "2"))
-    (pin passive line (at 0 -30 0) (length 0) (name "") (number "[3,4]")))))"##;
-
-/// The top sheet has the uuid `top`, and a child sheet named N the uuid N.
-fn sheet(uuid: &str, body: &str) -> String {
-    format!("(kicad_sch (version 20250114) (generator \"eeschema\") (uuid \"{uuid}\") (paper \"A4\") {LIBRARY} {body})")
-}
-
-fn wire(kind: &str, a: (f64, f64), b: (f64, f64)) -> String {
-    format!("({kind} (pts (xy {} {}) (xy {} {})) (uuid \"w\"))", a.0, a.1, b.0, b.1)
-}
-
-fn label(kind: &str, text: &str, (x, y): (f64, f64)) -> String {
-    let shape = if kind == "label" { "" } else { "(shape input)" };
-    format!("({kind} \"{text}\" {shape} (at {x} {y} 0) (uuid \"l\"))")
-}
-
-/// With a reference for each path.
-fn symbol(id: &str, (x, y): (f64, f64), value: &str, uses: &[(&str, &str)]) -> String {
-    let uses: String = uses
-        .iter()
-        .map(|(p, r)| format!("(path \"{p}\" (reference \"{r}\") (unit 1))"))
-        .collect();
-    format!(
-        "(symbol (lib_id \"{id}\") (at {x} {y} 0) (unit 1) (on_board yes) (uuid \"{value}{x}{y}\")
-          (property \"Reference\" \"?\" (at 0 0 0)) (property \"Value\" \"{value}\" (at 0 0 0))
-          (instances (project \"t\" {uses})))"
-    )
-}
-
-fn child(name: &str, file: &str, pins: &[(&str, (f64, f64))]) -> String {
-    let pins: String = pins
-        .iter()
-        .map(|(n, (x, y))| format!("(pin \"{n}\" input (at {x} {y} 180) (uuid \"p\"))"))
-        .collect();
-    format!(
-        "(sheet (at 100 100) (size 20 20) (uuid \"{name}\") (property \"Sheetname\" \"{name}\" (at 0 0 0))
-          (property \"Sheetfile\" \"{file}\" (at 0 0 0)) {pins})"
-    )
-}
-
-fn load(top: &str, below: &str) -> (Schematic, Nets) {
-    let folder = Folder::new("small");
-    std::fs::write(folder.0.join("t.kicad_sch"), sheet("top", top)).unwrap();
-    std::fs::write(folder.0.join("b.kicad_sch"), sheet("below", below)).unwrap();
-    let s = load_schematic(&folder.0.join("t.kicad_sch")).unwrap().schematic;
-    let nets = Nets::build(&s);
-    (s, nets)
-}
+mod by_name;
+mod files;
+use files::*;
 
 /// The name of the net a pin is on.
 fn on(s: &Schematic, nets: &Nets, reference: &str, pin: u32) -> String {
@@ -264,4 +205,50 @@ fn texts_say_what_is_true_of_their_own_use_of_the_sheet() {
     let page = |i: usize| &s.instances[i].page;
     assert_eq!(said[0], format!("R2 1k one /one/X ${{NOBODY}} {}/3", page(1)));
     assert_eq!(said[1], format!("R3 1k two /two/X ${{NOBODY}} {}/3", page(2)));
+}
+
+#[test]
+fn nets_that_changed_are_found_by_their_pins() {
+    let r = |n: &str, x| symbol("R", (x, 50.0), "1k", &[("/top", n)]);
+    let parts = r("R1", 50.0) + &r("R2", 70.0) + &r("R3", 90.0);
+    let joined = wire("wire", (52.54, 50.0), (67.46, 50.0));
+    let name = |x| label("label", "A", (x, 50.0));
+    let changes = |before: &str, after: &str| -> Vec<(Vec<String>, Vec<String>)> {
+        let (a, b) = (load(before, ""), load(after, ""));
+        let named = |nets: &Nets, of: &[ecad_nets::Net]| of.iter().map(|&n| nets.name(n).to_owned()).collect();
+        let all = net_changes((&a.0, &a.1), (&b.0, &b.1));
+        all.iter()
+            .map(|c| (named(&a.1, &c.before), named(&b.1, &c.after)))
+            .collect()
+    };
+    let (apart, whole) = (["unconnected-(R1-Pad2)", "unconnected-(R2-Pad1)"], ["Net-(R1-Pad2)"]);
+    let list = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+    assert_eq!(changes(&parts, &parts), []);
+    assert_eq!(
+        changes(&parts, &(parts.clone() + &joined)),
+        [(list(&apart), list(&whole))]
+    );
+    assert_eq!(
+        changes(&(parts.clone() + &joined), &parts),
+        [(list(&whole), list(&apart))]
+    );
+    let named = parts.clone() + &joined + &name(60.0);
+    assert_eq!(
+        changes(&(parts.clone() + &joined), &named),
+        [(list(&whole), list(&["/A"]))]
+    );
+    // One name on a net and on a pin that joins it, and a part that goes.
+    let more = named.clone() + &name(87.46);
+    assert_eq!(
+        changes(&named, &more),
+        [(list(&["/A", "unconnected-(R3-Pad1)"]), list(&["/A"]))]
+    );
+    let less = r("R1", 50.0) + &r("R2", 70.0) + &joined + &name(60.0) + &name(87.46);
+    assert_eq!(
+        changes(&more, &less),
+        [
+            (list(&["/A"]), list(&["/A"])),
+            (list(&["unconnected-(R3-Pad2)"]), vec![])
+        ]
+    );
 }

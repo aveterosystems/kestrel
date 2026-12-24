@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use common::Folder;
-use ecad_kicad::{NoteKind, load_board, load_schematic, load_symbols};
+use ecad_kicad::{NoteKind, load_board, load_schematic, load_schematic_copy, load_symbols};
 use ecad_model::*;
 
 fn file(name: &str) -> PathBuf {
@@ -185,6 +185,28 @@ fn a_sheet_that_holds_itself_ends() {
         (1, 1)
     );
     assert_eq!(loaded.notes[0].kind, NoteKind::Problem);
+}
+
+/// As when changes are restored that were not saved: one of a file that is there, and one of a sheet that is not.
+#[test]
+fn sheets_can_be_read_from_copies() {
+    let folder = Folder::new("copies");
+    let (top, kept) = (folder.0.join("top.kicad_sch"), folder.0.join("kept"));
+    std::fs::create_dir(&kept).unwrap();
+    std::fs::copy(file("top.kicad_sch"), &top).unwrap();
+    std::fs::copy(file("below.kicad_sch"), kept.join("1")).unwrap();
+    let text = std::fs::read_to_string(&top)
+        .unwrap()
+        .replace("Small design", "Other design");
+    std::fs::write(kept.join("2"), text).unwrap();
+    let copies = [
+        (folder.0.join("below.kicad_sch"), kept.join("1")),
+        (top.clone(), kept.join("2")),
+    ];
+    let loaded = load_schematic_copy(&top, &copies).unwrap();
+    assert_eq!(loaded.schematic.sheets.len(), 2);
+    assert_eq!(&*loaded.schematic.sheets[0].title.title, "Other design");
+    assert_eq!((&loaded.files[0].path, &loaded.files[1].path), (&top, &copies[0].0));
 }
 
 #[test]

@@ -66,6 +66,10 @@ pub struct Painter {
     pub origin: Point,
     drawing: Drawing,
     levels: Vec<Level>,
+    /// What each step is part of.
+    owners: Vec<Option<Item>>,
+    /// What is being drawn, if it is something on the sheet.
+    pub owner: Option<Item>,
     pub hits: Vec<(Item, Solid)>,
     /// How far the light has to come to what is drawn next.
     pub far: u32,
@@ -80,6 +84,8 @@ impl Painter {
             origin,
             drawing: Drawing::default(),
             levels: vec![],
+            owners: vec![],
+            owner: None,
             hits: vec![],
             far: 0,
             lit: false,
@@ -106,6 +112,7 @@ impl Painter {
         let bounds = solids.iter().fold(Rect::EMPTY, |r, s| r.union(s.bounds()));
         if !bounds.is_empty() {
             self.levels.push(level);
+            self.owners.push(self.owner);
             self.drawing.steps.push(Step {
                 indices: corners..self.drawing.indices.len() as u32,
                 inks: first..self.drawing.inks.len() as u32,
@@ -147,7 +154,7 @@ impl Painter {
 
     /// Everything in the order it is drawn, and where each item can be clicked.
     pub fn finish(self) -> (Drawing, Vec<(Item, Solid)>) {
-        (self.drawing.ordered(&self.levels), self.hits)
+        (self.drawing.ordered(&self.levels, &self.owners), self.hits)
     }
 
     /// A line through some points.
