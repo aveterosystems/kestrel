@@ -1,7 +1,8 @@
 //! Impedance along tracks on a small board, and on KiCad's own demo boards.
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use ecad_model::{
@@ -10,7 +11,8 @@ use ecad_model::{
 
 use super::Sheet::{Copper, Core, Mask, Prepreg};
 use super::{board, compare};
-use crate::impedance::{Line, Piece, Return, Stackup, along_net, solve};
+use crate::impedance::{Follower, Line, Piece, Return, Stackup, is_line, solve};
+use crate::{Control, Failure};
 
 const TOP: LayerId = LayerId(0);
 const SECOND: LayerId = LayerId(1);
@@ -81,8 +83,8 @@ fn sheets() -> Board {
 }
 
 fn pieces(board: &Board, partner: Option<NetId>) -> Vec<Piece> {
-    let stack = Stackup::new(board).unwrap();
-    let found = along_net(board, &stack, SIGNAL, partner);
+    let mut follower = Follower::new(Stackup::new(board).unwrap());
+    let found = follower.along_net(board, SIGNAL, partner, &Control::default()).unwrap();
     for p in &found.pieces {
         println!(
             "{:6.2} {:6.2} to {:6.2} {:6.2}  {:?} {:?} {:?} {:?}",
@@ -168,7 +170,7 @@ fn the_edge_of_a_plane_and_copper_beside_are_told_apart() {
     let whole = get(vec![area(GROUND, SECOND, (-9.0, -9.0), (9.0, 9.0))]);
     let edge = get(vec![area(GROUND, SECOND, (-9.0, 0.0), (9.0, 9.0))]);
     let beside = get(vec![area(GROUND, TOP, (-9.0, 0.275), (9.0, 9.0))]);
-    let own = get(vec![area(SIGNAL, TOP, (-9.0, -9.0), (9.0, 9.0))]);
+    let own = get(vec![area(SIGNAL, TOP, (-0.1, -0.1), (1.0, 0.1))]);
     assert_eq!(
         [whole, edge, beside, own].map(|p| p.path),
         [Return::Whole, Return::Partial, Return::Beside, Return::Inside]
@@ -200,7 +202,64 @@ fn a_pair_is_solved_together() {
     assert!(found.iter().all(|p| p.differential.is_none()));
 }
 
-fn demo(file: &str) -> Board {
+#[test]
+fn a_mostly_filled_net_is_turned_down() {
+    let mut board = sheets();
+    board.tracks = Arc::new(vec![track(SIGNAL, TOP, (0.0, 0.0), (8.0, 0.0))]);
+    // The track has 1.2 mm² of copper.
+    board.zones = Arc::new(vec![area(SIGNAL, TOP, (8.0, 0.0), (9.0, 1.1))]);
+    assert!(is_line(&board, SIGNAL));
+    board.zones = Arc::new(vec![area(SIGNAL, TOP, (8.0, 0.0), (9.0, 1.3))]);
+    assert!(!is_line(&board, SIGNAL));
+    let mut follower = Follower::new(Stackup::new(&board).unwrap());
+    let said = follower.along_net(&board, SIGNAL, None, &Control::default());
+    assert!(matches!(said, Err(Failure::Problems(p)) if p[0].text.starts_with("D+ is mostly filled copper")));
+}
+
+#[test]
+fn what_was_solved_is_kept() {
+    let mut board = sheets();
+    board.zones = Arc::new(vec![area(GROUND, SECOND, (-20.0, -20.0), (40.0, 20.0))]);
+    board.tracks = Arc::new(vec![
+        track(SIGNAL, TOP, (0.0, 0.0), (8.0, 0.0)),
+        track(OTHER, TOP, (4.0, 0.25), (12.0, 0.25)),
+    ]);
+    let mut follower = Follower::new(Stackup::new(&board).unwrap());
+    let mut follow = |net| {
+        follower.along_net(&board, net, None, &Control::default()).unwrap();
+        follower.solved()
+    };
+    // One by itself, and one beside the other, which is the same seen from the other net.
+    assert_eq!([follow(SIGNAL), follow(SIGNAL), follow(OTHER)], [2, 2, 2]);
+}
+
+#[test]
+fn it_can_be_followed_and_stopped() {
+    let mut board = sheets();
+    board.zones = Arc::new(vec![area(GROUND, SECOND, (-20.0, -20.0), (40.0, 20.0))]);
+    board.tracks = Arc::new(vec![track(SIGNAL, TOP, (0.0, 0.0), (8.0, 0.0))]);
+    let mut follower = Follower::new(Stackup::new(&board).unwrap());
+    let stop = AtomicBool::new(false);
+    let steps = Mutex::new(Vec::new());
+    let last = "Solving the cross-sections";
+    let tell = |step: &'static str| {
+        steps.lock().unwrap().push(step);
+        stop.store(step == last, Ordering::Relaxed);
+    };
+    let control = Control {
+        stop: Some(&stop),
+        progress: Some(&tell),
+    };
+    let said = follower.along_net(&board, SIGNAL, None, &control);
+    assert_eq!(said.unwrap_err(), Failure::Stopped);
+    assert_eq!(
+        *steps.lock().unwrap(),
+        ["Reading the copper", "Cutting across the tracks", last]
+    );
+    assert_eq!(follower.solved(), 0);
+}
+
+pub(super) fn demo(file: &str) -> Board {
     let cache = std::env::var_os("ECAD_CORPUS")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/ecad-corpus"));
@@ -229,7 +288,10 @@ fn demo_boards_have_sensible_impedances() {
         let stack = Stackup::new(&board).unwrap();
         let [net, partner] = [one, other].map(|n| board.net(n).unwrap());
         let start = Instant::now();
-        let found = along_net(&board, &stack, net, Some(partner));
+        let mut follower = Follower::new(stack);
+        let found = follower
+            .along_net(&board, net, Some(partner), &Control::default())
+            .unwrap();
         println!(
             "\n{one}: {} pieces in {:.0} ms, {} doubts",
             found.pieces.len(),

@@ -33,7 +33,7 @@ mod trust;
 pub use answer::{Answer, solve};
 pub use loss::Wave;
 pub use modes::{Crosstalk, Mode, Pair};
-pub use net::{AlongNet, Piece, Return, along_net};
+pub use net::{AlongNet, Follower, Piece, Return, is_line};
 pub use search::{Found, Limits, find_gap, find_width, find_width_and_gap, impedance_by_width};
 pub use section::{Arrangement, Line, Section, Strip};
 pub use stackup::Stackup;
