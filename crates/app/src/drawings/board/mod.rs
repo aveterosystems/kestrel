@@ -149,7 +149,7 @@ impl BoardDraw {
             still: false,
         };
         Self {
-            shown: Shown::new(scene),
+            shown: Shown::new(scene, 0),
             look,
             coming: None,
             light: None,
