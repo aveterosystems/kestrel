@@ -17,6 +17,7 @@ impl Writer<'_> {
         let over = moved.is_some_and(|m| m.motion.over);
         if !over {
             let known = Pad {
+                shape: numbered_like(&old.shape, &new.shape),
                 net: new.net,
                 at: new.at,
                 angle: new.angle,
@@ -73,6 +74,15 @@ impl Writer<'_> {
         }
         Ok(())
     }
+}
+
+/// The old shape with the new one's numbers, as those are of another file when a part comes from a library.
+fn numbered_like(old: &PadShape, new: &PadShape) -> PadShape {
+    let mut shape = old.clone();
+    if let (PadShape::Custom { parts, .. }, PadShape::Custom { parts: new, .. }) = (&mut shape, new) {
+        parts.iter_mut().zip(new).for_each(|(part, new)| part.src = new.src);
+    }
+    shape
 }
 
 /// Changes a word that starts with one of two names to the other.

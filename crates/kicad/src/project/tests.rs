@@ -54,6 +54,16 @@ fn nets_find_their_classes() {
 }
 
 #[test]
+fn a_net_without_a_board_has_its_class() {
+    let mut classes = NetClasses(project());
+    assert_eq!(classes.of("/D3").track_width, Some(mm(0.1)));
+    assert_eq!(&*classes.of("/CLK").name, "Fast, Slow");
+    // Without a project there is one class for all.
+    let mut none = NetClasses::read(std::path::Path::new("/nowhere/at-all.kicad_pcb"));
+    assert_eq!(&*none.of("/D3").name, "Default");
+}
+
+#[test]
 fn a_huge_bus_is_not_written_out() {
     let mut out = Vec::new();
     bus_members("D[0..99999999999]", 0, &mut out);

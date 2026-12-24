@@ -2,11 +2,13 @@
 //!
 //! - this file: what is in the project file, and which class a net has
 //! - [`patterns`]: the names a class can be given to
+//! - [`net_classes`]: the class of any net, for those who have only its name
 //!
 //! How nets find their classes is ported from KiCad's `common/project/net_settings.cpp`.
 //! Copyright (C) 2020 CERN. Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 //! GPL-3.0-or-later.
 
+mod net_classes;
 mod patterns;
 #[cfg(test)]
 mod tests;
@@ -21,6 +23,7 @@ use serde_json::Value;
 use crate::Error;
 use crate::format::clamp_mm;
 
+pub use net_classes::NetClasses;
 use patterns::{Pattern, bus_members};
 
 #[derive(Debug, Default)]
