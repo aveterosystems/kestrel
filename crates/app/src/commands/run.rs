@@ -4,13 +4,13 @@ use gpui::{Context, Window};
 
 use crate::{
     commands::{COMMANDS, Command, Place, index},
-    drawing::{Eye, On},
+    drawings::{On, eye::Eye, shows::Others},
     layout::{BUILT_IN, Dock, Layout, Panel, Rect, Side, built_in},
     overlays::{Kind, Pop, What},
     settings::Unit,
     simulate::Sim,
     theme::Mode,
-    workspace::{Others, Pick, View, Workspace, panel_id},
+    workspace::{Pick, View, Workspace, panel_id},
 };
 
 impl Workspace {

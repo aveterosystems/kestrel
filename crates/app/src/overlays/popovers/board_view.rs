@@ -3,10 +3,13 @@
 use gpui::{AnyElement, Context, IntoElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
+    drawings::{
+        board_3d::{Body, MASKS},
+        shows::{SHOWS, STRENGTHS},
+    },
     overlays::popovers::slide_row,
-    solid::{Body, MASKS},
     widgets::{button, press, slider, tick, tip},
-    workspace::{SHOWS, STRENGTHS, Workspace},
+    workspace::Workspace,
 };
 
 impl Workspace {

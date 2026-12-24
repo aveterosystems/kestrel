@@ -5,7 +5,7 @@ use ecad_render::Item as Drawn;
 use gpui::Context;
 
 use crate::{
-    drawing::{On, Under},
+    drawings::{On, pointer::Under},
     simulate::{Sim, figures::show, is_ground, rail},
     workspace::Workspace,
 };
@@ -96,13 +96,13 @@ impl Workspace {
             self.set_layer(l, cx);
         }
         let area = Area::around([at]).grown(mm(4.));
-        self.board(cx, |b| b.eye.reveal(area, crate::board::CLOSE));
+        self.board(cx, |b| b.eye.reveal(area, crate::drawings::board::CLOSE));
         cx.notify();
     }
 
     pub(super) fn sim_part(&mut self, part: usize, cx: &mut Context<Self>) {
         let area = self.design.scene.item_bounds(Drawn::Footprint(part as u32));
-        self.board(cx, |b| b.eye.reveal(area, crate::board::CLOSE));
+        self.board(cx, |b| b.eye.reveal(area, crate::drawings::board::CLOSE));
         cx.notify();
     }
 }

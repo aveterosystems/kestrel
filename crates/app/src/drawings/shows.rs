@@ -1,0 +1,164 @@
+//! What the user asked the drawings to show: layers, extras, strengths, and what can be selected.
+
+use std::collections::BTreeSet;
+
+use ecad_model::LayerId;
+use gpui::{Context, Window};
+use serde::{Deserialize, Serialize};
+
+use crate::{design::Design, settings::BoardView, workspace::Workspace};
+
+/// What happens to the layers other than the one being worked on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Others {
+    Show,
+    Dim,
+    Hide,
+}
+
+/// Things the board can show besides copper, with whether each starts on.
+pub const SHOWS: [(&str, &str, bool); 8] = [
+    ("silk", "Silkscreen", true),
+    ("refs", "Part names", true),
+    ("names", "Net names on copper", true),
+    ("courtyard", "Courtyards", false),
+    ("fab", "Part outlines", false),
+    ("mask", "Mask openings", false),
+    ("paste", "Paste stencil", false),
+    ("marks", "Errors", true),
+];
+
+pub const FILTERS: [&str; 5] = ["Parts", "Pads", "Tracks", "Vias", "Copper areas"];
+pub const STRENGTHS: [&str; 5] = ["Tracks", "Pads", "Vias", "Areas", "Dimmed"];
+pub const GRIDS: [f32; 6] = [0.025, 0.05, 0.1, 0.25, 0.5, 1.27];
+
+/// What the drawings are asked to show. The canvas reads this and nothing else of ours.
+#[derive(Clone, Debug)]
+pub struct Shows {
+    /// The copper layer being worked on, and which can be seen, counted from the top.
+    pub layer: usize,
+    pub seen: Vec<bool>,
+    pub others: Others,
+    pub extras: BTreeSet<&'static str>,
+    /// How strongly tracks, pads, vias, areas and dimmed layers are drawn, from 0 to 1.
+    pub strength: [f32; 5],
+    pub filter: [bool; 5],
+    pub flipped: bool,
+    pub grid: f32,
+}
+
+impl Shows {
+    pub(crate) fn new(d: &Design) -> Self {
+        Self {
+            layer: 0,
+            seen: vec![true; d.facts.copper.len()],
+            others: Others::Dim,
+            extras: SHOWS.iter().filter(|s| s.2).map(|s| s.0).collect(),
+            strength: [1., 1., 1., 1., 0.26],
+            filter: [true; 5],
+            flipped: false,
+            grid: 0.1,
+        }
+    }
+
+    pub fn save(&self) -> BoardView {
+        BoardView {
+            layer: self.layer,
+            seen: self.seen.clone(),
+            others: self.others,
+            extras: self.extras.iter().map(|e| (*e).to_owned()).collect(),
+            strength: self.strength,
+            flipped: self.flipped,
+        }
+    }
+
+    /// Goes back to a saved view, which may be of a board with more or fewer layers.
+    pub fn load(&mut self, v: &BoardView) {
+        let count = self.seen.len();
+        self.seen = (0..count).map(|i| v.seen.get(i).copied().unwrap_or(true)).collect();
+        self.layer = v.layer.min(count.saturating_sub(1));
+        if let Some(on) = self.seen.get_mut(self.layer) {
+            *on = true;
+        }
+        self.others = v.others;
+        self.extras = SHOWS
+            .iter()
+            .map(|s| s.0)
+            .filter(|id| v.extras.iter().any(|e| e == id))
+            .collect();
+        self.strength = v.strength.map(|s| if s.is_finite() { s.clamp(0., 1.) } else { 1. });
+        self.flipped = v.flipped;
+    }
+}
+
+impl Workspace {
+    pub fn step_layer(&mut self, by: isize, cx: &mut Context<Self>) {
+        let n = self.shows.seen.len();
+        if n == 0 {
+            return;
+        }
+        let l = (self.shows.layer as isize + by).rem_euclid(n as isize) as usize;
+        self.set_layer(l, cx);
+        let d = &self.design;
+        let note = format!(
+            "{}, {}.",
+            d.layer_name(d.facts.copper[l]),
+            d.facts.role[l].to_lowercase()
+        );
+        self.flash(note, cx);
+    }
+
+    pub fn set_layer(&mut self, l: usize, cx: &mut Context<Self>) {
+        self.shows.layer = l;
+        if let Some(seen) = self.shows.seen.get_mut(l) {
+            *seen = true;
+        }
+        cx.notify();
+    }
+
+    pub fn show_extra(&mut self, id: &'static str, cx: &mut Context<Self>) {
+        if !self.shows.extras.remove(id) {
+            self.shows.extras.insert(id);
+        }
+        cx.notify();
+    }
+
+    pub fn save_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(name) = Self::name_from(&self.inputs.view, window, cx) {
+            self.set.views.insert(name.clone(), self.shows.save());
+            self.keep(cx);
+            self.flash(format!("Saved the view {name}."), cx);
+        }
+    }
+
+    pub fn layer_colour(&self, i: usize) -> gpui::Hsla {
+        crate::theme::hex(self.set.looks.layer(i, self.design.facts.copper.len()))
+    }
+
+    pub fn colour_of(&self, l: LayerId) -> gpui::Hsla {
+        self.design.copper_at(l).map_or(self.t.ink3, |i| self.layer_colour(i))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ecad_model::{Board, Schematic};
+
+    #[test]
+    fn a_saved_view_fits_a_board_with_other_layers() {
+        let mut shows = Shows::new(&crate::example::design());
+        let mut saved = shows.save();
+        saved.layer = 5;
+        saved.seen = vec![false; 2];
+        saved.strength[0] = f32::NAN;
+        saved.extras = vec!["fab".into(), "gone".into()];
+        shows.load(&saved);
+        assert_eq!(shows.seen, [false, false, true, true, true, true, true, true]);
+        assert_eq!((shows.layer, shows.strength[0]), (5, 1.));
+        assert_eq!(shows.extras, BTreeSet::from(["fab"]));
+        let mut none = Shows::new(&Design::new(Board::default(), Schematic::default()));
+        none.load(&saved);
+        assert_eq!((none.layer, none.seen.len()), (0, 0));
+    }
+}

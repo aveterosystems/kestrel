@@ -1,0 +1,106 @@
+//! What is drawn of a sheet, in which colours, and what is lit.
+
+use std::sync::Arc;
+
+use ecad_model::Point;
+use ecad_nets::{Item, Net};
+use ecad_render::{Mark, SheetTheme};
+use gpui::{AnyElement, App, Context, IntoElement, px};
+
+use crate::{
+    drawings::{On, Thing, card::colour, schematic::Look},
+    workspace::{Pick, Workspace},
+};
+
+impl Workspace {
+    /// The schematic, filling its pane, with everything the pointer does on it.
+    pub fn sheet_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        let look = self.sheet_look(cx);
+        let radius = px(self.radius());
+        let still = cx.reduce_motion();
+        self.paper.update(cx, |b, cx| {
+            b.set_radius(radius);
+            if b.drawer().look != look || b.drawer().eye.still != still {
+                let b = b.change(cx);
+                (b.look, b.eye.still) = (look, still);
+            }
+        });
+        let failed = self.paper.read(cx).drawer().loaded.failed().map(str::to_owned);
+        self.drawing_view(On::Sheet, vec![self.paper.clone().into_any_element()], failed, cx)
+    }
+
+    fn sheet_look(&self, cx: &App) -> Look {
+        let boxed = self.drag_box(On::Sheet, cx);
+        Look {
+            theme: Arc::new(self.sheet_theme()),
+            selected: Arc::new(self.picked_symbols()),
+            hovered: match self.hovered {
+                Some(Thing::Sheet(i)) => Some(i),
+                _ => None,
+            },
+            marks: boxed
+                .map(|(area, touching)| Mark::Box { area, touching })
+                .into_iter()
+                .collect(),
+        }
+    }
+
+    fn sheet_theme(&self) -> SheetTheme {
+        let t = &self.t;
+        let usual = if t.dark {
+            SheetTheme::dark()
+        } else {
+            SheetTheme::light()
+        };
+        SheetTheme {
+            ground: colour(t.ground),
+            grid: colour(t.frame),
+            ink: colour(t.ink),
+            quiet: colour(t.ink2),
+            zone: colour(t.ink3),
+            gold: colour(t.gold),
+            error: colour(t.err),
+            action: colour(t.act),
+            ..usual
+        }
+    }
+
+    /// The selected net under its name in the schematic, or whatever wires and buses are selected there.
+    pub(super) fn lit_on_sheet(&self) -> Vec<Net> {
+        let d = &self.design;
+        match &self.pick {
+            Pick::Drawn(l) => {
+                let on = l.iter().filter_map(|&(at, i)| d.nets.net(at as usize, i));
+                on.flat_map(|n| std::iter::once(n).chain(d.nets.members(n).iter().copied()))
+                    .collect()
+            }
+            _ => {
+                let names = self.lit().into_iter().filter_map(|n| d.board.nets.get(n.0 as usize));
+                names.filter_map(|n| d.nets.named(&n.name)).collect()
+            }
+        }
+    }
+
+    pub(super) fn light_sheet(&self, from: Option<Point>, cx: &mut Context<Self>) {
+        let nets = self.lit_on_sheet();
+        let scene = self.sheet_scene().filter(|_| !nets.is_empty());
+        let light = scene.map(|s| Arc::new(s.light(&nets, from)));
+        self.paper(cx, |b| b.light = light);
+    }
+
+    /// What is selected on this sheet.
+    pub(super) fn picked_symbols(&self) -> Vec<Item> {
+        let d = &self.design;
+        match &self.pick {
+            Pick::Parts(l) => l
+                .iter()
+                .filter_map(|&i| d.facts.symbols.get(d.board.footprints.get(i)?.reference()))
+                .flatten()
+                .filter(|s| s.0 == self.sheet)
+                .map(|s| Item::Symbol(s.1))
+                .collect(),
+            Pick::Drawn(l) => l.iter().filter(|i| i.0 as usize == self.sheet).map(|i| i.1).collect(),
+            _ => vec![],
+        }
+    }
+}

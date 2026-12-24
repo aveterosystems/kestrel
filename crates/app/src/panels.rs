@@ -11,6 +11,7 @@ use gpui_base::Scrollbar;
 use crate::{
     design::SheetLine,
     dock::step,
+    drawings::shows::Others,
     layout::{HEAD, Panel, Rect},
     overlays::Pop,
     theme::{Theme, hex},
@@ -18,7 +19,7 @@ use crate::{
         EASE, Seg, choice, eased, field, follows, glide, glide_row, icon, icon_button, icons, ms, opens, plate, press,
         quiet, ring, seg, tip, turned, underline, wash,
     },
-    workspace::{Drag, List, Others, View, Workspace, panel_id, place},
+    workspace::{Drag, List, View, Workspace, panel_id, place},
 };
 
 /// A layer held down shows alone until it is let go.

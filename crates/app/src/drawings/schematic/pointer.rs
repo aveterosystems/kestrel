@@ -1,0 +1,124 @@
+//! What a click, a box or the pointer means on a sheet.
+
+use ecad_model::{NetId, Point, Rect};
+use ecad_nets::Item;
+use gpui::{App, Context, MouseDownEvent};
+
+use crate::{
+    drawings::On,
+    workspace::{Pick, Workspace},
+};
+
+impl Workspace {
+    /// The likeliest thing at a place that can be selected.
+    pub fn sheet_thing(&self, at: Point, cx: &App) -> Option<Item> {
+        let b = self.paper.read(cx).drawer();
+        let list = b.scene.as_ref()?.pick(&b.view(), at, b.eye.near());
+        // A part's own texts stand for the part.
+        let owner = |i| if let Item::Field(s, _) = i { Item::Symbol(s) } else { i };
+        list.into_iter()
+            .map(owner)
+            .find(|i| !matches!(i, Item::Text(_) | Item::Shape(_)))
+    }
+
+    /// The part behind a symbol of this sheet.
+    fn part_at(&self, symbol: u32) -> Option<usize> {
+        let page = self.page()?;
+        let y = page.sheet().symbols.get(symbol as usize)?;
+        self.design.facts.part_of.get(page.reference(y)).copied()
+    }
+
+    fn net_at(&self, item: Item) -> Option<NetId> {
+        let n = self.sheet_scene()?.net(item)?;
+        let net = self.design.facts.net_of.get(n.0 as usize).copied();
+        net.filter(|n| *n != NetId::NONE)
+    }
+
+    /// What a click on something selects. As on the board, a pin stands for its part first, and for its net once the
+    /// part is selected.
+    fn drawn_meant(&self, item: Item, net: bool) -> Pick {
+        let on = self.net_at(item).map(Pick::Net);
+        let alone = || Pick::Drawn(vec![(self.sheet as u32, item)]);
+        match item {
+            Item::Symbol(i) | Item::Pin(i, _) => {
+                let part = self.part_at(i);
+                let picked = part.is_some_and(|p| self.picked_parts().contains(&p));
+                match (part, on) {
+                    (_, Some(on)) if matches!(item, Item::Pin(..)) && (net || picked) => on,
+                    (Some(p), _) => Pick::Parts(vec![p]),
+                    // A power symbol is its net.
+                    (None, on) => on.unwrap_or_else(alone),
+                }
+            }
+            _ => on.unwrap_or_else(alone),
+        }
+    }
+
+    pub fn sheet_meant(&self, at: Point, net: bool, cx: &App) -> Pick {
+        self.sheet_thing(at, cx)
+            .map_or(Pick::Nothing, |i| self.drawn_meant(i, net))
+    }
+
+    pub fn sheet_click(&mut self, at: Point, add: bool, net: bool, cx: &mut Context<Self>) {
+        let pick = match self.sheet_thing(at, cx) {
+            // Adding is always about parts, never a whole net.
+            Some(Item::Pin(i, _)) if add => self.drawn_meant(Item::Symbol(i), false),
+            Some(i) => self.drawn_meant(i, net),
+            None => Pick::Nothing,
+        };
+        if add && matches!(pick, Pick::Nothing | Pick::Net(_)) {
+            return;
+        }
+        let pick = if add { self.pick.joined(pick) } else { pick };
+        self.clicked = Some((On::Sheet, at));
+        self.select(pick, false, cx);
+    }
+
+    /// What is in a box: parts if there are any, and otherwise the child sheets.
+    pub fn sheet_box(&self, area: Rect, touching: bool, _: &App) -> Pick {
+        let list = self.sheet_scene().map_or(vec![], |s| s.pick_box(area, touching));
+        let mut parts: Vec<usize> = list
+            .iter()
+            .filter_map(|i| {
+                if let Item::Symbol(i) = i {
+                    self.part_at(*i)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        parts.sort_unstable();
+        parts.dedup();
+        if !parts.is_empty() {
+            return Pick::Parts(parts);
+        }
+        let here = self.sheet as u32;
+        let sheets: Vec<_> = list
+            .into_iter()
+            .filter(|i| matches!(i, Item::Sheet(_)))
+            .map(|i| (here, i))
+            .collect();
+        if sheets.is_empty() {
+            Pick::Nothing
+        } else {
+            Pick::Drawn(sheets)
+        }
+    }
+
+    /// Opens the child sheet under the pointer. True when there was one.
+    pub fn enter_at(&mut self, e: &MouseDownEvent, cx: &mut Context<Self>) -> bool {
+        let Some(at) = self.spot(On::Sheet, e.position, cx) else {
+            return false;
+        };
+        let child = match self.sheet_thing(at, cx) {
+            Some(Item::Sheet(i) | Item::SheetPin(i, _)) => self.design.child(self.sheet, i),
+            _ => None,
+        };
+        let Some(child) = child else { return false };
+        if matches!(self.pick, Pick::Drawn(_)) {
+            self.select(Pick::Nothing, true, cx);
+        }
+        self.set_sheet(child, cx);
+        true
+    }
+}

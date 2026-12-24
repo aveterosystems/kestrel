@@ -1,0 +1,133 @@
+//! Opening a board, bringing things into view and turning it over.
+
+use std::sync::Arc;
+
+use ecad_model::{Point, Rect, Side};
+use ecad_render::{Item, Light};
+use gpui::{App, AppContext, Context};
+
+use crate::{
+    drawings::{
+        On,
+        board::{BoardDraw, CLOSE},
+    },
+    workspace::{Pick, Workspace},
+};
+
+impl Workspace {
+    /// Changes how the board is drawn or looked at, and draws it again.
+    pub fn board(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut BoardDraw)) {
+        self.board.update(cx, |b, cx| f(b.change(cx)));
+    }
+
+    /// Goes over to the design that is open now.
+    pub fn board_opened(&mut self, cx: &mut Context<Self>) {
+        self.lighting = None;
+        let scene = self.design.scene.clone();
+        self.board(cx, |b| {
+            b.eye.show(scene.outline);
+            (b.scene, b.light, b.painting) = (scene, None, None);
+        });
+        self.solid_opened(cx);
+    }
+
+    /// Lights the net that is selected, from the place that was clicked if there was one, and otherwise brings what
+    /// is selected into view.
+    pub fn show_on_board(&mut self, from: Option<Point>, cx: &mut Context<Self>) {
+        let scene = self.design.scene.clone();
+        self.lighting = None;
+        let nets = self.lit();
+        if nets.is_empty() {
+            self.light_up(None, cx);
+        } else {
+            let made = cx.background_spawn({
+                let scene = scene.clone();
+                async move { Arc::new(scene.light(&nets, from)) }
+            });
+            self.lighting = Some(cx.spawn(async move |this, cx| {
+                let light = made.await;
+                // The window may be gone by now.
+                let _ = this.update(cx, |this, cx| this.light_up(Some(light), cx));
+            }));
+        }
+        if from.is_some() {
+            return;
+        }
+        let d = self.design.clone();
+        if let [p, ..] = *self.picked_parts()
+            && let Some(f) = d.board.footprints.get(p)
+            && !f.pads.is_empty()
+        {
+            self.see_side(f.side == Side::Bottom, cx);
+        }
+        let mut area = Rect::EMPTY;
+        let mut add = |i: Item| area = area.union(scene.item_bounds(i));
+        match &self.pick {
+            Pick::Nothing | Pick::Drawn(_) => {}
+            Pick::Tracks(l) => l.iter().for_each(|&i| add(Item::Track(i as u32))),
+            Pick::Vias(l) => l.iter().for_each(|&i| add(Item::Via(i as u32))),
+            Pick::Parts(l) => l.iter().for_each(|&i| add(Item::Footprint(i as u32))),
+            Pick::Net(n) => {
+                let b = &d.board;
+                (0..)
+                    .zip(b.tracks.iter())
+                    .filter(|t| t.1.net == *n)
+                    .for_each(|t| add(Item::Track(t.0)));
+                (0..)
+                    .zip(b.vias.iter())
+                    .filter(|v| v.1.net == *n)
+                    .for_each(|v| add(Item::Via(v.0)));
+                d.net(*n)
+                    .pins
+                    .iter()
+                    .for_each(|&(p, k)| add(Item::Pad(p as u32, k as u32)));
+            }
+        }
+        self.board(cx, |b| b.eye.reveal(area, CLOSE));
+        self.solid(cx, |s| s.eye.reveal(area));
+    }
+
+    fn light_up(&self, light: Option<Arc<Light>>, cx: &mut Context<Self>) {
+        self.solid(cx, |s| s.light = light.clone());
+        self.board(cx, |b| b.light = light);
+    }
+
+    /// Whether the drawing being worked on shows the bottom of the board.
+    fn below(&self, cx: &App) -> bool {
+        match self.active() {
+            On::Solid => self.solid.read(cx).drawer().eye.below(),
+            _ => self.shows.flipped,
+        }
+    }
+
+    pub fn turn_over(&mut self, cx: &mut Context<Self>) {
+        let below = !self.below(cx);
+        self.see_side(below, cx);
+    }
+
+    /// Turns every drawing of the board to one side of it.
+    fn see_side(&mut self, below: bool, cx: &mut Context<Self>) {
+        if self.solid_on && self.solid.read(cx).drawer().eye.below() != below {
+            self.solid(cx, |s| s.eye.turn_over());
+        }
+        if self.shows.flipped != below {
+            self.shows.flipped = below;
+            if self.solid_on && self.solid_at == 1 {
+                // It is out of sight, so it does not have to be seen turning.
+                self.board(cx, |b| b.eye.flip(below));
+            }
+            let last = self.shows.seen.len().saturating_sub(1);
+            self.set_layer(if below { last } else { 0 }, cx);
+        }
+    }
+
+    /// The two ends being measured, and whether the second is placed. Until then it follows the pointer.
+    pub(super) fn span(&self) -> Option<(Point, Point, bool)> {
+        let (a, b) = self.measure?;
+        Some((
+            a,
+            b.or(self.pointer.filter(|p| p.0 == On::Board).map(|p| p.1))?,
+            b.is_some(),
+        ))
+    }
+}

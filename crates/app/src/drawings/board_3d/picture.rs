@@ -1,0 +1,99 @@
+//! Saving the 3D view as a picture.
+
+use std::time::Duration;
+
+use ecad_canvas::{FORMAT, wgpu};
+use gpui::{Context, Window};
+
+use crate::{
+    drawings::{board_3d::SolidDraw, card::Card},
+    workspace::Workspace,
+};
+
+impl SolidDraw {
+    /// Draws it once more, larger, and gives what reads that picture back as a PNG. That waits for the graphics card.
+    fn picture(&mut self) -> Option<impl FnOnce() -> Result<Vec<u8>, String> + Send + use<>> {
+        let mut shared = self.shared.borrow_mut();
+        let Some((device, Card::Here(renderer))) = &mut shared.solid else {
+            return None;
+        };
+        let made = self.loaded.here()?;
+        let by = (3840. / f64::from(self.eye.size[0].max(1))).clamp(1., 4.);
+        let size = self.eye.size.map(|v| (f64::from(v) * by) as u32);
+        let mut view = self.view();
+        view.camera.scale *= by;
+        view.pixel_ratio *= by as f32;
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("picture"),
+            size: wgpu::Extent3d {
+                width: size[0],
+                height: size[1],
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        let row = (size[0] * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("picture"),
+            size: u64::from(row) * u64::from(size[1]),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let queue = device.queue();
+        let mut encoder = device.create_command_encoder(&Default::default());
+        let target = texture.create_view(&Default::default());
+        renderer.draw(device, &queue, &mut encoder, &target, size, &made.solid, &view);
+        encoder.copy_texture_to_buffer(
+            texture.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row),
+                    rows_per_image: None,
+                },
+            },
+            texture.size(),
+        );
+        let sent = queue.submit([encoder.finish()]);
+        let device = device.clone();
+        Some(move || {
+            buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});
+            let wait = wgpu::PollType::Wait {
+                submission_index: sent,
+                timeout: Some(Duration::from_secs(20)),
+            };
+            device.poll(wait).map_err(|e| e.to_string())?;
+            let data = buffer.slice(..).get_mapped_range().map_err(|e| e.to_string())?;
+            let rows = data.chunks(row as usize).flat_map(|r| &r[..size[0] as usize * 4]);
+            let rows: Vec<u8> = rows.copied().collect();
+            let mut out = vec![];
+            let mut png = png::Encoder::new(&mut out, size[0], size[1]);
+            png.set_color(png::ColorType::Rgba);
+            png.set_depth(png::BitDepth::Eight);
+            let mut to = png.write_header().map_err(|e| e.to_string())?;
+            to.write_image_data(&rows).map_err(|e| e.to_string())?;
+            to.finish().map_err(|e| e.to_string())?;
+            Ok(out)
+        })
+    }
+}
+
+impl Workspace {
+    pub fn save_picture(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let made = self.solid.update(cx, |s, cx| s.change(cx).picture());
+        match made {
+            Some(make) => {
+                let name = format!("{}-3d.png", self.design.name.replace([' ', '/'], "-"));
+                self.save_as(name, make, window, cx);
+            }
+            None => self.flash("The board in 3D is not ready yet.", cx),
+        }
+    }
+}

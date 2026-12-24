@@ -1,0 +1,77 @@
+//! The drawing areas: the board, the schematic and the board in 3D, and what they share.
+//!
+//! - `panes`: which drawing fills which area, and the names and layer controls that float over them
+//! - `eye`: the camera of a flat drawing and how it moves
+//! - `movement`: moving a drawing with the wheel, a pinch, a drag or the keys
+//! - `pointer`: following the pointer over a drawing, clicks and boxes
+//! - `shows`: what the user asked the drawings to show
+//! - `card`: getting a scene onto the graphics card
+//! - `board`, `schematic`, `board_3d`: the three drawings
+
+pub mod board;
+pub mod board_3d;
+pub(crate) mod card;
+pub mod eye;
+mod movement;
+mod panes;
+pub(crate) mod pointer;
+pub mod schematic;
+pub mod shows;
+
+use gpui::App;
+
+use crate::{
+    drawings::eye::Eye,
+    workspace::{View, Workspace},
+};
+
+/// Which of the drawings something is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum On {
+    Sheet,
+    Board,
+    /// The board in 3D.
+    Solid,
+}
+
+/// Something the pointer can be over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Thing {
+    Board(ecad_render::Item),
+    Sheet(ecad_nets::Item),
+}
+
+impl Workspace {
+    /// The area of the window a drawing is in.
+    fn pane_of(&self, on: On) -> usize {
+        match on {
+            On::Sheet => 0,
+            On::Board => 1,
+            On::Solid => self.solid_at,
+        }
+    }
+
+    /// Which drawing an area of the window shows.
+    pub fn on_pane(&self, i: usize) -> On {
+        match i {
+            _ if self.solid_on && self.solid_at == i => On::Solid,
+            0 => On::Sheet,
+            _ => On::Board,
+        }
+    }
+
+    /// The drawing that commands go to.
+    pub fn active(&self) -> On {
+        let twin = self.view == View::Split && self.set.layout.twin;
+        self.on_pane(usize::from(!self.sheet_active() && !(twin && self.on_sheet)))
+    }
+
+    /// `None` for the board in 3D, which is looked at in another way.
+    pub fn eye_of<'a>(&self, on: On, cx: &'a App) -> Option<&'a Eye> {
+        match on {
+            On::Sheet => Some(&self.paper.read(cx).drawer().eye),
+            On::Board => Some(&self.board.read(cx).drawer().eye),
+            On::Solid => None,
+        }
+    }
+}

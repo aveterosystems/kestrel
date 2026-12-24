@@ -47,7 +47,6 @@ pub enum Sim {
 
 /// A net passes while it loses no more than this share of its voltage, and a board while it stays below this.
 const MOST_LOST: f64 = 0.03;
-
 const HOTTEST: f64 = 85.;
 
 /// Something the user can type a figure for.

@@ -1,4 +1,4 @@
-//! The drawing areas, and the names and layer controls that float over them.
+//! Which drawing fills which area, and the names and layer controls that float over them.
 
 use gpui::{
     AnyElement, Context, Div, FontWeight, IntoElement, MouseButton, MouseDownEvent, ParentElement, Role, Stateful,
@@ -6,10 +6,11 @@ use gpui::{
 };
 
 use crate::{
+    drawings::shows::Others,
     layout::{Panel, Rect},
     overlays::{Item, What},
     widgets::{Seg, choice, chooser, opens, press, seg, swatch, tip, wash},
-    workspace::{Drag, Others, View, Workspace, place},
+    workspace::{Drag, View, Workspace, place},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

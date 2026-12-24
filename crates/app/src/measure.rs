@@ -5,7 +5,7 @@ use std::{cell::RefCell, rc::Rc, time::Instant};
 use gpui::{Entity, Window, point, px};
 
 use crate::{
-    drawing::On,
+    drawings::On,
     layout::{Dock, Gap, Side},
     widgets::ms,
     workspace::Workspace,

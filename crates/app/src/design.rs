@@ -856,4 +856,64 @@ mod tests {
         tracks[1].layer = LayerId(120);
         assert_eq!(Design::new(b, Schematic::default()).facts.role.len(), 8);
     }
+
+    /// Opens KiCad's own demos the way the app does. They come from `scripts/corpus.sh`.
+    #[test]
+    #[ignore]
+    fn kicads_demos_open_from_any_of_their_files() {
+        let home = std::env::var("HOME").unwrap();
+        let root = std::env::var("ECAD_CORPUS").unwrap_or(format!("{home}/.cache/ecad-corpus"));
+        let demos = std::path::Path::new(&root).join("kicad/demos");
+        let feather = demos.join("royalblue54L_feather/RoyalBlue54L-Feather.kicad_sch");
+        for kind in ["kicad_pro", "kicad_pcb", "kicad_sch"] {
+            let start = std::time::Instant::now();
+            let d = crate::design::open_design(&feather.with_extension(kind)).unwrap();
+            println!("{kind} in {:.0} ms", start.elapsed().as_secs_f64() * 1000.);
+            assert_eq!(d.name, "RoyalBlue54L-Feather");
+            assert!(!d.facts.part_list.is_empty() && !d.schematic.instances.is_empty());
+            assert_eq!(d.note, None);
+        }
+        // The schematic alone has the parts and nets of the board, whose nets go by the same names.
+        let full = crate::design::open_design(&feather).unwrap();
+        let alone = crate::design::Design::new(ecad_model::Board::default(), full.schematic.clone());
+        let names = |d: &crate::design::Design| -> std::collections::BTreeSet<String> {
+            d.facts
+                .net_list
+                .iter()
+                .map(|n| d.board.nets[n.0 as usize].name.to_string())
+                .collect()
+        };
+        assert_eq!(names(&alone), names(&full));
+        println!(
+            "{} parts on the schematic, {} on the board",
+            alone.facts.part_list.len(),
+            full.facts.part_list.len()
+        );
+        // One with its end cut off still opens, and says so.
+        let cut = std::env::temp_dir().join(format!("ecad-cut-{}.kicad_pcb", std::process::id()));
+        let text = std::fs::read(feather.with_extension("kicad_pcb")).unwrap();
+        std::fs::write(&cut, &text[..text.len() / 2]).unwrap();
+        let d = crate::design::open_design(&cut);
+        std::fs::remove_file(&cut).unwrap();
+        let note = d.unwrap().note.unwrap();
+        assert!(note.starts_with("Damaged in "), "{note}");
+        for big in ["jetson-agx-thor-baseboard", "vme-wren"] {
+            let folder = std::fs::read_dir(demos.join(big)).unwrap();
+            let board = folder
+                .filter_map(|f| Some(f.ok()?.path()))
+                .find(|p| p.extension().is_some_and(|e| e == "kicad_pcb"))
+                .unwrap();
+            let start = std::time::Instant::now();
+            let d = crate::design::open_design(&board).unwrap();
+            println!(
+                "{big} in {:.0} ms, {} tracks, {} sheets",
+                start.elapsed().as_secs_f64() * 1000.,
+                d.board.tracks.len(),
+                d.sheets.len()
+            );
+        }
+        let missing = demos.join("royalblue54L_feather/nothing.kicad_pcb");
+        assert!(crate::design::open_design(&missing).is_err());
+        assert!(crate::design::open_design(&demos.join("CMakeLists.txt")).is_err());
+    }
 }

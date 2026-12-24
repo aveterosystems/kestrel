@@ -7,11 +7,12 @@ use gpui::{
 
 use crate::{
     commands::{COMMANDS, index},
+    drawings::shows::FILTERS,
     layout::{Rect, Side},
     overlays::Pop,
     shell::title_bar::SIMS,
     widgets::{Seg, choice, follows, glide, icon, icon_button, icons, opens, plate, press, seg, tip, wash},
-    workspace::{FILTERS, View, Workspace, place},
+    workspace::{View, Workspace, place},
 };
 
 pub const BOARD_TOOLS: [&str; 8] = ["select", "route", "pair", "tune", "via", "zone", "part", "measure"];

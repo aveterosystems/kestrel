@@ -5,7 +5,7 @@ use ecad_sim::{Aim, Failure, News};
 use gpui::{Entity, TestAppContext, VisualTestContext, px, size};
 
 use crate::{
-    drawing::On,
+    drawings::On,
     example,
     simulate::{Figure, Sim, fields::figure_of, figures::millivolts},
     workspace::{View, Workspace, open},

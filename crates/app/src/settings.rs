@@ -9,7 +9,7 @@ use std::{
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::{NAME, keys::KeySet, layout::Layout, theme::Looks, workspace::Others};
+use crate::{NAME, drawings::shows::Others, keys::KeySet, layout::Layout, theme::Looks};
 
 /// Puts the value saved under `key` in `to`, if there is one and it is the right kind.
 pub fn take<T: DeserializeOwned>(v: &Value, key: &str, to: &mut T) {

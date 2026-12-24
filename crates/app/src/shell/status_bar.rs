@@ -3,13 +3,12 @@
 use gpui::{Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    drawing::On,
+    drawings::{On, schematic, shows::GRIDS},
     layout::Dock,
     overlays::{Item, What},
     settings::Unit,
-    sheet,
     widgets::{chooser, opens, press, tip, wash},
-    workspace::{GRIDS, Workspace},
+    workspace::Workspace,
 };
 
 impl Workspace {
@@ -98,7 +97,7 @@ impl Workspace {
             .child(div().flex_1())
             .when(wide > 900., |s| s.children(place))
             .when(wide > 760. && on == On::Sheet, |s| {
-                let step = unit.show(sheet::GRID as f64, 3);
+                let step = unit.show(schematic::GRID as f64, 3);
                 s.child(div().mr(px(10.)).child(format!("Grid {step}")))
             })
             .when(wide > 760. && on == On::Board, |s| {

@@ -5,7 +5,7 @@ use gpui::{Context, Window};
 
 use crate::{
     commands::COMMANDS,
-    drawing::On,
+    drawings::On,
     layout::{Layout, Panel, Rect},
     overlays::{Item, What},
     workspace::{Pick, View, Workspace},

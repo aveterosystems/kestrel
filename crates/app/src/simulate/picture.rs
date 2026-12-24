@@ -33,7 +33,7 @@ struct Picture {
     busiest: Option<LayerId>,
 }
 
-pub(super) struct Shown {
+pub(crate) struct Shown {
     pub(super) scale: Scale,
     pub(super) what: Sim,
 }

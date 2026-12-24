@@ -3,8 +3,9 @@
 use gpui::{AnyElement, Context, IntoElement, Styled, div, prelude::*, px};
 
 use crate::{
+    drawings::shows::FILTERS,
     widgets::{button, quiet, tick},
-    workspace::{FILTERS, Workspace},
+    workspace::Workspace,
 };
 
 impl Workspace {
