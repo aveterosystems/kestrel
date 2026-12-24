@@ -1,8 +1,8 @@
 // Panels people can move, resize, fold and hide; saved layouts; colour schemes; and the small
 // animations that show where things went.
 'use strict';
-const PANELS = { layers: 'Layers', browse: 'Nets and parts', props: 'Properties', health: 'Health', history: 'History', tables: 'Tables' }, ZONES = { left: '#left', right: '#rightZone', bottom: '#bottom' };
-const BASE = () => ({ zones: { left: ['layers', 'browse', 'health'], right: ['props', 'history'], bottom: ['tables'] }, tabs: { health: true }, front: [], hidden: ['health', 'history'], fold: [], grow: {}, size: { left: 236, right: 304, bottom: 246 }, off: {}, split: 0.5, stack: false, swap: false, hideTools: {}, compact: false, dock: null });
+const PANELS = { layers: 'Layers', browse: 'Nets and parts', props: 'Properties', health: 'Health', history: 'History', library: 'Parts library', tables: 'Tables' }, ZONES = { left: '#left', right: '#rightZone', bottom: '#bottom' };
+const BASE = () => ({ zones: { left: ['layers', 'browse', 'health'], right: ['props', 'history', 'library'], bottom: ['tables'] }, tabs: { health: true }, front: [], hidden: ['health', 'history', 'library'], fold: [], grow: {}, size: { left: 236, right: 304, bottom: 246 }, off: {}, split: 0.5, stack: false, swap: false, hideTools: {}, compact: false, dock: null });
 const LAYOUTS = {
   Standard: {}, Routing: { tabs: {}, zones: { left: ['layers', 'props'], right: ['health', 'browse', 'history'], bottom: ['tables'] }, hidden: ['health', 'browse', 'history'] },
   Review: { tabs: {}, zones: { left: ['health', 'layers', 'browse'], right: ['props', 'history'], bottom: ['tables'] }, hidden: ['browse'], dock: 'drc' }, Focus: { off: { left: true, right: true } },
@@ -47,7 +47,7 @@ function relay(fn = () => {}) {
   const go = () => { fn(); arrange(); sizeAll(); refresh(); }; if (!document.startViewTransition || REDUCED.matches || document.hidden) { go(); return; }
   const root = document.documentElement, n = ++moves; root.classList.add('moving'); const t = document.startViewTransition(go); t.ready.catch(() => {}); t.finished.finally(() => { if (n === moves) root.classList.remove('moving'); });
 }
-function togglePanel(id, on = !panelOn(id)) { if (id === 'tables') { S.dock = on ? S.dock || 'nets' : null; } relay(() => { L.hidden = L.hidden.filter(p => p !== id); if (!on && id !== 'tables') L.hidden.push(id); if (on) { L.off[zoneOf(id)] = false; L.fold = L.fold.filter(p => p !== id); bringUp(id); } }); }
+function togglePanel(id, on = !panelOn(id)) { if (id === 'library' && on && !PB.docked) { dockLibrary(true); return; } if (id === 'tables') { S.dock = on ? S.dock || 'nets' : null; } relay(() => { L.hidden = L.hidden.filter(p => p !== id); if (!on && id !== 'tables') L.hidden.push(id); if (on) { L.off[zoneOf(id)] = false; L.fold = L.fold.filter(p => p !== id); bringUp(id); } }); }
 function toggleSide(z) { if (!L.zones[z].some(panelOn)) { flash('No panels there. Drag one over, or pick one from the Window menu.'); return; } relay(() => { L.off[z] = !L.off[z]; }); }
 function movePanel(id, z, i = 99) { relay(() => { lift(id); L.zones[z].splice(i, 0, id); L.grow = {}; L.off[z] = false; }); say(`${PANELS[id]} moved to the ${z}`); }
 function useLayout(o) { const keepT = L.hideTools, names = L.toolNames, d = tidy(structuredClone(o)); S.dock = d.dock || null; if (d.side) S.side = d.side; relay(() => { L = d; L.toolNames ??= names; if (!Object.keys(d.hideTools).length) L.hideTools = keepT; applySide(); }); }
