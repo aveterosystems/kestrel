@@ -16,7 +16,7 @@ fn holes_are_the_same() {
         let Ok(loaded) = ecad_kicad::load_board(&export.board()) else {
             continue;
         };
-        let set = ecad_fab::make(&loaded.board, &exports::options(""));
+        let set = exports::ours(&export, &loaded.board, &exports::options(""));
         let ours = set.files.iter().filter(|f| f.name.ends_with(".drl"));
         let mut ours = by_function(ours.map(|f| f.contents.clone()));
         let theirs = by_function(their_files(export));
