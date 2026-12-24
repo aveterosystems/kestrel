@@ -13,6 +13,7 @@ pub struct Schematic {
     pub instances: Arc<Vec<SheetInstance>>,
 }
 
+/// One use of a sheet.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SheetInstance {
     /// A place in [`Schematic::sheets`].
@@ -25,6 +26,7 @@ pub struct SheetInstance {
     pub page: Arc<str>,
 }
 
+/// What one sheet file holds.
 #[derive(Clone, Debug, Default)]
 pub struct Sheet {
     pub uuid: Arc<str>,
@@ -51,12 +53,14 @@ pub struct BusAlias {
     pub members: Vec<Arc<str>>,
 }
 
+/// What a line carries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WireKind {
     Wire,
     Bus,
 }
 
+/// A line that joins things.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Wire {
     pub kind: WireKind,
@@ -69,6 +73,7 @@ pub struct Wire {
     pub src: Source,
 }
 
+/// A dot that joins the wires that cross there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Junction {
     pub at: Point,
@@ -77,6 +82,7 @@ pub struct Junction {
     pub src: Source,
 }
 
+/// How far a label reaches.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LabelKind {
     Local,
@@ -87,6 +93,7 @@ pub enum LabelKind {
     Directive,
 }
 
+/// Which way a signal goes, as the outline of a label shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PortShape {
     Input,
@@ -97,6 +104,7 @@ pub enum PortShape {
     Passive,
 }
 
+/// A name on a wire. The pins of a child sheet are labels too.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Label {
     pub kind: LabelKind,
@@ -108,6 +116,7 @@ pub struct Label {
     pub src: Source,
 }
 
+/// A box that stands for another sheet.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChildSheet {
     pub uuid: Arc<str>,
@@ -120,6 +129,7 @@ pub struct ChildSheet {
     pub src: Source,
 }
 
+/// A drawn shape on a sheet or in a symbol.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SchShape {
     pub kind: ShapeKind,
@@ -131,6 +141,7 @@ pub struct SchShape {
     pub src: Source,
 }
 
+/// What the inside of a shape holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SchFill {
     #[default]
@@ -143,6 +154,7 @@ pub enum SchFill {
     Pattern(Fill),
 }
 
+/// A drawn text on a sheet or in a symbol.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SchText {
     pub text: Arc<str>,
@@ -155,6 +167,7 @@ pub struct SchText {
     pub src: Source,
 }
 
+/// A name, and a value that is drawn.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SchProperty {
     pub name: Arc<str>,
@@ -189,6 +202,7 @@ pub struct UnitDef {
     pub pins: Vec<PinDef>,
 }
 
+/// What a pin does, for the electrical checks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PinKind {
     Input,
@@ -205,6 +219,7 @@ pub enum PinKind {
     NoConnect,
 }
 
+/// How a pin is drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PinShape {
     #[default]
@@ -219,6 +234,7 @@ pub enum PinShape {
     NonLogic,
 }
 
+/// A pin of a library symbol.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PinDef {
     pub kind: PinKind,
@@ -235,6 +251,7 @@ pub struct PinDef {
     pub visible: bool,
 }
 
+/// How a symbol is turned over.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Mirror {
     #[default]
@@ -245,6 +262,7 @@ pub enum Mirror {
     Y,
 }
 
+/// A symbol on a sheet.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Symbol {
     pub uuid: Arc<str>,
@@ -264,6 +282,7 @@ pub struct Symbol {
     pub src: Source,
 }
 
+/// What a symbol is called on one use of its sheet.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SymbolInstance {
     pub path: Arc<str>,

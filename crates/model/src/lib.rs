@@ -2,13 +2,15 @@
 //!
 //! Nothing here knows about files, windows or solvers. A [`Board`] or [`Schematic`] clones in
 //! constant time, so background work takes a clone and the editor carries on.
+//!
+//! `geometry` holds points, boxes and arcs. `board` and `schematic` hold the two halves of a design.
 
 mod board;
-mod geom;
+mod geometry;
 mod schematic;
 
 pub use board::*;
-pub use geom::*;
+pub use geometry::*;
 pub use schematic::*;
 
 /// Where an item came from in its file, so a save can change that place and leave the rest alone.

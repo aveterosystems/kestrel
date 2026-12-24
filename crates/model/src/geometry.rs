@@ -2,7 +2,9 @@
 
 use std::ops::{Add, Neg, Sub};
 
+/// A length in nanometres.
 pub type Nm = i64;
+/// One millimetre.
 pub const MM: Nm = 1_000_000;
 
 /// The nearest whole nanometre to a length in millimetres.
@@ -10,10 +12,12 @@ pub fn mm(v: f64) -> Nm {
     (v * MM as f64).round() as Nm
 }
 
+/// A length in millimetres.
 pub fn to_mm(v: Nm) -> f64 {
     v as f64 / MM as f64
 }
 
+/// A place, or the way from one place to another.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Point {
     pub x: Nm,
@@ -21,16 +25,20 @@ pub struct Point {
 }
 
 impl Point {
+    /// The origin.
     pub const ZERO: Self = Self { x: 0, y: 0 };
 
+    /// From whole nanometres.
     pub const fn new(x: Nm, y: Nm) -> Self {
         Self { x, y }
     }
 
+    /// From millimetres.
     pub fn mm(x: f64, y: f64) -> Self {
         Self::new(mm(x), mm(y))
     }
 
+    /// How far it is to another point, in nanometres.
     pub fn distance(self, other: Self) -> f64 {
         let d = self - other;
         (d.x as f64).hypot(d.y as f64)
@@ -84,6 +92,7 @@ pub struct Placement {
 }
 
 impl Placement {
+    /// From its own coordinates to those of the board or sheet.
     pub fn apply(&self, local: Point) -> Point {
         local.rotated(self.angle) + self.at
     }
@@ -97,11 +106,13 @@ pub struct Rect {
 }
 
 impl Rect {
+    /// Holds nothing.
     pub const EMPTY: Self = Self {
         min: Point::new(Nm::MAX, Nm::MAX),
         max: Point::new(Nm::MIN, Nm::MIN),
     };
 
+    /// The smallest box around some points.
     pub fn around(points: impl IntoIterator<Item = Point>) -> Self {
         points.into_iter().fold(Self::EMPTY, |mut r, p| {
             r.add(p);
@@ -109,15 +120,18 @@ impl Rect {
         })
     }
 
+    /// Whether it holds nothing.
     pub fn is_empty(&self) -> bool {
         self.min.x > self.max.x || self.min.y > self.max.y
     }
 
+    /// Grows to hold a point.
     pub fn add(&mut self, p: Point) {
         self.min = Point::new(self.min.x.min(p.x), self.min.y.min(p.y));
         self.max = Point::new(self.max.x.max(p.x), self.max.y.max(p.y));
     }
 
+    /// The smallest box around both.
     pub fn union(self, o: Self) -> Self {
         Self {
             min: Point::new(self.min.x.min(o.min.x), self.min.y.min(o.min.y)),
@@ -137,10 +151,12 @@ impl Rect {
         }
     }
 
+    /// Whether the point is in it or on its edge.
     pub fn contains(&self, p: Point) -> bool {
         p.x >= self.min.x && p.x <= self.max.x && p.y >= self.min.y && p.y <= self.max.y
     }
 
+    /// Whether the two share a point.
     pub fn intersects(&self, o: &Self) -> bool {
         self.min.x <= o.max.x && o.min.x <= self.max.x && self.min.y <= o.max.y && o.min.y <= self.max.y
     }
@@ -224,6 +240,7 @@ impl Arc3 {
         out
     }
 
+    /// Along the arc, in nanometres.
     pub fn length(&self) -> f64 {
         self.sweep().map_or_else(
             || self.start.distance(self.mid) + self.mid.distance(self.end),
