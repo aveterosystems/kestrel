@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use ecad_model::Point;
 use serde::{Deserialize, Serialize};
 
+use crate::Signals;
+
 /// The newest version this code can read. Raise it when an older reader would misunderstand a file.
 pub const VERSION: u32 = 1;
 
@@ -20,6 +22,9 @@ pub struct Setup {
     pub air: Air,
     pub copper: Copper,
     pub laminate: Laminate,
+    /// What lines are held to. The power and heat solver does not look at it.
+    #[serde(skip_serializing_if = "Signals::is_usual")]
+    pub signals: Signals,
 }
 
 impl Default for Setup {
@@ -33,6 +38,7 @@ impl Default for Setup {
             air: Air::default(),
             copper: Copper::default(),
             laminate: Laminate::default(),
+            signals: Signals::default(),
         }
     }
 }
