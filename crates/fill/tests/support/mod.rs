@@ -21,7 +21,9 @@ use ecad_fill::{Control, Filled, Job, Settings, Strokes, fill};
 use ecad_kicad::load_board;
 use ecad_model::{Board, Footprint, Text};
 
-pub const KICAD: &str = "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli";
+pub fn kicad() -> String {
+    std::env::var("KICAD_CLI").unwrap_or_else(|_| "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli".into())
+}
 
 pub fn corpus() -> PathBuf {
     let set = std::env::var_os("ECAD_CORPUS").map(PathBuf::from);
@@ -31,8 +33,11 @@ pub fn corpus() -> PathBuf {
 /// Every board with areas, as KiCad 10.0.0 has filled and saved it.
 ///
 /// The copies are made on the first use, which takes KiCad about half an hour. Set `ECAD_BOARD` to
-/// a part of a path to look at fewer.
+/// a part of a path to look at fewer, and `ECAD_REFILLED` to look in another folder.
 pub fn refilled_boards() -> Vec<PathBuf> {
+    if let Some(root) = std::env::var_os("ECAD_REFILLED") {
+        return wanted(&PathBuf::from(root));
+    }
     let root = corpus().join("refilled-10.0.0");
     for (from, to) in [("kicad/demos", "demos"), ("kicad/qa/data/pcbnew", "qa")] {
         if !root.join(to).exists() {
@@ -48,9 +53,13 @@ pub fn refilled_boards() -> Vec<PathBuf> {
             }
         }
     }
-    let wanted = std::env::var("ECAD_BOARD").unwrap_or_default();
-    let mut boards = boards_in(&root);
-    boards.retain(|b| b.to_string_lossy().contains(&wanted));
+    wanted(&root)
+}
+
+fn wanted(root: &Path) -> Vec<PathBuf> {
+    let part = std::env::var("ECAD_BOARD").unwrap_or_default();
+    let mut boards = boards_in(root);
+    boards.retain(|b| b.to_string_lossy().contains(&part));
     boards
 }
 
@@ -58,7 +67,7 @@ pub fn refilled_boards() -> Vec<PathBuf> {
 pub fn refill_by_kicad(board: &Path) {
     let report = board.with_extension("drc.json");
     let args = ["pcb", "drc", "--refill-zones", "--save-board", "--format", "json", "-o"];
-    let run = Command::new(KICAD).args(args).arg(&report).arg(board).output();
+    let run = Command::new(kicad()).args(args).arg(&report).arg(board).output();
     let run = run.unwrap();
     // A few boards are damaged on purpose, and are then compared as they are.
     println!("{}: {}", board.display(), run.status);
