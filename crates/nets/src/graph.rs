@@ -16,18 +16,17 @@ use rstar::{AABB, RTree};
 
 use crate::bus::{self, Bus, escape, unescape};
 use crate::words::{Owner, Page, pins, stacked};
-use crate::{Item, property};
+use crate::{Group, Item, Net, property};
 
-/// Things on one use of a sheet that are joined.
-pub(crate) struct Group {
-    pub instance: usize,
-    pub items: Vec<Item>,
+/// A group, before nets have their numbers.
+pub(crate) struct Found {
+    pub group: Group,
     pub name: String,
     /// The names of the nets a bus carries.
     pub members: Vec<String>,
 }
 
-pub(crate) fn build(schematic: &Schematic) -> Vec<Group> {
+pub(crate) fn build(schematic: &Schematic) -> Vec<Found> {
     let mut g = Graph::new(schematic);
     let mut loose = vec![];
     for instance in 0..schematic.instances.len() {
@@ -50,6 +49,8 @@ enum Rank {
     SheetPin,
     Hierarchical,
     Local,
+    /// A power symbol that only counts on its own sheet.
+    LocalPower,
     GlobalPower,
     Global,
 }
@@ -356,7 +357,10 @@ impl Sub {
         let mut conn = Conn::new(
             self.sheet,
             path,
-            driver.rank == Rank::Local || matches!(driver.rank, Rank::Hierarchical | Rank::SheetPin),
+            matches!(
+                driver.rank,
+                Rank::Local | Rank::LocalPower | Rank::Hierarchical | Rank::SheetPin
+            ),
         );
         if before == Some(driver.item)
             && let Some(old) = &self.conn
@@ -441,7 +445,7 @@ impl<'a> Graph<'a> {
     }
 
     /// Finds what touches on one use of a sheet. What has no name goes to `loose`.
-    fn read(&mut self, page: Page<'a>, loose: &mut Vec<Group>) {
+    fn read(&mut self, page: Page<'a>, loose: &mut Vec<Found>) {
         let (instance, sheet) = (page.instance, page.sheet());
         let mut items: Vec<(Item, End)> = vec![];
         let mut at: BTreeMap<(Nm, Nm), Vec<usize>> = BTreeMap::new();
@@ -576,9 +580,16 @@ impl<'a> Graph<'a> {
             if sub.driver.is_some() {
                 self.subs.push(sub);
             } else {
-                loose.push(Group {
-                    instance,
-                    items: sub.items,
+                let bus = |i: &Item| matches!(i, Item::Wire(w) if sheet.wires[*w as usize].kind == WireKind::Bus);
+                loose.push(Found {
+                    group: Group {
+                        instance: instance as u32,
+                        net: Net(0),
+                        bus: sub.items.iter().any(bus),
+                        items: sub.items,
+                        driver: None,
+                        buses: vec![],
+                    },
                     name: String::new(),
                     members: vec![],
                 });
@@ -635,17 +646,18 @@ impl<'a> Graph<'a> {
                     let Some((symbol, p)) = pin(page, i, n) else { continue };
                     let def = symbol.def.map(|d| &sheet.library[d]);
                     let power = def.is_some_and(|d| d.power);
+                    let local = def.is_some_and(|d| d.local);
                     if p.kind == PinKind::PowerIn && (power || !p.visible) {
                         let value = property(&symbol.properties, "Value").unwrap_or("");
                         let name = if power {
                             escape(&page.shown(Owner::Symbol(i as usize), value))
                         } else {
-                            escape(&unescape(&p.name))
+                            escape(&unescape(&library_pin(page, symbol, p).name))
                         };
                         // Pins of power symbols go before hidden pins of parts.
                         s.drivers.push(Driver {
                             first: power,
-                            ..driver(Rank::GlobalPower, name)
+                            ..driver(if local { Rank::LocalPower } else { Rank::GlobalPower }, name)
                         });
                         continue;
                     }
@@ -1155,7 +1167,7 @@ impl<'a> Graph<'a> {
         }
     }
 
-    fn finish(mut self, loose: Vec<Group>) -> Vec<Group> {
+    fn finish(mut self, loose: Vec<Found>) -> Vec<Found> {
         for s in &mut self.subs {
             // A pin all by itself is not connected, whatever else it is called.
             if !s.strong
@@ -1165,18 +1177,35 @@ impl<'a> Graph<'a> {
                 conn.set(name, &self.aliases, 0);
             }
         }
-        let named = self.subs.into_iter().filter(|s| !s.items.is_empty()).filter_map(|s| {
-            let conn = s.conn?;
+        let stays = |s: &Sub| !s.items.is_empty() && s.conn.is_some();
+        let mut places = vec![None; self.subs.len()];
+        for (n, i) in (0..self.subs.len()).filter(|&i| stays(&self.subs[i])).enumerate() {
+            places[i] = Some(n as u32);
+        }
+        let mut found = vec![];
+        for s in self.subs.iter().filter(|s| stays(s)) {
+            let conn = s.conn();
             let mut members = vec![];
             conn.nets(&mut members);
-            Some(Group {
-                instance: s.sheet,
-                items: s.items,
-                name: conn.full,
+            let buses = s.buses.iter().flat_map(|b| &b.1);
+            let mut buses: Vec<u32> = buses.filter_map(|&b| places[self.owner(b)]).collect();
+            buses.sort_unstable();
+            buses.dedup();
+            found.push(Found {
+                group: Group {
+                    instance: s.sheet as u32,
+                    net: Net(0),
+                    items: s.items.clone(),
+                    driver: s.driver.map(|d| s.drivers[d].item),
+                    bus: conn.is_bus(),
+                    buses,
+                },
+                name: conn.full.clone(),
                 members,
-            })
-        });
-        named.chain(loose).collect()
+            });
+        }
+        found.extend(loose);
+        found
     }
 }
 
@@ -1209,11 +1238,20 @@ fn pin<'a>(page: Page<'a>, symbol: u32, n: u32) -> Option<(&'a Symbol, &'a PinDe
     Some((s, pins(page.sheet(), s, page.unit(s)).nth(n as usize)?))
 }
 
+/// The pin before another function was chosen for it, which is what names nets.
+fn library_pin<'a>(page: Page<'a>, symbol: &'a Symbol, p: &'a PinDef) -> &'a PinDef {
+    let library = &page.sheet().library;
+    let plain = symbol.def.and_then(|d| library.get(library.get(d)?.plain?));
+    let mut pins = plain.into_iter().flat_map(|d| d.units.iter().flat_map(|u| &u.pins));
+    pins.find(|o| o.number == p.number).unwrap_or(p)
+}
+
 /// What a net is called when only a pin names it.
 fn pin_name(page: Page, symbol: &Symbol, p: &PinDef, alone: bool) -> String {
     let alone = alone || p.kind == PinKind::NoConnect;
     let start = if alone { "unconnected-(" } else { "Net-(" };
-    let name = unescape(&p.name);
+    let known = library_pin(page, symbol, p);
+    let name = unescape(&known.name);
     let pad = stacked(&p.number).map_or_else(|| p.number.to_string(), |all| all[0].clone());
     let reference = page.reference(symbol);
     if reference.ends_with('?') {

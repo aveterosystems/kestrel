@@ -167,6 +167,8 @@ pub struct SymbolDef {
     /// Library and name, such as `Device:R`.
     pub id: Arc<str>,
     pub power: bool,
+    /// A power symbol that only joins its own sheet.
+    pub local: bool,
     pub show_pin_numbers: bool,
     pub show_pin_names: bool,
     pub pin_name_offset: Nm,
@@ -174,6 +176,9 @@ pub struct SymbolDef {
     pub on_board: bool,
     pub properties: Vec<SchProperty>,
     pub units: Vec<UnitDef>,
+    /// The place in [`Sheet::library`] of the symbol as the library has it, when other functions
+    /// were chosen for some pins of this one.
+    pub plain: Option<usize>,
 }
 
 /// The drawing of one unit. Coordinates have y pointing down, like everything else here,

@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
+use crate::alternates;
 use crate::common::*;
 use crate::drawn::table_rules;
 use crate::notes::{Note, NoteKind, Notes};
@@ -64,6 +65,7 @@ pub fn load_schematic(path: &Path) -> Result<LoadedSchematic, Error> {
             let mut reader = Reader::new(&file.tree);
             reader.project = path.file_stem().unwrap_or_default().to_string_lossy();
             let mut part = reader.sheet(file.tree.root());
+            alternates::apply(&file.tree, &mut part.sheet);
             let shown = file.path.strip_prefix(folder).unwrap_or(&file.path);
             part.sheet.file = shown.to_string_lossy().replace('\\', "/").into();
             let mut below = Vec::new();
@@ -1023,11 +1025,8 @@ impl<'a> Reader<'a> {
                     }
                     s.properties.push(p);
                 }
-                b"pin" => {
-                    if let Some(alternate) = c.get("alternate") {
-                        self.notes.left_out(alternate);
-                    }
-                }
+                // `alternates` reads the functions chosen here.
+                b"pin" => {}
                 b"instances" => {
                     // A sheet may be shared, and `with_references` takes the first when none fits.
                     let mut projects: Vec<_> = c.all("project").collect();
@@ -1132,10 +1131,7 @@ impl<'a> Reader<'a> {
             match c.word() {
                 b"power" => {
                     s.power = true;
-                    if c.has("local") {
-                        self.notes
-                            .approximate("a power symbol that only joins its own sheet", c);
-                    }
+                    s.local = c.has("local");
                 }
                 b"pin_names" => {
                     s.pin_name_offset = c.get("offset").and_then(first_length).unwrap_or(s.pin_name_offset);
@@ -1207,39 +1203,14 @@ impl<'a> Reader<'a> {
 
     fn pin(&mut self, node: Node<'a>) -> Option<PinDef> {
         let word = |n| node.arg(n).map_or(&b""[..], Node::raw);
-        let kind = match word(0) {
-            b"input" => PinKind::Input,
-            b"output" => PinKind::Output,
-            b"bidirectional" => PinKind::Bidirectional,
-            b"tri_state" => PinKind::TriState,
-            b"passive" => PinKind::Passive,
-            b"free" => PinKind::Free,
-            b"unspecified" => PinKind::Unspecified,
-            b"power_in" => PinKind::PowerIn,
-            b"power_out" => PinKind::PowerOut,
-            b"open_collector" => PinKind::OpenCollector,
-            b"open_emitter" => PinKind::OpenEmitter,
-            b"no_connect" | b"unconnected" => PinKind::NoConnect,
-            _ => {
-                self.notes.problem("a pin of an unknown kind", node);
-                PinKind::Unspecified
-            }
-        };
-        let shape = match word(1) {
-            b"line" => PinShape::Line,
-            b"inverted" => PinShape::Inverted,
-            b"clock" => PinShape::Clock,
-            b"inverted_clock" => PinShape::InvertedClock,
-            b"input_low" => PinShape::InputLow,
-            b"clock_low" => PinShape::ClockLow,
-            b"output_low" => PinShape::OutputLow,
-            b"edge_clock_high" => PinShape::EdgeClockHigh,
-            b"non_logic" => PinShape::NonLogic,
-            _ => {
-                self.notes.problem("a pin of an unknown shape", node);
-                PinShape::Line
-            }
-        };
+        let kind = pin_kind(word(0)).unwrap_or_else(|| {
+            self.notes.problem("a pin of an unknown kind", node);
+            PinKind::Unspecified
+        });
+        let shape = pin_shape(word(1)).unwrap_or_else(|| {
+            self.notes.problem("a pin of an unknown shape", node);
+            PinShape::Line
+        });
         let (mut at, mut angle, mut length, mut visible) = (None, 0.0, 0, true);
         let (mut name, mut number) = ((Arc::default(), TEXT), (Arc::default(), TEXT));
         for c in node.args().skip(2) {
@@ -1282,6 +1253,41 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// The words for what a pin does.
+pub(crate) fn pin_kind(word: &[u8]) -> Option<PinKind> {
+    Some(match word {
+        b"input" => PinKind::Input,
+        b"output" => PinKind::Output,
+        b"bidirectional" => PinKind::Bidirectional,
+        b"tri_state" => PinKind::TriState,
+        b"passive" => PinKind::Passive,
+        b"free" => PinKind::Free,
+        b"unspecified" => PinKind::Unspecified,
+        b"power_in" => PinKind::PowerIn,
+        b"power_out" => PinKind::PowerOut,
+        b"open_collector" => PinKind::OpenCollector,
+        b"open_emitter" => PinKind::OpenEmitter,
+        b"no_connect" | b"unconnected" => PinKind::NoConnect,
+        _ => return None,
+    })
+}
+
+/// The words for how a pin is drawn.
+pub(crate) fn pin_shape(word: &[u8]) -> Option<PinShape> {
+    Some(match word {
+        b"line" => PinShape::Line,
+        b"inverted" => PinShape::Inverted,
+        b"clock" => PinShape::Clock,
+        b"inverted_clock" => PinShape::InvertedClock,
+        b"input_low" => PinShape::InputLow,
+        b"clock_low" => PinShape::ClockLow,
+        b"output_low" => PinShape::OutputLow,
+        b"edge_clock_high" => PinShape::EdgeClockHigh,
+        b"non_logic" => PinShape::NonLogic,
+        _ => return None,
+    })
+}
+
 /// Makes the lines from `from` on into one closed outline.
 fn close(shapes: &mut Vec<SchShape>, from: usize) {
     let corners: Vec<Point> = shapes[from..]
@@ -1308,7 +1314,7 @@ fn whole(node: Option<Node>, usual: u32) -> u32 {
 }
 
 /// Some files write the slash in a name in another way.
-fn slashed(name: &str) -> Arc<str> {
+pub(crate) fn slashed(name: &str) -> Arc<str> {
     name.replace("{slash}", "/").into()
 }
 

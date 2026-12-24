@@ -14,7 +14,7 @@ pub(crate) enum Bus {
 }
 
 /// A name as it is kept in a net: `/` only ever splits sheets.
-pub(crate) fn escape(s: &str) -> String {
+pub fn escape(s: &str) -> String {
     s.replace('/', "{slash}").replace(['\n', '\r'], "")
 }
 
@@ -77,6 +77,11 @@ pub fn unescape(s: &str) -> String {
     }
     out.push_str(&s[at..]);
     out
+}
+
+/// Whether an escaped label names a bus.
+pub fn is_bus(label: &str) -> bool {
+    parse(label).is_some()
 }
 
 /// What an escaped label means as a bus, if it is one.

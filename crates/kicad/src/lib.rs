@@ -4,6 +4,7 @@
 //! model from trees and hand the trees back, so an edit goes through [`Tree::replace`],
 //! [`Tree::insert`] and [`Tree::remove`] with the `src` number of the item, then [`save`].
 
+mod alternates;
 mod board;
 mod common;
 mod drawn;

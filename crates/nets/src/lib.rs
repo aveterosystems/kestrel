@@ -6,6 +6,7 @@
 
 mod bus;
 mod graph;
+mod group;
 mod words;
 
 use std::collections::HashMap;
@@ -13,7 +14,8 @@ use std::sync::Arc;
 
 use ecad_model::Schematic;
 
-pub use bus::unescape;
+pub use bus::{escape, is_bus, unescape};
+pub use group::Group;
 pub use words::{Owner, Page, bodies, pins, property, stacked};
 
 /// Something on a sheet, by its place in the lists of [`ecad_model::Sheet`].
@@ -51,12 +53,14 @@ struct Named {
     items: Vec<(u32, Item)>,
     /// The nets a bus carries.
     members: Vec<Net>,
+    groups: Vec<u32>,
 }
 
 /// Every net and bus of a project.
 #[derive(Debug, Default)]
 pub struct Nets {
     nets: Vec<Named>,
+    groups: Vec<Group>,
     /// For every use of a sheet.
     of: Vec<HashMap<Item, Net>>,
     by_name: HashMap<Arc<str>, Net>,
@@ -68,8 +72,8 @@ impl Nets {
             of: vec![HashMap::new(); schematic.instances.len()],
             ..Self::default()
         };
-        let groups = graph::build(schematic);
-        for g in &groups {
+        let found = graph::build(schematic);
+        for (n, g) in found.iter().enumerate() {
             let next = Net(all.nets.len() as u32);
             let net = if g.name.is_empty() {
                 next
@@ -81,14 +85,17 @@ impl Nets {
                     name: g.name.as_str().into(),
                     items: vec![],
                     members: vec![],
+                    groups: vec![],
                 });
             }
-            all.nets[net.0 as usize]
-                .items
-                .extend(g.items.iter().map(|&i| (g.instance as u32, i)));
-            all.of[g.instance].extend(g.items.iter().map(|&i| (i, net)));
+            let Group { instance, items, .. } = &g.group;
+            let named = &mut all.nets[net.0 as usize];
+            named.items.extend(items.iter().map(|&i| (*instance, i)));
+            named.groups.push(n as u32);
+            all.of[*instance as usize].extend(items.iter().map(|&i| (i, net)));
+            all.groups.push(Group { net, ..g.group.clone() });
         }
-        for g in &groups {
+        for g in &found {
             let Some(&bus) = all.by_name.get(g.name.as_str()) else {
                 continue;
             };
