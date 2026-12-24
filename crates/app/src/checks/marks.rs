@@ -6,7 +6,10 @@ use ecad_model::{Point, Severity};
 use ecad_render::{Flags, Mark};
 use gpui::{Div, Styled, div, px};
 
-use super::finding::{Finding, Place};
+use super::{
+    Set,
+    finding::{Finding, Place},
+};
 use crate::{drawings::DrawingId, theme::Theme, workspace::Workspace};
 
 /// A disc for an error and a ring for a warning, so that nobody has to tell them apart by colour.
@@ -54,11 +57,13 @@ impl Marked {
 }
 
 impl Workspace {
-    /// Where to mark what is wrong on a drawing, unless the user hid the marks.
+    /// Where to mark what is wrong on a drawing, unless the user hid the marks. Those of a board that has changed since
+    /// go until it is checked again, as a mark cannot say that it is old.
     pub(crate) fn flags_on(&self, drawing: DrawingId) -> Arc<Flags> {
         let marked = &self.checks.marked;
         let flags = match drawing {
             _ if !self.board_shows.extras.contains("marks") => None,
+            DrawingId::Board if self.is_out_of_date(Set::Board) => None,
             DrawingId::Board => Some(&marked.board),
             DrawingId::Sheet => marked.sheets.get(&self.sheet),
             DrawingId::Solid => None,
@@ -68,7 +73,10 @@ impl Workspace {
 
     /// The mark at the finding that is chosen, and the distance that is wrong.
     pub(crate) fn chosen_marks(&self, drawing: DrawingId) -> Vec<Mark> {
-        let Some((chosen, finding)) = self.chosen_finding() else {
+        let Some((chosen, finding)) = self
+            .chosen_finding()
+            .filter(|(chosen, _)| !self.is_out_of_date(chosen.set))
+        else {
             return vec![];
         };
         let at = match (finding.place, drawing) {

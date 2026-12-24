@@ -5,6 +5,7 @@
 //! - `copper` and `words`: the same for pads, vias and zones, and for texts
 //! - `edge`: the board's outline as closed rings
 //! - `pack`: sorts it all by layer and place into the lists
+//! - `owners`: which item each piece in the lists is of
 //! - `chunks`: runs of things close together, so a frame can skip what is out of view
 
 mod build;
@@ -12,6 +13,7 @@ mod chunks;
 mod collect;
 mod copper;
 pub(crate) mod edge;
+mod owners;
 mod pack;
 mod words;
 
@@ -25,6 +27,7 @@ use crate::{
     mesh::Vertex,
 };
 pub(crate) use chunks::Chunk;
+pub(crate) use owners::{Hidden, Owner, Owners, without};
 
 /// Corners that stray less than this are dropped, in nanometres, for each level of detail.
 const DETAIL: [f64; 3] = [0.0, 4_000.0, 16_000.0];
@@ -52,6 +55,8 @@ pub struct Scene {
     /// How many of those are not holes.
     pub(crate) spans: u32,
     pub(crate) mark_chunks: Vec<Chunk>,
+    /// Which item each prim, triangle and mark is of.
+    pub(crate) owners: Owners,
     pub(crate) labels: Labels,
     pub(crate) index: Index,
     /// Copper items of each net.

@@ -1347,6 +1347,7 @@ dependencies = [
  "ecad-canvas",
  "ecad-check",
  "ecad-connect",
+ "ecad-edit",
  "ecad-kicad",
  "ecad-model",
  "ecad-nets",

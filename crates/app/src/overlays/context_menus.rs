@@ -36,6 +36,10 @@ impl Workspace {
             self.command_item("side"),
             self.command_item("similar"),
             None,
+            self.command_item("cut"),
+            self.command_item("copy"),
+            self.command_item("delete"),
+            None,
             Some(MenuLine::new("Show in both views", move |this, _, cx| {
                 this.set_view(View::Split, cx);
             })),
@@ -45,11 +49,18 @@ impl Workspace {
         ]
     }
 
+    /// What can be done with copper, drawings, or several kinds of thing together.
+    fn things_menu(&self) -> Vec<Option<MenuLine>> {
+        let ids = ["move", "rotate", "lock", "side", "similar", "", "cut", "copy", "delete"];
+        let line = |id: &&'static str| self.command_item(id);
+        ids.iter().map(line).collect()
+    }
+
     pub(crate) fn canvas_menu(&mut self, x: f32, y: f32, window: &mut Window, cx: &mut Context<Self>) {
         let ids: &[&str] = match self.active_drawing() {
             DrawingId::Sheet => &["symbol", "wire", "label", "power", "", "fit", "upsheet"],
             DrawingId::Board => &[
-                "route", "via", "part", "measure", "", "fit", "flip", "d3", "", "viewopts", "filter", "all",
+                "route", "via", "part", "measure", "paste", "", "fit", "flip", "d3", "", "viewopts", "filter", "all",
             ],
             DrawingId::Solid => &[
                 "see-top",
@@ -66,6 +77,13 @@ impl Workspace {
         };
         let list = match (&self.selection, self.selected_net()) {
             (Selection::Parts(p), _) => self.part_menu(p[0]),
+            (Selection::Tracks(_) | Selection::Vias(_), Some(n)) => {
+                let mut list = self.things_menu();
+                list.push(None);
+                list.extend(self.net_menu(n));
+                list
+            }
+            (Selection::Tracks(_) | Selection::Vias(_) | Selection::Things(_), _) => self.things_menu(),
             (_, Some(n)) => self.net_menu(n),
             _ => ids
                 .iter()

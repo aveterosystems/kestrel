@@ -25,6 +25,37 @@ pub enum Item {
     PartText(u32, u32),
 }
 
+impl Item {
+    /// The same thing on another version of the board. `to` says what became of a whole item, such as the
+    /// footprint a pad is in.
+    pub fn follow(self, to: impl Fn(Self) -> Option<Self>) -> Option<Self> {
+        let (whole, piece): (u32, fn(u32, u32) -> Self) = match self {
+            Self::Pad(n, _) => (n, Self::Pad),
+            Self::PartZone(n, _) => (n, Self::PartZone),
+            Self::Property(n, _) => (n, Self::Property),
+            Self::PartText(n, _) => (n, Self::PartText),
+            _ => return to(self),
+        };
+        let (Self::Pad(_, k) | Self::PartZone(_, k) | Self::Property(_, k) | Self::PartText(_, k)) = self else {
+            return None;
+        };
+        match to(Self::Footprint(whole))? {
+            Self::Footprint(n) => Some(piece(n, k)),
+            _ => None,
+        }
+    }
+
+    /// The net it is on, or [`NetId::NONE`].
+    pub fn net(self, board: &Board) -> NetId {
+        net(board, self)
+    }
+
+    /// The box around it.
+    pub fn bounds(self, board: &Board) -> Rect {
+        bounds(&solids(board, self))
+    }
+}
+
 /// What an item covers, or nothing when there is no such item.
 pub(crate) fn solids(board: &Board, item: Item) -> Vec<Solid> {
     let find = || -> Option<Vec<Solid>> {
@@ -134,7 +165,7 @@ pub(crate) fn bounds(solids: &[Solid]) -> Rect {
 }
 
 /// The net an item is on.
-pub(crate) fn net(board: &Board, item: Item) -> NetId {
+fn net(board: &Board, item: Item) -> NetId {
     let find = || {
         Some(match item {
             Item::Track(i) => board.tracks.get(i as usize)?.net,
@@ -150,16 +181,6 @@ pub(crate) fn net(board: &Board, item: Item) -> NetId {
 }
 
 impl Scene {
-    /// The net an item is on, or [`NetId::NONE`].
-    pub fn net(&self, item: Item) -> NetId {
-        net(&self.board, item)
-    }
-
-    /// The box around an item.
-    pub fn item_bounds(&self, item: Item) -> Rect {
-        bounds(&solids(&self.board, item))
-    }
-
     /// The copper layers an item is on, one bit each from the top.
     pub(crate) fn copper_of(&self, item: Item) -> u32 {
         let b = &self.board;

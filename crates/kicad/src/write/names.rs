@@ -1,6 +1,6 @@
 //! What layers, nets and settings are called in the file, which has changed over the years.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use ecad_model::*;
@@ -46,17 +46,21 @@ impl<'a> Names<'a> {
         }
     }
 
-    /// The lines that add the nets from `first` on to the table, if the file has one.
-    pub fn new_nets(&self, first: usize) -> Vec<String> {
+    /// The lines that add the nets from `first` on to the table, if the file has one. Nets that nothing is on stay
+    /// out: a program may know them from the schematic alone.
+    pub fn new_nets(&self, first: usize, used: &HashSet<NetId>) -> Vec<String> {
         let Some(numbers) = &self.numbers else {
             return Vec::new();
         };
-        let new = self.board.nets[first..]
-            .iter()
-            .filter(|net| !numbers.of.contains_key(&net.name));
+        let new = (0..)
+            .map(NetId)
+            .zip(self.board.nets.iter())
+            .skip(first)
+            .filter(|(_, net)| !numbers.of.contains_key(&net.name));
         let mut lines: Vec<String> = (numbers.next..)
             .zip(new)
-            .map(|(n, net)| format!("(net {n} {})", quote(&net.name)))
+            .filter(|(_, (id, _))| used.contains(id))
+            .map(|(n, (_, net))| format!("(net {n} {})", quote(&net.name)))
             .collect();
         // Before the first net comes the one that stands for none.
         if !lines.is_empty() && numbers.next == 1 {

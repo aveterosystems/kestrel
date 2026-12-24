@@ -8,6 +8,7 @@
 //! - `paint`: results over the copper
 //! - `ratsnest`: the connections still to route
 //! - `pick`: what is under a point or in a box
+//! - `patch`: what has changed since a scene was made
 //! - `render`: the drawing itself
 
 mod index;
@@ -16,6 +17,7 @@ mod labels;
 pub(crate) mod layers;
 mod light;
 pub(crate) mod paint;
+mod patch;
 mod pick;
 mod ratsnest;
 pub(crate) mod render;
@@ -26,7 +28,8 @@ mod view;
 pub use items::Item;
 pub use light::Light;
 pub use paint::{Painting, RAMP, Square, Through};
-pub use ratsnest::Ratsnest;
+pub use patch::{GpuPatch, Patch};
+pub use ratsnest::{Pulled, Ratsnest};
 pub use render::{GpuScene, Renderer};
 pub use scene::Scene;
 pub use theme::Theme;

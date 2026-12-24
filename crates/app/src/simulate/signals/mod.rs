@@ -26,7 +26,7 @@ use std::{
     },
 };
 
-use ecad_model::Point;
+use ecad_model::{Board, Point};
 use ecad_sim::Problem;
 use gpui::Task;
 
@@ -74,6 +74,15 @@ impl Lines {
             verdicts: HashMap::new(),
             calculator: Calculator::default(),
         }
+    }
+
+    /// Drops everything that was worked out, as the board was edited. The chosen line stays if it is still there.
+    pub(super) fn are_old(&mut self, board: &Board) {
+        let is_there = |s: &Signal| s.nets().all(|n| (n.0 as usize) < board.nets.len());
+        *self = Self {
+            chosen: self.chosen.filter(is_there),
+            ..Self::new()
+        };
     }
 }
 

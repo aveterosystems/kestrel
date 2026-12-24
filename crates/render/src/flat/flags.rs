@@ -43,8 +43,9 @@ impl Flags {
 /// The marks of one drawing on the graphics card.
 struct GpuFlags {
     from: Arc<Flags>,
-    /// The drawing and the pixel ratio they were made for.
-    made_for: (usize, f32),
+    /// The drawing, its origin and the pixel ratio they were made for. A new drawing may lie where an old one was in
+    /// memory, but only one with the same origin can keep the marks.
+    made_for: (usize, Point, f32),
     inks: wgpu::Buffer,
     count: u32,
 }
@@ -71,7 +72,7 @@ impl Flagged {
         origin: Point,
         ratio: f32,
     ) {
-        let made_for = (drawing, ratio);
+        let made_for = (drawing, origin, ratio);
         // Marks that fade away stay, but never over another drawing.
         if self.by == 0.0 || self.gpu.as_ref().is_some_and(|gpu| gpu.made_for != made_for) {
             self.gpu = None;

@@ -30,6 +30,33 @@ pub fn body(board: &Board, item: Item) -> Rect {
     }
 }
 
+/// The place of an item that is put on the grid when it is dragged.
+pub fn grip(board: &Board, item: Item) -> Point {
+    let first = |rings: &Polygon| rings.first().and_then(|r| r.first()).copied();
+    match item {
+        Item::Track(n) => match board.tracks[n as usize].shape {
+            TrackShape::Line { start, .. } => start,
+            TrackShape::Arc(arc) => arc.start,
+        },
+        Item::Via(n) => board.vias[n as usize].at,
+        Item::Zone(n) => first(&board.zones[n as usize].outline).unwrap_or_default(),
+        Item::Footprint(n) => board.footprints[n as usize].place.at,
+        Item::Shape(n) => match &board.shapes[n as usize].kind {
+            ShapeKind::Line { start, .. } => *start,
+            ShapeKind::Arc(arc) => arc.start,
+            ShapeKind::Circle { centre, .. } => *centre,
+            ShapeKind::Rect { a, .. } => *a,
+            ShapeKind::Polygon(rings) => first(rings).unwrap_or_default(),
+            ShapeKind::Bezier(points) => points[0],
+        },
+        Item::Text(n) => board.texts[n as usize].at,
+        Item::Property(f, _) => {
+            let place = &board.footprints[f as usize].place;
+            item.property(board).map_or(place.at, |t| place.apply(t.at))
+        }
+    }
+}
+
 /// The box round everything an item draws, texts included.
 pub(crate) fn reach(board: &Board, item: Item) -> Rect {
     let Item::Footprint(n) = item else {

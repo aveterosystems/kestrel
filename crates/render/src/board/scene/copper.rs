@@ -45,9 +45,9 @@ impl Collected {
             colour: Palette::Hole as u32,
             ..Default::default()
         };
-        self.marks.push(ink);
+        self.mark(ink);
         if bare {
-            self.marks.push(Ink {
+            self.mark(Ink {
                 colour: Palette::Faint as u32,
                 line: 1.0,
                 ..ink
@@ -62,11 +62,13 @@ impl Collected {
         let hole = v.drill as f64 / 2.0;
         let mut ink = |solid: Solid, colour| {
             let prim = Prim::new(&solid, Class::Via, VIAS, self.origin).map(|p| Prim { mask, ..p });
-            self.marks.extend(prim.map(|prim| Ink {
-                prim,
-                colour,
-                ..Default::default()
-            }));
+            if let Some(prim) = prim {
+                self.mark(Ink {
+                    prim,
+                    colour,
+                    ..Default::default()
+                });
+            }
         };
         if v.kind != ViaKind::Through {
             // The upper half of the ring takes the colour of its first layer, the lower half that of its last.
@@ -106,6 +108,7 @@ impl Collected {
                 layer: f.layer.0 as usize,
                 fill: own.map(|zone| (z.net, (zone, i))),
                 mask: u32::MAX,
+                owner: self.owner,
             });
         }
         if !z.teardrop {
@@ -130,9 +133,11 @@ impl Collected {
                 prim.map(|p| Prim { e: size, ..p })
             };
             let border = rings.iter().flat_map(|r| geometry::edges(r));
-            self.plain.extend(border.filter_map(|s| line(s, 0.0)));
-            self.plain
-                .extend(hatch.iter().filter_map(|&s| line(s, pitch as f32 / 2.0)));
+            let border = border.map(|s| line(s, 0.0));
+            let lines: Vec<_> = border
+                .chain(hatch.iter().map(|&s| line(s, pitch as f32 / 2.0)))
+                .collect();
+            lines.into_iter().for_each(|p| self.prim(p));
         }
     }
 }

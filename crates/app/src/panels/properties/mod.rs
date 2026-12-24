@@ -1,10 +1,12 @@
 //! The properties panel: what is selected, or the board itself when nothing is.
 //!
 //! - `rows`: names with their figures, and columns
+//! - `copper`: the boxes for the width, layer and size of tracks, vias and drawings
 //! - `board`, `sheet`: a design with nothing selected; `part`, `net`, `drawn`, `many`: what is selected
 //! - `footprint_picture`: a small drawing of a part's pads
 
 mod board;
+mod copper;
 mod drawn;
 mod footprint_picture;
 mod many;
@@ -44,6 +46,7 @@ impl Workspace {
             (Selection::Parts(l) | Selection::Tracks(l) | Selection::Vias(l), _) if l.len() > 1 => {
                 self.many_properties(window, cx)
             }
+            (Selection::Things(_), _) => self.many_properties(window, cx),
             (Selection::Drawn(l), _) => self.drawn_properties(l[0], window, cx),
             _ => match self.selected_net() {
                 Some(n) => self.net_properties(n, window, cx),
@@ -99,11 +102,7 @@ impl Workspace {
     /// A button that runs a command, grey while there is nothing behind it.
     pub(crate) fn command_button(&self, id: &'static str, name: &'static str, cx: &mut Context<Self>) -> Stateful<Div> {
         let ready = self.is_available(id);
-        let about = if ready {
-            name.to_owned()
-        } else {
-            format!("{name}, not built yet")
-        };
+        let about = self.about_command(id, name);
         button(id, name, &self.theme)
             .when(!ready, |s| s.aria_description("Not available"))
             .when(!ready, |s| s.opacity(0.5))

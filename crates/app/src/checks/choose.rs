@@ -105,16 +105,22 @@ impl Workspace {
 
     /// Finds the one that is looked at among those of a new run.
     pub(super) fn follow_chosen(&mut self, set: Set, old: Option<Arc<Findings>>, cx: &mut Context<Self>) {
-        let Some(chosen) = self.checks.chosen.as_mut().filter(|chosen| chosen.set == set) else {
+        let Some(chosen) = self.checks.chosen.as_ref().filter(|chosen| chosen.set == set) else {
             return;
         };
-        let new = self.checks.sets[set as usize].findings.as_ref();
+        let new = self.checks.of(set).findings.clone();
         let was = old.as_ref().and_then(|old| old.all.get(chosen.at));
         let same =
             |f: &Finding| was.is_some_and(|was| (f.kind, &f.between, f.place) == (was.kind, &was.between, was.place));
-        match new.and_then(|new| new.all.iter().position(same)) {
-            Some(at) => chosen.at = at,
-            None => self.leave_finding(cx),
+        let now = new
+            .as_ref()
+            .and_then(|new| new.all.iter().enumerate().find(|(_, f)| same(f)));
+        let Some((at, finding)) = now else {
+            return self.leave_finding(cx);
+        };
+        let measuring = self.measure_gap(finding, cx);
+        if let Some(chosen) = &mut self.checks.chosen {
+            (chosen.at, chosen._measuring) = (at, measuring);
         }
     }
 
@@ -150,10 +156,13 @@ impl Workspace {
         self.split_in_3d = false;
         self.see_layer_of(finding, cx);
         let design = self.design.clone();
-        let parts = finding.items.iter().filter(|id| matches!(id, ItemId::Footprint(_)));
-        let parts = parts.fold(Rect::EMPTY, |area, id| {
-            area.union(design.scene.item_bounds(drawn_as(*id)))
-        });
+        // After an edit the numbers may stand for other parts.
+        let known = !self.is_out_of_date(Set::Board);
+        let parts = finding
+            .items
+            .iter()
+            .filter(|id| known && matches!(id, ItemId::Footprint(_)));
+        let parts = parts.fold(Rect::EMPTY, |area, id| area.union(drawn_as(*id).bounds(&design.board)));
         let (area, most) = match finding.found {
             Some(Amount::Length(gap)) if gap > 0 => (around(at, (gap * 6).clamp(mm(0.4), mm(2.))), CLOSEST),
             _ if !parts.is_empty() => (parts, CLOSE),

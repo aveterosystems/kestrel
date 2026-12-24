@@ -1,0 +1,92 @@
+use ecad_edit::{Command, Item};
+
+use super::{counting::compare_with_engine, *};
+
+const CROSSING: Kind = Kind::Board(drc::Kind::TracksCrossing);
+
+/// Takes away the two tracks that cross.
+fn delete_crossing() -> Command {
+    Command::Delete {
+        items: vec![Item::Track(4), Item::Track(5)],
+    }
+}
+
+/// How often each set has run.
+fn runs(this: &Workspace) -> [u32; 2] {
+    Set::ALL.map(|set| this.checks.of(set).run)
+}
+
+#[gpui::test]
+fn the_board_is_checked_again_after_an_edit_and_after_undoing_it(cx: &mut TestAppContext) {
+    let (view, cx) = shown("following", true, cx);
+    view.update(cx, |this, cx| {
+        assert_eq!(runs(this), [1, 1]);
+        let before = found(this, Set::Board);
+        let close = before.all.iter().position(|f| f.kind == CLOSE && !f.is_accepted());
+        this.choose_finding(Set::Board, close.unwrap(), cx);
+        assert!(!this.selected_items().is_empty());
+        assert!(!this.flags_on(DrawingId::Board).is_empty());
+        this.edit(&delete_crossing(), cx).unwrap();
+        assert!(this.is_out_of_date(Set::Board));
+        assert!(this.flags_on(DrawingId::Board).is_empty() && this.chosen_marks(DrawingId::Board).is_empty());
+        let words = this.checks_state(Set::Board).unwrap();
+        assert_eq!(words, "The board has changed since these were found.");
+        assert!(this.checks_status().iter().any(|part| part.2 == "Out of date"));
+        assert!(
+            this.selected_items().is_empty(),
+            "what it was about may be something else now"
+        );
+    });
+    cx.run_until_parked();
+    view.update_in(cx, |this, window, cx| {
+        assert!(!this.is_out_of_date(Set::Board));
+        assert_eq!(runs(this), [2, 1], "the schematic is as it was");
+        assert!(!kinds(&found(this, Set::Board)).contains(&CROSSING));
+        compare_with_engine(this, "after an edit");
+        // The finding that is looked at stays.
+        let (chosen, finding) = this.chosen_finding().expect("it is still wrong");
+        assert_eq!((finding.kind, chosen.gap.is_some()), (CLOSE, true));
+        assert!(!this.selected_items().is_empty());
+        assert!(!this.flags_on(DrawingId::Board).is_empty());
+        this.run("undo", window, cx);
+    });
+    cx.run_until_parked();
+    view.update(cx, |this, _| {
+        assert_eq!(runs(this), [3, 1]);
+        assert!(kinds(&found(this, Set::Board)).contains(&CROSSING));
+        compare_with_engine(this, "after undoing it");
+    });
+}
+
+#[gpui::test]
+fn an_edit_during_a_run_is_checked_after_it(cx: &mut TestAppContext) {
+    let (view, cx) = shown("during", true, cx);
+    view.update_in(cx, |this, window, cx| {
+        this.run("drc", window, cx);
+        assert!(this.checks.of(Set::Board).is_running());
+        this.edit(&delete_crossing(), cx).unwrap();
+    });
+    cx.run_until_parked();
+    view.update(cx, |this, _| {
+        assert!(!this.is_out_of_date(Set::Board));
+        compare_with_engine(this, "after an edit during a run");
+    });
+}
+
+#[gpui::test]
+fn checks_that_were_stopped_stay_so_after_an_edit(cx: &mut TestAppContext) {
+    let (view, cx) = shown("stay-stopped", true, cx);
+    view.update_in(cx, |this, window, cx| {
+        this.run("drc", window, cx);
+        this.stop_checks(cx);
+        this.edit(&delete_crossing(), cx).unwrap();
+    });
+    cx.run_until_parked();
+    view.update_in(cx, |this, window, cx| {
+        assert!(matches!(this.checks.of(Set::Board).state, State::Stopped));
+        assert_eq!(runs(this), [1, 1]);
+        this.run("drc", window, cx);
+    });
+    cx.run_until_parked();
+    view.update(cx, |this, _| compare_with_engine(this, "asked for again"));
+}

@@ -28,6 +28,7 @@ mod tests;
 use std::sync::Arc;
 
 use ecad_check::drc::{Checked, Progress};
+use ecad_model::Board;
 use gpui::Task;
 
 use crate::{
@@ -75,6 +76,8 @@ pub(crate) struct Checks {
     sets: [Checking; 2],
     /// The board as it was last checked. Kept whole, so that after an edit only what is near it is checked again.
     checked: Option<Arc<Checked>>,
+    /// The board the findings are of. After an edit their numbers may stand for other things.
+    board: Option<Board>,
     chosen: Option<Chosen>,
     marked: Marked,
     /// All that was not checked is listed over a table, and not only the first.

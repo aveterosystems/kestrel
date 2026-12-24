@@ -193,7 +193,8 @@ fn settings_change_what_has_them() {
     };
     set(R1, Setting::Reference("R7".into()));
     set(R1, Setting::Value("22k".into()));
-    set(R1, Setting::At(Point::mm(112.0, 95.0)));
+    set(R1, Setting::At(Point::mm(112.0, 90.0)));
+    set(R1, Setting::Y(95 * MM));
     set(R1, Setting::Angle(30.0));
     set(R1, Setting::Side(Side::Bottom));
     set(Item::Track(0), Setting::Width(MM / 2));

@@ -15,6 +15,7 @@ async-channel = "2.5"
 ecad-canvas = { path = "../canvas" }
 ecad-check = { path = "../check" }
 ecad-connect = { path = "../connect" }
+ecad-edit = { path = "../edit" }
 ecad-kicad = { path = "../kicad" }
 ecad-model = { path = "../model" }
 ecad-nets = { path = "../nets" }

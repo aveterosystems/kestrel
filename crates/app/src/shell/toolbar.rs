@@ -58,7 +58,10 @@ impl Workspace {
         } else {
             self.drawing_tools(narrow, cx)
         };
-        let note = tool_note(self.tool);
+        let note = match &self.editing.carried {
+            Some(carried) if !carried.held => "Click to place it, or press Escape to give up.",
+            _ => tool_note(self.tool),
+        };
         place(rect)
             .flex()
             .items_start()
@@ -283,15 +286,7 @@ impl Workspace {
                         .child(name),
                 )
             })
-            .tooltip(tip(
-                theme,
-                if ready {
-                    name.to_owned()
-                } else {
-                    format!("{name}, not built yet")
-                },
-                self.keys.text(id),
-            ))
+            .tooltip(tip(theme, self.about_command(id, name), self.keys.text(id)))
             .on_click(cx.listener(move |this, _, window, cx| this.run(id, window, cx)))
     }
 }

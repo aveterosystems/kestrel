@@ -17,10 +17,18 @@ impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let began = Instant::now();
         self.update_system_menus(cx);
-        let title = format!("{} – {}", self.design.name, crate::NAME);
-        if title != self.title {
+        let changed = self.has_changes();
+        // A Mac shows it by a dot in the close button.
+        let mark = if changed && cfg!(not(target_os = "macos")) {
+            "*"
+        } else {
+            ""
+        };
+        let title = format!("{mark}{} – {}", self.design.name, crate::NAME);
+        if (title.as_str(), changed) != (self.title.0.as_str(), self.title.1) {
             window.set_window_title(&title);
-            self.title = title;
+            window.set_window_edited(changed);
+            self.title = (title, changed);
         }
 
         let size = window.viewport_size();
@@ -51,7 +59,7 @@ impl Render for Workspace {
             .track_focus(&self.focus)
             .capture_any_mouse_down(|e, _, cx| cx.set_global(Pressed(e.position)))
             .on_action(cx.listener(|this, a: &Run, window, cx| this.run(a.id, window, cx)))
-            .on_action(cx.listener(|this, a: &OpenRecent, _, cx| this.open_file(a.path.clone(), cx)))
+            .on_action(cx.listener(|this, a: &OpenRecent, window, cx| this.open_file(a.path.clone(), window, cx)))
             .size_full()
             .relative()
             .overflow_hidden()
@@ -78,9 +86,9 @@ impl Render for Workspace {
                     .absolute()
                     .size_full()
                     .drag_over::<ExternalPaths>(move |s, _, _, _| s.bg(hint))
-                    .on_drop(cx.listener(|this, files: &ExternalPaths, _, cx| {
+                    .on_drop(cx.listener(|this, files: &ExternalPaths, window, cx| {
                         if let Some(p) = files.paths().first() {
-                            this.open_file(p.clone(), cx);
+                            this.open_file(p.clone(), window, cx);
                         }
                     })),
             )

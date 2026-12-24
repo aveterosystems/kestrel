@@ -6,7 +6,7 @@ use ecad_model::*;
 use rayon::prelude::*;
 
 use super::{
-    Chunk, DETAIL, Fill, LEVELS, Part,
+    Chunk, DETAIL, Fill, LEVELS, Owner, Owners, Part,
     chunks::{chunk, fading, middle, nearby},
     collect::{Collected, Poly},
 };
@@ -34,6 +34,7 @@ pub(super) struct Lists {
     pub fills: Vec<Fill>,
     pub marks: Vec<Ink>,
     pub mark_chunks: Vec<Chunk>,
+    pub owners: Owners,
 }
 
 /// An outline with its triangles at each level of detail.
@@ -51,10 +52,10 @@ pub(super) fn pack(all: Vec<Collected>) -> Lists {
     }
     let mut meshes: Vec<Filled> = polys.into_par_iter().with_max_len(1).map(fill).collect();
     // Sorting by layer and then place is what lets a frame skip most of the board.
-    let by_place = |p: &Prim| (p.layer(), fading(p) == 0.0, nearby(middle(p.reach())));
+    let by_place = |(p, _): &(Prim, Owner)| (p.layer(), fading(p) == 0.0, nearby(middle(p.reach())));
     plain.par_sort_by_cached_key(by_place);
     fine.par_iter_mut().for_each(|f| f.par_sort_by_cached_key(by_place));
-    marks.par_sort_by_cached_key(|m: &Ink| (m.colour == Palette::Hole as u32, nearby(m.prim.a)));
+    marks.par_sort_by_cached_key(|(m, _): &(Ink, Owner)| (m.colour == Palette::Hole as u32, nearby(m.prim.a)));
     meshes.par_sort_by_cached_key(|(p, _)| {
         let first = p.rings.first().and_then(|r| r.first());
         (p.layer, p.class != Class::Area, first.map_or(0, |&c| nearby(c)))
@@ -68,7 +69,12 @@ fn fill(p: Poly) -> Filled {
 }
 
 impl Lists {
-    fn new(plain: Vec<Prim>, fine: &[Vec<Prim>; LEVELS], mut meshes: Vec<Filled>, marks: Vec<Ink>) -> Self {
+    fn new(
+        plain: Vec<(Prim, Owner)>,
+        fine: &[Vec<(Prim, Owner)>; LEVELS],
+        mut meshes: Vec<Filled>,
+        marks: Vec<(Ink, Owner)>,
+    ) -> Self {
         let fills = meshes.iter().filter_map(|(p, _)| {
             p.fill.map(|(net, zone)| Fill {
                 net,
@@ -83,24 +89,24 @@ impl Lists {
             parts: vec![Part::default(); LAYERS],
             ..Default::default()
         };
+        (out.prims, out.owners.prims) = plain.into_iter().unzip();
+        (out.marks, out.owners.marks) = marks.into_iter().unzip();
         let mut first = 0;
-        for run in plain.chunk_by(|a, b| a.layer() == b.layer()) {
+        for run in out.prims.chunk_by(|a, b| a.layer() == b.layer()) {
             let reach = run.iter().map(|p| (p.reach(), fading(p)));
             out.parts[run[0].layer()].plain = chunk(reach, first, PRIMS, 1, &mut out.chunks);
             first += run.len() as u32;
         }
-        out.prims = plain;
         for (level, lines) in fine.iter().enumerate() {
             out.level(level, lines, &mut meshes);
         }
-        let reach = marks.iter().map(|m| (m.prim.reach(), 0.0));
+        let reach = out.marks.iter().map(|m| (m.prim.reach(), 0.0));
         chunk(reach, 0, PRIMS, 1, &mut out.mark_chunks);
-        out.marks = marks;
         out
     }
 
     /// Adds one level of detail, layer by layer, with filled areas before the rest.
-    fn level(&mut self, level: usize, mut lines: &[Prim], meshes: &mut [Filled]) {
+    fn level(&mut self, level: usize, mut lines: &[(Prim, Owner)], meshes: &mut [Filled]) {
         let mut fill = 0;
         for layer in 0..LAYERS {
             for areas in [true, false] {
@@ -115,8 +121,9 @@ impl Lists {
                     }
                 }
                 if !areas {
-                    let (mine, rest) = lines.split_at(lines.partition_point(|p| p.layer() == layer));
-                    self.prims.extend(mine);
+                    let (mine, rest) = lines.split_at(lines.partition_point(|(p, _)| p.layer() == layer));
+                    self.prims.extend(mine.iter().map(|m| m.0));
+                    self.owners.prims.extend(mine.iter().map(|m| m.1));
                     lines = rest;
                 }
                 let (edges, mesh) = self.chunks_from(first_prim, first_index);
@@ -139,12 +146,12 @@ impl Lists {
             mask: poly.mask,
             ..Prim::edge(e, poly.class, poly.layer)
         }));
+        self.owners.prims.resize(self.prims.len(), poly.owner);
         self.indices.extend(mesh.indices.iter().map(|i| i + first_vertex));
         self.vertices.extend(mesh.vertices);
-        (
-            first_index..self.indices.len() as u32,
-            first_prim..self.prims.len() as u32,
-        )
+        let triangles = first_index..self.indices.len() as u32;
+        self.owners.triangles.push((triangles.clone(), poly.owner));
+        (triangles, first_prim..self.prims.len() as u32)
     }
 
     /// Chunks of all prims and triangles from two places on.

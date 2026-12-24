@@ -8,7 +8,7 @@ use gpui::{AnyElement, App, Context, IntoElement, px};
 
 use crate::{
     drawings::{DrawingId, Thing, board::BoardLook, card::colour, shows::OtherLayers},
-    workspace::{Selection, View, Workspace},
+    workspace::{Selection, View, Workspace, drawn},
 };
 
 impl Workspace {
@@ -97,11 +97,13 @@ impl Workspace {
             names: on("names"),
             part_names: on("refs"),
             flipped: shows.flipped,
-            selected: self.selected_items(),
+            selected: Arc::new(self.outlined()),
             hovered: match self.pointer.over {
                 Some(Thing::Board(i)) => Some(i),
                 _ => None,
             },
+            version: self.editing.version,
+            pulled: self.editing.pulled,
             ratsnest: match &self.connections {
                 // Results are about the copper that is there.
                 Some(c) if on("ratsnest") && self.view != View::Simulate => c.ratsnest.clone(),
@@ -144,10 +146,7 @@ impl Workspace {
     pub(crate) fn selected_items(&self) -> Arc<Vec<Item>> {
         Arc::new(match &self.selection {
             Selection::Nothing => self.chosen_items(),
-            Selection::Net(_) | Selection::Drawn(_) => vec![],
-            Selection::Tracks(l) => l.iter().map(|&i| Item::Track(i as u32)).collect(),
-            Selection::Vias(l) => l.iter().map(|&i| Item::Via(i as u32)).collect(),
-            Selection::Parts(l) => l.iter().map(|&i| Item::Footprint(i as u32)).collect(),
+            selection => selection.things().into_iter().map(drawn).collect(),
         })
     }
 }

@@ -1,8 +1,10 @@
 //! - `choosing`: going to a finding, and marks
 //! - `counting`: the findings of the window against those of the engine
+//! - `following`: the checks after an edit
 
 mod choosing;
 mod counting;
+mod following;
 
 use std::{path::PathBuf, sync::Arc};
 
@@ -223,43 +225,6 @@ fn another_design_never_gets_the_findings_of_the_last(cx: &mut TestAppContext) {
             this.checks_state(Set::Schematic).unwrap(),
             "There is no schematic to check."
         );
-    });
-}
-
-#[gpui::test]
-fn an_edit_makes_the_findings_old_until_they_are_checked_again(cx: &mut TestAppContext) {
-    let (view, cx) = shown("editing", true, cx);
-    view.update_in(cx, |this, window, cx| {
-        let before = found(this, Set::Board);
-        let at = before
-            .all
-            .iter()
-            .position(|f| f.kind == CLOSE && !f.is_accepted())
-            .unwrap();
-        this.choose_finding(Set::Board, at, cx);
-        assert!(!this.is_out_of_date(Set::Board));
-        // The two tracks that cross go.
-        let mut board = this.design.board.clone();
-        Arc::make_mut(&mut board.tracks).truncate(4);
-        let mut design = Design::new(board, this.design.schematic.clone());
-        design.demands = this.design.demands.clone();
-        this.design = Arc::new(design);
-        assert!(this.is_out_of_date(Set::Board));
-        assert!(this.checks_status().iter().any(|part| part.2 == "Out of date"));
-        assert!(
-            this.selected_items().is_empty(),
-            "what it was about may be something else now"
-        );
-        this.run("drc", window, cx);
-    });
-    cx.run_until_parked();
-    view.update(cx, |this, _| {
-        assert!(!this.is_out_of_date(Set::Board));
-        let all = found(this, Set::Board);
-        assert!(!kinds(&all).contains(&Kind::Board(drc::Kind::TracksCrossing)));
-        // The finding that is looked at stays.
-        let (chosen, finding) = this.chosen_finding().expect("it is still wrong");
-        assert_eq!((finding.kind, chosen.at < all.all.len()), (CLOSE, true));
     });
 }
 

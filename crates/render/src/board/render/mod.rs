@@ -5,27 +5,37 @@
 //! - `frame`, `seen` and `order`: what one picture is made of, and which layer lies over which
 //! - `globals`: the numbers the programs read
 //! - `passes` and `painted`: the drawing itself, plain and lit, and of results
+//! - `pieces`: what has changed since the scene was made
+//! - `names`: names of nets, pads and parts
 //! - `outlines`: what is selected
 //! - `ratsnest`: the connections still to route
 
 mod frame;
 mod globals;
+mod names;
 mod order;
 mod outlines;
 mod painted;
 mod passes;
+mod pieces;
 mod ratsnest;
 mod seen;
 mod settle;
 mod upload;
 
+use std::ops::Range;
+
+use ecad_model::Point;
+
 use crate::{
     board::{Scene, View},
-    flat::{Flat, composite::BATCH, flags::Flagged, marks, palette::LAYERS, seen::Seen},
+    flat::{Flat, composite::BATCH, flags::Flagged, marks, palette::LAYERS},
     gpu::{Stream, begin},
 };
 use frame::{Frame, Pass};
+use names::Names;
 use outlines::Marked;
+use pieces::{Room, pieces};
 use ratsnest::GpuRatsnest;
 pub(crate) use seen::Draws;
 use upload::GpuLight;
@@ -36,11 +46,12 @@ pub use upload::GpuScene;
 /// for each canvas, and give each `draw` a `submit` of its own.
 pub struct Renderer {
     flat: Flat,
-    letters: Stream,
-    /// The picture of letters it was last bound to.
-    letters_bind: Option<(wgpu::TextureView, wgpu::BindGroup)>,
-    /// Outlines, which stay between frames.
+    names: Names,
+    /// For each piece of a patch.
+    rooms: [Room; 2],
+    /// Outlines, which stay between frames, and the globals that move them.
     still: Stream,
+    still_globals: (wgpu::Buffer, wgpu::BindGroup),
     marked: Option<Marked>,
     light: Option<GpuLight>,
     /// How strongly the light shows, so it can fade away.
@@ -62,11 +73,13 @@ pub struct Renderer {
 impl Renderer {
     /// `format` is that of the textures it will draw into. A plain one gives the same picture as an sRGB one.
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat) -> Self {
+        let flat = Flat::new(device, queue, format);
         Self {
-            flat: Flat::new(device, queue, format),
-            letters: Stream::new(device),
-            letters_bind: None,
+            names: Names::new(device),
+            rooms: [Room::new(device, &flat), Room::new(device, &flat)],
             still: Stream::new(device),
+            still_globals: flat.own_globals(device),
+            flat,
             marked: None,
             light: None,
             lit_by: 0.0,
@@ -113,7 +126,7 @@ impl Renderer {
         self.write_names(device, queue, gpu, view, size);
         self.write_numbers(device, queue, scene, view, size, &frame, &passes);
         for (i, pass) in passes.iter().enumerate() {
-            self.draw_masks(encoder, gpu, &frame, pass);
+            self.draw_masks(encoder, gpu, view, &frame, pass);
             let load = if i == 0 {
                 wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)
             } else {
@@ -126,10 +139,10 @@ impl Renderer {
             }
             let last_base = matches!(pass, Pass::Base(_)) && !matches!(passes.get(i + 1), Some(Pass::Base(_)));
             if last_base {
-                self.draw_marks(&mut on, gpu, &frame.seen, 0..scene.spans);
+                self.draw_all_marks(&mut on, gpu, view, &frame, |s| 0..s.spans);
             }
             if i + 1 == passes.len() {
-                self.draw_over(&mut on, gpu, view, &frame.seen);
+                self.draw_over(&mut on, gpu, view, &frame);
             }
         }
         busy
@@ -137,16 +150,16 @@ impl Renderer {
 
     /// Lays out the names in view, and the marks in progress.
     fn write_names(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, gpu: &GpuScene, view: &View, size: [u32; 2]) {
-        let scene = &*gpu.scene;
-        let (mut letters, mut inks) = (vec![], vec![]);
-        scene.labels.frame(scene, view, size, &mut letters, &mut inks);
-        marks::draw(&view.marks, &view.camera, view.pixel_ratio, scene.origin, &mut inks);
-        self.letters.write(device, queue, &letters);
-        self.flat.moving.write(device, queue, &inks);
-        if self.letters_bind.as_ref().is_none_or(|b| b.0 != gpu.letters) {
-            let bind = self.flat.bind_letters(device, &gpu.letters);
-            self.letters_bind = Some((gpu.letters.clone(), bind));
+        let hidden = view.patch.as_ref().map(|p| &p.patch.hidden);
+        self.names
+            .write(device, queue, &self.flat, gpu, view, size, Point::ZERO, hidden);
+        for (room, piece) in self.rooms.iter_mut().zip(pieces(view)) {
+            room.names
+                .write(device, queue, &self.flat, piece.gpu, view, size, piece.moved, None);
         }
+        let mut inks = vec![];
+        marks::draw(&view.marks, &view.camera, view.pixel_ratio, gpu.scene.origin, &mut inks);
+        self.flat.moving.write(device, queue, &inks);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -163,6 +176,12 @@ impl Renderer {
         let globals = self.globals(scene, view, size, frame);
         self.flat.make_room(device, size, frame.masks());
         self.flat.write_globals(queue, &self.flat.globals, &globals);
+        let still = self.moved(&globals, view, scene.origin + view.moved, size);
+        self.flat.write_globals(queue, &self.still_globals.0, &still);
+        for (room, piece) in self.rooms.iter().zip(pieces(view)) {
+            let own = self.moved(&globals, view, piece.origin(), size);
+            self.flat.write_globals(queue, &room.globals, &own);
+        }
         let composites = passes.iter().map(|p| self.composite(p, view, &globals, frame));
         self.flat.write_composites(queue, &composites.collect::<Vec<_>>());
         self.write_painted(device, queue, &globals, scene, view, &frame.painted);
@@ -173,13 +192,13 @@ impl Renderer {
     }
 
     /// The layers of one pass as plain strength, four to a mask.
-    fn draw_masks(&self, encoder: &mut wgpu::CommandEncoder, gpu: &GpuScene, frame: &Frame, pass: &Pass) {
+    fn draw_masks(&self, encoder: &mut wgpu::CommandEncoder, gpu: &GpuScene, view: &View, frame: &Frame, pass: &Pass) {
         let masks = &self.flat.masks.views;
         match *pass {
             Pass::Base(first) => {
                 let end = frame.base.len().min(first + BATCH);
                 for (four, mask) in frame.base[first..end].chunks(4).zip(masks) {
-                    self.base_pass(encoder, gpu, mask, four);
+                    self.base_pass(encoder, gpu, view, mask, four);
                 }
             }
             Pass::Lit(first) => {
@@ -194,18 +213,36 @@ impl Renderer {
     }
 
     /// What lies over all layers: holes, connections still to route, outlines, names and marks in progress.
-    fn draw_over(&self, pass: &mut wgpu::RenderPass, gpu: &GpuScene, view: &View, seen: &Seen) {
-        let scene = &gpu.scene;
-        self.draw_marks(pass, gpu, seen, scene.spans..scene.marks.len() as u32);
+    fn draw_over(&self, pass: &mut wgpu::RenderPass, gpu: &GpuScene, view: &View, frame: &Frame) {
+        self.draw_all_marks(pass, gpu, view, frame, |s| s.spans..s.marks.len() as u32);
         self.draw_ratsnest(pass, view);
+        pass.set_bind_group(0, &self.still_globals.1, &[]);
         self.flat.draw_inks(pass, &self.still);
-        if let Some((_, bind)) = self.letters_bind.as_ref().filter(|_| self.letters.len > 0) {
-            pass.set_pipeline(&self.flat.pipelines.letter);
-            pass.set_bind_group(1, bind, &[]);
-            pass.set_vertex_buffer(0, self.letters.buffer.slice(..));
-            pass.draw(0..4, 0..self.letters.len);
+        for (room, _) in self.rooms.iter().zip(pieces(view)) {
+            pass.set_bind_group(0, &room.bind, &[]);
+            room.names.draw(pass, &self.flat);
         }
+        pass.set_bind_group(0, &self.flat.bind, &[]);
+        self.names.draw(pass, &self.flat);
         self.flagged.draw(pass, &self.flat);
         self.flat.draw_inks(pass, &self.flat.moving);
+    }
+
+    /// Marks of the scene and of what has changed. `wanted` says which of a scene's marks those are.
+    fn draw_all_marks(
+        &self,
+        pass: &mut wgpu::RenderPass,
+        gpu: &GpuScene,
+        view: &View,
+        frame: &Frame,
+        wanted: impl Fn(&Scene) -> Range<u32>,
+    ) {
+        let hidden = view.patch.as_ref().map(|p| &p.patch.hidden);
+        self.draw_marks(pass, gpu, &frame.seen, hidden, wanted(&gpu.scene));
+        for ((room, piece), seen) in self.rooms.iter().zip(pieces(view)).zip(&frame.pieces) {
+            pass.set_bind_group(0, &room.bind, &[]);
+            self.draw_marks(pass, piece.gpu, seen, None, wanted(&piece.gpu.scene));
+        }
+        pass.set_bind_group(0, &self.flat.bind, &[]);
     }
 }

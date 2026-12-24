@@ -43,7 +43,7 @@ impl Workspace {
             return;
         }
         match set {
-            // Only what has changed since is checked, if something has.
+            // Only what has changed since is checked, if something has and the last run is there to go on from.
             Set::Board if self.is_out_of_date(set) => {
                 let last = self.checks.checked.take();
                 self.check_board(last, cx);
@@ -56,8 +56,17 @@ impl Workspace {
 
     /// Whether the board has changed since it was checked.
     pub(crate) fn is_out_of_date(&self, set: Set) -> bool {
-        let checked = self.checks.checked.as_ref().filter(|_| set == Set::Board);
-        checked.is_some_and(|checked| !board::is_same(checked.rules().board(), &self.design.board))
+        let board = self.checks.board.as_ref().filter(|_| set == Set::Board);
+        board.is_some_and(|board| !board::is_same(board, &self.design.board))
+    }
+
+    /// Checks the board again after an edit. A run on its way goes on to its end first, and one that was stopped or
+    /// failed stays so until someone asks for it.
+    pub(crate) fn check_changes(&mut self, cx: &mut Context<Self>) {
+        let is_done = matches!(self.checks.of(Set::Board).state, State::Done);
+        if is_done && self.is_out_of_date(Set::Board) {
+            self.run_checks(Set::Board, cx);
+        }
     }
 
     /// Whether there is anything to go through.
@@ -91,6 +100,7 @@ impl Workspace {
             }
         };
         let watched = progress.clone();
+        let board = design.board.clone();
         let work = move || {
             // Something else may still be reading the last one, and then all is checked again.
             let last = last.and_then(|last| Arc::try_unwrap(last).ok());
@@ -106,7 +116,11 @@ impl Workspace {
                 };
                 this.checks.checked = outcome.checked.map(Arc::new);
                 if let Some(found) = outcome.found {
+                    this.checks.board = Some(board);
                     this.checks_ended(Set::Board, Ok(found), cx);
+                    if !this.editing.is_behind() {
+                        this.check_changes(cx);
+                    }
                 }
             });
         });

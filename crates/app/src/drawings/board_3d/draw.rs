@@ -6,16 +6,20 @@ use std::{
 };
 
 use ecad_canvas::{Canvas, Draw, Frame, wgpu};
+use ecad_edit::Change;
 use ecad_model::{LayerId, LayerSet};
 use ecad_render::{
     Camera as Flat2, Item, LayerMode, Light, Painting, Scene, Theme,
-    three::{Camera, Cut, GpuScene, Library, Quality, Scene as Scene3, View as View3},
+    three::{Camera, Cut, GpuScene, Library, Quality, View as View3},
 };
 use gpui::{App, AppContext, Entity};
 
 use crate::drawings::{
-    board::SharedBoardOnCard,
-    board_3d::eye::{Eye3d, corner},
+    board::{Of, SharedBoardOnCard},
+    board_3d::{
+        eye::{Eye3d, corner},
+        follow::{Next, on_card},
+    },
     card::{Card, Loaded, clear},
 };
 
@@ -37,13 +41,19 @@ pub(crate) struct Board3dDraw {
     pub(super) scene: Arc<Scene>,
     pub(super) library: Library,
     pub(super) look: Look3d,
-    pub light: Option<Arc<Light>>,
+    pub light: Option<Of<Light>>,
     /// Results over the copper or the board.
-    pub painting: Option<Arc<Painting>>,
+    pub painting: Option<Of<Painting>>,
     pub eye: Eye3d,
     pub(super) stage: Stage,
     pub(super) shared: SharedBoardOnCard,
     pub(super) loaded: Loaded<Scene, Made>,
+    /// What has changed since its scene was made.
+    pub(super) since: Vec<Change>,
+    /// The board as it is now, once that differs from what is on show.
+    pub(super) next: Option<Next>,
+    /// What is selected and under the pointer, by the numbers of the board on show.
+    pub(super) marked: (Arc<Vec<Item>>, Option<Item>),
     /// Pictures in a row that took too long.
     pub(super) slow: u32,
 }
@@ -90,6 +100,25 @@ pub(crate) struct Made {
     missing: usize,
 }
 
+impl Made {
+    pub(super) fn new(solid: GpuScene) -> Self {
+        Self {
+            solid,
+            whole: false,
+            missing: 0,
+        }
+    }
+
+    /// Looks how far its models are. True once all are there or have failed.
+    pub(super) fn poll(&mut self) -> bool {
+        if !self.whole {
+            let progress = self.solid.progress();
+            (self.whole, self.missing) = (progress.waiting == 0, progress.failed.len());
+        }
+        self.whole
+    }
+}
+
 impl Board3dDraw {
     pub(crate) fn new(scene: Arc<Scene>, library: Library, shared: SharedBoardOnCard) -> Self {
         Self {
@@ -116,6 +145,9 @@ impl Board3dDraw {
             stage: Stage::Hidden,
             shared,
             loaded: Loaded::default(),
+            since: vec![],
+            next: None,
+            marked: (Arc::default(), None),
             slow: 0,
         }
     }
@@ -174,7 +206,7 @@ impl Board3dDraw {
 
     /// How high a part stands above the board, in nanometres, once its model is there.
     pub(crate) fn height(&self, part: usize) -> Option<f64> {
-        self.loaded.here()?.solid.height(part as u32)
+        self.loaded.here()?.solid.height(self.part_then(part)?)
     }
 
     pub(crate) fn view(&self) -> View3 {
@@ -192,10 +224,10 @@ impl Board3dDraw {
             blocks: self.loaded.here().is_some_and(|m| m.whole),
             spread: self.spread(),
             cut: look.cut,
-            light: self.light.clone(),
-            painting: self.painting.clone(),
-            selected: look.selected.clone(),
-            hovered: look.hovered,
+            light: self.fitting(&self.light),
+            painting: self.fitting(&self.painting),
+            selected: self.marked.0.clone(),
+            hovered: self.marked.1,
             quality: if self.slow >= 10 { Quality::Low } else { Quality::High },
             time: (!look.still).then_some(self.eye.clock),
             fade: 1.,
@@ -206,6 +238,12 @@ impl Board3dDraw {
             view.spread = view.spread.max(1.);
         }
         view
+    }
+
+    /// What was worked out for the board on show. Nothing else fits it.
+    fn fitting<T>(&self, over: &Option<Of<T>>) -> Option<Arc<T>> {
+        let over = over.as_ref().filter(|o| Arc::ptr_eq(&o.scene, &self.scene))?;
+        Some(over.what.clone())
     }
 
     /// How far each layer is from the next, in nanometres.
@@ -224,6 +262,7 @@ impl Board3dDraw {
         self.eye.still = look.still;
         let apart = look.spread != self.look.spread;
         self.look = look;
+        self.mark();
         if apart {
             let gaps = self.scene.board.copper().count().saturating_sub(1) as f64;
             self.eye.reach = self.spread() * gaps / 2.;
@@ -267,26 +306,13 @@ impl Draw for Board3dDraw {
         } else if self.slow < 10 {
             self.slow = 0;
         }
+        let waiting = self.settle(frame);
         let shared = self.shared.clone();
+        let made = match on_card(&mut self.loaded, &self.scene, &self.library, &shared, frame) {
+            Ok(made) => made,
+            Err(waiting) => return waiting,
+        };
         let mut shared = shared.borrow_mut();
-        let flat = match shared.scene(frame, &self.scene) {
-            Card::Here(flat) => flat.clone(),
-            other => return matches!(other, Card::Waiting(_)),
-        };
-        let library = self.library.clone();
-        let card = self.loaded.get(frame.device, &self.scene, move |device, scene| {
-            let mut solid = GpuScene::new(device, Arc::new(Scene3::build(scene)), flat);
-            solid.load(device, library, || {});
-            Ok(Made {
-                solid,
-                whole: false,
-                missing: 0,
-            })
-        });
-        let made = match card {
-            Card::Here(made) => made,
-            other => return matches!(other, Card::Waiting(_)),
-        };
         let Some((_, renderer)) = &mut shared.solid else {
             return false;
         };
@@ -294,11 +320,7 @@ impl Draw for Board3dDraw {
         let Card::Here(renderer) = renderer else {
             return matches!(renderer, Card::Waiting(_));
         };
-        if !made.whole {
-            let progress = made.solid.progress();
-            (made.whole, made.missing) = (progress.waiting == 0, progress.failed.len());
-        }
-        let whole = made.whole;
+        let whole = made.poll();
         (self.eye.volume, self.eye.faces) = (made.solid.scene.volume(), made.solid.scene.faces());
         if let Stage::Coming(from) = self.stage {
             (self.eye.size, self.eye.ratio) = (size, frame.scale.into());
@@ -326,7 +348,7 @@ impl Draw for Board3dDraw {
             &made.solid,
             &view,
         );
-        busy || flying || fading || !whole
+        busy || flying || fading || waiting || !whole
     }
 }
 

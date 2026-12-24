@@ -16,7 +16,8 @@ impl Workspace {
     pub(crate) fn checks_state(&self, set: Set) -> Option<String> {
         let checking = self.checks.of(set);
         let (subject, has_older) = (set.subject(), checking.findings.is_some());
-        Some(match &checking.state {
+        let is_old = self.is_out_of_date(set);
+        let state = match &checking.state {
             _ if !self.can_check(set) => format!("There is no {subject} to check."),
             State::Never => "No checks have been run.".to_owned(),
             State::Running(running) => match running.percent {
@@ -26,9 +27,15 @@ impl Workspace {
             State::Stopped if has_older => "Stopped. These are the findings of the run before.".to_owned(),
             State::Stopped => "Stopped before the end, so nothing is known yet.".to_owned(),
             State::Failed(why) => format!("The {subject} was not checked. {why}"),
-            State::Done if self.is_out_of_date(set) => format!("The {subject} has changed since it was checked."),
+            State::Done if is_old => String::new(),
             State::Done => return None,
-        })
+        };
+        let old = if is_old {
+            format!("The {subject} has changed since these were found. ")
+        } else {
+            String::new()
+        };
+        Some((old + &state).trim_end().to_owned())
     }
 
     /// What was left out of a set, in sentences: what the checks could not do, and what was not read of the files.
@@ -167,12 +174,12 @@ impl Workspace {
         }
         let but = if is(|state| matches!(state, State::Failed(_))) {
             Some("checks failed")
+        } else if sets.iter().any(|set| self.is_out_of_date(*set)) {
+            Some("out of date")
         } else if is(|state| matches!(state, State::Stopped)) {
             Some("checks stopped")
         } else if is(|state| matches!(state, State::Never)) {
             Some("no checks run")
-        } else if sets.iter().any(|set| self.is_out_of_date(*set)) {
-            Some("out of date")
         } else if sets.iter().any(|set| !self.not_checked(*set).is_empty()) {
             Some("not all checked")
         } else {

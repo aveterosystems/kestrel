@@ -1,9 +1,11 @@
 //! What the panels and tables show, worked out once when a design is opened.
 //!
 //! - `board`: what comes from the board: its copper, nets, parts and size
+//! - `follow`: keeping it to the numbers of the board after an edit
 //! - `schematic`: what comes from the schematic: its sheets and symbols, and how its nets match those of the board
 
 mod board;
+mod follow;
 mod schematic;
 
 use std::{collections::HashMap, sync::Arc};

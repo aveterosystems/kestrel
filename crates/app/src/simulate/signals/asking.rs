@@ -87,7 +87,7 @@ impl Workspace {
 
     /// A click on the board goes to another line, or cuts across this one there.
     pub(in crate::simulate) fn signals_click(&mut self, thing: Option<Drawn>, cx: &mut Context<Self>) {
-        let Some(net) = thing.map(|t| self.design.scene.net(t)).filter(|n| *n != NetId::NONE) else {
+        let Some(net) = thing.map(|t| t.net(&self.design.board)).filter(|n| *n != NetId::NONE) else {
             return;
         };
         let spot = self.pointer.spot.map(|(_, at)| at);

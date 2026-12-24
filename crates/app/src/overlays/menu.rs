@@ -5,7 +5,7 @@ use std::rc::Rc;
 use gpui::{AnyElement, Context, Div, MouseButton, Role, SharedString, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    commands::{COMMANDS, index, menus::menu_items},
+    commands::{index, menus::menu_items},
     layout::Rect,
     overlays::{Overlay, OverlayContent},
     widgets::{icon, icons},
@@ -81,7 +81,9 @@ impl Workspace {
         let list = self.settings.recent.iter().map(|p| {
             let path = p.clone();
             let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
-            Some(MenuLine::new(name, move |this, _, cx| this.open_file(path.clone(), cx)))
+            Some(MenuLine::new(name, move |this, window, cx| {
+                this.open_file(path.clone(), window, cx)
+            }))
         });
         let mut list: Vec<_> = list.collect();
         if list.is_empty() {
@@ -112,8 +114,8 @@ impl Workspace {
     }
 
     pub(super) fn command_item(&self, id: &'static str) -> Option<MenuLine> {
-        let c = &COMMANDS[index(id)?];
-        let mut item = MenuLine::new(c.title, move |this, window, cx| this.run(id, window, cx))
+        index(id)?;
+        let mut item = MenuLine::new(self.command_title(id), move |this, window, cx| this.run(id, window, cx))
             .keys(self.keys.text(id))
             .on(self.is_ticked(id));
         if !self.is_available(id) {

@@ -1,3 +1,6 @@
+use ecad_edit::{Command, Item};
+use ecad_model::Point;
+
 use super::*;
 
 /// Each fault shows once: everything the engine and the comparison find, and nothing else.
@@ -7,7 +10,7 @@ fn the_window_and_the_engine_count_the_same(cx: &mut TestAppContext) {
     view.update(cx, |this, _| compare_with_engine(this, "faulty"));
 }
 
-fn compare_with_engine(this: &Workspace, name: &str) {
+pub(super) fn compare_with_engine(this: &Workspace, name: &str) {
     let design = &this.design;
     let settings = design.demands.board.as_ref().unwrap();
     let rules = Rules::new(&design.board, settings, board::draw);
@@ -70,8 +73,20 @@ fn real_boards_have_as_many_findings_as_the_engine_says(cx: &mut TestAppContext)
         let begun = std::time::Instant::now();
         cx.run_until_parked();
         println!("{name}: found after {:.1?}", begun.elapsed());
-        view.update(cx, |this, _| {
+        view.update(cx, |this, cx| {
             compare_with_engine(this, name);
+            // The part with the most pads goes elsewhere, so that much changes.
+            let parts = this.design.board.footprints.iter().enumerate();
+            let part = parts.filter(|(_, f)| !f.locked).max_by_key(|(_, f)| f.pads.len());
+            if let Some((part, _)) = part {
+                let items = vec![Item::Footprint(part as u32)];
+                let by = Point::new(mm(1.), mm(0.5));
+                this.edit(&Command::Move { items, by }, cx).unwrap();
+            }
+        });
+        cx.run_until_parked();
+        view.update(cx, |this, _| {
+            compare_with_engine(this, &format!("{name} after an edit"));
             if this.design.schematic.instances.is_empty() {
                 return;
             }

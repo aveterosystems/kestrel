@@ -1,19 +1,22 @@
 //! The board as a flat drawing.
 //!
 //! - `look`: what is drawn, in which colours, and what is lit
+//! - `shown`: what of the board is on the graphics card, and what has changed since
 //! - `showing`: opening a board, bringing things into view and turning it over
 //! - `pointer`: what a click, a box or the pointer means here
 
 mod look;
 pub(crate) mod pointer;
 mod showing;
+pub(crate) mod shown;
 #[cfg(test)]
 mod tests;
 
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
 use ecad_canvas::{Canvas, Draw, FORMAT, Frame, wgpu};
-use ecad_model::{LayerId, LayerSet, Point};
+use ecad_edit::Change;
+use ecad_model::{LayerId, LayerSet, Point, Rect};
 use ecad_render::{
     Flags, GpuScene, Grid, Item, LayerMode, Light, Mark, Painting, Ratsnest, Renderer, Scene, Strengths, Theme, View,
     three,
@@ -21,6 +24,7 @@ use ecad_render::{
 use gpui::{App, AppContext, Entity};
 
 use crate::drawings::{
+    board::shown::{Moment, Shown},
     card::{Card, Loaded, clear},
     eye::Eye,
 };
@@ -42,8 +46,12 @@ struct BoardLook {
     pub flipped: bool,
     pub selected: Arc<Vec<Item>>,
     pub hovered: Option<Item>,
+    /// The version of the board whose numbers those two are.
+    pub version: u64,
     pub ratsnest: Arc<Ratsnest>,
     pub flags: Arc<Flags>,
+    /// How far the ends of connections on what is carried are from where they were worked out.
+    pub pulled: Point,
     pub marks: Vec<Mark>,
     /// Reduced motion: everything is where it ends up at once.
     pub still: bool,
@@ -83,15 +91,36 @@ impl BoardOnCard {
 
 pub(crate) type SharedBoardOnCard = Rc<RefCell<BoardOnCard>>;
 
+/// Something worked out for a scene. It means nothing on another one.
+pub(crate) struct Of<T> {
+    pub scene: Arc<Scene>,
+    pub what: Arc<T>,
+}
+
+impl<T> Of<T> {
+    fn on(&self, shown: &Shown) -> Option<Arc<T>> {
+        shown.is_of(&self.scene).then(|| self.what.clone())
+    }
+}
+
+impl<T> Clone for Of<T> {
+    fn clone(&self) -> Self {
+        Self {
+            scene: self.scene.clone(),
+            what: self.what.clone(),
+        }
+    }
+}
+
 /// Draws the board on a canvas.
 pub(crate) struct BoardDraw {
-    scene: Arc<Scene>,
+    shown: Shown,
     look: BoardLook,
     /// What it changes to once the board has turned half way over.
     coming: Option<BoardLook>,
-    light: Option<Arc<Light>>,
+    light: Option<Of<Light>>,
     /// Results over the copper, while they are looked at.
-    pub painting: Option<Arc<Painting>>,
+    pub painting: Option<Of<Painting>>,
     pub eye: Eye,
     renderer: Option<Renderer>,
     loaded: SharedBoardOnCard,
@@ -112,13 +141,15 @@ impl BoardDraw {
             flipped: false,
             selected: Arc::default(),
             hovered: None,
+            version: 0,
             ratsnest: Arc::default(),
             flags: Arc::default(),
+            pulled: Point::ZERO,
             marks: vec![],
             still: false,
         };
         Self {
-            scene,
+            shown: Shown::new(scene),
             look,
             coming: None,
             light: None,
@@ -152,8 +183,24 @@ impl BoardDraw {
         moving
     }
 
+    /// Goes over to another state of the board, with what is carried so far from its place.
+    pub(crate) fn go_to(&mut self, moment: Moment, moved: Point) {
+        self.shown.go_to(moment, moved);
+    }
+
+    /// Notes a change that is not on show yet.
+    pub(crate) fn changed(&mut self, change: Change) {
+        self.shown.changed(change);
+    }
+
+    /// Moves what is carried.
+    pub(crate) fn carry(&mut self, by: Point) {
+        self.shown.carry(by);
+    }
+
     fn view(&self) -> View {
         let look = &self.look;
+        let (patch, moved) = self.shown.patch();
         View {
             camera: self.eye.camera(),
             width: self.eye.width(),
@@ -166,19 +213,39 @@ impl BoardDraw {
             grid: look.grid,
             names: look.names,
             part_names: look.part_names,
-            light: self.light.clone(),
-            painting: self.painting.clone(),
+            light: self.light.as_ref().and_then(|l| l.on(&self.shown)),
+            painting: self.painting.as_ref().and_then(|p| p.on(&self.shown)),
+            patch,
+            moved,
             selected: look.selected.clone(),
             hovered: look.hovered,
             ratsnest: look.ratsnest.clone(),
             flags: look.flags.clone(),
+            pulled: look.pulled,
             marks: look.marks.clone(),
             time: self.eye.time(),
         }
     }
 
+    /// How far from something a click may be, on the board.
+    pub(crate) fn near(&self) -> f64 {
+        self.eye.near() / self.eye.camera().scale
+    }
+
     fn pick(&self, at: Point) -> Vec<Item> {
-        self.scene.pick(&self.view(), at, self.eye.near())
+        let (view, near) = (self.view(), self.eye.near());
+        self.shown.find(
+            |scene| scene.pick(&view, at, near),
+            |scene, patch, now| patch.pick(scene, now, &view, at, near),
+        )
+    }
+
+    fn pick_box(&self, area: Rect, touching: bool) -> Vec<Item> {
+        let view = self.view();
+        self.shown.find(
+            |scene| scene.pick_box(&view, area, touching),
+            |scene, patch, now| patch.pick_box(scene, now, &view, area, touching),
+        )
     }
 }
 
@@ -186,22 +253,18 @@ impl Draw for BoardDraw {
     fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         self.renderer = Some(Renderer::new(device, queue, FORMAT));
         self.loaded.borrow_mut().prepare(device, queue);
+        self.shown.forget_card();
     }
 
     fn draw(&mut self, frame: &mut Frame) -> bool {
         let size = [frame.width, frame.height];
         let flying = self.next(size, frame.scale.into());
-        let view = self.view();
-        let Some(renderer) = &mut self.renderer else {
-            return false;
-        };
-        let mut loaded = self.loaded.borrow_mut();
-        let scene = match loaded.scene(frame, &self.scene) {
-            Card::Here(scene) => scene,
-            other => {
-                clear(frame, view.theme.ground);
-                return matches!(other, Card::Waiting(_));
-            }
+        let waiting = self.shown.settle(frame, &self.loaded);
+        let mut view = self.view();
+        (view.selected, view.hovered) = self.shown.mark(self.look.version, (view.selected, view.hovered));
+        let (Some(renderer), Some(scene)) = (&mut self.renderer, self.shown.scene()) else {
+            clear(frame, view.theme.ground);
+            return waiting;
         };
         let busy = renderer.draw(
             frame.device,
@@ -209,10 +272,10 @@ impl Draw for BoardDraw {
             frame.encoder,
             frame.target,
             size,
-            scene,
+            &scene,
             &view,
         );
-        busy || flying
+        busy || flying || waiting
     }
 }
 

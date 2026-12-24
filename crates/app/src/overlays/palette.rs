@@ -88,7 +88,7 @@ impl Workspace {
         if want(FoundKind::Command) {
             let listed = COMMANDS.iter().filter(|c| c.ready && !c.hide);
             all.extend(listed.map(|c| Found {
-                name: c.title.into(),
+                name: self.command_title(c.id).to_string(),
                 sub: String::new(),
                 keys: self.keys.text(c.id),
                 kind: FoundKind::Command,

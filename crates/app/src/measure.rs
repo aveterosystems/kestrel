@@ -2,14 +2,15 @@
 
 use std::{cell::RefCell, rc::Rc, time::Instant};
 
-use gpui::{Entity, Window, point, px};
+use ecad_model::Point;
+use gpui::{Entity, Modifiers, Window, point, px};
 
 use crate::{
     checks::Set,
     drawings::DrawingId,
     layout::{Gap, Side, TableTab},
     widgets::ms,
-    workspace::Workspace,
+    workspace::{Selection, Workspace},
 };
 
 const FRAMES: usize = 300;
@@ -73,6 +74,58 @@ fn step(each: Each, begun: Instant, window: &mut Window, cx: &mut gpui::Context<
             step(each, begun, window, cx);
         }
     });
+}
+
+/// Drags the free part whose number of pads is the closest to `pads`, drops it and undoes that.
+async fn drag_part(what: &str, pads: usize, view: &Entity<Workspace>, cx: &mut gpui::AsyncWindowContext) {
+    let begun = view.update_in(cx, |this, window, cx| {
+        let parts = this.design.board.footprints.iter().enumerate();
+        let (part, found) = parts
+            .filter(|(_, f)| !f.locked)
+            .min_by_key(|(_, f)| f.pads.len().abs_diff(pads))?;
+        println!("{} has {} pads", found.reference(), found.pads.len());
+        let at = found.place.at;
+        this.select(Selection::Parts(vec![part]), false, cx);
+        this.run("move", window, cx);
+        Some(at)
+    });
+    let Ok(Some(at)) = begun else { return };
+    cx.background_executor().timer(ms(500)).await;
+    let steps = Rc::new(RefCell::new(vec![]));
+    let times = steps.clone();
+    frames(&format!("Dragging {what}"), view, cx, move |this, t, cx| {
+        let by = |v: f32| (v * 5e6) as i64;
+        let from = Instant::now();
+        let to = at + Point::new(by((t * 3.).sin()), by((t * 2.).sin()));
+        this.carry_to(to, Modifiers::default(), cx);
+        times.borrow_mut().push(from.elapsed().as_secs_f64() * 1000.);
+    })
+    .await;
+    report(&format!("Dragging {what}, a step of the pointer"), steps.take());
+    for (name, act) in [("Dropping", "land"), ("Undoing", "undo")] {
+        let from = Instant::now();
+        let _ = view.update_in(cx, |this, window, cx| match act {
+            "land" => this.land(cx),
+            _ => this.run("undo", window, cx),
+        });
+        let held = from.elapsed().as_secs_f64() * 1000.;
+        while view.read_with(cx, |this, _| this.editing.is_behind()) && from.elapsed().as_secs() < 20 {
+            cx.background_executor().timer(ms(5)).await;
+        }
+        let all = from.elapsed().as_secs_f64() * 1000.;
+        println!("{name} {what}: {held:.1} ms, and everything has caught up after {all:.0} ms");
+        let is_checked =
+            |this: &Workspace| !this.checks.of(Set::Board).is_running() && !this.is_out_of_date(Set::Board);
+        while !view.read_with(cx, |this, _| is_checked(this)) && from.elapsed().as_secs() < 60 {
+            cx.background_executor().timer(ms(5)).await;
+        }
+        let checked = from.elapsed().as_secs_f64() * 1000.;
+        let count = view.read_with(cx, |this, _| {
+            let found = this.checks.of(Set::Board).findings.as_ref();
+            found.map_or(0, |found| found.all.len())
+        });
+        println!("{name} {what}: the checks have followed after {checked:.0} ms, with {count} findings");
+    }
 }
 
 /// Says how long the checks take after a design has come on screen, and their tables after that. With a file it waits
@@ -151,6 +204,8 @@ pub(crate) fn run(view: Entity<Workspace>, has_file: bool, window: &mut Window, 
             })
             .await;
             report("Moving over the board, GPU for a picture", gpu.take());
+            drag_part("a part with eight pads", 8, &view, cx).await;
+            drag_part("the part with the most pads", usize::MAX, &view, cx).await;
             let _ = view.update_in(cx, |this, window, cx| this.run("d3", window, cx));
             cx.background_executor().timer(ms(2500)).await;
             let picks = Rc::new(RefCell::new(vec![]));

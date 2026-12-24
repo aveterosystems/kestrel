@@ -12,7 +12,7 @@ use crate::{
     drawings::DrawingId,
     example,
     simulate::{Figure, ResultKind, fields::figure_of, figures::millivolts},
-    workspace::{View, Workspace, tests::open},
+    workspace::{Selection, View, Workspace, tests::open},
 };
 
 fn corpus(at: &str) -> PathBuf {
@@ -274,5 +274,37 @@ fn a_long_list_shows_its_start_and_what_matters(cx: &mut TestAppContext) {
         assert_eq!((all.len(), fewer.is_some()), (20, true));
         let (short, none) = w.first_few("warm", vec![1, 2], |_: i32| false, cx);
         assert_eq!((short.len(), none.is_some()), (2, false));
+    });
+}
+
+#[gpui::test]
+fn no_result_outlives_an_edit(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    view.update(cx, |w, cx| w.simulate(ResultKind::Drop, cx));
+    solve(&view, cx);
+    view.update(cx, |w, cx| w.simulate(ResultKind::Signals, cx));
+    cx.run_until_parked();
+    let chosen = view.update_in(cx, |w, window, cx| {
+        assert!(w.simulation.power.is_some() && w.simulation.lines.found.is_some());
+        assert_eq!(painted(w, cx), [true; 2]);
+        let chosen = w.simulation.lines.chosen;
+        w.set_view(View::Board, cx);
+        let free = w.design.board.footprints.iter().position(|f| !f.locked).unwrap();
+        w.select(Selection::Parts(vec![free]), false, cx);
+        w.run("rotate", window, cx);
+        assert!(w.simulation.power.is_none() && w.simulation.lines.found.is_none());
+        assert!(w.simulation.lines.look.is_none() && w.simulation.lines.verdicts.is_empty());
+        assert_eq!(painted(w, cx), [false; 2]);
+        // Looked at again before the board has caught up, it is worked out for the board as it is now.
+        w.simulate(ResultKind::Signals, cx);
+        assert!(w.simulation.lines.step.is_some());
+        chosen
+    });
+    cx.run_until_parked();
+    view.update(cx, |w, cx| {
+        assert_eq!(w.simulation.lines.found.as_ref().map(|f| f.signal), chosen);
+        assert_eq!(painted(w, cx), [true; 2]);
+        w.simulate(ResultKind::Drop, cx);
+        assert!(w.simulation.question.is_some());
     });
 }

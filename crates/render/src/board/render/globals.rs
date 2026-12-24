@@ -57,6 +57,16 @@ impl Renderer {
         }
     }
 
+    /// The same for something whose own middle is elsewhere.
+    pub(super) fn moved(&self, base: &Globals, view: &View, origin: Point, size: [u32; 2]) -> Globals {
+        let seen = Globals::seen(&view.camera, origin, size, view.pixel_ratio);
+        Globals {
+            centre: seen.centre,
+            part: seen.part,
+            ..*base
+        }
+    }
+
     /// For the lit copper alone.
     pub(super) fn lit_globals(&self, base: &Globals, view: &View, frame: &Frame) -> Globals {
         let mut g = *base;

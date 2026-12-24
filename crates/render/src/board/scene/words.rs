@@ -30,7 +30,7 @@ impl Collected {
         let size = t.style.size.1 as f32;
         for line in lines(t, &strokes) {
             let prim = Prim::new(&line, Class::Graphic, layer, self.origin);
-            self.plain.extend(prim.map(|p| Prim { e: size, ..p }));
+            self.prim(prim.map(|p| Prim { e: size, ..p }));
         }
     }
 
@@ -65,6 +65,7 @@ impl Collected {
             layer: t.layer.0 as usize,
             fill: None,
             mask: u32::MAX,
+            owner: self.owner,
         });
     }
 }

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
-use super::{Item, Light, Painting, Ratsnest, Theme};
+use super::{GpuPatch, Item, Light, Painting, Ratsnest, Theme};
 use crate::{
     camera::{Camera, Grid},
     flat::{flags::Flags, marks::Mark},
@@ -64,12 +64,18 @@ pub struct View {
     pub light: Option<Arc<Light>>,
     /// Results over the copper, from [`Scene::paint`](crate::Scene::paint). While there are any, no net is lit.
     pub painting: Option<Arc<Painting>>,
+    /// What has changed since the scene was made.
+    pub patch: Option<Arc<GpuPatch>>,
+    /// How far the patch's moving things and all outlines are from their places.
+    pub moved: Point,
     pub selected: Arc<Vec<Item>>,
     pub hovered: Option<Item>,
     /// Those of lit nets stand out from the rest.
     pub ratsnest: Arc<Ratsnest>,
     /// Where something is wrong.
     pub flags: Arc<Flags>,
+    /// How far the moving ends of the connections still to route are from their places.
+    pub pulled: Point,
     pub marks: Vec<Mark>,
     /// Seconds on any clock, for movement. `None` shows how everything ends up, as reduced motion wants.
     pub time: Option<f64>,
@@ -103,10 +109,13 @@ impl View {
             part_names: true,
             light: None,
             painting: None,
+            patch: None,
+            moved: Point::ZERO,
             selected: Arc::default(),
             hovered: None,
             ratsnest: Arc::default(),
             flags: Arc::default(),
+            pulled: Point::ZERO,
             marks: vec![],
             time: None,
         }

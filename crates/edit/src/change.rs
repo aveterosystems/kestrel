@@ -1,5 +1,7 @@
 //! What a step did, so that everything worked out from the board can catch up with it alone.
 
+use std::collections::BTreeSet;
+
 use ecad_model::{Board, Rect};
 
 use crate::bounds::{around, reach};
@@ -61,14 +63,55 @@ impl Change {
         Some(kind(number))
     }
 
+    /// Several changes, one after the other, as one. Numbers that a board has now must not have been those of
+    /// something else before, so nothing may be deleted when other things are changed.
+    pub(crate) fn joined(old: &Board, new: &Board, changes: &[Change]) -> Self {
+        let Touched { before, after } = Touched::by(changes);
+        let was = |item: Item| changes.iter().rev().try_fold(item, |i, c| c.reversed().follow(i));
+        let is = |item: Item| changes.iter().try_fold(item, |i, c| c.follow(i));
+        let (changed, added) = after.into_iter().partition(|&i| was(i).is_some());
+        let removed = before.into_iter().filter(|&i| is(i).is_none()).collect();
+        Self::between(old, new, changed, removed, added)
+    }
+
     /// The change of going back.
-    pub(crate) fn reversed(&self) -> Self {
+    pub fn reversed(&self) -> Self {
         Self {
             changed: self.changed.clone(),
             removed: self.added.clone(),
             added: self.removed.clone(),
             before: self.after,
             after: self.before,
+        }
+    }
+}
+
+/// All that several changes, one after the other, have touched.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Touched {
+    /// What was there before the first of them and is not as it was, with the numbers it had then, in order.
+    pub before: Vec<Item>,
+    /// What is there now and was not so before, with the numbers it has now, in order.
+    pub after: Vec<Item>,
+}
+
+impl Touched {
+    /// Goes through the changes in both directions.
+    pub fn by(changes: &[Change]) -> Self {
+        let mut after = BTreeSet::new();
+        for c in changes {
+            after = after.into_iter().filter_map(|i| c.follow(i)).collect();
+            after.extend(c.changed.iter().chain(&c.added));
+        }
+        let mut before = BTreeSet::new();
+        for c in changes.iter().rev() {
+            let back = c.reversed();
+            before = before.into_iter().filter_map(|i| back.follow(i)).collect();
+            before.extend(c.changed.iter().chain(&c.removed));
+        }
+        Self {
+            before: before.into_iter().collect(),
+            after: after.into_iter().collect(),
         }
     }
 }
@@ -112,5 +155,29 @@ mod tests {
         for gone in [Item::Track(3), Item::Property(0, 0)] {
             assert_eq!(change.follow(gone), None);
         }
+    }
+
+    #[test]
+    fn what_several_changes_touched_goes_by_the_numbers_at_either_end() {
+        let change = |changed: &[Item], removed: &[Item], added: &[Item]| Change {
+            changed: changed.to_vec(),
+            removed: removed.to_vec(),
+            added: added.to_vec(),
+            before: Rect::EMPTY,
+            after: Rect::EMPTY,
+        };
+        let [t0, t1, t2, t3, t4] = [0, 1, 2, 3, 4].map(Item::Track);
+        // Of four tracks the last is moved, the second deleted, one added at the end and moved as well.
+        let all = [
+            change(&[t3], &[], &[]),
+            change(&[], &[t1], &[]),
+            change(&[], &[], &[t3]),
+            change(&[t0, t3], &[], &[]),
+        ];
+        let touched = Touched::by(&all);
+        assert_eq!((touched.before, touched.after), (vec![t0, t1, t3], vec![t0, t2, t3]));
+        // What was added and is gone again leaves no trace.
+        let gone = [change(&[], &[], &[t4]), change(&[], &[t4], &[])];
+        assert_eq!(Touched::by(&gone), Touched::default());
     }
 }

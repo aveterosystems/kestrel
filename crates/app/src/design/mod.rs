@@ -1,6 +1,7 @@
 //! The design that is open: the board and the schematic together, and what has been worked out from them once.
 //!
 //! - `open`: reading a design from its files
+//! - `board_file`: the file the board is from, and saving it there
 //! - `facts`: what the panels and tables show, worked out when a design is opened
 //! - `demands`: what the project asks of the design, for the checks
 //! - `connections`: what is joined on the board and what is still to route, worked out after it is opened
@@ -8,6 +9,7 @@
 //! - `electrical`: how much current copper carries, its resistance and its impedance
 //! - `names`: how nets, footprints and lengths are written, and the order of names
 
+pub(crate) mod board_file;
 pub(crate) mod connections;
 pub(crate) mod demands;
 pub(crate) mod electrical;
@@ -20,6 +22,7 @@ mod tests;
 
 use std::{path::PathBuf, sync::Arc};
 
+use ecad_edit::Change;
 use ecad_model::{Board, LayerId, NetId, Schematic};
 use ecad_nets::Nets;
 use ecad_render::{Scene, SheetScene, three::Library};
@@ -27,13 +30,14 @@ use ecad_sim::Setup;
 use rayon::prelude::*;
 
 use crate::design::{
+    board_file::BoardFile,
     demands::Demands,
     facts::{Facts, NetFacts},
     join::joined,
     names::net_short,
 };
 
-/// The design that is open.
+/// The design that is open. A clone of it costs next to nothing, so an edit makes a new one.
 #[derive(Clone)]
 pub(crate) struct Design {
     pub name: String,
@@ -42,11 +46,14 @@ pub(crate) struct Design {
     pub board: Board,
     /// There is a board to look at.
     pub has_board: bool,
-    pub schematic: Schematic,
+    /// Where the board is kept. The example has no file, and nor has a schematic without a board.
+    pub file: Option<Arc<BoardFile>>,
+    pub schematic: Arc<Schematic>,
     /// The nets of the schematic. Those of the board go by the same names.
     pub nets: Arc<Nets>,
-    pub facts: Facts,
-    /// The board ready to draw.
+    /// After an edit these lag behind the board until they have been worked out again, but keep to its numbers.
+    pub facts: Arc<Facts>,
+    /// The board ready to draw. After an edit it is the board from before, until there is a new one.
     pub scene: Arc<Scene>,
     /// Every use of a sheet ready to draw.
     pub sheets: Vec<Option<Arc<SheetScene>>>,
@@ -61,7 +68,8 @@ pub(crate) struct Design {
 }
 
 impl Design {
-    pub(crate) fn new(board: Board, schematic: Schematic) -> Self {
+    pub(crate) fn new(board: Board, schematic: impl Into<Arc<Schematic>>) -> Self {
+        let schematic = schematic.into();
         let name = if board.title.title.is_empty() {
             "Untitled"
         } else {
@@ -78,11 +86,12 @@ impl Design {
         );
         Self {
             name,
-            facts: Facts::new(&board, &schematic, &nets),
+            facts: Arc::new(Facts::new(&board, &schematic, &nets)),
             scene,
             sheets,
             board,
             has_board,
+            file: None,
             schematic,
             nets,
             setup: Setup::default(),
@@ -90,6 +99,15 @@ impl Design {
             library: Library::default(),
             demands: Arc::default(),
             note: None,
+        }
+    }
+
+    /// The design with its board after an edit. What else is known of it still has to catch up.
+    pub(crate) fn edited(&self, board: Board, change: &Change) -> Self {
+        Self {
+            board,
+            facts: self.facts.follow(change),
+            ..self.clone()
         }
     }
 

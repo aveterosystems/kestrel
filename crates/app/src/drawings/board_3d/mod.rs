@@ -2,6 +2,7 @@
 //!
 //! - `eye`: the camera and how it moves
 //! - `draw`: drawing the board and its parts on the graphics card
+//! - `follow`: keeping up with edits
 //! - `pointer`: what is under the pointer, which turning and zooming hold on to
 //! - `picture`: saving the view as a picture
 //! - `view`: keeping it up to date with the design and what is selected
@@ -12,6 +13,7 @@ mod controls;
 mod cube;
 mod draw;
 mod eye;
+mod follow;
 mod picture;
 mod pointer;
 #[cfg(test)]

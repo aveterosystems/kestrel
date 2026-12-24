@@ -27,11 +27,14 @@ impl Workspace {
         }
         let schematic = self.sheet_active();
         let mut stamp = vec![schematic];
+        let mut names = String::new();
         for (m, _) in MENUS.iter().enumerate() {
             for id in menu_items(m, schematic) {
                 stamp.extend([self.is_ticked(id), self.is_available(id)]);
+                names += &self.command_title(id);
             }
         }
+        let stamp = (stamp, names);
         if stamp == self.menu_stamp {
             return;
         }
@@ -72,9 +75,10 @@ impl Workspace {
         let first = self.keys.of(id).first();
         let can = self.is_available(id);
         let native = can && first.is_some_and(|k| self.keys.native().iter().any(|(i, _)| *i == id) && !k.contains(' '));
+        let title = self.command_title(id);
         let name = match first {
-            Some(k) if !native => format!("{}   ({})", c.title, show(k)),
-            _ => c.title.to_owned(),
+            Some(k) if !native => format!("{title}   ({})", show(k)),
+            _ => title.to_string(),
         };
         let name = if id == "about" || id == "quit" {
             format!("{} {}", c.title, crate::NAME)
