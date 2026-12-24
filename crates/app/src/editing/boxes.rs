@@ -3,19 +3,15 @@
 //! A box shows what the board says until someone types in it. Enter, or leaving the box, makes the change, which is
 //! one step. What cannot be read or done is said under the box, and changes nothing.
 
-use std::{collections::BTreeMap, time::Instant};
-
 use ecad_edit::{AreaSetting, Command, Item, Setting};
 use ecad_model::{Board, Point, Zone};
-use gpui::{Context, Div, Entity, Focusable, ParentElement, Role, Styled, Window, div, prelude::*, px};
-use gpui_base::input::{InputAccessibility, InputEvent, InputState};
+use gpui::{Context, Div, ParentElement, Styled, Window, div, px};
 
-use super::amount;
-use crate::{
-    settings::Unit,
-    widgets::{field, progress},
-    workspace::{Selection, Workspace},
+use super::{
+    amount,
+    typed::{TypedBoxes, new_box},
 };
+use crate::{settings::Unit, workspace::Workspace};
 
 /// What a box is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -34,29 +30,7 @@ pub(crate) enum Figure {
 }
 
 /// The boxes that have been on show, each with what is in it.
-#[derive(Default)]
-pub(crate) struct Boxes(BTreeMap<Figure, Typed>);
-
-struct Typed {
-    state: Entity<InputState>,
-    /// What the board said when it was last filled in.
-    shown: String,
-    /// What that was about: the state of the board, and what was selected.
-    about: (u64, Selection),
-    /// Why what was typed cannot be done, and when that was said.
-    wrong: Option<(Instant, String)>,
-}
-
-#[cfg(test)]
-impl Boxes {
-    pub(super) fn state(&self, figure: Figure) -> Entity<InputState> {
-        self.0[&figure].state.clone()
-    }
-
-    pub(super) fn wrong(&self, figure: Figure) -> Option<&str> {
-        self.0.get(&figure)?.wrong.as_ref().map(|w| &*w.1)
-    }
-}
+pub(crate) type Boxes = TypedBoxes<Figure>;
 
 impl Figure {
     fn name(self) -> &'static str {
@@ -138,7 +112,7 @@ impl Workspace {
     pub(crate) fn figure_boxes(&mut self, figures: &[Figure], window: &mut Window, cx: &mut Context<Self>) -> Div {
         let boxes: Vec<Div> = figures.iter().map(|&f| self.figure_box(f, window, cx)).collect();
         let theme = &self.theme;
-        let wrong = figures.iter().find_map(|f| self.editing.boxes.0.get(f)?.wrong.as_ref());
+        let wrong = figures.iter().find_map(|f| self.editing.boxes.wrong(f));
         div()
             .child(
                 div()
@@ -149,7 +123,7 @@ impl Workspace {
                         div().flex_1().min_w_0().child(name.child(figure.name())).child(body)
                     })),
             )
-            .children(wrong.map(|(_, why)| div().mt(px(4.)).text_color(theme.err).child(why.clone())))
+            .children(wrong.map(|why| div().mt(px(4.)).text_color(theme.err).child(why.to_owned())))
     }
 
     /// The box for one figure of the selection.
@@ -157,51 +131,14 @@ impl Workspace {
         let value = self.figure_of_selection(figure);
         let shown = value.flatten().map_or(String::new(), |v| figure.show(v, self.unit()));
         let about = (self.editing.revision, self.selection.clone());
-        if !self.editing.boxes.0.contains_key(&figure) {
-            let made = Typed {
-                state: self.new_figure_box(figure, window, cx),
-                shown: String::new(),
-                about: about.clone(),
-                wrong: None,
-            };
-            self.editing.boxes.0.insert(figure, made);
-        }
-        let Some(typed) = self.editing.boxes.0.get_mut(&figure) else {
-            return div();
+        let entered = move |this: &mut Self, leaving, window: &mut Window, cx: &mut Context<Self>| {
+            this.figure_entered(figure, leaving, window, cx)
         };
-        let focused = typed.state.focus_handle(cx).is_focused(window);
-        // Someone is typing there, unless it is about something else by now.
-        if !focused || typed.about != about {
-            if typed.shown != shown || typed.state.read(cx).value().as_ref() != shown {
-                typed.state.update(cx, |s, cx| s.set_value(shown.clone(), window, cx));
-            }
-            (typed.shown, typed.about, typed.wrong) = (shown, about, None);
-        }
-        let shaken = typed.wrong.as_ref().map(|(at, _)| progress(*at, 300, window, cx));
-        let theme = &self.theme;
-        field(&typed.state, theme, window, cx)
-            .relative()
-            .when_some(shaken, |s, p| {
-                let off = 4. * (1. - p) * (p * std::f32::consts::TAU * 3.).sin();
-                s.border_color(theme.err).left(px(off))
-            })
-    }
-
-    fn new_figure_box(&self, figure: Figure, window: &mut Window, cx: &mut Context<Self>) -> Entity<InputState> {
-        let state = cx.new(|cx| {
-            let mut state = InputState::new(window, cx).placeholder("Mixed");
-            state.set_accessibility(
-                InputAccessibility::new(Some(Role::TextInput)).with_label(Some(figure.name().into())),
-            );
-            state
-        });
-        cx.subscribe_in(&state, window, move |this, _, e: &InputEvent, window, cx| match e {
-            InputEvent::PressEnter { .. } => this.figure_entered(figure, false, window, cx),
-            InputEvent::Blur => this.figure_entered(figure, true, window, cx),
-            _ => {}
-        })
-        .detach();
-        state
+        let make = |window: &mut Window, cx: &mut Context<Self>| new_box(figure.name().into(), entered, window, cx);
+        let theme = self.theme.clone();
+        self.editing
+            .boxes
+            .show(&figure, (shown, "Mixed", about), make, &theme, window, cx)
     }
 
     /// What a figure is of all that is selected and has it. `Some(None)` when they differ. What is carried is where it
@@ -226,14 +163,11 @@ impl Workspace {
     /// Makes the change that was typed.
     fn figure_entered(&mut self, figure: Figure, leaving: bool, window: &mut Window, cx: &mut Context<Self>) {
         let unit = self.unit();
-        let Some(typed) = self.editing.boxes.0.get(&figure) else {
+        let Some((words, shown, (revision, about))) = self.editing.boxes.typed(&figure, cx) else {
             return;
         };
-        let words = typed.state.read(cx).value().trim().to_owned();
-        let shown = typed.shown.clone();
         // The numbers of what it was about hold only as long as nothing else has changed the board.
-        let holds = typed.about.0 == self.editing.revision && self.editing.carried.is_none();
-        let about = typed.about.1.clone();
+        let holds = revision == self.editing.revision && self.editing.carried.is_none();
         if words == shown || !holds {
             return self.fill_figure_box(figure, shown, window, cx);
         }
@@ -254,30 +188,19 @@ impl Workspace {
                 self.flash(format!("{why} {} stays as it was.", figure.name()), cx);
                 self.fill_figure_box(figure, shown, window, cx);
             }
-            Err(why) => {
-                if let Some(typed) = self.editing.boxes.0.get_mut(&figure) {
-                    typed.wrong = Some((Instant::now(), why));
-                }
-            }
+            Err(why) => self.editing.boxes.refuse(&figure, why),
         }
         cx.notify();
     }
 
     fn fill_figure_box(&mut self, figure: Figure, words: String, window: &mut Window, cx: &mut Context<Self>) {
         let about = (self.editing.revision, self.selection.clone());
-        if let Some(typed) = self.editing.boxes.0.get_mut(&figure) {
-            typed.state.update(cx, |s, cx| s.set_value(words.clone(), window, cx));
-            (typed.shown, typed.about, typed.wrong) = (words, about, None);
-        }
+        self.editing.boxes.fill(&figure, words, about, window, cx);
     }
 
     /// Puts back what was typed and not entered.
     pub(crate) fn forget_typed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        for typed in self.editing.boxes.0.values_mut() {
-            typed
-                .state
-                .update(cx, |s, cx| s.set_value(typed.shown.clone(), window, cx));
-            typed.wrong = None;
-        }
+        self.editing.boxes.forget(window, cx);
+        self.drafting.boxes.forget(window, cx);
     }
 }

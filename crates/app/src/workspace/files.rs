@@ -12,6 +12,7 @@ use crate::{
     design::{Design, open::open_with},
     drawings::shows::BoardShows,
     editing::{RecoveryCopy, Then},
+    sheet_tools::SheetTools,
     simulate::Simulation,
     workspace::{Workspace, selection::Selection, views::View},
 };
@@ -44,7 +45,39 @@ impl Workspace {
         self.leave(Then::Open(path), window, cx);
     }
 
-    /// Reads a design away from the interface, with the board from a recovery copy if there is one.
+    /// Asks for a name and makes an empty project of that name, in a folder of its own.
+    pub(crate) fn ask_for_new_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let asked = cx.prompt_for_new_path(&self.folder_beside(), Some("New project"));
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(mut folder))) = asked.await else { return };
+            if folder
+                .extension()
+                .is_some_and(|kind| kind.to_string_lossy().starts_with("kicad_"))
+            {
+                folder.set_extension("");
+            }
+            let made = cx
+                .background_spawn(async move { ecad_kicad::new_project(&folder) })
+                .await;
+            let _ = this.update_in(cx, |this, window, cx| match made {
+                Ok(project) => {
+                    this.run_when_open = vec!["vsch"];
+                    this.read_file(project, None, window, cx);
+                }
+                Err(e) => this.flash(format!("The project could not be made. {e}"), cx),
+            });
+        })
+        .detach();
+    }
+
+    /// The folder that the open project's folder is in, or the user's own.
+    fn folder_beside(&self) -> PathBuf {
+        let home = || std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+        let project = self.file.as_deref().and_then(Path::parent);
+        project.and_then(Path::parent).map_or_else(home, Path::to_owned)
+    }
+
+    /// Reads a design away from the interface, with what a recovery copy has if there is one.
     pub(crate) fn read_file(
         &mut self,
         path: PathBuf,
@@ -52,7 +85,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let revision = self.editing.revision;
+        let revisions = self.revisions();
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         self.flash(format!("Opening {name}."), cx);
         let read = {
@@ -68,7 +101,7 @@ impl Workspace {
             let (found, copy) = read.await;
             let _ = this.update_in(cx, |this, window, cx| match found {
                 // Something was changed while it was being read.
-                Ok(_) if this.editing.revision != revision && this.has_changes() => this.open_file(path, window, cx),
+                Ok(_) if this.revisions() != revisions && this.has_changes() => this.open_file(path, window, cx),
                 Ok(d) => {
                     this.settings.opened(&path);
                     this.menu_stamp = Default::default();
@@ -99,6 +132,8 @@ impl Workspace {
         self.forget_checks(cx);
         self.forget_refilling(cx);
         self.editing.open(&design);
+        self.drafting.open(&design);
+        self.sheet_tools = SheetTools::default();
         self.export.open(&design);
         self.simulation = Simulation::new(&design);
         self.board_shows = BoardShows::new(&design);

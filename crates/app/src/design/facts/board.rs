@@ -1,7 +1,7 @@
 //! What the board says about its copper, nets and parts.
 
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     sync::Arc,
 };
 
@@ -113,11 +113,20 @@ pub(super) fn net_facts(board: &Board, copper: &[LayerId]) -> Vec<NetFacts> {
     nets
 }
 
-pub(super) fn nets_to_list(board: &Board) -> Vec<NetId> {
+/// The nets by name. One that an edit of the schematic brought stays on the board when the edit is undone, so what
+/// nothing uses is left out.
+pub(super) fn nets_to_list(board: &Board, facts: &[NetFacts], drawn: &[NetId]) -> Vec<NetId> {
+    let mut used: HashSet<NetId> = drawn.iter().copied().collect();
+    used.extend(board.zones.iter().map(|zone| zone.net));
+    let has_copper = |n: &NetId| {
+        let facts = facts.get(n.0 as usize);
+        facts.is_some_and(|f| f.tracks + f.vias + f.pins.len() > 0)
+    };
     let short: Vec<String> = board.nets.iter().map(|n| net_short(&n.name)).collect();
     let mut list: Vec<NetId> = (1..board.nets.len() as u32)
         .map(NetId)
         .filter(|n| !board.nets[n.0 as usize].name.starts_with("unconnected-"))
+        .filter(|n| used.contains(n) || has_copper(n))
         .collect();
     list.sort_by(|x, y| by_name(&short[x.0 as usize], &short[y.0 as usize]));
     list

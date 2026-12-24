@@ -38,7 +38,7 @@ impl Workspace {
         let boxed = self.drag_box(DrawingId::Sheet, cx);
         SheetLook {
             theme: Arc::new(self.sheet_theme()),
-            selected: Arc::new(self.picked_symbols()),
+            selected: Arc::new(self.outlined_on_sheet()),
             hovered: match self.pointer.over {
                 Some(Thing::Sheet(i)) => Some(i),
                 _ => None,
@@ -48,6 +48,7 @@ impl Workspace {
                 .map(|(area, touching)| Mark::Box { area, touching })
                 .into_iter()
                 .chain(self.chosen_marks(DrawingId::Sheet))
+                .chain(self.tool_marks(cx))
                 .collect(),
         }
     }
@@ -73,11 +74,17 @@ impl Workspace {
         }
     }
 
+    /// What is outlined on this sheet: what is carried, or else what is selected.
+    fn outlined_on_sheet(&self) -> Vec<Item> {
+        self.drafting.items_in_hand().unwrap_or_else(|| self.picked_symbols())
+    }
+
     /// The selected net under its name in the schematic, or whatever wires and buses are selected there.
     pub(super) fn lit_items_on_sheet(&self) -> Vec<Net> {
         let design = &self.design;
         match &self.selection {
-            Selection::Drawn(l) => {
+            Selection::Drawn(_) if self.drafting.is_behind() => vec![],
+            Selection::Drawn(l) if self.selected_net().is_some() || l.len() == 1 => {
                 let on = l.iter().filter_map(|&(at, i)| design.nets.net(at as usize, i));
                 on.flat_map(|n| std::iter::once(n).chain(design.nets.members(n).iter().copied()))
                     .collect()
@@ -92,7 +99,7 @@ impl Workspace {
         }
     }
 
-    pub(super) fn light_sheet(&self, from: Option<Point>, cx: &mut Context<Self>) {
+    pub(crate) fn light_sheet(&self, from: Option<Point>, cx: &mut Context<Self>) {
         let nets = self.lit_items_on_sheet();
         let scene = self.sheet_scene().filter(|_| !nets.is_empty());
         let light = scene.map(|s| Arc::new(s.light(&nets, from)));

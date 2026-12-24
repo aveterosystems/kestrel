@@ -89,10 +89,31 @@ fn about_pivot(
 /// Carries out motions one after the other. Wires stretch only once, over all of them.
 fn put_all(work: &mut Work, picked: &Picked, motions: impl Iterator<Item = Motion>, wires: Wires) {
     let motions: Vec<Motion> = motions.collect();
+    let wires = if swaps_pins(work, picked, &motions) {
+        Wires::Leave
+    } else {
+        wires
+    };
     match (wires, &motions[..]) {
         (Wires::Follow(corners), motions) => drag(work, picked, motions, corners),
         (Wires::Leave, motions) => motions.iter().for_each(|&m| leave(work, picked, m)),
     }
+}
+
+/// Whether something is mirrored whose pins only change places with each other, such as a resistor. It is turned over
+/// where it stands, as in KiCad, since wires that went along would cross over it.
+fn swaps_pins(work: &Work, picked: &Picked, motions: &[Motion]) -> bool {
+    let [motion @ (Motion::Flip(_) | Motion::Topple(_))] = motions else {
+        return false;
+    };
+    let contacts = contacts::all(work);
+    let picked = contacts.iter().filter(|c| picked.whole.contains(&c.src));
+    if picked.clone().any(|c| c.kind != contacts::Kind::Pin) {
+        return false;
+    }
+    let places: HashSet<Point> = picked.map(|c| c.at).collect();
+    let mirrored: HashSet<Point> = places.iter().map(|&at| motion.place(at)).collect();
+    places == mirrored
 }
 
 fn put(work: &mut Work, picked: &Picked, motion: Motion, wires: Wires) {

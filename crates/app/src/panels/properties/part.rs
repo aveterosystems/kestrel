@@ -5,11 +5,11 @@ use ecad_text::unescape;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    design::names::by_name,
+    design::{join::drawn_pads, names::by_name},
     editing::boxes::Figure,
     widgets::link,
     widgets::rows::{Rows, cells, pairs, row, text},
-    workspace::{View, Workspace},
+    workspace::{Selection, View, Workspace},
 };
 
 /// How many pins show before the user asks for all.
@@ -27,10 +27,16 @@ impl Workspace {
             return vec![];
         };
         let mut out = vec![self.part_heading(footprint, cx)];
+        if self.view != View::Board {
+            out.extend(self.symbol_sections(window, cx));
+        }
         // Without a board a part has no copper and no place.
         if design.has_board {
             out.push(self.footprint_picture(part));
-            out.push(self.part_position(part, window, cx));
+            // A symbol that is selected on a sheet is not moved on the board from there.
+            if matches!(self.selection, Selection::Parts(_)) {
+                out.push(self.part_position(part, window, cx));
+            }
         }
         out.push(self.part_pins(footprint, window, cx));
         out.push(self.part_library(part, footprint, window, cx));
@@ -52,7 +58,19 @@ impl Workspace {
                 buttons.push(self.command_button("vsch", "In schematic", cx));
             }
         }
-        self.heading(footprint.reference().to_owned(), footprint.value().to_owned(), buttons)
+        // The board may not be updated yet, so on a sheet its symbol says what it is.
+        let symbol = match &self.selection {
+            Selection::Drawn(items) => items.first().copied().filter(|_| self.view != View::Board),
+            _ => None,
+        };
+        let (name, value) = match symbol {
+            Some(symbol) => {
+                let (name, value, ..) = self.sheet_thing_about(symbol);
+                (name, value)
+            }
+            None => (footprint.reference().to_owned(), footprint.value().to_owned()),
+        };
+        self.heading(name, value, buttons)
     }
 
     fn part_position(&mut self, part: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -70,7 +88,13 @@ impl Workspace {
 
     fn part_pins(&mut self, footprint: &Footprint, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let theme = self.theme.clone();
-        let mut pads: Vec<_> = footprint.pads.iter().filter(|p| !p.number.is_empty()).collect();
+        // The board may not be updated yet, so on a sheet its symbols say what is joined.
+        let drawn = match self.view {
+            View::Schematic => drawn_pads(&self.design, footprint.reference()),
+            _ => vec![],
+        };
+        let pads = if drawn.is_empty() { &footprint.pads[..] } else { &drawn };
+        let mut pads: Vec<_> = pads.iter().filter(|p| !p.number.is_empty()).collect();
         pads.sort_by(|a, b| by_name(&a.number, &b.number));
         pads.dedup_by(|a, b| a.number == b.number);
         let shown = if self.all_pins || pads.len() <= FEW_PINS {

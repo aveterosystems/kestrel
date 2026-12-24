@@ -64,8 +64,8 @@ impl Workspace {
     }
 
     /// Goes by the design and its board: another one after every change.
-    pub(super) fn update_state(&self) -> (u32, u64) {
-        (self.edition, self.editing.revision)
+    pub(super) fn update_state(&self) -> (u32, u64, u64) {
+        (self.edition, self.editing.revision, self.drafting.revision)
     }
 }
 

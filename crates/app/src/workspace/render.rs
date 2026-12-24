@@ -71,6 +71,7 @@ impl Render for Workspace {
             .line_height(px(17.5))
             .child(self.title_bar(window, cx))
             .children(self.panes_view(step.now.panes, cx))
+            .children(self.name_box_view(window, cx))
             .child(bar)
             .children(panels)
             .children(gaps)

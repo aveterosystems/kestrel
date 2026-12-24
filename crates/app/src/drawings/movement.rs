@@ -2,7 +2,7 @@
 
 use gpui::{
     AnyElement, Context, CursorStyle, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
-    ParentElement, PinchEvent, Pixels, ScrollDelta, ScrollEvent, Styled, div, prelude::*, px,
+    ParentElement, PinchEvent, Pixels, ScrollDelta, ScrollEvent, Styled, Window, div, prelude::*, px,
 };
 
 use crate::{
@@ -47,15 +47,19 @@ impl Workspace {
         for button in [MouseButton::Left, MouseButton::Middle, MouseButton::Right] {
             body = body.on_mouse_down(
                 button,
-                cx.listener(move |this, e, _, cx| this.drawing_pressed(drawing, button, e, cx)),
+                cx.listener(move |this, e, window, cx| this.drawing_pressed(drawing, button, e, window, cx)),
             );
         }
         body.on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| {
             this.drawing_hovered(drawing, e.position, e.modifiers, cx)
         }))
-        .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+        .on_hover(cx.listener(move |this, over: &bool, window, cx| {
             if !over && this.drag.is_none() && this.pointer.spot.is_some_and(|p| p.0 == drawing) {
-                (this.pointer.over, this.pointer.spot) = (None, None);
+                this.pointer.over = None;
+                // A key ends the hovering too, but the pointer is still there, and commands go by its place.
+                if !window.last_input_was_keyboard() {
+                    this.pointer.spot = None;
+                }
                 cx.notify();
             }
         }))
@@ -68,17 +72,20 @@ impl Workspace {
     }
 
     /// The start of a click, a box or a drag. A double-click on a sheet's box goes into that sheet.
-    fn drawing_pressed(&mut self, drawing: DrawingId, button: MouseButton, e: &MouseDownEvent, cx: &mut Context<Self>) {
+    fn drawing_pressed(
+        &mut self,
+        drawing: DrawingId,
+        button: MouseButton,
+        e: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.pointer.over = None;
-        if self.editing.carried.is_some() && button != MouseButton::Middle {
+        if self.in_hand() && button != MouseButton::Middle {
             self.drop_carried(drawing, button, e, cx);
             return;
         }
-        if drawing == DrawingId::Sheet
-            && button == MouseButton::Left
-            && e.click_count == 2
-            && self.enter_child_sheet(e, cx)
-        {
+        if drawing == DrawingId::Sheet && button == MouseButton::Left && self.sheet_pressed(e, window, cx) {
             return;
         }
         match drawing {
@@ -100,10 +107,35 @@ impl Workspace {
         cx.notify();
     }
 
+    /// A tool works as soon as the button goes down, and so does a double-click: it goes into a child sheet, or asks
+    /// for another name for a label. False when the press may still become a click, a box or a drag.
+    fn sheet_pressed(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(at) = self.drawing_position(DrawingId::Sheet, e.position, cx) else {
+            return false;
+        };
+        let twice = e.click_count == 2;
+        if self.draws_on_sheet() {
+            self.tool_pressed(at, twice, window, cx);
+            return true;
+        }
+        if self.close_name_box(window, cx) {
+            return true;
+        }
+        twice && self.tool == "select" && (self.enter_child_sheet(e, cx) || self.rename_at(at, window, cx))
+    }
+
     /// The left button leaves what is carried under the pointer, and the right one puts it back.
     fn drop_carried(&mut self, drawing: DrawingId, button: MouseButton, e: &MouseDownEvent, cx: &mut Context<Self>) {
         if button == MouseButton::Right {
             self.put_back(cx);
+        } else if self.drafting.carried.is_some() {
+            if let Some(place) = self
+                .drawing_position(drawing, e.position, cx)
+                .filter(|_| drawing == DrawingId::Sheet)
+            {
+                self.carry_over_sheet(place, e.modifiers, cx);
+                self.land_on_sheet(cx);
+            }
         } else if drawing == DrawingId::Board
             && let Some(place) = self.drawing_position(drawing, e.position, cx)
         {
@@ -157,7 +189,12 @@ impl Workspace {
 
     /// Moves a view by the keyboard, or what is selected on it. True when the key was one of those that do.
     pub(crate) fn drawing_key(&mut self, drawing: DrawingId, chord: &str, cx: &mut Context<Self>) -> bool {
-        if drawing == DrawingId::Board && self.nudge_key(chord, cx) {
+        let nudged = match drawing {
+            DrawingId::Sheet => self.nudge_on_sheet(chord, cx),
+            DrawingId::Board => self.nudge_key(chord, cx),
+            DrawingId::Solid => false,
+        };
+        if nudged {
             return true;
         }
         let step = match chord {

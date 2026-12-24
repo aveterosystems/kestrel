@@ -162,7 +162,7 @@ impl Workspace {
     }
 
     /// The buttons that line things up.
-    fn arrange_things(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn arrange_things(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let theme = self.theme.clone();
         let arrange = div()
             .flex()

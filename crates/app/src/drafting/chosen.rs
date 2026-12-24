@@ -1,0 +1,144 @@
+//! The things on the sheets that commands work on, and what to call them.
+
+use ecad_edit::schematic::SheetItem;
+use ecad_model::{Point, Rect, Schematic, WireKind};
+use ecad_nets::{Item, Page};
+use ecad_text::plain;
+
+use crate::{
+    drawings::schematic::thing_name,
+    workspace::{Selection, Workspace},
+};
+
+impl Workspace {
+    /// What is selected on the sheets, by its numbers there. For a part that was selected elsewhere that is its
+    /// symbols.
+    pub(crate) fn chosen_on_sheets(&self) -> Vec<SheetItem> {
+        self.things_of(&self.selection)
+    }
+
+    /// The same of any selection.
+    pub(super) fn things_of(&self, selection: &Selection) -> Vec<SheetItem> {
+        let on = |&(at, item): &(u32, Item)| {
+            let sheet = self.design.schematic.instances.get(at as usize)?.sheet as u32;
+            // Sheets hold their symbols whole.
+            let item = if let Item::Pin(n, _) = item {
+                Item::Symbol(n)
+            } else {
+                item
+            };
+            Some(SheetItem { sheet, item })
+        };
+        let mut chosen: Vec<SheetItem> = match selection {
+            Selection::Drawn(list) => list.iter().filter_map(on).collect(),
+            Selection::Parts(parts) if !self.drafting.is_behind() => {
+                let facts = &self.design.facts;
+                let references = parts.iter().filter_map(|&p| self.design.board.footprints.get(p));
+                let symbols = references.filter_map(|f| facts.symbols.get(f.reference())).flatten();
+                symbols
+                    .filter_map(|&(at, n)| on(&(at as u32, Item::Symbol(n))))
+                    .collect()
+            }
+            _ => vec![],
+        };
+        chosen.sort_unstable();
+        chosen.dedup();
+        chosen
+    }
+
+    /// These things as a selection, on the sheet on show if it is theirs.
+    pub(super) fn selection_of(&self, items: &[SheetItem]) -> Selection {
+        let instances = &self.design.schematic.instances;
+        let is_on = |at: usize, sheet: u32| instances.get(at).is_some_and(|i| i.sheet as u32 == sheet);
+        let place = |item: &SheetItem| {
+            let at = std::iter::once(self.sheet).chain(0..instances.len());
+            Some((at.into_iter().find(|&at| is_on(at, item.sheet))? as u32, item.item))
+        };
+        Selection::on_sheets(items.iter().filter_map(place).collect())
+    }
+
+    /// The part of the design that a symbol stands for.
+    pub(super) fn part_of_symbol(&self, thing: SheetItem) -> Option<usize> {
+        let Item::Symbol(n) = thing.item else { return None };
+        let sheet = self.design.schematic.sheets.get(thing.sheet as usize)?;
+        let mut names = sheet.symbols.get(n as usize)?.instances.iter();
+        names.find_map(|i| self.design.facts.part_of.get(&i.reference)).copied()
+    }
+
+    /// What to call one thing in the middle of a sentence: "R1", "GND" or "the wire".
+    pub(super) fn call(&self, thing: SheetItem) -> String {
+        let instances = &self.design.schematic.instances;
+        let is_its = |at: &usize| instances.get(*at).is_some_and(|i| i.sheet as u32 == thing.sheet);
+        let at = Some(self.sheet)
+            .filter(is_its)
+            .or_else(|| (0..instances.len()).find(is_its));
+        let kind = match thing.item {
+            Item::Wire(n) => {
+                let sheet = &self.design.schematic.sheets[thing.sheet as usize];
+                let is_bus = sheet.wires.get(n as usize).is_some_and(|w| w.kind == WireKind::Bus);
+                if is_bus { "the bus" } else { "the wire" }
+            }
+            Item::Junction(_) => "the junction",
+            Item::NoConnect(_) => "the no-connect mark",
+            Item::BusEntry(_) => "the bus entry",
+            Item::Shape(_) => "the drawing",
+            Item::Text(_) | Item::Field(..) => "the text",
+            Item::SheetPin(..) => "the sheet pin",
+            Item::Label(n) => {
+                let page = at.and_then(|at| Page::new(&self.design.schematic, at));
+                let label = page.and_then(|page| page.sheet().labels.get(n as usize));
+                return label.map_or("the label".into(), |l| format!("the label {}", plain(&l.text)));
+            }
+            Item::Symbol(_) | Item::Pin(..) | Item::Sheet(_) => {
+                let name = at.and_then(|at| thing_name(&self.design, at, thing.item));
+                return name.map_or("it".into(), |(name, _)| plain(&name));
+            }
+        };
+        kind.to_owned()
+    }
+
+    /// The same for several.
+    pub(super) fn call_all(&self, things: &[SheetItem]) -> String {
+        match things {
+            [one] => self.call(*one),
+            many => format!("{} things", many.len()),
+        }
+    }
+}
+
+/// The box round the places of things. The middle of it is what they turn about.
+pub(super) fn places(schematic: &Schematic, items: &[SheetItem]) -> Rect {
+    let mut around = Rect::EMPTY;
+    for item in items {
+        add_places(schematic, *item, &mut |p| around.add(p));
+    }
+    around
+}
+
+fn add_places(schematic: &Schematic, SheetItem { sheet, item }: SheetItem, add: &mut dyn FnMut(Point)) -> Option<()> {
+    let sheet = schematic.sheets.get(sheet as usize)?;
+    match item {
+        Item::Symbol(n) | Item::Pin(n, _) => add(sheet.symbols.get(n as usize)?.place.at),
+        Item::Field(n, k) => add(sheet.symbols.get(n as usize)?.properties.get(k as usize)?.text.at),
+        Item::Wire(n) => {
+            let wire = sheet.wires.get(n as usize)?;
+            [wire.start, wire.end].into_iter().for_each(add);
+        }
+        Item::Junction(n) => add(sheet.junctions.get(n as usize)?.at),
+        Item::NoConnect(n) => add(*sheet.no_connects.get(n as usize)?),
+        Item::BusEntry(n) => {
+            let (from, to) = *sheet.bus_entries.get(n as usize)?;
+            [from, to].into_iter().for_each(add);
+        }
+        Item::Label(n) => add(sheet.labels.get(n as usize)?.at),
+        Item::Sheet(n) => {
+            let child = sheet.children.get(n as usize)?;
+            let far = child.at + Point::new(child.size.0, child.size.1);
+            [child.at, far].into_iter().for_each(add);
+        }
+        Item::SheetPin(n, k) => add(sheet.children.get(n as usize)?.pins.get(k as usize)?.at),
+        Item::Shape(n) => sheet.shapes.get(n as usize)?.kind.clone().each_point(|p| add(*p)),
+        Item::Text(n) => add(sheet.texts.get(n as usize)?.at),
+    }
+    Some(())
+}

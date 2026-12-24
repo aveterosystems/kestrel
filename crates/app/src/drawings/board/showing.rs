@@ -39,7 +39,7 @@ impl Workspace {
             return;
         }
         let design = self.design.clone();
-        if let [p, ..] = *self.selected_parts()
+        if let Some(&p) = self.selected_parts().first()
             && let Some(f) = design.board.footprints.get(p)
             && !f.pads.is_empty()
         {
@@ -64,7 +64,7 @@ impl Workspace {
                     .iter()
                     .for_each(|&(p, k)| add(Item::Pad(p as u32, k as u32)));
             }
-            _ => self.selection.things().into_iter().map(drawn).for_each(add),
+            _ => self.selected_on_board().into_iter().map(drawn).for_each(add),
         }
         self.reveal_on_board(area, cx);
     }

@@ -36,6 +36,7 @@ impl Workspace {
                 .get(p[0])
                 .and_then(|f| design.facts.symbols.get(f.reference()))
                 .map_or(vec![], |l| l.iter().map(|s| s.0).collect()),
+            (Selection::Drawn(l), _) => l.iter().map(|i| i.0 as usize).collect(),
             (_, Some(n)) => design.facts.sheets_of.get(&n).cloned().unwrap_or_default(),
             _ => vec![],
         };
@@ -74,7 +75,7 @@ impl Workspace {
 
     /// Adds a part to the selection, or takes it out.
     pub(crate) fn toggle_part(&mut self, i: usize, cx: &mut Context<Self>) {
-        let mut parts = self.selected_parts().to_vec();
+        let mut parts = self.selected_parts();
         match parts.iter().position(|p| *p == i) {
             Some(k) => {
                 parts.remove(k);
@@ -91,11 +92,10 @@ impl Workspace {
 
     /// Selects whatever on the board is on show and may be selected.
     pub(crate) fn select_all(&mut self, cx: &mut Context<Self>) {
-        let everywhere = Rect {
-            min: ecad_model::Point::new(i64::MIN / 4, i64::MIN / 4),
-            max: ecad_model::Point::new(i64::MAX / 4, i64::MAX / 4),
-        };
-        let all = self.board_box(everywhere, false, cx);
+        if self.sheet_active() {
+            return self.select_all_on_sheet(cx);
+        }
+        let all = self.board_box(everywhere(), false, cx);
         if all == Selection::Nothing {
             self.flash("The filter lets nothing be selected.", cx);
         }
@@ -203,6 +203,14 @@ impl Workspace {
             "Nothing else like it.".into()
         };
         self.flash(note, cx);
+    }
+}
+
+/// A box that everything is in.
+pub(crate) fn everywhere() -> Rect {
+    Rect {
+        min: ecad_model::Point::new(i64::MIN / 4, i64::MIN / 4),
+        max: ecad_model::Point::new(i64::MAX / 4, i64::MAX / 4),
     }
 }
 

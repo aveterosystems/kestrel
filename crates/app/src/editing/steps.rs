@@ -68,6 +68,9 @@ impl Workspace {
 
     /// Undoes or redoes until so many steps are done.
     pub(crate) fn go_to_step(&mut self, step: usize, cx: &mut Context<Self>) {
+        if self.sheet_active() {
+            return self.go_to_draft(step, cx);
+        }
         self.put_back(cx);
         self.drop_asked_refill();
         let changes = self.editing.history.go_to(step);

@@ -5,6 +5,7 @@ use gpui::{Context, Window};
 
 use crate::{
     commands::COMMANDS,
+    drafting::{Mark, Marked},
     drawings::DrawingId,
     layout::{Layout, Panel, Rect},
     overlays::{MenuLine, OverlayContent, Page, Popover},
@@ -14,10 +15,13 @@ use crate::{
 impl Workspace {
     pub(crate) fn net_menu(&self, net: NetId) -> Vec<Option<MenuLine>> {
         let name = self.design.net_name(net);
-        vec![
-            self.command_item("route"),
-            self.command_item("copper"),
-            None,
+        // A sheet has no copper.
+        let mut list = if self.sheet_active() {
+            vec![]
+        } else {
+            vec![self.command_item("route"), self.command_item("copper"), None]
+        };
+        list.extend([
             Some(MenuLine::new("Show in both views", move |this, _, cx| {
                 this.set_view(View::Split, cx);
                 this.select(Selection::Net(net), false, cx);
@@ -25,7 +29,8 @@ impl Workspace {
             Some(MenuLine::new("Copy net name", move |this, _, cx| {
                 this.copy(name.clone(), cx)
             })),
-        ]
+        ]);
+        list
     }
 
     pub(crate) fn part_menu(&self, part: usize) -> Vec<Option<MenuLine>> {
@@ -63,9 +68,34 @@ impl Workspace {
         list
     }
 
+    /// What can be done with things on the sheet.
+    fn drawn_menu(&self) -> Vec<Option<MenuLine>> {
+        let ids = [
+            "move",
+            "rotate",
+            "mirror",
+            "mirrorup",
+            "",
+            "cut",
+            "copy",
+            "duplicate",
+            "delete",
+        ];
+        let mut list: Vec<_> = ids.iter().map(|id| self.command_item(id)).collect();
+        if self.has_mark(Mark::DoNotPlace) != Marked::Nothing {
+            list.push(None);
+            list.extend(Mark::ALL.map(|mark| self.command_item(mark.command())));
+        }
+        if let Some(net) = self.selected_net() {
+            list.push(None);
+            list.extend(self.net_menu(net));
+        }
+        list
+    }
+
     pub(crate) fn canvas_menu(&mut self, x: f32, y: f32, window: &mut Window, cx: &mut Context<Self>) {
         let ids: &[&str] = match self.active_drawing() {
-            DrawingId::Sheet => &["symbol", "wire", "label", "power", "", "fit", "upsheet"],
+            DrawingId::Sheet => &["symbol", "wire", "label", "power", "paste", "", "fit", "upsheet"],
             DrawingId::Board => &[
                 "route", "via", "part", "measure", "paste", "", "fit", "flip", "d3", "", "viewopts", "filter", "all",
             ],
@@ -83,6 +113,7 @@ impl Workspace {
             ],
         };
         let list = match (&self.selection, self.selected_net()) {
+            (Selection::Drawn(_), _) => self.drawn_menu(),
             (Selection::Parts(p), _) if p.len() == 1 && !self.is_group() => self.part_menu(p[0]),
             (Selection::Tracks(_) | Selection::Vias(_), Some(n)) if !self.is_group() => {
                 let mut list = self.things_menu();

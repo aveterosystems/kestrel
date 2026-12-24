@@ -1,0 +1,161 @@
+//! Boxes that show what the design says until someone types in them. What is typed waits there until it is entered,
+//! and when it cannot be done the box says why and shakes.
+
+use std::{collections::BTreeMap, time::Instant};
+
+use gpui::{AppContext, Context, Div, Entity, Focusable, Role, SharedString, Styled, Window, prelude::*, px};
+use gpui_base::input::{InputAccessibility, InputEvent, InputState};
+
+use crate::{
+    theme::Theme,
+    widgets::{field, progress},
+    workspace::{Selection, Workspace},
+};
+
+/// What a box is about: the state of the design, and what was selected.
+pub(crate) type About = (u64, Selection);
+
+/// The boxes that have been on show, each with what is in it.
+pub(crate) struct TypedBoxes<K>(BTreeMap<K, Typed>);
+
+struct Typed {
+    state: Entity<InputState>,
+    /// What the design said when it was last filled in.
+    shown: String,
+    /// What it says when it is empty.
+    placeholder: &'static str,
+    about: About,
+    /// Why what was typed cannot be done, and when that was said.
+    wrong: Option<(Instant, String)>,
+    /// What was being typed, as `typed` gives it, when the box was left. It is still entered, as the box is drawn once
+    /// more before it is told that it was left.
+    left: Option<(String, String, About)>,
+}
+
+impl<K> Default for TypedBoxes<K> {
+    fn default() -> Self {
+        Self(BTreeMap::new())
+    }
+}
+
+impl<K: Ord + Clone + 'static> TypedBoxes<K> {
+    /// The box with what it should show now, unless someone is typing in it. `make` makes it the first time.
+    pub(crate) fn show(
+        &mut self,
+        key: &K,
+        (shown, placeholder, about): (String, &'static str, About),
+        make: impl FnOnce(&mut Window, &mut Context<Workspace>) -> Entity<InputState>,
+        theme: &Theme,
+        window: &mut Window,
+        cx: &mut Context<Workspace>,
+    ) -> Div {
+        let typed = self.0.entry(key.clone()).or_insert_with(|| Typed {
+            state: make(window, cx),
+            shown: String::new(),
+            placeholder: "",
+            about: about.clone(),
+            wrong: None,
+            left: None,
+        });
+        if typed.placeholder != placeholder {
+            typed.placeholder = placeholder;
+            typed
+                .state
+                .update(cx, |s, cx| s.set_placeholder(placeholder, window, cx));
+        }
+        let focused = typed.state.focus_handle(cx).is_focused(window);
+        // Someone is typing there, unless it is about something else by now.
+        if !focused || typed.about != about {
+            let words = typed.state.read(cx).value().trim().to_owned();
+            if typed.wrong.is_none() && words != typed.shown.trim() {
+                typed.left = Some((words, typed.shown.clone(), typed.about.clone()));
+            }
+            if typed.shown != shown || typed.state.read(cx).value().as_ref() != shown {
+                typed.state.update(cx, |s, cx| s.set_value(shown.clone(), window, cx));
+            }
+            (typed.shown, typed.about, typed.wrong) = (shown, about, None);
+        }
+        let shaken = typed.wrong.as_ref().map(|(at, _)| progress(*at, 300, window, cx));
+        field(&typed.state, theme, window, cx)
+            .relative()
+            .when_some(shaken, |s, p| {
+                let off = 4. * (1. - p) * (p * std::f32::consts::TAU * 3.).sin();
+                s.border_color(theme.err).left(px(off))
+            })
+    }
+
+    /// What has been typed, what was shown before that, and what about.
+    pub(crate) fn typed(&mut self, key: &K, cx: &Context<Workspace>) -> Option<(String, String, About)> {
+        let typed = self.0.get_mut(key)?;
+        if let Some(left) = typed.left.take() {
+            return Some(left);
+        }
+        let words = typed.state.read(cx).value().trim().to_owned();
+        Some((words, typed.shown.clone(), typed.about.clone()))
+    }
+
+    pub(crate) fn fill(
+        &mut self,
+        key: &K,
+        words: String,
+        about: About,
+        window: &mut Window,
+        cx: &mut Context<Workspace>,
+    ) {
+        if let Some(typed) = self.0.get_mut(key) {
+            typed.state.update(cx, |s, cx| s.set_value(words.clone(), window, cx));
+            (typed.shown, typed.about, typed.wrong, typed.left) = (words, about, None, None);
+        }
+    }
+
+    pub(crate) fn refuse(&mut self, key: &K, why: String) {
+        if let Some(typed) = self.0.get_mut(key) {
+            typed.wrong = Some((Instant::now(), why));
+        }
+    }
+
+    pub(crate) fn wrong(&self, key: &K) -> Option<&str> {
+        self.0.get(key)?.wrong.as_ref().map(|w| &*w.1)
+    }
+
+    /// Puts back what was typed and not entered.
+    pub(crate) fn forget(&mut self, window: &mut Window, cx: &mut Context<Workspace>) {
+        for typed in self.0.values_mut() {
+            typed
+                .state
+                .update(cx, |s, cx| s.set_value(typed.shown.clone(), window, cx));
+            (typed.wrong, typed.left) = (None, None);
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn state(&self, key: &K) -> Entity<InputState> {
+        self.0[key].state.clone()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn placeholder(&self, key: &K) -> &'static str {
+        self.0[key].placeholder
+    }
+}
+
+/// A new box. `entered` is told of Enter, and of leaving the box with `true`.
+pub(crate) fn new_box(
+    name: SharedString,
+    entered: impl Fn(&mut Workspace, bool, &mut Window, &mut Context<Workspace>) + 'static,
+    window: &mut Window,
+    cx: &mut Context<Workspace>,
+) -> Entity<InputState> {
+    let state = cx.new(|cx| {
+        let mut state = InputState::new(window, cx);
+        state.set_accessibility(InputAccessibility::new(Some(Role::TextInput)).with_label(Some(name)));
+        state
+    });
+    cx.subscribe_in(&state, window, move |this, _, e: &InputEvent, window, cx| match e {
+        InputEvent::PressEnter { .. } => entered(this, false, window, cx),
+        InputEvent::Blur => entered(this, true, window, cx),
+        _ => {}
+    })
+    .detach();
+    state
+}

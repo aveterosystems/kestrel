@@ -46,7 +46,12 @@ impl Workspace {
 
     /// Whether something is carried for as long as the button is down.
     pub(crate) fn is_held(&self) -> bool {
-        self.editing.carried.as_ref().is_some_and(|c| c.held)
+        self.editing.carried.as_ref().is_some_and(|c| c.held) || self.drafting.carried.as_ref().is_some_and(|c| c.held)
+    }
+
+    /// Whether something goes with the pointer, on the board or on a sheet.
+    pub(crate) fn in_hand(&self) -> bool {
+        self.editing.carried.is_some() || self.drafting.carried.is_some()
     }
 
     /// Moves the selection with the pointer until it is placed.
@@ -185,6 +190,9 @@ impl Workspace {
 
     /// Leaves what is carried where it is now, as one step.
     pub(crate) fn land(&mut self, cx: &mut Context<Self>) {
+        if self.drafting.carried.is_some() {
+            return self.land_on_sheet(cx);
+        }
         let Some(mut carried) = self.editing.carried.take() else {
             return;
         };
@@ -207,6 +215,7 @@ impl Workspace {
 
     /// Puts what is carried back where it came from.
     pub(crate) fn put_back(&mut self, cx: &mut Context<Self>) {
+        self.put_back_on_sheet(cx);
         if let Some(carried) = self.editing.carried.take() {
             // The button may still be down, and drags nothing any more.
             self.drag = self.drag.take().filter(|_| !carried.held);

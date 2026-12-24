@@ -5,27 +5,22 @@ use ecad_nets::Item;
 use gpui::{App, Context, MouseDownEvent};
 
 use crate::{
+    drafting::whole,
     drawings::DrawingId,
     workspace::{Selection, Workspace},
 };
 
 impl Workspace {
-    /// The likeliest thing at a place that can be selected.
+    /// The likeliest thing at a place.
     pub(crate) fn sheet_thing(&self, at: Point, cx: &App) -> Option<Item> {
-        let b = self.sheet_canvas.read(cx).drawer();
-        let list = b.scene.as_ref()?.pick(&b.view(), at, b.eye.near());
-        // A part's own texts stand for the part.
-        let owner = |i| if let Item::Field(s, _) = i { Item::Symbol(s) } else { i };
-        list.into_iter()
-            .map(owner)
-            .find(|i| !matches!(i, Item::Text(_) | Item::Shape(_)))
+        self.sheet_things(at, cx).into_iter().next()
     }
 
-    /// The part behind a symbol of this sheet.
-    fn sheet_part_at(&self, symbol: u32) -> Option<usize> {
-        let page = self.sheet_page()?;
-        let y = page.sheet().symbols.get(symbol as usize)?;
-        self.design.facts.part_of.get(page.reference(y)).copied()
+    /// Everything at a place, the likeliest first.
+    fn sheet_things(&self, at: Point, cx: &App) -> Vec<Item> {
+        let b = self.sheet_canvas.read(cx).drawer();
+        let scene = b.scene.as_ref();
+        scene.map_or(vec![], |scene| scene.pick(&b.view(), at, b.eye.near()))
     }
 
     fn sheet_net_at(&self, item: Item) -> Option<NetId> {
@@ -37,21 +32,10 @@ impl Workspace {
     /// What a click on something selects. As on the board, a pin stands for its part first, and for its net once the
     /// part is selected.
     fn sheet_item_meant(&self, item: Item, net: bool) -> Selection {
-        let on = self.sheet_net_at(item).map(Selection::Net);
-        let alone = || Selection::Drawn(vec![(self.sheet as u32, item)]);
-        match item {
-            Item::Symbol(i) | Item::Pin(i, _) => {
-                let part = self.sheet_part_at(i);
-                let picked = part.is_some_and(|p| self.selected_parts().contains(&p));
-                match (part, on) {
-                    (_, Some(on)) if matches!(item, Item::Pin(..)) && (net || picked) => on,
-                    (Some(p), _) => Selection::Parts(vec![p]),
-                    // A power symbol is its net.
-                    (None, on) => on.unwrap_or_else(alone),
-                }
-            }
-            _ => on.unwrap_or_else(alone),
-        }
+        let thing = Selection::Drawn(vec![(self.sheet as u32, whole(item))]);
+        let on = || self.sheet_net_at(item).map(Selection::Net);
+        let is_net = net || matches!(item, Item::Pin(..)) && self.selection == thing;
+        Some(is_net).filter(|is| *is).and_then(|_| on()).unwrap_or(thing)
     }
 
     pub(crate) fn sheet_meant(&self, at: Point, net: bool, cx: &App) -> Selection {
@@ -61,12 +45,11 @@ impl Workspace {
 
     pub(crate) fn sheet_click(&mut self, at: Point, add: bool, net: bool, cx: &mut Context<Self>) {
         let pick = match self.sheet_thing(at, cx) {
-            // Adding is always about parts, never a whole net.
-            Some(Item::Pin(i, _)) if add => self.sheet_item_meant(Item::Symbol(i), false),
-            Some(i) => self.sheet_item_meant(i, net),
+            // Adding is always about things, never a whole net.
+            Some(i) => self.sheet_item_meant(if add { whole(i) } else { i }, net && !add),
             None => Selection::Nothing,
         };
-        if add && matches!(pick, Selection::Nothing | Selection::Net(_)) {
+        if add && pick == Selection::Nothing {
             return;
         }
         let pick = if add { self.selection.joined(pick) } else { pick };
@@ -74,35 +57,32 @@ impl Workspace {
         self.select(pick, false, cx);
     }
 
-    /// What is in a box: parts if there are any, and otherwise the child sheets.
+    /// Selects what lies beneath what is selected at the pointer, and in the end the top one again. False when there
+    /// are no two things there.
+    pub(crate) fn select_beneath(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(at) = self.pointer_on_sheet().filter(|_| self.sheet_active()) else {
+            return false;
+        };
+        let mut things: Vec<Item> = self.sheet_things(at, cx).into_iter().map(whole).collect();
+        let mut seen = std::collections::HashSet::new();
+        things.retain(|i| seen.insert(*i));
+        if things.len() < 2 {
+            return false;
+        }
+        let one = |item: &Item| Selection::Drawn(vec![(self.sheet as u32, *item)]);
+        let now = things.iter().position(|item| one(item) == self.selection);
+        let next = one(&things[now.map_or(0, |n| (n + 1) % things.len())]);
+        self.pointer.clicked = Some((DrawingId::Sheet, at));
+        self.select(next, false, cx);
+        true
+    }
+
+    /// Everything in a box. What is part of something else goes with that.
     pub(crate) fn sheet_box(&self, area: Rect, touching: bool, _: &App) -> Selection {
         let list = self.sheet_scene().map_or(vec![], |s| s.pick_box(area, touching));
-        let mut parts: Vec<usize> = list
-            .iter()
-            .filter_map(|i| {
-                if let Item::Symbol(i) = i {
-                    self.sheet_part_at(*i)
-                } else {
-                    None
-                }
-            })
-            .collect();
-        parts.sort_unstable();
-        parts.dedup();
-        if !parts.is_empty() {
-            return Selection::Parts(parts);
-        }
+        let is_whole = |i: &Item| !matches!(i, Item::Pin(..) | Item::Field(..) | Item::SheetPin(..));
         let here = self.sheet as u32;
-        let sheets: Vec<_> = list
-            .into_iter()
-            .filter(|i| matches!(i, Item::Sheet(_)))
-            .map(|i| (here, i))
-            .collect();
-        if sheets.is_empty() {
-            Selection::Nothing
-        } else {
-            Selection::Drawn(sheets)
-        }
+        Selection::on_sheets(list.into_iter().filter(is_whole).map(|i| (here, i)).collect())
     }
 
     /// Opens the child sheet under the pointer. True when there was one.

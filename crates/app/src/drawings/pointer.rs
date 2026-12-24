@@ -57,11 +57,21 @@ impl Workspace {
         let place = self.drawing_position(drawing, at, cx);
         self.pointer.spot = place.map(|p| (drawing, p));
         self.pointer.position = at;
+        if self.drafting.carried.is_some() {
+            if let (DrawingId::Sheet, Some(place)) = (drawing, place) {
+                self.carry_over_sheet(place, modifiers, cx);
+            }
+            return cx.notify();
+        }
         if self.editing.carried.is_some() {
             if let (DrawingId::Board, Some(place)) = (drawing, place) {
                 self.carry_to(place, modifiers, cx);
             }
             return;
+        }
+        if let (DrawingId::Sheet, Some(place), true) = (drawing, place, self.draws_on_sheet()) {
+            self.tool_hovered(place, cx);
+            return cx.notify();
         }
         self.pointer.over = match (drawing, place) {
             (DrawingId::Sheet, Some(place)) => self.sheet_thing(place, cx).map(Thing::Sheet),
@@ -97,15 +107,18 @@ impl Workspace {
         let by = at - *last;
         *last = at;
         let place = self.drawing_position(drawing, at, cx);
-        if drawing == DrawingId::Board && button == MouseButton::Left {
-            if began && self.tool == "select" && self.picked_up(from, modifiers, cx) {
+        if drawing != DrawingId::Solid && button == MouseButton::Left {
+            if began && self.tool == "select" && self.picked_up(drawing, from, modifiers, cx) {
                 // A thing that is locked cannot be dragged, and no box is meant by that either.
                 self.drag = self.drag.take().filter(|_| self.is_held());
             }
             if let Some(place) = place.filter(|_| self.is_held()) {
                 self.pointer.spot = Some((drawing, place));
                 self.pointer.position = at;
-                return self.carry_to(place, modifiers, cx);
+                return match drawing {
+                    DrawingId::Sheet => self.carry_over_sheet(place, modifiers, cx),
+                    _ => self.carry_to(place, modifiers, cx),
+                };
             }
         }
         self.pointer.over = None;
@@ -118,10 +131,21 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Takes up what was pressed on the board. The view may have moved since, but only by what is on screen now.
-    fn picked_up(&mut self, from: gpui::Point<Pixels>, modifiers: Modifiers, cx: &mut Context<Self>) -> bool {
-        self.drawing_position(DrawingId::Board, from, cx)
-            .is_some_and(|from| self.pick_up(from, modifiers, cx))
+    /// Takes up what was pressed on a drawing. The view may have moved since, but only by what is on screen now.
+    fn picked_up(
+        &mut self,
+        drawing: DrawingId,
+        from: gpui::Point<Pixels>,
+        modifiers: Modifiers,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(from) = self.drawing_position(drawing, from, cx) else {
+            return false;
+        };
+        match drawing {
+            DrawingId::Sheet => self.pick_up_on_sheet(from, modifiers, cx),
+            _ => self.pick_up(from, modifiers, cx),
+        }
     }
 
     /// The end of a press on a drawing: a click, a menu, a box, or nothing after the view was dragged.
@@ -196,7 +220,10 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         if self.tool != "select" {
-            self.put_tool_away(cx);
+            // Once ends what was begun, and once more puts the tool itself away.
+            if !self.end_drawing(true, cx) {
+                self.put_tool_away(cx);
+            }
             return;
         }
         let found = match (drawing, at) {

@@ -1,10 +1,13 @@
-//! The schematic is changed by another program while it is open.
+//! The schematic is changed while the board is open: by another program, or here.
 
 use std::time::Duration;
 
+use ecad_edit::schematic::{Command, FieldSetting, Setting, SheetItem};
+use ecad_model::Pad;
 use gpui::{TestAppContext, VisualTestContext};
 
 use super::{BOARD, PARTS, Project, click, is_shown, parts, sheet};
+use crate::{design::join::drawn_pads, workspace::View};
 
 /// Long enough for the files to be seen changed, and to be still.
 fn wait(cx: &mut VisualTestContext) {
@@ -104,4 +107,121 @@ fn without_a_board_the_whole_design_is_read_again(cx: &mut TestAppContext) {
     click("update offer", cx);
     click("make changes", cx);
     view.read_with(cx, |this, _| assert_eq!(parts(&this.design.board), [("R1", "10k")]));
+}
+
+#[gpui::test]
+fn a_change_made_here_is_offered_and_saving_it_is_no_news(cx: &mut TestAppContext) {
+    let project = Project::new(Some(BOARD));
+    // Nothing differs at first.
+    let end = BOARD.rfind("(footprint").unwrap();
+    project.write("t.kicad_pcb", &(BOARD[..end].to_owned() + ")"));
+    project.write("t.kicad_sch", &sheet(&[("R1", "1k")]));
+    let (view, cx) = project.window(cx);
+    let set = |to: &str| Command::Set {
+        items: vec![SheetItem {
+            sheet: 0,
+            item: ecad_nets::Item::Symbol(0),
+        }],
+        to: Setting::Field {
+            name: "Value".into(),
+            to: FieldSetting::Value(to.into()),
+        },
+    };
+    view.update(cx, |this, cx| this.draft(&set("4k7"), cx));
+    cx.run_until_parked();
+    assert!(is_shown("update offer", cx));
+    view.update(cx, |this, cx| this.draft(&set("1k"), cx));
+    cx.run_until_parked();
+    assert!(!is_shown("update offer", cx), "it matches again");
+
+    view.update(cx, |this, cx| this.draft(&set("22k"), cx));
+    cx.run_until_parked();
+    click("update offer", cx);
+    click("make changes", cx);
+    assert!(!is_shown("update offer", cx));
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    assert_eq!(parts(&project.saved()), [("R1", "22k")]);
+    let sheets = std::fs::read_to_string(project.0.join("t.kicad_sch")).unwrap();
+    assert!(sheets.contains("\"22k\""), "both files are saved at once");
+    wait(cx);
+    assert!(!is_shown("update offer", cx));
+}
+
+#[gpui::test]
+fn what_differed_at_first_is_not_offered_once_an_edit_is_undone(cx: &mut TestAppContext) {
+    let project = Project::new(Some(BOARD));
+    // R1 has another value on the board from the start.
+    let end = BOARD.rfind("(footprint").unwrap();
+    project.write("t.kicad_pcb", &(BOARD[..end].to_owned() + ")"));
+    project.write("t.kicad_sch", &sheet(&[("R1", "10k")]));
+    let (view, cx) = project.window(cx);
+    cx.run_until_parked();
+    assert!(!is_shown("update offer", cx));
+    let change = Command::Set {
+        items: vec![SheetItem {
+            sheet: 0,
+            item: ecad_nets::Item::Symbol(0),
+        }],
+        to: Setting::Field {
+            name: "Value".into(),
+            to: FieldSetting::Value("4k7".into()),
+        },
+    };
+    view.update(cx, |this, cx| this.draft(&change, cx));
+    cx.run_until_parked();
+    assert!(is_shown("update offer", cx));
+    view.update(cx, |this, _| this.view = View::Schematic);
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
+    view.read_with(cx, |this, _| assert!(!this.drafting.is_unsaved()));
+    assert!(!is_shown("update offer", cx), "the schematic is as it was opened");
+}
+
+#[gpui::test]
+fn on_a_sheet_the_pins_are_joined_as_the_schematic_has_them(cx: &mut TestAppContext) {
+    let project = Project::new(Some(BOARD));
+    let swapped = sheet(&[("R1", "1k")])
+        .replace("(label \"A\"", "(label \"C\"")
+        .replace("(label \"B\"", "(label \"A\"")
+        .replace("(label \"C\"", "(label \"B\"");
+    project.write("t.kicad_sch", &swapped);
+    let (view, cx) = project.window(cx);
+    view.read_with(cx, |this, _| {
+        let design = &this.design;
+        let names = |pads: &[Pad]| {
+            let name = |pad: &Pad| (pad.number.to_string(), design.net_name(pad.net));
+            pads.iter().map(name).collect::<Vec<_>>()
+        };
+        let pair = |a: &str, b: &str| vec![("1".to_owned(), a.to_owned()), ("2".to_owned(), b.to_owned())];
+        assert_eq!(names(&design.board.footprints[0].pads), pair("A", "B"));
+        assert_eq!(names(&drawn_pads(design, "R1")), pair("B", "A"));
+    });
+}
+
+#[gpui::test]
+fn a_net_goes_from_the_list_with_the_edit_that_brought_it(cx: &mut TestAppContext) {
+    let project = Project::new(Some(BOARD));
+    let (view, cx) = project.window(cx);
+    let nets = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            let nets = this.design.facts.net_list.iter();
+            nets.map(|&net| this.design.net_name(net)).collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(nets(cx), ["A", "B"]);
+    let rename = Command::Set {
+        items: vec![SheetItem {
+            sheet: 0,
+            item: ecad_nets::Item::Label(0),
+        }],
+        to: Setting::Text("NEW".into()),
+    };
+    view.update(cx, |this, cx| this.draft(&rename, cx));
+    cx.run_until_parked();
+    assert_eq!(nets(cx), ["A", "B", "NEW"]);
+    view.update(cx, |this, _| this.view = View::Schematic);
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
+    assert_eq!(nets(cx), ["A", "B"]);
 }

@@ -1,0 +1,68 @@
+//! What is drawn over the sheet while a tool is in hand: the wire so far, and where a click would land.
+
+use ecad_model::{Point, Rect};
+use ecad_render::{Mark, Tone};
+
+use gpui::App;
+
+use crate::{
+    drawings::schematic::GRID,
+    editing::places::snapped,
+    sheet_tools::{Line, naming::Naming},
+    workspace::Workspace,
+};
+
+impl Workspace {
+    pub(crate) fn tool_marks(&self, cx: &App) -> Vec<Mark> {
+        if !self.draws_on_sheet() {
+            return vec![];
+        }
+        let tools = &self.sheet_tools;
+        if let Some(name_box) = &tools.naming {
+            return match name_box.what {
+                Naming::Sheet(area) => vec![boxed(area)],
+                _ => vec![Mark::Dot(name_box.at, Tone::Gold)],
+            };
+        }
+        let Some(at) = self.pointer_on_sheet() else {
+            return tools.line.as_ref().map_or(vec![], |line| legs(line, line.last()));
+        };
+        match self.tool {
+            "sheet" => match (tools.corner, self.edge_near(at)) {
+                (Some(corner), _) => vec![boxed(Rect::around([corner, snapped(at, GRID)]))],
+                (None, Some((_, place))) => vec![self.ring(place, cx)],
+                (None, None) => vec![Mark::Dot(snapped(at, GRID), Tone::Gold)],
+            },
+            "note" => vec![Mark::Dot(snapped(at, GRID), Tone::Gold)],
+            _ => {
+                let landing = self.click_lands(at, cx);
+                let mut marks = tools.line.as_ref().map_or(vec![], |line| legs(line, landing.at));
+                marks.push(match landing.joins {
+                    Some(_) => self.ring(landing.at, cx),
+                    None => Mark::Dot(landing.at, Tone::Gold),
+                });
+                marks
+            }
+        }
+    }
+
+    /// The ring that says that a click joins what is in it. It is as large on screen whatever the zoom.
+    fn ring(&self, at: Point, cx: &App) -> Mark {
+        const RADIUS: f64 = 7.;
+        let eye = &self.sheet_canvas.read(cx).drawer().eye;
+        let across = eye.place([RADIUS, 0.]) - eye.place([0., 0.]);
+        Mark::Ring(at, across.x.abs(), Tone::Gold)
+    }
+}
+
+fn boxed(area: Rect) -> Mark {
+    Mark::Box { area, touching: false }
+}
+
+/// The pieces of a line that goes on to a place.
+fn legs(line: &Line, to: Point) -> Vec<Mark> {
+    let path = line.to(to);
+    path.windows(2)
+        .map(|leg| Mark::Line(leg[0], leg[1], Tone::Gold))
+        .collect()
+}

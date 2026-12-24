@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use ecad_edit::{Change, Item};
 use ecad_model::NetId;
-use ecad_nets::Item as Drawn;
+use ecad_nets::{Item as Drawn, Page};
 use ecad_render::Item as OnBoard;
 
 use crate::workspace::Workspace;
@@ -20,8 +20,7 @@ pub(crate) enum Selection {
     Parts(Vec<usize>),
     /// Things on the board that are not all tracks, all vias or all parts.
     Things(Vec<Item>),
-    /// Things on the schematic that are neither a part nor a net of the design, such as a child sheet or a bus. Each
-    /// goes with the use of its sheet.
+    /// Things on the schematic, each with the use of its sheet.
     Drawn(Vec<(u32, Drawn)>),
 }
 
@@ -53,6 +52,15 @@ impl Selection {
             Self::Parts(parts)
         } else {
             Self::Things(list)
+        }
+    }
+
+    /// Things on the sheets, each with the use of its sheet.
+    pub(crate) fn on_sheets(list: Vec<(u32, Drawn)>) -> Self {
+        if list.is_empty() {
+            Self::Nothing
+        } else {
+            Self::Drawn(list)
         }
     }
 
@@ -146,13 +154,40 @@ pub(crate) fn editable(item: OnBoard) -> Item {
 }
 
 impl Workspace {
-    /// The parts, tracks or vias behind the selection, if it is of that kind.
-    pub(crate) fn selected_parts(&self) -> &[usize] {
-        if let Selection::Parts(p) = &self.selection {
-            p
-        } else {
-            &[]
+    /// The parts that are selected, on the board or by their symbols.
+    pub(crate) fn selected_parts(&self) -> Vec<usize> {
+        match &self.selection {
+            Selection::Parts(parts) => parts.clone(),
+            Selection::Drawn(list) if !self.drafting.is_behind() => {
+                let mut seen = HashSet::new();
+                let parts = list
+                    .iter()
+                    .filter_map(|&(at, item)| self.part_behind(at as usize, item));
+                parts.filter(|p| seen.insert(*p)).collect()
+            }
+            _ => vec![],
         }
+    }
+
+    /// What of the selection is on the board.
+    pub(crate) fn selected_on_board(&self) -> Vec<Item> {
+        match &self.selection {
+            Selection::Drawn(_) => {
+                let parts = self.selected_parts().into_iter();
+                parts.map(|p| Item::Footprint(p as u32)).collect()
+            }
+            selection => selection.things(),
+        }
+    }
+
+    /// The part of the board that a symbol, or something of it, stands for in one use of its sheet.
+    pub(crate) fn part_behind(&self, at: usize, item: Drawn) -> Option<usize> {
+        let (Drawn::Symbol(n) | Drawn::Pin(n, _) | Drawn::Field(n, _)) = item else {
+            return None;
+        };
+        let page = Page::new(&self.design.schematic, at)?;
+        let reference = page.reference(page.sheet().symbols.get(n as usize)?);
+        self.design.facts.part_of.get(reference).copied()
     }
 
     /// The net the selection is on, if it is on just one.
@@ -172,6 +207,14 @@ impl Workspace {
                 .map(|i| drawn(*i).net(board))
                 .filter(|n| *n != NetId::NONE)
                 .collect()),
+            Selection::Drawn(l) if !self.drafting.is_behind() => {
+                let on = |&(at, item): &(u32, Drawn)| self.design.nets.net(at as usize, item);
+                let on: Option<Vec<_>> = l.iter().map(on).collect();
+                let nets = on?
+                    .into_iter()
+                    .map(|n| self.design.facts.net_of.get(n.0 as usize).copied());
+                one(nets.collect::<Option<_>>()?).filter(|n| *n != NetId::NONE)
+            }
             _ => None,
         }
     }
@@ -181,11 +224,11 @@ impl Workspace {
         let design = &self.design;
         let net = |n: ecad_nets::Net| design.facts.net_of.get(n.0 as usize).copied();
         let nets: Vec<NetId> = match &self.selection {
+            Selection::Drawn(_) if self.drafting.is_behind() => vec![],
             Selection::Drawn(l) => {
                 let on = l.iter().filter_map(|&(at, i)| design.nets.net(at as usize, i));
-                on.flat_map(|b| design.nets.members(b))
-                    .filter_map(|n| net(*n))
-                    .collect()
+                let nets = on.flat_map(|b| design.nets.members(b)).filter_map(|n| net(*n));
+                nets.chain(self.selected_net()).collect()
             }
             _ => self.selected_net().into_iter().collect(),
         };

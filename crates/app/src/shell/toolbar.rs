@@ -25,6 +25,8 @@ pub(crate) fn tool_name(id: &str) -> &'static str {
         "tune" => "Tune length",
         "via" => "Via",
         "part" | "symbol" => "Place part",
+        "port" => "Hierarchical label",
+        "note" => "Text",
         "power" => "Power",
         "nc" => "No-connect",
         _ => index(id).map_or("", |i| COMMANDS[i].title),
@@ -43,7 +45,11 @@ fn tool_note(id: &str) -> &'static str {
         "rulearea" => "Click the corners of the rule area.",
         "wire" | "bus" => "Click a pin or wire to start.",
         "label" => "Click a wire to name it.",
+        "global" => "Click a wire, or where the label goes.",
+        "port" => "Click a wire, or where the label goes. The sheet above gets a pin with that name.",
         "nc" => "Click an open pin.",
+        "sheet" => "Click two corners, or the edge of a sheet to add a pin.",
+        "note" => "Click where the text goes.",
         _ => "",
     }
 }
@@ -57,8 +63,10 @@ impl Workspace {
         } else {
             self.drawing_tools(narrow, cx)
         };
-        let note = match &self.editing.carried {
-            Some(carried) if !carried.held => "Click to place it, or press Escape to give up.",
+        let note = match (&self.drafting.carried, &self.editing.carried) {
+            (Some(carried), _) if !carried.held => carried.note(),
+            (_, Some(carried)) if !carried.held => "Click to place it, or press Escape to give up.",
+            _ if self.draws_line() => "Space turns the corner, Backspace takes it back, Esc ends the wire.",
             _ => tool_note(self.tool),
         };
         place(rect)
@@ -149,10 +157,15 @@ impl Workspace {
         } else {
             BOARD_TOOLS
         };
-        let list: Vec<_> = set
+        let hidden = &self.settings.layout.hidden_tools;
+        let mut list: Vec<_> = set
             .into_iter()
-            .filter(|id| *id == self.tool || !self.settings.layout.hidden_tools.contains(*id))
+            .filter(|id| *id == self.tool || !hidden.contains(*id))
             .collect();
+        // One that is only in the menu stands with the others for as long as it is in hand.
+        if !BOARD_TOOLS.iter().chain(&SHEET_TOOLS).any(|id| *id == self.tool) {
+            list.push(self.tool);
+        }
         let on = list.iter().position(|id| *id == self.tool);
         glide("tools", on, plate(theme, theme.thumb, 8., true))
             .children(list.into_iter().map(|id| self.tool_button(id, narrow, cx)))
@@ -277,6 +290,11 @@ impl Workspace {
                 )
             })
             .tooltip(tip(theme, self.about_command(id, name), self.keys.text(id)))
-            .on_click(cx.listener(move |this, _, window, cx| this.run(id, window, cx)))
+            .map(|button| match id {
+                "power" => opens(button, cx, |this, at, window, cx| {
+                    this.open_power_menu(Some(at), window, cx)
+                }),
+                _ => button.on_click(cx.listener(move |this, _, window, cx| this.run(id, window, cx))),
+            })
     }
 }

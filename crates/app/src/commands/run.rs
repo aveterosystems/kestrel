@@ -6,6 +6,7 @@ use crate::{
     board_setup::SetupPage,
     checks::Set,
     commands::{COMMANDS, Command, Place, index},
+    drafting::{Mark, Marked},
     drawings::{DrawingId, eye::Eye, shows::OtherLayers},
     editing::Then,
     layout::{BUILT_IN, Layout, Panel, Rect, Side, TableTab, built_in, panel_id},
@@ -37,12 +38,16 @@ impl Workspace {
                     self.selection,
                     Selection::Parts(_) | Selection::Tracks(_) | Selection::Vias(_)
                 ),
-                "toroute" | "all" | "onlayer" => self.design.has_board,
+                "toroute" | "onlayer" => self.design.has_board,
+                "all" => self.design.has_board || self.can_draft(),
                 "copper" => self.has_copper(),
                 "drc" => self.can_check(Set::Board),
                 "erc" => self.can_check(Set::Schematic),
                 "nextfound" | "prevfound" => self.has_findings(),
                 "stopchecks" => Set::ALL.iter().any(|set| self.checks.of(*set).is_running()),
+                "dnp" | "nobom" | "nopos" | "noboard" => {
+                    Mark::of_command(id).is_some_and(|mark| self.has_mark(mark) != Marked::Nothing)
+                }
                 "stoprefill" => self.will_refill(),
                 "upsheet" => self.parent_sheet().is_some(),
                 _ => true,
@@ -79,6 +84,9 @@ impl Workspace {
             "simcurrent" => sim(ResultKind::Current),
             "simheat" => sim(ResultKind::Heat),
             "simsig" => sim(ResultKind::Signals),
+            "dnp" | "nobom" | "nopos" | "noboard" => {
+                Mark::of_command(id).is_some_and(|mark| self.has_mark(mark) == Marked::Yes)
+            }
             "sideleft" => self.shows_side(Side::Left),
             "sideright" => self.shows_side(Side::Right),
             "sidebottom" => self.shows_side(Side::Bottom),
@@ -97,6 +105,10 @@ impl Workspace {
         self.close_overlay(window, cx);
         if !c.ready {
             self.flash(format!("{} is not built yet.", c.title), cx);
+            return;
+        }
+        // A step back while something is drawn takes back that, and nothing that is on the sheet already.
+        if id == "undo" && self.sheet_active() && self.end_drawing(false, cx) {
             return;
         }
         // What is still on its way would land in the middle of the change.
@@ -185,6 +197,14 @@ impl Workspace {
             "keys" => self.open_overlay(OverlayContent::Keys, Rect::default(), window, cx),
             "update" => self.review_update(window, cx),
             "export" => self.open_export(window, cx),
+            "power" => self.open_power_menu(None, window, cx),
+            "symbol" => self.place_another(window, cx),
+            "dnp" | "nobom" | "nopos" | "noboard" => {
+                if let Some(mark) = Mark::of_command(id) {
+                    self.toggle_mark(mark, cx);
+                }
+            }
+            "annotate" => self.open_popover(Popover::Numbering, None, window, cx),
             "about" => self.open_overlay(OverlayContent::About, Rect::default(), window, cx),
             "recent" => self.open_recent(window, cx),
             "drc" | "erc" => {
@@ -229,6 +249,7 @@ impl Workspace {
             "theme" => self.restyle(cx, |l| {
                 l.mode = if l.mode == Mode::Dark { Mode::Light } else { Mode::Dark };
             }),
+            "new" => self.leave(Then::New, window, cx),
             "open" => self.ask_for_file(window, cx),
             "save" => self.save(Then::Nothing, window, cx),
             "saveas" => self.save_project_as(true, window, cx),

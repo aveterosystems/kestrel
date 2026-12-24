@@ -273,3 +273,34 @@ fn several_moves_can_be_one_step() {
     h.go_to(0);
     assert_eq!((h.depth(), h.labels().count()), (0, 2));
 }
+
+#[test]
+fn a_part_whose_pins_change_places_is_mirrored_where_it_stands() {
+    let drawn = [[2, 0, 12, 0], [-2, 0, -2, 6], [-2, 6, 16, 6], [16, 0, 16, 6]];
+    let mirror = |along| Command::Mirror {
+        items: vec![on(Item::Symbol(0))],
+        along,
+        about: Pivot::Each,
+        wires: Wires::Follow(Corners::Right),
+    };
+    let mut h = two_parts().wires(&drawn).open();
+    let (before, at_first) = (joined(h.schematic()), wires(&h));
+    h.apply(&mirror(Axis::X)).unwrap();
+    assert_eq!(wires(&h), at_first);
+    assert_ne!(joined(h.schematic()), before, "the pins changed places");
+    // Top to bottom each pin stays where it is.
+    let swapped = joined(h.schematic());
+    h.apply(&mirror(Axis::Y)).unwrap();
+    assert_eq!((wires(&h), joined(h.schematic())), (at_first, swapped));
+
+    // Pins that go somewhere else keep their wires.
+    let aside = def("Device:Q", &[("1", -2, 0), ("2", 2, 2)]);
+    let mut h = Small::default()
+        .part(aside, "Q1", 0, 0)
+        .part(resistor(), "R2", 14, 0)
+        .wires(&[[2, 2, 12, 2], [12, 0, 12, 2]])
+        .open();
+    let before = joined(h.schematic());
+    h.apply(&mirror(Axis::X)).unwrap();
+    assert_eq!(joined(h.schematic()), before);
+}

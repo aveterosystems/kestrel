@@ -97,10 +97,14 @@ impl Workspace {
                     .rounded(px(self.corner_radius()))
                     .border_2()
                     .border_color(gpui::transparent_black())
-                    .focus_visible(move |s| s.border_color(ring))
+                    // Not after every shortcut, or it would flash round the drawing while someone works.
+                    .when(self.by_tab, |s| s.focus_visible(move |s| s.border_color(ring)))
                     .on_any_mouse_down(cx.listener(move |this, _, window, cx| {
                         this.on_sheet = i == 0;
-                        this.panes_focus[i].focus(window, cx);
+                        // Unless the click opened a box to type in.
+                        if !window.default_prevented() {
+                            this.panes_focus[i].focus(window, cx);
+                        }
                         cx.notify();
                     }))
                     .child(drawing),

@@ -1,6 +1,14 @@
 //! Reading a design from its files.
 
-use std::{fs, io::ErrorKind, path::Path, sync::Arc, thread};
+use std::{
+    collections::BTreeSet,
+    fs,
+    io::ErrorKind,
+    path::{Path, PathBuf},
+    sync::Arc,
+    thread,
+    time::SystemTime,
+};
 
 use ecad_kicad::{LoadedBoard, LoadedSchematic, NetClasses};
 use ecad_render::three::Library;
@@ -11,14 +19,14 @@ use crate::{
         Design,
         board_file::{BoardFile, Stamp},
         demands::Demands,
+        schematic_file::SchematicFile,
         sheet_files::SheetFiles,
     },
     editing::RecoveryCopy,
     settings,
 };
 
-/// Reads a KiCad project from any one of its files, with the board as it is in a recovery copy if there is one to
-/// restore. This is the one place files come in: it runs off the interface thread, and an error is shown to the user as
+/// Reads a KiCad project from any one of its files, with those of them from a recovery copy that it has. This is the one place files come in: it runs off the interface thread, and an error is shown to the user as
 /// it stands.
 pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>) -> Result<Design, String> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
@@ -31,8 +39,16 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>) -> Result<Desi
     }
     // Taken before it is read, so that a change made meanwhile is noticed when it is saved.
     let board_path = path.with_extension("kicad_pcb");
-    let stamp = copy.and_then(|c| c.about.stamp).or_else(|| Stamp::of(&board_path));
-    let (board, schematic) = read_both(path, copy).ok_or(format!("The schematic of {name} could not be read."))?;
+    let since = SystemTime::now();
+    let copies = |kind| copy.map_or(vec![], |copy| copy.copies(kind));
+    let (board_copy, sheet_copies) = (copies("kicad_pcb").pop(), copies("kicad_sch"));
+    let kept_stamp = |path: &Path| copy.map(|copy| copy.about.files.iter().find(|file| file.path == *path)?.stamp);
+    let stamp = match &board_copy {
+        Some((path, _)) => kept_stamp(path).flatten(),
+        None => Stamp::of(&board_path),
+    };
+    let (board, schematic) = read_both(path, board_copy.as_ref().map(|c| &*c.1), &sheet_copies)
+        .ok_or(format!("The schematic of {name} could not be read."))?;
     let mut notes = vec![];
     // The file that was asked for has to open. The one beside it may fail.
     let must_open = kind == "kicad_pcb" || schematic.is_none();
@@ -46,20 +62,30 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>) -> Result<Desi
 
     let demands = Demands::read(path, board.as_ref(), schematic.as_ref(), &notes);
     let models = board.as_ref().map(LoadedBoard::models).unwrap_or_default();
-    let sheet_files = schematic.as_ref().map(SheetFiles::of).unwrap_or_default();
+    let restored: BTreeSet<PathBuf> = sheet_copies.into_iter().map(|(path, _)| path).collect();
+    let sheet_files = schematic.as_ref().map(|loaded| {
+        let kept = restored.iter().map(|path| (path.clone(), kept_stamp(path).flatten()));
+        SheetFiles::of(loaded, since).with(kept.collect())
+    });
     let mut classes = NetClasses::read(&board_path);
     let mut design = Design::with_classes(
         board.as_ref().map(|b| b.board.clone()).unwrap_or_default(),
-        schematic.map(|s| s.schematic).unwrap_or_default(),
+        schematic.as_ref().map(|s| s.schematic.clone()).unwrap_or_default(),
         &mut |net| classes.of(net),
     );
     design.demands = Arc::new(demands);
-    design.sheet_files = Arc::new(sheet_files);
+    design.sheet_files = Arc::new(sheet_files.unwrap_or_default());
+    let repairs = copy.map_or(0, |copy| copy.about.repairs);
+    design.schematic_file = schematic.map(|loaded| {
+        let mut file = SchematicFile::new(loaded, restored);
+        file.repairs += repairs;
+        Arc::new(file)
+    });
     design.file = board.zip(stamp).map(|(board, stamp)| {
         let mut file = BoardFile::new(board_path, board, stamp);
-        if let Some(copy) = copy {
-            (file.is_restored, file.repairs) = (true, copy.about.repairs);
-            file.has_old_areas = copy.has_old_areas();
+        if board_copy.is_some() {
+            (file.is_restored, file.repairs) = (true, repairs);
+            file.has_old_areas = copy.is_some_and(|copy| copy.about.has_old_areas);
         }
         Arc::new(file)
     });
@@ -85,14 +111,15 @@ pub(crate) fn open_design(path: &Path) -> Result<Design, String> {
 type Read<T> = Option<Result<T, ecad_kicad::Error>>;
 
 /// Reads the board and the schematic at the same time. Nothing comes back if reading the schematic hit a fault.
-fn read_both(path: &Path, copy: Option<&RecoveryCopy>) -> Option<(Read<LoadedBoard>, Read<LoadedSchematic>)> {
+fn read_both(
+    path: &Path,
+    board_copy: Option<&Path>,
+    sheet_copies: &[(PathBuf, PathBuf)],
+) -> Option<(Read<LoadedBoard>, Read<LoadedSchematic>)> {
     let beside = |kind: &str| Some(path.with_extension(kind)).filter(|p| p.exists());
     thread::scope(|scope| {
-        let schematic = scope.spawn(|| beside("kicad_sch").map(|p| ecad_kicad::load_schematic(&p)));
-        let board = beside("kicad_pcb").map(|p| match copy {
-            Some(copy) => ecad_kicad::load_board_copy(&copy.board(), &p),
-            None => ecad_kicad::load_board(&p),
-        });
+        let schematic = scope.spawn(|| beside("kicad_sch").map(|p| ecad_kicad::load_schematic_copy(&p, sheet_copies)));
+        let board = beside("kicad_pcb").map(|p| ecad_kicad::load_board_copy(board_copy.unwrap_or(&p), &p));
         Some((board, schematic.join().ok()?))
     })
 }

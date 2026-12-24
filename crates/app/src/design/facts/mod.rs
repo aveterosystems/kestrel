@@ -78,10 +78,11 @@ impl Facts {
         let part_list = board::parts(board);
         let symbols = schematic::symbols(schematic);
         let net_of = schematic::board_nets(board, drawn);
+        let nets = board::net_facts(board, &copper);
         Self {
             role: board::roles(board, &copper),
-            nets: board::net_facts(board, &copper),
-            net_list: board::nets_to_list(board),
+            net_list: board::nets_to_list(board, &nets, &net_of),
+            nets,
             bom: board::bom(board, &part_list),
             part_of: board::part_of_reference(board),
             size: board::outline_size(board),

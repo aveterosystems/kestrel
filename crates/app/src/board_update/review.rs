@@ -19,7 +19,7 @@ pub(super) struct Review {
     /// The one that is looked at, as a place among all.
     pub chosen: Option<usize>,
     /// The design and board that the list is of.
-    pub state: (u32, u64),
+    pub state: (u32, u64, u64),
 }
 
 /// One line of the list.
@@ -32,7 +32,7 @@ pub(super) enum Line {
 }
 
 impl Review {
-    pub fn new(all: Vec<Proposal>, footprints: LibraryFootprints, state: (u32, u64)) -> Self {
+    pub fn new(all: Vec<Proposal>, footprints: LibraryFootprints, state: (u32, u64, u64)) -> Self {
         let mut lines = vec![];
         for (at, proposal) in all.iter().enumerate() {
             if at == 0 || all[at - 1].kind != proposal.kind {

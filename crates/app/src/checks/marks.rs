@@ -65,6 +65,8 @@ impl Workspace {
             _ if !self.board_shows.extras.contains("marks") => None,
             DrawingId::Board if self.is_out_of_date(Set::Board) => None,
             DrawingId::Board => Some(&marked.board),
+            // They would cover what is being drawn, which is not finished yet.
+            DrawingId::Sheet if self.draws_on_sheet() || self.drafting.carried.is_some() => None,
             DrawingId::Sheet => marked.sheets.get(&self.sheet),
             DrawingId::Solid => None,
         };

@@ -30,7 +30,7 @@ impl Workspace {
         let wide = f32::from(window.viewport_size().width);
         let mac = cfg!(target_os = "macos");
         let start = if mac && !window.is_fullscreen() { 86. } else { 24. };
-        let state = match (&self.file, self.editing.is_unsaved()) {
+        let state = match (&self.file, self.has_changes()) {
             (None, _) => "Example",
             (_, true) => "Edited",
             _ => "Saved",

@@ -1,0 +1,121 @@
+//! Asking before changes are lost, and going on once they are safe.
+
+use std::path::PathBuf;
+
+use gpui::{Context, PromptButton, PromptLevel, Window};
+
+use crate::workspace::Workspace;
+
+/// What to do once the changes are safe, or the user does not want them.
+pub(crate) enum Then {
+    Nothing,
+    Close,
+    Quit,
+    Open(PathBuf),
+    /// Asks where an empty project goes, and opens it.
+    New,
+}
+
+/// Something to ask the user.
+pub(super) struct Question<'a> {
+    pub level: PromptLevel,
+    pub words: String,
+    pub detail: String,
+    pub answers: &'a [PromptButton],
+}
+
+impl Workspace {
+    /// Asks what to do with changes that are not saved, if there are any, and then does the next thing.
+    pub(crate) fn leave(&mut self, then: Then, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(then, Then::Nothing) {
+            return;
+        }
+        self.put_back(cx);
+        let unsaved = self.unsaved();
+        if unsaved.is_empty() {
+            return self.go_on(then, window, cx);
+        }
+        let drop = PromptButton::new("Don't save");
+        let cancel = PromptButton::cancel("Cancel");
+        let refused = unsaved.iter().find_map(|which| Some((*which, self.refuses(*which)?)));
+        let question = match refused {
+            None => Question {
+                level: PromptLevel::Warning,
+                words: format!("Save the changes to {}?", self.file_names(&unsaved)),
+                detail: "They are lost if you do not save them.".into(),
+                answers: &[PromptButton::ok("Save"), drop, cancel],
+            },
+            Some((which, why)) => Question {
+                level: PromptLevel::Warning,
+                words: format!(
+                    "The changes to {} cannot be saved, and will be lost.",
+                    self.file_name(which)
+                ),
+                detail: why.into(),
+                answers: &[drop, cancel],
+            },
+        };
+        let can = refused.is_none();
+        self.ask(question, window, cx, move |this, answer, window, cx| {
+            match answer + usize::from(!can) {
+                0 => this.save(then, window, cx),
+                1 => {
+                    // Another design may still fail to open, and then the changes stay.
+                    if !matches!(then, Then::Open(_) | Then::New) {
+                        this.editing.recovery.forget();
+                    }
+                    this.go_on(then, window, cx);
+                }
+                _ => {}
+            }
+        });
+    }
+
+    /// Whether the window may go at once. If not, the user is asked about the changes first.
+    pub(crate) fn may_go(&mut self, then: Then, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let may = !self.has_changes();
+        if !may {
+            self.leave(then, window, cx);
+        }
+        may
+    }
+
+    fn go_on(&mut self, then: Then, window: &mut Window, cx: &mut Context<Self>) {
+        match then {
+            Then::Nothing => {}
+            Then::Close => window.remove_window(),
+            Then::Quit => cx.quit(),
+            Then::New => self.ask_for_new_project(window, cx),
+            Then::Open(path) => self.read_file(path, None, window, cx),
+        }
+    }
+
+    /// Asks one thing at a time.
+    pub(super) fn ask(
+        &mut self,
+        question: Question,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        act: impl FnOnce(&mut Self, usize, &mut Window, &mut Context<Self>) + 'static,
+    ) {
+        if self.editing.asking.is_some() {
+            return;
+        }
+        let Question {
+            level,
+            words,
+            detail,
+            answers,
+        } = question;
+        let answer = window.prompt(level, &words, Some(&detail), answers, cx);
+        self.editing.asking = Some(cx.spawn_in(window, async move |this, cx| {
+            let answer = answer.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.editing.asking = None;
+                if let Ok(answer) = answer {
+                    act(this, answer, window, cx);
+                }
+            });
+        }));
+    }
+}

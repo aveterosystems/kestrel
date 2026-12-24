@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use ecad_model::{Point, Rect};
-use ecad_nets::{Item, Page};
+use ecad_nets::Item;
 use ecad_render::SheetScene;
 use gpui::Context;
 
@@ -21,16 +21,32 @@ impl Workspace {
         self.sheet_canvas.update(cx, |b, cx| change(b.change(cx)));
     }
 
+    /// Shows a sheet as it is now, looked at as before.
+    pub(crate) fn show_scene(&mut self, scene: Option<Arc<SheetScene>>, cx: &mut Context<Self>) {
+        let now = self.sheet_canvas.read(cx).drawer().scene.as_ref();
+        if now.map(Arc::as_ptr) == scene.as_ref().map(Arc::as_ptr) {
+            return;
+        }
+        self.update_sheet(cx, |b| {
+            // The nets are worked out again after an edit, and are lit again then.
+            b.light = b
+                .light
+                .take()
+                .filter(|_| scene.as_ref().is_some_and(|s| Arc::ptr_eq(s.whole(), s)));
+            b.eye.reaches(whole(scene.as_deref()));
+            b.scene = scene;
+        });
+    }
+
     pub(super) fn sheet_scene(&self) -> Option<&Arc<SheetScene>> {
         self.design.sheets.get(self.sheet)?.as_ref()
     }
 
-    pub(super) fn sheet_page(&self) -> Option<Page<'_>> {
-        Page::new(&self.design.schematic, self.sheet)
-    }
-
     /// Goes over to another sheet, with all of it in view.
     pub(crate) fn set_sheet(&mut self, i: usize, cx: &mut Context<Self>) {
+        if i != self.sheet {
+            self.put_back_on_sheet(cx);
+        }
         self.sheet = i;
         let scene = self.sheet_scene().cloned();
         let now = self.sheet_canvas.read(cx).drawer().scene.as_ref();

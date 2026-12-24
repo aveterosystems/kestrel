@@ -2,6 +2,7 @@
 //!
 //! - `board_view`: what the board shows; `selection_filter`: what a click can select
 //! - `customise`: what the window shows; its pages `layout_page`: layouts and panels, and `toolbar_page`: the tools
+//! - `numbering`: numbering the parts of the schematic
 //! - `appearance`: dark or light, schemes and colours; `colour_editor`: changing one colour
 
 mod appearance;
@@ -9,6 +10,7 @@ mod board_view;
 mod colour_editor;
 mod customise;
 mod layout_page;
+mod numbering;
 mod selection_filter;
 mod toolbar_page;
 
@@ -32,6 +34,7 @@ pub(crate) enum Popover {
     Filter,
     Looks,
     Customise(Page),
+    Numbering,
 }
 
 impl Workspace {
@@ -52,12 +55,14 @@ impl Workspace {
             Popover::Filter => self.selection_filter_popover(cx),
             Popover::Looks => self.appearance_popover(cx),
             Popover::Customise(page) => self.customise_popover(page, window, cx),
+            Popover::Numbering => self.numbering_popover(cx),
         };
         let name = match pop {
             Popover::View => "What the board shows",
             Popover::Filter => "Selection filter",
             Popover::Looks => "Appearance",
             Popover::Customise(_) => "Customise",
+            Popover::Numbering => "Number the parts",
         };
         let high = f32::from(window.viewport_size().height) - 60.;
         div().child(follows(

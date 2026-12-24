@@ -270,8 +270,8 @@ impl Workspace {
                 at(&|i| facts.net_list[i] == n)
             }
             BrowseList::Parts => {
-                let p = self.selected_parts().first()?;
-                at(&|i| facts.part_list[i] == *p)
+                let p = *self.selected_parts().first()?;
+                at(&|i| facts.part_list[i] == p)
             }
             BrowseList::Sheets => at(&|i| i == self.sheet),
         }

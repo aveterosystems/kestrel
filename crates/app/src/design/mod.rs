@@ -2,10 +2,12 @@
 //!
 //! - `open`: reading a design from its files
 //! - `board_file`: the file the board is from, and saving it there
+//! - `drafted`: the design after an edit of its schematic
 //! - `facts`: what the panels and tables show, worked out when a design is opened
 //! - `demands`: what the project asks of the design, for the checks
 //! - `connections`: what is joined on the board and what is still to route, worked out after it is opened
 //! - `join`: the nets of the schematic on the board, and a board made up for a schematic that has none
+//! - `schematic_file`: the files the schematic is from, and saving it there
 //! - `sheet_files`: the files of the schematic, and reading them again when they have changed
 //! - `electrical`: how much current copper carries, its resistance and its impedance
 //! - `names`: how nets, footprints and lengths are written, and the order of names
@@ -13,18 +15,20 @@
 pub(crate) mod board_file;
 pub(crate) mod connections;
 pub(crate) mod demands;
+pub(crate) mod drafted;
 pub(crate) mod electrical;
 pub(crate) mod facts;
-mod join;
+pub(crate) mod join;
 pub(crate) mod names;
 pub(crate) mod open;
+pub(crate) mod schematic_file;
 pub(crate) mod sheet_files;
 #[cfg(test)]
 mod tests;
 
 use std::{path::PathBuf, sync::Arc};
 
-use ecad_edit::Change;
+use ecad_edit::{Change, schematic};
 use ecad_kicad::NetClasses;
 use ecad_model::{Board, LayerId, NetClass, NetId, Schematic};
 use ecad_nets::Nets;
@@ -38,6 +42,7 @@ use crate::design::{
     facts::{Facts, NetFacts},
     join::{joined, with_nets},
     names::{net_marked, net_short},
+    schematic_file::SchematicFile,
     sheet_files::SheetFiles,
 };
 
@@ -53,6 +58,9 @@ pub(crate) struct Design {
     /// Where the board is kept, also when nothing is on it yet. The example has no file.
     pub file: Option<Arc<BoardFile>>,
     pub schematic: Arc<Schematic>,
+    /// Where the schematic is kept. The example has no files.
+    pub schematic_file: Option<Arc<SchematicFile>>,
+    /// What those files are known by.
     pub sheet_files: Arc<SheetFiles>,
     /// The nets of the schematic. Those of the board go by the same names.
     pub nets: Arc<Nets>,
@@ -91,7 +99,9 @@ impl Design {
         schematic: impl Into<Arc<Schematic>>,
         class_of: &mut dyn FnMut(&str) -> NetClass,
     ) -> Self {
-        let schematic = schematic.into();
+        // What an edit leaves alone is known by being the very same, so it starts from what the history has.
+        let schematic = schematic::History::new((*schematic.into()).clone()).schematic().clone();
+        let schematic = Arc::new(schematic);
         let name = if board.title.title.is_empty() {
             "Untitled"
         } else {
@@ -115,6 +125,7 @@ impl Design {
             has_board,
             file: None,
             schematic,
+            schematic_file: None,
             sheet_files: Arc::default(),
             nets,
             setup: Setup::default(),

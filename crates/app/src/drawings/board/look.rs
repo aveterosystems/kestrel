@@ -146,7 +146,7 @@ impl Workspace {
     pub(crate) fn selected_items(&self) -> Arc<Vec<Item>> {
         Arc::new(match &self.selection {
             Selection::Nothing => self.chosen_items(),
-            selection => selection.things().into_iter().map(drawn).collect(),
+            _ => self.selected_on_board().into_iter().map(drawn).collect(),
         })
     }
 }

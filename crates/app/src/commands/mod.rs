@@ -52,6 +52,8 @@ pub(crate) struct Command {
     pub ready: bool,
     /// Left out of the palette, as other rows there do the same.
     pub hide: bool,
+    /// Other words the palette finds it by.
+    pub also: &'static str,
 }
 
 impl Command {

@@ -10,7 +10,7 @@ use std::{
 };
 
 use ecad_edit::{Change, Item, Touched};
-use ecad_model::Point;
+use ecad_model::{NetId, Point};
 use ecad_render::{Patch, Scene};
 use gpui::{AppContext, Context};
 
@@ -18,7 +18,7 @@ use crate::{
     checks::Set,
     design::{Design, facts::Facts, sheet_files::SheetsAgain},
     drawings::board::shown::Moment,
-    workspace::{View, Workspace, drawn},
+    workspace::{Selection, View, Workspace, drawn},
 };
 
 impl Workspace {
@@ -112,16 +112,48 @@ impl Workspace {
 
     /// Goes over to a schematic that was read again, for the board as it is now. There is nothing to undo about that.
     pub(crate) fn schematic_changed(&mut self, again: SheetsAgain, cx: &mut Context<Self>) {
-        self.editing.add_nets(again.new_nets);
+        let names = self.selected_names();
+        match again.parts {
+            Some(parts) => self.editing.replace_board(parts),
+            None => self.editing.add_nets(again.new_nets),
+        }
+        let known = || (self.design.schematic_file.clone(), self.design.sheet_files.clone());
+        let (file, files) = again.files.map_or_else(known, |(file, files)| (Some(file), files));
         self.design = Arc::new(Design {
             board: self.editing.history.board().clone(),
             schematic: again.schematic,
-            sheet_files: again.files,
+            schematic_file: file,
+            sheet_files: files,
             nets: again.nets,
             sheets: again.sheets,
             ..(*self.design).clone()
         });
         self.caught_up(again.facts, again.scene, cx);
+        // Parts and nets may have other numbers now.
+        if let Some((parts, net)) = names {
+            let facts = &self.design.facts;
+            let part = |name: &Arc<str>| facts.part_of.get(name).copied();
+            let is_it = |n: &&NetId| Some(self.design.net_name(**n)) == net;
+            self.selection = match facts.net_list.iter().find(is_it) {
+                Some(net) => Selection::Net(*net),
+                None => Selection::of(parts.iter().filter_map(part).map(|p| Item::Footprint(p as u32))),
+            };
+        }
+        self.light_selected(None, cx);
+        self.show_draft(cx);
+        self.light_sheet(None, cx);
+    }
+
+    /// The names of the parts or the net that are selected as such. `None` for anything else.
+    fn selected_names(&self) -> Option<(Vec<Arc<str>>, Option<String>)> {
+        match &self.selection {
+            Selection::Net(net) => Some((vec![], Some(self.design.net_name(*net).to_string()))),
+            Selection::Parts(parts) => {
+                let name = |p: &usize| Some(self.design.board.footprints.get(*p)?.reference().into());
+                Some((parts.iter().filter_map(name).collect(), None))
+            }
+            _ => None,
+        }
     }
 
     fn caught_up(&mut self, facts: Arc<Facts>, scene: Arc<Scene>, cx: &mut Context<Self>) {
@@ -148,6 +180,7 @@ impl Workspace {
         self.supplies_follow();
         self.light_selected(None, cx);
         self.board_settled(cx);
+        self.catch_up_draft(cx);
         cx.notify();
     }
 
