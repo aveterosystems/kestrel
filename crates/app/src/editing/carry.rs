@@ -232,14 +232,14 @@ impl Workspace {
         self.pointer.spot.filter(|s| s.0 == DrawingId::Board).map(|s| s.1)
     }
 
-    /// What the drawing outlines: what is carried, or what is selected.
+    /// What the drawing outlines: what is carried, or else what is selected or looked at in a list.
     pub(crate) fn outlined(&self) -> Vec<ecad_render::Item> {
         let selected = self.selection.things();
         let things = match &self.editing.carried {
             Some(c) if c.is_new() => c.items.clone(),
             // Those that are locked stay behind, and so would their outlines have to.
             Some(c) => c.items.iter().copied().filter(|i| selected.contains(i)).collect(),
-            None => selected,
+            None => return self.selected_items().to_vec(),
         };
         things.into_iter().map(drawn).collect()
     }
