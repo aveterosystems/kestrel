@@ -120,15 +120,18 @@ fn quit_from_the_menus(view: &Entity<Workspace>, window: &Window, cx: &mut App) 
 
 /// Opens the file, selects the part or net and runs the commands that were asked for.
 fn follow(workspace: &mut Workspace, arguments: Arguments, window: &mut Window, cx: &mut Context<Workspace>) {
+    let known = arguments.run.iter().filter_map(|id| commands::index(id));
+    let commands: Vec<_> = known.map(|i| commands::COMMANDS[i].id).collect();
     match arguments.file {
         Some(file) => {
             workspace.select_when_open = arguments.select;
+            workspace.run_when_open = commands;
             workspace.open_file(file, window, cx);
         }
-        None => workspace.select_named(arguments.select, cx),
-    }
-    for i in arguments.run.iter().filter_map(|id| commands::index(id)) {
-        workspace.run(commands::COMMANDS[i].id, window, cx);
+        None => {
+            workspace.select_named(arguments.select, cx);
+            commands.into_iter().for_each(|id| workspace.run(id, window, cx));
+        }
     }
 }
 

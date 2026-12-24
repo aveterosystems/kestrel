@@ -75,6 +75,8 @@ pub(crate) struct Workspace {
     pub file: Option<PathBuf>,
     /// A net or part to select when the design being opened is ready.
     pub select_when_open: Option<String>,
+    /// Commands to run then.
+    pub run_when_open: Vec<&'static str>,
 
     pub settings: Settings,
     pub settings_file: SettingsFile,

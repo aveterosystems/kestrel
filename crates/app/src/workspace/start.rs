@@ -58,6 +58,7 @@ impl Workspace {
             connected: 0,
             file: None,
             select_when_open: None,
+            run_when_open: vec![],
             keys: Keys::new(settings.key_set, settings.keys.clone()),
             base_keys,
             capture: None,

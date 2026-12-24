@@ -72,6 +72,9 @@ impl Workspace {
                     this.set_design(d, Some(path), cx);
                     let name = this.select_when_open.take();
                     this.select_named(name, cx);
+                    for id in std::mem::take(&mut this.run_when_open) {
+                        this.run(id, window, cx);
+                    }
                 }
                 Err(e) => this.flash(e, cx),
             });
