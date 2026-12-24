@@ -27,7 +27,7 @@ mod region;
 mod settings;
 
 pub use control::Control;
-pub use filling::{Filled, fill, refill};
+pub use filling::{Changed, Filled, fill, refill};
 pub use items::{Item, Strokes};
 pub use job::{Ask, Job, Part};
 pub use settings::{AreaId, Corners, Hatch, Islands, PadId, PadJoining, Pour, Settings, Smoothing, Style};

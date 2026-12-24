@@ -5,7 +5,7 @@ mod small_board;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use ecad_fill::{AreaId, Control, Pour, fill, refill};
+use ecad_fill::{AreaId, Changed, Control, Pour, fill, refill};
 use ecad_model::*;
 use small_board::*;
 
@@ -61,7 +61,7 @@ fn filling_twice_gives_the_same_copper() {
 }
 
 /// Fills again after an edit, and checks it against a fill from nothing.
-fn check(small: &SmallBoard, changed: &[Rect], edit: impl FnOnce(&mut SmallBoard)) {
+fn check(small: &SmallBoard, changed: &[Changed], edit: impl FnOnce(&mut SmallBoard)) {
     let before = small.fill();
     let mut edited = small.clone();
     edit(&mut edited);
@@ -74,7 +74,10 @@ fn check(small: &SmallBoard, changed: &[Rect], edit: impl FnOnce(&mut SmallBoard
 #[test]
 fn filling_again_after_an_edit_is_as_good_as_starting_over() {
     let small = busy();
-    let around = |a: (f64, f64), b: (f64, f64)| Rect::around([Point::mm(a.0, a.1), Point::mm(b.0, b.1)]);
+    let around = |a: (f64, f64), b: (f64, f64)| Changed {
+        bounds: Rect::around([Point::mm(a.0, a.1), Point::mm(b.0, b.1)]),
+        layers: LayerSet(u128::MAX),
+    };
     let places = [around((2.9, 4.9), (18.1, 5.1)), around((2.9, 9.9), (18.1, 10.1))];
     check(&small, &places, |s| {
         let track = &mut Arc::make_mut(&mut s.board.tracks)[0];

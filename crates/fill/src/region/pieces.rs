@@ -11,7 +11,7 @@ use super::{Region, ring_area};
 use crate::outline::Ring;
 
 /// A cut from the leftmost corner of a hole to the edge it meets first on the left.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct Cut {
     /// The hole, and the place of its leftmost corner.
     hole: usize,
@@ -23,7 +23,7 @@ struct Cut {
 }
 
 /// One outline and the holes in it.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Piece {
     /// The outline first.
     pub rings: Vec<Ring>,

@@ -3,9 +3,9 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use ecad_model::{Nm, Rect, Zone};
+use ecad_model::{LayerSet, Nm, Rect, Zone};
 
-use super::{Filled, Kept, PartId};
+use super::{Changed, Filled, Island, Kept, PartId};
 use crate::areas::Area;
 use crate::pour::{Scene, Site};
 use crate::region::Region;
@@ -33,26 +33,27 @@ fn same(a: &Zone, b: &Zone) -> bool {
 }
 
 impl<'a> Reuse<'a> {
-    pub fn new(scene: &Scene, previous: &'a Filled, changed: &[Rect], reach: Nm) -> Self {
+    pub fn new(scene: &Scene, previous: &'a Filled, changed: &[Changed], reach: Nm) -> Self {
         let mut changed = changed.to_vec();
         let Some(matched) = matched(scene, previous, &mut changed) else {
             return Self::default();
         };
         match (&scene.edge, &previous.edge) {
             (Some(now), Some(before)) if now != before => {
-                changed.push(now.without(&before.rings).bounds());
-                changed.push(before.without(&now.rings).bounds());
+                changed.push(on_every_layer(now.without(&before.rings).bounds()));
+                changed.push(on_every_layer(before.without(&now.rings).bounds()));
             }
             (None, None) | (Some(_), Some(_)) => {}
             // With an edge that opens or closes, every area has another shape.
             _ => return Self::default(),
         }
-        let touched = |bounds: &Rect| changed.iter().any(|c| c.intersects(&bounds.grown(reach)));
-        let areas = scene.areas.list.iter().filter(|a| !touched(&a.bounds));
         let mut kept = HashMap::new();
-        for area in areas {
+        for area in &scene.areas.list {
             let Some(&before) = matched.get(&area.id) else { continue };
-            for layer in area.zone.layers.iter() {
+            let bounds = area.bounds.grown(reach);
+            let near = changed.iter().filter(|c| c.bounds.intersects(&bounds));
+            let touched = LayerSet(near.fold(0, |all, c| all | c.layers.0));
+            for layer in area.zone.layers.iter().filter(|&l| !touched.contains(l)) {
                 if let Some(part) = previous.parts.get(&(before, layer)) {
                     kept.insert((area.id, layer), part);
                 }
@@ -76,12 +77,26 @@ impl<'a> Reuse<'a> {
         let stale = before.any(|o| renewed.contains(&(o.id, site.layer)));
         (!stale).then(|| kept.first.clone())
     }
+
+    /// The copper after giving way again, if this part gave way to just the same copper.
+    pub fn second(&self, site: &Site, before: &[Arc<Vec<Island>>]) -> Option<Arc<Vec<Island>>> {
+        let second = self.kept.get(&site.part())?.second.as_ref()?;
+        (second.before == before).then(|| second.pieces.clone())
+    }
+}
+
+/// Pads lose or get back their rings, and the edge is the same, on more layers than an area's own.
+fn on_every_layer(bounds: Rect) -> Changed {
+    Changed {
+        bounds,
+        layers: LayerSet(u128::MAX),
+    }
 }
 
 /// Which area each one was before. Areas that are new, gone or different count as changes.
 ///
 /// `None` when they stand in another order, because that settles which goes first.
-fn matched(scene: &Scene, previous: &Filled, changed: &mut Vec<Rect>) -> Option<HashMap<AreaId, AreaId>> {
+fn matched(scene: &Scene, previous: &Filled, changed: &mut Vec<Changed>) -> Option<HashMap<AreaId, AreaId>> {
     let settings = scene.job.settings;
     if settings.outside_fillets != previous.outside_fillets {
         return None;
@@ -95,7 +110,7 @@ fn matched(scene: &Scene, previous: &Filled, changed: &mut Vec<Rect>) -> Option<
     for area in &scene.areas.list {
         let place = left.iter().position(|b| b.is_some_and(|b| equal(area, b)));
         let Some((place, before)) = place.and_then(|n| Some((n, left[n].take()?))) else {
-            changed.push(area.bounds);
+            changed.push(on_every_layer(area.bounds));
             continue;
         };
         if last.is_some_and(|last| place < last) {
@@ -105,6 +120,6 @@ fn matched(scene: &Scene, previous: &Filled, changed: &mut Vec<Rect>) -> Option<
         found.insert(area.id, before.0);
     }
     let gone = left.into_iter().flatten();
-    changed.extend(gone.map(|(_, zone, _)| Rect::around(zone.outline.iter().flatten().copied())));
+    changed.extend(gone.map(|(_, zone, _)| on_every_layer(Rect::around(zone.outline.iter().flatten().copied()))));
     Some(found)
 }

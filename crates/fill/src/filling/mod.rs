@@ -7,10 +7,12 @@
 //! - `waves`: which areas can give way at the same time
 //! - `wiring`: what tracks, vias and pads join
 //! - `islands`: copper that no pad reaches
+//! - `settling`: removing islands, and using the room that leaves
 //! - `reuse`: what is still good from the fill before
 
 mod islands;
 mod reuse;
+mod settling;
 mod steps;
 mod waves;
 mod wiring;
@@ -18,12 +20,13 @@ mod wiring;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use ecad_model::{Board, LayerId, Rect, Zone, ZoneFill};
+use ecad_model::{Board, LayerId, LayerSet, Rect, Zone, ZoneFill};
 
 use crate::control::Control;
 use crate::job::Job;
 use crate::region::{Piece, Region, cut_open};
 use crate::settings::{AreaId, Pour};
+use settling::Second;
 
 /// One layer of one area.
 pub(crate) type PartId = (AreaId, LayerId);
@@ -44,14 +47,25 @@ struct Kept {
     poured: Arc<Region>,
     /// Before islands were removed.
     first: Arc<Region>,
+    /// After giving way again, where an island had gone.
+    second: Option<Second>,
     pieces: Arc<Vec<Island>>,
 }
 
 /// A piece of copper, and whether it is joined to nothing.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 struct Island {
     piece: Piece,
     alone: bool,
+}
+
+/// A place where something is different since the last fill.
+#[derive(Clone, Copy, Debug)]
+pub struct Changed {
+    /// Round the whole item, its hole included.
+    pub bounds: Rect,
+    /// The layers it is on: every one for things with a hole, and for the edge of the board.
+    pub layers: LayerSet,
 }
 
 /// Fills every area. `None` when it was stopped.
@@ -61,10 +75,10 @@ pub fn fill(job: &Job, control: &Control) -> Option<Filled> {
 
 /// Fills again after an edit, keeping what the edit cannot have touched.
 ///
-/// `changed` holds a box round every item that was added, moved, changed or removed, both where it
-/// was and where it is now. Areas may be left out: they are compared with those in `previous`.
+/// `changed` holds every item that was added, moved, changed or removed, both where it was and
+/// where it is now. Areas may be left out: they are compared with those in `previous`.
 /// After a change of the design rules, use [`fill`].
-pub fn refill(job: &Job, previous: &Filled, changed: &[Rect], control: &Control) -> Option<Filled> {
+pub fn refill(job: &Job, previous: &Filled, changed: &[Changed], control: &Control) -> Option<Filled> {
     steps::run(job, Some((previous, changed)), control)
 }
 
