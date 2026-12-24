@@ -6,10 +6,12 @@
 mod board;
 mod geom;
 mod schematic;
+mod settings;
 
 pub use board::*;
 pub use geom::*;
 pub use schematic::*;
+pub use settings::*;
 
 /// Where an item came from in its file, so a save can change that place and leave the rest alone.
 /// `None` for things made in the app. The number means something only to the file crate.
