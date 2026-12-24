@@ -1,0 +1,158 @@
+//! Dragging a corner, a leg or a via of tracks that are on the board.
+//!
+//! - `held`: what is dragged, and why it cannot be
+//! - `arm`: the track from there to the next place that stays
+//! - `joint`: new ways for the arms of a corner or via
+//! - `slide`: a leg that keeps its direction while its neighbours grow and shrink
+
+mod arm;
+mod held;
+mod joint;
+mod slide;
+
+use std::sync::Arc;
+
+use ecad_edit::{Command, Item, New};
+use ecad_model::{LayerId, Nm, Point, Via};
+use ecad_rules::ItemId;
+
+use crate::clash::{Clash, worst_of_each};
+use crate::room::Room;
+use crate::route::{Laid, Mode};
+use crate::shape::{Corners, Path};
+use crate::tool::{Pen, Tool};
+use crate::world::World;
+use held::Held;
+pub use held::NoDrag;
+
+/// How to drag.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DragOptions {
+    /// Tracks on this layer are taken before others.
+    pub layer: LayerId,
+    /// A leg does not walk around things: it stops at them.
+    pub mode: Mode,
+    /// How far from a thing the pointer may be and still mean it.
+    pub reach: Nm,
+}
+
+/// The board as it would be if the user let go now.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Dragged {
+    pub laid: Laid,
+    /// What is on the board and has to be hidden, as it goes.
+    pub replaced: Vec<Item>,
+    /// Whether it is where the pointer is, or as near to it as it has room.
+    pub arrives: bool,
+    /// What it is too close to, the worst first. Only [`Mode::Mark`] lets that happen.
+    pub clashes: Vec<Clash>,
+}
+
+/// Something that is being dragged.
+pub struct Drag {
+    world: Arc<World>,
+    mode: Mode,
+    held: Held,
+    /// One for each arm.
+    rooms: Vec<Room>,
+    via_room: Option<Room>,
+    /// The last place that it could be at, and the tracks for that.
+    at: Point,
+    paths: Vec<(Pen, Path)>,
+}
+
+impl Drag {
+    /// Takes the corner, leg or via at a place.
+    pub fn start(world: Arc<World>, at: Point, options: DragOptions) -> Result<Self, NoDrag> {
+        let held = Held::pick(&world, at, &options)?;
+        let room = |tool| Room::new(world.clone(), tool, Corners::FortyFive);
+        let rooms = held.arms.iter().map(|arm| room(Tool::Track(arm.pen))).collect();
+        let via = held.via.map(|(n, _)| ItemId::Via(n));
+        let via_room = held.drill().map(|drill| room(Tool::Via(drill)).without(via));
+        Ok(Self {
+            at: held.at,
+            paths: Vec::new(),
+            mode: options.mode,
+            held,
+            rooms,
+            via_room,
+            world,
+        })
+    }
+
+    /// Follows the pointer. The board stays as it is.
+    pub fn move_to(&mut self, pointer: Point) -> Dragged {
+        let arrives = if self.held.is_leg {
+            self.slide_to(pointer)
+        } else {
+            self.joint_to(pointer)
+        };
+        Dragged {
+            laid: self.laid(),
+            replaced: if self.is_moved() { self.replaced() } else { Vec::new() },
+            arrives,
+            clashes: if self.mode == Mode::Mark {
+                self.clashes()
+            } else {
+                Vec::new()
+            },
+        }
+    }
+
+    /// Lays it as it was last shown, as one step. `None` when it is where it was.
+    pub fn command(&self) -> Option<Command> {
+        let laid = self.laid();
+        let tracks = laid.tracks.into_iter().map(New::Track);
+        self.is_moved().then(|| Command::Route {
+            remove: self.replaced(),
+            add: tracks.chain(laid.vias.into_iter().map(New::Via)).collect(),
+        })
+    }
+
+    fn is_moved(&self) -> bool {
+        self.at != self.held.at
+    }
+
+    fn laid(&self) -> Laid {
+        if !self.is_moved() {
+            return Laid::default();
+        }
+        let new = self
+            .paths
+            .iter()
+            .flat_map(|(pen, path)| path.legs().map(|(a, b)| pen.leg(a, b)));
+        let kept = self.held.arms.iter().filter_map(|arm| arm.kept);
+        let via = self.held.via.map(|(_, via)| Via {
+            at: self.at,
+            src: None,
+            ..via
+        });
+        Laid {
+            tracks: new.chain(kept).collect(),
+            vias: via.into_iter().collect(),
+        }
+    }
+
+    fn replaced(&self) -> Vec<Item> {
+        let gone = self.held.arms.iter().flat_map(|arm| &arm.gone);
+        let mut tracks: Vec<u32> = gone.chain(&self.held.stubs).copied().collect();
+        tracks.sort_unstable();
+        tracks.dedup();
+        let via = self.held.via.map(|(n, _)| Item::Via(n));
+        tracks.into_iter().map(Item::Track).chain(via).collect()
+    }
+
+    fn clashes(&mut self) -> Vec<Clash> {
+        let mut clashes = Vec::new();
+        for (pen, path) in &self.paths {
+            let room = self.rooms.iter_mut().find(|room| *room.tool() == Tool::Track(*pen));
+            if let Some(room) = room {
+                clashes.extend(path.legs().flat_map(|(a, b)| room.clashes(a, b)));
+            }
+        }
+        if let Some(room) = &mut self.via_room {
+            clashes.extend(room.clashes(self.at, self.at));
+        }
+        worst_of_each(clashes)
+    }
+}

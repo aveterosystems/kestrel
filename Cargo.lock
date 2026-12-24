@@ -1498,6 +1498,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-route"
+version = "0.0.0"
+dependencies = [
+ "ecad-check",
+ "ecad-connect",
+ "ecad-edit",
+ "ecad-kicad",
+ "ecad-model",
+ "ecad-rules",
+ "ecad-text",
+ "libc",
+ "rstar",
+ "serde_json",
+]
+
+[[package]]
 name = "ecad-rules"
 version = "0.0.0"
 dependencies = [

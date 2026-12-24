@@ -1,0 +1,57 @@
+//! Lays tracks by hand, with every rule kept: the engine behind the tool, without a window.
+//!
+//! A [`World`] is made once for a state of the board. A [`Route`] starts somewhere on it, follows the pointer,
+//! and gives a [`Preview`] for each move. Clicks fix what is shown, and at the end [`Route::command`] gives the
+//! change to the board as one step to undo.
+//!
+//! ```no_run
+//! # fn example(rules: ecad_rules::Rules, history: &mut ecad_edit::History) -> Result<(), Box<dyn std::error::Error>> {
+//! use std::sync::Arc;
+//! use ecad_model::{LayerId, Point};
+//! use ecad_route::{Fixed, Options, Route, World};
+//!
+//! let world = Arc::new(World::new(Arc::new(rules)));
+//! let mut route = Route::start(world, Point::mm(10.0, 20.0), Options::on(LayerId(0)))?;
+//! let preview = route.move_to(Point::mm(14.0, 25.0));
+//! println!("{} pieces, arrives: {}", preview.head.tracks.len(), preview.arrives);
+//! if route.fix() == Fixed::Arrived {
+//!     if let Some(command) = route.command() {
+//!         history.apply(&command)?;
+//!     }
+//! }
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! In reading order:
+//!
+//! - [`route`]: a route while it is being laid
+//! - `place`: places a via alone
+//! - `drag`: drags a corner, a leg or a via of what is laid
+//! - `search`: finds a way through what is on the board
+//! - `tidy`: makes it one that a designer would lay
+//! - `room`: whether there is room for a track or via, by the rules
+//! - `world`: the board, found by place
+//! - `shape`: directions, corners and paths
+//! - `own`: what of a net joins at a place
+//! - `tool`: the track or via that is being laid
+//! - `clash`: what is too close, for the user
+
+mod clash;
+mod drag;
+mod own;
+mod place;
+mod room;
+pub mod route;
+mod search;
+mod shape;
+mod tidy;
+mod tool;
+mod world;
+
+pub use clash::{Clash, ClashKind};
+pub use drag::{Drag, DragOptions, Dragged, NoDrag};
+pub use place::{NoVia, PlacedVia, ViaOptions, place_via};
+pub use route::{Fixed, Laid, Mode, Options, Preview, Refusal, Route, Through, Unfinished, Widths};
+pub use shape::Corners;
+pub use world::World;
