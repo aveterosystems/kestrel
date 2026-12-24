@@ -1,9 +1,9 @@
 //! The order of the work.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use ecad_model::Nm;
+use ecad_model::{LayerId, Nm};
 use rayon::prelude::*;
 
 use super::reuse::Reuse;
@@ -37,7 +37,7 @@ pub(super) fn run(job: &Job, previous: Option<(&Filled, &[Changed])>, control: &
     });
     let poured = pour_all(&sites, &reuse, control)?;
     let waves = waves(&sites, reach);
-    let first = first_round(&waves, &poured, &reuse, reach, control)?;
+    let first = first_round(&waves, &poured, &reuse, reach)?;
     let mut settled = settle(&scene, &waves, &poured, &first, &reuse, reach)?;
     let parts = sites.iter().filter_map(|site| {
         let part = site.part();
@@ -79,30 +79,47 @@ fn pour_all(sites: &[Site], reuse: &Reuse, control: &Control) -> Option<Coppers>
     order.par_iter().with_max_len(1).map(pour).collect()
 }
 
-/// Every part gives way to those before it.
-fn first_round(waves: &[Vec<&Site>], poured: &Coppers, reuse: &Reuse, reach: Nm, control: &Control) -> Option<Coppers> {
-    let mut first = Coppers::new();
-    let mut renewed = HashSet::new();
-    for wave in waves {
-        let give_way = |site: &&Site| {
-            if control.stopped() {
-                return None;
+/// Every part gives way to those before it. Layers do not wait for each other.
+fn first_round(waves: &[Vec<&Site>], poured: &Coppers, reuse: &Reuse, reach: Nm) -> Option<Coppers> {
+    let layers: BTreeSet<LayerId> = poured.keys().map(|part| part.1).collect();
+    let on_layer = |layer| {
+        let mut first = Coppers::new();
+        let mut renewed = HashSet::new();
+        for wave in waves {
+            let sites: Vec<&Site> = wave.iter().filter(|s| s.layer == layer).copied().collect();
+            for (part, copper, new) in give_way(&sites, poured, &first, &renewed, reuse, reach)? {
+                if new {
+                    renewed.insert(part);
+                }
+                first.insert(part, copper);
             }
-            let part = site.part();
-            if let Some(kept) = reuse.first(site, &renewed, reach) {
-                return Some((part, kept, false));
-            }
-            let copper_of = |other: AreaId| first.get(&(other, site.layer)).map(|r| &**r);
-            let copper = yielded(site, &poured[&part], Round::First, &copper_of);
-            Some((part, Arc::new(copper), true))
-        };
-        let done: Option<Vec<_>> = wave.par_iter().map(give_way).collect();
-        for (part, copper, new) in done? {
-            if new {
-                renewed.insert(part);
-            }
-            first.insert(part, copper);
         }
-    }
-    Some(first)
+        Some(first)
+    };
+    let done: Option<Vec<Coppers>> = layers.into_par_iter().map(on_layer).collect();
+    Some(done?.into_iter().flatten().collect())
+}
+
+/// What is left of each part of a wave, and whether that is new since the last fill.
+fn give_way(
+    sites: &[&Site],
+    poured: &Coppers,
+    first: &Coppers,
+    renewed: &HashSet<PartId>,
+    reuse: &Reuse,
+    reach: Nm,
+) -> Option<Vec<(PartId, Arc<Region>, bool)>> {
+    let left = |site: &&Site| {
+        if site.scene.control.stopped() {
+            return None;
+        }
+        let part = site.part();
+        if let Some(kept) = reuse.first(site, renewed, reach) {
+            return Some((part, kept, false));
+        }
+        let copper_of = |other: AreaId| first.get(&(other, site.layer)).map(|r| &**r);
+        let copper = yielded(site, &poured[&part], Round::First, &copper_of);
+        Some((part, Arc::new(copper), true))
+    };
+    sites.par_iter().map(left).collect()
 }
