@@ -52,20 +52,20 @@ pub struct SheetDraw {
 
 impl SheetDraw {
     fn view(&self) -> SheetView {
-        let l = &self.look;
+        let look = &self.look;
         SheetView {
             camera: self.eye.camera(),
             pixel_ratio: self.eye.ratio() as f32,
-            theme: l.theme.clone(),
+            theme: look.theme.clone(),
             grid: Some(Grid {
                 step: GRID,
                 origin: Point::ZERO,
                 lines: false,
             }),
             light: self.light.clone(),
-            selected: l.selected.clone(),
-            hovered: l.hovered,
-            marks: l.marks.clone(),
+            selected: look.selected.clone(),
+            hovered: look.hovered,
+            marks: look.marks.clone(),
             time: self.eye.time(),
         }
     }

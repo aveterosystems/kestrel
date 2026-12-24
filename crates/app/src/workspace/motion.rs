@@ -83,21 +83,21 @@ impl Sliding {
 
 impl Step {
     /// Puts everything part of the way between its old place and its new one.
-    fn blend(&mut self, m: &Moving, p: f32, frame: &Frame) {
-        let k = m.ease.sample(p);
-        self.fade = Easing::EaseOut.sample((p * m.time as f32 / 200.).min(1.));
+    fn blend(&mut self, moving: &Moving, p: f32, frame: &Frame) {
+        let k = moving.ease.sample(p);
+        self.fade = Easing::EaseOut.sample((p * moving.time as f32 / 200.).min(1.));
         for (panel, _, r) in &mut self.now.panels {
-            match m.from.panels.iter().find(|f| f.0 == *panel) {
+            match moving.from.panels.iter().find(|f| f.0 == *panel) {
                 Some(f) => *r = f.2.mix(r, k),
                 None => self.fresh.push(*panel),
             }
         }
         if self.fade < 1. {
-            let gone = m.from.panels.iter().filter(|f| frame.panel(f.0).is_none());
+            let gone = moving.from.panels.iter().filter(|f| frame.panel(f.0).is_none());
             self.leaving.extend(gone.cloned());
         }
-        self.now.bar = m.from.bar.mix(&self.now.bar, k);
-        for (r, f) in self.now.panes.iter_mut().zip(&m.from.panes) {
+        self.now.bar = moving.from.bar.mix(&self.now.bar, k);
+        for (r, f) in self.now.panes.iter_mut().zip(&moving.from.panes) {
             *r = f.mix(r, k);
         }
     }

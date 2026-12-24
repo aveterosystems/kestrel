@@ -16,25 +16,25 @@ impl Workspace {
         let (_, at) = self.pointer.spot.filter(|p| p.0 == DrawingId::Board)?;
         let shown = self.simulation.shown.as_ref()?;
         let results = &self.simulation.answer(shown.what)?.results;
-        let d = &self.design;
-        let active = d.facts.copper.get(self.board_shows.layer).copied()?;
+        let design = &self.design;
+        let active = design.facts.copper.get(self.board_shows.layer).copied()?;
         if shown.what == ResultKind::Heat {
             let v = results.heat.as_ref()?.at(active, at)?;
             return Some(UnderPointer {
                 name: show(shown.what, v),
-                about: format!("On {}", d.layer_name(active)),
+                about: format!("On {}", design.layer_name(active)),
             });
         }
         let power = results.power.as_ref()?;
         let net = self.simulation.net?;
         let on = |l: LayerId| {
-            let seen = d.copper_at(l).and_then(|i| self.board_shows.seen.get(i)).copied();
+            let seen = design.copper_at(l).and_then(|i| self.board_shows.seen.get(i)).copied();
             let map = power.maps.iter().find(|m| m.net == Some(net) && m.layer == l)?;
             map.at(at).filter(|_| seen == Some(true)).map(|v| (l, v))
         };
-        let all = d.facts.copper.iter().copied();
+        let all = design.facts.copper.iter().copied();
         let (layer, (volts, density)) = on(active).or_else(|| all.filter(|l| *l != active).find_map(on))?;
-        let name = d.layer_name(layer);
+        let name = design.layer_name(layer);
         Some(if shown.what == ResultKind::Current {
             UnderPointer {
                 name: show(shown.what, density),

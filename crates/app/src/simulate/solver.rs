@@ -36,27 +36,27 @@ impl Workspace {
 
     /// Asks the solver, unless it has already answered this or is working on it.
     pub(super) fn ask_solver(&mut self, cx: &mut Context<Self>) {
-        let s = &mut self.simulation;
-        let Some(study) = s.study(self.result_kind).filter(|_| self.design.has_board) else {
-            if let Some(e) = &s.engine {
+        let simulation = &mut self.simulation;
+        let Some(study) = simulation.study(self.result_kind).filter(|_| self.design.has_board) else {
+            if let Some(e) = &simulation.engine {
                 e.0.stop();
             }
-            (s.step, s.question) = (None, None);
-            s.problems.clear();
+            (simulation.step, simulation.question) = (None, None);
+            simulation.problems.clear();
             return;
         };
-        let known = s
+        let known = simulation
             .answer(self.result_kind)
-            .is_some_and(|a| a.results.last && a.setup == s.setup);
-        let asked = s.question.as_ref().is_some_and(|(setup, was)| {
-            *setup == s.setup && (*was == study || (*was == Study::Both && s.problems.is_empty()))
+            .is_some_and(|a| a.results.last && a.setup == simulation.setup);
+        let asked = simulation.question.as_ref().is_some_and(|(setup, was)| {
+            *setup == simulation.setup && (*was == study || (*was == Study::Both && simulation.problems.is_empty()))
         });
         if known || asked {
             return;
         }
-        s.asked += 1;
-        s.question = Some((s.setup.clone(), study));
-        s.step = Some("Starting");
+        simulation.asked += 1;
+        simulation.question = Some((simulation.setup.clone(), study));
+        simulation.step = Some("Starting");
         // The test clock allows no other threads, so there a test answers the question itself.
         if cfg!(not(test)) {
             self.send_to_solver(study, cx);
@@ -64,8 +64,8 @@ impl Workspace {
     }
 
     fn send_to_solver(&mut self, study: Study, cx: &mut Context<Self>) {
-        let s = &mut self.simulation;
-        if s.engine.is_none() {
+        let simulation = &mut self.simulation;
+        if simulation.engine.is_none() {
             let (send, news) = async_channel::unbounded();
             let made = Background::new(move |n, what| {
                 // Nobody listens any more once the window is gone.
@@ -74,8 +74,8 @@ impl Workspace {
             let engine = match made {
                 Ok(e) => e,
                 Err(e) => {
-                    (s.step, s.question) = (None, None);
-                    s.asked -= 1;
+                    (simulation.step, simulation.question) = (None, None);
+                    simulation.asked -= 1;
                     self.flash(format!("The solver could not be started: {e}"), cx);
                     return;
                 }
@@ -87,42 +87,44 @@ impl Workspace {
                     }
                 }
             });
-            s.engine = Some((engine, listen));
+            simulation.engine = Some((engine, listen));
         }
-        if let Some((e, _)) = &s.engine {
-            e.ask(&self.design.board, s.setup.clone(), study, Aim::default());
+        if let Some((e, _)) = &simulation.engine {
+            e.ask(&self.design.board, simulation.setup.clone(), study, Aim::default());
         }
     }
 
     pub(super) fn hear_from_solver(&mut self, number: u64, news: News, cx: &mut Context<Self>) {
-        let s = &mut self.simulation;
+        let simulation = &mut self.simulation;
         // Words from a question that has been replaced since.
-        if number != s.asked {
+        if number != simulation.asked {
             return;
         }
-        let Some((setup, _)) = s.question.clone() else { return };
+        let Some((setup, _)) = simulation.question.clone() else {
+            return;
+        };
         match news {
-            News::Step(what) => s.step = Some(what),
+            News::Step(what) => simulation.step = Some(what),
             News::Answer(results) => {
-                s.problems.clear();
+                simulation.problems.clear();
                 if results.last {
-                    (s.step, s.question) = (None, None);
+                    (simulation.step, simulation.question) = (None, None);
                 }
                 let answer = |setup| Answer {
                     results: results.clone(),
                     setup,
                 };
                 if results.power.is_some() {
-                    s.power = Some(answer(setup.clone()));
+                    simulation.power = Some(answer(setup.clone()));
                 }
                 if results.heat.is_some() {
-                    s.heat = Some(answer(setup));
+                    simulation.heat = Some(answer(setup));
                 }
                 self.paint_results(cx);
             }
             News::Failed(why) => {
-                s.step = None;
-                s.problems = match why {
+                simulation.step = None;
+                simulation.problems = match why {
                     Failure::Problems(p) => p,
                     Failure::Stopped => vec![],
                     Failure::NotSolved => vec![Problem {
@@ -131,9 +133,9 @@ impl Workspace {
                     }],
                 };
                 if self.result_kind == ResultKind::Heat {
-                    s.heat = None;
+                    simulation.heat = None;
                 } else {
-                    s.power = None;
+                    simulation.power = None;
                 }
                 self.paint_results(cx);
             }

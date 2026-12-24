@@ -32,7 +32,7 @@ pub enum Drag {
     },
     /// A press on a drawing, with whether it adds to the selection or means the net and not the part.
     Drawing {
-        on: DrawingId,
+        drawing: DrawingId,
         button: MouseButton,
         from: Point<Pixels>,
         last: Point<Pixels>,

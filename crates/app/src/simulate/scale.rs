@@ -41,7 +41,7 @@ impl Workspace {
                 }
             },
         );
-        let t = &self.theme;
+        let theme = &self.theme;
         Some(
             div()
                 .absolute()
@@ -52,10 +52,10 @@ impl Workspace {
                 .px(px(11.))
                 .py(px(16.))
                 .rounded(px(12.))
-                .bg(t.float.opacity(0.88))
-                .shadow(t.edge())
+                .bg(theme.float.opacity(0.88))
+                .shadow(theme.edge())
                 .text_size(px(12.))
-                .text_color(t.ink2)
+                .text_color(theme.ink2)
                 .child(bar.w(px(8.)).h(px(150.)))
                 .child(
                     div()

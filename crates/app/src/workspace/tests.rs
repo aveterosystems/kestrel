@@ -11,10 +11,10 @@ use crate::{
 
 /// A window for tests.
 #[cfg(test)]
-pub fn open(d: Design, cx: &mut gpui::TestAppContext) -> (Entity<Workspace>, &mut gpui::VisualTestContext) {
+pub fn open(design: Design, cx: &mut gpui::TestAppContext) -> (Entity<Workspace>, &mut gpui::VisualTestContext) {
     cx.update(gpui_base::init);
     cx.add_window_view(|window, cx| {
-        let mut w = Workspace::new(d, (Settings::default(), None), true, window, cx);
+        let mut w = Workspace::new(design, (Settings::default(), None), true, window, cx);
         // So that no test writes to the settings of whoever runs it.
         w.settings_file.path = None;
         w

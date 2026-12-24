@@ -47,7 +47,7 @@ impl Workspace {
     }
 
     pub(super) fn popover_view(&mut self, pop: Popover, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let t = self.theme.clone();
+        let theme = self.theme.clone();
         let list: Vec<AnyElement> = match pop {
             Popover::View => self.board_view_popover(window, cx),
             Popover::Filter => self.selection_filter_popover(cx),
@@ -75,8 +75,8 @@ impl Workspace {
                 .pt(px(4.))
                 .pb(px(14.))
                 .rounded(px(12.))
-                .bg(t.float)
-                .shadow(t.lift()),
+                .bg(theme.float)
+                .shadow(theme.lift()),
             &self.scroll("pop"),
             div().children(list),
         ))
@@ -102,25 +102,25 @@ impl Workspace {
         again: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         delete: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> AnyElement {
-        let t = &self.theme;
+        let theme = &self.theme;
         div()
             .flex()
             .items_center()
             .gap(px(6.))
             .child(
-                press(("mine", i), format!("Use the {what} {name}"), t)
+                press(("mine", i), format!("Use the {what} {name}"), theme)
                     .flex_1()
                     .min_w_0()
                     .h(px(25.))
                     .px(px(9.))
                     .rounded(px(8.))
                     .hover(|s| s)
-                    .child(wash(t.raised, 8.))
+                    .child(wash(theme.raised, 8.))
                     .child(div().relative().min_w_0().truncate().child(name.clone()))
                     .on_click(again),
             )
             .child(
-                quiet(("forget", i), "Delete", false, t)
+                quiet(("forget", i), "Delete", false, theme)
                     .aria_label(format!("Delete the {what} {name}"))
                     .on_click(delete),
             )

@@ -48,10 +48,10 @@ pub struct BoardShows {
 }
 
 impl BoardShows {
-    pub(crate) fn new(d: &Design) -> Self {
+    pub(crate) fn new(design: &Design) -> Self {
         Self {
             layer: 0,
-            seen: vec![true; d.facts.copper.len()],
+            seen: vec![true; design.facts.copper.len()],
             others: OtherLayers::Dim,
             extras: EXTRAS.iter().filter(|s| s.2).map(|s| s.0).collect(),
             strength: [1., 1., 1., 1., 0.26],
@@ -73,21 +73,21 @@ impl BoardShows {
     }
 
     /// Goes back to a saved view, which may be of a board with more or fewer layers.
-    pub fn load(&mut self, v: &BoardView) {
+    pub fn load(&mut self, view: &BoardView) {
         let count = self.seen.len();
-        self.seen = (0..count).map(|i| v.seen.get(i).copied().unwrap_or(true)).collect();
-        self.layer = v.layer.min(count.saturating_sub(1));
+        self.seen = (0..count).map(|i| view.seen.get(i).copied().unwrap_or(true)).collect();
+        self.layer = view.layer.min(count.saturating_sub(1));
         if let Some(on) = self.seen.get_mut(self.layer) {
             *on = true;
         }
-        self.others = v.others;
+        self.others = view.others;
         self.extras = EXTRAS
             .iter()
             .map(|s| s.0)
-            .filter(|id| v.extras.iter().any(|e| e == id))
+            .filter(|id| view.extras.iter().any(|e| e == id))
             .collect();
-        self.strength = v.strength.map(|s| if s.is_finite() { s.clamp(0., 1.) } else { 1. });
-        self.flipped = v.flipped;
+        self.strength = view.strength.map(|s| if s.is_finite() { s.clamp(0., 1.) } else { 1. });
+        self.flipped = view.flipped;
     }
 }
 
@@ -99,11 +99,11 @@ impl Workspace {
         }
         let l = (self.board_shows.layer as isize + by).rem_euclid(n as isize) as usize;
         self.set_layer(l, cx);
-        let d = &self.design;
+        let design = &self.design;
         let note = format!(
             "{}, {}.",
-            d.layer_name(d.facts.copper[l]),
-            d.facts.role[l].to_lowercase()
+            design.layer_name(design.facts.copper[l]),
+            design.facts.role[l].to_lowercase()
         );
         self.flash(note, cx);
     }
@@ -135,9 +135,9 @@ impl Workspace {
         crate::theme::hex(self.settings.looks.layer(i, self.design.facts.copper.len()))
     }
 
-    pub fn colour_of(&self, l: LayerId) -> gpui::Hsla {
+    pub fn colour_of(&self, layer: LayerId) -> gpui::Hsla {
         self.design
-            .copper_at(l)
+            .copper_at(layer)
             .map_or(self.theme.ink3, |i| self.layer_colour(i))
     }
 }

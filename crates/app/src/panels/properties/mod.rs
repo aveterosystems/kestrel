@@ -102,15 +102,15 @@ impl Workspace {
             .on_click(cx.listener(move |this, _, window, cx| this.run(id, window, cx)))
     }
 
-    fn net_link(&self, id: impl Into<ElementId>, n: NetId, cx: &mut Context<Self>) -> AnyElement {
-        if n == NetId::NONE || !self.design.facts.net_list.contains(&n) {
+    fn net_link(&self, id: impl Into<ElementId>, net: NetId, cx: &mut Context<Self>) -> AnyElement {
+        if net == NetId::NONE || !self.design.facts.net_list.contains(&net) {
             return div()
                 .text_color(self.theme.ink3)
                 .child("Not connected")
                 .into_any_element();
         }
-        link(id, self.design.net_name(n), &self.theme)
-            .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Net(n), false, cx)))
+        link(id, self.design.net_name(net), &self.theme)
+            .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Net(net), false, cx)))
             .into_any_element()
     }
 

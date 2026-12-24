@@ -43,8 +43,8 @@ pub enum Thing {
 
 impl Workspace {
     /// The area of the window a drawing is in.
-    fn pane_of(&self, on: DrawingId) -> usize {
-        match on {
+    fn pane_of(&self, drawing: DrawingId) -> usize {
+        match drawing {
             DrawingId::Sheet => 0,
             DrawingId::Board => 1,
             DrawingId::Solid => self.board_3d.pane,
@@ -67,8 +67,8 @@ impl Workspace {
     }
 
     /// `None` for the board in 3D, which is looked at in another way.
-    pub fn eye_of<'a>(&self, on: DrawingId, cx: &'a App) -> Option<&'a Eye> {
-        match on {
+    pub fn eye_of<'a>(&self, drawing: DrawingId, cx: &'a App) -> Option<&'a Eye> {
+        match drawing {
             DrawingId::Sheet => Some(&self.sheet_canvas.read(cx).drawer().eye),
             DrawingId::Board => Some(&self.board_canvas.read(cx).drawer().eye),
             DrawingId::Solid => None,

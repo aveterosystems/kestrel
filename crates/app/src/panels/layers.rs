@@ -24,7 +24,7 @@ pub struct SoloLayer {
 
 impl Workspace {
     pub(super) fn layers_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let t = self.theme.clone();
+        let theme = self.theme.clone();
         let scroll = self.scroll("layers");
         let _ = window;
         if self.view == View::Schematic {
@@ -45,8 +45,11 @@ impl Workspace {
             c.tip = Some((about.into(), keys.clone()));
             c
         });
-        let view =
-            quiet("view", "View", false, &t).tooltip(tip(&t, "What the board shows", self.keys.text("viewopts")));
+        let view = quiet("view", "View", false, &theme).tooltip(tip(
+            &theme,
+            "What the board shows",
+            self.keys.text("viewopts"),
+        ));
         let mode = div()
             .flex()
             .items_center()
@@ -54,10 +57,18 @@ impl Workspace {
             .px(px(8.))
             .pb(px(8.))
             .child(
-                seg("others", Seg::Wide, list.into(), on, &t, cx, move |this, i, _, cx| {
-                    this.board_shows.others = others[i];
-                    cx.notify();
-                })
+                seg(
+                    "others",
+                    Seg::Wide,
+                    list.into(),
+                    on,
+                    &theme,
+                    cx,
+                    move |this, i, _, cx| {
+                        this.board_shows.others = others[i];
+                        cx.notify();
+                    },
+                )
                 .aria_label("Other layers")
                 .flex_1(),
             )
@@ -65,8 +76,8 @@ impl Workspace {
                 this.open_popover(Popover::View, Some(at), window, cx);
             }));
 
-        let d = self.design.clone();
-        let stack: Vec<_> = d
+        let design = self.design.clone();
+        let stack: Vec<_> = design
             .board
             .stackup
             .iter()
@@ -76,26 +87,26 @@ impl Workspace {
         let kinds: Vec<StackKind> = if stack.iter().any(|s| matches!(s.kind, StackKind::Copper(_))) {
             stack.iter().map(|s| s.kind).collect()
         } else {
-            d.facts.copper.iter().map(|l| StackKind::Copper(*l)).collect()
+            design.facts.copper.iter().map(|l| StackKind::Copper(*l)).collect()
         };
-        let mine = d.facts.copper.get(self.board_shows.layer).copied();
+        let mine = design.facts.copper.get(self.board_shows.layer).copied();
         let on = kinds.iter().position(|k| Some(*k) == mine.map(StackKind::Copper));
         let last = kinds.len().saturating_sub(1);
-        let pick = t.pick;
+        let pick = theme.pick;
         let rows: Vec<_> = kinds
             .into_iter()
             .enumerate()
             .map(|(k, kind)| match kind {
                 StackKind::Copper(l) => {
-                    let i = d.copper_at(l).unwrap_or(0);
+                    let i = design.copper_at(l).unwrap_or(0);
                     self.layer_row(i, k == 0, k == last, cx).into_any_element()
                 }
                 _ => {
                     let core = kind == StackKind::Core;
-                    let mix = t.panel.blend(hex(0xb9a36c).opacity(if core { 0.2 } else { 0.34 }));
+                    let mix = theme.panel.blend(hex(0xb9a36c).opacity(if core { 0.2 } else { 0.34 }));
                     div()
                         .h(px(if core { 6. } else { 3. }))
-                        .child(stripe(mix, t.panel, 1., [0., 0.]).h_full())
+                        .child(stripe(mix, theme.panel, 1., [0., 0.]).h_full())
                         .into_any_element()
                 }
             })
@@ -115,9 +126,9 @@ impl Workspace {
 
         let side = if self.board_shows.flipped { "Bottom" } else { "Top" };
         let also = [
-            ("silk", "Silkscreen", t.silk, ""),
-            ("courtyard", "Courtyards", t.ink3, ""),
-            ("fab", "Part outlines", t.ink3, ""),
+            ("silk", "Silkscreen", theme.silk, ""),
+            ("courtyard", "Courtyards", theme.ink3, ""),
+            ("fab", "Part outlines", theme.ink3, ""),
             ("mask", "Mask openings", hex(0xa066d3), side),
             ("paste", "Paste stencil", hex(0x9aa4ad), side),
         ];
@@ -142,8 +153,8 @@ impl Workspace {
                     .h(px(self.row_height() - 1.))
                     .child(bar)
                     .child(
-                        layer_name(id, name, side, false, &t)
-                            .text_color(if on { t.ink2 } else { t.ink3 })
+                        layer_name(id, name, side, false, &theme)
+                            .text_color(if on { theme.ink2 } else { theme.ink3 })
                             .on_click(show),
                     )
                     .child(self.layer_eye((id, 0usize).into(), name, on).on_click(eye))
@@ -157,41 +168,41 @@ impl Workspace {
     }
 
     fn layer_eye(&self, id: ElementId, name: &str, on: bool) -> Stateful<Div> {
-        let t = &self.theme;
-        let over = t.ink;
-        press(id, format!("Show {name}"), t)
+        let theme = &self.theme;
+        let over = theme.ink;
+        press(id, format!("Show {name}"), theme)
             .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
             .w(px(26.))
             .h_full()
             .justify_center()
             .rounded(px(6.))
-            .text_color(t.ink3)
+            .text_color(theme.ink3)
             .hover(move |s| s.text_color(over))
             .child(icon(if on { icons::EYE } else { icons::EYE_OFF }))
     }
 
     fn layer_row(&self, i: usize, first: bool, last: bool, cx: &mut Context<Self>) -> Div {
-        let t = &self.theme;
-        let d = &self.design;
-        let name = d.layer_name(d.facts.copper[i]).to_owned();
+        let theme = &self.theme;
+        let design = &self.design;
+        let name = design.layer_name(design.facts.copper[i]).to_owned();
         let seen = self.board_shows.seen.get(i).copied().unwrap_or(true);
         let on = i == self.board_shows.layer;
         let round = [if first { 6. } else { 0. }, if last { 6. } else { 0. }];
         div()
             .flex()
             .h(px(self.row_height() - 1.))
-            .child(stripe(self.layer_colour(i), t.panel, if seen { 1. } else { 0.22 }, round).h_full())
+            .child(stripe(self.layer_colour(i), theme.panel, if seen { 1. } else { 0.22 }, round).h_full())
             .child(
-                layer_name(("layer", i), name.clone(), d.facts.role[i].clone(), on, t)
+                layer_name(("layer", i), name.clone(), design.facts.role[i].clone(), on, theme)
                     .role(Role::ListBoxOption)
                     .aria_selected(on)
                     .text_color(match (on, seen) {
-                        (true, _) => t.pick_ink,
-                        (_, true) => t.ink,
-                        _ => t.ink3,
+                        (true, _) => theme.pick_ink,
+                        (_, true) => theme.ink,
+                        _ => theme.ink3,
                     })
                     .when(on, |s| s.font_weight(FontWeight::MEDIUM))
-                    .tooltip(tip(t, "Click to work on it. Hold to see it alone.", String::new()))
+                    .tooltip(tip(theme, "Click to work on it. Hold to see it alone.", String::new()))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| this.hold_layer(i, cx)),
@@ -243,10 +254,10 @@ fn layer_name(
     name: impl Into<SharedString>,
     about: impl Into<SharedString>,
     on: bool,
-    t: &Theme,
+    theme: &Theme,
 ) -> Stateful<Div> {
     let (name, about) = (name.into(), about.into());
-    press(id, name.clone(), t)
+    press(id, name.clone(), theme)
         .flex_1()
         .min_w_0()
         .h_full()
@@ -256,7 +267,7 @@ fn layer_name(
         .justify_between()
         .rounded(px(7.))
         .hover(|s| s)
-        .when(!on, |s| s.child(wash(t.raised, 7.)))
+        .when(!on, |s| s.child(wash(theme.raised, 7.)))
         .child(div().relative().child(name))
         .child(
             div()
@@ -265,7 +276,7 @@ fn layer_name(
                 .truncate()
                 .text_size(px(12.))
                 .font_weight(FontWeight::NORMAL)
-                .text_color(if on { t.pick_ink } else { t.ink3 })
+                .text_color(if on { theme.pick_ink } else { theme.ink3 })
                 .child(about),
         )
 }

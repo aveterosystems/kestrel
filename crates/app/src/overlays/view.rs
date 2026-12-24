@@ -15,12 +15,12 @@ use crate::{
 
 impl Workspace {
     pub fn overlay_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let o = self.overlay.as_ref()?;
+        let overlay = self.overlay.as_ref()?;
         let (mut seen, mut rise) = (
-            progress(o.since, 200, window, cx),
-            POP.sample(progress(o.since, 300, window, cx)),
+            progress(overlay.since, 200, window, cx),
+            POP.sample(progress(overlay.since, 300, window, cx)),
         );
-        if let Some(at) = o.closing {
+        if let Some(at) = overlay.closing {
             let p = progress(at, 130, window, cx);
             if p >= 1. {
                 self.overlay = None;
@@ -30,15 +30,15 @@ impl Workspace {
             rise = 1.;
         }
         let seen = Easing::EaseOut.sample(seen);
-        let (at, focus, closing) = (o.at, o.focus.clone(), o.closing.is_some());
-        let (pop, bar) = match &o.what {
+        let (at, focus, closing) = (overlay.at, overlay.focus.clone(), overlay.closing.is_some());
+        let (pop, bar) = match &overlay.what {
             OverlayContent::Popover(p) => (Some(*p), None),
             OverlayContent::Menu(_, b) => (None, *b),
             _ => (None, None),
         };
         let screen = window.viewport_size();
         let high = f32::from(screen.height);
-        let what = std::mem::discriminant(&o.what);
+        let what = std::mem::discriminant(&overlay.what);
         let is = |w: &OverlayContent| std::mem::discriminant(w) == what;
 
         let (body, modal) = if is(&OverlayContent::Palette(None)) {

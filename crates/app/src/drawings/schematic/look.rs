@@ -51,40 +51,40 @@ impl Workspace {
     }
 
     fn sheet_theme(&self) -> SheetTheme {
-        let t = &self.theme;
-        let usual = if t.dark {
+        let theme = &self.theme;
+        let usual = if theme.dark {
             SheetTheme::dark()
         } else {
             SheetTheme::light()
         };
         SheetTheme {
-            ground: colour(t.ground),
-            grid: colour(t.frame),
-            ink: colour(t.ink),
-            quiet: colour(t.ink2),
-            zone: colour(t.ink3),
-            gold: colour(t.gold),
-            error: colour(t.err),
-            action: colour(t.act),
+            ground: colour(theme.ground),
+            grid: colour(theme.frame),
+            ink: colour(theme.ink),
+            quiet: colour(theme.ink2),
+            zone: colour(theme.ink3),
+            gold: colour(theme.gold),
+            error: colour(theme.err),
+            action: colour(theme.act),
             ..usual
         }
     }
 
     /// The selected net under its name in the schematic, or whatever wires and buses are selected there.
     pub(super) fn lit_items_on_sheet(&self) -> Vec<Net> {
-        let d = &self.design;
+        let design = &self.design;
         match &self.selection {
             Selection::Drawn(l) => {
-                let on = l.iter().filter_map(|&(at, i)| d.nets.net(at as usize, i));
-                on.flat_map(|n| std::iter::once(n).chain(d.nets.members(n).iter().copied()))
+                let on = l.iter().filter_map(|&(at, i)| design.nets.net(at as usize, i));
+                on.flat_map(|n| std::iter::once(n).chain(design.nets.members(n).iter().copied()))
                     .collect()
             }
             _ => {
                 let names = self
                     .lit_nets()
                     .into_iter()
-                    .filter_map(|n| d.board.nets.get(n.0 as usize));
-                names.filter_map(|n| d.nets.named(&n.name)).collect()
+                    .filter_map(|n| design.board.nets.get(n.0 as usize));
+                names.filter_map(|n| design.nets.named(&n.name)).collect()
             }
         }
     }
@@ -98,11 +98,11 @@ impl Workspace {
 
     /// What is selected on this sheet.
     pub(super) fn picked_symbols(&self) -> Vec<Item> {
-        let d = &self.design;
+        let design = &self.design;
         match &self.selection {
             Selection::Parts(l) => l
                 .iter()
-                .filter_map(|&i| d.facts.symbols.get(d.board.footprints.get(i)?.reference()))
+                .filter_map(|&i| design.facts.symbols.get(design.board.footprints.get(i)?.reference()))
                 .flatten()
                 .filter(|s| s.0 == self.sheet)
                 .map(|s| Item::Symbol(s.1))

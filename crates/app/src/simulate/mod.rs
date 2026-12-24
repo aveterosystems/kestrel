@@ -94,20 +94,20 @@ struct Answer {
 }
 
 impl Simulation {
-    pub fn new(d: &Design) -> Self {
-        let mut rails = if d.has_board { rails(d) } else { vec![] };
-        let part = |name: &str| d.facts.part_of.get(name).copied();
+    pub fn new(design: &Design) -> Self {
+        let mut rails = if design.has_board { rails(design) } else { vec![] };
+        let part = |name: &str| design.facts.part_of.get(name).copied();
         // What the setup says goes before what the design suggests.
-        for pins in d.setup.sources.iter().map(|s| &s.from) {
-            let (Some(net), Some(p)) = (d.board.net(&pins.net), part(&pins.part)) else {
+        for pins in design.setup.sources.iter().map(|s| &s.from) {
+            let (Some(net), Some(p)) = (design.board.net(&pins.net), part(&pins.part)) else {
                 continue;
             };
             let rail = rail(&mut rails, net);
             rail.source = Some(p);
             rail.loads.retain(|l| *l != p);
         }
-        for pins in d.setup.loads.iter().map(|l| &l.from) {
-            let (Some(net), Some(p)) = (d.board.net(&pins.net), part(&pins.part)) else {
+        for pins in design.setup.loads.iter().map(|l| &l.from) {
+            let (Some(net), Some(p)) = (design.board.net(&pins.net), part(&pins.part)) else {
                 continue;
             };
             let rail = rail(&mut rails, net);
@@ -116,22 +116,22 @@ impl Simulation {
             }
         }
         // What has figures comes first. The order stays from then on, so that no row moves while it is typed in.
-        let named = |n: NetId| d.board.nets.get(n.0 as usize).map(|n| &*n.name);
-        let source = |r: &Rail| d.setup.sources.iter().any(|s| Some(&*s.from.net) == named(r.net));
+        let named = |n: NetId| design.board.nets.get(n.0 as usize).map(|n| &*n.name);
+        let source = |r: &Rail| design.setup.sources.iter().any(|s| Some(&*s.from.net) == named(r.net));
         rails.sort_by_key(|r| !source(r));
         for r in &mut rails {
             let takes = |p: usize| {
                 let from = |f: &ecad_sim::Pins| Some(&*f.net) == named(r.net) && part(&f.part) == Some(p);
-                d.setup.loads.iter().any(|l| from(&l.from))
+                design.setup.loads.iter().any(|l| from(&l.from))
             };
             r.loads.sort_by_key(|p| !takes(*p));
         }
         // The first one with a load is the most useful to begin with.
-        let fed = |r: &&Rail| d.setup.loads.iter().any(|l| Some(&*l.from.net) == named(r.net));
+        let fed = |r: &&Rail| design.setup.loads.iter().any(|l| Some(&*l.from.net) == named(r.net));
         Self {
             net: rails.iter().find(fed).or(rails.first()).map(|r| r.net),
             rails,
-            setup: d.setup.clone(),
+            setup: design.setup.clone(),
             unsaved: false,
             saving: None,
             engine: None,
@@ -145,7 +145,7 @@ impl Simulation {
             painting: None,
             choose: true,
             fields: HashMap::new(),
-            warm: d.setup.parts.iter().filter_map(|p| part(&p.part)).collect(),
+            warm: design.setup.parts.iter().filter_map(|p| part(&p.part)).collect(),
             all: HashSet::new(),
         }
     }
@@ -203,14 +203,19 @@ fn rail(all: &mut Vec<Rail>, net: NetId) -> &mut Rail {
 }
 
 /// Volts at the pins of what feeds a net.
-fn volts_of(a: &Answer, p: &Power, net: &str) -> Option<f64> {
-    let at = a.setup.sources.iter().position(|s| s.from.net == net)?;
-    p.sources.get(at).map(|s| s.volts)
+fn volts_of(answer: &Answer, power: &Power, net: &str) -> Option<f64> {
+    let at = answer.setup.sources.iter().position(|s| s.from.net == net)?;
+    power.sources.get(at).map(|s| s.volts)
 }
 
 /// The volts each part on a net loses on the way there and back.
-fn losses(a: &Answer, p: &Power, net: &str, volts: f64) -> Vec<(String, f64)> {
-    let on = a.setup.loads.iter().zip(&p.loads).filter(|(l, _)| l.from.net == net);
+fn losses(answer: &Answer, power: &Power, net: &str, volts: f64) -> Vec<(String, f64)> {
+    let on = answer
+        .setup
+        .loads
+        .iter()
+        .zip(&power.loads)
+        .filter(|(l, _)| l.from.net == net);
     on.map(|(l, r)| (l.from.part.clone(), volts.abs() - r.volts.abs()))
         .collect()
 }

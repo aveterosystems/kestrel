@@ -3,25 +3,25 @@
 use crate::layout::{Layout, Panel, Side, TableTab};
 
 impl Layout {
-    pub fn side_of(&self, p: Panel) -> Side {
+    pub fn side_of(&self, panel: Panel) -> Side {
         Side::ALL
             .into_iter()
-            .find(|s| self.zones[*s as usize].contains(&p))
+            .find(|s| self.zones[*s as usize].contains(&panel))
             .unwrap_or(Side::Right)
     }
 
-    pub fn is_on(&self, p: Panel) -> bool {
-        if p == Panel::Tables {
+    pub fn is_on(&self, panel: Panel) -> bool {
+        if panel == Panel::Tables {
             self.dock.is_some()
         } else {
-            !self.hidden.contains(&p)
+            !self.hidden.contains(&panel)
         }
     }
 
     /// Whether the panel's contents can be seen right now.
-    pub fn is_seen(&self, p: Panel) -> bool {
-        let s = self.side_of(p);
-        self.is_on(p) && !self.fold.contains(&p) && !self.off[s as usize] && self.fronts(s).contains(&p)
+    pub fn is_seen(&self, panel: Panel) -> bool {
+        let s = self.side_of(panel);
+        self.is_on(panel) && !self.fold.contains(&panel) && !self.off[s as usize] && self.fronts(s).contains(&panel)
     }
 
     /// The spots on one side: each is a panel, or several sharing it as tabs.
@@ -40,11 +40,11 @@ impl Layout {
         all
     }
 
-    pub fn group_of(&self, p: Panel) -> Vec<Panel> {
-        self.groups(self.side_of(p))
+    pub fn group_of(&self, panel: Panel) -> Vec<Panel> {
+        self.groups(self.side_of(panel))
             .into_iter()
-            .find(|g| g.contains(&p))
-            .unwrap_or(vec![p])
+            .find(|g| g.contains(&panel))
+            .unwrap_or(vec![panel])
     }
 
     pub(super) fn front_of(&self, group: &[Panel]) -> Panel {
@@ -55,70 +55,70 @@ impl Layout {
         self.groups(side).iter().map(|g| self.front_of(g)).collect()
     }
 
-    pub fn bring_up(&mut self, p: Panel) {
-        let g = self.group_of(p);
+    pub fn bring_up(&mut self, panel: Panel) {
+        let g = self.group_of(panel);
         self.front.retain(|q| !g.contains(q));
-        self.front.push(p);
+        self.front.push(panel);
     }
 
     /// Takes a panel out of its place. If it led a group of tabs, the next one leads.
-    fn lift(&mut self, p: Panel) {
-        let zone = &mut self.zones[self.side_of(p) as usize];
-        let Some(i) = zone.iter().position(|q| *q == p) else {
+    fn lift(&mut self, panel: Panel) {
+        let zone = &mut self.zones[self.side_of(panel) as usize];
+        let Some(i) = zone.iter().position(|q| *q == panel) else {
             return;
         };
-        if !self.tabs.contains(&p)
+        if !self.tabs.contains(&panel)
             && let Some(next) = zone.get(i + 1)
         {
             self.tabs.remove(next);
         }
-        self.tabs.remove(&p);
+        self.tabs.remove(&panel);
         zone.remove(i);
     }
 
-    pub fn move_to(&mut self, p: Panel, side: Side, index: usize) {
-        self.lift(p);
+    pub fn move_to(&mut self, panel: Panel, side: Side, index: usize) {
+        self.lift(panel);
         let zone = &mut self.zones[side as usize];
         let i = index.min(zone.len());
         // A panel set down in the middle of a group of tabs would split it, so it goes after.
         let i = (i..zone.len())
             .find(|&k| !self.tabs.contains(&zone[k]))
             .unwrap_or(zone.len());
-        zone.insert(i, p);
+        zone.insert(i, panel);
         self.grow.clear();
         self.off[side as usize] = false;
     }
 
-    pub fn join(&mut self, p: Panel, to: Panel) {
-        let Some(&last) = self.group_of(to).iter().rfind(|q| **q != p) else {
+    pub fn join(&mut self, panel: Panel, to: Panel) {
+        let Some(&last) = self.group_of(to).iter().rfind(|q| **q != panel) else {
             return;
         };
-        self.lift(p);
+        self.lift(panel);
         let zone = &mut self.zones[self.side_of(to) as usize];
         let i = zone.iter().position(|q| *q == last).map_or(zone.len(), |i| i + 1);
-        zone.insert(i, p);
-        self.tabs.insert(p);
+        zone.insert(i, panel);
+        self.tabs.insert(panel);
         self.grow.clear();
-        self.bring_up(p);
+        self.bring_up(panel);
     }
 
-    pub fn take_out(&mut self, p: Panel) {
-        let side = self.side_of(p);
-        let last = self.group_of(p).last().copied().filter(|q| *q != p);
-        self.lift(p);
+    pub fn take_out(&mut self, panel: Panel) {
+        let side = self.side_of(panel);
+        let last = self.group_of(panel).last().copied().filter(|q| *q != panel);
+        self.lift(panel);
         let zone = &mut self.zones[side as usize];
         let i = last
             .and_then(|l| zone.iter().position(|q| *q == l))
             .map_or(zone.len(), |i| i + 1);
-        zone.insert(i, p);
+        zone.insert(i, panel);
         self.grow.clear();
     }
 
     /// Moves a whole spot one place along its side.
-    pub fn nudge(&mut self, p: Panel, later: bool) {
-        let side = self.side_of(p);
+    pub fn nudge(&mut self, panel: Panel, later: bool) {
+        let side = self.side_of(panel);
         let groups = self.groups(side);
-        let Some(i) = groups.iter().position(|g| g.contains(&p)) else {
+        let Some(i) = groups.iter().position(|g| g.contains(&panel)) else {
             return;
         };
         let Some(j) = (if later { i.checked_add(1) } else { i.checked_sub(1) }) else {
@@ -146,24 +146,24 @@ impl Layout {
         self.grow.clear();
     }
 
-    pub fn show(&mut self, p: Panel, on: bool) {
-        if p == Panel::Tables {
+    pub fn show(&mut self, panel: Panel, on: bool) {
+        if panel == Panel::Tables {
             self.dock = on.then(|| self.dock.unwrap_or(TableTab::Nets));
         } else if on {
-            self.hidden.remove(&p);
+            self.hidden.remove(&panel);
         } else {
-            self.hidden.insert(p);
+            self.hidden.insert(panel);
         }
         if on {
-            self.off[self.side_of(p) as usize] = false;
-            self.fold.remove(&p);
-            self.bring_up(p);
+            self.off[self.side_of(panel) as usize] = false;
+            self.fold.remove(&panel);
+            self.bring_up(panel);
         }
     }
 
-    pub fn toggle_fold(&mut self, p: Panel) {
-        if !self.fold.remove(&p) {
-            self.fold.insert(p);
+    pub fn toggle_fold(&mut self, panel: Panel) {
+        if !self.fold.remove(&panel) {
+            self.fold.insert(panel);
         }
     }
 

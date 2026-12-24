@@ -13,7 +13,7 @@ use crate::{
 };
 
 impl Workspace {
-    fn header_bar(&self, p: Panel, line: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn header_bar(&self, panel: Panel, line: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         div()
             .id("head")
             .group("head")
@@ -28,13 +28,13 @@ impl Workspace {
             .cursor_grab()
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(move |this, e: &MouseDownEvent, _, cx| this.grab_panel(p, e, cx)),
+                cx.listener(move |this, e: &MouseDownEvent, _, cx| this.grab_panel(panel, e, cx)),
             )
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |this, e: &MouseDownEvent, window, cx| {
                     let at = Rect::new(e.position.x.into(), f32::from(e.position.y) - 4., 0., 0.);
-                    this.panel_menu(p, at, window, cx);
+                    this.panel_menu(panel, at, window, cx);
                 }),
             )
     }
@@ -50,35 +50,35 @@ impl Workspace {
         cx.notify();
     }
 
-    fn panel_menu_button(&self, p: Panel, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let t = &self.theme;
+    fn panel_menu_button(&self, panel: Panel, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let theme = &self.theme;
         let button = icon_button(
-            ("dots", p as usize),
-            format!("{} panel options", p.title()),
+            ("dots", panel as usize),
+            format!("{} panel options", panel.title()),
             icons::DOTS,
             true,
-            t,
+            theme,
         );
         opens(button, cx, move |this, at, window, cx| {
-            this.panel_menu(p, at, window, cx)
+            this.panel_menu(panel, at, window, cx)
         })
         .opacity(0.55)
         .group_hover("panel", |s| s.opacity(1.))
-        .tooltip(tip(t, "Panel options", String::new()))
+        .tooltip(tip(theme, "Panel options", String::new()))
     }
 
     /// The tabs of panels that share a place.
     pub(super) fn tab_strip(
         &mut self,
-        p: Panel,
+        panel: Panel,
         tabs: &[Panel],
         folded: bool,
         _: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let t = self.theme.clone();
-        let on = tabs.iter().position(|x| *x == p);
-        let list = glide(("strip", tabs[0] as usize), on, plate(&t, t.thumb, 6., true))
+        let theme = self.theme.clone();
+        let on = tabs.iter().position(|x| *x == panel);
+        let list = glide(("strip", tabs[0] as usize), on, plate(&theme, theme.thumb, 6., true))
             .role(Role::TabList)
             .aria_label("Panels")
             .flex()
@@ -88,16 +88,16 @@ impl Workspace {
             .gap(px(2.))
             .p(px(1.))
             .children(tabs.iter().map(|&x| {
-                let over = t.ink;
-                press(panel_id(x), x.title(), &t)
+                let over = theme.ink;
+                press(panel_id(x), x.title(), &theme)
                     .role(Role::Tab)
-                    .aria_selected(x == p)
+                    .aria_selected(x == panel)
                     .h(px(23.))
                     .px(px(10.))
                     .rounded(px(6.))
                     .cursor_grab()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(if x == p { t.ink } else { t.ink3 })
+                    .text_color(if x == panel { theme.ink } else { theme.ink3 })
                     .hover(move |s| s.text_color(over))
                     .child(x.title())
                     .on_mouse_down(
@@ -105,7 +105,7 @@ impl Workspace {
                         cx.listener(move |this, e: &MouseDownEvent, _, cx| this.grab_panel(x, e, cx)),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        if x == p {
+                        if x == panel {
                             return;
                         }
                         this.settings.layout.bring_up(x);
@@ -113,32 +113,32 @@ impl Workspace {
                         cx.notify();
                     }))
             }));
-        self.header_bar(p, !folded, cx)
+        self.header_bar(panel, !folded, cx)
             .child(list)
-            .child(self.panel_menu_button(p, cx))
+            .child(self.panel_menu_button(panel, cx))
             .into_any_element()
     }
 
     pub(super) fn panel_header(
         &mut self,
-        p: Panel,
+        panel: Panel,
         tabbed: bool,
         folded: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let t = self.theme.clone();
-        let mut bar = self.header_bar(p, !folded, cx);
-        match p {
+        let theme = self.theme.clone();
+        let mut bar = self.header_bar(panel, !folded, cx);
+        match panel {
             Panel::Browse => bar = bar.child(self.browse_tabs(cx)),
             Panel::Tables => {
                 bar = bar.gap(px(5.)).children(self.tables_head(window, cx));
             }
             _ => {
-                let schematic = p == Panel::Layers && self.view == View::Schematic;
-                let title = if schematic { "Sheets" } else { p.title() };
+                let schematic = panel == Panel::Layers && self.view == View::Schematic;
+                let title = if schematic { "Sheets" } else { panel.title() };
                 bar = bar.child(
-                    press("title", title, &t)
+                    press("title", title, &theme)
                         .aria_expanded(!folded)
                         .h(px(26.))
                         .px(px(8.))
@@ -147,16 +147,23 @@ impl Workspace {
                         .cursor_grab()
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(title)
-                        .child(caret(("fold", p as usize).into(), folded, "head", &t, window, cx))
-                        .on_click(cx.listener(move |this, _, _, cx| this.change_layout(cx, |l| l.toggle_fold(p)))),
+                        .child(caret(
+                            ("fold", panel as usize).into(),
+                            folded,
+                            "head",
+                            &theme,
+                            window,
+                            cx,
+                        ))
+                        .on_click(cx.listener(move |this, _, _, cx| this.change_layout(cx, |l| l.toggle_fold(panel)))),
                 );
                 bar = bar.child(div().flex_1());
             }
         }
         if !tabbed {
-            bar = bar.child(self.panel_menu_button(p, cx));
+            bar = bar.child(self.panel_menu_button(panel, cx));
         }
-        if p == Panel::Tables {
+        if panel == Panel::Tables {
             bar = bar.child(self.tables_close_button(cx));
         }
         bar.into_any_element()

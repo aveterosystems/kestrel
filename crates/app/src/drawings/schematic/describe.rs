@@ -22,17 +22,17 @@ impl Workspace {
 
     /// The name of what is on the schematic, and a line about it.
     fn sheet_thing_name(&self, at: usize, item: Item) -> Option<(String, String)> {
-        let d = &self.design;
+        let design = &self.design;
         let page = Page {
-            nets: Some(&d.nets),
-            ..Page::new(&d.schematic, at)?
+            nets: Some(&design.nets),
+            ..Page::new(&design.schematic, at)?
         };
         let sheet = page.sheet();
         let net = || {
-            let n = d
+            let n = design
                 .nets
                 .net(at, item)
-                .map_or(String::new(), |n| net_short(d.nets.name(n)));
+                .map_or(String::new(), |n| net_short(design.nets.name(n)));
             if n.is_empty() { "No net name".to_owned() } else { n }
         };
         Some(match item {
@@ -62,7 +62,7 @@ impl Workspace {
             }
             Item::NoConnect(_) => ("Not connected".into(), "On purpose".into()),
             _ => {
-                let carries = d.nets.net(at, item).map_or(0, |n| d.nets.members(n).len());
+                let carries = design.nets.net(at, item).map_or(0, |n| design.nets.members(n).len());
                 let about = if carries > 0 {
                     format!("Bus, {carries} nets")
                 } else {

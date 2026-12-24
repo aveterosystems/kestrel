@@ -5,8 +5,8 @@ use gpui::Context;
 use crate::{theme::Theme, workspace::Workspace};
 
 impl Workspace {
-    pub fn restyle(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut crate::theme::Looks)) {
-        f(&mut self.settings.looks);
+    pub fn restyle(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut crate::theme::Looks)) {
+        change(&mut self.settings.looks);
         self.theme = Theme::new(&self.settings.looks);
         self.style_text_boxes(cx);
         self.save_settings_soon(cx);

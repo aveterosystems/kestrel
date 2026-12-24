@@ -14,11 +14,11 @@ use crate::{
 };
 
 /// A switch with its name to the left.
-pub fn tick(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool, t: &Theme) -> Stateful<Div> {
+pub fn tick(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool, theme: &Theme) -> Stateful<Div> {
     let name = name.into();
-    let (track, knob_on, knob_off) = (t.line, t.act_ink, t.ink);
-    let act = t.act;
-    press(id, name.clone(), t)
+    let (track, knob_on, knob_off) = (theme.line, theme.act_ink, theme.ink);
+    let act = theme.act;
+    press(id, name.clone(), theme)
         .role(Role::Switch)
         .aria_toggled(if on { Toggled::True } else { Toggled::False })
         .flex_1()

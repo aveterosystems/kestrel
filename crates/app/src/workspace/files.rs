@@ -70,14 +70,14 @@ impl Workspace {
         .detach();
     }
 
-    pub fn set_design(&mut self, d: Design, file: Option<PathBuf>, cx: &mut Context<Self>) {
+    pub fn set_design(&mut self, design: Design, file: Option<PathBuf>, cx: &mut Context<Self>) {
         self.solo = None;
         if let Err(e) = self.save_setup() {
             self.flash(format!("The last simulation setup could not be saved: {e}"), cx);
         }
-        self.simulation = Simulation::new(&d);
-        self.board_shows = BoardShows::new(&d);
-        self.design = Arc::new(d);
+        self.simulation = Simulation::new(&design);
+        self.board_shows = BoardShows::new(&design);
+        self.design = Arc::new(design);
         self.edition += 1;
         self.file = file;
         self.selection = Selection::Nothing;

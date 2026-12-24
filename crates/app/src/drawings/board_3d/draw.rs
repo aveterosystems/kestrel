@@ -171,29 +171,29 @@ impl Board3dDraw {
     }
 
     pub(super) fn view(&self) -> View3 {
-        let l = &self.look;
+        let look = &self.look;
         let mut view = View3 {
             pixel_ratio: self.eye.ratio as f32,
-            visible: l.visible,
-            active: l.active,
-            mode: l.mode,
-            theme: l.theme.clone(),
-            mask: l.mask,
-            paste: l.paste,
-            parts: f32::from(u8::from(l.parts)),
+            visible: look.visible,
+            active: look.active,
+            mode: look.mode,
+            theme: look.theme.clone(),
+            mask: look.mask,
+            paste: look.paste,
+            parts: f32::from(u8::from(look.parts)),
             // Until then they would only flash by.
             blocks: self.loaded.here().is_some_and(|m| m.whole),
             spread: self.spread(),
-            cut: l.cut,
+            cut: look.cut,
             light: self.light.clone(),
-            selected: l.selected.clone(),
-            hovered: l.hovered,
+            selected: look.selected.clone(),
+            hovered: look.hovered,
             quality: if self.slow >= 10 { Quality::Low } else { Quality::High },
-            time: (!l.still).then_some(self.eye.clock),
+            time: (!look.still).then_some(self.eye.clock),
             fade: 1.,
             camera: self.eye.camera,
         };
-        if !l.body {
+        if !look.body {
             // Any distance at all makes the layers show through each other.
             view.spread = view.spread.max(1.);
         }
@@ -232,27 +232,27 @@ impl Board3dDraw {
     }
 
     fn touch(&self, at: [f64; 2]) -> Option<ecad_render::three::Hit> {
-        let e = &self.eye;
-        let at = at.map(|v| v * e.ratio);
+        let eye = &self.eye;
+        let at = at.map(|v| v * eye.ratio);
         let made = self.loaded.here()?;
-        made.solid.pick(&self.view(), at, e.size, NEAR * e.ratio)
+        made.solid.pick(&self.view(), at, eye.size, NEAR * eye.ratio)
     }
 
     /// The place in space to zoom about or turn round: what is under the pointer, or else the height of the board.
     fn anchor(&self, at: [f64; 2]) -> [f64; 3] {
-        let e = &self.eye;
-        let on = || e.camera.on(at.map(|v| v * e.ratio), e.size, e.face());
+        let eye = &self.eye;
+        let on = || eye.camera.on(at.map(|v| v * eye.ratio), eye.size, eye.face());
         // Near the horizon that is far away, where nobody means to go.
         let near = |p: &[f64; 3]| {
             (0..2).all(|i| {
-                let room = e.volume.max[i] - e.volume.min[i];
-                (e.volume.min[i] - room..e.volume.max[i] + room).contains(&p[i])
+                let room = eye.volume.max[i] - eye.volume.min[i];
+                (eye.volume.min[i] - room..eye.volume.max[i] + room).contains(&p[i])
             })
         };
         self.touch(at)
             .map(|h| h.at)
             .or_else(|| on().filter(near))
-            .unwrap_or(e.camera.centre)
+            .unwrap_or(eye.camera.centre)
     }
 
     /// Takes hold of the board where the pointer is.

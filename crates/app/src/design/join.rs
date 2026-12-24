@@ -9,13 +9,16 @@ use ecad_model::{
 use ecad_nets::{Item, Nets, Page, pins, property, stacked};
 
 /// Adds the nets that the board does not have yet, and the parts as well if there is no board.
-pub(super) fn joined(mut board: Board, s: &Schematic, nets: &Nets) -> Board {
+pub(super) fn joined(mut board: Board, schematic: &Schematic, nets: &Nets) -> Board {
     let all = Arc::make_mut(&mut board.nets);
     if all.is_empty() {
         all.push(Net::default());
     }
     let mut known: HashMap<Arc<str>, NetId> = (0..).map(NetId).zip(&*all).map(|(i, n)| (n.name.clone(), i)).collect();
-    for n in nets.all().filter(|n| !nets.name(*n).is_empty() && !is_bus(s, nets, *n)) {
+    for n in nets
+        .all()
+        .filter(|n| !nets.name(*n).is_empty() && !is_bus(schematic, nets, *n))
+    {
         let name: Arc<str> = nets.name(n).into();
         known.entry(name.clone()).or_insert_with(|| {
             all.push(Net { name, class: 0 });
@@ -25,7 +28,7 @@ pub(super) fn joined(mut board: Board, s: &Schematic, nets: &Nets) -> Board {
     if !board.is_drawn() {
         let mut parts: Vec<Footprint> = vec![];
         let mut at: HashMap<&str, usize> = HashMap::new();
-        for page in (0..s.instances.len()).filter_map(|i| Page::new(s, i)) {
+        for page in (0..schematic.instances.len()).filter_map(|i| Page::new(schematic, i)) {
             for (i, y) in (0..).zip(page.sheet().symbols.iter()) {
                 let name = page.reference(y);
                 if name.starts_with('#') {
@@ -48,10 +51,13 @@ pub(super) fn joined(mut board: Board, s: &Schematic, nets: &Nets) -> Board {
     board
 }
 
-fn is_bus(s: &Schematic, nets: &Nets, n: ecad_nets::Net) -> bool {
+fn is_bus(schematic: &Schematic, nets: &Nets, n: ecad_nets::Net) -> bool {
     let bus = |&(at, item): &(u32, Item)| {
         let Item::Wire(i) = item else { return false };
-        let sheet = s.instances.get(at as usize).and_then(|p| s.sheets.get(p.sheet));
+        let sheet = schematic
+            .instances
+            .get(at as usize)
+            .and_then(|p| schematic.sheets.get(p.sheet));
         sheet
             .and_then(|s| s.wires.get(i as usize))
             .is_some_and(|w| w.kind == WireKind::Bus)
@@ -60,8 +66,8 @@ fn is_bus(s: &Schematic, nets: &Nets, n: ecad_nets::Net) -> bool {
 }
 
 /// A part known only from its symbol, without a place on a board.
-fn part(reference: &str, y: &Symbol) -> Footprint {
-    let text = |name| property(&y.properties, name).unwrap_or("");
+fn part(reference: &str, symbol: &Symbol) -> Footprint {
+    let text = |name| property(&symbol.properties, name).unwrap_or("");
     let property = |name: &str, value: &str| Property {
         name: name.into(),
         value: value.into(),
@@ -69,7 +75,7 @@ fn part(reference: &str, y: &Symbol) -> Footprint {
     };
     Footprint {
         library: text("Footprint").into(),
-        uuid: y.uuid.clone(),
+        uuid: symbol.uuid.clone(),
         place: Placement {
             at: Point::ZERO,
             angle: 0.,
@@ -80,8 +86,8 @@ fn part(reference: &str, y: &Symbol) -> Footprint {
         description: Some(text("Description").into()),
         path: None,
         flags: FootprintFlags {
-            not_in_bom: !y.in_bom,
-            do_not_fit: y.do_not_fit,
+            not_in_bom: !symbol.in_bom,
+            do_not_fit: symbol.do_not_fit,
             ..Default::default()
         },
         pads: vec![],

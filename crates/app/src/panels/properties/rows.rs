@@ -15,21 +15,21 @@ pub fn row(name: impl Into<SharedString>, value: impl Into<SharedString>) -> (Sh
 }
 
 /// Names with their values, one to a line.
-pub fn pairs(t: &Theme, rows: Rows) -> AnyElement {
+pub fn pairs(theme: &Theme, rows: Rows) -> AnyElement {
     div()
         .line_height(px(21.))
         .children(rows.into_iter().map(|(name, value)| {
             div()
                 .flex()
                 .gap(px(8.))
-                .child(div().flex_none().w(px(84.)).text_color(t.ink3).child(name))
+                .child(div().flex_none().w(px(84.)).text_color(theme.ink3).child(name))
                 .child(div().flex_1().min_w_0().child(value))
         }))
         .into_any_element()
 }
 
 /// The same, two to a line, with each column of names only as wide as it needs to be.
-pub(super) fn pairs_two(t: &Theme, rows: Rows) -> AnyElement {
+pub(super) fn pairs_two(theme: &Theme, rows: Rows) -> AnyElement {
     let mut columns: [Vec<AnyElement>; 4] = Default::default();
     for (i, (name, value)) in rows.into_iter().enumerate() {
         let k = i % 2 * 2;
@@ -42,7 +42,7 @@ pub(super) fn pairs_two(t: &Theme, rows: Rows) -> AnyElement {
         .line_height(px(21.))
         .children(columns.into_iter().enumerate().map(|(i, c)| {
             div()
-                .when(i % 2 == 0, |s| s.flex_none().text_color(t.ink3))
+                .when(i % 2 == 0, |s| s.flex_none().text_color(theme.ink3))
                 .when(i % 2 == 1, |s| s.flex_1().min_w_0())
                 .children(c)
         }))

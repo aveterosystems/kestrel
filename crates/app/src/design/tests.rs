@@ -84,9 +84,9 @@ fn an_empty_or_odd_board_is_no_trouble() {
     let d = Design::new(Board::default(), Schematic::default());
     assert_eq!((d.facts.copper.len(), d.net_name(NetId(9)).as_str()), (0, "No net"));
     // A track on a net and a layer that do not exist.
-    let mut b = crate::example::design().board;
-    let tracks = Arc::make_mut(&mut b.tracks);
+    let mut board = crate::example::design().board;
+    let tracks = Arc::make_mut(&mut board.tracks);
     tracks[0].net = NetId(9999);
     tracks[1].layer = LayerId(120);
-    assert_eq!(Design::new(b, Schematic::default()).facts.role.len(), 8);
+    assert_eq!(Design::new(board, Schematic::default()).facts.role.len(), 8);
 }

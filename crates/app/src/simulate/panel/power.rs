@@ -24,9 +24,9 @@ use crate::{
 
 impl Workspace {
     pub(super) fn power_sections(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let t = self.theme.clone();
-        let grey = |s: &'static str| div().text_color(t.ink3).child(s).into_any_element();
-        let say = |s: String| div().mt(px(6.)).text_color(t.ink3).child(s).into_any_element();
+        let theme = self.theme.clone();
+        let grey = |s: &'static str| div().text_color(theme.ink3).child(s).into_any_element();
+        let say = |s: String| div().mt(px(6.)).text_color(theme.ink3).child(s).into_any_element();
         let s = &self.simulation;
         let nets = s.rails.iter().map(|r| r.net).collect();
         let keep = |n| s.net == Some(n) || self.fed_net(n).is_some();
@@ -61,7 +61,7 @@ impl Workspace {
             .map_or("Choose a part".to_owned(), |p| self.part_reference(p));
         let (net, now) = (rail.net, rail.source);
         let choose = opens(
-            chooser("source", "Source", source, &t).h(px(21.)),
+            chooser("source", "Source", source, &theme).h(px(21.)),
             cx,
             move |this, at, window, cx| {
                 let list = on.iter().map(|&p| {
@@ -103,7 +103,7 @@ impl Workspace {
             let heat: f64 = p.layers.iter().filter(|l| l.net == net).map(|l| l.watts).sum();
             facts.push(row("Lost as heat", format!("{} mW", figure_of(heat * 1e3))));
         }
-        out.push(self.section("Supply", net_short(&full), vec![pairs(&t, facts)], window, cx));
+        out.push(self.section("Supply", net_short(&full), vec![pairs(&theme, facts)], window, cx));
 
         if self.result_kind == ResultKind::Current {
             let places = power.iter().flat_map(|p| &p.worst).filter(|w| w.net == net).enumerate();
@@ -114,7 +114,7 @@ impl Workspace {
                     let on = layer.map_or("in a hole".to_owned(), |l| format!("on {}", self.design.layer_name(l)));
                     let name = format!("{on}{}", self.nearest_first(at));
                     let name = name[..1].to_uppercase() + &name[1..];
-                    list_line(("busy", i), name, small, false, self.row_height(), &t)
+                    list_line(("busy", i), name, small, false, self.row_height(), &theme)
                         .on_click(cx.listener(move |this, _, _, cx| this.go_to_problem(at, layer, cx)))
                 })
                 .collect();

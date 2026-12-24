@@ -10,24 +10,24 @@ use crate::{
 };
 
 impl Workspace {
-    pub fn overlay_key(&mut self, k: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub fn overlay_key(&mut self, keystroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(over) = &mut self.overlay else { return false };
-        if k.key == "escape" {
+        if keystroke.key == "escape" {
             self.close_overlay(window, cx);
             return true;
         }
         // The system's own shortcuts, such as quit, still work.
-        let system = k.modifiers.platform || k.modifiers.control;
+        let system = keystroke.modifiers.platform || keystroke.modifiers.control;
         match &over.what {
             OverlayContent::Menu(list, bar) => {
                 let (bar, row, len) = (*bar, over.at_row, list.len());
-                match k.key.as_str() {
+                match keystroke.key.as_str() {
                     "down" => self.menu_step(1),
                     "up" => self.menu_step(-1),
                     "tab" => self.close_overlay(window, cx),
                     "home" | "end" => {
                         over.at_row = None;
-                        self.menu_step(if k.key == "home" { 1 } else { -1 });
+                        self.menu_step(if keystroke.key == "home" { 1 } else { -1 });
                     }
                     "enter" | "space" => {
                         if let Some(r) = row {
@@ -37,7 +37,7 @@ impl Workspace {
                     "left" | "right" => {
                         if let Some(b) = bar {
                             let n = MENUS.len();
-                            let to = if k.key == "left" { b + n - 1 } else { b + 1 } % n;
+                            let to = if keystroke.key == "left" { b + n - 1 } else { b + 1 } % n;
                             // Where that menu's own button is, is only known to the button, so it
                             // opens a step along from here until the pointer moves.
                             let at = self.bar_menu_place(to, window);
@@ -51,7 +51,7 @@ impl Workspace {
                         let from = row.map_or(0, |r| r + 1);
                         let hit = (from..len).chain(0..from).find(|i| {
                             list[*i].as_ref().is_some_and(|x| {
-                                x.act.is_some() && x.name.to_lowercase().starts_with(&k.key.to_lowercase())
+                                x.act.is_some() && x.name.to_lowercase().starts_with(&keystroke.key.to_lowercase())
                             })
                         });
                         if hit.is_some() {
@@ -65,7 +65,7 @@ impl Workspace {
             }
             OverlayContent::Palette(_) => {
                 let n = over.found.len();
-                let by = match k.key.as_str() {
+                let by = match keystroke.key.as_str() {
                     "down" => 1,
                     "up" => n.saturating_sub(1),
                     "k" if system => {

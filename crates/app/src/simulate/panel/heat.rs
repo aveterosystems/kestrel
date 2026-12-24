@@ -10,17 +10,18 @@ use crate::{
 
 impl Workspace {
     pub(super) fn heat_sections(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let t = self.theme.clone();
-        let grey = |s: &'static str| div().text_color(t.ink3).child(s).into_any_element();
-        let say = |s: String| div().mt(px(6.)).text_color(t.ink3).child(s).into_any_element();
+        let theme = self.theme.clone();
+        let grey = |s: &'static str| div().text_color(theme.ink3).child(s).into_any_element();
+        let say = |s: String| div().mt(px(6.)).text_color(theme.ink3).child(s).into_any_element();
         let heat = self.simulation.heat.as_ref();
         let stale = heat.is_some_and(|a| a.setup != self.simulation.setup);
         let heat = heat.and_then(|a| a.results.heat.clone());
         let all = self.warm_parts();
         let mut table =
             vec![cells(vec![(0., grey("Part")), (-62., grey("°C")), (70., grey("Watts"))]).into_any_element()];
-        let s = &self.simulation;
-        let keep = |p| s.warm.contains(&p) || s.setup.parts.iter().any(|l| l.part == self.part_reference(p));
+        let simulation = &self.simulation;
+        let keep =
+            |p| simulation.warm.contains(&p) || simulation.setup.parts.iter().any(|l| l.part == self.part_reference(p));
         let (all, more) = self.first_few("warm", all, keep, cx);
         for p in all {
             let name = self.part_reference(p);
@@ -54,7 +55,7 @@ impl Workspace {
             row("Cooling", still),
         ];
         facts.extend(heat.map(|h| row("From copper", watts(h.from_copper))));
-        out.push(self.section("Surroundings", "", vec![pairs(&t, facts)], window, cx));
+        out.push(self.section("Surroundings", "", vec![pairs(&theme, facts)], window, cx));
         out
     }
 }

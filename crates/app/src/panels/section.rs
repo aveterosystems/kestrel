@@ -22,7 +22,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let t = self.theme.clone();
+        let theme = self.theme.clone();
         let shut = self.closed_sections.contains(name);
         let key = |k: &str| SharedString::from(format!("{k} {name}"));
         let open = eased(key("open"), f32::from(u8::from(!shut)), 260, EASE, window, cx);
@@ -38,7 +38,7 @@ impl Workspace {
                     .flex()
                     .items_center()
                     .child(
-                        press(key("fold"), name, &t)
+                        press(key("fold"), name, &theme)
                             .aria_expanded(!shut)
                             .flex_1()
                             .h(px(32.))
@@ -46,7 +46,7 @@ impl Workspace {
                             .gap(px(4.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(name)
-                            .child(caret(key("turn").into(), shut, "section", &t, window, cx))
+                            .child(caret(key("turn").into(), shut, "section", &theme, window, cx))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if !this.closed_sections.remove(name) {
                                     this.closed_sections.insert(name);
@@ -55,7 +55,7 @@ impl Workspace {
                             })),
                     )
                     .when(!note.is_empty(), |s| {
-                        s.child(div().pr(px(14.)).text_size(px(12.)).text_color(t.ink3).child(note))
+                        s.child(div().pr(px(14.)).text_size(px(12.)).text_color(theme.ink3).child(note))
                     }),
             )
             .child(gpui_base::motion::MotionReveal::new(
@@ -83,7 +83,7 @@ pub(super) fn caret(
     id: ElementId,
     shut: bool,
     group: &'static str,
-    t: &Theme,
+    theme: &Theme,
     window: &mut Window,
     cx: &mut gpui::App,
 ) -> Div {
@@ -92,7 +92,7 @@ pub(super) fn caret(
         .flex_none()
         .size(px(14.))
         .when(!shut, |s| s.opacity(0.).group_hover(group, |s| s.opacity(1.)))
-        .text_color(t.ink3)
+        .text_color(theme.ink3)
         .child(turned(icons::CARET, turn).size(px(14.)))
 }
 
@@ -103,10 +103,10 @@ pub fn list_line(
     small: impl Into<SharedString>,
     on: bool,
     high: f32,
-    t: &Theme,
+    theme: &Theme,
 ) -> Stateful<Div> {
     let (name, small) = (name.into(), small.into());
-    press(id, name.clone(), t)
+    press(id, name.clone(), theme)
         .aria_selected(on)
         .w_full()
         .h(px(high))
@@ -114,8 +114,8 @@ pub fn list_line(
         .gap(px(8.))
         .rounded(px(8.))
         .hover(|s| s)
-        .when(on, |s| s.text_color(t.pick_ink))
-        .when(!on, |s| s.child(wash(t.raised, 8.)))
+        .when(on, |s| s.text_color(theme.pick_ink))
+        .when(!on, |s| s.child(wash(theme.raised, 8.)))
         .child(div().relative().flex_1().min_w_0().truncate().child(name))
         .when(!small.is_empty(), |s| {
             s.child(
@@ -125,7 +125,7 @@ pub fn list_line(
                     .max_w(gpui::relative(0.6))
                     .truncate()
                     .text_size(px(11.5))
-                    .text_color(if on { t.pick_ink } else { t.ink3 })
+                    .text_color(if on { theme.pick_ink } else { theme.ink3 })
                     .child(small),
             )
         })

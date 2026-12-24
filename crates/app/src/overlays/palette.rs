@@ -66,7 +66,7 @@ impl Workspace {
         };
         let only = *only;
         let want = |k: FoundKind| only.is_none_or(|o| o == k);
-        let d = self.design.clone();
+        let design = self.design.clone();
         let mut all: Vec<Found> = vec![];
         if want(FoundKind::Command) {
             let listed = COMMANDS.iter().filter(|c| c.ready && !c.hide);
@@ -79,19 +79,19 @@ impl Workspace {
             }));
         }
         if want(FoundKind::Part) {
-            all.extend(d.facts.part_list.iter().map(|&i| Found {
-                name: d.board.footprints[i].reference().into(),
-                sub: d.board.footprints[i].value().into(),
+            all.extend(design.facts.part_list.iter().map(|&i| Found {
+                name: design.board.footprints[i].reference().into(),
+                sub: design.board.footprints[i].value().into(),
                 keys: String::new(),
                 kind: FoundKind::Part,
                 go: Destination::Part(i),
             }));
         }
         if want(FoundKind::Net) {
-            all.extend(d.facts.net_list.iter().map(|&n| {
-                let pins = d.net(n).pins.len();
+            all.extend(design.facts.net_list.iter().map(|&n| {
+                let pins = design.net(n).pins.len();
                 Found {
-                    name: d.net_name(n),
+                    name: design.net_name(n),
                     sub: format!("{pins} {}", if pins == 1 { "pin" } else { "pins" }),
                     keys: String::new(),
                     kind: FoundKind::Net,
@@ -100,8 +100,8 @@ impl Workspace {
             }));
         }
         if want(FoundKind::Sheet) {
-            all.extend(d.facts.sheet_list.iter().map(|l| l.at).map(|i| Found {
-                name: d.sheet_name(i).into(),
+            all.extend(design.facts.sheet_list.iter().map(|l| l.at).map(|i| Found {
+                name: design.sheet_name(i).into(),
                 sub: String::new(),
                 keys: String::new(),
                 kind: FoundKind::Sheet,
@@ -158,7 +158,7 @@ impl Workspace {
     }
 
     pub(super) fn palette_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let t = self.theme.clone();
+        let theme = self.theme.clone();
         let Some(over) = &self.overlay else { return div() };
         let (n, scroll) = (over.found.len(), over.scroll.clone());
         let high = (n.max(1) as f32 * 32. + 14.).min(416.);
@@ -169,8 +169,8 @@ impl Workspace {
             .max_w_full()
             .overflow_hidden()
             .rounded(px(14.))
-            .bg(t.float)
-            .shadow(t.lift())
+            .bg(theme.float)
+            .shadow(theme.lift())
             .child(
                 div()
                     .h(px(50.))
@@ -180,7 +180,7 @@ impl Workspace {
                     .text_size(px(15.))
                     .line_height(px(21.))
                     .border_b_1()
-                    .border_color(t.line)
+                    .border_color(theme.line)
                     .child(input),
             )
             .child(
@@ -221,11 +221,11 @@ impl Workspace {
     }
 
     fn palette_row(&self, i: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let t = &self.theme;
+        let theme = &self.theme;
         let over = self.overlay.as_ref()?;
         let f = over.found.get(i)?;
         let on = over.at_row == Some(i);
-        let small = |s: String| div().flex_none().text_size(px(12.)).text_color(t.ink3).child(s);
+        let small = |s: String| div().flex_none().text_size(px(12.)).text_color(theme.ink3).child(s);
         let kind = ["Command", "Part", "Net", "Sheet"][f.kind as usize];
         Some(
             div()
@@ -241,7 +241,7 @@ impl Workspace {
                 .px(px(13.))
                 .rounded(px(8.))
                 .cursor_pointer()
-                .when(on, |s| s.bg(t.pick).text_color(t.pick_ink))
+                .when(on, |s| s.bg(theme.pick).text_color(theme.pick_ink))
                 .on_mouse_move(cx.listener(move |this, _, _, cx| {
                     if let Some(o) = &mut this.overlay
                         && o.at_row != Some(i)
@@ -254,7 +254,7 @@ impl Workspace {
                 .child(div().flex_1().min_w_0().truncate().child(f.name.clone()))
                 .when(!f.sub.is_empty(), |s| s.child(small(f.sub.clone())))
                 .when(!f.keys.is_empty(), |s| {
-                    s.child(div().flex_none().text_color(t.ink3).child(f.keys.clone()))
+                    s.child(div().flex_none().text_color(theme.ink3).child(f.keys.clone()))
                 })
                 .child(small(kind.into()))
                 .into_any_element(),

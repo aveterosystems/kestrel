@@ -7,10 +7,10 @@ use crate::{theme::Theme, workspace::Workspace};
 
 impl Workspace {
     pub(super) fn footprint_picture(&self, i: usize) -> AnyElement {
-        let d = self.design.clone();
-        let t = self.theme.clone();
-        let copper = self.layer_colour(if d.board.footprints[i].side == Side::Bottom {
-            d.facts.copper.len().saturating_sub(1)
+        let design = self.design.clone();
+        let theme = self.theme.clone();
+        let copper = self.layer_colour(if design.board.footprints[i].side == Side::Bottom {
+            design.facts.copper.len().saturating_sub(1)
         } else {
             0
         });
@@ -19,12 +19,20 @@ impl Workspace {
             .mb(px(4.))
             .h(px(136.))
             .rounded(px(10.))
-            .bg(t.ground)
+            .bg(theme.ground)
             .child(
                 canvas(
                     |_, _, _| {},
                     move |b, (), window, cx| {
-                        picture(&d.board.footprints[i], &d.board, b, copper, &t, window, cx);
+                        picture(
+                            &design.board.footprints[i],
+                            &design.board,
+                            b,
+                            copper,
+                            &theme,
+                            window,
+                            cx,
+                        );
                     },
                 )
                 .size_full(),
@@ -37,14 +45,14 @@ impl Workspace {
 ///
 /// shortcut: pads with cut, slanted or drawn shapes are shown as their plain box, until the real
 /// board drawing can be used here.
-fn pad_outline(f: &Footprint, p: &ecad_model::Pad) -> Vec<Point> {
+fn pad_outline(footprint: &Footprint, p: &ecad_model::Pad) -> Vec<Point> {
     let (w, h) = (p.size.0 as f64 / 2., p.size.1 as f64 / 2.);
     let r = match p.shape {
         PadShape::Circle | PadShape::Oval => w.min(h),
         PadShape::RoundRect { ratio } => ratio * 2. * w.min(h),
         _ => 0.,
     };
-    let at = f.place.apply(p.at);
+    let at = footprint.place.apply(p.at);
     let mut out = vec![];
     for (k, (sx, sy)) in [(1., 1.), (-1., 1.), (-1., -1.), (1., -1.)].into_iter().enumerate() {
         let steps = if r > 0. { 6 } else { 0 };
@@ -64,26 +72,26 @@ fn pad_outline(f: &Footprint, p: &ecad_model::Pad) -> Vec<Point> {
 
 /// Pads and silkscreen of one part, as it sits on the board.
 fn picture(
-    f: &Footprint,
+    footprint: &Footprint,
     board: &ecad_model::Board,
     b: gpui::Bounds<gpui::Pixels>,
     copper: gpui::Hsla,
-    t: &Theme,
+    theme: &Theme,
     window: &mut Window,
     cx: &mut App,
 ) {
-    let pads: Vec<_> = f
+    let pads: Vec<_> = footprint
         .pads
         .iter()
         .filter(|p| p.kind != PadKind::Unplated)
-        .map(|p| (p, pad_outline(f, p)))
+        .map(|p| (p, pad_outline(footprint, p)))
         .collect();
     let mut lines = vec![];
-    for s in &f.shapes {
+    for s in &footprint.shapes {
         let kind = board.layers.get(s.layer.0 as usize).map(|l| l.kind);
         let ink = match kind {
-            Some(LayerKind::Silk) => t.silk,
-            Some(LayerKind::Courtyard) => t.ink3.opacity(0.5),
+            Some(LayerKind::Silk) => theme.silk,
+            Some(LayerKind::Courtyard) => theme.ink3.opacity(0.5),
             _ => continue,
         };
         let points = match &s.kind {
@@ -100,7 +108,7 @@ fn picture(
             ShapeKind::Polygon(p) => p.iter().flatten().copied().collect(),
             ShapeKind::Bezier(p) => p.to_vec(),
         };
-        let points: Vec<_> = points.into_iter().map(|p| f.place.apply(p)).collect();
+        let points: Vec<_> = points.into_iter().map(|p| footprint.place.apply(p)).collect();
         lines.push((points, ink, if kind == Some(LayerKind::Silk) { s.width } else { 0 }));
     }
     let all = pads.iter().flat_map(|p| &p.1).chain(lines.iter().flat_map(|l| &l.0));
@@ -111,7 +119,7 @@ fn picture(
     }
     let scale = ((f32::from(b.size.width) - 20.) / w).min((f32::from(b.size.height) - 16.) / h);
     let (mx, my) = ((area.min.x + area.max.x) / 2, (area.min.y + area.max.y) / 2);
-    let flip = if f.side == Side::Bottom { -1. } else { 1. };
+    let flip = if footprint.side == Side::Bottom { -1. } else { 1. };
     let to = |p: &Point| b.center() + point(px((p.x - mx) as f32 * scale * flip), px((p.y - my) as f32 * scale));
     let mut draw = |mut path: PathBuilder, points: &[Point], close: bool, ink: gpui::Hsla| {
         let points: Vec<_> = points.iter().map(to).collect();
@@ -122,7 +130,7 @@ fn picture(
         }
     };
     for (p, outline) in &pads {
-        let ink = if p.kind == PadKind::Through { t.gold } else { copper };
+        let ink = if p.kind == PadKind::Through { theme.gold } else { copper };
         draw(PathBuilder::fill(), outline, true, ink);
     }
     for (points, ink, wide) in &lines {
@@ -132,8 +140,8 @@ fn picture(
     for (p, _) in &pads {
         if let Some((dw, dh)) = p.drill {
             let r = px(dw.min(dh) as f32 * scale / 2.);
-            let hole = gpui::Bounds::centered_at(to(&f.place.apply(p.at)), gpui::size(r * 2., r * 2.));
-            window.paint_quad(fill(hole, t.ground).corner_radii(r));
+            let hole = gpui::Bounds::centered_at(to(&footprint.place.apply(p.at)), gpui::size(r * 2., r * 2.));
+            window.paint_quad(fill(hole, theme.ground).corner_radii(r));
         }
     }
     for (p, outline) in &pads {
@@ -153,13 +161,13 @@ fn picture(
                 weight: gpui::FontWeight::SEMIBOLD,
                 ..gpui::font("IBM Plex Sans Condensed")
             },
-            color: t.ground,
+            color: theme.ground,
             ..Default::default()
         };
         let line = window
             .text_system()
             .shape_line(p.number.to_string().into(), px(size), &[run], None);
-        let at = to(&f.place.apply(p.at)) - point(line.width / 2., px(size / 2.));
+        let at = to(&footprint.place.apply(p.at)) - point(line.width / 2., px(size / 2.));
         // A number that cannot be drawn is only left out.
         let _ = line.paint(at, px(size), gpui::TextAlign::Left, None, window, cx);
     }

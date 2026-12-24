@@ -31,12 +31,12 @@ impl Workspace {
         &mut self,
         p: Panel,
         tabs: &[Panel],
-        r: Rect,
+        rect: Rect,
         opacity: f32,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let t = self.theme.clone();
+        let theme = self.theme.clone();
         let folded = self.settings.layout.fold.contains(&p);
         let carried = matches!(&self.drag, Some(Drag::Panel { panel, at: Some(_), .. }) if *panel == p);
         let tabbed = tabs.len() > 1;
@@ -58,12 +58,12 @@ impl Workspace {
             Panel::History => div()
                 .px(px(14.))
                 .py(px(2.))
-                .text_color(t.ink2)
+                .text_color(theme.ink2)
                 .child("No changes yet. Each edit will be listed here, so you can step back to it.")
                 .into_any_element(),
             Panel::Tables => self.tables_body(cx),
         });
-        place(r)
+        place(rect)
             .id(("panel", p as usize))
             .role(Role::Region)
             .aria_label(p.title())
@@ -72,7 +72,7 @@ impl Workspace {
             .flex_col()
             .overflow_hidden()
             .rounded(px(self.corner_radius()))
-            .bg(t.panel)
+            .bg(theme.panel)
             .opacity(if carried { 0.35 } else { opacity })
             .children(heads)
             .when(!folded, |s| s.child(div().flex_none().h(px(8.))))
@@ -82,15 +82,15 @@ impl Workspace {
                     .absolute()
                     .inset_0()
                     .rounded(px(self.corner_radius()))
-                    .shadow(t.edge()),
+                    .shadow(theme.edge()),
             )
             .into_any_element()
     }
 
     /// Tells the layout how tall a panel's contents are, so it can be just that tall.
-    pub fn measure_panel(&self, p: Panel, body: Div, cx: &mut Context<Self>) -> Div {
+    pub fn measure_panel(&self, panel: Panel, body: Div, cx: &mut Context<Self>) -> Div {
         let view = cx.entity().downgrade();
-        let known = self.natural_heights.get(&p).copied();
+        let known = self.natural_heights.get(&panel).copied();
         body.on_children_prepainted(move |b, _, cx| {
             let (Some(first), Some(last)) = (b.first(), b.last()) else {
                 return;
@@ -102,7 +102,7 @@ impl Workspace {
             let view = view.clone();
             cx.defer(move |cx| {
                 let _ = view.update(cx, |this, cx| {
-                    this.natural_heights.insert(p, high);
+                    this.natural_heights.insert(panel, high);
                     cx.notify();
                 });
             });

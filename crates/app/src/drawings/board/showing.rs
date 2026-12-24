@@ -16,8 +16,8 @@ use crate::{
 
 impl Workspace {
     /// Changes how the board is drawn or looked at, and draws it again.
-    pub fn update_board(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut BoardDraw)) {
-        self.board_canvas.update(cx, |b, cx| f(b.change(cx)));
+    pub fn update_board(&self, cx: &mut Context<Self>, change: impl FnOnce(&mut BoardDraw)) {
+        self.board_canvas.update(cx, |b, cx| change(b.change(cx)));
     }
 
     /// Goes over to the design that is open now.
@@ -53,9 +53,9 @@ impl Workspace {
         if from.is_some() {
             return;
         }
-        let d = self.design.clone();
+        let design = self.design.clone();
         if let [p, ..] = *self.selected_parts()
-            && let Some(f) = d.board.footprints.get(p)
+            && let Some(f) = design.board.footprints.get(p)
             && !f.pads.is_empty()
         {
             self.see_board_side(f.side == Side::Bottom, cx);
@@ -68,16 +68,17 @@ impl Workspace {
             Selection::Vias(l) => l.iter().for_each(|&i| add(Item::Via(i as u32))),
             Selection::Parts(l) => l.iter().for_each(|&i| add(Item::Footprint(i as u32))),
             Selection::Net(n) => {
-                let b = &d.board;
+                let board = &design.board;
                 (0..)
-                    .zip(b.tracks.iter())
+                    .zip(board.tracks.iter())
                     .filter(|t| t.1.net == *n)
                     .for_each(|t| add(Item::Track(t.0)));
                 (0..)
-                    .zip(b.vias.iter())
+                    .zip(board.vias.iter())
                     .filter(|v| v.1.net == *n)
                     .for_each(|v| add(Item::Via(v.0)));
-                d.net(*n)
+                design
+                    .net(*n)
                     .pins
                     .iter()
                     .for_each(|&(p, k)| add(Item::Pad(p as u32, k as u32)));

@@ -41,8 +41,8 @@ impl Render for Workspace {
             .map(|(g, r)| self.gap_handle(g, r, cx))
             .collect();
 
-        let t = self.theme.clone();
-        let hint = t.act.opacity(0.26);
+        let theme = self.theme.clone();
+        let hint = theme.act.opacity(0.26);
         let bar = self.toolbar(step.now.bar, window, cx);
         let probe = self.probe.clone();
         div()
@@ -55,8 +55,8 @@ impl Render for Workspace {
             .size_full()
             .relative()
             .overflow_hidden()
-            .bg(t.base)
-            .text_color(t.ink)
+            .bg(theme.base)
+            .text_color(theme.ink)
             .font_family("Geist")
             .font_features(FontFeatures(Arc::new(vec![("tnum".into(), 1)])))
             .text_size(px(12.5))

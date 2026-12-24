@@ -49,7 +49,7 @@ impl Workspace {
     /// What can follow the first key of a pair.
     pub fn hint_bar(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let held = self.held.as_ref()?;
-        let t = &self.theme;
+        let theme = &self.theme;
         let p = progress(held.since, 280, window, cx);
         let list = self.keys.after(&held.keys, |c| self.applies_here(c));
         let bar = div()
@@ -66,8 +66,8 @@ impl Workspace {
             .px(px(7.))
             .py(px(6.))
             .rounded(px(10.))
-            .bg(t.float)
-            .shadow(t.lift())
+            .bg(theme.float)
+            .shadow(theme.lift())
             .child(
                 div()
                     .px(px(8.))
@@ -76,18 +76,18 @@ impl Workspace {
             )
             .children(list.into_iter().map(|(key, c)| {
                 let can = self.is_available(c.id);
-                press(c.id, c.title, t)
-                    .when(!can, |s| s.text_color(t.ink3).aria_description("Not available"))
+                press(c.id, c.title, theme)
+                    .when(!can, |s| s.text_color(theme.ink3).aria_description("Not available"))
                     .h(px(28.))
                     .px(px(10.))
                     .gap(px(7.))
                     .rounded(px(10.))
                     .hover(|s| s)
-                    .child(wash(t.pick, 10.))
+                    .child(wash(theme.pick, 10.))
                     .child(
                         div()
                             .relative()
-                            .when(can, |s| s.text_color(t.gold_text))
+                            .when(can, |s| s.text_color(theme.gold_text))
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(show(&key)),
                     )
@@ -108,7 +108,7 @@ impl Workspace {
             }
             p = 1. - out;
         }
-        let t = &self.theme;
+        let theme = &self.theme;
         let up = if self.held.is_some() { 100. } else { 62. };
         let text = div()
             .id("toast")
@@ -117,8 +117,8 @@ impl Workspace {
             .px(px(16.))
             .py(px(9.))
             .rounded(px(10.))
-            .bg(t.float)
-            .shadow(t.lift())
+            .bg(theme.float)
+            .shadow(theme.lift())
             .child(toast.text.clone());
         Some(foot(up, p, text).into_any_element())
     }

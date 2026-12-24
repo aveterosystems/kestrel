@@ -12,19 +12,19 @@ use crate::layout::{
 
 const WIN: (f32, f32) = (1480., 872.);
 
-fn frame(l: &Layout) -> Frame {
-    l.arrange(WIN, Panes::Both, &[(Layers, 435.), (Health, 200.)].into())
+fn frame(layout: &Layout) -> Frame {
+    layout.arrange(WIN, Panes::Both, &[(Layers, 435.), (Health, 200.)].into())
 }
 
 /// Every panel sits in exactly one place, whatever has been done to the layout.
-fn check(l: &Layout) {
-    let mut all: Vec<Panel> = l.zones.concat();
+fn check(layout: &Layout) {
+    let mut all: Vec<Panel> = layout.zones.concat();
     all.sort();
     assert_eq!(all, Panel::ALL);
-    for z in &l.zones {
-        assert!(z.first().is_none_or(|p| !l.tabs.contains(p)), "{l:?}");
+    for z in &layout.zones {
+        assert!(z.first().is_none_or(|p| !layout.tabs.contains(p)), "{layout:?}");
     }
-    let f = frame(l);
+    let f = frame(layout);
     for (i, (p, _, a)) in f.panels.iter().enumerate() {
         assert!(a.w > 0. && a.h > 0. && a.right() <= WIN.0 && a.bottom() <= WIN.1 - STATUS + 0.01);
         for (q, _, b) in &f.panels[i + 1..] {
@@ -62,78 +62,78 @@ fn random_moves_never_lose_a_panel_or_overlap() {
         seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         (seed >> 16) as usize % n
     };
-    let mut l = Layout::default();
+    let mut layout = Layout::default();
     for _ in 0..4000 {
         let p = Panel::ALL[roll(6)];
         match roll(9) {
-            0 | 1 => l.move_to(p, Side::ALL[roll(3)], roll(6)),
+            0 | 1 => layout.move_to(p, Side::ALL[roll(3)], roll(6)),
             2 | 3 => {
                 let to = Panel::ALL[roll(6)];
                 if to != p {
-                    l.join(p, to);
+                    layout.join(p, to);
                 }
             }
-            4 => l.take_out(p),
-            5 => l.nudge(p, roll(2) == 0),
-            6 => l.show(p, roll(3) > 0),
-            7 => l.toggle_fold(p),
+            4 => layout.take_out(p),
+            5 => layout.nudge(p, roll(2) == 0),
+            6 => layout.show(p, roll(3) > 0),
+            7 => layout.toggle_fold(p),
             _ => {
-                let f = frame(&l);
+                let f = frame(&layout);
                 let (x, y) = (roll(1480) as f32, roll(872) as f32);
-                if let Some(d) = l.spot(p, &f, x, y) {
-                    l.apply(p, d.go);
+                if let Some(d) = layout.spot(p, &f, x, y) {
+                    layout.apply(p, d.go);
                 }
             }
         }
-        check(&l);
+        check(&layout);
     }
 }
 
 #[test]
 fn tabs_share_a_spot_and_only_the_front_one_shows() {
-    let mut l = Layout::default();
-    l.join(Browse, Layers);
-    assert_eq!(l.groups(Side::Left), [vec![Layers, Browse]]);
-    assert!(l.is_seen(Browse) && !l.is_seen(Layers));
-    l.bring_up(Layers);
-    assert_eq!(l.fronts(Side::Left), [Layers]);
+    let mut layout = Layout::default();
+    layout.join(Browse, Layers);
+    assert_eq!(layout.groups(Side::Left), [vec![Layers, Browse]]);
+    assert!(layout.is_seen(Browse) && !layout.is_seen(Layers));
+    layout.bring_up(Layers);
+    assert_eq!(layout.fronts(Side::Left), [Layers]);
     // The leader leaves, and the next one leads in its place.
-    l.move_to(Layers, Side::Right, 0);
-    assert_eq!(l.groups(Side::Left), [vec![Browse]]);
-    assert_eq!(l.fronts(Side::Right), [Layers, Props]);
-    l.join(Layers, Props);
-    l.take_out(Props);
-    assert_eq!(l.groups(Side::Right), [vec![Layers], vec![Props]]);
+    layout.move_to(Layers, Side::Right, 0);
+    assert_eq!(layout.groups(Side::Left), [vec![Browse]]);
+    assert_eq!(layout.fronts(Side::Right), [Layers, Props]);
+    layout.join(Layers, Props);
+    layout.take_out(Props);
+    assert_eq!(layout.groups(Side::Right), [vec![Layers], vec![Props]]);
 }
 
 #[test]
 fn panels_move_along_a_side_with_their_tabs() {
-    let mut l = Layout::default();
-    l.show(Health, true);
-    assert_eq!(l.groups(Side::Left), [vec![Layers], vec![Browse, Health]]);
-    l.nudge(Health, false);
-    assert_eq!(l.groups(Side::Left), [vec![Browse, Health], vec![Layers]]);
-    l.nudge(Browse, false);
-    assert_eq!(l.groups(Side::Left), [vec![Browse, Health], vec![Layers]]);
+    let mut layout = Layout::default();
+    layout.show(Health, true);
+    assert_eq!(layout.groups(Side::Left), [vec![Layers], vec![Browse, Health]]);
+    layout.nudge(Health, false);
+    assert_eq!(layout.groups(Side::Left), [vec![Browse, Health], vec![Layers]]);
+    layout.nudge(Browse, false);
+    assert_eq!(layout.groups(Side::Left), [vec![Browse, Health], vec![Layers]]);
 }
 
 #[test]
 fn gaps_stop_at_their_limits_and_a_side_closes_when_pushed_past() {
-    let l = Layout::default();
-    let f = frame(&l);
+    let layout = Layout::default();
+    let f = frame(&layout);
     let left = Gap::Side(Side::Left);
-    assert_eq!(l.resized(left, &f, 40., 0.).size[0], 276.);
-    assert_eq!(l.resized(left, &f, 900., 0.).size[0], 460.);
-    assert_eq!(l.resized(left, &f, -100., 0.).size[0], 190.);
-    assert!(l.resized(left, &f, -140., 0.).off[0]);
+    assert_eq!(layout.resized(left, &f, 40., 0.).size[0], 276.);
+    assert_eq!(layout.resized(left, &f, 900., 0.).size[0], 460.);
+    assert_eq!(layout.resized(left, &f, -100., 0.).size[0], 190.);
+    assert!(layout.resized(left, &f, -140., 0.).off[0]);
     let shut = Layout {
         off: [true, false, false],
-        ..l.clone()
+        ..layout.clone()
     };
     assert!(!shut.resized(left, &frame(&shut), 120., 0.).off[0]);
-    assert_eq!(l.resized(Gap::Split, &f, 9000., 0.).split, 0.85);
+    assert_eq!(layout.resized(Gap::Split, &f, 9000., 0.).split, 0.85);
 
-    let grown = l.resized(Gap::Panel(Browse), &f, 0., -500.);
+    let grown = layout.resized(Gap::Panel(Browse), &f, 0., -500.);
     let g = frame(&grown);
     assert_eq!(g.panel(Layers).map(|r| r.h.round()), Some(132.));
     assert_eq!(g.panel(Browse).map(|r| r.h.round()), Some(662.));
@@ -144,18 +144,18 @@ fn gaps_stop_at_their_limits_and_a_side_closes_when_pushed_past() {
 
 #[test]
 fn a_header_joins_an_edge_inserts_and_the_middle_does_nothing() {
-    let l = Layout::default();
-    let f = frame(&l);
-    let head = l.spot(Browse, &f, 1300., 60.).expect("over a header");
+    let layout = Layout::default();
+    let f = frame(&layout);
+    let head = layout.spot(Browse, &f, 1300., 60.).expect("over a header");
     assert_eq!((head.join, head.go), (true, DropMove::Join(Props)));
-    let under = l.spot(Browse, &f, 1300., 830.).expect("under the panel");
+    let under = layout.spot(Browse, &f, 1300., 830.).expect("under the panel");
     assert_eq!((under.join, under.go), (false, DropMove::To(Side::Right, 2)));
-    assert_eq!(l.spot(Browse, &f, 700., 400.), None);
+    assert_eq!(layout.spot(Browse, &f, 700., 400.), None);
     // Nothing is at the bottom yet, so the whole strip lights up.
-    let low = l.spot(Browse, &f, 700., 820.).expect("the bottom");
+    let low = layout.spot(Browse, &f, 700., 820.).expect("the bottom");
     assert_eq!((low.rect.h, low.go), (180., DropMove::To(Side::Bottom, 0)));
     // Its own place is no move at all.
-    assert_eq!(l.spot(Browse, &f, 100., 830.), None);
+    assert_eq!(layout.spot(Browse, &f, 100., 830.), None);
 }
 
 #[test]

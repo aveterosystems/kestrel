@@ -57,13 +57,13 @@ pub struct Looks {
 }
 
 impl Looks {
-    pub fn read(v: &Value) -> Self {
+    pub fn read(value: &Value) -> Self {
         let mut l = Self::default();
-        take(v, "mode", &mut l.mode);
-        take(v, "own", &mut l.own);
-        take(v, "scheme", &mut l.scheme);
-        take(v, "dark_layers", &mut l.dark_layers);
-        take(v, "light_layers", &mut l.light_layers);
+        take(value, "mode", &mut l.mode);
+        take(value, "own", &mut l.own);
+        take(value, "scheme", &mut l.scheme);
+        take(value, "dark_layers", &mut l.dark_layers);
+        take(value, "light_layers", &mut l.light_layers);
         if let Some(s) = &mut l.own {
             s.hue = s.hue.clamp(0., 360.);
             s.chroma = s.chroma.clamp(0., 50.);

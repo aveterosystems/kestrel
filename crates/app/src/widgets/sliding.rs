@@ -109,9 +109,10 @@ pub fn glide_row(
     .inset_0()
 }
 
-pub fn plate(t: &Theme, colour: Hsla, radius: f32, edge: bool) -> impl Fn(Bounds<Pixels>, &mut Window) + 'static {
-    let line = t.line;
-    let shade = (edge && !t.dark).then(|| BoxShadow::new(px(0.), px(1.), t.ink.opacity(0.16)).blur_radius(px(3.)));
+pub fn plate(theme: &Theme, colour: Hsla, radius: f32, edge: bool) -> impl Fn(Bounds<Pixels>, &mut Window) + 'static {
+    let line = theme.line;
+    let shade =
+        (edge && !theme.dark).then(|| BoxShadow::new(px(0.), px(1.), theme.ink.opacity(0.16)).blur_radius(px(3.)));
     move |b, window| {
         if let Some(s) = &shade {
             window.paint_drop_shadows(b, px(radius).into(), std::slice::from_ref(s));
@@ -126,8 +127,8 @@ pub fn plate(t: &Theme, colour: Hsla, radius: f32, edge: bool) -> impl Fn(Bounds
 }
 
 /// The line under the open tab.
-pub fn underline(t: &Theme) -> impl Fn(Bounds<Pixels>, &mut Window) + 'static {
-    let act = t.act;
+pub fn underline(theme: &Theme) -> impl Fn(Bounds<Pixels>, &mut Window) + 'static {
+    let act = theme.act;
     move |b, window| {
         let line = Bounds::new(point(b.left(), b.bottom() - px(2.)), size(b.size.width, px(2.)));
         window.paint_quad(fill(line, act));

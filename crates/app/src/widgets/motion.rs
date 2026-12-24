@@ -34,10 +34,10 @@ pub fn progress(since: Instant, time: u64, window: &Window, cx: &App) -> f32 {
     t
 }
 
-pub(super) fn mix(a: Bounds<Pixels>, b: Bounds<Pixels>, t: f32) -> Bounds<Pixels> {
+pub(super) fn mix(a: Bounds<Pixels>, bounds: Bounds<Pixels>, t: f32) -> Bounds<Pixels> {
     let f = |a: Pixels, b: Pixels| a + (b - a) * t;
     Bounds::new(
-        point(f(a.origin.x, b.origin.x), f(a.origin.y, b.origin.y)),
-        size(f(a.size.width, b.size.width), f(a.size.height, b.size.height)),
+        point(f(a.origin.x, bounds.origin.x), f(a.origin.y, bounds.origin.y)),
+        size(f(a.size.width, bounds.size.width), f(a.size.height, bounds.size.height)),
     )
 }

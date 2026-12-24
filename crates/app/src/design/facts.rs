@@ -72,10 +72,10 @@ pub struct Facts {
 }
 
 impl Facts {
-    pub fn new(b: &Board, s: &Schematic, drawn: &Nets) -> Self {
+    pub fn new(board: &Board, schematic: &Schematic, drawn: &Nets) -> Self {
         // KiCad numbers its copper from the front, the back, then inwards, so the order to show
         // comes from the stack where there is one.
-        let mut copper: Vec<LayerId> = b
+        let mut copper: Vec<LayerId> = board
             .stackup
             .iter()
             .filter_map(|s| {
@@ -87,8 +87,8 @@ impl Facts {
             })
             .collect();
         if copper.is_empty() {
-            copper = b.copper().collect();
-            copper.sort_by_key(|l| (b.layers[l.0 as usize].side as u8, l.0));
+            copper = board.copper().collect();
+            copper.sort_by_key(|l| (board.layers[l.0 as usize].side as u8, l.0));
         }
 
         let mut nets = vec![
@@ -96,15 +96,15 @@ impl Facts {
                 by: vec![(0., 0); copper.len()],
                 ..Default::default()
             };
-            b.nets.len()
+            board.nets.len()
         ];
-        for t in b.tracks.iter() {
+        for t in board.tracks.iter() {
             let Some(n) = nets.get_mut(t.net.0 as usize) else {
                 continue;
             };
             let long = length(t);
             let outer = copper.first() == Some(&t.layer) || copper.last() == Some(&t.layer);
-            let amps = ampacity(t.width, foil(b, t.layer), outer);
+            let amps = ampacity(t.width, foil(board, t.layer), outer);
             n.width = if n.tracks == 0 {
                 (t.width, t.width)
             } else {
@@ -118,12 +118,12 @@ impl Facts {
                 n.by[i].1 += 1;
             }
         }
-        for v in b.vias.iter() {
+        for v in board.vias.iter() {
             if let Some(n) = nets.get_mut(v.net.0 as usize) {
                 n.vias += 1;
             }
         }
-        for (i, f) in b.footprints.iter().enumerate() {
+        for (i, f) in board.footprints.iter().enumerate() {
             let mut seen: Vec<(&str, NetId)> = vec![];
             for (k, p) in f.pads.iter().enumerate() {
                 if p.net != NetId::NONE && !seen.contains(&(&*p.number, p.net)) {
@@ -135,22 +135,22 @@ impl Facts {
             }
         }
 
-        let short: Vec<String> = b.nets.iter().map(|n| net_short(&n.name)).collect();
-        let mut net_list: Vec<NetId> = (1..b.nets.len() as u32)
+        let short: Vec<String> = board.nets.iter().map(|n| net_short(&n.name)).collect();
+        let mut net_list: Vec<NetId> = (1..board.nets.len() as u32)
             .map(NetId)
-            .filter(|n| !b.nets[n.0 as usize].name.starts_with("unconnected-"))
+            .filter(|n| !board.nets[n.0 as usize].name.starts_with("unconnected-"))
             .collect();
         net_list.sort_by(|x, y| by_name(&short[x.0 as usize], &short[y.0 as usize]));
 
-        let mut part_list: Vec<usize> = (0..b.footprints.len())
-            .filter(|&i| !b.footprints[i].pads.is_empty() && !b.footprints[i].reference().is_empty())
+        let mut part_list: Vec<usize> = (0..board.footprints.len())
+            .filter(|&i| !board.footprints[i].pads.is_empty() && !board.footprints[i].reference().is_empty())
             .collect();
-        part_list.sort_by(|x, y| by_name(b.footprints[*x].reference(), b.footprints[*y].reference()));
+        part_list.sort_by(|x, y| by_name(board.footprints[*x].reference(), board.footprints[*y].reference()));
 
         let mut groups: BTreeMap<(&str, &str), Vec<usize>> = BTreeMap::new();
-        for &i in part_list.iter().filter(|&&i| !b.footprints[i].flags.not_in_bom) {
+        for &i in part_list.iter().filter(|&&i| !board.footprints[i].flags.not_in_bom) {
             groups
-                .entry((b.footprints[i].value(), &b.footprints[i].library))
+                .entry((board.footprints[i].value(), &board.footprints[i].library))
                 .or_default()
                 .push(i);
         }
@@ -159,19 +159,23 @@ impl Facts {
             .map(|((value, library), parts)| BomLine {
                 refs: parts
                     .iter()
-                    .map(|i| b.footprints[*i].reference())
+                    .map(|i| board.footprints[*i].reference())
                     .collect::<Vec<_>>()
                     .join(" "),
                 value: value.to_owned(),
                 footprint: footprint_name(library).to_owned(),
-                about: b.footprints[parts[0]].description.as_deref().unwrap_or("").to_owned(),
+                about: board.footprints[parts[0]]
+                    .description
+                    .as_deref()
+                    .unwrap_or("")
+                    .to_owned(),
                 parts,
             })
             .collect();
         bom.sort_by(|x, y| by_name(&x.refs, &y.refs));
 
         let mut symbols: HashMap<Arc<str>, Vec<(usize, u32)>> = HashMap::new();
-        for page in (0..s.instances.len()).filter_map(|i| Page::new(s, i)) {
+        for page in (0..schematic.instances.len()).filter_map(|i| Page::new(schematic, i)) {
             for (i, y) in (0..).zip(page.sheet().symbols.iter()) {
                 let name = page.reference(y);
                 // Power symbols and the like are not parts.
@@ -180,14 +184,14 @@ impl Facts {
                 }
             }
         }
-        let mut parts = vec![0; s.instances.len()];
+        let mut parts = vec![0; schematic.instances.len()];
         for uses in symbols.values() {
             let mut on: Vec<usize> = uses.iter().map(|u| u.0).collect();
             on.dedup();
             on.into_iter().for_each(|i| parts[i] += 1);
         }
         let mut below: HashMap<Option<usize>, Vec<usize>> = HashMap::new();
-        for (i, p) in s.instances.iter().enumerate() {
+        for (i, p) in schematic.instances.iter().enumerate() {
             below.entry(p.parent).or_default().push(i);
         }
         let mut sheet_list = vec![];
@@ -201,16 +205,16 @@ impl Facts {
                 });
             }
             let mut next = below.remove(&at).unwrap_or_default();
-            next.sort_by(|a, b| by_name(&s.instances[*a].page, &s.instances[*b].page));
+            next.sort_by(|a, b| by_name(&schematic.instances[*a].page, &schematic.instances[*b].page));
             todo.extend(next.into_iter().rev().map(|i| (Some(i), deep + 1)));
         }
         let mut part_of = HashMap::new();
-        for (i, f) in b.footprints.iter().enumerate() {
+        for (i, f) in board.footprints.iter().enumerate() {
             part_of.entry(f.reference().into()).or_insert(i);
         }
         let by_name: HashMap<&str, NetId> = (1..)
             .map(NetId)
-            .zip(b.nets.iter().skip(1))
+            .zip(board.nets.iter().skip(1))
             .map(|(i, n)| (&*n.name, i))
             .collect();
         let net_of: Vec<NetId> = drawn
@@ -226,8 +230,8 @@ impl Facts {
         }
 
         let mut edge = Rect::EMPTY;
-        for x in b.shapes.iter() {
-            let on = b
+        for x in board.shapes.iter() {
+            let on = board
                 .layers
                 .get(x.layer.0 as usize)
                 .is_some_and(|l| l.kind == LayerKind::Edge);
@@ -236,7 +240,7 @@ impl Facts {
             }
         }
         let size = (!edge.is_empty()).then(|| (edge.max.x - edge.min.x, edge.max.y - edge.min.y));
-        let role = roles(b, &copper);
+        let role = roles(board, &copper);
         Self {
             copper,
             role,
@@ -269,7 +273,7 @@ fn corners(k: &ShapeKind) -> Vec<Point> {
 
 /// The outer layers are named for where they are, and the inner ones for what they carry: the
 /// user's own title, else ground or power by the areas poured there.
-fn roles(b: &Board, copper: &[LayerId]) -> Vec<String> {
+fn roles(board: &Board, copper: &[LayerId]) -> Vec<String> {
     let one = |(i, l): (usize, &LayerId)| {
         if i == 0 {
             return "Top".to_owned();
@@ -277,15 +281,15 @@ fn roles(b: &Board, copper: &[LayerId]) -> Vec<String> {
         if i + 1 == copper.len() {
             return "Bottom".to_owned();
         }
-        let Some(layer) = b.layers.get(l.0 as usize) else {
+        let Some(layer) = board.layers.get(l.0 as usize) else {
             return String::new();
         };
         if let Some(t) = &layer.title {
             return t.to_string();
         }
         let poured = |ground: bool| {
-            b.zones.iter().any(|z| {
-                let name = b
+            board.zones.iter().any(|z| {
+                let name = board
                     .nets
                     .get(z.net.0 as usize)
                     .map_or(String::new(), |n| n.name.to_uppercase());

@@ -63,16 +63,16 @@ pub fn built_in(name: &str) -> Layout {
 impl Layout {
     /// Reads a saved layout, keeping what makes sense and filling in the rest, so an older or
     /// damaged one still opens.
-    pub fn read(v: &Value) -> Self {
+    pub fn read(value: &Value) -> Self {
         let mut l = Self::default();
-        if let Some(zones) = v.get("zones").and_then(Value::as_array) {
+        if let Some(zones) = value.get("zones").and_then(Value::as_array) {
             l.zones = Default::default();
             for (to, from) in l.zones.iter_mut().zip(zones) {
                 take_list(from, to);
             }
         }
         let set = |key: &str, to: &mut BTreeSet<Panel>| {
-            if let Some(list) = v.get(key) {
+            if let Some(list) = value.get(key) {
                 let mut found = vec![];
                 take_list(list, &mut found);
                 *to = found.into_iter().collect();
@@ -81,20 +81,20 @@ impl Layout {
         set("tabs", &mut l.tabs);
         set("hidden", &mut l.hidden);
         set("fold", &mut l.fold);
-        if let Some(list) = v.get("front") {
+        if let Some(list) = value.get("front") {
             take_list(list, &mut l.front);
         }
-        take(v, "grow", &mut l.grow);
-        take(v, "size", &mut l.size);
-        take(v, "off", &mut l.off);
-        take(v, "split", &mut l.split);
-        take(v, "stack", &mut l.stack);
-        take(v, "swap", &mut l.swap);
-        take(v, "compact", &mut l.compact);
-        take(v, "dock", &mut l.dock);
-        take(v, "twin", &mut l.twin);
-        take(v, "hidden_tools", &mut l.hidden_tools);
-        take(v, "tool_names", &mut l.tool_names);
+        take(value, "grow", &mut l.grow);
+        take(value, "size", &mut l.size);
+        take(value, "off", &mut l.off);
+        take(value, "split", &mut l.split);
+        take(value, "stack", &mut l.stack);
+        take(value, "swap", &mut l.swap);
+        take(value, "compact", &mut l.compact);
+        take(value, "dock", &mut l.dock);
+        take(value, "twin", &mut l.twin);
+        take(value, "hidden_tools", &mut l.hidden_tools);
+        take(value, "tool_names", &mut l.tool_names);
 
         let mut seen = BTreeSet::new();
         for z in &mut l.zones {

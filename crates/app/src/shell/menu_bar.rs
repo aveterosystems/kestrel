@@ -15,7 +15,7 @@ use crate::{
 impl Workspace {
     /// The menus, where the system has no bar of its own for them.
     pub(super) fn menu_bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let t = &self.theme;
+        let theme = &self.theme;
         let open = self.open_bar_menu();
         let (ml, view) = (if cfg!(target_os = "macos") { 0. } else { -8. }, cx.entity());
         div()
@@ -26,7 +26,7 @@ impl Workspace {
             .ml(px(ml))
             .children(MENUS.iter().enumerate().map(|(i, (name, _))| {
                 let me = open == Some(i);
-                let (button, view) = (press(("menu", i), *name, t), view.clone());
+                let (button, view) = (press(("menu", i), *name, theme), view.clone());
                 opens(button, cx, move |this, at, window, cx| {
                     if this.open_bar_menu() == Some(i) {
                         this.close_overlay(window, cx);
@@ -40,9 +40,9 @@ impl Workspace {
                 .px(px(7.))
                 .rounded(px(6.))
                 .when(i == 0, |s| s.font_weight(FontWeight::SEMIBOLD))
-                .when(me, |s| s.bg(t.pick))
+                .when(me, |s| s.bg(theme.pick))
                 .hover(|s| s)
-                .child(wash(t.raised, 6.))
+                .child(wash(theme.raised, 6.))
                 .child(div().relative().child(if i == 0 { NAME } else { name }))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 // With one menu open, passing over another opens that one.

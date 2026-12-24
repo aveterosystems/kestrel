@@ -14,7 +14,7 @@ use crate::{
 
 impl Workspace {
     pub(super) fn board_view_popover(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let t = &self.theme;
+        let theme = &self.theme;
         let count = self.board_shows.seen.len();
         let mut out = vec![self.popover_heading("Layers").into_any_element()];
         /// Whether a layer shows, given its role and whether it is on the outside.
@@ -30,7 +30,7 @@ impl Workspace {
                 .flex()
                 .gap(px(4.))
                 .children(presets.into_iter().map(|(name, keep)| {
-                    button(name, name, t)
+                    button(name, name, theme)
                         .flex_1()
                         .px(px(6.))
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -79,7 +79,7 @@ impl Workspace {
             out.push(
                 slide_row(
                     name,
-                    slider(("strength", i), name, v, true, t, cx, move |this, v, _, cx| {
+                    slider(("strength", i), name, v, true, theme, cx, move |this, v, _, cx| {
                         this.board_shows.strength[i] = v;
                         cx.notify();
                     }),
@@ -89,7 +89,7 @@ impl Workspace {
                         .w(px(40.))
                         .text_right()
                         .text_size(px(12.))
-                        .text_color(t.ink3)
+                        .text_color(theme.ink3)
                         .child(format!("{:.0}%", v * 100.)),
                 )
                 .into_any_element(),
@@ -97,7 +97,7 @@ impl Workspace {
         }
         out.push(self.popover_heading("Show").into_any_element());
         out.extend(EXTRAS.map(|(id, name, _)| {
-            tick(id, name, self.board_shows.extras.contains(id), t)
+            tick(id, name, self.board_shows.extras.contains(id), theme)
                 .on_click(cx.listener(move |this, _, _, cx| this.show_extra(id, cx)))
                 .into_any_element()
         }));
@@ -111,7 +111,7 @@ impl Workspace {
                 ("Board material", b.board, |b| &mut b.board),
             ];
             out.extend(list.map(|(name, on, of)| {
-                tick(name, name, on, t)
+                tick(name, name, on, theme)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         let on = of(&mut this.board_3d.options);
                         *on = !*on;
@@ -122,15 +122,15 @@ impl Workspace {
             out.push(self.popover_heading("Mask colour").into_any_element());
             let dots = MASKS.iter().enumerate().map(|(i, &(name, colour))| {
                 let on = b.colour == Some(i);
-                press(name, name, t)
+                press(name, name, theme)
                     .aria_selected(on)
                     .size(px(22.))
                     .rounded(px(11.))
                     .bg(gpui::rgb(colour))
                     .border_1()
-                    .border_color(t.line)
-                    .when(on, |s| s.border_2().border_color(t.act))
-                    .tooltip(tip(t, name, String::new()))
+                    .border_color(theme.line)
+                    .when(on, |s| s.border_2().border_color(theme.act))
+                    .tooltip(tip(theme, name, String::new()))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.board_3d.options.colour = (!on).then_some(i);
                         this.board_3d.options.mask = true;

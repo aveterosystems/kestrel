@@ -50,14 +50,14 @@ fn volts(net: &str) -> Option<f64> {
 }
 
 /// What each pin of each part is for, by the part and the pad's number.
-fn kinds(d: &Design) -> HashMap<(usize, String), PinKind> {
+fn kinds(design: &Design) -> HashMap<(usize, String), PinKind> {
     let mut out = HashMap::new();
-    for (name, uses) in &d.facts.symbols {
-        let Some(&part) = d.facts.part_of.get(name) else {
+    for (name, uses) in &design.facts.symbols {
+        let Some(&part) = design.facts.part_of.get(name) else {
             continue;
         };
         for &(at, symbol) in uses {
-            let Some(page) = Page::new(&d.schematic, at) else {
+            let Some(page) = Page::new(&design.schematic, at) else {
                 continue;
             };
             let Some(y) = page.sheet().symbols.get(symbol as usize) else {
@@ -79,27 +79,32 @@ const FEEDS: [&[&str]; 3] = [&["L"], &["J", "P", "CN", "X", "BT", "B", "USB", "C
 /// Parts that pass current on from one net to another.
 const PASSERS: &[&str] = &["FB", "F", "D", "Q", "JP", "SJ"];
 
-fn letters(d: &Design, part: usize) -> &str {
-    let name = d.board.footprints.get(part).map_or("", |f| f.reference());
+fn letters(design: &Design, part: usize) -> &str {
+    let name = design.board.footprints.get(part).map_or("", |f| f.reference());
     name.trim_end_matches(|c: char| !c.is_ascii_alphabetic())
 }
 
 /// The nets a part is on, without the grounds.
-fn nets_of(d: &Design, part: usize) -> impl Iterator<Item = NetId> + '_ {
-    let pads = d.board.footprints.get(part).into_iter().flat_map(|f| &f.pads);
+fn nets_of(design: &Design, part: usize) -> impl Iterator<Item = NetId> + '_ {
+    let pads = design.board.footprints.get(part).into_iter().flat_map(|f| &f.pads);
     pads.map(|p| p.net).filter(|n| {
-        let net = d.board.nets.get(n.0 as usize);
+        let net = design.board.nets.get(n.0 as usize);
         *n != NetId::NONE && net.is_some_and(|net| !is_ground(&net.name))
     })
 }
 
 /// The part whose ground the current of a source goes back to. A coil or a jumper has none of its own, and there it
 /// is the regulator behind it.
-pub(super) fn regulator(d: &Design, source: usize, net: NetId) -> Option<usize> {
+pub(super) fn regulator(design: &Design, source: usize, net: NetId) -> Option<usize> {
     let grounded = |p: usize| {
-        let pads = &d.board.footprints[p].pads;
-        pads.iter()
-            .any(|p| d.board.nets.get(p.net.0 as usize).is_some_and(|n| is_ground(&n.name)))
+        let pads = &design.board.footprints[p].pads;
+        pads.iter().any(|p| {
+            design
+                .board
+                .nets
+                .get(p.net.0 as usize)
+                .is_some_and(|n| is_ground(&n.name))
+        })
     };
     let mut seen = HashSet::from([source]);
     let mut now = vec![source];
@@ -108,26 +113,30 @@ pub(super) fn regulator(d: &Design, source: usize, net: NetId) -> Option<usize> 
         if let Some(&p) = now.iter().find(|&&p| grounded(p)) {
             return Some(p);
         }
-        let nets: Vec<NetId> = now.iter().flat_map(|&p| nets_of(d, p)).filter(|n| *n != net).collect();
-        let parts = nets.iter().flat_map(|&n| &d.net(n).pins).map(|p| p.0);
+        let nets: Vec<NetId> = now
+            .iter()
+            .flat_map(|&p| nets_of(design, p))
+            .filter(|n| *n != net)
+            .collect();
+        let parts = nets.iter().flat_map(|&n| &design.net(n).pins).map(|p| p.0);
         // These lead to ground, but the current does not come from them.
         now = parts
-            .filter(|&p| !["C", "R", "TP"].contains(&letters(d, p)) && seen.insert(p))
+            .filter(|&p| !["C", "R", "TP"].contains(&letters(design, p)) && seen.insert(p))
             .collect();
     }
     None
 }
 
-pub fn rails(d: &Design) -> Vec<Rail> {
-    let kinds = kinds(d);
-    let parts = &d.board.footprints;
-    let letters = |p: usize| letters(d, p);
+pub fn rails(design: &Design) -> Vec<Rail> {
+    let kinds = kinds(design);
+    let parts = &design.board.footprints;
+    let letters = |p: usize| letters(design, p);
     let one = |&net: &NetId| {
-        let name = &d.board.nets.get(net.0 as usize)?.name;
+        let name = &design.board.nets.get(net.0 as usize)?.name;
         if is_ground(name) {
             return None;
         }
-        let on = &d.net(net).pins;
+        let on = &design.net(net).pins;
         let with = |kind: PinKind| -> Vec<usize> {
             let is = |&&(p, k): &&(usize, usize)| {
                 let number = parts[p].pads[k].number.to_string();
@@ -148,15 +157,15 @@ pub fn rails(d: &Design) -> Vec<Rail> {
         let feed = |list: &&[&str]| on.iter().map(|p| p.0).find(|&p| list.contains(&letters(p)));
         // A jumper or a bead right behind a coil is where the net begins.
         let behind = |&p: &usize| {
-            let others = nets_of(d, p).filter(|n| *n != net);
-            let mut near = others.flat_map(|n| &d.net(n).pins);
+            let others = nets_of(design, p).filter(|n| *n != net);
+            let mut near = others.flat_map(|n| &design.net(n).pins);
             PASSERS.contains(&letters(p)) && near.any(|q| letters(q.0) == "L")
         };
         let coil = || feed(&FEEDS[0]).or_else(|| on.iter().map(|p| p.0).find(behind));
         // A switching regulator only senses its output, and the current comes through its coil.
         let switches = |g: usize| {
-            let own: HashSet<NetId> = nets_of(d, g).filter(|n| *n != net).collect();
-            feed(&FEEDS[0]).filter(|&l| nets_of(d, l).any(|n| own.contains(&n)))
+            let own: HashSet<NetId> = nets_of(design, g).filter(|n| *n != net).collect();
+            feed(&FEEDS[0]).filter(|&l| nets_of(design, l).any(|n| own.contains(&n)))
         };
         let gives = gives.first().map(|&g| switches(g).unwrap_or(g));
         let source = gives.or_else(coil);
@@ -169,7 +178,7 @@ pub fn rails(d: &Design) -> Vec<Rail> {
             loads,
         })
     };
-    let mut out: Vec<Rail> = d.facts.net_list.iter().filter_map(one).collect();
+    let mut out: Vec<Rail> = design.facts.net_list.iter().filter_map(one).collect();
     // The ones that feed the most come first, and otherwise they stay in name order.
     out.sort_by_key(|r| std::cmp::Reverse(r.loads.len()));
     out

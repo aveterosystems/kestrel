@@ -39,9 +39,9 @@ impl Workspace {
     }
 
     fn part_rows(&self, parts: &[usize], cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let d = &self.design;
+        let design = &self.design;
         let rows = parts.iter().take(SOME).map(|&i| {
-            let f = &d.board.footprints[i];
+            let f = &design.board.footprints[i];
             let (name, value) = (f.reference().to_owned(), f.value().to_owned());
             list_line(("part", i), name, value, false, self.row_height(), &self.theme)
                 .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Parts(vec![i]), false, cx)))

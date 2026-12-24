@@ -21,8 +21,8 @@ use crate::{
 
 impl Workspace {
     /// Changes how the board in 3D is drawn or looked at, and draws it again.
-    pub fn update_board_3d(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut Board3dDraw)) {
-        self.board_3d.canvas.update(cx, |b, cx| f(b.change(cx)));
+    pub fn update_board_3d(&self, cx: &mut Context<Self>, change: impl FnOnce(&mut Board3dDraw)) {
+        self.board_3d.canvas.update(cx, |b, cx| change(b.change(cx)));
     }
 
     /// Goes over to the design that is open now.

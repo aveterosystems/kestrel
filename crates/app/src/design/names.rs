@@ -4,8 +4,8 @@ use std::cmp::Ordering;
 
 use ecad_model::{Track, TrackShape};
 
-pub fn length(t: &Track) -> f64 {
-    match &t.shape {
+pub fn length(track: &Track) -> f64 {
+    match &track.shape {
         TrackShape::Line { start, end } => start.distance(*end),
         TrackShape::Arc(a) => a.length(),
     }

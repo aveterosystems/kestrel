@@ -10,25 +10,25 @@ use crate::{
 
 impl Workspace {
     pub(super) fn layouts_popover(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let t = self.theme.clone();
+        let theme = self.theme.clone();
         let mut out = vec![self.popover_heading("Layout").into_any_element()];
-        let over = t.ink;
+        let over = theme.ink;
         out.push(
             div()
                 .flex()
                 .gap(px(6.))
                 .children(BUILT_IN.map(|name| {
-                    press(name, format!("{name} layout"), &t)
+                    press(name, format!("{name} layout"), &theme)
                         .flex_1()
                         .flex_col()
                         .pt(px(5.))
                         .pb(px(4.))
                         .rounded(px(7.))
                         .text_size(px(11.5))
-                        .text_color(t.ink2)
+                        .text_color(theme.ink2)
                         .hover(move |s| s.text_color(over))
-                        .child(wash(t.raised, 7.))
-                        .child(thumbnail(&built_in(name), t.line, t.ink3))
+                        .child(wash(theme.raised, 7.))
+                        .child(thumbnail(&built_in(name), theme.line, theme.ink3))
                         .child(div().relative().child(name))
                         .on_click(cx.listener(move |this, _, _, cx| this.use_layout(built_in(name), cx)))
                 }))
@@ -58,7 +58,7 @@ impl Workspace {
         for p in Panel::ALL {
             let on = self.settings.layout.is_on(p);
             out.push(
-                tick(panel_id(p), p.title(), on, &t)
+                tick(panel_id(p), p.title(), on, &theme)
                     .on_click(cx.listener(move |this, _, _, cx| this.change_layout(cx, |l| l.show(p, !l.is_on(p)))))
                     .into_any_element(),
             );
@@ -70,7 +70,7 @@ impl Workspace {
                 Seg::Wide,
                 vec![choice("Side by side"), choice("Stacked")],
                 Some(usize::from(self.settings.layout.stack)),
-                &t,
+                &theme,
                 cx,
                 |this, i, _, cx| this.change_layout(cx, |l| l.stack = i == 1),
             )
@@ -83,7 +83,7 @@ impl Workspace {
                 Seg::Wide,
                 vec![choice("Comfortable"), choice("Compact")],
                 Some(usize::from(self.settings.layout.compact)),
-                &t,
+                &theme,
                 cx,
                 |this, i, _, cx| this.change_layout(cx, |l| l.compact = i == 1),
             )
@@ -92,7 +92,7 @@ impl Workspace {
         out.push(
             div()
                 .mt(px(12.))
-                .text_color(t.ink3)
+                .text_color(theme.ink3)
                 .child(
                     "Drag a panel by its header to move it, or drop it on another header to make tabs. Drag the gaps \
                      to resize. Double-click a gap to put it back.",
@@ -104,9 +104,9 @@ impl Workspace {
 }
 
 /// A small picture of a layout: the drawings in the middle and the sides round them.
-fn thumbnail(l: &Layout, line: gpui::Hsla, ink: gpui::Hsla) -> impl IntoElement + use<> {
+fn thumbnail(layout: &Layout, line: gpui::Hsla, ink: gpui::Hsla) -> impl IntoElement + use<> {
     use crate::layout::Side;
-    let on = |s: Side| !l.off[s as usize] && !l.groups(s).is_empty();
+    let on = |s: Side| !layout.off[s as usize] && !layout.groups(s).is_empty();
     let left = if on(Side::Left) { 11. } else { 0. };
     let right = if on(Side::Right) { 13. } else { 0. };
     let foot = if on(Side::Bottom) { 9. } else { 0. };

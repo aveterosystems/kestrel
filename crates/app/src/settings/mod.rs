@@ -52,26 +52,26 @@ pub struct BoardView {
 }
 
 impl Settings {
-    pub fn read(v: &Value) -> Self {
+    pub fn read(value: &Value) -> Self {
         let mut s = Self::default();
-        if let Some(l) = v.get("layout") {
+        if let Some(l) = value.get("layout") {
             s.layout = Layout::read(l);
         }
-        if let Some(all) = v.get("layouts").and_then(Value::as_object) {
+        if let Some(all) = value.get("layouts").and_then(Value::as_object) {
             s.layouts = all.iter().map(|(k, l)| (k.clone(), Layout::read(l))).collect();
         }
-        if let Some(all) = v.get("views").and_then(Value::as_object) {
+        if let Some(all) = value.get("views").and_then(Value::as_object) {
             let good = |(k, v): (&String, &Value)| Some((k.clone(), BoardView::deserialize(v).ok()?));
             s.views = all.iter().filter_map(good).collect();
         }
-        if let Some(l) = v.get("looks") {
+        if let Some(l) = value.get("looks") {
             s.looks = Looks::read(l);
         }
-        take(v, "key_set", &mut s.key_set);
-        take(v, "keys", &mut s.keys);
-        take(v, "unit", &mut s.unit);
-        take(v, "window", &mut s.window);
-        if let Some(l) = v.get("recent") {
+        take(value, "key_set", &mut s.key_set);
+        take(value, "keys", &mut s.keys);
+        take(value, "unit", &mut s.unit);
+        take(value, "window", &mut s.window);
+        if let Some(l) = value.get("recent") {
             take_list(l, &mut s.recent);
             s.recent.truncate(RECENT);
         }
@@ -154,9 +154,10 @@ pub fn take<T: DeserializeOwned>(v: &Value, key: &str, to: &mut T) {
 }
 
 /// Adds each entry of a saved list that still means something.
-pub fn take_list<T: DeserializeOwned>(v: &Value, to: &mut Vec<T>) {
+pub fn take_list<T: DeserializeOwned>(value: &Value, to: &mut Vec<T>) {
     to.extend(
-        v.as_array()
+        value
+            .as_array()
             .into_iter()
             .flatten()
             .filter_map(|v| T::deserialize(v).ok()),

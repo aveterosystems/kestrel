@@ -26,13 +26,13 @@ pub(super) const SIMS: [(ResultKind, &str); 4] = [
 
 impl Workspace {
     pub fn title_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let t = self.theme.clone();
+        let theme = self.theme.clone();
         let wide = f32::from(window.viewport_size().width);
         let mac = cfg!(target_os = "macos");
         let start = if mac && !window.is_fullscreen() { 86. } else { 24. };
         let short_find = wide <= 1160.;
         let state = if self.file.is_some() { "Saved" } else { "Example" };
-        let over = t.ink2;
+        let over = theme.ink2;
 
         let on = VIEWS.iter().position(|v| v.0 == self.view);
         let views = seg(
@@ -40,7 +40,7 @@ impl Workspace {
             Seg::Big,
             VIEWS.iter().map(|v| choice(v.1)).collect(),
             on,
-            &t,
+            &theme,
             cx,
             |this, i, _, cx| this.set_view(VIEWS[i].0, cx),
         )
@@ -88,7 +88,7 @@ impl Workspace {
                                     .text_size(px(13.5))
                                     .child(self.design.name.clone()),
                             )
-                            .child(div().text_color(t.ink3).pt(px(1.)).child(state))
+                            .child(div().text_color(theme.ink3).pt(px(1.)).child(state))
                     }),
             )
             .child(views)
@@ -102,17 +102,17 @@ impl Workspace {
                     .items_center()
                     .gap(px(4.))
                     .child(
-                        press("find", "Search or run a command", &t)
+                        press("find", "Search or run a command", &theme)
                             .h(px(30.))
                             .px(px(10.))
                             .gap(px(8.))
                             .mr(px(4.))
                             .rounded(px(8.))
-                            .bg(t.panel)
-                            .shadow(t.edge())
-                            .text_color(t.ink3)
+                            .bg(theme.panel)
+                            .shadow(theme.edge())
+                            .text_color(theme.ink3)
                             .hover(move |s| s.text_color(over))
-                            .child(wash(t.raised, 8.))
+                            .child(wash(theme.raised, 8.))
                             .child(icon(icons::SEARCH))
                             .when(!short_find, |s| {
                                 s.flex_shrink_1()
@@ -129,12 +129,12 @@ impl Workspace {
                                     .child(div().relative().child(self.keys.text("find")))
                             })
                             .when(short_find, |s| {
-                                s.tooltip(tip(&t, "Search or run a command", self.keys.text("find")))
+                                s.tooltip(tip(&theme, "Search or run a command", self.keys.text("find")))
                             })
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .on_click(cx.listener(|this, _, window, cx| this.run("find", window, cx))),
                     )
-                    .when(cfg!(not(target_os = "macos")), |s| s.child(window_buttons(&t))),
+                    .when(cfg!(not(target_os = "macos")), |s| s.child(window_buttons(&theme))),
             )
     }
 }

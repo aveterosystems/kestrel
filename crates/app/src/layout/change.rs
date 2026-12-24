@@ -10,8 +10,8 @@ use crate::{
 
 impl Workspace {
     /// Changes the layout and lets everything slide to its new place.
-    pub fn change_layout(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Layout)) {
-        f(&mut self.settings.layout);
+    pub fn change_layout(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Layout)) {
+        change(&mut self.settings.layout);
         self.sliding.next = Some((320, EASE));
         self.save_settings_soon(cx);
         cx.notify();

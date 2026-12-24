@@ -24,7 +24,7 @@ impl Workspace {
         colour: u32,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let t = &self.theme;
+        let theme = &self.theme;
         let open = self.overlay.as_ref().is_some_and(|o| o.paint == Some(what));
         let id = match what {
             ColourOf::Accent => 1000,
@@ -38,14 +38,14 @@ impl Workspace {
             .min_h(px(28.))
             .child(div().flex_1().child(name.clone()))
             .child(
-                press(("colour", id), format!("{name} colour"), t)
+                press(("colour", id), format!("{name} colour"), theme)
                     .aria_expanded(open)
                     .w(px(26.))
                     .h(px(22.))
                     .rounded(px(6.))
                     .bg(hex(colour))
                     .border_1()
-                    .border_color(if open { t.ink } else { t.line })
+                    .border_color(if open { theme.ink } else { theme.line })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(o) = &mut this.overlay {
                             o.paint = if o.paint == Some(what) { None } else { Some(what) };
@@ -56,7 +56,7 @@ impl Workspace {
     }
 
     pub(super) fn colour_editor(&self, what: ColourOf, colour: u32, cx: &mut Context<Self>) -> Div {
-        let t = &self.theme;
+        let theme = &self.theme;
         let (l, c, h) = to_oklch(colour);
         let set = move |this: &mut Self, cx: &mut Context<Self>, colour: u32| {
             this.restyle(cx, |looks| match what {
@@ -77,10 +77,10 @@ impl Workspace {
             .py(px(5.))
             .mx(px(-6.))
             .rounded(px(8.))
-            .bg(t.field)
+            .bg(theme.field)
             .child(slide_row(
                 "Light",
-                slider("light", "Lightness", l, true, t, cx, move |this, v, _, cx| {
+                slider("light", "Lightness", l, true, theme, cx, move |this, v, _, cx| {
                     set(this, cx, mix(v.clamp(0.05, 0.98), c, h));
                 }),
             ))
@@ -91,7 +91,7 @@ impl Workspace {
                     "Strength of colour",
                     (c / 0.3).min(1.),
                     true,
-                    t,
+                    theme,
                     cx,
                     move |this, v, _, cx| {
                         // Never quite grey, or the hue would be lost with it.
@@ -101,13 +101,13 @@ impl Workspace {
             ))
             .child(slide_row(
                 "Hue",
-                slider("hue", "Hue", h / 360., false, t, cx, move |this, v, _, cx| {
+                slider("hue", "Hue", h / 360., false, theme, cx, move |this, v, _, cx| {
                     set(this, cx, mix(l, c, (v * 360.).min(359.9)));
                 }),
             ))
             .child(
                 div()
-                    .text_color(t.ink3)
+                    .text_color(theme.ink3)
                     .text_size(px(12.))
                     .child(format!("#{colour:06x}")),
             )

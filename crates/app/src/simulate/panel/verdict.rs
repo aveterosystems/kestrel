@@ -16,15 +16,15 @@ use crate::{
 impl Workspace {
     /// Results against their limits, for the list of what is right and wrong with the board.
     pub fn results_health(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let s = &self.simulation;
-        let solved = |r: &&Rail| s.worst(&self.full_net_name(r.net)).is_some();
-        let mut rows: Vec<Stateful<Div>> = s
+        let simulation = &self.simulation;
+        let solved = |r: &&Rail| simulation.worst(&self.full_net_name(r.net)).is_some();
+        let mut rows: Vec<Stateful<Div>> = simulation
             .rails
             .iter()
             .filter(solved)
             .map(|r| self.verdict_line(r.net, cx))
             .collect();
-        let heat = s
+        let heat = simulation
             .heat
             .as_ref()
             .and_then(|a| a.results.heat.as_ref()?.hottest.first().cloned());
@@ -59,10 +59,10 @@ impl Workspace {
     }
 
     pub(super) fn verdict_line(&self, net: NetId, cx: &mut Context<Self>) -> Stateful<Div> {
-        let s = &self.simulation;
+        let simulation = &self.simulation;
         let full = self.full_net_name(net);
-        let worst = s.worst(&full);
-        let on = self.view == View::Simulate && self.result_kind != ResultKind::Heat && s.net == Some(net);
+        let worst = simulation.worst(&full);
+        let on = self.view == View::Simulate && self.result_kind != ResultKind::Heat && simulation.net == Some(net);
         let small = worst.as_ref().map_or(String::new(), |(lost, _, volts)| {
             format!("{} of {:.0} mV", figure_of(lost * 1e3), MOST_LOST * volts.abs() * 1e3)
         });

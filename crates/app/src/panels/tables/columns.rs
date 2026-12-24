@@ -110,14 +110,14 @@ impl Table<'_> {
     }
 
     pub fn len(&self) -> usize {
-        let d = self.design;
+        let design = self.design;
         match self.dock {
-            TableTab::Nets => d.facts.net_list.len(),
-            TableTab::Parts if self.grouped => d.facts.bom.len(),
-            TableTab::Parts => d.facts.part_list.len(),
-            TableTab::Tracks => d.board.tracks.len(),
-            TableTab::Stack => d.board.stackup.len(),
-            TableTab::Vias => d.board.vias.len(),
+            TableTab::Nets => design.facts.net_list.len(),
+            TableTab::Parts if self.grouped => design.facts.bom.len(),
+            TableTab::Parts => design.facts.part_list.len(),
+            TableTab::Tracks => design.board.tracks.len(),
+            TableTab::Stack => design.board.stackup.len(),
+            TableTab::Vias => design.board.vias.len(),
             TableTab::Drc | TableTab::Erc | TableTab::Rules => 0,
         }
     }

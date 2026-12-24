@@ -33,34 +33,40 @@ pub fn tool_name(id: &str) -> &'static str {
 }
 
 impl Workspace {
-    pub fn toolbar(&mut self, r: Rect, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let t = self.theme.clone();
-        let narrow = r.w < 620.;
+    pub fn toolbar(&mut self, rect: Rect, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let theme = self.theme.clone();
+        let narrow = rect.w < 620.;
         let side = |id: &'static str, side: Side, body: &'static str, this: &Self, cx: &mut Context<Self>| {
             let on = !this.settings.layout.off[side as usize];
             let name = if side == Side::Left { "Left side" } else { "Right side" };
-            icon_button(id, format!("Show or hide the {} side", side.name()), body, false, &t)
-                .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
-                .when(on, |s| s.bg(t.raised))
-                .text_color(t.ink3)
-                .tooltip(tip(&t, name, this.keys.text(id)))
-                .on_click(cx.listener(move |this, _, _, cx| this.toggle_side(side, cx)))
+            icon_button(
+                id,
+                format!("Show or hide the {} side", side.name()),
+                body,
+                false,
+                &theme,
+            )
+            .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
+            .when(on, |s| s.bg(theme.raised))
+            .text_color(theme.ink3)
+            .tooltip(tip(&theme, name, this.keys.text(id)))
+            .on_click(cx.listener(move |this, _, _, cx| this.toggle_side(side, cx)))
         };
         let flat = self.view == View::Schematic || self.showing_signals();
 
         let tools = if self.view == View::Simulate {
             let on = SIMS.iter().position(|s| s.0 == self.result_kind);
-            glide("modes", on, plate(&t, t.thumb, 8., true)).children(SIMS.iter().enumerate().map(
+            glide("modes", on, plate(&theme, theme.thumb, 8., true)).children(SIMS.iter().enumerate().map(
                 |(i, (mode, name))| {
-                    let (me, mode, over) = (on == Some(i), *mode, t.ink);
-                    press(i, *name, &t)
+                    let (me, mode, over) = (on == Some(i), *mode, theme.ink);
+                    press(i, *name, &theme)
                         .h(px(30.))
                         .px(px(if narrow { 8. } else { 13. }))
                         .rounded(px(8.))
-                        .text_color(if me { t.ink } else { t.ink2 })
+                        .text_color(if me { theme.ink } else { theme.ink2 })
                         .when(me, |s| s.font_weight(FontWeight::MEDIUM))
                         .hover(move |s| s.text_color(over))
-                        .when(!me, |s| s.child(wash(t.raised, 8.)))
+                        .when(!me, |s| s.child(wash(theme.raised, 8.)))
                         .child(div().relative().child(*name))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.simulate(mode, cx);
@@ -85,9 +91,9 @@ impl Workspace {
                 .filter(|(_, on)| *on)
                 .map(|(n, _)| *n)
                 .collect();
-            let over = t.ink;
-            let button = press("filter", "Selection filter", &t);
-            glide("tools", on, plate(&t, t.thumb, 8., true))
+            let over = theme.ink;
+            let button = press("filter", "Selection filter", &theme);
+            glide("tools", on, plate(&theme, theme.thumb, 8., true))
                 .children(list.into_iter().map(|id| self.tool_button(id, narrow, cx)))
                 .when(self.view != View::Schematic, |s| {
                     s.child(
@@ -98,9 +104,9 @@ impl Workspace {
                         .px(px(if narrow { 6. } else { 8. }))
                         .gap(px(7.))
                         .rounded(px(8.))
-                        .text_color(if few { t.gold_text } else { t.ink2 })
+                        .text_color(if few { theme.gold_text } else { theme.ink2 })
                         .when(!few, |s| s.hover(move |s| s.text_color(over)))
-                        .child(wash(t.raised, 8.))
+                        .child(wash(theme.raised, 8.))
                         .child(icon(icons::FILTER))
                         .when(few && !narrow, |s| {
                             s.child(div().relative().child(if picked.is_empty() {
@@ -110,7 +116,7 @@ impl Workspace {
                             }))
                         })
                         .tooltip(tip(
-                            &t,
+                            &theme,
                             "What clicks and boxes can select",
                             self.keys.text("filter"),
                         )),
@@ -131,7 +137,7 @@ impl Workspace {
             _ => "",
         };
 
-        place(r)
+        place(rect)
             .flex()
             .items_start()
             .gap(px(6.))
@@ -146,8 +152,8 @@ impl Workspace {
                         .flex_shrink_1()
                         .min_w_0()
                         .overflow_x_scroll()
-                        .bg(t.panel)
-                        .shadow(t.edge())
+                        .bg(theme.panel)
+                        .shadow(theme.edge())
                         .rounded(px(8.)),
                     &self.scroll("tools"),
                     tools
@@ -173,7 +179,7 @@ impl Workspace {
                     .when(!note.is_empty(), |s| s.px(px(8.)))
                     .flex()
                     .items_center()
-                    .text_color(t.ink2)
+                    .text_color(theme.ink2)
                     .child(div().min_w_0().truncate().child(note)),
             )
             .child(
@@ -195,23 +201,23 @@ impl Workspace {
                                 Seg::Bar,
                                 list.collect(),
                                 Some(usize::from(self.split_in_3d)),
-                                &t,
+                                &theme,
                                 cx,
                                 |this, i, window, cx| this.run(["d2", "d3"][i], window, cx),
                             )
                             .aria_label("Board view"),
                         )
                         .child(
-                            icon_button("flip", "Flip board", icons::FLIP, false, &t)
-                                .text_color(t.ink3)
-                                .tooltip(tip(&t, "Flip board", self.keys.text("flip")))
+                            icon_button("flip", "Flip board", icons::FLIP, false, &theme)
+                                .text_color(theme.ink3)
+                                .tooltip(tip(&theme, "Flip board", self.keys.text("flip")))
                                 .on_click(cx.listener(|this, _, window, cx| this.run("flip", window, cx))),
                         )
                     })
                     .child(
-                        icon_button("fit", "Fit to view", icons::FIT, false, &t)
-                            .text_color(t.ink3)
-                            .tooltip(tip(&t, "Fit to view", self.keys.text("fit")))
+                        icon_button("fit", "Fit to view", icons::FIT, false, &theme)
+                            .text_color(theme.ink3)
+                            .tooltip(tip(&theme, "Fit to view", self.keys.text("fit")))
                             .on_click(cx.listener(|this, _, window, cx| this.run("fit", window, cx))),
                     ),
             )
@@ -219,22 +225,22 @@ impl Workspace {
     }
 
     fn tool_button(&self, id: &'static str, narrow: bool, cx: &mut Context<Self>) -> Stateful<Div> {
-        let t = &self.theme;
+        let theme = &self.theme;
         let on = self.tool == id;
         let name = tool_name(id);
         let ready = self.is_available(id);
-        let over = t.ink;
-        press(id, name, t)
+        let over = theme.ink;
+        press(id, name, theme)
             .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
             .when(!ready, |s| s.aria_description("Not available"))
             .h(px(30.))
             .px(px(if narrow { 6. } else { 8. }))
             .gap(px(7.))
             .rounded(px(8.))
-            .text_color(if on { t.ink } else { t.ink2 })
+            .text_color(if on { theme.ink } else { theme.ink2 })
             .when(!ready, |s| s.opacity(0.45))
             .hover(move |s| s.text_color(over))
-            .when(!on, |s| s.child(wash(t.raised, 8.)))
+            .when(!on, |s| s.child(wash(theme.raised, 8.)))
             .child(icon(icons::tool(id)))
             .when((on || self.settings.layout.tool_names) && !narrow, |s| {
                 s.child(
@@ -245,7 +251,7 @@ impl Workspace {
                 )
             })
             .tooltip(tip(
-                t,
+                theme,
                 if ready {
                     name.to_owned()
                 } else {

@@ -22,29 +22,29 @@ pub struct HeldKeys {
 impl Workspace {
     /// True when the key was used here and should go no further.
     pub(crate) fn key_pressed(&mut self, e: &KeystrokeEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let k = &e.keystroke;
-        let plain = !k.modifiers.modified();
+        let keystroke = &e.keystroke;
+        let plain = !keystroke.modifiers.modified();
         if self.capture.is_some() {
-            self.capture_key(chord(k), cx);
+            self.capture_key(chord(keystroke), cx);
             return true;
         }
-        if self.drag.is_some() && k.key == "escape" {
+        if self.drag.is_some() && keystroke.key == "escape" {
             self.end_drag(false, window, cx);
             return true;
         }
         if self.overlay.as_ref().is_some_and(|o| o.closing.is_none()) {
-            return self.overlay_key(k, window, cx);
+            return self.overlay_key(keystroke, window, cx);
         }
         let typing = e.context_stack.iter().any(|c| c.contains("Input"));
         if typing {
             // Escape and Tab leave the box; the box and the system's own shortcuts get the rest.
-            if k.key == "escape" && plain {
+            if keystroke.key == "escape" && plain {
                 self.focus.focus(window, cx);
                 return true;
             }
             return false;
         }
-        let Some(chord) = chord(k) else { return false };
+        let Some(chord) = chord(keystroke) else { return false };
         let on_drawing = [&self.focus, &self.panes_focus[0], &self.panes_focus[1]]
             .iter()
             .any(|f| f.is_focused(window));

@@ -33,19 +33,19 @@ fn drawing() -> Board3dDraw {
     d
 }
 
-fn settle(e: &mut Eye3d) {
+fn settle(eye: &mut Eye3d) {
     let from = Instant::now();
-    while e.next(SIZE, 1.) {
+    while eye.next(SIZE, 1.) {
         assert!(from.elapsed().as_secs() < 5);
     }
 }
 
-fn all_seen(e: &Eye3d) -> bool {
+fn all_seen(eye: &Eye3d) -> bool {
     let seen = |c| {
-        let p = e.camera.to_pixel(c, SIZE);
+        let p = eye.camera.to_pixel(c, SIZE);
         p.is_some_and(|p| (0..2).all(|i| (0. ..f64::from(SIZE[i])).contains(&p[i])))
     };
-    e.volume.corners().into_iter().all(seen)
+    eye.volume.corners().into_iter().all(seen)
 }
 
 #[test]
@@ -90,40 +90,43 @@ fn it_tilts_up_from_the_flat_drawing_and_lies_down_on_it_again() {
 
 #[test]
 fn the_view_turns_over_and_brings_things_in() {
-    let mut d = drawing();
-    d.eye.still = true;
-    d.eye.face_on(Face::Corner);
-    let was = d.eye.camera.angles();
-    d.eye.turn_over();
-    assert!(d.eye.below());
-    d.eye.turn_over();
-    let now = d.eye.camera.angles();
+    let mut design = drawing();
+    design.eye.still = true;
+    design.eye.face_on(Face::Corner);
+    let was = design.eye.camera.angles();
+    design.eye.turn_over();
+    assert!(design.eye.below());
+    design.eye.turn_over();
+    let now = design.eye.camera.angles();
     assert!(
-        !d.eye.below() && (0..2).all(|i| (now[i] - was[i]).abs() < 1e-9),
+        !design.eye.below() && (0..2).all(|i| (now[i] - was[i]).abs() < 1e-9),
         "{was:?} {now:?}"
     );
     // What can be seen well already stays where it is, and the rest is brought to the middle.
-    let r = d.scene.outline;
-    let camera = d.eye.camera;
-    d.eye.reveal(r);
-    assert_eq!(d.eye.camera, camera);
-    d.eye.pan([4000., 0.]);
+    let r = design.scene.outline;
+    let camera = design.eye.camera;
+    design.eye.reveal(r);
+    assert_eq!(design.eye.camera, camera);
+    design.eye.pan([4000., 0.]);
     let part = Rect::around([r.min, Point::new(r.min.x + 2_000_000, r.min.y + 1_000_000)]);
-    d.eye.reveal(part);
-    let p = [r.min.x as f64 + 1e6, r.min.y as f64 + 5e5, d.eye.faces[0]];
-    let p = d.eye.camera.to_pixel(p, SIZE).unwrap();
+    design.eye.reveal(part);
+    let p = [r.min.x as f64 + 1e6, r.min.y as f64 + 5e5, design.eye.faces[0]];
+    let p = design.eye.camera.to_pixel(p, SIZE).unwrap();
     assert!((p[0] - 500.).hypot(p[1] - 350.) < 1., "{p:?}");
     // Layers pulled apart still fit, for as long as nobody has moved the view.
-    d.eye.fit();
-    d.look_at(Look3d {
+    design.eye.fit();
+    design.look_at(Look3d {
         spread: 1.,
         still: true,
-        ..d.look.clone()
+        ..design.look.clone()
     });
-    let (low, high) = (d.eye.volume.min[2] - d.eye.reach, d.eye.volume.max[2] + d.eye.reach);
+    let (low, high) = (
+        design.eye.volume.min[2] - design.eye.reach,
+        design.eye.volume.max[2] + design.eye.reach,
+    );
     assert!(high - low > 0.7 * (r.max.x - r.min.x) as f64);
-    (d.eye.volume.min[2], d.eye.volume.max[2]) = (low, high);
-    assert!(all_seen(&d.eye));
+    (design.eye.volume.min[2], design.eye.volume.max[2]) = (low, high);
+    assert!(all_seen(&design.eye));
 }
 
 #[test]

@@ -13,19 +13,19 @@ use crate::{
 
 impl Workspace {
     pub fn status_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let t = self.theme.clone();
-        let g = self.settings.layout.gap();
+        let theme = self.theme.clone();
+        let gap = self.settings.layout.gap();
         let wide = f32::from(window.viewport_size().width);
         let open = self.settings.layout.dock;
         let item = |id: &'static str, name: &'static str, on: bool| {
-            let over = t.ink;
-            press(id, name, &t)
+            let over = theme.ink;
+            press(id, name, &theme)
                 .h(px(23.))
                 .px(px(9.))
                 .rounded(px(6.))
-                .when(on, |s| s.bg(t.thumb).text_color(t.ink))
+                .when(on, |s| s.bg(theme.thumb).text_color(theme.ink))
                 .hover(move |s| s.text_color(over))
-                .when(!on, |s| s.child(wash(t.raised, 6.)))
+                .when(!on, |s| s.child(wash(theme.raised, 6.)))
         };
         let docks = [
             (TableTab::Nets, "Nets"),
@@ -54,7 +54,7 @@ impl Workspace {
                 self.pointer
                     .last_click
                     .filter(|m| (m.0 == DrawingId::Sheet) == (on == DrawingId::Sheet))
-                    .map(|(_, m)| div().text_color(t.ink3).child(format!("Δ {}", pair(p - m)))),
+                    .map(|(_, m)| div().text_color(theme.ink3).child(format!("Δ {}", pair(p - m)))),
             )
         });
         div()
@@ -67,9 +67,9 @@ impl Workspace {
             .flex()
             .items_center()
             .gap(px(2.))
-            .pl(px(g))
-            .pr(px(g + 6.))
-            .text_color(t.ink2)
+            .pl(px(gap))
+            .pr(px(gap + 6.))
+            .text_color(theme.ink2)
             .whitespace_nowrap()
             .child(
                 item(
@@ -84,7 +84,7 @@ impl Workspace {
                         .mr(px(7.))
                         .rounded(px(4.))
                         .border_2()
-                        .border_color(t.ink3),
+                        .border_color(theme.ink3),
                 )
                 .child(div().relative().child("No checks run"))
                 .on_click(cx.listener(|this, _, window, cx| this.toggle_table(TableTab::Drc, window, cx))),
@@ -103,7 +103,7 @@ impl Workspace {
             })
             .when(wide > 760. && on == DrawingId::Board, |s| {
                 s.child(div().mr(px(6.)).child("Grid")).child(opens(
-                    chooser("grid", "Grid", shown(grid), &t).h(px(24.)),
+                    chooser("grid", "Grid", shown(grid), &theme).h(px(24.)),
                     cx,
                     move |this, at, window, cx| {
                         let list = GRIDS
@@ -124,7 +124,7 @@ impl Workspace {
                 item("unit", "Switch units", false)
                     .ml(px(2.))
                     .child(div().relative().child(if unit == Unit::Mm { "mm" } else { "mil" }))
-                    .tooltip(tip(&t, "Switch units", self.keys.text("units")))
+                    .tooltip(tip(&theme, "Switch units", self.keys.text("units")))
                     .on_click(cx.listener(|this, _, window, cx| this.run("units", window, cx))),
             )
             .children(zoom.map(|z| div().min_w(px(44.)).text_right().child(format!("{:.0}%", z * 100.))))

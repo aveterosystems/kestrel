@@ -139,7 +139,7 @@ impl Workspace {
     }
 
     pub(super) fn menu_view(&self, window: &Window, cx: &mut Context<Self>) -> Div {
-        let t = &self.theme;
+        let theme = &self.theme;
         let Some(Overlay {
             what: OverlayContent::Menu(list, bar),
             at_row,
@@ -159,15 +159,21 @@ impl Workspace {
             .overflow_y_scroll()
             .p(px(6.))
             .rounded(px(12.))
-            .bg(t.float)
-            .shadow(t.lift());
+            .bg(theme.float)
+            .shadow(theme.lift());
         for (i, item) in list.iter().enumerate() {
             let Some(item) = item else {
-                body = body.child(div().h(px(1.)).my(px(6.)).mx(px(10.)).bg(t.line));
+                body = body.child(div().h(px(1.)).my(px(6.)).mx(px(10.)).bg(theme.line));
                 continue;
             };
             if item.head {
-                body = body.child(div().px(px(10.)).py(px(4.)).text_color(t.ink3).child(item.name.clone()));
+                body = body.child(
+                    div()
+                        .px(px(10.))
+                        .py(px(4.))
+                        .text_color(theme.ink3)
+                        .child(item.name.clone()),
+                );
                 continue;
             }
             let can = item.act.is_some();
@@ -187,18 +193,18 @@ impl Workspace {
                     .pr(px(10.))
                     .rounded(px(7.))
                     .whitespace_nowrap()
-                    .when(!can, |s| s.text_color(t.ink3))
+                    .when(!can, |s| s.text_color(theme.ink3))
                     .when(can, |s| s.cursor_pointer())
-                    .when(on, |s| s.bg(t.pick).text_color(t.pick_ink))
+                    .when(on, |s| s.bg(theme.pick).text_color(theme.pick_ink))
                     .child(
                         div()
                             .w(px(18.))
                             .flex_none()
-                            .text_color(t.act)
+                            .text_color(theme.act)
                             .when(item.on, |s| s.child(icon(icons::TICK).size(px(14.)))),
                     )
                     .child(div().flex_1().child(item.name.clone()))
-                    .child(div().pl(px(24.)).text_color(t.ink3).child(item.keys.clone()))
+                    .child(div().pl(px(24.)).text_color(theme.ink3).child(item.keys.clone()))
                     .on_mouse_move(cx.listener(move |this, _, _, cx| {
                         if let Some(o) = &mut this.overlay
                             && o.at_row != Some(i)

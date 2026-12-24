@@ -148,25 +148,25 @@ impl BoardDraw {
     }
 
     fn view(&self) -> View {
-        let l = &self.look;
+        let look = &self.look;
         View {
             camera: self.eye.camera(),
             width: self.eye.width(),
             pixel_ratio: self.eye.ratio() as f32,
-            visible: l.visible,
-            active: l.active,
-            mode: l.mode,
-            strengths: l.strengths,
-            theme: l.theme.clone(),
-            grid: l.grid,
-            names: l.names,
-            part_names: l.part_names,
+            visible: look.visible,
+            active: look.active,
+            mode: look.mode,
+            strengths: look.strengths,
+            theme: look.theme.clone(),
+            grid: look.grid,
+            names: look.names,
+            part_names: look.part_names,
             light: self.light.clone(),
             painting: self.painting.clone(),
-            selected: l.selected.clone(),
-            hovered: l.hovered,
+            selected: look.selected.clone(),
+            hovered: look.hovered,
             ratsnest: Arc::default(),
-            marks: l.marks.clone(),
+            marks: look.marks.clone(),
             time: self.eye.time(),
         }
     }

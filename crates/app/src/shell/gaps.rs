@@ -15,11 +15,11 @@ use crate::{
 impl Workspace {
     /// A gap between panels. It resizes by drag and by the arrow keys, and a double-click puts it
     /// back.
-    pub fn gap_handle(&self, gap: Gap, r: Rect, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let t = &self.theme;
-        let tall = r.h > r.w;
+    pub fn gap_handle(&self, gap: Gap, rect: Rect, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let theme = &self.theme;
+        let tall = rect.h > rect.w;
         let held = matches!(self.drag, Some(Drag::Gap { gap: g, .. }) if g == gap);
-        let (grip, act) = (t.ink3, t.act);
+        let (grip, act) = (theme.ink3, theme.act);
         let name = match gap {
             Gap::Side(s) => format!("Resize the {} side", s.name()),
             Gap::Panel(p) => format!("Resize {}", p.title()),
@@ -31,9 +31,9 @@ impl Workspace {
             Gap::Split => 20,
         };
         let wider = if tall {
-            Rect::new(r.x - 2., r.y, r.w + 4., r.h)
+            Rect::new(rect.x - 2., rect.y, rect.w + 4., rect.h)
         } else {
-            Rect::new(r.x, r.y - 2., r.w, r.h + 4.)
+            Rect::new(rect.x, rect.y - 2., rect.w, rect.h + 4.)
         };
         place(wider)
             .id(("gap", id))

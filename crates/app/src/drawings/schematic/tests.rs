@@ -16,11 +16,11 @@ fn settle(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
     });
     cx.run_until_parked();
     view.update(cx, |this, cx| {
-        let r = this.frame.panes[0];
-        this.sliding.drawn.panes[0] = r;
+        let rect = this.frame.panes[0];
+        this.sliding.drawn.panes[0] = rect;
         this.move_view(DrawingId::Sheet, cx, |e| {
             e.still = true;
-            e.next([r.w as u32, r.h as u32], 1.);
+            e.next([rect.w as u32, rect.h as u32], 1.);
             e.fit();
         });
     });

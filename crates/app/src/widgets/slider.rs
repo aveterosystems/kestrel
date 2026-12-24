@@ -23,15 +23,15 @@ pub fn slider<V: 'static>(
     name: &'static str,
     value: f32,
     fills: bool,
-    t: &Theme,
+    theme: &Theme,
     cx: &mut Context<V>,
     set: impl Fn(&mut V, f32, &mut Window, &mut Context<V>) + 'static + Clone,
 ) -> Stateful<Div> {
-    let (on, off, knob) = (t.ink2, t.line, t.ink);
+    let (on, off, knob) = (theme.ink2, theme.line, theme.ink);
     let view = cx.entity();
     let held = Rc::new(Cell::new(false));
     let by_key = set.clone();
-    let shadow = ring(t);
+    let shadow = ring(theme);
     div()
         .id(id)
         .role(Role::Slider)

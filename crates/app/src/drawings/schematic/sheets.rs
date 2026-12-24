@@ -17,8 +17,8 @@ use crate::{
 
 impl Workspace {
     /// Changes how the schematic is drawn or looked at, and draws it again.
-    pub fn update_sheet(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut SheetDraw)) {
-        self.sheet_canvas.update(cx, |b, cx| f(b.change(cx)));
+    pub fn update_sheet(&self, cx: &mut Context<Self>, change: impl FnOnce(&mut SheetDraw)) {
+        self.sheet_canvas.update(cx, |b, cx| change(b.change(cx)));
     }
 
     pub(super) fn sheet_scene(&self) -> Option<&Arc<SheetScene>> {

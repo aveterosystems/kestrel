@@ -316,43 +316,43 @@ mod tests {
 
     #[test]
     fn a_fitted_view_stays_fitted_until_it_is_moved() {
-        let mut e = Eye::new(Rect::around([Point::ZERO, Point::mm(100., 50.)]));
-        e.still = true;
-        e.next([1000, 600], 2.);
-        let whole = e.camera;
+        let mut eye = Eye::new(Rect::around([Point::ZERO, Point::mm(100., 50.)]));
+        eye.still = true;
+        eye.next([1000, 600], 2.);
+        let whole = eye.camera;
         assert_eq!(whole.centre, [50e6, 25e6]);
-        e.next([500, 300], 2.);
-        assert!(e.camera.scale < whole.scale);
-        e.pan([10., 0.]);
-        let moved = e.camera;
-        e.next([1000, 600], 2.);
-        assert_eq!(e.camera, moved);
+        eye.next([500, 300], 2.);
+        assert!(eye.camera.scale < whole.scale);
+        eye.pan([10., 0.]);
+        let moved = eye.camera;
+        eye.next([1000, 600], 2.);
+        assert_eq!(eye.camera, moved);
         // Something already in view and large enough stays where it is, and the rest is brought in.
-        e.fit();
-        e.reveal(Rect::around([Point::mm(10., 10.), Point::mm(20., 20.)]), 60.);
-        assert_eq!(e.camera, whole);
-        e.reveal(Rect::around([Point::mm(200., 10.), Point::mm(201., 11.)]), 60.);
-        assert_eq!(e.camera.centre, [200.5e6, 10.5e6]);
-        assert!((e.camera.scale - 60. * 2. / 1e6).abs() < 1e-12);
+        eye.fit();
+        eye.reveal(Rect::around([Point::mm(10., 10.), Point::mm(20., 20.)]), 60.);
+        assert_eq!(eye.camera, whole);
+        eye.reveal(Rect::around([Point::mm(200., 10.), Point::mm(201., 11.)]), 60.);
+        assert_eq!(eye.camera.centre, [200.5e6, 10.5e6]);
+        assert!((eye.camera.scale - 60. * 2. / 1e6).abs() < 1e-12);
     }
 
     #[test]
     fn turning_over_can_be_taken_back_on_the_way() {
-        let mut e = Eye::new(Rect::around([Point::ZERO, Point::mm(100., 50.)]));
-        assert!(!e.turn_over(), "there is nothing to see yet");
-        e.next([1000, 600], 2.);
+        let mut eye = Eye::new(Rect::around([Point::ZERO, Point::mm(100., 50.)]));
+        assert!(!eye.turn_over(), "there is nothing to see yet");
+        eye.next([1000, 600], 2.);
         let gone = |e: &mut Eye, k: f64| e.turning = Instant::now().checked_sub(Duration::from_secs_f64(k * TURN));
-        assert_eq!(e.width(), 1.);
-        assert!(e.turn_over() && e.next([1000, 600], 2.));
-        gone(&mut e, 0.5);
-        assert!(e.width() < 0.1);
+        assert_eq!(eye.width(), 1.);
+        assert!(eye.turn_over() && eye.next([1000, 600], 2.));
+        gone(&mut eye, 0.5);
+        assert!(eye.width() < 0.1);
         // Past half way it goes back from where it is.
-        gone(&mut e, 0.8);
-        let was = e.width();
-        assert!(e.turn_over() && (e.width() - was).abs() < 0.05 && e.turned().is_some_and(|k| k < 0.3));
-        gone(&mut e, 1.);
-        assert!(!e.next([1000, 600], 2.) && e.width() == 1.);
-        e.still = true;
-        assert!(!e.turn_over());
+        gone(&mut eye, 0.8);
+        let was = eye.width();
+        assert!(eye.turn_over() && (eye.width() - was).abs() < 0.05 && eye.turned().is_some_and(|k| k < 0.3));
+        gone(&mut eye, 1.);
+        assert!(!eye.next([1000, 600], 2.) && eye.width() == 1.);
+        eye.still = true;
+        assert!(!eye.turn_over());
     }
 }

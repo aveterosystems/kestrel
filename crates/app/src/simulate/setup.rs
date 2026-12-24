@@ -29,8 +29,8 @@ impl Supplies<'_> {
     }
 
     fn reference(&self, part: usize) -> String {
-        let f = self.design.board.footprints.get(part);
-        f.map_or(String::new(), |f| f.reference().to_owned())
+        let footprint = self.design.board.footprints.get(part);
+        footprint.map_or(String::new(), |f| f.reference().to_owned())
     }
 
     fn pins(&self, part: usize, net: NetId) -> Pins {
@@ -108,13 +108,17 @@ impl Supplies<'_> {
     /// The solver follows the current back only if every part on the net says where it leaves, so either all of them
     /// use one ground they share, or none does.
     fn join(&mut self, net: NetId) {
-        let d = self.design;
+        let design = self.design;
         let name = self.name(net);
         let grounds = |part: &str| -> Vec<&str> {
-            let part = d.facts.part_of.get(part).and_then(|&i| d.board.footprints.get(i));
+            let part = design
+                .facts
+                .part_of
+                .get(part)
+                .and_then(|&i| design.board.footprints.get(i));
             let pads = part.into_iter().flat_map(|f| &f.pads);
             let nets = pads.filter(|p| p.kind != PadKind::Unplated).filter_map(|p| {
-                let n = d.board.nets.get(p.net.0 as usize)?;
+                let n = design.board.nets.get(p.net.0 as usize)?;
                 is_ground(&n.name).then_some(&*n.name)
             });
             nets.collect()
@@ -123,10 +127,10 @@ impl Supplies<'_> {
         let mut ends: Vec<(String, &mut Option<Pins>)> = vec![];
         let sources = s.sources.iter_mut().filter(|s| s.from.net == name);
         ends.extend(sources.map(|s| {
-            let part = d.facts.part_of.get(&*s.from.part);
+            let part = design.facts.part_of.get(&*s.from.part);
             let part = part
-                .and_then(|&p| regulator(d, p, net))
-                .and_then(|p| d.board.footprints.get(p));
+                .and_then(|&p| regulator(design, p, net))
+                .and_then(|p| design.board.footprints.get(p));
             let part = part.map_or(s.from.part.clone(), |f| f.reference().to_owned());
             (part, &mut s.to)
         }));
@@ -156,10 +160,10 @@ impl Supplies<'_> {
 
 impl Workspace {
     /// Changes the setup, keeps it, and asks again.
-    pub(super) fn change_setup(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Supplies)) {
+    pub(super) fn change_setup(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Supplies)) {
         let design = self.design.clone();
         let before = self.simulation.setup.clone();
-        f(&mut Supplies {
+        change(&mut Supplies {
             design: &design,
             setup: &mut self.simulation.setup,
         });

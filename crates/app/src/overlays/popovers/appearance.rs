@@ -13,7 +13,7 @@ use crate::{
 
 impl Workspace {
     pub(super) fn appearance_popover(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let t = &self.theme;
+        let theme = &self.theme;
         let looks = &self.settings.looks;
         let s = looks.scheme();
         let paint = self.overlay.as_ref().and_then(|o| o.paint);
@@ -24,7 +24,7 @@ impl Workspace {
                 Seg::Wide,
                 vec![choice("Dark"), choice("Light")],
                 Some(usize::from(looks.mode == Mode::Light)),
-                t,
+                theme,
                 cx,
                 |this, i, _, cx| this.restyle(cx, |l| l.mode = if i == 0 { Mode::Dark } else { Mode::Light }),
             )
@@ -40,7 +40,7 @@ impl Workspace {
                 .children(SCHEMES.map(|(name, v)| {
                     let on = looks.own.is_none() && named(name);
                     let (a, b) = (oklch(0.42, v.chroma * 0.0026, v.hue), hex(v.accent));
-                    press(name, name, t)
+                    press(name, name, theme)
                         .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
                         .size(px(22.))
                         .rounded(px(11.))
@@ -51,9 +51,9 @@ impl Workspace {
                         ))
                         .when(on, |s| {
                             let ring = div().absolute().inset(px(-4.)).rounded(px(15.)).border_2();
-                            s.child(ring.border_color(t.ink))
+                            s.child(ring.border_color(theme.ink))
                         })
-                        .tooltip(crate::widgets::tip(t, name, String::new()))
+                        .tooltip(crate::widgets::tip(theme, name, String::new()))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.restyle(cx, |l| {
                                 l.scheme = name.into();
@@ -74,7 +74,7 @@ impl Workspace {
         out.push(
             slide_row(
                 "Tint",
-                slider("tint", "Tint", s.hue / 360., false, t, cx, move |this, v, _, cx| {
+                slider("tint", "Tint", s.hue / 360., false, theme, cx, move |this, v, _, cx| {
                     own(this, cx, &|s| s.hue = v * 360.);
                 }),
             )
@@ -88,7 +88,7 @@ impl Workspace {
                     "Strength",
                     s.chroma / 50.,
                     false,
-                    t,
+                    theme,
                     cx,
                     move |this, v, _, cx| {
                         own(this, cx, &|s| s.chroma = v * 50.);
@@ -108,21 +108,21 @@ impl Workspace {
         out.push(
             self.popover_heading("Layer colours")
                 .child(
-                    quiet("reset", "Reset", false, t)
+                    quiet("reset", "Reset", false, theme)
                         .font_weight(FontWeight::NORMAL)
                         .on_click(cx.listener(|this, _, _, cx| this.restyle(cx, |l| l.my_layers().clear()))),
                 )
                 .into_any_element(),
         );
-        let d = &self.design;
-        let count = d.facts.copper.len();
+        let design = &self.design;
+        let count = design.facts.copper.len();
         for pair in (0..count).collect::<Vec<_>>().chunks(2) {
             out.push(
                 div()
                     .flex()
                     .gap(px(14.))
                     .children(pair.iter().map(|&i| {
-                        let name = d.layer_name(d.facts.copper[i]).to_owned();
+                        let name = design.layer_name(design.facts.copper[i]).to_owned();
                         self.colour_row(name.into(), ColourOf::Layer(i), looks.layer(i, count), cx)
                     }))
                     .when(pair.len() == 1, |s| s.child(div().flex_1()))

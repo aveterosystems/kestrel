@@ -17,19 +17,19 @@ impl Workspace {
         if pick == self.selection {
             return;
         }
-        let d = self.design.clone();
+        let design = self.design.clone();
         self.selection = pick;
         self.selected_at = Instant::now();
         self.all_pins = false;
         self.scroll("props").set_offset(Point::default());
         let on: Vec<usize> = match (&self.selection, self.selected_net()) {
-            (Selection::Parts(p), _) => d
+            (Selection::Parts(p), _) => design
                 .board
                 .footprints
                 .get(p[0])
-                .and_then(|f| d.facts.symbols.get(f.reference()))
+                .and_then(|f| design.facts.symbols.get(f.reference()))
                 .map_or(vec![], |l| l.iter().map(|s| s.0).collect()),
-            (_, Some(n)) => d.facts.sheets_of.get(&n).cloned().unwrap_or_default(),
+            (_, Some(n)) => design.facts.sheets_of.get(&n).cloned().unwrap_or_default(),
             _ => vec![],
         };
         if let Some(first) = on.first()
@@ -48,11 +48,11 @@ impl Workspace {
 
     pub fn select_named(&mut self, name: Option<String>, cx: &mut Context<Self>) {
         let Some(name) = name else { return };
-        let f = &self.design.facts;
+        let facts = &self.design.facts;
         let part = |i: &&usize| self.design.board.footprints[**i].reference() == name;
-        let pick = match f.part_list.iter().find(part) {
+        let pick = match facts.part_list.iter().find(part) {
             Some(i) => Some(Selection::Parts(vec![*i])),
-            None => f
+            None => facts
                 .net_list
                 .iter()
                 .find(|n| self.design.net_name(**n) == name)
@@ -82,28 +82,28 @@ impl Workspace {
     }
 
     pub(crate) fn select_similar(&mut self, cx: &mut Context<Self>) {
-        let b = &self.design.board;
+        let board = &self.design.board;
         let alike =
             |n: usize, same: &mut dyn FnMut(usize) -> bool| -> Vec<usize> { (0..n).filter(|i| same(*i)).collect() };
         let (pick, what) = match &self.selection {
             Selection::Parts(p) => {
-                let me = &b.footprints[p[0]];
-                let list = alike(b.footprints.len(), &mut |i| {
-                    b.footprints[i].value() == me.value() && b.footprints[i].library == me.library
+                let me = &board.footprints[p[0]];
+                let list = alike(board.footprints.len(), &mut |i| {
+                    board.footprints[i].value() == me.value() && board.footprints[i].library == me.library
                 });
                 (Selection::Parts(list), "same value and footprint")
             }
             Selection::Tracks(t) => {
-                let me = b.tracks[t[0]];
-                let list = alike(b.tracks.len(), &mut |i| {
-                    b.tracks[i].width == me.width && b.tracks[i].layer == me.layer
+                let me = board.tracks[t[0]];
+                let list = alike(board.tracks.len(), &mut |i| {
+                    board.tracks[i].width == me.width && board.tracks[i].layer == me.layer
                 });
                 (Selection::Tracks(list), "same width and layer")
             }
             Selection::Vias(v) => {
-                let me = b.vias[v[0]];
+                let me = board.vias[v[0]];
                 (
-                    Selection::Vias(alike(b.vias.len(), &mut |i| b.vias[i].size == me.size)),
+                    Selection::Vias(alike(board.vias.len(), &mut |i| board.vias[i].size == me.size)),
                     "same size",
                 )
             }

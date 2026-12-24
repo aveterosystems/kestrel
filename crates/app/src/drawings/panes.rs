@@ -73,8 +73,8 @@ impl Workspace {
         out
     }
 
-    fn pane_view(&mut self, i: usize, what: PaneContent, r: Rect, cx: &mut Context<Self>) -> AnyElement {
-        let t = self.theme.clone();
+    fn pane_view(&mut self, i: usize, what: PaneContent, rect: Rect, cx: &mut Context<Self>) -> AnyElement {
+        let theme = self.theme.clone();
         let split = self.view == View::Split;
         let solid = self.board_3d.shown && self.board_3d.pane == i;
         let name = match what {
@@ -89,13 +89,13 @@ impl Workspace {
             && !solid
             && !self.settings.layout.is_seen(Panel::Layers)
             && self.view != View::Schematic;
-        let ring = t.act;
+        let ring = theme.act;
         let drawing = self.pane_content(what, cx);
-        place(r)
+        place(rect)
             .id(("pane", i))
             .rounded(px(self.corner_radius()))
             .overflow_hidden()
-            .bg(t.ground)
+            .bg(theme.ground)
             .child(
                 div()
                     .id("drawing")
@@ -129,7 +129,7 @@ impl Workspace {
                     .absolute()
                     .inset_0()
                     .rounded(px(self.corner_radius()))
-                    .shadow(t.edge()),
+                    .shadow(theme.edge()),
             )
             .children(
                 self.results_scale()
@@ -143,7 +143,7 @@ impl Workspace {
 
     /// The name of a drawing, which can be carried to swap the two over.
     fn pane_name_view(&self, i: usize, what: PaneContent, cx: &mut Context<Self>) -> Stateful<Div> {
-        let t = &self.theme;
+        let theme = &self.theme;
         let twin = self.settings.layout.twin;
         let (name, about) = match (i, twin) {
             (1, _) => ("Board", "Drag to swap sides"),
@@ -161,18 +161,18 @@ impl Workspace {
             .flex()
             .items_center()
             .rounded(px(9.))
-            .bg(t.float.opacity(0.88))
-            .shadow(t.edge())
+            .bg(theme.float.opacity(0.88))
+            .shadow(theme.edge())
             .occlude()
             .child(
-                press("name", name, t)
+                press("name", name, theme)
                     .h(px(26.))
                     .px(px(11.))
                     .rounded(px(9.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .cursor_grab()
                     .child(name)
-                    .tooltip(tip(t, about, String::new()))
+                    .tooltip(tip(theme, about, String::new()))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, e: &MouseDownEvent, _, cx| {
@@ -193,10 +193,10 @@ impl Workspace {
             .when(
                 what == PaneContent::Schematic && !self.design.schematic.instances.is_empty(),
                 |s| {
-                    let button = chooser("sheet", "Sheet", self.design.sheet_name(self.sheet).to_owned(), t)
+                    let button = chooser("sheet", "Sheet", self.design.sheet_name(self.sheet).to_owned(), theme)
                         .h(px(26.))
                         .pr(px(6.))
-                        .text_color(t.ink2);
+                        .text_color(theme.ink2);
                     s.child(opens(button, cx, |this, at, window, cx| {
                         let list = this.design.facts.sheet_list.iter().map(|l| {
                             let k = l.at;
@@ -214,8 +214,8 @@ impl Workspace {
 
     /// The layer controls on the drawing, for when the Layers panel is out of the way.
     fn layer_bar(&self, cx: &mut Context<Self>) -> Div {
-        let t = &self.theme;
-        let d = &self.design;
+        let theme = &self.theme;
+        let design = &self.design;
         let others = [OtherLayers::Show, OtherLayers::Dim, OtherLayers::Hide];
         let on = others.iter().position(|o| *o == self.board_shows.others);
         let modes = seg(
@@ -223,31 +223,31 @@ impl Workspace {
             Seg::Plain,
             ["All", "Dim", "Only"].map(choice).into(),
             on,
-            t,
+            theme,
             cx,
             move |this, i, _, cx| {
                 this.board_shows.others = others[i];
                 cx.notify();
             },
         );
-        let layers = d.facts.copper.iter().enumerate().map(|(i, l)| {
+        let layers = design.facts.copper.iter().enumerate().map(|(i, l)| {
             let on = i == self.board_shows.layer;
             let seen = self.board_shows.seen.get(i).copied().unwrap_or(true);
-            let name = d.layer_name(*l).to_owned();
-            press(("layer", i), name.clone(), t)
+            let name = design.layer_name(*l).to_owned();
+            press(("layer", i), name.clone(), theme)
                 .aria_selected(on)
                 .h(px(26.))
                 .px(px(9.))
                 .gap(px(6.))
                 .rounded(px(6.))
-                .text_color(if on { t.ink } else { t.ink2 })
+                .text_color(if on { theme.ink } else { theme.ink2 })
                 .hover(|s| s)
-                .when(on, |s| s.bg(t.thumb))
-                .when(!on, |s| s.child(wash(t.raised, 6.)))
+                .when(on, |s| s.bg(theme.thumb))
+                .when(!on, |s| s.child(wash(theme.raised, 6.)))
                 .when(!seen, |s| s.opacity(0.45))
                 .child(swatch(self.layer_colour(i)))
                 .child(div().relative().child(name))
-                .tooltip(tip(t, d.facts.role[i].clone(), String::new()))
+                .tooltip(tip(theme, design.facts.role[i].clone(), String::new()))
                 .on_click(cx.listener(move |this, _, _, cx| this.set_layer(i, cx)))
         });
         div()
@@ -271,8 +271,8 @@ impl Workspace {
                     .max_w_full()
                     .overflow_x_scroll()
                     .rounded(px(10.))
-                    .bg(t.float.opacity(0.92))
-                    .shadow(t.lift())
+                    .bg(theme.float.opacity(0.92))
+                    .shadow(theme.lift())
                     .child(modes.mr(px(5.)))
                     .children(layers),
             )

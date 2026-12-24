@@ -21,7 +21,7 @@ impl Global for Pressed {}
 
 impl Render for Tip {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = &self.theme;
+        let theme = &self.theme;
         // A button that was just pressed needs no more explaining, and may have opened a menu here.
         if cx.default_global::<Pressed>().0 == window.mouse_position() {
             return div();
@@ -33,15 +33,15 @@ impl Render for Tip {
                 .px(px(11.))
                 .py(px(6.))
                 .max_w(px(320.))
-                .bg(t.float)
+                .bg(theme.float)
                 .rounded(px(10.))
-                .shadow(t.lift())
-                .text_color(t.ink)
+                .shadow(theme.lift())
+                .text_color(theme.ink)
                 .text_size(px(12.5))
                 .line_height(px(17.5))
                 .child(self.text.clone())
                 .when(!self.keys.is_empty(), |s| {
-                    s.child(div().text_color(t.ink3).child(self.keys.clone()))
+                    s.child(div().text_color(theme.ink3).child(self.keys.clone()))
                 }),
         )
     }

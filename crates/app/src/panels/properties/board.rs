@@ -16,13 +16,13 @@ use crate::{
 impl Workspace {
     pub(super) fn board_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let (t, d, u) = (self.theme.clone(), self.design.clone(), self.unit());
-        let f = &d.facts;
-        let layers = format!("{} layers", f.copper.len());
-        let about = f.size.map_or(layers.clone(), |(w, h)| {
+        let facts = &d.facts;
+        let layers = format!("{} layers", facts.copper.len());
+        let about = facts.size.map_or(layers.clone(), |(w, h)| {
             format!("{} × {}, {layers}", u.show(w as f64, 1), u.full(h as f64, 1))
         });
-        let mut by = vec![(0., 0); f.copper.len()];
-        for n in &f.nets {
+        let mut by = vec![(0., 0); facts.copper.len()];
+        for n in &facts.nets {
             for (sum, b) in by.iter_mut().zip(&n.by) {
                 sum.0 += b.0;
                 sum.1 += b.1;
@@ -33,9 +33,9 @@ impl Workspace {
         let routing = pairs_two(
             &t,
             vec![
-                row("Nets", f.net_list.len().to_string()),
+                row("Nets", facts.net_list.len().to_string()),
                 ("To route".into(), unknown),
-                row("Parts", f.part_list.len().to_string()),
+                row("Parts", facts.part_list.len().to_string()),
                 row("Vias", d.board.vias.len().to_string()),
             ],
         );

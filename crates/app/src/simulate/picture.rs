@@ -90,8 +90,8 @@ impl Workspace {
     }
 }
 
-fn picture_of_power(p: &Power, net: NetId, ground: bool, current: bool) -> Option<Picture> {
-    let maps: Vec<&Map> = p.maps.iter().filter(|m| m.net == Some(net)).collect();
+fn picture_of_power(power: &Power, net: NetId, ground: bool, current: bool) -> Option<Picture> {
+    let maps: Vec<&Map> = power.maps.iter().filter(|m| m.net == Some(net)).collect();
     // Ground rises towards the parts, and every other net falls.
     let far = |v: f64| if ground { v } else { -v.abs() };
     let lo = maps.iter().flat_map(|m| values(m)).map(far).fold(f64::MAX, f64::min);
@@ -141,10 +141,10 @@ fn picture_of_power(p: &Power, net: NetId, ground: bool, current: bool) -> Optio
     })
 }
 
-fn picture_of_heat(h: &Heat) -> Option<Picture> {
-    let all = || h.maps.iter().flat_map(values);
+fn picture_of_heat(heat: &Heat) -> Option<Picture> {
+    let all = || heat.maps.iter().flat_map(values);
     let (lo, hi) = all().fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(v), b.max(v)));
-    if h.maps.is_empty() || !(hi - lo).is_finite() {
+    if heat.maps.is_empty() || !(hi - lo).is_finite() {
         return None;
     }
     let steps = [0.1, 0.2, 0.5, 1., 2., 5., 10., 20.];
@@ -155,7 +155,7 @@ fn picture_of_heat(h: &Heat) -> Option<Picture> {
     let of = |v: f64| ((v - lo) / (top - lo)) as f32;
     let layer = |(i, m): (usize, &Map)| {
         // The board comes before the copper on it.
-        let board = h.maps[i + 1..].iter().any(|n| n.layer == m.layer);
+        let board = heat.maps[i + 1..].iter().any(|n| n.layer == m.layer);
         let through = if board { Through::Board } else { Through::Copper };
         (
             m.layer,
@@ -164,7 +164,7 @@ fn picture_of_heat(h: &Heat) -> Option<Picture> {
         )
     };
     Some(Picture {
-        layers: h.maps.iter().enumerate().map(layer).collect(),
+        layers: heat.maps.iter().enumerate().map(layer).collect(),
         scale: Scale {
             lo,
             top,
@@ -183,14 +183,14 @@ fn square(s: &ecad_sim::MapSquare, values: [f32; 4]) -> Square {
     }
 }
 
-fn values(m: &Map) -> impl Iterator<Item = f64> + '_ {
-    m.squares().flat_map(|s| s.values)
+fn values(map: &Map) -> impl Iterator<Item = f64> + '_ {
+    map.squares().flat_map(|s| s.values)
 }
 
 /// How much there is to see on a layer: how far its voltage spreads, and over how much copper.
-fn telling(m: &Map) -> f64 {
+fn telling(map: &Map) -> f64 {
     let (mut area, mut sum, mut squares) = (0., 0., 0.);
-    for s in m.squares() {
+    for s in map.squares() {
         let (a, v) = (s.covered * s.side * s.side, s.values.iter().sum::<f64>() / 4.);
         area += a;
         sum += a * v;

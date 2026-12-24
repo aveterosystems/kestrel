@@ -10,16 +10,16 @@ const COMMAND_KEYS: [&str; 10] = ["K", "Z", "A", "Y", "X", "C", "V", "S", "O", "
 
 /// The name of a key as shortcuts are written here, such as `Ctrl+Shift+L`, or `None` for a
 /// modifier on its own.
-pub fn chord(k: &Keystroke) -> Option<String> {
-    let m = &k.modifiers;
-    let key = match k.key.as_str() {
+pub fn chord(keystroke: &Keystroke) -> Option<String> {
+    let m = &keystroke.modifiers;
+    let key = match keystroke.key.as_str() {
         "" | "shift" | "control" | "alt" | "platform" | "function" | "cmd" | "fn" => return None,
         "space" | " " => "Space".into(),
         "pageup" => "PageUp".into(),
         "pagedown" => "PageDown".into(),
-        k if k.chars().count() == 1 => k.to_uppercase(),
-        k => {
-            let mut c = k.chars();
+        keystroke if keystroke.chars().count() == 1 => keystroke.to_uppercase(),
+        keystroke => {
+            let mut c = keystroke.chars();
             c.next()
                 .map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
         }

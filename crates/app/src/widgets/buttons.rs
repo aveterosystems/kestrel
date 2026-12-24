@@ -15,8 +15,8 @@ use crate::{
 };
 
 /// A thing to press, with a name for screen readers. The caller adds the contents and `on_click`.
-pub fn press(id: impl Into<ElementId>, name: impl Into<SharedString>, t: &Theme) -> Stateful<Div> {
-    let shadow = ring(t);
+pub fn press(id: impl Into<ElementId>, name: impl Into<SharedString>, theme: &Theme) -> Stateful<Div> {
+    let shadow = ring(theme);
     div()
         .id(id)
         .role(Role::Button)
@@ -38,56 +38,56 @@ pub fn icon_button(
     name: impl Into<SharedString>,
     body: &'static str,
     small: bool,
-    t: &Theme,
+    theme: &Theme,
 ) -> Stateful<Div> {
     let (side, radius, ink, over) = if small {
-        (24., 7., t.ink3, t.ink)
+        (24., 7., theme.ink3, theme.ink)
     } else {
-        (30., 9., t.ink2, t.ink)
+        (30., 9., theme.ink2, theme.ink)
     };
-    press(id, name, t)
+    press(id, name, theme)
         .size(px(side))
         .justify_center()
         .rounded(px(radius))
         .text_color(ink)
         .hover(move |s| s.text_color(over))
-        .child(wash(t.raised, radius))
+        .child(wash(theme.raised, radius))
         .child(icon(body))
 }
 
 /// A bordered button with a word in it.
-pub fn button(id: impl Into<ElementId>, name: impl Into<SharedString>, t: &Theme) -> Stateful<Div> {
-    let (name, over) = (name.into(), t.pick_ink);
-    press(id, name.clone(), t)
+pub fn button(id: impl Into<ElementId>, name: impl Into<SharedString>, theme: &Theme) -> Stateful<Div> {
+    let (name, over) = (name.into(), theme.pick_ink);
+    press(id, name.clone(), theme)
         .h(px(27.))
         .px(px(10.))
         .justify_center()
         .rounded(px(7.))
-        .bg(t.field)
-        .shadow(t.edge())
+        .bg(theme.field)
+        .shadow(theme.edge())
         .hover(move |s| s.text_color(over))
-        .child(wash(t.pick, 7.))
+        .child(wash(theme.pick, 7.))
         .child(div().relative().child(name))
 }
 
 /// A word that turns into a button under the pointer.
-pub fn quiet(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool, t: &Theme) -> Stateful<Div> {
-    let (name, over) = (name.into(), t.ink);
-    press(id, name.clone(), t)
+pub fn quiet(id: impl Into<ElementId>, name: impl Into<SharedString>, on: bool, theme: &Theme) -> Stateful<Div> {
+    let (name, over) = (name.into(), theme.ink);
+    press(id, name.clone(), theme)
         .h(px(25.))
         .px(px(9.))
         .rounded(px(8.))
-        .text_color(if on { t.ink } else { t.ink3 })
-        .when(on, |s| s.bg(t.raised))
+        .text_color(if on { theme.ink } else { theme.ink3 })
+        .when(on, |s| s.bg(theme.raised))
         .hover(move |s| s.text_color(over))
-        .child(wash(t.raised, 8.))
+        .child(wash(theme.raised, 8.))
         .child(div().relative().child(name))
 }
 
-pub fn link(id: impl Into<ElementId>, name: impl Into<SharedString>, t: &Theme) -> Stateful<Div> {
+pub fn link(id: impl Into<ElementId>, name: impl Into<SharedString>, theme: &Theme) -> Stateful<Div> {
     let name = name.into();
-    press(id, name.clone(), t)
-        .text_color(t.link)
+    press(id, name.clone(), theme)
+        .text_color(theme.link)
         .rounded(px(4.))
         .hover(|s| s.underline())
         .child(name)

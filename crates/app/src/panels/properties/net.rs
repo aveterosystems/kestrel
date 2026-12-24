@@ -116,12 +116,12 @@ impl Workspace {
             .take(SOME)
             .enumerate()
             .filter_map(|(k, &(part, pad))| {
-                let f = d.board.footprints.get(part)?;
-                let p = f.pads.get(pad)?;
-                let name = link(("on", k), f.reference().to_owned(), &t)
+                let footprint = d.board.footprints.get(part)?;
+                let p = footprint.pads.get(pad)?;
+                let name = link(("on", k), footprint.reference().to_owned(), &t)
                     .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Parts(vec![part]), false, cx)));
                 let number = div().text_color(t.ink3).child(p.number.to_string());
-                let what = p.function.as_deref().unwrap_or(f.value()).to_owned();
+                let what = p.function.as_deref().unwrap_or(footprint.value()).to_owned();
                 Some(
                     cells(vec![
                         (52., div().flex().child(name).into_any_element()),

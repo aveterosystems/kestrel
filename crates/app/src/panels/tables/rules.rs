@@ -19,13 +19,13 @@ const RULES: [&str; 5] = [
 
 impl Workspace {
     pub(super) fn rules_body(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let t = self.theme.clone();
-        let d = self.design.clone();
-        let b = &d.board;
-        let u = self.unit();
-        let show = |v: Option<Nm>| v.map_or("–".to_owned(), |v| u.show(v as f64, 3));
-        let areas: Vec<_> = b.zones.iter().filter(|z| z.keepout.is_some()).collect();
-        let l = &b.limits;
+        let theme = self.theme.clone();
+        let design = self.design.clone();
+        let board = &design.board;
+        let unit = self.unit();
+        let show = |v: Option<Nm>| v.map_or("–".to_owned(), |v| unit.show(v as f64, 3));
+        let areas: Vec<_> = board.zones.iter().filter(|z| z.keepout.is_some()).collect();
+        let l = &board.limits;
         let limits = [
             ("Clearance", l.clearance),
             ("Track width", l.track_width),
@@ -37,14 +37,14 @@ impl Workspace {
             ("Copper to edge", l.edge_clearance),
         ];
         let count = [
-            b.classes.len(),
+            board.classes.len(),
             0,
             areas.len(),
             0,
             limits.iter().filter(|l| l.1.is_some()).count(),
         ];
 
-        let nav = glide("rulenav", Some(self.rule_tab), plate(&t, t.pick, 7., false))
+        let nav = glide("rulenav", Some(self.rule_tab), plate(&theme, theme.pick, 7., false))
             .role(Role::TabList)
             .aria_label("Rules")
             .flex()
@@ -54,7 +54,7 @@ impl Workspace {
             .py(px(8.))
             .pr(px(8.))
             .border_r_1()
-            .border_color(t.line)
+            .border_color(theme.line)
             .children(RULES.iter().enumerate().map(|(i, name)| {
                 let on = i == self.rule_tab;
                 let n = if count[i] > 0 {
@@ -62,7 +62,7 @@ impl Workspace {
                 } else {
                     String::new()
                 };
-                list_line(i, *name, n, on, self.row_height(), &t)
+                list_line(i, *name, n, on, self.row_height(), &theme)
                     .role(Role::Tab)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.rule_tab = i;
@@ -73,7 +73,7 @@ impl Workspace {
                 div()
                     .px(px(9.))
                     .pt(px(8.))
-                    .text_color(t.ink3)
+                    .text_color(theme.ink3)
                     .child("When rules disagree, an area wins, then a value between two classes, then the class."),
             );
 
@@ -82,7 +82,7 @@ impl Workspace {
                 .px(px(9.))
                 .pt(px(8.))
                 .max_w(px(520.))
-                .text_color(t.ink3)
+                .text_color(theme.ink3)
                 .child(text)
                 .into_any_element()
         };
@@ -92,7 +92,7 @@ impl Workspace {
                     .flex()
                     .items_center()
                     .h(px(high))
-                    .when(head, |s| s.text_color(t.ink3))
+                    .when(head, |s| s.text_color(theme.ink3))
                     .children(cells.into_iter().enumerate().map(|(i, c)| {
                         div()
                             .px(px(if i == 0 { 9. } else { 6. }))
@@ -113,13 +113,17 @@ impl Workspace {
         let heads = |list: &[&str]| list.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
         let body: Vec<AnyElement> = match self.rule_tab {
             0 => {
-                let mut sizes = vec![0usize; b.classes.len()];
-                for n in &d.facts.net_list {
-                    if let Some(s) = b.nets.get(n.0 as usize).and_then(|n| sizes.get_mut(n.class as usize)) {
+                let mut sizes = vec![0usize; board.classes.len()];
+                for n in &design.facts.net_list {
+                    if let Some(s) = board
+                        .nets
+                        .get(n.0 as usize)
+                        .and_then(|n| sizes.get_mut(n.class as usize))
+                    {
                         *s += 1;
                     }
                 }
-                let rows = b.classes.iter().zip(sizes).map(|(c, n)| {
+                let rows = board.classes.iter().zip(sizes).map(|(c, n)| {
                     let mut row = vec![c.name.to_string(), n.to_string()];
                     let own = [
                         c.clearance,
@@ -149,10 +153,10 @@ impl Workspace {
             }
             1 => {
                 let mut titles = vec![String::new()];
-                titles.extend(b.classes.iter().map(|c| c.name.to_string()));
-                let rows = b.classes.iter().enumerate().map(|(i, a)| {
+                titles.extend(board.classes.iter().map(|c| c.name.to_string()));
+                let rows = board.classes.iter().enumerate().map(|(i, a)| {
                     let mut row = vec![a.name.to_string()];
-                    row.extend(b.classes.iter().enumerate().map(|(j, c)| {
+                    row.extend(board.classes.iter().enumerate().map(|(j, c)| {
                         if j > i {
                             String::new()
                         } else {

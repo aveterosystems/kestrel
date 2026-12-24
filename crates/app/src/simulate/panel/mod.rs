@@ -40,16 +40,16 @@ impl Workspace {
         if self.result_kind == ResultKind::Signals {
             return out;
         }
-        let t = self.theme.clone();
+        let theme = self.theme.clone();
         if self.file.is_some() && self.design.setup_file.is_none() {
             let why = "The simulation setup beside this project could not be read. It is left as it is, and nothing you change here is kept.";
-            out.push(div().mb(px(12.)).text_color(t.err).child(why).into_any_element());
+            out.push(div().mb(px(12.)).text_color(theme.err).child(why).into_any_element());
         }
         let problems = self.simulation.problems.iter().take(SOME).enumerate();
         let problems: Vec<AnyElement> = problems
             .map(|(i, p)| {
                 let place = p.at.map(|at| {
-                    link(("problem", i), "Go to", &t)
+                    link(("problem", i), "Go to", &theme)
                         .on_click(cx.listener(move |this, _, _, cx| this.go_to_problem(at, None, cx)))
                 });
                 let words = div().child(p.text.clone());
@@ -70,7 +70,7 @@ impl Workspace {
     }
 
     fn results_heading(&self, cx: &mut Context<Self>) -> AnyElement {
-        let s = &self.simulation;
+        let simulation = &self.simulation;
         let (title, about) = match self.result_kind {
             ResultKind::Current => (
                 "Current",
@@ -86,15 +86,15 @@ impl Workspace {
                 "Give at least one part a current to see how much voltage is lost on the way.",
             ),
         };
-        if !s.problems.is_empty() {
+        if !simulation.problems.is_empty() {
             return self.heading(
                 "Not solved",
                 "Put this right first, then it runs again by itself.",
                 vec![],
             );
         }
-        let Some(a) = s.answer(self.result_kind) else {
-            return match s.step {
+        let Some(a) = simulation.answer(self.result_kind) else {
+            return match simulation.step {
                 Some(step) => self.heading("Solving…", format!("{step}."), vec![]),
                 None => self.heading(title, about, vec![]),
             };
@@ -105,7 +105,7 @@ impl Workspace {
                     .on_click(cx.listener(move |this, _, _, cx| this.go_to_problem(at, layer, cx))),
             ]
         };
-        let net = s.net.unwrap_or_default();
+        let net = simulation.net.unwrap_or_default();
         let full = self.full_net_name(net);
         match self.result_kind {
             ResultKind::Heat => {
@@ -129,7 +129,7 @@ impl Workspace {
                     )
                 })
             }
-            _ => s.worst(&full).map(|(lost, part, volts)| {
+            _ => simulation.worst(&full).map(|(lost, part, volts)| {
                 let back = self.fed_net(net).is_some_and(|s| s.to.is_some());
                 let way = if back { " and back" } else { "" };
                 let within = if lost <= MOST_LOST * volts.abs() {
@@ -209,15 +209,15 @@ impl Workspace {
     }
 
     fn nearest_first(&self, at: Point) -> String {
-        let d = &self.design;
+        let design = &self.design;
         let away = |p: &&usize| {
-            let r = d.scene.item_bounds(Drawn::Footprint(**p as u32));
+            let r = design.scene.item_bounds(Drawn::Footprint(**p as u32));
             // Inside a part comes first, and there the one whose middle is nearest.
             let edge = Point::new(at.x.clamp(r.min.x, r.max.x), at.y.clamp(r.min.y, r.max.y));
             let middle = Point::new(r.min.x.midpoint(r.max.x), r.min.y.midpoint(r.max.y));
             (edge.distance(at) as i64, middle.distance(at) as i64)
         };
-        let near = d.facts.part_list.iter().min_by_key(away);
+        let near = design.facts.part_list.iter().min_by_key(away);
         near.map_or(String::new(), |p| format!(" near {}", self.part_reference(*p)))
     }
 
@@ -282,7 +282,7 @@ impl Workspace {
     }
 
     pub(super) fn part_reference(&self, part: usize) -> String {
-        let f = self.design.board.footprints.get(part);
-        f.map_or(String::new(), |f| f.reference().to_owned())
+        let footprint = self.design.board.footprints.get(part);
+        footprint.map_or(String::new(), |f| f.reference().to_owned())
     }
 }

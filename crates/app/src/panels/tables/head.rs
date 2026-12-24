@@ -11,23 +11,23 @@ use crate::{
 
 impl Workspace {
     pub fn tables_head(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let t = self.theme.clone();
+        let theme = self.theme.clone();
         let dock = self.settings.layout.dock;
         let on = TABS.iter().position(|x| Some(x.0) == dock);
-        let tabs = glide("docktabs", on, underline(&t))
+        let tabs = glide("docktabs", on, underline(&theme))
             .role(Role::TabList)
             .aria_label("Tables")
             .flex()
             .flex_none()
             .h_full()
             .children(TABS.iter().enumerate().map(|(i, (d, name))| {
-                let (d, over) = (*d, t.ink);
-                press(i, *name, &t)
+                let (d, over) = (*d, theme.ink);
+                press(i, *name, &theme)
                     .role(Role::Tab)
                     .aria_selected(on == Some(i))
                     .h_full()
                     .px(px(10.))
-                    .text_color(if on == Some(i) { t.ink } else { t.ink3 })
+                    .text_color(if on == Some(i) { theme.ink } else { theme.ink3 })
                     .when(on == Some(i), |s| s.font_weight(FontWeight::MEDIUM))
                     .hover(move |s| s.text_color(over))
                     .child(*name)
@@ -45,7 +45,7 @@ impl Workspace {
         let table = dock.is_some_and(|d| !self.table(&self.design, d).columns().is_empty());
         if table {
             out.push(
-                field(&self.inputs.tables, &t, window, cx)
+                field(&self.inputs.tables, &theme, window, cx)
                     .w(px(120.))
                     .flex_none()
                     .into_any_element(),
@@ -53,13 +53,13 @@ impl Workspace {
         }
         if dock == Some(TableTab::Parts) {
             out.push(
-                quiet("group", "Group", self.tables.grouped, &t)
+                quiet("group", "Group", self.tables.grouped, &theme)
                     .aria_toggled(if self.tables.grouped {
                         gpui::Toggled::True
                     } else {
                         gpui::Toggled::False
                     })
-                    .tooltip(tip(&t, "One row for each value and footprint", String::new()))
+                    .tooltip(tip(&theme, "One row for each value and footprint", String::new()))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.tables.grouped = !this.tables.grouped;
                         cx.notify();

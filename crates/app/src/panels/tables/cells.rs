@@ -64,25 +64,29 @@ impl Table<'_> {
                 }
             }
             TableTab::Parts if self.grouped => {
-                let g = d.facts.bom.get(row)?;
+                let line = d.facts.bom.get(row)?;
                 match column {
-                    0 => number(g.parts.len() as f64, g.parts.len().to_string()),
-                    1 => text(&g.refs),
-                    2 => text(&g.value),
-                    3 => text(&g.footprint),
-                    _ => text(&g.about),
+                    0 => number(line.parts.len() as f64, line.parts.len().to_string()),
+                    1 => text(&line.refs),
+                    2 => text(&line.value),
+                    3 => text(&line.footprint),
+                    _ => text(&line.about),
                 }
             }
             TableTab::Parts => {
-                let f = d.board.footprints.get(*d.facts.part_list.get(row)?)?;
+                let footprint = d.board.footprints.get(*d.facts.part_list.get(row)?)?;
                 match column {
-                    0 => text(f.reference()),
-                    1 => text(f.value()),
-                    2 => text(footprint_name(&f.library)),
-                    3 => text(d.sheet_of(f.reference()).map_or("", |s| d.sheet_name(s))),
+                    0 => text(footprint.reference()),
+                    1 => text(footprint.value()),
+                    2 => text(footprint_name(&footprint.library)),
+                    3 => text(d.sheet_of(footprint.reference()).map_or("", |s| d.sheet_name(s))),
                     _ => {
-                        let mut names: Vec<&str> =
-                            f.pads.iter().map(|p| &*p.number).filter(|n| !n.is_empty()).collect();
+                        let mut names: Vec<&str> = footprint
+                            .pads
+                            .iter()
+                            .map(|p| &*p.number)
+                            .filter(|n| !n.is_empty())
+                            .collect();
                         names.sort_unstable();
                         names.dedup();
                         number(names.len() as f64, names.len().to_string())
@@ -191,11 +195,11 @@ fn unknown() -> Cell {
     }
 }
 
-pub fn widths((lo, hi): (i64, i64), u: Unit) -> String {
+pub fn widths((lo, hi): (i64, i64), unit: Unit) -> String {
     if lo == hi {
-        u.show(lo as f64, 3)
+        unit.show(lo as f64, 3)
     } else {
-        format!("{} to {}", u.show(lo as f64, 2), u.show(hi as f64, 2))
+        format!("{} to {}", unit.show(lo as f64, 2), unit.show(hi as f64, 2))
     }
 }
 
@@ -208,8 +212,8 @@ pub fn stack_name(s: &ecad_model::StackLayer) -> &str {
 }
 
 /// Copper areas a net fills, by layer.
-pub fn areas(d: &Design, net: NetId) -> LayerSet {
-    let mine = d
+pub fn areas(design: &Design, net: NetId) -> LayerSet {
+    let mine = design
         .board
         .zones
         .iter()

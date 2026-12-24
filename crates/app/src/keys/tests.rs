@@ -14,12 +14,12 @@ fn keys(set: KeySet) -> Keys {
     Keys::new(set, BTreeMap::new())
 }
 
-fn board(c: &Command) -> bool {
-    matches!(c.place, Place::Anywhere | Place::Board)
+fn board(command: &Command) -> bool {
+    matches!(command.place, Place::Anywhere | Place::Board)
 }
 
-fn sheet(c: &Command) -> bool {
-    matches!(c.place, Place::Anywhere | Place::Schematic)
+fn sheet(command: &Command) -> bool {
+    matches!(command.place, Place::Anywhere | Place::Schematic)
 }
 
 #[test]

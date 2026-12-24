@@ -15,8 +15,8 @@ use crate::{
 
 impl Workspace {
     /// Whether a command means anything in this view.
-    pub fn applies_here(&self, c: &Command) -> bool {
-        match c.place {
+    pub fn applies_here(&self, command: &Command) -> bool {
+        match command.place {
             Place::Anywhere => true,
             Place::Board => self.view != View::Schematic,
             Place::Schematic => self.sheet_active(),
@@ -43,13 +43,13 @@ impl Workspace {
     }
 
     pub fn is_ticked(&self, id: &str) -> bool {
-        let l = &self.settings.layout;
+        let layout = &self.settings.layout;
         let sim = |s| self.view == View::Simulate && self.result_kind == s;
         let panel = |id: &str| Panel::ALL.into_iter().find(|p| panel_id(*p) == id);
         match id {
             "vsch" => self.view == View::Schematic,
-            "vsplit" => self.view == View::Split && !l.twin,
-            "vtwin" => self.view == View::Split && l.twin,
+            "vsplit" => self.view == View::Split && !layout.twin,
+            "vtwin" => self.view == View::Split && layout.twin,
             "vboard" => self.view == View::Board,
             "d2" => !self.split_in_3d,
             "d3" => self.split_in_3d,
@@ -62,9 +62,12 @@ impl Workspace {
             "simcurrent" => sim(ResultKind::Current),
             "simheat" => sim(ResultKind::Heat),
             "simsig" => sim(ResultKind::Signals),
-            "sideleft" => !l.off[0],
-            "sideright" => !l.off[1],
-            _ => id.strip_prefix("panel-").and_then(panel).is_some_and(|p| l.is_on(p)),
+            "sideleft" => !layout.off[0],
+            "sideright" => !layout.off[1],
+            _ => id
+                .strip_prefix("panel-")
+                .and_then(panel)
+                .is_some_and(|p| layout.is_on(p)),
         }
     }
 

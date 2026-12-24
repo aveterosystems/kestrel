@@ -106,12 +106,16 @@ impl Workspace {
 
     /// How far it is between the two ends being measured.
     pub fn measured_note(&self) -> Option<UnderPointer> {
-        let u = self.unit();
+        let unit = self.unit();
         let (a, b, _) = self.measured_span().filter(|_| self.tool == "measure")?;
         let by = b - a;
         Some(UnderPointer {
-            name: u.full(a.distance(b), 3),
-            about: format!("{} across, {} down", u.show(by.x as f64, 3), u.show(by.y as f64, 3)),
+            name: unit.full(a.distance(b), 3),
+            about: format!(
+                "{} across, {} down",
+                unit.show(by.x as f64, 3),
+                unit.show(by.y as f64, 3)
+            ),
         })
     }
 

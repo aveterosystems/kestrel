@@ -80,15 +80,15 @@ impl Workspace {
         self.open_menu_at(list, x, y, window, cx);
     }
 
-    pub fn panel_menu(&mut self, p: Panel, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
-        let l = &self.settings.layout;
-        let side = l.side_of(p);
-        let groups = l.groups(side);
-        let i = groups.iter().position(|g| g.contains(&p)).unwrap_or(0);
+    pub fn panel_menu(&mut self, panel: Panel, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
+        let layout = &self.settings.layout;
+        let side = layout.side_of(panel);
+        let groups = layout.groups(side);
+        let i = groups.iter().position(|g| g.contains(&panel)).unwrap_or(0);
         let low = side == crate::layout::Side::Bottom;
         let relay = |name: String, f: fn(&mut Layout, Panel)| {
             Some(MenuLine::new(name, move |this, _, cx| {
-                this.change_layout(cx, |l| f(l, p))
+                this.change_layout(cx, |l| f(l, panel))
             }))
         };
         let mut list: Vec<Option<MenuLine>> = crate::layout::Side::ALL
@@ -98,7 +98,7 @@ impl Workspace {
                 Some(MenuLine::new(
                     format!("Move to the {}", s.name()),
                     move |this, _, cx| {
-                        this.change_layout(cx, |l| l.move_to(p, s, usize::MAX));
+                        this.change_layout(cx, |l| l.move_to(panel, s, usize::MAX));
                     },
                 ))
             })
@@ -114,19 +114,19 @@ impl Workspace {
         if groups.get(i).is_some_and(|g| g.len() > 1) {
             list.push(relay("Take out of the tabs".into(), Layout::take_out));
         }
-        for (k, to) in l.fronts(side).into_iter().enumerate() {
+        for (k, to) in layout.fronts(side).into_iter().enumerate() {
             if k != i {
                 list.push(Some(MenuLine::new(
                     format!("Make it a tab with {}", to.title()),
-                    move |this, _, cx| this.change_layout(cx, |l| l.join(p, to)),
+                    move |this, _, cx| this.change_layout(cx, |l| l.join(panel, to)),
                 )));
             }
         }
         list.push(None);
-        if p == Panel::Tables && self.is_available("csv") {
+        if panel == Panel::Tables && self.is_available("csv") {
             list.push(self.command_item("csv"));
         }
-        let fold = if l.fold.contains(&p) { "Unfold" } else { "Fold" };
+        let fold = if layout.fold.contains(&panel) { "Unfold" } else { "Fold" };
         list.push(relay(fold.into(), Layout::toggle_fold));
         list.push(relay("Hide".into(), |l, p| l.show(p, false)));
         self.open_overlay(OverlayContent::Menu(list, None), at, window, cx);

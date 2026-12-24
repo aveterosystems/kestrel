@@ -81,27 +81,29 @@ impl Workspace {
 
     /// The net the selection is on, if it is on just one.
     pub fn selected_net(&self) -> Option<NetId> {
-        let b = &self.design.board;
+        let board = &self.design.board;
         let one = |mut nets: Vec<NetId>| {
             nets.dedup();
             (nets.len() == 1).then(|| nets[0])
         };
         match &self.selection {
             Selection::Net(n) => Some(*n),
-            Selection::Tracks(t) => one(t.iter().filter_map(|i| Some(b.tracks.get(*i)?.net)).collect()),
-            Selection::Vias(v) => one(v.iter().filter_map(|i| Some(b.vias.get(*i)?.net)).collect()),
+            Selection::Tracks(t) => one(t.iter().filter_map(|i| Some(board.tracks.get(*i)?.net)).collect()),
+            Selection::Vias(v) => one(v.iter().filter_map(|i| Some(board.vias.get(*i)?.net)).collect()),
             _ => None,
         }
     }
 
     /// The nets to light: the one that is selected, or those on a bus that is.
     pub fn lit_nets(&self) -> Vec<NetId> {
-        let d = &self.design;
-        let net = |n: ecad_nets::Net| d.facts.net_of.get(n.0 as usize).copied();
+        let design = &self.design;
+        let net = |n: ecad_nets::Net| design.facts.net_of.get(n.0 as usize).copied();
         let nets: Vec<NetId> = match &self.selection {
             Selection::Drawn(l) => {
-                let on = l.iter().filter_map(|&(at, i)| d.nets.net(at as usize, i));
-                on.flat_map(|b| d.nets.members(b)).filter_map(|n| net(*n)).collect()
+                let on = l.iter().filter_map(|&(at, i)| design.nets.net(at as usize, i));
+                on.flat_map(|b| design.nets.members(b))
+                    .filter_map(|n| net(*n))
+                    .collect()
             }
             _ => self.selected_net().into_iter().collect(),
         };

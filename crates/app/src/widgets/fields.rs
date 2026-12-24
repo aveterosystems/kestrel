@@ -19,9 +19,9 @@ use crate::{
 };
 
 /// A box to type in.
-pub fn field(state: &Entity<InputState>, t: &Theme, window: &Window, cx: &App) -> Div {
+pub fn field(state: &Entity<InputState>, theme: &Theme, window: &Window, cx: &App) -> Div {
     let focused = gpui::Focusable::focus_handle(state.read(cx), cx).is_focused(window);
-    let over = t.pick;
+    let over = theme.pick;
     div()
         .flex()
         .items_center()
@@ -29,8 +29,8 @@ pub fn field(state: &Entity<InputState>, t: &Theme, window: &Window, cx: &App) -
         .px(px(9.))
         .rounded(px(7.))
         .border_1()
-        .border_color(if focused { t.act } else { t.line })
-        .bg(t.field)
+        .border_color(if focused { theme.act } else { theme.line })
+        .bg(theme.field)
         .when(!focused, |s| s.hover(move |s| s.bg(over)))
         .child(Input::new(state))
 }
@@ -57,10 +57,10 @@ pub fn chooser(
     id: impl Into<ElementId>,
     name: impl Into<SharedString>,
     value: impl Into<SharedString>,
-    t: &Theme,
+    theme: &Theme,
 ) -> Stateful<Div> {
-    let over = t.ink;
-    press(id, name, t)
+    let over = theme.ink;
+    press(id, name, theme)
         .role(Role::ComboBox)
         .min_w_0()
         .flex_shrink_1()

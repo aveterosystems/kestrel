@@ -4,9 +4,9 @@ use crate::layout::{DropMove, DropSpot, Frame, Layout, Panel, Rect, Side};
 
 impl Layout {
     /// Where a panel let go at this point would land, with the area to light up.
-    pub fn spot(&self, p: Panel, f: &Frame, x: f32, y: f32) -> Option<DropSpot> {
-        let st = Rect::new(f.bar.x, f.bar.y, f.bar.w, f.bar.h + f.stage.h);
-        let low = f.panels.iter().filter(|(q, ..)| self.side_of(*q) == Side::Bottom);
+    pub fn spot(&self, panel: Panel, frame: &Frame, x: f32, y: f32) -> Option<DropSpot> {
+        let st = Rect::new(frame.bar.x, frame.bar.y, frame.bar.w, frame.bar.h + frame.stage.h);
+        let low = frame.panels.iter().filter(|(q, ..)| self.side_of(*q) == Side::Bottom);
         let deep = low.map(|(.., r)| r.h).fold(110f32, f32::max);
         let side = if x < st.x + 50. {
             Side::Left
@@ -19,23 +19,23 @@ impl Layout {
         };
         let row = side == Side::Bottom;
         let on = self.fronts(side);
-        let mine = self.group_of(p);
-        let alone = on.len() == 1 && mine.len() == 1 && on[0] == p;
+        let mine = self.group_of(panel);
+        let alone = on.len() == 1 && mine.len() == 1 && on[0] == panel;
         if self.off[side as usize] || on.is_empty() || alone {
-            let g = self.gap();
+            let gap = self.gap();
             let rect = match side {
-                Side::Left => Rect::new(g, st.y, 220., st.h),
-                Side::Right => Rect::new(f.window.0 - 220. - g, st.y, 220., st.h),
+                Side::Left => Rect::new(gap, st.y, 220., st.h),
+                Side::Right => Rect::new(frame.window.0 - 220. - gap, st.y, 220., st.h),
                 Side::Bottom => Rect::new(st.x, st.bottom() - 180., st.w, 180.),
             };
-            let go = if self.side_of(p) == side {
+            let go = if self.side_of(panel) == side {
                 DropMove::Stay
             } else {
                 DropMove::To(side, 0)
             };
             return Some(DropSpot { rect, join: false, go });
         }
-        let rects: Vec<(Panel, Rect)> = on.iter().filter_map(|q| Some((*q, f.panel(*q)?))).collect();
+        let rects: Vec<(Panel, Rect)> = on.iter().filter_map(|q| Some((*q, frame.panel(*q)?))).collect();
         if let Some((q, r)) = rects
             .iter()
             .find(|(q, r)| !mine.contains(q) && x > r.x && x < r.right() && y > r.y + 6. && y < r.y + 40.)
@@ -62,8 +62,12 @@ impl Layout {
             Rect::new(last.x, at.map_or(last.bottom(), |r| r.y) - 5., last.w, 5.)
         };
         // Counted without the panel being carried, as it leaves its place first.
-        let rest: Vec<Panel> = self.zones[side as usize].iter().copied().filter(|q| *q != p).collect();
-        let before = k.and_then(|k| self.group_of(rects[k].0).into_iter().find(|q| *q != p));
+        let rest: Vec<Panel> = self.zones[side as usize]
+            .iter()
+            .copied()
+            .filter(|q| *q != panel)
+            .collect();
+        let before = k.and_then(|k| self.group_of(rects[k].0).into_iter().find(|q| *q != panel));
         let index = before
             .and_then(|b| rest.iter().position(|q| *q == b))
             .unwrap_or(rest.len());
@@ -74,10 +78,10 @@ impl Layout {
         })
     }
 
-    pub fn apply(&mut self, p: Panel, go: DropMove) {
+    pub fn apply(&mut self, panel: Panel, go: DropMove) {
         match go {
-            DropMove::To(side, i) => self.move_to(p, side, i),
-            DropMove::Join(to) => self.join(p, to),
+            DropMove::To(side, i) => self.move_to(panel, side, i),
+            DropMove::Join(to) => self.join(panel, to),
             DropMove::Stay => {}
         }
     }

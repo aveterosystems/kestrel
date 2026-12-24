@@ -54,7 +54,7 @@ impl Workspace {
     }
 
     pub(super) fn shortcuts_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let t = self.theme.clone();
+        let theme = self.theme.clone();
         let ask = self.inputs.keys.read(cx).value().trim().to_lowercase();
         let screen = window.viewport_size();
         let (w, h) = (f32::from(screen.width).min(892.) - 32., f32::from(screen.height) * 0.86);
@@ -107,7 +107,7 @@ impl Workspace {
             }
         }
         if !any {
-            body = body.child(div().mt(px(16.)).text_color(t.ink3).child("No shortcut matches."));
+            body = body.child(div().mt(px(16.)).text_color(theme.ink3).child("No shortcut matches."));
         }
         let own = !self.keys.own().is_empty();
         let on = KeySet::ALL.iter().position(|s| *s == self.settings.key_set);
@@ -116,7 +116,7 @@ impl Workspace {
             Seg::Plain,
             KeySet::ALL.iter().map(|s| choice(s.title())).collect(),
             on,
-            &t,
+            &theme,
             cx,
             |this, i, _, cx| {
                 this.settings.key_set = KeySet::ALL[i];
@@ -134,8 +134,8 @@ impl Workspace {
             .pl(px(26.))
             .pr(px(22.))
             .rounded(px(14.))
-            .bg(t.float)
-            .shadow(t.lift())
+            .bg(theme.float)
+            .shadow(theme.lift())
             .child(self.window_heading("Shortcuts", cx))
             .child(
                 div()
@@ -144,12 +144,17 @@ impl Workspace {
                     .gap(px(12.))
                     .mt(px(10.))
                     .mb(px(8.))
-                    .child(field(&self.inputs.keys, &t, window, cx).h(px(30.)).flex_1().min_w_0())
-                    .child(div().text_color(t.ink3).child("Keys from"))
+                    .child(
+                        field(&self.inputs.keys, &theme, window, cx)
+                            .h(px(30.))
+                            .flex_1()
+                            .min_w_0(),
+                    )
+                    .child(div().text_color(theme.ink3).child("Keys from"))
                     .child(sets)
                     .when(own, |s| {
                         s.child(
-                            button("resetkeys", "Reset all", &t).on_click(cx.listener(|this, _, _, cx| {
+                            button("resetkeys", "Reset all", &theme).on_click(cx.listener(|this, _, _, cx| {
                                 this.keys.reset_all();
                                 this.keys_changed(cx);
                                 this.flash("All shortcuts are back to the set you chose.", cx);
@@ -157,7 +162,7 @@ impl Workspace {
                         )
                     }),
             )
-            .child(div().text_color(t.ink2).child(format!(
+            .child(div().text_color(theme.ink2).child(format!(
                 "Click a shortcut to change it, and Backspace to clear it. Press the first key of a pair, such as P, \
                  and {NAME} lists what can follow."
             )))
@@ -168,9 +173,9 @@ impl Workspace {
             ))
     }
 
-    fn shortcut_row(&self, c: &'static Command, cx: &mut Context<Self>) -> Div {
-        let t = &self.theme;
-        let id = c.id;
+    fn shortcut_row(&self, command: &'static Command, cx: &mut Context<Self>) -> Div {
+        let theme = &self.theme;
+        let id = command.id;
         let waiting = self.capture.as_ref().filter(|w| w.id == id);
         let text = match waiting {
             Some(w) if w.got.is_empty() => "Press keys".to_owned(),
@@ -178,7 +183,7 @@ impl Workspace {
             None => self.keys.text(id),
         };
         let (wait, unset) = (waiting.is_some(), text.is_empty());
-        let over = t.gold_text;
+        let over = theme.gold_text;
         div()
             .flex_1()
             .min_w_0()
@@ -189,8 +194,8 @@ impl Workspace {
                 div().w(px(104.)).flex_none().child(
                     press(
                         ("key", index(id).unwrap_or(0)),
-                        format!("Keys for {}: {text}", c.title),
-                        t,
+                        format!("Keys for {}: {text}", command.title),
+                        theme,
                     )
                     .max_w_full()
                     .w_auto()
@@ -202,10 +207,10 @@ impl Workspace {
                     } else {
                         FontWeight::SEMIBOLD
                     })
-                    .when(unset, |s| s.text_color(t.ink3))
-                    .when(wait, |s| s.bg(t.raised).text_color(t.gold_text))
+                    .when(unset, |s| s.text_color(theme.ink3))
+                    .when(wait, |s| s.bg(theme.raised).text_color(theme.gold_text))
                     .hover(move |s| s.text_color(over))
-                    .child(wash(t.raised, 6.))
+                    .child(wash(theme.raised, 6.))
                     .child(div().relative().child(if unset { "Set".to_owned() } else { text }))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.capture = Some(ShortcutCapture {
@@ -222,11 +227,11 @@ impl Workspace {
                     .flex_1()
                     .min_w_0()
                     .flex()
-                    .text_color(t.ink2)
-                    .child(div().min_w_0().child(c.title))
+                    .text_color(theme.ink2)
+                    .child(div().min_w_0().child(command.title))
                     .when(self.keys.own().contains_key(id), |s| {
                         s.child(
-                            quiet(("unkey", index(id).unwrap_or(0)), "Reset", false, t)
+                            quiet(("unkey", index(id).unwrap_or(0)), "Reset", false, theme)
                                 .h(px(19.))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.keys.reset(id);

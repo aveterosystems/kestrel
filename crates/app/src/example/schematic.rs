@@ -246,7 +246,7 @@ fn body(pins: usize) -> (f64, f64) {
     }
 }
 
-fn words(h: HAlign, small: bool) -> TextStyle {
+fn words(align: HAlign, small: bool) -> TextStyle {
     let size = mm(if small { 1. } else { 1.27 });
     TextStyle {
         size: (size, size),
@@ -254,20 +254,20 @@ fn words(h: HAlign, small: bool) -> TextStyle {
         bold: false,
         italic: false,
         mirrored: false,
-        h,
+        h: align,
         v: VAlign::Middle,
         face: None,
     }
 }
 
-fn property(name: &str, text: &str, at: (f64, f64), h: HAlign, visible: bool) -> SchProperty {
+fn property(name: &str, text: &str, at: (f64, f64), align: HAlign, visible: bool) -> SchProperty {
     SchProperty {
         name: name.into(),
         text: SchText {
             text: text.into(),
             at: Point::mm(at.0, at.1),
             angle: 0.,
-            style: words(h, false),
+            style: words(align, false),
             visible,
             boxed: None,
             src: None,

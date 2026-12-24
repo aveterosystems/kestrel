@@ -32,7 +32,7 @@ impl Workspace {
             }
             _ => return vec![],
         };
-        let t = &self.theme;
+        let theme = &self.theme;
         let mut out = vec![];
         if let Some(r) = land {
             let to = Bounds::new(point(px(r.x), px(r.y)), size(px(r.w), px(r.h)));
@@ -46,9 +46,9 @@ impl Workspace {
             out.push(
                 place(crate::widgets::rect(b))
                     .rounded(px(if join { self.corner_radius() } else { 12. }))
-                    .bg(t.act.opacity(0.26))
+                    .bg(theme.act.opacity(0.26))
                     .border_2()
-                    .border_color(t.act),
+                    .border_color(theme.act),
             );
         }
         out.push(
@@ -59,8 +59,8 @@ impl Workspace {
                 .px(px(14.))
                 .py(px(8.))
                 .rounded(px(12.))
-                .bg(t.float)
-                .shadow(t.lift())
+                .bg(theme.float)
+                .shadow(theme.lift())
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(name),
         );

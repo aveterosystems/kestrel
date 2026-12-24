@@ -12,12 +12,12 @@ const OUNCE: Nm = 35_000;
 
 impl Design {
     /// Thickness of a copper layer.
-    pub fn foil(&self, l: LayerId) -> Nm {
-        foil(&self.board, l)
+    pub fn foil(&self, layer: LayerId) -> Nm {
+        foil(&self.board, layer)
     }
 
-    pub fn amps(&self, t: &Track) -> f64 {
-        ampacity(t.width, self.foil(t.layer), self.outer(t.layer))
+    pub fn amps(&self, track: &Track) -> f64 {
+        ampacity(track.width, self.foil(track.layer), self.outer(track.layer))
     }
 
     pub fn outer(&self, l: LayerId) -> bool {
@@ -79,11 +79,11 @@ pub fn ohms(length: f64, width: Nm, thick: Nm) -> f64 {
     }
 }
 
-pub(super) fn foil(board: &Board, l: LayerId) -> Nm {
+pub(super) fn foil(board: &Board, layer: LayerId) -> Nm {
     let found = board
         .stackup
         .iter()
-        .find(|s| s.kind == StackKind::Copper(l))
+        .find(|s| s.kind == StackKind::Copper(layer))
         .map(|s| s.thickness);
     found.filter(|t| *t > 0).unwrap_or(OUNCE)
 }

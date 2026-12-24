@@ -54,8 +54,8 @@ impl Panel {
     }
 }
 
-pub fn panel_id(p: Panel) -> &'static str {
-    match p {
+pub fn panel_id(panel: Panel) -> &'static str {
+    match panel {
         Panel::Layers => "layers",
         Panel::Browse => "browse",
         Panel::Props => "props",

@@ -59,14 +59,14 @@ impl Keys {
         &self.own
     }
 
-    fn asked(&self, c: &Command) -> impl Iterator<Item = String> + use<> {
+    fn asked(&self, command: &Command) -> impl Iterator<Item = String> + use<> {
         let set = self
             .set
             .changes()
             .iter()
-            .find(|(id, _)| *id == c.id)
-            .map_or(c.keys, |(_, k)| k);
-        let text = self.own.get(c.id).cloned().unwrap_or_else(|| set.to_owned());
+            .find(|(id, _)| *id == command.id)
+            .map_or(command.keys, |(_, k)| k);
+        let text = self.own.get(command.id).cloned().unwrap_or_else(|| set.to_owned());
         text.split('|')
             .filter(|k| !k.is_empty())
             .map(str::to_owned)

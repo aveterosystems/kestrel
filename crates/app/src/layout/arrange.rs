@@ -91,17 +91,17 @@ impl Layout {
     }
 
     /// Whether a panel takes the height of its contents rather than a share.
-    fn fits(&self, p: Panel) -> bool {
-        matches!(p, Panel::Layers | Panel::Health) && !self.grow.contains_key(&p)
+    fn fits(&self, panel: Panel) -> bool {
+        matches!(panel, Panel::Layers | Panel::Health) && !self.grow.contains_key(&panel)
     }
 
-    fn column(&self, side: Side, z: Rect, natural: &BTreeMap<Panel, f32>, f: &mut Frame) {
+    fn column(&self, side: Side, z: Rect, natural: &BTreeMap<Panel, f32>, frame: &mut Frame) {
         let groups = self.groups(side);
-        let g = self.gap();
+        let gap = self.gap();
         let fronts: Vec<Panel> = groups.iter().map(|g| self.front_of(g)).collect();
         let open = |p: &Panel| !self.fold.contains(p);
         let folded = fronts.iter().filter(|p| !open(p)).count() as f32 * HEAD;
-        let room = (z.h - g * (fronts.len() as f32 - 1.) - folded).max(0.);
+        let room = (z.h - gap * (fronts.len() as f32 - 1.) - folded).max(0.);
         let count = fronts.iter().filter(|p| open(p)).count() as f32;
         let least = (room / count.max(1.)).min(132.);
 
@@ -140,21 +140,23 @@ impl Layout {
         let mut y = z.y;
         for (i, group) in groups.into_iter().enumerate() {
             if i > 0 {
-                f.gaps.push((Gap::Panel(fronts[i]), Rect::new(z.x, y, z.w, g)));
-                y += g;
+                frame.gaps.push((Gap::Panel(fronts[i]), Rect::new(z.x, y, z.w, gap)));
+                y += gap;
             }
-            f.panels.push((fronts[i], group, Rect::new(z.x, y, z.w, heights[i])));
+            frame
+                .panels
+                .push((fronts[i], group, Rect::new(z.x, y, z.w, heights[i])));
             y += heights[i];
         }
     }
 
-    fn row(&self, z: Rect, f: &mut Frame) {
+    fn row(&self, z: Rect, frame: &mut Frame) {
         let groups = self.groups(Side::Bottom);
-        let g = self.gap();
+        let gap = self.gap();
         let fronts: Vec<Panel> = groups.iter().map(|g| self.front_of(g)).collect();
         let open: Vec<bool> = fronts.iter().map(|p| !self.fold.contains(p)).collect();
         let folded = open.iter().filter(|o| !**o).count() as f32 * FOLD_WIDTH;
-        let room = (z.w - g * (fronts.len() as f32 - 1.) - folded).max(0.);
+        let room = (z.w - gap * (fronts.len() as f32 - 1.) - folded).max(0.);
         let weight = |p: &Panel| {
             self.grow
                 .get(p)
@@ -172,15 +174,15 @@ impl Layout {
         let mut x = z.x;
         for (i, group) in groups.into_iter().enumerate() {
             if i > 0 {
-                f.gaps.push((Gap::Panel(fronts[i]), Rect::new(x, z.y, g, z.h)));
-                x += g;
+                frame.gaps.push((Gap::Panel(fronts[i]), Rect::new(x, z.y, gap, z.h)));
+                x += gap;
             }
             let w = if open[i] {
                 widths.next().unwrap_or(least)
             } else {
                 FOLD_WIDTH
             };
-            f.panels.push((fronts[i], group, Rect::new(x, z.y, w, z.h)));
+            frame.panels.push((fronts[i], group, Rect::new(x, z.y, w, z.h)));
             x += w;
         }
     }

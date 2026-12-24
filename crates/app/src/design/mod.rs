@@ -93,8 +93,8 @@ impl Design {
             .map_or_else(|| "No net".to_owned(), |net| net_short(&net.name))
     }
 
-    pub fn class_name(&self, n: NetId) -> String {
-        let class = self.board.nets.get(n.0 as usize).map_or(0, |n| n.class);
+    pub fn class_name(&self, net: NetId) -> String {
+        let class = self.board.nets.get(net.0 as usize).map_or(0, |n| n.class);
         self.board
             .classes
             .get(class as usize)
@@ -114,13 +114,13 @@ impl Design {
         self.facts.nets.get(n.0 as usize).unwrap_or(NONE)
     }
 
-    pub fn layer_name(&self, l: LayerId) -> &str {
-        self.board.layers.get(l.0 as usize).map_or("", |l| &l.name)
+    pub fn layer_name(&self, layer: LayerId) -> &str {
+        self.board.layers.get(layer.0 as usize).map_or("", |l| &l.name)
     }
 
     /// Where a layer sits among the copper ones.
-    pub fn copper_at(&self, l: LayerId) -> Option<usize> {
-        self.facts.copper.iter().position(|c| *c == l)
+    pub fn copper_at(&self, layer: LayerId) -> Option<usize> {
+        self.facts.copper.iter().position(|c| *c == layer)
     }
 
     /// The first sheet a part is drawn on.
