@@ -905,8 +905,12 @@ impl<'a> Reader<'a> {
         let mut below = Below::default();
         let (mut at, mut size, mut pins, mut properties) = (None, None, Vec::new(), Vec::new());
         let mut uuid = Arc::default();
+        let (mut in_bom, mut on_board, mut do_not_fit) = (true, true, false);
         for c in node.args() {
             match c.word() {
+                b"in_bom" => in_bom = c.is_on(),
+                b"on_board" => on_board = c.is_on(),
+                b"dnp" => do_not_fit = c.is_on(),
                 b"at" => at = point(c),
                 b"size" => size = pair(c),
                 b"uuid" => uuid = first_str(c),
@@ -960,6 +964,9 @@ impl<'a> Reader<'a> {
             at,
             size,
             pins,
+            in_bom,
+            on_board,
+            do_not_fit,
             properties,
             src: Some(node.id()),
         };
@@ -995,6 +1002,7 @@ impl<'a> Reader<'a> {
             body: 1,
             in_bom: true,
             on_board: true,
+            in_positions: true,
             do_not_fit: false,
             properties: Vec::new(),
             instances: Vec::new(),
@@ -1019,6 +1027,7 @@ impl<'a> Reader<'a> {
                 b"uuid" => s.uuid = first_str(c),
                 b"in_bom" => s.in_bom = c.is_on(),
                 b"on_board" => s.on_board = c.is_on(),
+                b"in_pos_files" => s.in_positions = c.is_on(),
                 b"dnp" => s.do_not_fit = c.is_on(),
                 b"property" => {
                     let mut p = self.property(c, as_is);

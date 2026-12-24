@@ -118,6 +118,10 @@ pub struct ChildSheet {
     pub at: Point,
     pub size: (Nm, Nm),
     pub pins: Vec<Label>,
+    /// These hold for every part on it and on the sheets below.
+    pub in_bom: bool,
+    pub on_board: bool,
+    pub do_not_fit: bool,
     pub properties: Vec<SchProperty>,
     pub src: Source,
 }
@@ -268,6 +272,7 @@ pub struct Symbol {
     pub body: u32,
     pub in_bom: bool,
     pub on_board: bool,
+    pub in_positions: bool,
     pub do_not_fit: bool,
     pub properties: Vec<SchProperty>,
     /// Its reference and unit wherever its sheet is used, by [`SheetInstance::path`].

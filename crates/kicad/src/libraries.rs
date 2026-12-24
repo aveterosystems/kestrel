@@ -197,7 +197,10 @@ mod tests {
             ("$(KIPRJMOD)/a.pretty", "/project/a.pretty"),
             ("${KICAD8_SYMBOL_DIR}/b", "/shared/symbols/b"),
             ("${KICAD10_FOOTPRINT_DIR}/b", "/shared/footprints/b"),
-            ("a$b/${NOBODY_KNOWS_THIS}/${KIPRJMOD", "a$b/${NOBODY_KNOWS_THIS}/${KIPRJMOD"),
+            (
+                "a$b/${NOBODY_KNOWS_THIS}/${KIPRJMOD",
+                "a$b/${NOBODY_KNOWS_THIS}/${KIPRJMOD",
+            ),
             ("${é", "${é"),
             ("$é$é", "$é$é"),
             ("$", "$"),
