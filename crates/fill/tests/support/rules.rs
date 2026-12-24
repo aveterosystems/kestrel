@@ -1,8 +1,10 @@
 //! Clearances as KiCad works them out without custom rules: from net classes, from the settings of
 //! areas, pads and footprints, and from the limits of the board.
 
+use std::sync::Arc;
+
 use ecad_fill::{Ask, Item, Part};
-use ecad_model::{Board, Footprint, MM, NetId, Nm, Pad};
+use ecad_model::{Board, MM, NetId, Nm};
 
 pub struct Rules {
     /// For each net.
@@ -71,17 +73,15 @@ impl Rules {
     }
 }
 
-/// Whether a net tie joins the item to the area's net on purpose.
+/// Whether drawn copper ties the area's net to another on purpose. The pads it joins still keep
+/// their clearance.
 fn tied(ask: &Ask) -> bool {
-    let has_net = |f: &Footprint, number: &str| f.pads.iter().any(|p| &*p.number == number && p.net == ask.area.net);
-    let tie = |f: &Footprint, pad: Option<&Pad>| {
-        let groups = f.net_ties.iter();
-        let mut groups = groups.filter(|g| pad.is_none_or(|p| g.contains(&p.number)));
-        groups.any(|g| g.iter().any(|number| has_net(f, number)))
+    let Item::Shape(Some(footprint), _) = ask.item else {
+        return false;
     };
-    match ask.item {
-        Item::Pad(footprint, pad, _) => tie(footprint, Some(pad)),
-        Item::Shape(Some(footprint), _) => tie(footprint, None),
-        _ => false,
-    }
+    let has_net = |number: &Arc<str>| {
+        let mut pads = footprint.pads.iter();
+        pads.any(|p| p.number == *number && p.net == ask.area.net)
+    };
+    footprint.net_ties.iter().any(|group| group.iter().any(has_net))
 }

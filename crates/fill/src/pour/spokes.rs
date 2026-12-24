@@ -17,6 +17,8 @@ use crate::settings::Style;
 
 /// A bridge out of a pad. It only stays if there is copper at its end.
 struct Spoke {
+    /// The middle of its pad.
+    from: Point,
     ring: Ring,
     end: Point,
 }
@@ -43,18 +45,17 @@ pub(super) fn with_spokes(site: &Site, copper: Region, joins: &Joins, holes: &Re
     );
     let inside = |spoke: &Spoke, p: Point| Locator::new(std::slice::from_ref(&spoke.ring)).touches(p, 1.0);
     // Two spokes that end in each other make a bridge between two pads.
-    let meets_another = |n: usize, spoke: &Spoke| {
+    let meets_another = |spoke: &Spoke| {
         let bounds = Rect::around(spoke.ring.iter().copied()).grown(1);
         let corner = |p: Point| [p.x as f64, p.y as f64];
         let near = ends.locate_in_envelope(AABB::from_corners(corner(bounds.min), corner(bounds.max)));
+        // Two pads in the same place are no bridge.
         near.map(|end| end.data)
-            .any(|other| other != n && inside(spoke, spokes[other].end) && inside(&spokes[other], spoke.end))
+            .filter(|&other| spokes[other].from != spoke.from)
+            .any(|other| inside(spoke, spokes[other].end) && inside(&spokes[other], spoke.end))
     };
-    let kept = spokes
-        .iter()
-        .enumerate()
-        .filter(|(n, s)| left.touches(s.end, 1.0) || meets_another(*n, s));
-    let kept = turned_out(kept.map(|(_, s)| s.ring.clone()));
+    let kept = spokes.iter().filter(|s| left.touches(s.end, 1.0) || meets_another(s));
+    let kept = turned_out(kept.map(|s| s.ring.clone()));
     copper.with(&Region { rings: kept })
 }
 
@@ -73,8 +74,9 @@ fn spokes_of(site: &Site, spoked: &Spoked) -> Vec<Spoke> {
     let (half, round, angle, turn, middle) = match spoked.entry.item {
         Item::Pad(footprint, pad, _) => {
             let angle = spoked.angle.unwrap_or_else(|| usual_angle(pad));
-            let middle = pad_middle(footprint, pad);
-            (half_size(pad), is_round(pad), angle, pad.angle, middle)
+            let (half, shift) = box_round(pad);
+            let middle = pad_middle(footprint, pad) + shift.rotated(pad.angle);
+            (half, is_round(pad), angle, pad.angle, middle)
         }
         Item::Via(via) => ((via.size / 2, via.size / 2), true, 0.0, 0.0, via.at),
         _ => return Vec::new(),
@@ -88,6 +90,7 @@ fn spokes_of(site: &Site, spoked: &Spoked) -> Vec<Spoke> {
         .map(|s| {
             let place = |p: Point| p.rotated(turned).rotated(turn) + middle;
             Spoke {
+                from: middle,
                 end: place(s.end),
                 ring: s.ring.into_iter().map(place).collect(),
             }
@@ -111,14 +114,16 @@ fn usual_angle(pad: &Pad) -> f64 {
     }
 }
 
-/// Half the width and height of the box round a pad that is not turned.
-fn half_size(pad: &Pad) -> (Nm, Nm) {
+/// Half the width and height of the box round a pad that is not turned, and the middle of that box,
+/// which in a custom pad may be far from the pad's own.
+fn box_round(pad: &Pad) -> ((Nm, Nm), Point) {
     match pad.shape {
         PadShape::Custom { .. } | PadShape::Trapezoid { .. } => {
-            let bounds = Rect::around(upright_outline(pad, 0).into_iter().flatten());
-            ((bounds.max.x - bounds.min.x) / 2, (bounds.max.y - bounds.min.y) / 2)
+            let Rect { min, max } = Rect::around(upright_outline(pad, 0).into_iter().flatten());
+            let middle = Point::new((min.x + max.x) / 2, (min.y + max.y) / 2);
+            (((max.x - min.x) / 2, (max.y - min.y) / 2), middle)
         }
-        _ => (pad.size.0 / 2, pad.size.1 / 2),
+        _ => ((pad.size.0 / 2, pad.size.1 / 2), Point::ZERO),
     }
 }
 
@@ -141,6 +146,7 @@ fn spoke(half: (f64, f64), angle: f64, width: Nm) -> Spoke {
     };
     let end = point(dx * length, dy * length);
     Spoke {
+        from: Point::ZERO,
         ring: vec![side, -side, end - side, end, end + side],
         end,
     }
