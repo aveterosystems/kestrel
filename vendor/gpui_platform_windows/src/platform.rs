@@ -106,6 +106,7 @@ pub(crate) struct WindowsPlatformState {
 struct PlatformCallbacks {
     open_urls: Cell<Option<Box<dyn FnMut(Vec<String>)>>>,
     quit: Cell<Option<Box<dyn FnMut() -> bool>>>,
+    should_quit: Cell<Option<Box<dyn FnMut() -> bool>>>,
     reopen: Cell<Option<Box<dyn FnMut()>>>,
     app_menu_action: Cell<Option<Box<dyn FnMut(&dyn Action)>>>,
     will_open_app_menu: Cell<Option<Box<dyn FnMut()>>>,
@@ -876,6 +877,10 @@ impl Platform for WindowsPlatform {
         self.inner.state.callbacks.quit.set(Some(callback));
     }
 
+    fn on_should_quit(&self, callback: Box<dyn FnMut() -> bool>) {
+        self.inner.state.callbacks.should_quit.set(Some(callback));
+    }
+
     fn on_reopen(&self, callback: Box<dyn FnMut()>) {
         self.inner.state.callbacks.reopen.set(Some(callback));
     }
@@ -1248,7 +1253,7 @@ impl WindowsPlatformInner {
             }
             WM_POWERBROADCAST => self.handle_power_broadcast(wparam, lparam),
             WM_DISPLAYCHANGE => self.handle_display_change(handle),
-            WM_QUERYENDSESSION => Some(1),
+            WM_QUERYENDSESSION => self.handle_query_end_session(),
             WM_ENDSESSION if wparam.0 != 0 => self.handle_end_session(),
             _ => None,
         };
@@ -1301,6 +1306,15 @@ impl WindowsPlatformInner {
             |callback| callback(),
         );
         Some(0)
+    }
+
+    fn handle_query_end_session(&self) -> Option<isize> {
+        let mut quit = true;
+        self.with_callback(
+            |callbacks| &callbacks.should_quit,
+            |callback| quit = callback(),
+        );
+        Some(quit as isize)
     }
 
     fn handle_end_session(&self) -> Option<isize> {

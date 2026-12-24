@@ -481,6 +481,16 @@ impl TestAppContext {
             .simulate_system_notification_response(response);
     }
 
+    /// Simulates the system asking the application to quit. Returns whether it may.
+    pub fn simulate_system_quit(&self) -> bool {
+        let callback = self.test_platform.should_quit_callback.take();
+        callback.is_none_or(|mut callback| {
+            let quit = callback();
+            *self.test_platform.should_quit_callback.borrow_mut() = Some(callback);
+            quit
+        })
+    }
+
     /// Simulates the user resizing the window to the new size.
     pub fn simulate_window_resize(&self, window_handle: AnyWindowHandle, size: Size<Pixels>) {
         self.test_window(window_handle).simulate_resize(size);

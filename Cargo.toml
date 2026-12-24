@@ -22,9 +22,11 @@ opt-level = 2
 [profile.release]
 debug = "line-tables-only"
 
-# GPUI with one addition, see vendor/README.md.
+# GPUI with two additions, see vendor/README.md.
 [patch.crates-io]
 gpui = { path = "vendor/gpui" }
 gpui_platform_apple = { path = "vendor/gpui_platform_apple" }
+gpui_platform_macos = { path = "vendor/gpui_platform_macos" }
+gpui_platform_windows = { path = "vendor/gpui_platform_windows" }
 gpui_renderer_d3d11 = { path = "vendor/gpui_renderer_d3d11" }
 gpui_renderer_wgpu = { path = "vendor/gpui_renderer_wgpu" }
