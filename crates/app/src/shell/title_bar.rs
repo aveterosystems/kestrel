@@ -3,7 +3,7 @@
 use gpui::{Context, FontWeight, IntoElement, MouseButton, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    layout::TITLE,
+    layout::arrange::TITLE,
     shell::window_buttons::window_buttons,
     simulate::Sim,
     widgets::{Seg, choice, icon, icons, press, seg, tip, wash},

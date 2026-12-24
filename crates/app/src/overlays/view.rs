@@ -7,6 +7,7 @@ use gpui::{
 use gpui_base::{FocusTrapElement, motion::Easing};
 
 use crate::{
+    layout::arrange::TITLE,
     overlays::What,
     widgets::{POP, icon_button, icons, progress},
     workspace::Workspace,
@@ -73,7 +74,7 @@ impl Workspace {
             .right_0()
             .bottom_0()
             // The bar of menus stays in reach while one of them is open.
-            .top(px(if bar.is_some() { crate::layout::TITLE } else { 0. }))
+            .top(px(if bar.is_some() { TITLE } else { 0. }))
             .when(!closing, |s| {
                 s.occlude().on_any_mouse_down(cx.listener(|this, _, window, cx| {
                     this.close(window, cx);

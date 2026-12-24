@@ -3,9 +3,9 @@
 use gpui::{AnyElement, Bounds, Context, IntoElement, Styled, Window, canvas, div, fill, point, prelude::*, px, size};
 
 use crate::{
-    layout::{BUILT_IN, Layout, Panel, built_in},
+    layout::{BUILT_IN, Layout, Panel, built_in, panel_id},
     widgets::{Seg, choice, press, seg, tick, wash},
-    workspace::{Workspace, panel_id},
+    workspace::Workspace,
 };
 
 impl Workspace {

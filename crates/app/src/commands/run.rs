@@ -5,12 +5,12 @@ use gpui::{Context, Window};
 use crate::{
     commands::{COMMANDS, Command, Place, index},
     drawings::{On, eye::Eye, shows::Others},
-    layout::{BUILT_IN, Dock, Layout, Panel, Rect, Side, built_in},
+    layout::{BUILT_IN, Dock, Layout, Panel, Rect, Side, built_in, panel_id},
     overlays::{Kind, Pop, What},
     settings::Unit,
     simulate::Sim,
     theme::Mode,
-    workspace::{Pick, View, Workspace, panel_id},
+    workspace::{Pick, View, Workspace},
 };
 
 impl Workspace {

@@ -1,0 +1,121 @@
+//! The layouts that come with the app, and reading one from the settings file.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde_json::Value;
+
+use crate::{
+    layout::{Dock, Layout, Panel, Side},
+    settings::{take, take_list},
+};
+
+impl Default for Layout {
+    fn default() -> Self {
+        use Panel::*;
+        Self {
+            zones: [vec![Layers, Browse, Health], vec![Props, History], vec![Tables]],
+            tabs: [Health].into(),
+            front: vec![],
+            hidden: [Health, History].into(),
+            fold: BTreeSet::new(),
+            grow: BTreeMap::new(),
+            size: [236., 304., 246.],
+            off: [false; 3],
+            split: 0.5,
+            stack: false,
+            swap: false,
+            compact: false,
+            dock: None,
+            twin: false,
+            hidden_tools: BTreeSet::new(),
+            tool_names: false,
+        }
+    }
+}
+
+pub const BUILT_IN: [&str; 4] = ["Standard", "Routing", "Review", "Focus"];
+
+pub fn built_in(name: &str) -> Layout {
+    use Panel::*;
+    let base = Layout::default();
+    match name {
+        "Routing" => Layout {
+            tabs: BTreeSet::new(),
+            zones: [vec![Layers, Props], vec![Health, Browse, History], vec![Tables]],
+            hidden: [Health, Browse, History].into(),
+            ..base
+        },
+        "Review" => Layout {
+            tabs: BTreeSet::new(),
+            zones: [vec![Health, Layers, Browse], vec![Props, History], vec![Tables]],
+            hidden: [Browse].into(),
+            dock: Some(Dock::Drc),
+            ..base
+        },
+        "Focus" => Layout {
+            off: [true, true, false],
+            ..base
+        },
+        _ => base,
+    }
+}
+
+impl Layout {
+    /// Reads a saved layout, keeping what makes sense and filling in the rest, so an older or
+    /// damaged one still opens.
+    pub fn read(v: &Value) -> Self {
+        let mut l = Self::default();
+        if let Some(zones) = v.get("zones").and_then(Value::as_array) {
+            l.zones = Default::default();
+            for (to, from) in l.zones.iter_mut().zip(zones) {
+                take_list(from, to);
+            }
+        }
+        let set = |key: &str, to: &mut BTreeSet<Panel>| {
+            if let Some(list) = v.get(key) {
+                let mut found = vec![];
+                take_list(list, &mut found);
+                *to = found.into_iter().collect();
+            }
+        };
+        set("tabs", &mut l.tabs);
+        set("hidden", &mut l.hidden);
+        set("fold", &mut l.fold);
+        if let Some(list) = v.get("front") {
+            take_list(list, &mut l.front);
+        }
+        take(v, "grow", &mut l.grow);
+        take(v, "size", &mut l.size);
+        take(v, "off", &mut l.off);
+        take(v, "split", &mut l.split);
+        take(v, "stack", &mut l.stack);
+        take(v, "swap", &mut l.swap);
+        take(v, "compact", &mut l.compact);
+        take(v, "dock", &mut l.dock);
+        take(v, "twin", &mut l.twin);
+        take(v, "hidden_tools", &mut l.hidden_tools);
+        take(v, "tool_names", &mut l.tool_names);
+
+        let mut seen = BTreeSet::new();
+        for z in &mut l.zones {
+            z.retain(|p| seen.insert(*p));
+        }
+        for p in Panel::ALL {
+            if seen.insert(p) {
+                l.zones[Side::Right as usize].push(p);
+                l.hidden.insert(p);
+            }
+        }
+        // Nothing sits before the first panel of a side, so it has nothing to be a tab of.
+        for lead in l.zones.iter().filter_map(|z| z.first()) {
+            l.tabs.remove(lead);
+        }
+        l.hidden.remove(&Panel::Tables);
+        l.grow.retain(|_, g| g.is_finite() && *g > 0.);
+        for (i, (lo, hi)) in [(190., 460.), (230., 520.), (110., 2000.)].into_iter().enumerate() {
+            l.size[i] = l.size[i].clamp(lo, hi);
+        }
+        l.split = l.split.clamp(0.15, 0.85);
+        l
+    }
+}

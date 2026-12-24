@@ -42,7 +42,7 @@ use crate::{
     shell::messages::Toast,
     simulate::{Sim, Simulation},
     theme::Theme,
-    widgets::{EASE, Pressed, SWAP, ms, progress},
+    widgets::{Pressed, SWAP, ms, progress},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -243,7 +243,7 @@ pub struct Workspace {
     pub shown: Shown,
     pub natural: BTreeMap<Panel, f32>,
     moving: Option<Moving>,
-    next_move: Option<(u64, Easing)>,
+    pub(crate) next_move: Option<(u64, Easing)>,
     pub drag: Option<Drag>,
 
     pub over: Option<Over>,
@@ -566,34 +566,6 @@ impl Workspace {
 
     // ---- layout ----
 
-    /// Changes the layout and lets everything slide to its new place.
-    pub fn relay(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Layout)) {
-        f(&mut self.set.layout);
-        self.next_move = Some((320, EASE));
-        self.keep(cx);
-        cx.notify();
-    }
-
-    pub fn toggle_side(&mut self, side: Side, cx: &mut Context<Self>) {
-        if self.set.layout.groups(side).is_empty() {
-            self.flash("No panels there. Drag one over, or pick one from the Window menu.", cx);
-            return;
-        }
-        self.relay(cx, |l| l.off[side as usize] = !l.off[side as usize]);
-    }
-
-    /// Keeps the toolbar and row size as they are, since those are taste and not place.
-    pub fn use_layout(&mut self, to: Layout, cx: &mut Context<Self>) {
-        self.relay(cx, |l| {
-            let old = std::mem::replace(l, to);
-            l.compact = old.compact;
-            if l.hidden_tools.is_empty() {
-                l.hidden_tools = old.hidden_tools;
-            }
-            l.tool_names |= old.tool_names;
-        });
-    }
-
     /// The name typed in a box, which is then emptied. With no name yet, the box is ready for one.
     pub(crate) fn name_from(input: &Entity<InputState>, window: &mut Window, cx: &mut App) -> Option<String> {
         let name = input.read(cx).value().trim().to_owned();
@@ -605,14 +577,6 @@ impl Workspace {
             }
         });
         (!name.is_empty()).then_some(name)
-    }
-
-    pub fn save_layout(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(name) = Self::name_from(&self.inputs.layout, window, cx) {
-            self.set.layouts.insert(name.clone(), self.set.layout.clone());
-            self.keep(cx);
-            self.flash(format!("Saved the layout {name}."), cx);
-        }
     }
 
     pub fn show_dock(&mut self, dock: Dock, window: &mut Window, cx: &mut Context<Self>) {
@@ -1131,17 +1095,6 @@ impl Workspace {
 
     pub fn part_footprint(&self, i: usize) -> &str {
         footprint_name(&self.design.board.footprints[i].library)
-    }
-}
-
-pub fn panel_id(p: Panel) -> &'static str {
-    match p {
-        Panel::Layers => "layers",
-        Panel::Browse => "browse",
-        Panel::Props => "props",
-        Panel::Health => "health",
-        Panel::History => "history",
-        Panel::Tables => "tables",
     }
 }
 

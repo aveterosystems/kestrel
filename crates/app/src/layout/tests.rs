@@ -1,0 +1,199 @@
+use std::collections::BTreeMap;
+
+use serde_json::json;
+
+use crate::layout::{
+    Dock, Frame, Gap, Layout, Move,
+    Panel::{self, *},
+    Panes, Rect, Side,
+    arrange::STATUS,
+    built_in,
+};
+
+const WIN: (f32, f32) = (1480., 872.);
+
+fn frame(l: &Layout) -> Frame {
+    l.arrange(WIN, Panes::Both, &[(Layers, 435.), (Health, 200.)].into())
+}
+
+/// Every panel sits in exactly one place, whatever has been done to the layout.
+fn check(l: &Layout) {
+    let mut all: Vec<Panel> = l.zones.concat();
+    all.sort();
+    assert_eq!(all, Panel::ALL);
+    for z in &l.zones {
+        assert!(z.first().is_none_or(|p| !l.tabs.contains(p)), "{l:?}");
+    }
+    let f = frame(l);
+    for (i, (p, _, a)) in f.panels.iter().enumerate() {
+        assert!(a.w > 0. && a.h > 0. && a.right() <= WIN.0 && a.bottom() <= WIN.1 - STATUS + 0.01);
+        for (q, _, b) in &f.panels[i + 1..] {
+            let apart = a.right() <= b.x || b.right() <= a.x || a.bottom() <= b.y || b.bottom() <= a.y;
+            assert!(apart, "{p:?} {a:?} covers {q:?} {b:?}");
+        }
+    }
+}
+
+#[test]
+fn standard_layout_matches_the_mockup_to_the_pixel() {
+    // Read off the mockup at 1480 by 872.
+    let f = frame(&Layout::default());
+    assert_eq!(f.panel(Layers), Some(Rect::new(6., 42., 236., 435.)));
+    assert_eq!(f.panel(Browse), Some(Rect::new(6., 483., 236., 359.)));
+    assert_eq!(f.panel(Props), Some(Rect::new(1170., 42., 304., 800.)));
+    assert_eq!(
+        f.panes,
+        [Rect::new(248., 78., 455., 764.), Rect::new(709., 78., 455., 764.)]
+    );
+    assert_eq!(f.panel(Tables), None);
+}
+
+#[test]
+fn a_side_that_is_off_gives_its_room_to_the_drawings() {
+    let f = frame(&built_in("Focus"));
+    assert!(f.panels.is_empty());
+    assert_eq!((f.stage.x, f.stage.w), (6., 1468.));
+}
+
+#[test]
+fn random_moves_never_lose_a_panel_or_overlap() {
+    let mut seed = 7u32;
+    let mut roll = |n: usize| {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (seed >> 16) as usize % n
+    };
+    let mut l = Layout::default();
+    for _ in 0..4000 {
+        let p = Panel::ALL[roll(6)];
+        match roll(9) {
+            0 | 1 => l.move_to(p, Side::ALL[roll(3)], roll(6)),
+            2 | 3 => {
+                let to = Panel::ALL[roll(6)];
+                if to != p {
+                    l.join(p, to);
+                }
+            }
+            4 => l.take_out(p),
+            5 => l.nudge(p, roll(2) == 0),
+            6 => l.show(p, roll(3) > 0),
+            7 => l.toggle_fold(p),
+            _ => {
+                let f = frame(&l);
+                let (x, y) = (roll(1480) as f32, roll(872) as f32);
+                if let Some(d) = l.spot(p, &f, x, y) {
+                    l.apply(p, d.go);
+                }
+            }
+        }
+        check(&l);
+    }
+}
+
+#[test]
+fn tabs_share_a_spot_and_only_the_front_one_shows() {
+    let mut l = Layout::default();
+    l.join(Browse, Layers);
+    assert_eq!(l.groups(Side::Left), [vec![Layers, Browse]]);
+    assert!(l.is_seen(Browse) && !l.is_seen(Layers));
+    l.bring_up(Layers);
+    assert_eq!(l.fronts(Side::Left), [Layers]);
+    // The leader leaves, and the next one leads in its place.
+    l.move_to(Layers, Side::Right, 0);
+    assert_eq!(l.groups(Side::Left), [vec![Browse]]);
+    assert_eq!(l.fronts(Side::Right), [Layers, Props]);
+    l.join(Layers, Props);
+    l.take_out(Props);
+    assert_eq!(l.groups(Side::Right), [vec![Layers], vec![Props]]);
+}
+
+#[test]
+fn panels_move_along_a_side_with_their_tabs() {
+    let mut l = Layout::default();
+    l.show(Health, true);
+    assert_eq!(l.groups(Side::Left), [vec![Layers], vec![Browse, Health]]);
+    l.nudge(Health, false);
+    assert_eq!(l.groups(Side::Left), [vec![Browse, Health], vec![Layers]]);
+    l.nudge(Browse, false);
+    assert_eq!(l.groups(Side::Left), [vec![Browse, Health], vec![Layers]]);
+}
+
+#[test]
+fn gaps_stop_at_their_limits_and_a_side_closes_when_pushed_past() {
+    let l = Layout::default();
+    let f = frame(&l);
+    let left = Gap::Side(Side::Left);
+    assert_eq!(l.resized(left, &f, 40., 0.).size[0], 276.);
+    assert_eq!(l.resized(left, &f, 900., 0.).size[0], 460.);
+    assert_eq!(l.resized(left, &f, -100., 0.).size[0], 190.);
+    assert!(l.resized(left, &f, -140., 0.).off[0]);
+    let shut = Layout {
+        off: [true, false, false],
+        ..l.clone()
+    };
+    assert!(!shut.resized(left, &frame(&shut), 120., 0.).off[0]);
+    assert_eq!(l.resized(Gap::Split, &f, 9000., 0.).split, 0.85);
+
+    let grown = l.resized(Gap::Panel(Browse), &f, 0., -500.);
+    let g = frame(&grown);
+    assert_eq!(g.panel(Layers).map(|r| r.h.round()), Some(132.));
+    assert_eq!(g.panel(Browse).map(|r| r.h.round()), Some(662.));
+    let mut back = grown;
+    back.reset(Gap::Panel(Browse));
+    assert_eq!(frame(&back), f);
+}
+
+#[test]
+fn a_header_joins_an_edge_inserts_and_the_middle_does_nothing() {
+    let l = Layout::default();
+    let f = frame(&l);
+    let head = l.spot(Browse, &f, 1300., 60.).expect("over a header");
+    assert_eq!((head.join, head.go), (true, Move::Join(Props)));
+    let under = l.spot(Browse, &f, 1300., 830.).expect("under the panel");
+    assert_eq!((under.join, under.go), (false, Move::To(Side::Right, 2)));
+    assert_eq!(l.spot(Browse, &f, 700., 400.), None);
+    // Nothing is at the bottom yet, so the whole strip lights up.
+    let low = l.spot(Browse, &f, 700., 820.).expect("the bottom");
+    assert_eq!((low.rect.h, low.go), (180., Move::To(Side::Bottom, 0)));
+    // Its own place is no move at all.
+    assert_eq!(l.spot(Browse, &f, 100., 830.), None);
+}
+
+#[test]
+fn a_layout_survives_a_save_and_a_load() {
+    let mut l = built_in("Review");
+    l.join(History, Health);
+    l.size[0] = 300.;
+    l.hidden_tools.insert("via".into());
+    let v = serde_json::to_value(&l).expect("plain data");
+    assert_eq!(Layout::read(&v), l);
+}
+
+#[test]
+fn older_and_damaged_layouts_still_open() {
+    for v in [
+        json!(null),
+        json!([]),
+        json!({"zones": 4, "size": "wide", "split": {}, "off": [1, 2]}),
+        json!({"zones": [["layers", "layers", "minimap"], ["props"]], "tabs": ["layers", 9]}),
+        json!({"zones": [[], [], [], ["layers"]], "grow": {"layers": -5.0}, "split": 1e9}),
+        json!({"size": [1e30, -4.0, 0.0], "hidden": ["tables", "nothing"]}),
+    ] {
+        let l = Layout::read(&v);
+        check(&l);
+        assert!(l.size[0] <= 460. && l.size[1] >= 230. && l.split <= 0.85, "{v}");
+    }
+    // A panel the file has never heard of starts hidden.
+    let l = Layout::read(&json!({"zones": [["layers"], ["props"], ["tables"]], "hidden": []}));
+    assert!(!l.is_on(History) && l.is_on(Props));
+}
+
+#[test]
+fn a_small_window_keeps_room_for_the_drawings() {
+    let l = Layout {
+        size: [460., 520., 900.],
+        dock: Some(Dock::Nets),
+        ..Default::default()
+    };
+    let f = l.arrange((900., 560.), Panes::Both, &BTreeMap::new());
+    assert!(f.stage.w >= 299. && f.panes[0].h >= 100., "{f:?}");
+}

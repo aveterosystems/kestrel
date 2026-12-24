@@ -1,0 +1,197 @@
+//! Where the panels go: the sides, their panels, and the room each gets. Nothing here but `change` knows of a window.
+//!
+//! - `saved`: the layouts that come with the app, and reading one from the settings file
+//! - `moves`: moving, joining, hiding and folding panels
+//! - `arrange`: the place of everything in a window of a given size
+//! - `resize`: dragging a gap; `dropping`: where a panel being dragged would land
+//! - `change`: changing the layout of the window
+
+pub(crate) mod arrange;
+mod change;
+mod dropping;
+mod moves;
+mod resize;
+mod saved;
+#[cfg(test)]
+mod tests;
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+
+pub use saved::{BUILT_IN, built_in};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Panel {
+    Layers,
+    Browse,
+    Props,
+    Health,
+    History,
+    Tables,
+}
+
+impl Panel {
+    pub const ALL: [Self; 6] = [
+        Self::Layers,
+        Self::Browse,
+        Self::Props,
+        Self::Health,
+        Self::History,
+        Self::Tables,
+    ];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Layers => "Layers",
+            Self::Browse => "Nets and parts",
+            Self::Props => "Properties",
+            Self::Health => "Health",
+            Self::History => "History",
+            Self::Tables => "Tables",
+        }
+    }
+}
+
+pub fn panel_id(p: Panel) -> &'static str {
+    match p {
+        Panel::Layers => "layers",
+        Panel::Browse => "browse",
+        Panel::Props => "props",
+        Panel::Health => "health",
+        Panel::History => "history",
+        Panel::Tables => "tables",
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Side {
+    Left,
+    Right,
+    Bottom,
+}
+
+impl Side {
+    pub const ALL: [Self; 3] = [Self::Left, Self::Right, Self::Bottom];
+
+    pub fn name(self) -> &'static str {
+        ["left", "right", "bottom"][self as usize]
+    }
+}
+
+/// The tables that can fill the Tables panel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Dock {
+    Drc,
+    Erc,
+    Nets,
+    Rules,
+    Parts,
+    Tracks,
+    Stack,
+    Vias,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Rect {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+impl Rect {
+    pub fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
+        Self { x, y, w, h }
+    }
+    pub fn right(&self) -> f32 {
+        self.x + self.w
+    }
+    pub fn bottom(&self) -> f32 {
+        self.y + self.h
+    }
+    pub fn contains(&self, x: f32, y: f32) -> bool {
+        x > self.x && x < self.right() && y > self.y && y < self.bottom()
+    }
+    pub fn mix(&self, to: &Self, t: f32) -> Self {
+        let f = |a: f32, b: f32| a + (b - a) * t;
+        Self::new(f(self.x, to.x), f(self.y, to.y), f(self.w, to.w), f(self.h, to.h))
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Layout {
+    pub zones: [Vec<Panel>; 3],
+    /// Panels that share a spot with the one before them, as tabs.
+    pub tabs: BTreeSet<Panel>,
+    pub front: Vec<Panel>,
+    pub hidden: BTreeSet<Panel>,
+    pub fold: BTreeSet<Panel>,
+    pub grow: BTreeMap<Panel, f32>,
+    pub size: [f32; 3],
+    pub off: [bool; 3],
+    pub split: f32,
+    pub stack: bool,
+    pub swap: bool,
+    pub compact: bool,
+    /// The table on show. The Tables panel is there while one is.
+    pub dock: Option<Dock>,
+    /// The left drawing is the board in 3D, not its schematic.
+    pub twin: bool,
+    pub hidden_tools: BTreeSet<String>,
+    pub tool_names: bool,
+}
+
+/// A gap between two things, dragged to resize them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Gap {
+    Side(Side),
+    /// Above this panel, or to its left in the bottom row.
+    Panel(Panel),
+    Split,
+}
+
+/// Where everything goes for one window size.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Frame {
+    /// The front panel of each spot, with the tabs it shares the spot with.
+    pub panels: Vec<(Panel, Vec<Panel>, Rect)>,
+    pub gaps: Vec<(Gap, Rect)>,
+    pub bar: Rect,
+    /// Everything between the left and right sides, below the toolbar.
+    pub stage: Rect,
+    /// The left or upper drawing, and the board.
+    pub panes: [Rect; 2],
+    pub window: (f32, f32),
+}
+
+impl Frame {
+    pub fn panel(&self, p: Panel) -> Option<Rect> {
+        self.panels.iter().find(|(q, ..)| *q == p).map(|(.., r)| *r)
+    }
+}
+
+/// Which of the two drawings a view shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Panes {
+    First,
+    Both,
+    Second,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Move {
+    To(Side, usize),
+    Join(Panel),
+    Stay,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Drop {
+    pub rect: Rect,
+    pub join: bool,
+    pub go: Move,
+}

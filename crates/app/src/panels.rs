@@ -12,14 +12,14 @@ use crate::{
     design::SheetLine,
     dock::step,
     drawings::shows::Others,
-    layout::{HEAD, Panel, Rect},
+    layout::{Panel, Rect, arrange::HEAD, panel_id},
     overlays::Pop,
     theme::{Theme, hex},
     widgets::{
         EASE, Seg, choice, eased, field, follows, glide, glide_row, icon, icon_button, icons, ms, opens, plate, press,
         quiet, ring, seg, tip, turned, underline, wash,
     },
-    workspace::{Drag, List, View, Workspace, panel_id, place},
+    workspace::{Drag, List, View, Workspace, place},
 };
 
 /// A layer held down shows alone until it is let go.

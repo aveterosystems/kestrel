@@ -1,0 +1,47 @@
+//! Changing the layout of the window, and saving one under a name.
+
+use gpui::{Context, Window};
+
+use crate::{
+    layout::{Layout, Side},
+    widgets::EASE,
+    workspace::Workspace,
+};
+
+impl Workspace {
+    /// Changes the layout and lets everything slide to its new place.
+    pub fn relay(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Layout)) {
+        f(&mut self.set.layout);
+        self.next_move = Some((320, EASE));
+        self.keep(cx);
+        cx.notify();
+    }
+
+    pub fn toggle_side(&mut self, side: Side, cx: &mut Context<Self>) {
+        if self.set.layout.groups(side).is_empty() {
+            self.flash("No panels there. Drag one over, or pick one from the Window menu.", cx);
+            return;
+        }
+        self.relay(cx, |l| l.off[side as usize] = !l.off[side as usize]);
+    }
+
+    /// Keeps the toolbar and row size as they are, since those are taste and not place.
+    pub fn use_layout(&mut self, to: Layout, cx: &mut Context<Self>) {
+        self.relay(cx, |l| {
+            let old = std::mem::replace(l, to);
+            l.compact = old.compact;
+            if l.hidden_tools.is_empty() {
+                l.hidden_tools = old.hidden_tools;
+            }
+            l.tool_names |= old.tool_names;
+        });
+    }
+
+    pub fn save_layout(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(name) = Self::name_from(&self.inputs.layout, window, cx) {
+            self.set.layouts.insert(name.clone(), self.set.layout.clone());
+            self.keep(cx);
+            self.flash(format!("Saved the layout {name}."), cx);
+        }
+    }
+}
