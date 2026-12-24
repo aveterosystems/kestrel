@@ -259,6 +259,18 @@ impl Conn {
         }
     }
 
+    /// What the nets in it are called on its sheet.
+    fn local_nets(&self) -> Vec<String> {
+        let nets = |m: &Self| {
+            if m.is_bus() {
+                m.local_nets()
+            } else {
+                vec![m.whole_local()]
+            }
+        };
+        self.members.iter().flat_map(nets).collect()
+    }
+
     /// Every net in it, through buses inside buses.
     fn nets(&self, out: &mut Vec<String>) {
         for m in &self.members {
@@ -407,7 +419,7 @@ type Boxed = GeomWithData<Rectangle<[f64; 2]>, usize>;
 const BUS_REACH: Nm = 152_400;
 
 /// Whether `p` is on the line, `by` or nearer.
-fn touches(w: &Wire, p: Point, by: Nm) -> bool {
+pub fn touches(w: &Wire, p: Point, by: Nm) -> bool {
     let (dx, dy) = ((w.end.x - w.start.x) as f64, (w.end.y - w.start.y) as f64);
     let (x, y) = ((p.x - w.start.x) as f64, (p.y - w.start.y) as f64);
     let long = dx * dx + dy * dy;
@@ -588,6 +600,9 @@ impl<'a> Graph<'a> {
                         bus: sub.items.iter().any(bus),
                         items: sub.items,
                         driver: None,
+                        names: vec![],
+                        local: String::new(),
+                        members: vec![],
                         buses: vec![],
                     },
                     name: String::new(),
@@ -1197,6 +1212,9 @@ impl<'a> Graph<'a> {
                     net: Net(0),
                     items: s.items.clone(),
                     driver: s.driver.map(|d| s.drivers[d].item),
+                    names: s.drivers.iter().map(|d| (d.item, d.name.clone())).collect(),
+                    local: conn.whole_local(),
+                    members: conn.local_nets(),
                     bus: conn.is_bus(),
                     buses,
                 },

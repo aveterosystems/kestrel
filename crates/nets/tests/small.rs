@@ -173,6 +173,11 @@ fn groups_say_what_joins_on_one_sheet_and_which_buses_carry_it() {
     assert!(bus.bus && !wire.bus);
     assert_eq!(wire.driver, Some(Item::Label(1)));
     assert_eq!(wire.buses, n.groups_of(bus.net));
+    assert_eq!(
+        (&bus.members[..], &*wire.local),
+        (&["D0".into(), "D1".into()][..], "D1")
+    );
+    assert_eq!(wire.names, [(Item::Label(1), "D1".to_string())]);
     let loose = n.groups().iter().find(|g| g.driver.is_none()).unwrap();
     assert_eq!(loose.items, [Item::Wire(1)]);
 }

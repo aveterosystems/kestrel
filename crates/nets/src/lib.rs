@@ -15,6 +15,7 @@ use std::sync::Arc;
 use ecad_model::Schematic;
 
 pub use bus::{escape, is_bus, unescape};
+pub use graph::touches;
 pub use group::Group;
 pub use words::{Owner, Page, bodies, pins, property, stacked};
 
