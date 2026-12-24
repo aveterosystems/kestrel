@@ -6,6 +6,7 @@ use ecad_model::{Board, NetId, Track};
 use rayon::prelude::*;
 
 use super::AlongNet;
+use super::apart::fill_in;
 use super::copper::{BoardCopper, is_line};
 use super::cut::{Care, USUAL};
 use super::pieces::{Ohms, Sample, join, samples};
@@ -69,8 +70,12 @@ impl Follower {
             .concat();
         control.now("Solving the cross-sections")?;
         self.solve(&samples, control)?;
+        let mut pieces = join(board, net, &samples, &self.solved);
+        if partner.is_some() {
+            fill_in(&mut pieces);
+        }
         Ok(AlongNet {
-            pieces: join(board, net, &samples, &self.solved),
+            pieces,
             doubts: crate::stack::unfilled(board, None),
             assumptions: assumptions(&self.stack),
         })

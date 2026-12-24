@@ -41,6 +41,7 @@ fn line(net: NetId, ohms: &[Option<f64>], y: i64) -> (NetId, AlongNet) {
         width: 200_000,
         impedance: *z,
         differential: z.map(|z| z * 2.),
+        apart: false,
         path: if z.is_some() { Return::Whole } else { Return::Missing },
         planes: [None; 2],
     };
@@ -105,12 +106,15 @@ fn what_is_wrong_with_both_tracks_of_a_pair_is_said_once() {
     assert_eq!(found.usual, Some(90.));
     assert_eq!(found.places.len(), 1);
     assert_eq!((found.places[0].fault, found.places[0].ohms), (Fault::High, Some(120.)));
-    // Where one runs without the other there is no figure for the pair.
-    pair[1].1.pieces[0].differential = None;
+    // Where one runs without the other, that is what is wrong, and it counts as any other length does.
+    let outside = found.outside;
+    let part = |p: &mut Piece| (p.differential, p.apart) = (Some(140.), true);
+    part(&mut pair[1].1.pieces[0]);
     // A millimetre of it is what any pin needs.
     assert_eq!(judge(&pair, Some(&target(90.))).places.len(), 1);
-    pair[1].1.pieces[1].differential = None;
+    part(&mut pair[1].1.pieces[1]);
     let found = judge(&pair, Some(&target(90.)));
+    assert!((found.outside - outside - 2. / 40.).abs() < 1e-9);
     assert_eq!(
         found.places.last().map(|p| (p.fault, p.net)),
         Some((Fault::Apart, PARTNER))

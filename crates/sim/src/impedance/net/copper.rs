@@ -2,7 +2,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use ecad_model::{Board, LayerId, NetId, Point, Rect, TrackShape};
+use ecad_model::{Board, LayerId, NetId, PadKind, Point, Rect, TrackShape};
+
+use crate::copper::{pad, via_pad};
 
 /// Tracks further from parallel than this, as a cosine, cross the cut rather than run beside it.
 const PARALLEL: f64 = 0.866;
@@ -39,8 +41,6 @@ fn area(outline: &[Point]) -> f64 {
 /// A closed outline of a copper area.
 struct Ring {
     net: NetId,
-    /// Only widens the end of a track of its own net.
-    teardrop: bool,
     bounds: Rect,
     points: Vec<Point>,
 }
@@ -53,6 +53,8 @@ struct Stroke {
 
 pub(super) struct BoardCopper {
     areas: HashMap<LayerId, Vec<Ring>>,
+    /// Pads, vias and teardrops. They only make the tracks of their own net wider.
+    ends: HashMap<LayerId, Vec<Ring>>,
     strokes: HashMap<LayerId, Vec<Stroke>>,
     /// Nets with a filled area. Their tracks carry return current too.
     grounds: HashSet<NetId>,
@@ -86,6 +88,16 @@ impl Ruler {
         ((s0 < 0.0) != (s1 < 0.0)).then(|| u0 - s0 * (u1 - u0) / (s1 - s0))
     }
 
+    /// The same line, measured from a place further across.
+    pub fn moved(&self, across: f64) -> Self {
+        let [dx, dy] = self.along;
+        let off = Point::new((dy * across).round() as i64, (-dx * across).round() as i64);
+        Self {
+            at: self.at + off,
+            ..*self
+        }
+    }
+
     fn bounds(&self, reach: f64) -> Rect {
         let (x, y) = ((self.along[1] * reach) as i64, (self.along[0] * reach) as i64);
         Rect::around([self.at + Point::new(x, -y), self.at + Point::new(-x, y)])
@@ -95,20 +107,13 @@ impl Ruler {
 impl BoardCopper {
     pub fn new(board: &Board) -> Self {
         let mut areas: HashMap<LayerId, Vec<Ring>> = HashMap::new();
+        let mut ends = pads(board);
         let mut grounds = HashSet::new();
-        let mut add = |layer: LayerId, net: NetId, teardrop: bool, points: Vec<Point>| {
-            let bounds = Rect::around(points.iter().copied());
-            areas.entry(layer).or_default().push(Ring {
-                net,
-                teardrop,
-                bounds,
-                points,
-            });
-        };
         let zones = board.zones.iter().chain(board.footprints.iter().flat_map(|f| &f.zones));
         for zone in zones.filter(|z| z.keepout.is_none()) {
             for fill in &zone.fills {
-                add(fill.layer, zone.net, zone.teardrop, fill.outline.clone());
+                let onto = if zone.teardrop { &mut ends } else { &mut areas };
+                add(onto, fill.layer, zone.net, fill.outline.clone());
             }
             if !zone.teardrop && !zone.fills.is_empty() {
                 grounds.insert(zone.net);
@@ -120,7 +125,7 @@ impl BoardCopper {
             crate::copper::shape(shape, &mut rings);
             rings
                 .into_iter()
-                .for_each(|ring| add(shape.layer, shape.net, false, ring));
+                .for_each(|ring| add(&mut areas, shape.layer, shape.net, ring));
         }
         let mut strokes: HashMap<LayerId, Vec<Stroke>> = HashMap::new();
         for track in board.tracks.iter() {
@@ -137,6 +142,7 @@ impl BoardCopper {
         }
         Self {
             areas,
+            ends,
             strokes,
             grounds,
         }
@@ -145,17 +151,24 @@ impl BoardCopper {
     /// Areas on a layer that a cut meets within its reach, of one net or of all others. Those that
     /// overlap are joined.
     pub fn areas(&self, ruler: &Ruler, layer: LayerId, reach: f64, own: bool, net: NetId) -> Vec<Span> {
-        let near = ruler.bounds(reach);
-        let mut out = Vec::new();
         let rings = self.areas.get(&layer).into_iter().flatten();
-        let wanted = |r: &&Ring| if own { r.net == net } else { r.net != net && !r.teardrop };
-        for ring in rings.filter(wanted).filter(|r| r.bounds.intersects(&near)) {
-            let ends = ring.points.iter().zip(ring.points.iter().cycle().skip(1));
-            let mut cuts: Vec<f64> = ends.filter_map(|(&a, &b)| ruler.crossing(a, b)).collect();
-            cuts.sort_by(f64::total_cmp);
-            out.extend(cuts.as_chunks::<2>().0);
-        }
-        within(out, reach)
+        within(met(ruler, rings.filter(|r| (r.net == net) == own), reach), reach)
+    }
+
+    /// Whether a pad, via or teardrop of a net is in a box.
+    pub fn has_end(&self, near: &Rect, layer: LayerId, net: NetId) -> bool {
+        let mut rings = self.ends.get(&layer).into_iter().flatten();
+        rings.any(|r| r.net == net && r.bounds.intersects(near))
+    }
+
+    /// A track of a net with the pads, vias and teardrops that it runs through.
+    pub fn widened(&self, ruler: &Ruler, layer: LayerId, net: NetId, track: Span) -> Span {
+        let rings = self.ends.get(&layer).into_iter().flatten().filter(|r| r.net == net);
+        let mut spans = met(ruler, rings, track[1].max(-track[0]));
+        spans.push(track);
+        let joined = within(spans, f64::INFINITY);
+        let whole = joined.into_iter().find(|s| s[0] <= track[0] && s[1] >= track[1]);
+        whole.unwrap_or(track)
     }
 
     /// Tracks of other nets that run beside a cut's own.
@@ -186,6 +199,42 @@ impl BoardCopper {
             signals,
         }
     }
+}
+
+fn add(onto: &mut HashMap<LayerId, Vec<Ring>>, layer: LayerId, net: NetId, points: Vec<Point>) {
+    let bounds = Rect::around(points.iter().copied());
+    onto.entry(layer).or_default().push(Ring { net, bounds, points });
+}
+
+fn pads(board: &Board) -> HashMap<LayerId, Vec<Ring>> {
+    let mut out = HashMap::new();
+    for layer in board.copper() {
+        for via in board.vias.iter().filter(|v| v.pads.contains(layer)) {
+            add(&mut out, layer, via.net, via_pad(via));
+        }
+        for part in board.footprints.iter() {
+            let plated = |p: &&ecad_model::Pad| p.layers.contains(layer) && p.kind != PadKind::Unplated;
+            for one in part.pads.iter().filter(plated) {
+                let mut rings = Vec::new();
+                pad(part, one, &mut rings);
+                rings.into_iter().for_each(|ring| add(&mut out, layer, one.net, ring));
+            }
+        }
+    }
+    out
+}
+
+/// Where a cut meets the insides of some outlines. Those further off than `reach` are left out.
+fn met<'a>(ruler: &Ruler, rings: impl Iterator<Item = &'a Ring>, reach: f64) -> Vec<Span> {
+    let near = ruler.bounds(reach);
+    let mut out = Vec::new();
+    for ring in rings.filter(|r| r.bounds.intersects(&near)) {
+        let ends = ring.points.iter().zip(ring.points.iter().cycle().skip(1));
+        let mut cuts: Vec<f64> = ends.filter_map(|(&a, &b)| ruler.crossing(a, b)).collect();
+        cuts.sort_by(f64::total_cmp);
+        out.extend(cuts.as_chunks::<2>().0);
+    }
+    out
 }
 
 /// Spans in order, joined where they overlap, and only as far as the reach.

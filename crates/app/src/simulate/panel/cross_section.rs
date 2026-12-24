@@ -73,19 +73,20 @@ impl Workspace {
     fn cut_figures(&self, look: &Look, section: &Section, has_partner: bool) -> Vec<(gpui::SharedString, AnyElement)> {
         let (unit, piece) = (self.unit(), &look.piece);
         let pair = self.simulation.lines.chosen.is_some_and(|s| s.partner.is_some());
-        let here = match ohms(piece, pair) {
-            Some(z) => format!("{z:.1} Ω"),
-            None if pair => "The other track is not beside it".to_owned(),
-            None => "–".to_owned(),
-        };
+        let here = ohms(piece, pair).map_or("–".to_owned(), |z| format!("{z:.1} Ω"));
+        // With the pad or via that the track runs through here.
+        let width = section.tracks.first().map_or(piece.width, |t| t.right - t.left);
         let mut rows = vec![
             row("Here", here),
             row("Layer", self.design.layer_name(piece.layer).to_owned()),
-            row("Width", unit.full(piece.width as f64, 3)),
+            row("Width", unit.full(width as f64, 3)),
         ];
         if let ([own, mate, ..], true) = (&section.tracks[..], has_partner) {
             let gap = (mate.left - own.right).max(own.left - mate.right);
             rows.push(row("Gap", unit.full(gap as f64, 3)));
+        }
+        if piece.apart {
+            rows.push(row("Other track", "Not beside it here"));
         }
         let planes = piece.planes.iter().zip(["above", "below"]);
         for (plane, way) in planes.filter_map(|(p, way)| Some(((*p)?, way))) {

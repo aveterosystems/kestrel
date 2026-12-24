@@ -45,7 +45,7 @@ pub(super) struct Cut<'a> {
     pub ruler: Ruler,
     pub layer: LayerId,
     pub net: NetId,
-    /// Half the track's width.
+    /// Half the width of the track with the pad or via that it runs through.
     pub half: f64,
     /// The other track of a pair.
     pub mate: Option<Span>,
@@ -104,9 +104,11 @@ impl<'a> Cut<'a> {
         if own.iter().any(|s| s[0] < 0.0 && s[1] > 0.0) {
             return Meeting::nothing(Return::Inside);
         }
+        self.widen(copper);
         let view = self.care.reach * next_layer(stack, place);
         let tracks = copper.beside(&self.ruler, self.layer, self.half + view, self.net);
-        self.mate = partner.and_then(|net| mate(&self, &tracks.signals, net));
+        let widened = |net, span| copper.widened(&self.ruler, self.layer, net, span);
+        self.mate = partner.and_then(|net| mate(&self, &tracks.signals, net).map(|span| widened(net, span)));
         let above = layers(&self, stack, copper, (0..place).rev());
         let below = layers(&self, stack, copper, place + 1..stack.copper.len());
         let near = sheltered(&self, [&above, &below]);
@@ -129,6 +131,16 @@ impl<'a> Cut<'a> {
             neighbours,
             path,
             planes: [above.plane, below.plane],
+        }
+    }
+
+    /// Measures from the middle of the copper that the track is a part of here.
+    fn widen(&mut self, copper: &BoardCopper) {
+        let track = [-self.half, self.half];
+        let [left, right] = copper.widened(&self.ruler, self.layer, self.net, track);
+        if [left, right] != track {
+            self.ruler = self.ruler.moved((left + right) / 2.0);
+            self.half = rounded((right - left) / 2.0, 0.0) as f64;
         }
     }
 

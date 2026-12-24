@@ -15,7 +15,7 @@ pub(super) fn track(t: &Track, out: &mut Outlines) {
     }
 }
 
-pub(super) fn via_pad(v: &Via) -> Vec<Point> {
+pub(crate) fn via_pad(v: &Via) -> Vec<Point> {
     circle(v.at, v.size as f64 / 2.0)
 }
 
