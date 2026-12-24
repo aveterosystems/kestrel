@@ -112,6 +112,35 @@ fn microstrip_pairs_of_no_thickness() {
     }
 }
 
+/// Kirschning and Jansen, 1982: the effective constant of a microstrip at a frequency times its
+/// height, in GHz mm. They claim 0.6 % up to 60 GHz.
+fn dispersed(u: f64, e: f64, still: f64, f: f64) -> f64 {
+    let p1 = 0.27488 + u * (0.6315 + 0.525 / (1.0 + 0.0157 * f).powi(20)) - 0.065683 * (-8.7513 * u).exp();
+    let p2 = 0.33622 * (1.0 - (-0.03442 * e).exp());
+    let p3 = 0.0363 * (-4.6 * u).exp() * (1.0 - (-(f / 38.7).powf(4.97)).exp());
+    let p4 = 1.0 + 2.751 * (1.0 - (-(e / 15.916).powi(8)).exp());
+    e - (e - still) / (1.0 + p1 * p2 * ((p3 * p4 + 0.1844) * f).powf(1.5763))
+}
+
+#[test]
+fn the_highest_frequency_is_where_delay_drifts() {
+    for (e, height) in [(3.0, 100.0), (4.3, 200.0), (4.3, 1500.0), (10.0, 600.0)] {
+        let stack = square_stack(&[Copper(18.0, 0.0), Core(height, e, 0.0), Copper(35.0, 0.0)]);
+        for u in [0.5, 2.0] {
+            let answer = bare(&stack, Line::single(TOP, um(height * u), &[NEXT]));
+            let (line, end) = (&answer.tracks[0], answer.trust.hertz.end);
+            let there = dispersed(u, e, line.permittivity, end * 1e-9 * height * 1e-3);
+            let drift = (there / line.permittivity).sqrt() - 1.0;
+            println!(
+                "Constant {e}, height {height}, w/h {u}: {:.1} GHz, where delay is {:.2} % up",
+                end * 1e-9,
+                drift * 100.0
+            );
+            assert!((0.002..0.02).contains(&drift));
+        }
+    }
+}
+
 /// Wheeler, 1978, for a stripline with copper of some thickness. He claims 0.5 %.
 fn wheeler(width: f64, height: f64, thick: f64, e: f64) -> f64 {
     let x = thick / height;
