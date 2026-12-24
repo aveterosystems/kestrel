@@ -42,7 +42,7 @@ pub(super) fn difference(library: &SymbolDef, copy: &SymbolDef) -> Option<String
     (library.pin_name_offset != copy.pin_name_offset).then(|| "the place of the pin names".into())
 }
 
-pub(super) const FILTERS: &str = "ki_fp_filters";
+pub(crate) const FILTERS: &str = "ki_fp_filters";
 const KEYWORDS: &str = "ki_keywords";
 
 /// Whether two pins share a number, which leaves open which of them to compare.

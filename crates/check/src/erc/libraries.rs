@@ -16,9 +16,9 @@ use super::symbol_copies::{FILTERS, difference, repeats_a_number};
 use super::{Kind, Spot};
 
 pub(super) fn check(c: &mut Checker, libraries: Option<&Libraries>) {
-    for instance in 0..c.pages.len() as u32 {
-        for symbol in 0..c.sheet(instance).symbols.len() {
-            check_filters(c, instance, symbol);
+    for instance in c.first_uses() {
+        for symbol in 0..c.sheet(instance as u32).symbols.len() {
+            check_filters(c, instance as u32, symbol);
         }
     }
     let Some(libraries) = libraries else { return };
@@ -107,17 +107,24 @@ fn check_filters(c: &mut Checker, instance: u32, symbol: usize) {
     if filters.trim().is_empty() || !c.wants(Kind::FootprintFilter) {
         return;
     }
+    if !fits_filters(filters.split_whitespace(), &footprint) {
+        let text = format!("Footprint {footprint} does not fit the filters of the symbol: {filters}.");
+        let spot = (instance, Item::Symbol(symbol as u32));
+        c.report(Kind::FootprintFilter, vec![spot], text);
+    }
+}
+
+/// Whether a footprint fits one of the patterns of a symbol, or there are none. Those with a colon
+/// are for the library and the name, and the others for the name alone.
+pub(crate) fn fits_filters<'f>(filters: impl Iterator<Item = &'f str>, footprint: &str) -> bool {
     let whole = footprint.to_lowercase();
     let name = whole.rsplit(':').next().unwrap_or(&whole);
     let fits = |filter: &str| {
         let filter = filter.to_lowercase();
         matches(&filter, if filter.contains(':') { &whole } else { name })
     };
-    if !filters.split_whitespace().any(fits) {
-        let text = format!("Footprint {footprint} does not fit the filters of the symbol: {filters}.");
-        let spot = (instance, Item::Symbol(symbol as u32));
-        c.report(Kind::FootprintFilter, vec![spot], text);
-    }
+    let mut filters = filters.peekable();
+    filters.peek().is_none() || filters.any(fits)
 }
 
 /// Whether a text fits a pattern, in which `*` is anything and `?` is one letter.

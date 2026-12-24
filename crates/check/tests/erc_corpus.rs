@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use ecad_check::erc::{Finding, check, place};
+use ecad_check::erc::{Finding, Kind, check, place};
 use ecad_kicad::{load_erc_settings, load_libraries, load_schematic};
 use ecad_model::{Point, Schematic, Severity};
 use ecad_nets::Nets;
@@ -17,7 +17,7 @@ mod common;
 mod known;
 mod truth;
 use common::{corpus, files};
-use truth::{PARTS, folders, report};
+use truth::{PARTS, electrical, folders};
 
 /// A finding without its words: its kind, how much it matters, and where its items are.
 #[derive(Clone, Debug, PartialEq)]
@@ -39,11 +39,14 @@ fn severity(of: Severity) -> String {
     name.into()
 }
 
-/// Whether KiCad 10.0.0 may lose one of these for the other: it kept one of all on a sheet that are
-/// equally far from the corner of the page (`CompareMarkers` in erc_settings.cpp, mended after it).
+/// Whether KiCad 10.0.0 may lose the second of these for the first. It kept one of all on a sheet
+/// that are equally far from the corner of the page (`CompareMarkers` in erc_settings.cpp), and one
+/// of the two kinds about the footprint of a symbol, which had one name. Both were mended after it.
 fn hides(a: &Finding, b: &Finding) -> bool {
     let far = |p: Point| i128::from(p.x).pow(2) + i128::from(p.y).pow(2);
-    a.instance == b.instance && a.at != b.at && far(a.at) == far(b.at)
+    let as_far = a.at != b.at && far(a.at) == far(b.at);
+    let one_name = (a.kind, b.kind) == (Kind::FootprintLinkIssues, Kind::FootprintFilter) && a.items == b.items;
+    a.instance == b.instance && (as_far || one_name)
 }
 
 fn ours(schematic: &Schematic, found: &[Finding]) -> Vec<Bare> {
@@ -64,7 +67,13 @@ fn theirs(report: &Value) -> Vec<Bare> {
     let sheets = list(&report["sheets"]);
     let all = sheets.iter().flat_map(|s| list(&s["violations"]));
     let bare = |v: Value| Bare {
-        kind: v["type"].as_str().unwrap().into(),
+        kind: match v["type"].as_str().unwrap() {
+            // 10.0.0 gives footprints that fit no filter the name of missing ones.
+            "footprint_link_issues" if v["description"].as_str().unwrap().contains("footprint filters") => {
+                "footprint_filter".into()
+            }
+            other => other.into(),
+        },
         severity: match v["excluded"].as_bool() {
             Some(true) => "excluded".into(),
             _ => v["severity"].as_str().unwrap().into(),
@@ -151,69 +160,108 @@ struct Row {
     hidden: usize,
 }
 
-#[test]
-#[ignore = "needs the corpus and KiCad"]
-fn findings_are_those_of_kicad() {
-    let mut table: BTreeMap<String, Row> = BTreeMap::new();
-    let mut slowest = (Duration::ZERO, String::new());
-    let mut unasked = vec![];
-    let mut left: BTreeMap<(char, String, String), usize> = BTreeMap::new();
-    for path in tops() {
-        let name = path.strip_prefix(corpus()).unwrap().display().to_string();
-        let Some(report) = report("erc-10.0.0", &path, &["sch", "erc"]) else {
-            unasked.push(name);
-            continue;
-        };
-        let loaded = load_schematic(&path).unwrap().schematic;
-        let settings = load_erc_settings(&path).unwrap();
-        let nets = Nets::build(&loaded);
-        let libraries = load_libraries(&path, &loaded, &folders());
-        let started = Instant::now();
-        let found = check(&loaded, &nets, &settings, Some(&libraries));
-        slowest = slowest.max((started.elapsed(), name.clone()));
-        let (ours, theirs) = (ours(&loaded, &found), theirs(&report));
-        for f in &ours {
-            table.entry(f.kind.clone()).or_default().ours += 1;
-        }
-        for f in &theirs {
-            table.entry(f.kind.clone()).or_default().theirs += 1;
-        }
-        let (pairs, extra, missing) = matched(&ours, &theirs);
+/// How our findings go with those of KiCad, over all projects.
+#[derive(Default)]
+struct Comparison {
+    table: BTreeMap<String, Row>,
+    /// How many differ, by who alone found them, the kind and the project.
+    left: BTreeMap<(char, String, String), usize>,
+    slowest: (Duration, String),
+    unasked: Vec<String>,
+}
+
+impl Comparison {
+    fn row(&mut self, of: &Bare) -> &mut Row {
+        self.table.entry(of.kind.clone()).or_default()
+    }
+
+    fn add(&mut self, name: &str, ours: &[Bare], theirs: &[Bare]) {
+        ours.iter().for_each(|f| self.row(f).ours += 1);
+        theirs.iter().for_each(|f| self.row(f).theirs += 1);
+        let (pairs, extra, missing) = matched(ours, theirs);
         for (a, b, fit) in pairs {
-            let row = table.entry(a.kind.clone()).or_default();
+            let row = self.row(&a);
             row.same += 1;
             row.elsewhere += usize::from(fit == Fit::Kind);
+            row.severities += usize::from(a.severity == b.severity);
             if fit == Fit::Kind {
                 println!("~ {name} {} {} / {}", a.kind, a.text, b.text);
             }
-            row.severities += usize::from(a.severity == b.severity);
         }
         for (sign, list) in [('+', &extra), ('-', &missing)] {
             for f in list {
                 if f.hidden {
-                    table.entry(f.kind.clone()).or_default().hidden += 1;
+                    self.row(f).hidden += 1;
                     continue;
                 }
-                *left.entry((sign, f.kind.clone(), name.clone())).or_default() += 1;
+                *self.left.entry((sign, f.kind.clone(), name.into())).or_default() += 1;
                 let at: Vec<_> = f.at.iter().map(|p| (p.x as f64 / 1e6, p.y as f64 / 1e6)).collect();
                 println!("{sign} {name} {} {} {at:?}", f.kind, f.text);
             }
         }
     }
-    println!(
-        "{:28}{:>8}{:>8}{:>8}{:>10}{:>10}{:>8}",
-        "kind", "KiCad", "ours", "same", "severity", "elsewhere", "hidden"
-    );
-    for (kind, r) in &table {
+
+    /// Prints the table by kind, and fails when something differs that is not known.
+    fn finish(&self) {
         println!(
-            "{kind:28}{:>8}{:>8}{:>8}{:>10}{:>10}{:>8}",
-            r.theirs, r.ours, r.same, r.severities, r.elsewhere, r.hidden
+            "{:28}{:>8}{:>8}{:>8}{:>10}{:>10}{:>8}",
+            "kind", "KiCad", "ours", "same", "severity", "elsewhere", "hidden"
         );
+        for (kind, r) in &self.table {
+            println!(
+                "{kind:28}{:>8}{:>8}{:>8}{:>10}{:>10}{:>8}",
+                r.theirs, r.ours, r.same, r.severities, r.elsewhere, r.hidden
+            );
+        }
+        println!("slowest: {:?} {}", self.slowest.0, self.slowest.1);
+        println!("KiCad gave no answer for {:?}", self.unasked);
+        let unknown: Vec<_> = self.left.iter().filter(|(k, n)| !known::is_known(k, **n)).collect();
+        println!("differences without a known reason: {unknown:#?}");
+        assert!(!self.table.is_empty() && unknown.is_empty());
+        assert!(self.table.values().all(|r| r.same == r.severities), "severities differ");
     }
-    println!("slowest: {:?} {}", slowest.0, slowest.1);
-    println!("KiCad gave no answer for {unasked:?}");
-    let unknown: Vec<_> = left.iter().filter(|(k, n)| !known::is_known(k, **n)).collect();
-    println!("differences without a known reason: {unknown:#?}");
-    assert!(!table.is_empty() && unknown.is_empty());
-    assert!(table.values().all(|r| r.same == r.severities), "severities differ");
+}
+
+/// Compares every project, with its own settings, or in the kinds it switches off once they are on.
+fn compare(switched_off: bool) {
+    let mut comparison = Comparison::default();
+    for path in tops() {
+        let name = path.strip_prefix(corpus()).unwrap().display().to_string();
+        let Some(report) = electrical(&path, switched_off) else {
+            comparison.unasked.push(name);
+            continue;
+        };
+        let loaded = load_schematic(&path).unwrap().schematic;
+        let mut settings = load_erc_settings(&path).unwrap();
+        let own = settings.severities.clone();
+        if switched_off {
+            settings.severities = Kind::ALL.iter().map(|k| (k.key().into(), Severity::Error)).collect();
+        }
+        let nets = Nets::build(&loaded);
+        let libraries = load_libraries(&path, &loaded, &folders());
+        let started = Instant::now();
+        let found = check(&loaded, &nets, &settings, Some(&libraries));
+        comparison.slowest = comparison.slowest.clone().max((started.elapsed(), name.clone()));
+        let (mut ours, mut theirs) = (ours(&loaded, &found), theirs(&report));
+        if switched_off {
+            let is_off = |k: &Kind| *own.get(k.key()).unwrap_or(&k.usual()) == Severity::Ignore;
+            let off: Vec<_> = Kind::ALL.iter().filter(|k| is_off(k)).map(|k| k.key()).collect();
+            ours.retain(|f| off.contains(&&*f.kind));
+            theirs.retain(|f| off.contains(&&*f.kind));
+        }
+        comparison.add(&name, &ours, &theirs);
+    }
+    comparison.finish();
+}
+
+#[test]
+#[ignore = "needs the corpus and KiCad"]
+fn findings_are_those_of_kicad() {
+    compare(false);
+}
+
+#[test]
+#[ignore = "needs the corpus and KiCad"]
+fn kinds_that_projects_switch_off_are_those_of_kicad() {
+    compare(true);
 }

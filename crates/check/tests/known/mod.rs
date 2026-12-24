@@ -14,11 +14,12 @@ const GROUNDS: &str = "EARTH and VSS became ground names after 10.0.0";
 const POWER: &str = "10.0.0 does not count power symbols among the labels";
 const ACCEPTED: &str = "accepted in the project file, with a place or item that is no longer there";
 const ON_SHEETS: &str = "10.0.0 looks for no-connect marks on links between sheets, given up after it";
-const RENAMED: &str = "10.0.0 calls it footprint_link_issues";
 const MARKERS: &str = "10.0.0 looks for ERC_WARNING and ERC_ERROR only at the start of a text";
 const AS_FAR: &str = "10.0.0 loses it for being as far from the corner as one that only it finds";
 const NO_DATASHEET: &str = "we read the data sheet ~ as none, and KiCad takes it for a text";
 const FORGOTTEN: &str = "KiCad forgets a no-connect mark when it joins two parts of a net";
+const RENAMED: &str = "10.0.0 calls it footprint_link_issues, which this project ignores";
+const SPICE: &str = "we do not read simulation models";
 
 /// The sign says who alone found it: `+` for us, `-` for KiCad.
 const KNOWN: &[(char, &str, &str, usize, &str)] = &[
@@ -45,6 +46,13 @@ const KNOWN: &[(char, &str, &str, usize, &str)] = &[
     ),
     ('+', "endpoint_off_grid", "vme-wren/vme-wren", 1, AS_FAR),
     ('+', "footprint_filter", "issue24037/issue24037", 1, RENAMED),
+    (
+        '+',
+        "footprint_filter",
+        "netlists/complex_hierarchy_shared/complex_hierarchy",
+        1,
+        AS_FAR,
+    ),
     ('+', "generic-error", "issue24442", 1, MARKERS),
     ('+', "generic-warning", "issue24442", 1, MARKERS),
     (
@@ -265,6 +273,15 @@ const KNOWN: &[(char, &str, &str, usize, &str)] = &[
         "netlists/complex_hierarchy_shared/complex_hierarchy",
         32,
         UNNUMBERED,
+    ),
+    ('-', "simulation_model_issue", "simulation/q17/Q17ng", 22, SPICE),
+    ('-', "simulation_model_issue", "spice_netlists/chirp/chirp", 1, SPICE),
+    (
+        '-',
+        "simulation_model_issue",
+        "spice_netlists/instance_params/instance_params",
+        38,
+        SPICE,
     ),
 ];
 
