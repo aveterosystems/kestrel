@@ -3,6 +3,7 @@
 mod along;
 mod behaviour;
 mod care;
+mod edge;
 mod exact;
 mod formulas;
 mod losses;

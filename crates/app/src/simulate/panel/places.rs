@@ -31,7 +31,10 @@ impl Workspace {
 
     fn place_line(&self, i: usize, place: Place, cx: &mut Context<Self>) -> Stateful<Div> {
         let ohms = place.ohms.map(|z| format!("{z:.0} Ω"));
-        let with = |name: &str| ohms.as_ref().map_or(name.to_owned(), |z| format!("{name}, {z}"));
+        let with = |name: &str| {
+            ohms.as_ref()
+                .map_or(name.trim_end_matches(',').to_owned(), |z| format!("{name} {z}"))
+        };
         let sure = self
             .simulation
             .lines
@@ -39,10 +42,13 @@ impl Workspace {
             .is_some_and(|s| self.target_of(s).is_some());
         let what = match place.fault {
             Fault::Missing => "No return path".to_owned(),
-            Fault::Partial => with("Partial return"),
-            Fault::High => with(if sure { "Too high" } else { "Highest" }),
-            Fault::Low => with(if sure { "Too low" } else { "Lowest" }),
-            Fault::Apart => "Pair apart".to_owned(),
+            Fault::Partial => with("Partial return,"),
+            // Most of a long place may be far less off than its worst.
+            Fault::High if sure => with("Too high, up to"),
+            Fault::Low if sure => with("Too low, down to"),
+            Fault::High => with("Highest,"),
+            Fault::Low => with("Lowest,"),
+            Fault::Apart => with("Pair apart,"),
         };
         let name = format!("{}  {what}{}", i + 1, self.near_part(place.at()));
         let length = self.unit().full(place.length, 1);
@@ -88,7 +94,7 @@ impl Workspace {
             &self.theme,
         )
         .when(on, |s| s.bg(self.theme.pick))
-        .children(known.map(|(_, _, good)| self.verdict(*good)))
+        .children(known.map(|(_, _, passes)| self.verdict(*passes)))
         .on_click(cx.listener(move |this, _, _, cx| this.show_signal(signal, cx)))
     }
 

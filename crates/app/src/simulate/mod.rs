@@ -61,9 +61,10 @@ enum Figure {
     Takes(NetId, usize),
     Watts(usize),
     Air,
-    /// Ohms a line should have, and how many per cent it may be off.
+    /// Ohms a line should have, how many per cent it may be off, and in how many picoseconds its signal rises.
     Target(NetId),
     Tolerance(NetId),
+    Edge(NetId),
     /// The frequency for the loss.
     Hertz,
     /// What the calculator works with while this line is on show.

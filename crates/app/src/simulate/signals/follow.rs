@@ -69,6 +69,16 @@ impl Travel {
 }
 
 impl Followed {
+    /// Seconds along one piece. The slowest of the line's other tracks answers for a kind that was not solved.
+    pub(in crate::simulate) fn delay(&self, piece: &Piece) -> f64 {
+        // Far above the frequencies at which the resistance of the copper slows a wave down.
+        let of = |mode: &Mode| mode.at(1e9).delay * length(piece) * 1e-9;
+        match self.modes.get(&(piece.layer, piece.width)) {
+            Some(mode) => of(mode),
+            None => self.modes.values().map(of).fold(0., f64::max),
+        }
+    }
+
     /// Down one net of the line, at one frequency.
     pub(in crate::simulate) fn travel(&self, net: NetId, hertz: f64) -> Travel {
         let pieces = self.along.iter().filter(|a| a.0 == net).flat_map(|a| &a.1.pieces);

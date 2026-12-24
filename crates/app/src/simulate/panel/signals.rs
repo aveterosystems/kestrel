@@ -9,7 +9,7 @@ use crate::{
         Figure,
         fields::figure_of,
         panel::remark,
-        signals::{Followed, Judged, Look, MOST_OUTSIDE, Signal, USUAL_TOLERANCE, signal_name},
+        signals::{Followed, Look, Signal, USUAL_TOLERANCE, is_off, signal_name},
     },
     workspace::Workspace,
 };
@@ -54,22 +54,31 @@ impl Workspace {
             let label = format!("Tolerance of {name} in per cent");
             let share = self.figure_field(Figure::Tolerance(net), label, share, window, cx);
             rows.push(("Within, %".into(), share.w(px(76.)).into_any_element()));
+            let edge = move |this: &Self| this.target_of(signal).map_or(String::new(), |t| plain(t.edge * 1e12));
+            let label = format!("Rise time of {name} in picoseconds");
+            let edge = self.figure_field(Figure::Edge(net), label, edge, window, cx);
+            rows.push(("Edge, ps".into(), edge.w(px(76.)).into_any_element()));
         }
         let judged = &self.simulation.lines.judged;
         if let Some([low, high]) = judged.range {
             rows.push(row("Range", format!("{low:.1} to {high:.1} Ω")));
         }
+        if let Some([low, high]) = judged.met {
+            rows.push(row("Edge meets", format!("{low:.1} to {high:.1} Ω")));
+        }
         let known = self.simulation.lines.found.is_some();
-        if known && self.target_of(signal).is_some() {
-            let why = match (judged.missing > 0., judged.usual) {
-                (true, _) => "no return path".to_owned(),
-                (_, None) => "no figure".to_owned(),
-                _ => format!("{:.0} % within", within(judged)),
+        if let Some(target) = self.target_of(signal).filter(|_| known) {
+            let why = match judged.usual {
+                _ if judged.missing > 0. => "no return path",
+                None => "no figure",
+                Some(usual) if is_off(usual, target) => "most of it is off",
+                Some(_) if !judged.passes(target) => "too far off in places",
+                Some(_) => "",
             };
             let verdict = div()
                 .flex()
                 .gap(px(7.))
-                .child(self.verdict(judged.good()))
+                .child(self.verdict(judged.passes(target)))
                 .child(div().text_color(self.theme.ink3).child(why));
             rows.push(("Result".into(), verdict.into_any_element()));
         }
@@ -79,10 +88,12 @@ impl Workspace {
                      for 100 or 85 Ω. The data sheet says."
                     .to_owned()
             }
-            Some(_) => format!(
-                "A line passes with a return path everywhere and at most {:.0} % of its length out of tolerance.",
-                MOST_OUTSIDE * 100.
-            ),
+            Some(_) => {
+                "The edge is how fast the signal rises, from 10 to 90 %. It takes in half of that time at once, so a \
+                 short stretch at a pin or via counts for little. The fastest edges are 300 ps for USB 2.0, 75 ps for \
+                 HDMI 1.4 and 50 ps for PCI Express at 2.5 GT/s."
+                    .to_owned()
+            }
         };
         let mut body = vec![pairs(&self.theme, rows)];
         body.extend(self.unfilled_areas());
@@ -257,11 +268,6 @@ fn noise(look: &Look, loud: usize) -> Option<Noise> {
         far: own.far - other.far,
         alike: (own.near + other.near) / 2.,
     })
-}
-
-/// Per cent of the length that is within the tolerance, never rounded up to all of it.
-pub(super) fn within(judged: &Judged) -> f64 {
-    ((1. - judged.outside) * 100.).floor()
 }
 
 /// A figure as it is typed, without needless noughts.

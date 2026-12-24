@@ -13,7 +13,7 @@ use ecad_model::Point;
 use serde::{Deserialize, Serialize};
 
 pub use surroundings::{Air, Copper, Laminate, Standing};
-pub use targets::{Signals, Target};
+pub use targets::{Signals, Target, USUAL_EDGE};
 
 /// The newest version this code can read. Raise it when an older reader would misunderstand a file.
 pub const VERSION: u32 = 1;

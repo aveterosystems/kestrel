@@ -13,9 +13,11 @@
 //! - `trust`: what an answer assumes and how far it holds
 //! - `search`: the width or gap that gives an impedance, and impedance against width
 //! - `net`: impedance along the tracks of a net on a real board
+//! - `edge`: what the edge of a signal meets along them
 
 mod answer;
 mod dense;
+mod edge;
 mod field;
 mod loss;
 mod modes;
@@ -31,6 +33,7 @@ mod tests;
 mod trust;
 
 pub use answer::{Answer, solve};
+pub use edge::{Stretch, met_by_edge};
 pub use loss::Wave;
 pub use modes::{Crosstalk, Mode, Pair};
 pub use net::{AlongNet, Cross, Follower, Piece, Return, is_line};
