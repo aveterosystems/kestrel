@@ -8,7 +8,7 @@ use gpui_base::motion::{Easing, Transition, transition};
 
 use crate::{
     NAME,
-    commands::{COMMANDS, MENUS, index},
+    commands::{COMMANDS, index, menus::MENUS},
     drawing::On,
     layout::{Dock, Gap, Rect, Side, TITLE},
     overlays::{Item, Pop, What},
@@ -23,12 +23,14 @@ use crate::{
 
 pub const BOARD_TOOLS: [&str; 8] = ["select", "route", "pair", "tune", "via", "zone", "part", "measure"];
 pub const SHEET_TOOLS: [&str; 8] = ["select", "wire", "bus", "label", "symbol", "power", "nc", "sheet"];
+
 const VIEWS: [(View, &str); 4] = [
     (View::Schematic, "Schematic"),
     (View::Split, "Split"),
     (View::Board, "Board"),
     (View::Simulate, "Simulate"),
 ];
+
 const SIMS: [(Sim, &str); 4] = [
     (Sim::Drop, "Voltage drop"),
     (Sim::Current, "Current"),

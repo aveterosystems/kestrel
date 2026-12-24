@@ -27,8 +27,7 @@ use std::{borrow::Cow, path::PathBuf, time::Instant};
 
 use gpui::{App, AppContext, Bounds, QuitMode, TitlebarOptions, WindowBounds, WindowOptions, point, px, size};
 
-use settings::Settings;
-use workspace::{Run, Workspace};
+use crate::{commands::Run, settings::Settings, workspace::Workspace};
 
 /// The product's name. A placeholder until the real one is chosen.
 pub const NAME: &str = "Via";

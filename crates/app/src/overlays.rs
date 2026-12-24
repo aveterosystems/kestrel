@@ -12,7 +12,10 @@ use gpui_base::{FocusTrapElement, Scrollbar, input::InputState, motion::Easing};
 
 use crate::{
     NAME,
-    commands::{COMMANDS, Command, MENUS, index, menu_items},
+    commands::{
+        COMMANDS, Command, index,
+        menus::{MENUS, menu_items},
+    },
     drawing::On,
     fuzzy,
     keys::{KeySet, show},

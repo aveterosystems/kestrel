@@ -13,10 +13,10 @@ use ecad_canvas::Canvas;
 use ecad_model::{LayerId, NetId, Point as Spot, Side as BoardSide};
 use ecad_nets::Item as Drawn;
 use gpui::{
-    Action, App, AppContext, ClipboardItem, Context, CursorStyle, Entity, ExternalPaths, FocusHandle, Focusable,
-    FontFeatures, HitboxBehavior, IntoElement, KeyBinding, KeystrokeEvent, Menu, MenuItem, MouseButton, MouseMoveEvent,
-    MouseUpEvent, ParentElement, PathPromptOptions, Pixels, Point, Render, Role, ScrollHandle, ScrollStrategy,
-    SharedString, Styled, Subscription, Task, UniformListScrollHandle, Window, canvas, div, prelude::*, px,
+    App, AppContext, ClipboardItem, Context, CursorStyle, Entity, ExternalPaths, FocusHandle, Focusable, FontFeatures,
+    HitboxBehavior, IntoElement, KeyBinding, KeystrokeEvent, MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement,
+    PathPromptOptions, Pixels, Point, Render, Role, ScrollHandle, ScrollStrategy, SharedString, Styled, Subscription,
+    Task, UniformListScrollHandle, Window, canvas, div, prelude::*, px,
 };
 use gpui_base::{
     input::{InputAccessibility, InputEvent, InputState},
@@ -26,42 +26,21 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     board::{self, BoardDraw, OnCard},
-    commands::{COMMANDS, Command, MENUS, Place, index, menu_items},
+    commands::{COMMANDS, OpenRecent, Place, Run, index},
     design::{Design, footprint_name, open_design},
     dock::DockView,
-    drawing::{Eye, On, Thing},
+    drawing::{On, Thing},
     keys::{Changed, Keys, Press, chord, show},
-    layout::{BUILT_IN, Dock, Drop, Frame, Gap, Layout, Move, Panel, Panes, Rect, Side, built_in},
-    overlays::{Capture, Kind, Over, Pop, What},
+    layout::{Dock, Drop, Frame, Gap, Layout, Move, Panel, Panes, Rect, Side},
+    overlays::{Capture, Over},
     panels::Solo,
     settings::{self, BoardView, Settings, Unit},
     sheet::{self, SheetDraw},
     sim::Simulation,
     solid::{self, Body, SolidDraw},
-    theme::{Mode, Theme},
+    theme::Theme,
     widgets::{EASE, Pressed, SWAP, ms, progress},
 };
-
-/// Runs a command by name. Menus and shortcuts both send this.
-#[derive(Clone, Debug, PartialEq, Action)]
-#[action(namespace = app, no_json)]
-pub struct Run {
-    pub id: &'static str,
-}
-
-/// Stands in for a command that cannot be used now. The Mac menu bar greys out what nothing
-/// answers, and only that.
-#[derive(Clone, Debug, PartialEq, Action)]
-#[action(namespace = app, no_json)]
-struct Unready {
-    id: &'static str,
-}
-
-#[derive(Clone, Debug, PartialEq, Action)]
-#[action(namespace = app, no_json)]
-pub struct OpenRecent {
-    pub path: PathBuf,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
@@ -167,6 +146,7 @@ pub const SHOWS: [(&str, &str, bool); 8] = [
     ("paste", "Paste stencil", false),
     ("marks", "Errors", true),
 ];
+
 pub const FILTERS: [&str; 5] = ["Parts", "Pads", "Tracks", "Vias", "Copper areas"];
 pub const STRENGTHS: [&str; 5] = ["Tracks", "Pads", "Vias", "Areas", "Dimmed"];
 pub const GRIDS: [f32; 6] = [0.025, 0.05, 0.1, 0.25, 0.5, 1.27];
@@ -378,7 +358,7 @@ pub struct Workspace {
     pub scrolls: BTreeMap<&'static str, ScrollHandle>,
     /// Draws the menu bar in the window, as on Windows and Linux.
     pub own_menus: bool,
-    menu_stamp: Vec<bool>,
+    pub(crate) menu_stamp: Vec<bool>,
     title: String,
     /// Called once each frame has been laid out, by the measuring run.
     pub probe: Option<Rc<dyn Fn(Instant)>>,
@@ -827,7 +807,7 @@ impl Workspace {
         cx.notify();
     }
 
-    fn set_tool(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn set_tool(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         let place = index(id).map(|i| COMMANDS[i].place);
         if place == Some(Place::Schematic) && !(self.view == View::Split && !self.set.layout.twin) {
             self.set_view(View::Schematic, cx);
@@ -957,7 +937,7 @@ impl Workspace {
         self.select(pick, true, cx);
     }
 
-    fn select_similar(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn select_similar(&mut self, cx: &mut Context<Self>) {
         let b = &self.design.board;
         let alike =
             |n: usize, same: &mut dyn FnMut(usize) -> bool| -> Vec<usize> { (0..n).filter(|i| same(*i)).collect() };
@@ -1000,7 +980,7 @@ impl Workspace {
 
     // ---- files ----
 
-    fn ask_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn ask_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let asked = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,
@@ -1080,7 +1060,7 @@ impl Workspace {
         cx.notify();
     }
 
-    fn save_table(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn save_table(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(text) = self.dock_csv() else {
             self.flash("Open a table first.", cx);
             return;
@@ -1119,169 +1099,6 @@ impl Workspace {
     }
 
     // ---- commands ----
-
-    /// Whether a command means anything in this view.
-    pub fn applies(&self, c: &Command) -> bool {
-        match c.place {
-            Place::Anywhere => true,
-            Place::Board => self.view != View::Schematic,
-            Place::Schematic => self.sheet_active(),
-            Place::ThreeD => self.solid_on && self.view != View::Schematic,
-        }
-    }
-
-    pub fn available(&self, id: &str) -> bool {
-        let has_table = !matches!(self.set.layout.dock, None | Some(Dock::Rules | Dock::Drc | Dock::Erc));
-        index(id).is_some_and(|i| COMMANDS[i].ready)
-            && match id {
-                "csv" => has_table,
-                "recent" => !self.set.recent.is_empty(),
-                "similar" => !matches!(self.pick, Pick::Nothing | Pick::Net(_) | Pick::Drawn(_)),
-                "upsheet" => self.parent_sheet().is_some(),
-                _ => true,
-            }
-    }
-
-    pub fn ticked(&self, id: &str) -> bool {
-        let l = &self.set.layout;
-        let sim = |s| self.view == View::Simulate && self.sim == s;
-        let panel = |id: &str| Panel::ALL.into_iter().find(|p| panel_id(*p) == id);
-        match id {
-            "vsch" => self.view == View::Schematic,
-            "vsplit" => self.view == View::Split && !l.twin,
-            "vtwin" => self.view == View::Split && l.twin,
-            "vboard" => self.view == View::Board,
-            "d2" => !self.three_d,
-            "d3" => self.three_d,
-            "ortho" => !self.body.flat,
-            "bodies" => self.body.parts,
-            "lall" => self.shows.others == Others::Show,
-            "ldim" => self.shows.others == Others::Dim,
-            "lonly" => self.shows.others == Others::Hide,
-            "simdrop" => sim(Sim::Drop),
-            "simcurrent" => sim(Sim::Current),
-            "simheat" => sim(Sim::Heat),
-            "simsig" => sim(Sim::Signals),
-            "sideleft" => !l.off[0],
-            "sideright" => !l.off[1],
-            _ => id.strip_prefix("panel-").and_then(panel).is_some_and(|p| l.is_on(p)),
-        }
-    }
-
-    pub fn run(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(c) = index(id).map(|i| &COMMANDS[i]) else {
-            return;
-        };
-        self.held = None;
-        self.close(window, cx);
-        if !c.ready {
-            self.flash(format!("{} is not built yet.", c.title), cx);
-            return;
-        }
-        // Results can be seen from below as well.
-        let stays = self.view == View::Simulate && id == "flip";
-        if c.place == Place::Board && matches!(self.view, View::Schematic | View::Simulate) && !stays {
-            self.set_view(View::Board, cx);
-        }
-        let sim = |this: &mut Self, s, cx: &mut Context<Self>| {
-            this.simulate(s, cx);
-        };
-        match id {
-            "vsch" => self.set_view(View::Schematic, cx),
-            "vsplit" | "vtwin" => {
-                self.set.layout.twin = id == "vtwin";
-                self.set_view(View::Split, cx);
-                self.keep(cx);
-            }
-            "vboard" => self.set_view(View::Board, cx),
-            "d2" => self.three_d = false,
-            "d3" => {
-                self.three_d = true;
-                if self.view == View::Schematic || self.signals() || (self.view == View::Split && self.set.layout.twin)
-                {
-                    self.set_view(View::Board, cx);
-                }
-            }
-            "fit" => match self.active() {
-                On::Solid => self.solid(cx, |s| s.eye.fit()),
-                on => self.move_view(on, cx, Eye::fit),
-            },
-            "see-top" | "see-bottom" | "see-iso" | "ortho" | "bodies" => self.solid_run(id, cx),
-            "flip" => self.turn_over(cx),
-            "upsheet" => {
-                if let Some(up) = self.parent_sheet() {
-                    self.set_sheet(up, cx);
-                }
-            }
-            "others" => {
-                self.shows.others = match self.shows.others {
-                    Others::Show => Others::Dim,
-                    Others::Dim => Others::Hide,
-                    Others::Hide => Others::Show,
-                }
-            }
-            "lall" => self.shows.others = Others::Show,
-            "ldim" => self.shows.others = Others::Dim,
-            "lonly" => self.shows.others = Others::Hide,
-            "down" => self.step_layer(1, cx),
-            "up" => self.step_layer(-1, cx),
-            "similar" => self.select_similar(cx),
-            "props" => self.relay(cx, |l| l.show(Panel::Props, true)),
-            "find" => self.open_palette(None, window, cx),
-            "jumppart" => self.open_palette(Some(Kind::Part), window, cx),
-            "jumpnet" => self.open_palette(Some(Kind::Net), window, cx),
-            "viewopts" => self.open_pop(Pop::View, None, window, cx),
-            "filter" => self.open_pop(Pop::Filter, None, window, cx),
-            "layout" => self.open_pop(Pop::Layout, None, window, cx),
-            "looks" => self.open_pop(Pop::Looks, None, window, cx),
-            "toolbar" => self.open_pop(Pop::Tools, None, window, cx),
-            "keys" => self.open_over(What::Keys, Rect::default(), window, cx),
-            "about" => self.open_over(What::About, Rect::default(), window, cx),
-            "recent" => self.open_recent(window, cx),
-            "drc" => self.show_dock(Dock::Drc, window, cx),
-            "erc" => self.show_dock(Dock::Erc, window, cx),
-            "nets" => self.show_dock(Dock::Nets, window, cx),
-            "rules" => self.show_dock(Dock::Rules, window, cx),
-            "parts" | "bom" => {
-                self.dock.grouped = id == "bom";
-                self.show_dock(Dock::Parts, window, cx);
-            }
-            "tracks" => self.show_dock(Dock::Tracks, window, cx),
-            "vias" => self.show_dock(Dock::Vias, window, cx),
-            "stack" => self.show_dock(Dock::Stack, window, cx),
-            "csv" => self.save_table(window, cx),
-            "image" => self.save_picture(window, cx),
-            "simdrop" => sim(self, Sim::Drop, cx),
-            "simcurrent" => sim(self, Sim::Current, cx),
-            "simheat" => sim(self, Sim::Heat, cx),
-            "simsig" => sim(self, Sim::Signals, cx),
-            "units" => {
-                self.set.unit = if self.unit() == Unit::Mm { Unit::Mil } else { Unit::Mm };
-                self.keep(cx);
-            }
-            "bare" => self.relay(cx, Layout::bare),
-            "sideleft" => self.toggle_side(Side::Left, cx),
-            "sideright" => self.toggle_side(Side::Right, cx),
-            "theme" => self.restyle(cx, |l| {
-                l.mode = if l.mode == Mode::Dark { Mode::Light } else { Mode::Dark };
-            }),
-            "open" => self.ask_open(window, cx),
-            "quit" => cx.quit(),
-            _ => {
-                if let Some(name) = id.strip_prefix("lay-").filter(|n| BUILT_IN.contains(n)) {
-                    self.use_layout(built_in(name), cx);
-                } else if let Some(p) = Panel::ALL
-                    .into_iter()
-                    .find(|p| id.strip_prefix("panel-") == Some(panel_id(*p)))
-                {
-                    self.relay(cx, |l| l.show(p, !l.is_on(p)));
-                } else {
-                    self.set_tool(id, window, cx);
-                }
-            }
-        }
-        cx.notify();
-    }
 
     // ---- keys ----
 
@@ -1377,68 +1194,6 @@ impl Workspace {
     }
 
     // ---- the system's menu bar ----
-
-    /// Hands the menus to the system again when a tick, a shortcut or the view has changed.
-    fn native_menus(&mut self, cx: &mut Context<Self>) {
-        if self.own_menus && !cfg!(target_os = "macos") {
-            return;
-        }
-        let schematic = self.sheet_active();
-        let mut stamp = vec![schematic];
-        for (m, _) in MENUS.iter().enumerate() {
-            for id in menu_items(m, schematic) {
-                stamp.extend([self.ticked(id), self.available(id)]);
-            }
-        }
-        if stamp == self.menu_stamp {
-            return;
-        }
-        self.menu_stamp = stamp;
-        let menus = MENUS.iter().enumerate().map(|(m, (name, _))| {
-            let mut items: Vec<MenuItem> = menu_items(m, schematic).iter().map(|id| self.native_item(id)).collect();
-            if m == 0 && cfg!(target_os = "macos") {
-                let services = MenuItem::os_submenu("Services", gpui::SystemMenuType::Services);
-                let at = items.len().saturating_sub(1);
-                items.splice(at..at, [services, MenuItem::separator()]);
-            }
-            Menu::new(*name).items(items)
-        });
-        let menus: Vec<Menu> = menus.collect();
-        cx.set_menus(menus);
-    }
-
-    fn native_item(&self, id: &'static str) -> MenuItem {
-        let Some(c) = index(id).map(|i| &COMMANDS[i]) else {
-            return MenuItem::separator();
-        };
-        if id == "recent" {
-            let files = self.set.recent.iter().map(|p| {
-                let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
-                MenuItem::action(name, OpenRecent { path: p.clone() })
-            });
-            return MenuItem::submenu(Menu::new(c.title).items(files).disabled(self.set.recent.is_empty()));
-        }
-        // The system can only show a key it can press itself, so pairs and plain letters go in the
-        // name.
-        let first = self.keys.of(id).first();
-        let can = self.available(id);
-        let native = can && first.is_some_and(|k| self.keys.native().iter().any(|(i, _)| *i == id) && !k.contains(' '));
-        let name = match first {
-            Some(k) if !native => format!("{}   ({})", c.title, show(k)),
-            _ => c.title.to_owned(),
-        };
-        let name = if id == "about" || id == "quit" {
-            format!("{} {}", c.title, crate::NAME)
-        } else {
-            name
-        };
-        let item = if can {
-            MenuItem::action(name, Run { id })
-        } else {
-            MenuItem::action(name, Unready { id })
-        };
-        item.checked(self.ticked(id)).disabled(!can)
-    }
 
     // ---- dragging ----
 

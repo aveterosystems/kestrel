@@ -1,0 +1,84 @@
+//! The menu bar the system draws, which only a Mac has.
+
+use gpui::{Action, Context, Menu, MenuItem, prelude::*};
+
+use crate::{
+    commands::{
+        COMMANDS, OpenRecent, Run, index,
+        menus::{MENUS, menu_items},
+    },
+    keys::show,
+    workspace::Workspace,
+};
+
+/// Stands in for a command that cannot be used now. The Mac menu bar greys out what nothing
+/// answers, and only that.
+#[derive(Clone, Debug, PartialEq, Action)]
+#[action(namespace = app, no_json)]
+struct Unready {
+    id: &'static str,
+}
+
+impl Workspace {
+    /// Hands the menus to the system again when a tick, a shortcut or the view has changed.
+    pub(crate) fn native_menus(&mut self, cx: &mut Context<Self>) {
+        if self.own_menus && !cfg!(target_os = "macos") {
+            return;
+        }
+        let schematic = self.sheet_active();
+        let mut stamp = vec![schematic];
+        for (m, _) in MENUS.iter().enumerate() {
+            for id in menu_items(m, schematic) {
+                stamp.extend([self.ticked(id), self.available(id)]);
+            }
+        }
+        if stamp == self.menu_stamp {
+            return;
+        }
+        self.menu_stamp = stamp;
+        let menus = MENUS.iter().enumerate().map(|(m, (name, _))| {
+            let mut items: Vec<MenuItem> = menu_items(m, schematic).iter().map(|id| self.native_item(id)).collect();
+            if m == 0 && cfg!(target_os = "macos") {
+                let services = MenuItem::os_submenu("Services", gpui::SystemMenuType::Services);
+                let at = items.len().saturating_sub(1);
+                items.splice(at..at, [services, MenuItem::separator()]);
+            }
+            Menu::new(*name).items(items)
+        });
+        let menus: Vec<Menu> = menus.collect();
+        cx.set_menus(menus);
+    }
+
+    fn native_item(&self, id: &'static str) -> MenuItem {
+        let Some(c) = index(id).map(|i| &COMMANDS[i]) else {
+            return MenuItem::separator();
+        };
+        if id == "recent" {
+            let files = self.set.recent.iter().map(|p| {
+                let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                MenuItem::action(name, OpenRecent { path: p.clone() })
+            });
+            return MenuItem::submenu(Menu::new(c.title).items(files).disabled(self.set.recent.is_empty()));
+        }
+        // The system can only show a key it can press itself, so pairs and plain letters go in the
+        // name.
+        let first = self.keys.of(id).first();
+        let can = self.available(id);
+        let native = can && first.is_some_and(|k| self.keys.native().iter().any(|(i, _)| *i == id) && !k.contains(' '));
+        let name = match first {
+            Some(k) if !native => format!("{}   ({})", c.title, show(k)),
+            _ => c.title.to_owned(),
+        };
+        let name = if id == "about" || id == "quit" {
+            format!("{} {}", c.title, crate::NAME)
+        } else {
+            name
+        };
+        let item = if can {
+            MenuItem::action(name, Run { id })
+        } else {
+            MenuItem::action(name, Unready { id })
+        };
+        item.checked(self.ticked(id)).disabled(!can)
+    }
+}

@@ -1,70 +1,6 @@
-//! The one list of commands. Menus, toolbar, palette, right-click menus and shortcuts all read it.
+//! Every command. Its place in this list is the order the palette shows.
 
-use crate::NAME;
-
-/// Where a command applies.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Place {
-    Anywhere,
-    Board,
-    Schematic,
-    ThreeD,
-}
-
-pub struct Command {
-    pub id: &'static str,
-    pub title: &'static str,
-    /// Altium Designer's keys. `P T` means P, then T; `|` splits alternatives.
-    pub keys: &'static str,
-    pub place: Place,
-    /// False until the part of the app that does it exists. Such commands show in grey.
-    pub ready: bool,
-    /// Left out of the palette, as other rows there do the same.
-    pub hide: bool,
-}
-
-const fn cmd(id: &'static str, title: &'static str, keys: &'static str) -> Command {
-    Command {
-        id,
-        title,
-        keys,
-        place: Place::Anywhere,
-        ready: true,
-        hide: false,
-    }
-}
-
-impl Command {
-    const fn board(self) -> Self {
-        Self {
-            place: Place::Board,
-            ..self
-        }
-    }
-    const fn sch(self) -> Self {
-        Self {
-            place: Place::Schematic,
-            ..self
-        }
-    }
-    const fn in_3d(self) -> Self {
-        Self {
-            place: Place::ThreeD,
-            ..self
-        }
-    }
-    const fn later(self) -> Self {
-        Self { ready: false, ..self }
-    }
-    const fn quiet(self) -> Self {
-        Self { hide: true, ..self }
-    }
-
-    /// Two commands can be asked for in the same place, so they cannot share keys.
-    pub fn meets(&self, other: &Self) -> bool {
-        self.place == Place::Anywhere || other.place == Place::Anywhere || self.place == other.place
-    }
-}
+use crate::commands::{Command, Place};
 
 pub const COMMANDS: &[Command] = &[
     cmd("route", "Route a track", "P T|Ctrl+W").board().later(),
@@ -214,149 +150,44 @@ pub const COMMANDS: &[Command] = &[
     cmd("sheet", "Sheet", "P S").sch().later(),
 ];
 
-pub fn index(id: &str) -> Option<usize> {
-    COMMANDS.iter().position(|c| c.id == id)
-}
-
-/// The menu bar. An empty name is a line between groups.
-pub const MENUS: [(&str, &[&str]); 10] = [
-    (NAME, &["about", "", "looks", "keys", "script", "", "quit"]),
-    (
-        "File",
-        &[
-            "new", "open", "recent", "import", "", "save", "saveas", "compare", "", "export", "outputs", "bom", "csv",
-            "image", "print",
-        ],
-    ),
-    (
-        "Edit",
-        &[
-            "undo",
-            "redo",
-            "",
-            "cut",
-            "copy",
-            "paste",
-            "pastemany",
-            "delete",
-            "",
-            "all",
-            "similar",
-            "copper",
-            "filter",
-            "",
-            "rotate",
-            "mirror",
-            "mirrorup",
-            "side",
-            "lock",
-            "group",
-            "",
-            "props",
-            "find",
-        ],
-    ),
-    (
-        "View",
-        &[
-            "vsch", "vboard", "vsplit", "vtwin", "", "d2", "d3", "ortho", "bodies", "", "lall", "ldim", "lonly",
-            "viewopts", "", "fit", "flip", "upsheet", "units",
-        ],
-    ),
-    ("Place", PLACE_BOARD),
-    (
-        "Route",
-        &[
-            "route", "pair", "multi", "tune", "", "walk", "mark", "push", "follow", "", "fanout", "auto", "tidy",
-            "refill", "stitch", "tear",
-        ],
-    ),
-    (
-        "Design",
-        &[
-            "nets", "rules", "stack", "variants", "", "update", "back", "annotate", "rooms", "", "drc", "erc", "",
-            "library", "parts",
-        ],
-    ),
-    (
-        "Simulate",
-        &[
-            "simdrop",
-            "simcurrent",
-            "simheat",
-            "simsig",
-            "",
-            "circuit",
-            "crosstalk",
-            "emc",
-        ],
-    ),
-    (
-        "Window",
-        &[
-            "lay-Standard",
-            "lay-Routing",
-            "lay-Review",
-            "lay-Focus",
-            "layout",
-            "",
-            "panel-layers",
-            "panel-browse",
-            "panel-props",
-            "panel-health",
-            "panel-history",
-            "panel-tables",
-            "",
-            "sideleft",
-            "sideright",
-            "bare",
-            "toolbar",
-            "window2",
-        ],
-    ),
-    ("Help", &["find", "keys", "about"]),
-];
-
-const PLACE_BOARD: &[&str] = &[
-    "part",
-    "via",
-    "zone",
-    "rulearea",
-    "keepout",
-    "",
-    "text",
-    "dim",
-    "shape",
-    "hole",
-    "testpoint",
-    "",
-    "outline",
-    "enclosure",
-];
-const PLACE_SCHEMATIC: &[&str] = &["symbol", "wire", "bus", "label", "power", "sheet", "nc", "", "text"];
-
-/// What a menu holds in this view. Only Place changes, as boards and sheets hold different things.
-pub fn menu_items(menu: usize, schematic: bool) -> &'static [&'static str] {
-    if MENUS[menu].0 == "Place" && schematic {
-        PLACE_SCHEMATIC
-    } else {
-        MENUS[menu].1
+const fn cmd(id: &'static str, title: &'static str, keys: &'static str) -> Command {
+    Command {
+        id,
+        title,
+        keys,
+        place: Place::Anywhere,
+        ready: true,
+        hide: false,
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::collections::BTreeSet;
-
-    #[test]
-    fn every_menu_item_is_a_command_and_no_command_is_listed_twice() {
-        let ids: BTreeSet<_> = COMMANDS.iter().map(|c| c.id).collect();
-        assert_eq!(ids.len(), COMMANDS.len());
-        for (i, (name, items)) in MENUS.iter().enumerate() {
-            for id in items.iter().chain(menu_items(i, true)).filter(|i| !i.is_empty()) {
-                assert!(ids.contains(id), "{name} lists {id}, which is not a command");
-            }
+impl Command {
+    const fn board(self) -> Self {
+        Self {
+            place: Place::Board,
+            ..self
         }
+    }
+
+    const fn sch(self) -> Self {
+        Self {
+            place: Place::Schematic,
+            ..self
+        }
+    }
+
+    const fn in_3d(self) -> Self {
+        Self {
+            place: Place::ThreeD,
+            ..self
+        }
+    }
+
+    const fn later(self) -> Self {
+        Self { ready: false, ..self }
+    }
+
+    const fn quiet(self) -> Self {
+        Self { hide: true, ..self }
     }
 }
