@@ -25,6 +25,10 @@ pub(crate) fn read_marks(tree: &Tree, board: &mut Board) {
     };
     let is_free = |src: &u32| {
         let n = node(Some(*src));
+        // Only plain texts are kept readable, and not those of text boxes, tables and dimensions.
+        if n.is_some_and(|n| !matches!(n.head(), b"fp_text" | b"property")) {
+            return true;
+        }
         // Files from before KiCad 8 have the word behind the angle.
         let old = n.and_then(|n| n.get("at")).is_some_and(|at| at.has("unlocked"));
         old || n.is_some_and(|n| n.args().any(|w| w.word() == b"unlocked" && w.is_on()))

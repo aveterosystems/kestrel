@@ -60,7 +60,7 @@ impl std::fmt::Display for Repair {
 
 #[derive(Clone, Debug)]
 pub struct Tree {
-    text: Vec<u8>,
+    pub(crate) text: Vec<u8>,
     slots: Vec<Slot>,
     repairs: Vec<Repair>,
     /// The bytes as they were found, kept only when `text` had to be repaired.
@@ -519,7 +519,7 @@ impl Tree {
         self.edit(at..at, edit)
     }
 
-    fn edit(&mut self, range: Range<usize>, text: String) -> Result<(), Error> {
+    pub(crate) fn edit(&mut self, range: Range<usize>, text: String) -> Result<(), Error> {
         let inside = |e: &Edit| e.range.start >= range.start && e.range.end <= range.end;
         let clash = self.edits.iter().any(|e| {
             let apart = e.range.end <= range.start || e.range.start >= range.end;

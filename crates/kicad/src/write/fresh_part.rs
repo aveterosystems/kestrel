@@ -1,0 +1,236 @@
+//! New parts, written as KiCad 10 does.
+//!
+//! The words and their order are ported from KiCad's `pcbnew/pcb_io/kicad_sexpr/pcb_io_kicad_sexpr.cpp`.
+//! Copyright (C) 2012 CERN. Copyright The KiCad Developers, see AUTHORS.txt for contributors.
+//! GPL-3.0-or-later.
+
+use std::fmt::Write;
+use std::sync::Arc;
+
+use ecad_model::*;
+
+use super::Writer;
+use super::fresh::On;
+use super::points::at;
+use crate::{Error, length, number, quote};
+
+impl Writer<'_> {
+    pub fn fresh_part(&self, f: &Footprint, name: &mut dyn FnMut() -> String) -> Result<String, Error> {
+        let lock = if f.locked {
+            self.names.flag_text("locked")
+        } else {
+            String::new()
+        };
+        let layer = if f.side == Side::Bottom { "B.Cu" } else { "F.Cu" };
+        let layer = self.new.layer(layer).map_or(layer, |l| self.names.layer(l));
+        let uuid = if f.uuid.is_empty() {
+            name()
+        } else {
+            self.names.uuid(&f.uuid)
+        };
+        let mut out = format!(
+            "(footprint {} {lock} (layer {}) {uuid} {}",
+            quote(&f.library),
+            quote(layer),
+            place(f)
+        );
+        if let Some(words) = &f.description {
+            let _ = write!(out, " (descr {})", quote(words));
+        }
+        self.fresh_properties(f, &mut out, name);
+        for (word, value) in [
+            ("path", f.path.as_deref()),
+            ("sheetname", f.property("Sheetname")),
+            ("sheetfile", f.property("Sheetfile")),
+        ] {
+            if let Some(value) = value {
+                let _ = write!(out, " ({word} {})", quote(value));
+            }
+        }
+        if let Some(clearance) = f.clearance {
+            let _ = write!(out, " (clearance {})", length(clearance));
+        }
+        out.push_str(&attributes(&f.flags));
+        if !f.net_ties.is_empty() {
+            let groups: Vec<_> = f.net_ties.iter().map(|g| quote(&g.join(","))).collect();
+            let _ = write!(out, " (net_tie_pad_groups {})", groups.join(" "));
+        }
+        out.push_str(" (duplicate_pad_numbers_are_jumpers no)");
+        for s in &f.shapes {
+            let _ = write!(out, " {}", self.fresh_shape(s, On::Part, "", name)?);
+        }
+        for t in &f.texts {
+            let start = format!("fp_text user {}", quote(&t.text));
+            let _ = write!(out, " {}", self.fresh_text(t, &start, "", name, Some(&f.place)));
+        }
+        for p in &f.pads {
+            let _ = write!(out, " {}", self.fresh_pad(p, name)?);
+        }
+        f.zones
+            .iter()
+            .for_each(|z| out += &format!(" {}", self.fresh_zone(z, name)));
+        out.push_str(" (embedded_fonts no)");
+        f.models.iter().for_each(|m| out += &model(m));
+        Ok(out + ")")
+    }
+
+    fn fresh_properties(&self, f: &Footprint, out: &mut String, name: &mut dyn FnMut() -> String) {
+        // These two have words of their own.
+        let listed = f
+            .properties
+            .iter()
+            .filter(|p| !matches!(&*p.name, "Sheetname" | "Sheetfile"));
+        for p in listed {
+            let start = format!("property {} {}", quote(&p.name), quote(&p.value));
+            let text = match &p.text {
+                Some(t) => self.fresh_text(t, &start, "", name, Some(&f.place)),
+                None => format!("({start})"),
+            };
+            let _ = write!(out, " {text}");
+        }
+    }
+
+    fn fresh_pad(&self, p: &Pad, name: &mut dyn FnMut() -> String) -> Result<String, Error> {
+        let kind = match p.kind {
+            PadKind::Smd => "smd",
+            PadKind::Through => "thru_hole",
+            PadKind::Unplated => "np_thru_hole",
+            PadKind::Edge => "connect",
+        };
+        let turned = if p.angle == 0.0 {
+            String::new()
+        } else {
+            format!(" {}", number(p.angle))
+        };
+        let mut out = format!(
+            "(pad {} {kind} {} (at {} {}{turned}) (size {} {})",
+            quote(&p.number),
+            shape_name(&p.shape),
+            length(p.at.x),
+            length(p.at.y),
+            length(p.size.0),
+            length(p.size.1)
+        );
+        if let PadShape::Trapezoid { delta } = p.shape {
+            let _ = write!(out, " {}", at("rect_delta", delta));
+        }
+        out.push_str(&hole(p));
+        let _ = write!(out, " {}", self.names.layers(p.layers, true));
+        if p.kind == PadKind::Through {
+            out.push_str(" (remove_unused_layers no)");
+        }
+        out.push_str(&corners(&p.shape));
+        if p.net != NetId::NONE {
+            let _ = write!(out, " {}", self.names.net(p.net, true));
+        }
+        if let Some(function) = &p.function {
+            let _ = write!(out, " (pinfunction {})", quote(function));
+        }
+        let lengths = [
+            ("solder_mask_margin", p.mask_margin),
+            ("solder_paste_margin", p.paste_margin),
+            ("clearance", p.clearance),
+        ];
+        for (word, value) in lengths {
+            if let Some(value) = value {
+                let _ = write!(out, " ({word} {})", length(value));
+            }
+        }
+        if let Some(ratio) = p.paste_ratio {
+            let _ = write!(out, " (solder_paste_margin_ratio {})", number(ratio));
+        }
+        if let PadShape::Custom { rect, parts } = &p.shape {
+            let anchor = if *rect { "rect" } else { "circle" };
+            let _ = write!(out, " (options (clearance outline) (anchor {anchor})) (primitives");
+            for s in parts {
+                let _ = write!(out, " {}", self.fresh_shape(s, On::Pad, "", name)?);
+            }
+            out.push(')');
+        }
+        let _ = write!(out, " {})", name());
+        Ok(out)
+    }
+}
+
+fn place(f: &Footprint) -> String {
+    let (x, y) = (length(f.place.at.x), length(f.place.at.y));
+    if f.place.angle == 0.0 {
+        format!("(at {x} {y})")
+    } else {
+        format!("(at {x} {y} {})", number(f.place.angle))
+    }
+}
+
+fn attributes(flags: &FootprintFlags) -> String {
+    let words = [
+        (flags.smd, " smd"),
+        (flags.through_hole, " through_hole"),
+        (flags.board_only, " board_only"),
+        (flags.not_in_positions, " exclude_from_pos_files"),
+        (flags.not_in_bom, " exclude_from_bom"),
+        (flags.do_not_fit, " dnp"),
+    ];
+    let words: String = words.into_iter().filter(|(on, _)| *on).map(|(_, word)| word).collect();
+    if words.is_empty() {
+        words
+    } else {
+        format!(" (attr{words})")
+    }
+}
+
+fn shape_name(shape: &PadShape) -> &'static str {
+    match shape {
+        PadShape::Circle => "circle",
+        PadShape::Rect => "rect",
+        PadShape::Oval => "oval",
+        PadShape::Trapezoid { .. } => "trapezoid",
+        PadShape::RoundRect { .. } | PadShape::Chamfered { .. } => "roundrect",
+        PadShape::Custom { .. } => "custom",
+    }
+}
+
+fn hole(p: &Pad) -> String {
+    let size = match p.drill {
+        Some((w, h)) if w != h => format!(" oval {} {}", length(w), length(h)),
+        Some((w, _)) => format!(" {}", length(w)),
+        None if p.offset == Point::ZERO => return String::new(),
+        None => String::new(),
+    };
+    let offset = if p.offset == Point::ZERO {
+        String::new()
+    } else {
+        format!(" {}", at("offset", p.offset))
+    };
+    format!(" (drill{size}{offset})")
+}
+
+fn corners(shape: &PadShape) -> String {
+    match shape {
+        PadShape::RoundRect { ratio } => format!(" (roundrect_rratio {})", number(*ratio)),
+        PadShape::Chamfered { ratio, round, corners } => {
+            let names = [" top_left", " top_right", " bottom_right", " bottom_left"];
+            let cut: String = names
+                .into_iter()
+                .zip(corners)
+                .filter(|(_, on)| **on)
+                .map(|(name, _)| name)
+                .collect();
+            let (round, ratio) = (number(*round), number(*ratio));
+            format!(" (roundrect_rratio {round}) (chamfer_ratio {ratio}) (chamfer{cut})")
+        }
+        _ => String::new(),
+    }
+}
+
+fn model(m: &Model3d) -> String {
+    let xyz = |word: &str, v: [f64; 3]| format!(" ({word} (xyz {}))", v.map(number).join(" "));
+    let path: &Arc<str> = &m.path;
+    let hide = if m.visible { "" } else { " (hide yes)" };
+    let opacity = if m.opacity == 1.0 {
+        String::new()
+    } else {
+        format!(" (opacity {})", number(m.opacity))
+    };
+    let (offset, scale, rotate) = (xyz("offset", m.offset), xyz("scale", m.scale), xyz("rotate", m.rotate));
+    format!(" (model {}{hide}{opacity}{offset}{scale}{rotate})", quote(path))
+}
