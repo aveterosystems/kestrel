@@ -41,6 +41,10 @@ fn sizes_are_checked_one_by_one() {
     assert_eq!(kinds(&check("thin", &thin, "")), [Kind::TrackWidth]);
     let ring = via(1, (0.0, 0.0), 0.45, 0.3);
     assert_eq!(kinds(&check("ring", &ring, "")), [Kind::AnnularWidth]);
+    let wider_than_its_pad = r#"(footprint "F" (layer "F.Cu") (at 0 0)
+        (pad "1" thru_hole rect (at 0 0) (size 2 0.25) (drill 0.8) (layers "*.Cu") (net 1 "A")))"#;
+    let found = check("no-ring", wider_than_its_pad, "");
+    assert!(found.iter().any(|f| (f.kind, f.found) == (Kind::AnnularWidth, Some(0))));
     let hole = via(1, (0.0, 0.0), 0.6, 0.15);
     assert_eq!(kinds(&check("hole", &hole, "")), [Kind::HoleSize]);
     let holes = via(1, (0.0, 0.0), 0.6, 0.3) + &via(1, (0.5, 0.0), 0.6, 0.3);
