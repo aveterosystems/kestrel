@@ -25,7 +25,7 @@ use gpui_base::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    board::{self, BoardDraw},
+    board::{self, BoardDraw, OnCard},
     commands::{COMMANDS, Command, MENUS, Place, index, menu_items},
     design::{Design, footprint_name, open_design},
     dock::DockView,
@@ -37,6 +37,7 @@ use crate::{
     settings::{self, BoardView, Settings, Unit},
     sheet::{self, SheetDraw},
     sim::Simulation,
+    solid::{self, Body, SolidDraw},
     theme::{Mode, Theme},
     widgets::{EASE, Pressed, SWAP, ms, progress},
 };
@@ -325,6 +326,12 @@ pub struct Workspace {
     pub on_sheet: bool,
 
     pub board: Entity<Canvas<BoardDraw>>,
+    /// The board in 3D, which shows in one pane at a time: which that is or was last, and whether it shows now.
+    pub solid: Entity<Canvas<SolidDraw>>,
+    pub solid_at: usize,
+    pub solid_on: bool,
+    pub body: Body,
+    pub loaded: OnCard,
     pub paper: Entity<Canvas<SheetDraw>>,
     /// What the pointer is over on a drawing, where on which drawing, and where in the window.
     pub hovered: Option<Thing>,
@@ -466,11 +473,17 @@ impl Workspace {
             }),
         ];
 
+        let loaded = OnCard::default();
         let simulation = Simulation::new(&design);
         let base_keys = cx.key_bindings().borrow().bindings().cloned().collect();
         let mut this = Self {
             shows: Shows::new(&design),
-            board: board::canvas(design.scene.clone(), cx),
+            board: board::canvas(design.scene.clone(), loaded.clone(), cx),
+            solid: solid::canvas_of(&design, loaded.clone(), cx),
+            solid_at: 1,
+            solid_on: false,
+            body: Body::default(),
+            loaded,
             paper: sheet::canvas(design.sheets.first().cloned().flatten(), cx),
             hovered: None,
             pointer: None,
@@ -1078,20 +1091,28 @@ impl Workspace {
             self.dock_name()
         };
         let name = format!("{}-{what}.csv", self.design.name.replace([' ', '/'], "-"));
+        self.save_as(name, move || Ok(text.into_bytes()), window, cx);
+    }
+
+    /// Asks where a file should go and writes it there.
+    pub fn save_as(
+        &mut self,
+        name: String,
+        make: impl FnOnce() -> Result<Vec<u8>, String> + Send + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
         let folder = self.file.as_deref().and_then(Path::parent).map_or(home, Path::to_owned);
         let asked = cx.prompt_for_new_path(&folder, Some(&name));
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(path))) = asked.await else { return };
-            let done = cx
-                .background_spawn(async move { std::fs::write(&path, text).map(|()| path) })
-                .await;
+            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            let write = move || std::fs::write(&path, make()?).map_err(|e| e.to_string());
+            let done = cx.background_spawn(async move { write() }).await;
             let _ = this.update(cx, |this, cx| match done {
-                Ok(p) => {
-                    let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
-                    this.flash(format!("Saved {name}."), cx);
-                }
-                Err(e) => this.flash(format!("Could not save the table: {e}"), cx),
+                Ok(()) => this.flash(format!("Saved {name}."), cx),
+                Err(e) => this.flash(format!("Could not save {name}: {e}"), cx),
             });
         })
         .detach();
@@ -1105,7 +1126,7 @@ impl Workspace {
             Place::Anywhere => true,
             Place::Board => self.view != View::Schematic,
             Place::Schematic => self.sheet_active(),
-            Place::ThreeD => self.three_d && self.view != View::Schematic,
+            Place::ThreeD => self.solid_on && self.view != View::Schematic,
         }
     }
 
@@ -1132,6 +1153,8 @@ impl Workspace {
             "vboard" => self.view == View::Board,
             "d2" => !self.three_d,
             "d3" => self.three_d,
+            "ortho" => !self.body.flat,
+            "bodies" => self.body.parts,
             "lall" => self.shows.others == Others::Show,
             "ldim" => self.shows.others == Others::Dim,
             "lonly" => self.shows.others == Others::Hide,
@@ -1179,7 +1202,11 @@ impl Workspace {
                     self.set_view(View::Board, cx);
                 }
             }
-            "fit" => self.move_view(if self.sheet_active() { On::Sheet } else { On::Board }, cx, Eye::fit),
+            "fit" => match self.active() {
+                On::Solid => self.solid(cx, |s| s.eye.fit()),
+                on => self.move_view(on, cx, Eye::fit),
+            },
+            "see-top" | "see-bottom" | "see-iso" | "ortho" | "bodies" => self.solid_run(id, cx),
             "flip" => self.turn_over(cx),
             "upsheet" => {
                 if let Some(up) = self.parent_sheet() {
@@ -1223,6 +1250,7 @@ impl Workspace {
             "vias" => self.show_dock(Dock::Vias, window, cx),
             "stack" => self.show_dock(Dock::Stack, window, cx),
             "csv" => self.save_table(window, cx),
+            "image" => self.save_picture(window, cx),
             "simdrop" => sim(self, Sim::Drop, cx),
             "simcurrent" => sim(self, Sim::Current, cx),
             "simheat" => sim(self, Sim::Heat, cx),
@@ -1313,8 +1341,10 @@ impl Workspace {
                 let at = self.shown.panes[usize::from(!self.sheet_active())];
                 self.canvas_menu(at.x + at.w / 2., at.y + at.h / 2., window, cx);
             }
-            Press::Nothing if self.panes_focus[1].is_focused(window) && self.drawing_key(On::Board, &chord, cx) => {}
-            Press::Nothing if self.panes_focus[0].is_focused(window) && self.drawing_key(On::Sheet, &chord, cx) => {}
+            Press::Nothing
+                if self.panes_focus[1].is_focused(window) && self.drawing_key(self.on_pane(1), &chord, cx) => {}
+            Press::Nothing
+                if self.panes_focus[0].is_focused(window) && self.drawing_key(self.on_pane(0), &chord, cx) => {}
             Press::Nothing => return false,
         }
         cx.notify();

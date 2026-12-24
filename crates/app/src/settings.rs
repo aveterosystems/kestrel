@@ -164,6 +164,19 @@ pub fn path() -> Option<PathBuf> {
     Some(base.join(NAME).join("settings.json"))
 }
 
+/// A folder for what can be made again, which the system or the user may empty.
+pub fn cache() -> Option<PathBuf> {
+    let var = |k| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let base = if cfg!(target_os = "macos") {
+        var("HOME")?.join("Library/Caches")
+    } else if cfg!(windows) {
+        var("LOCALAPPDATA")?
+    } else {
+        var("XDG_CACHE_HOME").or_else(|| Some(var("HOME")?.join(".cache")))?
+    };
+    Some(base.join(NAME).join("models"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

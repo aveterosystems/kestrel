@@ -13,7 +13,7 @@ use ecad_model::{
     Placement, Point, Property, Rect, Schematic, ShapeKind, Side, StackKind, Symbol, Track, TrackShape, WireKind,
 };
 use ecad_nets::{Item, Nets, Page, pins, property, stacked};
-use ecad_render::{Scene, SheetScene};
+use ecad_render::{Scene, SheetScene, three::Library};
 use ecad_sim::Setup;
 use rayon::prelude::*;
 
@@ -41,6 +41,8 @@ pub struct Design {
     /// What the user said about power and heat, and where that is kept. Without a place it is not kept.
     pub setup: Setup,
     pub setup_file: Option<PathBuf>,
+    /// Where the board's 3D models are.
+    pub library: Library,
     /// Something to tell the user once it is open, such as that a file was damaged.
     pub note: Option<String>,
 }
@@ -75,10 +77,12 @@ pub fn open_design(path: &Path) -> Result<Design, String> {
         notes.push(format!("The {what} could not be read. {e}"));
         Ok(())
     };
+    let mut models = Default::default();
     let board = match board {
         Some(Ok(b)) => {
             repairs += b.tree.repairs().len();
             newer |= b.tree.version() > ecad_kicad::BOARD_VERSION;
+            models = b.models();
             Some(b.board)
         }
         Some(Err(e)) => part(kind == "kicad_pcb" || sheets.is_none(), "board", e).map(|()| None)?,
@@ -121,6 +125,12 @@ pub fn open_design(path: &Path) -> Result<Design, String> {
     let mut design = Design::new(board.unwrap_or_default(), schematic.unwrap_or_default());
     design.setup = setup.unwrap_or_default();
     design.setup_file = kept.then_some(setup_file);
+    design.library = Library {
+        project: path.parent().unwrap_or(Path::new("")).to_owned(),
+        inside: models,
+        cache: crate::settings::cache(),
+        ..Default::default()
+    };
     design.name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
     design.note = (!notes.is_empty()).then(|| notes.join(" "));
     Ok(design)
@@ -211,6 +221,7 @@ impl Design {
             nets,
             setup: Setup::default(),
             setup_file: None,
+            library: Library::default(),
             note: None,
         }
     }

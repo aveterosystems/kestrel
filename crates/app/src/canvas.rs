@@ -31,7 +31,8 @@ impl Workspace {
             Drawing::Board => "There is no board in this design.",
             Drawing::Schematic if !self.design.sheets.is_empty() => return self.sheet_view(cx),
             Drawing::Schematic => "There is no schematic in this design.",
-            Drawing::Board3d => "The board in 3D is drawn here.",
+            Drawing::Board3d if self.design.has_board => return self.solid_pane(cx),
+            Drawing::Board3d => "There is no board in this design.",
             Drawing::Signals => "Signal results appear here once the solver is connected.",
         };
         div()
@@ -44,20 +45,18 @@ impl Workspace {
             .text_center()
             .text_color(self.t.ink3)
             .child(text)
-            .when(what == Drawing::Board3d, |s| {
-                s.child("The drawing is not connected yet.")
-            })
             .into_any_element()
     }
 
     pub fn drawings(&mut self, panes: [Rect; 2], cx: &mut Context<Self>) -> Vec<AnyElement> {
+        self.solid_sync(cx);
         let twin = self.set.layout.twin && self.view != View::Schematic;
         let what = [
             if twin { Drawing::Board3d } else { Drawing::Schematic },
-            match (self.signals(), self.three_d) {
-                (true, _) => Drawing::Signals,
-                (_, true) => Drawing::Board3d,
-                _ => Drawing::Board,
+            if self.signals() {
+                Drawing::Signals
+            } else {
+                Drawing::Board
             },
         ];
         let mut out = vec![];
@@ -72,7 +71,9 @@ impl Workspace {
     fn pane(&mut self, i: usize, what: Drawing, r: Rect, cx: &mut Context<Self>) -> AnyElement {
         let t = self.t.clone();
         let split = self.view == View::Split;
+        let solid = self.solid_on && self.solid_at == i;
         let name = match what {
+            Drawing::Board if solid => "Board in 3D",
             Drawing::Schematic => "Schematic drawing",
             Drawing::Board => "Board drawing",
             Drawing::Board3d => "Board in 3D",
@@ -80,6 +81,7 @@ impl Workspace {
         };
         let bar = i == 1
             && what != Drawing::Signals
+            && !solid
             && !self.set.layout.is_seen(Panel::Layers)
             && self.view != View::Schematic;
         let ring = t.act;
@@ -106,8 +108,8 @@ impl Workspace {
                         this.panes_focus[i].focus(window, cx);
                         cx.notify();
                     }))
-                    // These two have their own, as dragging with that button moves them.
-                    .when(!matches!(what, Drawing::Schematic | Drawing::Board), |s| {
+                    // The others have their own, as dragging with that button moves them.
+                    .when(what == Drawing::Signals, |s| {
                         s.on_mouse_down(
                             MouseButton::Right,
                             cx.listener(|this, e: &MouseDownEvent, window, cx| {
@@ -124,6 +126,7 @@ impl Workspace {
             )
             .when(split, |s| s.child(self.chip(i, what, cx)))
             .when(bar, |s| s.child(self.layer_bar(cx)))
+            .when(self.solid_at == i, |s| s.children(self.solid_tools(cx)))
             .into_any_element()
     }
 

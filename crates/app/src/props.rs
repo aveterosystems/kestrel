@@ -501,7 +501,7 @@ impl Workspace {
             View::Board => buttons.push(self.act("vsch", "In schematic", cx)),
             _ => {}
         }
-        if d.has_board && self.view != View::Schematic && !self.three_d {
+        if d.has_board && self.view != View::Schematic && !self.solid_on {
             buttons.push(self.act("d3", "See in 3D", cx));
         }
         let mut out = vec![self.heading(d.net_name(n), format!("Net, {class} class"), buttons)];

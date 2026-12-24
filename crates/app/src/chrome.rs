@@ -469,20 +469,19 @@ impl Workspace {
         // The figures are about the drawing under the pointer, or else the one last clicked in.
         let on = match self.pointer {
             Some((on, _)) => on,
-            None if self.sheet_active() => On::Sheet,
-            None => On::Board,
+            None => self.active(),
         };
         let flat = match on {
             On::Sheet => !self.design.sheets.is_empty(),
-            On::Board => !self.three_d && !self.signals() && self.design.has_board,
+            On::Board | On::Solid => !self.signals() && self.design.has_board,
         };
-        let zoom = self.eye_of(on, cx).zoom().filter(|_| flat);
+        let zoom = self.eye_of(on, cx).filter(|_| flat).and_then(|e| e.zoom());
         // Where the pointer is, and how far that is from the last click.
         let pair = |p: ecad_model::Point| format!("{}, {}", unit.show(p.x as f64, 2), unit.show(p.y as f64, 2));
         let place = self.pointer.filter(|_| flat).map(|(_, p)| {
             div().flex().gap(px(10.)).mr(px(14.)).child(pair(p)).children(
                 self.mark
-                    .filter(|m| m.0 == on)
+                    .filter(|m| (m.0 == On::Sheet) == (on == On::Sheet))
                     .map(|(_, m)| div().text_color(t.ink3).child(format!("Δ {}", pair(p - m)))),
             )
         });

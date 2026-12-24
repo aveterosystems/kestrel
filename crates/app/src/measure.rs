@@ -107,6 +107,22 @@ pub fn run(view: Entity<Workspace>, window: &mut Window, cx: &mut gpui::App) {
             })
             .await;
             report("Moving over the board, GPU for a picture", gpu.take());
+            let _ = view.update_in(cx, |this, window, cx| this.run("d3", window, cx));
+            cx.background_executor().timer(ms(2500)).await;
+            let picks = Rc::new(RefCell::new(vec![]));
+            let (times, pick) = (gpu.clone(), picks.clone());
+            frames("Turning the board in 3D", &view, cx, move |this, t, cx| {
+                times
+                    .borrow_mut()
+                    .push(this.solid.read(cx).gpu_time().as_secs_f64() * 1000.);
+                let from = Instant::now();
+                this.solid.read(cx).drawer().hit([500., 350.]);
+                pick.borrow_mut().push(from.elapsed().as_secs_f64() * 1000.);
+                this.solid(cx, |s| s.eye.turn([3., 2. * f64::from((t * 2.).cos())]));
+            })
+            .await;
+            report("Turning the board in 3D, GPU for a picture", gpu.take());
+            report("Finding what is under the pointer in 3D", picks.take());
             let _ = view.update_in(cx, |this, window, cx| {
                 let sheets = this.design.facts.sheet_list.iter();
                 if let Some(l) = sheets.max_by_key(|l| l.parts) {

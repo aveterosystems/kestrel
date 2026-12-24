@@ -11,7 +11,7 @@ use gpui::{AnyElement, App, AppContext, Context, Entity, IntoElement, MouseDownE
 
 use crate::{
     design::net_short,
-    drawing::{Eye, Gpu, On, Thing, Under, clear, colour},
+    drawing::{Card, Eye, Loaded, On, Thing, Under, clear, colour},
     workspace::{Pick, View, Workspace},
 };
 
@@ -35,8 +35,8 @@ pub struct SheetDraw {
     look: Look,
     light: Option<Arc<SheetLight>>,
     pub eye: Eye,
-    gpu: Option<Gpu<SheetRenderer, SheetScene, GpuSheet>>,
-    failed: Option<String>,
+    renderer: Option<SheetRenderer>,
+    loaded: Loaded<SheetScene, GpuSheet>,
 }
 
 impl SheetDraw {
@@ -62,23 +62,28 @@ impl SheetDraw {
 
 impl Draw for SheetDraw {
     fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
-        self.gpu = Some(Gpu::new(device, queue, SheetRenderer::new(device, queue, FORMAT)));
+        self.renderer = Some(SheetRenderer::new(device, queue, FORMAT));
     }
 
     fn draw(&mut self, frame: &mut Frame) -> bool {
         let size = [frame.width, frame.height];
         let flying = self.eye.next(size, frame.scale.into());
         let view = self.view();
-        let (Some(gpu), Some(scene)) = (&mut self.gpu, &self.scene) else {
+        let (Some(renderer), Some(scene)) = (&mut self.renderer, &self.scene) else {
             clear(frame, view.theme.ground);
             return false;
         };
-        let waiting = gpu.load(scene, &mut self.failed, |device, _, scene| GpuSheet::new(device, scene));
-        let Some((_, sheet)) = &gpu.loaded else {
-            clear(frame, view.theme.ground);
-            return waiting;
+        let card = self.loaded.get(frame.device, scene, |device, scene| {
+            GpuSheet::new(device, scene).map_err(|e| e.to_string())
+        });
+        let sheet = match card {
+            Card::Here(sheet) => sheet,
+            other => {
+                clear(frame, view.theme.ground);
+                return matches!(other, Card::Waiting(_));
+            }
         };
-        let busy = gpu.renderer.draw(
+        let busy = renderer.draw(
             frame.device,
             frame.queue,
             frame.encoder,
@@ -119,7 +124,7 @@ impl Workspace {
         self.mark = self.mark.filter(|m| m.0 != On::Sheet);
         self.paper(cx, |b| {
             b.eye.arrive(whole(scene.as_deref()));
-            (b.scene, b.failed) = (scene, None);
+            b.scene = scene;
         });
         self.light_sheet(None, cx);
         cx.notify();
@@ -293,7 +298,9 @@ impl Workspace {
 
     /// Opens the child sheet under the pointer. True when there was one.
     pub fn enter_at(&mut self, e: &MouseDownEvent, cx: &mut Context<Self>) -> bool {
-        let at = self.spot(On::Sheet, e.position, cx);
+        let Some(at) = self.spot(On::Sheet, e.position, cx) else {
+            return false;
+        };
         let child = match self.sheet_thing(at, cx) {
             Some(Item::Sheet(i) | Item::SheetPin(i, _)) => self.design.child(self.sheet, i),
             _ => None,
@@ -439,8 +446,8 @@ impl Workspace {
                 (b.look, b.eye.still) = (look, still);
             }
         });
-        let failed = self.paper.read(cx).drawer().failed.clone();
-        self.drawing_view(On::Sheet, self.paper.clone().into_any_element(), failed, cx)
+        let failed = self.paper.read(cx).drawer().loaded.failed().map(str::to_owned);
+        self.drawing_view(On::Sheet, vec![self.paper.clone().into_any_element()], failed, cx)
     }
 }
 
@@ -467,8 +474,8 @@ pub fn canvas(scene: Option<Arc<SheetScene>>, cx: &mut App) -> Entity<Canvas<She
                 marks: vec![],
             },
             light: None,
-            gpu: None,
-            failed: None,
+            renderer: None,
+            loaded: Loaded::default(),
         })
     })
 }
@@ -500,7 +507,7 @@ mod tests {
 
     fn at(view: &Entity<Workspace>, cx: &VisualTestContext, p: Point) -> gpui::Point<gpui::Pixels> {
         view.read_with(cx, |this, cx| {
-            let ([x, y], r) = (this.eye_of(On::Sheet, cx).on_canvas(p), this.shown.panes[0]);
+            let ([x, y], r) = (this.eye_of(On::Sheet, cx).unwrap().on_canvas(p), this.shown.panes[0]);
             point(px(x as f32 + r.x), px(y as f32 + r.y))
         })
     }

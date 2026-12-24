@@ -16,6 +16,7 @@ mod props;
 mod settings;
 mod sheet;
 mod sim;
+mod solid;
 mod supply;
 mod tables;
 mod theme;

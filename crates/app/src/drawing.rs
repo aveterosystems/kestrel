@@ -11,32 +11,37 @@ use std::{
 
 use ecad_canvas::{Frame, wgpu};
 use ecad_model::{Nm, Point, Rect};
-use ecad_render::{Camera, Colour, TooLarge};
+use ecad_render::{Camera, Colour};
 use gpui::{
     AnyElement, App, Context, CursorStyle, Div, FontWeight, Hsla, InteractiveElement, IntoElement, MouseButton,
     MouseDownEvent, MouseMoveEvent, ParentElement, PinchEvent, Pixels, Rgba, ScrollDelta, ScrollEvent, Styled, Window,
     anchored, div, point, prelude::*, px,
 };
 
-use crate::workspace::{Drag, Pick, View, Workspace};
+use crate::{
+    board::owner,
+    workspace::{Drag, Pick, View, Workspace},
+};
 
 /// Room left round a drawing that is fitted to its view, in interface pixels.
-const MARGIN: f64 = 26.;
+pub const MARGIN: f64 = 26.;
 /// How close to something a click has to be, in interface pixels.
-const NEAR: f64 = 4.;
+pub const NEAR: f64 = 4.;
 /// Interface pixels in a millimetre at 100 %, as on paper at 96 to the inch.
 const LIFE_SIZE: f64 = 96. / 25.4;
 /// How long the view takes to fly somewhere, and to follow one notch of a wheel, in seconds.
-const FLY: f64 = 0.42;
-const NOTCH: f64 = 0.14;
+pub const FLY: f64 = 0.42;
+pub const NOTCH: f64 = 0.14;
 /// And how long the board takes to turn over.
 const TURN: f64 = 0.34;
 
-/// Which of the two drawings something is about.
+/// Which of the drawings something is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum On {
     Sheet,
     Board,
+    /// The board in 3D.
+    Solid,
 }
 
 /// Something the pointer can be over.
@@ -179,6 +184,11 @@ impl Eye {
         }
     }
 
+    /// Where it looks from once it has arrived.
+    pub fn goal(&self) -> Camera {
+        self.flight.as_ref().map_or(self.camera, |f| f.to)
+    }
+
     /// Goes over to another drawing at once, with all of it in view.
     pub fn show(&mut self, all: Rect) {
         (self.all, self.fitted, self.flight) = (all, true, None);
@@ -256,14 +266,10 @@ impl Eye {
 
     /// Glides to a zoom in steps. More steps before it gets there add up.
     fn notch(&mut self, at: [f64; 2], factor: f64) {
-        let mut to = self.flight.as_ref().map_or(self.camera, |f| f.to);
+        let mut to = self.goal();
         to.zoom(self.pixel(at), self.size, factor);
         self.fitted = false;
         self.fly(to, NOTCH);
-    }
-
-    fn middle(&self) -> [f64; 2] {
-        self.size.map(|v| f64::from(v) / self.ratio / 2.)
     }
 
     /// Flies to an area unless all of it can be seen already at a size that can be read. `most` is how many
@@ -272,7 +278,7 @@ impl Eye {
         if area.is_empty() || self.size[0] == 0 {
             return;
         }
-        let now = self.flight.as_ref().map_or(self.camera, |f| f.to);
+        let now = self.goal();
         let seen = now.area(self.size);
         let share = |a: Nm, b: Nm| a as f64 / (b as f64).max(1.);
         let (is, all) = (area.max - area.min, seen.max - seen.min);
@@ -307,58 +313,74 @@ fn between(a: &Camera, b: &Camera, k: f64) -> Camera {
     }
 }
 
-/// A canvas's own things on the graphics card: what draws scenes of type `S`, and the one it has loaded.
-pub struct Gpu<R, S, G> {
-    pub device: wgpu::Device,
-    pub queue: wgpu::Queue,
-    pub renderer: R,
-    pub loaded: Option<(Arc<S>, G)>,
-    loading: Option<(Arc<S>, Loading<G>)>,
+/// Something made for the graphics card on another thread, as a large one takes a while.
+pub enum Card<G> {
+    Waiting(Receiver<Result<G, String>>),
+    Here(G),
+    Failed(String),
 }
 
-/// A scene on its way to the graphics card.
-type Loading<G> = Receiver<Result<G, TooLarge>>;
+impl<G: Send + 'static> Card<G> {
+    pub fn make(how: impl FnOnce() -> Result<G, String> + Send + 'static) -> Self {
+        let (send, receive) = channel();
+        std::thread::spawn(move || {
+            // Nobody is waiting any more if something else was opened meanwhile.
+            let _ = send.send(how());
+        });
+        Self::Waiting(receive)
+    }
 
-impl<R, S: Send + Sync + 'static, G: Send + 'static> Gpu<R, S, G> {
-    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, renderer: R) -> Self {
-        Self {
-            device: device.clone(),
-            queue: queue.clone(),
-            renderer,
-            loaded: None,
-            loading: None,
+    /// Takes it over once it is made.
+    pub fn poll(&mut self) {
+        let Self::Waiting(r) = self else { return };
+        *self = match r.try_recv() {
+            Ok(Ok(g)) => Self::Here(g),
+            Ok(Err(e)) => Self::Failed(e),
+            Err(TryRecvError::Disconnected) => Self::Failed("This could not be drawn.".into()),
+            Err(TryRecvError::Empty) => return,
+        };
+    }
+}
+
+/// The scene that is drawn, and what is on the graphics card for it.
+pub struct Loaded<S, G>(Option<(wgpu::Device, Arc<S>, Card<G>)>);
+
+impl<S, G> Default for Loaded<S, G> {
+    fn default() -> Self {
+        Self(None)
+    }
+}
+
+impl<S: Send + Sync + 'static, G: Send + 'static> Loaded<S, G> {
+    /// What there is for a scene. It is made when the scene is another one, or the graphics card.
+    pub fn get(
+        &mut self,
+        device: &wgpu::Device,
+        scene: &Arc<S>,
+        make: impl FnOnce(&wgpu::Device, Arc<S>) -> Result<G, String> + Send + 'static,
+    ) -> &mut Card<G> {
+        let old = self.0.take().filter(|(d, s, _)| d == device && Arc::ptr_eq(s, scene));
+        let (_, _, card) = self.0.insert(old.unwrap_or_else(|| {
+            let (d, s) = (device.clone(), scene.clone());
+            (device.clone(), scene.clone(), Card::make(move || make(&d, s)))
+        }));
+        card.poll();
+        card
+    }
+
+    pub fn here(&self) -> Option<&G> {
+        match &self.0 {
+            Some((_, _, Card::Here(g))) => Some(g),
+            _ => None,
         }
     }
 
-    /// Copies a new scene to the graphics card on another thread, as a large one takes a while. True while it does.
-    pub fn load(
-        &mut self,
-        scene: &Arc<S>,
-        failed: &mut Option<String>,
-        make: fn(&wgpu::Device, &wgpu::Queue, Arc<S>) -> Result<G, TooLarge>,
-    ) -> bool {
-        if self.loaded.as_ref().is_some_and(|(s, _)| Arc::ptr_eq(s, scene)) || failed.is_some() {
-            return false;
+    /// Why it cannot be drawn, if it cannot.
+    pub fn failed(&self) -> Option<&str> {
+        match &self.0 {
+            Some((_, _, Card::Failed(why))) => Some(why),
+            _ => None,
         }
-        if self.loading.as_ref().is_none_or(|(s, _)| !Arc::ptr_eq(s, scene)) {
-            let (send, receive) = channel();
-            let (device, queue, copy) = (self.device.clone(), self.queue.clone(), scene.clone());
-            std::thread::spawn(move || {
-                // Nobody is waiting any more if something else was opened meanwhile.
-                let _ = send.send(make(&device, &queue, copy));
-            });
-            self.loaded = None;
-            self.loading = Some((scene.clone(), receive));
-        }
-        match self.loading.as_ref().map(|(_, r)| r.try_recv()) {
-            Some(Ok(Ok(g))) => self.loaded = Some((scene.clone(), g)),
-            Some(Ok(Err(e))) => *failed = Some(e.to_string()),
-            Some(Err(TryRecvError::Disconnected)) => *failed = Some("This could not be drawn.".into()),
-            Some(Err(TryRecvError::Empty)) => return true,
-            None => {}
-        }
-        self.loading = None;
-        false
     }
 }
 
@@ -394,29 +416,78 @@ fn pixels(p: gpui::Point<Pixels>) -> [f64; 2] {
 }
 
 impl Workspace {
+    /// Moves one of the flat drawings.
     pub fn move_view(&self, on: On, cx: &mut Context<Self>, f: impl FnOnce(&mut Eye)) {
         match on {
             On::Sheet => self.paper(cx, |b| f(&mut b.eye)),
             On::Board => self.board(cx, |b| f(&mut b.eye)),
+            On::Solid => {}
         }
     }
 
-    pub fn eye_of<'a>(&self, on: On, cx: &'a App) -> &'a Eye {
+    /// `None` for the board in 3D, which is looked at in another way.
+    pub fn eye_of<'a>(&self, on: On, cx: &'a App) -> Option<&'a Eye> {
         match on {
-            On::Sheet => &self.paper.read(cx).drawer().eye,
-            On::Board => &self.board.read(cx).drawer().eye,
+            On::Sheet => Some(&self.paper.read(cx).drawer().eye),
+            On::Board => Some(&self.board.read(cx).drawer().eye),
+            On::Solid => None,
         }
+    }
+
+    pub fn pan_view(&self, on: On, by: [f64; 2], cx: &mut Context<Self>) {
+        match on {
+            On::Solid => self.solid(cx, |s| s.eye.pan(by)),
+            _ => self.move_view(on, cx, |e| e.pan(by)),
+        }
+    }
+
+    /// Zooms about a place on the canvas, in a step that glides or at once.
+    fn zoom_view(&self, on: On, at: [f64; 2], factor: f64, step: bool, cx: &mut Context<Self>) {
+        match on {
+            On::Solid => self.solid(cx, |s| s.zoom_at(at, factor, step)),
+            _ if step => self.move_view(on, cx, |e| e.notch(at, factor)),
+            _ => self.move_view(on, cx, |e| e.zoom_at(at, factor)),
+        }
+    }
+
+    /// The area of the window a drawing is in.
+    fn pane_of(&self, on: On) -> usize {
+        match on {
+            On::Sheet => 0,
+            On::Board => 1,
+            On::Solid => self.solid_at,
+        }
+    }
+
+    /// Which drawing an area of the window shows.
+    pub fn on_pane(&self, i: usize) -> On {
+        match i {
+            _ if self.solid_on && self.solid_at == i => On::Solid,
+            0 => On::Sheet,
+            _ => On::Board,
+        }
+    }
+
+    /// The drawing that commands go to.
+    pub fn active(&self) -> On {
+        let twin = self.view == View::Split && self.set.layout.twin;
+        self.on_pane(usize::from(!self.sheet_active() && !(twin && self.on_sheet)))
     }
 
     /// Where a place in the window is on a drawing's canvas.
-    fn on_canvas(&self, on: On, at: gpui::Point<Pixels>) -> [f64; 2] {
-        let r = self.shown.panes[on as usize];
+    pub fn on_canvas(&self, on: On, at: gpui::Point<Pixels>) -> [f64; 2] {
+        let r = self.shown.panes[self.pane_of(on)];
         let [x, y] = pixels(at);
         [x - f64::from(r.x), y - f64::from(r.y)]
     }
 
-    pub fn spot(&self, on: On, at: gpui::Point<Pixels>, cx: &App) -> Point {
-        self.eye_of(on, cx).place(self.on_canvas(on, at))
+    /// Where on the drawing that is. In 3D there may be nothing there.
+    pub fn spot(&self, on: On, at: gpui::Point<Pixels>, cx: &App) -> Option<Point> {
+        let at = self.on_canvas(on, at);
+        match self.eye_of(on, cx) {
+            Some(eye) => Some(eye.place(at)),
+            None => self.solid.read(cx).drawer().hit(at).map(|h| h.1),
+        }
     }
 
     /// The box being drawn on this drawing, and whether it takes what it only touches.
@@ -430,7 +501,7 @@ impl Workspace {
                 button: MouseButton::Left,
                 ..
             }) if *here == on => {
-                let area = Rect::around([self.spot(on, *from, cx), self.spot(on, *last, cx)]);
+                let area = Rect::around([self.spot(on, *from, cx)?, self.spot(on, *last, cx)?]);
                 Some((area, last.x < from.x))
             }
             _ => None,
@@ -451,21 +522,32 @@ impl Workspace {
         else {
             return;
         };
+        if on == On::Solid && moved {
+            return;
+        }
         let at = self.spot(on, from, cx);
-        match (button, moved) {
-            (MouseButton::Left, false) if self.view == View::Simulate => self.sim_click(at, cx),
+        match (button, moved, at) {
+            (MouseButton::Left, false, _) if self.view == View::Simulate => {
+                let thing = self.thing_under(on, from, cx);
+                self.sim_click(thing, cx);
+            }
             // There is nothing to select or change on results.
-            (MouseButton::Left | MouseButton::Right, _) if self.view == View::Simulate => {}
-            (MouseButton::Left, false) => match on {
+            (MouseButton::Left | MouseButton::Right, ..) if self.view == View::Simulate => {}
+            (MouseButton::Left, false, None) if !add => self.select(Pick::Nothing, false, cx),
+            (MouseButton::Left, false, Some(at)) => match on {
                 On::Sheet => self.sheet_click(at, add, net, cx),
-                On::Board => self.board_click(at, add, net, cx),
+                On::Board | On::Solid => {
+                    let thing = self.thing_under(on, from, cx);
+                    self.board_click(at, thing, add, net, cx);
+                }
             },
-            (MouseButton::Left, true) if self.tool == "select" => {
-                let area = Rect::around([at, self.spot(on, last, cx)]);
+            (MouseButton::Left, true, Some(at)) if self.tool == "select" => {
+                let Some(end) = self.spot(on, last, cx) else { return };
+                let area = Rect::around([at, end]);
                 let touching = last.x < from.x;
                 let pick = match on {
                     On::Sheet => self.sheet_box(area, touching, cx),
-                    On::Board => self.board_box(area, touching, cx),
+                    On::Board | On::Solid => self.board_box(area, touching, cx),
                 };
                 if add && pick == Pick::Nothing {
                     return;
@@ -478,17 +560,18 @@ impl Workspace {
                 self.clicked = Some((on, area.min));
                 self.select(pick, false, cx);
             }
-            (MouseButton::Right, false) => {
+            (MouseButton::Right, false, at) => {
                 if self.tool != "select" {
                     self.set_select(cx);
                     return;
                 }
-                let pick = match on {
-                    On::Sheet => self.sheet_meant(at, net, cx),
-                    On::Board => self.board_meant(at, net, cx),
+                let pick = match (on, at) {
+                    (On::Sheet, Some(at)) => self.sheet_meant(at, net, cx),
+                    _ => self.board_meant(self.thing_under(on, from, cx), net),
                 };
                 if pick != Pick::Nothing && !self.pick.holds(&pick) {
-                    self.clicked = Some((on, at));
+                    // The board in 3D is the same board, so its places count for both.
+                    self.clicked = at.map(|at| (if on == On::Solid { On::Board } else { on }, at));
                     self.select(pick, false, cx);
                 }
                 self.canvas_menu(from.x.into(), from.y.into(), window, cx);
@@ -497,7 +580,19 @@ impl Workspace {
         }
     }
 
-    /// Follows a press on a drawing. The left button draws a box and the others drag the view.
+    /// The likeliest thing on the board at a place in the window.
+    fn thing_under(&self, on: On, at: gpui::Point<Pixels>, cx: &App) -> Option<ecad_render::Item> {
+        match on {
+            On::Solid => {
+                let hit = self.solid.read(cx).drawer().hit(self.on_canvas(on, at))?;
+                hit.0.map(owner).filter(|i| self.lets(*i))
+            }
+            _ => self.thing_at(self.spot(on, at, cx)?, cx),
+        }
+    }
+
+    /// Follows a press on a drawing. The left button draws a box and the others drag the view. In 3D the left one
+    /// turns the board, and so does the right one with Shift.
     pub fn drawing_drag(&mut self, at: gpui::Point<Pixels>, cx: &mut Context<Self>) {
         let Some(Drag::Drawing {
             on,
@@ -505,12 +600,13 @@ impl Workspace {
             from,
             last,
             moved,
+            add: shift,
             ..
         }) = &mut self.drag
         else {
             return;
         };
-        let (on, button) = (*on, *button);
+        let (on, button, shift) = (*on, *button, *shift);
         let way = at - *from;
         *moved |= f32::from(way.x).hypot(f32::from(way.y)) > 4.;
         if !*moved {
@@ -519,10 +615,12 @@ impl Workspace {
         let by = at - *last;
         *last = at;
         self.hovered = None;
-        if button != MouseButton::Left {
-            self.move_view(on, cx, |e| e.pan(pixels(by)));
+        if on == On::Solid && (button == MouseButton::Left || shift) {
+            self.solid(cx, |s| s.eye.turn(pixels(by)));
+        } else if button != MouseButton::Left {
+            self.pan_view(on, pixels(by), cx);
         }
-        self.pointer = Some((on, self.spot(on, at, cx)));
+        self.pointer = self.spot(on, at, cx).map(|p| (on, p));
         cx.notify();
     }
 
@@ -531,11 +629,11 @@ impl Workspace {
             return;
         }
         let place = self.spot(on, at, cx);
-        self.pointer = Some((on, place));
+        self.pointer = place.map(|p| (on, p));
         self.pointer_at = at;
-        self.hovered = match on {
-            On::Sheet => self.sheet_thing(place, cx).map(Thing::Sheet),
-            On::Board => self.thing_at(place, cx).map(Thing::Board),
+        self.hovered = match (on, place) {
+            (On::Sheet, Some(place)) => self.sheet_thing(place, cx).map(Thing::Sheet),
+            _ => self.thing_under(on, at, cx).map(Thing::Board),
         }
         .filter(|_| self.tool == "select");
         cx.notify();
@@ -552,11 +650,11 @@ impl Workspace {
         }
     }
 
-    /// A canvas filling its pane, with everything the pointer does on it.
+    /// Canvases filling a pane, one over the other, with everything the pointer does on it.
     pub fn drawing_view(
         &self,
         on: On,
-        canvas: AnyElement,
+        canvases: Vec<AnyElement>,
         failed: Option<String>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -573,7 +671,7 @@ impl Workspace {
             } else {
                 CursorStyle::Crosshair
             })
-            .child(canvas)
+            .children(canvases)
             .children(failed.map(|why| {
                 div()
                     .absolute()
@@ -593,7 +691,13 @@ impl Workspace {
                     if on == On::Sheet && button == MouseButton::Left && e.click_count == 2 && this.enter_at(e, cx) {
                         return;
                     }
-                    this.move_view(on, cx, Eye::halt);
+                    match on {
+                        On::Solid => {
+                            let at = this.on_canvas(on, e.position);
+                            this.solid(cx, |s| s.grab(at));
+                        }
+                        _ => this.move_view(on, cx, Eye::halt),
+                    }
                     this.drag = Some(Drag::Drawing {
                         on,
                         button,
@@ -619,21 +723,21 @@ impl Workspace {
                 let zoom = e.modifiers.control || e.modifiers.platform;
                 match e.delta {
                     // A trackpad moves the drawing and a wheel zooms it, unless a key says otherwise.
-                    ScrollDelta::Pixels(d) if !zoom => this.move_view(on, cx, |b| b.pan(pixels(d))),
+                    ScrollDelta::Pixels(d) if !zoom => this.pan_view(on, pixels(d), cx),
                     ScrollDelta::Pixels(d) => {
                         let by = f64::from(f32::from(d.y)).clamp(-120., 120.);
-                        this.move_view(on, cx, |b| b.zoom_at(at, (by * 0.006).exp()));
+                        this.zoom_view(on, at, (by * 0.006).exp(), false, cx);
                     }
                     ScrollDelta::Lines(d) => {
                         let by = f64::from(d.y).clamp(-4., 4.);
-                        this.move_view(on, cx, |b| b.notch(at, (by * 0.3).exp()));
+                        this.zoom_view(on, at, (by * 0.3).exp(), true, cx);
                     }
                 }
                 this.drawing_hover(on, e.position, cx);
             }))
             .on_pinch(cx.listener(move |this, e: &PinchEvent, _, cx| {
                 let at = this.on_canvas(on, e.position);
-                this.move_view(on, cx, |b| b.zoom_at(at, f64::from(1. + e.delta).max(0.1)));
+                this.zoom_view(on, at, f64::from(1. + e.delta).max(0.1), false, cx);
             }))
             .into_any_element()
     }
@@ -669,12 +773,13 @@ impl Workspace {
             "Down" => [0., -40.],
             "PageUp" | "PageDown" => {
                 let by = if chord == "PageUp" { 1.25 } else { 0.8 };
-                self.move_view(on, cx, |b| b.notch(b.middle(), by));
+                let r = self.shown.panes[self.pane_of(on)];
+                self.zoom_view(on, [r.w, r.h].map(|v| f64::from(v) / 2.), by, true, cx);
                 return true;
             }
             _ => return false,
         };
-        self.move_view(on, cx, |b| b.pan(step));
+        self.pan_view(on, step, cx);
         true
     }
 }

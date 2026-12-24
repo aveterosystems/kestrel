@@ -13,13 +13,15 @@ use gpui_base::{FocusTrapElement, Scrollbar, input::InputState, motion::Easing};
 use crate::{
     NAME,
     commands::{COMMANDS, Command, MENUS, index, menu_items},
+    drawing::On,
     fuzzy,
     keys::{KeySet, show},
     layout::{BUILT_IN, Layout, Panel, Rect, built_in},
+    solid::{Body, MASKS},
     theme::{Mode, SCHEMES, Scheme, hex, oklch, to_hex, to_oklch},
     widgets::{
         POP, Seg, button, choice, field, follows, icon, icon_button, icons, link, ms, press, progress, quiet, seg,
-        slider, tick, wash,
+        slider, tick, tip, wash,
     },
     workspace::{FILTERS, Pick, SHOWS, STRENGTHS, View, Workspace, panel_id},
 };
@@ -270,12 +272,23 @@ impl Workspace {
     }
 
     pub fn canvas_menu(&mut self, x: f32, y: f32, window: &mut Window, cx: &mut Context<Self>) {
-        let ids: &[&str] = if self.sheet_active() {
-            &["symbol", "wire", "label", "power", "", "fit", "upsheet"]
-        } else {
-            &[
+        let ids: &[&str] = match self.active() {
+            On::Sheet => &["symbol", "wire", "label", "power", "", "fit", "upsheet"],
+            On::Board => &[
                 "route", "via", "part", "measure", "", "fit", "flip", "d3", "", "viewopts", "filter", "all",
-            ]
+            ],
+            On::Solid => &[
+                "see-top",
+                "see-bottom",
+                "see-iso",
+                "",
+                "fit",
+                "flip",
+                "",
+                "bodies",
+                "ortho",
+                "image",
+            ],
         };
         let list = match (&self.pick, self.picked_net()) {
             (Pick::Parts(p), _) => self.part_menu(p[0]),
@@ -971,6 +984,44 @@ impl Workspace {
                 .on_click(cx.listener(move |this, _, _, cx| this.show_extra(id, cx)))
                 .into_any_element()
         }));
+        if self.solid_on {
+            let b = &self.body;
+            out.push(self.head("In 3D").into_any_element());
+            type Of = fn(&mut Body) -> &mut bool;
+            let list: [(&str, bool, Of); 3] = [
+                ("Parts", b.parts, |b| &mut b.parts),
+                ("Solder mask", b.mask, |b| &mut b.mask),
+                ("Board material", b.board, |b| &mut b.board),
+            ];
+            out.extend(list.map(|(name, on, of)| {
+                tick(name, name, on, t)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let on = of(&mut this.body);
+                        *on = !*on;
+                        cx.notify();
+                    }))
+                    .into_any_element()
+            }));
+            out.push(self.head("Mask colour").into_any_element());
+            let dots = MASKS.iter().enumerate().map(|(i, &(name, colour))| {
+                let on = b.colour == Some(i);
+                press(name, name, t)
+                    .aria_selected(on)
+                    .size(px(22.))
+                    .rounded(px(11.))
+                    .bg(gpui::rgb(colour))
+                    .border_1()
+                    .border_color(t.line)
+                    .when(on, |s| s.border_2().border_color(t.act))
+                    .tooltip(tip(t, name, String::new()))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.body.colour = (!on).then_some(i);
+                        this.body.mask = true;
+                        cx.notify();
+                    }))
+            });
+            out.push(div().flex().gap(px(8.)).py(px(4.)).children(dots).into_any_element());
+        }
         out
     }
 

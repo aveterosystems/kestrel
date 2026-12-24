@@ -657,8 +657,7 @@ impl Workspace {
     }
 
     /// A click on the board adds a part to the list that is on show, or goes to another power net.
-    pub fn sim_click(&mut self, at: Point, cx: &mut Context<Self>) {
-        let thing = self.thing_at(at, cx);
+    pub fn sim_click(&mut self, thing: Option<Drawn>, cx: &mut Context<Self>) {
         let part = match thing {
             Some(Drawn::Footprint(p) | Drawn::Pad(p, _) | Drawn::Property(p, _) | Drawn::PartText(p, _)) => {
                 Some(p as usize)
@@ -1600,15 +1599,15 @@ mod tests {
             // A part that is on the net joins its loads once, one that is not only says so.
             let c1 = w.design.facts.part_of["C1"];
             let at = place(w, "C1", "VDD");
-            w.sim_click(at, cx);
-            w.sim_click(at, cx);
+            w.sim_click(w.thing_at(at, cx), cx);
+            w.sim_click(w.thing_at(at, cx), cx);
             let loads = |w: &Workspace| w.simulation.rails.iter().find(|r| r.net == vdd).unwrap().loads.clone();
             assert_eq!(loads(w).iter().filter(|p| **p == c1).count(), 1);
             let (before, at) = (loads(w).len(), place(w, "J3", "GND"));
-            w.sim_click(at, cx);
+            w.sim_click(w.thing_at(at, cx), cx);
             assert_eq!(loads(w).len(), before);
             w.simulate(Sim::Heat, cx);
-            w.sim_click(at, cx);
+            w.sim_click(w.thing_at(at, cx), cx);
             assert_eq!(w.sim_warm()[0], w.design.facts.part_of["J3"]);
         });
     }

@@ -51,6 +51,8 @@ pub struct Frame<'a> {
     pub height: u32,
     /// Device pixels per interface pixel.
     pub scale: f32,
+    /// How long the GPU took for the last finished picture, to within a millisecond or so.
+    pub took: Duration,
 }
 
 /// A GPUI view that fills its parent with what `D` draws. It belongs in one place in one window at a time.
@@ -185,6 +187,7 @@ impl<D: Draw> Canvas<D> {
                 width,
                 height,
                 scale,
+                took: self.gpu_time,
             });
             (again, picture.submit(&gpu, encoder))
         })?;

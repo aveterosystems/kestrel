@@ -1,14 +1,16 @@
 //! The board drawing: where it is looked at from, what it shows, and what the pointer does on it.
 
-use std::sync::Arc;
+use std::{cell::RefCell, rc::Rc, sync::Arc};
 
 use ecad_canvas::{Canvas, Draw, FORMAT, Frame, wgpu};
 use ecad_model::{LayerId, LayerKind, LayerSet, NetId, Point, Rect, Side, mm};
-use ecad_render::{GpuScene, Grid, Item, LayerMode, Light, Mark, Painting, Renderer, Scene, Strengths, Theme, View};
+use ecad_render::{
+    GpuScene, Grid, Item, LayerMode, Light, Mark, Painting, Renderer, Scene, Strengths, Theme, View, three,
+};
 use gpui::{AnyElement, App, AppContext, Context, Entity, IntoElement, px};
 
 use crate::{
-    drawing::{Eye, Gpu, On, Thing, Under, clear, colour},
+    drawing::{Card, Eye, Loaded, On, Thing, Under, clear, colour},
     workspace::{Others, Pick, Workspace},
 };
 
@@ -34,6 +36,40 @@ pub struct Look {
     pub still: bool,
 }
 
+/// What the 2D and 3D drawings of the board share on the graphics card.
+#[derive(Default)]
+pub struct Shared {
+    scene: Loaded<Scene, Arc<GpuScene>>,
+    /// Draws in 3D. The system can take seconds over it the first time ever, so it is begun before anyone asks.
+    pub solid: Option<(wgpu::Device, Card<three::Renderer>)>,
+}
+
+impl Shared {
+    pub fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        if self.solid.as_ref().is_none_or(|s| s.0 != *device) {
+            let (d, q) = (device.clone(), queue.clone());
+            let made = Card::make(move || Ok(three::Renderer::new(&d, &q, FORMAT)));
+            self.solid = Some((device.clone(), made));
+        }
+    }
+
+    /// The board's scene on the graphics card, or on its way there.
+    pub fn scene(&mut self, frame: &Frame, scene: &Arc<Scene>) -> &mut Card<Arc<GpuScene>> {
+        let queue = frame.queue.clone();
+        self.scene.get(frame.device, scene, move |device, scene| {
+            let made = GpuScene::new(device, &queue, scene);
+            made.map(Arc::new).map_err(|e| e.to_string())
+        })
+    }
+
+    /// Why the board cannot be drawn, if it cannot.
+    pub fn failed(&self) -> Option<&str> {
+        self.scene.failed()
+    }
+}
+
+pub type OnCard = Rc<RefCell<Shared>>;
+
 /// Draws the board on a canvas.
 pub struct BoardDraw {
     scene: Arc<Scene>,
@@ -44,12 +80,12 @@ pub struct BoardDraw {
     /// Results over the copper, while they are looked at.
     pub painting: Option<Arc<Painting>>,
     pub eye: Eye,
-    gpu: Option<Gpu<Renderer, Scene, GpuScene>>,
-    failed: Option<String>,
+    renderer: Option<Renderer>,
+    loaded: OnCard,
 }
 
 impl BoardDraw {
-    pub fn new(scene: Arc<Scene>) -> Self {
+    pub fn new(scene: Arc<Scene>, loaded: OnCard) -> Self {
         let eye = Eye::new(scene.outline);
         let look = Look {
             visible: LayerSet::default(),
@@ -73,14 +109,9 @@ impl BoardDraw {
             light: None,
             painting: None,
             eye,
-            gpu: None,
-            failed: None,
+            renderer: None,
+            loaded,
         }
-    }
-
-    /// Why the board cannot be drawn, if it cannot.
-    pub fn failed(&self) -> Option<&str> {
-        self.failed.as_deref()
     }
 
     fn look_at(&mut self, look: Look) {
@@ -137,20 +168,26 @@ impl BoardDraw {
 
 impl Draw for BoardDraw {
     fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
-        self.gpu = Some(Gpu::new(device, queue, Renderer::new(device, queue, FORMAT)));
+        self.renderer = Some(Renderer::new(device, queue, FORMAT));
+        self.loaded.borrow_mut().prepare(device, queue);
     }
 
     fn draw(&mut self, frame: &mut Frame) -> bool {
         let size = [frame.width, frame.height];
         let flying = self.next(size, frame.scale.into());
         let view = self.view();
-        let Some(gpu) = &mut self.gpu else { return false };
-        let waiting = gpu.load(&self.scene, &mut self.failed, GpuScene::new);
-        let Some((_, scene)) = &gpu.loaded else {
-            clear(frame, view.theme.ground);
-            return waiting;
+        let Some(renderer) = &mut self.renderer else {
+            return false;
         };
-        let busy = gpu.renderer.draw(
+        let mut loaded = self.loaded.borrow_mut();
+        let scene = match loaded.scene(frame, &self.scene) {
+            Card::Here(scene) => scene,
+            other => {
+                clear(frame, view.theme.ground);
+                return matches!(other, Card::Waiting(_));
+            }
+        };
+        let busy = renderer.draw(
             frame.device,
             frame.queue,
             frame.encoder,
@@ -164,7 +201,7 @@ impl Draw for BoardDraw {
 }
 
 impl Workspace {
-    fn board_theme(&self) -> Theme {
+    pub fn board_theme(&self) -> Theme {
         let (t, b) = (&self.t, &self.design.board);
         let mut to = if t.dark { Theme::dark(b) } else { Theme::light(b) };
         to.ground = colour(t.ground);
@@ -181,6 +218,15 @@ impl Workspace {
             }
         }
         to
+    }
+
+    pub fn picked_items(&self) -> Arc<Vec<Item>> {
+        Arc::new(match &self.pick {
+            Pick::Nothing | Pick::Net(_) | Pick::Drawn(_) => vec![],
+            Pick::Tracks(l) => l.iter().map(|&i| Item::Track(i as u32)).collect(),
+            Pick::Vias(l) => l.iter().map(|&i| Item::Via(i as u32)).collect(),
+            Pick::Parts(l) => l.iter().map(|&i| Item::Footprint(i as u32)).collect(),
+        })
     }
 
     fn board_look(&self, cx: &App) -> Look {
@@ -202,12 +248,6 @@ impl Workspace {
             };
             show.then_some(id)
         });
-        let selected = match &self.pick {
-            Pick::Nothing | Pick::Net(_) | Pick::Drawn(_) => vec![],
-            Pick::Tracks(l) => l.iter().map(|&i| Item::Track(i as u32)).collect(),
-            Pick::Vias(l) => l.iter().map(|&i| Item::Via(i as u32)).collect(),
-            Pick::Parts(l) => l.iter().map(|&i| Item::Footprint(i as u32)).collect(),
-        };
         let [tracks, pads, vias, areas, dim] = s.strength;
         let usual = Strengths::default();
         let mut marks = vec![];
@@ -241,7 +281,7 @@ impl Workspace {
             names: on("names"),
             part_names: on("refs"),
             flipped: s.flipped,
-            selected: Arc::new(selected),
+            selected: self.picked_items(),
             hovered: match self.hovered {
                 Some(Thing::Board(i)) => Some(i),
                 _ => None,
@@ -262,8 +302,9 @@ impl Workspace {
         let scene = self.design.scene.clone();
         self.board(cx, |b| {
             b.eye.show(scene.outline);
-            (b.scene, b.light, b.painting, b.failed) = (scene, None, None, None);
+            (b.scene, b.light, b.painting) = (scene, None, None);
         });
+        self.solid_opened(cx);
     }
 
     /// Lights the net that is selected, from the place that was clicked if there was one, and otherwise brings what
@@ -273,7 +314,7 @@ impl Workspace {
         self.lighting = None;
         let nets = self.lit();
         if nets.is_empty() {
-            self.board(cx, |b| b.light = None);
+            self.light_up(None, cx);
         } else {
             let made = cx.background_spawn({
                 let scene = scene.clone();
@@ -282,7 +323,7 @@ impl Workspace {
             self.lighting = Some(cx.spawn(async move |this, cx| {
                 let light = made.await;
                 // The window may be gone by now.
-                let _ = this.update(cx, |this, cx| this.board(cx, |b| b.light = Some(light)));
+                let _ = this.update(cx, |this, cx| this.light_up(Some(light), cx));
             }));
         }
         if from.is_some() {
@@ -292,9 +333,8 @@ impl Workspace {
         if let [p, ..] = *self.picked_parts()
             && let Some(f) = d.board.footprints.get(p)
             && !f.pads.is_empty()
-            && (f.side == Side::Bottom) != self.shows.flipped
         {
-            self.turn_over(cx);
+            self.see_side(f.side == Side::Bottom, cx);
         }
         let mut area = Rect::EMPTY;
         let mut add = |i: Item| area = area.union(scene.item_bounds(i));
@@ -320,12 +360,41 @@ impl Workspace {
             }
         }
         self.board(cx, |b| b.eye.reveal(area, CLOSE));
+        self.solid(cx, |s| s.eye.reveal(area));
+    }
+
+    fn light_up(&self, light: Option<Arc<Light>>, cx: &mut Context<Self>) {
+        self.solid(cx, |s| s.light = light.clone());
+        self.board(cx, |b| b.light = light);
+    }
+
+    /// Whether the drawing being worked on shows the bottom of the board.
+    fn below(&self, cx: &App) -> bool {
+        match self.active() {
+            On::Solid => self.solid.read(cx).drawer().eye.below(),
+            _ => self.shows.flipped,
+        }
     }
 
     pub fn turn_over(&mut self, cx: &mut Context<Self>) {
-        self.shows.flipped = !self.shows.flipped;
-        let last = self.shows.seen.len().saturating_sub(1);
-        self.set_layer(if self.shows.flipped { last } else { 0 }, cx);
+        let below = !self.below(cx);
+        self.see_side(below, cx);
+    }
+
+    /// Turns every drawing of the board to one side of it.
+    fn see_side(&mut self, below: bool, cx: &mut Context<Self>) {
+        if self.solid_on && self.solid.read(cx).drawer().eye.below() != below {
+            self.solid(cx, |s| s.eye.turn_over());
+        }
+        if self.shows.flipped != below {
+            self.shows.flipped = below;
+            if self.solid_on && self.solid_at == 1 {
+                // It is out of sight, so it does not have to be seen turning.
+                self.board(cx, |b| b.eye.flip(below));
+            }
+            let last = self.shows.seen.len().saturating_sub(1);
+            self.set_layer(if below { last } else { 0 }, cx);
+        }
     }
 
     /// The two ends being measured, and whether the second is placed. Until then it follows the pointer.
@@ -344,7 +413,7 @@ impl Workspace {
         list.into_iter().map(owner).find(|i| self.lets(*i))
     }
 
-    fn lets(&self, item: Item) -> bool {
+    pub fn lets(&self, item: Item) -> bool {
         let [parts, pads, tracks, vias, areas] = self.shows.filter;
         match item {
             Item::Footprint(_) => parts,
@@ -376,12 +445,12 @@ impl Workspace {
         }
     }
 
-    /// What a click at a place selects.
-    pub fn board_meant(&self, at: Point, net: bool, cx: &App) -> Pick {
-        self.thing_at(at, cx).map_or(Pick::Nothing, |i| self.meant(i, net))
+    /// What a click on something, or on nothing, selects.
+    pub fn board_meant(&self, thing: Option<Item>, net: bool) -> Pick {
+        thing.map_or(Pick::Nothing, |i| self.meant(i, net))
     }
 
-    pub fn board_click(&mut self, at: Point, add: bool, net: bool, cx: &mut Context<Self>) {
+    pub fn board_click(&mut self, at: Point, thing: Option<Item>, add: bool, net: bool, cx: &mut Context<Self>) {
         if self.tool == "measure" {
             self.measure = match self.measure {
                 Some((a, None)) => Some((a, Some(at))),
@@ -390,7 +459,7 @@ impl Workspace {
             cx.notify();
             return;
         }
-        let pick = match self.thing_at(at, cx) {
+        let pick = match thing {
             // Adding is always about parts and copper, never a whole net.
             Some(Item::Pad(i, _)) if add => Pick::Parts(vec![i as usize]),
             Some(i) => self.meant(i, net),
@@ -466,8 +535,13 @@ impl Workspace {
         Some(Under { name, about })
     }
 
-    /// The board, filling its pane, with everything the pointer does on it.
+    /// The board, filling its pane, with everything the pointer does on it. In 3D it lies over the flat drawing.
     pub fn board_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        let solid = self.solid_view(1, cx);
+        let on = self.on_pane(1);
+        if let Some((view, true)) = solid {
+            return self.drawing_view(on, vec![view], None, cx);
+        }
         let look = self.board_look(cx);
         let radius = px(self.radius());
         self.board.update(cx, |b, cx| {
@@ -476,21 +550,26 @@ impl Workspace {
                 b.change(cx).look_at(look);
             }
         });
-        let failed = self.board.read(cx).drawer().failed().map(str::to_owned);
-        self.drawing_view(On::Board, self.board.clone().into_any_element(), failed, cx)
+        let mut failed = self.loaded.borrow().failed().map(str::to_owned);
+        if on == On::Solid {
+            failed = failed.or(self.solid.read(cx).drawer().failed().map(str::to_owned));
+        }
+        let mut list = vec![self.board.clone().into_any_element()];
+        list.extend(solid.map(|s| s.0));
+        self.drawing_view(on, list, failed, cx)
     }
 }
 
 /// A part's own texts stand for the part.
-fn owner(i: Item) -> Item {
+pub fn owner(i: Item) -> Item {
     match i {
         Item::Property(f, _) | Item::PartText(f, _) => Item::Footprint(f),
         i => i,
     }
 }
 
-pub fn canvas(scene: Arc<Scene>, cx: &mut App) -> Entity<Canvas<BoardDraw>> {
-    cx.new(|_| Canvas::new(BoardDraw::new(scene)))
+pub fn canvas(scene: Arc<Scene>, loaded: OnCard, cx: &mut App) -> Entity<Canvas<BoardDraw>> {
+    cx.new(|_| Canvas::new(BoardDraw::new(scene, loaded)))
 }
 
 #[cfg(test)]
@@ -501,7 +580,7 @@ mod tests {
 
     #[test]
     fn a_board_turning_over_changes_sides_half_way() {
-        let mut b = BoardDraw::new(crate::example::design().scene);
+        let mut b = BoardDraw::new(crate::example::design().scene, OnCard::default());
         let size = [800, 600];
         b.next(size, 1.);
         let below = |b: &BoardDraw| Look {
