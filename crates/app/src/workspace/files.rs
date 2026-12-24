@@ -83,6 +83,7 @@ impl Workspace {
         self.selection = Selection::Nothing;
         self.tool = "select";
         self.pointer.forget_design();
+        self.connect(cx);
         self.board_opened(cx);
         self.set_sheet(0, cx);
         match (self.design.has_board, self.design.sheets.is_empty()) {

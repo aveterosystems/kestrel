@@ -1336,6 +1336,7 @@ version = "0.0.0"
 dependencies = [
  "async-channel",
  "ecad-canvas",
+ "ecad-connect",
  "ecad-kicad",
  "ecad-model",
  "ecad-nets",

@@ -2,10 +2,12 @@
 //!
 //! - `open`: reading a design from its files
 //! - `facts`: what the panels and tables show, worked out when a design is opened
+//! - `connections`: what is joined on the board and what is still to route, worked out after it is opened
 //! - `join`: a board made up for a schematic that has none
 //! - `electrical`: how much current copper carries, its resistance and its impedance
 //! - `names`: how nets, footprints and lengths are written, and the order of names
 
+pub(crate) mod connections;
 pub(crate) mod electrical;
 pub(crate) mod facts;
 mod join;
