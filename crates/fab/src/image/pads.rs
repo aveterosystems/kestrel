@@ -158,7 +158,11 @@ fn cut_corner(corner: usize, size: (Nm, Nm), cut: Nm) -> [Point; 2] {
     let flip = |v: Nm, far: bool| if far { v } else { -v };
     let side = Point::new(flip(x, right), flip(y - cut, below));
     let end = Point::new(flip(x - cut, right), flip(y, below));
-    if corner % 2 == 0 { [side, end] } else { [end, side] }
+    if corner.is_multiple_of(2) {
+        [side, end]
+    } else {
+        [end, side]
+    }
 }
 
 fn custom(pad: &Pad, rect: bool, parts: &[Shape], by: Nm) -> Option<Aperture> {
