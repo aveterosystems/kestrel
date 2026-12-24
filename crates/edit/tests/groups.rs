@@ -73,6 +73,21 @@ fn groups_are_made_nested_and_taken_apart() {
 }
 
 #[test]
+fn a_thing_brings_the_rest_of_its_group() {
+    let mut h = history();
+    let input = Groups::on(h.board()).outermost(R1, None);
+    step(&mut h, group(&[R1, TRACK, LOOSE]));
+    let groups = Groups::on(h.board());
+    let outer = groups.outermost(R1, None);
+    let around = |items: &[Item], inside| groups.whole_around(items.to_vec(), inside);
+    assert_eq!(around(&[J1, R1], None), [J1, R1, TRACK, LOOSE]);
+    assert_eq!(around(&[R1], outer), [R1, TRACK]);
+    assert_eq!(around(&[LOOSE], outer), [LOOSE]);
+    assert_eq!(around(&[R1], input), [R1]);
+    assert_eq!(around(&[J1], None), [J1]);
+}
+
+#[test]
 fn a_group_made_inside_another_stays_in_there() {
     let loaded = load(&small());
     let mut h = History::new(loaded.board.clone());

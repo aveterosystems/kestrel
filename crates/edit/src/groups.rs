@@ -53,6 +53,22 @@ impl<'a> Groups<'a> {
         }
     }
 
+    /// Things with all that is in a group with any of them. Inside of a group that was gone into, only the groups in
+    /// there count.
+    pub fn whole_around(&self, items: Vec<Item>, inside: Option<u32>) -> Vec<Item> {
+        if self.by_number.is_empty() {
+            return items;
+        }
+        let wanted: HashSet<u32> = items.iter().filter_map(|&i| self.outermost(i, inside)).collect();
+        if wanted.is_empty() {
+            return items;
+        }
+        let known: HashSet<Item> = items.iter().copied().collect();
+        let is_with = |i: &Item| self.outermost(*i, inside).is_some_and(|g| wanted.contains(&g));
+        let others = all(self.board).filter(|i| !known.contains(i) && is_with(i));
+        items.iter().copied().chain(others).collect()
+    }
+
     /// Everything on the board in a group and in the groups inside it.
     pub fn items(&self, group: u32) -> Vec<Item> {
         let wanted = self.below(group);

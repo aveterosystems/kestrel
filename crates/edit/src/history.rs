@@ -1,5 +1,6 @@
 //! The board, and the way back and forward through its steps.
 
+use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -8,6 +9,7 @@ use ecad_model::*;
 use crate::change::Change;
 use crate::command::{Command, Error, Outcome};
 use crate::item::Item;
+use crate::label::label;
 
 /// A board with its undo and redo steps. A step holds only the items it touched.
 #[derive(Clone, Debug, Default)]
@@ -40,6 +42,23 @@ impl History {
         Ok(outcome)
     }
 
+    /// Carries out a command as part of the last step, if that was the same with the same things. Otherwise it is a
+    /// step of its own. So a thing that is moved by many short steps goes back in one.
+    pub fn apply_more(&mut self, command: &Command) -> Result<Outcome, Error> {
+        let outcome = command.on(&self.board)?;
+        match self.done.last_mut() {
+            Some(step) if step.goes_on(&outcome.change, command.name()) => {
+                self.steps += 1;
+                step.number = self.steps;
+                step.change.after = outcome.change.after;
+                self.undone.clear();
+                self.board = outcome.board.clone();
+            }
+            _ => self.keep(&outcome, command.name()),
+        }
+        Ok(outcome)
+    }
+
     /// Keeps what several commands led to as one step, which is what a drag that also turned things is.
     /// `outcomes` are theirs, each worked out from the board of the one before and the first from this one.
     /// Commands that delete cannot be among others.
@@ -61,8 +80,9 @@ impl History {
             return;
         }
         self.steps += 1;
+        let label = label(name, &outcome.change, &self.board, &outcome.board);
         self.done
-            .push(Step::new(&self.board, &outcome.change, name, self.steps));
+            .push(Step::new(&self.board, &outcome.change, (name, label), self.steps));
         self.undone.clear();
         self.board = outcome.board.clone();
     }
@@ -97,12 +117,34 @@ impl History {
     pub fn to_redo(&self) -> Option<&'static str> {
         self.undone.last().map(|s| s.name)
     }
+
+    /// What every step did, such as "Move R1", from the first to the last. Those that were taken back come after the
+    /// others.
+    pub fn labels(&self) -> impl Iterator<Item = &str> {
+        self.done.iter().chain(self.undone.iter().rev()).map(|s| &*s.label)
+    }
+
+    /// How many steps the board is away from how it was at first.
+    pub fn depth(&self) -> usize {
+        self.done.len()
+    }
+
+    /// Goes back or forward until so many steps are done, as far as there are any.
+    pub fn go_to(&mut self, depth: usize) -> Vec<Change> {
+        let way = |h: &mut Self| match h.depth().cmp(&depth) {
+            Ordering::Less => h.redo(),
+            Ordering::Equal => None,
+            Ordering::Greater => h.undo(),
+        };
+        std::iter::from_fn(|| way(self)).collect()
+    }
 }
 
 /// What it takes to reverse one change: the items as they are on the other side of it.
 #[derive(Clone, Debug)]
 struct Step {
     name: &'static str,
+    label: String,
     /// Its place among all steps there have ever been, from 1.
     number: u64,
     /// The change that led to the board as it is now.
@@ -149,7 +191,7 @@ macro_rules! numbers {
 }
 
 impl Step {
-    fn new(before: &Board, change: &Change, name: &'static str, number: u64) -> Self {
+    fn new(before: &Board, change: &Change, (name, label): (&'static str, String), number: u64) -> Self {
         macro_rules! held {
             ($kind:ident, $list:ident) => {
                 Held {
@@ -164,6 +206,7 @@ impl Step {
         }
         Self {
             name,
+            label,
             number,
             change: change.clone(),
             tracks: held!(Track, tracks),
@@ -178,6 +221,13 @@ impl Step {
             locked: before.locked.clone(),
             free_texts: before.free_texts.clone(),
         }
+    }
+
+    /// Whether a change is more of the same. What the step holds is then what it takes to reverse both.
+    fn goes_on(&self, more: &Change, name: &str) -> bool {
+        let same = self.change.changed == more.changed && self.name == name;
+        let only_changes = |c: &Change| c.removed.is_empty() && c.added.is_empty() && !c.regrouped;
+        same && only_changes(&self.change) && only_changes(more) && !more.is_empty()
     }
 
     /// Goes back over the change, and turns the step into the one that goes forward again.
