@@ -104,7 +104,7 @@ fn pads_have_the_area_of_their_shape() {
             2.0 - 0.04,
         ),
     ];
-    let fp = crate::testing::part("U1", Point::mm(10.0, 10.0), vec![]);
+    let fp = crate::small_boards::part("U1", Point::mm(10.0, 10.0), vec![]);
     for (shape, exact) in cases {
         let mut rings = vec![];
         let name = format!("{shape:?}");

@@ -1,9 +1,8 @@
 //! Checks on KiCad's own demo boards. They need `scripts/corpus.sh` first, and run with
 //! `cargo test --release -p ecad-sim --test boards -- --ignored --nocapture`.
 
-#[path = "common/cases.rs"]
-mod cases;
-use cases::read;
+mod demo_boards;
+use demo_boards::read;
 use ecad_sim::*;
 
 fn pads(part: &str, net: &str) -> Spot {
@@ -56,7 +55,7 @@ fn resistance_agrees_with_ngspice() {
 #[test]
 #[ignore = "needs the corpus"]
 fn halving_the_squares_changes_little() {
-    for case in cases::all().into_iter().take(2) {
+    for case in demo_boards::all().into_iter().take(2) {
         let board = read(case.file);
         let mut before: Option<Results> = None;
         for halvings in 0..3 {
@@ -100,7 +99,7 @@ fn halving_the_squares_changes_little() {
 #[test]
 #[ignore = "needs the corpus"]
 fn nothing_goes_missing() {
-    for case in cases::all() {
+    for case in demo_boards::all() {
         let quick = Aim {
             error: 0.05,
             ..Default::default()

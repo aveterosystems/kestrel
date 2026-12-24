@@ -2,10 +2,10 @@
 //! leaves unsaid, are in docs/SIMULATION.md. They take minutes, so they run with
 //! `cargo test --release -p ecad-sim --test published -- --ignored --nocapture`.
 
-mod common;
-use common::*;
+mod small_boards;
 use ecad_model::*;
 use ecad_sim::*;
+use small_boards::*;
 
 const B: LayerId = LayerId(1);
 

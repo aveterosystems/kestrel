@@ -25,10 +25,10 @@ mod problem;
 mod session;
 mod sets;
 mod setup;
-mod stack;
 #[cfg(test)]
-#[path = "../tests/common/mod.rs"]
-mod testing;
+#[path = "../tests/small_boards/mod.rs"]
+mod small_boards;
+mod stack;
 
 // The shared test boards name this crate from outside.
 #[cfg(test)]
