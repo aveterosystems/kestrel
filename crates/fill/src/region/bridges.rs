@@ -4,7 +4,8 @@
 //! enough. A line of no width across the gap grows back to a neck of the smallest width.
 //!
 //! Ported from `connect_nearby_polys` in KiCad's `pcbnew/zone_filler.cpp`, with an exact search
-//! for neighbours in place of its sort along a curve.
+//! for neighbours in place of its sort along a curve. KiCad goes on from the far corner to the next
+//! one, without going back first, and so cuts off a corner where the next side is long.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
 use std::collections::HashMap;
@@ -117,7 +118,8 @@ impl Region {
         let mut joined = self.clone();
         for ((r, n), to) in sorted_backwards(bridges) {
             let from = self.rings[r][n];
-            joined.rings[r].splice(n + 1..n + 1, [from, to]);
+            // There and back again, so that the sides beside it stay where they are.
+            joined.rings[r].splice(n + 1..n + 1, [to, from]);
         }
         joined
     }
