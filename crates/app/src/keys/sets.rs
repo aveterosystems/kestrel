@@ -41,6 +41,7 @@ impl KeySet {
                 ("mirrorup", "V"),
                 ("rotate", "R|Ctrl+R"),
                 ("find", "Ctrl+K|Ctrl+F"),
+                ("findsch", ""),
                 ("flip", "V B"),
             ],
             // From the KiCad 10 manuals.
@@ -74,6 +75,8 @@ impl KeySet {
                 ("units", "Ctrl+U"),
                 ("d3", "Alt+3|3"),
                 ("fit", "Home|Ctrl+Home"),
+                ("centre", ""),
+                ("findsch", ""),
                 ("update", "F8"),
                 ("nextfound", "F9"),
                 ("prevfound", "Shift+F9"),

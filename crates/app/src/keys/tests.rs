@@ -47,7 +47,7 @@ fn a_key_used_alone_hides_the_pairs_it_would_block() {
 
 #[test]
 fn the_sets_match_the_mockup() {
-    assert_eq!(keys(KeySet::Altium).of("fit"), ["V F", "Ctrl+PageDown", "Home"]);
+    assert_eq!(keys(KeySet::Altium).of("fit"), ["V F", "V D", "Ctrl+PageDown"]);
     assert_eq!(keys(KeySet::Orcad).of("route"), ["F3"]);
     assert_eq!(keys(KeySet::Kicad).of("route"), ["X"]);
     assert!(keys(KeySet::Kicad).of("flip").is_empty());
@@ -142,4 +142,48 @@ fn a_mac_shows_command_only_where_mac_apps_use_it() {
     use crate::keys::names::stroke;
     assert_eq!(stroke("Ctrl+Shift+Z"), "cmd-shift-z");
     assert_eq!(stroke("Ctrl+W"), "ctrl-w");
+}
+
+/// Keys as Altium's own documentation lists them for the board, the schematic and every document, for all that this
+/// program can do: https://www.altium.com/documentation/altium-designer/shortcut-keys
+#[test]
+fn the_altium_set_is_what_altium_lists() {
+    let k = keys(KeySet::Altium);
+    let solid = |c: &Command| matches!(c.place, Place::Anywhere | Place::Board | Place::ThreeD);
+    let typed = |keys: &str, here: &dyn Fn(&Command) -> bool| {
+        let mut held: Option<String> = None;
+        for key in keys.split(' ') {
+            match k.press(held.as_deref(), key, here) {
+                Press::Run(id) => return id,
+                Press::Wait(so_far) => held = Some(so_far),
+                Press::Cancel | Press::Nothing => return "nothing",
+            }
+        }
+        "more"
+    };
+    let everywhere = "Ctrl+C copy, Ctrl+X cut, Ctrl+V paste, Delete delete, Ctrl+Z undo, Ctrl+Y redo, Shift+F similar, \
+        Ctrl+Shift+L al-left, Ctrl+Shift+R al-right, Ctrl+Shift+T al-top, Ctrl+Shift+B al-bottom, \
+        Ctrl+Shift+H al-across, Ctrl+Shift+V al-down, Space rotate, Shift+Space rotateback, Ctrl+PageDown fit, \
+        V_D fit, V_F fit, Home centre, F11 props, Q units, R_I bom, Ctrl+O open, Ctrl+S save, F4 bare, \
+        Shift+F12 panel-tables, Ctrl+Shift+F3 nextfound, Ctrl+Shift+F4 prevfound";
+    let on_boards = "2 d2, 3 d3, Shift+S others, Ctrl+F flip, L viewopts, Ctrl+D viewopts, O_D viewopts, ] dimless, \
+        [ dimmore, Shift+C none, X_A none, S_Y onlayer, Ctrl+A all, Ctrl+H copper, F12 filter, + down, - up, \
+        * down, G grid, Ctrl+G grid, Ctrl+Shift+G grid, Ctrl+W route, P_T route, Ctrl+M measure, M_M move, D_R rules, \
+        T_D_R drc, T_G_A refill";
+    let on_sheets = "Ctrl+W wire, P_W wire, P_P symbol, Ctrl+F findsch";
+    let in_3d = "0 see-top, 9 see-turned, 8 see-iso, Ctrl+1 see-bottom, Shift+Z bodies";
+    type Here<'a> = &'a dyn Fn(&Command) -> bool;
+    let lists: [(&str, Here); 5] = [
+        (everywhere, &board),
+        (everywhere, &sheet),
+        (on_boards, &board),
+        (on_sheets, &sheet),
+        (in_3d, &solid),
+    ];
+    for (list, here) in lists {
+        for line in list.split(", ") {
+            let (keys, id) = line.trim().split_once(' ').unwrap();
+            assert_eq!(typed(&keys.replace('_', " "), here), id, "{keys}");
+        }
+    }
 }

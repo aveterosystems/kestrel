@@ -164,24 +164,25 @@ impl Workspace {
 
     fn grid_chooser(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let unit = self.unit();
-        let shown = move |g: f32| unit.show(f64::from(g) * 1e6, 3);
+        let shown = unit.show(f64::from(self.board_shows.grid) * 1e6, 3);
         opens(
-            chooser("grid", "Grid", shown(self.board_shows.grid), &self.theme).h(px(24.)),
+            chooser("grid", "Grid", shown, &self.theme).h(px(24.)),
             cx,
             move |this, at, window, cx| {
-                let list = GRIDS
-                    .iter()
-                    .map(|g| {
-                        let v = *g;
-                        Some(
-                            MenuLine::new(shown(v), move |this, _, _| this.board_shows.grid = v)
-                                .on(v == this.board_shows.grid),
-                        )
-                    })
-                    .collect();
-                this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
+                this.open_overlay(OverlayContent::Menu(this.grid_lines(), None), at, window, cx);
             },
         )
+    }
+
+    /// A line of a menu for each grid.
+    pub(crate) fn grid_lines(&self) -> Vec<Option<MenuLine>> {
+        let unit = self.unit();
+        let line = |&grid: &f32| {
+            let shown = unit.show(f64::from(grid) * 1e6, 3);
+            let line = MenuLine::new(shown, move |this, _, _| this.board_shows.grid = grid);
+            Some(line.on(grid == self.board_shows.grid))
+        };
+        GRIDS.iter().map(line).collect()
     }
 
     fn toggle_table(&mut self, tab: TableTab, window: &mut Window, cx: &mut Context<Self>) {

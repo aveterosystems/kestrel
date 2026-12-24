@@ -1,4 +1,4 @@
-//! Shortcuts pressed while someone types: they are about the text in the box, never about the board.
+//! Shortcuts: in a box they are about its text and never about the board, and on the board they are those of Altium.
 
 use super::*;
 use crate::{commands::Run, keys::stroke};
@@ -62,4 +62,66 @@ fn shortcuts_in_a_box_leave_the_board_alone(cx: &mut TestAppContext) {
     // The rest still work from a box.
     press(cx, "Ctrl+S");
     assert_eq!(place(&file.board(), "R1"), (120., 100., 0.));
+}
+
+#[gpui::test]
+fn altiums_keys_do_what_they_do_there(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    let press = |cx: &mut VisualTestContext, keys: &str| {
+        cx.simulate_keystrokes(keys);
+        cx.run_until_parked();
+    };
+    // Everything on the top layer, and then nothing.
+    press(cx, "s y");
+    view.read_with(cx, |this, _| {
+        let layer = this.design.facts.copper[0];
+        let tracks = this.design.board.tracks.iter().filter(|t| t.layer == layer).count();
+        let things = this.selection.things();
+        let chosen = things.iter().filter(|i| matches!(i, Item::Track(_))).count();
+        assert!(chosen == tracks && tracks > 0);
+        assert!(!things.iter().any(|i| matches!(i, Item::Via(_) | Item::Footprint(_))));
+    });
+    press(cx, "x a");
+    view.read_with(cx, |this, _| assert_eq!(this.selection, Selection::Nothing));
+
+    let dim = |cx: &VisualTestContext| view.read_with(cx, |this, _| this.board_shows.strength[4]);
+    let before = dim(cx);
+    press(cx, "]");
+    assert!(dim(cx) > before);
+    for _ in 0..30 {
+        press(cx, "[");
+    }
+    assert_eq!(dim(cx), 0.05);
+
+    // The place under the pointer goes to the middle, and stays under it while the view gets larger.
+    let at = spot(&view, cx, 110., 100.);
+    cx.simulate_mouse_move(at, None, NONE);
+    press(cx, "pageup");
+    cx.executor().advance_clock(std::time::Duration::from_secs(1));
+    press(cx, "home");
+    let now = spot(&view, cx, 110., 100.);
+    let middle = view.read_with(cx, |this, _| {
+        let pane = this.sliding.drawn.panes[1];
+        point(px(pane.x + pane.w / 2.), px(pane.y + pane.h / 2.))
+    });
+    assert!(
+        (now.x - middle.x).abs() < px(1.) && (now.y - middle.y).abs() < px(1.),
+        "{now:?} {middle:?}"
+    );
+
+    // The grid is chosen from a menu at the pointer.
+    press(cx, "g");
+    press(cx, "down enter");
+    view.read_with(cx, |this, _| {
+        assert!(this.overlay.as_ref().is_none_or(|o| o.closing.is_some()))
+    });
+
+    // A shortcut of three keys waits for its third.
+    press(cx, "t g");
+    view.read_with(cx, |this, _| {
+        assert_eq!(this.held.as_ref().map(|h| h.keys.as_str()), Some("T G"))
+    });
+    press(cx, "a");
+    view.read_with(cx, |this, _| assert!(this.held.is_none()));
 }

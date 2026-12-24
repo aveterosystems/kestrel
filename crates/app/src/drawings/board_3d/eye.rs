@@ -154,6 +154,12 @@ impl Eye3d {
         self.look(face.angles(), LOOK);
     }
 
+    /// From above, with the board turned clockwise by a quarter.
+    pub(super) fn turned(&mut self) {
+        let [azimuth, tilt] = Face::Top.angles();
+        self.look([azimuth + PI / 2., tilt], LOOK);
+    }
+
     /// Looks at the other side, as if the board were rolled over sideways.
     pub(crate) fn turn_over(&mut self) {
         let mut to = self.goal();
