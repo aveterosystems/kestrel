@@ -2,6 +2,7 @@
 //!
 //! The keys are from `pcbnew/drc/drc_item.cpp` and the severities from
 //! `pcbnew/board_design_settings.cpp`.
+//! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
 use ecad_model::Severity;
 

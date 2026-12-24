@@ -2,12 +2,17 @@
 
 use std::time::{Duration, SystemTime};
 
-use super::*;
+use super::{
+    refilling::{copper, nudge, right_copper, switch_off, with_area},
+    *,
+};
 
-/// Lets enough time go by for a copy to be written.
+/// Lets enough time go by for a copy to be written, once more after new copper has come to the areas.
 fn wait(cx: &mut VisualTestContext) {
-    cx.executor().advance_clock(Duration::from_secs(3));
-    cx.run_until_parked();
+    for _ in 0..2 {
+        cx.executor().advance_clock(Duration::from_secs(3));
+        cx.run_until_parked();
+    }
 }
 
 /// How many whole copies there are.
@@ -81,6 +86,35 @@ fn changes_come_back_after_the_program_stopped(cx: &mut TestAppContext) {
     let kept = fs::read_to_string(file.0.join("small.kicad_pcb-bak")).unwrap();
     assert_eq!(kept, before);
     view.read_with(cx, |this, _| assert!(!this.has_changes()));
+}
+
+#[gpui::test]
+fn areas_that_were_old_when_the_program_stopped_are_filled(cx: &mut TestAppContext) {
+    for old in [true, false] {
+        let file = with_area();
+        let (view, wcx) = window(&file, cx);
+        if old {
+            switch_off(&view, wcx);
+        }
+        nudge(&view, wcx);
+        wait(wcx);
+        assert_eq!(copies(&file), 1);
+        let before = copper(&view, wcx);
+        view.update_in(wcx, |_, window, _| window.remove_window());
+        drop(view);
+        wcx.run_until_parked();
+
+        let (view, wcx) = opened(&file, file.path(), wcx);
+        wcx.simulate_prompt_answer("Restore");
+        view.read_with(wcx, |this, _| assert!(!this.will_refill()));
+        wcx.run_until_parked();
+        let after = copper(&view, wcx);
+        view.read_with(wcx, |this, _| {
+            assert!(!this.areas_are_old());
+            assert_eq!(after, right_copper(&this.design.board));
+        });
+        assert_eq!(after != before, old);
+    }
 }
 
 /// Where KiCad finds every part of a board.

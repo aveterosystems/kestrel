@@ -3,12 +3,13 @@
 use std::collections::HashMap;
 
 use ecad_model::{LayerId, LayerSet, NetId, PadKind, Point, Rect};
+use ecad_rules::Item;
 use rayon::prelude::*;
 use rstar::primitives::{GeomWithData, Rectangle};
 use rstar::{AABB, RTree};
 
 use crate::areas::Areas;
-use crate::items::{Entry, Item, drawing_outline, pad_outline, place_of, track_outline, via_outline};
+use crate::items::{Entry, drawing_outline, pad_outline, place_of, track_outline, via_outline};
 use crate::outline::Ring;
 use crate::pour::Scene;
 use crate::region::Locator;
@@ -99,6 +100,7 @@ impl Wiring {
 
 /// The wiring of every net that has an area.
 pub(super) fn wirings(scene: &Scene) -> HashMap<NetId, Wiring> {
+    let board = scene.rules.board();
     let mut nets: HashMap<NetId, Vec<&Entry>> = HashMap::new();
     for area in scene.areas.list.iter().filter(|a| a.is_filled()) {
         nets.entry(area.zone.net).or_default();
@@ -106,11 +108,12 @@ pub(super) fn wirings(scene: &Scene) -> HashMap<NetId, Wiring> {
     // Things without a net are not joined to each other.
     nets.remove(&NetId::NONE);
     for entry in scene.nearby.all().iter().filter(|e| e.edge.is_none()) {
-        if let Some(net) = nets.get_mut(&entry.item.net()) {
+        let net = entry.item.net(board).and_then(|net| nets.get_mut(&net));
+        if let Some(net) = net {
             net.push(entry);
         }
     }
-    let copper: LayerSet = scene.job.board.copper().collect();
+    let copper: LayerSet = board.copper().collect();
     let wiring = |entries: Vec<&Entry>| {
         let wires = entries.into_iter().filter_map(|e| wire(e, &scene.areas, copper));
         Wiring::new(wires.collect())
@@ -132,7 +135,7 @@ fn wire(entry: &Entry, areas: &Areas, copper: LayerSet) -> Option<Wire> {
             let layers = restored(via.net, via.at, reach, via.pads, entry.layers);
             (via_outline(via, 0), layers)
         }
-        Item::Pad(footprint, pad, _) => {
+        Item::Pad(footprint, pad) => {
             let own = LayerSet(pad.layers.0 & copper.0);
             let layers = match pad.kind {
                 PadKind::Through => restored(pad.net, footprint.place.apply(pad.at), 0.0, own, entry.layers),
@@ -140,8 +143,8 @@ fn wire(entry: &Entry, areas: &Areas, copper: LayerSet) -> Option<Wire> {
             };
             (pad_outline(footprint, pad, 0), layers)
         }
-        Item::Shape(footprint, shape) => (drawing_outline(shape, &place_of(footprint), 0, false), entry.layers),
-        Item::Text(..) | Item::Area(_) => return None,
+        Item::Shape(shape, footprint) => (drawing_outline(shape, &place_of(footprint), 0, false), entry.layers),
+        _ => return None,
     };
     Some(Wire {
         rings,

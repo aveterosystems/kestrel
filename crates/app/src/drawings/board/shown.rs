@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use ecad_canvas::Frame;
+use ecad_canvas::{Fade, Frame};
 use ecad_edit::Change;
 use ecad_model::Point;
 use ecad_render::{GpuPatch, GpuScene, Item, Patch, Scene};
@@ -98,7 +98,8 @@ impl Shown {
     }
 
     /// Takes over what has got onto the graphics card. True while something is still on its way there.
-    pub(super) fn settle(&mut self, frame: &Frame, loaded: &SharedBoardOnCard) -> bool {
+    /// New copper fades in there.
+    pub(super) fn settle(&mut self, frame: &mut Frame, loaded: &SharedBoardOnCard) -> bool {
         if let Some(on) = &mut self.on_card
             && on.moment.is(&self.wanted)
         {
@@ -134,6 +135,13 @@ impl Shown {
             }
         }
         self.coming = None;
+        if self
+            .on_card
+            .as_ref()
+            .is_some_and(|on| self.wanted.has_new_copper(&on.moment))
+        {
+            frame.fade = Fade::Begin;
+        }
         self.on_card = Some(OnCard {
             moment: self.wanted.clone(),
             scene,
@@ -193,6 +201,13 @@ impl Moment {
     fn is(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.scene, &other.scene)
             && self.patch.as_ref().map(Arc::as_ptr) == other.patch.as_ref().map(Arc::as_ptr)
+    }
+
+    /// Whether nothing is other than it was a moment `before` but the copper of areas.
+    fn has_new_copper(&self, before: &Self) -> bool {
+        let known = before.changes.len();
+        let since = self.changes.get(known..).unwrap_or_default();
+        Arc::ptr_eq(&self.scene, &before.scene) && !since.is_empty() && since.iter().all(Change::is_only_copper)
     }
 }
 

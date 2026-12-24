@@ -26,14 +26,14 @@ mod table;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use board::strokes_of;
+
 use std::sync::{Arc, Mutex};
 
 use ecad_check::drc::{Checked, Progress};
 use ecad_kicad::FootprintFiles;
 use ecad_model::Board;
 use gpui::Task;
-
-pub(crate) use run::{in_background, on_few_cores};
 
 use crate::{
     checks::{choose::Chosen, finding::Findings, marks::Marked},

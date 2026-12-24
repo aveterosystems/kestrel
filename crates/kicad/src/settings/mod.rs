@@ -36,7 +36,7 @@ pub fn load_settings(board: &Path, loaded: &LoadedBoard) -> Result<DesignSetting
     let rules = read_if_there(&board.with_extension("kicad_dru"))?;
     let mut settings = from_project(&project);
     settings.custom_rules = rules.map(|r| String::from_utf8_lossy(&r).into());
-    items::read(&loaded.tree, &mut settings, &accepted(&project));
+    items::read(loaded, &mut settings, &accepted(&project));
     settings.strays = strays::find(&loaded.tree, &loaded.board);
     Ok(settings)
 }
@@ -55,6 +55,7 @@ fn from_project(json: &Value) -> DesignSettings {
         severities: severities(&design["rule_severities"]),
         limits: limits(&design["rules"]),
         micro_vias: micro_vias(&json["net_settings"]["classes"]),
+        fillets_go_outside: design["zones_allow_external_fillets"].as_bool().unwrap_or(false),
         variables: variables(&json["text_variables"]),
         tuning_profiles: tuning_profiles(json),
         ..Default::default()

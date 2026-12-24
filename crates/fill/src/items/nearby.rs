@@ -1,18 +1,20 @@
 //! Finding the items in a place.
 
-use ecad_model::{Board, Footprint, LayerId, LayerKind, LayerSet, Nm, PadKind, PadShape, Placement, Point, Rect};
+use ecad_model::{Footprint, LayerId, LayerKind, LayerSet, Nm, PadKind, PadShape, Placement, Point, Rect};
 use ecad_model::{Shape, ShapeKind, Text, Track, TrackShape};
+use ecad_rules::shape::Strokes;
+use ecad_rules::{Constraint, Item, ItemId, Rules};
 use rstar::primitives::{GeomWithData, Rectangle};
 use rstar::{AABB, RTree};
 
 use super::pad::{pad_middle, upright_outline};
-use super::{Item, Strokes, place_of, text_box};
+use super::{place_of, text_box};
 use crate::outline::TOLERANCE;
-use crate::settings::PadId;
 
 /// An item with where it is.
 #[derive(Clone)]
 pub(crate) struct Entry<'a> {
+    pub id: ItemId,
     pub item: Item<'a>,
     /// Holds all of its copper, its hole and its line.
     pub bounds: Rect,
@@ -20,7 +22,7 @@ pub(crate) struct Entry<'a> {
     pub layers: LayerSet,
     /// Part of the board's edge, which every layer keeps away from.
     pub edge: Option<EdgeLine>,
-    /// How a text is written.
+    /// The lines of a text, where they are on the board.
     pub strokes: Strokes,
 }
 
@@ -46,22 +48,10 @@ fn corners(r: &Rect) -> ([f64; 2], [f64; 2]) {
 }
 
 impl<'a> Nearby<'a> {
-    /// `strokes` says how a text is written.
-    pub fn new(board: &'a Board, strokes: &dyn Fn(&Text, Option<&Footprint>) -> Strokes) -> Self {
-        let copper: LayerSet = board.copper().collect();
-        let mut gather = Gather {
-            board,
-            copper,
-            strokes,
-            entries: Vec::new(),
-        };
-        gather.tracks();
-        for (n, footprint) in board.footprints.iter().enumerate() {
-            gather.footprint(n as u32, footprint);
-        }
-        board.shapes.iter().for_each(|s| gather.shape(None, s));
-        board.texts.iter().for_each(|t| gather.text(None, t));
-        let entries = gather.entries;
+    pub fn new(rules: &'a Rules) -> Self {
+        let copper: LayerSet = rules.board().copper().collect();
+        let entries = ItemId::all(rules.board()).filter_map(|id| entry(rules, id, copper));
+        let entries: Vec<Entry> = entries.collect();
         let boxes = entries.iter().enumerate().filter(|(_, e)| !e.bounds.is_empty());
         let boxes = boxes.map(|(n, e)| {
             let (min, max) = corners(&e.bounds);
@@ -87,13 +77,12 @@ impl<'a> Nearby<'a> {
     pub fn all(&self) -> &[Entry<'a>] {
         &self.entries
     }
-}
 
-struct Gather<'a, 'b> {
-    board: &'a Board,
-    copper: LayerSet,
-    strokes: &'b dyn Fn(&Text, Option<&Footprint>) -> Strokes,
-    entries: Vec<Entry<'a>>,
+    /// Where an item is, and on which layers.
+    pub fn place(rules: &Rules, id: ItemId) -> Option<(Rect, LayerSet)> {
+        let entry = entry(rules, id, rules.board().copper().collect())?;
+        Some((entry.bounds, entry.layers))
+    }
 }
 
 fn round(centre: Point, radius: Nm) -> Rect {
@@ -136,82 +125,69 @@ fn pad_reach(pad: &ecad_model::Pad) -> f64 {
     copper.max(w.max(h) as f64 / 2.0 + pad.offset.distance(Point::ZERO))
 }
 
-impl<'a> Gather<'a, '_> {
-    fn add(&mut self, item: Item<'a>, bounds: Rect, layers: LayerSet) {
-        self.entries.push(Entry {
-            item,
-            bounds,
-            layers,
-            edge: None,
-            strokes: Strokes::default(),
-        });
-    }
-
-    fn tracks(&mut self) {
-        for track in self.board.tracks.iter() {
-            let layers = std::iter::once(track.layer).collect();
-            self.add(Item::Track(track), track_bounds(track), layers);
-        }
-        for via in self.board.vias.iter() {
-            let span = self.copper.iter().filter(|l| (via.span.0..=via.span.1).contains(l));
-            let layers = span.collect();
-            self.add(Item::Via(via), round(via.at, via.size.max(via.drill) / 2), layers);
-        }
-    }
-
-    fn footprint(&mut self, index: u32, footprint: &'a Footprint) {
-        for (n, pad) in footprint.pads.iter().enumerate() {
-            let id = PadId {
-                footprint: index,
-                index: n as u32,
+/// `None` for what no area has to mind: other areas, which are seen to apart, and what cannot be seen.
+fn entry(rules: &Rules, id: ItemId, copper: LayerSet) -> Option<Entry<'_>> {
+    let board = rules.board();
+    let item = id.find(board)?;
+    let mut entry = Entry {
+        id,
+        item,
+        bounds: Rect::EMPTY,
+        layers: item.layers(board),
+        edge: None,
+        strokes: Strokes::default(),
+    };
+    match item {
+        Item::Track(track) => entry.bounds = track_bounds(track),
+        Item::Via(via) => entry.bounds = round(via.at, via.size.max(via.drill) / 2),
+        Item::Pad(footprint, pad) => {
+            entry.bounds = round(pad_middle(footprint, pad), pad_reach(pad).ceil() as Nm);
+            entry.layers = match pad.kind {
+                PadKind::Through | PadKind::Unplated if pad.drill.is_some() => copper,
+                _ => LayerSet(pad.layers.0 & copper.0),
             };
-            let mut layers = LayerSet(pad.layers.0 & self.copper.0);
-            if pad.drill.is_some() && matches!(pad.kind, PadKind::Through | PadKind::Unplated) {
-                layers = self.copper;
+        }
+        Item::Shape(shape, footprint) => {
+            entry.bounds = shape_bounds(shape, &place_of(footprint));
+            entry.edge = match board.layers.get(shape.layer.0 as usize).map(|l| l.kind) {
+                Some(LayerKind::Edge) => Some(EdgeLine::Cut),
+                Some(LayerKind::Margin) => Some(EdgeLine::Margin),
+                _ => None,
+            };
+            // An edge is in the way on every layer, those without copper too.
+            if entry.edge.is_some() {
+                entry.layers = LayerSet(u128::MAX);
             }
-            let bounds = round(pad_middle(footprint, pad), pad_reach(pad).ceil() as Nm);
-            self.add(Item::Pad(footprint, pad, id), bounds, layers);
         }
-        let shown = ["Reference", "Value"];
-        let named = footprint.properties.iter().filter(|p| shown.contains(&&*p.name));
-        let texts = named.filter_map(|p| p.text.as_ref()).chain(&footprint.texts);
-        texts.for_each(|t| self.text(Some(footprint), t));
-        footprint.shapes.iter().for_each(|s| self.shape(Some(footprint), s));
-    }
-
-    fn shape(&mut self, footprint: Option<&'a Footprint>, shape: &'a Shape) {
-        let edge = match self.board.layers.get(shape.layer.0 as usize).map(|l| l.kind) {
-            Some(LayerKind::Edge) => Some(EdgeLine::Cut),
-            Some(LayerKind::Margin) => Some(EdgeLine::Margin),
-            _ => None,
-        };
-        // An edge is in the way on every layer, those without copper too.
-        let layers = match edge {
-            Some(_) => LayerSet(u128::MAX),
-            None => std::iter::once(shape.layer).collect(),
-        };
-        self.entries.push(Entry {
-            item: Item::Shape(footprint, shape),
-            bounds: shape_bounds(shape, &place_of(footprint)),
-            layers,
-            edge,
-            strokes: Strokes::default(),
-        });
-    }
-
-    /// Texts off copper only matter where they are cut out of an area.
-    fn text(&mut self, footprint: Option<&'a Footprint>, text: &'a Text) {
-        if !text.visible || !(text.knockout || self.copper.contains(text.layer)) {
-            return;
+        Item::Text(text, footprint) => {
+            if !counts(id, text, footprint, copper) {
+                return None;
+            }
+            if text.outlines.is_none() {
+                entry.strokes = rules.strokes(text, footprint);
+            }
+            entry.bounds = Rect::around(text_box(text, &entry.strokes, footprint, 0).into_iter().flatten());
         }
-        let strokes = (self.strokes)(text, footprint);
-        let bounds = Rect::around(text_box(text, &strokes, footprint, 0).into_iter().flatten());
-        self.entries.push(Entry {
-            item: Item::Text(footprint, text),
-            bounds,
-            layers: std::iter::once(text.layer).collect(),
-            edge: None,
-            strokes,
-        });
+        // Only the project's own rules keep areas away from whole footprints.
+        Item::Footprint(footprint) if rules.has_custom(Constraint::PhysicalClearance) => {
+            let courtyards = rules.courtyards(footprint);
+            let both = courtyards.top.iter().chain(&courtyards.bottom);
+            entry.bounds = both.fold(Rect::EMPTY, |all, outline| all.union(outline.bounds));
+            entry.layers = copper;
+        }
+        Item::Footprint(_) | Item::Zone(..) | Item::ViaHole(_) | Item::PadHole(..) => return None,
     }
+    Some(entry)
+}
+
+/// Texts off copper only matter where they are cut out of an area, and of the properties of a
+/// footprint only these two do.
+fn counts(id: ItemId, text: &Text, footprint: Option<&Footprint>, copper: LayerSet) -> bool {
+    let is_minded = match id {
+        ItemId::PropertyText(_, n) => footprint
+            .and_then(|f| f.properties.get(n as usize))
+            .is_some_and(|property| matches!(&*property.name, "Reference" | "Value")),
+        _ => true,
+    };
+    is_minded && text.visible && (text.knockout || copper.contains(text.layer))
 }

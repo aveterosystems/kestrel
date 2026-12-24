@@ -110,6 +110,13 @@ pub(crate) fn move_zone(z: &mut Zone, motion: Motion, sides: &Sides) {
         fill.outline.iter_mut().for_each(|p| *p = motion.point(*p));
         fill.layer = motion.layer(fill.layer, sides);
     }
+    if let PourStyle::Hatched(hatch) = &mut z.pour.style {
+        hatch.offsets = hatch
+            .offsets
+            .iter()
+            .map(|(&l, &at)| (motion.layer(l, sides), at))
+            .collect();
+    }
 }
 
 pub(crate) fn move_shape(s: &mut Shape, motion: Motion, sides: &Sides) {

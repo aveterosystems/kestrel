@@ -2,11 +2,12 @@
 //!
 //! `mod` holds the commands and carries out the plain ones. `draft` keeps track of what a command touches,
 //! `units` finds what belongs together and what is locked, `group` makes and breaks up groups, `arrange` aligns
-//! and spaces, `setting` changes one property, `add` checks and adds new items, `update` brings parts and nets up
-//! to date, `copy` duplicates and pastes, and `foreign` makes what
-//! comes from another board fit.
+//! and spaces, `setting` changes one property and `area` one of a copper area, `add` checks and adds new items,
+//! `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
+//! another board fit.
 
 mod add;
+mod area;
 mod arrange;
 mod copy;
 mod draft;
@@ -29,6 +30,7 @@ use draft::Draft;
 use units::Units;
 
 pub use add::New;
+pub use area::AreaSetting;
 pub use copy::Clipboard;
 pub use setting::Setting;
 pub use units::movable;

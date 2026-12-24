@@ -15,10 +15,18 @@ use crate::{Error, Node, Tree, quote};
 
 /// What an item is called in groups.
 pub(super) fn name(node: Node) -> Option<String> {
-    let named = |n: &Node| matches!(n.head(), b"uuid" | b"tstamp" | b"id");
-    let name = node.args().filter(named).last()?.arg(0)?.text().into_owned();
+    let name = node.args().filter(is_name).last()?.arg(0)?.text().into_owned();
     // Old files have only zeros where there is none.
     name.bytes().any(|b| !matches!(b, b'0' | b'-')).then_some(name)
+}
+
+/// Whether an item has a place for its name, which may be only zeros.
+pub(super) fn has_name(node: Node) -> bool {
+    node.args().any(|n| is_name(&n))
+}
+
+fn is_name(node: &Node) -> bool {
+    matches!(node.head(), b"uuid" | b"tstamp" | b"id")
 }
 
 /// Tracks that were made together, such as those that give a net its length, are a group as well.

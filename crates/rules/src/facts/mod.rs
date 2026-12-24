@@ -16,6 +16,7 @@ mod pairs;
 mod paths;
 mod ties;
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock, RwLock};
 
@@ -26,7 +27,7 @@ use ecad_model::{
 
 use crate::Item;
 use crate::expression::matches_wildcard;
-use crate::shape::{self, DrawText, Outline};
+use crate::shape::{self, DrawText, Outline, Strokes};
 pub(crate) use areas::AreaFacts;
 pub(crate) use classes::{ClassFacts, Given};
 pub use courtyards::Courtyards;
@@ -83,24 +84,28 @@ impl Facts {
     pub fn outline(&self, item: Item, layer: LayerId) -> Outline {
         let outline = |item| shape::outline(item, layer, &self.board, self.draw_text);
         match item {
-            Item::Text(text, footprint) if text.text.contains("${") => {
-                let text = self.with_variables(text);
-                outline(Item::Text(&text, footprint))
-            }
+            Item::Text(text, footprint) => outline(Item::Text(&self.with_variables(text), footprint)),
             _ => outline(item),
         }
     }
 
+    pub fn strokes(&self, text: &Text, footprint: Option<&Footprint>) -> Strokes {
+        shape::strokes(&self.with_variables(text), footprint, &self.board, self.draw_text)
+    }
+
     /// Fills in the project's own variables. Whoever draws the text knows those of the board.
-    fn with_variables(&self, text: &Text) -> Text {
+    fn with_variables<'t>(&self, text: &'t Text) -> Cow<'t, Text> {
+        if !text.text.contains("${") {
+            return Cow::Borrowed(text);
+        }
         let mut words = text.text.to_string();
         for (name, value) in &self.settings.variables {
             words = words.replace(&format!("${{{name}}}"), value);
         }
-        Text {
+        Cow::Owned(Text {
             text: words.into(),
             ..text.clone()
-        }
+        })
     }
 
     pub fn net_name(&self, net: NetId) -> &str {
@@ -167,11 +172,11 @@ impl Facts {
         self.footprints.get(&(std::ptr::from_ref(f) as usize)).copied()
     }
 
-    pub fn courtyards(&self, f: &Footprint) -> std::borrow::Cow<'_, Courtyards> {
+    pub fn courtyards(&self, f: &Footprint) -> Cow<'_, Courtyards> {
         match self.footprint_index(f) {
-            Some(n) => std::borrow::Cow::Borrowed(self.courtyards[n].get_or_init(|| Courtyards::new(f, &self.board))),
+            Some(n) => Cow::Borrowed(self.courtyards[n].get_or_init(|| Courtyards::new(f, &self.board))),
             // One that is still being placed.
-            None => std::borrow::Cow::Owned(Courtyards::new(f, &self.board)),
+            None => Cow::Owned(Courtyards::new(f, &self.board)),
         }
     }
 

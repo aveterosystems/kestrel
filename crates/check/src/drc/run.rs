@@ -5,10 +5,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use ecad_connect::Connectivity;
 use ecad_model::{Board, Nm, Severity};
-use ecad_rules::{ItemId, Rules};
+use ecad_rules::{Change, Rules};
 use rayon::prelude::*;
 
-use super::change::Change;
 use super::checks::{self, Subject};
 use super::scene::ZoneOutlines;
 use super::severities::Severities;
@@ -77,7 +76,7 @@ impl Checked {
     pub fn update(&mut self, board: &Board, progress: &Progress) -> bool {
         let rules = self.rules.after(board);
         let change = Change::between(self.rules.board(), board);
-        let change = change.filter(|change| !counts_elsewhere(&self.rules, &rules, change));
+        let change = change.filter(|change| !change.counts_elsewhere(&self.rules, &rules));
         let Some(change) = change else {
             let all = Self::new(rules, progress);
             return all.map(|all| *self = all).is_some();
@@ -120,15 +119,6 @@ impl Checked {
         });
         all
     }
-}
-
-/// Whether a change can matter far away from where it is.
-///
-/// shortcut: when a rule looks at what is in an area or a courtyard, moving that one checks the whole
-/// board again. Find out what was and is in it once that feels slow.
-fn counts_elsewhere(old: &Rules, new: &Rules, change: &Change) -> bool {
-    let is_looked_into = |rules: &Rules, id: &ItemId| id.find(rules.board()).is_some_and(|item| rules.look_into(item));
-    change.went.iter().any(|id| is_looked_into(old, id)) || change.came.iter().any(|id| is_looked_into(new, id))
 }
 
 fn reach(scene: &Scene) -> Nm {

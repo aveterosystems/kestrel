@@ -81,6 +81,7 @@ fn a_change_warns_until_it_is_saved(cx: &mut TestAppContext) {
     let before = view.update(cx, |this, cx| {
         let before = leads(this);
         assert!(!before.contains(&Lead::Save));
+        this.settings.refill = false;
         let items = vec![Item::Track(0)];
         this.edit(&Command::Delete { items }, cx).unwrap();
         assert!(
@@ -95,6 +96,8 @@ fn a_change_warns_until_it_is_saved(cx: &mut TestAppContext) {
         let old = "Copper areas were not filled again since the board has changed.";
         assert!(words.iter().any(|w| w == old), "{words:?}");
     });
+    click("lead Refill", cx);
+    view.update(cx, |this, _| assert!(!leads(this).contains(&Lead::Refill)));
     click("lead Save", cx);
     view.update(cx, |this, _| {
         assert!(!leads(this).contains(&Lead::Save), "{before:?}");

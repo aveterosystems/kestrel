@@ -6,10 +6,11 @@ use std::{
 };
 
 use ecad_edit::{Change, Command, Error, Item, Outcome};
+use ecad_model::Board;
 use gpui::{Context, ScrollStrategy};
 
 use crate::{
-    design::Design,
+    design::{Design, facts::Facts},
     workspace::{Selection, Workspace},
 };
 
@@ -52,12 +53,14 @@ impl Workspace {
     }
 
     pub(super) fn undo(&mut self, cx: &mut Context<Self>) {
+        self.drop_asked_refill();
         if let Some(change) = self.editing.history.undo() {
             self.changed(&change, cx);
         }
     }
 
     pub(super) fn redo(&mut self, cx: &mut Context<Self>) {
+        self.drop_asked_refill();
         if let Some(change) = self.editing.history.redo() {
             self.changed(&change, cx);
         }
@@ -66,6 +69,7 @@ impl Workspace {
     /// Undoes or redoes until so many steps are done.
     pub(crate) fn go_to_step(&mut self, step: usize, cx: &mut Context<Self>) {
         self.put_back(cx);
+        self.drop_asked_refill();
         let changes = self.editing.history.go_to(step);
         self.all_changed(&changes, cx);
     }
@@ -97,12 +101,43 @@ impl Workspace {
             self.leave_finding(cx);
         }
         self.pointer.over = None;
+        self.board_changed(&was, changes, cx);
+        self.refill_changes(changes, cx);
+    }
+
+    /// Goes over to the same board with other copper in its areas. That goes with the last change, or is a step of
+    /// its own, and then `step` says whether no area is left with old copper. True when any copper is other than it
+    /// was. What is selected or pointed at stays so.
+    pub(crate) fn take_copper(&mut self, filled: Board, step: Option<bool>, cx: &mut Context<Self>) -> bool {
+        let history = &mut self.editing.history;
+        let before = history.version();
+        let change = match step {
+            None => history.follow(filled),
+            Some(is_whole) => history.refill(filled, is_whole),
+        };
+        // The next arrow key goes on with the same step, whose copper this is.
+        if let (None, Some((version, _))) = (step, &mut self.editing.nudged)
+            && *version == before
+        {
+            *version = history.version();
+        }
+        if change.is_empty() {
+            return false;
+        }
+        let was = self.design.facts.clone();
+        self.design = Arc::new(self.design.edited(history.board().clone(), &change));
+        self.board_changed(&was, &[change], cx);
+        true
+    }
+
+    /// Takes along everything that is worked out from the board or shows it. `was` are the facts from before.
+    fn board_changed(&mut self, was: &Arc<Facts>, changes: &[Change], cx: &mut Context<Self>) {
         self.editing.revision += 1;
         self.editing.version += 1;
         self.editing.since.extend_from_slice(changes);
         self.update_board(cx, |b| changes.iter().for_each(|c| b.changed(c.clone())));
         self.update_board_3d(cx, |s| changes.iter().for_each(|c| s.changed(c)));
-        if !Arc::ptr_eq(&was, &self.design.facts) {
+        if !Arc::ptr_eq(was, &self.design.facts) {
             self.fill_browser(cx);
         }
         let depth = self.editing.history.depth();

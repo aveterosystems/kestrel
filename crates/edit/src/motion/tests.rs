@@ -77,6 +77,7 @@ fn part(text: Text, shape: PadShape) -> Footprint {
             paste_margin: None,
             paste_ratio: None,
             clearance: None,
+            joining: Default::default(),
             src: None,
         }],
         shapes: vec![],
@@ -85,6 +86,7 @@ fn part(text: Text, shape: PadShape) -> Footprint {
         models: vec![],
         net_ties: vec![],
         clearance: None,
+        pad_join: None,
         template: None,
         src: None,
     }

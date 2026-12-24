@@ -154,8 +154,9 @@ impl Function {
             IntersectsCourtyard | IntersectsFrontCourtyard | IntersectsBackCourtyard => {
                 self.meets_courtyard(item, argument, question)
             }
-            IntersectsArea => self.any_area(item, argument, question, |area| meets_area(item, area, question, false)),
-            IntersectsKeepout => self.any_area(item, argument, question, |area| meets_area(item, area, question, true)),
+            IntersectsArea | IntersectsKeepout => {
+                self.any_area(item, argument, question, |area| meets_area(item, area, question))
+            }
             EnclosedByArea => self.any_area(item, argument, question, |area| is_enclosed(item, area, question)),
             IsMicroVia => is_via(&[ViaKind::Micro]),
             IsBlindVia => is_via(&[ViaKind::Blind]),

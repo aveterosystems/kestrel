@@ -8,6 +8,7 @@
 //! What is done with it:
 //! - `workspace`: the state of the window. Every feature below adds its own methods to it.
 //! - `editing`: changing the board, undoing it and saving it
+//! - `refilling`: filling copper areas again after each edit
 //! - `board_update`: making the board as its schematic has it
 //! - `export`: the files for the board maker and the assembler
 //! - `commands`, `keys`: everything the user can ask for, and the shortcuts for it
@@ -21,9 +22,10 @@
 //! - `overlays`: menus, the palette, shortcuts and small windows
 //! - `widgets`: the small pieces all of these are made of
 //!
-//! `arguments`, `fonts` and `measure` are for starting the app and timing it.
+//! `background` is for work that takes many seconds. `arguments`, `fonts` and `measure` are for starting the app and timing it.
 
 mod arguments;
+mod background;
 mod board_update;
 mod checks;
 mod commands;
@@ -38,6 +40,7 @@ mod layout;
 mod measure;
 mod overlays;
 mod panels;
+mod refilling;
 mod settings;
 mod shell;
 mod simulate;

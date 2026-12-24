@@ -54,6 +54,8 @@ impl KeySet {
                 ("rulearea", "Ctrl+Shift+K"),
                 ("side", "F"),
                 ("lock", "L"),
+                ("refill", "B"),
+                ("refillchosen", ""),
                 ("copper", "U"),
                 ("others", "H"),
                 ("symbol", "A"),

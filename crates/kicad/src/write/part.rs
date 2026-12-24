@@ -28,7 +28,7 @@ impl Writer<'_> {
             }
         }
         if old.side != new.side {
-            self.names.turn_over(f, node.get("layer").ok_or(UNSAVED)?)?;
+            self.names.turn_over(f, node.all("layer").last().ok_or(UNSAVED)?)?;
         }
         if old.locked != new.locked {
             self.names.flag(f, node, "locked", new.locked)?;
@@ -103,7 +103,7 @@ fn check(old: &Footprint, new: &Footprint) -> Result<(), Error> {
         && old.description == new.description
         && old.models == new.models
         && old.net_ties == new.net_ties
-        && old.clearance == new.clearance
+        && (old.clearance, old.pad_join) == (new.clearance, new.pad_join)
         // A copy has none until it is saved.
         && (old.uuid == new.uuid || new.uuid.is_empty())
         && names(new).starts_with(&names(old));

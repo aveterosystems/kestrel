@@ -35,11 +35,10 @@ mod variables;
 mod zones;
 
 use ecad_model::{NetId, Nm, Point, Rect};
-use ecad_rules::{Answer, Item, ItemId};
+use ecad_rules::{Answer, Change, Item, ItemId};
 
 pub(super) use copper::is_free;
 
-use super::change::Change;
 use super::creepage::CREEPAGE;
 use super::library::LIBRARY;
 use super::scene::Tile;

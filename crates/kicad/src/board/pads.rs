@@ -2,9 +2,10 @@
 
 use std::sync::Arc;
 
-use ecad_model::{LayerId, LayerSet, NetId, Nm, Pad, PadKind, PadShape, Point, Shape};
+use ecad_model::{LayerId, LayerSet, NetId, Nm, Pad, PadJoining, PadKind, PadShape, Point, Shape};
 
 use super::margins::Margins;
+use super::pours::read_join;
 use super::reader::Reader;
 use super::rings::Rings;
 use crate::Node;
@@ -22,6 +23,7 @@ struct Written<'a> {
     net: NetId,
     function: Option<Arc<str>>,
     clearance: Option<Nm>,
+    joining: PadJoining,
     margins: Margins,
     rings: Rings,
     round_ratio: f64,
@@ -50,6 +52,10 @@ impl<'a> Reader<'a> {
             written.layers.0 &= !self.layers.copper().0;
         }
         let shape = self.pad_shape(node, &written, notes);
+        if self.version <= 20211014 && matches!(shape, PadShape::Custom { rect: false, .. }) {
+            // Until KiCad 6 these had upright spokes.
+            written.joining.spoke_angle.get_or_insert(90.0);
+        }
         let margins = written.margins.or(margins);
         let pad = Pad {
             number: node.arg(0).map(shared_text).unwrap_or_default(),
@@ -67,6 +73,7 @@ impl<'a> Reader<'a> {
             paste_margin: margins.paste,
             paste_ratio: margins.paste_ratio,
             clearance: written.clearance,
+            joining: written.joining,
             src: Some(node.id()),
         };
         (pad, written.rings)
@@ -98,9 +105,13 @@ impl<'a> Reader<'a> {
                     let corners = ["top_left", "top_right", "bottom_right", "bottom_left"];
                     written.cut_corners = corners.map(|corner| word.has(corner));
                 }
-                b"options" => read_options(word, &mut written.rect_anchor, notes),
+                b"options" => read_options(word, &mut written, notes),
                 b"primitives" => written.primitives = Some(word),
                 b"clearance" => written.clearance = self.own_value(first_length(word)),
+                b"zone_connect" => written.joining.join = read_join(word),
+                b"thermal_gap" => written.joining.gap = above_zero(word),
+                b"thermal_width" | b"thermal_bridge_width" => written.joining.spoke_width = above_zero(word),
+                b"thermal_bridge_angle" => written.joining.spoke_angle = first_number(word),
                 b"pintype" | b"locked" => {}
                 b"teardrops"
                 | b"padstack"
@@ -109,12 +120,7 @@ impl<'a> Reader<'a> {
                 | b"front_post_machining"
                 | b"back_post_machining"
                 | b"property"
-                | b"zone_connect"
-                | b"thermal_width"
                 | b"tenting"
-                | b"thermal_bridge_width"
-                | b"thermal_bridge_angle"
-                | b"thermal_gap"
                 | b"die_length"
                 | b"die_delay" => notes.left_out(word),
                 _ if Margins::is_margin(word) => written.margins.read(word, self),
@@ -181,6 +187,7 @@ impl Default for Written<'_> {
             net: NetId::NONE,
             function: None,
             clearance: None,
+            joining: PadJoining::default(),
             margins: Margins::default(),
             rings: Rings::default(),
             // What KiCad takes when the file does not say.
@@ -208,18 +215,19 @@ fn pad_kind<'a>(node: Node<'a>, notes: &mut Notes<'a>) -> PadKind {
 }
 
 /// The options of a pad of a shape of its own.
-fn read_options<'a>(node: Node<'a>, rect_anchor: &mut bool, notes: &mut Notes<'a>) {
+fn read_options<'a>(node: Node<'a>, written: &mut Written, notes: &mut Notes<'a>) {
     for option in node.args() {
         match option.head() {
-            b"anchor" => *rect_anchor = option.has("rect"),
-            b"clearance" => {
-                if option.has("convexhull") {
-                    notes.approximate("a custom pad that zones avoid as a whole", option);
-                }
-            }
+            b"anchor" => written.rect_anchor = option.has("rect"),
+            b"clearance" => written.joining.hull = option.has("convexhull"),
             _ => notes.unknown(option),
         }
     }
+}
+
+/// Zero stands for no wish of its own.
+fn above_zero(node: Node) -> Option<Nm> {
+    first_length(node).filter(|&length| length > 0)
 }
 
 /// Whether the hole is as large as the pad, which leaves no copper.

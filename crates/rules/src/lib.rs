@@ -7,7 +7,9 @@
 //! - `facts`: what rules need to know about a board
 //! - `custom`: the project's own rule file
 //! - `engine`: puts it all together in [`Rules`]
+//! - `change`: what is different between two boards, for whoever asks again only near an edit
 
+mod change;
 mod constraint;
 mod custom;
 mod engine;
@@ -18,6 +20,7 @@ pub mod item;
 mod sample;
 pub mod shape;
 
+pub use change::Change;
 pub use constraint::Constraint;
 pub use custom::Problem;
 pub use engine::{Answer, ClassPart, Reason, Rules};

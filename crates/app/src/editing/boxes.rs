@@ -5,8 +5,8 @@
 
 use std::{collections::BTreeMap, time::Instant};
 
-use ecad_edit::{Command, Item, Setting};
-use ecad_model::{Board, Point};
+use ecad_edit::{AreaSetting, Command, Item, Setting};
+use ecad_model::{Board, Point, Zone};
 use gpui::{Context, Div, Entity, Focusable, ParentElement, Role, Styled, Window, div, prelude::*, px};
 use gpui_base::input::{InputAccessibility, InputEvent, InputState};
 
@@ -26,6 +26,11 @@ pub(crate) enum Figure {
     Width,
     ViaSize,
     ViaHole,
+    Clearance,
+    SmallestWidth,
+    SpokeGap,
+    SpokeWidth,
+    Priority,
 }
 
 /// The boxes that have been on show, each with what is in it.
@@ -62,6 +67,11 @@ impl Figure {
             Self::Width => "Width",
             Self::ViaSize => "Diameter",
             Self::ViaHole => "Hole",
+            Self::Clearance => "Clearance",
+            Self::SmallestWidth => "Smallest width",
+            Self::SpokeGap => "Gap round pads",
+            Self::SpokeWidth => "Spoke width",
+            Self::Priority => "Priority",
         }
     }
 
@@ -78,12 +88,25 @@ impl Figure {
             (Self::Width, Item::Shape(n)) => Some(board.shapes.get(n as usize)?.width as f64),
             (Self::ViaSize, Item::Via(n)) => Some(board.vias.get(n as usize)?.size as f64),
             (Self::ViaHole, Item::Via(n)) => Some(board.vias.get(n as usize)?.drill as f64),
+            (_, Item::Zone(n)) => self.of_area(board.zones.get(n as usize)?),
             _ => None,
         }
     }
 
+    fn of_area(self, area: &Zone) -> Option<f64> {
+        Some(match self {
+            Self::Clearance => area.clearance as f64,
+            Self::SmallestWidth => area.min_width as f64,
+            Self::SpokeGap => area.spoke_gap as f64,
+            Self::SpokeWidth => area.spoke_width as f64,
+            Self::Priority => f64::from(area.priority),
+            _ => return None,
+        })
+    }
+
     fn show(self, value: f64, unit: Unit) -> String {
         match self {
+            Self::Priority => format!("{value}"),
             Self::Angle => format!("{}", (value * 100.).round() / 100.),
             _ => unit.show(value, 3),
         }
@@ -98,6 +121,14 @@ impl Figure {
             Self::Width => Setting::Width(length()?),
             Self::ViaSize => Setting::ViaSize(length()?),
             Self::ViaHole => Setting::ViaDrill(length()?),
+            Self::Clearance => Setting::Area(AreaSetting::Clearance(length()?)),
+            Self::SmallestWidth => Setting::Area(AreaSetting::SmallestWidth(length()?)),
+            Self::SpokeGap => Setting::Area(AreaSetting::SpokeGap(length()?)),
+            Self::SpokeWidth => Setting::Area(AreaSetting::SpokeWidth(length()?)),
+            Self::Priority => {
+                let number = typed.parse().map_err(|_| "A priority is a whole number from 0.")?;
+                Setting::Area(AreaSetting::Priority(number))
+            }
         })
     }
 }

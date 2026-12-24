@@ -6,6 +6,7 @@ use crate::{
     drawings::{DrawingId, schematic, shows::GRIDS},
     layout::{Panel, TableTab},
     overlays::{MenuLine, OverlayContent},
+    refilling::Wanted,
     settings::Unit,
     theme::Theme,
     widgets::{chooser, opens, press, tip, wash},
@@ -77,6 +78,25 @@ impl Workspace {
                 status_item(name, name, open == Some(tab), &theme)
                     .child(div().relative().child(name))
                     .on_click(cx.listener(move |this, _, window, cx| this.toggle_table(tab, window, cx)))
+            }))
+            .children(self.areas_status().map(|words| {
+                let is_filling = self.will_refill();
+                let name = if is_filling {
+                    "Stop filling areas"
+                } else {
+                    "Refill them"
+                };
+                let why = self.refilling.failed.as_ref().filter(|_| !is_filling);
+                let about = why.map_or(name.to_owned(), |why| format!("They could not be filled. {why}"));
+                let colour = if is_filling { theme.ink3 } else { theme.warn };
+                status_item("areas", name, false, &theme)
+                    .child(state_ring(colour))
+                    .child(div().relative().child(words))
+                    .tooltip(tip(&theme, about, String::new()))
+                    .on_click(cx.listener(move |this, _, _, cx| match is_filling {
+                        true => this.stop_refilling(cx),
+                        false => this.refill(Wanted::Old, cx),
+                    }))
             }))
             .child(div().flex_1())
             .children(self.inside_in_words().map(|words| {

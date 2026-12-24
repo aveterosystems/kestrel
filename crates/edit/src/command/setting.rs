@@ -5,6 +5,7 @@ use std::sync::Arc;
 use ecad_model::*;
 
 use super::add::{check_hole, check_layer, check_net, check_width, is_copper};
+use super::area::{AreaSetting, set_area};
 use super::draft::Draft;
 use super::{Error, check_angle, check_place};
 use crate::item::Item;
@@ -34,6 +35,8 @@ pub enum Setting {
     Layer(LayerId),
     /// Of a track, via, zone or drawing on copper.
     Net(NetId),
+    /// Of a copper area.
+    Area(AreaSetting),
 }
 
 const WHOLE: Error = Error::Unfit("A dimension, text box or table can be moved, but not changed here.");
@@ -116,6 +119,7 @@ fn set_one(draft: &mut Draft, item: Item, to: &Setting) -> Result<bool, Error> {
             via.drill = *drill;
         }
         (Setting::Layer(layer), _) => return set_layer(draft, item, *layer),
+        (Setting::Area(to), Item::Zone(n)) => return set_area(draft, n, to),
         (Setting::Net(net), _) => return Ok(set_net(draft, item, *net)),
         _ => return Ok(false),
     }

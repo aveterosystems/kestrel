@@ -6,12 +6,14 @@
 //! - `grouping`: groups that go as one, and going inside them
 //! - `undoing`: quick nudges, and the list of steps
 //! - `keeping`: saving, and asking before anything is lost; `recovery`: what is kept when the program stops
+//! - `refilling`: the copper of areas, which follows every edit
 
 mod changing;
 mod grouping;
 mod keeping;
 mod moving;
 mod recovery;
+mod refilling;
 mod undoing;
 
 use std::{
@@ -89,6 +91,50 @@ impl Drop for Copy {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+const DEMOS: [&str; 3] = [
+    "royalblue54L_feather/RoyalBlue54L-Feather",
+    "jetson-agx-thor-baseboard/jetson-agx-thor-baseboard",
+    "vme-wren/vme-wren",
+];
+
+/// A copy of one of KiCad's demo projects, and where its board is.
+fn demo(name: &str) -> (Copy, PathBuf) {
+    let home = std::env::var("HOME").unwrap();
+    let root = std::env::var("ECAD_CORPUS").unwrap_or(format!("{home}/.cache/ecad-corpus"));
+    let from = Path::new(&root).join("kicad/demos").join(name);
+    let copy = Copy::new();
+    for entry in fs::read_dir(from.parent().unwrap()).unwrap().map(|e| e.unwrap().path()) {
+        let kinds = ["kicad_sch", "kicad_pcb", "kicad_pro", "kicad_dru"];
+        if entry.extension().is_some_and(|e| kinds.iter().any(|kind| e == *kind)) {
+            fs::copy(&entry, copy.0.join(entry.file_name().unwrap())).unwrap();
+        }
+    }
+    let path = copy.0.join(from.with_extension("kicad_pcb").file_name().unwrap());
+    (copy, path)
+}
+
+/// Opens a board and moves a part by a step of the grid. It is the one with the most drilled pads that is not locked, as
+/// those go through the copper areas of every layer.
+fn nudge_a_part_of(path: &Path, view: &Entity<Workspace>, cx: &mut VisualTestContext) -> usize {
+    view.update_in(cx, |this, window, cx| this.open_file(path.into(), window, cx));
+    cx.run_until_parked();
+    let part = view.update(cx, |this, cx| {
+        assert_eq!(this.file.as_deref(), Some(path));
+        let parts = this.design.board.footprints.iter().enumerate();
+        let free = parts.filter(|(_, part)| !part.locked);
+        let part = free
+            .max_by_key(|(_, part)| part.pads.iter().filter(|pad| pad.drill.is_some()).count())
+            .unwrap()
+            .0;
+        this.select(Selection::Parts(vec![part]), false, cx);
+        this.nudge_key("Right", cx);
+        part
+    });
+    cx.run_until_parked();
+    all_has_caught_up(view, cx);
+    part
 }
 
 type Window<'a> = (Entity<Workspace>, &'a mut VisualTestContext);

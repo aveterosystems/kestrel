@@ -10,11 +10,9 @@
 //! - `scene`: the board as the checks see it
 //! - `checks`: the checks themselves, one idea in each file; `creepage` and `library`: those that need several
 //! - `severities`: how bad each kind is in this project, and which findings it accepts
-//! - `change`: what is different between two boards
 //! - `stale`: what has to be checked again after a change
 //! - `run`: runs the checks on all cores
 
-mod change;
 mod checks;
 mod creepage;
 mod finding;

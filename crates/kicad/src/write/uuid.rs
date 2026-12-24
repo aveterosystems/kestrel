@@ -37,20 +37,29 @@ impl Uuids {
         };
         // Marked as a random one, which is what KiCad makes.
         let (a, b) = (half(0) & !0xf000 | 0x4000, half(1) & !(3 << 62) | 1 << 63);
-        format!(
-            "{:08x}-{:04x}-{:04x}-{:04x}-{:012x}",
-            a >> 32,
-            a >> 16 & 0xffff,
-            a & 0xffff,
-            b >> 48,
-            b & 0xffff_ffff_ffff
-        )
+        uuid_text(u128::from(a) << 64 | u128::from(b))
     }
 }
 
+pub(super) fn uuid_text(uuid: u128) -> String {
+    let digits = format!("{uuid:032x}");
+    [
+        &digits[..8],
+        &digits[8..12],
+        &digits[12..16],
+        &digits[16..20],
+        &digits[20..],
+    ]
+    .join("-")
+}
+
 impl Writer<'_> {
-    /// Gives a copy names of its own, for the item and everything in it. `text` is the copy as it is so far.
-    pub fn rename(&self, text: String, src: u32) -> Result<String, Error> {
+    /// Gives a copy names of its own, for the item and everything in it. `text` is the copy as it is so far, and
+    /// `own` the name of the item if it has one already.
+    ///
+    /// shortcut: a zone on the board has a name of its own already, and one in a part does not, give it one
+    /// once a copied part with zones of the same priority as others has to be filled in KiCad's order.
+    pub fn rename(&self, text: String, src: u32, mut own: Option<String>) -> Result<String, Error> {
         let copy = Tree::parse(text.into_bytes())?;
         let mut renamed = copy.clone();
         let mut names: HashMap<String, String> = HashMap::new();
@@ -61,7 +70,7 @@ impl Writer<'_> {
         {
             let count = names.len() as u32;
             let new = names.entry(word.text().into_owned());
-            let new = new.or_insert_with(|| self.uuids.make(src, count));
+            let new = new.or_insert_with(|| own.take().unwrap_or_else(|| self.uuids.make(src, count)));
             renamed.replace(word.id(), &alike(word, new))?;
         }
         // Groups in a part speak of its insides by name.

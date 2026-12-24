@@ -4,7 +4,7 @@ use ecad_model::{Keepout, LayerSet, Side, ViaKind};
 
 use super::{Answer, Reason, Rules};
 use crate::custom::Kinds;
-use crate::expression::{Question, meets_keepout};
+use crate::expression::{Question, meets_area};
 use crate::{Constraint, Item};
 
 impl Rules {
@@ -34,7 +34,7 @@ impl Rules {
                 (Item::Footprint(f), Some(n)) => self.facts.footprint_index(f) == Some(n as usize),
                 _ => false,
             };
-            forbids && area.zone.layers.0 & layers.0 != 0 && !is_own() && meets_keepout(item, area, &question)
+            forbids && area.zone.layers.0 & layers.0 != 0 && !is_own() && meets_area(item, area, &question)
         });
         keepout.map(|area| Answer {
             reason: Reason::Keepout(area.id),

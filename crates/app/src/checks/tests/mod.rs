@@ -14,8 +14,9 @@ use ecad_rules::Rules;
 use gpui::{Entity, TestAppContext, VisualTestContext, px, size};
 
 use super::{
-    Set, State, board,
+    Set, State,
     finding::{Amount, Findings, Kind, Place},
+    strokes_of,
 };
 use crate::{
     design::{Design, open::open_design},

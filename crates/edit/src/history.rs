@@ -8,8 +8,9 @@ use ecad_model::*;
 
 use crate::change::Change;
 use crate::command::{Command, Error, Outcome, add_net};
+use crate::copper::{self, Copper};
 use crate::item::Item;
-use crate::label::label;
+use crate::label::{REFILL, label};
 
 /// A board with its undo and redo steps. A step holds only the items it touched.
 #[derive(Clone, Debug, Default)]
@@ -17,15 +18,33 @@ pub struct History {
     board: Board,
     done: Vec<Step>,
     undone: Vec<Step>,
+    /// The state before every step.
+    first: State,
+    /// The board that the areas were last filled for. They have that copper still, but for what was undone since.
+    filled_for: Board,
+    /// How many states there have ever been, without the first.
+    states: u64,
     /// Nets that the board has in every state.
     known: Vec<(Arc<str>, NetClass)>,
-    /// How many steps there have ever been.
-    steps: u64,
+}
+
+/// What there is to know about a state of the board, which is there after a step or before all of them.
+#[derive(Clone, Debug, Default)]
+struct State {
+    /// Tells it from every other state there has ever been.
+    number: u64,
+    /// `None` until the areas have been filled for it.
+    copper: Option<Copper>,
 }
 
 impl History {
     pub fn new(board: Board) -> Self {
         Self {
+            first: State {
+                number: 0,
+                copper: Some(Copper::of(&board)),
+            },
+            filled_for: board.clone(),
             board,
             ..Default::default()
         }
@@ -50,8 +69,11 @@ impl History {
         let outcome = command.on(&self.board)?;
         match self.done.last_mut() {
             Some(step) if step.goes_on(&outcome.change, command.name()) => {
-                self.steps += 1;
-                step.number = self.steps;
+                self.states += 1;
+                step.state = State {
+                    number: self.states,
+                    copper: None,
+                };
                 step.change.after = outcome.change.after;
                 self.undone.clear();
                 self.board = outcome.board.clone();
@@ -100,10 +122,10 @@ impl History {
         if outcome.change.is_empty() {
             return;
         }
-        self.steps += 1;
+        self.states += 1;
         let label = label(name, &outcome.change, &self.board, &outcome.board);
         self.done
-            .push(Step::new(&self.board, &outcome.change, (name, label), self.steps));
+            .push(Step::new(&self.board, &outcome.change, (name, label), self.states));
         self.undone.clear();
         self.board = outcome.board.clone();
     }
@@ -111,7 +133,7 @@ impl History {
     /// Goes by the state of the board: another one after every step, and the same one again when that step is
     /// undone. So it says whether there is anything to save.
     pub fn version(&self) -> u64 {
-        self.done.last().map_or(0, |s| s.number)
+        self.state().number
     }
 
     /// Takes the last step back. `None` when there is none.
@@ -120,7 +142,7 @@ impl History {
         let change = step.reverse(&mut self.board);
         self.add_known();
         self.undone.push(step);
-        Some(change)
+        Some(self.arrived(change))
     }
 
     /// Does the last step that was taken back again. `None` when there is none.
@@ -129,7 +151,82 @@ impl History {
         let change = step.reverse(&mut self.board);
         self.add_known();
         self.done.push(step);
-        Some(change)
+        Some(self.arrived(change))
+    }
+
+    fn state(&self) -> &State {
+        self.done.last().map_or(&self.first, |step| &step.state)
+    }
+
+    /// Brings back the copper of the state that an undo or redo has led to, if it was ever filled.
+    fn arrived(&mut self, mut change: Change) -> Change {
+        let Some(copper) = self.state().copper.clone() else {
+            return change;
+        };
+        let before = self.board.clone();
+        copper.put_into(&mut self.board);
+        self.filled_for = self.board.clone();
+        change.refilled = copper::refilled(&before, &self.board);
+        change
+            .refilled
+            .retain(|item| !change.changed.contains(item) && !change.added.contains(item));
+        change
+    }
+
+    /// Whether the areas have been filled since anything else has changed. What was opened counts as filled.
+    pub fn is_filled(&self) -> bool {
+        self.state().copper.is_some()
+    }
+
+    /// Takes the copper of the areas for old, as nobody knows whether it was filled for the board as it is. It stays
+    /// until there is other copper. Only for a board without steps.
+    pub fn forget_copper(&mut self) {
+        self.first.copper = None;
+        self.filled_for = copper::without(&self.board);
+    }
+
+    /// The board that the areas were last filled for, with that copper.
+    pub fn filled_for(&self) -> &Board {
+        &self.filled_for
+    }
+
+    /// Takes over the board as it is now with its areas filled again. This is no step: from now on that copper comes
+    /// and goes with the last one.
+    pub fn follow(&mut self, filled: Board) -> Change {
+        let change = copper::change(&filled, copper::refilled(&self.board, &filled));
+        if !change.is_empty() {
+            self.states += 1;
+        }
+        let state = State {
+            number: if change.is_empty() { self.version() } else { self.states },
+            copper: Some(Copper::of(&filled)),
+        };
+        match self.done.last_mut() {
+            Some(step) => step.state = state,
+            None => self.first = state,
+        }
+        self.filled_for = filled.clone();
+        self.board = filled;
+        // They may have come while the areas were being filled.
+        self.add_known();
+        change
+    }
+
+    /// Takes over the board as it is now with some or all areas filled again, as a step of its own because the user
+    /// asked for it. `is_whole` says that no area is left with copper from before the last change.
+    pub fn refill(&mut self, filled: Board, is_whole: bool) -> Change {
+        let refilled = copper::refilled(&self.board, &filled);
+        let outcome = Outcome {
+            change: Change::between(&self.board, &filled, refilled, vec![], vec![]),
+            board: filled.clone(),
+            locked: vec![],
+        };
+        self.keep(&outcome, REFILL);
+        self.add_known();
+        if is_whole {
+            self.follow(filled);
+        }
+        outcome.change
     }
 
     /// What an undo would take back, such as "Move".
@@ -168,8 +265,8 @@ impl History {
 struct Step {
     name: &'static str,
     label: String,
-    /// Its place among all steps there have ever been, from 1.
-    number: u64,
+    /// The board after it.
+    state: State,
     /// The change that led to the board as it is now.
     change: Change,
     tracks: Held<Track>,
@@ -231,7 +328,7 @@ impl Step {
         Self {
             name,
             label,
-            number,
+            state: State { number, copper: None },
             change: change.clone(),
             tracks: held!(Track, tracks),
             vias: held!(Via, vias),

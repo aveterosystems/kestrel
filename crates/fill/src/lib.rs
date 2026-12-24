@@ -1,11 +1,8 @@
 //! Fills copper areas.
 //!
 //! [`fill`] pours every area of a board and [`refill`] only those that an edit has touched. Both
-//! work on a snapshot of the board and may run on any thread. The design rules come from the
-//! caller, as a [`Job`].
+//! work on a snapshot of the board, with its design rules, and may run on any thread.
 //!
-//! - `settings`: how each area is poured and how each pad joins it
-//! - `job`: what to fill, and by which rules
 //! - `control`: stopping early and following the work
 //! - `items`: what copper keeps away from
 //! - `edge`: the board's own shape
@@ -20,14 +17,9 @@ mod control;
 mod edge;
 mod filling;
 mod items;
-mod job;
 mod outline;
 mod pour;
 mod region;
-mod settings;
 
 pub use control::Control;
-pub use filling::{Changed, Filled, fill, refill};
-pub use items::{Item, Strokes};
-pub use job::{Ask, Job, Part};
-pub use settings::{AreaId, Corners, Hatch, Islands, PadId, PadJoining, Pour, Settings, Smoothing, Style};
+pub use filling::{Filled, fill, refill};

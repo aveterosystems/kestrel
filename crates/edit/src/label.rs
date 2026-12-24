@@ -6,6 +6,11 @@ use crate::change::Change;
 use crate::command::UPDATE;
 use crate::item::Item;
 
+/// The step of filling areas because someone asked for it.
+pub(crate) const REFILL: &str = "Refill areas";
+
+/// What fills areas goes by its name alone, as nobody has to know which of them have got other copper.
+///
 /// `name` is that of the command, and the change led from the first board to the second.
 pub(crate) fn label(name: &str, change: &Change, old: &Board, new: &Board) -> String {
     // Such a step is known by where it is from, as it can be anything on the board.
@@ -18,6 +23,9 @@ pub(crate) fn label(name: &str, change: &Change, old: &Board, new: &Board) -> St
     } else {
         (&gone, old)
     };
+    if name == REFILL {
+        return name.to_owned();
+    }
     let name = if name == "Change properties" { "Change" } else { name };
     let what = match items[..] {
         [] => return name.to_owned(),

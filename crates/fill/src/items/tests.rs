@@ -1,6 +1,8 @@
 use std::f64::consts::PI;
 
 use ecad_model::*;
+use ecad_rules::shape::Strokes;
+use ecad_rules::{Item, Rules};
 
 use super::*;
 use crate::region::Region;
@@ -97,6 +99,7 @@ fn pad(shape: PadShape, drill: Option<(Nm, Nm)>) -> Pad {
         paste_margin: None,
         paste_ratio: None,
         clearance: None,
+        joining: Default::default(),
         src: None,
     }
 }
@@ -122,6 +125,7 @@ fn footprint(pad: Pad) -> Footprint {
         models: Vec::new(),
         net_ties: Vec::new(),
         clearance: None,
+        pad_join: None,
         template: None,
         src: None,
     }
@@ -195,7 +199,8 @@ fn only_what_is_near_is_found() {
     };
     board.tracks = vec![track(0.0), track(9.0), track(3.0)].into();
     board.footprints = vec![footprint(pad(PadShape::Rect, None)).into()].into();
-    let nearby = Nearby::new(&board, &|_, _| Strokes::default());
+    let rules = Rules::new(&board, &DesignSettings::default(), |_, _, _| Strokes::default());
+    let nearby = Nearby::new(&rules);
     let area = Rect::around([Point::mm(-1.0, 1.0), Point::mm(4.0, 2.0)]);
     let found = nearby.within(&area, LayerId(0));
     assert_eq!(found.len(), 2);

@@ -4,16 +4,16 @@
 //! Copyright (C) 2014-2017 CERN. Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 //! GPL-3.0-or-later.
 
-use ecad_model::{Nm, Pad, PadShape, Point, Rect};
+use ecad_model::{Nm, Pad, PadShape, Point, PourStyle, Rect};
+use ecad_rules::Item;
 use rstar::primitives::GeomWithData;
 use rstar::{AABB, RTree};
 
 use super::Site;
 use super::joins::{Joins, OVERLAP, Spoked};
-use crate::items::{Item, pad_middle, upright_outline};
+use crate::items::{pad_middle, upright_outline};
 use crate::outline::{Ring, TOLERANCE, point};
 use crate::region::{Corner, Locator, Region, turned_out};
-use crate::settings::Style;
 
 /// A bridge out of a pad. It only stays if there is copper at its end.
 struct Spoke {
@@ -65,14 +65,14 @@ fn spokes_of(site: &Site, spoked: &Spoked) -> Vec<Spoke> {
     if spoked.width < zone.min_width {
         return Vec::new();
     }
-    let web = match &site.area.pour.style {
-        Style::Hatched(hatch) => hatch.width,
-        Style::Solid => zone.min_width,
+    let web = match &site.area.zone.pour.style {
+        PourStyle::Hatched(hatch) => hatch.width,
+        PourStyle::Solid => zone.min_width,
     };
     // Half a web further, because that much is taken off when thin copper is removed.
     let past = spoked.gap + OVERLAP + web / 2;
     let (half, round, angle, turn, middle) = match spoked.entry.item {
-        Item::Pad(footprint, pad, _) => {
+        Item::Pad(footprint, pad) => {
             let angle = spoked.angle.unwrap_or_else(|| usual_angle(pad));
             let (half, shift) = box_round(pad);
             let middle = pad_middle(footprint, pad) + shift.rotated(pad.angle);

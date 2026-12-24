@@ -79,6 +79,12 @@ impl Workspace {
     ) {
         let Some(open) = self.file.clone() else { return };
         self.put_back(cx);
+        if self.has_old_areas_to_save() {
+            let copy = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+                this.copy_project(files, to, go_over, window, cx);
+            };
+            return self.fill_and_save(copy, window, cx);
+        }
         let name = to.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let kind = open.extension().unwrap_or_default().to_string_lossy();
         let new = to.join(format!("{name}.{kind}"));

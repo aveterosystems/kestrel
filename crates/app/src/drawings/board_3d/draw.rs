@@ -5,7 +5,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use ecad_canvas::{Canvas, Draw, Frame, wgpu};
+use ecad_canvas::{Canvas, Draw, Fade, Frame, wgpu};
 use ecad_edit::Change;
 use ecad_model::{LayerId, LayerSet};
 use ecad_render::{
@@ -45,6 +45,8 @@ pub(crate) struct Board3dDraw {
     /// Results over the copper or the board.
     pub painting: Option<Of<Painting>>,
     pub eye: Eye3d,
+    /// Where the last picture was drawn from.
+    seen_from: Option<Camera>,
     pub(super) stage: Stage,
     pub(super) shared: SharedBoardOnCard,
     pub(super) loaded: Loaded<Scene, Made>,
@@ -123,6 +125,7 @@ impl Board3dDraw {
     pub(crate) fn new(scene: Arc<Scene>, library: Library, shared: SharedBoardOnCard) -> Self {
         Self {
             eye: Eye3d::new(scene.outline),
+            seen_from: None,
             look: Look3d {
                 visible: LayerSet::default(),
                 active: LayerId(0),
@@ -327,6 +330,10 @@ impl Draw for Board3dDraw {
             self.arrive(from);
         }
         let flying = self.eye.next(size, frame.scale.into());
+        let from = Some(self.eye.camera);
+        if std::mem::replace(&mut self.seen_from, from) != from {
+            frame.fade = Fade::End;
+        }
         if !flying && matches!(self.stage, Stage::Going) {
             self.stage = Stage::Gone(Instant::now());
         }

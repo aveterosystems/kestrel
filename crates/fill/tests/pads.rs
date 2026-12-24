@@ -2,20 +2,18 @@
 
 mod small_board;
 
-use ecad_fill::{AreaId, Filled, Hatch, PadId, PadJoining, Pour, Style};
+use ecad_fill::Filled;
 use ecad_model::*;
+use ecad_rules::ItemId;
 use small_board::*;
 
-const PAD: PadId = PadId { footprint: 0, index: 0 };
-
 /// A plane with a pad of 2 mm of the same net at 7, 7.
-fn plane_with(pad: Pad, joining: PadJoining, change: impl FnOnce(&mut Zone)) -> (Filled, AreaId) {
+fn plane_with(pad: Pad, joining: PadJoining, change: impl FnOnce(&mut Zone)) -> (Filled, ItemId) {
     let mut small = SmallBoard::new();
     let mut zone = area(1, 0, square((2.0, 2.0), (12.0, 12.0)));
     change(&mut zone);
-    let id = small.add_area(zone, Pour::default());
-    small.add_pads(vec![pad]);
-    small.settings.pads.insert(PAD, joining);
+    let id = small.add_area(zone);
+    small.add_pads(vec![Pad { joining, ..pad }]);
     (small.fill(), id)
 }
 
@@ -24,7 +22,7 @@ fn middle() -> Pad {
 }
 
 /// Whether there is copper in the gap round the pad, at an angle in degrees.
-fn bridged(filled: &Filled, area: AreaId, angle: f64) -> bool {
+fn bridged(filled: &Filled, area: ItemId, angle: f64) -> bool {
     let (sin, cos) = angle.to_radians().sin_cos();
     has(filled, area, 7.0 + 1.25 * cos, 7.0 + 1.25 * sin)
 }
@@ -95,10 +93,9 @@ fn a_spoke_that_leads_nowhere_is_left_out() {
     assert!(has(&filled, id, 3.75, 7.0));
     let mut small = SmallBoard::new();
     // Two pads in one place, over a slot of another net that cuts off the spokes on the right.
-    let id = small.add_area(area(1, 0, square((2.0, 2.0), (12.0, 12.0))), Pour::default());
-    small.add_pads(vec![middle(), middle()]);
-    small.settings.pads.insert(PAD, joining);
-    small.settings.pads.insert(PadId { index: 1, ..PAD }, joining);
+    let id = small.add_area(area(1, 0, square((2.0, 2.0), (12.0, 12.0))));
+    let pad = Pad { joining, ..middle() };
+    small.add_pads(vec![pad.clone(), pad]);
     small.add_track(2, (8.7, 5.0), (8.7, 9.0));
     let filled = small.fill();
     assert!(bridged(&filled, id, 180.0) && !bridged(&filled, id, 0.0));
@@ -107,7 +104,7 @@ fn a_spoke_that_leads_nowhere_is_left_out() {
 #[test]
 fn other_nets_and_holes_are_kept_away_from() {
     let mut small = SmallBoard::new();
-    let id = small.add_area(area(1, 0, square((2.0, 2.0), (12.0, 12.0))), Pour::default());
+    let id = small.add_area(area(1, 0, square((2.0, 2.0), (12.0, 12.0))));
     let mut hole = pad(0, Point::mm(4.0, 4.0), 1.0);
     hole.kind = PadKind::Unplated;
     hole.drill = Some((MM, MM));
@@ -124,15 +121,13 @@ fn other_nets_and_holes_are_kept_away_from() {
 #[test]
 fn a_hatch_has_its_grid_its_border_and_rings() {
     let mut small = SmallBoard::new();
-    let pour = Pour {
-        style: Style::Hatched(Hatch {
-            width: MM / 2,
-            gap: MM / 2,
-            ..Default::default()
-        }),
+    let mut zone = area(1, 0, square((2.0, 2.0), (12.0, 12.0)));
+    zone.pour.style = PourStyle::Hatched(Hatch {
+        width: MM / 2,
+        gap: MM / 2,
         ..Default::default()
-    };
-    let id = small.add_area(area(1, 0, square((2.0, 2.0), (12.0, 12.0))), pour);
+    });
+    let id = small.add_area(zone);
     let filled = small.fill();
     // One hole of a quarter in every square millimetre, but for a border.
     let share = copper(&filled, id) / 100.0;

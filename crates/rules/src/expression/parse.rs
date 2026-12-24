@@ -2,6 +2,7 @@
 //!
 //! The order of precedence is that of KiCad's `common/libeval_compiler/grammar.lemon`, where `||`
 //! binds closer than `&&`.
+//! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
 use super::{Function, Node, Operator, Property, Subject, Value};
 

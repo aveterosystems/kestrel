@@ -3,26 +3,23 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use ecad_model::{LayerId, Nm};
+use ecad_model::LayerId;
+use ecad_rules::{Change, ItemId, Rules};
 use rayon::prelude::*;
 
 use super::reuse::Reuse;
 use super::settling::settle;
 use super::waves::waves;
-use super::{Changed, Filled, Kept, PartId};
+use super::{Filled, Kept, PartId};
 use crate::control::{Control, Progress};
-use crate::job::Job;
-use crate::outline::TOLERANCE;
-use crate::pour::{MARGIN, Round, Scene, Site, poured, yielded};
+use crate::pour::{Round, Scene, Site, poured, yielded};
 use crate::region::Region;
-use crate::settings::AreaId;
 
 pub(super) type Coppers = HashMap<PartId, Arc<Region>>;
 
-pub(super) fn run(job: &Job, previous: Option<(&Filled, &[Changed])>, control: &Control) -> Option<Filled> {
-    let scene = Scene::new(job, control);
-    let reach = job.largest + MARGIN + TOLERANCE;
-    let layers = job.board.layers.len() as u8;
+pub(super) fn run(rules: Arc<Rules>, previous: Option<(&Filled, &Change)>, control: &Control) -> Option<Filled> {
+    let scene = Scene::new(&rules, control);
+    let layers = rules.board().layers.len() as u8;
     let mut sites = Vec::new();
     for area in scene.areas.list.iter().filter(|a| a.is_filled()) {
         let on_board = area.zone.layers.iter().filter(|l| l.0 < layers);
@@ -32,13 +29,13 @@ pub(super) fn run(job: &Job, previous: Option<(&Filled, &[Changed])>, control: &
             layer,
         }));
     }
-    let reuse = previous.map_or_else(Reuse::default, |(filled, changed)| {
-        Reuse::new(&scene, filled, changed, reach)
-    });
-    let poured = pour_all(&sites, &reuse, control)?;
-    let waves = waves(&sites, reach);
-    let first = first_round(&waves, &poured, &reuse, reach)?;
-    let mut settled = settle(&scene, &waves, &poured, &first, &reuse, reach)?;
+    let reuse = previous.map_or_else(Reuse::default, |(filled, change)| Reuse::new(&scene, filled, change));
+    // One step to pour a part and one to let it give way. What is settled after that is not counted.
+    let progress = Progress::new(control, 2 * sites.len());
+    let poured = pour_all(&sites, &reuse, &progress)?;
+    let waves = waves(&sites);
+    let first = first_round(&waves, &poured, &reuse, &progress)?;
+    let mut settled = settle(&scene, &waves, &poured, &first, &reuse)?;
     let parts = sites.iter().filter_map(|site| {
         let part = site.part();
         let kept = Kept {
@@ -50,20 +47,11 @@ pub(super) fn run(job: &Job, previous: Option<(&Filled, &[Changed])>, control: &
         Some((part, kept))
     });
     let parts = parts.collect();
-    let areas = scene.areas.list.iter();
-    Some(Filled {
-        parts,
-        areas: areas
-            .map(|a| (a.id, a.zone.clone(), a.pour.clone().into_owned()))
-            .collect(),
-        outside_fillets: job.settings.outside_fillets,
-        edge: scene.edge.clone(),
-    })
+    Some(Filled { parts, rules })
 }
 
 /// The copper of every part as if there were no other areas.
-fn pour_all(sites: &[Site], reuse: &Reuse, control: &Control) -> Option<Coppers> {
-    let progress = Progress::new(control, sites.len());
+fn pour_all(sites: &[Site], reuse: &Reuse, progress: &Progress) -> Option<Coppers> {
     let mut order: Vec<&Site> = sites.iter().collect();
     // The largest first, so that no thread is left alone with one at the end.
     let size = |s: &&Site| s.area.bounds.max - s.area.bounds.min;
@@ -80,18 +68,19 @@ fn pour_all(sites: &[Site], reuse: &Reuse, control: &Control) -> Option<Coppers>
 }
 
 /// Every part gives way to those before it. Layers do not wait for each other.
-fn first_round(waves: &[Vec<&Site>], poured: &Coppers, reuse: &Reuse, reach: Nm) -> Option<Coppers> {
+fn first_round(waves: &[Vec<&Site>], poured: &Coppers, reuse: &Reuse, progress: &Progress) -> Option<Coppers> {
     let layers: BTreeSet<LayerId> = poured.keys().map(|part| part.1).collect();
     let on_layer = |layer| {
         let mut first = Coppers::new();
         let mut renewed = HashSet::new();
         for wave in waves {
             let sites: Vec<&Site> = wave.iter().filter(|s| s.layer == layer).copied().collect();
-            for (part, copper, new) in give_way(&sites, poured, &first, &renewed, reuse, reach)? {
+            for (part, copper, new) in give_way(&sites, poured, &first, &renewed, reuse)? {
                 if new {
                     renewed.insert(part);
                 }
                 first.insert(part, copper);
+                progress.step();
             }
         }
         Some(first)
@@ -107,17 +96,16 @@ fn give_way(
     first: &Coppers,
     renewed: &HashSet<PartId>,
     reuse: &Reuse,
-    reach: Nm,
 ) -> Option<Vec<(PartId, Arc<Region>, bool)>> {
     let left = |site: &&Site| {
         if site.scene.control.stopped() {
             return None;
         }
         let part = site.part();
-        if let Some(kept) = reuse.first(site, renewed, reach) {
+        if let Some(kept) = reuse.first(site, renewed) {
             return Some((part, kept, false));
         }
-        let copper_of = |other: AreaId| first.get(&(other, site.layer)).map(|r| &**r);
+        let copper_of = |other: ItemId| first.get(&(other, site.layer)).map(|r| &**r);
         let copper = yielded(site, &poured[&part], Round::First, &copper_of);
         Some((part, Arc::new(copper), true))
     };

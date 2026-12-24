@@ -2,9 +2,11 @@
 //!
 //! - `rows`: names with their figures, and columns
 //! - `copper`: the boxes for the width, layer and size of tracks, vias and drawings
+//! - `area`: a copper area and how it is filled
 //! - `board`, `sheet`: a design with nothing selected; `part`, `net`, `drawn`, `many`: what is selected
 //! - `footprint_picture`: a small drawing of a part's pads
 
+mod area;
 mod board;
 mod copper;
 mod drawn;
@@ -47,7 +49,10 @@ impl Workspace {
             (Selection::Parts(l) | Selection::Tracks(l) | Selection::Vias(l), _) if l.len() > 1 => {
                 self.many_properties(window, cx)
             }
-            (Selection::Things(_), _) => self.many_properties(window, cx),
+            (Selection::Things(l), _) => match self.only_area(l) {
+                Some(n) => self.area_properties(n, window, cx),
+                None => self.many_properties(window, cx),
+            },
             (Selection::Drawn(l), _) => self.drawn_properties(l[0], window, cx),
             _ => match self.selected_net() {
                 Some(n) => self.net_properties(n, window, cx),

@@ -268,6 +268,18 @@ Done when: every row in the parity table is done or deliberately dropped, with t
 2. **System design**: rigid-flex, multi-board assemblies, harnesses.
 3. **Lifecycle**: live supplier data, review, releases, collaboration.
 
+## Where Via goes beyond KiCad
+
+Agreed on 2026-12-24, all of it, in this order. Drawing schematics and routing in the window come before it.
+
+1. **Power and heat as you draw.** The voltage drop and the temperature follow while a track is widened or a via added. Currents come from the schematic, and a check says which via or track carries too much. Signals follow on the same path.
+2. **Checks to trust.** What KiCad finds is the least Via finds. On top of that: weak return paths, thin necks under high current, too few vias on a power net. Each finding is explained in plain words with a way to mend it, and an accepted one keeps its reason.
+3. **Routing.** Push and shove, pairs and length tuning only match KiCad. Beyond it: impedance, current and temperature shown at the pointer, and several tracks laid at once.
+4. **Parts and rules.** One place for symbol, footprint, 3D model, stock and price. Footprints made from the sizes in a datasheet and checked against the model. Rules that read like sentences, saved in KiCad's own language.
+5. **Review.** Two versions of a board or schematic side by side, with comments. KiCad 11 compares and merges as well, so the comments and what changed in power, heat and checks are what is new.
+
+The assistant uses the same checks and solvers to test what it proposes.
+
 ## Parity table
 
 This lists areas. [PARITY.md](PARITY.md) goes through 165 capabilities one by one, against Altium, KiCad and the mockup. When a phase starts, expand its rows from the matching chapters of the KiCad manual.
@@ -329,7 +341,7 @@ A web version, mobile versions, real-time collaboration and a native file format
 
 ## Next step
 
-Phase 0, on tracks that do not depend on each other: the KiCad parser with its round-trip test, the GPUI texture patch, the board canvas, the main window, and an early start on the power and heat solvers.
+Drawing schematics and the part browser, then laying and dragging tracks in the window. After those, the list in "Where Via goes beyond KiCad" from the top.
 
 ## Sources
 

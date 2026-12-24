@@ -216,6 +216,7 @@ mod tests {
             paste_margin: None,
             paste_ratio: None,
             clearance: None,
+            joining: Default::default(),
             src: None,
         }
     }

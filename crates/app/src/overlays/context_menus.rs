@@ -56,7 +56,11 @@ impl Workspace {
             "move", "rotate", "lock", "side", group, "similar", "", "cut", "copy", "delete",
         ];
         let line = |id: &&'static str| self.command_item(id);
-        ids.iter().map(line).collect()
+        let mut list: Vec<_> = ids.iter().map(line).collect();
+        if self.chosen_areas().is_some() {
+            list.extend([None, self.command_item("refillchosen"), self.command_item("refill")]);
+        }
+        list
     }
 
     pub(crate) fn canvas_menu(&mut self, x: f32, y: f32, window: &mut Window, cx: &mut Context<Self>) {

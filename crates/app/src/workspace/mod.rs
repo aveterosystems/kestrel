@@ -50,6 +50,7 @@ use crate::{
     layout::{Frame, Panel},
     overlays::{Overlay, ShortcutCapture},
     panels::{SoloLayer, browse::Browser, tables::TablesPanel},
+    refilling::Refilling,
     settings::{Settings, Unit, keep::SettingsFile},
     shell::messages::Toast,
     simulate::{ResultKind, Simulation},
@@ -77,6 +78,8 @@ pub(crate) struct Workspace {
     /// Goes up when the connections have caught up with the board.
     pub connected: u64,
     pub editing: Editing,
+    /// Keeps the copper of areas up to date.
+    pub refilling: Refilling,
     pub board_update: BoardUpdate,
     pub export: Export,
     pub file: Option<PathBuf>,

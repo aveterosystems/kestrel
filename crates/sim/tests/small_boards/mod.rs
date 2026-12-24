@@ -25,6 +25,7 @@ pub fn part(name: &str, at: Point, pads: Vec<Pad>) -> Footprint {
         models: vec![],
         net_ties: vec![],
         clearance: None,
+        pad_join: None,
         template: None,
         src: None,
     }
@@ -144,6 +145,7 @@ pub fn smd(number: &str, at: Point, shape: PadShape, w: f64, h: f64, net: NetId,
         paste_margin: None,
         paste_ratio: None,
         clearance: None,
+        joining: Default::default(),
         src: None,
     }
 }

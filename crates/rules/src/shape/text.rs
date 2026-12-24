@@ -1,7 +1,7 @@
 //! The outlines of texts. The strokes of the letters come from whoever draws them, through
 //! [`DrawText`], so that there is one font in the program.
 
-use ecad_model::{Board, Footprint, Nm, Placement, Point, Rect, Text};
+use ecad_model::{Board, Footprint, Nm, Point, Rect, Text};
 
 use super::items::corners;
 use super::{Core, Outline, Part};
@@ -25,7 +25,7 @@ pub(super) fn outline(text: &Text, footprint: Option<&Footprint>, board: &Board,
             let glyph = |g: &Vec<Vec<Point>>| Part::area(g.iter().map(placed).collect(), 0.0);
             (glyphs.iter().filter(|g| !g.is_empty()).map(glyph).collect(), 0)
         }
-        None => stroked(text, footprint, board, draw, &place),
+        None => stroked(&strokes(text, footprint, board, draw)),
     };
     match text.knockout {
         true => boxed(text, &parts, pen),
@@ -33,16 +33,14 @@ pub(super) fn outline(text: &Text, footprint: Option<&Footprint>, board: &Board,
     }
 }
 
-fn stroked(
-    text: &Text,
-    footprint: Option<&Footprint>,
-    board: &Board,
-    draw: DrawText,
-    place: &Placement,
-) -> (Vec<Part>, Nm) {
+/// The strokes of a text where it is on the board.
+pub fn strokes(text: &Text, footprint: Option<&Footprint>, board: &Board, draw: DrawText) -> Strokes {
     let mut on_board = text.clone();
-    on_board.at = place.apply(text.at);
-    let strokes = draw(board, &on_board, footprint);
+    on_board.at = footprint.map_or(text.at, |f| f.place.apply(text.at));
+    draw(board, &on_board, footprint)
+}
+
+fn stroked(strokes: &Strokes) -> (Vec<Part>, Nm) {
     let radius = strokes.width as f64 / 2.0;
     let line = |points: &Vec<Point>| match points[..] {
         [one] => vec![Part::new(Core::Point(one), radius)],
@@ -72,6 +70,7 @@ fn boxed(text: &Text, letters: &[Part], pen: Nm) -> Outline {
         return Outline::default();
     }
     // As in `GetKnockoutTextMargin` of KiCad's `include/gr_text.h`.
+    // Copyright The KiCad Developers, see AUTHORS.txt for contributors.
     let margin = (pen / 2).max((text.style.size.1 as f64 / 9.0).round() as Nm);
     let turned = |p: Point| p.rotated(text.angle);
     let ring = corners(&bounds.grown(margin)).map(turned);

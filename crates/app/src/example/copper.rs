@@ -69,9 +69,11 @@ pub(super) fn plane(net: NetId, on: &[u8]) -> Arc<Zone> {
         join: PadJoin::Spokes,
         spoke_gap: mm(0.3),
         spoke_width: mm(0.3),
+        pour: Default::default(),
         keepout: None,
         teardrop: false,
         locked: false,
+        uuid: 0,
         src: None,
     })
 }

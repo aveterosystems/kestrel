@@ -99,9 +99,11 @@ fn a_zone_must_be_filled() {
         join: PadJoin::Spokes,
         spoke_gap: 0,
         spoke_width: 0,
+        pour: Default::default(),
         keepout: None,
         teardrop: false,
         locked: false,
+        uuid: 0,
         src: None,
     };
     std::sync::Arc::make_mut(&mut empty.zones).push(zone.into());

@@ -3,8 +3,10 @@
 
 use std::sync::Arc;
 
-use ecad_fill::{AreaId, Ask, Control, Filled, Job, Pour, Settings, Strokes, fill};
+use ecad_fill::{Control, Filled, fill};
 use ecad_model::*;
+use ecad_rules::shape::Strokes;
+use ecad_rules::{ItemId, Rules};
 
 pub const TOP: LayerId = LayerId(0);
 pub const BOTTOM: LayerId = LayerId(1);
@@ -18,18 +20,7 @@ pub const WIDTH: Nm = MM / 4;
 #[derive(Clone)]
 pub struct SmallBoard {
     pub board: Board,
-    pub settings: Settings,
-}
-
-pub fn clearance(ask: &Ask) -> Option<Nm> {
-    Some(match ask.part {
-        ecad_fill::Part::Edge => EDGE_CLEARANCE,
-        _ => CLEARANCE,
-    })
-}
-
-pub fn no_strokes(_: &Text, _: Option<&Footprint>) -> Strokes {
-    Strokes::default()
+    pub settings: DesignSettings,
 }
 
 /// A box from two corners, in millimetres.
@@ -52,9 +43,11 @@ pub fn area(net: u32, priority: u32, outline: Vec<Point>) -> Zone {
         join: PadJoin::Spokes,
         spoke_gap: MM / 2,
         spoke_width: MM / 2,
+        pour: Default::default(),
         keepout: None,
         teardrop: false,
         locked: false,
+        uuid: 0,
         src: None,
     }
 }
@@ -77,6 +70,7 @@ pub fn pad(net: u32, at: Point, size: f64) -> Pad {
         paste_margin: None,
         paste_ratio: None,
         clearance: None,
+        joining: Default::default(),
         src: None,
     }
 }
@@ -108,23 +102,28 @@ impl SmallBoard {
             net: NetId::NONE,
             src: None,
         };
+        let limits = Limits {
+            clearance: Some(CLEARANCE),
+            hole_clearance: Some(CLEARANCE),
+            edge_clearance: Some(EDGE_CLEARANCE),
+            ..Default::default()
+        };
         Self {
             board: Board {
                 layers: Arc::new(layers),
                 nets: Arc::new(vec![Net::default(); 4]),
                 shapes: Arc::new(vec![edge]),
+                limits: Arc::new(limits),
                 ..Default::default()
             },
-            settings: Settings::default(),
+            settings: DesignSettings::default(),
         }
     }
 
-    pub fn add_area(&mut self, zone: Zone, pour: Pour) -> AreaId {
+    pub fn add_area(&mut self, zone: Zone) -> ItemId {
         let zones = Arc::make_mut(&mut self.board.zones);
         zones.push(Arc::new(zone));
-        let id = AreaId::on_board(zones.len() - 1);
-        self.settings.pours.insert(id, pour);
-        id
+        ItemId::Zone(zones.len() as u32 - 1)
     }
 
     pub fn add_pads(&mut self, pads: Vec<Pad>) {
@@ -145,6 +144,7 @@ impl SmallBoard {
             models: Vec::new(),
             net_ties: Vec::new(),
             clearance: None,
+            pad_join: None,
             template: None,
             src: None,
         };
@@ -165,23 +165,17 @@ impl SmallBoard {
         });
     }
 
-    pub fn job<T>(&self, work: impl FnOnce(&Job) -> T) -> T {
-        work(&Job {
-            board: &self.board,
-            settings: &self.settings,
-            clearance: &clearance,
-            largest: EDGE_CLEARANCE,
-            strokes: &no_strokes,
-        })
+    pub fn rules(&self) -> Rules {
+        Rules::new(&self.board, &self.settings, |_, _, _| Strokes::default())
     }
 
     pub fn fill(&self) -> Filled {
-        self.job(|job| fill(job, &Control::default())).unwrap()
+        fill(self.rules(), &Control::default()).unwrap()
     }
 }
 
 /// In square millimetres.
-pub fn copper(filled: &Filled, area: AreaId) -> f64 {
+pub fn copper(filled: &Filled, area: ItemId) -> f64 {
     let twice = |f: &ZoneFill| {
         let next = f.outline.iter().cycle().skip(1);
         let sides = f.outline.iter().zip(next);
@@ -193,7 +187,7 @@ pub fn copper(filled: &Filled, area: AreaId) -> f64 {
 }
 
 /// Whether an area has copper at a place on the top layer.
-pub fn has(filled: &Filled, area: AreaId, x: f64, y: f64) -> bool {
+pub fn has(filled: &Filled, area: ItemId, x: f64, y: f64) -> bool {
     let p = Point::mm(x, y);
     filled.fills(area).iter().filter(|f| f.layer == TOP).any(|f| {
         let next = f.outline.iter().cycle().skip(1);

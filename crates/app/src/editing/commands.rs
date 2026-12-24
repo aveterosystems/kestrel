@@ -10,6 +10,7 @@ use crate::{
     commands::{COMMANDS, index},
     drawings::DrawingId,
     editing::places::snapped,
+    refilling::Wanted,
     workspace::{Selection, Workspace},
 };
 
@@ -39,7 +40,7 @@ const ON_SELECTION: [&str; 19] = [
 impl Workspace {
     /// Whether a command changes the board or takes it as it is.
     pub(crate) fn edits(&self, id: &str) -> bool {
-        ON_SELECTION.contains(&id) || matches!(id, "undo" | "redo" | "paste" | "save")
+        ON_SELECTION.contains(&id) || matches!(id, "undo" | "redo" | "paste" | "save" | "refill" | "refillchosen")
     }
 
     /// Why a command that edits the board, saves it or makes files of it cannot run now, in words for the user. `None`
@@ -91,6 +92,7 @@ impl Workspace {
         match id {
             "undo" if self.editing.history.to_undo().is_none() => Some("There is nothing to undo.".into()),
             "redo" if self.editing.history.to_redo().is_none() => Some("There is nothing to redo.".into()),
+            "refill" | "refillchosen" => self.why_not_refill(id).map(Into::into),
             "paste" if self.editing.clipboard.is_none() => Some("Nothing has been copied yet.".into()),
             _ => None,
         }
@@ -141,6 +143,12 @@ impl Workspace {
             "lock" => self.lock_things(cx),
             "group" => drop(self.edit(&Command::Group { items }, cx)),
             "ungroup" => drop(self.edit(&Command::Ungroup { items }, cx)),
+            "refill" => self.refill(Wanted::All, cx),
+            "refillchosen" => {
+                if let Some(chosen) = self.chosen_areas() {
+                    self.refill(chosen, cx);
+                }
+            }
             "al-across" | "al-down" => {
                 let along = if id == "al-across" { Axis::X } else { Axis::Y };
                 self.edit(&Command::Space { items, along }, cx);

@@ -23,7 +23,7 @@ mod warnings;
 use std::sync::Arc;
 
 use ecad_fab::{Progress, Report, Target};
-use ecad_model::{Board, LayerSet};
+use ecad_model::LayerSet;
 use gpui::Task;
 
 use crate::design::Design;
@@ -38,8 +38,6 @@ pub(crate) struct Export {
     /// Layers that a maker needs and that are left out all the same. It holds for this board alone, so that no other
     /// goes out without its copper.
     without: LayerSet,
-    /// The board as it was opened, with its copper areas as they were filled then.
-    opened: Board,
     /// What the files will lack, as it was not read of the board.
     unread: Vec<String>,
     lists_unread: bool,
@@ -83,7 +81,6 @@ impl Export {
             stage: Stage::default(),
             note: None,
             without: LayerSet::default(),
-            opened: design.board.clone(),
             unread: unread::of(design),
             lists_unread: false,
             lists_findings: false,

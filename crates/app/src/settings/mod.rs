@@ -24,7 +24,7 @@ pub(crate) use unit::Unit;
 const RECENT: usize = 10;
 
 /// Everything that is remembered between runs.
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub(crate) struct Settings {
     pub layout: Layout,
     /// Layouts the user named.
@@ -36,6 +36,8 @@ pub(crate) struct Settings {
     /// Shortcuts the user changed, by command. Several are split by `|`.
     pub keys: BTreeMap<String, String>,
     pub unit: Unit,
+    /// Copper areas are filled again after each edit.
+    pub refill: bool,
     pub recent: Vec<PathBuf>,
     /// What is chosen in the Export window.
     pub export: Choices,
@@ -52,6 +54,24 @@ pub(crate) struct BoardView {
     pub extras: Vec<String>,
     pub strength: [f32; 5],
     pub flipped: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            layout: Layout::default(),
+            layouts: BTreeMap::new(),
+            views: BTreeMap::new(),
+            looks: Looks::default(),
+            key_set: KeySet::default(),
+            keys: BTreeMap::new(),
+            unit: Unit::default(),
+            refill: true,
+            recent: vec![],
+            export: Choices::default(),
+            window: None,
+        }
+    }
 }
 
 impl Settings {
@@ -73,6 +93,7 @@ impl Settings {
         take(value, "key_set", &mut s.key_set);
         take(value, "keys", &mut s.keys);
         take(value, "unit", &mut s.unit);
+        take(value, "refill", &mut s.refill);
         take(value, "export", &mut s.export);
         take(value, "window", &mut s.window);
         if let Some(l) = value.get("recent") {

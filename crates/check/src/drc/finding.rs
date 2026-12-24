@@ -1,10 +1,9 @@
 //! One thing that is wrong.
 
 use ecad_model::{LayerId, Nm, Point, Severity};
-use ecad_rules::{Answer, ItemId, Reason};
+use ecad_rules::{Answer, Change, ItemId, Reason};
 
 use super::Kind;
-use super::change::Change;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Finding {

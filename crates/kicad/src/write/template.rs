@@ -45,7 +45,7 @@ impl Writer<'_> {
         let start = self.on_a_board(&library, part, src, is_new)?;
         let start = format!("(kicad_pcb (version {version})\n\t{start}\n)");
         let text = self.changed(&Tree::parse(start.into_bytes())?, part, template)?;
-        if is_new { self.rename(text, src) } else { Ok(text) }
+        if is_new { self.rename(text, src, None) } else { Ok(text) }
     }
 
     /// The library's footprint as it would be at the board's origin.
@@ -82,7 +82,7 @@ impl Writer<'_> {
         tree.replace(root.arg(0).ok_or(UNSAVED)?.id(), &quote(&part.library))?;
         let mut text = String::from_utf8(tree.to_bytes().into_owned()).map_err(|_| UNSAVED)?;
         if !is_new {
-            text = self.rename(text, src)?;
+            text = self.rename(text, src, None)?;
         }
         // Its own name is the one it had, and a new one is named with everything in it.
         let name = if part.uuid.is_empty() {

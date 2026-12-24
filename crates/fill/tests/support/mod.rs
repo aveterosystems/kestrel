@@ -1,7 +1,5 @@
 //! Boards that KiCad has filled, and how close our own filling comes.
 //!
-//! - `settings`: what the board model leaves out, from the file itself
-//! - `rules`: clearances from net classes and the items' own settings
 //! - `compare`: how far two fills are apart
 //! - `faults`: what KiCad's own checks say about our copper
 //! - `holes`: bare holes that KiCad 10.0.0 pours over
@@ -11,16 +9,16 @@
 pub mod compare;
 pub mod faults;
 pub mod holes;
-pub mod rules;
-pub mod settings;
 pub mod spacing;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use ecad_fill::{AreaId, Control, Filled, Job, Settings, Strokes, fill};
-use ecad_kicad::load_board;
-use ecad_model::{Board, Footprint, Text, Zone};
+use ecad_fill::{Control, Filled, fill};
+use ecad_kicad::{load_board, load_settings};
+use ecad_model::{Board, DesignSettings, Footprint, Text, Zone};
+use ecad_rules::shape::Strokes;
+use ecad_rules::{Item, ItemId, Rules};
 
 pub fn kicad() -> String {
     std::env::var("KICAD_CLI").unwrap_or_else(|_| "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli".into())
@@ -94,54 +92,40 @@ fn boards_in(folder: &Path) -> Vec<PathBuf> {
 /// A board with everything a fill needs.
 pub struct Case {
     pub board: Board,
-    pub settings: Settings,
-    pub rules: rules::Rules,
+    pub settings: DesignSettings,
 }
 
 impl Case {
     pub fn read(path: &Path) -> Option<Self> {
         let loaded = load_board(path).ok()?;
         Some(Self {
-            settings: settings::read(&loaded, path),
-            rules: rules::Rules::new(&loaded.board),
+            settings: load_settings(path, &loaded).ok()?,
             board: loaded.board,
         })
     }
 
-    pub fn zone(&self, id: AreaId) -> &Zone {
-        match id.footprint {
-            None => &self.board.zones[id.index as usize],
-            Some(f) => &self.board.footprints[f as usize].zones[id.index as usize],
+    pub fn zone(&self, id: ItemId) -> &Zone {
+        match id.find(&self.board) {
+            Some(Item::Zone(zone, _)) => zone,
+            _ => panic!("{id:?} is no area"),
         }
     }
 
-    pub fn job<T>(&self, work: impl FnOnce(&Job) -> T) -> T {
-        let clearance = |ask: &ecad_fill::Ask| self.rules.clearance(&self.board, ask);
-        let strokes = |text: &Text, footprint: Option<&Footprint>| self.strokes(text, footprint);
-        work(&Job {
-            board: &self.board,
-            settings: &self.settings,
-            clearance: &clearance,
-            largest: self.rules.largest,
-            strokes: &strokes,
-        })
+    pub fn rules(&self) -> Rules {
+        Rules::new(&self.board, &self.settings, draw)
     }
 
     pub fn fill(&self) -> Filled {
-        self.job(|job| fill(job, &Control::default()).unwrap())
+        fill(self.rules(), &Control::default()).unwrap()
     }
+}
 
-    fn strokes(&self, text: &Text, footprint: Option<&Footprint>) -> Strokes {
-        if text.outlines.is_some() {
-            return Strokes::default();
-        }
-        let words = ecad_text::fill_in(&text.text, text.layer, footprint, &self.board).text;
-        let lines = ecad_text::strokes(&words, &text.style).into_iter();
-        Strokes {
-            lines: lines
-                .map(|line| line.into_iter().map(|p| ecad_text::place(text, p)).collect())
-                .collect(),
-            pen: ecad_text::pen(&text.style),
-        }
+/// The strokes of a text, with what it stands for filled in.
+fn draw(board: &Board, text: &Text, footprint: Option<&Footprint>) -> Strokes {
+    let words = ecad_text::fill_in(&text.text, text.layer, footprint, board).text;
+    let place = |line: &Vec<[f64; 2]>| line.iter().map(|&at| ecad_text::place(text, at)).collect();
+    Strokes {
+        lines: ecad_text::strokes(&words, &text.style).iter().map(place).collect(),
+        width: ecad_text::pen(&text.style),
     }
 }

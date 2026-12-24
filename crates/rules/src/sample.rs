@@ -111,6 +111,7 @@ pub fn pad(number: &str, net: NetId, at: (f64, f64)) -> Pad {
         paste_margin: None,
         paste_ratio: None,
         clearance: None,
+        joining: Default::default(),
         src: None,
     }
 }
@@ -153,6 +154,7 @@ pub fn footprint(reference: &str, at: (f64, f64), pads: Vec<Pad>) -> Footprint {
         models: Vec::new(),
         net_ties: Vec::new(),
         clearance: None,
+        pad_join: None,
         template: None,
         src: None,
     }
@@ -173,9 +175,11 @@ pub fn zone(name: &str, net: NetId, corner: (f64, f64), side: f64) -> Zone {
         join: PadJoin::Spokes,
         spoke_gap: mm(0.5),
         spoke_width: mm(0.4),
+        pour: Default::default(),
         keepout: None,
         teardrop: false,
         locked: false,
+        uuid: 0,
         src: None,
     }
 }

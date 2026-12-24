@@ -40,9 +40,11 @@ fn area(net: NetId, layer: LayerId, from: (f64, f64), to: (f64, f64)) -> Arc<Zon
         join: PadJoin::Solid,
         spoke_gap: 0,
         spoke_width: 0,
+        pour: Default::default(),
         keepout: None,
         teardrop: false,
         locked: false,
+        uuid: 0,
         src: None,
     })
 }

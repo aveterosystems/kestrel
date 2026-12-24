@@ -7,12 +7,29 @@
 use std::collections::HashMap;
 
 use clipper2_rust::Paths64;
-use ecad_fill::{Ask, Item, PadId, Part};
 use ecad_model::{Footprint, LayerId, LayerKind, NetId, Nm, Pad, PadKind, PadShape, Point, Shape, ShapeKind, Zone};
 use ecad_model::{Track, TrackShape, Via, ZoneFill};
+use ecad_rules::{Constraint, Item};
 
 use super::Case;
 use super::compare::{Side, paths, to_side};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Part {
+    Copper,
+    Hole,
+    Edge,
+}
+
+impl Part {
+    fn gap(self) -> Constraint {
+        match self {
+            Self::Copper => Constraint::Clearance,
+            Self::Hole => Constraint::HoleClearance,
+            Self::Edge => Constraint::EdgeClearance,
+        }
+    }
+}
 
 /// All points up to `radius` from a line through some points.
 struct Solid<'a> {
@@ -40,6 +57,7 @@ pub type Filled<'a> = (&'a Zone, LayerId, &'a [ZoneFill]);
 pub fn too_close(case: &Case, filled: &[Filled], tolerance: f64) -> (Vec<Close>, usize) {
     let mut found = Vec::new();
     let mut looked = 0;
+    let rules = case.rules();
     let coppers: Vec<Copper> = filled.iter().map(|(.., fills)| Copper::new(&paths(*fills))).collect();
     for (n, &(area, layer, _)) in filled.iter().enumerate() {
         let mut solids = solids_on(case, layer);
@@ -47,17 +65,16 @@ pub fn too_close(case: &Case, filled: &[Filled], tolerance: f64) -> (Vec<Close>,
         solids.extend(others.flat_map(|(other, _, fills)| fills.iter().map(|f| of_fill(other, f))));
         for solid in &solids {
             // Areas without a net run into each other, and teardrops into the tracks they are for.
-            let joins = area.net != NetId::NONE || area.teardrop || matches!(solid.item, Item::Area(_));
-            if solid.part != Part::Edge && solid.item.net() == area.net && joins {
+            let joins = area.net != NetId::NONE || area.teardrop || matches!(solid.item, Item::Zone(..));
+            if solid.part != Part::Edge && solid.item.net(&case.board).unwrap_or(NetId::NONE) == area.net && joins {
                 continue;
             }
-            let ask = Ask {
-                area,
-                item: solid.item,
-                part: solid.part,
-                layer,
-            };
-            let Some(wanted) = case.rules.clearance(&case.board, &ask).filter(|&c| c > 0) else {
+            // The copper of a net tie is there to touch the areas of the nets it joins.
+            if solid.part == Part::Copper && area.net != NetId::NONE && rules.is_tied(solid.item, area.net) {
+                continue;
+            }
+            let answer = rules.ask(solid.part.gap(), Item::Zone(area, None), Some(solid.item), Some(layer));
+            let Some(wanted) = answer.min.filter(|&gap| gap > 0) else {
                 continue;
             };
             looked += 1;
@@ -82,16 +99,16 @@ fn name(item: &Item) -> String {
     match item {
         Item::Track(t) => format!("track {:?}", t.shape),
         Item::Via(v) => format!("via {:?}", v.at),
-        Item::Pad(f, p, _) => format!("pad {} {:?} at {:?}", p.number, p.shape, f.place.apply(p.at)),
-        Item::Shape(_, s) => format!("shape {:?}", s.kind),
-        Item::Text(..) => "text".into(),
-        Item::Area(z) => format!("area with priority {} of net {}", z.priority, z.net.0),
+        Item::Pad(f, p) => format!("pad {} {:?} at {:?}", p.number, p.shape, f.place.apply(p.at)),
+        Item::Shape(s, _) => format!("shape {:?}", s.kind),
+        Item::Zone(z, _) => format!("area with priority {} of net {}", z.priority, z.net.0),
+        _ => "something else".into(),
     }
 }
 
 fn of_fill<'a>(other: &'a Zone, fill: &ZoneFill) -> Solid<'a> {
     Solid {
-        item: Item::Area(other),
+        item: Item::Zone(other, None),
         part: Part::Copper,
         line: fill.outline.clone(),
         closed: true,
@@ -117,14 +134,8 @@ fn solids_on(case: &Case, layer: LayerId) -> Vec<Solid<'_>> {
     for footprint in board.footprints.iter() {
         footprint.shapes.iter().for_each(|s| add(s, Some(&**footprint)));
     }
-    for (f, footprint) in board.footprints.iter().enumerate() {
-        for (n, pad) in footprint.pads.iter().enumerate() {
-            let id = PadId {
-                footprint: f as u32,
-                index: n as u32,
-            };
-            solids.extend(of_pad(footprint, pad, id, layer));
-        }
+    for footprint in board.footprints.iter() {
+        solids.extend(footprint.pads.iter().flat_map(|pad| of_pad(footprint, pad, layer)));
     }
     solids
 }
@@ -172,7 +183,7 @@ fn of_shape<'a>(shape: &'a Shape, footprint: Option<&'a Footprint>, edge: bool) 
         _ => return None,
     };
     Some(Solid {
-        item: Item::Shape(footprint, shape),
+        item: Item::Shape(shape, footprint),
         part: if edge { Part::Edge } else { Part::Copper },
         line: line.into_iter().map(|p| place.apply(p)).collect(),
         closed,
@@ -180,13 +191,13 @@ fn of_shape<'a>(shape: &'a Shape, footprint: Option<&'a Footprint>, edge: bool) 
     })
 }
 
-fn of_pad<'a>(footprint: &'a Footprint, pad: &'a Pad, id: PadId, layer: LayerId) -> Vec<Solid<'a>> {
+fn of_pad<'a>(footprint: &'a Footprint, pad: &'a Pad, layer: LayerId) -> Vec<Solid<'a>> {
     let solid = |part, middle: Point, (w, h): (Nm, Nm), round: f64| {
         let (x, y) = (w as f64 / 2.0 - round, h as f64 / 2.0 - round);
         let corners = [(-x, -y), (x, -y), (x, y), (-x, y)];
         let place = |(x, y): (f64, f64)| Point::new(x.round() as Nm, y.round() as Nm).rotated(pad.angle) + middle;
         Solid {
-            item: Item::Pad(footprint, pad, id),
+            item: Item::Pad(footprint, pad),
             part,
             line: corners.map(place).to_vec(),
             closed: true,

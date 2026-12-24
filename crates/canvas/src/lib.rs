@@ -26,6 +26,9 @@ pub const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 /// that the rest of the window does not wait for it.
 const SLOW: Duration = Duration::from_millis(8);
 
+/// How long a picture takes to fade away over the one after it.
+const FADING: Duration = Duration::from_millis(180);
+
 /// How long one picture may take before the GPU counts as lost.
 const STUCK: Duration = Duration::from_secs(5);
 
@@ -53,6 +56,20 @@ pub struct Frame<'a> {
     pub scale: f32,
     /// How long the GPU took for the last finished picture, to within a millisecond or so.
     pub took: Duration,
+    /// What becomes of the picture on show when this one takes over.
+    pub fade: Fade,
+}
+
+/// How one picture gives way to the next.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Fade {
+    /// It goes at once. One that is fading already goes on with that.
+    #[default]
+    GoOn,
+    /// It fades away over this one, for something that appears softly.
+    Begin,
+    /// It goes at once, and so does one that is fading, which would not lie over this one any more.
+    End,
 }
 
 /// A GPUI view that fills its parent with what `D` draws. It belongs in one place in one window at a time.
@@ -71,6 +88,10 @@ pub struct Canvas<D> {
     next: Option<Shared>,
     /// A picture no longer on show, to draw in again.
     spare: Option<Shared>,
+    /// A picture that fades away over the one on show, and since when.
+    fading: Option<(Shared, Instant)>,
+    /// The next picture to go on show lets the one before it fade away.
+    fades: bool,
     in_flight: usize,
     finished: Option<Instant>,
     gpu_time: Duration,
@@ -87,6 +108,8 @@ impl<D: Draw> Canvas<D> {
             front: None,
             next: None,
             spare: None,
+            fading: None,
+            fades: false,
             in_flight: 0,
             finished: None,
             gpu_time: Duration::ZERO,
@@ -143,6 +166,7 @@ impl<D: Draw> Canvas<D> {
         if self.gpu.as_ref().map(Rc::as_ptr) != gpu.as_ref().map(Rc::as_ptr) {
             // Pictures from another device are useless, and showing them is a mistake.
             (self.gpu, self.front, self.next, self.spare) = (None, None, None, None);
+            self.fading = None;
         }
         let Some(gpu) = gpu else { return Ok(()) };
         if self.gpu.is_none() {
@@ -177,9 +201,9 @@ impl<D: Draw> Canvas<D> {
         // A drawer that fails is not asked again until something changes.
         self.changed = false;
         self.scale = scale;
-        let (again, submission) = gpu.checked(|| {
+        let (again, fade, submission) = gpu.checked(|| {
             let mut encoder = gpu.device.create_command_encoder(&Default::default());
-            let again = self.drawer.draw(&mut Frame {
+            let mut frame = Frame {
                 device: &gpu.device,
                 queue: &gpu.queue,
                 encoder: &mut encoder,
@@ -188,17 +212,25 @@ impl<D: Draw> Canvas<D> {
                 height,
                 scale,
                 took: self.gpu_time,
-            });
-            (again, picture.submit(&gpu, encoder))
+                fade: Fade::default(),
+            };
+            let again = self.drawer.draw(&mut frame);
+            let fade = frame.fade;
+            (again, fade, picture.submit(&gpu, encoder))
         })?;
         let submission = submission.context("submitting")?;
         self.changed = again;
         self.in_flight += 1;
+        match fade {
+            Fade::GoOn => {}
+            Fade::Begin => self.fades = true,
+            Fade::End => (self.fades, self.fading) = (false, None),
+        }
         if slow && !resized {
             self.next = Some(picture);
         } else {
             self.next = None;
-            self.spare = self.front.replace(picture).filter(fits);
+            self.show(picture);
             if again {
                 window.request_animation_frame();
             }
@@ -227,6 +259,26 @@ impl<D: Draw> Canvas<D> {
         Ok(())
     }
 
+    fn show(&mut self, picture: Shared) {
+        let before = self.front.replace(picture);
+        if std::mem::take(&mut self.fades) {
+            self.fading = before.map(|before| (before, Instant::now()));
+        } else {
+            self.spare = before;
+        }
+    }
+
+    /// Paints the picture that fades away, and sees to the next step of that.
+    fn paint_fading(&self, bounds: Bounds<Pixels>, window: &mut Window) {
+        let size = |picture: &Shared| picture.view.texture().size();
+        if let (Some((fading, _)), Some(front)) = (&self.fading, &self.front) {
+            if size(fading) == size(front) {
+                window.paint_external_texture(bounds, Corners::all(self.radius), &fading.external);
+            }
+            window.request_animation_frame();
+        }
+    }
+
     fn finish(&mut self, gpu: &Rc<Gpu>, submitted: Instant, finished: Instant, cx: &mut Context<Self>) {
         if !self.gpu.as_ref().is_some_and(|current| Rc::ptr_eq(current, gpu)) {
             return;
@@ -235,9 +287,10 @@ impl<D: Draw> Canvas<D> {
         let started = self.finished.map_or(submitted, |previous| previous.max(submitted));
         self.gpu_time = finished.saturating_duration_since(started);
         self.finished = Some(finished);
-        let replaced = self.in_flight == 0 && self.next.is_some();
-        if replaced {
-            self.spare = std::mem::replace(&mut self.front, self.next.take());
+        let next = self.next.take_if(|_| self.in_flight == 0);
+        let replaced = next.is_some();
+        if let Some(next) = next {
+            self.show(next);
         }
         if replaced || self.changed || gpu.is_lost() {
             cx.notify();
@@ -251,6 +304,30 @@ impl<D: Draw> Render for Canvas<D> {
         let paint = move |bounds, (), window: &mut Window, cx: &mut gpui::App| {
             this.update(cx, |this, cx| this.paint(bounds, window, cx));
         };
-        div().size_full().child(canvas(|_, _, _| (), paint).size_full())
+        let over = self.fading.as_ref().map(|(_, since)| {
+            let left = 1. - since.elapsed().as_secs_f32() / FADING.as_secs_f32();
+            // Slower at the end than at the start.
+            left.max(0.).powi(2)
+        });
+        self.fading.take_if(|_| over == Some(0.));
+        let this = cx.entity();
+        let paint_fading = move |bounds, (), window: &mut Window, cx: &mut gpui::App| {
+            this.read(cx).paint_fading(bounds, window);
+        };
+        let over = over.map(|opacity| {
+            let picture = canvas(|_, _, _| (), paint_fading).size_full();
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .opacity(opacity)
+                .child(picture)
+        });
+        div()
+            .relative()
+            .size_full()
+            .child(canvas(|_, _, _| (), paint).size_full())
+            .children(over)
     }
 }

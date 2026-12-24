@@ -22,12 +22,12 @@ mod tests;
 use std::borrow::Cow;
 use std::sync::{Arc, OnceLock};
 
-use ecad_model::{Board, DesignSettings, Footprint, LayerId, NetId, Nm, Pad, PadJoin, PadKind, Zone};
+use ecad_model::{Board, DesignSettings, Footprint, LayerId, NetId, Nm, Pad, PadJoin, PadKind, Text, Zone};
 
 use crate::custom::{self, CustomRule, Demand, Problem};
 use crate::expression::Question;
 use crate::facts::{Courtyards, Facts, Pair};
-use crate::shape::{DrawText, Outline};
+use crate::shape::{DrawText, Outline, Strokes};
 use crate::{Constraint, Item};
 pub use answer::{Answer, ClassPart, Reason};
 
@@ -140,11 +140,11 @@ impl Rules {
             let mut fitting = self.fitting(question);
             fitting.next().map(|(n, demand)| (demand.join, Reason::Rule(n)))
         };
-        let own = self.facts.pad_details(pad).zones.join.map(|join| (join, Reason::Pad));
+        let own = pad.joining.join.map(|join| (join, Reason::Pad));
         let (join, reason) = own
             .or_else(|| custom(&question))
             .or_else(|| custom(&local::of_footprint(&question)?))
-            .or_else(|| Some((self.facts.footprint_details(footprint).zones.join?, Reason::Footprint)))
+            .or_else(|| Some((footprint.pad_join?, Reason::Footprint)))
             .unwrap_or((zone.join, Reason::Zone));
         let join = match join {
             PadJoin::SpokesOnHoles if pad.kind == PadKind::Through => PadJoin::Spokes,
@@ -218,6 +218,11 @@ impl Rules {
     /// The outline of an item on a layer, with its text drawn.
     pub fn outline(&self, item: Item, layer: LayerId) -> Outline {
         self.facts.outline(item, layer)
+    }
+
+    /// The lines that a text without outlines of its own is drawn with, where they are on the board.
+    pub fn strokes(&self, text: &Text, footprint: Option<&Footprint>) -> Strokes {
+        self.facts.strokes(text, footprint)
     }
 
     pub fn courtyards(&self, footprint: &Footprint) -> Cow<'_, Courtyards> {

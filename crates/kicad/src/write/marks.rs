@@ -57,7 +57,7 @@ fn read_groups(tree: &Tree, board: &Board) -> Vec<Group> {
         .flat_map(|&g| members(g))
         .map(|m| m.text().into())
         .collect();
-    if wanted.is_empty() {
+    if nodes.is_empty() {
         return Vec::new();
     }
     let mut numbers: HashMap<String, u32> = HashMap::new();

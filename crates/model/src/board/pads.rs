@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::{LayerSet, NetId, Nm, Point, Shape, Source};
+use crate::{LayerSet, NetId, Nm, PadJoin, Point, Shape, Source};
 
 /// How a pad is made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,5 +65,19 @@ pub struct Pad {
     pub paste_margin: Option<Nm>,
     pub paste_ratio: Option<f64>,
     pub clearance: Option<Nm>,
+    pub joining: PadJoining,
     pub src: Source,
+}
+
+/// How a pad asks to be joined to the areas of its net. `None` leaves it to the rules and the area.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PadJoining {
+    pub join: Option<PadJoin>,
+    pub gap: Option<Nm>,
+    pub spoke_width: Option<Nm>,
+    /// Of the first spoke, in degrees from the pad's own right. `None` is 45 for round pads and 90
+    /// for the rest.
+    pub spoke_angle: Option<f64>,
+    /// Copper keeps clear of a custom pad's hull instead of its real shape.
+    pub hull: bool,
 }
