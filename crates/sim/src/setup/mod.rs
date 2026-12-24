@@ -1,0 +1,186 @@
+//! What the user says about a board that its files cannot hold.
+//!
+//! `surroundings` holds the air and the materials. `mistakes` finds what makes no sense.
+
+mod mistakes;
+mod surroundings;
+#[cfg(test)]
+mod tests;
+
+use ecad_model::Point;
+use serde::{Deserialize, Serialize};
+
+pub use surroundings::{Air, Copper, Laminate, Standing};
+
+/// The newest version this code can read. Raise it when an older reader would misunderstand a file.
+pub const VERSION: u32 = 1;
+
+/// Power, heat and surroundings for one board, saved as JSON beside the project.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Setup {
+    pub version: u32,
+    pub sources: Vec<Supply>,
+    pub loads: Vec<Load>,
+    pub parts: Vec<PartHeat>,
+    pub necks: Vec<Neck>,
+    pub air: Air,
+    pub copper: Copper,
+    pub laminate: Laminate,
+}
+
+impl Default for Setup {
+    fn default() -> Self {
+        Self {
+            version: VERSION,
+            sources: vec![],
+            loads: vec![],
+            parts: vec![],
+            necks: vec![],
+            air: Air::default(),
+            copper: Copper::default(),
+            laminate: Laminate::default(),
+        }
+    }
+}
+
+impl Setup {
+    /// Reads a saved setup. The error says in words what is wrong with it.
+    pub fn from_json(text: &str) -> Result<Self, String> {
+        #[derive(Deserialize)]
+        struct Head {
+            version: Option<u32>,
+        }
+        let broken = |e: serde_json::Error| format!("The simulation setup cannot be read: {e}.");
+        let head: Head = serde_json::from_str(text).map_err(broken)?;
+        match head.version {
+            None => Err("The simulation setup has no version number, so it cannot be read safely.".into()),
+            Some(v) if v > VERSION => {
+                Err("The simulation setup was saved by a newer version of this program. Update to open it.".into())
+            }
+            Some(_) => serde_json::from_str(text).map_err(broken),
+        }
+    }
+
+    /// The text to save beside the project.
+    pub fn to_json(&self) -> String {
+        // Plain numbers and strings under string keys: there is nothing here that can fail.
+        serde_json::to_string_pretty(self).unwrap_or_default()
+    }
+
+    /// This setup without the numbers that leave the mesh as it is. Two setups that agree on this
+    /// share one.
+    pub(crate) fn shape(&self) -> Self {
+        let mut s = self.clone();
+        s.sources.iter_mut().for_each(|v| v.volts = 0.0);
+        s.loads.iter_mut().for_each(|l| l.draws = Demand::Amps(0.0));
+        s.parts.iter_mut().for_each(|p| p.watts = 0.0);
+        s.necks.clear();
+        s.air = Air::default();
+        s
+    }
+}
+
+/// Some pads of one part, all on one net.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Pins {
+    pub part: String,
+    pub net: String,
+    /// Pad numbers. Empty means every pad of the part on this net.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pads: Vec<String>,
+}
+
+/// Something that gives a steady voltage, such as a regulator, a battery or a connector.
+///
+/// Zero volts with some resistance stands for a part that passes current on, such as a ferrite
+/// bead, a fuse or a shunt: `from` and `to` are then its two ends.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Supply {
+    pub name: String,
+    pub volts: f64,
+    /// Resistance inside the source.
+    #[serde(default)]
+    pub ohms: f64,
+    pub from: Pins,
+    /// Where the current comes back. Without it the return path is taken as perfect.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<Pins>,
+    /// Resistance of each pin's own connection.
+    #[serde(default)]
+    pub pin_ohms: f64,
+}
+
+/// Something that draws current.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Load {
+    pub name: String,
+    pub draws: Demand,
+    pub from: Pins,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<Pins>,
+    /// Resistance of each pin's own connection, after which all pins join inside the part.
+    /// Without it every pin carries the same current.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pin_ohms: Option<f64>,
+}
+
+/// How much a load takes.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Demand {
+    Amps(f64),
+    /// Takes more current as its voltage falls.
+    Watts(f64),
+}
+
+impl Default for Demand {
+    fn default() -> Self {
+        Self::Amps(0.0)
+    }
+}
+
+/// The heat a part gives off, and how it leaves.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PartHeat {
+    pub part: String,
+    pub watts: f64,
+    /// K/W, from the data sheet. Without it only the board under the part is worked out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub junction_to_board: Option<f64>,
+    /// K/W. With it, heat also leaves through the top of the part.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub junction_to_case: Option<f64>,
+    /// The area of the part's top. Without it, the box around its pads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub case_mm2: Option<f64>,
+}
+
+/// A line drawn across some copper, to ask how much current crosses it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Neck {
+    pub name: String,
+    pub net: String,
+    pub layer: String,
+    /// Ends in nanometres, clear of the copper on both sides.
+    #[serde(with = "ends")]
+    pub ends: [Point; 2],
+}
+
+mod ends {
+    use super::*;
+    use serde::{Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(v: &[Point; 2], s: S) -> Result<S::Ok, S::Error> {
+        v.map(|p| [p.x, p.y]).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[Point; 2], D::Error> {
+        Ok(<[[i64; 2]; 2]>::deserialize(d)?.map(|[x, y]| Point::new(x, y)))
+    }
+}
