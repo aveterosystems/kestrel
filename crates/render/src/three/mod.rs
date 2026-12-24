@@ -5,7 +5,6 @@ mod cut;
 mod frame;
 mod parts;
 mod pick;
-mod pipelines;
 mod render;
 mod scene;
 mod shape;
@@ -18,7 +17,7 @@ pub use camera::{Camera, Face, LENS, Volume};
 pub use parts::{Failed, Library, Progress};
 pub use pick::Hit;
 #[cfg(test)]
-pub(crate) use pipelines::SHADER;
+pub(crate) use render::SHADER;
 pub use render::{GpuScene, Renderer};
 pub use scene::Scene;
 pub use stack::{Finish, Sheet, Slab, Stack};
