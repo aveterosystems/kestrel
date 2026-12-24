@@ -78,6 +78,14 @@ impl Matrices {
         })
     }
 
+    /// Differential for two tracks, and the first track's own otherwise.
+    pub fn main_impedance(&self) -> f64 {
+        match self.impedance.size {
+            2 => self.impedance.between(&[1.0, -1.0], &[1.0, -1.0]),
+            _ => self.impedance.at(0, 0),
+        }
+    }
+
     /// The mode that carries these currents.
     fn mode(&self, currents: &[f64], field: &Field, direct: &[f64]) -> Mode {
         let impedance = self.impedance.between(currents, currents);

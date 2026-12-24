@@ -5,6 +5,7 @@ mod exact;
 mod formulas;
 mod losses;
 mod published;
+mod search;
 
 use std::sync::Arc;
 

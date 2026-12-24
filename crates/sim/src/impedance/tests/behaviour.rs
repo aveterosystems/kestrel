@@ -14,7 +14,8 @@ const SECOND: LayerId = LayerId(1);
 const THIRD: LayerId = LayerId(2);
 const BOTTOM: LayerId = LayerId(3);
 
-fn four_layers() -> Stackup {
+/// The usual board with four layers, 1.6 mm thick.
+pub(super) fn four_layers() -> Stackup {
     Stackup::new(&board(&[
         Mask(10.0, 3.3),
         Copper(35.0, 1.0),

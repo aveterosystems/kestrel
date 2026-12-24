@@ -11,6 +11,7 @@
 //! - `loss`: a line at one frequency, with its losses
 //! - `answer`: solving a cross-section
 //! - `trust`: what an answer assumes and how far it holds
+//! - `search`: the width or gap that gives an impedance, and impedance against width
 
 mod answer;
 mod dense;
@@ -19,6 +20,7 @@ mod loss;
 mod modes;
 mod panels;
 mod place;
+mod search;
 mod section;
 mod shape;
 mod stackup;
@@ -29,6 +31,7 @@ mod trust;
 pub use answer::{Answer, solve};
 pub use loss::Wave;
 pub use modes::{Crosstalk, Mode, Pair};
+pub use search::{Found, Limits, find_gap, find_width, find_width_and_gap, impedance_by_width};
 pub use section::{Arrangement, Line, Section, Strip};
 pub use stackup::Stackup;
 pub use trust::Trust;
