@@ -11,6 +11,7 @@ use ecad_model::*;
 
 use super::Writer;
 use super::fresh::On;
+use super::part::flag_words;
 use super::points::at;
 use crate::{Error, length, number, quote};
 
@@ -162,15 +163,8 @@ fn place(f: &Footprint) -> String {
 }
 
 fn attributes(flags: &FootprintFlags) -> String {
-    let words = [
-        (flags.smd, " smd"),
-        (flags.through_hole, " through_hole"),
-        (flags.board_only, " board_only"),
-        (flags.not_in_positions, " exclude_from_pos_files"),
-        (flags.not_in_bom, " exclude_from_bom"),
-        (flags.do_not_fit, " dnp"),
-    ];
-    let words: String = words.into_iter().filter(|(on, _)| *on).map(|(_, word)| word).collect();
+    let words = flag_words(flags).into_iter().filter(|(on, _)| *on);
+    let words: String = words.map(|(_, word)| format!(" {word}")).collect();
     if words.is_empty() {
         words
     } else {

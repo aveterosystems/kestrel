@@ -85,6 +85,7 @@ fn part(text: Text, shape: PadShape) -> Footprint {
         models: vec![],
         net_ties: vec![],
         clearance: None,
+        template: None,
         src: None,
     }
 }

@@ -153,6 +153,7 @@ pub fn footprint(reference: &str, at: (f64, f64), pads: Vec<Pad>) -> Footprint {
         models: Vec::new(),
         net_ties: Vec::new(),
         clearance: None,
+        template: None,
         src: None,
     }
 }

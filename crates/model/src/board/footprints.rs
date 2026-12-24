@@ -30,7 +30,18 @@ pub struct Footprint {
     /// Pad numbers that are meant to touch, for net ties.
     pub net_ties: Vec<Vec<Arc<str>>>,
     pub clearance: Option<Nm>,
+    /// What it was made from, for a part that got its footprint in the app.
+    pub template: Option<Arc<Template>>,
     pub src: Source,
+}
+
+/// A footprint in its library, which saving starts from, as it says more than the model holds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Template {
+    /// The library's file.
+    pub text: Arc<str>,
+    /// The kind of the pin on each pad, in KiCad's words. Empty where there is none.
+    pub pin_types: Vec<Arc<str>>,
 }
 
 impl Footprint {

@@ -20,6 +20,8 @@ mod motion;
 
 pub use bounds::{around, body, grip};
 pub use change::{Change, Touched};
-pub use command::{Clipboard, Command, Edge, Error, New, Outcome, Pivot, Setting, movable};
+pub use command::{
+    Clipboard, Command, Edge, Error, New, Outcome, PadUpdate, PartUpdate, Pivot, Setting, Update, movable,
+};
 pub use history::History;
 pub use item::{Axis, Item};

@@ -10,21 +10,21 @@ use super::margins::Margins;
 use super::models::read_model;
 use super::nets::NetTable;
 use super::reader::{Frame, Reader};
+use crate::Node;
 use crate::notes::Notes;
 use crate::values::{angle, first_length, first_raw, first_text, point, shared_text};
-use crate::{Node, Tree};
 
 /// Reads the footprint in a library's file, as it would be on a board with these layers. What is on none of
 /// them is left out.
-pub(crate) fn read_footprint(tree: &Tree, layers: &[Layer]) -> Option<Footprint> {
+pub(crate) fn read_footprint(node: Node, version: u32, layers: &[Layer]) -> Option<Footprint> {
     let reader = Reader {
-        version: tree.version(),
+        version,
         layers: LayerTable::of(layers),
         nets: NetTable::default(),
         mask_margin: 0,
     };
     let mut items = Items::default();
-    reader.footprint(tree.root(), &mut items);
+    reader.footprint(node, &mut items);
     items.footprints.pop().map(|(footprint, _)| footprint)
 }
 
@@ -92,6 +92,7 @@ impl<'a> Reader<'a> {
             models: Vec::new(),
             net_ties: Vec::new(),
             clearance: None,
+            template: None,
             src: Some(node.id()),
         }
     }

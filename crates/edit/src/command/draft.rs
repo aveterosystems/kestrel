@@ -171,7 +171,19 @@ impl Draft {
             let (kind, number) = split(*item);
             *item = kind(number - gone(kind));
         }
-        let changed = self.changed.into_iter().collect();
+        let mut changed: Vec<Item> = self.changed.into_iter().collect();
+        // A step that changes some things and removes others moves the numbers of what it changed. So those count as
+        // removed as they were, and added as they are.
+        if !self.removed.is_empty() {
+            let new = |&item: &Item| {
+                let (kind, number) = split(item);
+                kind(number - self.removed.iter().filter(|&&r| kind(0) <= r && r < item).count() as u32)
+            };
+            self.added.extend(changed.iter().map(new));
+            self.added.sort_unstable();
+            self.removed.append(&mut changed);
+            self.removed.sort_unstable();
+        }
         Outcome {
             change: Change::between(before, &self.board, changed, self.removed, self.added),
             board: self.board,

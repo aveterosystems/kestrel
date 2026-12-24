@@ -114,6 +114,7 @@ struct Step {
     shapes: Held<Shape>,
     texts: Held<Text>,
     nets: Arc<Vec<Net>>,
+    classes: Arc<Vec<NetClass>>,
     made: Arc<Vec<Source>>,
     locked: Arc<HashSet<u32>>,
     free_texts: Arc<HashSet<u32>>,
@@ -172,6 +173,7 @@ impl Step {
             shapes: held!(Shape, shapes),
             texts: held!(Text, texts),
             nets: before.nets.clone(),
+            classes: before.classes.clone(),
             made: before.made.clone(),
             locked: before.locked.clone(),
             free_texts: before.free_texts.clone(),
@@ -188,6 +190,7 @@ impl Step {
         }
         each_list!(reverse);
         std::mem::swap(&mut self.nets, &mut board.nets);
+        std::mem::swap(&mut self.classes, &mut board.classes);
         std::mem::swap(&mut self.made, &mut board.made);
         std::mem::swap(&mut self.locked, &mut board.locked);
         std::mem::swap(&mut self.free_texts, &mut board.free_texts);

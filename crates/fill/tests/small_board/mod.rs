@@ -145,6 +145,7 @@ impl SmallBoard {
             models: Vec::new(),
             net_ties: Vec::new(),
             clearance: None,
+            template: None,
             src: None,
         };
         Arc::make_mut(&mut self.board.footprints).push(Arc::new(footprint));

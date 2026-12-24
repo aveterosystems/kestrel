@@ -184,7 +184,8 @@ fn part_words(b: &Board, f: &Footprint) -> (Footprint, Vec<Arc<str>>, Vec<bool>)
     // Whether a ring is needed on a layer depends on what is joined there.
     let copper: LayerSet = b.copper().collect();
     let mut f = f.clone();
-    (f.src, f.uuid) = (None, "".into());
+    (f.src, f.uuid, f.template) = (None, "".into(), None);
+    f.properties.sort_by(|a, b| a.name.cmp(&b.name));
     f.pads.iter_mut().for_each(|p| {
         (p.src, p.net) = (None, NetId::NONE);
         if p.kind == PadKind::Through {

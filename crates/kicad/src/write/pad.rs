@@ -20,6 +20,8 @@ impl Writer<'_> {
                 net: new.net,
                 at: new.at,
                 angle: new.angle,
+                function: new.function.clone(),
+                src: new.src,
                 ..old.clone()
             };
             if known != *new {
@@ -35,6 +37,10 @@ impl Writer<'_> {
         }
         if old.net != new.net {
             self.names.set_net(f, node, new.net)?;
+        }
+        if old.function != new.function {
+            let after = ["net", "layers", "roundrect_rratio", "chamfer"];
+            f.word(node, "pinfunction", &after, new.function.as_deref())?;
         }
         if over { self.turn_pad_over(f, node) } else { Ok(()) }
     }

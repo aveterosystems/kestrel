@@ -1,7 +1,7 @@
 //! What a schematic can take its symbols and footprints from, and what the footprints of a board are
 //! compared with.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::{Footprint, FootprintDetails, PadDetails, SymbolDef};
@@ -35,6 +35,10 @@ pub struct LibraryFootprint {
     pub details: FootprintDetails,
     /// By the [`Source`](crate::Source) of the pad in the library's file.
     pub pads: HashMap<u32, PadDetails>,
+    /// Texts that may turn upside down, as in [`Board::free_texts`](crate::Board::free_texts).
+    pub free_texts: HashSet<u32>,
+    /// The file it was read from.
+    pub text: Arc<str>,
 }
 
 /// What the libraries have for the footprints of a board.

@@ -6,12 +6,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::SystemTime;
 
-use ecad_model::{DesignSettings, Layer, Library, LibraryFootprint, LibraryFootprints};
+use ecad_model::{Board, DesignSettings, Layer, Library, LibraryFootprint, LibraryFootprints};
 
 use crate::board::read_footprint;
 use crate::libraries::{KicadFolders, Places};
 use crate::settings::footprint_details;
 use crate::tree::Tree;
+use crate::write::read_marks;
 
 /// The footprint files read so far. Kept from one check to the next, so that only those that have changed
 /// are read again.
@@ -145,13 +146,20 @@ fn read_file(path: &Path, layers: &[Layer]) -> Option<LibraryFootprint> {
     if !matches!(root.head(), b"footprint" | b"module") {
         return None;
     }
-    let footprint = read_footprint(&tree, layers)?;
+    let footprint = read_footprint(root, tree.version(), layers)?;
+    let mut alone = Board {
+        footprints: Arc::new(vec![Arc::new(footprint.clone())]),
+        ..Board::default()
+    };
+    read_marks(&tree, &mut alone);
     let mut settings = DesignSettings::default();
     footprint_details(root, &mut settings);
     Some(LibraryFootprint {
         footprint,
         details: settings.footprints.into_values().next().unwrap_or_default(),
         pads: settings.pads,
+        free_texts: Arc::unwrap_or_clone(alone.free_texts),
+        text: String::from_utf8(tree.to_bytes().into_owned()).ok()?.into(),
     })
 }
 

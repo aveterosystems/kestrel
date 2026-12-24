@@ -122,7 +122,8 @@ fn set_one(draft: &mut Draft, item: Item, to: &Setting) -> Result<bool, Error> {
     Ok(true)
 }
 
-fn set_property(draft: &mut Draft, part: u32, name: &str, words: &Arc<str>) -> Result<bool, Error> {
+/// Gives a field of a part another value. Says whether it has the field.
+pub(super) fn set_property(draft: &mut Draft, part: u32, name: &str, words: &Arc<str>) -> Result<bool, Error> {
     let found = &draft.board.footprints[part as usize].properties;
     let Some(place) = found.iter().position(|p| &*p.name == name) else {
         return Ok(false);

@@ -58,6 +58,7 @@ fn footprint(reference: &str, value: &str, library: &str, about: &str, at: (f64,
         models: vec![],
         net_ties: vec![],
         clearance: None,
+        template: None,
         src: None,
     }
 }

@@ -2,7 +2,7 @@
 //!
 //! `mod` holds the commands and carries out the plain ones. `draft` keeps track of what a command touches,
 //! `units` finds what belongs together and what is locked, `arrange` aligns and spaces, `setting` changes
-//! one property, `add` checks and adds new items, `copy` duplicates and pastes, and `foreign` makes what
+//! one property, `add` checks and adds new items, `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what
 //! comes from another board fit.
 
 mod add;
@@ -12,6 +12,7 @@ mod draft;
 mod foreign;
 mod setting;
 mod units;
+mod update;
 
 use std::fmt;
 use std::sync::Arc;
@@ -29,6 +30,7 @@ pub use add::New;
 pub use copy::Clipboard;
 pub use setting::Setting;
 pub use units::movable;
+pub use update::{PadUpdate, PartUpdate, Update};
 
 /// One change to a board. Places are on the board, in nanometres, and angles in degrees, anticlockwise.
 ///
@@ -87,6 +89,8 @@ pub enum Command {
         remove: Vec<Item>,
         add: Vec<New>,
     },
+    /// Makes parts and nets as the schematic has them, locked or not.
+    Update(Arc<Update>),
 }
 
 /// What items turn about.
@@ -201,6 +205,7 @@ impl Command {
                 draft.remove(units(remove)?.concat());
                 add::add(&mut draft, add)?;
             }
+            Self::Update(to) => update::update(&mut draft, to)?,
         }
         let outcome = draft.finish(board, locked);
         let after = outcome.change.after;
@@ -227,6 +232,7 @@ impl Command {
             Self::Set { .. } => "Change properties",
             Self::Add(_) => "Add",
             Self::Route { .. } => "Route",
+            Self::Update(_) => "Update from schematic",
         }
     }
 }
