@@ -19,7 +19,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use ecad_model::{DesignSettings, Exclusion, MicroViaClass, MoreLimits, Nm, Point, Severity};
+use ecad_model::{DesignSettings, Exclusion, MicroViaClass, MoreLimits, Nm, Point, Severity, TuningProfile};
 use serde_json::Value;
 
 use crate::format::clamp_mm;
@@ -56,6 +56,7 @@ fn from_project(json: &Value) -> DesignSettings {
         limits: limits(&design["rules"]),
         micro_vias: micro_vias(&json["net_settings"]["classes"]),
         variables: variables(&json["text_variables"]),
+        tuning_profiles: tuning_profiles(json),
         ..Default::default()
     }
 }
@@ -103,6 +104,30 @@ fn variables(json: &Value) -> HashMap<Arc<str>, Arc<str>> {
     let all = json.as_object().into_iter().flatten();
     all.filter_map(|(name, value)| Some((name.as_str().into(), value.as_str()?.into())))
         .collect()
+}
+
+/// The profiles that net classes name. KiCad does not look at the one of the default class.
+fn tuning_profiles(json: &Value) -> Vec<TuningProfile> {
+    let profiles = json["tuning_profiles"]["tuning_profiles_impedance_geometric"].as_array();
+    let named = |name: &str| {
+        profiles?
+            .iter()
+            .find(|profile| profile["profile_name"].as_str() == Some(name))
+    };
+    let of_class = |class: &Value| {
+        let name = class["tuning_profile"].as_str().filter(|name| !name.is_empty())?;
+        let class = class["name"].as_str().filter(|class| *class != "Default")?;
+        let layers = named(name).and_then(|profile| profile["layer_entries"].as_array());
+        let is_wide = |layer: &Value| layer["width"].as_f64().is_some_and(|width| width > 0.0);
+        Some(TuningProfile {
+            class: class.into(),
+            name: name.into(),
+            is_known: named(name).is_some(),
+            has_widths: layers.is_some_and(|layers| layers.iter().any(is_wide)),
+        })
+    };
+    let classes = json["net_settings"]["classes"].as_array();
+    classes.into_iter().flatten().filter_map(of_class).collect()
 }
 
 /// An accepted finding as the project has it, with the uuids of its items.
@@ -165,6 +190,22 @@ mod tests {
         assert_eq!(
             (found[1].items.as_slice(), &*found[1].comment),
             (&["cc-3".to_owned()][..], "as agreed")
+        );
+    }
+
+    #[test]
+    fn classes_say_which_tuning_profile_they_want() {
+        let json = serde_json::json!({
+            "net_settings": {"classes": [{"name": "Default", "tuning_profile": "gone"}, {"name": "A", "tuning_profile": ""},
+                {"name": "B", "tuning_profile": "thin"}, {"name": "C", "tuning_profile": "gone"}]},
+            "tuning_profiles": {"tuning_profiles_impedance_geometric": [
+                {"profile_name": "thin", "layer_entries": [{"width": 0}, {"width": 150000}]}]}
+        });
+        let found = from_project(&json).tuning_profiles;
+        let told = found.iter().map(|p| (&*p.class, &*p.name, p.is_known, p.has_widths));
+        assert_eq!(
+            told.collect::<Vec<_>>(),
+            [("B", "thin", true, true), ("C", "gone", false, false)]
         );
     }
 

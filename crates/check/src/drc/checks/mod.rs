@@ -30,6 +30,7 @@ mod spokes;
 mod texts;
 mod track_angle;
 mod track_size;
+mod tuning_profiles;
 mod variables;
 mod zones;
 
@@ -103,6 +104,7 @@ pub(super) const ALL: &[Check] = &[
     mask::BRIDGES,
     texts::TEXTS,
     disabled_layers::DISABLED_LAYERS,
+    tuning_profiles::TUNING_PROFILES,
     forbidden::FORBIDDEN,
     forbidden::TEXT_ON_EDGE,
     pads::PADS,

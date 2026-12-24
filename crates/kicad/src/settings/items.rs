@@ -29,6 +29,7 @@ pub(super) fn read(tree: &Tree, settings: &mut DesignSettings, accepted: &[Accep
     for item in root.args() {
         match item.head() {
             b"via" => {
+                settings.has_machined_holes |= is_machined(item);
                 if let Some(own) = item.get("tenting") {
                     let own = tented(own, settings.tented);
                     settings.vias.insert(item.id(), own);
@@ -71,6 +72,7 @@ pub(crate) fn footprint(node: Node, settings: &mut DesignSettings) {
         settings.footprints.insert(node.id(), own);
     }
     for pad in node.all("pad") {
+        settings.has_machined_holes |= is_machined(pad);
         let own = PadDetails {
             zones: zone_wishes(pad),
             used_as: pad.get("property").map_or(PadUse::Plain, pad_use),
@@ -82,6 +84,16 @@ pub(crate) fn footprint(node: Node, settings: &mut DesignSettings) {
             settings.pads.insert(pad.id(), own);
         }
     }
+}
+
+fn is_machined(hole: Node) -> bool {
+    let words = [
+        "backdrill",
+        "tertiary_drill",
+        "front_post_machining",
+        "back_post_machining",
+    ];
+    words.iter().any(|word| hole.get(word).is_some())
 }
 
 fn unused_rings(pad: Node) -> UnusedRings {
@@ -220,8 +232,9 @@ mod tests {
                     (component_classes (class "Hot"))
                     (pad "1" smd rect (property pad_prop_heatsink) (thermal_gap 0.3) (pintype "free"))
                     (pad "2" smd rect))
-                (via (tenting (front no))))"#,
+                (via (backdrill (size 0.5)) (tenting (front no))))"#,
         );
+        assert!(s.has_machined_holes);
         let footprint = s.footprints.values().next().unwrap();
         assert!(footprint.no_courtyard && !footprint.mask_bridges);
         assert_eq!(
