@@ -15,12 +15,12 @@ use ecad_model::{Board, LayerId, NetId, PadKind, Point};
 use i_overlay::core::fill_rule::FillRule;
 
 pub(crate) use curves::{bezier, circle, rounded_box};
-pub(crate) use items::{pad, pad_centre, shape};
+pub(crate) use items::{pad, pad_centre, shape, via_pad};
 pub(crate) use joining::{join, pieces};
 #[cfg(test)]
 pub(crate) use strokes::capsule;
 
-use items::{track, via_pad};
+use items::track;
 
 /// Closed outlines, outside anticlockwise and holes clockwise (or both the other way round).
 pub(crate) type Outlines = Vec<Vec<Point>>;

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use ecad_model::{Board, NetId, Nm, PadKind, Point, Track, TrackShape};
+use ecad_model::{Board, NetId, Nm, PadKind, Point, Rect, Track, TrackShape};
 
 use super::copper::BoardCopper;
 use super::cut::{Care, Cut, Meeting};
@@ -12,6 +12,9 @@ use crate::impedance::stackup::Stackup;
 
 /// How far apart the cuts are. What is shorter than this along the track can be missed.
 const STEP: f64 = 250_000.0;
+/// Cuts for each of those steps at the line's own pads and vias, where the copper changes within a step.
+/// `tests/openings.rs` has what it takes to come out as in three dimensions.
+const CLOSER: usize = 5;
 /// Planes are open around a hole by its pad and about this much.
 const AROUND_HOLE: f64 = 250_000.0;
 
@@ -43,20 +46,30 @@ pub(super) fn samples(
     let mut out = Vec::new();
     for ends in points.windows(2).filter(|w| w[0] != w[1]) {
         let (from, along) = (ends[0], ends[1] - ends[0]);
-        let count = (ends[0].distance(ends[1]) / STEP).ceil().max(1.0);
+        let steps = (ends[0].distance(ends[1]) / STEP).ceil().max(1.0) as usize;
         let at = |s: f64| {
-            let part = |d: Nm| (d as f64 * s / count).round() as Nm;
+            let part = |d: Nm| (d as f64 * s / steps as f64).round() as Nm;
             from + Point::new(part(along.x), part(along.y))
         };
-        out.extend((0..count as usize).map(|k| {
-            let cut = Cut::new(care, track, at(k as f64 + 0.5), along);
-            Sample {
-                track: i,
-                from: at(k as f64),
-                to: at(k as f64 + 1.0),
-                meeting: cut.meeting(stack, copper, partner),
-            }
-        }));
+        for step in 0..steps {
+            let (from, to) = (step as f64, step as f64 + 1.0);
+            let near = Rect::around([at(from), at(to)]).grown(AROUND_HOLE as Nm);
+            let count = if copper.has_end(&near, track.layer, track.net) {
+                CLOSER
+            } else {
+                1
+            };
+            let part = |k: f64| at(from + k / count as f64);
+            out.extend((0..count).map(|k| {
+                let cut = Cut::new(care, track, part(k as f64 + 0.5), along);
+                Sample {
+                    track: i,
+                    from: part(k as f64),
+                    to: part(k as f64 + 1.0),
+                    meeting: cut.meeting(stack, copper, partner),
+                }
+            }));
+        }
     }
     out
 }

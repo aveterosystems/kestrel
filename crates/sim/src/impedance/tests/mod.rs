@@ -6,6 +6,7 @@ mod care;
 mod exact;
 mod formulas;
 mod losses;
+mod openings;
 mod published;
 mod search;
 mod speed;

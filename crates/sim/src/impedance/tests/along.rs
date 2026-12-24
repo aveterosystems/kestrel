@@ -21,7 +21,7 @@ const GROUND: NetId = NetId(1);
 const SIGNAL: NetId = NetId(2);
 const OTHER: NetId = NetId(3);
 
-fn area(net: NetId, layer: LayerId, from: (f64, f64), to: (f64, f64)) -> Arc<Zone> {
+pub(super) fn area(net: NetId, layer: LayerId, from: (f64, f64), to: (f64, f64)) -> Arc<Zone> {
     let r = Rect::around([Point::mm(from.0, from.1), Point::mm(to.0, to.1)]);
     let outline = vec![r.min, Point::new(r.max.x, r.min.y), r.max, Point::new(r.min.x, r.max.y)];
     Arc::new(Zone {
@@ -49,7 +49,7 @@ fn area(net: NetId, layer: LayerId, from: (f64, f64), to: (f64, f64)) -> Arc<Zon
     })
 }
 
-fn track(net: NetId, layer: LayerId, from: (f64, f64), to: (f64, f64)) -> Track {
+pub(super) fn track(net: NetId, layer: LayerId, from: (f64, f64), to: (f64, f64)) -> Track {
     Track {
         shape: TrackShape::Line {
             start: Point::mm(from.0, from.1),
