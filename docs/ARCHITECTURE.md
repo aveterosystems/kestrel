@@ -154,3 +154,8 @@ All paths are below `crates/app/src`.
 | What is remembered between runs | `settings/mod.rs` |
 
 `scripts/check-file-length.sh` keeps files short: it runs in CI, and lists the ones that are still to be split.
+
+On a pull request CI builds and tests only the crates it changes and those that build on them, which
+`scripts/affected-crates.sh` works out. On `main` it tests everything.
+
+Pull requests are not tested on a Mac by CI: run the full tests on one by hand before you open one.

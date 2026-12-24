@@ -6,7 +6,8 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A run on main fills the cache for every pull request, so it always finishes.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -24,25 +25,57 @@ jobs:
       - run: rustup toolchain install
       - run: cargo fmt --all --check
       - run: scripts/check-file-length.sh
+      - run: scripts/affected-crates-test.sh
 
   test:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # GitHub has too few Macs for pull requests to wait for one, so those are tested on a Mac by hand.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    # Long enough for a slow Mac to build everything without a cache.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - if: runner.os == 'Linux'
+        with:
+          # The merge commit of a pull request and the main branch it is compared with.
+          fetch-depth: 2
+      - run: rustup toolchain install
+      - name: Find the crates to test
+        id: affected
+        shell: bash
+        run: |
+          crates=--workspace
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            crates=$(git diff --no-renames --name-only HEAD^1 HEAD | scripts/affected-crates.sh)
+          fi
+          echo "crates=$crates" | tee -a "$GITHUB_OUTPUT"
+      - if: runner.os == 'Linux' && steps.affected.outputs.crates
         # The last one draws without a GPU.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libfontconfig-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev mesa-vulkan-drivers
-      - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - if: steps.affected.outputs.crates
+        name: Let the cache keep the vendored crates
+        shell: bash
+        # Cargo builds a crate again if its files are newer than the build, and a checkout makes all
+        # files new. The key of the cache holds what is in them instead. The cache drops the crates
+        # below its workspace, so that is `crates`, where it looks for the lock file too.
+        run: |
+          find vendor -exec touch -t 200001010000 {} +
+          cp Cargo.lock crates/
+      - if: steps.affected.outputs.crates
+        uses: Swatinem/rust-cache@v2
         with:
+          workspaces: crates -> ../target
           cache-on-failure: true
-      - run: cargo test --workspace --locked --no-fail-fast
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+          key: ${{ hashFiles('vendor/**', 'Cargo.toml') }}
+          # Pull requests cannot read each other's caches, and theirs would push out the one of main.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - if: steps.affected.outputs.crates
+        run: cargo test ${{ steps.affected.outputs.crates }} --locked --no-fail-fast
+      # Also after a failed test: a cache saved without what this builds would never be replaced.
+      - if: ${{ !cancelled() && steps.affected.outputs.crates }}
+        run: cargo clippy ${{ steps.affected.outputs.crates }} --all-targets --locked -- -D warnings
