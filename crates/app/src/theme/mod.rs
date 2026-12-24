@@ -39,6 +39,7 @@ pub(crate) struct Theme {
     pub gold: Hsla,
     pub gold_text: Hsla,
     pub err: Hsla,
+    pub warn: Hsla,
     pub ok: Hsla,
     pub silk: Hsla,
 }
@@ -71,6 +72,7 @@ impl Theme {
                 gold: hex(0xf0b93a),
                 gold_text: hex(0xf0c766),
                 err: hex(0xff7f6b),
+                warn: hex(0xf0a552),
                 ok: hex(0x74d19b),
                 silk: hex(0xd5d9db),
             }
@@ -100,6 +102,7 @@ impl Theme {
                 gold: hex(0xe0a21a),
                 gold_text: hex(0x7a5200),
                 err: hex(0xb3261e),
+                warn: hex(0x9a4b00),
                 ok: hex(0x1d6b45),
                 silk: hex(0x5b646c),
             }

@@ -17,6 +17,7 @@ fn table(design: &Design, tab: TableTab) -> Table<'_> {
         tab,
         grouped: false,
         to_route: false,
+        found: None,
         unit: Unit::Mm,
     }
 }

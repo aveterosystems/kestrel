@@ -15,7 +15,8 @@ use std::{cell::RefCell, rc::Rc, sync::Arc};
 use ecad_canvas::{Canvas, Draw, FORMAT, Frame, wgpu};
 use ecad_model::{LayerId, LayerSet, Point};
 use ecad_render::{
-    GpuScene, Grid, Item, LayerMode, Light, Mark, Painting, Ratsnest, Renderer, Scene, Strengths, Theme, View, three,
+    Flags, GpuScene, Grid, Item, LayerMode, Light, Mark, Painting, Ratsnest, Renderer, Scene, Strengths, Theme, View,
+    three,
 };
 use gpui::{App, AppContext, Entity};
 
@@ -42,6 +43,7 @@ struct BoardLook {
     pub selected: Arc<Vec<Item>>,
     pub hovered: Option<Item>,
     pub ratsnest: Arc<Ratsnest>,
+    pub flags: Arc<Flags>,
     pub marks: Vec<Mark>,
     /// Reduced motion: everything is where it ends up at once.
     pub still: bool,
@@ -111,6 +113,7 @@ impl BoardDraw {
             selected: Arc::default(),
             hovered: None,
             ratsnest: Arc::default(),
+            flags: Arc::default(),
             marks: vec![],
             still: false,
         };
@@ -168,7 +171,7 @@ impl BoardDraw {
             selected: look.selected.clone(),
             hovered: look.hovered,
             ratsnest: look.ratsnest.clone(),
-            flags: Arc::default(),
+            flags: look.flags.clone(),
             marks: look.marks.clone(),
             time: self.eye.time(),
         }

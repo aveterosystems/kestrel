@@ -1,0 +1,86 @@
+//! The marks of what is wrong: in lists, and at its place on the board and on the sheets.
+
+use std::{collections::BTreeMap, sync::Arc};
+
+use ecad_model::{Point, Severity};
+use ecad_render::{Flags, Mark};
+use gpui::{Div, Styled, div, px};
+
+use super::finding::{Finding, Place};
+use crate::{drawings::DrawingId, theme::Theme, workspace::Workspace};
+
+/// A disc for an error and a ring for a warning, so that nobody has to tell them apart by colour.
+pub(crate) fn severity_mark(severity: Severity, theme: &Theme) -> Div {
+    let mark = div().relative().flex_none().size(px(8.)).rounded(px(4.));
+    match severity {
+        Severity::Error => mark.bg(theme.err),
+        Severity::Warning => mark.border_2().border_color(theme.warn),
+        Severity::Excluded | Severity::Ignore => mark.bg(theme.ink3),
+    }
+}
+
+/// Where the marks on the drawings are.
+#[derive(Default)]
+pub(crate) struct Marked {
+    board: Arc<Flags>,
+    /// By the use of a sheet.
+    sheets: BTreeMap<usize, Arc<Flags>>,
+}
+
+impl Marked {
+    /// Those that are accepted get none.
+    pub(super) fn new<'a>(findings: impl Iterator<Item = &'a Finding>) -> Self {
+        let mut board = Flags::default();
+        let mut sheets: BTreeMap<usize, Flags> = BTreeMap::new();
+        for finding in findings {
+            let (flags, at) = match finding.place {
+                Place::Board { at, .. } => (&mut board, at),
+                Place::Sheet { sheet, at } => (sheets.entry(sheet).or_default(), at),
+            };
+            match finding.severity {
+                Severity::Error => flags.errors.push(at),
+                Severity::Warning => flags.warnings.push(at),
+                Severity::Excluded | Severity::Ignore => {}
+            }
+        }
+        Self {
+            board: Arc::new(board),
+            sheets: sheets
+                .into_iter()
+                .map(|(sheet, flags)| (sheet, Arc::new(flags)))
+                .collect(),
+        }
+    }
+}
+
+impl Workspace {
+    /// Where to mark what is wrong on a drawing, unless the user hid the marks.
+    pub(crate) fn flags_on(&self, drawing: DrawingId) -> Arc<Flags> {
+        let marked = &self.checks.marked;
+        let flags = match drawing {
+            _ if !self.board_shows.extras.contains("marks") => None,
+            DrawingId::Board => Some(&marked.board),
+            DrawingId::Sheet => marked.sheets.get(&self.sheet),
+            DrawingId::Solid => None,
+        };
+        flags.cloned().unwrap_or_default()
+    }
+
+    /// The mark at the finding that is chosen, and the distance that is wrong.
+    pub(crate) fn chosen_marks(&self, drawing: DrawingId) -> Vec<Mark> {
+        let Some((chosen, finding)) = self.chosen_finding() else {
+            return vec![];
+        };
+        let at = match (finding.place, drawing) {
+            (Place::Board { at, .. }, DrawingId::Board) => at,
+            (Place::Sheet { sheet, at }, DrawingId::Sheet) if sheet == self.sheet => at,
+            _ => return vec![],
+        };
+        let Some(gap) = chosen.gap else {
+            return vec![Mark::Spot(at)];
+        };
+        let middle = Point::new((gap.from.x + gap.to.x) / 2, (gap.from.y + gap.to.y) / 2);
+        let [actual, _] = finding.figures(self.unit());
+        vec![Mark::Gap(gap.from, gap.to), Mark::Words(middle, actual.into())]
+    }
+}

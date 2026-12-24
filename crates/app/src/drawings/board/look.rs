@@ -59,9 +59,11 @@ impl Workspace {
             };
             show.then_some(id)
         });
+        // What is looked at has to be seen.
+        let visible = visible.chain(self.chosen_layer());
         let [tracks, pads, vias, areas, dim] = shows.strength;
         let usual = Strengths::default();
-        let mut marks = vec![];
+        let mut marks = self.chosen_marks(DrawingId::Board);
         if let Some((a, b, _)) = self.measured_span().filter(|_| self.tool == "measure") {
             marks.push(Mark::Measure(a, b));
         }
@@ -102,6 +104,10 @@ impl Workspace {
                 Some(c) if on("ratsnest") && self.view != View::Simulate => c.ratsnest.clone(),
                 _ => Arc::default(),
             },
+            flags: match self.view {
+                View::Simulate => Arc::default(),
+                _ => self.flags_on(DrawingId::Board),
+            },
             marks,
             still: cx.reduce_motion(),
         }
@@ -122,6 +128,7 @@ impl Workspace {
         to.faint = colour(theme.ink3);
         to.gold = colour(theme.gold);
         to.error = colour(theme.err);
+        to.warning = colour(theme.warn);
         to.action = colour(theme.act);
         for (i, l) in self.design.facts.copper.iter().enumerate() {
             if let Some(c) = to.layers.get_mut(l.0 as usize) {
@@ -133,7 +140,8 @@ impl Workspace {
 
     pub(crate) fn selected_items(&self) -> Arc<Vec<Item>> {
         Arc::new(match &self.selection {
-            Selection::Nothing | Selection::Net(_) | Selection::Drawn(_) => vec![],
+            Selection::Nothing => self.chosen_items(),
+            Selection::Net(_) | Selection::Drawn(_) => vec![],
             Selection::Tracks(l) => l.iter().map(|&i| Item::Track(i as u32)).collect(),
             Selection::Vias(l) => l.iter().map(|&i| Item::Via(i as u32)).collect(),
             Selection::Parts(l) => l.iter().map(|&i| Item::Footprint(i as u32)).collect(),

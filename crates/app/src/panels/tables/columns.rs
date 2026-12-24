@@ -3,6 +3,7 @@
 use crate::{
     design::{Design, connections::Connections},
     layout::TableTab,
+    panels::tables::found::{Found, OF_BOARD, OF_SCHEMATIC},
     settings::Unit,
 };
 
@@ -25,6 +26,9 @@ pub(super) struct Table<'a> {
     pub grouped: bool,
     /// Only the nets that have connections left to route.
     pub to_route: bool,
+    /// What the checks found: those of the schematic for its own table, and those of the board for all others.
+    /// `None` until they have run.
+    pub found: Option<Found<'a>>,
     pub unit: Unit,
 }
 
@@ -114,7 +118,9 @@ impl Table<'_> {
                     ]
                 }
             }
-            TableTab::Drc | TableTab::Erc | TableTab::Rules => &[],
+            TableTab::Drc => OF_BOARD,
+            TableTab::Erc => OF_SCHEMATIC,
+            TableTab::Rules => &[],
         }
     }
 
@@ -127,12 +133,13 @@ impl Table<'_> {
             TableTab::Tracks => design.board.tracks.len(),
             TableTab::Stack => design.board.stackup.len(),
             TableTab::Vias => design.board.vias.len(),
-            TableTab::Drc | TableTab::Erc | TableTab::Rules => 0,
+            TableTab::Drc | TableTab::Erc => self.found.map_or(0, |found| found.findings.all.len()),
+            TableTab::Rules => 0,
         }
     }
 }
 
-const fn col(title: &'static str, width: f32) -> Column {
+pub(super) const fn col(title: &'static str, width: f32) -> Column {
     Column {
         title,
         width: if width > 0. { Some(width) } else { None },
@@ -140,7 +147,7 @@ const fn col(title: &'static str, width: f32) -> Column {
     }
 }
 
-const fn num(title: &'static str, width: f32) -> Column {
+pub(super) const fn num(title: &'static str, width: f32) -> Column {
     Column {
         right: true,
         ..col(title, width)

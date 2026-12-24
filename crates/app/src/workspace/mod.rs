@@ -34,6 +34,7 @@ use gpui::{Entity, FocusHandle, KeyBinding, ScrollHandle, Subscription, Task};
 use gpui_base::input::InputState;
 
 use crate::{
+    checks::Checks,
     design::{Design, connections::Connections},
     drawings::{
         board::{BoardDraw, SharedBoardOnCard},
@@ -66,6 +67,8 @@ pub(crate) struct Workspace {
     pub connections: Option<Arc<Connections>>,
     /// Works that out. It stops when another design is opened.
     connecting: Option<Task<()>>,
+    /// What the checks have found, and those that are running.
+    pub checks: Checks,
     pub file: Option<PathBuf>,
     /// A net or part to select when the design being opened is ready.
     pub select_when_open: Option<String>,

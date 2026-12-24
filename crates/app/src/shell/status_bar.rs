@@ -44,13 +44,23 @@ impl Workspace {
             .child(
                 status_item(
                     "checks",
-                    "Checks: none run yet",
+                    "List what the checks found",
                     matches!(open, Some(TableTab::Drc | TableTab::Erc)),
                     &theme,
                 )
-                .child(state_ring(theme.ink3))
-                .child(div().relative().child("No checks run"))
-                .on_click(cx.listener(|this, _, window, cx| this.toggle_table(TableTab::Drc, window, cx))),
+                .gap(px(10.))
+                .children(self.checks_status().into_iter().map(|(colour, filled, words)| {
+                    let mark = state_ring(colour).when(filled, |s| s.bg(colour));
+                    div().relative().flex().items_center().child(mark).child(words)
+                }))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    let tab = if this.sheet_active() {
+                        TableTab::Erc
+                    } else {
+                        TableTab::Drc
+                    };
+                    this.toggle_table(tab, window, cx);
+                })),
             )
             .when(self.design.has_board, |s| {
                 let (colour, words) = self.routing_status();

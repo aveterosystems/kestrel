@@ -235,12 +235,26 @@ impl Workspace {
                         .on_click(cx.listener(|this, _, window, cx| this.run("flip", window, cx))),
                 )
             })
+            .child(self.checks_button(cx))
             .child(
                 icon_button("fit", "Fit to view", icons::FIT, false, theme)
                     .text_color(theme.ink3)
                     .tooltip(tip(theme, "Fit to view", self.keys.text("fit")))
                     .on_click(cx.listener(|this, _, window, cx| this.run("fit", window, cx))),
             )
+    }
+
+    /// Checks the drawing that is worked on.
+    fn checks_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let (id, name) = match self.sheet_active() {
+            true => ("erc", "Check the schematic"),
+            false => ("drc", "Check the board"),
+        };
+        icon_button("checks", name, icons::CHECK, false, &self.theme)
+            .text_color(self.theme.ink3)
+            .when(!self.is_available(id), |s| s.opacity(0.45))
+            .tooltip(tip(&self.theme, name, self.keys.text(id)))
+            .on_click(cx.listener(move |this, _, window, cx| this.run(id, window, cx)))
     }
 
     fn tool_button(&self, id: &'static str, narrow: bool, cx: &mut Context<Self>) -> Stateful<Div> {

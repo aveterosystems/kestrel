@@ -118,7 +118,7 @@ impl Workspace {
     }
 
     /// Turns every drawing of the board to one side of it.
-    fn see_board_side(&mut self, below: bool, cx: &mut Context<Self>) {
+    pub(crate) fn see_board_side(&mut self, below: bool, cx: &mut Context<Self>) {
         if self.board_3d.shown && self.board_3d.canvas.read(cx).drawer().eye.below() != below {
             self.update_board_3d(cx, |s| s.eye.turn_over());
         }

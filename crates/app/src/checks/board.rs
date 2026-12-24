@@ -1,0 +1,206 @@
+//! Checking a board, and comparing it with its schematic.
+
+use std::sync::Arc;
+
+use ecad_check::{
+    drc::{self, Checked, Progress},
+    parity::{Change, Difference, Match, compare},
+};
+use ecad_model::{Board, DesignSettings, Footprint, NetId, Nm, Severity, Text};
+use ecad_rules::{Item, ItemId, Rules, shape::Strokes};
+
+use super::{
+    finding::{Amount, Finding, Findings, Kind, Place, Wanted},
+    names,
+    standing::capital,
+};
+use crate::design::Design;
+
+/// What came of checking a board. Both are missing when it was stopped before there was anything.
+pub(super) struct Outcome {
+    /// Kept whole, so that after an edit only what is near it is checked again.
+    pub checked: Option<Checked>,
+    /// The findings, and what could not be checked. `None` when it was stopped.
+    pub found: Option<(Findings, Vec<String>)>,
+}
+
+/// Checks the whole board, or what has changed since `last`.
+pub(super) fn check(design: &Design, settings: &DesignSettings, last: Option<Checked>, progress: &Progress) -> Outcome {
+    let (checked, is_done) = match last {
+        Some(mut checked) => {
+            let is_done = checked.update(&design.board, progress);
+            (Some(checked), is_done)
+        }
+        None => {
+            let checked = Checked::new(Rules::new(&design.board, settings, draw), progress);
+            let is_done = checked.is_some();
+            (checked, is_done)
+        }
+    };
+    let found = checked.as_ref().filter(|_| is_done).map(|checked| {
+        let mut all: Vec<Finding> = checked
+            .findings()
+            .iter()
+            // These are what is still to route, which is shown as that.
+            .filter(|f| f.kind != drc::Kind::Unconnected)
+            .map(|f| from_engine(f, design, checked.rules()))
+            .collect();
+        if !design.schematic.instances.is_empty() {
+            let differences = compare(&design.schematic, &design.nets, &design.board, Match::References);
+            all.extend(differences.iter().filter_map(|d| from_difference(d, design, settings)));
+        }
+        (Findings::new(all), unread_rules(checked.rules()))
+    });
+    Outcome { checked, found }
+}
+
+/// Says so when the project's own rules did not count.
+fn unread_rules(rules: &Rules) -> Vec<String> {
+    let line = |p: &ecad_rules::Problem| format!("Line {} of the project's rule file: {}", p.line, p.text);
+    let mut out: Vec<String> = rules.problems().iter().map(line).collect();
+    if !out.is_empty() {
+        out.insert(
+            0,
+            "None of the project's own rules were checked, as they cannot all be read.".to_owned(),
+        );
+    }
+    out
+}
+
+/// The strokes of a text, with what it stands for filled in.
+pub(super) fn draw(board: &Board, text: &Text, footprint: Option<&Footprint>) -> Strokes {
+    let words = ecad_text::fill_in(&text.text, text.layer, footprint, board).text;
+    let place = |line: &Vec<[f64; 2]>| line.iter().map(|&at| ecad_text::place(text, at)).collect();
+    Strokes {
+        lines: ecad_text::strokes(&words, &text.style).iter().map(place).collect(),
+        width: ecad_text::pen(&text.style),
+    }
+}
+
+fn from_engine(found: &drc::Finding, design: &Design, rules: &Rules) -> Finding {
+    let title = found.kind.title();
+    let amount = |value: Nm| match found.kind {
+        drc::Kind::TrackAngle => Amount::Degrees(value),
+        drc::Kind::StarvedThermal | drc::Kind::ViaCount => Amount::Count(value),
+        _ => Amount::Length(value),
+    };
+    let rule = rules.explain(found.reason);
+    Finding {
+        kind: Kind::Board(found.kind),
+        severity: found.severity,
+        text: found
+            .note
+            .as_deref()
+            .map_or(title.to_owned(), |note| format!("{title}: {note}")),
+        between: names::on_board(design, &found.items),
+        nets: nets_of(design, &found.items),
+        items: found.items.clone(),
+        symbols: vec![],
+        place: Place::Board {
+            at: found.at,
+            layer: found.layer,
+        },
+        found: found.found.map(amount),
+        wanted: found.wanted.map(|limit| Wanted::new(limit, amount)),
+        rule: (found.reason != ecad_rules::Reason::Nothing).then(|| capital(&rule)),
+    }
+}
+
+/// `None` for what the project does not want to hear of.
+fn from_difference(found: &Difference, design: &Design, settings: &DesignSettings) -> Option<Finding> {
+    let key = found.change.key()?;
+    let kind = *drc::Kind::ALL.iter().find(|kind| kind.key() == key)?;
+    let severity = settings.severities.get(key).copied().unwrap_or(kind.usual_severity());
+    let items: Vec<ItemId> = found
+        .footprint
+        .map(|f| item_of(f as u32, &found.change))
+        .into_iter()
+        .collect();
+    let place = place_of(found, design)?;
+    let severity = if is_accepted(key, &items, &found.change, design, settings) {
+        Severity::Excluded
+    } else {
+        severity
+    };
+    (severity != Severity::Ignore).then(|| Finding {
+        kind: Kind::Board(kind),
+        severity,
+        text: found.text.clone(),
+        between: match &items[..] {
+            [] => vec![found.reference.clone()],
+            _ => names::on_board(design, &items),
+        },
+        nets: nets_of(design, &items),
+        items,
+        symbols: found.symbols.clone(),
+        place,
+        found: None,
+        wanted: None,
+        rule: Some("Schematic".to_owned()),
+    })
+}
+
+fn item_of(footprint: u32, change: &Change) -> ItemId {
+    match change {
+        Change::MoveToNet { pad, .. } => ItemId::Pad(footprint, *pad as u32),
+        _ => ItemId::Footprint(footprint),
+    }
+}
+
+/// On the board if there is anything of it there, else on the sheet.
+fn place_of(found: &Difference, design: &Design) -> Option<Place> {
+    if let Some(footprint) = found.footprint.and_then(|f| design.board.footprints.get(f)) {
+        let at = match &found.change {
+            Change::MoveToNet { pad, .. } => footprint.place.apply(footprint.pads.get(*pad)?.at),
+            _ => footprint.place.at,
+        };
+        return Some(Place::Board { at, layer: None });
+    }
+    let &spot = found.symbols.first()?;
+    let at = ecad_check::erc::place(&design.schematic, spot)?;
+    Some(Place::Sheet {
+        sheet: spot.0 as usize,
+        at,
+    })
+}
+
+/// Whether the project accepts it. What is only on the schematic cannot be told from the board's file.
+fn is_accepted(key: &str, items: &[ItemId], change: &Change, design: &Design, settings: &DesignSettings) -> bool {
+    let mut own: Vec<_> = items
+        .iter()
+        .filter_map(|id| Some(id.find(&design.board)?.source()))
+        .collect();
+    if let Change::RemoveRepeated(other) = change {
+        own.extend(design.board.footprints.get(*other).map(|f| f.src));
+    }
+    own.sort();
+    let same = |accepted: &ecad_model::Exclusion| {
+        let mut wanted = accepted.items.clone();
+        wanted.sort();
+        *accepted.kind == *key && wanted == own && !wanted.contains(&None)
+    };
+    !own.is_empty() && settings.exclusions.iter().any(same)
+}
+
+fn nets_of(design: &Design, items: &[ItemId]) -> Vec<NetId> {
+    let found = items.iter().filter_map(|id| id.find(&design.board));
+    let mut nets: Vec<NetId> = found.filter_map(|item: Item| item.net(&design.board)).collect();
+    nets.retain(|net| *net != NetId::NONE);
+    nets.sort();
+    nets.dedup();
+    nets
+}
+
+/// Whether two boards are one and the same. Lists that nobody changed are shared, so this costs nothing.
+pub(super) fn is_same(a: &Board, b: &Board) -> bool {
+    Arc::ptr_eq(&a.tracks, &b.tracks)
+        && Arc::ptr_eq(&a.vias, &b.vias)
+        && Arc::ptr_eq(&a.zones, &b.zones)
+        && Arc::ptr_eq(&a.footprints, &b.footprints)
+        && Arc::ptr_eq(&a.shapes, &b.shapes)
+        && Arc::ptr_eq(&a.texts, &b.texts)
+        && Arc::ptr_eq(&a.nets, &b.nets)
+        && Arc::ptr_eq(&a.classes, &b.classes)
+        && Arc::ptr_eq(&a.limits, &b.limits)
+        && Arc::ptr_eq(&a.layers, &b.layers)
+}

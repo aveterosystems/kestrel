@@ -6,6 +6,7 @@ use gpui::{AppContext, Context, Role, Subscription, Window};
 use gpui_base::input::{InputAccessibility, InputEvent, InputState};
 
 use crate::{
+    checks::Checks,
     design::Design,
     drawings::{
         board::{self, SharedBoardOnCard},
@@ -52,6 +53,7 @@ impl Workspace {
             edition: 0,
             connections: None,
             connecting: None,
+            checks: Checks::default(),
             file: None,
             select_when_open: None,
             keys: Keys::new(settings.key_set, settings.keys.clone()),
