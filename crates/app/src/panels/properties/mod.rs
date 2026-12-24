@@ -28,7 +28,7 @@ use crate::{
         properties::rows::{cells, text},
         section::scroller,
     },
-    widgets::{button, link, swatch, tip},
+    widgets::{button, link, marked, swatch, tip},
     workspace::{Selection, View, Workspace},
 };
 
@@ -37,6 +37,7 @@ impl Workspace {
         let p = self.settled(window, cx);
         let list = match (&self.selection, self.view) {
             (_, View::Simulate) => self.results_properties(window, cx),
+            _ if self.is_group() => self.many_properties(window, cx),
             (Selection::Nothing, view) => match self.finding_properties(window, cx) {
                 Some(list) => list,
                 None if view == View::Schematic => self.sheet_properties(window, cx),
@@ -74,7 +75,7 @@ impl Workspace {
     ) -> AnyElement {
         let about = about.into();
         let about = div().when(!about.is_empty(), |s| {
-            s.mt(px(1.)).text_color(self.theme.ink2).child(about)
+            s.mt(px(1.)).text_color(self.theme.ink2).child(marked(about))
         });
         self.heading_about(title, about, buttons)
     }
@@ -90,7 +91,7 @@ impl Workspace {
                     .text_size(px(18.))
                     .line_height(relative(1.25))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(title.into()),
+                    .child(marked(title)),
             )
             .child(about)
             .when(!buttons.is_empty(), |s| {
@@ -117,7 +118,10 @@ impl Workspace {
                 .child("Not connected")
                 .into_any_element();
         }
-        link(id, self.design.net_name(net), &self.theme)
+        link(id, self.design.net_marked(net), &self.theme)
+            .flex_initial()
+            .min_w_0()
+            .truncate()
             .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Net(net), false, cx)))
             .into_any_element()
     }

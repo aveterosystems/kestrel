@@ -58,9 +58,9 @@ pub(crate) enum Amount {
 pub(crate) struct Finding {
     pub kind: Kind,
     pub severity: Severity,
-    /// What is wrong, in a sentence.
+    /// What is wrong, in a sentence, with KiCad's marks in the names.
     pub text: String,
-    /// The things it is about, in words.
+    /// The things it is about, in words, with KiCad's marks in their names.
     pub between: Vec<String>,
     /// The same things on the board and on the sheets.
     pub items: Vec<ItemId>,

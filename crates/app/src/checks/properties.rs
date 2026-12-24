@@ -7,7 +7,7 @@ use super::finding::{Finding, Place};
 use crate::{
     layout::TableTab,
     panels::properties::rows::{pairs, row},
-    widgets::{button, link, swatch, tip},
+    widgets::{button, link, marked, swatch, tip},
     workspace::Workspace,
 };
 
@@ -41,7 +41,7 @@ impl Workspace {
         let facts = self.finding_facts(&finding, cx);
         out.push(self.section("Finding", "", facts, window, cx));
         if !finding.between.is_empty() {
-            let line = |words: &String| div().py(px(2.)).child(words.clone()).into_any_element();
+            let line = |words: &String| div().py(px(2.)).child(marked(words.clone())).into_any_element();
             let lines = finding.between.iter().take(MOST).map(line).collect();
             let more = finding.between.len().saturating_sub(MOST);
             let note = if more > 0 {
@@ -92,7 +92,12 @@ impl Workspace {
         }
         let mut out = vec![];
         if finding.has_own_text() {
-            out.push(div().mb(px(6.)).child(finding.text.clone()).into_any_element());
+            out.push(
+                div()
+                    .mb(px(6.))
+                    .child(ecad_text::plain(&finding.text))
+                    .into_any_element(),
+            );
         }
         out.push(pairs(theme, rows));
         out

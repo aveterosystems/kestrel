@@ -1,6 +1,7 @@
 //! What a step did, so that everything worked out from the board can catch up with it alone.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use ecad_model::{Board, Rect};
 
@@ -16,6 +17,8 @@ pub struct Change {
     pub removed: Vec<Item>,
     /// Items that are new or back again, in order, with the numbers they have now.
     pub added: Vec<Item>,
+    /// Groups were made, broken up or locked, or have other things in them.
+    pub regrouped: bool,
     /// Around what changed or went, as it was, texts included. Empty when nothing was there.
     pub before: Rect,
     /// Around what changed or came, as it is now.
@@ -28,6 +31,7 @@ impl Change {
         Self {
             before: all(old, [&changed, &removed]),
             after: all(new, [&changed, &added]),
+            regrouped: !Arc::ptr_eq(&old.groups, &new.groups) && old.groups != new.groups,
             changed,
             removed,
             added,
@@ -35,7 +39,7 @@ impl Change {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.changed.is_empty() && self.removed.is_empty() && self.added.is_empty()
+        self.changed.is_empty() && self.removed.is_empty() && self.added.is_empty() && !self.regrouped
     }
 
     /// The number an item has after the step, or `None` when it is gone.
@@ -80,6 +84,7 @@ impl Change {
             changed: self.changed.clone(),
             removed: self.added.clone(),
             added: self.removed.clone(),
+            regrouped: self.regrouped,
             before: self.after,
             after: self.before,
         }
@@ -138,6 +143,7 @@ mod tests {
             changed: vec![],
             removed: vec![Item::Track(1), Item::Track(3), Item::Footprint(0)],
             added: vec![],
+            regrouped: false,
             before: Rect::EMPTY,
             after: Rect::EMPTY,
         };
@@ -163,6 +169,7 @@ mod tests {
             changed: changed.to_vec(),
             removed: removed.to_vec(),
             added: added.to_vec(),
+            regrouped: false,
             before: Rect::EMPTY,
             after: Rect::EMPTY,
         };

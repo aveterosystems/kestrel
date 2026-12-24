@@ -9,17 +9,20 @@
 //! the selection. When an undo brings it back it has its old number again and stands in [`Change::added`], so
 //! that is what to select then.
 //!
-//! In reading order: `item`, `command`, `motion`, `bounds`, `change`, `history`.
+//! In reading order: `item`, `groups`, `command`, `motion`, `bounds`, `change`, `label`, `history`.
 
 mod bounds;
 mod change;
 mod command;
+mod groups;
 mod history;
 mod item;
+mod label;
 mod motion;
 
 pub use bounds::{around, body, grip};
 pub use change::{Change, Touched};
 pub use command::{Clipboard, Command, Edge, Error, New, Outcome, Pivot, Setting, movable};
+pub use groups::Groups;
 pub use history::History;
 pub use item::{Axis, Item};

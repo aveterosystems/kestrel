@@ -53,6 +53,20 @@ Menus, the toolbar, the palette and shortcuts all run a **command** by its id. `
 
 Whatever has to follow edits one day, such as refilled areas, can start from the same `Change`.
 
+### How the history works
+
+`History` in `crates/edit` keeps the steps that are done and those that were undone. A step holds what it changed as it was before, and nothing of the rest of the board. `version()` is the number of the last step that is done, so the board is as saved when it is the number that was saved.
+
+- `apply` makes a step of a command. `apply_as_one` makes one of several, such as a drag that turned the part on its way.
+- `apply_more` puts a command into the last step if that has the same name and changed exactly the same things, and nothing was added, removed or grouped. Otherwise it makes a new step. What was there before the first command stays, so one undo takes back all of it, and the step gets a new number, as the board is not what was saved. Only the arrow keys use it, within a second of each other: `Workspace::edit_by_key`.
+- `labels` gives the names of all steps in order, `depth` how many of them are done, and `go_to` undoes or redoes until so many are. It gives back a `Change` for each step on the way, and the window takes them in at once. The history panel is no more than that list.
+
+### Not losing work
+
+- **Closing, opening something else and quitting** ask first (`Workspace::may_go`). The system asks the app before it quits it on macOS and Windows, for which GPUI is patched; see [vendor/README.md](../vendor/README.md).
+- **A recovery copy** of the edited board is written a little after the last edit, in the background, to the system's folder for application data. It is written under another name first and renamed when it is whole. A lock beside it says that a program still has the board open, so that two windows leave each other's copies alone. It goes away once the board is saved, given up or back as it was. When a design is opened and there is a copy newer than its file, the app asks; the restored board is an edited one, and saving it checks the file as always.
+- **Saving under another name** copies the project's whole folder beside it and renames the copy when it is whole (`ProjectFiles` in `crates/kicad`). It never writes over anything.
+
 ## Where do I find…
 
 All paths are below `crates/app/src`.
@@ -80,10 +94,14 @@ All paths are below `crates/app/src`.
 | What is selected | `workspace/selection.rs`, `workspace/select.rs` |
 | **Editing** | |
 | Making a change, undoing it, and what follows it | `editing/steps.rs`, `editing/catch_up.rs` |
+| The list of steps to go back and forward to | `panels/history.rs` |
+| Selecting a group as one, going inside, grouping | `editing/groups.rs`, and `groups.rs` in `crates/edit` |
 | Dragging, pasting, the grid | `editing/carry.rs`, `editing/places.rs` |
 | When a command that edits can run, and what it does | `editing/commands.rs` |
 | Figures typed in the panel, with units and sums | `editing/boxes.rs`, `editing/amount.rs` |
 | Saving, and asking before changes are lost | `editing/saving.rs`, `design/board_file.rs` |
+| The recovery copy, and finding one | `editing/recovery/` |
+| Saving the project under another name, or a copy | `editing/copying.rs`, and `project_copy.rs` in `crates/kicad` |
 | **Drawings** | |
 | Which drawing shows where | `workspace/views.rs`, `drawings/panes.rs` |
 | Zooming and panning | `drawings/movement.rs`, `drawings/eye.rs` |
@@ -124,6 +142,7 @@ All paths are below `crates/app/src`.
 | **Looks and settings** | |
 | Colours of the window and of layers | `theme/` |
 | Buttons, sliders, ticks, icons, text boxes | `widgets/` |
+| Names with a bar or lowered letters | `widgets/marked.rs`; what the marks mean is in `crates/text` |
 | What is remembered between runs | `settings/mod.rs` |
 
 `scripts/check-file-length.sh` keeps files short: it runs in CI, and lists the ones that are still to be split.

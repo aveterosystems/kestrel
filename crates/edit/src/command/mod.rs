@@ -1,8 +1,8 @@
 //! What can be done to a board.
 //!
 //! `mod` holds the commands and carries out the plain ones. `draft` keeps track of what a command touches,
-//! `units` finds what belongs together and what is locked, `arrange` aligns and spaces, `setting` changes
-//! one property, `add` checks and adds new items, `copy` duplicates and pastes, and `foreign` makes what
+//! `units` finds what belongs together and what is locked, `group` makes and breaks up groups, `arrange` aligns
+//! and spaces, `setting` changes one property, `add` checks and adds new items, `copy` duplicates and pastes, and `foreign` makes what
 //! comes from another board fit.
 
 mod add;
@@ -10,6 +10,7 @@ mod arrange;
 mod copy;
 mod draft;
 mod foreign;
+mod group;
 mod setting;
 mod units;
 
@@ -65,6 +66,14 @@ pub enum Command {
     Lock {
         items: Vec<Item>,
         locked: bool,
+    },
+    /// Makes one group of things, of whole groups, or of both.
+    Group {
+        items: Vec<Item>,
+    },
+    /// Takes apart the outermost groups that are there as a whole. Those that are locked stay.
+    Ungroup {
+        items: Vec<Item>,
     },
     /// Locked items stay, and the others then go by them alone.
     Align {
@@ -150,7 +159,7 @@ impl Command {
         let mut draft = Draft::new(board);
         let mut locked = Vec::new();
         let mut units = |items: &[Item]| -> Result<Vec<Vec<Item>>, Error> {
-            let units = Units::of(board, items)?;
+            let units = Units::to_move(board, items)?;
             locked = units.locked.concat();
             Ok(units.free)
         };
@@ -170,7 +179,9 @@ impl Command {
             }
             Self::TurnOver { items, about } => turn(&mut draft, &units(items)?, *about, Motion::Over)?,
             Self::Delete { items } => {
-                let gone = units(items)?.concat();
+                let units = Units::of(board, items)?;
+                locked = units.locked.concat();
+                let gone = units.free.concat();
                 if gone.iter().any(|i| matches!(i, Item::Property(..))) {
                     return Err(Error::Unfit("A text that belongs to a part cannot be deleted alone."));
                 }
@@ -179,18 +190,30 @@ impl Command {
             Self::Duplicate { items, by } => Clipboard::copy(board, items)?.paste(&mut draft, *by)?,
             Self::Paste { clipboard, by } => clipboard.paste(&mut draft, *by)?,
             Self::Lock { items, locked } => {
-                let units = Units::of(board, items)?;
-                for item in units.free.into_iter().chain(units.locked).flatten() {
-                    draft.lock(item, *locked);
+                let units = Units::each(board, items)?;
+                // A whole group is locked as one, and unlocked with everything in it.
+                group::lock(&mut draft, &units.groups, *locked);
+                let is_grouped = |i: &Item| i.src(board).is_some_and(|n| units.in_groups.contains(&n));
+                for item in units.all().concat() {
+                    if !*locked || matches!(item, Item::Property(..)) || !is_grouped(&item) {
+                        draft.lock(item, *locked);
+                    }
                 }
             }
+            Self::Group { items } => group::group(&mut draft, items)?,
+            Self::Ungroup { items } => locked = group::ungroup(&mut draft, items)?,
             Self::Align { items, to } => {
-                let units = Units::of(board, items)?;
+                let units = Units::to_move(board, items)?;
                 arrange::align(&mut draft, &units, *to)?;
                 locked = units.locked.concat();
             }
             Self::Space { items, along } => arrange::space(&mut draft, units(items)?, *along)?,
-            Self::Set { items, to } => setting::set(&mut draft, &units(items)?, to)?,
+            Self::Set { items, to } => {
+                // Whatever is in a group can have a setting of its own.
+                let units = Units::each(board, items)?;
+                locked = units.locked.concat();
+                setting::set(&mut draft, &units.free, to)?;
+            }
             Self::Add(new) => add::add(&mut draft, new)?,
         }
         let outcome = draft.finish(board, locked);
@@ -213,6 +236,8 @@ impl Command {
             Self::Paste { .. } => "Paste",
             Self::Lock { locked: true, .. } => "Lock",
             Self::Lock { .. } => "Unlock",
+            Self::Group { .. } => "Group",
+            Self::Ungroup { .. } => "Ungroup",
             Self::Align { .. } => "Align",
             Self::Space { .. } => "Space evenly",
             Self::Set { .. } => "Change properties",

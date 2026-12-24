@@ -6,7 +6,7 @@ use ecad_nets::Item as Drawn;
 use ecad_rules::{Item, ItemId};
 
 use crate::{
-    design::{Design, names::net_short},
+    design::{Design, names::net_marked},
     drawings::schematic::thing_name,
 };
 
@@ -23,7 +23,7 @@ pub(super) fn on_sheets(design: &Design, spots: &[erc::Spot]) -> Vec<String> {
 
 fn board_item(design: &Design, item: Item) -> String {
     let net = |net: NetId| match design.board.nets.get(net.0 as usize) {
-        Some(found) if net != NetId::NONE => net_short(&found.name),
+        Some(found) if net != NetId::NONE => net_marked(&found.name),
         _ => "no net".to_owned(),
     };
     match item {

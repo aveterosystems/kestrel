@@ -1,7 +1,10 @@
 //! Filtering and sorting a table.
 
 use crate::{
-    design::{connections::Connections, names::by_name},
+    design::{
+        connections::Connections,
+        names::{by_name, is_found},
+    },
     layout::TableTab,
     panels::tables::{cells::Cell, columns::Table},
 };
@@ -14,7 +17,7 @@ impl Table<'_> {
         let is_of_checks = matches!(self.tab, TableTab::Drc | TableTab::Erc);
         let has = |row: &u32| {
             ask.is_empty()
-                || (0..columns).any(|c| self.cell(*row as usize, c).text.to_lowercase().contains(&ask))
+                || (0..columns).any(|c| is_found(self.cell(*row as usize, c).shown(), &ask))
                 || is_of_checks && self.kind_title(*row).to_lowercase().contains(&ask)
         };
         let to_route = |row: &u32| {

@@ -22,5 +22,6 @@ mod wrap;
 pub use escapes::unescape;
 pub use glyphs::{Glyph, glyph, missing};
 pub use layout::{Stroke, extent, pen, place, segments, strokes, width};
+pub use markup::{Piece, Script, pieces, plain};
 pub use variables::{Filled, fill_in};
 pub use wrap::wrap;

@@ -22,6 +22,7 @@ mod libraries;
 mod notes;
 mod plotting;
 mod project;
+mod project_copy;
 mod schematic;
 mod settings;
 mod values;
@@ -29,13 +30,14 @@ mod values;
 // From an edited board back to the text.
 mod write;
 
-pub use board::{LoadedBoard, load_board};
+pub use board::{LoadedBoard, load_board, load_board_copy};
 pub use error::Error;
 pub use footprint_files::FootprintFiles;
 pub use format::{length, number, quote};
 pub use libraries::{KicadFolders, load_libraries};
 pub use notes::{Note, NoteKind};
 pub use plotting::Plotting;
+pub use project_copy::ProjectFiles;
 pub use save::{Lock, Saved, lock_on, save};
 pub use schematic::{LoadedSchematic, LoadedSymbols, SheetFile, load_schematic, load_symbols};
 pub use settings::{load_erc_settings, load_settings};

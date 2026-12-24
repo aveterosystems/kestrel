@@ -8,12 +8,13 @@ use std::{
 
 use ecad_kicad::{BOARD_VERSION, LoadedBoard, Note, Plotting};
 use ecad_model::Board;
+use serde::{Deserialize, Serialize};
 
 /// What a file is known by: when it was last written, and its length.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Stamp {
     written: SystemTime,
-    length: u64,
+    pub length: u64,
 }
 
 impl Stamp {
@@ -32,6 +33,10 @@ pub(crate) struct BoardFile {
     pub path: PathBuf,
     /// What the file was known by when it was read.
     pub stamp: Stamp,
+    /// The board was read from a recovery copy, so it is not what the file holds.
+    pub is_restored: bool,
+    /// How many places were damaged and put right to read it.
+    pub repairs: usize,
     loaded: LoadedBoard,
 }
 
@@ -48,7 +53,13 @@ pub(crate) enum Saving {
 
 impl BoardFile {
     pub(crate) fn new(path: PathBuf, loaded: LoadedBoard, stamp: Stamp) -> Self {
-        Self { path, stamp, loaded }
+        Self {
+            path,
+            stamp,
+            is_restored: false,
+            repairs: loaded.tree.repairs().len(),
+            loaded,
+        }
     }
 
     pub(crate) fn name(&self) -> String {
@@ -61,9 +72,10 @@ impl BoardFile {
             .then_some("It was made by a newer KiCad, and saving it here could lose some of it.")
     }
 
-    /// How many places were damaged and put right to read it.
-    pub(crate) fn repairs(&self) -> usize {
-        self.loaded.tree.repairs().len()
+    /// The text of the file with the board as it is now. Takes a while for a large board.
+    pub(crate) fn text(&self, board: &Board) -> Result<Vec<u8>, String> {
+        let made = ecad_kicad::write_board(&self.loaded, board).map_err(|e| e.to_string())?;
+        Ok(made.to_bytes().into_owned())
     }
 
     /// What was in the file and is not in the board, or not exactly.

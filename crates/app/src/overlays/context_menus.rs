@@ -51,7 +51,10 @@ impl Workspace {
 
     /// What can be done with copper, drawings, or several kinds of thing together.
     fn things_menu(&self) -> Vec<Option<MenuLine>> {
-        let ids = ["move", "rotate", "lock", "side", "similar", "", "cut", "copy", "delete"];
+        let group = if self.is_group() { "ungroup" } else { "group" };
+        let ids = [
+            "move", "rotate", "lock", "side", group, "similar", "", "cut", "copy", "delete",
+        ];
         let line = |id: &&'static str| self.command_item(id);
         ids.iter().map(line).collect()
     }
@@ -76,14 +79,14 @@ impl Workspace {
             ],
         };
         let list = match (&self.selection, self.selected_net()) {
-            (Selection::Parts(p), _) => self.part_menu(p[0]),
-            (Selection::Tracks(_) | Selection::Vias(_), Some(n)) => {
+            (Selection::Parts(p), _) if p.len() == 1 && !self.is_group() => self.part_menu(p[0]),
+            (Selection::Tracks(_) | Selection::Vias(_), Some(n)) if !self.is_group() => {
                 let mut list = self.things_menu();
                 list.push(None);
                 list.extend(self.net_menu(n));
                 list
             }
-            (Selection::Tracks(_) | Selection::Vias(_) | Selection::Things(_), _) => self.things_menu(),
+            _ if !self.selection.things().is_empty() => self.things_menu(),
             (_, Some(n)) => self.net_menu(n),
             _ => ids
                 .iter()

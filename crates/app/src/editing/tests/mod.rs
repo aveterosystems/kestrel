@@ -3,11 +3,16 @@
 //! This file holds the window and the hand that works in it.
 //!
 //! - `moving`: dragging, and giving it up; `changing`: figures in the panel, copying and deleting
-//! - `keeping`: saving, and asking before anything is lost
+//! - `grouping`: groups that go as one, and going inside them
+//! - `undoing`: quick nudges, and the list of steps
+//! - `keeping`: saving, and asking before anything is lost; `recovery`: what is kept when the program stops
 
 mod changing;
+mod grouping;
 mod keeping;
 mod moving;
+mod recovery;
+mod undoing;
 
 use std::{
     fs,
@@ -24,7 +29,7 @@ use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, po
 use crate::{
     design::{facts::Facts, open::open_design},
     drawings::DrawingId,
-    editing::boxes::Figure,
+    editing::{boxes::Figure, recovery::Recovery},
     settings::Unit,
     workspace::{Selection, View, Workspace, tests::open},
 };
@@ -42,7 +47,16 @@ const LEFT: MouseButton = MouseButton::Left;
 struct Copy(PathBuf);
 
 impl Copy {
+    /// Without the group that R1 is in, so that everything is by itself.
     fn new() -> Self {
+        let copy = Self::with_group();
+        let text = copy.text();
+        let (start, end) = (text.find("\t(group").unwrap(), text.rfind("\t(embedded").unwrap());
+        fs::write(copy.path(), text[..start].to_owned() + &text[end..]).unwrap();
+        copy
+    }
+
+    fn with_group() -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
         let folder = std::env::temp_dir().join(format!("ecad-editing-{}-{number}", std::process::id()));
@@ -54,6 +68,11 @@ impl Copy {
 
     fn path(&self) -> PathBuf {
         self.0.join("small.kicad_pcb")
+    }
+
+    /// Where the window keeps recovery copies.
+    fn recovery(&self) -> PathBuf {
+        self.0.join("recovery")
     }
 
     fn text(&self) -> String {
@@ -80,6 +99,7 @@ fn window<'a>(file: &Copy, cx: &'a mut TestAppContext) -> Window<'a> {
     cx.simulate_resize(size(px(1480.), px(872.)));
     view.update(cx, |this, cx| {
         this.file = Some(file.path());
+        this.editing.recovery = Recovery::new(Some(file.recovery()));
         this.board_shows.filter = [true; 5];
         this.board_shows.grid = 1.;
         // Not by its command, as the drawings would still be sliding when they are clicked.

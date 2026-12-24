@@ -1,6 +1,7 @@
 //! One net.
 
 use ecad_model::{NetId, Nm, Track, Via};
+use ecad_text::unescape;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
@@ -62,14 +63,14 @@ impl Workspace {
         }
         let missing = self.connections.as_ref().map_or(0, |c| c.missing_on(id));
         if missing == 0 {
-            return self.heading(design.net_name(id), format!("Net, {class} class"), buttons);
+            return self.heading(design.net_marked(id), format!("Net, {class} class"), buttons);
         }
         let connections = if missing == 1 { "connection" } else { "connections" };
         let about = div()
             .mt(px(1.))
             .text_color(self.theme.err)
             .child(format!("{missing} {connections} to route"));
-        self.heading_about(design.net_name(id), about, buttons)
+        self.heading_about(design.net_marked(id), about, buttons)
     }
 
     fn this_track(&mut self, track: &Track, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -168,7 +169,7 @@ impl Workspace {
                 let name = link(("on", k), footprint.reference().to_owned(), &theme)
                     .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Parts(vec![part]), false, cx)));
                 let number = div().text_color(theme.ink3).child(p.number.to_string());
-                let what = p.function.as_deref().unwrap_or(footprint.value()).to_owned();
+                let what = unescape(p.function.as_deref().unwrap_or(footprint.value()));
                 Some(
                     cells(vec![
                         (52., div().flex().child(name).into_any_element()),

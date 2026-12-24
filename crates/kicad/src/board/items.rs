@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use ecad_model::{Footprint, Group, Shape, Text, Track, Via, Zone};
+use ecad_model::{Footprint, Shape, Text, Track, Via, Zone};
 
 use super::reader::Reader;
 use super::rings::Rings;
@@ -20,7 +20,6 @@ pub(super) struct Items<'a> {
     pub footprints: Vec<(Footprint, Vec<Rings>)>,
     pub shapes: Vec<Shape>,
     pub texts: Vec<Text>,
-    pub groups: Vec<Group>,
     pub notes: Notes<'a>,
 }
 
@@ -32,7 +31,6 @@ impl Items<'_> {
         self.footprints.append(&mut later.footprints);
         self.shapes.append(&mut later.shapes);
         self.texts.append(&mut later.texts);
-        self.groups.append(&mut later.groups);
         self.notes.merge(later.notes);
     }
 }

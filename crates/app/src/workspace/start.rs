@@ -110,14 +110,8 @@ impl Workspace {
         this.focus.focus(window, cx);
         let weak = cx.weak_entity();
         window.on_window_should_close(cx, move |window, cx| {
-            let ask = |this: &mut Self, cx: &mut Context<Self>| {
-                let ask = this.has_changes();
-                if ask {
-                    this.leave(Then::Close, window, cx);
-                }
-                !ask
-            };
-            weak.update(cx, ask).unwrap_or(true)
+            weak.update(cx, |this, cx| this.may_go(Then::Close, window, cx))
+                .unwrap_or(true)
         });
         this.style_text_boxes(cx);
         this.bind_keys(cx);
@@ -132,6 +126,7 @@ impl Workspace {
     /// What the window listens to.
     fn subscribe(inputs: &Inputs, window: &mut Window, cx: &mut Context<Self>) -> Vec<Subscription> {
         let weak = cx.weak_entity();
+        let (leaving, handle) = (weak.clone(), window.window_handle());
         vec![
             cx.subscribe_in(&inputs.browse, window, |this, _, e: &InputEvent, _, cx| {
                 if matches!(e, InputEvent::Change) {
@@ -168,6 +163,21 @@ impl Workspace {
                 {
                     cx.stop_propagation();
                 }
+            }),
+            // From the Dock, or because the user logs off or shuts down.
+            cx.on_app_should_quit(move |cx| {
+                let asked = handle.update(cx, |_, window, cx| {
+                    leaving.update(cx, |this, cx| {
+                        let may = this.may_go(Then::Quit, window, cx);
+                        if !may {
+                            // The question may be behind other windows.
+                            cx.activate(true);
+                            window.activate_window();
+                        }
+                        may
+                    })
+                });
+                asked.is_ok_and(|may| may.unwrap_or(true))
             }),
             cx.on_focus_lost(window, |this, window, cx| this.focus.focus(window, cx)),
             cx.observe_window_bounds(window, |this, window, cx| {

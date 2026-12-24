@@ -1,5 +1,6 @@
 //! A part of a panel that opens and shuts, and the rows and lists inside panels.
 
+use ecad_text::plain;
 use gpui::{
     AnyElement, Context, Div, ElementId, FontWeight, IntoElement, ParentElement, ScrollHandle, SharedString, Stateful,
     Styled, Window, div, prelude::*, px,
@@ -8,7 +9,7 @@ use gpui_base::Scrollbar;
 
 use crate::{
     theme::Theme,
-    widgets::{EASE, eased, follows, icons, press, turned, wash},
+    widgets::{EASE, eased, follows, icons, marked, press, turned, wash},
     workspace::Workspace,
 };
 
@@ -107,7 +108,7 @@ pub(crate) fn list_line(
     theme: &Theme,
 ) -> Stateful<Div> {
     let (name, small) = (name.into(), small.into());
-    press(id, name.clone(), theme)
+    press(id, plain(&name), theme)
         .aria_selected(on)
         .w_full()
         .h(px(high))
@@ -117,7 +118,7 @@ pub(crate) fn list_line(
         .hover(|s| s)
         .when(on, |s| s.text_color(theme.pick_ink))
         .when(!on, |s| s.child(wash(theme.raised, 8.)))
-        .child(div().relative().flex_1().min_w_0().truncate().child(name))
+        .child(div().relative().flex_1().min_w_0().truncate().child(marked(name)))
         .when(!small.is_empty(), |s| {
             s.child(
                 div()
@@ -127,7 +128,7 @@ pub(crate) fn list_line(
                     .truncate()
                     .text_size(px(11.5))
                     .text_color(if on { theme.pick_ink } else { theme.ink3 })
-                    .child(small),
+                    .child(marked(small)),
             )
         })
 }

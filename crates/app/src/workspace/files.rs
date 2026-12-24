@@ -9,9 +9,9 @@ use std::{
 use gpui::{AppContext, Context, PathPromptOptions, Window};
 
 use crate::{
-    design::{Design, open::open_design},
+    design::{Design, open::open_with},
     drawings::shows::BoardShows,
-    editing::Then,
+    editing::{RecoveryCopy, Then},
     simulate::Simulation,
     workspace::{Workspace, selection::Selection, views::View},
 };
@@ -44,7 +44,14 @@ impl Workspace {
         self.leave(Then::Open(path), window, cx);
     }
 
-    pub(crate) fn read_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+    /// Reads a design away from the interface, with the board from a recovery copy if there is one.
+    pub(crate) fn read_file(
+        &mut self,
+        path: PathBuf,
+        copy: Option<RecoveryCopy>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let revision = self.editing.revision;
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         self.flash(format!("Opening {name}."), cx);
@@ -52,12 +59,13 @@ impl Workspace {
             let path = path.clone();
             let failed = format!("{name} could not be opened, because of a fault in this program.");
             // A fault while reading must not take down what is already open.
-            cx.background_spawn(
-                async move { catch_unwind(AssertUnwindSafe(|| open_design(&path))).unwrap_or(Err(failed)) },
-            )
+            cx.background_spawn(async move {
+                let read = AssertUnwindSafe(|| open_with(&path, copy.as_ref()));
+                (catch_unwind(read).unwrap_or(Err(failed)), copy)
+            })
         };
         cx.spawn_in(window, async move |this, cx| {
-            let found = read.await;
+            let (found, copy) = read.await;
             let _ = this.update_in(cx, |this, window, cx| match found {
                 // Something was changed while it was being read.
                 Ok(_) if this.editing.revision != revision && this.has_changes() => this.open_file(path, window, cx),
@@ -70,6 +78,7 @@ impl Workspace {
                         None => this.toast = None,
                     }
                     this.set_design(d, Some(path), cx);
+                    this.recovery_opened(copy, window, cx);
                     let name = this.select_when_open.take();
                     this.select_named(name, cx);
                     for id in std::mem::take(&mut this.run_when_open) {

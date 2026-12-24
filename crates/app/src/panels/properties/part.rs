@@ -1,10 +1,11 @@
 //! One part.
 
 use ecad_model::Footprint;
+use ecad_text::unescape;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    design::names::{by_name, unbarred},
+    design::names::by_name,
     editing::boxes::Figure,
     panels::properties::rows::{Rows, cells, pairs, row, text},
     widgets::link,
@@ -86,7 +87,7 @@ impl Workspace {
                     .child(p.number.to_string())
                     .into_any_element();
                 let name = p.function.as_deref().filter(|n| **n != *p.number).unwrap_or_default();
-                let name = unbarred(name);
+                let name = unescape(name);
                 let net = div().flex().justify_end().child(self.net_link(("pin", k), p.net, cx));
                 cells(vec![(36., number), (0., text(name)), (-110., net.into_any_element())]).into_any_element()
             })

@@ -6,8 +6,10 @@
 //! - `catch_up`: drawing the changed board at once, and working the rest out again in the background
 //! - `carry`: things that go with the pointer, from the drawing or off the clipboard; `carried`: what they are, and
 //!   the board with them on it; `places`: the grid they keep to
+//! - `groups`: selecting a group as one, and going inside
 //! - `commands`: the commands that edit, when they can run and what they do
-//! - `saving`: writing the board to its file, and asking before changes are lost
+//! - `saving`: writing the board to its file, and asking before changes are lost; `recovery`: a copy for when the
+//!   program stops before that; `copying`: the whole project under another name
 //! - `amount`: reading lengths and angles with units and sums; `boxes`: the boxes they are typed in
 
 mod amount;
@@ -16,27 +18,37 @@ mod carried;
 mod carry;
 mod catch_up;
 mod commands;
+mod copying;
+mod groups;
 mod places;
+pub(crate) mod recovery;
 mod saving;
 mod steps;
 #[cfg(test)]
 mod tests;
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Instant};
 
 use ecad_edit::{Change, Clipboard, History};
 use ecad_model::Point;
-use gpui::Task;
+use gpui::{Task, UniformListScrollHandle};
 
 use crate::design::{Design, board_file::Stamp};
 use boxes::Boxes;
 use carried::Carried;
+use groups::Grouped;
+use recovery::Recovery;
+pub(crate) use recovery::RecoveryCopy;
 pub(crate) use saving::Then;
 
 /// The board of the open design with its way back, and what is being done to it.
 pub(crate) struct Editing {
     /// The only place where the board changes. `Design::board` is a copy of it, which costs nothing.
     history: History,
+    /// Where the list of its steps is scrolled to.
+    pub steps_scroll: UniformListScrollHandle,
+    /// The last step made with an arrow key, and when. Another one soon after it joins it.
+    nudged: Option<(u64, Instant)>,
     /// What has changed since the scene and the facts of the design were worked out.
     since: Vec<Change>,
     /// Goes up with every change, back and forth alike.
@@ -44,6 +56,7 @@ pub(crate) struct Editing {
     /// Goes up with every change, and whenever what is carried is another thing or turned.
     pub version: u64,
     pub carried: Option<Carried>,
+    grouped: Grouped,
     /// How far the connections being pulled along were last from where they were worked out.
     pub pulled: Point,
     /// What was cut or copied. It stays when another design is opened, to paste it there.
@@ -59,6 +72,7 @@ pub(crate) struct Editing {
     repairs_known: bool,
     saving: Option<Task<()>>,
     asking: Option<Task<()>>,
+    pub recovery: Recovery,
     /// Goes up when the facts of the design have caught up.
     pub caught_up: u64,
     boxes: Boxes,
@@ -68,20 +82,28 @@ impl Editing {
     pub(crate) fn new(design: &Design) -> Self {
         Self {
             history: History::new(design.board.clone()),
+            steps_scroll: UniformListScrollHandle::new(),
+            nudged: None,
             since: vec![],
             revision: 0,
             version: 0,
             carried: None,
+            grouped: Grouped::default(),
             pulled: Point::ZERO,
             clipboard: None,
             patching: None,
             patch_again: false,
             catching_up: None,
-            saved: 0,
+            // What was restored is in no file yet, however many steps are undone.
+            saved: design
+                .file
+                .as_ref()
+                .map_or(0, |f| if f.is_restored { u64::MAX } else { 0 }),
             known: design.file.as_ref().map(|f| f.stamp),
             repairs_known: false,
             saving: None,
             asking: None,
+            recovery: Recovery::default(),
             caught_up: 0,
             boxes: Boxes::default(),
         }
@@ -89,11 +111,14 @@ impl Editing {
 
     /// Starts over with another design. Numbers go on, so that nothing mistakes its board for the last one.
     pub(crate) fn open(&mut self, design: &Design) {
+        // Whoever had changes was asked about them before it came to this.
+        self.recovery.forget();
         *self = Self {
             revision: self.revision + 1,
             version: self.version + 1,
             caught_up: self.caught_up + 1,
             clipboard: self.clipboard.take(),
+            recovery: Recovery::new(self.recovery.root.take()),
             ..Self::new(design)
         };
     }

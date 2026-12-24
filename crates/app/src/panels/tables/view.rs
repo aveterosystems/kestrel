@@ -11,7 +11,7 @@ use crate::{
     checks::{Set, marks::severity_mark},
     layout::TableTab,
     panels::tables::{cells::Tone, found::is_heading},
-    widgets::{press, ring, swatch, wash},
+    widgets::{marked, press, ring, swatch, wash},
     workspace::{Selection, Workspace},
 };
 
@@ -193,7 +193,7 @@ impl Workspace {
                 .when_some(ink, |s, ink| s.text_color(ink))
                 .children(cell.mark.map(|severity| severity_mark(severity, theme)))
                 .children(cell.swatches.iter().map(|l| swatch(self.colour_of(*l))))
-                .child(div().min_w_0().truncate().child(cell.text))
+                .child(div().min_w_0().truncate().child(marked(cell.shown().to_owned())))
         });
         Some(
             div()

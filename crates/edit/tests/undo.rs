@@ -55,6 +55,80 @@ fn doing_nothing_is_no_step() {
 }
 
 #[test]
+fn many_short_moves_are_one_step() {
+    let mut h = history();
+    let before = h.board().clone();
+    let shift = |item: Item| Command::Move {
+        items: vec![item],
+        by: Point::mm(1.0, 0.0),
+    };
+    let mut versions = vec![h.version()];
+    for _ in 0..3 {
+        h.apply_more(&shift(R1)).unwrap();
+        versions.push(h.version());
+    }
+    // Each may be what was saved, so none is like another.
+    versions.dedup();
+    assert_eq!(versions.len(), 4);
+    // Something else is a step of its own, and so is the first thing after that.
+    h.apply_more(&shift(Item::Track(1))).unwrap();
+    h.apply_more(&shift(R1)).unwrap();
+    assert_eq!(h.labels().collect::<Vec<_>>(), ["Move R1", "Move track", "Move R1"]);
+    assert_eq!(part(h.board(), "R1").place.at.x, mm(114.0));
+    let after = h.board().clone();
+    let changes = h.go_to(0);
+    assert_eq!((changes.len(), h.depth()), (3, 0));
+    assert!(changes[2].before.max.x > changes[2].after.max.x);
+    assert_same(h.board(), &before);
+    assert_eq!(h.go_to(9).len(), 3);
+    assert_same(h.board(), &after);
+    h.go_to(1);
+    assert_eq!(part(h.board(), "R1").place.at.x, mm(113.0));
+    assert_eq!(h.labels().count(), 3);
+}
+
+#[test]
+fn steps_say_what_they_did() {
+    let mut h = history();
+    let all = vec![R1, J1, Item::Track(0)];
+    let locked = false;
+    step(
+        &mut h,
+        Command::Lock {
+            items: vec![J1],
+            locked,
+        },
+    );
+    let by = Point::mm(1.0, 0.0);
+    step(
+        &mut h,
+        Command::Move {
+            items: vec![R1, J1],
+            by,
+        },
+    );
+    step(&mut h, Command::Duplicate { items: all.clone(), by });
+    step(&mut h, Command::Group { items: all });
+    let to = Setting::Width(mm(0.4));
+    step(
+        &mut h,
+        Command::Set {
+            items: vec![Item::Track(1)],
+            to,
+        },
+    );
+    let labels: Vec<&str> = h.labels().collect();
+    let wanted = [
+        "Unlock J1",
+        "Move 2 parts",
+        "Duplicate 3 things",
+        "Group",
+        "Change track",
+    ];
+    assert_eq!(labels, wanted);
+}
+
+#[test]
 fn deleting_and_undoing_carry_the_selection() {
     let mut h = history();
     let done = step(

@@ -144,3 +144,32 @@ fn what_is_locked_stays_and_says_so(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(part(&view, cx, "J1"), (130., 110., 90.));
 }
+
+#[gpui::test]
+fn everything_or_the_copper_that_is_joined_is_selected(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    let things = |cx: &VisualTestContext| view.read_with(cx, |this, _| this.selection.things());
+    cx.simulate_keystrokes("ctrl-a");
+    // Three tracks, two vias, an area, two parts, and what is drawn on layers that are on show.
+    let all = things(cx);
+    assert!(all.len() >= 9 && all.contains(&Item::Zone(0)), "{all:?}");
+    view.update(cx, |this, _| this.board_shows.filter = [true, true, true, false, true]);
+    cx.simulate_keystrokes("ctrl-a");
+    assert!(!things(cx).contains(&Item::Via(0)) && things(cx).contains(&Item::Track(0)));
+
+    // From one track to all that it leads to, and from a net to what is on it.
+    let joined = [Item::Track(0), Item::Track(1), Item::Track(2), Item::Via(0)];
+    click(&view, cx, 115., 100.);
+    cx.simulate_keystrokes("ctrl-h");
+    assert_eq!(things(cx), joined);
+    view.update(cx, |this, cx| {
+        let net = this.design.board.net("OUT").unwrap();
+        this.select(Selection::Net(net), false, cx);
+    });
+    cx.simulate_keystrokes("ctrl-h");
+    assert_eq!(things(cx), joined);
+    view.update(cx, |this, cx| this.select(Selection::Parts(vec![0]), false, cx));
+    cx.simulate_keystrokes("ctrl-h");
+    assert_eq!(said(&view, cx), "Select a net, a track or a via first.");
+}

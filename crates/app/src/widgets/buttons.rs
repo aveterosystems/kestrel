@@ -1,5 +1,6 @@
 //! Things to press.
 
+use ecad_text::plain;
 use gpui::{
     Div, ElementId, Hsla, InteractiveElement, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement,
     Styled, div, prelude::*, px,
@@ -10,6 +11,7 @@ use crate::{
     widgets::{
         highlight::{ring, wash},
         icons::icon,
+        marked::marked,
         scrolling::asks_for_sight,
     },
 };
@@ -101,11 +103,11 @@ pub(crate) fn quiet(id: impl Into<ElementId>, name: impl Into<SharedString>, on:
 
 pub(crate) fn link(id: impl Into<ElementId>, name: impl Into<SharedString>, theme: &Theme) -> Stateful<Div> {
     let name = name.into();
-    press(id, name.clone(), theme)
+    press(id, plain(&name), theme)
         .text_color(theme.link)
         .rounded(px(4.))
         .hover(|s| s.underline())
-        .child(name)
+        .child(marked(name))
 }
 
 /// A square of a layer's colour.

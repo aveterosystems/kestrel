@@ -78,6 +78,15 @@ impl Workspace {
                     .on_click(cx.listener(move |this, _, window, cx| this.toggle_table(tab, window, cx)))
             }))
             .child(div().flex_1())
+            .children(self.inside_in_words().map(|words| {
+                status_item("outside", "Go out of this group", true, &theme)
+                    .mr(px(10.))
+                    .child(div().relative().child(words))
+                    .tooltip(tip(&theme, "Go out of this group", "Esc".to_owned()))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.go_outside(cx);
+                    }))
+            }))
             .when(wide > 900., |s| s.children(self.pointer_place(on)))
             .when(wide > 760. && on == DrawingId::Sheet, |s| {
                 let step = unit.show(schematic::GRID as f64, 3);
