@@ -26,7 +26,7 @@ use crate::{
 };
 
 const PROJECT: &str = r#"{"board": {"design_settings": {"rules": {"min_clearance": 0.0},
-    "drc_exclusions": ["clearance|0|0|ok-b|ok-a"]}},
+    "rule_severities": {"track_dangling": "ignore"}, "drc_exclusions": ["clearance|0|0|ok-b|ok-a"]}},
     "net_settings": {"classes": [{"name": "Default", "clearance": 0.2, "track_width": 0.2}]}}"#;
 
 const SHEET: &str = r##"(kicad_sch (version 20250114) (generator "eeschema") (uuid "top") (paper "A4") (lib_symbols
@@ -75,6 +75,7 @@ fn faulty(name: &str, with_sheet: bool) -> Design {
     std::fs::remove_dir_all(&folder).unwrap();
     // Whether KiCad is on this computer must make no difference.
     design.demands = Arc::new(crate::design::demands::Demands {
+        board_file: None,
         top_sheet: None,
         ..(*design.demands).clone()
     });
@@ -236,13 +237,7 @@ fn a_design_counts_as_free_of_errors_only_when_all_was_checked(cx: &mut TestAppC
     board.footprints = Arc::default();
     let demands = design.demands.clone();
     design = Design::new(board, ecad_model::Schematic::default());
-    // KiCad has more checks than this program, so only a project that does not want those is ever free of errors.
     let mut demands = (*demands).clone();
-    let wanted = demands.board.as_mut().unwrap();
-    let unwanted = drc::Kind::NOT_BUILT
-        .iter()
-        .map(|kind| (kind.key().into(), Severity::Ignore));
-    wanted.severities.extend(unwanted);
     design.demands = Arc::new(demands.clone());
     let (view, cx) = open(design, cx);
     cx.run_until_parked();
@@ -255,6 +250,7 @@ fn a_design_counts_as_free_of_errors_only_when_all_was_checked(cx: &mut TestAppC
         );
         let mut design = Design::new(this.design.board.clone(), ecad_model::Schematic::default());
         demands.unread.push("Board: something was not read.".to_owned());
+        demands.board.as_mut().unwrap().has_machined_holes = true;
         design.demands = Arc::new(demands);
         this.set_design(design, None, cx);
     });
@@ -262,6 +258,10 @@ fn a_design_counts_as_free_of_errors_only_when_all_was_checked(cx: &mut TestAppC
     view.update(cx, |this, _| {
         let words: Vec<_> = this.checks_status().into_iter().map(|part| part.2).collect();
         assert_eq!(words, ["0 errors", "0 warnings", "Not all checked"]);
-        assert_eq!(this.not_checked(Set::Board), ["Board: something was not read."]);
+        let not_built = "Not looked for yet: a track joins a via where its ring is machined away.";
+        assert_eq!(
+            this.not_checked(Set::Board),
+            [not_built, "Board: something was not read."]
+        );
     });
 }

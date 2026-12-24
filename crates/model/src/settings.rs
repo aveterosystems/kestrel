@@ -135,6 +135,17 @@ pub struct Stray {
     pub src: Source,
 }
 
+/// What a net class asks of its tracks, by the name of a profile in the project.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TuningProfile {
+    pub class: Arc<str>,
+    pub name: Arc<str>,
+    /// The project has a profile of this name.
+    pub is_known: bool,
+    /// The profile says how wide tracks are.
+    pub has_widths: bool,
+}
+
 /// Settings of single items are found by the item's [`Source`]. An item that is not listed, or that
 /// was made in the app, has the usual ones.
 #[derive(Clone, Debug, Default)]
@@ -161,6 +172,9 @@ pub struct DesignSettings {
     /// Tracks that are bent to give their net its length.
     pub tuned: HashSet<u32>,
     pub strays: Vec<Stray>,
+    pub tuning_profiles: Vec<TuningProfile>,
+    /// Some hole of the board is drilled out again or sunk, which takes copper away.
+    pub has_machined_holes: bool,
     /// `None` until the libraries are read, which is not part of reading the settings.
     pub library_footprints: Option<Arc<LibraryFootprints>>,
 }

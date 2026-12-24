@@ -8,7 +8,7 @@
 
 use ecad_model::{Footprint, FootprintDetails, LayerSet, LibraryFootprint, Pad, PadDetails, PadKind, Side, Source};
 
-use super::super::Scene;
+use super::Scene;
 use super::pads::{self, Described};
 use super::turned_over::turned_over;
 use super::{shapes, zones};
