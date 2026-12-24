@@ -28,9 +28,10 @@ KiCad files → kicad → model → nets ─→ render → canvas → app
 ```
 
 - `connect` takes the board from `model`, and what it finds goes to `app` in the background once a design is open.
-- The app does not use `rules`, `check`, `fill`, `edit` and `fab` yet.
+- `check` goes by what `rules` says the project asks for. The app runs it in the background once what is joined is known, and keeps the checked board, so that after a change only what is near it is checked again.
+- The app does not use `fill`, `edit` and `fab` yet.
 - Engine crates know nothing of the window, so each can be tested without one. Only `app` and `canvas` import GPUI.
-- Long work (opening, building a scene, solving, painting results, sorting long tables, finding what is joined) runs away from the interface thread, and the window takes in the answer when it comes.
+- Long work (opening, building a scene, solving, painting results, sorting long tables, finding what is joined, checking) runs away from the interface thread, and the window takes in the answer when it comes.
 
 ## Inside the app
 
@@ -75,6 +76,13 @@ All paths are below `crates/app/src`.
 | How much is left to route, in the panels and the status bar | `panels/routing.rs` |
 | Properties of what is selected | `panels/properties/` |
 | Tables, saving one as CSV, the rules page | `panels/tables/` |
+| **Checks** | |
+| Running the checks, stopping them, and what a finding holds | `checks/run.rs`, `checks/finding.rs` |
+| What the project asks of a design, and what could not be read of it | `design/demands.rs` |
+| Going to a finding, next and previous, the gap that is drawn | `checks/choose.rs`, `checks/gap.rs` |
+| Marks on the drawings | `checks/marks.rs`, drawn by `flat/flags.rs` in `crates/render/src` |
+| The two tables: rows, headings and what stands over them | `panels/tables/found.rs`, `checks/table.rs` |
+| How the checks stand, in the health panel and the status bar | `checks/standing.rs` |
 | **Simulate** | |
 | Supplies and loads, guessed and typed in | `simulate/rails.rs`, `simulate/setup.rs` |
 | Running the power and heat solver | `simulate/solver.rs` |
