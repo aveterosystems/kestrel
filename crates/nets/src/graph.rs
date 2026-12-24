@@ -418,10 +418,10 @@ type Boxed = GeomWithData<Rectangle<[f64; 2]>, usize>;
 /// Half the usual width of a bus, which is how near counts as touching it.
 const BUS_REACH: Nm = 152_400;
 
-/// Whether `p` is on the line, `by` or nearer.
-pub fn touches(w: &Wire, p: Point, by: Nm) -> bool {
-    let (dx, dy) = ((w.end.x - w.start.x) as f64, (w.end.y - w.start.y) as f64);
-    let (x, y) = ((p.x - w.start.x) as f64, (p.y - w.start.y) as f64);
+/// Whether `p` is on the line from `start` to `end`, or no more than `by` off it.
+pub fn touches(start: Point, end: Point, p: Point, by: Nm) -> bool {
+    let (dx, dy) = ((end.x - start.x) as f64, (end.y - start.y) as f64);
+    let (x, y) = ((p.x - start.x) as f64, (p.y - start.y) as f64);
     let long = dx * dx + dy * dy;
     let t = if long == 0.0 {
         0.0
@@ -431,12 +431,25 @@ pub fn touches(w: &Wire, p: Point, by: Nm) -> bool {
     (x - t * dx).hypot(y - t * dy) <= by as f64
 }
 
+fn runs_by(w: &Wire, p: Point, by: Nm) -> bool {
+    touches(w.start, w.end, p, by)
+}
+
+/// What a bus such as `USB{DP DM}` carries, as it is called on its sheet. `None` for anything else,
+/// buses that are only numbered among it.
+pub fn bus_group(schematic: &Schematic, label: &str) -> Option<Vec<String>> {
+    let mut conn = Conn::new(0, &"/".into(), true);
+    conn.set(&escape(label), &aliases(schematic), 0);
+    (conn.kind == Kind::Group).then(|| conn.local_nets())
+}
+
+fn aliases(schematic: &Schematic) -> Aliases<'_> {
+    let all = schematic.sheets.iter().flat_map(|s| s.bus_aliases.iter());
+    all.map(|a| (&*a.name, &a.members[..])).collect()
+}
+
 impl<'a> Graph<'a> {
     fn new(schematic: &'a Schematic) -> Self {
-        let mut aliases = Aliases::new();
-        for a in schematic.sheets.iter().flat_map(|s| s.bus_aliases.iter()) {
-            aliases.insert(&a.name, &a.members);
-        }
         let paths = (0..schematic.instances.len())
             .map(|i| Page::new(schematic, i).map_or_else(|| "/".into(), |p| p.path().into()));
         let mut below = HashMap::new();
@@ -447,7 +460,7 @@ impl<'a> Graph<'a> {
         }
         Self {
             schematic,
-            aliases,
+            aliases: aliases(schematic),
             paths: paths.collect(),
             below,
             subs: vec![],
@@ -537,7 +550,7 @@ impl<'a> Graph<'a> {
         for (i, l) in sheet.labels.iter().enumerate() {
             let on: Vec<usize> = near(l.at)
                 .into_iter()
-                .filter(|&w| touches(&sheet.wires[w], l.at, 100))
+                .filter(|&w| runs_by(&sheet.wires[w], l.at, 100))
                 .collect();
             if on.len() > 1 {
                 at.entry((l.at.x, l.at.y)).or_default().extend(&on);
@@ -551,7 +564,7 @@ impl<'a> Graph<'a> {
         for j in sheet.junctions.iter() {
             let through = near(j.at).into_iter().filter(|&w| {
                 let w = &sheet.wires[w];
-                touches(w, j.at, 1) && w.start != j.at && w.end != j.at
+                runs_by(w, j.at, 1) && w.start != j.at && w.end != j.at
             });
             at.entry((j.at.x, j.at.y)).or_default().extend(through);
         }
@@ -559,7 +572,7 @@ impl<'a> Graph<'a> {
             let p = Point::new(x, y);
             let on_bus = near(p).into_iter().any(|w| {
                 let w = &sheet.wires[w];
-                w.kind == WireKind::Bus && touches(w, p, BUS_REACH.max(w.width / 2) + 100)
+                w.kind == WireKind::Bus && runs_by(w, p, BUS_REACH.max(w.width / 2) + 100)
             });
             for (n, &a) in here.iter().enumerate() {
                 edges.extend(
