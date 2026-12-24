@@ -5,7 +5,7 @@ use std::{collections::HashSet, sync::Arc};
 use ecad_model::{NetId, Point, mm};
 use ecad_render::Item as Drawn;
 use ecad_sim::{
-    Control, Failure, Problem, Target,
+    Control, Failure, Problem, Target, USUAL_EDGE,
     impedance::{Piece, Return},
 };
 use gpui::{AppContext, Context};
@@ -225,10 +225,9 @@ impl Workspace {
         let Some(found) = self.simulation.lines.found.clone() else {
             return;
         };
-        let judged = judge(&found.along, self.target_of(found.signal));
-        let verdict = self
-            .target_of(found.signal)
-            .map(|t| (judged.usual, t.ohms, judged.good()));
+        let target = self.target_of(found.signal);
+        let judged = judge(&found.along, target, |piece| found.delay(piece));
+        let verdict = target.map(|t| (judged.usual, t.ohms, judged.passes(t)));
         let lines = &mut self.simulation.lines;
         lines.judged = judged;
         match verdict {
@@ -246,17 +245,17 @@ impl Workspace {
     pub(in crate::simulate) fn set_target(
         &mut self,
         signal: Signal,
-        change: impl FnOnce(Option<&Target>) -> Option<(f64, f64)>,
+        change: impl FnOnce(Option<Target>) -> Option<Target>,
         cx: &mut Context<Self>,
     ) {
         let net = self.full_net_name(signal.net);
-        let new = change(self.target_of(signal));
+        let new = change(self.target_of(signal).cloned());
         self.change_signals(cx, |s| {
             let targets = &mut s.targets;
             let at = targets.iter().position(|t| t.net == net);
             match (at, new) {
-                (Some(i), Some((ohms, tolerance))) => (targets[i].ohms, targets[i].tolerance) = (ohms, tolerance),
-                (None, Some((ohms, tolerance))) => targets.push(Target { net, ohms, tolerance }),
+                (Some(i), Some(new)) => targets[i] = Target { net, ..new },
+                (None, Some(new)) => targets.push(Target { net, ..new }),
                 (Some(i), None) => {
                     targets.remove(i);
                 }
@@ -285,17 +284,44 @@ impl Workspace {
             Figure::Target(net) if ohms.is_some() || blank => {
                 // A box is left by choosing another line, so that one is not to be asked.
                 let signal = signal_of(&self.design, net);
-                let tolerance = |t: Option<&Target>| t.map_or(USUAL_TOLERANCE, |t| t.tolerance);
-                self.set_target(signal, |t| Some((ohms?, tolerance(t))), cx);
+                let usual = |ohms| Target {
+                    net: String::new(),
+                    ohms,
+                    tolerance: USUAL_TOLERANCE,
+                    edge: USUAL_EDGE,
+                };
+                let change = |t: Option<Target>| {
+                    let ohms = ohms?;
+                    Some(t.map_or(usual(ohms), |t| Target { ohms, ..t }))
+                };
+                self.set_target(signal, change, cx);
                 true
             }
             Figure::Tolerance(net) => {
                 let signal = signal_of(&self.design, net);
                 let share = figure(typed.trim_end_matches('%')).filter(|v| (0.1..=100.).contains(v));
                 if let Some(share) = share {
-                    self.set_target(signal, |t| Some((t?.ohms, share / 100.)), cx);
+                    let tolerance = share / 100.;
+                    self.set_target(signal, |t| Some(Target { tolerance, ..t? }), cx);
                 }
                 share.is_some()
+            }
+            Figure::Edge(net) => {
+                let signal = signal_of(&self.design, net);
+                let edge = figure(typed.trim_end_matches("ps")).filter(|v| (1. ..=1e6).contains(v));
+                if let Some(edge) = edge {
+                    self.set_target(
+                        signal,
+                        |t| {
+                            Some(Target {
+                                edge: edge * 1e-12,
+                                ..t?
+                            })
+                        },
+                        cx,
+                    );
+                }
+                edge.is_some()
             }
             Figure::Hertz => {
                 let hertz = hertz(typed);

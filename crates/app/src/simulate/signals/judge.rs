@@ -5,12 +5,8 @@ use std::collections::HashMap;
 use ecad_model::{LayerId, NetId, Point};
 use ecad_sim::{
     Target,
-    impedance::{AlongNet, Piece, Return},
+    impedance::{AlongNet, Piece, Return, Stretch, met_by_edge},
 };
-
-/// Of a line's length, how much may be outside its tolerance. The rest is pins, vias and places where it has to
-/// squeeze through.
-pub(in crate::simulate) const MOST_OUTSIDE: f64 = 0.1;
 
 /// Two places closer than this, in nanometres, on the two tracks of a pair are one.
 const SAME_PLACE: f64 = 1e6;
@@ -61,8 +57,8 @@ pub(in crate::simulate) struct Judged {
     pub usual: Option<f64>,
     /// The lowest and the highest.
     pub range: Option<[f64; 2]>,
-    /// Of the length that has a figure, the share outside the tolerance.
-    pub outside: f64,
+    /// The lowest and the highest that an edge of its signal meets. Only with a target, which says how fast that is.
+    pub met: Option<[f64; 2]>,
     /// Nanometres without a way back, and with only a part of one.
     pub missing: f64,
     pub partial: f64,
@@ -71,9 +67,16 @@ pub(in crate::simulate) struct Judged {
 }
 
 impl Judged {
-    pub(in crate::simulate) fn good(&self) -> bool {
-        self.missing == 0. && self.outside <= MOST_OUTSIDE && self.usual.is_some()
+    /// A line has to be made for its target as a whole, and an edge must meet nothing that is far off it.
+    pub(in crate::simulate) fn passes(&self, target: &Target) -> bool {
+        let met = self.met.is_some_and(|met| met.iter().all(|z| !is_off(*z, target)));
+        self.missing == 0. && met && self.usual.is_some_and(|z| !is_off(z, target))
     }
+}
+
+/// Whether an impedance is outside the tolerance.
+pub(in crate::simulate) fn is_off(ohms: f64, target: &Target) -> bool {
+    (ohms / target.ohms - 1.).abs() > target.tolerance
 }
 
 /// The impedance of the line at a piece: between both tracks for a pair.
@@ -89,8 +92,12 @@ pub(super) fn middle(piece: &Piece) -> Point {
     Point::new(piece.from.x.midpoint(piece.to.x), piece.from.y.midpoint(piece.to.y))
 }
 
-/// `along` holds the line's net, and then its partner for a pair.
-pub(in crate::simulate) fn judge(along: &[(NetId, AlongNet)], target: Option<&Target>) -> Judged {
+/// `along` holds the line's net, and then its partner for a pair. `delay` says how many seconds a piece takes.
+pub(in crate::simulate) fn judge(
+    along: &[(NetId, AlongNet)],
+    target: Option<&Target>,
+    delay: impl Fn(&Piece) -> f64,
+) -> Judged {
     let pair = along.len() > 1;
     let all = || along.iter().flat_map(|(_, a)| &a.pieces);
     let mut figures: Vec<(f64, f64)> = all().filter_map(|p| Some((ohms(p, pair)?, length(p)))).collect();
@@ -102,17 +109,34 @@ pub(in crate::simulate) fn judge(along: &[(NetId, AlongNet)], target: Option<&Ta
         sum >= whole / 2.
     });
     let usual = usual.map(|f| f.0);
-    let off = |z: f64| target.is_some_and(|t| (z / t.ohms - 1.).abs() > t.tolerance);
-    let outside: f64 = figures.iter().filter(|f| off(f.0)).map(|f| f.1).sum();
     let of = |path| all().filter(|p| p.path == path).map(length).sum();
     Judged {
         usual,
         range: figures.first().zip(figures.last()).map(|(a, b)| [a.0, b.0]),
-        outside: if whole > 0. { outside / whole } else { 0. },
+        met: target.and_then(|t| met(along, t, delay)),
         missing: of(Return::Missing),
         partial: of(Return::Partial),
         places: places(along, target, usual),
     }
+}
+
+/// What an edge of the signal meets on either track.
+fn met(along: &[(NetId, AlongNet)], target: &Target, delay: impl Fn(&Piece) -> f64) -> Option<[f64; 2]> {
+    let pair = along.len() > 1;
+    let met = along.iter().filter_map(|(_, along)| {
+        let stretch = |p: &Piece| {
+            let ohms = ohms(p, pair);
+            Stretch {
+                ends: [p.from, p.to],
+                // Without a figure it only joins what is on both sides of it.
+                delay: ohms.map_or(0., |_| delay(p)),
+                ohms: ohms.unwrap_or(target.ohms),
+            }
+        };
+        let line: Vec<Stretch> = along.pieces.iter().map(stretch).collect();
+        met_by_edge(&line, target.ohms, target.edge)
+    });
+    met.reduce(|a, b| [a[0].min(b[0]), a[1].max(b[1])])
 }
 
 fn places(along: &[(NetId, AlongNet)], target: Option<&Target>, usual: Option<f64>) -> Vec<Place> {

@@ -21,6 +21,17 @@ pub struct Target {
     pub ohms: f64,
     /// How far off is still good, as a share of the ohms.
     pub tolerance: f64,
+    /// Seconds in which its signal rises from 10 to 90 %. A stretch that is short beside it hardly matters.
+    #[serde(default = "usual_edge")]
+    pub edge: f64,
+}
+
+/// The fastest edge of PCI Express at 2.5 GT/s, an eighth of a bit from 20 to 80 %. An edge that is taken to be too
+/// fast can fail a good line, but never passes a bad one.
+pub const USUAL_EDGE: f64 = 50e-12;
+
+fn usual_edge() -> f64 {
+    USUAL_EDGE
 }
 
 impl Default for Signals {
@@ -40,7 +51,9 @@ impl Signals {
     /// What was asked of a net, if its figures can be real.
     pub fn target(&self, net: &str) -> Option<&Target> {
         let found = self.targets.iter().find(|t| t.net == net)?;
-        let real = (1.0..=1000.0).contains(&found.ohms) && (0.001..=1.0).contains(&found.tolerance);
+        let real = (1.0..=1000.0).contains(&found.ohms)
+            && (0.001..=1.0).contains(&found.tolerance)
+            && (1e-12..=1e-6).contains(&found.edge);
         real.then_some(found)
     }
 }
@@ -58,11 +71,18 @@ mod tests {
             net: "D+".into(),
             ohms,
             tolerance: 0.1,
+            edge: 300e-12,
         };
         setup.signals.targets = vec![target(90.0)];
         let read = Setup::from_json(&setup.to_json()).unwrap();
         assert_eq!(read, setup);
         assert_eq!(read.signals.target("D+"), Some(&target(90.0)));
+        // A setup from before the edge could be typed gets the usual one.
+        let mut old: serde_json::Value = serde_json::from_str(&setup.to_json()).unwrap();
+        let first = old["signals"]["targets"][0].as_object_mut().unwrap();
+        assert!(first.remove("edge").is_some());
+        let old = Setup::from_json(&old.to_string()).unwrap();
+        assert_eq!(old.signals.targets[0].edge, USUAL_EDGE);
         // A figure written by hand that cannot be real asks for nothing.
         setup.signals.targets = vec![target(-5.0)];
         assert_eq!(setup.signals.target("D+"), None);

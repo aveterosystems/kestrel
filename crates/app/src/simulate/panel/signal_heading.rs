@@ -5,7 +5,7 @@ use gpui::{AnyElement, Context, Div, Stateful, StatefulInteractiveElement};
 use crate::{
     drawings::shows::OtherLayers,
     simulate::{
-        panel::signals::{plain, within},
+        panel::signals::plain,
         signals::{Judged, Signal, signal_name},
     },
     widgets::button,
@@ -90,9 +90,12 @@ impl Workspace {
             return "Half of its length is above this and half below.".into();
         };
         let wanted = format!("{} Ω ± {} %", target.ohms, plain(target.tolerance * 100.));
-        match judged.usual {
+        match judged.met.filter(|_| judged.usual.is_some()) {
             None => "None of it could be worked out.".into(),
-            Some(_) => format!("{:.0} % of its length is within {wanted}.", within(judged)),
+            Some([low, high]) => {
+                let edge = plain(target.edge * 1e12);
+                format!("An edge of {edge} ps meets {low:.1} to {high:.1} Ω. The target is {wanted}.")
+            }
         }
     }
 }

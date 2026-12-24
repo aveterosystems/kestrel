@@ -14,7 +14,7 @@ use gpui::{Entity, TestAppContext, VisualTestContext};
 
 use super::{
     follow::{Bench, Travel, follow},
-    judge::{Fault, judge},
+    judge::{Fault, judge, length},
 };
 use crate::{
     drawings::shows::OtherLayers,
@@ -58,40 +58,64 @@ fn target(ohms: f64) -> Target {
         net: String::new(),
         ohms,
         tolerance: 0.1,
+        edge: 50e-12,
     }
+}
+
+/// Every millimetre takes 6 ps, as in common laminate.
+fn slow(piece: &Piece) -> f64 {
+    length(piece) * 6e-18
 }
 
 #[test]
 fn a_line_is_held_against_its_target() {
     let mut ohms = vec![Some(50.); 20];
-    ohms[3] = Some(56.);
-    let good = judge(&[line(NET, &ohms, 0)], Some(&target(50.)));
-    assert_eq!((good.usual, good.range), (Some(50.), Some([50., 56.])));
-    assert!((good.outside - 0.05).abs() < 1e-9 && good.good());
-    // Three of twenty are too many, and it is one place if they touch.
-    (ohms[4], ohms[5]) = (Some(60.), Some(56.));
+    ohms[3] = Some(60.);
+    let good = judge(&[line(NET, &ohms, 0)], Some(&target(50.)), slow);
+    assert_eq!((good.usual, good.range), (Some(50.), Some([50., 60.])));
+    // The edge takes in 25 ps at once: 19 of 50 ohms and 6 of 60.
+    let [low, high] = good.met.unwrap();
+    assert!((low - 50.).abs() < 1e-9 && (high - (1310_f64 / 0.48).sqrt()).abs() < 1e-9);
+    assert!(good.passes(&target(50.)));
+    // More than that is too much, and it is one place if they touch.
+    (ohms[4], ohms[5]) = (Some(60.), Some(60.));
     ohms[10] = Some(40.);
-    let bad = judge(&[line(NET, &ohms, 0)], Some(&target(50.)));
-    assert!(!bad.good());
+    let bad = judge(&[line(NET, &ohms, 0)], Some(&target(50.)), slow);
+    assert!(!bad.passes(&target(50.)));
+    // A slower edge does not mind.
+    let slower = Target {
+        edge: 300e-12,
+        ..target(50.)
+    };
+    let line_met = judge(&[line(NET, &ohms, 0)], Some(&slower), slow);
+    assert!(line_met.passes(&slower) && line_met.places.len() == 2);
+    // Made for another impedance, it is no good however short it is.
+    let short = judge(&[line(NET, &[Some(60.); 2], 0)], Some(&slower), slow);
+    assert!(short.met.unwrap()[1] < 55. && !short.passes(&slower));
     let places: Vec<_> = bad.places.iter().map(|p| (p.fault, p.length, p.ohms)).collect();
     assert_eq!(places, [(Fault::High, 3e6, Some(60.)), (Fault::Low, 1e6, Some(40.))]);
     // A place without a way back comes first, and is never good.
     ohms = vec![Some(50.); 20];
     ohms[7] = None;
-    let open = judge(&[line(NET, &ohms, 0)], Some(&target(50.)));
-    assert_eq!((open.missing, open.outside, open.good()), (1e6, 0., false));
+    let open = judge(&[line(NET, &ohms, 0)], Some(&target(50.)), slow);
+    assert!(open.missing == 1e6 && open.met.unwrap().iter().all(|z| (z - 50.).abs() < 1e-9));
+    assert!(!open.passes(&target(50.)));
     assert_eq!(open.places[0].fault, Fault::Missing);
     // A short partial one that hardly shows is not as bad as a long way far off.
     let mut mixed = line(NET, &[&[Some(50.); 20][..], &[Some(60.); 3]].concat(), 0);
     mixed.1.pieces[7].path = Return::Partial;
-    let faults: Vec<_> = judge(&[mixed], Some(&target(50.)))
+    let faults: Vec<_> = judge(&[mixed], Some(&target(50.)), slow)
         .places
         .iter()
         .map(|p| p.fault)
         .collect();
     assert_eq!(faults, [Fault::High, Fault::Partial]);
     // Without a target only the ends of the range are of interest.
-    let free = judge(&[line(NET, &[Some(50.), Some(50.), Some(50.5), Some(45.)], 0)], None);
+    let free = judge(
+        &[line(NET, &[Some(50.), Some(50.), Some(50.5), Some(45.)], 0)],
+        None,
+        slow,
+    );
     let faults: Vec<_> = free.places.iter().map(|p| (p.fault, p.ohms)).collect();
     // The highest is much like the rest, so only the lowest is worth a look.
     assert_eq!(faults, [(Fault::Low, Some(45.))]);
@@ -102,19 +126,19 @@ fn what_is_wrong_with_both_tracks_of_a_pair_is_said_once() {
     let mut ohms = vec![Some(45.); 20];
     ohms[7] = Some(60.);
     let mut pair = [line(NET, &ohms, 0), line(PARTNER, &ohms, 300_000)];
-    let found = judge(&pair, Some(&target(90.)));
+    let found = judge(&pair, Some(&target(90.)), slow);
     assert_eq!(found.usual, Some(90.));
     assert_eq!(found.places.len(), 1);
     assert_eq!((found.places[0].fault, found.places[0].ohms), (Fault::High, Some(120.)));
-    // Where one runs without the other, that is what is wrong, and it counts as any other length does.
-    let outside = found.outside;
+    // Where one runs without the other, that is what is wrong, and the edge meets it as well.
+    assert!(found.met.unwrap()[1] < 100.);
     let part = |p: &mut Piece| (p.differential, p.apart) = (Some(140.), true);
     part(&mut pair[1].1.pieces[0]);
     // A millimetre of it is what any pin needs.
-    assert_eq!(judge(&pair, Some(&target(90.))).places.len(), 1);
+    assert_eq!(judge(&pair, Some(&target(90.)), slow).places.len(), 1);
     part(&mut pair[1].1.pieces[1]);
-    let found = judge(&pair, Some(&target(90.)));
-    assert!((found.outside - outside - 2. / 40.).abs() < 1e-9);
+    let found = judge(&pair, Some(&target(90.)), slow);
+    assert!(found.met.unwrap()[1] > 100.);
     assert_eq!(
         found.places.last().map(|p| (p.fault, p.net)),
         Some((Fault::Apart, PARTNER))
@@ -210,6 +234,22 @@ fn the_example_shows_its_pair_and_holds_it_against_a_target(cx: &mut TestAppCont
         let found = w.target_of(usb).cloned().unwrap();
         assert_eq!((found.net.as_str(), found.tolerance), ("USB.D+", 0.15));
         assert!(w.simulation.lines.verdicts.contains_key(&usb));
+        // How fast its signal rises is the line's own, and what it meets goes by that.
+        let met = |w: &Workspace| w.simulation.lines.judged.met.unwrap();
+        let wide = |[low, high]: [f64; 2]| high - low;
+        assert_eq!(found.edge, 50e-12);
+        let fast = met(w);
+        w.figure_typed(Figure::Edge(usb.net), "never", cx);
+        w.figure_typed(Figure::Edge(usb.net), "0", cx);
+        assert_eq!(met(w), fast);
+        w.figure_typed(Figure::Edge(usb.net), "300 ps", cx);
+        assert_eq!(
+            w.target_of(usb).map(|t| (t.tolerance, t.edge)),
+            Some((0.15, 300. * 1e-12))
+        );
+        assert!(wide(met(w)) < wide(fast), "{:?} {fast:?}", met(w));
+        let [low, high] = w.simulation.lines.judged.range.unwrap();
+        assert!(low <= fast[0] && fast[1] <= high);
         // A target is for the line it was typed for, though another is on show by now.
         let other = *w.all_signals().iter().find(|s| s.partner.is_none()).unwrap();
         w.simulation.lines.chosen = Some(other);
@@ -377,7 +417,7 @@ fn every_pair_of_a_busy_board_is_worked_out() {
             println!("{name}: no line");
             continue;
         };
-        let judged = judge(&found.along, None);
+        let judged = judge(&found.along, None, |p| found.delay(p));
         let usual = judged.usual.unwrap_or(0.);
         let [missing, partial] = [judged.missing, judged.partial].map(|v| v / 1e6);
         println!("{name}: {usual:.1} ohms, {missing:.2} mm missing, {partial:.2} mm partial, {took:?}");
