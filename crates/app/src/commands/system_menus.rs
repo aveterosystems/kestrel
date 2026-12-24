@@ -1,6 +1,6 @@
 //! The menu bar the system draws, which only a Mac has.
 
-use gpui::{Action, Context, Menu, MenuItem, prelude::*};
+use gpui::{Action, Context, Menu, MenuItem};
 
 use crate::{
     commands::{

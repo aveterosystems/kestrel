@@ -1,0 +1,124 @@
+//! What happens when a key is pressed in the window, and when a shortcut is changed.
+
+use std::time::Instant;
+
+use gpui::{Context, KeyBinding, KeystrokeEvent, Window};
+
+use crate::{
+    commands::Run,
+    keys::{Changed, Press, chord, show},
+    widgets::ms,
+    workspace::{Pick, Workspace},
+};
+
+impl Workspace {
+    /// True when the key was used here and should go no further.
+    pub(crate) fn key(&mut self, e: &KeystrokeEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let k = &e.keystroke;
+        let plain = !k.modifiers.modified();
+        if self.capture.is_some() {
+            self.capture_key(chord(k), cx);
+            return true;
+        }
+        if self.drag.is_some() && k.key == "escape" {
+            self.end_drag(false, window, cx);
+            return true;
+        }
+        if self.over.as_ref().is_some_and(|o| o.closing.is_none()) {
+            return self.over_key(k, window, cx);
+        }
+        let typing = e.context_stack.iter().any(|c| c.contains("Input"));
+        if typing {
+            // Escape and Tab leave the box; the box and the system's own shortcuts get the rest.
+            if k.key == "escape" && plain {
+                self.focus.focus(window, cx);
+                return true;
+            }
+            return false;
+        }
+        let Some(chord) = chord(k) else { return false };
+        let on_drawing = [&self.focus, &self.panes_focus[0], &self.panes_focus[1]]
+            .iter()
+            .any(|f| f.is_focused(window));
+        if self.held.is_none() && matches!(chord.as_str(), "Space" | "Enter") && !on_drawing {
+            return false;
+        }
+        let held = self.held.take().map(|h| h.0);
+        match self.keys.press(held.as_deref(), &chord, |c| self.applies(c)) {
+            Press::Run(id) => self.run(id, window, cx),
+            Press::Wait(first) => {
+                self.held = Some((first, Instant::now()));
+                self.held_timer = Some(cx.spawn(async move |this, cx| {
+                    cx.background_executor().timer(ms(6000)).await;
+                    let _ = this.update(cx, |this, cx| {
+                        this.held = None;
+                        cx.notify();
+                    });
+                }));
+            }
+            Press::Cancel => {}
+            Press::Nothing if chord == "Escape" => {
+                if self.tool != "select" {
+                    self.set_select(cx);
+                } else {
+                    self.select(Pick::Nothing, true, cx);
+                }
+            }
+            Press::Nothing if chord == "Shift+F10" || chord == "Contextmenu" => {
+                let at = self.shown.panes[usize::from(!self.sheet_active())];
+                self.canvas_menu(at.x + at.w / 2., at.y + at.h / 2., window, cx);
+            }
+            Press::Nothing
+                if self.panes_focus[1].is_focused(window) && self.drawing_key(self.on_pane(1), &chord, cx) => {}
+            Press::Nothing
+                if self.panes_focus[0].is_focused(window) && self.drawing_key(self.on_pane(0), &chord, cx) => {}
+            Press::Nothing => return false,
+        }
+        cx.notify();
+        true
+    }
+
+    pub fn rekeyed(&mut self, id: &'static str, keys: &str, cx: &mut Context<Self>) {
+        let note = match self.keys.set(id, keys) {
+            Changed::Set => "Shortcut changed.".to_owned(),
+            Changed::Cleared => "Shortcut cleared.".to_owned(),
+            Changed::Blocked => format!(
+                "{} already does something on its own, so {} cannot be typed.",
+                show(keys.split(' ').next().unwrap_or_default()),
+                show(keys)
+            ),
+            Changed::Lost(l) => {
+                let more = l.len().saturating_sub(2);
+                let names = l.iter().take(2).copied().collect::<Vec<_>>().join(" and ");
+                let more = if more > 0 {
+                    format!(" and {more} more")
+                } else {
+                    String::new()
+                };
+                let keys = if l.len() > 1 { "their keys" } else { "its key" };
+                format!("Set. {names}{more} lost {keys}.")
+            }
+        };
+        self.keys_changed(cx);
+        self.flash(note, cx);
+    }
+
+    pub fn keys_changed(&mut self, cx: &mut Context<Self>) {
+        self.set.keys = self.keys.own().clone();
+        self.bind(cx);
+        self.keep(cx);
+        cx.notify();
+    }
+
+    pub fn bind(&mut self, cx: &mut Context<Self>) {
+        cx.clear_key_bindings();
+        cx.bind_keys(self.base_keys.iter().cloned());
+        let ours = self.keys.native().into_iter().filter_map(|(id, stroke)| {
+            // A key this system does not know is only missing from the menus.
+            KeyBinding::load(&stroke, Box::new(Run { id }), None, false, None, cx).ok()
+        });
+        let ours: Vec<_> = ours.collect();
+        cx.bind_keys(ours);
+        self.menu_stamp.clear();
+    }
+}

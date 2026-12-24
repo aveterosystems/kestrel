@@ -1,13 +1,13 @@
 //! Whether a command can be used now, whether it is ticked, and what it does.
 
-use gpui::{Context, Window, prelude::*};
+use gpui::{Context, Window};
 
 use crate::{
     commands::{COMMANDS, Command, Place, index},
     drawing::{Eye, On},
     layout::{BUILT_IN, Dock, Layout, Panel, Rect, Side, built_in},
     overlays::{Kind, Pop, What},
-    settings::{self, Unit},
+    settings::Unit,
     theme::Mode,
     workspace::{Others, Pick, Sim, View, Workspace, panel_id},
 };

@@ -14,7 +14,7 @@ mod tests;
 
 use std::path::PathBuf;
 
-use gpui::{Action, prelude::*};
+use gpui::Action;
 
 pub use list::COMMANDS;
 
