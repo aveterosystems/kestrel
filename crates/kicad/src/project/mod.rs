@@ -1,21 +1,27 @@
 //! The settings a board takes from the `.kicad_pro` file next to it: net classes and limits.
 //!
+//! - this file: what is in the project file, and which class a net has
+//! - [`patterns`]: the names a class can be given to
+//!
 //! How nets find their classes is ported from KiCad's `common/project/net_settings.cpp`.
 //! Copyright (C) 2020 CERN. Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 //! GPL-3.0-or-later.
+
+mod patterns;
+#[cfg(test)]
+mod tests;
 
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
 use ecad_model::{BusAlias, Limits, NetClass, Nm};
-use regex::Regex;
 use serde_json::Value;
 
-use crate::{Error, format::clamp_mm};
+use crate::Error;
+use crate::format::clamp_mm;
 
-/// Longer buses than this in a pattern are taken as plain text, so a slip cannot fill the memory.
-const LONGEST_BUS: u64 = 4096;
+use patterns::{Pattern, bus_members};
 
 #[derive(Debug, Default)]
 pub(crate) struct Project {
@@ -27,57 +33,6 @@ pub(crate) struct Project {
     assigned: HashMap<String, Vec<Arc<str>>>,
     pub limits: Limits,
     pub bus_aliases: Vec<BusAlias>,
-}
-
-#[derive(Debug)]
-struct Pattern {
-    text: String,
-    /// The text as a regular expression and as a wildcard. A net may match either.
-    rules: Vec<Regex>,
-}
-
-impl Pattern {
-    fn new(text: String) -> Self {
-        let wildcard = regex::escape(&text).replace(r"\*", ".*").replace(r"\?", ".");
-        // Text with nothing special in it only matches itself.
-        let special = |c: char| ".*+?^${}()|[]/\\".contains(c);
-        let rules = match text.contains(special) {
-            true => [text.as_str(), wildcard.as_str()]
-                .iter()
-                .filter_map(|r| Regex::new(&format!("^(?:{r})$")).ok())
-                .collect(),
-            false => Vec::new(),
-        };
-        Self { text, rules }
-    }
-
-    fn matches(&self, net: &str) -> bool {
-        self.text == net || self.rules.iter().any(|r| r.is_match(net))
-    }
-}
-
-/// `D[0..7]` as `D0` to `D7` and `{A B}` as `A` and `B`. Anything else is itself.
-fn bus_members(pattern: &str, depth: usize, out: &mut Vec<String>) {
-    let vector = || {
-        let (prefix, rest) = pattern.split_once('[')?;
-        let (range, suffix) = rest.split_once(']')?;
-        let (a, b) = range.split_once("..")?;
-        let (a, b) = (a.parse::<u64>().ok()?, b.parse::<u64>().ok()?);
-        let plain = !pattern.contains(' ') && !suffix.contains(['[', ']']) && a.abs_diff(b) < LONGEST_BUS;
-        plain.then(|| (a.min(b)..=a.max(b)).map(move |n| format!("{prefix}{n}{suffix}")))
-    };
-    let group = || {
-        let (prefix, members) = pattern.strip_suffix('}')?.split_once('{')?;
-        // These mark overbars and raised or lowered text, not a bus.
-        (!prefix.ends_with(['~', '^', '_', '$']) && !prefix.contains(' ')).then_some(members)
-    };
-    if let Some(members) = vector() {
-        out.extend(members);
-    } else if let Some(members) = group().filter(|_| depth < 8) {
-        members.split_whitespace().for_each(|m| bus_members(m, depth + 1, out));
-    } else {
-        out.push(pattern.to_owned());
-    }
 }
 
 fn length(of: &Value, key: &str) -> Option<Nm> {
@@ -237,72 +192,5 @@ impl Project {
                 self.add_class(class) as u32
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use ecad_model::mm;
-
-    fn project() -> Project {
-        let json = r#"{
-            "board": {"design_settings": {"rules": {"min_clearance": 0.1, "min_hole_to_hole": 0.25}}},
-            "net_settings": {
-                "classes": [
-                    {"name": "Default", "clearance": 0.2, "track_width": 0.25, "priority": 2147483647},
-                    {"name": "Slow", "track_width": 0.5, "clearance": 0.3, "priority": 2},
-                    {"name": "Fast", "track_width": 0.1, "priority": 1}
-                ],
-                "netclass_assignments": {"/CLK": ["Slow"], "/OLD": "Fast", "/NEW": ["Unknown"]},
-                "netclass_patterns": [
-                    {"pattern": "/CL?", "netclass": "Fast"},
-                    {"pattern": "/D[0..3]", "netclass": "Fast"},
-                    {"pattern": "/USB_(P|N)", "netclass": "Slow"},
-                    {"pattern": "/a.b", "netclass": "Slow"}
-                ]
-            }
-        }"#;
-        Project::new(&serde_json::from_str(json).unwrap())
-    }
-
-    #[test]
-    fn nets_find_their_classes() {
-        let mut p = project();
-        let mut class = |net: &str| {
-            let c = p.class_of(net) as usize;
-            p.classes[c].name.to_string()
-        };
-        for (net, want) in [
-            ("", "Default"),
-            ("/D3", "Fast"),
-            ("/D4", "Default"),
-            ("/USB_P", "Slow"),
-            ("/USB_PN", "Default"),
-            ("X/USB_P", "Default"),
-            ("/axb", "Slow"),
-            ("/OLD", "Fast"),
-            ("/NEW", "Unknown"),
-            ("/CLK", "Fast, Slow"),
-        ] {
-            assert_eq!(class(net), want, "{net}");
-        }
-        let both = p.class_of("/CLK") as usize;
-        let both = p.classes[both].clone();
-        assert_eq!((both.track_width, both.clearance), (Some(mm(0.1)), Some(mm(0.3))));
-        assert_eq!(p.classes[0].track_width, Some(mm(0.25)));
-        assert_eq!(
-            (p.limits.clearance, p.limits.hole_to_hole),
-            (Some(mm(0.1)), Some(mm(0.25)))
-        );
-    }
-
-    #[test]
-    fn a_huge_bus_is_not_written_out() {
-        let mut out = Vec::new();
-        bus_members("D[0..99999999999]", 0, &mut out);
-        bus_members("{A{B C} ~{X}}", 0, &mut out);
-        assert_eq!(out[0], "D[0..99999999999]");
-        assert!(out.len() < 8);
     }
 }
