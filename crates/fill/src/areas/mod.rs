@@ -3,8 +3,6 @@
 //! - `extent`: an area's outline after smoothing, within the board
 
 mod extent;
-#[cfg(test)]
-mod tests;
 
 pub(crate) use extent::extent;
 

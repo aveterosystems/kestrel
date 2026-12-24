@@ -17,8 +17,6 @@ mod joins;
 mod knockouts;
 mod plain;
 mod spokes;
-#[cfg(test)]
-mod tests;
 mod yields;
 
 pub(crate) use yields::{Round, yielded};

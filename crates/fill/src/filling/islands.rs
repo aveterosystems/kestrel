@@ -59,12 +59,15 @@ pub(super) fn remove_islands(
     for area in areas.list.iter().filter(|a| by_area.contains_key(&a.id)) {
         let layers = &by_area[&area.id];
         // An area with nothing to hold on to at all keeps everything.
-        if layers.iter().flat_map(|(_, alone)| alone).all(|&alone| alone) {
-            continue;
-        }
+        let nothing_joined = layers.iter().flat_map(|(_, alone)| alone).all(|&alone| alone);
+        let wanted = if nothing_joined {
+            Islands::Keep
+        } else {
+            area.pour.islands
+        };
         for (layer, alone) in layers {
             let part = pieces.entry((area.id, *layer)).or_default();
-            if alone.contains(&true) && drop_unwanted(Arc::make_mut(part), alone, area.pour.islands) {
+            if alone.contains(&true) && drop_unwanted(Arc::make_mut(part), alone, wanted) {
                 removed.push(area.id);
             }
         }

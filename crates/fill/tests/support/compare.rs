@@ -70,7 +70,7 @@ fn furthest(a: &Paths64, b: &Paths64) -> (f64, Point) {
     far.fold((0.0, Point::ZERO), Further::max_by_distance)
 }
 
-type Side = (Point, Point);
+pub type Side = (Point, Point);
 
 /// The sides of some outlines, by the squares of a grid they pass through.
 pub struct Sides {

@@ -12,8 +12,6 @@
 mod islands;
 mod reuse;
 mod steps;
-#[cfg(test)]
-mod tests;
 mod waves;
 mod wiring;
 

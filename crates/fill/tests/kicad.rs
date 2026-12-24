@@ -9,9 +9,10 @@ use std::time::Instant;
 
 use clipper2_rust::ClipType;
 use ecad_fill::AreaId;
-use ecad_model::{LayerId, Point, ZoneFill};
+use ecad_model::{LayerId, LayerKind, Point, ZoneFill};
 use support::compare::{Difference, combine, difference, paths};
 use support::holes::poured_over;
+use support::spacing::too_close;
 use support::{Case, refilled_boards};
 
 /// The fills of every area by layer: whose they are, and what KiCad and we make of it.
@@ -110,4 +111,49 @@ fn beside_kicad() {
         boards.len(),
         100.0 * all.apart / all.theirs.max(1.0)
     );
+}
+
+/// How much nearer than the clearance copper may be, in nanometres.
+const TOLERANCE: f64 = 50.0;
+
+#[test]
+#[ignore = "needs the corpus, and KiCad on the first run"]
+fn copper_keeps_its_distance() {
+    let (mut looked, mut ours, mut theirs) = (0, 0, 0);
+    for path in refilled_boards() {
+        let Some(case) = Case::read(&path) else { continue };
+        let parts = by_part(&case);
+        let zone = |id: AreaId| match id.footprint {
+            None => &*case.board.zones[id.index as usize],
+            Some(f) => &*case.board.footprints[f as usize].zones[id.index as usize],
+        };
+        let on_copper = |layer: u8| matches!(case.board.layers[layer as usize].kind, LayerKind::Copper(_));
+        let parts: Vec<_> = parts.iter().filter(|((_, layer), _)| on_copper(*layer)).collect();
+        let filled: Vec<_> = parts
+            .iter()
+            .map(|((id, l), f)| (zone(*id), LayerId(*l), &f.0[..]))
+            .collect();
+        let (close, count) = too_close(&case, &filled, TOLERANCE);
+        let filled: Vec<_> = parts
+            .iter()
+            .map(|((id, l), f)| (zone(*id), LayerId(*l), &f.1[..]))
+            .collect();
+        let (their_close, _) = too_close(&case, &filled, TOLERANCE);
+        looked += count;
+        ours += close.len();
+        theirs += their_close.len();
+        if !close.is_empty() || !their_close.is_empty() {
+            let name = path.file_stem().unwrap().to_string_lossy();
+            println!(
+                "{name}: {} of ours, {} of KiCad's, of {count}",
+                close.len(),
+                their_close.len()
+            );
+        }
+        for c in close.iter().take(5) {
+            println!("  {c:?}");
+        }
+    }
+    println!("{ours} of {looked} distances too small, and {theirs} of KiCad's");
+    assert_eq!(ours, 0);
 }
