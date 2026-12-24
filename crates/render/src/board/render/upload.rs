@@ -105,6 +105,7 @@ pub(crate) struct GpuPainting {
 }
 
 impl GpuPainting {
+    /// Copies a painting to the graphics card.
     // shortcut: copied while drawing, up to 60 MB for the largest boards. Hand it to another thread if that shows.
     pub fn new(device: &wgpu::Device, p: &Arc<Painting>) -> Self {
         Self {

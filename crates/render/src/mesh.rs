@@ -14,11 +14,13 @@ pub type Local = [i32; 2];
 /// Nothing further than this from the middle of the scene can be drawn: a board 2 m across.
 pub const REACH: i64 = 1_000_000_000;
 
+/// A place counted from an origin, held within reach.
 pub fn local(p: Point, origin: Point) -> Local {
     let d = p - origin;
     [d.x.clamp(-REACH, REACH) as i32, d.y.clamp(-REACH, REACH) as i32]
 }
 
+/// A corner of a filled area.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct Vertex {
@@ -37,6 +39,7 @@ pub struct Edge {
     pub sharp: [bool; 2],
 }
 
+/// A filled area as triangles.
 #[derive(Default)]
 pub struct Mesh {
     pub vertices: Vec<Vertex>,

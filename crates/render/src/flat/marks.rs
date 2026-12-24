@@ -23,6 +23,7 @@ pub enum Mark {
     },
 }
 
+/// What a mark is for, which gives its colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tone {
     Ink,

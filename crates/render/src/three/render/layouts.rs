@@ -18,6 +18,7 @@ pub(super) struct Layouts {
 }
 
 impl Layouts {
+    /// Tells the card about all of them.
     pub fn new(device: &wgpu::Device) -> Self {
         let layout = |entries: &[wgpu::BindGroupLayoutEntry]| {
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: None, entries })
@@ -62,10 +63,12 @@ impl Layouts {
         bind(device, &self.globals, entries)
     }
 
+    /// Binds the settings of single draws.
     pub fn bind_slots(&self, device: &wgpu::Device, slots: wgpu::BindingResource) -> wgpu::BindGroup {
         bind(device, &self.slot, [(0, slots)])
     }
 
+    /// Binds the pictures of the results.
     pub fn bind_results(&self, device: &wgpu::Device, results: &wgpu::Texture) -> wgpu::BindGroup {
         bind(device, &self.results, [(0, TextureView(&array_view(results)))])
     }

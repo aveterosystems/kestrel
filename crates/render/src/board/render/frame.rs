@@ -43,6 +43,7 @@ pub(super) enum Pass {
 }
 
 impl Frame {
+    /// Works out what is seen and what has to be drawn for it.
     pub fn new(renderer: &Renderer, scene: &Scene, view: &View, size: [u32; 2]) -> Self {
         let seen = Seen::new(&view.camera, view.width, view.pixel_ratio, scene.origin, size);
         let detail = Scene::level(view.camera.scale);
@@ -76,6 +77,7 @@ impl Frame {
         widest.min(BATCH).div_ceil(4)
     }
 
+    /// The passes that make the picture, in order.
     pub fn passes(&self) -> Vec<Pass> {
         let base = (0..self.base.len().max(1)).step_by(BATCH).map(Pass::Base);
         let lit = (0..self.lit_channels()).step_by(BATCH).map(Pass::Lit);

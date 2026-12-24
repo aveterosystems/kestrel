@@ -47,6 +47,7 @@ impl Reach {
 }
 
 impl<'a> Ways<'a> {
+    /// Finds what each place joins.
     pub fn new(scene: &Scene, pieces: &'a Pieces, areas: Option<&'a Areas>) -> Self {
         let mut out = Self {
             pieces,

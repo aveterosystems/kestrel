@@ -14,6 +14,7 @@ use crate::three::{
 /// Below this the viewer is endlessly far, and the picture has no perspective.
 const FLAT: f64 = 1e-12;
 
+/// How the camera sees the board.
 pub struct Sight {
     /// The picture in pixels.
     size: [u32; 2],
@@ -28,6 +29,7 @@ pub struct Sight {
 }
 
 impl Sight {
+    /// What the camera sees in a picture that is a `share` of the size.
     pub fn new(scene: &Scene, view: &View, size: [u32; 2], share: u32) -> Self {
         let (camera, origin, unit) = (&view.camera, scene.flat.origin, MM as f64);
         // The same share of the distance is the same in either picture.

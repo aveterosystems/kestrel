@@ -38,6 +38,7 @@ pub(super) struct Hand {
 }
 
 impl<'a> Writer<'a> {
+    /// Starts on an empty picture. What it writes goes to `letters`.
     pub fn new(
         view: &View,
         size: [u32; 2],
@@ -60,6 +61,7 @@ impl<'a> Writer<'a> {
         }
     }
 
+    /// Where a place on the board lies, in pixels from that of the origin.
     pub fn to_pixel(&self, p: Local) -> [f32; 2] {
         let at = [0, 1].map(|i| ((p[i] as f64 + self.origin[i]) * self.exact_scale) as f32);
         [at[0] * self.flip, at[1]]
@@ -139,6 +141,7 @@ pub(super) struct Taken {
 impl Taken {
     const SQUARE: f32 = 4.0;
 
+    /// Nothing taken yet, in a picture that reaches this far from its middle.
     pub fn new(half: [f32; 2]) -> Self {
         let [wide, high] = half.map(|h| (h * 2.0 / Self::SQUARE).ceil() as usize + 1);
         Self {

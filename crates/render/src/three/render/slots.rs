@@ -27,6 +27,7 @@ pub(super) struct Places {
 }
 
 impl Slots {
+    /// Room for a few draws.
     pub fn new(device: &wgpu::Device, layouts: &Layouts) -> Self {
         Self::on(device, layouts, uniform(device, 4 * STRIDE))
     }

@@ -43,12 +43,14 @@ impl Camera {
         if self.flipped { -1.0 } else { 1.0 }
     }
 
+    /// The place on the board under a pixel.
     pub fn to_board(&self, pixel: [f64; 2], size: [u32; 2]) -> Point {
         let x = self.centre[0] + (pixel[0] - size[0] as f64 / 2.0) * self.mirror() / self.scale;
         let y = self.centre[1] + (pixel[1] - size[1] as f64 / 2.0) / self.scale;
         Point::new(x.round() as Nm, y.round() as Nm)
     }
 
+    /// The pixel a place on the board falls on.
     pub fn to_pixel(&self, p: Point, size: [u32; 2]) -> [f64; 2] {
         [
             (p.x as f64 - self.centre[0]) * self.scale * self.mirror() + size[0] as f64 / 2.0,
@@ -69,6 +71,7 @@ impl Camera {
         }
     }
 
+    /// Moves the picture by some pixels.
     pub fn pan(&mut self, pixels: [f64; 2]) {
         self.centre[0] -= pixels[0] * self.mirror() / self.scale;
         self.centre[1] -= pixels[1] / self.scale;
@@ -81,6 +84,7 @@ impl Camera {
     }
 }
 
+/// The grid behind the board.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Grid {
     pub step: Nm,

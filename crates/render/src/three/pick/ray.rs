@@ -11,6 +11,7 @@ pub(super) struct Ray {
 }
 
 impl Ray {
+    /// The place this far along it.
     pub fn at(&self, t: f64) -> DVec3 {
         self.from + self.way * t
     }

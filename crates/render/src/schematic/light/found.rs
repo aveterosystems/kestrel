@@ -8,6 +8,7 @@ use ecad_nets::{Item, Net, Page};
 use super::paths::Paths;
 use crate::{geometry, schematic::draw};
 
+/// What some nets have on one page.
 pub struct Found<'a> {
     /// The ends and the width of each wire.
     pub wires: Vec<(Point, Point, Nm)>,
@@ -17,6 +18,7 @@ pub struct Found<'a> {
     pub names: Vec<(Item, Point)>,
 }
 
+/// A pin on a lit net.
 pub struct LitPin {
     /// Its symbol's place on the sheet.
     pub symbol: u32,
@@ -43,6 +45,7 @@ impl Travel {
 }
 
 impl<'a> Found<'a> {
+    /// What some nets have on one page.
     pub fn on(page: &Page<'a>, nets: &[Net]) -> Self {
         let all = nets
             .iter()
@@ -109,6 +112,7 @@ impl<'a> Found<'a> {
         clicked.map(nearest).or(first)
     }
 
+    /// How far everything is from a place, along the wires.
     pub fn travel(&self, start: Point) -> Travel {
         let mut paths = Paths::default();
         paths.place(start);

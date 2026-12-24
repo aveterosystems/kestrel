@@ -25,6 +25,7 @@ pub(super) struct Pieces {
 }
 
 impl Pieces {
+    /// All copper of some nets.
     pub fn new(scene: &Scene, nets: &[NetId]) -> Self {
         let mut out = Self::default();
         let copper = nets.iter().filter(|n| **n != NetId::NONE);
@@ -61,6 +62,7 @@ impl Pieces {
 }
 
 impl Piece {
+    /// Whether it is a straight track.
     pub fn is_track(&self) -> bool {
         matches!(self.item, Item::Track(_))
     }

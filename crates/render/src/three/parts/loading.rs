@@ -46,6 +46,7 @@ pub struct GpuShape {
 }
 
 impl GpuShape {
+    /// Copies a shape to the graphics card.
     pub fn new(device: &wgpu::Device, shape: Shape) -> Self {
         Self {
             corners: buffer(device, &shape.corners, wgpu::BufferUsages::VERTEX),
@@ -71,6 +72,7 @@ impl Shapes {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// How far the loading is.
     pub fn progress(&self) -> Progress {
         self.lock().progress.clone()
     }

@@ -12,6 +12,7 @@ use crate::{
     three::{cut::Saw, scene::Hole, stack::PLATING, view::Axis},
 };
 
+/// What is drawn into the rows of the cut face.
 pub struct Rows {
     pub globals: Globals,
     pub jobs: Vec<Job>,

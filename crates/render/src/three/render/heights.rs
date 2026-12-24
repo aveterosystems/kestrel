@@ -62,6 +62,7 @@ impl Grid {
 }
 
 impl Heights {
+    /// How much of the card's memory it takes.
     pub fn bytes(&self) -> u64 {
         // Two sides of two bytes for each texel, and all the halves together are a third as much again.
         self.grid.size[0] as u64 * self.grid.size[1] as u64 * 2 * 2 * 4 / 3

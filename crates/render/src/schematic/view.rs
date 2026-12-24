@@ -29,6 +29,7 @@ pub struct SheetView {
 }
 
 impl SheetView {
+    /// The dark theme with nothing lit.
     pub fn new(camera: Camera) -> Self {
         Self {
             camera,

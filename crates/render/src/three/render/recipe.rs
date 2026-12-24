@@ -73,6 +73,7 @@ pub(super) struct Kit<'a> {
 }
 
 impl Kit<'_> {
+    /// Makes them all at once, on several threads.
     pub fn together<const N: usize>(self, recipes: [Recipe; N]) -> [wgpu::RenderPipeline; N] {
         together(recipes, |recipe| self.make(recipe))
     }

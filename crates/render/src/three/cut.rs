@@ -18,6 +18,7 @@ pub struct Saw {
 }
 
 impl Saw {
+    /// The cut of a view, if it has one.
     pub fn new(scene: &board::Scene, view: &View) -> Option<Self> {
         let ((axis, side), cut) = view.cut_side().zip(view.cut)?;
         let from = match axis {

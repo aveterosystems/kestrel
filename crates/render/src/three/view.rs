@@ -27,6 +27,7 @@ pub struct Cut {
     pub at: Nm,
 }
 
+/// How finely everything is drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Quality {
     #[default]
@@ -35,6 +36,7 @@ pub enum Quality {
     Low,
 }
 
+/// What to show, and how.
 #[derive(Clone, Debug)]
 pub struct View {
     pub camera: Camera,

@@ -26,6 +26,7 @@ pub enum Face {
     Corner,
 }
 
+/// Where the board is seen from.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Camera {
     /// The place in the middle of the picture.

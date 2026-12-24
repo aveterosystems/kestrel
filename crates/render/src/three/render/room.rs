@@ -27,6 +27,7 @@ pub(super) struct Room {
 }
 
 impl Room {
+    /// How much of the card's memory it takes.
     pub fn bytes(&self) -> u64 {
         let one = self.size[0] as u64 * self.size[1] as u64;
         let picked = if self.picked.is_some() { 2 } else { 0 };
@@ -47,6 +48,7 @@ pub(super) struct CutRows {
 }
 
 impl CutRows {
+    /// How much of the card's memory it takes.
     pub fn bytes(&self) -> u64 {
         self.along as u64 * self.count as u64 * 4
     }

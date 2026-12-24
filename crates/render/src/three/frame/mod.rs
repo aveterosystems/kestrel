@@ -37,6 +37,7 @@ use sight::Sight;
 /// The most layers of copper there is room for in the shader.
 const COPPERS: usize = 32;
 
+/// All that is worked out for one picture.
 pub struct Frame<'a> {
     pub globals: Globals,
     pub seen: Seen,

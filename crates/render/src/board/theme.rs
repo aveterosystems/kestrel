@@ -29,6 +29,7 @@ pub struct Theme {
 }
 
 impl Theme {
+    /// Bright copper on a dark ground.
     pub fn dark(board: &Board) -> Self {
         const COPPER: [u32; 8] = [
             0xe2533f, 0x5dbb63, 0xb18af0, 0x35b7cb, 0xe477b5, 0xb2bd40, 0x8a97f7, 0x3f86f2,
@@ -58,6 +59,7 @@ impl Theme {
         }
     }
 
+    /// Deep colours on a white ground.
     pub fn light(board: &Board) -> Self {
         const COPPER: [u32; 8] = [
             0xc4472a, 0x2a8a4a, 0x7a4cc2, 0x17809a, 0xb03f7f, 0x667a16, 0x5061c8, 0x1b62c2,

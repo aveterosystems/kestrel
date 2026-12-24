@@ -18,6 +18,7 @@ pub fn wire_width(w: &Wire) -> Nm {
     }
 }
 
+/// A wire or a bus.
 pub fn wire(p: &mut Painter, w: &Wire, i: u32) {
     let usual = if w.kind == WireKind::Bus {
         Shade::Bus
@@ -61,6 +62,7 @@ pub fn dot(j: &Junction) -> Solid {
     Solid::disc(j.at, d as f64 / 2.0)
 }
 
+/// The dot where wires join.
 pub fn junction(p: &mut Painter, page: &Page, j: &Junction, i: u32) {
     let dot = dot(j);
     let on_bus = is_bus(page, Item::Junction(i));

@@ -103,6 +103,7 @@ pub(crate) struct Stream {
 }
 
 impl Stream {
+    /// An empty one.
     pub fn new(device: &wgpu::Device) -> Self {
         Self {
             buffer: Self::room(device, 4096),
@@ -119,6 +120,7 @@ impl Stream {
         })
     }
 
+    /// Replaces what it holds, and makes more room if that is needed.
     pub fn write<T: Pod>(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, data: &[T]) {
         let most = (device.limits().max_buffer_size / 2) as usize / size_of::<T>();
         let data = &data[..data.len().min(most)];

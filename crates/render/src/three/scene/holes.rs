@@ -25,6 +25,7 @@ pub struct Hole {
     pub net: u32,
 }
 
+/// Marks the hole of a via.
 pub const VIA: u32 = 1 << 31;
 
 impl Hole {

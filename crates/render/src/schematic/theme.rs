@@ -30,6 +30,7 @@ pub struct SheetTheme {
 }
 
 impl SheetTheme {
+    /// Light lines on a dark ground.
     pub fn dark() -> Self {
         Self {
             ground: rgb(0x121418),
@@ -49,6 +50,7 @@ impl SheetTheme {
         }
     }
 
+    /// Dark lines on a white ground.
     pub fn light() -> Self {
         Self {
             ground: rgb(0xfbfcfe),

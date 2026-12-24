@@ -16,6 +16,7 @@ pub(crate) struct Entry {
 }
 
 impl Index {
+    /// Finds the bounds of everything on the board.
     pub fn build(board: &Board) -> Self {
         let mut all = own_items(board);
         for (i, f) in (0..).zip(board.footprints.iter()) {
@@ -33,6 +34,7 @@ impl Index {
         self.0.iter().fold(Rect::EMPTY, |r, e| r.union(e.bounds))
     }
 
+    /// What has bounds that touch an area.
     pub fn near(&self, area: &Rect) -> impl Iterator<Item = &Entry> {
         self.0.locate_in_envelope_intersecting(envelope(area))
     }

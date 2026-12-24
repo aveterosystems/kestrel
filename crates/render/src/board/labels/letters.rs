@@ -32,6 +32,7 @@ pub(super) struct Letters {
 }
 
 impl Letters {
+    /// Sets a name in letters, with bars over what is written as `~{…}`.
     pub fn set(&self, name: &str) -> Word {
         let mut out = Word::default();
         let mut bar = None;

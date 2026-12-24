@@ -109,6 +109,7 @@ impl View {
         }
     }
 
+    /// Whether anything of a layer is seen.
     pub fn shows(&self, board: &Board, l: LayerId) -> bool {
         self.level(board, l).0 > 0.0
     }

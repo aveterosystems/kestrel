@@ -18,6 +18,7 @@ pub struct Paths {
 }
 
 impl Paths {
+    /// The number of a place, which is added if it is new.
     pub fn place(&mut self, p: Point) -> usize {
         *self.at.entry(p).or_insert_with(|| {
             self.places.push(p);

@@ -13,6 +13,7 @@ pub(super) struct Results {
 }
 
 impl Results {
+    /// How much of the card's memory it takes.
     pub fn bytes(&self) -> u64 {
         self.size[0] as u64 * self.size[1] as u64 * 4 * self.views.len() as u64
     }

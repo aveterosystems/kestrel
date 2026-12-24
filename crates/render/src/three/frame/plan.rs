@@ -103,6 +103,7 @@ impl Plan {
         (self.channels - 1).min(254) as u8
     }
 
+    /// Adds something to draw into one channel.
     pub fn job(&mut self, channel: u8, mut slot: Slot, what: Vec<Cover>) {
         slot.paint[channel as usize % 4] = 1.0;
         self.jobs.push((channel as usize / 4, slot, what));
