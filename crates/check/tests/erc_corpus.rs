@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use ecad_check::erc::{Finding, check, place};
-use ecad_kicad::{load_erc_settings, load_schematic};
+use ecad_kicad::{load_erc_settings, load_libraries, load_schematic};
 use ecad_model::{Point, Schematic, Severity};
 use ecad_nets::Nets;
 use serde_json::Value;
@@ -16,7 +16,7 @@ use serde_json::Value;
 mod common;
 mod truth;
 use common::{corpus, files};
-use truth::{PARTS, report};
+use truth::{PARTS, folders, report};
 
 /// A finding without its words: its kind, how much it matters, and where its items are.
 #[derive(Clone, Debug, PartialEq)]
@@ -153,8 +153,9 @@ fn findings_are_those_of_kicad() {
         let loaded = load_schematic(&path).unwrap().schematic;
         let settings = load_erc_settings(&path).unwrap();
         let nets = Nets::build(&loaded);
+        let libraries = load_libraries(&path, &loaded, &folders());
         let started = Instant::now();
-        let found = check(&loaded, &nets, &settings);
+        let found = check(&loaded, &nets, &settings, Some(&libraries));
         slowest = slowest.max((started.elapsed(), name.clone()));
         let (ours, theirs) = (ours(&loaded, &found), theirs(&report));
         for f in &ours {

@@ -10,6 +10,7 @@ mod common;
 mod drawn;
 mod embedded;
 mod format;
+mod libraries;
 mod notes;
 mod project;
 mod save;
@@ -22,6 +23,7 @@ use std::path::{Path, PathBuf};
 
 pub use board::{LoadedBoard, load_board};
 pub use format::{length, number, quote};
+pub use libraries::{KicadFolders, load_libraries};
 pub use notes::{Note, NoteKind};
 pub use save::{Lock, Saved, lock_on, save};
 pub use schematic::{LoadedSchematic, LoadedSymbols, SheetFile, load_schematic, load_symbols};

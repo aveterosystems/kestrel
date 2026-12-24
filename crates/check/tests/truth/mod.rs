@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{LazyLock, Mutex};
 
+use ecad_kicad::KicadFolders;
 use serde_json::Value;
 
 use crate::common::{Folder, corpus, files};
@@ -41,6 +42,14 @@ static SETTINGS: LazyLock<Folder> = LazyLock::new(|| {
     }
     folder
 });
+
+/// What KiCad was told to use, for our side of the comparison.
+pub fn folders() -> KicadFolders {
+    KicadFolders {
+        settings: SETTINGS.0.join("10.0"),
+        shared: Path::new(KICAD).join("SharedSupport"),
+    }
+}
 
 pub const PARTS: [&str; 2] = ["demos", "qa/data/eeschema"];
 

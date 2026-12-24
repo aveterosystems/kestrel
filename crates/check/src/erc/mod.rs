@@ -19,6 +19,7 @@
 //! - `units`: parts of several units that do not agree or are not all there.
 //! - `texts`: variables nobody knows, field names, net classes and messages written on the sheet.
 //! - `libraries`: symbols and footprints against their libraries.
+//! - `symbol_copies`: whether a symbol is still as its library has it.
 
 mod buses;
 mod checker;
@@ -26,17 +27,19 @@ mod ends;
 mod kind;
 mod label_names;
 mod labels;
+mod libraries;
 mod names;
 mod no_connects;
 mod pin_numbers;
 mod pin_pairs;
 mod references;
 mod sheets;
+mod symbol_copies;
 mod texts;
 mod units;
 mod wires;
 
-use ecad_model::{ErcSettings, Point, Schematic, Severity};
+use ecad_model::{ErcSettings, Libraries, Point, Schematic, Severity};
 use ecad_nets::{Item, Nets};
 
 use checker::Checker;
@@ -62,8 +65,14 @@ pub struct Finding {
     pub text: String,
 }
 
-/// Everything the project does not want to ignore, in the order of the sheets.
-pub fn check(schematic: &Schematic, nets: &Nets, settings: &ErcSettings) -> Vec<Finding> {
+/// Everything the project does not want to ignore, in the order of the sheets. Without `libraries`
+/// nothing is said about them.
+pub fn check(
+    schematic: &Schematic,
+    nets: &Nets,
+    settings: &ErcSettings,
+    libraries: Option<&Libraries>,
+) -> Vec<Finding> {
     let Some(mut c) = Checker::new(schematic, nets, settings) else {
         return vec![];
     };
@@ -78,5 +87,6 @@ pub fn check(schematic: &Schematic, nets: &Nets, settings: &ErcSettings) -> Vec<
     pin_numbers::check(&mut c);
     pin_pairs::check(&mut c);
     texts::check(&mut c);
+    libraries::check(&mut c, libraries);
     c.finish()
 }
