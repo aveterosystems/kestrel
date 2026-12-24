@@ -140,7 +140,7 @@ fn paint_side(s: &Shown, over: bool, t: &Colours, window: &mut Window) {
 /// The outlines of a word in the middle of a side, as text on screen cannot be tilted.
 fn letters(word: &str, place: impl Fn(f64, f64) -> gpui::Point<Pixels>) -> Vec<Path> {
     const SIZE: f64 = 11.5;
-    let Ok(font) = ttf_parser::Face::parse(crate::FONTS[1], 0) else {
+    let Ok(font) = ttf_parser::Face::parse(crate::fonts::MEDIUM, 0) else {
         return vec![];
     };
     let scale = SIZE / f64::from(font.units_per_em());
