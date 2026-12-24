@@ -1,9 +1,9 @@
 //! What every result takes for granted and leaves out, in words.
 
-use crate::Study;
+use super::Study;
 use crate::setup::{Setup, Standing};
 
-pub(crate) fn assumptions(setup: &Setup, study: Study) -> Vec<String> {
+pub(super) fn assumptions(setup: &Setup, study: Study) -> Vec<String> {
     let mut out = Vec::new();
     let (c, air, lam) = (&setup.copper, &setup.air, &setup.laminate);
     let given: Vec<&str> = c.thickness_um.keys().map(String::as_str).collect();
@@ -89,7 +89,7 @@ pub(crate) fn assumptions(setup: &Setup, study: Study) -> Vec<String> {
     out
 }
 
-pub(crate) fn left_out(setup: &Setup, study: Study) -> Vec<String> {
+pub(super) fn left_out(setup: &Setup, study: Study) -> Vec<String> {
     let mut out = vec!["The estimated error is that of the mesh alone, not of the assumptions.".to_string()];
     if study != Study::Heat {
         out.push("Only steady current is worked out: no switching, ripple or start-up.".into());

@@ -6,7 +6,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use ecad_model::Board;
 
-use crate::{Aim, Control, Failure, Results, Setup, Solver, Study};
+use super::{Aim, Results, Solver, Study};
+use crate::{Control, Failure, Setup};
 
 /// What the background thread has to say.
 #[derive(Clone, Debug)]
