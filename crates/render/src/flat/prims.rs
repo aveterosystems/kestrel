@@ -30,6 +30,9 @@ pub(crate) const ARC: u32 = 1;
 pub(crate) const BOX: u32 = 2;
 pub(crate) const EDGE: u32 = 3;
 
+/// Set for a letter with an outline, whatever kind it says it is.
+pub(crate) const LETTER: u32 = 1 << 7;
+
 /// A solid as the shader reads it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]

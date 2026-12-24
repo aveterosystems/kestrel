@@ -133,6 +133,26 @@ impl Stream {
     }
 }
 
+/// A picture of four whole numbers for each place, in rows of `wide`.
+pub(crate) fn numbers(device: &wgpu::Device, queue: &wgpu::Queue, wide: u32, data: &[[i16; 4]]) -> wgpu::Texture {
+    let desc = wgpu::TextureDescriptor {
+        label: None,
+        size: wgpu::Extent3d {
+            width: wide,
+            height: data.len() as u32 / wide,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba16Sint,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    };
+    device.create_texture_with_data(queue, &desc, TextureDataOrder::LayerMajor, cast_slice(data))
+}
+
 pub(crate) fn globals_binding(binding: u32, size: u64, dynamic: bool) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
@@ -160,6 +180,17 @@ pub(crate) fn picture_binding(binding: u32, array: bool, smooth: bool) -> wgpu::
             multisampled: false,
         },
         count: None,
+    }
+}
+
+pub(crate) fn numbers_binding(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Sint,
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        ..picture_binding(binding, false, false)
     }
 }
 

@@ -8,13 +8,16 @@ use ecad_model::*;
 
 use crate::{
     geometry::Solid,
-    schematic::painter::{LETTER, Level, PEN, Painter},
+    schematic::{
+        letters::{self, Lettering},
+        painter::{LETTER, Level, PEN, Painter},
+    },
 };
 
 impl Painter {
     /// Writes a text, and gives the box around it.
     pub fn words(&mut self, colour: u32, text: &str, at: Point, angle: f64, style: &TextStyle) -> Option<Solid> {
-        // shortcut: text in an outline font is drawn in KiCad's own, load the font once the model carries its outlines
+        // shortcut: whatever font its style asks for is not looked at, load it once the model carries its outlines
         let (w, h) = (style.size.0.abs(), style.size.1.abs());
         let usual = if style.bold { w / 5 } else { PEN };
         let style = TextStyle {
@@ -22,23 +25,29 @@ impl Painter {
             thickness: Some(style.thickness.filter(|&t| t > 1).unwrap_or(usual)),
             ..style.clone()
         };
-        let r = ecad_text::pen(&style) as f64 / 2.0;
-        let strokes = ecad_text::strokes(text, &style);
+        let set = match self.lettering {
+            Lettering::Plex => letters::set(text, &style),
+            Lettering::KiCad => letters::set_in_strokes(text, &style),
+        }?;
         let place = |[x, y]: [f64; 2]| Point::new(x.round() as Nm, y.round() as Nm).rotated(angle) + at;
-        let line = |(a, b)| Solid::Line {
-            a: place(a),
-            b: place(b),
-            r,
-        };
-        let solids: Vec<_> = ecad_text::segments(&strokes).map(line).collect();
-        self.add(Level::Letters, LETTER, colour, h, &solids);
-        let (min, max) = ecad_text::extent(&strokes)?;
-        Some(Solid::Box {
-            c: place([(min[0] + max[0]) / 2.0, (min[1] + max[1]) / 2.0]),
-            half: ((max[0] - min[0]) / 2.0 + r, (max[1] - min[1]) / 2.0 + r),
+        let ([left, top], [right, bottom]) = (set.min, set.max);
+        let area = Solid::Box {
+            c: place([(left + right) / 2.0, (top + bottom) / 2.0]),
+            half: ((right - left) / 2.0, (bottom - top) / 2.0),
             r: 0.0,
             angle,
-        })
+        };
+        if !set.letters.is_empty() {
+            self.letters(colour, h, &set, place, area.bounds());
+        }
+        let line = |line: &letters::Line| Solid::Line {
+            a: place(line.from),
+            b: place(line.to),
+            r: line.pen / 2.0,
+        };
+        let lines: Vec<_> = set.lines.iter().map(line).collect();
+        self.add(Level::Letters, LETTER, colour, h, &lines);
+        Some(area)
     }
 }
 

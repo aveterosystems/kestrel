@@ -9,7 +9,7 @@ use super::{
     prims::{Ink, Prim, Tile},
 };
 use crate::{
-    gpu::{globals_binding, picture_binding, sampler_binding, together},
+    gpu::{globals_binding, numbers_binding, picture_binding, sampler_binding, together},
     mesh::Vertex,
 };
 
@@ -20,6 +20,7 @@ pub(crate) const SHADER: &str = concat!(
     include_str!("shaders/solids.wgsl"),
     include_str!("shaders/masks.wgsl"),
     include_str!("shaders/inks.wgsl"),
+    include_str!("shaders/outlines.wgsl"),
     include_str!("shaders/pages.wgsl"),
     include_str!("shaders/letters.wgsl"),
     include_str!("shaders/layers.wgsl"),
@@ -30,6 +31,7 @@ pub(crate) const SHADER: &str = concat!(
 pub(crate) struct Layouts {
     pub globals: wgpu::BindGroupLayout,
     pub letters: wgpu::BindGroupLayout,
+    pub outlines: wgpu::BindGroupLayout,
     pub composite: wgpu::BindGroupLayout,
 }
 
@@ -45,6 +47,7 @@ impl Layouts {
                 sampler_binding(2),
             ]),
             letters: layout(&[picture_binding(0, false, true), sampler_binding(1)]),
+            outlines: layout(&[numbers_binding(0)]),
             composite: layout(&[
                 globals_binding(0, size_of::<Composite>() as u64, true),
                 picture_binding(1, false, false),
@@ -137,6 +140,7 @@ impl Pipelines {
             target,
         };
         let composite = Some(&layouts.composite);
+        let outlines = Some(&layouts.outlines);
         let recipes = [
             recipe(["mask_vertex", "mask_fragment"], PRIM, None, mask),
             recipe(["area_vertex", "area_fragment"], CORNER, None, mask),
@@ -150,8 +154,8 @@ impl Pipelines {
                 Some(&layouts.letters),
                 screen,
             ),
-            recipe(["page_vertex", "page_fragment"], INK, None, screen),
-            recipe(["page_area_vertex", "page_area_fragment"], CORNER, None, screen),
+            recipe(["page_vertex", "page_fragment"], INK, outlines, screen),
+            recipe(["page_area_vertex", "page_area_fragment"], CORNER, outlines, screen),
             recipe(["sheet_vertex", "sheet_fragment"], &[], composite, screen),
             recipe(["paint_vertex", "paint_fragment"], TILE, composite, screen),
         ];

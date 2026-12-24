@@ -52,6 +52,19 @@ fn buses_overbars_boxes_and_crosses() {
 }
 
 #[test]
+fn letters_of_every_kind() {
+    check("letters", &sheets::letters(), [1200, 480], |_, _| {});
+    with_gpu(|gpu| {
+        let schematic = sheets::load(&sheets::letters());
+        let nets = Arc::new(Nets::build(&schematic));
+        let kicad = SheetScene::lettered(&schematic, 0, &nets, Lettering::KiCad).unwrap();
+        let sheet = gpu.upload_sheet(kicad);
+        let view = SheetView::new(Camera::fit(sheet.scene.bounds, [1200, 480], 8.0, false));
+        compare("sheet-kicad-letters", &gpu.draw_sheet(&sheet, &view, [1200, 480]));
+    });
+}
+
+#[test]
 fn a_child_sheet() {
     check("child", &sheets::child(), [440, 360], |_, _| {});
 }

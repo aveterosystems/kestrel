@@ -36,4 +36,4 @@ pub use flat::{
     marks::{Mark, Tone},
 };
 pub use gpu::TooLarge;
-pub use schematic::{GpuSheet, SheetLight, SheetRenderer, SheetScene, SheetTheme, SheetView};
+pub use schematic::{GpuSheet, Lettering, SheetLight, SheetRenderer, SheetScene, SheetTheme, SheetView};

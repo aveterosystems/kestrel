@@ -39,7 +39,7 @@ impl SheetScene {
         let start = found.start(from).unwrap_or(self.origin);
         let travel = found.travel(start);
         let glow = found.glow(&travel, self.origin);
-        let (gold, around) = found.gold(&page, &travel, &glow, self.origin);
+        let (gold, around) = found.gold(&page, &travel, &glow, (self.origin, self.lettering));
         SheetLight {
             nets: nets.to_vec(),
             reach: travel.reach,
