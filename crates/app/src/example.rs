@@ -7,7 +7,7 @@ use ecad_sim::{Demand, Setup};
 
 use crate::{
     design::Design,
-    supply::{Rail, Supplies},
+    simulate::{rails::Rail, setup::Supplies},
 };
 
 /// Reference, value, footprint, what it is, sheet, place in millimetres, and its pins as
@@ -464,6 +464,7 @@ const CLASSES: [(&str, f64, f64, f64, f64, f64, f64); 3] = [
 
 /// Name, thickness in micrometres, material, permittivity, loss.
 type Ply = (&'static str, f64, &'static str, Option<f64>, Option<f64>);
+
 const STACK: [Ply; 15] = [
     ("F.Cu", 35., "Copper", None, None),
     ("", 100., "FR4", Some(4.5), Some(0.02)),
@@ -519,6 +520,7 @@ pub fn design() -> Design {
 
 /// What feeds the example's power nets, and what each part takes from them in amperes.
 type Supplied = (&'static str, f64, &'static str, &'static [(&'static str, f64)]);
+
 const SUPPLIES: &[Supplied] = &[
     (
         "VDD",
@@ -528,6 +530,7 @@ const SUPPLIES: &[Supplied] = &[
     ),
     ("USB.VBUS", 5., "J3", &[("U2", 0.5), ("U5", 0.04)]),
 ];
+
 /// What its parts give off, in watts.
 const WARM: &[(&str, f64)] = &[("U1", 0.45), ("U2", 0.38), ("U5", 0.12), ("L2", 0.06)];
 
@@ -941,6 +944,7 @@ fn property(name: &str, text: &str, at: (f64, f64), h: HAlign, visible: bool) ->
 
 /// How far apart pins are, and how long they are.
 const PITCH: f64 = 2.54;
+
 /// Room between the edge of the paper and what is on it.
 const EDGE: f64 = 25.4;
 

@@ -1,0 +1,71 @@
+//! The bar over the board that says what the colours mean.
+
+use ecad_render::RAMP;
+use gpui::{Div, ParentElement, Styled, canvas, div, fill, point, px, size};
+
+use crate::{
+    simulate::{figures::show, picture::Scale},
+    workspace::Workspace,
+};
+
+impl Workspace {
+    /// What the colours mean, over a corner of the board.
+    pub fn sim_scale(&self) -> Option<Div> {
+        let s = self.simulation.shown.as_ref()?;
+        let Scale { lo, top, highest, .. } = s.scale;
+        let steps = (0..5).rev().map(|k| {
+            let v = lo + (top - lo) * f64::from(k) / 4.;
+            let more = if k == 4 && highest > top * 1.001 { "≥ " } else { "" };
+            div().child(format!("{more}{}", show(s.what, v)))
+        });
+        let colour = |c: [f32; 4]| {
+            gpui::Hsla::from(gpui::Rgba {
+                r: c[0],
+                g: c[1],
+                b: c[2],
+                a: c[3],
+            })
+        };
+        let bar = canvas(
+            |_, _, _| {},
+            move |b, _, window, _| {
+                // One line a pixel, so the colours are mixed just as they are on the board.
+                let count = f32::from(b.size.height).round().max(1.) as usize;
+                for i in 0..count {
+                    let k = 4. * (1. - (i as f32 + 0.5) / count as f32);
+                    let first = (k as usize).min(3);
+                    let part = k - first as f32;
+                    let mixed = [0, 1, 2, 3].map(|c| RAMP[first][c] + (RAMP[first + 1][c] - RAMP[first][c]) * part);
+                    let line = gpui::Bounds::new(b.origin + point(px(0.), px(i as f32)), size(b.size.width, px(1.)));
+                    window.paint_quad(fill(line, colour(mixed)));
+                }
+            },
+        );
+        let t = &self.t;
+        Some(
+            div()
+                .absolute()
+                .right(px(14.))
+                .top(px(14.))
+                .flex()
+                .gap(px(8.))
+                .px(px(11.))
+                .py(px(16.))
+                .rounded(px(12.))
+                .bg(t.float.opacity(0.88))
+                .shadow(t.edge())
+                .text_size(px(12.))
+                .text_color(t.ink2)
+                .child(bar.w(px(8.)).h(px(150.)))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .justify_between()
+                        .my(px(-8.))
+                        .line_height(px(16.))
+                        .children(steps),
+                ),
+        )
+    }
+}

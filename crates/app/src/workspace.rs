@@ -37,7 +37,7 @@ use crate::{
     settings::{self, BoardView, Settings, Unit},
     sheet::{self, SheetDraw},
     shell::messages::Toast,
-    sim::Simulation,
+    simulate::{Sim, Simulation},
     solid::{self, Body, SolidDraw},
     theme::Theme,
     widgets::{EASE, Pressed, SWAP, ms, progress},
@@ -49,14 +49,6 @@ pub enum View {
     Split,
     Board,
     Simulate,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Sim {
-    Drop,
-    Current,
-    Heat,
-    Signals,
 }
 
 /// What happens to the layers other than the one being worked on.

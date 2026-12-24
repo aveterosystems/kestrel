@@ -8,8 +8,9 @@ use crate::{
     layout::{BUILT_IN, Dock, Layout, Panel, Rect, Side, built_in},
     overlays::{Kind, Pop, What},
     settings::Unit,
+    simulate::Sim,
     theme::Mode,
-    workspace::{Others, Pick, Sim, View, Workspace, panel_id},
+    workspace::{Others, Pick, View, Workspace, panel_id},
 };
 
 impl Workspace {

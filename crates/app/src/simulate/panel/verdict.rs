@@ -1,0 +1,99 @@
+//! Whether the board passes, one line for each supply or for the hottest part.
+
+use std::collections::HashSet;
+
+use ecad_model::NetId;
+use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Stateful, Styled, div, prelude::*};
+
+use crate::{
+    design::net_short,
+    panels::list_line,
+    simulate::{HOTTEST, MOST_LOST, Sim, fields::figure_of, rails::Rail},
+    widgets::link,
+    workspace::{View, Workspace},
+};
+
+impl Workspace {
+    /// Results against their limits, for the list of what is right and wrong with the board.
+    pub fn sim_health(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let s = &self.simulation;
+        let solved = |r: &&Rail| s.worst(&self.sim_net_name(r.net)).is_some();
+        let mut rows: Vec<Stateful<Div>> = s
+            .rails
+            .iter()
+            .filter(solved)
+            .map(|r| self.sim_line(r.net, cx))
+            .collect();
+        let heat = s
+            .heat
+            .as_ref()
+            .and_then(|a| a.results.heat.as_ref()?.hottest.first().cloned());
+        rows.extend(heat.map(|h| {
+            let small = format!("{:.1} of {HOTTEST:.0} °C", h.celsius);
+            list_line("hottest", "Hottest point", small, false, self.row(), &self.t)
+                .child(self.verdict(h.celsius <= HOTTEST))
+                .on_click(cx.listener(|this, _, _, cx| this.simulate(Sim::Heat, cx)))
+        }));
+        if !rows.is_empty() {
+            return vec![Self::wide(rows)];
+        }
+        let say = |s: &'static str| div().text_color(self.t.ink2).child(s).into_any_element();
+        if !self.design.has_board {
+            return vec![say("There is no board to simulate.")];
+        }
+        let start = link("simulate", "Set up power and heat", &self.t)
+            .on_click(cx.listener(|this, _, _, cx| this.simulate(Sim::Drop, cx)));
+        vec![
+            say("Nothing has been solved."),
+            div().flex().child(start).into_any_element(),
+        ]
+    }
+
+    fn verdict(&self, good: bool) -> Div {
+        div()
+            .relative()
+            .flex_none()
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(if good { self.t.ok } else { self.t.err })
+            .child(if good { "Pass" } else { "Fail" })
+    }
+
+    pub(super) fn sim_line(&self, net: NetId, cx: &mut Context<Self>) -> Stateful<Div> {
+        let s = &self.simulation;
+        let full = self.sim_net_name(net);
+        let worst = s.worst(&full);
+        let on = self.view == View::Simulate && self.sim != Sim::Heat && s.net == Some(net);
+        let small = worst.as_ref().map_or(String::new(), |(lost, _, volts)| {
+            format!("{} of {:.0} mV", figure_of(lost * 1e3), MOST_LOST * volts.abs() * 1e3)
+        });
+        let verdict = worst.map(|(lost, _, volts)| self.verdict(lost <= MOST_LOST * volts.abs()));
+        list_line(
+            ("rail", net.0 as usize),
+            net_short(&full),
+            small,
+            on,
+            self.row(),
+            &self.t,
+        )
+        .when(on, |s| s.bg(self.t.pick))
+        .children(verdict)
+        .on_click(cx.listener(move |this, _, _, cx| {
+            if this.view != View::Simulate || this.sim == Sim::Heat {
+                this.simulate(Sim::Drop, cx);
+            }
+            this.sim_net(net, cx);
+        }))
+    }
+
+    /// The parts that can be given a power: those that have one or were picked, and then those that take current.
+    pub(crate) fn sim_warm(&self) -> Vec<usize> {
+        let (s, d) = (&self.simulation, &self.design);
+        let mut out: Vec<usize> = s.warm.clone();
+        let mut rest: Vec<usize> = s.rails.iter().flat_map(|r| &r.loads).copied().collect();
+        rest.sort_by_key(|p| d.facts.part_list.iter().position(|q| q == p));
+        out.extend(rest);
+        let mut seen = HashSet::new();
+        out.retain(|p| seen.insert(*p));
+        out
+    }
+}

@@ -5,8 +5,9 @@ use gpui::{Context, FontWeight, IntoElement, MouseButton, ParentElement, Styled,
 use crate::{
     layout::TITLE,
     shell::window_buttons::window_buttons,
+    simulate::Sim,
     widgets::{Seg, choice, icon, icons, press, seg, tip, wash},
-    workspace::{Sim, View, Workspace},
+    workspace::{View, Workspace},
 };
 
 const VIEWS: [(View, &str); 4] = [
