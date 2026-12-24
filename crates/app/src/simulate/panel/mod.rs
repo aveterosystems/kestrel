@@ -4,15 +4,24 @@
 //! - `verdict`: whether the board passes, in the health panel
 //! - `power`: voltage drop and current density
 //! - `heat`: temperatures
+//! - `signals`: a line's target, its length, delay and loss, and its crosstalk
+//! - `places`: the worst places of a line, and the list of lines
+//! - `cross_section`: the cut across a line, drawn to scale
+//! - `width`: the width that gives an impedance; `width_chart`: impedance against width
 
+mod cross_section;
 mod heading;
 mod heat;
+mod places;
 mod power;
+mod signals;
 mod verdict;
+mod width;
+mod width_chart;
 
 use ecad_model::{NetId, Point};
 use ecad_render::Item as Drawn;
-use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, px};
 
 use crate::{
     panels::properties::rows::{cells, pairs, row, text},
@@ -26,7 +35,7 @@ use crate::{
 const SOME: usize = 60;
 
 /// How much of a list it shows before the user asks for all.
-const FEW: usize = 8;
+pub(super) const FEW: usize = 8;
 
 impl Workspace {
     pub(crate) fn results_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -34,9 +43,6 @@ impl Workspace {
             return vec![self.heading("No board", "This design has only a schematic.", vec![])];
         }
         let mut out = vec![self.results_heading(cx)];
-        if self.result_kind == ResultKind::Signals {
-            return out;
-        }
         let theme = self.theme.clone();
         if self.file.is_some() && self.design.setup_file.is_none() {
             let why = "The simulation setup beside this project could not be read. It is left as it is, and nothing you change here is kept.";
@@ -55,6 +61,10 @@ impl Workspace {
             .collect();
         if !problems.is_empty() {
             out.push(self.section("To put right", "", problems, window, cx));
+        }
+        if self.result_kind == ResultKind::Signals {
+            out.extend(self.signal_sections(window, cx));
+            return out;
         }
         out.extend(self.holes_section(window, cx));
         if self.result_kind == ResultKind::Heat {
@@ -196,6 +206,10 @@ impl Workspace {
 }
 
 /// A line under a list that says what can be done with it.
-fn remark(text: &'static str, theme: &Theme) -> AnyElement {
-    div().mt(px(6.)).text_color(theme.ink3).child(text).into_any_element()
+fn remark(text: impl Into<SharedString>, theme: &Theme) -> AnyElement {
+    div()
+        .mt(px(6.))
+        .text_color(theme.ink3)
+        .child(text.into())
+        .into_any_element()
 }

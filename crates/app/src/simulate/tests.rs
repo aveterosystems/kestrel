@@ -1,4 +1,7 @@
-use std::{fs, path::Path};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use ecad_model::{LayerId, Point};
 use ecad_sim::{Aim, Failure, News};
@@ -12,14 +15,26 @@ use crate::{
     workspace::{View, Workspace, tests::open},
 };
 
-fn corpus(at: &str) -> std::path::PathBuf {
+fn corpus(at: &str) -> PathBuf {
     let home = std::env::var("ECAD_CORPUS")
         .unwrap_or_else(|_| format!("{}/.cache/ecad-corpus", std::env::var("HOME").unwrap_or_default()));
     Path::new(&home).join(at)
 }
 
+/// A copy of one of KiCad's demos in a folder of its own, and the project in it.
+pub(super) fn copy_of(folder: &str, project: &str, what: &str) -> (PathBuf, PathBuf) {
+    let dir = std::env::temp_dir().join(format!("ecad-{what}-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    // The sheets are in folders of their own.
+    let mut copy = std::process::Command::new("cp");
+    copy.arg("-R").arg(corpus("kicad/demos").join(folder)).arg(&dir);
+    assert!(copy.status().unwrap().success());
+    let project = dir.join(folder).join(project);
+    (dir, project)
+}
+
 /// Answers the question that was asked, if there is one.
-fn solve(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
+pub(super) fn solve(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
     view.update(cx, |w, cx| {
         let (setup, study) = w.simulation.question.clone().unwrap();
         let mut solver = ecad_sim::Solver::new(&w.design.board);
@@ -49,20 +64,7 @@ fn numbers_keep_three_figures() {
 #[gpui::test]
 #[ignore = "needs the corpus"]
 fn a_real_board_is_solved_and_its_setup_kept(cx: &mut TestAppContext) {
-    let dir = std::env::temp_dir().join(format!("ecad-sim-{}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap();
-    let from = corpus("kicad/demos/royalblue54L_feather");
-    // The sheets are in folders of their own.
-    assert!(
-        std::process::Command::new("cp")
-            .arg("-R")
-            .arg(&from)
-            .arg(&dir)
-            .status()
-            .unwrap()
-            .success()
-    );
-    let project = dir.join("royalblue54L_feather/RoyalBlue54L-Feather.kicad_pro");
+    let (dir, project) = copy_of("royalblue54L_feather", "RoyalBlue54L-Feather.kicad_pro", "power");
     let d = open_design(&project).unwrap();
     let (view, cx) = open(d, cx);
     view.update(cx, |w, cx| {
@@ -114,7 +116,7 @@ fn a_real_board_is_solved_and_its_setup_kept(cx: &mut TestAppContext) {
 }
 
 /// Whether the flat board and the one in 3D show results.
-fn painted(w: &Workspace, cx: &gpui::App) -> [bool; 2] {
+pub(super) fn painted(w: &Workspace, cx: &gpui::App) -> [bool; 2] {
     [
         w.board_canvas.read(cx).drawer().painting.is_some(),
         w.board_3d.canvas.read(cx).drawer().painting.is_some(),

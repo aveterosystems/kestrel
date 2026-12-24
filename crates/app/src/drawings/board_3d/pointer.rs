@@ -1,7 +1,7 @@
 //! What the pointer finds on the board in 3D, and what turning and zooming hold on to.
 
-use ecad_model::{Nm, Point};
-use ecad_render::{Item, three::Hit};
+use ecad_model::{LayerId, Nm, Point};
+use ecad_render::{Item, LayerMode, three::Hit};
 
 use crate::drawings::{
     board_3d::Board3dDraw,
@@ -13,6 +13,21 @@ impl Board3dDraw {
     pub(crate) fn hit(&self, at: [f64; 2]) -> Option<(Option<Item>, Point)> {
         let hit = self.touch(at)?;
         Some((hit.item, Point::new(hit.at[0] as Nm, hit.at[1] as Nm)))
+    }
+
+    /// Where a place on a copper layer shows, if that layer can be seen from here.
+    pub(crate) fn on_canvas(&self, at: Point, layer: LayerId) -> Option<[f64; 2]> {
+        let (eye, look, made) = (&self.eye, &self.look, self.loaded.here()?);
+        let mut copper = self.scene.board.copper();
+        let nearest = if eye.below() { copper.last() } else { copper.next() };
+        let open = look.spread > 0.12 || !look.body;
+        let seen = match look.mode {
+            LayerMode::Only => layer == look.active,
+            _ => look.visible.contains(layer) && (open || nearest == Some(layer)),
+        };
+        let z = made.solid.scene.height_of(layer, self.spread()).filter(|_| seen)?;
+        let at = eye.camera.to_pixel([at.x as f64, at.y as f64, z], eye.size)?;
+        Some(at.map(|v| v / eye.ratio))
     }
 
     fn touch(&self, at: [f64; 2]) -> Option<Hit> {

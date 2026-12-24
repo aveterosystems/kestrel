@@ -1,0 +1,331 @@
+use std::{
+    collections::HashSet,
+    fs,
+    time::{Duration, Instant},
+};
+
+use ecad_model::NetId;
+use ecad_sim::{
+    Control, Setup, Target,
+    impedance::{AlongNet, Piece, Return},
+};
+use gpui::{Entity, TestAppContext, VisualTestContext};
+
+use super::{
+    follow::{Bench, follow},
+    judge::{Fault, judge},
+};
+use crate::{
+    example,
+    simulate::{
+        Figure, ResultKind,
+        signals::{Signal, signal_name, signal_of, signals, squares},
+        tests::{copy_of, painted},
+    },
+    workspace::{Selection, Workspace, tests::open},
+};
+
+const NET: NetId = NetId(1);
+const PARTNER: NetId = NetId(2);
+
+/// A millimetre of track for every figure, one after the other. `None` has no way back.
+fn line(net: NetId, ohms: &[Option<f64>], y: i64) -> (NetId, AlongNet) {
+    let at = |x: usize| ecad_model::Point::new(x as i64 * 1_000_000, y);
+    let piece = |(i, z): (usize, &Option<f64>)| Piece {
+        track: i,
+        layer: ecad_model::LayerId(0),
+        from: at(i),
+        to: at(i + 1),
+        width: 200_000,
+        impedance: *z,
+        differential: z.map(|z| z * 2.),
+        path: if z.is_some() { Return::Whole } else { Return::Missing },
+        planes: [None; 2],
+    };
+    let along = AlongNet {
+        pieces: ohms.iter().enumerate().map(piece).collect(),
+        doubts: vec![],
+        assumptions: vec![],
+    };
+    (net, along)
+}
+
+fn target(ohms: f64) -> Target {
+    Target {
+        net: String::new(),
+        ohms,
+        tolerance: 0.1,
+    }
+}
+
+#[test]
+fn a_line_is_held_against_its_target() {
+    let mut ohms = vec![Some(50.); 20];
+    ohms[3] = Some(56.);
+    let good = judge(&[line(NET, &ohms, 0)], Some(&target(50.)));
+    assert_eq!((good.usual, good.range), (Some(50.), Some([50., 56.])));
+    assert!((good.outside - 0.05).abs() < 1e-9 && good.good());
+    // Three of twenty are too many, and it is one place if they touch.
+    (ohms[4], ohms[5]) = (Some(60.), Some(56.));
+    ohms[10] = Some(40.);
+    let bad = judge(&[line(NET, &ohms, 0)], Some(&target(50.)));
+    assert!(!bad.good());
+    let places: Vec<_> = bad.places.iter().map(|p| (p.fault, p.length, p.ohms)).collect();
+    assert_eq!(places, [(Fault::High, 3e6, Some(60.)), (Fault::Low, 1e6, Some(40.))]);
+    // A place without a way back comes first, and is never good.
+    ohms = vec![Some(50.); 20];
+    ohms[7] = None;
+    let open = judge(&[line(NET, &ohms, 0)], Some(&target(50.)));
+    assert_eq!((open.missing, open.outside, open.good()), (1e6, 0., false));
+    assert_eq!(open.places[0].fault, Fault::Missing);
+    // A short partial one that hardly shows is not as bad as a long way far off.
+    let mut mixed = line(NET, &[&[Some(50.); 20][..], &[Some(60.); 3]].concat(), 0);
+    mixed.1.pieces[7].path = Return::Partial;
+    let faults: Vec<_> = judge(&[mixed], Some(&target(50.)))
+        .places
+        .iter()
+        .map(|p| p.fault)
+        .collect();
+    assert_eq!(faults, [Fault::High, Fault::Partial]);
+    // Without a target only the ends of the range are of interest.
+    let free = judge(&[line(NET, &[Some(50.), Some(50.), Some(50.5), Some(45.)], 0)], None);
+    let faults: Vec<_> = free.places.iter().map(|p| (p.fault, p.ohms)).collect();
+    // The highest is much like the rest, so only the lowest is worth a look.
+    assert_eq!(faults, [(Fault::Low, Some(45.))]);
+}
+
+#[test]
+fn what_is_wrong_with_both_tracks_of_a_pair_is_said_once() {
+    let mut ohms = vec![Some(45.); 20];
+    ohms[7] = Some(60.);
+    let mut pair = [line(NET, &ohms, 0), line(PARTNER, &ohms, 300_000)];
+    let found = judge(&pair, Some(&target(90.)));
+    assert_eq!(found.usual, Some(90.));
+    assert_eq!(found.places.len(), 1);
+    assert_eq!((found.places[0].fault, found.places[0].ohms), (Fault::High, Some(120.)));
+    // Where one runs without the other there is no figure for the pair.
+    pair[1].1.pieces[0].differential = None;
+    // A millimetre of it is what any pin needs.
+    assert_eq!(judge(&pair, Some(&target(90.))).places.len(), 1);
+    pair[1].1.pieces[1].differential = None;
+    let found = judge(&pair, Some(&target(90.)));
+    assert_eq!(
+        found.places.last().map(|p| (p.fault, p.net)),
+        Some((Fault::Apart, PARTNER))
+    );
+}
+
+fn settle(cx: &mut VisualTestContext) {
+    cx.run_until_parked();
+    // The calculator waits for whoever is typing.
+    cx.executor().advance_clock(Duration::from_millis(200));
+    cx.run_until_parked();
+}
+
+fn signal(w: &Workspace, name: &str) -> Signal {
+    signal_of(&w.design, w.design.board.net(name).unwrap())
+}
+
+fn shows(view: &Entity<Workspace>, cx: &mut VisualTestContext) -> (Option<Signal>, Option<f64>) {
+    view.update(cx, |w, _| {
+        let lines = &w.simulation.lines;
+        // What is on show never belongs to another line than the one chosen.
+        if let Some(found) = &lines.found {
+            assert_eq!(Some(found.signal), lines.chosen);
+        }
+        (lines.chosen, lines.judged.usual)
+    })
+}
+
+#[gpui::test]
+fn the_example_shows_its_pair_and_holds_it_against_a_target(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    let usb = view.update(cx, |w, cx| {
+        let usb = signal(w, "USB.D+");
+        w.selection = Selection::Net(usb.partner.unwrap());
+        w.simulate(ResultKind::Signals, cx);
+        assert!(w.simulation.lines.step.is_some() && w.simulation.lines.found.is_none());
+        usb
+    });
+    settle(cx);
+    let (chosen, usual) = shows(&view, cx);
+    assert_eq!(chosen, Some(usb));
+    let usual = usual.unwrap();
+    // The class of this pair is made for 90 ohms on this stack.
+    assert!((75.0..110.).contains(&usual), "{usual}");
+    view.update(cx, |w, cx| {
+        assert_eq!(painted(w, cx), [true; 2]);
+        let lines = &w.simulation.lines;
+        assert!(lines.step.is_none() && lines.problems.is_empty() && lines.verdicts.is_empty());
+        // The closer look gives the same figure as the way along the net.
+        let look = lines.look.as_ref().unwrap();
+        let z = &look.answer.as_ref().unwrap().impedance;
+        let pair = z[0][0] + z[1][1] - z[0][1] - z[1][0];
+        assert!((pair / look.piece.differential.unwrap() - 1.).abs() < 0.01, "{pair}");
+        // Light takes 3.3 ps for each millimetre, and in this material about twice as long.
+        let travel = lines.found.as_ref().unwrap().travel(usb.net, 1e9);
+        let each = travel.delay / travel.length * 1e18;
+        assert!((4.5..8.).contains(&each) && travel.loss > 0., "{travel:?}");
+        let slow = lines.found.as_ref().unwrap().travel(usb.net, 1e8);
+        assert!(slow.loss < travel.loss);
+
+        w.figure_typed(Figure::Target(usb.net), "ninety", cx);
+        assert!(w.simulation.setup.signals.targets.is_empty());
+        w.figure_typed(Figure::Target(usb.net), &format!("{usual} Ω"), cx);
+        w.figure_typed(Figure::Tolerance(usb.net), "15 %", cx);
+        let found = w.target_of(usb).cloned().unwrap();
+        assert_eq!((found.net.as_str(), found.tolerance), ("USB.D+", 0.15));
+        assert!(w.simulation.lines.verdicts.contains_key(&usb));
+        // The question for the width goes by the target.
+        assert_eq!(w.width_question().map(|q| (q.paired, q.ohms)), Some((true, usual)));
+    });
+    settle(cx);
+    view.update(cx, |w, cx| {
+        let scale = w.simulation.shown.as_ref().unwrap().scale;
+        assert!((scale.lo - usual * 0.7).abs() < 1e-6 && (scale.top - usual * 1.3).abs() < 1e-6);
+        let worked = w.simulation.lines.calculator.worked.as_ref().unwrap();
+        let found = worked.found.as_ref().unwrap();
+        assert!((found.answer.main().impedance / usual - 1.).abs() < 0.01);
+        assert!(worked.curve.windows(2).all(|p| p[0].1 > p[1].1), "wider is lower");
+        // A blank box takes the target away again.
+        w.figure_typed(Figure::Target(usb.net), "", cx);
+        assert!(w.target_of(usb).is_none() && w.simulation.lines.verdicts.is_empty());
+    });
+}
+
+#[gpui::test]
+fn an_overtaken_question_never_shows_its_answer(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    let (first, second) = view.update(cx, |w, cx| {
+        w.simulate(ResultKind::Signals, cx);
+        let first = w.simulation.lines.chosen.unwrap();
+        let second = *w.all_signals().iter().find(|s| s.partner.is_none()).unwrap();
+        (first, second)
+    });
+    // It has begun, and is overtaken in the middle.
+    for _ in 0..3 {
+        cx.executor().tick();
+    }
+    view.update(cx, |w, cx| {
+        w.select(Selection::Net(second.net), true, cx);
+        assert!(w.simulation.lines.found.is_none());
+    });
+    settle(cx);
+    assert_eq!(shows(&view, cx).0, Some(second));
+    // Asking about something else than signals stops it as well.
+    view.update(cx, |w, cx| {
+        w.select(Selection::Net(first.net), true, cx);
+        w.simulate(ResultKind::Drop, cx);
+        assert!(w.simulation.lines.step.is_none());
+    });
+    settle(cx);
+    view.update(cx, |w, cx| {
+        assert!(w.simulation.lines.found.is_none() && w.simulation.shown.is_none());
+        w.simulate(ResultKind::Signals, cx);
+    });
+    settle(cx);
+    assert_eq!(shows(&view, cx).0, Some(first));
+    assert!(shows(&view, cx).1.is_some());
+}
+
+#[gpui::test]
+fn a_net_that_is_no_line_gets_a_plain_sentence(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    view.update(cx, |w, cx| {
+        w.simulate(ResultKind::Signals, cx);
+        w.select(Selection::Net(w.design.board.net("GND").unwrap()), true, cx);
+    });
+    settle(cx);
+    view.update(cx, |w, _| {
+        let lines = &w.simulation.lines;
+        assert!(
+            lines.problems[0].text.contains("GND is mostly filled copper"),
+            "{:?}",
+            lines.problems
+        );
+        assert!(lines.found.is_none() && w.simulation.shown.is_none());
+    });
+}
+
+#[gpui::test]
+fn power_is_not_solved_again_for_a_target(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    view.update(cx, |w, cx| w.simulate(ResultKind::Drop, cx));
+    crate::simulate::tests::solve(&view, cx);
+    view.update(cx, |w, cx| {
+        w.simulate(ResultKind::Signals, cx);
+        let signal = w.simulation.lines.chosen.unwrap();
+        w.figure_typed(Figure::Target(signal.net), "90", cx);
+        w.simulate(ResultKind::Drop, cx);
+        assert!(w.simulation.question.is_none());
+    });
+}
+
+#[gpui::test]
+#[ignore = "needs the corpus"]
+fn the_usb_pair_of_a_real_board(cx: &mut TestAppContext) {
+    let (dir, project) = copy_of("royalblue54L_feather", "RoyalBlue54L-Feather.kicad_pro", "signals");
+    let (view, cx) = open(crate::design::open::open_design(&project).unwrap(), cx);
+    let usb = view.update(cx, |w, cx| {
+        w.simulate(ResultKind::Signals, cx);
+        let all = w.all_signals().to_vec();
+        let pairs = all.iter().filter(|s| s.partner.is_some());
+        let names: Vec<String> = pairs.map(|s| w.design.net_name(s.net)).collect();
+        assert!(names.iter().any(|n| n.ends_with("D+")), "{names:?}");
+        w.simulation.lines.chosen.unwrap()
+    });
+    settle(cx);
+    let (_, usual) = shows(&view, cx);
+    let usual = usual.unwrap();
+    // Made for 90 ohms. The makers' own tools give about that for this stack.
+    assert!((70.0..115.).contains(&usual), "{usual}");
+    let saved: Setup = view.update(cx, |w, cx| {
+        let found = w.simulation.lines.found.clone().unwrap();
+        let scale = squares::scale(&w.simulation.lines.judged, None).unwrap();
+        let count: usize = squares::squares(&found, scale).iter().map(|l| l.2.len()).sum();
+        assert!((100..200_000).contains(&count), "{count}");
+        w.figure_typed(Figure::Target(usb.net), "90", cx);
+        w.save_setup().unwrap();
+        w.simulation.setup.clone()
+    });
+    assert_eq!(saved.signals.targets.len(), 1);
+    assert_eq!(crate::design::open::open_design(&project).unwrap().setup, saved);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// With `--nocapture` it says how long each step took and which lines have a broken way back.
+#[test]
+#[ignore = "needs the corpus, and its times only mean something in release on a quiet machine"]
+fn every_pair_of_a_busy_board_is_worked_out() {
+    let (dir, project) = copy_of(
+        "jetson-agx-thor-baseboard",
+        "jetson-agx-thor-baseboard.kicad_pro",
+        "pairs",
+    );
+    let design = crate::design::open::open_design(&project).unwrap();
+    let started = Instant::now();
+    let pairs = signals(&design, &HashSet::new());
+    println!("{} lines listed in {:?}", pairs.len(), started.elapsed());
+    let pairs: Vec<Signal> = pairs.into_iter().filter(|s| s.partner.is_some()).collect();
+    assert!(pairs.len() > 50, "{}", pairs.len());
+    let (bench, control) = (Bench::default(), Control::default());
+    let mut near = 0;
+    for pair in &pairs {
+        let started = Instant::now();
+        let found = follow(&design.board, *pair, &bench, &control);
+        let took = started.elapsed();
+        let name = signal_name(&design, *pair);
+        let Ok(found) = found else {
+            println!("{name}: no line");
+            continue;
+        };
+        let judged = judge(&found.along, None);
+        let usual = judged.usual.unwrap_or(0.);
+        let [missing, partial] = [judged.missing, judged.partial].map(|v| v / 1e6);
+        println!("{name}: {usual:.1} ohms, {missing:.2} mm missing, {partial:.2} mm partial, {took:?}");
+        near += usize::from((76.5..=110.).contains(&usual));
+    }
+    // PCI Express, USB, Ethernet and HDMI ask for 85 to 100 ohms, 10 % either way.
+    assert!(near * 10 > pairs.len() * 8, "{near} of {}", pairs.len());
+    fs::remove_dir_all(&dir).unwrap();
+}
