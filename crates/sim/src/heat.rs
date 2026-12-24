@@ -16,6 +16,7 @@ use rayon::prelude::*;
 use crate::air::{films, radiated};
 use crate::control::Control;
 use crate::copper::{self, Outlines};
+use crate::equations::{self, Csr, Entry, Multigrid};
 use crate::map::Map;
 use crate::mesh::{
     CAUTION, Hint, Key, Sheet, Sizes, Square, Xy, corner_weights, quadrature_or_full, stiffness, worst_squares,
@@ -23,7 +24,6 @@ use crate::mesh::{
 use crate::outline::outline;
 use crate::power::{Hole, SIZES, find_part, holes, ring_ties};
 use crate::setup::Setup;
-use crate::solve::{self, Csr, Entry, Multigrid};
 use crate::stack::{Stack, odd_holes, unfilled};
 use crate::{Failure, Problem};
 
@@ -981,7 +981,7 @@ impl Model {
                 None => Multigrid::new(&matrix, control)?,
             };
             let before = state.rise.clone();
-            let done = solve::solve(&matrix, &grid, &b, &mut state.rise, goal, known, control);
+            let done = equations::solve(&matrix, &grid, &b, &mut state.rise, goal, known, control);
             state.grid = Some(grid);
             known = known.max(done?.energy);
             let top = state.rise.iter().fold(0.0f64, |m, v| m.max(v.abs()));

@@ -4,6 +4,7 @@ mod air;
 mod background;
 mod control;
 mod copper;
+mod equations;
 mod heat;
 mod map;
 mod mesh;
@@ -14,7 +15,7 @@ mod power;
 mod session;
 mod sets;
 mod setup;
-mod solve;
+
 mod stack;
 #[cfg(test)]
 #[path = "../tests/common/mod.rs"]

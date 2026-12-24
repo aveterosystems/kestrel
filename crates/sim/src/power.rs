@@ -9,12 +9,12 @@ use rayon::prelude::*;
 
 use crate::control::Control;
 use crate::copper::{self, Outlines};
+use crate::equations::{self, Csr, Entry, Multigrid};
 use crate::map::Map;
 use crate::mesh::{
     CAUTION, Cell, Hint, Key, Sheet, Sizes, Xy, corner_weights, quadrature_or_full, slope, stiffness, worst_squares,
 };
 use crate::setup::{Demand, Pins, Setup};
-use crate::solve::{self, Csr, Entry, Multigrid};
 use crate::stack::{Stack, odd_holes, unfilled};
 use crate::{Failure, Problem};
 
@@ -1371,7 +1371,7 @@ impl Ready {
     /// Solves for one amp between two spots.
     pub(crate) fn solve_one(&mut self, control: &Control) -> Result<(), Failure> {
         let b = self.model.drive(&Setup::default(), &[], &[1.0]);
-        solve::solve(&self.matrix, &self.grid, &b, &mut self.x, GOAL, self.known, control).map(|_| ())
+        equations::solve(&self.matrix, &self.grid, &b, &mut self.x, GOAL, self.known, control).map(|_| ())
     }
 
     /// Solves for the loads of a setup, repeating while constant-power loads settle. Gives what
@@ -1398,7 +1398,7 @@ impl Ready {
                 return Err(Failure::Problems(vec![too_much(setup, i)]));
             }
             let b = model.drive(setup, &rest, &amps);
-            let done = solve::solve(&self.matrix, &self.grid, &b, &mut self.x, GOAL, known, control)?;
+            let done = equations::solve(&self.matrix, &self.grid, &b, &mut self.x, GOAL, known, control)?;
             known = known.max(done.energy);
             if !changes {
                 return Ok(amps);
