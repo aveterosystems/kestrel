@@ -4,7 +4,7 @@ use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, Role, St
 
 use crate::{
     layout::{Panel, TableTab},
-    panels::tables::columns::TABS,
+    panels::tables::{TablesPanel, columns::TABS},
     widgets::{field, follows, glide, icon_button, icons, press, quiet, tip, underline},
     workspace::Workspace,
 };
@@ -51,23 +51,41 @@ impl Workspace {
                     .into_any_element(),
             );
         }
-        if tab == Some(TableTab::Parts) {
-            out.push(
-                quiet("group", "Group", self.tables.grouped, &theme)
-                    .aria_toggled(if self.tables.grouped {
-                        gpui::Toggled::True
-                    } else {
-                        gpui::Toggled::False
-                    })
-                    .tooltip(tip(&theme, "One row for each value and footprint", String::new()))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.tables.grouped = !this.tables.grouped;
-                        cx.notify();
-                    }))
-                    .into_any_element(),
-            );
+        match tab {
+            Some(TableTab::Nets) if self.design.has_board => {
+                let on = self.tables.to_route;
+                let about = "Only nets with connections left to route";
+                out.push(self.row_switch("toroute", "To route", about, on, |t| t.to_route = !t.to_route, cx));
+            }
+            Some(TableTab::Parts) => {
+                let on = self.tables.grouped;
+                let about = "One row for each value and footprint";
+                out.push(self.row_switch("group", "Group", about, on, |t| t.grouped = !t.grouped, cx));
+            }
+            _ => {}
         }
         out
+    }
+
+    /// A button that turns something about the rows on and off.
+    fn row_switch(
+        &self,
+        id: &'static str,
+        name: &'static str,
+        about: &'static str,
+        on: bool,
+        turn: fn(&mut TablesPanel),
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        quiet(id, name, on, &self.theme)
+            .flex_none()
+            .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
+            .tooltip(tip(&self.theme, about, String::new()))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                turn(&mut this.tables);
+                cx.notify();
+            }))
+            .into_any_element()
     }
 
     pub(crate) fn tables_close_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {

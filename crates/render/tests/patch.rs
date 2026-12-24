@@ -142,3 +142,26 @@ fn what_moved_is_found_in_its_new_place_alone() {
     let boxed = patch.pick_box(&scene, Some, &v, everything, false);
     assert_eq!(boxed, Scene::build(&new).pick_box(&v, everything, false));
 }
+
+#[test]
+fn connections_follow_what_is_moved() {
+    with_gpu(|gpu| {
+        let scene = gpu.upload(Scene::build(&board()));
+        let mut v = view(&scene.scene.board);
+        let [still, pulled] = [Point::mm(30.0, 20.0), Point::mm(6.0, 7.0)];
+        let mut draw = |line: Option<Point>, by| {
+            let ends = |end| Pulled {
+                net: NetId(1),
+                ends: [(still, false), (end, true)],
+            };
+            v.ratsnest = Arc::new(Ratsnest::default().with_pulled(line.map(ends).into_iter().collect()));
+            v.pulled = by;
+            gpu.draw(&scene, &v, SIZE)
+        };
+        let none = draw(None, Point::ZERO);
+        let there = draw(Some(pulled + BY), Point::ZERO);
+        assert!(off(&none, &there) > 200);
+        assert_eq!(off(&draw(Some(pulled), BY), &there), 0);
+        assert!(off(&draw(Some(pulled), Point::ZERO), &there) > 200);
+    });
+}

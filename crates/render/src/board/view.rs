@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
-use super::{GpuPatch, Item, Light, Painting, Theme};
+use super::{GpuPatch, Item, Light, Painting, Ratsnest, Theme};
 use crate::{
     camera::{Camera, Grid},
     flat::marks::Mark,
@@ -70,8 +70,10 @@ pub struct View {
     pub moved: Point,
     pub selected: Arc<Vec<Item>>,
     pub hovered: Option<Item>,
-    /// Pairs of places that still have to be joined.
-    pub ratsnest: Arc<Vec<(Point, Point)>>,
+    /// Those of lit nets stand out from the rest.
+    pub ratsnest: Arc<Ratsnest>,
+    /// How far the moving ends of the connections still to route are from their places.
+    pub pulled: Point,
     pub marks: Vec<Mark>,
     /// Seconds on any clock, for movement. `None` shows how everything ends up, as reduced motion wants.
     pub time: Option<f64>,
@@ -110,6 +112,7 @@ impl View {
             selected: Arc::default(),
             hovered: None,
             ratsnest: Arc::default(),
+            pulled: Point::ZERO,
             marks: vec![],
             time: None,
         }

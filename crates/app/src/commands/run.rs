@@ -37,6 +37,7 @@ impl Workspace {
                     self.selection,
                     Selection::Nothing | Selection::Net(_) | Selection::Drawn(_)
                 ),
+                "toroute" => self.design.has_board,
                 "upsheet" => self.parent_sheet().is_some(),
                 _ => true,
             }
@@ -145,7 +146,11 @@ impl Workspace {
             "recent" => self.open_recent(window, cx),
             "drc" => self.show_table(TableTab::Drc, window, cx),
             "erc" => self.show_table(TableTab::Erc, window, cx),
-            "nets" => self.show_table(TableTab::Nets, window, cx),
+            "nets" => {
+                self.tables.to_route = false;
+                self.show_table(TableTab::Nets, window, cx);
+            }
+            "toroute" => self.show_to_route(window, cx),
             "rules" => self.show_table(TableTab::Rules, window, cx),
             "parts" | "bom" => {
                 self.tables.grouped = id == "bom";

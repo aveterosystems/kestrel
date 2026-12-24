@@ -6,6 +6,7 @@
 //! - `labels`: names of nets, pads and parts
 //! - `light`: how light travels along a net
 //! - `paint`: results over the copper
+//! - `ratsnest`: the connections still to route
 //! - `pick`: what is under a point or in a box
 //! - `patch`: what has changed since a scene was made
 //! - `render`: the drawing itself
@@ -18,6 +19,7 @@ mod light;
 pub(crate) mod paint;
 mod patch;
 mod pick;
+mod ratsnest;
 pub(crate) mod render;
 pub(crate) mod scene;
 mod theme;
@@ -27,6 +29,7 @@ pub use items::Item;
 pub use light::Light;
 pub use paint::{Painting, RAMP, Square, Through};
 pub use patch::{GpuPatch, Patch};
+pub use ratsnest::{Pulled, Ratsnest};
 pub use render::{GpuScene, Renderer};
 pub use scene::Scene;
 pub use theme::Theme;

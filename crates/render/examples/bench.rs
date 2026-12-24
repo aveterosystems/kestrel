@@ -120,6 +120,14 @@ fn views(board: &Board, base: &View, light: Arc<Light>) -> Vec<(&'static str, Vi
     vec![
         ("usual view", base.clone()),
         (
+            "forty thousand connections to route",
+            View {
+                ratsnest: Arc::new(ratsnest(base)),
+                light: Some(light.clone()),
+                ..base.clone()
+            },
+        ),
+        (
             "all layers alike",
             View {
                 mode: LayerMode::All,
@@ -154,4 +162,20 @@ fn views(board: &Board, base: &View, light: Arc<Light>) -> Vec<(&'static str, Vi
             },
         ),
     ]
+}
+
+/// Lines all over the picture, each up to a tenth of it long.
+fn ratsnest(base: &View) -> Ratsnest {
+    let across = 3000.0 / base.camera.scale;
+    let part = |i: usize, by: usize| ((i * by % 1009) as f64 / 1009.0 - 0.5) * across;
+    let line = |i: usize| {
+        let at = [
+            base.camera.centre[0] + part(i, 7919),
+            base.camera.centre[1] + part(i, 104_729) * 0.6,
+        ];
+        let to = [at[0] + part(i, 611_953) * 0.2, at[1] + part(i, 1_299_709) * 0.2];
+        let [a, b] = [at, to].map(|p| Point::new(p[0] as Nm, p[1] as Nm));
+        (NetId(i as u32 % 500), a, b)
+    };
+    Ratsnest::new((0..40_000).map(line))
 }

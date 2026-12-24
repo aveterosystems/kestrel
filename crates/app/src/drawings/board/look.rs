@@ -8,7 +8,7 @@ use gpui::{AnyElement, App, Context, IntoElement, px};
 
 use crate::{
     drawings::{DrawingId, Thing, board::BoardLook, card::colour, shows::OtherLayers},
-    workspace::{Selection, Workspace},
+    workspace::{Selection, View, Workspace},
 };
 
 impl Workspace {
@@ -96,6 +96,11 @@ impl Workspace {
             hovered: match self.pointer.over {
                 Some(Thing::Board(i)) => Some(i),
                 _ => None,
+            },
+            ratsnest: match &self.connections {
+                // Results are about the copper that is there.
+                Some(c) if on("ratsnest") && self.view != View::Simulate => c.ratsnest.clone(),
+                _ => Arc::default(),
             },
             marks,
             still: cx.reduce_motion(),

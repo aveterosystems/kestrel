@@ -1,6 +1,10 @@
 //! Which columns each table has.
 
-use crate::{design::Design, layout::TableTab, settings::Unit};
+use crate::{
+    design::{Design, connections::Connections},
+    layout::TableTab,
+    settings::Unit,
+};
 
 /// The heading of a column, and how it is laid out.
 pub(crate) struct Column {
@@ -14,9 +18,13 @@ pub(crate) struct Column {
 #[derive(Clone, Copy)]
 pub(super) struct Table<'a> {
     pub design: &'a Design,
+    /// `None` until it is worked out.
+    pub connections: Option<&'a Connections>,
     pub tab: TableTab,
     /// Parts with one row for each value and footprint.
     pub grouped: bool,
+    /// Only the nets that have connections left to route.
+    pub to_route: bool,
     pub unit: Unit,
 }
 

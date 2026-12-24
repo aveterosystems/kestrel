@@ -59,7 +59,16 @@ impl Workspace {
         if design.has_board && self.view != View::Schematic && !self.board_3d.shown {
             buttons.push(self.command_button("d3", "See in 3D", cx));
         }
-        self.heading(design.net_name(id), format!("Net, {class} class"), buttons)
+        let missing = self.connections.as_ref().map_or(0, |c| c.missing_on(id));
+        if missing == 0 {
+            return self.heading(design.net_name(id), format!("Net, {class} class"), buttons);
+        }
+        let connections = if missing == 1 { "connection" } else { "connections" };
+        let about = div()
+            .mt(px(1.))
+            .text_color(self.theme.err)
+            .child(format!("{missing} {connections} to route"));
+        self.heading_about(design.net_name(id), about, buttons)
     }
 
     fn this_track(&mut self, track: &Track, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -110,10 +119,14 @@ impl Workspace {
         } else {
             areas.join(", ")
         };
+        let long = self.connections.as_ref().map(|c| c.length_of(id));
         let mut rows = vec![
-            row("Length", unit.full(net.length, 2)),
+            row("Length", long.map_or("–".into(), |l| unit.full(l.total() as f64, 2))),
             row("Vias", net.vias.to_string()),
         ];
+        if let Some(long) = long.filter(|l| l.vias > 0) {
+            rows.push(row("In vias", unit.show(long.vias as f64, 2)));
+        }
         if net.tracks > 0 {
             rows.push(row("Width", widths(net.width, unit)));
         }

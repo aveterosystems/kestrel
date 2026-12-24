@@ -26,12 +26,32 @@ use crate::{
     workspace::Workspace,
 };
 
-type Stamp = (TableTab, bool, Option<(usize, bool)>, String, Unit, u32);
+/// What the rows on show depend on.
+#[derive(Clone, PartialEq)]
+struct Stamp {
+    list: List,
+    sort: Option<(usize, bool)>,
+    ask: String,
+    unit: Unit,
+    /// Whether it is known yet what is joined.
+    connected: bool,
+}
+
+/// Which rows there are to choose from.
+#[derive(Clone, PartialEq)]
+struct List {
+    tab: TableTab,
+    grouped: bool,
+    to_route: bool,
+    edition: u32,
+}
 
 /// The state of the tables panel.
 #[derive(Default)]
 pub(crate) struct TablesPanel {
     pub grouped: bool,
+    /// Only the nets that have connections left to route.
+    pub to_route: bool,
     /// The column each table is sorted by, and whether it runs downwards.
     sort: BTreeMap<TableTab, (usize, bool)>,
     asks: BTreeMap<TableTab, String>,
@@ -57,11 +77,13 @@ impl TablesPanel {
 }
 
 impl Workspace {
-    fn table<'a>(&self, design: &'a Design, tab: TableTab) -> Table<'a> {
+    fn table<'a>(&'a self, design: &'a Design, tab: TableTab) -> Table<'a> {
         Table {
             design,
+            connections: self.connections.as_deref(),
             tab,
             grouped: self.tables.grouped,
+            to_route: self.tables.to_route && tab == TableTab::Nets,
             unit: self.unit(),
         }
     }
@@ -70,6 +92,13 @@ impl Workspace {
         if let Some(d) = self.settings.layout.dock {
             self.tables.asks.insert(d, ask);
         }
+    }
+
+    /// Lists the nets that still have something to route.
+    pub(crate) fn show_to_route(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.tables.to_route = true;
+        self.tables.asks.remove(&TableTab::Nets);
+        self.show_table(TableTab::Nets, window, cx);
     }
 
     fn table_file_name(&self) -> &'static str {
@@ -82,43 +111,57 @@ impl Workspace {
         }
     }
 
+    /// What the rows of a table depend on now.
+    fn stamp(&self, tab: TableTab) -> Stamp {
+        let list = List {
+            tab,
+            grouped: self.tables.grouped,
+            to_route: self.table(&self.design, tab).to_route,
+            edition: self.edition,
+        };
+        Stamp {
+            list,
+            sort: self.tables.sorted(tab),
+            ask: self.tables.ask(tab),
+            unit: self.unit(),
+            connected: self.connections.is_some(),
+        }
+    }
+
     /// Puts the rows in order again when anything they depend on has changed.
     fn order_rows(&mut self, tab: TableTab, cx: &mut Context<Self>) {
-        let (sort, ask) = (self.tables.sorted(tab), self.tables.ask(tab));
-        let stamp = (tab, self.tables.grouped, sort, ask.clone(), self.unit(), self.edition);
+        let stamp = self.stamp(tab);
         if self.tables.stamp.as_ref() == Some(&stamp) {
             return;
         }
-        let same = self
-            .tables
-            .stamp
-            .as_ref()
-            .is_some_and(|s| (s.0, s.1, s.5) == (stamp.0, stamp.1, stamp.5));
-        self.tables.stamp = Some(stamp);
-        if !same {
+        if self.tables.stamp.as_ref().is_none_or(|s| s.list != stamp.list) {
             self.tables.rows = Arc::default();
             self.tables.scroll.scroll_to_item(0, ScrollStrategy::Top);
         }
-        let (grouped, unit) = (self.tables.grouped, self.unit());
-        if self.table(&self.design, tab).len() <= LONG {
-            self.tables.task = None;
-            self.tables.rows = Arc::new(self.table(&self.design, tab).order(sort, &ask));
+        self.tables.stamp = Some(stamp.clone());
+        self.tables.task = None;
+        let table = self.table(&self.design, tab);
+        if table.len() <= LONG {
+            self.tables.rows = Arc::new(table.order(stamp.sort, &stamp.ask));
             return;
         }
-        let design = self.design.clone();
+        let (design, connections) = (self.design.clone(), self.connections.clone());
         let work = cx.background_spawn(async move {
             let table = Table {
                 design: &design,
+                connections: connections.as_deref(),
                 tab,
-                grouped,
-                unit,
+                grouped: stamp.list.grouped,
+                to_route: stamp.list.to_route,
+                unit: stamp.unit,
             };
-            table.order(sort, &ask)
+            table.order(stamp.sort, &stamp.ask)
         });
         self.tables.task = Some(cx.spawn(async move |this, cx| {
             let rows = work.await;
             let _ = this.update(cx, |this, cx| {
                 this.tables.rows = Arc::new(rows);
+                this.tables.task = None;
                 cx.notify();
             });
         }));

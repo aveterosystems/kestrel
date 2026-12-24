@@ -300,6 +300,41 @@ fn light_on_its_way_and_arrived() {
 }
 
 #[test]
+fn connections_to_route_step_back_behind_those_of_a_lit_net() {
+    let size = [320, 200];
+    let ratsnest = Arc::new(Ratsnest::new([
+        (NetId(2), Point::mm(3.0, 18.0), Point::mm(36.0, 3.0)),
+        (NetId(1), Point::mm(4.0, 4.0), Point::mm(35.0, 16.0)),
+        // Right above each other.
+        (NetId(2), Point::mm(20.0, 15.0), Point::mm(20.0, 15.0)),
+    ]));
+    with_gpu(|gpu| {
+        let scene = gpu.upload(Scene::build(&board(TRACKS)));
+        let mut v = view(&scene.scene, size, false);
+        v.ratsnest = ratsnest.clone();
+        compare("ratsnest", &gpu.draw(&scene, &v, size));
+        v.light = Some(Arc::new(scene.scene.light(&[NetId(1)], None)));
+        compare("ratsnest-lit", &gpu.draw(&scene, &v, size));
+        v.light = None;
+        // So many that only faint ones leave the board to be seen.
+        let end = |i: i64, by: i64| Point::mm((i * by % 37 + 1) as f64, (i * by % 19) as f64 + 0.5);
+        let many = (0..150).map(|i| (NetId(2), end(i, 7), end(i, 11)));
+        v.ratsnest = Arc::new(Ratsnest::new(many));
+        compare("ratsnest-crowded", &gpu.draw(&scene, &v, size));
+        // They fade away.
+        v.time = Some(1.0);
+        let shown = gpu.draw(&scene, &v, size);
+        v.ratsnest = Arc::default();
+        v.time = Some(1.05);
+        let fading = gpu.draw(&scene, &v, size);
+        v.time = Some(9.0);
+        gpu.draw(&scene, &v, size);
+        let gone = gpu.draw(&scene, &v, size);
+        assert!(shown.data != fading.data && fading.data != gone.data);
+    });
+}
+
+#[test]
 fn marks_grid_and_names() {
     let items = [
         PADS,
@@ -314,7 +349,7 @@ fn marks_grid_and_names() {
         });
         v.selected = Arc::new(vec![Item::Pad(0, 1), Item::Pad(0, 7), Item::Track(0)]);
         v.hovered = Some(Item::Pad(0, 3));
-        v.ratsnest = Arc::new(vec![(Point::mm(4.0, 4.0), Point::mm(30.0, 12.0))]);
+        v.ratsnest = Arc::new(Ratsnest::new([(NetId(1), Point::mm(4.0, 4.0), Point::mm(30.0, 12.0))]));
         v.marks = vec![
             Mark::Measure(Point::mm(12.0, 20.0), Point::mm(24.0, 16.0)),
             Mark::Box {

@@ -155,7 +155,7 @@ impl Renderer {
 }
 
 /// Dims what lies below something that is picked out.
-fn veil(view: &View, by: f32) -> Colour {
+pub(super) fn veil(view: &View, by: f32) -> Colour {
     let dark = if view.mode == LayerMode::Only { 0.35 } else { 0.68 };
     let [r, g, b, _] = view.theme.ground;
     [r, g, b, dark * by]

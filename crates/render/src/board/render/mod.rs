@@ -7,7 +7,8 @@
 //! - `passes` and `painted`: the drawing itself, plain and lit, and of results
 //! - `pieces`: what has changed since the scene was made
 //! - `names`: names of nets, pads and parts
-//! - `outlines`: what is selected, and the connections still to route
+//! - `outlines`: what is selected
+//! - `ratsnest`: the connections still to route
 
 mod frame;
 mod globals;
@@ -17,6 +18,7 @@ mod outlines;
 mod painted;
 mod passes;
 mod pieces;
+mod ratsnest;
 mod seen;
 mod settle;
 mod upload;
@@ -34,6 +36,7 @@ use frame::{Frame, Pass};
 use names::Names;
 use outlines::Marked;
 use pieces::{Room, pieces};
+use ratsnest::GpuRatsnest;
 pub(crate) use seen::Draws;
 use upload::GpuLight;
 pub(crate) use upload::GpuPainting;
@@ -53,6 +56,9 @@ pub struct Renderer {
     light: Option<GpuLight>,
     /// How strongly the light shows, so it can fade away.
     lit_by: f32,
+    ratsnest: Option<GpuRatsnest>,
+    /// How strongly the connections still to route show, so they can come and go softly.
+    ratsnest_by: f32,
     painting: Option<GpuPainting>,
     /// How strongly the painting shows, so it can come and go softly.
     painted_by: f32,
@@ -76,6 +82,8 @@ impl Renderer {
             marked: None,
             light: None,
             lit_by: 0.0,
+            ratsnest: None,
+            ratsnest_by: 0.0,
             painting: None,
             painted_by: 0.0,
             painted: vec![],
@@ -108,6 +116,7 @@ impl Renderer {
         let busy = self.settle(device, queue, scene, view);
         let frame = Frame::new(self, scene, view, size);
         let passes = frame.passes();
+        self.write_ratsnest(device, queue, scene, view);
         self.write_outlines(device, queue, scene, view);
         self.write_names(device, queue, gpu, view, size);
         self.write_numbers(device, queue, scene, view, size, &frame, &passes);
@@ -198,9 +207,10 @@ impl Renderer {
         }
     }
 
-    /// What lies over all layers: holes, outlines, names and marks in progress.
+    /// What lies over all layers: holes, connections still to route, outlines, names and marks in progress.
     fn draw_over(&self, pass: &mut wgpu::RenderPass, gpu: &GpuScene, view: &View, frame: &Frame) {
         self.draw_all_marks(pass, gpu, view, frame, |s| s.spans..s.marks.len() as u32);
+        self.draw_ratsnest(pass, view);
         pass.set_bind_group(0, &self.still_globals.1, &[]);
         self.flat.draw_inks(pass, &self.still);
         for (room, _) in self.rooms.iter().zip(pieces(view)) {
