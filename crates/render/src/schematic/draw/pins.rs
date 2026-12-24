@@ -38,58 +38,65 @@ fn towards(from: Point, to: Point) -> Point {
 /// The line of a pin and the marks that say what kind it is.
 pub fn pin_lines(p: &mut Painter, pin: &PinDef, at: Point, end: Point, faded: u32) {
     let colour = Shade::Line as u32 | faded;
-    let out = towards(end, at);
-    // A place `along` the pin from the body, and `across` to its right or below it.
-    let place = |along: Nm, across: Nm| {
-        let side = if out.y == 0 { Point::new(0, 1) } else { Point::new(1, 0) };
-        end + Point::new(out.x * along + side.x * across, out.y * along + side.y * across)
+    let spot = Spot {
+        end,
+        out: towards(end, at),
     };
-    let mut lines: Vec<Vec<Point>> = vec![];
+    if matches!(pin.shape, PinShape::Inverted | PinShape::InvertedClock) {
+        let middle = spot.place(1, 0);
+        let off = Point::new(PIN_MARK, 0);
+        let ring = Arc3 {
+            start: middle + off,
+            mid: middle - off,
+            end: middle + off,
+        };
+        p.add(Level::Line, LINE, colour, 0, &Solid::arc(&ring, PEN as f64 / 2.0));
+    }
     let start = match pin.shape {
-        PinShape::Inverted | PinShape::InvertedClock => {
-            let c = place(PIN_MARK, 0);
-            let off = Point::new(PIN_MARK, 0);
-            let ring = Arc3 {
-                start: c + off,
-                mid: c - off,
-                end: c + off,
-            };
-            p.add(Level::Line, LINE, colour, 0, &Solid::arc(&ring, PEN as f64 / 2.0));
-            2 * PIN_MARK
-        }
-        PinShape::EdgeClockHigh => {
-            lines.push(vec![place(0, PIN_MARK), place(2 * PIN_MARK, 0), place(0, -PIN_MARK)]);
-            2 * PIN_MARK
-        }
+        PinShape::Inverted | PinShape::InvertedClock | PinShape::EdgeClockHigh => 2,
         _ => 0,
     };
-    lines.push(vec![place(start, 0), at]);
-    if matches!(
-        pin.shape,
-        PinShape::Clock | PinShape::InvertedClock | PinShape::ClockLow
-    ) {
-        lines.push(vec![place(0, PIN_MARK), place(-2 * PIN_MARK, 0), place(0, -PIN_MARK)]);
-    }
-    match pin.shape {
-        PinShape::InputLow | PinShape::ClockLow => {
-            lines.push(vec![place(2 * PIN_MARK, 0), place(2 * PIN_MARK, -2 * PIN_MARK), end]);
-        }
-        PinShape::OutputLow => lines.push(vec![place(0, -2 * PIN_MARK), place(2 * PIN_MARK, 0)]),
-        PinShape::NonLogic => {
-            for across in [PIN_MARK, -PIN_MARK] {
-                lines.push(vec![place(-PIN_MARK, -across), place(PIN_MARK, across)]);
-            }
-        }
-        _ => {}
+    p.strokes(LINE, colour, PEN, &[spot.place(start, 0), at]);
+    for line in spot.marks(pin.shape) {
+        p.strokes(LINE, colour, PEN, &line);
     }
     if pin.kind == PinKind::NoConnect {
         for y in [15 * MIL, -15 * MIL] {
             let d = Point::new(15 * MIL, y);
-            lines.push(vec![at - d, at + d]);
+            p.strokes(LINE, colour, PEN, &[at - d, at + d]);
         }
     }
-    for l in lines {
-        p.strokes(LINE, colour, PEN, &l);
+}
+
+/// Where a pin meets the body of its symbol, and which way it leads out.
+struct Spot {
+    end: Point,
+    out: Point,
+}
+
+impl Spot {
+    /// A place `along` the pin from the body, and `across` to its right or below it, in sizes of a mark.
+    fn place(&self, along: Nm, across: Nm) -> Point {
+        let (end, out) = (self.end, self.out);
+        let side = if out.y == 0 { Point::new(0, 1) } else { Point::new(1, 0) };
+        let (along, across) = (along * PIN_MARK, across * PIN_MARK);
+        end + Point::new(out.x * along + side.x * across, out.y * along + side.y * across)
+    }
+
+    /// The lines that show the shape of a pin.
+    fn marks(&self, shape: PinShape) -> Vec<Vec<Point>> {
+        let line = |places: &[(Nm, Nm)]| places.iter().map(|&(a, b)| self.place(a, b)).collect();
+        let clock = line(&[(0, 1), (-2, 0), (0, -1)]);
+        let low = line(&[(2, 0), (2, -2), (0, 0)]);
+        match shape {
+            PinShape::EdgeClockHigh => vec![line(&[(0, 1), (2, 0), (0, -1)])],
+            PinShape::Clock | PinShape::InvertedClock => vec![clock],
+            PinShape::ClockLow => vec![clock, low],
+            PinShape::InputLow => vec![low],
+            PinShape::OutputLow => vec![line(&[(0, -2), (2, 0)])],
+            PinShape::NonLogic => vec![line(&[(-1, -1), (1, 1)]), line(&[(-1, 1), (1, -1)])],
+            _ => vec![],
+        }
     }
 }
 
