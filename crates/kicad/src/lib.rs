@@ -14,6 +14,7 @@ mod format;
 mod libraries;
 mod notes;
 mod project;
+mod project_copy;
 mod save;
 mod schematic;
 mod settings;
@@ -27,6 +28,7 @@ pub use board::{LoadedBoard, load_board, load_board_copy};
 pub use format::{length, number, quote};
 pub use libraries::{KicadFolders, load_libraries};
 pub use notes::{Note, NoteKind};
+pub use project_copy::ProjectFiles;
 pub use save::{Lock, Saved, lock_on, save};
 pub use schematic::{LoadedSchematic, LoadedSymbols, SheetFile, load_schematic, load_symbols};
 pub use settings::{load_erc_settings, load_settings};
@@ -66,6 +68,8 @@ pub enum Error {
         version: u32,
     },
     ReadOnly(PathBuf),
+    /// A project uses a sheet from outside its folder, so it cannot be copied as a whole.
+    Outside(String),
     /// An edit that cannot be made.
     Edit(&'static str),
 }
@@ -103,6 +107,7 @@ impl fmt::Display for Error {
                 path.display()
             ),
             Self::ReadOnly(path) => write!(f, "{} is read-only.", path.display()),
+            Self::Outside(sheet) => write!(f, "The sheet {sheet} is outside the project's folder."),
             Self::Edit(why) => write!(f, "The change could not be made: {why}."),
         }
     }
