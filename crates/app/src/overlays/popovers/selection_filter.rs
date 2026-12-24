@@ -4,14 +4,14 @@ use gpui::{AnyElement, Context, IntoElement, Styled, div, prelude::*, px};
 
 use crate::{
     drawings::shows::SELECTABLE,
-    widgets::{button, quiet, tick},
+    widgets::{button, heading, quiet, tick},
     workspace::Workspace,
 };
 
 impl Workspace {
     pub(super) fn selection_filter_popover(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = &self.theme;
-        let mut out = vec![self.popover_heading("Clicks and boxes select").into_any_element()];
+        let mut out = vec![heading("Clicks and boxes select").into_any_element()];
         for (i, name) in SELECTABLE.into_iter().enumerate() {
             out.push(
                 div()

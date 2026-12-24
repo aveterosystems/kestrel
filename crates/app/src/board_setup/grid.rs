@@ -1,9 +1,9 @@
 //! The tables and notes a page is made of.
 
 use ecad_model::Nm;
-use gpui::{AnyElement, IntoElement, ParentElement, Role, Styled, div, prelude::*, px};
+use gpui::{AnyElement, Div, IntoElement, ParentElement, Role, Styled, div, prelude::*, px};
 
-use crate::{settings::Unit, theme::Theme};
+use crate::{settings::Unit, theme::Theme, widgets::rows::cells};
 
 /// Draws the pages.
 pub(super) struct Page<'a> {
@@ -32,24 +32,18 @@ impl Page<'_> {
         div()
             .id("grid")
             .role(Role::Grid)
-            .child(line(titles, words, 28.).text_color(self.theme.ink3))
-            .children(rows.into_iter().map(|row| line(row, words, 28.)))
+            .px(px(9.))
+            .child(line(titles, words).text_color(self.theme.ink3))
+            .children(rows.into_iter().map(|row| line(row, words)))
             .into_any_element()
     }
 }
 
-fn line<Cell: IntoElement>(cells: Vec<Cell>, words: usize, high: f32) -> gpui::Div {
-    div()
-        .flex()
-        .items_center()
-        .h(px(high))
-        .children(cells.into_iter().enumerate().map(|(i, cell)| {
-            div()
-                .px(px(if i == 0 { 9. } else { 6. }))
-                .w(px(if i < words { 150. } else { 74. }))
-                .flex_none()
-                .truncate()
-                .when(i >= words, |s| s.text_right())
-                .child(cell)
-        }))
+fn line<Cell: IntoElement>(row: Vec<Cell>, words: usize) -> Div {
+    let wide = |i| if i < words { 150. } else { -74. };
+    let row = row
+        .into_iter()
+        .enumerate()
+        .map(|(i, cell)| (wide(i), cell.into_any_element()));
+    cells(row.collect()).h(px(28.))
 }

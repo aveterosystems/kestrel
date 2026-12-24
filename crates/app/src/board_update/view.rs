@@ -1,8 +1,6 @@
 //! The window: what differs, what each change means, and the buttons.
 
-use gpui::{
-    Context, Div, FontWeight, ParentElement, Role, Stateful, Styled, Window, div, prelude::*, px, uniform_list,
-};
+use gpui::{Context, Div, ParentElement, Role, Stateful, Styled, Window, div, prelude::*, px, uniform_list};
 use gpui_base::{Scrollbar, motion::Easing};
 
 use super::{lines::LINE, review::Review};
@@ -11,7 +9,6 @@ use crate::{
     workspace::Workspace,
 };
 
-const TITLE: &str = "Update board from schematic";
 const WIDE: f32 = 440.;
 
 impl Workspace {
@@ -19,26 +16,8 @@ impl Workspace {
         let screen = window.viewport_size();
         let list = self.update_list(f32::from(screen.height) * 0.5, cx);
         let (about, foot, matching) = (self.about_change(), self.update_foot(cx), self.matching_line(cx));
-        let theme = &self.theme;
-        let heading = div()
-            .px(px(24.))
-            .text_size(px(18.))
-            .line_height(px(25.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .child(TITLE);
-        let whole = div()
-            .id("update")
-            .role(Role::Dialog)
-            .aria_label(TITLE)
-            .debug_selector(|| "update window".into())
-            .w(px(wide(window)))
-            .flex()
-            .flex_col()
-            .py(px(20.))
-            .rounded(px(14.))
-            .bg(theme.float)
-            .shadow(theme.lift())
-            .child(heading)
+        let whole = self
+            .window_frame("update window", "Update board from schematic", wide(window), cx)
             .child(matching)
             .child(list)
             .child(about)

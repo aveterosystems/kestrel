@@ -4,13 +4,13 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div,
 
 use crate::{
     design::names::net_short,
-    panels::properties::rows::{pairs, row, text},
     simulate::{
         Figure,
         fields::figure_of,
         panel::remark,
         signals::{Followed, Look, Signal, USUAL_TOLERANCE, is_off, signal_name},
     },
+    widgets::rows::{pairs, row, text},
     workspace::Workspace,
 };
 

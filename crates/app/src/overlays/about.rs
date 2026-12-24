@@ -2,21 +2,14 @@
 
 use gpui::{Context, Div, Styled, div, prelude::*, px};
 
-use crate::{NAME, widgets::link, workspace::Workspace};
+use crate::{NAME, overlays::INSET, widgets::link, workspace::Workspace};
 
 impl Workspace {
     pub(super) fn about_view(&self, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
         let line = |s: String| div().mt(px(8.)).text_color(theme.ink2).child(s);
-        div()
-            .w(px(440.))
-            .px(px(26.))
-            .pt(px(22.))
-            .pb(px(24.))
-            .rounded(px(14.))
-            .bg(theme.float)
-            .shadow(theme.lift())
-            .child(self.window_heading(NAME, cx))
+        let body = div()
+            .px(px(INSET))
             .child(line(format!("Version {}, an early build.", env!("CARGO_PKG_VERSION"))))
             .child(line(
                 "It opens, checks, simulates, edits and exports KiCad projects. Routing tracks and drawing schematics \
@@ -34,6 +27,7 @@ impl Workspace {
                     link("toKeys", "Shortcuts", theme)
                         .on_click(cx.listener(|this, _, window, cx| this.run("keys", window, cx))),
                 ),
-            )
+            );
+        div().child(self.window_frame("about", NAME, 440., cx).child(body))
     }
 }

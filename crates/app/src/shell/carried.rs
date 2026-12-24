@@ -1,10 +1,10 @@
 //! A panel or a drawing being carried to another place.
 
-use gpui::{Bounds, Context, Div, FontWeight, ParentElement, Styled, Window, div, point, px, size};
+use gpui::{Bounds, Context, Div, FontWeight, ParentElement, Styled, Window, point, px, size};
 use gpui_base::motion::{Transition, transition};
 
 use crate::{
-    widgets::{ms, place},
+    widgets::{NOTE, floating, ms, place},
     workspace::{Drag, Workspace},
 };
 
@@ -52,15 +52,12 @@ impl Workspace {
             );
         }
         out.push(
-            div()
+            floating(theme, NOTE)
                 .absolute()
                 .left(at.x + px(12.))
                 .top(at.y + px(10.))
                 .px(px(14.))
                 .py(px(8.))
-                .rounded(px(12.))
-                .bg(theme.float)
-                .shadow(theme.lift())
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(name),
         );

@@ -10,13 +10,8 @@ use crate::{
     commands::{COMMANDS, index},
     design::names::length,
     editing::boxes::Figure,
-    panels::{
-        properties::{
-            SOME,
-            rows::{pairs_two, row},
-        },
-        section::list_line,
-    },
+    panels::{properties::SOME, section::list_line},
+    widgets::rows::{pairs_two, row},
     widgets::{icon, icons, press, tip, wash},
     workspace::{Selection, Workspace, drawn},
 };

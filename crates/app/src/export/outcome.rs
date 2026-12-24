@@ -3,15 +3,10 @@
 use ecad_model::{Point, Severity};
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Stateful, Styled, div, prelude::*, px};
 
-use super::{
-    Stage,
-    places::path_of,
-    view::{from_home, heading},
-    warnings::counted,
-};
+use super::{Stage, places::path_of, view::from_home, warnings::counted};
 use crate::{
     checks::marks::severity_mark,
-    widgets::{button, link},
+    widgets::{button, heading, link},
     workspace::Workspace,
 };
 

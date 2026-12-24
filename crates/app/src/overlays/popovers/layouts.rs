@@ -4,14 +4,14 @@ use gpui::{AnyElement, Bounds, Context, IntoElement, Styled, Window, canvas, div
 
 use crate::{
     layout::{BUILT_IN, Layout, Panel, built_in, panel_id},
-    widgets::{Seg, choice, press, seg, tick, wash},
+    widgets::{Seg, choice, heading, press, seg, tick, wash},
     workspace::Workspace,
 };
 
 impl Workspace {
     pub(super) fn layouts_popover(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = self.theme.clone();
-        let mut out = vec![self.popover_heading("Layout").into_any_element()];
+        let mut out = vec![heading("Layout").into_any_element()];
         let over = theme.ink;
         out.push(
             div()
@@ -54,7 +54,7 @@ impl Workspace {
         }
         let save = cx.listener(|this, _, window, cx| this.save_layout(window, cx));
         out.push(self.save_row(&self.inputs.layout, save, window, cx));
-        out.push(self.popover_heading("Panels").into_any_element());
+        out.push(heading("Panels").into_any_element());
         for p in Panel::ALL {
             let on = self.settings.layout.is_on(p);
             out.push(
@@ -63,7 +63,7 @@ impl Workspace {
                     .into_any_element(),
             );
         }
-        out.push(self.popover_heading("Two drawings").into_any_element());
+        out.push(heading("Two drawings").into_any_element());
         out.push(
             seg(
                 "stack",
@@ -76,7 +76,7 @@ impl Workspace {
             )
             .into_any_element(),
         );
-        out.push(self.popover_heading("Rows").into_any_element());
+        out.push(heading("Rows").into_any_element());
         out.push(
             seg(
                 "compact",

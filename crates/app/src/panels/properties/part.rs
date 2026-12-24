@@ -7,8 +7,8 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div,
 use crate::{
     design::names::by_name,
     editing::boxes::Figure,
-    panels::properties::rows::{Rows, cells, pairs, row, text},
     widgets::link,
+    widgets::rows::{Rows, cells, pairs, row, text},
     workspace::{View, Workspace},
 };
 

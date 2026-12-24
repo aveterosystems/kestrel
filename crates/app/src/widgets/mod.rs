@@ -1,7 +1,8 @@
 //! The small pieces every part of the window is made of.
 //!
 //! - `buttons`: things to press; `highlight`: what lights up under the pointer
-//! - `segments`: a row of choices with one marked; `ticks`: a switch with a name; `slider`
+//! - `surface`: what floats over the window, and headings on it; `rows`: names with their figures, and columns
+//! - `segments`: a row of choices with one marked; `tabs`; `ticks`: a switch with a name; `slider`
 //! - `fields`: text boxes, and buttons that open a list; `tooltip`
 //! - `marked`: names with bars and lowered letters
 //! - `sliding`: the mark that slides to what is chosen
@@ -15,10 +16,13 @@ pub(crate) mod icons;
 mod marked;
 mod motion;
 mod place;
+pub(crate) mod rows;
 mod scrolling;
 mod segments;
 mod slider;
 mod sliding;
+mod surface;
+mod tabs;
 mod ticks;
 mod tooltip;
 
@@ -33,5 +37,7 @@ pub(crate) use scrolling::*;
 pub(crate) use segments::*;
 pub(crate) use slider::*;
 pub(crate) use sliding::*;
+pub(crate) use surface::*;
+pub(crate) use tabs::*;
 pub(crate) use ticks::*;
 pub(crate) use tooltip::*;

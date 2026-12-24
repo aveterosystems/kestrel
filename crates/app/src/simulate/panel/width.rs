@@ -6,12 +6,12 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div,
 
 use crate::{
     overlays::{MenuLine, OverlayContent},
-    panels::properties::rows::{pairs, row},
     simulate::{
         Figure,
         panel::{remark, signals::plain},
         signals::{Question, Signal, Worked, ohms},
     },
+    widgets::rows::{pairs, row},
     widgets::{Seg, choice, chooser, opens, seg},
     workspace::Workspace,
 };

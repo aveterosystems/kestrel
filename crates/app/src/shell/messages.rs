@@ -10,7 +10,7 @@ use gpui_base::motion::Easing;
 
 use crate::{
     keys::show,
-    widgets::{POP, ms, press, progress, wash},
+    widgets::{NOTE, POP, floating, ms, press, progress, wash},
     workspace::Workspace,
 };
 
@@ -53,7 +53,7 @@ impl Workspace {
         let theme = &self.theme;
         let p = progress(held.since, 280, window, cx);
         let list = self.keys.after(&held.keys, |c| self.applies_here(c));
-        let bar = div()
+        let bar = floating(theme, NOTE)
             .id("hint")
             .role(Role::Status)
             .aria_label("Keys that can follow")
@@ -66,9 +66,6 @@ impl Workspace {
             .max_w(px(760.))
             .px(px(7.))
             .py(px(6.))
-            .rounded(px(10.))
-            .bg(theme.float)
-            .shadow(theme.lift())
             .child(
                 div()
                     .px(px(8.))
@@ -111,15 +108,12 @@ impl Workspace {
         }
         let theme = &self.theme;
         let up = if self.held.is_some() { 100. } else { 62. };
-        let text = div()
+        let text = floating(theme, NOTE)
             .id("toast")
             .role(Role::Status)
             .aria_label(toast.text.clone())
             .px(px(16.))
             .py(px(9.))
-            .rounded(px(10.))
-            .bg(theme.float)
-            .shadow(theme.lift())
             .child(toast.text.clone());
         Some(foot(up, p, text).into_any_element())
     }

@@ -11,16 +11,13 @@ mod layouts;
 mod selection_filter;
 mod toolbar_tools;
 
-use gpui::{
-    AnyElement, App, ClickEvent, Context, Div, Entity, FontWeight, IntoElement, Role, Styled, Window, div, prelude::*,
-    px,
-};
+use gpui::{AnyElement, App, ClickEvent, Context, Div, Entity, IntoElement, Role, Styled, Window, div, prelude::*, px};
 use gpui_base::input::InputState;
 
 use crate::{
     layout::Rect,
     overlays::OverlayContent,
-    widgets::{button, field, follows, press, quiet, wash},
+    widgets::{MENU, button, field, floating, follows, press, quiet, wash},
     workspace::Workspace,
 };
 
@@ -65,7 +62,7 @@ impl Workspace {
         };
         let high = f32::from(window.viewport_size().height) - 60.;
         div().child(follows(
-            div()
+            floating(&theme, MENU)
                 .id("pop")
                 .role(Role::Dialog)
                 .aria_label(name)
@@ -74,24 +71,10 @@ impl Workspace {
                 .overflow_y_scroll()
                 .px(px(14.))
                 .pt(px(4.))
-                .pb(px(14.))
-                .rounded(px(12.))
-                .bg(theme.float)
-                .shadow(theme.lift()),
+                .pb(px(14.)),
             &self.scroll("pop"),
             div().children(list),
         ))
-    }
-
-    fn popover_heading(&self, name: &'static str) -> Div {
-        div()
-            .flex()
-            .justify_between()
-            .items_center()
-            .pt(px(11.))
-            .pb(px(5.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .child(name)
     }
 
     /// Something the user saved under a name, to use again or delete.

@@ -52,7 +52,6 @@ impl Workspace {
         let screen = window.viewport_size();
         let wide = 920_f32.min(f32::from(screen.width) - 32.);
         let high = 640_f32.min(f32::from(screen.height) - 40.);
-        let theme = self.theme.clone();
         let page = self.setup_body();
         let scroll = self.scroll("setup");
         let page = div()
@@ -62,30 +61,15 @@ impl Workspace {
             .pr(px(24.))
             .pb(px(16.))
             .children(page);
-        let whole = div()
-            .id("setup")
-            .role(Role::Dialog)
-            .aria_label("Board setup")
-            .debug_selector(|| "setup".into())
-            .w(px(wide))
+        let whole = self
+            .window_frame("setup", "Board setup", wide, cx)
             .h(px(high))
-            .flex()
-            .flex_col()
-            .rounded(px(14.))
-            .bg(theme.float)
-            .shadow(theme.lift())
-            .child(
-                self.window_heading("Board setup", cx)
-                    .flex_none()
-                    .pl(px(24.))
-                    .pr(px(16.))
-                    .pt(px(16.))
-                    .pb(px(10.)),
-            )
+            .pb(px(0.))
             .child(
                 div()
                     .flex_1()
                     .min_h_0()
+                    .pt(px(6.))
                     .flex()
                     .child(self.setup_pages(cx))
                     .child(scroller("setupPage", &scroll, page).h_full().min_w_0()),

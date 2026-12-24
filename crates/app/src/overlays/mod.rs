@@ -1,7 +1,7 @@
 //! What opens over the window: menus, small windows, the palette, the list of shortcuts and About. Only one is
 //! open at a time.
 //!
-//! - `view`: drawing the one that is open, where it belongs
+//! - `view`: drawing the one that is open, where it belongs; `window`: the frame of the small windows
 //! - `keyboard`: the keys that work in it
 //! - `menu`: a menu, from the menu bar or anywhere else; `context_menus`: what a right click offers
 //! - `palette`: searching commands, parts, nets and sheets; `fuzzy`: how well a name matches
@@ -21,6 +21,7 @@ mod palette;
 mod popovers;
 mod shortcuts;
 mod view;
+mod window;
 
 use std::time::Instant;
 
@@ -36,6 +37,7 @@ pub(crate) use menu::MenuLine;
 pub(crate) use palette::FoundKind;
 pub(crate) use popovers::Popover;
 pub(crate) use shortcuts::ShortcutCapture;
+pub(crate) use window::INSET;
 
 /// What can open over the window.
 pub(crate) enum OverlayContent {

@@ -26,10 +26,10 @@ use ecad_render::Item as Drawn;
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    panels::properties::rows::{cells, pairs, row, text},
     simulate::{Figure, ResultKind, fields::figure_of},
     theme::Theme,
     widgets::link,
+    widgets::rows::{cells, pairs, row, text},
     workspace::Workspace,
 };
 

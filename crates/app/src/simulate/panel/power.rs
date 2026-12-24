@@ -9,10 +9,7 @@ use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Stateful, Style
 use crate::{
     design::names::net_short,
     overlays::{MenuLine, OverlayContent},
-    panels::{
-        properties::rows::{cells, grey, pairs, row},
-        section::list_line,
-    },
+    panels::section::list_line,
     simulate::{
         Figure, ResultKind,
         fields::figure_of,
@@ -21,6 +18,7 @@ use crate::{
         panel::remark,
         rails::Rail,
     },
+    widgets::rows::{cells, grey, pairs, row},
     widgets::{chooser, opens},
     workspace::Workspace,
 };

@@ -8,7 +8,7 @@ use crate::{
     commands::{index, menus::menu_items},
     layout::Rect,
     overlays::{Overlay, OverlayContent},
-    widgets::{icon, icons},
+    widgets::{MENU, floating, icon, icons},
     workspace::Workspace,
 };
 
@@ -152,17 +152,14 @@ impl Workspace {
             return div();
         };
         let commands = bar.is_some() || at.w == 0. || list.len() > 6;
-        let mut body = div()
+        let mut body = floating(theme, MENU)
             .id("menu")
             .role(Role::Menu)
             .aria_label("Actions")
             .min_w(px(if commands { 224. } else { at.w.max(116.) }))
             .max_h(px(f32::from(window.viewport_size().height) - 60.))
             .overflow_y_scroll()
-            .p(px(6.))
-            .rounded(px(12.))
-            .bg(theme.float)
-            .shadow(theme.lift());
+            .p(px(6.));
         for (i, item) in list.iter().enumerate() {
             let Some(item) = item else {
                 body = body.child(div().h(px(1.)).my(px(6.)).mx(px(10.)).bg(theme.line));

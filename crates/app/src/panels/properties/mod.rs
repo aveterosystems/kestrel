@@ -1,6 +1,5 @@
 //! The properties panel: what is selected, or the board itself when nothing is.
 //!
-//! - `rows`: names with their figures, and columns
 //! - `copper`: the boxes for the width, layer and size of tracks, vias and drawings
 //! - `area`: a copper area and how it is filled
 //! - `board`, `sheet`: a design with nothing selected; `part`, `net`, `drawn`, `many`: what is selected
@@ -14,7 +13,6 @@ mod footprint_picture;
 mod many;
 mod net;
 mod part;
-pub(crate) mod rows;
 mod sheet;
 
 use ecad_model::{NetId, Side};
@@ -25,10 +23,8 @@ use gpui::{
 
 use crate::{
     design::names::footprint_name,
-    panels::{
-        properties::rows::{cells, text},
-        section::scroller,
-    },
+    panels::section::scroller,
+    widgets::rows::{cells, text},
     widgets::{button, link, marked, swatch, tip},
     workspace::{Selection, View, Workspace},
 };

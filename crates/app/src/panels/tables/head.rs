@@ -1,12 +1,12 @@
 //! The tabs of the tables, and what is beside them: which checks, the filter, and what the rows are.
 
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, Role, Styled, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, IntoElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
     checks::Set,
     layout::{Panel, TableTab},
     panels::tables::{TablesPanel, columns::TABS},
-    widgets::{Seg, choice, field, follows, glide, icon_button, icons, press, quiet, seg, tip, underline},
+    widgets::{Seg, choice, field, follows, icon_button, icons, quiet, seg, tabs, tip},
     workspace::Workspace,
 };
 
@@ -18,28 +18,12 @@ impl Workspace {
         // Both sets of checks are behind the one tab.
         let shown = set.map_or(tab, |_| Some(TableTab::Drc));
         let on = TABS.iter().position(|x| Some(x.0) == shown);
-        let tabs = glide("docktabs", on, underline(&theme))
-            .role(Role::TabList)
-            .aria_label("Tables")
-            .flex()
-            .flex_none()
-            .h_full()
-            .children(TABS.iter().enumerate().map(|(i, (d, name))| {
-                let (d, over) = (*d, theme.ink);
-                press(i, *name, &theme)
-                    .role(Role::Tab)
-                    .aria_selected(on == Some(i))
-                    .h_full()
-                    .px(px(10.))
-                    .text_color(if on == Some(i) { theme.ink } else { theme.ink3 })
-                    .when(on == Some(i), |s| s.font_weight(FontWeight::MEDIUM))
-                    .hover(move |s| s.text_color(over))
-                    .child(*name)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        let tab = Set::of(d).map_or(d, |_| this.checks_tab());
-                        this.show_table(tab, window, cx);
-                    }))
-            }));
+        let pick = |this: &mut Self, i: usize, window: &mut Window, cx: &mut Context<Self>| {
+            let tab = Set::of(TABS[i].0).map_or(TABS[i].0, |_| this.checks_tab());
+            this.show_table(tab, window, cx);
+        };
+        let names = TABS.iter().map(|tab| tab.1);
+        let tabs = tabs("docktabs", "Tables", names, on, &theme, cx, pick).flex_none();
         let scroll = self.scroll("docktabs");
         let mut out = vec![
             follows(

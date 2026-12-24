@@ -38,6 +38,7 @@ Someone new should find any piece of code from the folder and file names alone.
 - **Names are whole words that say what a thing is or does.** One or two letters only for coordinates, short closures and loops of a few lines. No abbreviations that are not in common use by board designers.
 - **Private unless used elsewhere.** `pub(crate)` before `pub`. Every `pub` item has a doc comment.
 - **State has one owner.** Interface code shows state and asks for changes. What a change means lives in an engine crate, where it can be tested without a window.
+- **Every piece of the interface exists once.** Buttons, tabs, rows, headings, menus and floating surfaces are in `crates/app/src/widgets`, and the frame of a window is in `overlays/window.rs`. Look there first. If a piece almost fits, change it there; do not draw a second one.
 - **Tests stand beside the code** in a `tests.rs` in the same folder once they pass about 100 lines. Tests of the public interface go in the crate's `tests` folder.
 - No `utils`, `helpers`, `common` or `misc`: name what it holds.
 

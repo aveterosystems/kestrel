@@ -4,12 +4,9 @@ use ecad_kicad::Plotting;
 use ecad_model::{LayerId, to_mm};
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, Toggled, div, prelude::*, px};
 
-use super::{
-    choices::{Origin, Vias, columns_of, is_needed, plotting},
-    view::heading,
-};
+use super::choices::{Origin, Vias, columns_of, is_needed, plotting};
 use crate::{
-    widgets::{Seg, choice, quiet, seg},
+    widgets::{Seg, choice, heading, quiet, seg},
     workspace::Workspace,
 };
 
@@ -60,7 +57,7 @@ impl Workspace {
             |choices, on| choices.list_not_fitted = on,
         );
         vec![
-            heading("Layers").mt(px(0.)).into_any_element(),
+            heading("Layers").pt(px(0.)).into_any_element(),
             self.export_layers(cx).into_any_element(),
             heading("Measured from").into_any_element(),
             origin.into_any_element(),

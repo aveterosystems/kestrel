@@ -11,13 +11,13 @@ use gpui::{
 
 use crate::{
     design::names::net_short,
-    panels::properties::rows::{pairs, row},
     simulate::{
         drawn_text::{write, write_from},
         panel::remark,
         signals::{Look, ohms},
     },
     theme::Theme,
+    widgets::rows::{pairs, row},
     workspace::Workspace,
 };
 

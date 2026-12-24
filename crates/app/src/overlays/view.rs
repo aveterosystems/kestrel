@@ -1,15 +1,15 @@
 //! Drawing whatever is open, where it belongs: under its button, or in the middle over a dimmed window.
 
 use gpui::{
-    Anchor, AnyElement, Context, Div, FontWeight, IntoElement, MouseButton, Styled, Window, anchored, deferred, div,
-    hsla, point, prelude::*, px,
+    Anchor, AnyElement, Context, Div, IntoElement, MouseButton, Styled, Window, anchored, deferred, div, hsla, point,
+    prelude::*, px,
 };
 use gpui_base::{FocusTrapElement, motion::Easing};
 
 use crate::{
     layout::arrange::TITLE,
     overlays::OverlayContent,
-    widgets::{POP, icon_button, icons, progress},
+    widgets::{POP, progress},
     workspace::Workspace,
 };
 
@@ -126,24 +126,5 @@ impl Workspace {
             Some(&OverlayContent::Popover(popover)) => self.popover_view(popover, window, cx),
             Some(OverlayContent::Menu(..)) | None => self.menu_view(window, cx),
         }
-    }
-
-    /// The name of a window inside this one, and the button that closes it.
-    pub(crate) fn window_heading(&self, name: &'static str, cx: &mut Context<Self>) -> Div {
-        div()
-            .flex()
-            .justify_between()
-            .items_start()
-            .child(
-                div()
-                    .text_size(px(20.))
-                    .line_height(px(30.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(name),
-            )
-            .child(
-                icon_button("close", "Close", icons::CLOSE, false, &self.theme)
-                    .on_click(cx.listener(|this, _, window, cx| this.close_overlay(window, cx))),
-            )
     }
 }
