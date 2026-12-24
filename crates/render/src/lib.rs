@@ -22,6 +22,9 @@ mod gpu;
 mod mesh;
 mod text;
 
+#[cfg(test)]
+mod direct3d;
+
 pub use board::{
     GpuScene, Item, LayerMode, Light, Painting, RAMP, Renderer, Scene, Square, Strengths, Theme, Through, View,
 };

@@ -1394,6 +1394,7 @@ dependencies = [
  "glam",
  "i_overlay",
  "i_triangle",
+ "naga",
  "png",
  "pollster 1.0.3",
  "rayon",

@@ -27,6 +27,8 @@ use crate::gpu::{Stream, array_view, picture, uniform};
 use composite::Composite;
 use globals::Globals;
 use masks::Masks;
+#[cfg(test)]
+pub(crate) use pipelines::SHADER;
 use pipelines::{Layouts, Pipelines};
 
 /// Enough for every layer there can be, and every copper layer lit as well.

@@ -16,7 +16,7 @@ use crate::{
 /// The format of the masks that layers are drawn into first.
 pub(crate) const MASK: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
-const SHADER: &str = concat!(
+pub(crate) const SHADER: &str = concat!(
     include_str!("shaders/solids.wgsl"),
     include_str!("shaders/masks.wgsl"),
     include_str!("shaders/inks.wgsl"),

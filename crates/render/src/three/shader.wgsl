@@ -87,11 +87,10 @@ fn spot(ndc: vec2f, z: f32) -> Spot {
     det = select(det, 1e-20, abs(det) < 1e-20);
     // The inverse of the two rows, column by column.
     let i = mat2x2f(vec2f(b.y, -b.x), vec2f(-a.y, a.x)) * (1.0 / det);
-    var out: Spot;
-    out.at = i * r;
-    let w = dot(g.w, vec4f(out.at, z, 1.0));
-    out.shift = mat2x2f(i[0] * (w / g.half.x), i[1] * (w / g.half.y));
-    return out;
+    let at = i * r;
+    let w = dot(g.w, vec4f(at, z, 1.0));
+    // Made in one piece, since on Direct3D naga 31 loses a matrix of two rows that is written into a structure.
+    return Spot(at, mat2x2f(i[0] * (w / g.half.x), i[1] * (w / g.half.y)));
 }
 
 fn moves(p: vec2f, z: f32) -> mat2x2f {
@@ -303,9 +302,8 @@ fn ndc(pos: vec2f) -> vec2f {
 
 // The place on this slot's height that a pixel of it shows.
 fn under(pos: vec2f) -> Spot {
-    var out = spot(ndc((pos - slot.corner) * (1.0 + slot.coarse)), slot.z);
-    out.shift *= 1.0 + slot.coarse;
-    return out;
+    let out = spot(ndc((pos - slot.corner) * (1.0 + slot.coarse)), slot.z);
+    return Spot(out.at, out.shift * (1.0 + slot.coarse));
 }
 
 // How much of a pixel is covered: a pixel sees a stretch of the board, and a thin line may only fill part of that.

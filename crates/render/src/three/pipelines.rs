@@ -26,6 +26,8 @@ pub(super) const HEIGHT: wgpu::TextureFormat = wgpu::TextureFormat::R16Float;
 pub(super) const PICKED: wgpu::TextureFormat = wgpu::TextureFormat::Rg8Unorm;
 pub(super) const SAMPLES: u32 = 4;
 
+pub(crate) const SHADER: &str = include_str!("shader.wgsl");
+
 /// What each group of bindings holds.
 pub(super) struct Layouts {
     pub globals: wgpu::BindGroupLayout,
@@ -192,7 +194,10 @@ impl Pipelines {
     pub fn new(device: &wgpu::Device, layouts: &Layouts, format: wgpu::TextureFormat) -> Self {
         let kit = Kit {
             device,
-            module: &device.create_shader_module(wgpu::include_wgsl!("shader.wgsl")),
+            module: &device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: None,
+                source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+            }),
             layouts,
         };
         thread::scope(|scope| {
