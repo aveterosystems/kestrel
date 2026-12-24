@@ -1,6 +1,6 @@
 //! KiCad's own boards, and how texts on them are drawn.
 
-#[path = "../../../render/src/text.rs"]
+#[path = "../../../render/src/text/mod.rs"]
 #[allow(dead_code)]
 mod text;
 
