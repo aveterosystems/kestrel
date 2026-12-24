@@ -20,7 +20,7 @@ mod local;
 mod tests;
 
 use std::borrow::Cow;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use ecad_model::{Board, DesignSettings, Footprint, LayerId, NetId, Nm, Pad, PadJoin, PadKind, Zone};
 
@@ -42,6 +42,8 @@ pub struct Rules {
     /// Which custom rules and which of their demands are about each constraint, in file order.
     by_constraint: Vec<Vec<(u32, u32)>>,
     problems: Vec<Problem>,
+    /// By constraint, as every search for neighbours asks for it.
+    largest: Vec<OnceLock<Nm>>,
 }
 
 impl Rules {
@@ -77,6 +79,7 @@ impl Rules {
             custom,
             by_constraint,
             problems,
+            largest: vec![OnceLock::new(); Constraint::COUNT],
         }
     }
 
@@ -191,13 +194,15 @@ impl Rules {
 
     /// The most that any two items can have to keep apart.
     pub fn largest(&self, constraint: Constraint) -> Nm {
-        let demands = self.by_constraint[constraint as usize].iter();
-        let custom = demands.filter_map(|&(rule, demand)| self.custom[rule as usize].demands[demand as usize].min);
-        let largest = custom
-            .max()
-            .unwrap_or(0)
-            .max(built_in::largest(&self.facts, constraint));
-        largest.min(LARGEST_CLEARANCE)
+        *self.largest[constraint as usize].get_or_init(|| {
+            let demands = self.by_constraint[constraint as usize].iter();
+            let custom = demands.filter_map(|&(rule, demand)| self.custom[rule as usize].demands[demand as usize].min);
+            let largest = custom
+                .max()
+                .unwrap_or(0)
+                .max(built_in::largest(&self.facts, constraint));
+            largest.min(LARGEST_CLEARANCE)
+        })
     }
 
     /// The outline of an item on a layer, with its text drawn.

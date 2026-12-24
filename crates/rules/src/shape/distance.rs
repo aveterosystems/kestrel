@@ -83,7 +83,7 @@ fn side_of(p: Point, a: Point, b: Point) -> i128 {
 }
 
 /// Where two lines cross, if they do so inside both.
-pub(super) fn crossing(a: Side, b: Side) -> Option<Point> {
+pub fn crossing(a: Side, b: Side) -> Option<Point> {
     let (c, d) = (side_of(b.0, a.0, a.1), side_of(b.1, a.0, a.1));
     let (e, f) = (side_of(a.0, b.0, b.1), side_of(a.1, b.0, b.1));
     if c * d >= 0 || e * f >= 0 {

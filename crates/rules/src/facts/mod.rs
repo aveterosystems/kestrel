@@ -21,6 +21,7 @@ use std::sync::{Arc, OnceLock, RwLock};
 
 use ecad_model::{
     Board, DesignSettings, Footprint, FootprintDetails, LayerId, LayerKind, LayerSet, NetId, Pad, PadDetails, Side,
+    Text,
 };
 
 use crate::Item;
@@ -80,7 +81,26 @@ impl Facts {
     }
 
     pub fn outline(&self, item: Item, layer: LayerId) -> Outline {
-        shape::outline(item, layer, &self.board, self.draw_text)
+        let outline = |item| shape::outline(item, layer, &self.board, self.draw_text);
+        match item {
+            Item::Text(text, footprint) if text.text.contains("${") => {
+                let text = self.with_variables(text);
+                outline(Item::Text(&text, footprint))
+            }
+            _ => outline(item),
+        }
+    }
+
+    /// Fills in the project's own variables. Whoever draws the text knows those of the board.
+    fn with_variables(&self, text: &Text) -> Text {
+        let mut words = text.text.to_string();
+        for (name, value) in &self.settings.variables {
+            words = words.replace(&format!("${{{name}}}"), value);
+        }
+        Text {
+            text: words.into(),
+            ..text.clone()
+        }
     }
 
     pub fn net_name(&self, net: NetId) -> &str {

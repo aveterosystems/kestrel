@@ -147,6 +147,30 @@ pub enum ItemId {
 }
 
 impl ItemId {
+    /// Everything on a board, in the order of its lists. A footprint comes before its parts.
+    pub fn all(board: &Board) -> impl Iterator<Item = Self> {
+        fn count(n: usize) -> std::ops::Range<u32> {
+            0..n as u32
+        }
+        let own = count(board.tracks.len()).map(Self::Track);
+        let own = own.chain(count(board.vias.len()).map(Self::Via));
+        let own = own.chain(count(board.zones.len()).map(Self::Zone));
+        let own = own.chain(count(board.shapes.len()).map(Self::Shape));
+        let own = own.chain(count(board.texts.len()).map(Self::Text));
+        let parts = |(n, f): (usize, &std::sync::Arc<Footprint>)| {
+            let n = n as u32;
+            let drawn = f.properties.iter().enumerate().filter(|(_, p)| p.text.is_some());
+            let drawn: Vec<u32> = drawn.map(|(at, _)| at as u32).collect();
+            let parts = count(f.pads.len()).map(move |at| Self::Pad(n, at));
+            let parts = parts.chain(count(f.zones.len()).map(move |at| Self::FootprintZone(n, at)));
+            let parts = parts.chain(count(f.shapes.len()).map(move |at| Self::FootprintShape(n, at)));
+            let parts = parts.chain(count(f.texts.len()).map(move |at| Self::FootprintText(n, at)));
+            let texts = drawn.into_iter().map(move |at| Self::PropertyText(n, at));
+            std::iter::once(Self::Footprint(n)).chain(parts).chain(texts)
+        };
+        own.chain(board.footprints.iter().enumerate().flat_map(parts))
+    }
+
     /// The item, unless the board has changed and has none there now.
     pub fn find(self, board: &Board) -> Option<Item<'_>> {
         let footprint = |f: u32| board.footprints.get(f as usize).map(|f| &**f);

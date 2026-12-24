@@ -178,7 +178,7 @@ impl Property {
                 Value::ComponentClasses(facts.component_classes(footprint).to_vec())
             }
             Self::Layer => match item {
-                Item::Via(_) | Item::ViaHole(_) => return None,
+                Item::Via(_) | Item::ViaHole(_) | Item::Pad(..) | Item::PadHole(..) => return None,
                 _ => Value::Layer(item.layers(&facts.board).iter().next()?),
             },
             Self::Locked => Value::from(is_locked(item)),
