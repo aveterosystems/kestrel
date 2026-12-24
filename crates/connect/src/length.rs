@@ -63,7 +63,8 @@ impl Connectivity {
     /// or only one through a filled zone.
     pub fn length_between(&self, from: ItemId, to: ItemId) -> Option<Length> {
         let (start, goal) = (self.places.get(from)?, self.places.get(to)?);
-        if self.items[start].cluster != self.items[goal].cluster {
+        let cluster = |slot: Slot| (self.items[slot].carried, self.items[slot].cluster);
+        if cluster(start) != cluster(goal) {
             return None;
         }
         let depths = depths(&self.board);
