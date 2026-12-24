@@ -101,6 +101,7 @@ fn piece(board: &Board, sample: &Sample, [impedance, pair]: Ohms, holes: &[(Poin
         width: track.width,
         impedance,
         differential: pair.filter(|_| meeting.has_partner),
+        apart: false,
         path: if at_hole { Return::AtHole } else { meeting.path },
         planes: meeting.planes,
     }

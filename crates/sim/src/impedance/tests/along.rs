@@ -190,9 +190,17 @@ fn a_pair_is_solved_together() {
     ]);
     let found = pieces(&board, Some(OTHER));
     assert_eq!(found.len(), 2);
-    assert_eq!(found[0].differential, None);
-    let line = Line::pair(TOP, mm(0.15), mm(0.1), &[SECOND]);
-    let alone = solve(&Stackup::new(&board).unwrap(), &line.section()).unwrap();
+    assert_eq!([found[0].apart, found[1].apart], [true, false]);
+    let line = |gap| Line::pair(TOP, mm(0.15), mm(gap), &[SECOND]);
+    // Without the partner it is as a pair so wide apart that neither knows of the other.
+    let wide = solve(&Stackup::new(&board).unwrap(), &line(3.0).section()).unwrap();
+    compare(
+        "One track of a pair on its own against a very wide pair",
+        found[0].differential.unwrap(),
+        wide.main().impedance,
+        0.5,
+    );
+    let alone = solve(&Stackup::new(&board).unwrap(), &line(0.1).section()).unwrap();
     compare(
         "Pair on a board against its line",
         found[1].differential.unwrap(),
@@ -202,6 +210,25 @@ fn a_pair_is_solved_together() {
     // Without being told, the other track is a neighbour and nothing more.
     let found = pieces(&board, None);
     assert!(found.iter().all(|p| p.differential.is_none()));
+}
+
+#[test]
+fn a_pair_keeps_its_figure_around_a_bend() {
+    let mut board = sheets();
+    board.zones = Arc::new(vec![area(GROUND, SECOND, (-20.0, -20.0), (40.0, 20.0))]);
+    // Both turn by 45 degrees, 0.25 mm apart before and after.
+    let turn = 0.25 * (std::f64::consts::PI / 8.0).tan();
+    let bent = |net, corner: (f64, f64)| {
+        [
+            track(net, TOP, (0.0, corner.1), corner),
+            track(net, TOP, corner, (corner.0 + 5.0, corner.1 + 5.0)),
+        ]
+    };
+    board.tracks = Arc::new([bent(SIGNAL, (6.0 + turn, 0.0)), bent(OTHER, (6.0, 0.25))].concat());
+    let found = pieces(&board, Some(OTHER));
+    let figures: Vec<f64> = found.iter().map(|p| p.differential.unwrap()).collect();
+    let [low, high] = [f64::min, f64::max].map(|of| figures.iter().copied().reduce(of).unwrap());
+    assert!(high / low < 1.02 && found.iter().all(|p| !p.apart), "{figures:?}");
 }
 
 #[test]

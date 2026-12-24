@@ -36,8 +36,8 @@ const PLAIN: [Colour; 5] = [
     rgb(0xe9ad35),
 ];
 
-/// Squares across a track, and the most there may be on the whole line.
-const ACROSS: f64 = 3.;
+/// Squares across a track, enough for its edge to look smooth over a pad, and the most there may be on the whole line.
+const ACROSS: f64 = 16.;
 const MOST: f64 = 200_000.;
 
 impl Workspace {

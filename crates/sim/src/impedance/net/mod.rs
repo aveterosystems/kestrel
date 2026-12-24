@@ -6,11 +6,13 @@
 //! - `follower`: follows a net, and keeps what it has solved for the next
 //! - `closer`: the whole cross-section at one place
 //! - `pieces`: the cuts along a track, and joining their figures to pieces
+//! - `apart`: the parts of a pair where a cut does not meet the partner
 //! - `cut`: from one cut to a cross-section, and how closely to look
 //! - `layers`: what a cut meets above and below its track
 //! - `level`: what it meets beside its track
 //! - `copper`: the board's copper
 
+mod apart;
 mod closer;
 mod copper;
 mod cut;
@@ -57,8 +59,11 @@ pub struct Piece {
     /// Ohms of the track by itself, within about 0.3 % of a far closer look. `None` where no copper
     /// brings the current back.
     pub impedance: Option<f64>,
-    /// Ohms between the track and its partner, where that runs beside it.
+    /// Ohms between the track and its partner. At a bend the two are taken to be as close as on both sides of it,
+    /// and where they are apart it is twice the track's own.
     pub differential: Option<f64>,
+    /// The track runs without its partner here.
+    pub apart: bool,
     pub path: Return,
     /// The nearest layers above and below that cover the whole width of the track.
     pub planes: [Option<LayerId>; 2],

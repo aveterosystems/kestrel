@@ -158,11 +158,11 @@ fn fault(piece: &Piece, pair: bool, target: Option<&Target>) -> Option<Fault> {
         Return::Inside => return None,
         Return::Whole | Return::Beside | Return::AtHole => {}
     }
-    let Some(z) = ohms(piece, pair) else {
-        return (pair && piece.path != Return::AtHole).then_some(Fault::Apart);
-    };
+    if pair && piece.apart {
+        return (piece.path != Return::AtHole).then_some(Fault::Apart);
+    }
     let target = target?;
-    match z / target.ohms - 1. {
+    match ohms(piece, pair)? / target.ohms - 1. {
         off if off > target.tolerance => Some(Fault::High),
         off if off < -target.tolerance => Some(Fault::Low),
         _ => None,
