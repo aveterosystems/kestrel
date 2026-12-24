@@ -137,8 +137,10 @@ fn an_area_that_holds_on_to_nothing_stays() {
 #[test]
 fn a_lower_area_uses_the_room_of_an_island() {
     let (mut small, high) = cut_in_two(Islands::Remove);
-    let mut lower = Pour::default();
-    lower.islands = Islands::Keep;
+    let lower = Pour {
+        islands: Islands::Keep,
+        ..Default::default()
+    };
     let low = small.add_area(area(3, 0, square((1.0, 1.0), (19.0, 19.0))), lower);
     let filled = small.fill();
     assert!(!has(&filled, high, 11.0, 8.0) && has(&filled, low, 11.0, 8.0));
