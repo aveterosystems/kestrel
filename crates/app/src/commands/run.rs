@@ -37,7 +37,7 @@ impl Workspace {
                     self.selection,
                     Selection::Parts(_) | Selection::Tracks(_) | Selection::Vias(_)
                 ),
-                "toroute" | "all" => self.design.has_board,
+                "toroute" | "all" | "onlayer" => self.design.has_board,
                 "copper" => self.has_copper(),
                 "drc" => self.can_check(Set::Board),
                 "erc" => self.can_check(Set::Schematic),
@@ -138,7 +138,8 @@ impl Workspace {
                 DrawingId::Solid => self.update_board_3d(cx, |s| s.eye.fit()),
                 on => self.move_view(on, cx, Eye::fit),
             },
-            "see-top" | "see-bottom" | "see-iso" | "ortho" | "bodies" => self.run_board_3d(id, cx),
+            "see-top" | "see-turned" | "see-bottom" | "see-iso" | "ortho" | "bodies" => self.run_board_3d(id, cx),
+            "centre" => self.centre_on_pointer(cx),
             "flip" => self.turn_board_over(cx),
             "upsheet" => {
                 if let Some(up) = self.parent_sheet() {
@@ -155,14 +156,24 @@ impl Workspace {
             "lall" => self.board_shows.others = OtherLayers::Show,
             "ldim" => self.board_shows.others = OtherLayers::Dim,
             "lonly" => self.board_shows.others = OtherLayers::Hide,
+            "dimmore" => self.board_shows.dim_by(-0.1),
+            "dimless" => self.board_shows.dim_by(0.1),
+            "grid" => {
+                let at = self.pointer.position;
+                let at = Rect::new(at.x.into(), at.y.into(), 0., 0.);
+                let list = OverlayContent::Menu(self.grid_lines(), None);
+                self.open_overlay(list, at, window, cx);
+            }
             "down" => self.step_layer(1, cx),
             "up" => self.step_layer(-1, cx),
             "similar" => self.select_similar(cx),
             "all" => self.select_all(cx),
+            "onlayer" => self.select_on_layer(cx),
+            "none" => self.select(Selection::Nothing, true, cx),
             "copper" if self.has_copper() => self.select_copper(cx),
             "copper" => self.flash("Select a net, a track or a via first.", cx),
             "props" => self.change_layout(cx, |l| l.show(Panel::Props, true)),
-            "find" => self.open_palette(None, window, cx),
+            "find" | "findsch" => self.open_palette(None, window, cx),
             "jumppart" => self.open_palette(Some(FoundKind::Part), window, cx),
             "jumpnet" => self.open_palette(Some(FoundKind::Net), window, cx),
             "viewopts" => self.open_popover(Popover::View, None, window, cx),

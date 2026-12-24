@@ -139,6 +139,7 @@ impl Workspace {
     pub(crate) fn run_board_3d(&mut self, id: &str, cx: &mut Context<Self>) {
         match id {
             "see-top" => self.update_board_3d(cx, |s| s.eye.face_on(Face::Top)),
+            "see-turned" => self.update_board_3d(cx, |s| s.eye.turned()),
             "see-bottom" => self.update_board_3d(cx, |s| s.eye.face_on(Face::Bottom)),
             "see-iso" => self.update_board_3d(cx, |s| s.eye.face_on(Face::Corner)),
             "ortho" => {

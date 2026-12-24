@@ -28,7 +28,7 @@ pub(crate) struct Keys {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Press {
     Run(&'static str),
-    /// The first of a pair: show what can follow.
+    /// The first keys of several: show what can follow.
     Wait(String),
     /// A pair that was started is given up.
     Cancel,
@@ -114,19 +114,24 @@ impl Keys {
             let hit = |(c, of): &(&Command, &Vec<String>)| of.iter().any(|k| k == keys) && here(c);
             COMMANDS.iter().zip(&self.of).find(hit).map(|(c, _)| c.id)
         };
-        if let Some(id) = held.and_then(|h| find(&format!("{h} {chord}"))) {
-            return Press::Run(id);
+        if let Some(so_far) = held.map(|h| format!("{h} {chord}")) {
+            if let Some(id) = find(&so_far) {
+                return Press::Run(id);
+            }
+            if !self.after(&so_far, &here).is_empty() {
+                return Press::Wait(so_far);
+            }
         }
         if let Some(id) = find(chord) {
             return Press::Run(id);
         }
-        if self.after(chord, here).is_empty() {
+        if self.after(chord, &here).is_empty() {
             return if held.is_some() { Press::Cancel } else { Press::Nothing };
         }
         Press::Wait(chord.to_owned())
     }
 
-    /// Everything that can follow the first key of a pair.
+    /// Everything that can follow the first keys of a shortcut.
     pub(crate) fn after(&self, first: &str, here: impl Fn(&Command) -> bool) -> Vec<(String, &'static Command)> {
         let rest = |k: &String| Some(k.strip_prefix(first)?.strip_prefix(' ')?.to_owned());
         COMMANDS

@@ -102,6 +102,24 @@ impl Workspace {
         self.select(all, false, cx);
     }
 
+    /// Selects what the filter allows of the layer that is being worked on.
+    pub(crate) fn select_on_layer(&mut self, cx: &mut Context<Self>) {
+        self.select_all(cx);
+        let Some(&layer) = self.design.facts.copper.get(self.board_shows.layer) else {
+            return;
+        };
+        let board = &self.design.board;
+        let is_there = |item: &Item| match *item {
+            Item::Track(i) => board.tracks[i as usize].layer == layer,
+            Item::Zone(i) => board.zones[i as usize].layers.contains(layer),
+            Item::Shape(i) => board.shapes[i as usize].layer == layer,
+            Item::Text(i) => board.texts[i as usize].layer == layer,
+            Item::Via(_) | Item::Footprint(_) | Item::Property(..) => false,
+        };
+        let there = self.selection.things().into_iter().filter(is_there);
+        self.select(Selection::of(there), false, cx);
+    }
+
     /// Whether the selection leads to copper.
     pub(crate) fn has_copper(&self) -> bool {
         let is_copper = |i: &Item| matches!(i, Item::Track(_) | Item::Via(_) | Item::Zone(_));

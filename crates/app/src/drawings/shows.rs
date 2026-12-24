@@ -62,6 +62,11 @@ impl BoardShows {
         }
     }
 
+    /// Draws dimmed layers stronger or weaker, and never so weak that they are gone.
+    pub(crate) fn dim_by(&mut self, more: f32) {
+        self.strength[4] = (self.strength[4] + more).clamp(0.05, 1.);
+    }
+
     pub(crate) fn save(&self) -> BoardView {
         BoardView {
             layer: self.layer,

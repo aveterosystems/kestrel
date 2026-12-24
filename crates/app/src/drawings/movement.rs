@@ -167,14 +167,36 @@ impl Workspace {
             "Down" => [0., -40.],
             "PageUp" | "PageDown" => {
                 let by = if chord == "PageUp" { 1.25 } else { 0.8 };
-                let rect = self.sliding.drawn.panes[self.pane_of(drawing)];
-                self.zoom_view(drawing, [rect.w, rect.h].map(|v| f64::from(v) / 2.), by, true, cx);
+                let at = self.pointer_on(drawing).unwrap_or(self.middle_of(drawing));
+                self.zoom_view(drawing, at, by, true, cx);
                 return true;
             }
             _ => return false,
         };
         self.pan_view(drawing, step, cx);
         true
+    }
+
+    /// Moves the place under the pointer to the middle of the view.
+    pub(crate) fn centre_on_pointer(&self, cx: &mut Context<Self>) {
+        let drawing = self.active_drawing();
+        if let Some(at) = self.pointer_on(drawing) {
+            let middle = self.middle_of(drawing);
+            self.pan_view(drawing, [middle[0] - at[0], middle[1] - at[1]], cx);
+        }
+    }
+
+    /// Where the pointer is on the canvas of a drawing, if it is over it.
+    fn pointer_on(&self, drawing: DrawingId) -> Option<[f64; 2]> {
+        let rect = self.sliding.drawn.panes[self.pane_of(drawing)];
+        let at = self.canvas_position(drawing, self.pointer.position);
+        let inside = |v: f64, size: f32| (0. ..=f64::from(size)).contains(&v);
+        (inside(at[0], rect.w) && inside(at[1], rect.h)).then_some(at)
+    }
+
+    fn middle_of(&self, drawing: DrawingId) -> [f64; 2] {
+        let rect = self.sliding.drawn.panes[self.pane_of(drawing)];
+        [rect.w, rect.h].map(|v| f64::from(v) / 2.)
     }
 }
 
