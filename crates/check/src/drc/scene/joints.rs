@@ -1,6 +1,7 @@
 //! What copper joins an item to, in the names that rules use.
 
 use ecad_connect::ItemId as Joined;
+use ecad_model::Point;
 use ecad_rules::ItemId;
 
 use super::Scene;
@@ -8,18 +9,28 @@ use super::Scene;
 impl Scene<'_> {
     /// Tracks, vias, pads, drawings and zones that touch an item and have its net.
     pub fn joined_to(&self, id: ItemId) -> Vec<ItemId> {
-        let named = match id {
-            ItemId::Track(n) => Joined::Track(n as usize),
-            ItemId::Via(n) => Joined::Via(n as usize),
-            ItemId::Shape(n) => Joined::Shape(n as usize),
-            ItemId::Pad(footprint, pad) => Joined::Pad {
-                footprint: footprint as usize,
-                pad: pad as usize,
-            },
-            _ => return Vec::new(),
-        };
-        self.connected.joined_to(named).into_iter().map(in_rules).collect()
+        let joined = named(id).into_iter().flat_map(|id| self.connected.joined_to(id));
+        joined.map(in_rules).collect()
     }
+
+    /// Where a track has an end that nothing meets, or a via that joins fewer than two layers.
+    pub fn loose_end(&self, id: ItemId) -> Option<Point> {
+        self.connected.loose_end(named(id)?)
+    }
+}
+
+/// `None` for what joins nothing, or is several things there.
+fn named(id: ItemId) -> Option<Joined> {
+    Some(match id {
+        ItemId::Track(n) => Joined::Track(n as usize),
+        ItemId::Via(n) => Joined::Via(n as usize),
+        ItemId::Shape(n) => Joined::Shape(n as usize),
+        ItemId::Pad(footprint, pad) => Joined::Pad {
+            footprint: footprint as usize,
+            pad: pad as usize,
+        },
+        _ => return None,
+    })
 }
 
 fn in_rules(id: Joined) -> ItemId {

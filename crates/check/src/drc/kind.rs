@@ -19,8 +19,6 @@ macro_rules! kinds {
             /// Those that nothing here looks for yet, so that nobody takes silence for an answer.
             pub const NOT_BUILT: &'static [Self] = &[
                 Self::DisabledLayer,
-                Self::DanglingVia,
-                Self::DanglingTrack,
                 Self::LibraryMissing,
                 Self::LibraryMismatch,
                 Self::Creepage,

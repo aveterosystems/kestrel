@@ -1,114 +1,13 @@
 //! Design rule checks on boards of a few items each, where it is plain what is wrong.
 
-use std::path::PathBuf;
+mod sketch;
+
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
-use ecad_check::drc::{Checked, Finding, Kind, Limit, Progress};
-use ecad_model::{Board, DesignSettings, Footprint, Point, Severity, Text, TrackShape, mm};
-use ecad_rules::shape::Strokes;
+use ecad_check::drc::{Checked, Kind, Limit, Progress};
+use ecad_model::{Board, DesignSettings, Point, Severity, TrackShape, mm};
 use ecad_rules::{Reason, Rules};
-
-const START: &str = r#"(kicad_pcb (version 20241229) (generator "test") (general (thickness 1.6))
-    (layers (0 "F.Cu" signal) (2 "B.Cu" signal) (1 "F.Mask" user) (3 "B.Mask" user) (5 "F.SilkS" user)
-        (25 "Edge.Cuts" user) (31 "F.CrtYd" user "F.Courtyard"))
-    (net 0 "") (net 1 "A") (net 2 "B") (net 3 "D_P") (net 4 "D_N")"#;
-
-const PROJECT: &str = r#"{"board": {"design_settings": {
-    "rules": {"min_clearance": 0.0, "min_track_width": 0.15, "min_via_annular_width": 0.1, "min_via_diameter": 0.4,
-        "min_through_hole_diameter": 0.2, "min_hole_to_hole": 0.25, "min_copper_edge_clearance": 0.5,
-        "min_hole_clearance": 0.2, "min_connection": 0.2},
-    "rule_severities": SEVERITIES, "drc_exclusions": EXCLUSIONS}},
-    "net_settings": {"classes": [{"name": "Default", "clearance": 0.2, "track_width": 0.2}]}}"#;
-
-/// A board with its project, as files that go away again.
-struct Files(PathBuf);
-
-impl Files {
-    fn new(name: &str, body: &str, rules: &str, severities: &str, exclusions: &str) -> Self {
-        // Tests run side by side, and some use the same board.
-        static COUNT: AtomicUsize = AtomicUsize::new(0);
-        let (process, count) = (std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed));
-        let folder = std::env::temp_dir().join(format!("ecad-check-{process}-{count}-{name}"));
-        std::fs::create_dir_all(&folder).unwrap();
-        let project = PROJECT
-            .replace("SEVERITIES", severities)
-            .replace("EXCLUSIONS", exclusions);
-        let edge = match body.contains("Edge.Cuts") {
-            true => String::new(),
-            false => drawn("Edge.Cuts", "gr_rect (start -20 -20) (end 120 120)"),
-        };
-        std::fs::write(folder.join("board.kicad_pcb"), format!("{START}\n{edge}{body})")).unwrap();
-        std::fs::write(folder.join("board.kicad_pro"), project).unwrap();
-        std::fs::write(folder.join("board.kicad_dru"), format!("(version 1)\n{rules}")).unwrap();
-        Self(folder)
-    }
-
-    fn load(&self) -> (Board, DesignSettings) {
-        let path = self.0.join("board.kicad_pcb");
-        let loaded = ecad_kicad::load_board(&path).unwrap();
-        let settings = ecad_kicad::load_settings(&path, &loaded).unwrap();
-        (loaded.board, settings)
-    }
-}
-
-impl Drop for Files {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-
-fn no_text(_: &Board, _: &Text, _: Option<&Footprint>) -> Strokes {
-    Strokes::default()
-}
-
-fn full(board: &Board, settings: &DesignSettings) -> Checked {
-    Checked::new(Rules::new(board, settings, no_text), &Progress::default()).unwrap()
-}
-
-fn check(name: &str, body: &str, rules: &str) -> Vec<Finding> {
-    let (board, settings) = Files::new(name, body, rules, "{}", "[]").load();
-    let checked = full(&board, &settings);
-    assert!(checked.rules().problems().is_empty());
-    checked.findings()
-}
-
-fn kinds(findings: &[Finding]) -> Vec<Kind> {
-    findings.iter().map(|f| f.kind).collect()
-}
-
-fn track(net: u32, from: (f64, f64), to: (f64, f64)) -> String {
-    wide_track(net, from, to, 0.2)
-}
-
-fn wide_track(net: u32, from: (f64, f64), to: (f64, f64), width: f64) -> String {
-    let ((a, b), (c, d)) = (from, to);
-    let uuid = format!("0a-{net}-{a}-{b}");
-    format!("(segment (start {a} {b}) (end {c} {d}) (width {width}) (layer \"F.Cu\") (net {net}) (uuid \"{uuid}\"))\n")
-}
-
-fn via(net: u32, (x, y): (f64, f64), size: f64, drill: f64) -> String {
-    format!("(via (at {x} {y}) (size {size}) (drill {drill}) (layers \"F.Cu\" \"B.Cu\") (net {net}))\n")
-}
-
-/// A zone that is filled with one piece.
-fn zone(net: u32, fill: &[(f64, f64)]) -> String {
-    let points: String = fill.iter().map(|(x, y)| format!("(xy {x} {y})")).collect();
-    format!(
-        "(zone (net {net}) (net_name \"A\") (layer \"F.Cu\") (hatch edge 0.5) (connect_pads yes (clearance 0.2))
-        (min_thickness 0.1) (fill yes) (polygon (pts {points})) (filled_polygon (layer \"F.Cu\") (pts {points})))\n"
-    )
-}
-
-fn drawn(layer: &str, shape: &str) -> String {
-    format!("({shape} (stroke (width 0.1) (type solid)) (fill no) (layer \"{layer}\"))\n")
-}
-
-/// A round pad 1 mm wide, on the net `A` or none.
-fn pad(net: u32) -> String {
-    let name = if net == 1 { "A" } else { "" };
-    format!("(pad \"1\" smd circle (at 0 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net {net} \"{name}\"))\n")
-}
+use sketch::*;
 
 #[test]
 fn tracks_that_are_too_near_say_how_near_and_who_minds() {
@@ -269,16 +168,16 @@ fn the_project_says_how_bad_a_finding_is() {
         let found = full(&board, &settings).findings();
         found.first().map(|f| f.severity)
     };
-    assert_eq!(severity("usual", "{}", "[]", ""), Some(Severity::Error));
+    assert_eq!(severity("usual", "", "[]", ""), Some(Severity::Error));
     assert_eq!(
-        severity("warning", r#"{"clearance": "warning"}"#, "[]", ""),
+        severity("warning", r#""clearance": "warning""#, "[]", ""),
         Some(Severity::Warning)
     );
-    assert_eq!(severity("ignore", r#"{"clearance": "ignore"}"#, "[]", ""), None);
+    assert_eq!(severity("ignore", r#""clearance": "ignore""#, "[]", ""), None);
     let accepted = r#"["clearance|0|0|0a-2-0-0.25|0a-1-0-0"]"#;
-    assert_eq!(severity("accepted", "{}", accepted, ""), Some(Severity::Excluded));
+    assert_eq!(severity("accepted", "", accepted, ""), Some(Severity::Excluded));
     let rule = "(rule mild (severity warning) (constraint clearance (min 0.3mm)))";
-    assert_eq!(severity("rule", "{}", "[]", rule), Some(Severity::Warning));
+    assert_eq!(severity("rule", "", "[]", rule), Some(Severity::Warning));
 }
 
 /// Forty tracks beside each other, each too near the next.
@@ -287,7 +186,7 @@ fn comb() -> (Board, DesignSettings) {
         .map(|n| (n % 2 + 1, n as f64 * 0.35))
         .map(|(net, y)| track(net, (0.0, y), (10.0, y)))
         .collect();
-    Files::new("comb", &tracks, "", "{}", "[]").load()
+    Files::new("comb", &tracks, "", "", "[]").load()
 }
 
 #[test]
