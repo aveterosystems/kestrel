@@ -1,12 +1,12 @@
 # Via: plan
 
-Written 2026-12-23. Items marked **[decide]** are Matt's call. Performance numbers are targets, not measurements.
+Written 2026-12-23. Items marked **[open]** are not decided. Performance numbers are targets, not measurements.
 
 ## What Via is
 
 A fast, clean, cross-platform ECAD tool in Rust. It should match KiCad, feel closer to Altium Designer, and treat simulation of power, heat and signals as a core part of the product.
 
-**Status:** phase 0 is under way. Matt approved the [interface mockup](../design/mockup/) on 2026-12-23.
+**Status:** phase 0 is under way. The [interface mockup](../design/mockup/) was approved on 2026-12-23.
 
 **The way in:** Via opens an existing KiCad project, edits it in place, and saves it so that a teammate on KiCad can carry on. Nobody has to migrate. It also means Via is useful before it is finished, because KiCad can do whatever Via cannot do yet.
 
@@ -224,7 +224,7 @@ Done when:
 - `kicad-cli` produces the same Gerbers and netlists from the original and the re-saved files, ignoring timestamps.
 - The 85 MB board meets the pan and zoom target.
 - The canvas works inside GPUI on all three systems. If not, switch to egui here, before anything depends on it.
-- Matt compares the real window with the mockup and says it feels right.
+- The real window has been compared with the mockup and feels right.
 
 ### Phase 1: viewer with power and heat simulation (first release)
 
