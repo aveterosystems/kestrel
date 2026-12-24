@@ -22,8 +22,8 @@ pub const HEAD: usize = 2 + BANDS / 4;
 /// Four numbers for each place, in rows of [`WIDE`].
 ///
 /// First come [`HEAD`] places for each letter, those of the semi-bold weight after the regular ones: the box around
-/// it, where its curves start, and how much further on those of each band across it do. So where a pixel is less high
-/// than a band only a few curves are gone through.
+/// it, where its curves start, and how much further on those of each band across it do, with those of the band above. So
+/// where a pixel is less high than a band only a few curves are gone through.
 ///
 /// Each curve has two places: how high its start and end are and how far along, then the point it bends towards. It lies
 /// within the box between its ends, so mostly the first place is enough. Those with the lowest end come first.
@@ -64,12 +64,12 @@ fn add<'a>(out: &mut Vec<[i16; 4]>, curves: impl Iterator<Item = &'a Curve>) {
     out.extend([[i16::MAX; 4]; 2]);
 }
 
-/// The outer bands go on for ever.
+/// From the start of a band to the end of the one above it. The outer ones go on for ever.
 fn band_ends(band: usize) -> [i16; 2] {
     let end = |i: usize| fine(LOWEST + i as f64 * HIGH);
     [
         if band == 0 { i16::MIN } else { end(band) },
-        if band == BANDS - 1 { i16::MAX } else { end(band + 1) },
+        if band + 2 >= BANDS { i16::MAX } else { end(band + 2) },
     ]
 }
 

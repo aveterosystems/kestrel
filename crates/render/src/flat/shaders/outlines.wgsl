@@ -68,7 +68,8 @@ fn letter_covers(s: Shape) -> f32 {
     var i = u32(s.more.z);
     let bands = clamp((vec2f(low, low + 1.0) / s.more.x - LOWEST) / HIGH, vec2f(0.0), vec2f(15.0));
     let band = u32(bands.x);
-    if band == u32(bands.y) {
+    // The curves of a band come with those of the band above it.
+    if u32(bands.y) <= band + 1u {
         i += u32(packed_at(HEAD * (s.bits >> 8u) + 2u + band / 4u)[band % 4u]);
     }
     // No letter has more curves than this.
