@@ -57,31 +57,53 @@ pub fn folders() -> KicadFolders {
 
 pub const PARTS: [&str; 2] = ["demos", "qa/data/eeschema"];
 
-/// Makes every check that a project may switch off an error, in the project file of a copied sheet.
-fn switch_all_on(sheet: &Path) {
-    let file = sheet.with_extension("kicad_pro");
+/// Makes these checks errors in the project file of a copied sheet or board. `part` is the part of
+/// the file with their severities.
+fn switch_on(copy: &Path, part: &str, kinds: &[&str]) {
+    let file = copy.with_extension("kicad_pro");
     let text = std::fs::read(&file).unwrap_or_default();
     let mut project: Value = serde_json::from_slice(&text).unwrap_or(json!({}));
-    for kind in Kind::ALL {
-        project["erc"]["rule_severities"][kind.key()] = json!("error");
+    let mut severities = &mut project;
+    for key in part.split('.') {
+        severities = &mut severities[key];
+    }
+    for kind in kinds {
+        severities[kind] = json!("error");
     }
     std::fs::write(file, project.to_string()).unwrap();
 }
 
 /// What the electrical checks of KiCad find, with the project's settings or with all of them on.
 pub fn electrical(path: &Path, all_on: bool) -> Option<Value> {
+    let kinds: Vec<_> = Kind::ALL.iter().map(|k| k.key()).collect();
     let prepare = |sheet: &Path| {
         if all_on {
-            switch_all_on(sheet);
+            switch_on(sheet, "erc.rule_severities", &kinds);
         }
     };
     let kind = if all_on { "erc-all-10.0.0" } else { "erc-10.0.0" };
     report(kind, path, &["sch", "erc"], prepare)
 }
 
-/// What KiCad finds on a board, with what differs from its schematic.
+/// What KiCad finds on a board, with everything that differs from its schematic, whatever the
+/// project ignores.
 pub fn parity(board: &Path) -> Option<Value> {
-    report("parity-10.0.0", board, &["pcb", "drc", "--schematic-parity"], |_| ())
+    const KINDS: [&str; 7] = [
+        "missing_footprint",
+        "extra_footprint",
+        "duplicate_footprints",
+        "footprint_symbol_mismatch",
+        "footprint_symbol_field_mismatch",
+        "footprint_filters_mismatch",
+        "net_conflict",
+    ];
+    let prepare = |board: &Path| switch_on(board, "board.design_settings.rule_severities", &KINDS);
+    report(
+        "parity-all-10.0.0",
+        board,
+        &["pcb", "drc", "--schematic-parity"],
+        prepare,
+    )
 }
 
 /// KiCad's report on one file of the corpus. `kind` names the folder it is kept in, and `prepare`

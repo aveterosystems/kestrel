@@ -89,6 +89,8 @@ pub fn check(
     pin_numbers::check(&mut c);
     pin_pairs::check(&mut c);
     texts::check(&mut c);
+    // shortcut: nothing is ever found of the kind SimulationModelIssue, look for it once a crate
+    // here reads SPICE models.
     libraries::check(&mut c, libraries);
     c.finish()
 }
