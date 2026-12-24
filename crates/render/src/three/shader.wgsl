@@ -959,6 +959,11 @@ fn part_vertex(@location(0) at: vec4f, @location(1) normal: vec4f, @location(2) 
     return out;
 }
 
+// What is cut is polished and seen in even light.
+fn bright(p: vec3f) -> f32 {
+    return 0.72 + 0.28 * abs(dot(towards_eye(p), g.cut.xyz));
+}
+
 fn part_colour(p: Part) -> vec4f {
     let v = towards_eye(p.at);
     var n = normalize(p.normal);
@@ -967,8 +972,7 @@ fn part_colour(p: Part) -> vec4f {
     let side = p.more.w;
     if CUT && back && p.colour.a > 0.99 {
         // The inside of something cut open is filled: its back is drawn as if it were the face of the cut.
-        let face = Stuff(p.colour.rgb * 0.8, 0.0, 0.7, g.cut.xyz);
-        return vec4f(tone(veiled(lit(face, p.at, side, vec2f(0.95, 0.75)))), 1.0);
+        return vec4f(tone(veiled((p.colour.rgb * 0.85 + 0.02) * bright(p.at))), 1.0);
     }
     var stuff = Stuff(p.colour.rgb, 0.0, 0.42, n);
     if p.more.x == 1.0 {
@@ -1202,10 +1206,7 @@ fn section_fragment(s: Section) -> @location(0) vec4f {
         discard;
     }
     let colour = sum.rgb / max(sum.a, 1e-4);
-    // Cut and polished, seen in even light.
-    let v = towards_eye(s.at);
-    let bright = 0.72 + 0.28 * abs(dot(v, g.cut.xyz));
-    let lit = mix(veiled(colour * bright), g.paints[LIT].rgb, gold / max(sum.a, 1e-4) * g.paint.x);
+    let lit = mix(veiled(colour * bright(s.at)), g.paints[LIT].rgb, gold / max(sum.a, 1e-4) * g.paint.x);
     return vec4f(tone(lit) * a, a);
 }
 

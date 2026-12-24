@@ -236,6 +236,18 @@ fn a_cut_shows_every_layer_at_its_depth() {
             "{edges:?}"
         );
         assert!((across.len() as i32 - 20).abs() <= 2, "{}", across.len());
+
+        // With its net lit the same copper turns to gold, the barrel too, and a net that is not cut leaves it alone.
+        let gold = |net: u32, x: usize, y: usize| {
+            let mut view = view.clone();
+            view.light = Some(Arc::new(scene.flat.light(&[NetId(net)], None)));
+            let p = gpu.draw_3d(&mut gpu.renderer_3d(), &on_card, &view, size);
+            let gold = view.theme.gold.map(|v| (v * 255.0) as i32);
+            (0..3).all(|k| (pixel(&p, x, y)[k] - gold[k]).abs() < 12)
+        };
+        let copper = (360.0 - 0.53 * 400.0) as usize;
+        assert!(gold(1, 700, copper) && gold(1, across[4], 360) && !gold(1, 700, 360));
+        assert!(!gold(2, 700, copper) && !gold(2, across[4], 360));
     });
 }
 
