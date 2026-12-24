@@ -6,7 +6,7 @@ use std::sync::Arc;
 use ecad_model::*;
 
 use crate::change::Change;
-use crate::command::{Command, Error, Outcome};
+use crate::command::{Command, Error, Outcome, add_net};
 use crate::item::Item;
 
 /// A board with its undo and redo steps. A step holds only the items it touched.
@@ -15,6 +15,8 @@ pub struct History {
     board: Board,
     done: Vec<Step>,
     undone: Vec<Step>,
+    /// Nets that the board has in every state.
+    known: Vec<(Arc<str>, NetClass)>,
     /// How many steps there have ever been.
     steps: u64,
 }
@@ -56,6 +58,25 @@ impl History {
         whole.change
     }
 
+    /// Adds nets that are only on the schematic so far, with their classes, but for those the board has. That is no
+    /// step, as nothing is on them yet, and they stay whichever way the steps go.
+    pub fn add_nets(&mut self, nets: Vec<(Arc<str>, NetClass)>) {
+        self.known.extend(nets);
+        self.add_known();
+    }
+
+    fn add_known(&mut self) {
+        if self.known.is_empty() {
+            return;
+        }
+        let mut names: HashSet<Arc<str>> = self.board.nets.iter().map(|net| net.name.clone()).collect();
+        for (name, class) in &self.known {
+            if names.insert(name.clone()) {
+                add_net(&mut self.board, name, class);
+            }
+        }
+    }
+
     fn keep(&mut self, outcome: &Outcome, name: &'static str) {
         if outcome.change.is_empty() {
             return;
@@ -77,6 +98,7 @@ impl History {
     pub fn undo(&mut self) -> Option<Change> {
         let mut step = self.done.pop()?;
         let change = step.reverse(&mut self.board);
+        self.add_known();
         self.undone.push(step);
         Some(change)
     }
@@ -85,6 +107,7 @@ impl History {
     pub fn redo(&mut self) -> Option<Change> {
         let mut step = self.undone.pop()?;
         let change = step.reverse(&mut self.board);
+        self.add_known();
         self.done.push(step);
         Some(change)
     }

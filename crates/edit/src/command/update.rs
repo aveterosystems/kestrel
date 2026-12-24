@@ -107,7 +107,8 @@ fn part_of(draft: &Draft, n: u32) -> Result<Arc<Footprint>, Error> {
     part.cloned().ok_or(Error::NoItem(Item::Footprint(n)))
 }
 
-fn add_net(board: &mut Board, name: &Arc<str>, class: &NetClass) {
+/// Adds a net after the last one.
+pub(crate) fn add_net(board: &mut Board, name: &Arc<str>, class: &NetClass) {
     let known = board.classes.iter().position(|c| c.name == class.name);
     let class = known.unwrap_or_else(|| {
         let classes = Arc::make_mut(&mut board.classes);
