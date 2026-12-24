@@ -62,13 +62,16 @@ impl Square {
     /// `None` when it cannot be inverted.
     pub fn inverse(self) -> Option<Self> {
         let size = self.size;
-        let factors = Factors::new(self)?;
+        let factors = Factors::new(self, size)?;
         let columns: Vec<Vec<f64>> = (0..size)
             .map(|j| factors.solve(&(0..size).map(|i| f64::from(u8::from(i == j))).collect::<Vec<_>>()))
             .collect();
         Some(Self::from_fn(size, |i, j| columns[j][i]))
     }
 }
+
+/// How many columns are taken at once. With one at a time most of the work is waiting for memory.
+const BLOCK: usize = 8;
 
 /// A matrix taken apart into a lower and an upper triangle, so that it can be solved many times.
 pub(super) struct Factors {
@@ -78,30 +81,30 @@ pub(super) struct Factors {
 }
 
 impl Factors {
-    /// `None` when the equations have no single answer.
-    pub fn new(mut matrix: Square) -> Option<Self> {
+    /// The first `lead` equations hold on their own for the first `lead` unknowns, and can be solved
+    /// without the rest. `None` when the equations have no single answer.
+    pub fn new(mut matrix: Square, lead: usize) -> Option<Self> {
         let n = matrix.size;
         let mut order: Vec<usize> = (0..n).collect();
-        for k in 0..n {
-            let best = (k..n).max_by(|&a, &b| matrix.at(a, k).abs().total_cmp(&matrix.at(b, k).abs()))?;
-            let pivot = matrix.at(best, k);
-            if pivot == 0.0 || !pivot.is_finite() {
-                return None;
-            }
-            if best != k {
-                order.swap(best, k);
-                let (upper, lower) = matrix.cells.split_at_mut(best * n);
-                upper[k * n..(k + 1) * n].swap_with_slice(&mut lower[..n]);
-            }
-            let (upper, lower) = matrix.cells.split_at_mut((k + 1) * n);
-            let source = &upper[k * n + k + 1..];
-            for row in lower.chunks_exact_mut(n) {
-                let share = row[k] / pivot;
-                row[k] = share;
-                for (a, b) in row[k + 1..].iter_mut().zip(source) {
-                    *a -= share * b;
+        let mut from = 0;
+        while from < n {
+            let until = if from < lead { lead } else { n };
+            let to = (from + BLOCK).min(until);
+            for k in from..to {
+                let best = (k..until).max_by(|&a, &b| matrix.at(a, k).abs().total_cmp(&matrix.at(b, k).abs()))?;
+                let pivot = matrix.at(best, k);
+                if pivot == 0.0 || !pivot.is_finite() {
+                    return None;
                 }
+                if best != k {
+                    order.swap(best, k);
+                    let (upper, lower) = matrix.cells.split_at_mut(best * n);
+                    upper[k * n..(k + 1) * n].swap_with_slice(&mut lower[..n]);
+                }
+                matrix.clear_column(k, to);
             }
+            matrix.clear_right(from, to);
+            from = to;
         }
         Some(Self {
             triangles: matrix,
@@ -109,17 +112,78 @@ impl Factors {
         })
     }
 
+    /// Solves as many equations as there are figures in `right`: all, or those that lead.
     pub fn solve(&self, right: &[f64]) -> Vec<f64> {
-        let n = self.triangles.size;
-        let mut x: Vec<f64> = self.order.iter().map(|&i| right[i]).collect();
+        let n = right.len();
+        let rows = || {
+            self.triangles
+                .cells
+                .chunks_exact(self.triangles.size)
+                .take(n)
+                .enumerate()
+        };
+        let mut x: Vec<f64> = self.order[..n].iter().map(|&i| right[i]).collect();
         let known = |row: &[f64], x: &[f64]| row.iter().zip(x).map(|(a, b)| a * b).sum::<f64>();
-        for (i, row) in self.triangles.cells.chunks_exact(n).enumerate() {
+        for (i, row) in rows() {
             x[i] -= known(&row[..i], &x[..i]);
         }
-        for (i, row) in self.triangles.cells.chunks_exact(n).enumerate().rev() {
-            x[i] = (x[i] - known(&row[i + 1..], &x[i + 1..])) / row[i];
+        for (i, row) in rows().rev() {
+            x[i] = (x[i] - known(&row[i + 1..n], &x[i + 1..])) / row[i];
         }
         x
+    }
+}
+
+impl Square {
+    /// Takes row `k` from every row below, so that column `k` is cleared, as far as column `to`. The
+    /// shares taken are kept in the cleared cells.
+    fn clear_column(&mut self, k: usize, to: usize) {
+        let n = self.size;
+        let (upper, lower) = self.cells.split_at_mut((k + 1) * n);
+        let source = &upper[k * n..];
+        for row in lower.chunks_exact_mut(n) {
+            let share = row[k] / source[k];
+            row[k] = share;
+            take(&mut row[k + 1..to], share, &source[k + 1..to]);
+        }
+    }
+
+    /// Does the same for the rest of each row, for all columns from `from` to `to` at once.
+    fn clear_right(&mut self, from: usize, to: usize) {
+        let n = self.size;
+        for i in from + 1..to {
+            let (upper, lower) = self.cells.split_at_mut(i * n);
+            let (shares, rest) = lower[..n].split_at_mut(to);
+            for k in from..i {
+                take(rest, shares[k], &upper[k * n + to..(k + 1) * n]);
+            }
+        }
+        let (upper, lower) = self.cells.split_at_mut(to * n);
+        let sources: Vec<&[f64]> = upper[from * n..].chunks_exact(n).map(|row| &row[to..]).collect();
+        for row in lower.chunks_exact_mut(n) {
+            let (shares, rest) = row.split_at_mut(to);
+            take_all(rest, &shares[from..], &sources);
+        }
+    }
+}
+
+fn take(row: &mut [f64], share: f64, source: &[f64]) {
+    for (a, b) in row.iter_mut().zip(source) {
+        *a -= share * b;
+    }
+}
+
+fn take_all(row: &mut [f64], shares: &[f64], sources: &[&[f64]]) {
+    let (Ok(s), &[a, b, c, d, e, f, g, h]) = (<&[f64; BLOCK]>::try_from(shares), sources) else {
+        return shares.iter().zip(sources).for_each(|(s, b)| take(row, *s, b));
+    };
+    // Equal lengths, said once, let the compiler leave out the checks inside the loop.
+    let n = row.len();
+    let (a, b, c, d) = (&a[..n], &b[..n], &c[..n], &d[..n]);
+    let (e, f, g, h) = (&e[..n], &f[..n], &g[..n], &h[..n]);
+    for j in 0..n {
+        row[j] -= (s[0] * a[j] + s[1] * b[j] + s[2] * c[j] + s[3] * d[j])
+            + (s[4] * e[j] + s[5] * f[j] + s[6] * g[j] + s[7] * h[j]);
     }
 }
 
