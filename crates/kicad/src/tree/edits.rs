@@ -122,7 +122,7 @@ impl Tree {
         prettify(text, depth).replace('\n', self.newline())
     }
 
-    fn edit(&mut self, range: Range<usize>, text: String) -> Result<(), Error> {
+    pub(crate) fn edit(&mut self, range: Range<usize>, text: String) -> Result<(), Error> {
         let inside = |e: &Edit| e.range.start >= range.start && e.range.end <= range.end;
         let clash = self.edits.iter().any(|e| {
             let apart = e.range.end <= range.start || e.range.start >= range.end;

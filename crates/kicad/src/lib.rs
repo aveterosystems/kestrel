@@ -3,6 +3,7 @@
 //! A [`Tree`] holds a file exactly as written. [`load_board`] and [`load_schematic`] build the
 //! model from trees and hand the trees back, so an edit goes through [`Tree::replace`],
 //! [`Tree::insert`] and [`Tree::remove`] with the `src` number of the item, then [`save`].
+//! For a board [`write_board`] does that, from the board as it was edited.
 
 // A file as text.
 mod error;
@@ -22,6 +23,9 @@ mod schematic;
 mod settings;
 mod values;
 
+// From an edited board back to the text.
+mod write;
+
 pub use board::{LoadedBoard, load_board};
 pub use error::Error;
 pub use format::{length, number, quote};
@@ -34,3 +38,4 @@ pub use tree::{Children, Node, Repair, RepairKind, Tree};
 pub use versions::{
     BOARD_VERSION, RULES_VERSION, SCHEMATIC_VERSION, SYMBOLS_VERSION, TABLE_VERSION, WORKSHEET_VERSION,
 };
+pub use write::write_board;

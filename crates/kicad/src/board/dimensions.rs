@@ -70,6 +70,7 @@ impl<'a> Reader<'a> {
             let text = self.text(text, value, &on_board, &mut items.notes);
             items.texts.extend(text.map(|text| Text {
                 at: frame.local(text.at),
+                src: Some(node.id()),
                 ..text
             }));
         }

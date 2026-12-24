@@ -1,1 +1,25 @@
 //! Every change to a board as a command that can be undone.
+//!
+//! A [`Command`] says what to do to which items. [`Command::on`] works out the board as it would be, which
+//! is the preview of a drag. [`History::apply`] does the same and remembers how to go back: one command is
+//! one step, so a drag previews as often as it likes and applies once, when it ends.
+//!
+//! An [`Item`] is a place in one of the board's lists, so it holds for one version of the board only. Every
+//! step gives a [`Change`], and [`Change::follow`] carries a selection over it. What was deleted drops out of
+//! the selection. When an undo brings it back it has its old number again and stands in [`Change::added`], so
+//! that is what to select then.
+//!
+//! In reading order: `item`, `command`, `motion`, `bounds`, `change`, `history`.
+
+mod bounds;
+mod change;
+mod command;
+mod history;
+mod item;
+mod motion;
+
+pub use bounds::{around, body};
+pub use change::Change;
+pub use command::{Clipboard, Command, Edge, Error, New, Outcome, Pivot, Setting};
+pub use history::History;
+pub use item::{Axis, Item};

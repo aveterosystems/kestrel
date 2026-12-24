@@ -1,0 +1,180 @@
+//! From an edited board back to its file, changing as little of it as possible.
+//!
+//! An item that was edited keeps its text, and only the numbers and words that changed are replaced. A copy
+//! starts from the text of what it is a copy of, so it has all of it, also what the model has no place for.
+//! Everything else new is written as KiCad 10 does.
+//!
+//! In reading order: `mod` compares the two boards, `thing` sorts what is on them by its place in the file,
+//! `fragment` changes the text of one item, `names` knows what layers and nets are called in the file,
+//! `motion` finds how something was moved and `points` writes outlines. `copper`, `zone`, `shape`, `text`,
+//! `part` and `pad` change items of their kind, and `carried` moves the ones the model has only as lines and
+//! texts. `fresh` and `fresh_part` write new items, `place` puts them in, `uuid` names them, `groups` forgets
+//! deleted ones, and `marks` reads what the model keeps by number.
+
+mod carried;
+mod copper;
+mod fragment;
+mod fresh;
+mod fresh_part;
+mod groups;
+mod marks;
+mod motion;
+mod names;
+mod pad;
+mod part;
+mod place;
+mod points;
+mod shape;
+mod text;
+mod thing;
+mod uuid;
+mod zone;
+
+use std::sync::Arc;
+
+use ecad_model::*;
+
+use crate::{Error, LoadedBoard, Node, Tree};
+use fragment::Fragment;
+use names::Names;
+use part::Moved;
+use thing::{Thing, Things};
+use uuid::Uuids;
+
+pub(crate) use marks::read_marks;
+
+/// An edit of something the model holds, but that no command makes yet.
+const UNSAVED: Error = Error::Edit("this kind of change cannot be saved yet");
+
+/// The file of a board with the edits that lead from what was loaded to `edited`.
+///
+/// It always starts from the file as it was loaded, so it can be called after every edit, and gives the
+/// same text for the same board. A board without edits gives the file byte for byte. The tree is for
+/// [`crate::save`]. The `src` numbers of `edited` go on belonging to the loaded file and not to this one.
+pub fn write_board(loaded: &LoadedBoard, edited: &Board) -> Result<Tree, Error> {
+    let writer = Writer {
+        tree: &loaded.tree,
+        old: &loaded.board,
+        new: edited,
+        names: Names::new(&loaded.tree, edited),
+        uuids: Uuids::of(&loaded.tree),
+    };
+    writer.check_settings()?;
+    writer.write()
+}
+
+/// What every part of the work needs to know.
+struct Writer<'a> {
+    tree: &'a Tree,
+    old: &'a Board,
+    new: &'a Board,
+    names: Names<'a>,
+    uuids: Uuids,
+}
+
+impl<'a> Writer<'a> {
+    /// Refuses to leave out a change without a word.
+    fn check_settings(&self) -> Result<(), Error> {
+        let (old, new) = (self.old, self.new);
+        let same = old.thickness == new.thickness
+            && old.title == new.title
+            && old.layers == new.layers
+            && old.stackup == new.stackup
+            && old.finish == new.finish
+            && old.limits == new.limits
+            && old.classes == new.classes
+            && old.groups == new.groups
+            && new.nets.starts_with(&old.nets);
+        if same { Ok(()) } else { Err(UNSAVED) }
+    }
+
+    fn write(&self) -> Result<Tree, Error> {
+        let mut tree = self.tree.clone();
+        let (before, after) = (Things::on(self.old), Things::on(self.new));
+        let mut gone = Vec::new();
+        for &src in &before.order {
+            let node = self.node(src)?;
+            match (&before.by_src[&src], after.by_src.get(&src)) {
+                (_, None) => gone.push(node),
+                (old, Some(new)) if old == new && !self.is_relocked(new) => {}
+                (old, Some(new)) => {
+                    let mut fragment = Fragment::of(self.tree, node)?;
+                    self.change(&mut fragment, node, old, new, None)?;
+                    tree.edit(node.span(), fragment.finish()?)?;
+                }
+            }
+        }
+        let nets = self.names.new_nets(self.old.nets.len());
+        let mut added: Vec<_> = nets.into_iter().map(|line| (place::rank(b"net"), line)).collect();
+        for &src in after.order.iter().filter(|src| !before.by_src.contains_key(src)) {
+            let thing = &after.by_src[&src];
+            match self.new.origin(Some(src)) {
+                Some(origin) => {
+                    let node = self.node(origin)?;
+                    let old = before.by_src.get(&origin).ok_or(UNSAVED)?;
+                    let mut fragment = Fragment::of(self.tree, node)?;
+                    self.change(&mut fragment, node, old, thing, None)?;
+                    added.push((place::rank(node.head()), self.rename(fragment.finish()?, src)?));
+                }
+                None => added.extend(self.fresh(thing, src)?),
+            }
+        }
+        for (n, thing) in (0..).zip(&after.unnumbered) {
+            added.extend(self.fresh(thing, u32::MAX - n)?);
+        }
+        self.forget(&mut tree, &gone)?;
+        self.insert(&mut tree, added)?;
+        Ok(tree)
+    }
+
+    /// Whether a text in a part was locked or unlocked, which the part itself does not show.
+    fn is_relocked(&self, thing: &Thing) -> bool {
+        let (old, new) = (&self.old.locked, &self.new.locked);
+        let texts = thing
+            .parts
+            .iter()
+            .flat_map(|f| &f.properties)
+            .filter_map(|p| p.text.as_ref()?.src);
+        !Arc::ptr_eq(old, new) && texts.into_iter().any(|n| old.contains(&n) != new.contains(&n))
+    }
+
+    fn node(&self, id: u32) -> Result<Node<'a>, Error> {
+        let missing = Error::Edit("the board was not loaded from this file");
+        self.tree.node(id).filter(|n| n.is_list()).ok_or(missing)
+    }
+
+    /// Changes the text of a thing from what it was to what it is. `moved` says how the part it is in moved.
+    fn change(
+        &self,
+        fragment: &mut Fragment,
+        node: Node,
+        old: &Thing,
+        new: &Thing,
+        moved: Option<&Moved>,
+    ) -> Result<(), Error> {
+        if old.counts() != new.counts() {
+            return Err(UNSAVED);
+        }
+        if old.locked != new.locked {
+            self.names.flag(fragment, node, "locked", new.locked)?;
+        }
+        match (node.head(), new) {
+            (b"segment" | b"arc", new) if new.tracks.len() == 1 => {
+                self.track(fragment, node, old.tracks[0], new.tracks[0])
+            }
+            (b"via", new) if new.vias.len() == 1 => self.via(fragment, node, old.vias[0], new.vias[0]),
+            (b"zone", new) if new.zones.len() == 1 => self.zone(fragment, node, old.zones[0], new.zones[0]),
+            (b"pad", new) if new.pads.len() == 1 => self.pad(fragment, node, old.pads[0], new.pads[0], moved),
+            (b"footprint" | b"module", new) if new.parts.len() == 1 => {
+                self.part(fragment, node, old.parts[0], new.parts[0])
+            }
+            (b"gr_text" | b"fp_text" | b"property", new) if new.texts.len() == 1 => {
+                self.text(fragment, node, old.texts[0], new.texts[0], moved)
+            }
+            (head, new) if shape::is_shape(head) && !new.shapes.is_empty() => {
+                self.shape(fragment, node, old.shapes[0], new.shapes[0])
+            }
+            _ => self.whole(fragment, node, old, new, moved),
+        }
+    }
+}

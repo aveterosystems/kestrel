@@ -48,6 +48,7 @@ use ecad_model::Board;
 
 use crate::notes::Note;
 use crate::project::Project;
+use crate::write::read_marks;
 use crate::{Error, Tree};
 
 pub struct LoadedBoard {
@@ -69,7 +70,8 @@ pub fn load_board(path: &Path) -> Result<LoadedBoard, Error> {
     }
     let project = Project::read(&path.with_extension("kicad_pro"));
     let bad_project = project.is_err();
-    let (board, mut notes) = assembly::read_board(&tree, project.unwrap_or(None));
+    let (mut board, mut notes) = assembly::read_board(&tree, project.unwrap_or(None));
+    read_marks(&tree, &mut board);
     if bad_project {
         notes.insert(0, Note::of_project());
     }

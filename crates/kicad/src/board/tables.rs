@@ -3,7 +3,7 @@
 //! Ported from KiCad's `pcbnew/pcb_table.cpp`.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
-use ecad_model::MM;
+use ecad_model::{MM, Text};
 
 use super::items::Items;
 use super::reader::{Frame, Reader};
@@ -32,6 +32,9 @@ impl<'a> Reader<'a> {
             rule.style = stroke.style.unwrap_or_default();
             items.shapes.push(rule);
         }
-        items.texts.extend(cells.into_iter().filter_map(|cell| cell.text));
+        // Whatever changes a table changes all of it, so its texts go by its number and not their own.
+        let src = Some(node.id());
+        let texts = cells.into_iter().filter_map(|cell| cell.text);
+        items.texts.extend(texts.map(|text| Text { src, ..text }));
     }
 }

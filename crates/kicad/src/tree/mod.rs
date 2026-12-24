@@ -32,7 +32,7 @@ use tokens::{Token, line_of, token};
 
 #[derive(Clone, Debug)]
 pub struct Tree {
-    text: Vec<u8>,
+    pub(crate) text: Vec<u8>,
     slots: Vec<Slot>,
     repairs: Vec<Repair>,
     /// The bytes as they were found, kept only when `text` had to be repaired.
