@@ -41,7 +41,7 @@ use crate::{
     shell::messages::Toast,
     simulate::{Sim, Simulation},
     theme::Theme,
-    widgets::{Pressed, SWAP, ms, progress},
+    widgets::{Pressed, SWAP, progress},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -184,8 +184,8 @@ pub struct Workspace {
     pub edition: u32,
     pub file: Option<PathBuf>,
     pub set: Settings,
-    store: Option<PathBuf>,
-    saving: Option<Task<()>>,
+    pub(crate) store: Option<PathBuf>,
+    pub(crate) saving: Option<Task<()>>,
     pub keys: Keys,
     pub(crate) base_keys: Vec<KeyBinding>,
     pub t: Theme,
@@ -499,60 +499,6 @@ impl Workspace {
     }
 
     // ---- settings ----
-
-    /// Saves soon, so a drag does not write the file at every step.
-    pub fn keep(&mut self, cx: &mut Context<Self>) {
-        self.saving = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(ms(500)).await;
-            let _ = this.update(cx, |this, _| this.save());
-        }));
-    }
-
-    fn save(&mut self) {
-        let Some(path) = &self.store else { return };
-        if let Err(e) = self.set.save(path) {
-            eprintln!("Could not save the settings: {e}");
-        }
-    }
-
-    pub fn restyle(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut crate::theme::Looks)) {
-        f(&mut self.set.looks);
-        self.t = Theme::new(&self.set.looks);
-        self.paint_base(cx);
-        self.keep(cx);
-        cx.notify();
-    }
-
-    /// Gives the text boxes and scroll bars our colours.
-    fn paint_base(&self, cx: &mut Context<Self>) {
-        let t = &self.t;
-        let theme = gpui_base::Theme::global_mut(cx);
-        theme.appearance = if t.dark {
-            gpui_base::ThemeAppearance::Dark
-        } else {
-            gpui_base::ThemeAppearance::Light
-        };
-        let c = &mut theme.tokens.colors;
-        c.background = t.panel;
-        c.foreground = t.ink;
-        c.muted_foreground = t.ink3;
-        c.border = t.line;
-        c.input = t.line;
-        c.primary = t.ink;
-        c.accent = t.raised;
-        c.ring = t.act;
-        c.selection = t.act.opacity(0.32);
-        let (clear, thumb) = (gpui::transparent_black(), t.ink3);
-        theme.scrollbar = gpui_base::ScrollbarTheme::new().with_styles(
-            gpui_base::ScrollbarStyles::default()
-                .track(|s| s.bg(clear).border_color(clear))
-                .track_hover(|s| s.bg(clear).border_color(clear))
-                .track_active(|s| s.bg(clear).border_color(clear))
-                .thumb(|s| s.bg(thumb.opacity(0.45)))
-                .thumb_hover(|s| s.bg(thumb.opacity(0.7)))
-                .thumb_active(|s| s.bg(thumb.opacity(0.8))),
-        );
-    }
 
     // ---- messages ----
 
