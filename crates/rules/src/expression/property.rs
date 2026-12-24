@@ -143,14 +143,6 @@ impl Property {
             .unwrap_or(Value::Undefined)
     }
 
-    pub fn is_about_places(self) -> bool {
-        use Property::*;
-        matches!(
-            self,
-            PositionX | PositionY | StartX | StartY | EndX | EndY | CentreX | CentreY | Orientation
-        )
-    }
-
     fn own(self, item: Item, facts: &Facts) -> Option<Value> {
         self.of_any(item, facts).or_else(|| match item {
             Item::Track(t) => (self == Self::Width).then(|| length(t.width)),

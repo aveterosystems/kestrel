@@ -28,17 +28,16 @@ impl Rules {
         if let Some((rule, _)) = custom {
             return Some(self.answer_of(rule));
         }
-        let areas = self.facts.areas.iter().enumerate().rev();
-        let keepout = areas.into_iter().find(|(_, area)| {
+        let keepout = self.facts.areas.iter().rev().find(|area| {
             let forbids = area.zone.keepout.is_some_and(|k| kinds_in(&k).has(kind));
-            let is_own = || match (item, area.footprint) {
-                (Item::Footprint(f), Some(n)) => self.facts.footprint_index(f) == Some(n),
+            let is_own = || match (item, area.id.footprint()) {
+                (Item::Footprint(f), Some(n)) => self.facts.footprint_index(f) == Some(n as usize),
                 _ => false,
             };
             forbids && area.zone.layers.0 & layers.0 != 0 && !is_own() && meets_keepout(item, area, &question)
         });
-        keepout.map(|(n, _)| Answer {
-            reason: Reason::Keepout(n as u32),
+        keepout.map(|area| Answer {
+            reason: Reason::Keepout(area.id),
             ..Answer::default()
         })
     }

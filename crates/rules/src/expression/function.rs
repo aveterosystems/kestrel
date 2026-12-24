@@ -97,6 +97,7 @@ impl Function {
         }
     }
 
+    /// Whether it looks at where other things are.
     pub fn is_about_places(&self) -> bool {
         matches!(
             self.kind,
@@ -106,8 +107,12 @@ impl Function {
                 | IntersectsArea
                 | IntersectsKeepout
                 | EnclosedByArea
-                | FromTo
         )
+    }
+
+    /// Whether it looks at the way that a net takes.
+    pub fn is_about_ways(&self) -> bool {
+        self.kind == FromTo
     }
 
     pub fn call(&self, item: Item, arguments: &[Node], question: &Question) -> Value {
@@ -213,8 +218,8 @@ impl Function {
         let facts = question.facts;
         let other = |area: &AreaFacts| {
             let is_itself = matches!(item, Item::Zone(z, _) if std::ptr::eq(z, &*area.zone));
-            let is_part = match (item, area.footprint) {
-                (Item::Footprint(f), Some(n)) => facts.footprint_index(f) == Some(n),
+            let is_part = match (item, area.id.footprint()) {
+                (Item::Footprint(f), Some(n)) => facts.footprint_index(f) == Some(n as usize),
                 _ => false,
             };
             !is_itself && !is_part

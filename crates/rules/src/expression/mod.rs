@@ -115,9 +115,14 @@ impl Expression {
         self.root.value(&turned).is_true()
     }
 
-    /// Whether the shape or place of an item matters.
+    /// Whether it matters where other things are.
     pub fn is_about_places(&self) -> bool {
-        self.root.is_about_places()
+        self.root.calls(Function::is_about_places)
+    }
+
+    /// Whether it matters which way a net takes.
+    pub fn is_about_ways(&self) -> bool {
+        self.root.calls(Function::is_about_ways)
     }
 }
 
@@ -169,13 +174,12 @@ impl Node {
         }
     }
 
-    fn is_about_places(&self) -> bool {
+    fn calls(&self, wanted: fn(&Function) -> bool) -> bool {
         match self {
-            Self::Value(_) => false,
-            Self::Property(_, property) => property.is_about_places(),
-            Self::Call(_, function, _) => function.is_about_places(),
-            Self::Not(of) => of.is_about_places(),
-            Self::Two(_, two) => two.iter().any(Self::is_about_places),
+            Self::Value(_) | Self::Property(..) => false,
+            Self::Call(_, function, _) => wanted(function),
+            Self::Not(of) => of.calls(wanted),
+            Self::Two(_, two) => two.iter().any(|of| of.calls(wanted)),
         }
     }
 }

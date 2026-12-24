@@ -1,5 +1,6 @@
 //! What the rules ask for, and who says so.
 
+use crate::{Item, ItemId};
 use ecad_model::{Nm, Severity};
 
 use super::Rules;
@@ -55,7 +56,7 @@ pub enum Reason {
     /// The two are joined on purpose.
     NetTie,
     /// A rule area.
-    Keepout(u32),
+    Keepout(ItemId),
 }
 
 /// Which of the settings of a net class.
@@ -100,13 +101,12 @@ impl Rules {
         }
     }
 
-    fn explain_keepout(&self, n: u32) -> String {
-        let Some(area) = self.facts.areas.get(n as usize) else {
+    fn explain_keepout(&self, id: ItemId) -> String {
+        let Some(Item::Zone(area, footprint)) = id.find(self.board()) else {
             return "rule area".to_owned();
         };
-        let name = area.zone.name.as_deref().filter(|n| !n.is_empty());
+        let name = area.name.as_deref().filter(|n| !n.is_empty());
         let name = name.map(|n| format!(" '{n}'")).unwrap_or_default();
-        let footprint = area.footprint.and_then(|f| self.facts.board.footprints.get(f));
         let footprint = footprint.map(|f| format!(" of {}", f.reference())).unwrap_or_default();
         format!("rule area{name}{footprint}")
     }

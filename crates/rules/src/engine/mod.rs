@@ -25,7 +25,7 @@ use std::sync::{Arc, OnceLock};
 use ecad_model::{Board, DesignSettings, Footprint, LayerId, NetId, Nm, Pad, PadJoin, PadKind, Zone};
 
 use crate::custom::{self, CustomRule, Demand, Problem};
-use crate::expression::Question;
+use crate::expression::{Expression, Question};
 use crate::facts::{Courtyards, Facts, Pair};
 use crate::shape::{DrawText, Outline};
 use crate::{Constraint, Item};
@@ -185,11 +185,21 @@ impl Rules {
         !self.by_constraint[constraint as usize].is_empty()
     }
 
-    /// Whether a custom rule looks at where things are, so that moving one thing can change what is
-    /// asked of others.
+    /// Whether a custom rule looks at what is in an area or a courtyard, so that moving a footprint
+    /// or a zone can change what is asked of other things.
     pub fn depend_on_places(&self) -> bool {
-        let conditions = self.custom.iter().filter_map(|r| r.condition.as_ref());
-        conditions.into_iter().any(|c| c.is_about_places())
+        self.have_condition(Expression::is_about_places)
+    }
+
+    /// Whether a custom rule looks at the way a net takes, so that moving a track can change what is
+    /// asked of the rest of its net.
+    pub fn depend_on_ways(&self) -> bool {
+        self.have_condition(Expression::is_about_ways)
+    }
+
+    fn have_condition(&self, wanted: fn(&Expression) -> bool) -> bool {
+        let mut conditions = self.custom.iter().filter_map(|rule| rule.condition.as_ref());
+        conditions.any(wanted)
     }
 
     /// The most that any two items can have to keep apart.
