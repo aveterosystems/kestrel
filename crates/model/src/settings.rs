@@ -107,6 +107,19 @@ impl Default for Tented {
     }
 }
 
+/// Something in the board's file on a copper layer that the board does not have. Of these only vias are
+/// on the [`Board`](crate::Board) as well.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stray {
+    /// In a word or two, such as `track`.
+    pub what: Arc<str>,
+    pub layer: Arc<str>,
+    /// Relative to its footprint, if it is in one.
+    pub at: Point,
+    pub footprint: Source,
+    pub src: Source,
+}
+
 /// Settings of single items are found by the item's [`Source`]. An item that is not listed, or that
 /// was made in the app, has the usual ones.
 #[derive(Clone, Debug, Default)]
@@ -132,4 +145,5 @@ pub struct DesignSettings {
     pub groups: HashMap<u32, Vec<Arc<str>>>,
     /// Tracks that are bent to give their net its length.
     pub tuned: HashSet<u32>,
+    pub strays: Vec<Stray>,
 }

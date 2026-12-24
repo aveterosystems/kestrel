@@ -5,6 +5,7 @@ mod assertions;
 mod copper;
 mod coupling;
 mod courtyards;
+mod disabled_layers;
 mod edge;
 mod folds;
 mod footprints;
@@ -100,6 +101,7 @@ pub(super) const ALL: &[Check] = &[
     silk::SILK,
     mask::BRIDGES,
     texts::TEXTS,
+    disabled_layers::DISABLED_LAYERS,
     forbidden::FORBIDDEN,
     forbidden::TEXT_ON_EDGE,
     pads::PADS,
