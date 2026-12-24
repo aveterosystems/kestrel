@@ -196,19 +196,12 @@ impl Writer<'_> {
 fn turn_height(f: &mut Fragment, node: Node, list: Node, height: Nm, motion: &Motion) -> Result<(), Error> {
     let orientation = node.get("orientation").and_then(|o| o.arg(0));
     let upright = orientation.and_then(Node::integer) == Some(1);
-    let out = if upright {
-        Point::new(height, 0)
-    } else {
-        Point::new(0, height)
-    };
+    // Not by the height, as one of nothing has no direction.
+    let out = if upright { Point::new(MM, 0) } else { Point::new(0, MM) };
     let out = motion.vector(out);
-    let upright = if height == 0 {
-        upright
-    } else {
-        out.x.abs() > out.y.abs()
-    };
+    let upright = out.x.abs() > out.y.abs();
     let nearest = if upright { out.x } else { out.y };
-    f.length(list, 0, height.abs() * nearest.signum())?;
+    f.length(list, 0, height * nearest.signum())?;
     match orientation {
         Some(word) => f.replace(word, if upright { "1" } else { "0" }),
         None => Ok(()),

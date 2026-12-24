@@ -180,10 +180,14 @@ fn members(b: &Board, group: &Group) -> Vec<String> {
     words
 }
 
+/// The copper of a zone that is put on another layer may come back in another order.
 fn without_numbers(z: &Zone) -> Zone {
+    let mut fills = z.fills.clone();
+    fills.sort_by_cached_key(|fill| format!("{fill:?}"));
     Zone {
         src: None,
         net: NetId::NONE,
+        fills,
         ..z.clone()
     }
 }
