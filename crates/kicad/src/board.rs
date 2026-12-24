@@ -265,6 +265,12 @@ fn layers<'a>(
             side,
         });
     }
+    name_groups(&layers, &mut named);
+    (layers, named)
+}
+
+/// Names that stand for several layers, such as `*.Cu`.
+fn name_groups(layers: &[Layer], named: &mut HashMap<Vec<u8>, LayerSet>) {
     let all = |wanted: &dyn Fn(&str) -> bool| {
         let ids = layers.iter().enumerate().filter(|(_, l)| wanted(&l.name));
         ids.map(|(n, _)| LayerId(n as u8)).collect::<LayerSet>()
@@ -275,7 +281,24 @@ fn layers<'a>(
     }
     named.insert(b"*In.Cu".to_vec(), all(&|n| n.starts_with("In") && n.ends_with(".Cu")));
     named.insert(b"F&B.Cu".to_vec(), all(&|n| matches!(n, "F.Cu" | "B.Cu")));
-    (layers, named)
+}
+
+/// Reads the footprint in a library's file, as it would be on a board with these layers. What is on none of
+/// them is left out.
+pub(crate) fn read_footprint(tree: &Tree, layers: &[Layer]) -> Option<Footprint> {
+    let of = |(n, layer): (usize, &Layer)| (layer.name.as_bytes().to_vec(), LayerSet(1 << n));
+    let mut named: HashMap<_, _> = layers.iter().take(128).enumerate().map(of).collect();
+    name_groups(layers, &mut named);
+    let reader = Reader {
+        version: tree.version(),
+        layers: layers.to_vec(),
+        named,
+        nets: Nets::default(),
+        mask_margin: 0,
+    };
+    let mut out = Out::default();
+    reader.footprint(tree.root(), &mut out);
+    out.footprints.pop().map(|(footprint, _)| footprint)
 }
 
 impl<'a> Reader<'a> {

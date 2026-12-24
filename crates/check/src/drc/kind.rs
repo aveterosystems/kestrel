@@ -18,8 +18,6 @@ macro_rules! kinds {
 
             /// Those that nothing here looks for yet, so that nobody takes silence for an answer.
             pub const NOT_BUILT: &'static [Self] = &[
-                Self::LibraryMissing,
-                Self::LibraryMismatch,
                 Self::Creepage,
                 Self::MissingTuningProfile,
                 Self::TuningProfileTracks,

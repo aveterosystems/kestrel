@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::{Nm, PadJoin, Point, Source};
+use crate::{LibraryFootprints, Nm, PadJoin, Point, Source};
 
 /// How much a broken rule matters.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -81,6 +81,19 @@ pub struct PadDetails {
     pub used_as: PadUse,
     /// The kind of pin in the schematic, in KiCad's words.
     pub pin_type: Arc<str>,
+    /// From the pad to the chip inside the part.
+    pub die_length: Nm,
+    pub unused_rings: UnusedRings,
+}
+
+/// What becomes of a pad's copper on layers where nothing joins it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum UnusedRings {
+    #[default]
+    Keep,
+    Remove,
+    /// Only the outer layers always have it.
+    KeepEnds,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -89,6 +102,8 @@ pub struct FootprintDetails {
     pub no_courtyard: bool,
     pub mask_bridges: bool,
     pub classes: Vec<Arc<str>>,
+    /// It names its copper layers, and does not take as many as the board has.
+    pub has_own_layers: bool,
 }
 
 /// Whether solder mask covers a via, on top and on the bottom.
@@ -146,4 +161,6 @@ pub struct DesignSettings {
     /// Tracks that are bent to give their net its length.
     pub tuned: HashSet<u32>,
     pub strays: Vec<Stray>,
+    /// `None` until the libraries are read, which is not part of reading the settings.
+    pub library_footprints: Option<Arc<LibraryFootprints>>,
 }

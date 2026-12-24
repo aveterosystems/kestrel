@@ -7,7 +7,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use ecad_model::{DesignSettings, FootprintDetails, PadDetails, PadJoin, PadUse, Tented, ZoneWishes};
+use ecad_model::{DesignSettings, FootprintDetails, PadDetails, PadJoin, PadUse, Tented, UnusedRings, ZoneWishes};
 
 use super::Accepted;
 use crate::common::{arc_str, first_length, first_str};
@@ -54,7 +54,7 @@ fn tented(node: Node, usual: Tented) -> Tented {
     }
 }
 
-fn footprint(node: Node, settings: &mut DesignSettings) {
+pub(crate) fn footprint(node: Node, settings: &mut DesignSettings) {
     let mut own = FootprintDetails {
         zones: zone_wishes(node),
         ..Default::default()
@@ -66,6 +66,7 @@ fn footprint(node: Node, settings: &mut DesignSettings) {
     if let Some(classes) = node.get("component_classes") {
         own.classes = classes.all("class").map(first_str).collect();
     }
+    own.has_own_layers = node.get("stackup").is_some();
     if own != FootprintDetails::default() {
         settings.footprints.insert(node.id(), own);
     }
@@ -74,10 +75,21 @@ fn footprint(node: Node, settings: &mut DesignSettings) {
             zones: zone_wishes(pad),
             used_as: pad.get("property").map_or(PadUse::Plain, pad_use),
             pin_type: pad.get("pintype").map(first_str).unwrap_or_default(),
+            die_length: pad.get("die_length").and_then(first_length).unwrap_or(0),
+            unused_rings: unused_rings(pad),
         };
         if own != PadDetails::default() {
             settings.pads.insert(pad.id(), own);
         }
+    }
+}
+
+fn unused_rings(pad: Node) -> UnusedRings {
+    let is_on = |name: &str| pad.get(name).is_some_and(Node::is_on);
+    match (is_on("remove_unused_layers"), is_on("keep_end_layers")) {
+        (false, _) => UnusedRings::Keep,
+        (true, false) => UnusedRings::Remove,
+        (true, true) => UnusedRings::KeepEnds,
     }
 }
 

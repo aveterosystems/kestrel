@@ -13,6 +13,7 @@ mod items;
 mod strays;
 
 pub use electrical::load_erc_settings;
+pub(crate) use items::footprint as footprint_details;
 
 use std::collections::HashMap;
 use std::path::Path;

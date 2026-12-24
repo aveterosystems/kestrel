@@ -14,6 +14,7 @@ mod hole_size;
 mod hole_to_hole;
 mod isolated_copper;
 mod lengths;
+mod library;
 mod loose;
 mod mask;
 mod necks;
@@ -106,6 +107,7 @@ pub(super) const ALL: &[Check] = &[
     forbidden::TEXT_ON_EDGE,
     pads::PADS,
     footprints::FOOTPRINTS,
+    library::LIBRARY,
     variables::VARIABLES,
     assertions::ASSERTIONS,
 ];

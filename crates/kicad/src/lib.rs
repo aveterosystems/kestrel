@@ -10,6 +10,7 @@ mod board;
 mod common;
 mod drawn;
 mod embedded;
+mod footprint_files;
 mod format;
 mod installed;
 mod libraries;
@@ -25,6 +26,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 pub use board::{LoadedBoard, load_board};
+pub use footprint_files::{FootprintFiles, FoundFootprints};
 pub use format::{length, number, quote};
 pub use libraries::{KicadFolders, load_libraries};
 pub use notes::{Note, NoteKind};
