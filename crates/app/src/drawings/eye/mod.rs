@@ -1,5 +1,8 @@
 //! The camera of a flat drawing and how it moves: flying, following the wheel, and turning over like a card.
 
+#[cfg(test)]
+mod tests;
+
 use std::time::{Duration, Instant};
 
 use ecad_model::{Nm, Point, Rect};
@@ -22,13 +25,21 @@ pub(super) const NOTCH: f64 = 0.14;
 /// And how long the board takes to turn over.
 const TURN: f64 = 0.34;
 
+/// What stays in view when the canvas changes size, until the user moves the view.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Held {
+    All,
+    /// An area to look at closely, and how many interface pixels a millimetre may take.
+    Area(Rect, f64),
+    Nothing,
+}
+
 /// Where a drawing is looked at from.
 pub(crate) struct Eye {
     pub(super) camera: Camera,
     /// All there is to see, which fitting shows.
     all: Rect,
-    /// All of it is in view, and stays so when the canvas changes size, until the user moves it.
-    pub(super) fitted: bool,
+    held: Held,
     pub(super) flight: Option<Flight>,
     /// When it began to turn over, if it is doing so.
     turning: Option<Instant>,
@@ -55,7 +66,7 @@ impl Eye {
         Self {
             camera: Camera::fit(all, [1000, 1000], MARGIN, false),
             all,
-            fitted: true,
+            held: Held::All,
             flight: None,
             turning: None,
             size: [0; 2],
@@ -128,8 +139,17 @@ impl Eye {
         }
         if self.size != size {
             self.size = size;
-            if self.fitted {
-                (self.camera, self.flight) = (self.whole(), None);
+            match self.held {
+                Held::All => (self.camera, self.flight) = (self.whole(), None),
+                // A drawing that was out of sight had next to no size when it was told where to look.
+                Held::Area(area, most) => {
+                    let to = self.close_to(area, most);
+                    match &mut self.flight {
+                        Some(f) => f.to = to,
+                        None => self.camera = to,
+                    }
+                }
+                Held::Nothing => {}
             }
         }
         self.clock += self.drawn.elapsed().as_secs_f64().min(1. / 30.);
@@ -163,7 +183,7 @@ impl Eye {
 
     /// Goes over to another drawing at once, with all of it in view.
     pub(crate) fn show(&mut self, all: Rect) {
-        (self.all, self.fitted, self.flight) = (all, true, None);
+        (self.all, self.held, self.flight) = (all, Held::All, None);
         if self.size[0] > 0 {
             self.camera = self.whole();
         }
@@ -226,7 +246,7 @@ impl Eye {
     }
 
     pub(crate) fn fit(&mut self) {
-        self.fitted = true;
+        self.held = Held::All;
         self.fly(self.whole(), FLY);
     }
 
@@ -236,12 +256,12 @@ impl Eye {
     }
 
     pub(crate) fn pan(&mut self, by: [f64; 2]) {
-        (self.fitted, self.flight) = (false, None);
+        (self.held, self.flight) = (Held::Nothing, None);
         self.camera.pan(self.pixel(by));
     }
 
     pub(crate) fn zoom_at(&mut self, at: [f64; 2], factor: f64) {
-        (self.fitted, self.flight) = (false, None);
+        (self.held, self.flight) = (Held::Nothing, None);
         self.camera.zoom(self.pixel(at), self.size, factor);
     }
 
@@ -249,7 +269,7 @@ impl Eye {
     pub(super) fn notch(&mut self, at: [f64; 2], factor: f64) {
         let mut to = self.goal();
         to.zoom(self.pixel(at), self.size, factor);
-        self.fitted = false;
+        self.held = Held::Nothing;
         self.fly(to, NOTCH);
     }
 
@@ -261,6 +281,9 @@ impl Eye {
 
     /// The same, coming closer when the area fills only a small part of the view, as for a place to look into.
     pub(crate) fn look_into(&mut self, area: Rect, most: f64) {
+        if self.size[0] == 0 && !area.is_empty() {
+            self.held = Held::Area(area, most);
+        }
         self.show_at(area, most, 0.15);
     }
 
@@ -277,11 +300,15 @@ impl Eye {
         if seen.contains(area.min) && seen.contains(area.max) && !small {
             return;
         }
+        self.held = Held::Area(area, most);
+        self.fly(self.close_to(area, most), FLY);
+    }
+
+    fn close_to(&self, area: Rect, most: f64) -> Camera {
         let least = f64::from(self.size[0].min(self.size[1]));
         let mut to = Camera::fit(area, self.size, least * 0.3, self.camera.flipped);
         to.scale = to.scale.min(most * self.ratio / 1e6);
-        self.fitted = false;
-        self.fly(to, FLY);
+        to
     }
 }
 
@@ -301,78 +328,5 @@ fn between(a: &Camera, b: &Camera, k: f64) -> Camera {
         centre: [0, 1].map(|i| a.centre[i] + (b.centre[i] - a.centre[i]) * along),
         scale,
         flipped: b.flipped,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_flight_keeps_what_both_ends_show_in_place() {
-        let size = [1600, 900];
-        let a = Camera {
-            centre: [5e6, 7e6],
-            scale: 2e-5,
-            flipped: false,
-        };
-        let pixel = [300., 640.];
-        let mut b = a;
-        b.zoom(pixel, size, 12.);
-        let there = a.to_board(pixel, size);
-        for k in [0., 0.2, 0.5, 0.9, 1.] {
-            let c = between(&a, &b, k);
-            let now = c.to_pixel(there, size);
-            assert!((now[0] - pixel[0]).hypot(now[1] - pixel[1]) < 0.1, "{k}: {now:?}");
-            assert!((c.scale - 2e-5 * 12f64.powf(k)).abs() < 1e-9);
-        }
-        // With the same zoom at both ends it slides.
-        let to = Camera {
-            centre: [9e6, 7e6],
-            ..a
-        };
-        assert_eq!(between(&a, &to, 0.25).centre, [6e6, 7e6]);
-    }
-
-    #[test]
-    fn a_fitted_view_stays_fitted_until_it_is_moved() {
-        let mut eye = Eye::new(Rect::around([Point::ZERO, Point::mm(100., 50.)]));
-        eye.still = true;
-        eye.next([1000, 600], 2.);
-        let whole = eye.camera;
-        assert_eq!(whole.centre, [50e6, 25e6]);
-        eye.next([500, 300], 2.);
-        assert!(eye.camera.scale < whole.scale);
-        eye.pan([10., 0.]);
-        let moved = eye.camera;
-        eye.next([1000, 600], 2.);
-        assert_eq!(eye.camera, moved);
-        // Something already in view and large enough stays where it is, and the rest is brought in.
-        eye.fit();
-        eye.reveal(Rect::around([Point::mm(10., 10.), Point::mm(20., 20.)]), 60.);
-        assert_eq!(eye.camera, whole);
-        eye.reveal(Rect::around([Point::mm(200., 10.), Point::mm(201., 11.)]), 60.);
-        assert_eq!(eye.camera.centre, [200.5e6, 10.5e6]);
-        assert!((eye.camera.scale - 60. * 2. / 1e6).abs() < 1e-12);
-    }
-
-    #[test]
-    fn turning_over_can_be_taken_back_on_the_way() {
-        let mut eye = Eye::new(Rect::around([Point::ZERO, Point::mm(100., 50.)]));
-        assert!(!eye.turn_over(), "there is nothing to see yet");
-        eye.next([1000, 600], 2.);
-        let gone = |e: &mut Eye, k: f64| e.turning = Instant::now().checked_sub(Duration::from_secs_f64(k * TURN));
-        assert_eq!(eye.width(), 1.);
-        assert!(eye.turn_over() && eye.next([1000, 600], 2.));
-        gone(&mut eye, 0.5);
-        assert!(eye.width() < 0.1);
-        // Past half way it goes back from where it is.
-        gone(&mut eye, 0.8);
-        let was = eye.width();
-        assert!(eye.turn_over() && (eye.width() - was).abs() < 0.05 && eye.turned().is_some_and(|k| k < 0.3));
-        gone(&mut eye, 1.);
-        assert!(!eye.next([1000, 600], 2.) && eye.width() == 1.);
-        eye.still = true;
-        assert!(!eye.turn_over());
     }
 }

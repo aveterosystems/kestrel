@@ -5,7 +5,7 @@ use ecad_render::{Item, LayerMode, three::Hit};
 
 use crate::drawings::{
     board_3d::Board3dDraw,
-    eye::{NEAR, NOTCH},
+    eye::{Held, NEAR, NOTCH},
 };
 
 impl Board3dDraw {
@@ -63,7 +63,7 @@ impl Board3dDraw {
 
     pub(crate) fn zoom_at(&mut self, at: [f64; 2], factor: f64, step: bool) {
         let anchor = self.anchor(at);
-        self.eye.fitted = false;
+        self.eye.held = Held::Nothing;
         if step {
             let mut to = self.eye.goal();
             to.zoom(anchor, factor);
