@@ -71,6 +71,7 @@ impl Workspace {
                         .on_click(cx.listener(|this, _, window, cx| this.run("toroute", window, cx))),
                 )
             })
+            .children(self.update_offer(cx))
             .child(div().w(px(4.)))
             .children(tabs.map(|(tab, name)| {
                 status_item(name, name, open == Some(tab), &theme)

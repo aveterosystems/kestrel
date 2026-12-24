@@ -6,6 +6,7 @@ use gpui::{AppContext, Context, Role, Subscription, Window};
 use gpui_base::input::{InputAccessibility, InputEvent, InputState};
 
 use crate::{
+    board_update::BoardUpdate,
     checks::Checks,
     design::Design,
     drawings::{
@@ -51,6 +52,7 @@ impl Workspace {
             pointer: Pointer::default(),
             drag: None,
             editing: Editing::new(&design),
+            board_update: BoardUpdate::default(),
             design: Arc::new(design),
             edition: 0,
             connections: None,
@@ -113,6 +115,7 @@ impl Workspace {
         this.bind_keys(cx);
         this.fill_browser(cx);
         this.connect(cx);
+        this.watch_new_schematic(cx);
         if let Some(note) = note {
             this.flash(note, cx);
         }

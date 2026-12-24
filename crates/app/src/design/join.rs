@@ -1,31 +1,66 @@
-//! A board made up for a schematic that has none, so that its parts and nets can be listed.
+//! The nets of a schematic on its board, and a board made up for a schematic that has none, so that its parts and nets
+//! can be listed.
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
+use ecad_edit::History;
 use ecad_model::{
-    Board, Footprint, FootprintFlags, LayerSet, Net, NetId, Pad, PadKind, PadShape, Placement, Point, Property,
-    Schematic, Side, Symbol, WireKind,
+    Board, Footprint, FootprintFlags, LayerSet, Net, NetClass, NetId, Pad, PadKind, PadShape, Placement, Point,
+    Property, Schematic, Side, Symbol, WireKind,
 };
 use ecad_nets::{Item, Nets, Page, pins, property, stacked};
 
-/// Adds the nets that the board does not have yet, and the parts as well if there is no board.
-pub(crate) fn joined(mut board: Board, schematic: &Schematic, nets: &Nets) -> Board {
-    let all = Arc::make_mut(&mut board.nets);
-    if all.is_empty() {
-        all.push(Net::default());
+/// The nets of the schematic that the board does not have yet, with their classes.
+pub(crate) fn missing_nets(
+    board: &Board,
+    schematic: &Schematic,
+    nets: &Nets,
+    class_of: &mut dyn FnMut(&str) -> NetClass,
+) -> Vec<(Arc<str>, NetClass)> {
+    let mut known: HashSet<Arc<str>> = board.nets.iter().map(|net| net.name.clone()).collect();
+    let drawn = nets.all().filter(|n| !is_bus(schematic, nets, *n));
+    let names = drawn.map(|n| Arc::<str>::from(nets.name(n))).filter(|n| !n.is_empty());
+    names
+        .filter(|name| known.insert(name.clone()))
+        .map(|name| (name.clone(), class_of(&name)))
+        .collect()
+}
+
+/// The board with the nets of the schematic that it does not have yet.
+pub(crate) fn with_nets(
+    board: Board,
+    schematic: &Schematic,
+    nets: &Nets,
+    class_of: &mut dyn FnMut(&str) -> NetClass,
+) -> Board {
+    let missing = missing_nets(&board, schematic, nets, class_of);
+    let mut board = board;
+    if board.nets.is_empty() {
+        // The one that stands for none.
+        board.nets = Arc::new(vec![Net::default()]);
     }
-    let mut known: HashMap<Arc<str>, NetId> = (0..).map(NetId).zip(&*all).map(|(i, n)| (n.name.clone(), i)).collect();
-    for n in nets
-        .all()
-        .filter(|n| !nets.name(*n).is_empty() && !is_bus(schematic, nets, *n))
-    {
-        let name: Arc<str> = nets.name(n).into();
-        known.entry(name.clone()).or_insert_with(|| {
-            all.push(Net { name, class: 0 });
-            NetId(all.len() as u32 - 1)
-        });
-    }
+    let mut history = History::new(board);
+    history.add_nets(missing);
+    history.board().clone()
+}
+
+/// The same, with the parts as well if there is no board.
+pub(crate) fn joined(
+    board: Board,
+    schematic: &Schematic,
+    nets: &Nets,
+    class_of: &mut dyn FnMut(&str) -> NetClass,
+) -> Board {
+    let mut board = with_nets(board, schematic, nets, class_of);
     if !board.is_drawn() {
+        let known: HashMap<Arc<str>, NetId> = (0..)
+            .map(NetId)
+            .zip(&*board.nets)
+            .map(|(i, n)| (n.name.clone(), i))
+            .collect();
         let mut parts: Vec<Footprint> = vec![];
         let mut at: HashMap<&str, usize> = HashMap::new();
         for page in (0..schematic.instances.len()).filter_map(|i| Page::new(schematic, i)) {

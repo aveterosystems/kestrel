@@ -8,6 +8,8 @@
 //! - `shortcuts`: the list of shortcuts, and giving a command new keys
 //! - `popovers`: the small windows that open under a button
 //! - `about`: what this program is
+//!
+//! The window that updates the board from the schematic is in `board_update`.
 
 mod about;
 mod context_menus;
@@ -21,7 +23,7 @@ mod view;
 
 use std::time::Instant;
 
-use gpui::{Context, FocusHandle, UniformListScrollHandle, Window};
+use gpui::{Context, FocusHandle, ScrollStrategy, UniformListScrollHandle, Window};
 
 use crate::{
     layout::Rect,
@@ -43,6 +45,8 @@ pub(crate) enum OverlayContent {
     Palette(Option<FoundKind>),
     Keys,
     About,
+    /// The window of `board_update`.
+    Update,
 }
 
 /// What is open over the window now.
@@ -88,6 +92,27 @@ impl Workspace {
             self.menu_step(1);
         }
         cx.notify();
+    }
+
+    /// Whether the window that updates the board is open and not on its way out.
+    pub(crate) fn shows_update(&self) -> bool {
+        let open = self.overlay.as_ref().filter(|o| o.closing.is_none());
+        open.is_some_and(|o| matches!(o.what, OverlayContent::Update))
+    }
+
+    /// Whether the keyboard is on what is open itself, and not on one of its buttons.
+    pub(crate) fn overlay_has_keyboard(&self, window: &Window) -> bool {
+        self.overlay.as_ref().is_some_and(|o| o.focus.is_focused(window))
+    }
+
+    pub(crate) fn overlay_scroll(&self) -> UniformListScrollHandle {
+        self.overlay.as_ref().map(|o| o.scroll.clone()).unwrap_or_default()
+    }
+
+    pub(crate) fn scroll_overlay_to(&self, line: usize, how: ScrollStrategy) {
+        if let Some(overlay) = &self.overlay {
+            overlay.scroll.scroll_to_item(line, how);
+        }
     }
 
     pub(crate) fn close_overlay(&mut self, window: &mut Window, cx: &mut Context<Self>) {

@@ -234,6 +234,9 @@ impl Workspace {
 
     /// What the finding is about on the board, to light up. After an edit these may be other things.
     pub(crate) fn chosen_items(&self) -> Vec<Item> {
+        if let Some(items) = self.changing_items() {
+            return items;
+        }
         let chosen = self
             .chosen_finding()
             .filter(|(chosen, _)| !self.is_out_of_date(chosen.set));
@@ -242,6 +245,9 @@ impl Workspace {
 
     /// The same on the sheet that is on show.
     pub(crate) fn chosen_symbols(&self) -> Vec<Drawn> {
+        if let Some(symbols) = self.changing_symbols() {
+            return symbols;
+        }
         let spots = self.chosen_finding().map_or(&[][..], |(_, finding)| &finding.symbols);
         spots
             .iter()

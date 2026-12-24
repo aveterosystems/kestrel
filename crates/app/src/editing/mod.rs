@@ -25,7 +25,7 @@ mod tests;
 use std::sync::Arc;
 
 use ecad_edit::{Change, Clipboard, History};
-use ecad_model::Point;
+use ecad_model::{NetClass, Point};
 use gpui::Task;
 
 use crate::design::{Design, board_file::Stamp};
@@ -96,6 +96,11 @@ impl Editing {
             clipboard: self.clipboard.take(),
             ..Self::new(design)
         };
+    }
+
+    /// Adds nets that are only on the schematic so far, which is no change of the board.
+    fn add_nets(&mut self, nets: Vec<(Arc<str>, NetClass)>) {
+        self.history.add_nets(nets);
     }
 
     pub(crate) fn history(&self) -> &History {

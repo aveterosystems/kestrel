@@ -126,6 +126,11 @@ impl Drop for Running {
 }
 
 impl Checks {
+    /// The footprints of libraries that were read, to read no file twice.
+    pub(crate) fn footprint_files(&self) -> Arc<Mutex<FootprintFiles>> {
+        self.footprint_files.clone()
+    }
+
     pub(crate) fn of(&self, set: Set) -> &Checking {
         &self.sets[set as usize]
     }

@@ -23,6 +23,7 @@ ecad-render = { path = "../render" }
 ecad-rules = { path = "../rules" }
 ecad-sim = { path = "../sim" }
 ecad-text = { path = "../text" }
+ecad-update = { path = "../update" }
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["font-kit", "wayland", "x11", "runtime_shaders"] }
 # The unstyled layer of gpui-component: text input, transitions, reduced motion.
