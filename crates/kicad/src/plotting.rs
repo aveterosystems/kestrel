@@ -20,6 +20,16 @@ pub struct Plotting {
     pub covers_vias: [bool; 2],
 }
 
+/// What KiCad gives a new board.
+impl Default for Plotting {
+    fn default() -> Self {
+        Self {
+            origin: None,
+            covers_vias: [true; 2],
+        }
+    }
+}
+
 impl LoadedBoard {
     pub fn plotting(&self) -> Plotting {
         read(self.tree.root())
@@ -27,10 +37,7 @@ impl LoadedBoard {
 }
 
 fn read(board: Node) -> Plotting {
-    let mut out = Plotting {
-        origin: None,
-        covers_vias: [true; 2],
-    };
+    let mut out = Plotting::default();
     let Some(setup) = board.get("setup") else { return out };
     out.origin = setup
         .get("aux_axis_origin")

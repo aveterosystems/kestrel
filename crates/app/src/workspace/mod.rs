@@ -44,6 +44,7 @@ use crate::{
         shows::BoardShows,
     },
     editing::Editing,
+    export::Export,
     keys::{Keys, press::HeldKeys},
     layout::{Frame, Panel},
     overlays::{Overlay, ShortcutCapture},
@@ -75,6 +76,7 @@ pub(crate) struct Workspace {
     /// Goes up when the connections have caught up with the board.
     pub connected: u64,
     pub editing: Editing,
+    pub export: Export,
     pub file: Option<PathBuf>,
     /// A net or part to select when the design being opened is ready.
     pub select_when_open: Option<String>,

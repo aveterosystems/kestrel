@@ -39,6 +39,8 @@ fn settings_come_back_as_they_were_saved() {
     };
     s.views.insert("Power".into(), view);
     s.opened(Path::new("/a b/board.kicad_pcb"));
+    s.export.zip = true;
+    s.export.drawings.insert("F.Fab".into());
     s.save(&file).expect("a temporary folder can be written");
     assert_eq!(Settings::load(&file), (s, None));
 }

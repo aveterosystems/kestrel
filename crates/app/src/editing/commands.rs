@@ -40,11 +40,15 @@ impl Workspace {
         ON_SELECTION.contains(&id) || matches!(id, "undo" | "redo" | "paste" | "save")
     }
 
-    /// Why an editing command cannot run now, in words for the user. `None` when it can, and for every other command.
+    /// Why a command that edits the board, saves it or makes files of it cannot run now, in words for the user. `None`
+    /// when it can, and for every other command.
     pub(crate) fn why_not(&self, id: &str) -> Option<String> {
         let on_selection = ON_SELECTION.contains(&id);
         if id == "save" {
             return self.why_not_save();
+        }
+        if id == "export" && !self.design.has_board {
+            return Some("There is no board to make files of.".into());
         }
         if !self.edits(id) {
             return None;
