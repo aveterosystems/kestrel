@@ -14,14 +14,14 @@ use crate::{
 };
 
 /// Pixels from the middle of a mark to its edge, the ground round it, and the line of a ring.
-const RADIUS: f32 = 3.6;
+const RADIUS: f32 = 3.2;
 const HALO: f32 = 1.4;
 const RING: f32 = 1.7;
 
 /// Marks that would cover more of the drawing than this grow fainter, or a drawing with thousands of them could not
 /// be seen from afar. They never fade below the second.
-const CROWDED: f32 = 0.05;
-const FAINTEST: f32 = 0.3;
+const CROWDED: f32 = 0.07;
+const FAINTEST: f32 = 0.4;
 
 /// How much is left of them beside a lit net.
 const BESIDE_LIGHT: f32 = 0.45;
