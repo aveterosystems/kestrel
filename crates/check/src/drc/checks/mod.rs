@@ -1,15 +1,26 @@
 //! The checks, one idea in each file.
 
 mod annular_width;
+mod assertions;
 mod copper;
+mod courtyards;
+mod edge;
+mod footprints;
+mod forbidden;
 mod hole_size;
 mod hole_to_hole;
+mod mask;
 mod net_tie;
+mod outline;
+mod pads;
+mod silk;
+mod texts;
 mod track_angle;
 mod track_size;
+mod variables;
 mod zones;
 
-use ecad_model::{NetId, Nm, Point};
+use ecad_model::{NetId, Nm, Point, Rect};
 use ecad_rules::{Answer, Item, ItemId};
 
 use super::{Finding, Kind, Limit, Scene};
@@ -42,6 +53,20 @@ pub(super) const ALL: &[Check] = &[
     track_size::SEGMENT_LENGTH,
     track_size::VIA_DIAMETER,
     track_angle::TRACK_ANGLE,
+    edge::EDGE,
+    outline::OUTLINE,
+    courtyards::DRAWN,
+    courtyards::OVERLAPS,
+    courtyards::HOLES,
+    silk::SILK,
+    mask::BRIDGES,
+    texts::TEXTS,
+    forbidden::FORBIDDEN,
+    forbidden::TEXT_ON_EDGE,
+    pads::PADS,
+    footprints::FOOTPRINTS,
+    variables::VARIABLES,
+    assertions::ASSERTIONS,
 ];
 
 /// The items of a board that `wanted` accepts, as subjects.
@@ -55,6 +80,24 @@ fn items(scene: &Scene, wanted: fn(&Scene, Item) -> bool) -> Vec<Subject> {
 fn item_of<'a>(scene: &Scene<'a>, subject: Subject) -> Option<(ItemId, Item<'a>)> {
     let Subject::Item(id) = subject else { return None };
     Some((id, scene.item(id)?))
+}
+
+/// Where to point when an item as a whole is at fault.
+fn position(item: Item) -> Point {
+    let place = item.placement();
+    match item {
+        Item::Track(t) => track_size::middle(t),
+        Item::Via(v) | Item::ViaHole(v) => v.at,
+        Item::Pad(_, p) | Item::PadHole(_, p) => place.apply(p.at),
+        Item::Text(t, _) => place.apply(t.at),
+        Item::Footprint(f) => f.place.at,
+        Item::Zone(z, _) => z.outline.first().and_then(|r| r.first()).copied().unwrap_or_default(),
+        Item::Shape(s, _) => {
+            let parts = ecad_rules::shape::drawing(s, &place);
+            let bounds = parts.iter().fold(Rect::EMPTY, |all, p| all.union(p.bounds()));
+            Point::new((bounds.min.x + bounds.max.x) / 2, (bounds.min.y + bounds.max.y) / 2)
+        }
+    }
 }
 
 /// What is exactly at the limit is allowed, and so is a little less. This is `m_DRCEpsilon` of

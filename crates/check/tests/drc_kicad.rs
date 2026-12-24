@@ -16,9 +16,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use ecad_check::drc::{Checked, Finding, Progress};
+use ecad_check::drc::{Checked, Finding, Kind, Progress};
 use ecad_kicad::LoadedBoard;
-use ecad_model::{Board, Footprint, Text, TrackShape, to_mm};
+use ecad_model::{Board, Footprint, LayerKind, Text, TrackShape, to_mm};
 use ecad_rules::shape::Strokes;
 use ecad_rules::{Item, ItemId, Rules};
 
@@ -70,12 +70,22 @@ fn kicad(report: &Path, board: &str) -> Report {
             Some(uuid) if words.contains(uuid) || !board.contains("(uuid \"") => uuid.to_owned(),
             _ => name_of_place(item["pos"]["x"].as_f64().unwrap(), item["pos"]["y"].as_f64().unwrap()),
         };
-        let names = items.iter().map(name).collect();
+        let kind = one["type"].as_str().unwrap();
+        let is_named = |item: &&serde_json::Value| {
+            let words = item["description"].as_str().unwrap();
+            let is_edge = words.ends_with("on Edge.Cuts") || words.ends_with("on Margin");
+            !(kind.ends_with("edge_clearance") && is_edge) && words != "PCB"
+        };
+        let is_opening = |item: &&serde_json::Value| item["description"].as_str().unwrap().ends_with(".Mask");
+        let opening = items.iter().find(is_opening).filter(|_| kind == "solder_mask_bridge");
+        let names = match opening {
+            Some(opening) => vec![name(opening)],
+            None => items.iter().filter(is_named).map(name).collect(),
+        };
         let mut words = one["description"].as_str().unwrap().to_owned();
         for item in items {
             words += &format!(" | {} {}", item["description"].as_str().unwrap(), item["pos"]);
         }
-        let kind = one["type"].as_str().unwrap();
         *counts.entry(kind.to_owned()).or_default() += 1;
         found.insert(key(kind, names), words);
     }
@@ -102,6 +112,29 @@ fn name_of(loaded: &LoadedBoard, id: ItemId) -> String {
     };
     let place = || name_of_place(to_mm(at.x), to_mm(at.y));
     uuid.map_or_else(place, |u| u.text().into_owned())
+}
+
+/// The items a finding is compared by. Of several edges that are too near, KiCad names whichever it
+/// comes to first and we name the nearest, so those are left out.
+fn names(loaded: &LoadedBoard, finding: &Finding) -> Vec<String> {
+    let is_edge = |id: &ItemId| match id.find(&loaded.board) {
+        Some(Item::Shape(s, _)) => {
+            let layer = loaded.board.layers.get(s.layer.0 as usize);
+            layer.is_some_and(|l| matches!(l.kind, LayerKind::Edge | LayerKind::Margin))
+        }
+        _ => false,
+    };
+    let is_about_edge = matches!(finding.kind, Kind::EdgeClearance | Kind::SilkEdge);
+    let named = finding.items.iter().filter(|id| !(is_about_edge && is_edge(id)));
+    let mut names: Vec<String> = named.map(|&id| name_of(loaded, id)).collect();
+    // KiCad tells about everything that a bare opening is over, and we about every net.
+    let is_bare_opening = finding.kind == Kind::MaskBridge && finding.items.len() == 3;
+    // Where openings can grow together, KiCad does not say which one silkscreen is over.
+    let is_over_all = finding.kind == Kind::SilkOverMask && loaded.board.limits.mask_min_width > 0;
+    if is_bare_opening || is_over_all {
+        names.truncate(1);
+    }
+    names
 }
 
 #[derive(Default, Clone, Copy)]
@@ -159,14 +192,7 @@ fn compare(name: &str, path: &Path, report: &Path, is_told: bool, table: &mut BT
     let checked = Checked::new(rules, &Progress::default()).expect("nobody stops it");
     let time = start.elapsed();
     let found = checked.findings().into_iter();
-    let ours: BTreeMap<Key, Finding> = found
-        .map(|f| {
-            (
-                key(f.kind.key(), f.items.iter().map(|&id| name_of(&loaded, id)).collect()),
-                f,
-            )
-        })
-        .collect();
+    let ours: BTreeMap<Key, Finding> = found.map(|f| (key(f.kind.key(), names(&loaded, &f)), f)).collect();
     let kind = std::env::var("DRC_KIND").ok();
     let is_listed = |key: &Key| is_told && kind.as_ref().is_none_or(|k| *k == key.0);
     let mut differ: HashMap<&str, [usize; 2]> = HashMap::new();

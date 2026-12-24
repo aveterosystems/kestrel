@@ -1,18 +1,24 @@
 //! The board as the checks see it: exact outlines, found by their place.
 //!
 //! - `index`: what is where on one layer
+//! - `boundary`: the edge of the board
+//! - `openings`: where the solder mask leaves things bare
 
+mod boundary;
 mod index;
+mod openings;
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use ecad_model::{Board, LayerId, LayerKind, LayerSet, NetId, Pad, PadKind, PadShape, Point, Rect, Zone};
+use ecad_model::{Board, LayerId, LayerKind, LayerSet, NetId, Pad, PadKind, PadShape, Point, Rect, Side, Zone};
 use ecad_rules::shape::{self, Outline};
 use ecad_rules::{Item, ItemId, Rules};
 use rayon::prelude::*;
 
+pub(super) use boundary::Boundary;
 pub(super) use index::{Entry, Index};
+pub(super) use openings::{has_no_copper, layer_of, openings};
 
 type OnLayers = Vec<(LayerId, Arc<Outline>)>;
 
@@ -22,10 +28,13 @@ pub(super) struct Scene<'a> {
     /// Everything but zones, by layer. Pads and vias with a hole are on every copper layer it goes
     /// through, with the hole alone where they have no copper.
     layers: Vec<Index>,
-    /// The filled copper of zones, by layer.
+    /// What zones are filled with, by layer.
     fills: Vec<Index>,
     /// The holes of pads and vias.
     pub holes: Index,
+    /// The courtyards of footprints, on the top and on the bottom.
+    pub courtyards: [Index; 2],
+    pub boundary: Boundary,
     /// Zones of copper, filled or not.
     pub zones: Vec<(ItemId, &'a Zone)>,
     /// Filled zones by their address, for the next scene.
@@ -64,12 +73,15 @@ impl<'a> Scene<'a> {
             .par_iter()
             .filter_map(|&id| hole_of(id.find(board)?).map(|outline| Entry { id, outline }));
         let holes = Index::new(holes.collect());
+        let courtyards = [Side::Top, Side::Bottom].map(|side| Index::new(courtyards(rules, side)));
         Self {
             rules,
             board,
             layers: layers.into_par_iter().map(Index::new).collect(),
             fills: fills.into_par_iter().map(Index::new).collect(),
             holes,
+            courtyards,
+            boundary: Boundary::new(board, &ids),
             zones,
             zone_outlines,
         }
@@ -88,7 +100,7 @@ impl<'a> Scene<'a> {
         &self.layers[layer.0 as usize]
     }
 
-    /// The filled copper of zones.
+    /// What zones are filled with.
     pub fn fills(&self, layer: LayerId) -> &Index {
         &self.fills[layer.0 as usize]
     }
@@ -147,10 +159,9 @@ fn zone_of(board: &Board, id: ItemId) -> Option<&Arc<Zone>> {
 }
 
 fn zone_outlines(board: &Board, ids: &[ItemId], known: &ZoneOutlines) -> ZoneOutlines {
-    let copper: LayerSet = board.copper().collect();
     let zones: Vec<&Arc<Zone>> = ids.iter().filter_map(|&id| zone_of(board, id)).collect();
     let outlines = |zone: &Arc<Zone>| {
-        let layers = zone.layers.iter().filter(|&l| copper.contains(l));
+        let layers = zone.layers.iter().filter(|l| (l.0 as usize) < board.layers.len());
         let filled = layers.map(|l| (l, Arc::new(shape::of_zone_layer(zone, l))));
         filled.filter(|(_, o)| !o.is_empty()).collect::<OnLayers>()
     };
@@ -186,15 +197,26 @@ fn outlines(rules: &Rules, id: ItemId) -> OnLayers {
             } else {
                 p.layers
             };
+            let kind = |l: LayerId| board.layers.get(l.0 as usize).map(|l| l.kind);
             let on = |l: LayerId| match is_flashed(p, l, copper) {
+                true if kind(l) == Some(LayerKind::Mask) => {
+                    let margin = openings::margin(rules, item, l);
+                    Some((l, Arc::new(Outline::new(shape::pad(p, &f.place, margin)))))
+                }
                 true => Some((l, ring.clone())),
                 false => Some((l, hole.clone()?)),
             };
             all.iter().filter(is_checked).filter_map(on).collect()
         }
         Item::Via(v) => {
-            let layers = item.layers(board).iter();
-            layers.map(|l| (l, Arc::new(shape::via(v, l)))).collect()
+            let copper = item.layers(board).iter().map(|l| (l, Arc::new(shape::via(v, l))));
+            let opening = |l| {
+                let radius = v.size as f64 / 2.0 + openings::margin(rules, item, l) as f64;
+                let ring = shape::Part::new(shape::Core::Point(v.at), radius);
+                (l, Arc::new(Outline::new(vec![ring])))
+            };
+            let openings = openings::openings(rules, v).map(opening);
+            copper.chain(openings).collect()
         }
         _ => {
             let layers = item.layers(board).iter().filter(is_checked);
@@ -203,7 +225,19 @@ fn outlines(rules: &Rules, id: ItemId) -> OnLayers {
     }
 }
 
-fn hole_of(item: Item) -> Option<Arc<Outline>> {
+fn courtyards(rules: &Rules, side: Side) -> Vec<Entry> {
+    let footprints = rules.board().footprints.iter().enumerate();
+    let on_side = footprints.filter_map(|(n, f)| {
+        let outline = rules.courtyards(f).on(side)?.clone();
+        Some(Entry {
+            id: ItemId::Footprint(n as u32),
+            outline: Arc::new(outline),
+        })
+    });
+    on_side.collect()
+}
+
+pub(super) fn hole_of(item: Item) -> Option<Arc<Outline>> {
     let hole = match item {
         Item::Pad(f, p) => shape::hole(p, &f.place)?,
         Item::Via(v) => shape::Part::new(shape::Core::Point(v.at), v.drill as f64 / 2.0),

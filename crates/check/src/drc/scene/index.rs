@@ -43,6 +43,10 @@ impl Index {
         found.map(|geometry| &self.entries[geometry.data as usize])
     }
 
+    pub fn iter(&self) -> impl Iterator<Item = &Entry> {
+        self.entries.iter()
+    }
+
     /// The outline of one thing.
     pub fn of(&self, id: ItemId) -> Option<&Outline> {
         let place = self.entries.binary_search_by_key(&id, |entry| entry.id).ok()?;

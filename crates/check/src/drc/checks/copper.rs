@@ -139,15 +139,25 @@ fn is_bare_hole(scene: &Scene, item: Item, layer: LayerId) -> bool {
     matches!(item, Item::Pad(_, p) if p.kind == PadKind::Unplated && !is_flashed(p, layer, scene.copper()))
 }
 
+/// Whether a pad is for a pin that may be joined to anything, and is not joined to anything yet.
+pub(super) fn is_free(scene: &Scene, pad: Item) -> bool {
+    let Item::Pad(_, p) = pad else { return false };
+    let details = p.src.and_then(|src| scene.rules.settings().pads.get(&src));
+    is_unconnected(scene, p.net) && details.is_some_and(|d| &*d.pin_type == "free")
+}
+
+/// Whether a net is one that KiCad makes up for a pin that is joined to nothing.
+fn is_unconnected(scene: &Scene, net: NetId) -> bool {
+    let name = scene.net_name(net);
+    name.rsplit('/').next().is_some_and(|n| n.starts_with("unconnected-("))
+}
+
 /// Whether `pad` is a pin that is free to be joined to anything, and has taken the net of `track`.
 fn takes_net_of(scene: &Scene, pad: Item, track: Item) -> bool {
     let (Item::Pad(f, p), Item::Track(_) | Item::Via(_)) = (pad, track) else {
         return false;
     };
-    let name = scene.net_name(p.net);
-    let is_unconnected = name.rsplit('/').next().is_some_and(|n| n.starts_with("unconnected-("));
-    let details = p.src.and_then(|src| scene.rules.settings().pads.get(&src));
-    if !is_unconnected || details.is_none_or(|d| &*d.pin_type != "free") {
+    if !is_free(scene, pad) {
         return false;
     }
     let copper = Outline::new(shape::pad(p, &f.place, 0));
@@ -162,12 +172,8 @@ fn takes_net_of(scene: &Scene, pad: Item, track: Item) -> bool {
 
 /// Pads with one number are one pad, so they need one net.
 fn parts_of_a_pad(scene: &Scene, pair: &Pair, (p, q): (&Pad, &Pad), out: &mut Vec<Finding>) {
-    let is_free = |net: NetId| {
-        let name = scene.net_name(net);
-        name.rsplit('/').next().is_some_and(|n| n.starts_with("unconnected-("))
-    };
     let differ = p.net != q.net && p.net != NetId::NONE && q.net != NetId::NONE;
-    if differ && !(is_free(p.net) && is_free(q.net)) {
+    if differ && !(is_unconnected(scene, p.net) && is_unconnected(scene, q.net)) {
         let at = pair.items[1].placement().apply(q.at);
         out.push(
             Finding::new(Kind::Short, pair.ids, at)
