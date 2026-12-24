@@ -8,6 +8,7 @@ mod geo;
 mod labels;
 mod light;
 mod mesh;
+mod paint;
 mod pick;
 mod render;
 mod scene;
@@ -16,6 +17,7 @@ mod text;
 mod view;
 
 pub use light::Light;
+pub use paint::{Painting, RAMP, Square, Through};
 pub use render::{
     GpuScene, Renderer, TooLarge,
     sheet::{GpuSheet, SheetRenderer},

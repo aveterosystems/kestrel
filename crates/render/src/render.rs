@@ -16,6 +16,7 @@ use crate::{
     labels::Letter,
     light::Light,
     mesh::{self, Local, Vertex, local},
+    paint::{Painting, RAMP, Through, Tile},
     pick::solids,
     scene::{
         BOARD, Chunk, Class, Ink, Item, LAYERS, LIT, PALETTE, Palette, Prim, Scene, THROUGH, VIAS, copper_mask,
@@ -56,6 +57,8 @@ struct Globals {
     classes: [f32; 8],
     layers: [[f32; 4]; LAYERS],
     palette: [Colour; PALETTE],
+    paint: [f32; 4],
+    ramp: [Colour; 5],
 }
 
 #[repr(C)]
@@ -213,6 +216,17 @@ struct GpuLight {
     bind: wgpu::BindGroup,
 }
 
+/// A painted layer: what shows through what, and its squares.
+type Painted = (LayerId, Through, Range<u32>);
+
+struct GpuPainting {
+    painting: Arc<Painting>,
+    tiles: wgpu::Buffer,
+    prims: wgpu::Buffer,
+    vertices: wgpu::Buffer,
+    indices: wgpu::Buffer,
+}
+
 struct Masks {
     size: [u32; 2],
     views: Vec<wgpu::TextureView>,
@@ -236,6 +250,7 @@ pub struct Renderer {
     page: wgpu::RenderPipeline,
     page_area: wgpu::RenderPipeline,
     sheet: wgpu::RenderPipeline,
+    paint: wgpu::RenderPipeline,
     globals_layout: wgpu::BindGroupLayout,
     letters_layout: wgpu::BindGroupLayout,
     sheet_layout: wgpu::BindGroupLayout,
@@ -244,6 +259,8 @@ pub struct Renderer {
     lit_globals: wgpu::Buffer,
     sheets: wgpu::Buffer,
     blank: wgpu::TextureView,
+    /// For copper that no light travels along.
+    no_field: wgpu::TextureView,
     bind: wgpu::BindGroup,
     masks: Masks,
     letters: Stream,
@@ -253,6 +270,11 @@ pub struct Renderer {
     marked: Option<Marked>,
     moving: Stream,
     light: Option<GpuLight>,
+    painting: Option<GpuPainting>,
+    /// How strongly the painting shows, so it can come and go softly.
+    painted_by: f32,
+    /// The globals of each painted layer.
+    painted: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
     /// How strongly the light shows, so it can fade away.
     lit_by: f32,
     levels: Vec<[f32; 2]>,
@@ -347,6 +369,8 @@ impl Renderer {
         let inks = step(size_of::<Ink>(), Instance, ink);
         let corners = step(size_of::<Vertex>(), Each, corner);
         let letters = step(size_of::<Letter>(), Instance, letter);
+        let tile = &wgpu::vertex_attr_array![0 => Sint32x2, 1 => Sint32, 2 => Unorm16x4];
+        let tiles = step(size_of::<Tile>(), Instance, tile);
 
         let strongest = wgpu::BlendComponent {
             src_factor: wgpu::BlendFactor::One,
@@ -439,9 +463,11 @@ impl Renderer {
                 screen,
             ),
             sheet: pipeline("sheet_vertex", "sheet_fragment", &[], Some(&sheet_layout), screen),
+            paint: pipeline("paint_vertex", "paint_fragment", &tiles, Some(&sheet_layout), screen),
             lit_globals: uniform(size_of::<Globals>() as u64),
             sheets: uniform(SHEETS as u64 * SHEET_STRIDE),
             blank: blank.create_view(&Default::default()),
+            no_field: array_view(&blank),
             masks: Masks {
                 size: [0, 0],
                 views: vec![],
@@ -453,6 +479,9 @@ impl Renderer {
             marked: None,
             moving: Stream::new(device),
             light: None,
+            painting: None,
+            painted_by: 0.0,
+            painted: vec![],
             lit_by: 0.0,
             levels: vec![[0.0; 2]; LAYERS],
             last: None,
@@ -570,7 +599,26 @@ impl Renderer {
             ease(&mut level[0], to.0);
             ease(&mut level[1], to.1);
         }
-        ease(&mut self.lit_by, if view.light.is_some() { 1.0 } else { 0.0 });
+        let lit = view.light.is_some() && view.painting.is_none();
+        ease(&mut self.lit_by, if lit { 1.0 } else { 0.0 });
+        ease(&mut self.painted_by, if view.painting.is_some() { 1.0 } else { 0.0 });
+        if self.painted_by == 0.0 {
+            self.painting = None;
+        }
+        if let Some(p) = view
+            .painting
+            .as_ref()
+            .filter(|p| self.painting.as_ref().is_none_or(|g| !Arc::ptr_eq(&g.painting, p)))
+        {
+            // shortcut: copied while drawing, up to 60 MB for the largest boards. Hand it to another thread if that shows.
+            self.painting = Some(GpuPainting {
+                tiles: buffer(device, &p.tiles, wgpu::BufferUsages::VERTEX),
+                prims: buffer(device, &p.net.prims, wgpu::BufferUsages::VERTEX),
+                vertices: buffer(device, &p.net.vertices, wgpu::BufferUsages::VERTEX),
+                indices: buffer(device, &p.net.indices, wgpu::BufferUsages::INDEX),
+                painting: p.clone(),
+            });
+        }
         if self.lit_by == 0.0 {
             self.light = None;
         }
@@ -691,12 +739,14 @@ impl Renderer {
             self.letters_bind = Some((gpu.letters.clone(), bind));
         }
 
+        let painted = self.painted(scene, view, &order);
         // The glow of all lit copper takes one channel, below one for each lit layer.
         let lit_channels = if lit.is_empty() { 0 } else { lit.len() + 1 };
-        let widest = base.len().max(lit_channels).min(BATCH);
+        let widest = base.len().max(lit_channels).max(painted.len()).min(BATCH);
         self.make_room(device, size, widest.div_ceil(4));
         let base_batches = base.len().div_ceil(BATCH).max(1);
-        let batches = base_batches + lit_channels.div_ceil(BATCH);
+        // Painted copper takes one more, for the veil over everything below it.
+        let batches = base_batches + lit_channels.div_ceil(BATCH) + usize::from(!painted.is_empty());
         let mut sheets = vec![0u8; SHEETS.min(batches) * SHEET_STRIDE as usize];
         let mut put = |i: usize, sheet: &Sheet| {
             let at = i * SHEET_STRIDE as usize;
@@ -707,10 +757,10 @@ impl Renderer {
         for i in 0..base_batches {
             put(i, &base_sheet(view, &globals, &base, i));
         }
-        let veil = {
+        let veil = |by: f32| {
             let dark = if view.mode == LayerMode::Only { 0.35 } else { 0.68 };
             let [r, g, b, _] = view.theme.ground;
-            [r, g, b, dark * (front * 3.0).min(1.0) * self.lit_by]
+            [r, g, b, dark * by]
         };
         let fade = |c: Colour, a: f32| [c[0], c[1], c[2], c[3] * a * self.lit_by];
         let colours: Vec<Colour> = [fade(view.theme.glow, 0.9)]
@@ -719,14 +769,33 @@ impl Renderer {
             .collect();
         for (i, part) in colours.chunks(BATCH).enumerate().take(lit_channels) {
             let mut sheet = Sheet {
-                under: if i == 0 { veil } else { [0.0; 4] },
+                under: if i == 0 {
+                    veil((front * 3.0).min(1.0) * self.lit_by)
+                } else {
+                    [0.0; 4]
+                },
                 counts: [part.len() as u32, 0, 0, 0],
                 ..Default::default()
             };
             sheet.colours[..part.len()].copy_from_slice(part);
             put(base_batches + i, &sheet);
         }
+        // Temperature covers the whole board, so there is nothing left to dim.
+        if painted.iter().any(|p| p.1 == Through::Nets) {
+            let under = veil(self.painted_by);
+            put(
+                batches - 1,
+                &Sheet {
+                    under,
+                    ..Default::default()
+                },
+            );
+        }
         queue.write_buffer(&self.sheets, 0, &sheets);
+        for (i, p) in painted.iter().enumerate() {
+            let g = self.painted_globals(&globals, scene, view, p, i);
+            self.write_painted(device, queue, i, &g);
+        }
         if let Some(l) = &self.light {
             queue.write_buffer(
                 &self.lit_globals,
@@ -741,6 +810,8 @@ impl Renderer {
                 for (k, four) in part.chunks(4).enumerate() {
                     self.base_pass(encoder, gpu, &self.masks.views[k], four);
                 }
+            } else if i + 1 == batches && !painted.is_empty() {
+                self.paint_masks(encoder, gpu, &painted, &area, detail);
             } else if let Some(light) = &self.light {
                 let first = (i - base_batches) * BATCH;
                 for (k, at) in (first..lit_channels.min(first + BATCH)).step_by(4).enumerate() {
@@ -760,6 +831,17 @@ impl Renderer {
                 pass.set_pipeline(&self.sheet);
                 pass.set_bind_group(1, bind, &[(i as u64 * SHEET_STRIDE) as u32]);
                 pass.draw(0..3, 0..1);
+                if i + 1 == batches
+                    && let Some(p) = &self.painting
+                {
+                    pass.set_pipeline(&self.paint);
+                    pass.set_vertex_buffer(0, p.tiles.slice(..));
+                    for (one, own) in painted.iter().zip(&self.painted) {
+                        pass.set_bind_group(0, &own.1, &[]);
+                        pass.draw(0..4, one.2.clone());
+                    }
+                    pass.set_bind_group(0, &self.bind, &[]);
+                }
             }
             if i + 1 == base_batches {
                 self.draw_marks(&mut pass, gpu, &area, 0..scene.spans);
@@ -779,6 +861,150 @@ impl Renderer {
         busy
     }
 
+    /// What is painted in this picture, lowest first.
+    fn painted(&self, scene: &Scene, view: &View, order: &[usize]) -> Vec<Painted> {
+        let Some(p) = &self.painting else { return vec![] };
+        let on = |l: usize| {
+            let mine = p.painting.layers.iter().filter(move |r| r.0.0 as usize == l);
+            mine.filter(|r| match r.1 {
+                Through::Nets => view.shows(&scene.board, r.0),
+                _ => r.0 == view.active,
+            })
+        };
+        // A board has at most 32 copper layers, and those beyond the nearest 16 would hardly show.
+        let mut all: Vec<Painted> = order.iter().flat_map(|&l| on(l)).cloned().collect();
+        all.drain(..all.len().saturating_sub(BATCH));
+        all
+    }
+
+    /// The globals that put one painted layer's copper in its own channel and leave out all others.
+    fn painted_globals(&self, base: &Globals, scene: &Scene, view: &View, p: &Painted, place: usize) -> Globals {
+        let mut g = *base;
+        g.front = 1.0;
+        g.classes = [1.0; 8];
+        g.layers = [[0.0; 4]; LAYERS];
+        g.shown = copper_mask(&scene.board, [p.0].into_iter().collect());
+        g.active_mask = g.shown;
+        let mine = [(place % 4) as f32, 1.0, 1.0, 0.0];
+        let strength = match p.1 {
+            Through::Nets => {
+                g.layers[p.0.0 as usize] = mine;
+                g.layers[LIT] = mine;
+                if p.0 == view.active {
+                    1.0
+                } else {
+                    self.levels[p.0.0 as usize][0]
+                }
+            }
+            Through::Copper => {
+                g.layers[p.0.0 as usize] = mine;
+                0.9
+            }
+            Through::Board => {
+                g.layers[BOARD] = mine;
+                0.9
+            }
+        };
+        let contour = self.painting.as_ref().map_or(0.0, |p| p.painting.contour);
+        g.paint = [place as f32, strength * self.painted_by, contour, 0.0];
+        g
+    }
+
+    fn write_painted(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, i: usize, g: &Globals) {
+        if self.painted.len() == i {
+            let own = device.create_buffer(&wgpu::BufferDescriptor {
+                label: None,
+                size: size_of::<Globals>() as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            let bind = Self::bind_globals(device, &self.globals_layout, &own, &self.no_field, &self.sampler);
+            self.painted.push((own, bind));
+        }
+        queue.write_buffer(&self.painted[i].0, 0, bytes_of(g));
+    }
+
+    /// The copper of every painted layer, each in a channel of its own.
+    fn paint_masks(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        gpu: &GpuScene,
+        painted: &[Painted],
+        area: &Seen,
+        detail: usize,
+    ) {
+        let Some(on) = &self.painting else { return };
+        for (k, four) in painted.chunks(4).enumerate() {
+            let mut pass = begin(
+                encoder,
+                &self.masks.views[k],
+                wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+            );
+            for ((l, through, _), own) in four.iter().zip(&self.painted[k * 4..]) {
+                pass.set_bind_group(0, &own.1, &[]);
+                let l = l.0 as usize;
+                let from = match through {
+                    Through::Nets => {
+                        self.net_masks(&mut pass, gpu, on, l, detail);
+                        continue;
+                    }
+                    Through::Copper => l,
+                    Through::Board => BOARD,
+                };
+                self.draw_layer(&mut pass, gpu, &area.layer(&gpu.scene, from, detail, true));
+            }
+        }
+    }
+
+    /// All copper of the painted nets on one layer.
+    fn net_masks(&self, pass: &mut wgpu::RenderPass, gpu: &GpuScene, on: &GpuPainting, layer: usize, detail: usize) {
+        let net = &on.painting.net;
+        let bit = copper_mask(&gpu.scene.board, [LayerId(layer as u8)].into_iter().collect());
+        let fills = || {
+            let all = net.fills.iter().map(|&f| &gpu.scene.fills[f]);
+            all.filter(|f| f.layer.0 as usize == layer)
+        };
+        pass.set_pipeline(&self.lit_area);
+        pass.set_vertex_buffer(0, gpu.vertices.slice(..));
+        pass.set_index_buffer(gpu.indices.slice(..), wgpu::IndexFormat::Uint32);
+        for f in fills() {
+            pass.draw_indexed(f.mesh[detail].clone(), 0, 0..1);
+        }
+        // Pads of odd shapes come with every layer, but only have squares to show on their own.
+        if !net.indices.is_empty() {
+            pass.set_vertex_buffer(0, on.vertices.slice(..));
+            pass.set_index_buffer(on.indices.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..net.indices.len() as u32, 0, 0..1);
+        }
+        pass.set_pipeline(&self.lit);
+        pass.set_vertex_buffer(0, gpu.prims.slice(..));
+        for f in fills() {
+            pass.draw(0..4, f.edges[detail].clone());
+        }
+        pass.set_vertex_buffer(0, on.prims.slice(..));
+        for run in net
+            .runs
+            .iter()
+            .filter(|r| (r.0 == layer || r.0 == LIT) && r.1 & bit != 0)
+        {
+            pass.draw(0..4, run.2.clone());
+        }
+    }
+
+    fn draw_layer(&self, pass: &mut wgpu::RenderPass, gpu: &GpuScene, draws: &Draws) {
+        pass.set_pipeline(&self.area);
+        pass.set_vertex_buffer(0, gpu.vertices.slice(..));
+        pass.set_index_buffer(gpu.indices.slice(..), wgpu::IndexFormat::Uint32);
+        for run in &draws.corners {
+            pass.draw_indexed(run.clone(), 0, 0..1);
+        }
+        pass.set_pipeline(&self.mask);
+        pass.set_vertex_buffer(0, gpu.prims.slice(..));
+        for run in &draws.prims {
+            pass.draw(0..4, run.clone());
+        }
+    }
+
     fn base_pass(
         &self,
         encoder: &mut wgpu::CommandEncoder,
@@ -788,16 +1014,8 @@ impl Renderer {
     ) {
         let mut pass = begin(encoder, target, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT));
         pass.set_bind_group(0, &self.bind, &[]);
-        pass.set_pipeline(&self.area);
-        pass.set_vertex_buffer(0, gpu.vertices.slice(..));
-        pass.set_index_buffer(gpu.indices.slice(..), wgpu::IndexFormat::Uint32);
-        for run in layers.iter().flat_map(|l| &l.1.corners) {
-            pass.draw_indexed(run.clone(), 0, 0..1);
-        }
-        pass.set_pipeline(&self.mask);
-        pass.set_vertex_buffer(0, gpu.prims.slice(..));
-        for run in layers.iter().flat_map(|l| &l.1.prims) {
-            pass.draw(0..4, run.clone());
+        for l in layers {
+            self.draw_layer(&mut pass, gpu, &l.1);
         }
     }
 
@@ -909,6 +1127,8 @@ impl Renderer {
             classes: [s.tracks, s.pads, s.vias, 1.0, 1.0, s.outlines, 1.0, 1.0],
             layers,
             palette: palette(view),
+            paint: [0.0; 4],
+            ramp: RAMP,
         }
     }
 

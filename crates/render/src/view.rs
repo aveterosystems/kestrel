@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
-use crate::{light::Light, scene::Item};
+use crate::{light::Light, paint::Painting, scene::Item};
 
 /// Red, green, blue and strength, from 0 to 1, as a colour picker gives them.
 pub type Colour = [f32; 4];
@@ -297,6 +297,8 @@ pub struct View {
     pub part_names: bool,
     /// The lit nets, from [`Scene::light`](crate::Scene::light).
     pub light: Option<Arc<Light>>,
+    /// Results over the copper, from [`Scene::paint`](crate::Scene::paint). While there are any, no net is lit.
+    pub painting: Option<Arc<Painting>>,
     pub selected: Arc<Vec<Item>>,
     pub hovered: Option<Item>,
     /// Pairs of places that still have to be joined.
@@ -333,6 +335,7 @@ impl View {
             names: true,
             part_names: true,
             light: None,
+            painting: None,
             selected: Arc::default(),
             hovered: None,
             ratsnest: Arc::default(),
