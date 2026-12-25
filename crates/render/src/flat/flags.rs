@@ -122,6 +122,10 @@ impl Flagged {
 
 /// How strongly marks show that share a drawing with this many others.
 fn crowding(count: usize, drawing: &Rect, scale: f32, ratio: f32) -> f32 {
+    // An empty drawing has its corners reversed, and their difference would overflow.
+    if drawing.is_empty() {
+        return 1.0;
+    }
     let size = drawing.max - drawing.min;
     let area = size.x as f32 * scale * size.y as f32 * scale;
     let covered = count as f32 * PI * (RADIUS * ratio).powi(2) / area.max(1.0);
@@ -159,6 +163,11 @@ mod tests {
         assert_eq!(crowding(10, &board, far, 1.0), 1.0);
         assert_eq!(crowding(20_000, &board, far, 1.0), FAINTEST);
         assert_eq!(crowding(20_000, &board, far * 20.0, 1.0), 1.0);
+    }
+
+    #[test]
+    fn marks_over_an_empty_drawing_show_at_full_strength() {
+        assert_eq!(crowding(5, &Rect::EMPTY, 8e-6, 1.0), 1.0);
     }
 
     #[test]
