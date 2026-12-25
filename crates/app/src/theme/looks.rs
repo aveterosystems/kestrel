@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use ecad_render::{DARK_COPPER, LIGHT_COPPER, copper_colour};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -35,14 +36,6 @@ pub(crate) const SCHEMES: [(&str, Scheme); 6] = [
     ("Plum", scheme(325., 22., 0xe0a3ea)),
     ("Clay", scheme(45., 14., 0xf08a5d)),
     ("Plain", scheme(0., 0., 0xc9ced4)),
-];
-
-const DARK_LAYERS: [u32; 8] = [
-    0xe2533f, 0x5dbb63, 0xb18af0, 0x35b7cb, 0xe477b5, 0xb2bd40, 0x8a97f7, 0x3f86f2,
-];
-
-const LIGHT_LAYERS: [u32; 8] = [
-    0xc4472a, 0x2a8a4a, 0x7a4cc2, 0x17809a, 0xb03f7f, 0x667a16, 0x5061c8, 0x1b62c2,
 ];
 
 /// What the user chose, as it is saved.
@@ -85,20 +78,12 @@ impl Looks {
         }
     }
 
-    /// The colour of a copper layer. The last layer keeps the bottom's blue on boards of any size.
+    /// The colour of a copper layer.
     pub(crate) fn layer(&self, i: usize, count: usize) -> u32 {
         let (mine, stock) = match self.mode {
-            Mode::Dark => (&self.dark_layers, DARK_LAYERS),
-            Mode::Light => (&self.light_layers, LIGHT_LAYERS),
+            Mode::Dark => (&self.dark_layers, DARK_COPPER),
+            Mode::Light => (&self.light_layers, LIGHT_COPPER),
         };
-        mine.get(&i).copied().unwrap_or_else(|| {
-            if i > 0 && i + 1 == count {
-                stock[7]
-            } else if i == 0 {
-                stock[0]
-            } else {
-                stock[1 + (i - 1) % 6]
-            }
-        })
+        mine.get(&i).copied().unwrap_or_else(|| copper_colour(&stock, i, count))
     }
 }

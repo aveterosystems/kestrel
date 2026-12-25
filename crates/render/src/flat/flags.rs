@@ -23,9 +23,6 @@ const RING: f32 = 1.7;
 const CROWDED: f32 = 0.07;
 const FAINTEST: f32 = 0.4;
 
-/// How much is left of them beside a lit net.
-const BESIDE_LIGHT: f32 = 0.45;
-
 /// Places where something is wrong. Errors are discs and warnings are rings, so that nobody has to tell the two apart
 /// by colour.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -89,16 +86,17 @@ impl Flagged {
         });
     }
 
-    /// The colours of the marks: what lies round them, errors and warnings. `lit` is how strongly a net is lit.
+    /// The colours of the marks: what lies round them, errors and warnings. `kept` is how much is
+    /// left of them beside what is picked out.
     pub(crate) fn colours(
         &self,
         [ground, error, warning]: [Colour; 3],
         drawing: &Rect,
         camera: &Camera,
         ratio: f32,
-        lit: f32,
+        kept: f32,
     ) -> [(Palette, Colour); 4] {
-        let kept = self.by * (1.0 - (1.0 - BESIDE_LIGHT) * lit);
+        let kept = self.by * kept;
         let strength = |places: fn(&Flags) -> usize| {
             let count = self.gpu.as_ref().map_or(0, |gpu| places(&gpu.from));
             crowding(count, drawing, camera.scale as f32, ratio)

@@ -6,21 +6,34 @@ use ecad_model::*;
 
 use super::{
     Renderer,
+    globals::palette,
     order::order,
     pieces::{Piece, pieces},
     seen::Draws,
+    upload::GpuPainting,
 };
 use crate::{
-    board::{LayerMode, Scene, Through, View, layers::copper_mask, paint::Painted},
+    board::{
+        Scene, Through, View,
+        layers::{copper_mask, is_copper},
+        paint::Painted,
+    },
     colour::{Colour, weaker},
     flat::{
         COMPOSITES,
         composite::{BATCH, Composite},
         globals::Globals,
-        palette::{BOARD, LIT},
+        palette::{BOARD, LIT, THROUGH, VIAS},
         seen::Seen,
     },
 };
+
+/// How far everything steps back while something is picked out: at 1 it would be gone.
+const BACK: f32 = 0.8;
+
+/// How many times its own strength copper hides of what is below it, so that weak copper looks solid and dark rather
+/// than see-through, and layers do not mix into a haze.
+const COPPER_HIDES: f32 = 3.0;
 
 pub(super) struct Frame {
     pub seen: Seen,
@@ -133,46 +146,55 @@ impl Renderer {
     }
 
     /// How the masks of a pass are put together over what is there.
-    pub(super) fn composite(&self, pass: &Pass, view: &View, globals: &Globals, frame: &Frame) -> Composite {
+    pub(super) fn composite(
+        &self,
+        pass: &Pass,
+        board: &Board,
+        view: &View,
+        globals: &Globals,
+        frame: &Frame,
+    ) -> Composite {
         match *pass {
-            Pass::Base(first) => base(first, view, globals, frame),
+            Pass::Base(first) => base(first, board, view, globals, frame),
             Pass::Lit(first) => {
-                let layers = frame.lit.iter().map(|&l| weaker(globals.palette[l], self.lit_by));
+                let palette = palette(view);
+                let layers = frame.lit.iter().map(|&l| weaker(palette[l], self.lit_by));
                 let all = [weaker(view.theme.glow, 0.9 * self.lit_by)].into_iter().chain(layers);
                 let colours: Vec<Colour> = all.skip(first).take(BATCH).collect();
-                let under = if first == 0 {
-                    veil(view, (frame.front * 3.0).min(1.0) * self.lit_by)
-                } else {
-                    [0.0; 4]
-                };
-                Composite::over(under, &colours)
-            }
-            // Temperature covers the whole board, so there is nothing left to dim.
-            Pass::Painted if frame.painted.iter().any(|p| p.1 == Through::Nets) => {
-                Composite::over(veil(view, self.painted_by), &[])
+                Composite::over([0.0; 4], &colours)
             }
             Pass::Painted => Composite::default(),
         }
     }
-}
 
-/// Dims what lies below something that is picked out.
-pub(super) fn veil(view: &View, by: f32) -> Colour {
-    let dark = if view.mode == LayerMode::Only { 0.35 } else { 0.68 };
-    let [r, g, b, _] = view.theme.ground;
-    [r, g, b, dark * by]
+    /// How far everything that is not picked out goes back towards the bare board.
+    pub(super) fn back(&self, front: f32) -> f32 {
+        let lit = (front * 3.0).min(1.0) * self.lit_by;
+        // Temperature covers the whole board, so there is nothing left to dim.
+        let nets = |p: &GpuPainting| p.painting.layers.iter().any(|l| l.1 == Through::Nets);
+        let painted = if self.painting.as_ref().is_some_and(nets) {
+            self.painted_by
+        } else {
+            0.0
+        };
+        BACK * lit.max(painted)
+    }
 }
 
 /// Plain layers, the first of them over the ground and its grid.
-fn base(first: usize, view: &View, globals: &Globals, frame: &Frame) -> Composite {
+fn base(first: usize, board: &Board, view: &View, globals: &Globals, frame: &Frame) -> Composite {
     let layers = frame.base.iter().skip(first).take(BATCH);
     // The bare board goes under the grid, and so not with the layers.
     let colour = |l: usize| if l == BOARD { [0.0; 4] } else { globals.palette[l] };
     let colours: Vec<Colour> = layers.clone().map(|l| colour(l.0)).collect();
+    let under = if first == 0 { view.theme.ground } else { [0.0; 4] };
+    let mut out = Composite::over(under, &colours);
+    let copper = |l: usize| matches!(l, THROUGH | VIAS) || l < THROUGH && is_copper(board, LayerId(l as u8));
+    let hides = layers.clone().map(|l| if copper(l.0) { COPPER_HIDES } else { 1.0 });
+    out.set_hides(view.theme.board, hides);
     if first > 0 {
-        return Composite::over([0.0; 4], &colours);
+        return out;
     }
-    let mut out = Composite::over(view.theme.ground, &colours);
     if layers.clone().any(|l| l.0 == BOARD) {
         out.board = globals.palette[BOARD];
     }

@@ -31,7 +31,8 @@ impl Labels {
             let read =
                 |(l, high): (LayerId, f32)| view.shows(&scene.board, l) && high * writer.scale > 7.0 * writer.ratio;
             if !p.printed.is_some_and(read) {
-                self.write_part(p, if is_lit(p) { Palette::Ink } else { Palette::Faint }, writer);
+                let picked = lit.is_some() && is_lit(p);
+                self.write_part(p, if picked { Palette::Ink } else { Palette::Name }, writer);
             }
         }
     }

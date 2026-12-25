@@ -242,7 +242,8 @@ All paths are below `crates/app/src`.
 | Palette, list of shortcuts, About | `overlays/palette.rs`, `overlays/shortcuts.rs`, `overlays/about.rs` |
 | Small windows under a button: layouts, filter, appearance | `overlays/popovers/` |
 | **Looks and settings** | |
-| Colours of the window and of layers | `theme/` |
+| Colours of the window, and layer colours of the user's own | `theme/` |
+| Colours of the board drawing, and how it is seen in the app | `board/theme.rs` in `crates/render/src`, `drawings/board/look.rs` |
 | Buttons, sliders, ticks, icons, text boxes | `widgets/` |
 | Names with a bar or lowered letters | `widgets/marked.rs`; what the marks mean is in `crates/text` |
 | What is remembered between runs | `settings/mod.rs` |

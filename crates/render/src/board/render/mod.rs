@@ -54,10 +54,13 @@ pub struct Renderer {
     /// Outlines, which stay between frames, and the globals that move them.
     still: Stream,
     still_globals: (wgpu::Buffer, wgpu::BindGroup),
+    lit_bind: wgpu::BindGroup,
     marked: Option<Marked>,
     light: Option<GpuLight>,
     /// How strongly the light shows, so it can fade away.
     lit_by: f32,
+    /// How strongly anything is lit or selected, which findings step back for.
+    chosen_by: f32,
     ratsnest: Option<GpuRatsnest>,
     /// How strongly the connections still to route show, so they can come and go softly.
     ratsnest_by: f32,
@@ -81,10 +84,12 @@ impl Renderer {
             rooms: [Room::new(device, &flat), Room::new(device, &flat)],
             still: Stream::new(device),
             still_globals: flat.own_globals(device),
+            lit_bind: flat.bind(device, &flat.lit_globals, &flat.no_field),
             flat,
             marked: None,
             light: None,
             lit_by: 0.0,
+            chosen_by: 0.0,
             ratsnest: None,
             ratsnest_by: 0.0,
             flagged: Flagged::default(),
@@ -186,13 +191,13 @@ impl Renderer {
             let own = self.moved(&globals, view, piece.origin(), size);
             self.flat.write_globals(queue, &room.globals, &own);
         }
-        let composites = passes.iter().map(|p| self.composite(p, view, &globals, frame));
+        let composites = passes
+            .iter()
+            .map(|p| self.composite(p, &scene.board, view, &globals, frame));
         self.flat.write_composites(queue, &composites.collect::<Vec<_>>());
         self.write_painted(device, queue, &globals, scene, view, &frame.painted);
-        if self.light.is_some() {
-            let lit = self.lit_globals(&globals, view, frame);
-            self.flat.write_globals(queue, &self.flat.lit_globals, &lit);
-        }
+        let lit = self.lit_globals(&globals, view, frame);
+        self.flat.write_globals(queue, &self.flat.lit_globals, &lit);
     }
 
     /// The layers of one pass as plain strength, four to a mask.
@@ -229,7 +234,10 @@ impl Renderer {
         pass.set_bind_group(0, &self.flat.bind, &[]);
         self.names.draw(pass, &self.flat);
         self.flagged.draw(pass, &self.flat);
+        // Copper that is being laid keeps its colours while the rest steps back.
+        pass.set_bind_group(0, &self.lit_bind, &[]);
         self.flat.draw_inks(pass, &self.flat.moving);
+        pass.set_bind_group(0, &self.flat.bind, &[]);
     }
 
     /// Marks of the scene and of what has changed. `wanted` says which of a scene's marks those are.

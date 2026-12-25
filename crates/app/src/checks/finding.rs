@@ -29,6 +29,16 @@ impl Kind {
             Self::Schematic(kind) => kind.title(),
         }
     }
+
+    /// It compares a part with its library, and says nothing about the place where the part is.
+    pub(super) fn is_about_library(self) -> bool {
+        use {drc::Kind as Board, erc::Kind as Sheet};
+        matches!(
+            self,
+            Self::Board(Board::LibraryMissing | Board::LibraryMismatch)
+                | Self::Schematic(Sheet::LibSymbolIssues | Sheet::LibSymbolMismatch | Sheet::FootprintLinkIssues)
+        )
+    }
 }
 
 /// Where to look at something that is wrong.

@@ -2,13 +2,17 @@
 @vertex
 fn mask_vertex(@builtin(vertex_index) vertex: u32, prim: Prim) -> Shape {
     var out = cover(vertex, prim, 0.0, strength(prim.bits, prim.mask), max(0.5, g.layers[(prim.bits >> 8u) & 255u].w));
-    out.paint = vec4f(g.layers[(prim.bits >> 8u) & 255u].x, 0.0, 0.0, 0.0);
+    // How much stronger the edge of an opening is than its inside.
+    let edge = select(1.0, 1.0 / g.classes[1].z, ((prim.bits >> 2u) & 7u) == OPENING);
+    out.paint = vec4f(g.layers[(prim.bits >> 8u) & 255u].x, edge, 0.0, 0.0);
     return out;
 }
 
 @fragment
 fn mask_fragment(s: Shape) -> @location(0) vec4f {
-    return channel(s.paint.x) * clamp(0.5 - measure(s).x, 0.0, 1.0) * s.more.w;
+    let d = measure(s).x;
+    let edge = mix(1.0, s.paint.y, clamp(d + RIM * g.ratio + 0.5, 0.0, 1.0));
+    return channel(s.paint.x) * clamp(0.5 - d, 0.0, 1.0) * s.more.w * edge;
 }
 
 struct Corner {

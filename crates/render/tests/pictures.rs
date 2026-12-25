@@ -186,8 +186,8 @@ fn results_show_only_on_the_copper_they_belong_to() {
         // The other net, and the same net on a layer without results, are only dimmed.
         for y in [10.0, 15.0] {
             let (was, is) = (at(&plain, 20.0, y), at(&picture, 20.0, y));
-            let ground = v.theme.ground;
-            let wanted = [0, 1, 2].map(|k| was[k] + (ground[k] - was[k]) * 0.68);
+            let bare = v.theme.board;
+            let wanted = [0, 1, 2].map(|k| was[k] + (bare[k] - was[k]) * 0.8);
             assert!(near(is, wanted), "{is:?} at {y} is not {wanted:?}");
         }
         // A layer that is hidden hides its results.
@@ -248,6 +248,28 @@ fn overlaps_do_not_darken() {
         assert_eq!(pixel(16.0, 20.5), pixel(22.0, 18.5));
         assert_eq!(pixel(22.0, 18.5), pixel(28.0, 18.5));
         assert_ne!(pixel(22.0, 18.5), pixel(39.0, 18.5));
+    });
+}
+
+#[test]
+fn layers_that_are_dimmed_do_not_mix_where_they_cross() {
+    let size = [320, 200];
+    let items = r#"(gr_rect (start 0 0) (end 40 24) (stroke (width 0.1) (type solid)) (fill no) (layer "Edge.Cuts"))
+        (segment (start 4 12) (end 36 12) (width 4) (layer "In1.Cu") (net 1))
+        (segment (start 20 2) (end 20 22) (width 4) (layer "B.Cu") (net 2))"#;
+    with_gpu(|gpu| {
+        let scene = gpu.upload(Scene::build(&board(items)));
+        let v = view(&scene.scene, size, false);
+        let picture = gpu.draw(&scene, &v, size);
+        let pixel = |x: f64, y: f64| {
+            let [x, y] = v.camera.to_pixel(Point::mm(x, y), size).map(|v| v as usize);
+            let at = (y * size[0] as usize + x) * 4;
+            <[u8; 3]>::try_from(&picture.data[at..at + 3]).unwrap()
+        };
+        let far = |a: [u8; 3], b: [u8; 3]| (0..3).map(|k| a[k].abs_diff(b[k])).max().unwrap();
+        // A sixth of what is below may shine through.
+        assert!(far(pixel(20.0, 12.0), pixel(8.0, 12.0)) < 16);
+        assert!(far(pixel(20.0, 12.0), pixel(20.0, 5.0)) > 20);
     });
 }
 
@@ -398,17 +420,16 @@ fn lines_are_exact_at_the_closest_zoom_and_never_vanish_at_the_furthest() {
             flipped: false,
         };
         let red = |p: &Picture, x: usize, y: usize| p.data[(y * size[0] as usize + x) * 4];
+        let [track, ground] = [v.theme.layers[0], v.theme.ground].map(|c| f64::from(c[0]) * 255.0);
         let p = gpu.draw(&scene, &v, size);
         // 200 nm is 50 pixels, or 52.08 straight down through the slant.
         for x in [0, 128, 255] {
             let middle = 128.0 + (x as f64 + 0.5 - 128.0) * 140.0 / 480.0;
             let covered: f64 = (0..256)
-                .map(|y| {
-                    (red(&p, x, y) as f64 - red(&p, x, 0).min(red(&p, x, 255)) as f64) / (0xe2 as f64 - 0x12 as f64)
-                })
+                .map(|y| (f64::from(red(&p, x, y)) - ground) / (track - ground))
                 .sum();
             let weighed: f64 = (0..256)
-                .map(|y| (red(&p, x, y) as f64 - 0x12 as f64) / (0xe2 as f64 - 0x12 as f64) * (y as f64 + 0.5))
+                .map(|y| (f64::from(red(&p, x, y)) - ground) / (track - ground) * (y as f64 + 0.5))
                 .sum();
             assert!((covered - 52.08).abs() < 0.5, "{covered} pixels at {x}");
             assert!(
@@ -421,8 +442,8 @@ fn lines_are_exact_at_the_closest_zoom_and_never_vanish_at_the_furthest() {
         v.camera = Camera::fit(scene.scene.bounds, size, 0.0, false);
         let p = gpu.draw(&scene, &v, size);
         for x in 1..255 {
-            let sum: i32 = (0..256).map(|y| red(&p, x, y) as i32 - 0x12).sum();
-            assert!((60..130).contains(&sum), "{sum} at {x}");
+            let sum: f64 = (0..256).map(|y| f64::from(red(&p, x, y)) - ground).sum();
+            assert!((60.0..130.0).contains(&sum), "{sum} at {x}");
         }
     });
 }

@@ -23,3 +23,25 @@ pub(crate) const fn faded(hex: u32, alpha: f32) -> Colour {
 pub(crate) fn weaker([r, g, b, a]: Colour, by: f32) -> Colour {
     [r, g, b, a * by]
 }
+
+/// Part of the way from one colour to another. The strength stays that of the first.
+pub(crate) fn towards(from: Colour, to: Colour, by: f32) -> Colour {
+    let mix = |i: usize| from[i] + (to[i] - from[i]) * by;
+    [mix(0), mix(1), mix(2), from[3]]
+}
+
+/// How well one colour can be told from another, from 1 to 21, as WCAG 2 has it.
+pub(crate) fn contrast(a: Colour, b: Colour) -> f32 {
+    let light = |[r, g, b, _]: Colour| {
+        let linear = |c: f32| {
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) + 0.05
+    };
+    let (a, b) = (light(a), light(b));
+    a.max(b) / a.min(b)
+}

@@ -110,10 +110,12 @@ fn ours(gpu: &mut gpu::Gpu, scene: &GpuScene, layer: LayerId, camera: Camera, si
     let (white, black) = (rgb(0xffffff), rgb(0));
     let edge = |l: &Layer| if l.kind == LayerKind::Edge { [0.0; 4] } else { white };
     view.theme = Arc::new(Theme {
-        // Holes take the colour of the ground. KiCad draws them on every layer or on none, so they are left out.
+        // KiCad draws holes on every layer or on none, so they are left out.
+        hole: [0.0; 4],
         ground: [0.0; 4],
         board: black,
         ring: white,
+        via: white,
         faint: black,
         layers: board.layers.iter().map(edge).collect(),
         ..Theme::dark(board)

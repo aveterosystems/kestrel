@@ -42,7 +42,7 @@ impl Workspace {
         });
         let inks = Inks {
             copper,
-            silk: Some(theme.silk),
+            silk: Some(self.colour_of_kind(LayerKind::Silk)),
             courtyard: theme.ink3.opacity(0.5),
             ..self.small_inks()
         };
@@ -61,7 +61,7 @@ impl Workspace {
         let theme = &self.theme;
         Inks {
             copper: self.layer_colour(0),
-            through: theme.gold,
+            through: self.ring_colour(),
             silk: None,
             courtyard: theme.ink3,
             ground: theme.ground,

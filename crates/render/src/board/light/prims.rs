@@ -26,6 +26,11 @@ impl Light {
     pub(super) fn add_pieces(&mut self, scene: &Scene, pieces: &Pieces, far: impl Fn(usize, Point) -> f64) {
         let layer = |p: &Piece| match p.item {
             Item::Track(i) => scene.board.tracks[i as usize].layer.0 as usize,
+            // A pad on one layer has the colour of that layer.
+            Item::Pad(..) if p.copper.count_ones() == 1 => {
+                let own = scene.board.copper().nth(p.copper.trailing_zeros() as usize);
+                own.map_or(LIT, |l| l.0 as usize)
+            }
             _ => LIT,
         };
         // Alike next to alike makes few runs, and each run costs a draw.
@@ -38,12 +43,21 @@ impl Light {
                 Item::Via(_) => (Class::Via, 0),
                 _ => (Class::Pad, 0),
             };
-            let first = self.prims.len() as u32;
+            let first = [self.prims.len(), self.indices.len()];
             self.add_solids(scene, &p.solids, class, layer(p), (share(0), share(last)));
-            let end = self.prims.len() as u32;
-            match self.runs.last_mut() {
-                Some(run) if run.0 == layer(p) && run.1 == p.copper => run.2.end = end,
-                _ => self.runs.push((layer(p), p.copper, first..end)),
+            let end = [self.prims.len(), self.indices.len()];
+            for (runs, (first, end)) in [&mut self.runs, &mut self.odd]
+                .into_iter()
+                .zip(first.into_iter().zip(end))
+            {
+                let run = first as u32..end as u32;
+                match runs.last_mut() {
+                    _ if run.is_empty() => {}
+                    Some(last) if (last.0, last.1, last.2.end) == (layer(p), p.copper, run.start) => {
+                        last.2.end = run.end;
+                    }
+                    _ => runs.push((layer(p), p.copper, run)),
+                }
             }
         }
     }

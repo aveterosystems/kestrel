@@ -2,9 +2,34 @@
 
 use ecad_model::*;
 
-use crate::colour::{Colour, faded, rgb};
+use crate::{
+    colour::{Colour, contrast, faded, rgb},
+    flat::palette::Palette,
+};
 
-/// Every colour in the picture. The two built-in ones come from the approved mockup.
+/// Colours of copper layers: the top one, those inside, and the bottom one. The first six inside are strong and the next
+/// six pale, so that boards of up to 14 layers have no colour twice.
+pub const DARK_COPPER: [u32; 14] = [
+    0xf5211d, 0x18c964, 0x9d5cff, 0x12c4e8, 0xf03fb4, 0xb5cc18, 0xf58a1f, 0xa4ebc3, 0xcdb0ff, 0xa6dbe8, 0xffb0de,
+    0xe9efa6, 0xe0b48c, 0x2f62ff,
+];
+/// The same on a light board, where the second six are dull instead.
+pub const LIGHT_COPPER: [u32; 14] = [
+    0xd3261c, 0x0a8140, 0x7a35d0, 0x007f9e, 0xba2a80, 0x667800, 0xb85200, 0x3c5f4a, 0x55407a, 0x365a66, 0x73405a,
+    0x55592f, 0x74503a, 0x1450d2,
+];
+
+/// The stock colour of a copper layer, counted from the top. The last one has the bottom's colour on boards of any size,
+/// and those inside take theirs in turn.
+pub fn copper_colour(stock: &[u32; 14], layer: usize, count: usize) -> u32 {
+    match layer {
+        0 => stock[0],
+        _ if layer + 1 == count => stock[13],
+        _ => stock[1 + (layer - 1) % 12],
+    }
+}
+
+/// Every colour in the picture.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Theme {
     pub ground: Colour,
@@ -13,8 +38,11 @@ pub struct Theme {
     /// The board's edge, connections still to route, part names.
     pub ink: Colour,
     pub faint: Colour,
-    /// Rings of pads and vias that go through the board.
+    /// Rings of pads that go through the board.
     pub ring: Colour,
+    /// Rings of vias, which are quieter as there are so many.
+    pub via: Colour,
+    pub hole: Colour,
     /// Lit pads and whatever is selected.
     pub gold: Colour,
     pub error: Colour,
@@ -23,39 +51,38 @@ pub struct Theme {
     pub action: Colour,
     /// Around lit tracks.
     pub glow: Colour,
-    pub on_copper: Colour,
-    pub on_gold: Colour,
+    /// Dark and light letters. On each colour of copper goes the one that reads better.
+    pub letters: [Colour; 2],
     /// One for each of the board's layers. Missing ones take `faint`.
     pub layers: Vec<Colour>,
 }
 
 impl Theme {
-    /// Bright copper on a dark ground.
+    /// Bright copper on a board that is almost black.
     pub fn dark(board: &Board) -> Self {
-        const COPPER: [u32; 8] = [
-            0xe2533f, 0x5dbb63, 0xb18af0, 0x35b7cb, 0xe477b5, 0xb2bd40, 0x8a97f7, 0x3f86f2,
-        ];
         const USER: [u32; 6] = [0xc9b27c, 0x7fb3a6, 0xa9a0d8, 0xd29a8a, 0x8fb0d6, 0xb4b98a];
         Self {
             ground: rgb(0x121418),
-            board: rgb(0x1b1d21),
+            board: rgb(0x060709),
             grid: rgb(0x3a3e44),
             ink: rgb(0xedeef0),
             faint: rgb(0x90949a),
-            ring: rgb(0xd9a640),
+            ring: rgb(0xb4b9bf),
+            via: rgb(0x7d838a),
+            hole: rgb(0x060709),
             gold: rgb(0xf0b93a),
             error: rgb(0xff7f6b),
             warning: rgb(0xf0a552),
             action: rgb(0xf0b93a),
             glow: rgb(0xfff3cf),
-            on_copper: rgb(0x0d0e10),
-            on_gold: rgb(0x0d0e10),
+            letters: [rgb(0x0a0b0d), rgb(0xffffff)],
             layers: layer_colours(
                 board,
-                &COPPER,
+                &DARK_COPPER,
                 &USER,
                 rgb(0xedeef0),
-                faded(0xd5d9db, 0.85),
+                faded(0xffe34d, 0.9),
+                rgb(0xb65cff),
                 rgb(0x90949a),
             ),
         }
@@ -63,9 +90,6 @@ impl Theme {
 
     /// Deep colours on a white ground.
     pub fn light(board: &Board) -> Self {
-        const COPPER: [u32; 8] = [
-            0xc4472a, 0x2a8a4a, 0x7a4cc2, 0x17809a, 0xb03f7f, 0x667a16, 0x5061c8, 0x1b62c2,
-        ];
         const USER: [u32; 6] = [0x8a6d24, 0x2f7a6a, 0x6a5fae, 0x9c5240, 0x3f6ca0, 0x6c7236];
         Self {
             ground: rgb(0xfbfcfe),
@@ -73,51 +97,105 @@ impl Theme {
             grid: rgb(0xc4c9d0),
             ink: rgb(0x16181c),
             faint: rgb(0x6d7278),
-            ring: rgb(0xb98412),
+            ring: rgb(0x7b828a),
+            via: rgb(0xa2a9b1),
+            hole: rgb(0xffffff),
             gold: rgb(0xd99a00),
             error: rgb(0xc8321c),
             warning: rgb(0x9a4b00),
             action: rgb(0xb98412),
             glow: rgb(0x13211f),
-            on_copper: rgb(0xffffff),
-            on_gold: rgb(0x0d0e10),
+            letters: [rgb(0x0a0b0d), rgb(0xffffff)],
             layers: layer_colours(
                 board,
-                &COPPER,
+                &LIGHT_COPPER,
                 &USER,
                 rgb(0x16181c),
-                faded(0x5b6670, 0.9),
+                faded(0x8a6d00, 0.9),
+                rgb(0x8e3fd0),
                 rgb(0x6d7278),
             ),
+        }
+    }
+
+    /// Letters that can be read on a colour. Dark ones have to be clearly better, as they look duller than they
+    /// measure on strong red and blue.
+    pub(crate) fn letters_on(&self, copper: Colour) -> Palette {
+        let [dark, light] = self.letters.map(|letters| contrast(letters, copper));
+        if dark > light * 1.3 {
+            Palette::DarkLetters
+        } else {
+            Palette::LightLetters
         }
     }
 }
 
 fn layer_colours(
     board: &Board,
-    copper: &[u32; 8],
+    copper: &[u32; 14],
     user: &[u32; 6],
     edge: Colour,
     silk: Colour,
+    mask: Colour,
     faint: Colour,
 ) -> Vec<Colour> {
-    let last = board.copper().last();
-    let (mut inner, mut users) = (0, 0);
-    let next = |list: &[u32], n: &mut usize| {
-        *n += 1;
-        rgb(list[(*n - 1) % list.len()])
-    };
-    let colour = |(i, l): (usize, &Layer)| match l.kind {
-        LayerKind::Copper(_) if Some(LayerId(i as u8)) == last && i > 0 => rgb(copper[7]),
-        LayerKind::Copper(_) if l.side == Side::Top => rgb(copper[0]),
-        LayerKind::Copper(_) => next(&copper[1..7], &mut inner),
+    let count = board.copper().count();
+    let (mut coppers, mut users) = (0, 0);
+    let colour = |l: &Layer| match l.kind {
+        LayerKind::Copper(_) => {
+            coppers += 1;
+            rgb(copper_colour(copper, coppers - 1, count))
+        }
         LayerKind::Silk => silk,
-        LayerKind::Mask => faded(0xa066d3, 0.6),
+        LayerKind::Mask => mask,
         LayerKind::Paste => faded(0x9aa4ad, 0.6),
         LayerKind::Adhesive => faded(0x4f8f8b, 0.7),
         LayerKind::Edge => edge,
         LayerKind::Courtyard | LayerKind::Fab | LayerKind::Margin => faint,
-        LayerKind::User => next(user, &mut users),
+        LayerKind::User => {
+            users += 1;
+            rgb(user[(users - 1) % user.len()])
+        }
     };
-    board.layers.iter().enumerate().map(colour).collect()
+    board.layers.iter().map(colour).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_two_layers_of_a_board_with_14_look_alike() {
+        for stock in [DARK_COPPER, LIGHT_COPPER] {
+            let all: Vec<[f32; 4]> = (0..14).map(|i| rgb(copper_colour(&stock, i, 14))).collect();
+            for (i, a) in all.iter().enumerate() {
+                for b in &all[..i] {
+                    let apart = (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>().sqrt();
+                    assert!(apart > 0.05, "{a:?} {b:?} {apart}");
+                }
+            }
+        }
+        assert_eq!(copper_colour(&DARK_COPPER, 0, 1), DARK_COPPER[0]);
+        assert_eq!(copper_colour(&DARK_COPPER, 1, 2), DARK_COPPER[13]);
+        assert_eq!(copper_colour(&DARK_COPPER, 13, 32), DARK_COPPER[1]);
+    }
+
+    #[test]
+    fn names_can_be_read_on_every_colour_of_copper() {
+        for theme in [Theme::dark, Theme::light].map(|new| new(&Board::default())) {
+            let copper = if theme.board[0] < 0.5 {
+                DARK_COPPER
+            } else {
+                LIGHT_COPPER
+            };
+            let all = copper.map(rgb).into_iter().chain([theme.ring, theme.gold]);
+            for colour in all {
+                let letters = match theme.letters_on(colour) {
+                    Palette::DarkLetters => theme.letters[0],
+                    _ => theme.letters[1],
+                };
+                assert!(contrast(letters, colour) > 4.0, "{letters:?} on {colour:?}");
+            }
+        }
+    }
 }

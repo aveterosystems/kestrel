@@ -104,11 +104,11 @@ impl Renderer {
         for f in fills() {
             pass.draw_indexed(f.mesh[detail].clone(), 0, 0..1);
         }
-        // Pads of odd shapes come with every layer, but only have squares to show on their own.
-        if !net.indices.is_empty() {
-            pass.set_vertex_buffer(0, on.vertices.slice(..));
-            pass.set_index_buffer(on.indices.slice(..), U32);
-            pass.draw_indexed(0..net.indices.len() as u32, 0, 0..1);
+        let mine = |r: usize, copper: u32| (r == layer || r == LIT) && copper & bit != 0;
+        pass.set_vertex_buffer(0, on.vertices.slice(..));
+        pass.set_index_buffer(on.indices.slice(..), U32);
+        for run in net.odd.iter().filter(|r| mine(r.0, r.1)) {
+            pass.draw_indexed(run.2.clone(), 0, 0..1);
         }
         pass.set_pipeline(&self.flat.pipelines.lit);
         pass.set_vertex_buffer(0, gpu.prims.slice(..));
@@ -116,7 +116,6 @@ impl Renderer {
             pass.draw(0..4, f.edges[detail].clone());
         }
         pass.set_vertex_buffer(0, on.prims.slice(..));
-        let mine = |r: usize, copper: u32| (r == layer || r == LIT) && copper & bit != 0;
         for run in net.runs.iter().filter(|r| mine(r.0, r.1)) {
             pass.draw(0..4, run.2.clone());
         }

@@ -23,19 +23,21 @@ impl Labels {
             if !view.shows(&scene.board, layer) || (lit.is_none() && layer != view.active) {
                 continue;
             }
+            let copper = view.theme.layers.get(layer.0 as usize);
+            let colour = view.theme.letters_on(copper.copied().unwrap_or(view.theme.faint));
             for t in tracks {
                 let high = (t.width * 0.72 * writer.scale).min(13.0 * writer.ratio);
                 if high < 5.5 * writer.ratio {
                     break;
                 }
                 if lit.is_none_or(|l| l.nets.contains(&NetId(t.net))) && shown(t.of) {
-                    self.write_track(t, high, writer);
+                    self.write_track(t, high, colour, writer);
                 }
             }
         }
     }
 
-    fn write_track(&self, t: &TrackName, high: f32, writer: &mut Writer) {
+    fn write_track(&self, t: &TrackName, high: f32, colour: Palette, writer: &mut Writer) {
         let word = &self.words[t.net as usize];
         let need = (word.width + 1.0) * high;
         let (a, b) = (writer.to_pixel(t.a), writer.to_pixel(t.b));
@@ -53,7 +55,7 @@ impl Labels {
         let hand = Hand {
             turn,
             high,
-            colour: Palette::OnCopper,
+            colour,
             halo: 0.0,
         };
         for &(from, to) in &t.free {

@@ -38,6 +38,8 @@ pub struct Light {
     pub(crate) runs: Vec<(usize, u32, Range<u32>)>,
     pub(crate) vertices: Vec<Vertex>,
     pub(crate) indices: Vec<u32>,
+    /// The same for pads of odd shapes, with their place in `indices`.
+    pub(crate) odd: Vec<(usize, u32, Range<u32>)>,
     /// The scene it was made for, and places in the fills of that one.
     fills: (Serial, Vec<usize>),
     pub(crate) field: Option<Field>,

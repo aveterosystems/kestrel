@@ -31,7 +31,7 @@ struct Globals {
     // For each layer: channel, strength of items, strength of areas, and half its thinnest line in pixels.
     // For lit copper the last is its place in the grid of distances.
     layers: array<vec4f, 132>,
-    palette: array<vec4f, 152>,
+    palette: array<vec4f, 154>,
     // For painted results: their place among the masks, how strongly they show, and the step between contour lines.
     paint: vec4f,
     ramp: array<vec4f, 5>,
@@ -44,6 +44,10 @@ const ARC = 1u;
 const BOX = 2u;
 const EDGE = 3u;
 const AREA = 3u;
+// The class of openings in the mask.
+const OPENING = 6u;
+// Pixels across the edge of an opening.
+const RIM = 1.4;
 const NEVER = vec4f(0.0, 0.0, 2.0, 1.0);
 
 struct Prim {
@@ -156,6 +160,9 @@ fn cover(vertex: u32, prim: Prim, grow: f32, s: f32, least: f32) -> Shape {
             }
         } else {
             r = g.inset + 0.5;
+            if ((prim.bits >> 2u) & 7u) == OPENING {
+                r = max(r, RIM * g.ratio);
+            }
             // Too short to have a direction that a float can hold.
             if long < 0.01 {
                 alpha = 0.0;

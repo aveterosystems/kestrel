@@ -4,10 +4,15 @@ use std::sync::Arc;
 
 use ecad_model::{Board, LayerId, LayerKind, Point, Side, mm};
 use ecad_render::{Grid, Item, LayerMode, Mark, Strengths, Theme};
-use gpui::{AnyElement, App, Context, IntoElement};
+use gpui::{AnyElement, App, Context, Hsla, IntoElement};
 
 use crate::{
-    drawings::{DrawingId, Thing, board::BoardLook, card::colour, shows::OtherLayers},
+    drawings::{
+        DrawingId, Thing,
+        board::BoardLook,
+        card::{colour, shown},
+        shows::OtherLayers,
+    },
     theme::hex,
     workspace::{Selection, View, Workspace, drawn},
 };
@@ -136,7 +141,6 @@ impl Workspace {
             Theme::light(board)
         };
         to.ground = colour(theme.ground);
-        to.board = colour(if theme.dark { theme.field } else { theme.float });
         to.grid = colour(theme.frame);
         to.ink = colour(theme.ink);
         to.faint = colour(theme.ink3);
@@ -150,6 +154,18 @@ impl Workspace {
             }
         }
         to
+    }
+
+    /// The colour that drawings of the board have for a kind of layer.
+    pub(crate) fn colour_of_kind(&self, kind: LayerKind) -> Hsla {
+        let mut layers = self.design.board.layers.iter().zip(self.board_theme().layers);
+        let own = layers.find(|(l, _)| l.kind == kind);
+        own.map_or(self.theme.ink3, |(_, c)| shown(c).opacity(1.))
+    }
+
+    /// The colour of pads that go through the board.
+    pub(crate) fn ring_colour(&self) -> Hsla {
+        shown(self.board_theme().ring)
     }
 
     pub(crate) fn selected_items(&self) -> Arc<Vec<Item>> {

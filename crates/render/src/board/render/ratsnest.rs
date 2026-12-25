@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
-use super::{Renderer, frame::veil};
+use super::Renderer;
 use crate::{
     board::{
         Light, Ratsnest, Scene, View,
@@ -103,7 +103,7 @@ impl Renderer {
     pub(super) fn ratsnest_colours(&self, view: &View, front: f32) -> [(Palette, Colour); 4] {
         let (ink, ground) = (view.theme.ink, view.theme.ground);
         // They step back just as the copper under them does.
-        let kept = self.ratsnest_by * (1.0 - veil(view, (front * 3.0).min(1.0) * self.lit_by)[3]);
+        let kept = self.ratsnest_by * (1.0 - self.back(front));
         let [line, halo] = self.ratsnest.as_ref().map_or([0.0; 2], |r| r.strength(view));
         let pulled = !view.ratsnest.pulled().is_empty();
         let lit = self.ratsnest_by * if pulled { 1.0 } else { self.lit_by };

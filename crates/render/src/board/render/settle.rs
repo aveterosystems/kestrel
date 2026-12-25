@@ -27,6 +27,7 @@ impl Renderer {
         // While there are results, no net is lit.
         let light = view.light.as_ref().filter(|_| view.painting.is_none());
         settle.show(&mut self.lit_by, light.is_some());
+        settle.show(&mut self.chosen_by, light.is_some() || !view.selected.is_empty());
         settle.show(&mut self.ratsnest_by, !view.ratsnest.is_empty());
         self.flagged.settle(&mut settle, &view.flags);
         settle.show(&mut self.painted_by, view.painting.is_some());

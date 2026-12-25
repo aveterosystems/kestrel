@@ -49,6 +49,10 @@ impl Labels {
         if !view.names || view.strengths.pads <= 0.0 || !on_top {
             return;
         }
+        let theme = &view.theme;
+        let own = theme.layers.get(view.active.0 as usize).copied().unwrap_or(theme.faint);
+        let [letters_on_layer, letters_on_ring, letters_on_lit] =
+            [own, theme.ring, theme.gold].map(|colour| theme.letters_on(colour));
         for p in &self.pads {
             let short = p.size[0].min(p.size[1]) * writer.scale;
             let least = 5.5 * writer.ratio;
@@ -67,35 +71,36 @@ impl Labels {
                 least,
                 most: 15.0 * writer.ratio,
             };
-            if p.hole > 0.0 {
-                self.write_drilled(p, &room, writer);
-                continue;
-            }
             let on = p.layers.0 & copper.0;
-            let lit = view
-                .light
-                .as_ref()
-                .is_some_and(|l| l.nets.contains(&NetId(p.net)) || l.parts.contains(&p.of));
             // On several copper layers a pad has the colour of rings.
-            let gold = lit || on & on.wrapping_sub(1) != 0;
-            let colour = if gold { Palette::OnGold } else { Palette::OnCopper };
-            self.write_flat(p, &room, colour, writer);
+            let ring = p.hole > 0.0 || on & on.wrapping_sub(1) != 0;
+            let colour = match &view.light {
+                Some(l) if !l.nets.contains(&NetId(p.net)) && !l.parts.contains(&p.of) => Palette::Aside,
+                Some(_) if ring => letters_on_lit,
+                _ if ring => letters_on_ring,
+                _ => letters_on_layer,
+            };
+            if p.hole > 0.0 {
+                self.write_drilled(p, &room, colour, writer);
+            } else {
+                self.write_flat(p, &room, colour, writer);
+            }
         }
     }
 
     /// The number goes in the hole, and the name of the net on the ring below it.
-    fn write_drilled(&self, p: &PadName, room: &Room, writer: &mut Writer) {
+    fn write_drilled(&self, p: &PadName, room: &Room, colour: Palette, writer: &mut Writer) {
         let (number, name) = (&self.words[p.number as usize], &self.words[p.net as usize]);
         let hole = p.hole * writer.scale;
         let high = (hole * 0.62).min(room.most).min(hole * 0.9 / number.width);
         if high >= room.least {
-            writer.write(number, room.at, room.hand(high, Palette::Ink));
+            writer.write(number, room.at, room.hand(high, Palette::Name));
         }
         let ring = (room.short - hole) / 2.0;
         let high = (ring * 0.62).min(room.long * 0.9 / name.width.max(1.0)).min(room.most);
         if p.net != 0 && !name.letters.is_empty() && high >= room.least {
             let at = room.below(room.short / 2.0 - ring / 2.0);
-            writer.write(name, at, room.hand(high, Palette::OnGold));
+            writer.write(name, at, room.hand(high, colour));
         }
     }
 
