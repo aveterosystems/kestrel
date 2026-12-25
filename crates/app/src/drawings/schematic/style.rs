@@ -109,7 +109,7 @@ impl Workspace {
                 this.set_symbol_style(STYLES[i].1, cx);
             })
             .into_any_element(),
-            div().mt(px(8.)).text_color(theme.ink3).child(about).into_any_element(),
+            div().my(px(8.)).text_color(theme.ink3).child(about).into_any_element(),
             tick("letters", "KiCad's lettering", settings.kicad_letters, theme)
                 .on_click(cx.listener(|this, _, _, cx| this.switch_lettering(cx)))
                 .into_any_element(),
