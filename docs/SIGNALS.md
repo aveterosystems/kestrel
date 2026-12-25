@@ -363,6 +363,7 @@ None that we have been able to look into gives a differential via with its shape
 - **The first line is the verdict** in words, such as "Passes 25GBASE-KR with 1.2 dB to spare" or "Cannot tell: the roughness of L3 is not known".
 - **Then what costs the most**, as a short list. A click goes there and says what would help.
 - **Then the curves:** loss, reflection, crosstalk, impedance along the way, eye. Limits are drawn in, and the range is a band. Pointing at a place in the impedance curve points at it on the board.
+- **It moves, on the board itself.** Play sends one edge down the net, slowed some billion times: the copper is coloured by its voltage, an echo runs back from each place that reflects, and a neighbour lights up by what it picks up. At a layer change the field spreads between the planes. Every frame is the solver's answer at that moment, with the time on show, and nothing is drawn that was not solved. It can be paused and dragged along by hand, and stands still under reduced motion. The field around a single via comes with the review, the edge along a net with the waveforms, and the field of vias in 3D with the channel.
 - **What was assumed** is one click away and goes into every export.
 - **Missing inputs** are one list with a box for each, and only those that matter.
 - **Nothing old looks new.** An edit marks what it touched as out of date, piece by piece.
