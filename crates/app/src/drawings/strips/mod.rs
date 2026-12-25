@@ -10,8 +10,8 @@ mod sheets;
 mod solo_layer;
 
 use gpui::{
-    AnyElement, Context, Div, Hsla, ParentElement, Role, SharedString, Stateful, Styled, TextRun, Window, div, font,
-    prelude::*, px,
+    AnyElement, BoxShadow, Context, Div, Hsla, ParentElement, Role, SharedString, Stateful, Styled, TextRun, Window,
+    div, font, prelude::*, px,
 };
 
 pub(crate) use solo_layer::SoloLayer;
@@ -24,8 +24,8 @@ use crate::{
     workspace::Workspace,
 };
 
-/// A tab's width besides its name and swatch: its padding.
-const TAB_FRAME: f32 = 18.;
+/// A tab's width besides its name and swatch: its padding and edge.
+const TAB_FRAME: f32 = 20.;
 /// A swatch and the gap after it.
 const SWATCH: f32 = 14.;
 /// The width of the button that opens the rest.
@@ -191,7 +191,15 @@ pub(super) fn strip_tab(
         .gap(px(6.))
         .rounded(px(6.))
         .text_color(if on { theme.ink } else { theme.ink2 })
+        // Edged like the other tabs in use, so it stands out on a light strip too; clear when off, so nothing moves.
+        .border_1()
+        .border_color(if on { theme.line } else { gpui::transparent_black() })
         .when(on, |s| s.bg(theme.thumb))
+        .when(on && !theme.dark, |s| {
+            s.shadow(vec![
+                BoxShadow::new(px(0.), px(1.), theme.ink.opacity(0.16)).blur_radius(px(3.)),
+            ])
+        })
         .when(!seen, |s| s.opacity(0.45))
         .children(colour.map(swatch))
         .child(name)
