@@ -138,6 +138,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "panel-props",
             "panel-history",
             "panel-tables",
+            "panel-library",
             "",
             "sideleft",
             "sideright",

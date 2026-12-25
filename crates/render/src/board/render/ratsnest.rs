@@ -13,6 +13,7 @@ use crate::{
     colour::{Colour, weaker},
     flat::{marks::line, palette::Palette, prims::Ink},
     gpu::{Stream, buffer},
+    serial::Serial,
 };
 
 const WIDTH: f32 = 1.5;
@@ -27,7 +28,7 @@ const FAINTEST: f32 = 0.25;
 pub(super) struct GpuRatsnest {
     from: Arc<Vec<Connection>>,
     /// The scene and the pixel ratio it was made for.
-    made_for: (usize, f32),
+    made_for: (Serial, f32),
     all: (wgpu::Buffer, u32),
     /// The length of all lines for each bit of the board's area, in 1/nm.
     density: f32,
@@ -39,7 +40,7 @@ pub(super) struct GpuRatsnest {
 }
 
 impl GpuRatsnest {
-    fn new(device: &wgpu::Device, scene: &Scene, view: &View, made_for: (usize, f32)) -> Self {
+    fn new(device: &wgpu::Device, scene: &Scene, view: &View, made_for: (Serial, f32)) -> Self {
         let colours = [Palette::RouteHalo, Palette::Route];
         let lines = inks(view.ratsnest.lines(), scene.origin, view.pixel_ratio, colours);
         Self {
@@ -78,7 +79,7 @@ impl GpuRatsnest {
 impl Renderer {
     /// Copies the connections to the graphics card when they are new, and those of the lit nets when the light is.
     pub(super) fn write_ratsnest(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene, view: &View) {
-        let made_for = (std::ptr::from_ref(scene) as usize, view.pixel_ratio);
+        let made_for = (scene.serial, view.pixel_ratio);
         // Lines that fade away stay, but never over another board.
         if self.ratsnest_by == 0.0 || self.ratsnest.as_ref().is_some_and(|r| r.made_for != made_for) {
             self.ratsnest = None;

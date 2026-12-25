@@ -8,6 +8,7 @@ use crate::{
     design::Design,
     editing::recovery::Recovery,
     layout::{Panel, Part, Side, TableTab},
+    parts::places::Places,
     settings::Settings,
     workspace::{Workspace, selection::Selection, views::View},
 };
@@ -21,6 +22,7 @@ pub(crate) fn open(design: Design, cx: &mut gpui::TestAppContext) -> (Entity<Wor
         // So that no test writes to the settings of whoever runs it, or to the copies of their boards.
         w.settings_file.path = None;
         w.editing.recovery = Recovery::new(None);
+        w.parts.places = Places::nowhere();
         w
     })
 }

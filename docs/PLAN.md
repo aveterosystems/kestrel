@@ -282,7 +282,7 @@ The assistant uses the same checks and solvers to test what it proposes.
 
 ## Parity table
 
-This lists areas. [PARITY.md](PARITY.md) goes through 165 capabilities one by one, against Altium, KiCad and the mockup. When a phase starts, expand its rows from the matching chapters of the KiCad manual.
+This lists areas. [PARITY.md](PARITY.md) goes through 167 capabilities one by one, against Altium, KiCad and the mockup. When a phase starts, expand its rows from the matching chapters of the KiCad manual.
 
 | Area | Includes | Phase |
 |---|---|---|

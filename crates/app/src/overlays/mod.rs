@@ -10,7 +10,7 @@
 //! - `about`: what this program is
 //!
 //! The window that updates the board from the schematic is in `board_update`.
-//! The Export window is in `export`, and that of the layers and rules in `board_setup`.
+//! The Export window is in `export`, that of the layers and rules in `board_setup`, and the part browser in `parts`.
 
 mod about;
 mod context_menus;
@@ -54,11 +54,13 @@ pub(crate) enum OverlayContent {
     Export,
     /// The window of `board_setup`.
     Setup,
+    /// The window of `parts`.
+    Parts,
 }
 
 /// What is open over the window now.
 pub(crate) struct Overlay {
-    what: OverlayContent,
+    pub(crate) what: OverlayContent,
     at: Rect,
     since: Instant,
     pub closing: Option<Instant>,

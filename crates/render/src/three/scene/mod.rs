@@ -16,6 +16,7 @@ use crate::{
     board::{self, scene::edge::edge_rings},
     geometry,
     mesh::Local,
+    serial::Serial,
     three::{
         camera::Volume,
         parts::{Placed, place},
@@ -28,6 +29,7 @@ pub(super) use holes::{Hole, VIA};
 
 /// A board as the 3D view draws it, but for its models.
 pub struct Scene {
+    pub(crate) serial: Serial,
     /// What the 2D canvas draws.
     pub flat: Arc<board::Scene>,
     /// The heights of everything.
@@ -58,6 +60,7 @@ impl Scene {
         let Body { face, walls } = Body::new(&rings, &holes[..open as usize]);
         let (placed, models) = parts(board, origin, stack.lands());
         Self {
+            serial: Serial::new(),
             stack,
             face,
             walls,

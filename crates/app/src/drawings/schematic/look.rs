@@ -53,7 +53,7 @@ impl Workspace {
         }
     }
 
-    fn sheet_theme(&self) -> SheetTheme {
+    pub(crate) fn sheet_theme(&self) -> SheetTheme {
         let theme = &self.theme;
         let usual = if theme.dark {
             SheetTheme::dark()

@@ -9,6 +9,7 @@ use glam::{DAffine3, DQuat, DVec3, Vec3};
 use super::{GpuScene, Renderer};
 use crate::{
     board::Item,
+    serial::Serial,
     three::{parts::GpuShape, scene::Scene},
 };
 
@@ -39,8 +40,8 @@ pub(super) struct Stand {
 /// All parts of a scene, equal shapes next to each other.
 #[derive(Default)]
 pub(super) struct Standing {
-    /// The scene, and one more than how many shapes it had.
-    pub key: (usize, usize),
+    /// The scene, and how many shapes it had.
+    pub key: (Serial, usize),
     pub all: Vec<Stand>,
     /// How far down and up they reach in millimetres.
     pub reach: [f64; 2],
@@ -49,7 +50,7 @@ pub(super) struct Standing {
 impl Renderer {
     /// Finds out where all parts stand, once more when new ones have arrived.
     pub(super) fn stand(&mut self, gpu: &GpuScene) {
-        let key = (Arc::as_ptr(&gpu.scene) as usize, gpu.shapes.loaded() + 1);
+        let key = (gpu.scene.serial, gpu.shapes.loaded());
         if self.standing.key == key {
             return;
         }

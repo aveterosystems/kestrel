@@ -149,7 +149,8 @@ impl Workspace {
             "paste" => self.paste(cx),
             "duplicate" => {
                 let by = Point::ZERO;
-                self.carry_new(&Command::Duplicate { items, by }, self.pointer_on_board(), cx);
+                let command = Command::Duplicate { items, by };
+                self.carry_new(&command, command.name(), self.pointer_on_board(), cx);
             }
             "delete" => self.delete_things(cx),
             "move" => self.carry_selection(cx),
@@ -238,7 +239,8 @@ impl Workspace {
         };
         let middle = middle(clipboard.area());
         let by = Point::ZERO;
-        self.carry_new(&Command::Paste { clipboard, by }, Some(middle), cx);
+        let command = Command::Paste { clipboard, by };
+        self.carry_new(&command, command.name(), Some(middle), cx);
         let at = self
             .pointer_on_board()
             .unwrap_or_else(|| self.board_canvas.read(cx).drawer().eye.middle());

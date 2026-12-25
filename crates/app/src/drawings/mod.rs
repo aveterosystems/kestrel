@@ -5,6 +5,7 @@
 //! - `movement`: moving a drawing with the wheel, a pinch, a drag or the keys
 //! - `pointer`: following the pointer over a drawing, clicks and boxes
 //! - `shows`: what the user asked the drawings to show
+//! - `small_footprint`: small pictures of footprints in panels and lists
 //! - `card`: getting a scene onto the graphics card
 //! - `board`, `schematic`, `board_3d`: the three drawings
 
@@ -17,8 +18,11 @@ mod panes;
 pub(crate) mod pointer;
 pub(crate) mod schematic;
 pub(crate) mod shows;
+pub(crate) mod small_footprint;
 
 use gpui::App;
+
+pub(crate) use movement::pixels;
 
 use crate::{
     drawings::eye::Eye,

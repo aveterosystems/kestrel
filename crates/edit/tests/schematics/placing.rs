@@ -46,31 +46,17 @@ fn fields_turn_with_the_symbol() {
 }
 
 #[test]
-fn a_part_like_another_says_the_same_under_a_number_of_its_own() {
+fn what_a_library_says_of_a_symbol_is_no_field_of_the_part() {
+    let mut def = resistor();
+    let mut filters = def.properties[1].clone();
+    filters.name = "ki_fp_filters".into();
+    def.properties.push(filters);
     let mut h = Small::default().open();
-    let first = NewSymbol::new(Arc::new(resistor()), at(0, 0));
-    h.apply(&place(first.clone())).unwrap();
-    let mut like = h.schematic().sheets[0].symbols[0].properties.clone();
-    let value = like.iter_mut().find(|field| &*field.name == "Value").unwrap();
-    value.text.text = "10k".into();
-    let mut maker = value.clone();
-    (maker.name, maker.text.text, maker.text.visible) = ("Maker".into(), "Avery".into(), false);
-    like.push(maker);
-    h.apply(&place(NewSymbol {
-        at: at(9, 0),
-        like,
-        ..first
-    }))
-    .unwrap();
-    let symbols = &h.schematic().sheets[0].symbols;
-    let says = |n: usize, name: &str| {
-        let field = symbols[n].properties.iter().find(|field| &*field.name == name);
-        field.map(|field| (field.text.text.to_string(), field.text.visible))
-    };
-    assert_eq!(says(1, "Value").unwrap().0, "10k");
-    assert_eq!(says(1, "Maker"), Some(("Avery".into(), false)));
-    assert_eq!(says(0, "Maker"), None);
-    assert_eq!(&*symbols[1].instances[0].reference, "R2");
+    h.apply(&place(NewSymbol::new(Arc::new(def), at(0, 0)))).unwrap();
+    let sheet = &h.schematic().sheets[0];
+    assert!(sheet.symbols[0].properties.iter().all(|p| !p.name.starts_with("ki_")));
+    // The copy of the library symbol keeps it.
+    assert!(sheet.library[0].properties.iter().any(|p| &*p.name == "ki_fp_filters"));
 }
 
 #[test]
@@ -114,4 +100,33 @@ fn a_name_that_kicad_cannot_read_is_refused() {
     let mut h = Small::default().open();
     let part = NewSymbol::new(Arc::new(def("4xxx:4xxx:4029", &[("1", 0, 0)])), at(0, 0));
     assert!(h.apply(&place(part)).is_err());
+}
+
+#[test]
+fn a_chosen_footprint_is_the_parts_own_and_not_its_drawings() {
+    let mut def = resistor();
+    let mut field = def.properties[0].clone();
+    (field.name, field.text.text) = ("Footprint".into(), "".into());
+    def.properties.push(field);
+    let def = Arc::new(def);
+    let mut h = Small::default().open();
+    for (x, footprint) in [
+        (0, Some("Small:R_0402".into())),
+        (9, Some("Small:R_0603".into())),
+        (18, None),
+    ] {
+        h.apply(&place(NewSymbol {
+            footprint,
+            ..NewSymbol::new(def.clone(), at(x, 0))
+        }))
+        .unwrap();
+    }
+    let sheet = &h.schematic().sheets[0];
+    let footprints: Vec<&str> = sheet
+        .symbols
+        .iter()
+        .map(|s| &*s.properties.last().unwrap().text.text)
+        .collect();
+    assert_eq!(footprints, ["Small:R_0402", "Small:R_0603", ""]);
+    assert_eq!(sheet.library.len(), 1);
 }

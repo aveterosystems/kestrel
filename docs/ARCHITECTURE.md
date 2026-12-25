@@ -35,6 +35,7 @@ KiCad files → kicad → model → nets ─→ render → canvas → app
 - `check` goes by what `rules` says the project asks for. The app runs it in the background once what is joined is known, and keeps the checked board, so that after a change only what is near it is checked again.
 - `fill` works out the copper of areas by what the same `rules` ask for. The app runs it in the background after each edit, and keeps the last result, so that only the areas an edit touches are filled again.
 - Updating the board from its schematic goes from `check`, which finds what differs, to `update`, which makes a list to accept from it and one command of `edit` out of what was accepted.
+- `parts` reads the libraries by way of `kicad` in the background. What it knows is kept in the system's cache folder and compared with the files at each start, so only what has changed is read again. A part in the browser is a small sheet and a small board of its own, with stacked pins as one net, so the drawings are those of `render`.
 - `fab` makes a whole set of files in memory from the board as it was when they were asked for, and only then writes them. The app keeps the sums of what it wrote, so that it asks before it replaces a file that is not from an export.
 - `route` works on a **world**, which is the board found by place, made from the same `rules`. The app makes one in the background as soon as a tool that lays copper is in hand, asks it for a preview on every move of the pointer, and gives the command that comes of it to `edit`.
 - Engine crates know nothing of the window, so each can be tested without one. Only `app` and `canvas` import GPUI.
@@ -56,7 +57,7 @@ What the window does with it:
 - **Which history** undo and redo work on goes by the drawing that was used last (`Workspace::sheet_active`). The two never share a step.
 - **After a step** `Workspace::schematic_edited` gives the design the new sheets at once, and the selection follows by `Change::follow`. Only the sheets that were touched are drawn anew, as a patch over the scene there is. The nets, the lists and what differs from the board are worked out in the background, and the checks after them.
 - **What follows the pointer** is a `Carried`: things from the sheet, or new ones from a `Template` that are made once, far away from everything else, and only moved from there. When they are put down they are made again in their place, so that a part opens the wire it is put on, and the next one follows.
-- **To place a part** from anywhere, call `Workspace::place_symbol` with its `SymbolDef`.
+- **To place a part** from anywhere, call `Workspace::place_symbol` with its `SymbolDef`, or `place_new_symbol` when it has a footprint of its own. The part browser does the second.
 - **Tools that draw** act when the button goes down. `sheet_tools/snap.rs` is the one place that says where a click lands and what it joins, for the marks as well as for the click.
 - **Words** that are typed in the panel belong to what was selected when the box was filled, and to that revision of the schematic. After any other change they are dropped.
 
@@ -185,6 +186,14 @@ All paths are below `crates/app/src`.
 | How much is left to route, in the panels and the status bar | `panels/routing.rs` |
 | Properties of what is selected | `panels/properties/`, with copper areas in `area.rs` |
 | Tables, saving one as CSV, the rules page | `panels/tables/` |
+| **The part browser** | |
+| Where the libraries are, and reading them | `parts/places.rs`, `parts/reading.rs`, with the index in `index/` in `crates/parts/src` |
+| Shelves, search and list | `parts/finding.rs`, ranked by `search.rs` in `crates/parts/src` |
+| The three drawings, and pins lit in all of them | `parts/stage.rs`, and `alone.rs` beside each drawing |
+| Whether pins, pads and the 3D model fit | `checks/` in `crates/parts/src` |
+| As a window or a panel | `parts/opening.rs`, `parts/view/` |
+| Placing a part | `parts/placing.rs` |
+| A part from a zip: reading it, adding it, telling KiCad | `parts/importing.rs`, with `import/` and `own/` in `crates/parts/src` |
 | **Export** | |
 | The Export window, its folded choices, and what was written | `export/view.rs`, `export/more.rs`, `export/outcome.rs` |
 | What to know before files are made | `export/warnings.rs`, `export/unread.rs` for what was not read of the board |

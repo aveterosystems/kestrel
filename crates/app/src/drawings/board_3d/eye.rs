@@ -8,7 +8,7 @@ use ecad_render::three::{Camera, Face, LENS, Volume};
 use crate::drawings::{
     board::CLOSE,
     board_3d::draw::{ENTER, LOOK},
-    eye::{FLY, Held, MARGIN},
+    eye::{FLY, Held, MARGIN, margin},
 };
 
 /// Where the board is looked at from.
@@ -121,7 +121,7 @@ impl Eye3d {
         let mut all = self.volume;
         all.min[2] -= self.reach;
         all.max[2] += self.reach;
-        camera.show(&all, self.size, (MARGIN + 14.) * self.ratio);
+        camera.show(&all, self.size, margin(MARGIN + 14., self.size, self.ratio));
         camera
     }
 

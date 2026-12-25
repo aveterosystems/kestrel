@@ -12,6 +12,10 @@ use crate::{
 impl Workspace {
     /// True when the key was used here.
     pub(crate) fn overlay_key(&mut self, keystroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let shows_parts = matches!(self.overlay.as_ref().map(|o| &o.what), Some(OverlayContent::Parts));
+        if shows_parts && self.parts_key(keystroke, window, cx) {
+            return true;
+        }
         let Some(overlay) = &self.overlay else { return false };
         if keystroke.key == "escape" {
             self.close_overlay(window, cx);

@@ -25,6 +25,7 @@ use super::{Item, index::Index, labels::Labels};
 use crate::{
     flat::prims::{Ink, Prim},
     mesh::Vertex,
+    serial::Serial,
 };
 pub(crate) use chunks::Chunk;
 pub(crate) use owners::{Hidden, Owner, Owners, without};
@@ -37,6 +38,7 @@ const HIDDEN: f64 = 3.0;
 
 /// A board, ready to draw and to pick from. Making one is slow work, so it belongs on a background thread.
 pub struct Scene {
+    pub(crate) serial: Serial,
     pub board: Board,
     /// Everything drawn.
     pub bounds: Rect,

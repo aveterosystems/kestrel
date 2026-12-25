@@ -10,6 +10,8 @@ pub(crate) struct Arguments {
     pub(crate) run: Vec<String>,
     /// A net or part to select once the design is open.
     pub(crate) select: Option<String>,
+    /// What to search for in the part browser.
+    pub(crate) find: Option<String>,
     /// Rows in a large made-up design.
     pub(crate) big: Option<u32>,
     pub(crate) size: Option<(f32, f32)>,
@@ -27,6 +29,7 @@ impl Arguments {
             match a.as_str() {
                 "--run" => out.run = args.next().unwrap_or_default().split(',').map(str::to_owned).collect(),
                 "--select" => out.select = args.next(),
+                "--find" => out.find = args.next(),
                 "--big" => out.big = args.next().and_then(|n| n.parse().ok()),
                 "--size" => {
                     out.size = args.next().and_then(|s| {

@@ -16,7 +16,7 @@ fn new_wires(before: &ecad_model::Sheet, after: &ecad_model::Sheet) -> Vec<((f64
 fn place_r3(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
     click(view, cx, (50.8, 50.8));
     hover(view, cx, (76.2, 64.77));
-    press(cx, "p p");
+    take_a_resistor(view, cx);
     click(view, cx, (76.2, 64.77));
     press(cx, "escape");
 }

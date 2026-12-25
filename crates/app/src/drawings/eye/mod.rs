@@ -11,6 +11,9 @@ use ecad_render::Camera;
 /// Room left round a drawing that is fitted to its view, in interface pixels.
 pub(super) const MARGIN: f64 = 26.;
 
+/// The most of a small view that such a margin may take on each side.
+const MOST_MARGIN: f64 = 0.15;
+
 /// How close to something a click has to be, in interface pixels.
 pub(super) const NEAR: f64 = 4.;
 
@@ -231,7 +234,12 @@ impl Eye {
     }
 
     fn whole(&self) -> Camera {
-        Camera::fit(self.all, self.size, MARGIN * self.ratio, self.camera.flipped)
+        Camera::fit(
+            self.all,
+            self.size,
+            margin(MARGIN, self.size, self.ratio),
+            self.camera.flipped,
+        )
     }
 
     fn fly(&mut self, to: Camera, time: f64) {
@@ -312,6 +320,11 @@ impl Eye {
         to.scale = to.scale.min(most * self.ratio / 1e6);
         to
     }
+}
+
+/// A margin of some interface pixels in device pixels, and less in a view so small that little else would be left.
+pub(super) fn margin(wanted: f64, size: [u32; 2], ratio: f64) -> f64 {
+    (wanted * ratio).min(f64::from(size[0].min(size[1])) * MOST_MARGIN)
 }
 
 /// Part of the way from one camera to another. Whatever both show in one place stays in that place on the way.

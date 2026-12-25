@@ -4,7 +4,9 @@
 //! - `shown`: what of the board is on the graphics card, and what has changed since
 //! - `showing`: opening a board, bringing things into view and turning it over
 //! - `pointer`: what a click, a box or the pointer means here
+//! - `alone`: a part by itself, for the part browser
 
+mod alone;
 mod look;
 pub(crate) mod pointer;
 mod showing;

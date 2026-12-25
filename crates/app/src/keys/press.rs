@@ -53,6 +53,9 @@ impl Workspace {
         if self.overlay.as_ref().is_some_and(|o| o.closing.is_none()) {
             return self.overlay_key(keystroke, window, cx);
         }
+        if self.parts_docked() && self.types_in_parts(window, cx) && self.parts_key(keystroke, window, cx) {
+            return true;
+        }
         if typing(&e.context_stack) {
             // Escape and Tab leave the box; the box and the system's own shortcuts get the rest.
             if keystroke.key == "escape" && plain {

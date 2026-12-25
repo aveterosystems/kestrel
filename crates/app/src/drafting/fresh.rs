@@ -107,10 +107,11 @@ impl Workspace {
     ///
     /// It has to come with its text, as from `ecad_kicad::load_symbol`, or it cannot be saved.
     pub(crate) fn place_symbol(&mut self, def: Arc<SymbolDef>, window: &mut Window, cx: &mut Context<Self>) {
-        self.place_new(NewSymbol::new(def, Point::ZERO), window, cx);
+        self.place_new_symbol(NewSymbol::new(def, Point::ZERO), window, cx);
     }
 
-    fn place_new(&mut self, new: NewSymbol, window: &mut Window, cx: &mut Context<Self>) {
+    /// The same for one that differs from what its library says, such as in its footprint.
+    pub(crate) fn place_new_symbol(&mut self, new: NewSymbol, window: &mut Window, cx: &mut Context<Self>) {
         if self.design.schematic.instances.is_empty() {
             return self.flash("There is no schematic to place it on.", cx);
         }
@@ -159,26 +160,6 @@ impl Workspace {
         self.say_placed(&put, cx);
         let reference = change.added.iter().find_map(|item| self.reference_of(*item));
         self.carry_fresh(template.next(reference), cx);
-    }
-
-    /// Places another one of the symbol that is selected, with the same value.
-    ///
-    /// shortcut: only for parts that are in the design already, until the part browser calls `place_symbol`.
-    pub(crate) fn place_another(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let sheets = &self.design.schematic.sheets;
-        let of = |item: &SheetItem| {
-            let Item::Symbol(n) = item.item else { return None };
-            let sheet = sheets.get(item.sheet as usize)?;
-            let symbol = sheet.symbols.get(n as usize)?;
-            Some(NewSymbol {
-                like: symbol.properties.clone(),
-                ..NewSymbol::new(sheet.library.get(symbol.def?)?.clone(), Point::ZERO)
-            })
-        };
-        match self.chosen_on_sheets().iter().find_map(of) {
-            Some(new) => self.place_new(new, window, cx),
-            None => self.flash("Select a part first, to place another one like it.", cx),
-        }
     }
 
     /// The reference of a symbol where its sheet is on show.
