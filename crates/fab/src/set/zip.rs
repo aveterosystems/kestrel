@@ -42,7 +42,7 @@ fn archive(files: &[File], progress: &Progress) -> io::Result<Vec<u8>> {
         go_on(progress)?;
         let start = size(out.len())?;
         let mut encoder = DeflateEncoder::new(vec![], Compression::default());
-        encoder.write_all(file.contents.as_bytes())?;
+        encoder.write_all(&file.contents)?;
         let packed = encoder.finish()?;
         let about = about(file, packed.len())?;
         out.extend(b"PK\x03\x04");
@@ -78,7 +78,7 @@ fn about(file: &File, packed: usize) -> io::Result<Vec<u8>> {
     for field in [VERSION, UTF_8, DEFLATE, DATE[0], DATE[1]] {
         out.extend(field.to_le_bytes());
     }
-    let sum = crc32fast::hash(file.contents.as_bytes());
+    let sum = crc32fast::hash(&file.contents);
     for field in [sum, size(packed)?, size(file.contents.len())?] {
         out.extend(field.to_le_bytes());
     }

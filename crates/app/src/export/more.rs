@@ -1,10 +1,10 @@
-//! What some board makers and assemblers ask for: layers, origin, vias, silkscreen and the parts list.
+//! What some board makers and assemblers ask for: layers, origin, vias, silkscreen, the parts list and how PDFs look.
 
 use ecad_kicad::Plotting;
 use ecad_model::{LayerId, to_mm};
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, Toggled, div, prelude::*, px};
 
-use super::choices::{Origin, Vias, is_needed, plotting};
+use super::choices::{Choices, Origin, Vias, is_needed, plotting};
 use crate::{
     widgets::{Seg, choice, heading, quiet, seg},
     workspace::Workspace,
@@ -73,7 +73,48 @@ impl Workspace {
         out.push(self.small_print(
             "The table on screen has the same columns. Pick and place never has parts that are not fitted.".to_owned(),
         ));
+        out.extend(self.pdf_choices(cx));
         out
+    }
+
+    /// How the schematic and the board look in their PDFs, which are printed the same way.
+    fn pdf_choices(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let choices = &self.settings.export;
+        let colours = ["Black and white", "Colours of the theme"];
+        let pages = ["A page for each layer", "All on one page"];
+        let scale = ["Full size", "Fit to the paper"];
+        let frame = self.export_tick("Frame and title block", "", choices.pdf_frame, true, cx, |c, on| {
+            c.pdf_frame = on;
+        });
+        vec![
+            heading("PDF and printing").into_any_element(),
+            self.two_ways("pdfColours", colours, choices.pdf_in_colour, |c, on| c.pdf_in_colour = on, cx),
+            heading("Board drawing").into_any_element(),
+            self.two_ways("pdfPages", pages, choices.pdf_together, |c, on| c.pdf_together = on, cx),
+            div().mt(px(6.)).child(self.two_ways("pdfScale", scale, choices.pdf_fit, |c, on| c.pdf_fit = on, cx)).into_any_element(),
+            frame.mt(px(8.)).into_any_element(),
+            self.small_print(
+                "It has the layers chosen above, with the outline of the board on each page. The bottom is seen from below."
+                    .to_owned(),
+            ),
+        ]
+    }
+
+    /// A choice of two, of which the second is on.
+    fn two_ways(
+        &self,
+        id: &'static str,
+        names: [&'static str; 2],
+        on: bool,
+        set: fn(&mut Choices, bool),
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let names = names.map(choice).into();
+        let chosen = Some(usize::from(on));
+        seg(id, Seg::Wide, names, chosen, &self.theme, cx, move |this, i, _, cx| {
+            this.choose(cx, |choices| set(choices, i == 1));
+        })
+        .into_any_element()
     }
 
     fn small_print(&self, words: String) -> AnyElement {

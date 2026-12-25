@@ -1,0 +1,98 @@
+//! Whole documents from the public interface: stopping, pages and links.
+
+use std::sync::Arc;
+
+use ecad_fab::{Options, Program, Progress};
+use ecad_model::{Board, ChildSheet, Point, Schematic, Sheet, SheetInstance};
+use ecad_nets::Nets;
+use ecad_pdf::{About, BoardLook, SheetLook, board, schematic};
+use ecad_render::SheetStyle;
+
+fn about() -> About {
+    About {
+        title: "test".into(),
+        creator: "test".into(),
+    }
+}
+
+/// A top sheet with one child sheet, whose box leads to its page.
+fn two_sheets() -> Schematic {
+    let child = ChildSheet {
+        uuid: "b".into(),
+        name: "Power".into(),
+        file: "power.kicad_sch".into(),
+        at: Point::mm(50.0, 50.0),
+        size: (20_000_000, 10_000_000),
+        pins: vec![],
+        in_bom: true,
+        on_board: true,
+        do_not_fit: false,
+        properties: vec![],
+        src: Default::default(),
+    };
+    let top = Sheet {
+        children: Arc::new(vec![child]),
+        ..Default::default()
+    };
+    let use_of = |sheet, parent, name: &str, path: &str, page: &str| SheetInstance {
+        sheet,
+        parent,
+        name: name.into(),
+        path: path.into(),
+        page: page.into(),
+    };
+    Schematic {
+        sheets: Arc::new(vec![Arc::new(top), Arc::new(Sheet::default())]),
+        instances: Arc::new(vec![
+            use_of(0, None, "top", "/a", "1"),
+            use_of(1, Some(0), "Power", "/a/b", "2"),
+        ]),
+    }
+}
+
+fn look() -> SheetLook {
+    SheetLook {
+        style: SheetStyle::default(),
+        theme: None,
+    }
+}
+
+#[test]
+fn a_schematic_has_a_page_for_each_sheet_and_a_link_to_the_child() {
+    let sheets = two_sheets();
+    let nets = Arc::new(Nets::build(&sheets));
+    let progress = Progress::default();
+    progress.begin(2);
+    let pdf = schematic(&sheets, &nets, &look(), &about(), &progress);
+    let pdf = pdf.expect("not stopped").expect("a PDF");
+    assert!(pdf.starts_with(b"%PDF-"));
+    let text = String::from_utf8_lossy(&pdf);
+    let pages = text.matches("/Type/Page/").count();
+    assert_eq!(pages, 2);
+    assert_eq!(text.matches("/Subtype/Link").count(), 1);
+    assert_eq!(progress.fraction(), 1.0);
+}
+
+#[test]
+fn stopped_work_gives_nothing() {
+    let progress = Progress::default();
+    progress.stop();
+    let sheets = two_sheets();
+    let nets = Arc::new(Nets::build(&sheets));
+    assert!(schematic(&sheets, &nets, &look(), &about(), &progress).is_none());
+    let program = Program {
+        vendor: String::new(),
+        name: String::new(),
+        version: String::new(),
+    };
+    let look = BoardLook {
+        layers: vec![],
+        together: false,
+        fit: true,
+        frame: true,
+        colours: None,
+        options: Options::new("test", program),
+        file: String::new(),
+    };
+    assert!(board(&Board::default(), &look, &about(), &progress).is_none());
+}

@@ -16,7 +16,7 @@ use crate::{
 
 /// What the user can have made, by what it is for. The endings are those of the files.
 type Kind = (&'static str, &'static str, fn(&mut Choices) -> &mut bool);
-const KINDS: [(&str, &[Kind]); 2] = [
+const KINDS: [(&str, &[Kind]); 3] = [
     (
         "Make the board",
         &[("Gerber X2 and drill files", "gbr, drl", |c| &mut c.board)],
@@ -26,6 +26,13 @@ const KINDS: [(&str, &[Kind]); 2] = [
         &[
             ("Bill of materials", "csv", |c| &mut c.parts),
             ("Pick and place", "csv, pos", |c| &mut c.positions),
+        ],
+    ),
+    (
+        "Read and print",
+        &[
+            ("Schematic", "pdf", |c| &mut c.schematic_pdf),
+            ("Board drawing", "pdf", |c| &mut c.board_pdf),
         ],
     ),
 ];

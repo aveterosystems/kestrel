@@ -26,11 +26,14 @@ impl Progress {
         self.done.load(Ordering::Relaxed) as f32 / all as f32
     }
 
-    pub(crate) fn begin(&self, all: usize) {
-        self.all.store(all, Ordering::Relaxed);
+    /// Adds steps to the work. Whoever shares it with others says how many steps they have before any of them begins,
+    /// so that the fraction never goes back.
+    pub fn begin(&self, steps: usize) {
+        self.all.fetch_add(steps, Ordering::Relaxed);
     }
 
-    pub(crate) fn step(&self) {
+    /// One step is done.
+    pub fn step(&self) {
         self.done.fetch_add(1, Ordering::Relaxed);
     }
 }

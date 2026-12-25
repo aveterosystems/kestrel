@@ -17,6 +17,16 @@ pub(crate) struct Choices {
     pub positions: bool,
     pub parts: bool,
     pub zip: bool,
+    pub schematic_pdf: bool,
+    pub board_pdf: bool,
+    /// PDFs in the colours of the theme, rather than black and white.
+    pub pdf_in_colour: bool,
+    /// All layers of the board on one page of its PDF, rather than each on a page of its own.
+    pub pdf_together: bool,
+    /// The board as large as the paper allows, rather than full size.
+    pub pdf_fit: bool,
+    /// The frame and title block around the board.
+    pub pdf_frame: bool,
     /// Layers for drawings, by their fixed names. A maker does not need them.
     pub drawings: BTreeSet<String>,
     pub origin: Origin,
@@ -50,6 +60,12 @@ impl Default for Choices {
             positions: true,
             parts: true,
             zip: false,
+            schematic_pdf: false,
+            board_pdf: false,
+            pdf_in_colour: true,
+            pdf_together: false,
+            pdf_fit: false,
+            pdf_frame: true,
             drawings: BTreeSet::new(),
             origin: Origin::default(),
             vias: Vias::default(),
@@ -62,7 +78,7 @@ impl Default for Choices {
 impl Choices {
     /// Whether any file is asked for.
     pub(super) fn has_any(&self) -> bool {
-        self.board || self.positions || self.parts
+        self.board || self.positions || self.parts || self.schematic_pdf || self.board_pdf
     }
 
     /// What to make of a design. `without` are layers that a maker needs and that are left out all the same, and

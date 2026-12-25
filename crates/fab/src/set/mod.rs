@@ -25,6 +25,7 @@ use crate::progress::Progress;
 use crate::{drill, gerber, job};
 
 pub use earlier::{Sums, strangers};
+pub use names::safe as safe_name;
 
 /// Every file in memory, and what to know about them.
 #[derive(Clone, Debug, Default)]
@@ -39,7 +40,14 @@ pub struct File {
     pub name: String,
     /// What it holds, in a few words.
     pub about: String,
-    pub contents: String,
+    pub contents: Vec<u8>,
+}
+
+impl File {
+    /// What it holds as text, or nothing when it is not text, such as a PDF.
+    pub fn text(&self) -> &str {
+        std::str::from_utf8(&self.contents).unwrap_or_default()
+    }
 }
 
 /// Where a set goes.
@@ -82,7 +90,7 @@ pub fn write(set: Set, target: &Target, progress: &Progress) -> io::Result<Repor
     match target {
         Target::Folder(path) => {
             let others = folder::write(path, &set.files, progress)?;
-            let sum = |f: &File| (f.name.clone(), earlier::sum(f.contents.as_bytes()));
+            let sum = |f: &File| (f.name.clone(), earlier::sum(&f.contents));
             sums.extend(set.files.iter().map(sum));
             findings.extend(others.into_iter().map(|name| Finding {
                 kind: FindingKind::OtherFile,
@@ -237,7 +245,7 @@ impl Set {
         self.files.push(File {
             name,
             about: about.to_owned(),
-            contents,
+            contents: contents.into_bytes(),
         });
     }
 }

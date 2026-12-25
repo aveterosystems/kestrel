@@ -23,6 +23,7 @@ ecad-kicad = { path = "../kicad" }
 ecad-model = { path = "../model" }
 ecad-nets = { path = "../nets" }
 ecad-parts = { path = "../parts" }
+ecad-pdf = { path = "../pdf" }
 ecad-render = { path = "../render" }
 ecad-route = { path = "../route" }
 ecad-rules = { path = "../rules" }
@@ -38,6 +39,13 @@ rayon = "1.12"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 ttf-parser = "0.25"
+
+# Printing goes through the system's own dialogue.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPrintInfo", "NSPrintOperation"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSData"] }
+objc2-pdf-kit = { version = "0.3", default-features = false, features = ["std", "PDFDocument", "objc2-app-kit"] }
 
 [build-dependencies]
 embed-resource = "3.0"

@@ -13,7 +13,10 @@ const BELOW: f64 = 1.0 / 21.0;
 const MANY: usize = 8;
 
 /// A letter of the font, around the text's own anchor.
+#[derive(Clone, Debug)]
 pub struct Placed {
+    /// The character it stands for.
+    pub letter: char,
     /// Its place among the packed letters.
     pub number: u32,
     /// Where it starts on the baseline.
@@ -32,6 +35,8 @@ pub struct Line {
 /// A text in this font.
 pub struct Set {
     pub letters: Vec<Placed>,
+    /// Spaces, which are not drawn but tell a reader of a PDF where words end.
+    pub spaces: Vec<Placed>,
     /// Bars, and letters that the font does not have.
     pub lines: Vec<Line>,
     /// How far letters lean for each step up.
@@ -68,7 +73,13 @@ pub fn set(text: &str, style: &TextStyle) -> Option<Set> {
                 let part = [size[0] / height, size[1] / height];
                 let foot = at[1] + BELOW * size[1] + kicad_pen / 2.0;
                 match known(font, letter) {
-                    Some(place) => out.letter(font, place, first, [at[0], foot], part.map(|p| p * em)),
+                    Some(place) => out.letter(
+                        font,
+                        letter,
+                        [first + place, place],
+                        [at[0], foot],
+                        part.map(|p| p * em),
+                    ),
                     None => {
                         let size = part.map(|p| p * other);
                         let at = [at[0], foot - pen / 2.0 - BELOW * size[1]];
@@ -106,6 +117,7 @@ impl Set {
     fn new(style: &TextStyle) -> Self {
         Self {
             letters: vec![],
+            spaces: vec![],
             lines: vec![],
             lean: if style.italic { TILT } else { 0.0 },
             min: [f64::MAX; 2],
@@ -113,18 +125,19 @@ impl Set {
         }
     }
 
-    fn letter(&mut self, font: &Weight, place: u32, first: u32, at: [f64; 2], em: [f64; 2]) {
-        let letter = &font.letters[place as usize];
-        if letter.curves.is_empty() {
-            return;
+    /// `numbers` are its place among the packed letters and in the font.
+    fn letter(&mut self, font: &Weight, letter: char, [number, place]: [u32; 2], at: [f64; 2], em: [f64; 2]) {
+        let placed = Placed { letter, number, at, em };
+        let shape = &font.letters[place as usize];
+        if shape.curves.is_empty() {
+            return self.spaces.push(placed);
         }
-        for y in [letter.min[1], letter.max[1]].map(|y| y / EM * em[1]) {
-            for x in [letter.min[0], letter.max[0]].map(|x| x / EM * em[0]) {
+        for y in [shape.min[1], shape.max[1]].map(|y| y / EM * em[1]) {
+            for x in [shape.min[0], shape.max[0]].map(|x| x / EM * em[0]) {
                 self.reach([at[0] + x + self.lean * y, at[1] - y], 0.0);
             }
         }
-        let number = first + place;
-        self.letters.push(Placed { number, at, em });
+        self.letters.push(placed);
     }
 
     fn lines(&mut self, strokes: &[ecad_text::Stroke], pen: f64) {

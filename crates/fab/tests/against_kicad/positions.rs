@@ -27,7 +27,7 @@ fn positions_are_the_same() {
                 .files
                 .iter()
                 .find(|f| f.name.ends_with(&format!("positions{ending}")));
-            let ours = read(&ours.unwrap().contents);
+            let ours = read(ours.unwrap().text());
             let Ok(theirs) = std::fs::read_to_string(export.folder.join(file)) else {
                 println!("{}: KiCad has no {file}", export.name);
                 continue;

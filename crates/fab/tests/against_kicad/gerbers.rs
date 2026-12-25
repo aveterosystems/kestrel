@@ -147,7 +147,7 @@ fn pair(set: &Set, layer: &Layer, theirs: Option<String>) -> Option<(String, Str
     let theirs = theirs?;
     let ours = set.files.iter().find(|f| f.name == exports::file_name(layer));
     match ours {
-        Some(ours) => Some((ours.contents.clone(), theirs)),
+        Some(ours) => Some((ours.text().to_owned(), theirs)),
         None if gerber::read(&theirs).area().is_empty() => None,
         None => Some((String::new(), theirs)),
     }
