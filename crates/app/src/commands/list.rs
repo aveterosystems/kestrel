@@ -181,13 +181,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("variants", "Variants", "").later(),
     cmd("rooms", "Repeat a layout", "").later(),
     cmd("back", "Update schematic from board", "").later(),
-    cmd("dnp", "Do not place", "")
-        .sch()
-        .also("dnp do not populate not fitted do not fit"),
-    cmd("nobom", "Not in the parts list", "").sch().also("exclude from bom"),
-    cmd("nopos", "Not in the position files", "")
-        .sch()
-        .also("exclude from positions"),
+    cmd("dnp", "Do not place", "").also("dnp do not populate not fitted do not fit"),
+    cmd("nobom", "Not in the parts list", "").also("exclude from bom"),
+    cmd("nopos", "Not in the position files", "").also("exclude from positions"),
     cmd("noboard", "Not on the board", "").sch().also("exclude from board"),
     cmd("annotate", "Number the parts", "T A").sch(),
     cmd("library", "Parts library", ""),

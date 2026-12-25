@@ -8,6 +8,7 @@ use gpui::{Context, SharedString};
 
 use crate::{
     commands::{COMMANDS, index},
+    drafting::{Mark, Marked},
     drawings::DrawingId,
     editing::places::snapped,
     refilling::Wanted,
@@ -15,7 +16,7 @@ use crate::{
 };
 
 /// The commands that change something about what is selected.
-const ON_SELECTION: [&str; 19] = [
+const ON_SELECTION: [&str; 22] = [
     "cut",
     "copy",
     "delete",
@@ -35,6 +36,9 @@ const ON_SELECTION: [&str; 19] = [
     "al-middle",
     "al-across",
     "al-down",
+    "dnp",
+    "nobom",
+    "nopos",
 ];
 
 impl Workspace {
@@ -99,6 +103,9 @@ impl Workspace {
             return match id {
                 "group" if self.is_group() => Some("That is a group already.".into()),
                 "ungroup" if !self.has_groups() => Some("Select a group on the board first.".into()),
+                "dnp" | "nobom" | "nopos" if self.has_mark(Mark::DoNotPlace) == Marked::Nothing => {
+                    Some("Select a part on the board first.".into())
+                }
                 _ => too_few.then(|| format!("Select {what} on the board first.")),
             };
         }
