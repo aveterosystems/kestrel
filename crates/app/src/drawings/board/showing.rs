@@ -22,13 +22,20 @@ impl Workspace {
 
     /// Goes over to the design that is open now.
     pub(crate) fn board_opened(&mut self, cx: &mut Context<Self>) {
+        self.board_replaced(cx);
+        let outline = self.design.scene.outline;
+        self.update_board(cx, |b| b.eye.show(outline));
+        self.board_3d_opened(cx);
+    }
+
+    /// Draws another board from the same place.
+    pub(crate) fn board_replaced(&mut self, cx: &mut Context<Self>) {
         self.lighting = None;
         let (scene, version) = (self.design.scene.clone(), self.editing.version);
         self.update_board(cx, |b| {
-            b.eye.show(scene.outline);
-            (b.shown, b.light, b.painting) = (Shown::new(scene, version), None, None);
+            (b.shown, b.light, b.painting) = (Shown::new(scene.clone(), version), None, None);
         });
-        self.board_3d_opened(cx);
+        self.update_board_3d(cx, |s| s.go_to(scene));
     }
 
     /// Lights the net that is selected, from the place that was clicked if there was one, and otherwise brings what

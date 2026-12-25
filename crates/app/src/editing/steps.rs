@@ -61,6 +61,9 @@ impl Workspace {
 
     pub(super) fn undo(&mut self, cx: &mut Context<Self>) {
         self.drop_asked_refill();
+        if self.goes_to_other_layers(self.editing.history.depth().saturating_sub(1), cx) {
+            return;
+        }
         if let Some(change) = self.editing.history.undo() {
             self.changed(&change, cx);
         }
@@ -68,6 +71,9 @@ impl Workspace {
 
     pub(super) fn redo(&mut self, cx: &mut Context<Self>) {
         self.drop_asked_refill();
+        if self.goes_to_other_layers(self.editing.history.depth() + 1, cx) {
+            return;
+        }
         if let Some(change) = self.editing.history.redo() {
             self.changed(&change, cx);
         }
@@ -80,6 +86,9 @@ impl Workspace {
         }
         self.put_back(cx);
         self.drop_asked_refill();
+        if self.goes_to_other_layers(step, cx) {
+            return;
+        }
         let changes = self.editing.history.go_to(step);
         self.all_changed(&changes, cx);
     }

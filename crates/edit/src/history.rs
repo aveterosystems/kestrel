@@ -159,6 +159,13 @@ impl History {
         self.state().file
     }
 
+    /// The same for the board after so many steps, or after the last if there are fewer.
+    pub fn file_at(&self, depth: usize) -> usize {
+        let steps = || self.done.iter().chain(self.undone.iter().rev());
+        let after = depth.checked_sub(1).and_then(|n| steps().nth(n).or(steps().last()));
+        after.map_or(self.first.file, |step| step.state.file)
+    }
+
     /// Goes by the state of the board: another one after every step, and the same one again when that step is
     /// undone. So it says whether there is anything to save.
     pub fn version(&self) -> u64 {

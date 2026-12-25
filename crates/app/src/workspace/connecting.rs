@@ -16,7 +16,7 @@ use crate::{design::connections::Connections, workspace::Workspace};
 impl Workspace {
     /// Starts over with the design that is open now. Until it is done, nothing is said about what is to route. The
     /// checks wait for it, so that the board is on screen before they begin.
-    pub(super) fn connect(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn connect(&mut self, cx: &mut Context<Self>) {
         self.connections = None;
         self.connecting = None;
         self.connect_again = false;

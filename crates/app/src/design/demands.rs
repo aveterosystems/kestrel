@@ -50,6 +50,14 @@ impl Demands {
             unread: notes.iter().cloned().chain(left_out(board, schematic)).collect(),
         }
     }
+
+    /// The same for a board with other copper layers, as some of it goes by the places of things in its file.
+    pub(super) fn for_board(&self, path: &Path, board: &LoadedBoard) -> Self {
+        Self {
+            board: load_settings(path, board).map_err(why),
+            ..self.clone()
+        }
+    }
 }
 
 fn why(error: ecad_kicad::Error) -> String {

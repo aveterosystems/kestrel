@@ -3,7 +3,12 @@
 use ecad_edit::{Command, StackEdit};
 use gpui::{Context, Window};
 
-use crate::{board_setup::SetupPage, overlays::OverlayContent, workspace::Workspace};
+use crate::{
+    board_setup::SetupPage,
+    editing::relayer::{ADD_LAYERS, REMOVE_LAYERS},
+    overlays::OverlayContent,
+    workspace::Workspace,
+};
 
 impl Workspace {
     pub(super) fn change_stack(&mut self, edit: StackEdit, cx: &mut Context<Self>) {
@@ -32,7 +37,8 @@ impl Workspace {
         } else {
             history.to_redo()
         };
-        if next != Some(Command::Stack(StackEdit::Start).name()) {
+        let own = [Command::Stack(StackEdit::Start).name(), ADD_LAYERS, REMOVE_LAYERS];
+        if !next.is_some_and(|next| own.contains(&next)) {
             self.flash(format!("There is no change to the layer stack to {id}."), cx);
         } else {
             self.run_step(id == "undo", cx);

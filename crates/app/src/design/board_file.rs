@@ -6,9 +6,12 @@ use std::{
     time::SystemTime,
 };
 
+use ecad_edit::Relayered;
 use ecad_kicad::{BOARD_VERSION, LoadedBoard, Note, Plotting};
 use ecad_model::Board;
 use serde::{Deserialize, Serialize};
+
+use crate::design::demands::Demands;
 
 /// What a file is known by: when it was last written, and its length.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -68,6 +71,22 @@ impl BoardFile {
             repairs: loaded.tree.repairs().len(),
             loaded,
         }
+    }
+
+    /// The same file with the copper layers of `plan`, for the board as it is now. Nothing is written yet. Takes a
+    /// while for a large board.
+    pub(super) fn relayered(&self, board: &Board, plan: &Relayered) -> Result<Self, String> {
+        let loaded = ecad_kicad::relayer(&self.loaded, board, &plan.copper, &plan.sheets, &self.path);
+        Ok(Self {
+            path: self.path.clone(),
+            loaded: loaded.map_err(|e| e.to_string())?,
+            ..*self
+        })
+    }
+
+    /// What the project asks of the board, for the numbers that its things have in this file.
+    pub(super) fn demands(&self, known: &Demands) -> Demands {
+        known.for_board(&self.path, &self.loaded)
     }
 
     /// The board as it was read.

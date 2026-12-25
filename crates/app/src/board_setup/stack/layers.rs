@@ -2,7 +2,10 @@
 
 use ecad_edit::{SheetSetting, StackEdit};
 use ecad_model::{CopperUse, LayerKind, StackKind, StackLayer};
-use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Role, Stateful, Styled, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, Context, Div, IntoElement, MouseButton, MouseDownEvent, ParentElement, Role, Stateful, Styled, Window,
+    div, prelude::*, px,
+};
 
 use super::{figures::Figure, name_of, section::ROW, sheets};
 use crate::{
@@ -128,6 +131,13 @@ impl Workspace {
                 this.stack_page.chosen = i;
                 cx.notify();
             }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                    let (x, y) = (f32::from(event.position.x), f32::from(event.position.y));
+                    this.open_menu_at(this.lines_of_pairs(), x, y, window, cx);
+                }),
+            )
     }
 
     /// What a copper layer is for, or whether insulation is prepreg or core.

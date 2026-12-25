@@ -2,6 +2,7 @@
 //!
 //! - `section`: the drawing of the board cut through; `layers`: the table beside it, a row for every sheet
 //! - `impedance`: the table of the widths that give an impedance on every layer; `widths`: working them out
+//! - `pairs`: adding and removing copper layers, two at a time
 //! - `figures`: the boxes that figures are typed in; `materials`: what insulation can be made of
 //! - `steps`: making a change to the stack, and taking it back while the page is open
 
@@ -9,6 +10,7 @@ mod figures;
 mod impedance;
 mod layers;
 mod materials;
+mod pairs;
 mod section;
 mod steps;
 #[cfg(test)]
@@ -152,7 +154,9 @@ impl Workspace {
             this.stack_page.tab = TABS[i].0;
             cx.notify();
         });
-        let symmetric = (page.tab == Tab::Layers).then(|| div().flex().child(symmetric.flex_none()));
+        let is_table = page.tab == Tab::Layers;
+        let symmetric = is_table.then(|| div().flex().child(symmetric.flex_none()));
+        let pairs = is_table.then(|| self.pair_buttons(cx));
         div()
             .flex()
             .flex_none()
@@ -163,6 +167,7 @@ impl Workspace {
             .pr(px(24.))
             .pb(px(8.))
             .child(tabs.ml(px(-10.)))
+            .children(pairs)
             .child(div().flex_1())
             .children(symmetric)
             .when(!page.narrow, |s| s.child(div().flex().child(scale.flex_none())))
@@ -175,6 +180,7 @@ impl Workspace {
         let wrong = self.stack_page.boxes.first_wrong().map(str::to_owned);
         let (said, ink) = match wrong {
             Some(why) => (why, theme.err),
+            None if self.editing.is_relayering() => ("Giving the board its other layers.".to_owned(), theme.ink3),
             None if !is_symmetric(stack) => (
                 "The two halves of the board differ, so it may bow when it is soldered.".to_owned(),
                 theme.warn,
