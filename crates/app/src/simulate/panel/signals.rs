@@ -8,7 +8,7 @@ use crate::{
         Figure,
         fields::figure_of,
         panel::remark,
-        signals::{Followed, Look, Signal, USUAL_TOLERANCE, is_off, signal_name},
+        signals::{Followed, Look, Scope, Signal, USUAL_TOLERANCE, is_off, signal_name},
     },
     widgets::rows::{pairs, row, text},
     workspace::Workspace,
@@ -16,10 +16,14 @@ use crate::{
 
 impl Workspace {
     pub(super) fn signal_sections(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if self.simulation.lines.scope == Scope::Board {
+            return self.board_signal_sections(window, cx);
+        }
         let lines = &self.simulation.lines;
         let (chosen, found) = (lines.chosen, lines.found.clone());
         let mut out = vec![];
         if let Some(signal) = chosen.filter(|_| lines.problems.is_empty()) {
+            out.extend(self.speed_section(signal, window, cx));
             out.push(self.target_section(signal, window, cx));
             if let Some(found) = &found {
                 out.extend(self.worst_places(window, cx));
@@ -29,7 +33,6 @@ impl Workspace {
             }
             out.push(self.width_section(signal, window, cx));
         }
-        out.push(self.signal_list(window, cx));
         out.extend(found.and_then(|f| self.signal_method(&f, window, cx)));
         out
     }
@@ -54,10 +57,6 @@ impl Workspace {
             let label = format!("Tolerance of {name} in per cent");
             let share = self.figure_field(Figure::Tolerance(net), label, share, window, cx);
             rows.push(("Within, %".into(), share.w(px(76.)).into_any_element()));
-            let edge = move |this: &Self| this.target_of(signal).map_or(String::new(), |t| plain(t.edge * 1e12));
-            let label = format!("Rise time of {name} in picoseconds");
-            let edge = self.figure_field(Figure::Edge(net), label, edge, window, cx);
-            rows.push(("Edge, ps".into(), edge.w(px(76.)).into_any_element()));
         }
         let judged = &self.simulation.lines.judged;
         if let Some([low, high]) = judged.range {
@@ -89,9 +88,7 @@ impl Workspace {
                     .to_owned()
             }
             Some(_) => {
-                "The edge is how fast the signal rises, from 10 to 90 %. It takes in half of that time at once, so a \
-                 short stretch at a pin or via counts for little. The fastest edges are 300 ps for USB 2.0, 75 ps for \
-                 HDMI 1.4 and 50 ps for PCI Express at 2.5 GT/s."
+                "An edge takes in half of its own time at once, so a short stretch at a pin or via counts for little."
                     .to_owned()
             }
         };

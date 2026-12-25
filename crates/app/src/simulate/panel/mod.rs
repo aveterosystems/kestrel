@@ -5,13 +5,16 @@
 //! - `verdict`: whether the board passes, for a board with nothing selected
 //! - `power`: voltage drop and current density
 //! - `heat`: temperatures
+//! - `board_signals`: what signals lose where they change layer, and the list of them all
+//! - `speed`: how fast one signal is
 //! - `signal_heading`: the impedance of a line in one figure
 //! - `signals`: a line's target, its length, delay and loss, and its crosstalk
-//! - `places`: the worst places of a line, and the list of lines
+//! - `places`: the worst places of a line, and the rows of the list of signals
 //! - `cross_section`: the cut across a line, drawn to scale
 //! - `width`: the width that gives an impedance; `width_chart`: impedance against width
 
 mod analysis;
+mod board_signals;
 mod cross_section;
 mod heading;
 mod heat;
@@ -19,6 +22,7 @@ mod places;
 mod power;
 mod signal_heading;
 mod signals;
+mod speed;
 mod verdict;
 mod width;
 mod width_chart;

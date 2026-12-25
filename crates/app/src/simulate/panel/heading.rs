@@ -9,6 +9,7 @@ use crate::{
         Answer, MOST_LOST, ResultKind,
         figures::{millivolts, show},
         is_ground,
+        signals::Scope,
     },
     widgets::button,
     workspace::Workspace,
@@ -17,7 +18,10 @@ use crate::{
 impl Workspace {
     pub(super) fn results_heading(&self, cx: &mut Context<Self>) -> AnyElement {
         if self.result_kind == ResultKind::Signals {
-            return self.signal_heading(cx);
+            return match self.simulation.lines.scope {
+                Scope::Board => self.review_heading(),
+                Scope::Line => self.signal_heading(cx),
+            };
         }
         let simulation = &self.simulation;
         if !simulation.problems.is_empty() {

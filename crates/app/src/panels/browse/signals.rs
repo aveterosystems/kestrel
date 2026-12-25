@@ -11,7 +11,7 @@ use crate::{design::names::by_name, simulate::is_ground, workspace::Workspace};
 impl Workspace {
     /// The signals of the board in name order. Parts tied to a supply, a ground or a chassis join nothing, so that
     /// pull-ups and decoupling stay out.
-    pub(super) fn find_signals(&self) -> Vec<Signal> {
+    pub(crate) fn find_signals(&self) -> Vec<Signal> {
         let board = &self.design.board;
         let supplies: HashSet<NetId> = self.simulation.rails.iter().map(|r| r.net).collect();
         let stops =

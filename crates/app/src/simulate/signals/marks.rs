@@ -14,7 +14,7 @@ use crate::{
         ResultKind,
         drawn_text::write,
         panel::FEW,
-        signals::{Place, judge::middle},
+        signals::{Place, Scope, judge::middle, rings},
     },
     theme::Theme,
     workspace::{View, Workspace},
@@ -41,6 +41,7 @@ impl Broken {
 }
 
 /// Everything to draw, on the board and not yet on the screen.
+#[derive(Default)]
 struct Marks {
     lines: Vec<(Broken, LayerId, Vec<Point>)>,
     /// The number a place has in the list, the worst first.
@@ -55,7 +56,12 @@ impl Workspace {
         if self.view != View::Simulate || self.result_kind != ResultKind::Signals {
             return None;
         }
-        let marks = self.marks()?;
+        let seen: Vec<LayerId> = self.layers_on_show();
+        let marks = match self.simulation.lines.scope {
+            Scope::Line => self.marks().unwrap_or_default(),
+            Scope::Board => Marks::default(),
+        };
+        let rings = self.rings(&seen);
         let theme = self.theme.clone();
         let (flat, solid) = (self.board_canvas.clone(), self.board_3d.canvas.clone());
         // Fades in with the board.
@@ -64,7 +70,6 @@ impl Workspace {
         } else {
             1.
         };
-        let seen: Vec<LayerId> = self.layers_on_show();
         let drawn = canvas(
             |_, _, _| {},
             move |bounds, (), window, cx| {
@@ -82,6 +87,7 @@ impl Workspace {
                     Some(bounds.origin + point(px(x as f32), px(y as f32)))
                 };
                 draw(&marks, to, &theme, window, cx);
+                rings::draw(&rings, to, &theme, window, cx);
             },
         );
         Some(
@@ -144,7 +150,7 @@ impl Workspace {
     /// What the lines over the tracks mean, if there are any.
     pub(in crate::simulate) fn marks_legend(&self) -> Vec<Div> {
         let judged = &self.simulation.lines.judged;
-        if self.result_kind != ResultKind::Signals {
+        if self.result_kind != ResultKind::Signals || self.simulation.lines.scope == Scope::Board {
             return vec![];
         }
         let line = |how: Broken, name: &'static str| {
