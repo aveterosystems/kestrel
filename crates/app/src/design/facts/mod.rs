@@ -27,16 +27,6 @@ pub(crate) struct NetFacts {
     pub amps: Option<f64>,
 }
 
-/// Parts that share a value and a footprint.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct BomLine {
-    pub parts: Vec<usize>,
-    pub refs: String,
-    pub value: String,
-    pub footprint: String,
-    pub about: String,
-}
-
 /// A use of a sheet, as a tree of them is written down.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SheetLine {
@@ -57,7 +47,6 @@ pub(crate) struct Facts {
     pub net_list: Vec<NetId>,
     /// Footprints that are parts, in reference order.
     pub part_list: Vec<usize>,
-    pub bom: Vec<BomLine>,
     /// The symbols of each reference: the use of the sheet, and the symbol's place on it.
     pub symbols: HashMap<Arc<str>, Vec<(usize, u32)>>,
     /// The first part of each reference.
@@ -83,7 +72,6 @@ impl Facts {
             role: board::roles(board, &copper),
             net_list: board::nets_to_list(board, &nets, &net_of),
             nets,
-            bom: board::bom(board, &part_list),
             part_of: board::part_of_reference(board),
             size: board::outline_size(board),
             sheet_list: schematic::sheet_list(schematic, &symbols),

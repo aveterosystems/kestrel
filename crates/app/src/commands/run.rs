@@ -25,6 +25,7 @@ impl Workspace {
             Place::Anywhere => true,
             Place::Board => self.view != View::Schematic,
             Place::Schematic => self.sheet_active(),
+            Place::Assembly => self.assembly.is_some() && self.view != View::Schematic,
             Place::ThreeD => self.board_3d.shown && self.view != View::Schematic,
             Place::Routing => self.has_routing_keys() && self.why_not_route(command.id).is_none(),
         }
@@ -35,6 +36,8 @@ impl Workspace {
             && self.why_not(id).is_none()
             && match id {
                 "csv" => self.settings.layout.dock.is_some(),
+                "assemble" => self.design.has_board,
+                "tickline" | "nextline" | "prevline" => self.assembly.is_some(),
                 "recent" => !self.settings.recent.is_empty(),
                 "similar" => matches!(
                     self.selection,
@@ -80,6 +83,7 @@ impl Workspace {
             "bodies" => self.board_3d.options.parts,
             "autorefill" => self.settings.refill,
             "walk" | "stopat" | "mark" => self.is_routing_choice(id),
+            "assemble" => self.assembly.is_some(),
             "lall" => self.board_shows.others == OtherLayers::Show,
             "ldim" => self.board_shows.others == OtherLayers::Dim,
             "lonly" => self.board_shows.others == OtherLayers::Hide,
@@ -252,6 +256,15 @@ impl Workspace {
                 self.tables.grouped = id == "bom";
                 self.show_table(TableTab::Parts, window, cx);
             }
+            "bomcheck" => self.list_doubts(window, cx),
+            "bomcolumns" => {
+                self.run("bom", window, cx);
+                self.open_columns(None, window, cx);
+            }
+            "assemble" => self.build_by_hand(window, cx),
+            "tickline" => self.tick_selected(cx),
+            "nextline" => self.step_line(true, cx),
+            "prevline" => self.step_line(false, cx),
             "tracks" => self.show_table(TableTab::Tracks, window, cx),
             "vias" => self.show_table(TableTab::Vias, window, cx),
             "csv" => self.save_table(window, cx),

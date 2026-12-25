@@ -111,6 +111,12 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("vias", "Table of vias", ""),
     cmd("stack", "Layer stack and impedance", "D K"),
     cmd("bom", "Bill of materials", "R I"),
+    cmd("bomcheck", "Check the bill of materials", ""),
+    cmd("bomcolumns", "Columns of the bill of materials", ""),
+    cmd("assemble", "Build the board by hand", "R A").board(),
+    cmd("tickline", "Tick off the parts that are placed", "Space").in_assembly(),
+    cmd("nextline", "Next line to place", "Down").in_assembly(),
+    cmd("prevline", "Previous line to place", "Up").in_assembly(),
     cmd("export", "Export files", "F F"),
     cmd("image", "Save a picture of the 3D view", "").in_3d(),
     cmd("simdrop", "Voltage drop", ""),
@@ -233,6 +239,13 @@ impl Command {
     const fn in_3d(self) -> Self {
         Self {
             place: Place::ThreeD,
+            ..self
+        }
+    }
+
+    const fn in_assembly(self) -> Self {
+        Self {
+            place: Place::Assembly,
             ..self
         }
     }

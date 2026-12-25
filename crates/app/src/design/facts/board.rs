@@ -1,7 +1,7 @@
 //! What the board says about its copper, nets and parts.
 
 use std::{
-    collections::{BTreeMap, HashMap, HashSet},
+    collections::{HashMap, HashSet},
     sync::Arc,
 };
 
@@ -9,8 +9,8 @@ use ecad_model::{Board, CopperUse, LayerId, LayerKind, NetId, Nm, Point, Rect, S
 
 use crate::design::{
     electrical::{ampacity, foil},
-    facts::{BomLine, NetFacts},
-    names::{by_name, footprint_name, length, net_short},
+    facts::NetFacts,
+    names::{by_name, length, net_short},
 };
 
 /// The copper layers in the order they lie in. KiCad numbers its copper from the front, the back, then inwards, so
@@ -139,35 +139,6 @@ pub(crate) fn parts(board: &Board) -> Vec<usize> {
         .collect();
     list.sort_by(|x, y| by_name(footprints[*x].reference(), footprints[*y].reference()));
     list
-}
-
-/// The parts to buy, with those of the same value and footprint on one line.
-pub(crate) fn bom(board: &Board, parts: &[usize]) -> Vec<BomLine> {
-    let mut groups: BTreeMap<(&str, &str), Vec<usize>> = BTreeMap::new();
-    for &part in parts {
-        let footprint = &board.footprints[part];
-        if !footprint.flags.not_in_bom {
-            let group = (footprint.value(), &*footprint.library);
-            groups.entry(group).or_default().push(part);
-        }
-    }
-    let line = |((value, library), parts): ((&str, &str), Vec<usize>)| {
-        let refs: Vec<_> = parts.iter().map(|i| board.footprints[*i].reference()).collect();
-        BomLine {
-            refs: refs.join(" "),
-            value: value.to_owned(),
-            footprint: footprint_name(library).to_owned(),
-            about: board.footprints[parts[0]]
-                .description
-                .as_deref()
-                .unwrap_or("")
-                .to_owned(),
-            parts,
-        }
-    };
-    let mut bom: Vec<BomLine> = groups.into_iter().map(line).collect();
-    bom.sort_by(|x, y| by_name(&x.refs, &y.refs));
-    bom
 }
 
 pub(super) fn part_of_reference(board: &Board) -> HashMap<Arc<str>, usize> {

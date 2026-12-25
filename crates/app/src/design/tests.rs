@@ -39,10 +39,6 @@ fn figures_add_up() {
     let direct: f64 = d.board.tracks.iter().map(length).sum();
     assert!((all - direct).abs() < 1.);
     assert_eq!(d.facts.nets.iter().map(|n| n.vias).sum::<usize>(), d.board.vias.len());
-    assert_eq!(
-        d.facts.bom.iter().map(|g| g.parts.len()).sum::<usize>(),
-        d.facts.part_list.len()
-    );
     assert_eq!(d.facts.size, Some((mm(58.4), mm(22.9))));
     assert_eq!(d.facts.role[..3], ["Top", "Ground", "Power"]);
 }

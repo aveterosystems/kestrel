@@ -17,11 +17,16 @@ pub struct Export {
     pub folder: PathBuf,
 }
 
-/// Every board whose name holds one of the words in `BOARD`, such as `BOARD=cm5,video`.
-pub fn all() -> Vec<Export> {
+/// KiCad's own folders of demos and tests.
+pub fn corpus() -> PathBuf {
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
     let corpus = std::env::var_os("ECAD_CORPUS").map_or(home.join(".cache/ecad-corpus"), PathBuf::from);
-    let kicad = corpus.join("kicad");
+    corpus.join("kicad")
+}
+
+/// Every board whose name holds one of the words in `BOARD`, such as `BOARD=cm5,video`.
+pub fn all() -> Vec<Export> {
+    let kicad = corpus();
     let mut boards = vec![];
     for folder in ["demos", "qa/data/pcbnew"] {
         find(&kicad.join(folder), &mut boards);
@@ -55,7 +60,7 @@ fn find(folder: &Path, boards: &mut Vec<PathBuf>) {
     }
 }
 
-fn kicad_cli() -> PathBuf {
+pub fn kicad_cli() -> PathBuf {
     let usual = "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli";
     let found = if Path::new(usual).exists() { usual } else { "kicad-cli" };
     std::env::var_os("KICAD_CLI").map_or(found.into(), PathBuf::from)

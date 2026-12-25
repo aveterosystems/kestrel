@@ -1,3 +1,4 @@
+use ecad_fab::Column;
 use ecad_model::Point;
 
 use super::{
@@ -33,7 +34,8 @@ fn what_makers_ask_for_is_folded_away_and_changes_the_files(cx: &mut TestAppCont
     let (view, cx) = shown(here.design(&board), cx);
     let options = |this: &Workspace| {
         let export = &this.settings.export;
-        export.options(&this.design, this.export.without, vec![])
+        let list = this.settings.bom.now.choice();
+        export.options(&this.design, this.export.without, list, vec![])
     };
     let layer = |name: &'static str| move |this: &Workspace| this.design.board.layer(name).unwrap();
     view.update(cx, |this, _| {
@@ -48,6 +50,7 @@ fn what_makers_ask_for_is_folded_away_and_changes_the_files(cx: &mut TestAppCont
         "F.Paste",
         "F.Fab",
         "Keep silkscreen off mask openings",
+        "Purchasing",
         "Description",
     ] {
         click(name, cx);
@@ -58,7 +61,10 @@ fn what_makers_ask_for_is_folded_away_and_changes_the_files(cx: &mut TestAppCont
         assert!(!options.tent_top && !options.tent_bottom && options.cut_silk);
         assert!(!options.layers.contains(layer("F.Paste")(this)));
         assert!(options.layers.contains(layer("F.Fab")(this)));
-        assert!(options.columns.contains(&ecad_fab::Column::Description));
+        // The file has the columns of the table on screen.
+        assert!(options.list.columns.contains(&Column::Property("MPN".into())) && !options.list.not_fitted);
+        assert!(!options.list.columns.contains(&Column::Description));
+        assert_eq!(options.list, this.settings.bom.now.choice());
         let choices = &this.settings.export;
         assert_eq!((choices.origin, choices.vias), (Origin::Zero, Vias::Open));
     });

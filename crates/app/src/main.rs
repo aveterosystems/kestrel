@@ -11,6 +11,7 @@
 //! - `refilling`: filling copper areas again after each edit
 //! - `routing`: laying tracks and vias by hand, and dragging them
 //! - `board_update`: making the board as its schematic has it
+//! - `bom`: the bill of materials: its columns and presets
 //! - `export`: the files for the board maker and the assembler
 //! - `commands`, `keys`: everything the user can ask for, and the shortcuts for it
 //! - `board_setup`: the layers of the board, and the rules its copper keeps to
@@ -30,9 +31,11 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod arguments;
+mod assembly;
 mod background;
 mod board_setup;
 mod board_update;
+mod bom;
 mod checks;
 mod commands;
 mod design;

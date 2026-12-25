@@ -113,7 +113,7 @@ fn the_view_turns_over_and_brings_things_in() {
     design.eye.face_on(Face::Corner);
     let was = design.eye.camera.angles();
     design.eye.turn_over();
-    assert!(design.eye.below());
+    assert!(design.eye.below() && all_seen(&design.eye));
     design.eye.turn_over();
     let now = design.eye.camera.angles();
     assert!(

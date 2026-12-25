@@ -28,6 +28,7 @@ impl Workspace {
         self.find_groups();
         self.selected_at = Instant::now();
         self.all_pins = false;
+        self.assembly_follows();
         self.scroll("props").set_offset(Point::default());
         let on: Vec<usize> = match (&self.selection, self.selected_net()) {
             (Selection::Parts(p), _) => design

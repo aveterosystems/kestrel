@@ -14,21 +14,23 @@ mod pieces;
 mod prims;
 mod travel;
 
-use std::ops::Range;
+use std::{collections::HashSet, ops::Range};
 
 use ecad_model::*;
 
-use super::{Scene, scene::Fill};
+use super::{Item, Scene, scene::Fill, scene::Owner};
 use crate::{flat::prims::Prim, mesh::Vertex, serial::Serial};
 use areas::Areas;
 pub(crate) use field::Field;
 use pieces::Pieces;
 use travel::Ways;
 
-/// A lit net, ready to draw. Make one with [`Scene::light`] away from the drawing thread.
+/// Lit nets or parts, ready to draw. Make one with [`Scene::light`] or [`Scene::light_parts`] away from the drawing thread.
 #[derive(Debug, Default)]
 pub struct Light {
     pub nets: Vec<NetId>,
+    /// The lit parts. The names of all others step back.
+    pub(crate) parts: HashSet<Owner>,
     /// The furthest the light goes, in nanometres.
     pub reach: f64,
     pub(crate) prims: Vec<Prim>,
@@ -46,7 +48,9 @@ impl Scene {
     pub fn light(&self, nets: &[NetId], from: Option<Point>) -> Light {
         let lit = |net: NetId| nets.contains(&net) && net != NetId::NONE;
         let fills: Vec<usize> = (0..self.fills.len()).filter(|&i| lit(self.fills[i].net)).collect();
-        let pieces = Pieces::new(self, nets);
+        let copper = nets.iter().filter(|net| **net != NetId::NONE);
+        let copper = copper.filter_map(|net| self.copper.get(net.0 as usize)).flatten();
+        let pieces = Pieces::new(self, copper.copied());
         let areas = Areas::new(self, &fills);
         let corner = areas
             .as_ref()
@@ -59,9 +63,23 @@ impl Scene {
             fills: (self.serial, fills),
             ..Default::default()
         };
-        out.add_pieces(self, &pieces, &reach);
+        out.add_pieces(self, &pieces, |place, at| reach.share(place, at));
         let places = pieces.places.len();
         out.field = areas.map(|a| a.finish(|id, at| reach.share(places + id, at)));
+        out
+    }
+
+    /// Lights the pads of some footprints, all at once, as light does not travel from part to part.
+    pub fn light_parts(&self, parts: &[u32]) -> Light {
+        let pads = |&part: &u32| {
+            let count = self.board.footprints.get(part as usize).map_or(0, |f| f.pads.len());
+            (0..count as u32).map(move |pad| Item::Pad(part, pad))
+        };
+        let mut out = Light {
+            parts: parts.iter().map(|&part| Owner::of(Item::Footprint(part))).collect(),
+            ..Default::default()
+        };
+        out.add_pieces(self, &Pieces::new(self, parts.iter().flat_map(pads)), |_, _| 0.0);
         out
     }
 }

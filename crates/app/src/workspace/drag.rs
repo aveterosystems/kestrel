@@ -6,6 +6,7 @@ use gpui::{
 };
 
 use crate::{
+    bom::TitleDrag,
     drawings::DrawingId,
     layout::{DropMove, DropSpot, Frame, Gap, Layout, Panel, Side},
     workspace::Workspace,
@@ -28,6 +29,12 @@ pub(crate) enum Drag {
     /// A drawing carried by its name, to swap the two over.
     Pane {
         second: bool,
+        from: Point<Pixels>,
+        at: Option<Point<Pixels>>,
+    },
+    /// A title over the bill of materials, or its edge.
+    Title {
+        what: TitleDrag,
         from: Point<Pixels>,
         at: Option<Point<Pixels>>,
     },
@@ -88,6 +95,13 @@ impl Workspace {
                 }
                 *now = Some(at);
             }
+            Some(Drag::Title { what, from, at: now }) => {
+                let is_edge = matches!(what, TitleDrag::Edge { .. });
+                if now.is_none() && !is_edge && !far(from) {
+                    return;
+                }
+                self.drag_title(at);
+            }
             Some(Drag::Drawing { .. }) => return self.drawing_dragged(at, modifiers, cx),
             None => return,
         }
@@ -130,6 +144,7 @@ impl Workspace {
                     });
                 }
             }
+            Some(Drag::Title { what, at: Some(_), .. }) => self.drop_title(what, land, cx),
             Some(Drag::Drawing { .. }) if self.is_held() => {
                 if land {
                     self.land(cx);
@@ -166,7 +181,13 @@ impl Workspace {
                     true,
                 )
             }
-            Drag::Panel { at, .. } | Drag::Pane { at, .. } => (CursorStyle::ClosedHand, at.is_some()),
+            Drag::Title {
+                what: TitleDrag::Edge { .. },
+                ..
+            } => (CursorStyle::ResizeLeftRight, true),
+            Drag::Title { at, .. } | Drag::Panel { at, .. } | Drag::Pane { at, .. } => {
+                (CursorStyle::ClosedHand, at.is_some())
+            }
         };
         let view = cx.entity();
         Some(

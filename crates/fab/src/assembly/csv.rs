@@ -1,7 +1,7 @@
 //! Rows of texts as a CSV file.
 
 /// Every row on a line of its own, with each field in quotes unless it is a plain number or word.
-pub(super) fn document(rows: impl IntoIterator<Item = Vec<String>>) -> String {
+pub(crate) fn document(rows: impl IntoIterator<Item = Vec<String>>) -> String {
     let mut out = String::new();
     for row in rows {
         let fields: Vec<String> = row.iter().map(|f| field(f)).collect();

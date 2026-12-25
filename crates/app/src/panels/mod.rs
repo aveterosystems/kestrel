@@ -51,7 +51,12 @@ impl Workspace {
             heads.push(self.tab_strip(p, tabs, folded, window, cx));
         }
         if own_head && !(tabbed && folded) || !tabbed {
-            heads.push(self.panel_header(p, tabbed, folded, window, cx));
+            heads.push(self.panel_header(p, tabbed, folded, rect.w, window, cx));
+        }
+        if p == Panel::Tables && !folded && rect.w < tables::ONE_LINE {
+            let controls = self.tables_controls(true, window, cx);
+            let line = div().flex().flex_wrap().flex_none().items_center().gap(px(5.));
+            heads.push(line.px(px(10.)).pt(px(8.)).children(controls).into_any_element());
         }
         let body = (!folded).then(|| match p {
             Panel::Layers => self.layers_body(cx),

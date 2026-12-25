@@ -1,14 +1,15 @@
-//! A switch, with a name beside it or alone.
+//! A switch, with a name beside it or alone, and a box to tick.
 
 use gpui::{
     Bounds, Div, ElementId, Half, IntoElement, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement,
-    Styled, Toggled, canvas, div, fill, point, px, size,
+    Styled, Toggled, canvas, div, fill, point, prelude::*, px, size,
 };
 
 use crate::{
     theme::Theme,
     widgets::{
         buttons::press,
+        icons::{self, icon},
         motion::{POP, eased},
     },
 };
@@ -81,4 +82,30 @@ fn knob(on: Option<bool>, theme: &Theme) -> impl IntoElement + use<> {
     .flex_none()
     .w(px(26.))
     .h(px(16.))
+}
+
+/// A box to tick in a list. Without an answer some of what it stands for is ticked.
+pub(crate) fn tick_box(
+    id: impl Into<ElementId>,
+    name: impl Into<SharedString>,
+    on: Option<bool>,
+    theme: &Theme,
+) -> Stateful<Div> {
+    let toggled = on.map_or(Toggled::Mixed, Toggled::from);
+    let dash = || div().w(px(7.)).h(px(2.)).rounded(px(1.)).bg(theme.act);
+    press(id, name, theme)
+        .role(Role::CheckBox)
+        .aria_toggled(toggled)
+        .size(px(16.))
+        .justify_center()
+        .rounded(px(5.))
+        .when(on == Some(true), |s| {
+            s.bg(theme.act)
+                .text_color(theme.act_ink)
+                .child(icon(icons::TICK).size(px(14.)))
+        })
+        .when(on != Some(true), |s| {
+            s.bg(theme.field).border_1().border_color(theme.ink3)
+        })
+        .when(on.is_none(), |s| s.child(dash()))
 }

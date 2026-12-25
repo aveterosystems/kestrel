@@ -195,16 +195,21 @@ impl Workspace {
         let theme = self.theme.clone();
         let design = self.design.clone();
         let chosen: HashSet<usize> = selected.iter().copied().collect();
-        let groups = design.facts.bom.iter().filter_map(|line| {
-            let parts: Vec<usize> = line.parts.iter().copied().filter(|p| chosen.contains(p)).collect();
-            (!parts.is_empty()).then_some((line, parts))
-        });
-        let rows = groups.enumerate().map(|(k, (line, parts))| {
+        let mut groups: Vec<(&str, &str, Vec<usize>)> = vec![];
+        for part in design.facts.part_list.iter().filter(|part| chosen.contains(part)) {
+            let footprint = &design.board.footprints[*part];
+            let (value, library) = (footprint.value(), &*footprint.library);
+            match groups.iter_mut().find(|g| (g.0, g.1) == (value, library)) {
+                Some(group) => group.2.push(*part),
+                None => groups.push((value, library, vec![*part])),
+            }
+        }
+        let rows = groups.into_iter().enumerate().map(|(k, (value, _, parts))| {
             let names: Vec<_> = parts.iter().map(|p| design.board.footprints[*p].reference()).collect();
             list_line(
                 ("group", k),
                 names.join(", "),
-                line.value.clone(),
+                value.to_owned(),
                 false,
                 self.row_height(),
                 &theme,

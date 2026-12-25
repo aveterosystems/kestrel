@@ -82,10 +82,9 @@ When the schematic changes, Kestrel lists what differs. You choose what to take 
 | **Checks** | Board, schematic, and what differs between them · custom KiCad rules |
 | **Simulation** | Voltage drop · current density · heat · track and pair impedance · crosstalk |
 | **Finding parts** | Every symbol and footprint of your libraries, searched as you type · symbol, footprint and 3D model side by side, checked against each other · parts from supplier zips, added to a library of your own |
-| **Factory files** | Gerber X2 · drill files and maps · positions · parts list · in a folder or a zip file |
+| **Factory files** | Gerber X2 · drill files and maps · positions · a parts list with your own columns, which warns about doubtful lines · in a folder or a zip file |
+| **Building by hand** | Goes through the parts list line by line, lights up where each part goes and which pad is first, and remembers what you have placed |
 | **The window** | Panels you can drag, fold and stack · saved layouts · shortcuts of Altium Designer, OrCAD or KiCad, and your own |
-
-**Being built:** a parts list with your own columns, and a guide for building boards by hand.
 
 **Planned:** results that follow the pointer while you draw, push and shove, differential pairs and length tuning, footprint, symbol and 3D model editors, eye diagrams and power network analysis, STEP, IPC-2581 and ODB++, import from Altium and Eagle, and plug-ins.
 
@@ -128,7 +127,7 @@ Kestrel is developed on a Mac. On Windows and Linux it is only built and tried b
 Each part of the engine is a small crate that knows nothing of the window, so it can be used without one.
 
 ```
-KiCad files → kicad → model → nets, connect, rules → check, edit, update, fab
+KiCad files → kicad → model → nets, connect, rules → check, fill, edit, update, fab
                         │
                         ├──→ sim       voltage, current, heat, impedance
                         └──→ render → canvas → app

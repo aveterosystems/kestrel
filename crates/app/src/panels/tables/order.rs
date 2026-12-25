@@ -25,7 +25,11 @@ impl Table<'_> {
             let missing = |c: &Connections| net.is_some_and(|&net| c.missing_on(net) > 0);
             !self.to_route || self.connections.is_some_and(missing)
         };
-        let shown = |row: &u32| !is_of_checks || self.lets_through(*row);
+        let only_doubts = self.bom.filter(|bom| bom.only_doubts);
+        let shown = |row: &u32| match only_doubts {
+            Some(bom) => bom.review.doubts.contains_key(&(*row as usize)),
+            None => !is_of_checks || self.lets_through(*row),
+        };
         let rows: Vec<u32> = (0..self.len() as u32)
             .filter(to_route)
             .filter(shown)

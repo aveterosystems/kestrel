@@ -8,6 +8,7 @@ use gpui_base::input::{InputAccessibility, InputEvent, InputState};
 use crate::{
     board_setup::{SetupPage, StackPage},
     board_update::BoardUpdate,
+    bom::Bom,
     checks::Checks,
     design::Design,
     drafting::Drafting,
@@ -71,6 +72,8 @@ impl Workspace {
             board_update: BoardUpdate::default(),
             export: Export::new(&design),
             parts: PartBrowser::new(cx),
+            bom: Bom::default(),
+            assembly: None,
             design: Arc::new(design),
             edition: 0,
             connections: None,
@@ -178,6 +181,11 @@ impl Workspace {
             cx.subscribe_in(&inputs.part_footprint, window, |_, _, _: &InputEvent, _, cx| {
                 cx.notify()
             }),
+            cx.subscribe_in(&inputs.preset, window, |this, _, e: &InputEvent, window, cx| {
+                if matches!(e, InputEvent::PressEnter { .. }) {
+                    this.save_preset(window, cx);
+                }
+            }),
             cx.intercept_keystrokes(move |e, window, cx| {
                 if weak
                     .update(cx, |this, cx| this.key_pressed(e, window, cx))
@@ -246,6 +254,7 @@ impl Inputs {
             view: input("Name this view"),
             parts: input("Search by name, package or what it does"),
             part_footprint: input("Search footprints"),
+            preset: input("Name these columns"),
         }
     }
 }

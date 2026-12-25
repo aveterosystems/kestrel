@@ -5,6 +5,7 @@ use gpui::{Context, Window};
 use ecad_model::Severity;
 
 use crate::{
+    bom::BomRows,
     layout::TableTab,
     panels::tables::{cells::Cell, columns::Table, found::is_heading},
     workspace::Workspace,
@@ -21,7 +22,7 @@ impl Table<'_> {
         };
         let columns = self.columns();
         let is_of_checks = matches!(self.tab, TableTab::Drc | TableTab::Erc);
-        let titles = columns.iter().map(|c| cell(c.title));
+        let titles = columns.iter().map(|c| cell(&c.title));
         let mut out = is_of_checks
             .then(|| "Severity".to_owned())
             .into_iter()
@@ -63,8 +64,13 @@ fn severity_word(cell: &Cell) -> &'static str {
 }
 
 impl Workspace {
-    fn table_csv(&self) -> Option<String> {
+    /// The table on show as a file, with only the rows that the filter leaves.
+    pub(crate) fn table_csv(&self) -> Option<String> {
         let table = self.table(&self.design, self.settings.layout.dock?);
+        if let (TableTab::Parts, Some(BomRows { list, .. })) = (table.tab, table.bom) {
+            let rows = self.tables.all_rows.iter();
+            return Some(list.csv(rows.filter_map(|row| list.lines.get(*row as usize))));
+        }
         Some(table.csv(&self.tables.all_rows))
     }
 

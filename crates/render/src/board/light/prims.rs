@@ -1,9 +1,10 @@
 //! Lit pieces as the graphics card takes them, each with how far light has to come to it.
 
+use ecad_model::Point;
+
 use super::{
     Light,
     pieces::{Piece, Pieces},
-    travel::Reach,
 };
 use crate::{
     board::{Item, Scene},
@@ -21,7 +22,8 @@ fn ends(from: f64, to: f64) -> u32 {
 }
 
 impl Light {
-    pub(super) fn add_pieces(&mut self, scene: &Scene, pieces: &Pieces, reach: &Reach) {
+    /// `far` says how far light has to come to a place, as a share of the furthest.
+    pub(super) fn add_pieces(&mut self, scene: &Scene, pieces: &Pieces, far: impl Fn(usize, Point) -> f64) {
         let layer = |p: &Piece| match p.item {
             Item::Track(i) => scene.board.tracks[i as usize].layer.0 as usize,
             _ => LIT,
@@ -30,7 +32,7 @@ impl Light {
         let mut order: Vec<&Piece> = pieces.all.iter().collect();
         order.sort_by_key(|p| (layer(p), p.copper));
         for p in order {
-            let share = |i: usize| reach.share(p.first + i, pieces.places[p.first + i]);
+            let share = |i: usize| far(p.first + i, pieces.places[p.first + i]);
             let (class, last) = match p.item {
                 Item::Track(_) => (Class::Track, 1),
                 Item::Via(_) => (Class::Via, 0),

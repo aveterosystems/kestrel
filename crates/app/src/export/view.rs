@@ -65,6 +65,7 @@ impl Workspace {
     }
 
     fn choosing(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        self.list_parts();
         let mut out = vec![];
         if let Some(note) = self.export.note.clone() {
             out.push(self.warn_line(Severity::Error, note).into_any_element());

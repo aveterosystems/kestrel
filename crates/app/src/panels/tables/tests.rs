@@ -2,8 +2,10 @@ use std::sync::Arc;
 
 use ecad_check::drc;
 use ecad_connect::Connectivity;
+use ecad_fab::{PartsList, Review};
 
 use crate::{
+    bom::{BomRows, BomSettings},
     checks::finding::{Amount, Finding, Findings, Kind, Place},
     design::{Design, connections::Connections, names::length},
     example,
@@ -13,6 +15,7 @@ use crate::{
         found::{Folding, Found, Show},
     },
     settings::Unit,
+    workspace::tests::open,
 };
 
 fn table(design: &Design, tab: TableTab) -> Table<'_> {
@@ -20,7 +23,7 @@ fn table(design: &Design, tab: TableTab) -> Table<'_> {
         design,
         connections: None,
         tab,
-        grouped: false,
+        bom: None,
         to_route: false,
         found: None,
         unit: Unit::Mm,
@@ -59,11 +62,21 @@ fn a_filter_looks_in_every_column() {
 #[test]
 fn every_cell_of_every_table_can_be_asked_for() {
     let d = example::design();
+    let set = BomSettings::default().now;
+    let list = PartsList::new(&d.board, &set.choice(), None);
+    let review = Review::new(&d.board, &list);
+    let bom = BomRows {
+        has_boxes: false,
+        list: &list,
+        review: &review,
+        set: &set,
+        only_doubts: true,
+    };
     for (tab, _) in TABS {
-        for grouped in [false, true] {
+        for bom in [None, Some(bom)] {
             for unit in [Unit::Mm, Unit::Mil] {
                 let t = Table {
-                    grouped,
+                    bom,
                     unit,
                     ..table(&d, tab)
                 };
@@ -102,14 +115,15 @@ fn only_nets_with_work_left_are_listed_when_asked_for() {
 
 #[test]
 fn a_saved_table_quotes_what_needs_it() {
-    let d = example::design();
-    let t = Table {
-        grouped: true,
-        ..table(&d, TableTab::Parts)
-    };
-    let csv = t.csv(&t.order(None, "resistor"));
-    assert!(csv.starts_with("Qty,Parts,Value,Footprint,Description\r\n"));
-    assert!(csv.contains("\"Resistor, 1%\"\r\n"), "{csv}");
+    let mut d = example::design();
+    let first = d.facts.part_list[0];
+    let part = Arc::make_mut(&mut Arc::make_mut(&mut d.board.footprints)[first]);
+    let value = part.properties.iter_mut().find(|p| &*p.name == "Value").unwrap();
+    value.value = "10k, \"1%\"".into();
+    let t = table(&d, TableTab::Parts);
+    let csv = t.csv(&t.order(None, "10k, "));
+    assert!(csv.starts_with("Part,Value,Footprint,Sheet,Pads\r\n"));
+    assert!(csv.contains(",\"10k, \"\"1%\"\"\","), "{csv}");
 }
 
 #[test]
@@ -172,5 +186,20 @@ fn finding(n: usize) -> Finding {
         found: Some(Amount::Length(n as i64 * 7919 % 100_000)),
         wanted: None,
         rule: None,
+    }
+}
+
+#[gpui::test]
+fn a_narrow_panel_has_its_tabs_and_its_controls_on_two_lines(cx: &mut gpui::TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    for (wide, is_apart) in [(1480., false), (900., true)] {
+        cx.simulate_resize(gpui::size(gpui::px(wide), gpui::px(872.)));
+        view.update_in(cx, |this, window, cx| this.run("bom", window, cx));
+        cx.run_until_parked();
+        let tab = cx.debug_bounds("Tracks").expect("the tabs show");
+        let columns = cx.debug_bounds("columns").expect("the columns can be chosen");
+        assert_eq!(columns.top() > tab.bottom(), is_apart, "{wide}");
+        assert!(columns.size.width > gpui::px(70.), "its name is cut off at {wide}");
     }
 }

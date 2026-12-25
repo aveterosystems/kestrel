@@ -84,7 +84,7 @@ impl Table<'_> {
             ..Default::default()
         };
         let [actual, needs] = finding.figures(self.unit);
-        Some(match self.columns().get(column)?.title {
+        Some(match &*self.columns().get(column)?.title {
             "Finding" => Cell {
                 number: Some(-f64::from(finding.severity as u8)),
                 mark: Some(finding.severity),

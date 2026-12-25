@@ -48,6 +48,19 @@ fn what_is_accepted_is_made_as_one_step(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn building_by_hand_stops_for_an_update(cx: &mut TestAppContext) {
+    let project = Project::new(Some(BOARD));
+    let (view, cx) = project.window(cx);
+    cx.simulate_keystrokes("r a");
+    cx.run_until_parked();
+    view.read_with(cx, |this, _| assert!(this.assembly.is_some()));
+    cx.simulate_keystrokes("d u");
+    cx.run_until_parked();
+    assert!(is_shown("update window", cx));
+    view.read_with(cx, |this, _| assert!(this.assembly.is_none()));
+}
+
+#[gpui::test]
 fn the_keyboard_goes_through_the_list(cx: &mut TestAppContext) {
     let project = Project::new(Some(BOARD));
     let (view, cx) = project.window(cx);

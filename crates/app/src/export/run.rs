@@ -109,7 +109,12 @@ impl Workspace {
         };
         let earlier = choices.places.sums(&target);
         let unread = self.export.unread.clone();
-        let options = choices.options(&self.design, self.export.without, unread);
+        let options = choices.options(
+            &self.design,
+            self.export.without,
+            self.settings.bom.now.choice(),
+            unread,
+        );
         let board = self.design.board.clone();
         let progress = Arc::new(Progress::default());
         let (watched, to) = (progress.clone(), target.clone());

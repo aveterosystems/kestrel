@@ -17,9 +17,10 @@ use std::path::PathBuf;
 use ecad_model::{Board, LayerId, LayerKind, Shape};
 use rayon::prelude::*;
 
-use crate::assembly::{Positions, list};
+use crate::assembly::Positions;
 use crate::finding::{Finding, FindingKind};
 use crate::options::Options;
+use crate::parts::PartsList;
 use crate::progress::Progress;
 use crate::{drill, gerber, job};
 
@@ -174,7 +175,8 @@ fn add_assembly(set: &mut Set, board: &Board, options: &Options, name: &str) {
         set.add(format!("{name}-positions.pos"), about, positions.ascii(options));
     }
     if options.contents.parts {
-        set.add(format!("{name}-parts.csv"), "Parts list", list(board, options));
+        let list = PartsList::new(board, &options.list, None);
+        set.add(format!("{name}-parts.csv"), "Parts list", list.csv(&list.lines));
     }
 }
 

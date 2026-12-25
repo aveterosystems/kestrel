@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use ecad_model::{LayerId, LayerKind};
+use ecad_model::{LayerId, LayerKind, Side};
 use ecad_render::{LayerMode, rgb, three::Face};
 use gpui::{AnyElement, App, Context, IntoElement, ParentElement, Styled, div, px};
 
@@ -138,9 +138,15 @@ impl Workspace {
 
     pub(crate) fn run_board_3d(&mut self, id: &str, cx: &mut Context<Self>) {
         match id {
-            "see-top" => self.update_board_3d(cx, |s| s.eye.face_on(Face::Top)),
+            "see-top" => {
+                self.update_board_3d(cx, |s| s.eye.face_on(Face::Top));
+                self.build_side(Side::Top, cx);
+            }
             "see-turned" => self.update_board_3d(cx, |s| s.eye.turned()),
-            "see-bottom" => self.update_board_3d(cx, |s| s.eye.face_on(Face::Bottom)),
+            "see-bottom" => {
+                self.update_board_3d(cx, |s| s.eye.face_on(Face::Bottom));
+                self.build_side(Side::Bottom, cx);
+            }
             "see-iso" => self.update_board_3d(cx, |s| s.eye.face_on(Face::Corner)),
             "ortho" => {
                 self.board_3d.options.flat = !self.board_3d.options.flat;

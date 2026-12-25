@@ -121,7 +121,7 @@ impl Workspace {
         );
     }
 
-    pub(super) fn command_item(&self, id: &'static str) -> Option<MenuLine> {
+    pub(crate) fn command_item(&self, id: &'static str) -> Option<MenuLine> {
         index(id)?;
         let mut item = MenuLine::new(self.command_title(id), move |this, window, cx| this.run(id, window, cx))
             .keys(self.keys.text(id))

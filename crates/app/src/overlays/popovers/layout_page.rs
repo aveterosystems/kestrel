@@ -45,6 +45,7 @@ impl Workspace {
                         this.use_layout(l, cx);
                     }
                 }),
+                None,
                 cx.listener(move |this, _, _, cx| {
                     this.settings.layouts.remove(&gone);
                     this.save_settings_soon(cx);
@@ -53,7 +54,7 @@ impl Workspace {
             ));
         }
         let save = cx.listener(|this, _, window, cx| this.save_layout(window, cx));
-        out.push(self.save_row(&self.inputs.layout, save, window, cx));
+        out.push(self.save_row(&self.inputs.layout, "Save", save, window, cx));
         let apart = self.settings.by_view.is_some();
         out.push(
             tick("apart", "Separate layout for each view", apart, &theme)

@@ -13,8 +13,9 @@ use crate::{
     three::{scene::Scene, view::View},
 };
 
-/// What marks were last made from: how many shapes there were, what is selected and hovered, and whether parts show.
-type Key = ((Serial, usize), Arc<Vec<Item>>, Option<Item>, bool);
+/// What marks were last made from: how many shapes there were, what is selected and hovered, and whether parts show and
+/// whether some are lit.
+type Key = ((Serial, usize), Arc<Vec<Item>>, Option<Item>, [bool; 2]);
 
 pub(super) struct Marked {
     key: Key,
@@ -37,7 +38,13 @@ impl Renderer {
     pub(super) fn write_marks(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene, view: &View) {
         let solid = self.parts > 0.0;
         // Arcs are compared by what they point to first, so this is cheap.
-        let key = (self.standing.key, view.selected.clone(), view.hovered, solid);
+        let lights_parts = view.light.as_ref().is_some_and(|light| !light.parts.is_empty());
+        let key = (
+            self.standing.key,
+            view.selected.clone(),
+            view.hovered,
+            [solid, lights_parts],
+        );
         if self.marked.as_ref().is_some_and(|m| m.key == key) {
             return;
         }
@@ -45,7 +52,11 @@ impl Renderer {
             let mut all = self.standing.all.iter();
             solid && all.any(|s| s.part == i && (!s.block || view.blocks))
         };
-        let selected = view.selected.iter().map(|i| (*i, true));
+        // On a lit part all pads are gold, so one that is marked needs the other colour.
+        let selected = view
+            .selected
+            .iter()
+            .map(|i| (*i, !(lights_parts && matches!(i, Item::Pad(..)))));
         let hovered = view.hovered.filter(|h| !view.selected.contains(h)).map(|i| (i, false));
         let mut parts = HashMap::new();
         let mut prims: HashMap<(u32, bool, bool), Vec<Prim>> = HashMap::new();

@@ -4,7 +4,7 @@
 //! - `view`: the rows on screen; `head`: the tabs and the filter over them
 
 pub(crate) mod cells;
-mod columns;
+pub(crate) mod columns;
 mod csv;
 pub(crate) mod found;
 mod head;
@@ -14,12 +14,14 @@ mod tests;
 pub(crate) mod view;
 
 pub(crate) use columns::TABS;
+pub(crate) use head::ONE_LINE;
 
 use std::{collections::BTreeMap, sync::Arc};
 
 use gpui::{AppContext, Context, ScrollStrategy, Task, UniformListScrollHandle, Window};
 
 use crate::{
+    bom::BomRows,
     checks::{Set, finding::Findings},
     design::Design,
     layout::{Panel, TableTab},
@@ -45,6 +47,8 @@ struct Stamp {
     by_kind: bool,
     /// Which state of the board they are of, and of what is worked out from it.
     board: [u64; 3],
+    /// Which list of parts by kind they are of.
+    bom: u32,
 }
 
 /// Which rows there are to choose from.
@@ -52,6 +56,7 @@ struct Stamp {
 struct List {
     tab: TableTab,
     grouped: bool,
+    only_doubts: bool,
     to_route: bool,
     edition: u32,
     /// Which run of the checks it is about.
@@ -78,6 +83,8 @@ pub(crate) struct TablesPanel {
     stamp: Option<Stamp>,
     task: Option<Task<()>>,
     scroll: UniformListScrollHandle,
+    /// A line of the bill of materials to bring into view once the rows on show have it.
+    pub line_to_show: Option<usize>,
 }
 
 impl Default for TablesPanel {
@@ -95,6 +102,7 @@ impl Default for TablesPanel {
             stamp: None,
             task: None,
             scroll: UniformListScrollHandle::new(),
+            line_to_show: None,
         }
     }
 }
@@ -113,6 +121,23 @@ impl TablesPanel {
         self.stamp.as_ref().is_some_and(|stamp| stamp.list.tab == tab) && self.task.is_none()
     }
 
+    /// The rows on show, if they are lines of this list of parts.
+    pub(crate) fn lines_of(&self, made: u32) -> Option<&[u32]> {
+        let is_current = |stamp: &Stamp| stamp.list.grouped && stamp.bom == made;
+        let is_shown = self.task.is_none() && self.stamp.as_ref().is_some_and(is_current);
+        is_shown.then(|| &self.rows[..])
+    }
+
+    /// Brings the line that was asked for into view, as the rows have it by now.
+    fn show_line(&mut self, made: u32) {
+        let rows = self.line_to_show.and_then(|line| Some((line, self.lines_of(made)?)));
+        let Some((line, rows)) = rows else { return };
+        if let Some(row) = rows.iter().position(|row| *row as usize == line) {
+            self.reveal(row);
+        }
+        self.line_to_show = None;
+    }
+
     pub(crate) fn reveal(&self, row: usize) {
         self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
     }
@@ -124,12 +149,12 @@ impl TablesPanel {
 }
 
 impl Workspace {
-    fn table<'a>(&'a self, design: &'a Design, tab: TableTab) -> Table<'a> {
+    pub(crate) fn table<'a>(&'a self, design: &'a Design, tab: TableTab) -> Table<'a> {
         Table {
             design,
             connections: self.connections.as_deref(),
             tab,
-            grouped: self.tables.grouped,
+            bom: (self.tables.grouped && tab == TableTab::Parts).then(|| self.bom.rows(&self.settings.bom.now)),
             to_route: self.tables.to_route && tab == TableTab::Nets,
             found: self.findings_behind(tab).map(|findings| Found {
                 findings,
@@ -179,27 +204,34 @@ impl Workspace {
 
     /// What the rows of a table depend on now.
     fn stamp(&self, tab: TableTab) -> Stamp {
+        let grouped = self.tables.grouped && tab == TableTab::Parts;
         let list = List {
             tab,
-            grouped: self.tables.grouped,
+            grouped,
+            only_doubts: grouped && self.bom.rows(&self.settings.bom.now).only_doubts,
             to_route: self.table(&self.design, tab).to_route,
             edition: self.edition,
             run: self.checks.of(Set::of(tab).unwrap_or(Set::Board)).run,
         };
         Stamp {
+            // The bill of materials comes sorted.
+            sort: self.tables.sorted(tab).filter(|_| !list.grouped),
             list,
-            sort: self.tables.sorted(tab),
             ask: self.tables.ask(tab),
             unit: self.unit(),
             connected: self.connections.is_some(),
             show: self.show_in(tab),
             by_kind: self.tables.by_kind,
             board: [self.editing.revision, self.editing.caught_up, self.connected],
+            bom: self.bom.made,
         }
     }
 
     /// Puts the rows in order again when anything they depend on has changed.
     fn order_rows(&mut self, tab: TableTab, cx: &mut Context<Self>) {
+        if self.tables.grouped && tab == TableTab::Parts {
+            self.list_parts();
+        }
         let stamp = self.stamp(tab);
         if self.tables.stamp.as_ref() == Some(&stamp) {
             return;
@@ -225,12 +257,25 @@ impl Workspace {
         }
         let (design, connections) = (self.design.clone(), self.connections.clone());
         let findings = self.findings_behind(tab).cloned();
+        let bom = stamp.list.grouped.then(|| {
+            (
+                self.bom.list.clone(),
+                self.bom.review.clone(),
+                self.settings.bom.now.clone(),
+            )
+        });
         let work = cx.background_spawn(async move {
             let table = Table {
                 design: &design,
                 connections: connections.as_deref(),
                 tab,
-                grouped: stamp.list.grouped,
+                bom: bom.as_ref().map(|(list, review, set)| BomRows {
+                    list,
+                    review,
+                    set,
+                    only_doubts: stamp.list.only_doubts,
+                    has_boxes: false,
+                }),
                 to_route: stamp.list.to_route,
                 found: findings.as_deref().map(|findings| Found {
                     findings,

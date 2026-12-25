@@ -17,17 +17,26 @@ impl Labels {
             return;
         }
         let near = if view.camera.flipped { Side::Bottom } else { Side::Top };
-        for p in self.parts.iter().filter(|p| p.side == near && shown(p.of)) {
+        let lit = view
+            .light
+            .as_ref()
+            .map(|light| &light.parts)
+            .filter(|parts| !parts.is_empty());
+        let is_lit = |p: &PartName| lit.is_none_or(|parts| parts.contains(&p.of));
+        let mut names: Vec<_> = self.parts.iter().filter(|p| p.side == near && shown(p.of)).collect();
+        // Those of lit parts get their room first.
+        names.sort_by_key(|p| !is_lit(p));
+        for p in names {
             // A name that can already be read in print is not written again.
             let read =
                 |(l, high): (LayerId, f32)| view.shows(&scene.board, l) && high * writer.scale > 7.0 * writer.ratio;
             if !p.printed.is_some_and(read) {
-                self.write_part(p, writer);
+                self.write_part(p, if is_lit(p) { Palette::Ink } else { Palette::Faint }, writer);
             }
         }
     }
 
-    fn write_part(&self, p: &PartName, writer: &mut Writer) {
+    fn write_part(&self, p: &PartName, colour: Palette, writer: &mut Writer) {
         let (scale, ratio) = (writer.scale, writer.ratio);
         let (a, b) = (writer.to_pixel(p.min), writer.to_pixel(p.max));
         let (w, h) = ((b[0] - a[0]).abs(), (b[1] - a[1]).abs());
@@ -51,7 +60,7 @@ impl Labels {
             let hand = Hand {
                 turn: if h > w * 1.2 && !close { [0.0, -1.0] } else { [1.0, 0.0] },
                 high,
-                colour: Palette::Ink,
+                colour,
                 halo: 2.0 * ratio,
             };
             writer.write(word, middle, hand);
