@@ -15,6 +15,7 @@
 //! - `loose`: tracks and vias that lead nowhere
 //! - `shorts`: nets that touch
 //! - `length`: how long the copper of a net, or between two pads, is
+//! - `signals`: nets joined by parts in series, as Altium's xSignals
 
 mod carried;
 mod clusters;
@@ -28,9 +29,11 @@ mod places;
 mod pour;
 mod ratsnest;
 mod shorts;
+mod signals;
 mod solid;
 
 pub use connectivity::{Connectivity, End, Line};
 pub use item::ItemId;
 pub use length::Length;
 pub use shorts::Short;
+pub use signals::{Signal, signals};
