@@ -9,9 +9,10 @@ use crate::{
     drafting::{Mark, Marked},
     drawings::{DrawingId, eye::Eye, shows::OtherLayers},
     editing::Then,
+    faults,
     layout::{BUILT_IN, Layout, Panel, Rect, Side, TableTab, built_in, panel_id},
     overlays::{FoundKind, OverlayContent, Page, Popover},
-    settings::Unit,
+    settings::{self, Unit},
     simulate::ResultKind,
     theme::Mode,
     workspace::{Selection, View, Workspace},
@@ -222,6 +223,12 @@ impl Workspace {
             }
             "annotate" => self.open_popover(Popover::Numbering, None, window, cx),
             "about" => self.open_overlay(OverlayContent::About, Rect::default(), window, cx),
+            "report" => {
+                if let Some(report) = settings::faults().and_then(|folder| faults::newest(&folder)) {
+                    cx.reveal_path(&report);
+                }
+                cx.open_url(faults::TELL_US);
+            }
             "recent" => self.open_recent(window, cx),
             "drc" | "erc" => {
                 let set = if id == "drc" { Set::Board } else { Set::Schematic };

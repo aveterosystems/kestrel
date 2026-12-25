@@ -48,8 +48,9 @@ fn every_command_draws_with_any_design(cx: &mut TestAppContext) {
         for wide in [900., 1480.] {
             cx.simulate_resize(size(px(wide), px(560.)));
             for start in ["vsch", "vsplit", "vboard", "simdrop"] {
-                // With everything selected, deleting would leave the rest nothing to draw.
-                let left_out = ["quit", "open", "csv", "all", "onlayer"];
+                // With everything selected, deleting would leave the rest nothing to draw. The test's system cannot show
+                // a file, such as a report that whoever runs it has.
+                let left_out = ["quit", "open", "csv", "all", "onlayer", "report"];
                 for c in COMMANDS.iter().filter(|c| !left_out.contains(&c.id)) {
                     view.update_in(cx, |this, window, cx| {
                         this.run(start, window, cx);
@@ -71,6 +72,54 @@ fn every_command_draws_with_any_design(cx: &mut TestAppContext) {
                 cx.run_until_parked();
             }
         }
+    }
+}
+
+#[gpui::test]
+fn without_a_project_there_is_only_the_start(cx: &mut TestAppContext) {
+    let (view, cx) = open(Design::nothing(), cx);
+    // The smallest window, and more files than fit.
+    cx.simulate_resize(size(px(900.), px(560.)));
+    view.update(cx, |this, cx| {
+        this.settings.recent = (0..10).map(|i| format!("/gone/{i}.kicad_pro").into()).collect();
+        this.settings.layout.dock = Some(TableTab::Nets);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    view.update(cx, |this, _| {
+        assert!(this.has_nothing_open() && this.frame.panels.is_empty())
+    });
+    let last = cx.debug_bounds("lately 5").expect("six files are listed");
+    assert!(last.bottom() < px(530.), "{last:?}");
+    assert!(cx.debug_bounds("lately 6").is_none());
+    cx.simulate_click(last.center(), Modifiers::default());
+    cx.run_until_parked();
+    view.update(cx, |this, cx| {
+        let said = this.toast.as_ref().map(|toast| toast.text.to_string());
+        assert_eq!(said.as_deref(), Some("5.kicad_pro is not there any more."));
+        assert!(this.has_nothing_open());
+        this.set_design(crate::example::design(), None, cx);
+    });
+    cx.run_until_parked();
+    view.update(cx, |this, _| {
+        assert!(!this.has_nothing_open() && !this.frame.panels.is_empty())
+    });
+}
+
+#[gpui::test]
+fn no_menu_is_cut_off(cx: &mut TestAppContext) {
+    let (_, cx) = open(crate::example::design(), cx);
+    for wide in [1000., 1099., 1101., 1299., 1301., 1480., 1700.] {
+        cx.simulate_resize(size(px(wide), px(560.)));
+        cx.run_until_parked();
+        let help = cx.debug_bounds("menu Help").expect("the last menu");
+        let views = cx.debug_bounds("views").expect("the views");
+        let find = cx.debug_bounds("find").expect("the search");
+        assert!(help.right() <= views.left(), "{wide}: {help:?}, {views:?}");
+        assert!(
+            views.right() <= find.left() && find.right() <= px(wide),
+            "{wide}: {views:?}, {find:?}"
+        );
     }
 }
 

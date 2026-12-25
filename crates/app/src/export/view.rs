@@ -1,7 +1,5 @@
 //! The window: what to know first, which files, and where they go.
 
-use std::path::Path;
-
 use ecad_model::Severity;
 use gpui::{
     AnyElement, Context, Div, IntoElement, ParentElement, Role, Stateful, Styled, Window, div, prelude::*, px, relative,
@@ -11,6 +9,7 @@ use super::{Choices, Stage, Working, places::path_of, warnings::Warning};
 use crate::{
     checks::{marks::severity_mark, standing::capital},
     overlays::{INSET, room_for_window},
+    settings::home::from_home,
     widgets::{Seg, button, choice, follows, heading, main_button, seg, tick},
     workspace::Workspace,
 };
@@ -266,14 +265,5 @@ impl Workspace {
             .pr(px(12.))
             .child(div().mb(px(5.)).text_color(theme.ink2).child(words))
             .child(div().h(px(4.)).rounded(px(2.)).bg(theme.line).child(done))
-    }
-}
-
-/// A path as people write it, with `~` for their own folder.
-pub(super) fn from_home(path: &Path) -> String {
-    let home = std::env::var_os("HOME").filter(|home| !home.is_empty());
-    match home.and_then(|home| path.strip_prefix(home).ok().map(Path::to_owned)) {
-        Some(rest) => Path::new("~").join(rest).display().to_string(),
-        None => path.display().to_string(),
     }
 }

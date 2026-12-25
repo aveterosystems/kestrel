@@ -76,7 +76,9 @@ impl Workspace {
                     .mb(px(6.)),
             )
             .when(n == 0, |s| {
-                s.child(div().px(px(14.)).py(px(10.)).text_color(theme.ink2).child("No match."))
+                let is_filtered = !self.inputs.browse.read(cx).value().trim().is_empty();
+                let note = if is_filtered { "No match." } else { "None yet." };
+                s.child(div().px(px(14.)).py(px(10.)).text_color(theme.ink2).child(note))
             })
             .child(
                 div()

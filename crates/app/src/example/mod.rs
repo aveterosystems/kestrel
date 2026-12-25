@@ -1,5 +1,5 @@
-//! The design shown before one is opened: a small board of eight layers with its schematic. It is made here rather
-//! than read from a file, so the app always has something to show.
+//! A design for timing the window and testing it: a small board of eight layers with its schematic. It is made here
+//! rather than read from a file, so that neither needs one.
 //!
 //! - `parts`: the table of parts and what their pins join
 //! - `board`: the board, put together from `layers`, `footprints` (its parts) and `copper` (what joins them)

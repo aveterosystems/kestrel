@@ -93,6 +93,14 @@ impl Design {
         Self::with_classes(board, schematic, &mut |_| usual_class())
     }
 
+    /// What there is before a project is opened.
+    pub(crate) fn nothing() -> Self {
+        Self {
+            name: "No project open".to_owned(),
+            ..Self::new(Board::default(), Schematic::default())
+        }
+    }
+
     /// `class_of` gives the class of a net that is only on the schematic so far.
     pub(crate) fn with_classes(
         board: Board,

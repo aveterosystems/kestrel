@@ -52,7 +52,7 @@ fn straight_on_they_look_as_on_the_2d_canvas() {
         let (scene, on_card) = ready(gpu);
         let board = &scene.flat.board;
         let [top, bottom] = ["F.Cu", "B.Cu"].map(|name| board.layer(name).unwrap());
-        let flat = gpu.upload(ecad_render::Scene::build(board));
+        let flat = ecad_render::GpuScene::new(&gpu.device, &gpu.queue, scene.flat.clone()).unwrap();
         let mut renderer = gpu.renderer_3d();
         let slope = || squares(|x, y| x * 0.8 + y * 0.2);
         let warm = |by: f64| squares(move |x, y| by - ((x - 0.4).powi(2) + (y - 0.6).powi(2)).sqrt());

@@ -13,6 +13,7 @@ use crate::{
     design::{Design, open::open_with},
     drawings::shows::BoardShows,
     editing::{RecoveryCopy, Then},
+    settings::home::home,
     sheet_tools::SheetTools,
     simulate::Simulation,
     workspace::{Workspace, selection::Selection, views::View},
@@ -78,7 +79,6 @@ impl Workspace {
 
     /// The folder that the open project's folder is in, or the user's own.
     fn folder_beside(&self) -> PathBuf {
-        let home = || std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
         let project = self.file.as_deref().and_then(Path::parent);
         project.and_then(Path::parent).map_or_else(home, Path::to_owned)
     }
@@ -174,8 +174,11 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-        let folder = self.file.as_deref().and_then(Path::parent).map_or(home, Path::to_owned);
+        let folder = self
+            .file
+            .as_deref()
+            .and_then(Path::parent)
+            .map_or_else(home, Path::to_owned);
         let asked = cx.prompt_for_new_path(&folder, Some(&name));
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(path))) = asked.await else { return };

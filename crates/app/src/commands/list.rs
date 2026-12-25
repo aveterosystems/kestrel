@@ -137,6 +137,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("theme", "Switch between dark and light", ""),
     cmd("looks", "Colours and schemes", ""),
     cmd("keys", "Shortcuts", "?"),
+    cmd("report", "Report a problem", "").also("bug crash fault feedback"),
     cmd("about", "About", ""),
     cmd("open", "Open", "Ctrl+O"),
     cmd("recent", "Open recent", "").quiet(),

@@ -33,7 +33,15 @@ impl Render for Workspace {
 
         let size = window.viewport_size();
         let size = (f32::from(size.width), f32::from(size.height));
-        self.frame = self.settings.layout.arrange(size, self.panes(), &self.natural_heights);
+        let layout = &self.settings.layout;
+        self.frame = if self.has_nothing_open() {
+            // The panels would have nothing in them.
+            layout
+                .without_sides()
+                .arrange(size, self.panes(), &self.natural_heights)
+        } else {
+            layout.arrange(size, self.panes(), &self.natural_heights)
+        };
         let step = self.sliding.step(&self.frame, window, cx);
         let mut panels = vec![];
         for (list, leaving) in [(&step.leaving, true), (&step.now.panels, false)] {

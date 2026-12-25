@@ -5,6 +5,7 @@ edition.workspace = true
 # GPUI 0.3 needs it.
 rust-version = "1.100"
 license.workspace = true
+repository.workspace = true
 publish.workspace = true
 
 [lints]

@@ -95,7 +95,7 @@ impl Renderer {
         let net = &on.painting.net;
         let bit = copper_mask(&gpu.scene.board, [LayerId(layer as u8)].into_iter().collect());
         let fills = || {
-            let all = net.fills.iter().map(|&f| &gpu.scene.fills[f]);
+            let all = net.fills(&gpu.scene);
             all.filter(|f| f.layer.0 as usize == layer)
         };
         pass.set_pipeline(&self.flat.pipelines.lit_area);

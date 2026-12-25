@@ -1,4 +1,13 @@
-**This is an early build.** Keep your projects in version control, and run KiCad's own checks before you order anything.
+**This is an early build**, to try and to tell us about.
+
+- **Keep your projects in version control.** Kestrel saves into your KiCad files.
+- **Run KiCad's own checks before you order anything.** No board has been made from these files yet.
+- **Take temperatures as a guide only.** Against one set of published measurements, rises came out up to 41 % too high and 45 % too low.
+- **Windows and Linux are only tried by machine so far.** If you use Kestrel there, we would like to hear how it goes.
+
+You cannot yet draw a board outline or a copper area, route pairs, or edit footprints and symbols. Do those in KiCad, on the same files.
+
+If something goes wrong, choose **Report a problem** in the Help menu. After a crash it shows you the report, which stays on your computer unless you send it.
 
 | System | Download | The first time |
 |---|---|---|

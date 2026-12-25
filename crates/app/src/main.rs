@@ -2,7 +2,7 @@
 //!
 //! What is open:
 //! - `design`: the board and schematic together, and what is worked out from them
-//! - `example`: the design shown before one is opened
+//! - `example`: a design made in the program, for timing the window and testing it
 //! - `settings`, `theme`: what is remembered between runs, and the colours
 //!
 //! What is done with it:
@@ -24,7 +24,7 @@
 //! - `overlays`: menus, the palette, shortcuts and small windows
 //! - `widgets`: the small pieces all of these are made of
 //!
-//! `background` is for work that takes many seconds. `arguments`, `fonts` and `measure` are for starting the app and timing it.
+//! `background` is for work that takes many seconds, and `faults` keeps a report when the program hits a fault. `arguments`, `fonts` and `measure` are for starting the app and timing it.
 
 // Without it, Windows opens a console beside the window. Kept in debug builds, for their messages.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
@@ -41,6 +41,7 @@ mod drawings;
 mod editing;
 mod example;
 mod export;
+mod faults;
 mod fonts;
 mod keys;
 mod layout;
@@ -66,7 +67,8 @@ use gpui::{
 };
 
 use crate::{
-    arguments::Arguments, commands::Run, editing::Then, fonts::FONTS, settings::Settings, workspace::Workspace,
+    arguments::Arguments, commands::Run, design::Design, editing::Then, fonts::FONTS, settings::Settings,
+    workspace::Workspace,
 };
 
 /// The product's name.
@@ -74,6 +76,9 @@ const NAME: &str = "Kestrel";
 
 fn main() {
     let start = Instant::now();
+    if let Some(folder) = settings::faults() {
+        faults::watch(folder);
+    }
     let arguments = Arguments::read();
     let app = gpui_platform::application().with_quit_mode(QuitMode::LastWindowClosed);
     app.run(move |cx: &mut App| {
@@ -86,12 +91,19 @@ fn main() {
 }
 
 fn open_window(arguments: Arguments, start: Instant, cx: &mut App) {
-    let found = settings::path()
+    let (settings, note) = settings::path()
         .as_deref()
         .map_or_else(|| (Settings::default(), None), Settings::load);
-    let options = window_options(&found.0, &arguments, cx);
+    let note = note.or_else(|| faults::note(&settings::faults()?));
+    let found = (settings, note);
     let own_menus = arguments.menubar || cfg!(not(target_os = "macos"));
-    let design = arguments.big.map_or_else(example::design, example::big);
+    let options = window_options(&found.0, &arguments, own_menus, cx);
+    let design = match arguments.big {
+        Some(rows) => example::big(rows),
+        // There has to be something to draw.
+        None if arguments.measure => example::design(),
+        None => Design::nothing(),
+    };
     let opened = cx.open_window(options, move |window, cx| {
         let view = cx.new(|cx| Workspace::new(design, found, own_menus, window, cx));
         if arguments.measure {
@@ -158,10 +170,11 @@ fn follow(workspace: &mut Workspace, arguments: Arguments, window: &mut Window, 
     }
 }
 
-fn window_options(settings: &Settings, arguments: &Arguments, cx: &App) -> WindowOptions {
+fn window_options(settings: &Settings, arguments: &Arguments, own_menus: bool, cx: &App) -> WindowOptions {
     WindowOptions {
         window_bounds: Some(window_bounds(settings, arguments, cx)),
-        window_min_size: Some(size(px(900.), px(560.))),
+        // Menus in the window need more room than those of the system.
+        window_min_size: Some(size(px(if own_menus { 1000. } else { 900. }), px(560.))),
         titlebar: Some(TitlebarOptions {
             title: Some(NAME.into()),
             appears_transparent: true,

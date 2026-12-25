@@ -18,8 +18,8 @@ use std::ops::Range;
 
 use ecad_model::*;
 
-use super::Scene;
-use crate::{flat::prims::Prim, mesh::Vertex};
+use super::{Scene, scene::Fill};
+use crate::{flat::prims::Prim, mesh::Vertex, serial::Serial};
 use areas::Areas;
 pub(crate) use field::Field;
 use pieces::Pieces;
@@ -36,8 +36,8 @@ pub struct Light {
     pub(crate) runs: Vec<(usize, u32, Range<u32>)>,
     pub(crate) vertices: Vec<Vertex>,
     pub(crate) indices: Vec<u32>,
-    /// Places in the scene's fills.
-    pub(crate) fills: Vec<usize>,
+    /// The scene it was made for, and places in the fills of that one.
+    fills: (Serial, Vec<usize>),
     pub(crate) field: Option<Field>,
 }
 
@@ -56,12 +56,24 @@ impl Scene {
         let mut out = Light {
             nets: nets.to_vec(),
             reach: reach.whole,
-            fills,
+            fills: (self.serial, fills),
             ..Default::default()
         };
         out.add_pieces(self, &pieces, &reach);
         let places = pieces.places.len();
         out.field = areas.map(|a| a.finish(|id, at| reach.share(places + id, at)));
         out
+    }
+}
+
+impl Light {
+    /// The lit fills of a scene. A light that fades away may lie over the next scene, where its places mean nothing.
+    pub(crate) fn fills<'a>(&'a self, scene: &'a Scene) -> impl Iterator<Item = &'a Fill> {
+        let places = if self.fills.0 == scene.serial {
+            &self.fills.1[..]
+        } else {
+            &[]
+        };
+        places.iter().map(|&f| &scene.fills[f])
     }
 }
