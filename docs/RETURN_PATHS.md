@@ -185,7 +185,14 @@ Near an edge up to twice as much is lost, as half of the space is gone, and the 
 
 ## Which edge a signal has
 
-A layer change that costs an edge of 30 ps a tenth costs one of 800 ps nothing that can be measured. So each signal is taken with an edge of its own (`speeds.rs` and `links.rs`). What the user types goes first. Then come the names of the net, of the nets behind parts in series, of its net class and of the pins it goes to. Where none of them says anything it is taken for ordinary logic, or for LVDS if it is a pair. Resets, enables, slow buses and the like are left out. The window shows what each signal is taken for, what says so and where the figure comes from.
+A layer change that costs an edge of 30 ps a tenth costs one of 800 ps nothing that can be measured. So each signal is taken with an edge of its own (`speeds` and `links.rs`). The user says which. In this order:
+
+1. A rise time typed for the net.
+2. A protocol set on the net, or on a net that a part in series joins to it.
+3. A protocol set on its net class, or on the class of such a net.
+4. A guess, by the names of the net, of the nets behind parts in series and of its net class, and by the pins it goes to. Where none of them says anything it is ordinary logic, or LVDS if it is a pair.
+
+A protocol is one of the table below, one of the user's own with a name and a rise time, or *slow*, which leaves the signal out. All of it is kept in the project's `.kestrel` file. A guess carries a question mark wherever it is shown, with what it goes by. Without guesses a board on which nobody has set anything would have its USB 3 pairs taken for ordinary logic, and the review would find nothing wrong with them. The guess also leaves out resets, enables, slow buses and the like.
 
 Each figure is the **quickest** edge that a transmitter of the link may have, so real ones lose less than what is shown. It holds at the transmitter, and copper only makes an edge slower. "Second hand" means read in what a maker or a test house quotes, and not in the standard.
 
