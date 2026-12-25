@@ -3,13 +3,14 @@
 
 use ecad_model::LayerKind;
 use gpui::{
-    AnyElement, Context, Div, IntoElement, MouseButton, ParentElement, Stateful, Styled, Toggled, prelude::*, px,
+    AnyElement, Context, Div, IntoElement, MouseButton, ParentElement, Stateful, Styled, Toggled, Window, prelude::*,
+    px,
 };
 
 use crate::{
     drawings::{
         shows::{OtherLayers, PRINTED_LAYERS},
-        strips::{StripTab, strip_tab, tab_width},
+        strips::{MenuLines, StripTab, strip_tab, tab_width},
     },
     layout::Rect,
     overlays::{MenuLine, OverlayContent, Popover},
@@ -21,8 +22,12 @@ use crate::{
 const AFTER_TABS: f32 = 206.;
 /// The same when how the other layers are drawn is a menu, in a narrow strip.
 const AFTER_TABS_NARROW: f32 = 136.;
+/// The same when how the other layers are drawn is in the menu of the tabs that do not fit, in a tiny strip.
+const AFTER_TABS_TINY: f32 = 66.;
 /// Below this width how the other layers are drawn folds into a menu, to leave room for the tabs.
 const NARROW: f32 = 420.;
+/// Below this width it goes into the menu of the tabs that do not fit, so the tab in use is never cut off.
+const TINY: f32 = 300.;
 const OTHERS: [(OtherLayers, &str, &str); 3] = [
     (OtherLayers::Show, "All", "Draw every layer"),
     (OtherLayers::Dim, "Dim", "Dim the other layers"),
@@ -33,35 +38,44 @@ const PART: f32 = 10.;
 
 impl Workspace {
     /// The strip under the drawing in area `pane`.
-    pub(super) fn layer_strip(&self, pane: usize, rect: Rect, cx: &mut Context<Self>) -> AnyElement {
-        let tabs = self.layer_tabs(cx);
-        let narrow = rect.w < NARROW;
-        let after = if narrow { AFTER_TABS_NARROW } else { AFTER_TABS };
+    pub(super) fn layer_strip(&self, pane: usize, rect: Rect, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let tabs = self.layer_tabs(window, cx);
+        let (tiny, narrow) = (rect.w < TINY, rect.w < NARROW);
+        let after = if tiny {
+            AFTER_TABS_TINY
+        } else if narrow {
+            AFTER_TABS_NARROW
+        } else {
+            AFTER_TABS
+        };
+        let tail = tiny.then_some(other_layers_lines as MenuLines);
         self.strip(("layerstrip", pane), "Layers", rect)
             .child(self.tab_row(
                 "morelayers",
                 tabs,
                 (rect.w - after, Some(self.board_shows.layer)),
-                layer_line,
+                (layer_line, tail),
                 cx,
             ))
-            .child(if narrow {
-                self.other_layers_menu(cx)
-            } else {
-                self.other_layers(cx)
+            .when(!tiny, |s| {
+                s.child(if narrow {
+                    self.other_layers_menu(cx)
+                } else {
+                    self.other_layers(cx)
+                })
             })
             .child(self.board_view_button(cx))
             .into_any_element()
     }
 
     /// A tab for each copper layer from the top, then the printed layers.
-    fn layer_tabs(&self, cx: &mut Context<Self>) -> Vec<StripTab> {
+    fn layer_tabs(&self, window: &Window, cx: &mut Context<Self>) -> Vec<StripTab> {
         let (theme, design) = (&self.theme, &self.design);
         let copper = design.facts.copper.iter().enumerate().map(|(i, l)| {
             let name = design.layer_name(*l).to_owned();
             let on = i == self.board_shows.layer;
             let about = format!("{}. Right-click to hide, hold to see it alone.", design.facts.role[i]);
-            let width = tab_width(&name, true);
+            let width = tab_width(&name, true, window);
             let tab = strip_tab(
                 ("layer", i),
                 name,
@@ -75,9 +89,11 @@ impl Workspace {
                 MouseButton::Left,
                 cx.listener(move |this, _, _, cx| this.hold_layer(i, cx)),
             )
-            .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| this.release_layer(cx)))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, cx| this.release_layer(cx)))
-            .on_click(cx.listener(move |this, _, _, cx| this.set_layer(i, cx)))
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(move |this, _, _, cx| this.release_layer(i, false, cx)),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| this.release_layer(i, true, cx)))
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |this, _, _, cx| this.toggle_seen(i, cx)),
@@ -97,7 +113,7 @@ impl Workspace {
                     MouseButton::Right,
                     cx.listener(move |this, _, _, cx| this.show_extra(id, cx)),
                 );
-            let width = tab_width(name, true) + if first { PART } else { 0. };
+            let width = tab_width(name, true, window) + if first { PART } else { 0. };
             StripTab { tab, width }
         });
         copper.chain(printed).collect()
@@ -160,14 +176,8 @@ impl Workspace {
             .h(px(26.))
             .px(px(8.));
         opens(button, cx, |this, at, window, cx| {
-            let list = OTHERS.map(|(others, _, about)| {
-                let line = MenuLine::new(about, move |this, _, cx| {
-                    this.board_shows.others = others;
-                    cx.notify();
-                });
-                Some(line.on(others == this.board_shows.others))
-            });
-            this.open_overlay(OverlayContent::Menu(list.into(), None), at, window, cx);
+            let list = other_layers_lines(this);
+            this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
         })
     }
 
@@ -202,4 +212,18 @@ fn layer_line(this: &Workspace, k: usize) -> MenuLine {
             MenuLine::new(name.to_owned(), move |this, _, cx| this.set_layer(k, cx)).on(k == this.board_shows.layer)
         }
     }
+}
+
+/// The choice of how the layers other than the one in use are drawn, as lines of a menu under a heading.
+fn other_layers_lines(this: &Workspace) -> Vec<Option<MenuLine>> {
+    let lines = OTHERS.map(|(others, _, about)| {
+        let line = MenuLine::new(about, move |this, _, cx| {
+            this.board_shows.others = others;
+            cx.notify();
+        });
+        Some(line.on(others == this.board_shows.others))
+    });
+    std::iter::once(Some(MenuLine::head("Other layers")))
+        .chain(lines)
+        .collect()
 }

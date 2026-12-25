@@ -87,7 +87,7 @@ impl Render for Workspace {
             .child(self.title_bar(window, cx))
             .child(self.middle_back())
             .children(self.panes_view(step.now.panes, cx))
-            .children(self.strips(step.now.feet, !twin, cx))
+            .children(self.strips(step.now.feet, !twin, window, cx))
             .child(self.middle_edge())
             .children(self.name_box_view(window, cx))
             .child(bar)

@@ -44,13 +44,13 @@ fn check(layout: &Layout) {
 
 #[test]
 fn standard_layout_matches_the_mockup_to_the_pixel() {
-    // Read off the mockup at 1480 by 872. The two drawings share the middle panel, a line apart.
+    // Read off the mockup at 1480 by 872, with both sides made the same width. The two drawings share the middle panel, a line apart.
     let f = frame(&Layout::default());
-    assert_eq!(f.panel(Browse), Some(Rect::new(6., 42., 236., 800.)));
-    assert_eq!(f.panel(Props), Some(Rect::new(1170., 42., 304., 800.)));
+    assert_eq!(f.panel(Browse), Some(Rect::new(6., 42., 270., 800.)));
+    assert_eq!(f.panel(Props), Some(Rect::new(1204., 42., 270., 800.)));
     assert_eq!(
         f.panes,
-        [Rect::new(248., 78., 457.5, 764.), Rect::new(706.5, 78., 457.5, 764.)]
+        [Rect::new(282., 78., 457.5, 764.), Rect::new(740.5, 78., 457.5, 764.)]
     );
     assert_eq!(f.panel(Tables), None);
 }
@@ -62,11 +62,11 @@ fn each_drawing_gives_up_the_bottom_of_itself_for_its_strip() {
     assert_eq!(
         f.feet,
         [
-            Rect::new(248., 842. - FOOT, 457.5, FOOT),
-            Rect::new(706.5, 842. - FOOT, 457.5, FOOT)
+            Rect::new(282., 842. - FOOT, 457.5, FOOT),
+            Rect::new(740.5, 842. - FOOT, 457.5, FOOT)
         ]
     );
-    assert_eq!(f.panes[0], Rect::new(248., 78., 457.5, 764. - FOOT));
+    assert_eq!(f.panes[0], Rect::new(282., 78., 457.5, 764. - FOOT));
     // The line between them runs on down between the strips.
     let line = f.gaps.iter().find(|(g, _)| *g == Gap::Split).map(|(_, r)| r.bottom());
     assert_eq!(line, Some(842.));
@@ -160,10 +160,10 @@ fn gaps_stop_at_their_limits_and_a_side_closes_when_pushed_past() {
     let layout = Layout::default();
     let f = frame(&layout);
     let left = Gap::Side(Side::Left);
-    assert_eq!(layout.resized(left, &f, 40., 0.).size[0], 276.);
+    assert_eq!(layout.resized(left, &f, 40., 0.).size[0], 310.);
     assert_eq!(layout.resized(left, &f, 900., 0.).size[0], 460.);
     assert_eq!(layout.resized(left, &f, -100., 0.).size[0], 190.);
-    assert!(layout.resized(left, &f, -140., 0.).off[0]);
+    assert!(layout.resized(left, &f, -170., 0.).off[0]);
     let shut = Layout {
         off: [true, false, false],
         ..layout.clone()
@@ -228,6 +228,9 @@ fn older_and_damaged_layouts_still_open() {
     // A panel the file has never heard of starts hidden.
     let l = Layout::read(&json!({"zones": [["layers"], ["props"], ["tables"]], "hidden": []}));
     assert!(!l.is_on(History) && l.is_on(Props));
+    // The parts tab was renamed, and one left out stays left out.
+    let l = Layout::read(&json!({"left_out": ["tables Parts"]}));
+    assert!(!l.has(Part::Tables, "Bill of materials") && l.has(Part::Tables, "Parts"));
 }
 
 #[test]
