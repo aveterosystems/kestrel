@@ -1,4 +1,4 @@
-use ecad_edit::{Command, Item};
+use ecad_edit::{Command, Item, StackEdit};
 
 use super::{counting::compare_with_engine, *};
 
@@ -56,6 +56,17 @@ fn the_board_is_checked_again_after_an_edit_and_after_undoing_it(cx: &mut TestAp
         assert!(kinds(&found(this, Set::Board)).contains(&CROSSING));
         compare_with_engine(this, "after undoing it");
     });
+}
+
+#[gpui::test]
+fn the_board_is_checked_again_when_its_vias_are_limited(cx: &mut TestAppContext) {
+    let (view, cx) = shown("limiting-vias", true, cx);
+    view.update(cx, |this, cx| {
+        this.edit(&Command::Stack(StackEdit::LimitVias(true)), cx).unwrap();
+        assert!(this.is_out_of_date(Set::Board));
+    });
+    cx.run_until_parked();
+    view.update(cx, |this, _| assert_eq!(runs(this), [2, 1]));
 }
 
 #[gpui::test]

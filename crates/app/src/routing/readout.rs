@@ -150,9 +150,18 @@ impl Workspace {
             ViaKind::Buried => "Buried via",
             ViaKind::Micro => "Microvia",
         };
+        // It may reach further than the track goes: the maker joins the layers of the spans in the stack only.
+        let reach = match via.kind {
+            ViaKind::Through => String::new(),
+            _ => format!(
+                ", {} to {}",
+                self.design.layer_name(via.span.0),
+                self.design.layer_name(via.span.1)
+            ),
+        };
         div()
             .text_color(self.theme.ink2)
-            .child(format!("{kind} {across} with a hole of {hole}"))
+            .child(format!("{kind} {across} with a hole of {hole}{reach}"))
     }
 
     fn wrong(&self, words: impl Into<gpui::SharedString>) -> Div {

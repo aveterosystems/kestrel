@@ -2,23 +2,27 @@
 //!
 //! - `section`: the drawing of the board cut through; `layers`: the table beside it, a row for every sheet
 //! - `impedance`: the table of the widths that give an impedance on every layer; `widths`: working them out
+//! - `spans`: the table of the layers that vias may run between; `new_span`: adding one; `bars`: the same beside the drawing
 //! - `pairs`: adding and removing copper layers, two at a time
 //! - `figures`: the boxes that figures are typed in; `materials`: what insulation can be made of
 //! - `steps`: making a change to the stack, and taking it back while the page is open
 
+mod bars;
 mod figures;
 mod impedance;
 mod layers;
 mod materials;
+mod new_span;
 mod pairs;
 mod section;
+mod spans;
 mod steps;
 #[cfg(test)]
 mod tests;
 mod widths;
 
 use ecad_edit::{StackEdit, is_symmetric};
-use ecad_model::{Nm, StackKind, StackLayer};
+use ecad_model::{Nm, StackKind, StackLayer, ViaSpan};
 use gpui::{Context, Div, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
@@ -43,15 +47,24 @@ enum Tab {
     #[default]
     Layers,
     Impedance,
+    Spans,
 }
 
-const TABS: [(Tab, &str); 2] = [(Tab::Layers, "Layers"), (Tab::Impedance, "Impedance")];
+const TABS: [(Tab, &str); 3] = [
+    (Tab::Layers, "Layers"),
+    (Tab::Impedance, "Impedance"),
+    (Tab::Spans, "Via spans"),
+];
 
 /// What the page shows and how, which is not part of the design.
 pub(crate) struct StackPage {
     tab: Tab,
     /// The sheet that is picked, by its place in the stack.
     chosen: usize,
+    /// The via span that is picked.
+    span: Option<ViaSpan>,
+    /// The one that is being put together, until it is added.
+    new_span: Option<ViaSpan>,
     /// What is changed in one half of the board is changed in the other.
     keep_symmetric: bool,
     to_scale: bool,
@@ -68,6 +81,8 @@ impl Default for StackPage {
         Self {
             tab: Tab::default(),
             chosen: 0,
+            span: None,
+            new_span: None,
             keep_symmetric: true,
             to_scale: false,
             narrow: false,
@@ -83,6 +98,11 @@ impl StackPage {
     pub(crate) fn restacked(&mut self) {
         self.version += 1;
     }
+
+    /// The via spans are what a finding of the checks is about.
+    pub(crate) fn show_spans(&mut self) {
+        self.tab = Tab::Spans;
+    }
 }
 
 impl Workspace {
@@ -95,6 +115,7 @@ impl Workspace {
         let (table, titles) = match self.stack_page.tab {
             Tab::Layers => (self.layers_table(window, cx).into_any_element(), layers::TITLES),
             Tab::Impedance => (self.impedance_table(window, cx), impedance::TITLES),
+            Tab::Spans => (self.spans_table(cx), layers::TITLES),
         };
         let drawing = (!self.stack_page.narrow).then(|| self.cut_through(cx));
         let body = div()
@@ -156,6 +177,7 @@ impl Workspace {
         });
         let is_table = page.tab == Tab::Layers;
         let symmetric = is_table.then(|| div().flex().child(symmetric.flex_none()));
+        let limit = (page.tab == Tab::Spans).then(|| div().flex().child(self.limit_tick(cx)));
         let pairs = is_table.then(|| self.pair_buttons(cx));
         div()
             .flex()
@@ -170,6 +192,7 @@ impl Workspace {
             .children(pairs)
             .child(div().flex_1())
             .children(symmetric)
+            .children(limit)
             .when(!page.narrow, |s| s.child(div().flex().child(scale.flex_none())))
     }
 
@@ -181,6 +204,10 @@ impl Workspace {
         let (said, ink) = match wrong {
             Some(why) => (why, theme.err),
             None if self.editing.is_relayering() => ("Giving the board its other layers.".to_owned(), theme.ink3),
+            None if self.stack_page.tab == Tab::Spans => {
+                let (words, is_warning) = self.say_of_spans();
+                (words, if is_warning { theme.warn } else { theme.ink3 })
+            }
             None if !is_symmetric(stack) => (
                 "The two halves of the board differ, so it may bow when it is soldered.".to_owned(),
                 theme.warn,

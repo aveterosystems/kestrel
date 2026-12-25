@@ -23,6 +23,7 @@ impl Change {
             || old.title != new.title
             || old.layers != new.layers
             || old.stackup != new.stackup
+            || old.spans != new.spans
             || old.limits != new.limits
             || old.classes != new.classes
             || old.nets != new.nets;

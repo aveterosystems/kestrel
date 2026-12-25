@@ -1,10 +1,12 @@
 //! Changing what the board is made of: the sheets of its layer stack.
 //!
 //! `mod` holds the changes and what each may be, `mirror` which sheets lie opposite each other, `start` makes a stack
-//! for a board whose file has none, and `layers` works out one with more or fewer copper layers.
+//! for a board whose file has none, `layers` works out one with more or fewer copper layers, and `spans` says which
+//! layers vias may run between.
 
 mod layers;
 mod mirror;
+mod spans;
 mod start;
 #[cfg(test)]
 mod tests;
@@ -17,6 +19,7 @@ use super::Error;
 
 pub use layers::{Relayered, add_layers, remove_layers};
 pub use mirror::{is_symmetric, opposite};
+pub use spans::spans_in_use;
 
 /// A change to the layer stack. Sheets go by their place in [`Board::stackup`].
 #[derive(Clone, Debug, PartialEq)]
@@ -29,6 +32,11 @@ pub enum StackEdit {
         to: SheetSetting,
         mirrored: bool,
     },
+    /// Whether vias may run only between the layers of a list. It starts with those that they run between now.
+    LimitVias(bool),
+    /// Lets vias run between two more layers, and no others than those of the list.
+    AddSpan(ViaSpan),
+    RemoveSpan(ViaSpan),
 }
 
 /// One property of a sheet, and its new value.
@@ -72,6 +80,9 @@ pub(super) fn change(board: &mut Board, edit: &StackEdit) -> Result<(), Error> {
                 set(board, other, to)?;
             }
         }
+        StackEdit::LimitVias(on) => return spans::limit(board, *on),
+        StackEdit::AddSpan(span) => return spans::add(board, *span),
+        StackEdit::RemoveSpan(span) => return spans::remove(board, *span),
     }
     // KiCad keeps the thickness of the whole board beside the stack, and has it as the sum.
     board.thickness = board.stackup.iter().map(|sheet| sheet.thickness).sum();

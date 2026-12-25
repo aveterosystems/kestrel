@@ -11,13 +11,14 @@ use std::path::{Component, Path, PathBuf};
 use crate::{Error, quote};
 
 /// The files that go by the name of their project.
-const NAMED: [&str; 6] = [
+const NAMED: [&str; 7] = [
     "kicad_pro",
     "kicad_prl",
     "kicad_pcb",
     "kicad_sch",
     "kicad_dru",
     "simulation.json",
+    "kestrel",
 ];
 
 /// Everything that a copy of a project takes along.

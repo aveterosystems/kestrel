@@ -31,7 +31,7 @@ pub use bounds::{around, body, grip};
 pub use change::{Change, Touched};
 pub use command::{
     AreaSetting, Clipboard, Command, Edge, Error, Laying, New, Outcome, PadUpdate, PartUpdate, Pivot, Relayered,
-    Setting, SheetSetting, StackEdit, Update, add_layers, is_symmetric, movable, opposite, remove_layers,
+    Setting, SheetSetting, StackEdit, Update, add_layers, is_symmetric, movable, opposite, remove_layers, spans_in_use,
 };
 pub use groups::Groups;
 pub use history::History;

@@ -77,6 +77,9 @@ use crate::{
 /// The product's name.
 const NAME: &str = "Kestrel";
 
+/// The ending of a project's own file, beside KiCad's.
+const PROJECT_ENDING: &str = "kestrel";
+
 fn main() {
     let start = Instant::now();
     if let Some(folder) = settings::faults() {

@@ -2,7 +2,7 @@
 
 use std::sync::atomic::Ordering;
 
-use ecad_model::{CopperUse, LayerId, LayerKind, Point, ViaKind};
+use ecad_model::{CopperUse, LayerId, LayerKind, Point};
 
 use crate::room::{Room, nearest};
 use crate::route::spot::Spot;
@@ -146,11 +146,8 @@ impl Route {
 
     /// Puts a via to that layer at the end of the head.
     fn change_to(&mut self, layer: LayerId) -> bool {
-        let next = Next {
-            layer,
-            kind: ViaKind::Through,
-        };
-        self.next = Some(next);
+        let through = self.world.board().through_span();
+        self.next = through.map(|span| Next { layer, span });
         self.fit_via_to(self.start_of_head());
         self.via_room.is_some()
     }

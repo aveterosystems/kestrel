@@ -43,8 +43,17 @@ GPL fits the parity goal and matches Seam (AGPL) and Porchlight (GPL). KiCad cod
 - Keep every token Kestrel does not understand and write it back unchanged.
 - Recover from damaged files, and say what was repaired. KiCad's own `RoyalBlue54L-Feather` demo board has 349 lines with a missing bracket, and KiCad opens it anyway.
 - Refuse to save over a file from a newer format version than Kestrel knows. Open it read-only instead.
-- Data KiCad cannot hold, such as SI setups, goes in a `.via` sidecar file next to the project.
-- Kestrel's internal model is its own. A native format can come later if the sidecar gets painful.
+- Kestrel's internal model is its own.
+
+**A Kestrel project** is a folder with one file of our own, `<name>.kestrel`, beside KiCad's files of the same name.
+
+- **It holds what KiCad has no place for**: today the spans that vias may have, and later simulation setups, electrical rules, review notes and output settings. The schematic and the board stay in KiCad's files alone, so there is never a second copy of a design to keep in step.
+- **A KiCad project opens as it is.** The file is written once there is something to keep in it.
+- **It is text that works well with Git**: JSON with a version number, always in the same order. What a version does not know, it keeps. A file from a newer version is never written over.
+- **It names layers and nets by name**, and parts and tracks by KiCad's own ids.
+- Still to come: `<name>.simulation.json` moves into it, New project makes one, and it is what you double-click.
+
+**Our own format for the schematic and board** comes only if something has to change what they are and cannot stand beside them, such as one project with several connected boards. KiCad's files would then be something to open and to export.
 
 ### 3. Interface toolkit: GPUI
 
@@ -103,7 +112,7 @@ These are cheap now and painful to retrofit:
 - Rules can express time as well as length.
 - A project can hold more than one board.
 
-- Nets can have sources and loads, and parts can have power and thermal figures. KiCad files have no place for these, so they go in the `.via` sidecar.
+- Nets can have sources and loads, and parts can have power and thermal figures. KiCad files have no place for these, so they go in a file beside the project.
 
 ### Building blocks
 

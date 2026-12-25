@@ -111,7 +111,7 @@ Phases come from [PLAN.md](PLAN.md). "Stated" means the plan promises it without
 | Drag parts with tracks attached | Yes, as a preference | Yes, highlight mode only | Yes | 3 |
 | Via stitching and shielding | Both | v11, with exclusions; free vias before | No | 3 |
 | Teardrops | Yes | Yes | No | 3 |
-| Blind, buried, micro vias | Via types in the stackup | Yes | Next-layer vias only | 2 basics, 5 rest |
+| Blind, buried, micro vias | Via types in the stackup | Yes, without a list of spans | Next-layer vias only | 2, built: spans in the stackup, kept to while routing and checked; back drilling 5 |
 | Pin and gate swap | Yes, also pairs | Yes (v10) | No | 4 |
 
 ## 5. Placement and editing

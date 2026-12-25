@@ -5,6 +5,7 @@ use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, Styled, 
 
 use super::finding::{Finding, Place};
 use crate::{
+    board_setup::SetupPage,
     widgets::rows::{pairs, row},
     widgets::{button, link, marked, swatch, tip},
     workspace::Workspace,
@@ -70,6 +71,9 @@ impl Workspace {
         if let Some((rule, page)) = &finding.rule {
             let page = *page;
             let open = move |this: &mut Self, _: &gpui::ClickEvent, window: &mut Window, cx: &mut Context<Self>| {
+                if page == SetupPage::Stack {
+                    this.stack_page.show_spans();
+                }
                 this.open_setup(Some(page), window, cx);
             };
             let link = link("setby", rule.clone(), theme)

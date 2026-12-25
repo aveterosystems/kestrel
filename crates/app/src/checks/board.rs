@@ -174,7 +174,10 @@ fn from_engine(found: &drc::Finding, design: &Design, rules: &Rules) -> Finding 
             .wanted
             .filter(|_| has_figures)
             .map(|limit| Wanted::new(limit, amount)),
-        rule: (found.reason != Reason::Nothing).then(|| (capital(&rule), page_of(found.reason))),
+        rule: match found.kind {
+            drc::Kind::ViaSpan => Some(("Layer stack".into(), SetupPage::Stack)),
+            _ => (found.reason != Reason::Nothing).then(|| (capital(&rule), page_of(found.reason))),
+        },
     }
 }
 
@@ -284,4 +287,6 @@ pub(super) fn is_same(a: &Board, b: &Board) -> bool {
         && Arc::ptr_eq(&a.classes, &b.classes)
         && Arc::ptr_eq(&a.limits, &b.limits)
         && Arc::ptr_eq(&a.layers, &b.layers)
+        && Arc::ptr_eq(&a.stackup, &b.stackup)
+        && Arc::ptr_eq(&a.spans, &b.spans)
 }

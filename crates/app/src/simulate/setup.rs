@@ -1,13 +1,13 @@
 //! What the user says about supplies, loads and warm parts, written into the solver's setup and saved with the project.
 
-use std::{collections::HashSet, fs, io, path::Path};
+use std::{collections::HashSet, io};
 
 use ecad_model::{NetId, PadKind};
 use ecad_sim::{Demand, Load, PartHeat, Pins, Setup, Supply};
 use gpui::Context;
 
 use crate::{
-    design::{Design, names::net_short},
+    design::{Design, names::net_short, project_file::write_whole},
     simulate::{
         is_ground, rail,
         rails::{Rail, regulator},
@@ -185,7 +185,7 @@ impl Workspace {
     /// Saves the simulation setup beside the project, if it changed.
     pub(crate) fn save_setup(&mut self) -> io::Result<()> {
         if let (true, Some(path)) = (self.simulation.unsaved, &self.design.setup_file) {
-            write(&self.simulation.setup, path)?;
+            write_whole(self.simulation.setup.to_json().as_bytes(), path)?;
         }
         self.simulation.unsaved = false;
         Ok(())
@@ -214,11 +214,4 @@ impl Workspace {
             None => cx.notify(),
         }
     }
-}
-
-/// Writes beside the old file first, so a crash cannot leave half a file.
-fn write(setup: &Setup, path: &Path) -> io::Result<()> {
-    let part = path.with_extension("part");
-    fs::write(&part, setup.to_json())?;
-    fs::rename(part, path)
 }

@@ -16,9 +16,9 @@ const RESIN: u32 = 0xb9a36c;
 const MASK: u32 = 0x2f7d4f;
 /// How high a row of the table is.
 pub(super) const ROW: f32 = 29.;
-const WIDE: f32 = 190.;
+pub(super) const WIDE: f32 = 190.;
 /// The room for the lines that lead to the table.
-const LEAD: f32 = 34.;
+pub(super) const LEAD: f32 = 34.;
 /// Drawn to scale, a board of two layers would be too low to see anything in it.
 const LEAST_HIGH: f32 = 260.;
 /// How high copper and solder mask are, where every sheet has a row to itself.
@@ -42,13 +42,18 @@ impl Workspace {
         let count = self.design.facts.copper.len();
         let layers = if count == 1 { "layer" } else { "layers" };
         let caption = format!("{} thick, {count} copper {layers}", self.unit().full(whole as f64, 3));
-        div()
-            .flex_none()
-            .relative()
-            .w(px(WIDE + LEAD))
-            .child(div().children(bands))
-            .children(self.frames(&heights))
-            .when(self.stack_page.to_scale, |s| s.child(self.leads(&heights)))
+        let bands: Vec<_> = bands.collect();
+        let drawing = div().flex_none().relative().child(div().children(bands));
+        let drawing = if self.stack_page.tab == Tab::Spans {
+            let (bars, room) = self.span_bars(&heights, cx);
+            drawing.w(px(WIDE + room)).children(bars)
+        } else {
+            drawing
+                .w(px(WIDE + LEAD))
+                .children(self.frames(&heights))
+                .when(self.stack_page.to_scale, |s| s.child(self.leads(&heights)))
+        };
+        drawing
             .child(div().pt(px(10.)).text_color(self.theme.ink3).child(caption))
             .into_any_element()
     }

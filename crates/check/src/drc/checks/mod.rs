@@ -32,6 +32,7 @@ mod track_angle;
 mod track_size;
 mod tuning_profiles;
 mod variables;
+mod via_spans;
 mod zones;
 
 use ecad_model::{NetId, Nm, Point, Rect};
@@ -112,6 +113,7 @@ pub(super) const ALL: &[Check] = &[
     footprints::FOOTPRINTS,
     LIBRARY,
     variables::VARIABLES,
+    via_spans::VIA_SPANS,
     assertions::ASSERTIONS,
 ];
 

@@ -225,7 +225,24 @@ fn kinds_of(board: &Board) -> String {
 #[test]
 fn a_layer_stays_while_a_via_ends_on_it() {
     let mut board = board();
-    let via = |from, to| Via {
+    board.vias = Arc::new(vec![blind(0, 3)]);
+    assert!(remove_layers(&board, LayerId(1)).is_ok());
+    board.vias = Arc::new(vec![blind(0, 2)]);
+    assert!(
+        remove_layers(&board, LayerId(1)).is_err(),
+        "it ends on the opposite one"
+    );
+}
+
+fn span(from: u8, to: u8, is_micro: bool) -> ViaSpan {
+    ViaSpan {
+        layers: (LayerId(from), LayerId(to)),
+        is_micro,
+    }
+}
+
+fn blind(from: u8, to: u8) -> Via {
+    Via {
         span: (LayerId(from), LayerId(to)),
         at: Point::ZERO,
         size: 600_000,
@@ -235,12 +252,56 @@ fn a_layer_stays_while_a_via_ends_on_it() {
         net: NetId::NONE,
         locked: false,
         src: None,
+    }
+}
+
+#[test]
+fn via_spans_start_with_those_in_use_and_keep_plain_vias() {
+    let mut board = board();
+    board.vias = Arc::new(vec![blind(1, 2), blind(1, 2), blind(0, 3)]);
+    assert!(board.has_span_for(&blind(0, 1)), "nobody has said");
+    let mut history = History::new(board);
+    let mut change = |edit| {
+        history
+            .apply(&Command::Stack(edit))
+            .map(|done| done.board.spans.to_vec())
     };
-    board.vias = Arc::new(vec![via(0, 3)]);
-    assert!(remove_layers(&board, LayerId(1)).is_ok());
-    board.vias = Arc::new(vec![via(0, 2)]);
-    assert!(
-        remove_layers(&board, LayerId(1)).is_err(),
-        "it ends on the opposite one"
+    let through = span(0, 3, false);
+    let limited = change(StackEdit::LimitVias(true)).unwrap();
+    assert_eq!(limited, [through, span(1, 2, false)]);
+    let more = change(StackEdit::AddSpan(span(1, 0, true))).unwrap();
+    assert_eq!(
+        more,
+        [through, span(0, 1, true), span(1, 2, false)],
+        "the upper layer first"
     );
+    for refused in [span(0, 1, true), span(2, 2, false), span(0, 9, false)] {
+        assert!(change(StackEdit::AddSpan(refused)).is_err());
+    }
+    assert!(change(StackEdit::RemoveSpan(through)).is_err());
+    assert_eq!(change(StackEdit::RemoveSpan(span(1, 2, false))).unwrap().len(), 2);
+    let board = history.board();
+    assert!(!board.has_span_for(&blind(1, 2)) && board.has_span_for(&blind(0, 3)));
+    assert_eq!(board.thickness, 1_600_000, "it is as thick as before");
+    assert!(history.undo().unwrap().restacked);
+    assert_eq!(*history.board().spans, more);
+    history.go_to(0);
+    assert!(history.board().spans.is_empty());
+    history.redo();
+    assert_eq!(*history.board().spans, limited);
+}
+
+#[test]
+fn via_spans_follow_their_layers() {
+    let mut board = board();
+    board.spans = Arc::new(vec![span(0, 3, false), span(0, 1, true), span(1, 2, false)]);
+    let more = add_layers(&board, LayerId(0), true).unwrap();
+    assert_eq!(
+        more.spans(&board),
+        [span(0, 5, false), span(0, 2, true), span(2, 3, false)]
+    );
+    assert!(remove_layers(&board, LayerId(1)).is_err(), "a span ends there");
+    board.spans = Arc::new(vec![span(0, 3, false)]);
+    let fewer = remove_layers(&board, LayerId(1)).unwrap();
+    assert_eq!(fewer.spans(&board), [span(0, 1, false)]);
 }
