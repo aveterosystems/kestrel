@@ -100,7 +100,6 @@ impl Workspace {
             result_kind: ResultKind::Drop,
             simulation,
             frame: Frame::default(),
-            natural_heights: BTreeMap::new(),
             sliding: Sliding::default(),
             browser: Browser::new(cx),
             solo: None,

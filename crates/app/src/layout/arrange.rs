@@ -1,7 +1,5 @@
 //! The place of everything in a window of a given size.
 
-use std::collections::BTreeMap;
-
 use crate::layout::{Frame, Gap, Layout, Panel, Panes, Rect, Side};
 
 pub(crate) const TITLE: f32 = 42.;
@@ -16,9 +14,8 @@ const STAGE_MIN: f32 = 300.;
 const PANES_MIN: f32 = 140.;
 
 impl Layout {
-    /// Places everything. `natural` gives the height that fits a panel's contents, for the
-    /// panels that take only what they need.
-    pub(crate) fn arrange(&self, (w, h): (f32, f32), panes: Panes, natural: &BTreeMap<Panel, f32>) -> Frame {
+    /// Places everything.
+    pub(crate) fn arrange(&self, (w, h): (f32, f32), panes: Panes) -> Frame {
         let gap = self.gap();
         let mut frame = Frame {
             window: (w, h),
@@ -44,11 +41,11 @@ impl Layout {
         frame.gaps.push((Gap::Side(Side::Right), right_gap));
         if sides[0] {
             let area = Rect::new(gap, top, wide[0], stage.h);
-            self.column(Side::Left, area, natural, &mut frame);
+            self.column(Side::Left, area, &mut frame);
         }
         if sides[1] {
             let area = Rect::new(right, top, wide[1], stage.h);
-            self.column(Side::Right, area, natural, &mut frame);
+            self.column(Side::Right, area, &mut frame);
         }
 
         frame.bar = Rect::new(stage.x, top, stage.w, HEAD);
@@ -97,11 +94,6 @@ impl Layout {
         if self.compact { 4. } else { 6. }
     }
 
-    /// Whether a panel takes the height of its contents rather than a share.
-    fn fits(&self, panel: Panel) -> bool {
-        panel == Panel::Layers && !self.grow.contains_key(&panel)
-    }
-
     /// How much of what is left a panel takes against the others beside it. The part browser holds much more than the
     /// rest of a side.
     fn weight(&self, panel: Panel, usual: f32) -> f32 {
@@ -109,7 +101,7 @@ impl Layout {
         self.grow.get(&panel).copied().unwrap_or(usual)
     }
 
-    fn column(&self, side: Side, area: Rect, natural: &BTreeMap<Panel, f32>, frame: &mut Frame) {
+    fn column(&self, side: Side, area: Rect, frame: &mut Frame) {
         let groups = self.groups(side);
         let gap = self.gap();
         let fronts: Vec<Panel> = groups.iter().map(|g| self.front_of(g)).collect();
@@ -119,32 +111,10 @@ impl Layout {
         let count = fronts.iter().filter(|p| open(p)).count() as f32;
         let least = (room / count.max(1.)).min(132.);
 
-        let mut heights: Vec<f32> = fronts
-            .iter()
-            .map(|p| {
-                if !open(p) {
-                    HEAD
-                } else {
-                    natural.get(p).copied().unwrap_or(300.).max(least)
-                }
-            })
-            .collect();
-        let fit: Vec<usize> = (0..fronts.len())
-            .filter(|&i| open(&fronts[i]) && self.fits(fronts[i]))
-            .collect();
-        let grow: Vec<usize> = (0..fronts.len())
-            .filter(|&i| open(&fronts[i]) && !self.fits(fronts[i]))
-            .collect();
-        let asked: f32 = fit.iter().map(|&i| heights[i] - least).sum();
-        let spare = (room - least * count).max(0.);
-        if asked > spare {
-            for &i in &fit {
-                heights[i] = least + (heights[i] - least) * spare / asked;
-            }
-        }
-        let rest = room - fit.iter().map(|&i| heights[i]).sum::<f32>();
+        let grow: Vec<usize> = (0..fronts.len()).filter(|&i| open(&fronts[i])).collect();
         let weights: Vec<f32> = grow.iter().map(|&i| self.weight(fronts[i], 1.)).collect();
-        for (i, v) in grow.iter().zip(shares(rest, &weights, least)) {
+        let mut heights = vec![HEAD; fronts.len()];
+        for (i, v) in grow.iter().zip(shares(room, &weights, least)) {
             heights[*i] = v;
         }
 

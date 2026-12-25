@@ -1,5 +1,6 @@
 //! The results in the panels at the side. This file holds what every kind of result shares.
 //!
+//! - `analysis`: the Simulation panel, with the choice of what to simulate
 //! - `heading`: the result in one figure, at the top
 //! - `verdict`: whether the board passes, for a board with nothing selected
 //! - `power`: voltage drop and current density
@@ -10,6 +11,7 @@
 //! - `cross_section`: the cut across a line, drawn to scale
 //! - `width`: the width that gives an impedance; `width_chart`: impedance against width
 
+mod analysis;
 mod cross_section;
 mod heading;
 mod heat;

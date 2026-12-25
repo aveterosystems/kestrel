@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use serde_json::json;
 
 use crate::layout::{
@@ -13,7 +11,17 @@ use crate::layout::{
 const WIN: (f32, f32) = (1480., 872.);
 
 fn frame(layout: &Layout) -> Frame {
-    layout.arrange(WIN, Panes::Both, &[(Layers, 435.)].into())
+    layout.arrange(WIN, Panes::Both)
+}
+
+/// Two panels on the left, for the tests of moving panels about.
+fn two_on_the_left() -> Layout {
+    Layout {
+        zones: [vec![History, Browse], vec![Props, Simulation, Library], vec![Tables]],
+        tabs: [Simulation].into(),
+        hidden: [Library].into(),
+        ..Layout::default()
+    }
 }
 
 /// Every panel sits in exactly one place, whatever has been done to the layout.
@@ -38,8 +46,7 @@ fn check(layout: &Layout) {
 fn standard_layout_matches_the_mockup_to_the_pixel() {
     // Read off the mockup at 1480 by 872. The two drawings share the middle panel, a line apart.
     let f = frame(&Layout::default());
-    assert_eq!(f.panel(Layers), Some(Rect::new(6., 42., 236., 435.)));
-    assert_eq!(f.panel(Browse), Some(Rect::new(6., 483., 236., 359.)));
+    assert_eq!(f.panel(Browse), Some(Rect::new(6., 42., 236., 800.)));
     assert_eq!(f.panel(Props), Some(Rect::new(1170., 42., 304., 800.)));
     assert_eq!(
         f.panes,
@@ -70,7 +77,7 @@ fn stacked_drawings_give_the_strip_only_from_the_lower_one() {
         stack: true,
         ..Layout::default()
     }
-    .arrange(WIN, Panes::Both, &[(Layers, 435.)].into());
+    .arrange(WIN, Panes::Both);
     let upper = f.panes[0];
     f.make_foot();
     assert_eq!(f.panes[0], upper);
@@ -120,31 +127,31 @@ fn random_moves_never_lose_a_panel_or_overlap() {
 
 #[test]
 fn tabs_share_a_spot_and_only_the_front_one_shows() {
-    let mut layout = Layout::default();
-    layout.join(Browse, Layers);
-    assert_eq!(layout.groups(Side::Left), [vec![Layers, Browse]]);
-    assert!(layout.is_seen(Browse) && !layout.is_seen(Layers));
-    layout.bring_up(Layers);
-    assert_eq!(layout.fronts(Side::Left), [Layers]);
+    let mut layout = two_on_the_left();
+    layout.join(Browse, History);
+    assert_eq!(layout.groups(Side::Left), [vec![History, Browse]]);
+    assert!(layout.is_seen(Browse) && !layout.is_seen(History));
+    layout.bring_up(History);
+    assert_eq!(layout.fronts(Side::Left), [History]);
     // The leader leaves, and the next one leads in its place.
-    layout.move_to(Layers, Side::Right, 0);
+    layout.move_to(History, Side::Right, 0);
     assert_eq!(layout.groups(Side::Left), [vec![Browse]]);
-    assert_eq!(layout.fronts(Side::Right), [Layers, Props]);
-    layout.join(Layers, Props);
+    assert_eq!(layout.fronts(Side::Right), [History, Props]);
+    layout.join(History, Props);
     layout.take_out(Props);
-    assert_eq!(layout.groups(Side::Right), [vec![Layers], vec![Props]]);
+    assert_eq!(layout.groups(Side::Right), [vec![Simulation, History], vec![Props]]);
 }
 
 #[test]
 fn panels_move_along_a_side_with_their_tabs() {
-    let mut layout = Layout::default();
-    layout.join(History, Browse);
-    layout.show(History, true);
-    assert_eq!(layout.groups(Side::Left), [vec![Layers], vec![Browse, History]]);
-    layout.nudge(History, false);
-    assert_eq!(layout.groups(Side::Left), [vec![Browse, History], vec![Layers]]);
+    let mut layout = two_on_the_left();
+    layout.join(Library, Browse);
+    layout.show(Library, true);
+    assert_eq!(layout.groups(Side::Left), [vec![History], vec![Browse, Library]]);
+    layout.nudge(Library, false);
+    assert_eq!(layout.groups(Side::Left), [vec![Browse, Library], vec![History]]);
     layout.nudge(Browse, false);
-    assert_eq!(layout.groups(Side::Left), [vec![Browse, History], vec![Layers]]);
+    assert_eq!(layout.groups(Side::Left), [vec![Browse, Library], vec![History]]);
 }
 
 #[test]
@@ -163,23 +170,24 @@ fn gaps_stop_at_their_limits_and_a_side_closes_when_pushed_past() {
     assert!(!shut.resized(left, &frame(&shut), 120., 0.).off[0]);
     assert_eq!(layout.resized(Gap::Split, &f, 9000., 0.).split, 0.85);
 
-    let grown = layout.resized(Gap::Panel(Browse), &f, 0., -500.);
+    let two = two_on_the_left();
+    let grown = two.resized(Gap::Panel(Browse), &frame(&two), 0., -500.);
     let g = frame(&grown);
-    assert_eq!(g.panel(Layers).map(|r| r.h.round()), Some(132.));
+    assert_eq!(g.panel(History).map(|r| r.h.round()), Some(132.));
     assert_eq!(g.panel(Browse).map(|r| r.h.round()), Some(662.));
     let mut back = grown;
     back.reset(Gap::Panel(Browse));
-    assert_eq!(frame(&back), f);
+    assert_eq!(frame(&back), frame(&two));
 }
 
 #[test]
 fn a_header_joins_an_edge_inserts_and_the_middle_does_nothing() {
-    let layout = Layout::default();
+    let layout = two_on_the_left();
     let f = frame(&layout);
     let head = layout.spot(Browse, &f, 1300., 60.).expect("over a header");
     assert_eq!((head.join, head.go), (true, DropMove::Join(Props)));
     let under = layout.spot(Browse, &f, 1300., 830.).expect("under the panel");
-    // Behind the two that are hidden there.
+    // Behind the one that is hidden there.
     assert_eq!((under.join, under.go), (false, DropMove::To(Side::Right, 3)));
     assert_eq!(layout.spot(Browse, &f, 700., 400.), None);
     // Nothing is at the bottom yet, so the whole strip lights up.
@@ -192,7 +200,7 @@ fn a_header_joins_an_edge_inserts_and_the_middle_does_nothing() {
 #[test]
 fn a_layout_survives_a_save_and_a_load() {
     let mut l = built_in("Review");
-    l.join(History, Layers);
+    l.join(History, Browse);
     l.size[0] = 300.;
     l.hidden_tools.insert("via".into());
     l.leave_out(Part::Foot, "grid", true);
@@ -228,7 +236,7 @@ fn a_small_window_keeps_room_for_the_drawings() {
         dock: Some(TableTab::Nets),
         ..Default::default()
     };
-    let f = l.arrange((900., 560.), Panes::Both, &BTreeMap::new());
+    let f = l.arrange((900., 560.), Panes::Both);
     assert!(f.stage.w >= 299. && f.panes[0].h >= 100., "{f:?}");
 }
 

@@ -1,12 +1,17 @@
-//! The strip under the board: a tab for each copper layer, then how the other layers are drawn and what else the
-//! board shows. It is always there while the board is, in the same place, so nothing moves from view to view.
+//! The strip under the board: a tab for each copper layer and each printed layer, then how the other layers are
+//! drawn and what else the board shows. It is always there while the board is, in the same place, so nothing moves from view to view.
 
-use gpui::{AnyElement, Context, IntoElement, ParentElement, Role, Stateful, Styled, div, prelude::*, px};
+use ecad_model::LayerKind;
+use gpui::{
+    AnyElement, Context, Div, ElementId, Hsla, IntoElement, MouseButton, ParentElement, Role, SharedString, Stateful,
+    Styled, Toggled, div, prelude::*, px,
+};
 
 use crate::{
-    drawings::shows::OtherLayers,
+    drawings::shows::{OtherLayers, PRINTED_LAYERS},
     layout::Rect,
     overlays::Popover,
+    theme::Theme,
     widgets::{Seg, choice, opens, place, press, quiet, seg, swatch, tip},
     workspace::Workspace,
 };
@@ -37,27 +42,56 @@ impl Workspace {
         Some(strip.into_any_element())
     }
 
-    /// A tab for each copper layer, from the top, which scrolls when there are more than fit.
-    fn layer_tabs(&self, cx: &mut Context<Self>) -> Stateful<gpui::Div> {
+    /// A tab for each copper layer from the top, then the printed layers, scrolling when there are more than fit.
+    fn layer_tabs(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let (theme, design) = (&self.theme, &self.design);
-        let tabs = design.facts.copper.iter().enumerate().map(|(i, l)| {
+        let copper = design.facts.copper.iter().enumerate().map(|(i, l)| {
             let on = i == self.board_shows.layer;
             let seen = self.board_shows.seen.get(i).copied().unwrap_or(true);
-            let name = design.layer_name(*l).to_owned();
-            press(("layer", i), name.clone(), theme)
-                .aria_selected(on)
-                .flex_none()
-                .h(px(26.))
-                .px(px(9.))
-                .gap(px(6.))
-                .rounded(px(6.))
-                .text_color(if on { theme.ink } else { theme.ink2 })
-                .when(on, |s| s.bg(theme.thumb))
-                .when(!seen, |s| s.opacity(0.45))
-                .child(swatch(self.layer_colour(i)))
-                .child(name)
-                .tooltip(tip(theme, design.facts.role[i].clone(), String::new()))
-                .on_click(cx.listener(move |this, _, _, cx| this.set_layer(i, cx)))
+            let about = format!("{}. Right-click to hide, hold to see it alone.", design.facts.role[i]);
+            layer_tab(
+                ("layer", i),
+                design.layer_name(*l).to_owned(),
+                self.layer_colour(i),
+                on,
+                seen,
+                theme,
+            )
+            .tooltip(tip(theme, about, String::new()))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, _, cx| this.hold_layer(i, cx)),
+            )
+            .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| this.release_layer(cx)))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, cx| this.release_layer(cx)))
+            .on_click(cx.listener(move |this, _, _, cx| this.set_layer(i, cx)))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, _, _, cx| {
+                    if let Some(s) = this.board_shows.seen.get_mut(i) {
+                        *s = !*s;
+                    }
+                    cx.notify();
+                }),
+            )
+        });
+        let printed = PRINTED_LAYERS.into_iter().map(|(id, name)| {
+            let seen = self.board_shows.extras.contains(id);
+            let colour = match id {
+                "silk" => self.colour_of_kind(LayerKind::Silk),
+                "mask" => self.colour_of_kind(LayerKind::Mask),
+                "paste" => self.colour_of_kind(LayerKind::Paste),
+                _ => theme.ink3,
+            };
+            // They cannot be worked on, so a click shows or hides them.
+            layer_tab(id, name, colour, false, seen, theme)
+                .aria_toggled(if seen { Toggled::True } else { Toggled::False })
+                .tooltip(tip(theme, "Click to show or hide", String::new()))
+                .on_click(cx.listener(move |this, _, _, cx| this.show_extra(id, cx)))
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |this, _, _, cx| this.show_extra(id, cx)),
+                )
         });
         div()
             .id("layertabs")
@@ -67,11 +101,13 @@ impl Workspace {
             .items_center()
             .gap(px(2.))
             .overflow_x_scroll()
-            .children(tabs)
+            .children(copper)
+            .child(div().flex_none().w(px(1.)).h(px(16.)).mx(px(4.)).bg(theme.line))
+            .children(printed)
     }
 
     /// Whether the layers other than the one being worked on are drawn, dimmed or left out.
-    fn other_layers(&self, cx: &mut Context<Self>) -> Stateful<gpui::Div> {
+    fn other_layers(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let others = [OtherLayers::Show, OtherLayers::Dim, OtherLayers::Hide];
         let on = others.iter().position(|o| *o == self.board_shows.others);
         let keys = ["lall", "ldim", "lonly"].map(|k| self.keys.text(k));
@@ -99,7 +135,7 @@ impl Workspace {
     }
 
     /// Opens the choice of what the board shows.
-    fn board_view_button(&self, cx: &mut Context<Self>) -> Stateful<gpui::Div> {
+    fn board_view_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = &self.theme;
         let view = quiet("view", "View", false, theme).flex_none().tooltip(tip(
             theme,
@@ -110,4 +146,28 @@ impl Workspace {
             this.open_popover(Popover::View, Some(at), window, cx);
         })
     }
+}
+
+/// One layer's tab: its colour and name, lit while it is worked on and faint while it is hidden.
+fn layer_tab(
+    id: impl Into<ElementId>,
+    name: impl Into<SharedString>,
+    colour: Hsla,
+    on: bool,
+    seen: bool,
+    theme: &Theme,
+) -> Stateful<Div> {
+    let name = name.into();
+    press(id, name.clone(), theme)
+        .aria_selected(on)
+        .flex_none()
+        .h(px(26.))
+        .px(px(9.))
+        .gap(px(6.))
+        .rounded(px(6.))
+        .text_color(if on { theme.ink } else { theme.ink2 })
+        .when(on, |s| s.bg(theme.thumb))
+        .when(!seen, |s| s.opacity(0.45))
+        .child(swatch(colour))
+        .child(name)
 }

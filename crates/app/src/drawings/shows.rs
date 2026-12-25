@@ -29,6 +29,15 @@ pub(crate) const EXTRAS: [(&str, &str, bool); 9] = [
     ("ratsnest", "Connections to route", true),
 ];
 
+/// The things shown that are layers of their own, so they have a tab in the strip under the board.
+pub(crate) const PRINTED_LAYERS: [(&str, &str); 5] = [
+    ("silk", "Silk"),
+    ("courtyard", "Courtyard"),
+    ("fab", "Outlines"),
+    ("mask", "Mask"),
+    ("paste", "Paste"),
+];
+
 pub(crate) const SELECTABLE: [&str; 5] = ["Parts", "Pads", "Tracks", "Vias", "Copper areas"];
 pub(crate) const STRENGTHS: [&str; 5] = ["Tracks", "Pads", "Vias", "Areas", "Dimmed"];
 pub(crate) const GRIDS: [f32; 6] = [0.025, 0.05, 0.1, 0.25, 0.5, 1.27];

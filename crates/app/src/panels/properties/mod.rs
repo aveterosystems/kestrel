@@ -39,7 +39,6 @@ impl Workspace {
         let list = match (&self.selection, self.view) {
             _ if built.is_some() => built.unwrap_or_default(),
             _ if routing.is_some() => routing.unwrap_or_default(),
-            (_, View::Simulate) => self.results_properties(window, cx),
             _ if self.is_group() => self.many_properties(window, cx),
             (Selection::Nothing, view) => match self.finding_properties(window, cx) {
                 Some(list) => list,

@@ -41,6 +41,7 @@ use crate::{
     checks::Checks,
     design::{Design, connections::Connections},
     drafting::Drafting,
+    drawings::SoloLayer,
     drawings::{
         board::{BoardDraw, SharedBoardOnCard},
         board_3d::Board3d,
@@ -51,9 +52,9 @@ use crate::{
     editing::Editing,
     export::Export,
     keys::{Keys, press::HeldKeys},
-    layout::{Frame, Panel},
+    layout::Frame,
     overlays::{Overlay, ShortcutCapture},
-    panels::{SoloLayer, browse::Browser, tables::TablesPanel},
+    panels::{browse::Browser, tables::TablesPanel},
     parts::PartBrowser,
     refilling::Refilling,
     routing::Routing,
@@ -132,8 +133,6 @@ pub(crate) struct Workspace {
     pub drag: Option<Drag>,
 
     pub frame: Frame,
-    /// How high each panel would like to be.
-    pub natural_heights: BTreeMap<Panel, f32>,
     pub sliding: Sliding,
 
     pub browser: Browser,
