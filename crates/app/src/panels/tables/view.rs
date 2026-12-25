@@ -1,16 +1,21 @@
 //! The rows of a table on screen, and choosing one.
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, IntoElement, KeyDownEvent, ParentElement, Role, ScrollStrategy, Styled, div,
-    prelude::*, px, relative, uniform_list,
+    AnyElement, ClickEvent, Context, Div, IntoElement, KeyDownEvent, ParentElement, Role, ScrollStrategy, Stateful,
+    Styled, div, prelude::*, px, relative, uniform_list,
 };
 use gpui_base::Scrollbar;
 
 use crate::{
     checks::{Set, marks::severity_mark},
     layout::TableTab,
-    panels::tables::{cells::Tone, found::is_heading},
-    widgets::{marked, press, ring, swatch, wash},
+    panels::tables::{
+        cells::Tone,
+        columns::{Column, Table, Width},
+        found::is_heading,
+    },
+    theme::Theme,
+    widgets::{marked, press, ring, swatch, tip, wash},
     workspace::{Selection, Workspace},
 };
 
@@ -28,7 +33,9 @@ impl Workspace {
             return self.no_findings_yet(set, cx);
         }
         self.order_rows(tab, cx);
-        let columns = self.table(&self.design, tab).columns().len();
+        self.tables.show_line(self.bom.made);
+        let table = self.table(&self.design, tab);
+        let narrowest = narrowest(&table);
         let n = self.tables.rows.len();
         let (all, to_route) = (self.tables.ask(tab).is_empty(), self.table(&self.design, tab).to_route);
         let nothing = if all && (self.tables.task.is_some() || to_route && self.connections.is_none()) {
@@ -37,6 +44,10 @@ impl Workspace {
             "Nothing is left to route."
         } else if all && Set::of(tab).is_some() {
             "Nothing was found."
+        } else if all && self.assembly.is_some() {
+            "There is nothing to place on this side."
+        } else if all {
+            "There is nothing to list."
         } else {
             "No rows match the filter."
         };
@@ -59,11 +70,7 @@ impl Workspace {
                     div()
                         .h_full()
                         .w_full()
-                        .min_w(px(if columns > 7 || tab == TableTab::Drc {
-                            620.
-                        } else {
-                            420.
-                        }))
+                        .min_w(px(narrowest))
                         .px(px(6.))
                         .pb(px(6.))
                         .flex()
@@ -96,47 +103,37 @@ impl Workspace {
                     .child(Scrollbar::vertical(&self.tables.scroll)),
             )
             .into_any_element();
-        match Set::of(tab) {
-            Some(set) => self.with_state(set, body, cx),
-            None => body,
+        match (Set::of(tab), tab == TableTab::Parts && self.tables.grouped) {
+            (Some(set), _) => self.with_state(set, body, cx),
+            (None, true) => self.with_note(body),
+            (None, false) => body,
         }
     }
 
     /// The titles over the columns, which sort by them.
     fn column_titles(&self, tab: TableTab, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = &self.theme;
-        let table = self.table(&self.design, tab);
-        let sort = self.tables.sorted(tab);
-        let columns = table.columns();
-        div()
+        let titles = div()
             .id("columns")
+            .group("titles")
             .flex()
             .flex_none()
             .h(px(28.))
-            .role(Role::Row)
-            .children(columns.iter().enumerate().map(|(i, column)| {
-                let mine = sort.filter(|s| s.0 == i);
-                let arrow = mine.map_or("", |s| if s.1 { " ↓" } else { " ↑" });
-                let over = theme.ink;
-                share(column.width).child(
-                    press(("column", i), format!("Sort by {}", column.title), theme)
-                        .role(Role::ColumnHeader)
-                        .w_full()
-                        .h(px(28.))
-                        .px(px(12.))
-                        .when(column.right, |s| s.justify_end())
-                        .rounded(px(6.))
-                        .text_color(if mine.is_some() { theme.ink } else { theme.ink3 })
-                        .hover(move |s| s.text_color(over))
-                        .child(div().min_w_0().truncate().child(format!("{}{arrow}", column.title)))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            let was = this.tables.sorted(tab);
-                            let down = was.is_some_and(|w| w.0 == i && !w.1);
-                            this.tables.sort.insert(tab, (i, down));
-                            cx.notify();
-                        })),
-                )
-            }))
+            .role(Role::Row);
+        let table = self.table(&self.design, tab);
+        if table.bom.is_some() {
+            return titles.pl(px(table.gutter())).children(self.bom_titles(cx));
+        }
+        let sort = self.tables.sorted(tab);
+        titles.children(table.columns().iter().enumerate().map(|(i, column)| {
+            let mine = sort.filter(|s| s.0 == i).map(|s| s.1);
+            let title = title_button(i, column, mine, &self.theme);
+            share(column.width).child(title.on_click(cx.listener(move |this, _, _, cx| {
+                let was = this.tables.sorted(tab);
+                let down = was.is_some_and(|w| w.0 == i && !w.1);
+                this.tables.sort.insert(tab, (i, down));
+                cx.notify();
+            })))
+        }))
     }
 
     /// Moves the choice up and down the table.
@@ -167,14 +164,22 @@ impl Workspace {
         let theme = &self.theme;
         let table = self.table(&self.design, tab);
         let on = self.table_row_selected(tab, row);
-        let cells = table.columns().iter().enumerate().map(|(c, column)| {
-            let cell = table.cell(row, c);
+        let columns = table.columns();
+        let gutter = table.gutter();
+        let (line_box, is_done) = match table.bom.and_then(|_| self.line_box(row, cx)) {
+            Some((line_box, is_done)) => (Some(line_box), is_done),
+            None => (None, false),
+        };
+        let cells = columns.iter().enumerate().map(|(c, column)| {
+            let mut cell = table.cell(row, c);
+            let note = cell.note.take();
             let ink = match cell.tone {
                 Tone::Plain => None,
                 Tone::Muted => Some(theme.ink3),
                 Tone::Bad => Some(theme.err),
             };
             share(column.width)
+                .relative()
                 .px(px(12.))
                 // Under a heading, rows stand in from it.
                 .when(c == 0 && table.is_grouped(), |s| s.pl(px(33.)))
@@ -183,9 +188,15 @@ impl Workspace {
                 .gap(px(6.))
                 .when(column.right, |s| s.justify_end())
                 .when_some(ink, |s, ink| s.text_color(ink))
-                .children(cell.mark.map(|severity| severity_mark(severity, theme)))
+                .children(cell.mark.map(|severity| {
+                    let mark = severity_mark(severity, theme).id(("mark", c));
+                    // Figures are too narrow to stand beside a mark, so it has a place of its own.
+                    let mark = mark.when(gutter > 0., |s| s.absolute().left(px(-4.)));
+                    mark.when_some(note, |s, note| s.tooltip(tip(theme, note, String::new())))
+                }))
                 .children(cell.swatches.iter().map(|l| swatch(self.colour_of(*l))))
                 .child(div().min_w_0().truncate().child(marked(cell.shown().to_owned())))
+                .children(cell.tag.map(|word| tag(word, theme)))
         });
         Some(
             div()
@@ -195,12 +206,15 @@ impl Workspace {
                 .relative()
                 .w_full()
                 .h(px(self.row_height()))
+                .pl(px(gutter))
                 .flex()
                 .items_center()
                 .rounded(px(8.))
                 .hover(|s| s)
                 .when(on, |s| s.bg(theme.pick).text_color(theme.pick_ink))
                 .when(!on, |s| s.child(wash(theme.raised, 8.)))
+                .when(!on && is_done, |s| s.text_color(theme.ink3))
+                .children(line_box.map(|line_box| div().absolute().left(px(10.)).child(line_box)))
                 .children(cells)
                 .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
                     this.tables_focus.focus(window, cx);
@@ -217,10 +231,10 @@ impl Workspace {
             (TableTab::Nets, _) => {
                 facts.net_list.get(row).copied() == self.selected_net() && self.selected_net().is_some()
             }
-            (TableTab::Parts, Selection::Parts(p)) if self.tables.grouped => facts
-                .bom
-                .get(row)
-                .is_some_and(|g| g.parts.iter().all(|x| p.contains(x))),
+            (TableTab::Parts, Selection::Parts(p)) if self.tables.grouped => {
+                let line = self.bom.list.lines.get(row);
+                line.is_some_and(|line| line.parts.iter().all(|x| p.contains(&(*x as usize))))
+            }
             (TableTab::Parts, Selection::Parts(p)) => facts.part_list.get(row).is_some_and(|x| p.contains(x)),
             (TableTab::Tracks, Selection::Tracks(t)) => t.contains(&row),
             (TableTab::Vias, Selection::Vias(v)) => v.contains(&row),
@@ -242,8 +256,10 @@ impl Workspace {
                 }
             }
             TableTab::Parts if self.tables.grouped => {
-                if let Some(g) = facts.bom.get(row) {
-                    self.select(Selection::Parts(g.parts.clone()), false, cx);
+                self.list_parts();
+                if let Some(line) = self.bom.list.lines.get(row) {
+                    let parts = line.parts.iter().map(|part| *part as usize).collect();
+                    self.select(Selection::Parts(parts), false, cx);
                 }
             }
             TableTab::Parts => match facts.part_list.get(row) {
@@ -281,9 +297,56 @@ pub(crate) fn step(at: Option<usize>, n: usize, e: &KeyDownEvent) -> Option<usiz
     })
 }
 
-fn share(width: Option<f32>) -> Div {
+/// The room of a column, in the titles and in every row.
+pub(crate) fn share(width: Width) -> Div {
     match width {
-        Some(w) => div().flex_none().min_w_0().w(relative(w / 100.)),
-        None => div().flex_1().min_w_0(),
+        Width::Share(w) => div().flex_none().min_w_0().w(relative(w / 100.)),
+        Width::Rest => div().flex_1().min_w_0(),
+        Width::Pixels(w) => div().flex_none().w(px(w)),
+        Width::RestFrom(w) => div().flex_1().min_w(px(w)),
     }
+}
+
+/// How narrow a table can get before it scrolls to the side.
+fn narrowest(table: &Table) -> f32 {
+    let columns = table.columns();
+    let pixels = |column: &Column| match column.width {
+        Width::Pixels(w) | Width::RestFrom(w) => w,
+        Width::Share(_) | Width::Rest => 0.,
+    };
+    let set: f32 = columns.iter().map(pixels).sum();
+    match set {
+        // The margins at both sides come on top.
+        1.0.. => set + 12. + table.gutter(),
+        _ if columns.len() > 7 || table.tab == TableTab::Drc => 620.,
+        _ => 420.,
+    }
+}
+
+/// The title over a column, with an arrow when the table is sorted by it.
+pub(crate) fn title_button(at: usize, column: &Column, sort: Option<bool>, theme: &Theme) -> Stateful<Div> {
+    let arrow = sort.map_or("", |down| if down { " ↓" } else { " ↑" });
+    let over = theme.ink;
+    press(("column", at), format!("Sort by {}", column.title), theme)
+        .role(Role::ColumnHeader)
+        .w_full()
+        .h(px(28.))
+        .px(px(12.))
+        .when(column.right, |s| s.justify_end())
+        .rounded(px(6.))
+        .text_color(if sort.is_some() { theme.ink } else { theme.ink3 })
+        .hover(move |s| s.text_color(over))
+        .child(div().min_w_0().truncate().child(format!("{}{arrow}", column.title)))
+}
+
+/// A word that stands apart from the text before it.
+fn tag(word: &'static str, theme: &Theme) -> Div {
+    div()
+        .flex_none()
+        .px(px(6.))
+        .rounded(px(5.))
+        .bg(theme.field)
+        .text_size(px(11.5))
+        .text_color(theme.ink2)
+        .child(word)
 }

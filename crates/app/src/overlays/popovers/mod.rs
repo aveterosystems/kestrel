@@ -4,6 +4,8 @@
 //! - `customise`: what the window shows; its pages `layout_page`: layouts and panels, and `toolbar_page`: the tools
 //! - `numbering`: numbering the parts of the schematic
 //! - `appearance`: dark or light, schemes and colours; `colour_editor`: changing one colour
+//!
+//! The one for the columns of the bill of materials is in `bom`.
 
 mod appearance;
 mod board_view;
@@ -35,6 +37,7 @@ pub(crate) enum Popover {
     Looks,
     Customise(Page),
     Numbering,
+    Columns,
 }
 
 impl Workspace {
@@ -56,6 +59,7 @@ impl Workspace {
             Popover::Looks => self.appearance_popover(cx),
             Popover::Customise(page) => self.customise_popover(page, window, cx),
             Popover::Numbering => self.numbering_popover(cx),
+            Popover::Columns => self.columns_popover(window, cx),
         };
         let name = match pop {
             Popover::View => "What the board shows",
@@ -63,6 +67,7 @@ impl Workspace {
             Popover::Looks => "Appearance",
             Popover::Customise(_) => "Customise",
             Popover::Numbering => "Number the parts",
+            Popover::Columns => "Columns and presets",
         };
         let high = f32::from(window.viewport_size().height) - 60.;
         div().child(follows(
@@ -86,12 +91,13 @@ impl Workspace {
     }
 
     /// Something the user saved under a name, to use again or delete.
-    fn saved_row(
+    pub(crate) fn saved_row(
         &self,
         i: usize,
         what: &str,
         name: String,
         again: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+        more: Option<AnyElement>,
         delete: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> AnyElement {
         let theme = &self.theme;
@@ -111,6 +117,7 @@ impl Workspace {
                     .child(div().relative().min_w_0().truncate().child(name.clone()))
                     .on_click(again),
             )
+            .children(more)
             .child(
                 quiet(("forget", i), "Delete", false, theme)
                     .aria_label(format!("Delete the {what} {name}"))
@@ -120,9 +127,10 @@ impl Workspace {
     }
 
     /// A box for a name, and a button to save under it.
-    fn save_row(
+    pub(crate) fn save_row(
         &self,
         name: &Entity<InputState>,
+        word: &'static str,
         save: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         window: &Window,
         cx: &App,
@@ -132,7 +140,7 @@ impl Workspace {
             .gap(px(4.))
             .mt(px(6.))
             .child(field(name, &self.theme, window, cx).flex_1().min_w_0())
-            .child(button("save", "Save", &self.theme).on_click(save))
+            .child(button("save", word, &self.theme).on_click(save))
             .into_any_element()
     }
 }

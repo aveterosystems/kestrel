@@ -64,6 +64,8 @@ impl Workspace {
         let flags = match drawing {
             _ if !self.board_shows.extras.contains("marks") => None,
             DrawingId::Board if self.is_out_of_date(Set::Board) => None,
+            // They would outshine the parts to place.
+            DrawingId::Board if self.assembly.is_some() => None,
             DrawingId::Board => Some(&marked.board),
             // They would cover what is being drawn, which is not finished yet.
             DrawingId::Sheet if self.draws_on_sheet() || self.drafting.carried.is_some() => None,

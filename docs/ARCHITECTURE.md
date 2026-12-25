@@ -16,7 +16,7 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `canvas` | Shows a wgpu picture inside a GPUI window. |
 | `app` | The window: `ecad-app`, the program itself. |
 | `connect`, `rules`, `check` | Which copper is joined, what the design rules ask for, and the checks built on both. |
-| `fill`, `edit`, `fab` | Filling copper areas, changes of boards and schematics with undo, and the files a maker needs. |
+| `fill`, `edit`, `fab` | Filling copper areas, changes of boards and schematics with undo, and the files a maker needs with the list of parts to buy. |
 | `parts` | Every symbol and footprint of the libraries: an index kept between starts, the search, whether a part fits together, and parts out of the zips of part sites. |
 | `update` | Turns accepted differences between a board and its schematic into one step of `edit`. |
 | `route` | Laying tracks and vias by hand. It gives previews while the pointer moves, and one `edit` command at the end. |
@@ -38,6 +38,7 @@ KiCad files → kicad → model → nets ─→ render → canvas → app
 - `parts` reads the libraries by way of `kicad` in the background. What it knows is kept in the system's cache folder and compared with the files at each start, so only what has changed is read again. A part in the browser is a small sheet and a small board of its own, with stacked pins as one net, so the drawings are those of `render`.
 - `fab` makes a whole set of files in memory from the board as it was when they were asked for, and only then writes them. The app keeps the sums of what it wrote, so that it asks before it replaces a file that is not from an export.
 - `route` works on a **world**, which is the board found by place, made from the same `rules`. The app makes one in the background as soon as a tool that lays copper is in hand, asks it for a preview on every move of the pointer, and gives the command that comes of it to `edit`.
+- The parts list is made in one place, `parts/` in `crates/fab/src`. The table on screen and the exported file are both that list, so they cannot disagree.
 - Engine crates know nothing of the window, so each can be tested without one. Only `app` and `canvas` import GPUI.
 - Long work (opening, building a scene, solving, painting results, sorting long tables, finding what is joined, filling areas, checking, exporting) runs away from the interface thread, and the window takes in the answer when it comes.
 
@@ -196,6 +197,17 @@ All paths are below `crates/app/src`.
 | As a window or a panel | `parts/opening.rs`, `parts/view/` |
 | Placing a part | `parts/placing.rs` |
 | A part from a zip: reading it, adding it, telling KiCad | `parts/importing.rs`, with `import/` and `own/` in `crates/parts/src` |
+| **Bill of materials** | |
+| Grouping parts into lines, columns, names such as MPN, reading values | `parts/` in `crates/fab/src`: `list.rs`, `column.rs`, `names.rs`, `value.rs` |
+| Which lines are in doubt, and the sentence for each | `parts/review/` in `crates/fab/src`, shown by `bom/doubts.rs` |
+| The columns on show; saved sets and those that come with the app | `bom/columns.rs`, `bom/presets.rs`, `bom/popover.rs` |
+| Titles that are dragged to move or resize a column | `bom/titles.rs` |
+| **Building by hand** | |
+| Starting and stopping, and which side is built | `assembly/mod.rs` |
+| Next and previous line; ticking parts off | `assembly/lines.rs`, `assembly/ticking.rs` |
+| What is placed, and which line has work left | `parts/placing/` in `crates/fab/src`, kept in `settings/mod.rs` |
+| The lit parts, their outlines and first pads | `assembly/showing.rs`, lit by `board/light/` in `crates/render/src` |
+| The line in the properties panel; boxes and progress in the table | `assembly/panel.rs`, `assembly/rows.rs` |
 | **Export** | |
 | The Export window, its folded choices, and what was written | `export/view.rs`, `export/more.rs`, `export/outcome.rs` |
 | What to know before files are made | `export/warnings.rs`, `export/unread.rs` for what was not read of the board |

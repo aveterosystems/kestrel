@@ -58,6 +58,8 @@ impl Workspace {
         }
         self.board_update.review = Some(review);
         if !is_open {
+            // Its list shows parts on either side of the board, and may take some away.
+            self.stop_building(cx);
             self.open_overlay(OverlayContent::Update, Rect::default(), window, cx);
         }
         cx.notify();

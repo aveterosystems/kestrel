@@ -1,21 +1,18 @@
-//! What an assembler needs: where each part goes and which parts to buy.
+//! Where each part goes, and what files for an assembler are written with.
 //!
 //! - `positions`: where each part sits and how it is turned.
-//! - `parts`: the parts list.
 //! - `csv`: rows of texts as a CSV file.
 
 mod csv;
-mod parts;
 mod positions;
 
-pub use parts::Column;
-pub(crate) use parts::list;
+pub(crate) use csv::document;
 pub(crate) use positions::Positions;
 
 use std::cmp::Ordering;
 
 /// Orders `R2` before `R10`.
-fn natural(a: &str, b: &str) -> Ordering {
+pub(crate) fn natural(a: &str, b: &str) -> Ordering {
     let (mut a, mut b) = (a, b);
     while !a.is_empty() && !b.is_empty() {
         let (one, two) = (chunk(&mut a), chunk(&mut b));

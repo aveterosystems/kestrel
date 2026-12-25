@@ -1,5 +1,5 @@
 //! Every file beside the one that KiCad makes of the same board: Gerber files layer by layer, drill
-//! files hole by hole, positions part by part.
+//! files hole by hole, positions part by part, and the parts list line by line.
 //!
 //! Needs the corpus from `scripts/corpus.sh` and `kicad-cli`, whose place `$KICAD_CLI` can give.
 //! `cargo test --release -p ecad-fab --test against_kicad -- --ignored --nocapture --test-threads=1`
@@ -15,6 +15,7 @@ mod drills;
 mod exports;
 mod gerbers;
 mod job;
+mod parts;
 mod positions;
 mod reader;
 mod times;

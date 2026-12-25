@@ -268,6 +268,43 @@ fn light_on_its_way_and_arrived() {
 }
 
 #[test]
+fn the_pads_of_some_parts_light_and_the_rest_steps_back() {
+    let part = |x: f64, side: &str| {
+        format!(
+            r#"(footprint "two" (layer "{side}.Cu") (at {x} 10)
+              (pad "1" smd rect (at -2 0) (size 3 4) (layers "{side}.Cu"))
+              (pad "2" smd roundrect (at 2 0) (size 3 4) (layers "{side}.Cu") (roundrect_rratio 0.4)))"#
+        )
+    };
+    let items = [part(6.0, "F"), part(14.0, "F"), part(22.0, "F"), part(30.0, "B")].concat();
+    check("parts-lit", &format!("{TRACKS}{items}"), [320, 170], |scene, v| {
+        // One that is not there changes nothing.
+        v.light = Some(Arc::new(scene.light_parts(&[0, 2, 9])));
+    });
+}
+
+#[test]
+fn the_board_steps_back_for_a_part_without_pads() {
+    let size = [320, 200];
+    with_gpu(|gpu| {
+        let scene = gpu.upload(Scene::build(&board(TRACKS)));
+        let mut v = view(&scene.scene, size, false);
+        let colours = |bytes: &[u8]| {
+            bytes
+                .chunks(4)
+                .flat_map(|p| &p[..3])
+                .map(|c| u64::from(*c))
+                .sum::<u64>()
+        };
+        let before = colours(&gpu.draw(&scene, &v, size).data);
+        // There is no such part, so there is nothing to light.
+        v.light = Some(Arc::new(scene.scene.light_parts(&[0])));
+        let after = colours(&gpu.draw(&scene, &v, size).data);
+        assert!(after < before * 9 / 10, "{after} of {before}");
+    });
+}
+
+#[test]
 fn connections_to_route_step_back_behind_those_of_a_lit_net() {
     let size = [320, 200];
     let ratsnest = Arc::new(Ratsnest::new([

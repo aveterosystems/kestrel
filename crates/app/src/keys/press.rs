@@ -76,7 +76,14 @@ impl Workspace {
         let on_drawing = [&self.focus, &self.panes_focus[0], &self.panes_focus[1]]
             .iter()
             .any(|f| f.is_focused(window));
-        if self.held.is_none() && matches!(chord.as_str(), "Space" | "Enter") && !on_drawing {
+        // These work what has the keyboard, such as a button or a list.
+        let is_for_focus = match chord.as_str() {
+            "Space" | "Enter" => true,
+            "Up" | "Down" => self.assembly.is_some(),
+            _ => false,
+        };
+        let on_line = self.assembly.is_some() && self.tables_focus.is_focused(window);
+        if self.held.is_none() && is_for_focus && !on_drawing && !on_line {
             return false;
         }
         if self.held.is_none() && self.routing_key(&chord, cx) {

@@ -1,5 +1,6 @@
 //! What every cell of every table says.
 
+use ecad_fab::Column;
 use ecad_model::{LayerId, LayerSet, NetId, Severity};
 use ecad_text::plain;
 
@@ -36,6 +37,10 @@ pub(crate) struct Cell {
     /// A mark for how bad it is goes before the text.
     pub mark: Option<Severity>,
     pub tone: Tone,
+    /// A word that stands apart after the text.
+    pub tag: Option<&'static str>,
+    /// What the mark is about, shown when the pointer is on it.
+    pub note: Option<String>,
 }
 
 impl Cell {
@@ -53,7 +58,7 @@ impl Table<'_> {
     fn find(&self, row: usize, column: usize) -> Option<Cell> {
         match self.tab {
             TableTab::Nets => self.net_cell(row, column),
-            TableTab::Parts if self.grouped => self.bom_cell(row, column),
+            TableTab::Parts if self.bom.is_some() => self.bom_cell(row, column),
             TableTab::Parts => self.part_cell(row, column),
             TableTab::Tracks => self.track_cell(row, column),
             TableTab::Vias => self.via_cell(row, column),
@@ -104,14 +109,38 @@ impl Table<'_> {
     }
 
     fn bom_cell(&self, row: usize, column: usize) -> Option<Cell> {
-        let design = self.design;
-        let line = design.facts.bom.get(row)?;
-        Some(match column {
-            0 => number(line.parts.len() as f64, line.parts.len().to_string()),
-            1 => text(&line.refs),
-            2 => text(&line.value),
-            3 => text(&line.footprint),
-            _ => text(&line.about),
+        let bom = self.bom?;
+        let list = bom.list;
+        let line = list.lines.get(row)?;
+        // The first column has a mark for what is in doubt, and the sentence itself when only those are listed.
+        let doubt = bom.review.doubts.get(&row).filter(|_| column == 0);
+        let note = doubt.map(|doubts| doubts.join(" "));
+        let mark = doubt.map(|_| Severity::Warning);
+        let column = match column.checked_sub(usize::from(bom.only_doubts)) {
+            Some(column) => column,
+            None => {
+                let text = note.clone().unwrap_or_default();
+                return Some(Cell {
+                    text,
+                    mark,
+                    note,
+                    ..Default::default()
+                });
+            }
+        };
+        // Where no column says that parts are not fitted, their references do.
+        let has = |wanted: &Column| list.columns.iter().any(|c| c.column == *wanted);
+        let says_so = match list.columns.get(column)?.column {
+            _ if line.fitted || has(&Column::DoNotFit) => false,
+            Column::References => true,
+            _ => column == 0 && !has(&Column::References),
+        };
+        Some(Cell {
+            tone: if line.fitted { Tone::Plain } else { Tone::Muted },
+            tag: says_so.then_some("Not fitted"),
+            mark,
+            note,
+            ..text(line.texts.get(column)?)
         })
     }
 

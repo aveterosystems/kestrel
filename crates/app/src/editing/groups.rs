@@ -20,10 +20,10 @@ pub(crate) struct Grouped {
 }
 
 impl Workspace {
-    /// The same with all of every group that any of it is in.
+    /// The same with all of every group that any of it is in. Whoever builds a board by hand places single parts.
     pub(crate) fn with_groups(&self, pick: Selection) -> Selection {
         let things = pick.things();
-        if things.is_empty() {
+        if things.is_empty() || self.assembly.is_some() {
             return pick;
         }
         let inside = self.editing.grouped.inside;

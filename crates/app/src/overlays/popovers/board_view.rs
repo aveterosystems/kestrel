@@ -35,6 +35,7 @@ impl Workspace {
                     }
                     cx.notify();
                 }),
+                None,
                 cx.listener(move |this, _, _, cx| {
                     this.settings.views.remove(&gone);
                     this.save_settings_soon(cx);
@@ -43,7 +44,7 @@ impl Workspace {
             ));
         }
         let save = cx.listener(|this, _, window, cx| this.save_view(window, cx));
-        out.push(self.save_row(&self.inputs.view, save, window, cx));
+        out.push(self.save_row(&self.inputs.view, "Save", save, window, cx));
         out.push(heading("Strength").into_any_element());
         out.extend((0..STRENGTHS.len()).map(|i| self.strength_slider(i, cx)));
         out.push(heading("Show").into_any_element());

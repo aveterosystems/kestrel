@@ -68,6 +68,7 @@ impl Workspace {
         let [tracks, pads, vias, areas, dim] = shows.strength;
         let usual = Strengths::default();
         let mut marks = self.chosen_marks(DrawingId::Board);
+        marks.extend(self.first_pad_marks());
         if let Some((a, b, _)) = self.measured_span().filter(|_| self.tool == "measure") {
             marks.push(Mark::Measure(a, b));
         }
@@ -152,6 +153,10 @@ impl Workspace {
     }
 
     pub(crate) fn selected_items(&self) -> Arc<Vec<Item>> {
+        if let Some(mut outlines) = self.outlines_to_place() {
+            outlines.extend(self.first_pads());
+            return Arc::new(outlines);
+        }
         Arc::new(match &self.selection {
             Selection::Nothing => self.chosen_items(),
             _ => self.selected_on_board().into_iter().map(drawn).collect(),

@@ -4,7 +4,7 @@ use ecad_kicad::Plotting;
 use ecad_model::{LayerId, to_mm};
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, Toggled, div, prelude::*, px};
 
-use super::choices::{Origin, Vias, columns_of, is_needed, plotting};
+use super::choices::{Origin, Vias, is_needed, plotting};
 use crate::{
     widgets::{Seg, choice, heading, quiet, seg},
     workspace::Workspace,
@@ -48,15 +48,7 @@ impl Workspace {
             cx,
             |choices, on| choices.cut_silk = on,
         );
-        let not_fitted = self.export_tick(
-            "List parts that are not fitted",
-            "",
-            choices.list_not_fitted,
-            true,
-            cx,
-            |choices, on| choices.list_not_fitted = on,
-        );
-        vec![
+        let mut out = vec![
             heading("Layers").pt(px(0.)).into_any_element(),
             self.export_layers(cx).into_any_element(),
             heading("Measured from").into_any_element(),
@@ -67,10 +59,21 @@ impl Workspace {
             self.small_print(vias_words(asked, choices.vias)),
             silk.mt(px(8.)).into_any_element(),
             heading("Columns of the bill of materials").into_any_element(),
-            self.export_columns(cx).into_any_element(),
-            not_fitted.mt(px(4.)).into_any_element(),
-            self.small_print("Pick and place never has them.".to_owned()),
-        ]
+            self.built_in_presets(cx),
+        ];
+        out.extend(self.own_presets_chips(cx).map(IntoElement::into_any_element));
+        out.push(self.export_columns(cx).into_any_element());
+        out.push(
+            div()
+                .mt(px(4.))
+                .flex()
+                .child(self.not_fitted_tick(cx))
+                .into_any_element(),
+        );
+        out.push(self.small_print(
+            "The table on screen has the same columns. Pick and place never has parts that are not fitted.".to_owned(),
+        ));
+        out
     }
 
     fn small_print(&self, words: String) -> AnyElement {
@@ -108,18 +111,29 @@ impl Workspace {
         }))
     }
 
+    /// A button for each preset that the user saved.
+    fn own_presets_chips(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let bom = &self.settings.bom;
+        let chip = |(i, name): (usize, &String)| {
+            let (chosen, on) = (name.clone(), bom.name() == Some(name));
+            self.chip(("preset", i), name.clone(), on)
+                .on_click(cx.listener(move |this, _, _, cx| this.use_preset(&chosen, cx)))
+        };
+        let row = chips().mt(px(4.)).children(bom.own.keys().enumerate().map(chip));
+        (!bom.own.is_empty()).then_some(row)
+    }
+
     /// A button for each column that this board can fill.
     fn export_columns(&self, cx: &mut Context<Self>) -> Div {
-        let chosen = &self.settings.export.columns;
-        let columns = columns_of(&self.design.board).into_iter().enumerate();
-        chips().children(columns.map(|(i, name)| {
-            let on = chosen.contains(&name);
-            self.chip(("column", i), name.clone(), on)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    let name = name.clone();
-                    this.choose(cx, |choices| _ = switch(&mut choices.columns, name, !on));
-                }))
-        }))
+        let list = &self.bom.list;
+        chips()
+            .mt(px(6.))
+            .children(self.bom.offered.iter().enumerate().map(|(i, column)| {
+                let on = list.columns.iter().any(|c| c.is(column));
+                let turned = column.clone();
+                self.chip(("column", i), column.title().to_owned(), on)
+                    .on_click(cx.listener(move |this, _, _, cx| this.turn_column(&turned, cx)))
+            }))
     }
 
     fn chip(&self, id: (&'static str, usize), name: impl Into<SharedString>, on: bool) -> gpui::Stateful<Div> {

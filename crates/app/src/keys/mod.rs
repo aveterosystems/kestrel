@@ -112,7 +112,9 @@ impl Keys {
         }
         let find = |keys: &str| {
             let hit = |(c, of): &(&Command, &Vec<String>)| of.iter().any(|k| k == keys) && here(c);
-            COMMANDS.iter().zip(&self.of).find(hit).map(|(c, _)| c.id)
+            // `min_by_key` takes the first of those that are alike.
+            let hits = COMMANDS.iter().zip(&self.of).filter(hit);
+            hits.min_by_key(|(c, _)| c.place != Place::Assembly).map(|(c, _)| c.id)
         };
         if let Some(so_far) = held.map(|h| format!("{h} {chord}")) {
             if let Some(id) = find(&so_far) {

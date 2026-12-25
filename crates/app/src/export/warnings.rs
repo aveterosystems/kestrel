@@ -30,6 +30,7 @@ pub(super) enum Lead {
     Save,
     Refill,
     Unread,
+    Parts,
 }
 
 impl Workspace {
@@ -66,6 +67,11 @@ impl Workspace {
             let words = "The last changes are not saved, but will be in the files.".to_owned();
             let lead = self.is_available("save").then_some(("Save", Lead::Save));
             warn(Severity::Warning, words, lead);
+        }
+        let in_doubt = self.bom.review.doubts.len();
+        if in_doubt > 0 && self.settings.export.parts {
+            let words = format!("{} of the bill of materials to check.", counted(in_doubt, "line"));
+            warn(Severity::Warning, words, Some(("See lines", Lead::Parts)));
         }
         let unread = self.export.unread.len();
         if unread > 0 {
@@ -133,6 +139,7 @@ impl Workspace {
             Lead::Unread => self.export.lists_unread = !self.export.lists_unread,
             // These close the window first, as what they show is under it.
             Lead::ToRoute => self.run("toroute", window, cx),
+            Lead::Parts => self.run("bomcheck", window, cx),
             Lead::Errors => {
                 self.close_overlay(window, cx);
                 self.list_findings(Set::Board, Show::Errors, window, cx);

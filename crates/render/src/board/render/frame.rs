@@ -109,7 +109,9 @@ impl Renderer {
         let Some(l) = &self.light else { return vec![] };
         let runs = l.light.runs.iter().filter(|r| r.1 & shown != 0).map(|r| r.0);
         let fills = l.light.fills(scene).map(|f| f.layer.0 as usize);
-        let on: BTreeSet<usize> = runs.chain(fills).collect();
+        // A part without pads has nothing to light, and all others still step back for it.
+        let parts = (!l.light.parts.is_empty()).then_some(LIT);
+        let on: BTreeSet<usize> = runs.chain(fills).chain(parts).collect();
         let bit = |l: usize| copper_mask(&scene.board, [LayerId(l as u8)].into_iter().collect());
         let shows = |l: usize| on.contains(&l) && (l == LIT || shown & bit(l) != 0);
         order.iter().copied().chain([LIT]).filter(|&l| shows(l)).collect()

@@ -7,7 +7,7 @@ use gpui::{
 
 use crate::{
     layout::{Panel, Rect, arrange::HEAD, panel_id},
-    panels::section::caret,
+    panels::{section::caret, tables::ONE_LINE},
     widgets::{glide, icon_button, icons, opens, plate, press, tip},
     workspace::{Drag, View, Workspace},
 };
@@ -124,6 +124,7 @@ impl Workspace {
         panel: Panel,
         tabbed: bool,
         folded: bool,
+        wide: f32,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -132,7 +133,10 @@ impl Workspace {
         match panel {
             Panel::Browse => bar = bar.child(self.browse_tabs(cx)),
             Panel::Tables => {
-                bar = bar.gap(px(5.)).children(self.tables_head(window, cx));
+                bar = bar.gap(px(5.)).child(self.tables_tabs(cx));
+                if wide >= ONE_LINE {
+                    bar = bar.children(self.tables_controls(false, window, cx));
+                }
             }
             _ => {
                 let schematic = panel == Panel::Layers && self.view == View::Schematic;

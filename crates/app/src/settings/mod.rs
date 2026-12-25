@@ -16,12 +16,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use ecad_fab::Placed;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
 use crate::{
-    NAME, drawings::shows::OtherLayers, export::Choices, keys::KeySet, layout::Layout, parts::KeptParts,
-    routing::RoutingChoices, theme::Looks,
+    NAME, bom::BomSettings, drawings::shows::OtherLayers, export::Choices, keys::KeySet, layout::Layout,
+    parts::KeptParts, routing::RoutingChoices, theme::Looks,
 };
 
 pub(crate) use unit::Unit;
@@ -52,6 +53,10 @@ pub(crate) struct Settings {
     pub export: Choices,
     /// The parts that are starred and those placed lately.
     pub parts: KeptParts,
+    /// The columns of the bill of materials, and those saved under a name.
+    pub bom: BomSettings,
+    /// What has been placed on boards that are built by hand, by the path of the board.
+    pub placed: BTreeMap<String, Placed>,
     /// Left, top, width and height of the window.
     pub window: Option<[f32; 4]>,
 }
@@ -83,6 +88,8 @@ impl Default for Settings {
             recent: vec![],
             export: Choices::default(),
             parts: KeptParts::default(),
+            bom: BomSettings::default(),
+            placed: BTreeMap::new(),
             window: None,
         }
     }
@@ -114,6 +121,17 @@ impl Settings {
         take(value, "routing", &mut s.routing);
         take(value, "export", &mut s.export);
         take(value, "parts", &mut s.parts);
+        if let Some(bom) = value.get("bom") {
+            s.bom = BomSettings::read(bom);
+        }
+        if let Some(all) = value.get("placed").and_then(Value::as_object) {
+            let good = |(board, placed): (&String, &Value)| Some((board.clone(), Placed::deserialize(placed).ok()?));
+            s.placed = all
+                .iter()
+                .filter_map(good)
+                .filter(|(_, placed)| !placed.is_empty())
+                .collect();
+        }
         take(value, "window", &mut s.window);
         if let Some(l) = value.get("recent") {
             take_list(l, &mut s.recent);

@@ -34,8 +34,10 @@ use gpui::{Entity, FocusHandle, KeyBinding, ScrollHandle, Subscription, Task};
 use gpui_base::input::InputState;
 
 use crate::{
+    assembly::Assembly,
     board_setup::{SetupPage, StackPage},
     board_update::BoardUpdate,
+    bom::Bom,
     checks::Checks,
     design::{Design, connections::Connections},
     drafting::Drafting,
@@ -93,6 +95,9 @@ pub(crate) struct Workspace {
     pub board_update: BoardUpdate,
     pub export: Export,
     pub parts: PartBrowser,
+    pub bom: Bom,
+    /// The board that is being built by hand, if one is.
+    pub assembly: Option<Assembly>,
     pub file: Option<PathBuf>,
     /// A net or part to select when the design being opened is ready.
     pub select_when_open: Option<String>,
@@ -175,6 +180,7 @@ pub(crate) struct Inputs {
     pub view: Entity<InputState>,
     pub parts: Entity<InputState>,
     pub part_footprint: Entity<InputState>,
+    pub preset: Entity<InputState>,
 }
 
 impl Workspace {

@@ -1,6 +1,11 @@
 //! Which columns each table has.
 
+use std::borrow::Cow;
+
+use ecad_fab::Column as BomColumn;
+
 use crate::{
+    bom::BomRows,
     design::{Design, connections::Connections},
     layout::TableTab,
     panels::tables::found::{Found, OF_BOARD, OF_SCHEMATIC},
@@ -8,22 +13,34 @@ use crate::{
 };
 
 /// The heading of a column, and how it is laid out.
+#[derive(Clone)]
 pub(crate) struct Column {
-    pub title: &'static str,
-    /// Share of the width in per cent. The rest is split between those without one.
-    pub width: Option<f32>,
+    pub title: Cow<'static, str>,
+    pub width: Width,
     pub right: bool,
+}
+
+/// How much room a column has.
+#[derive(Clone, Copy)]
+pub(crate) enum Width {
+    /// Per cent of the table.
+    Share(f32),
+    /// What the others leave, shared with others like it.
+    Rest,
+    Pixels(f32),
+    /// What the others leave, and never less than these pixels.
+    RestFrom(f32),
 }
 
 /// One table over one design.
 #[derive(Clone, Copy)]
-pub(super) struct Table<'a> {
+pub(crate) struct Table<'a> {
     pub design: &'a Design,
     /// `None` until it is worked out.
     pub connections: Option<&'a Connections>,
     pub tab: TableTab,
-    /// Parts with one row for each value and footprint.
-    pub grouped: bool,
+    /// The bill of materials and its columns, when the parts are listed by kind.
+    pub bom: Option<BomRows<'a>>,
     /// Only the nets that have connections left to route.
     pub to_route: bool,
     /// What the checks found: those of the schematic for its own table, and those of the board for all others.
@@ -41,71 +58,65 @@ pub(crate) const TABS: [(TableTab, &str); 5] = [
     (TableTab::Vias, "Vias"),
 ];
 
+const OF_NETS: &[Column] = &[
+    col("Net", 0.),
+    col("Class", 10.),
+    num("Pins", 7.),
+    num("Vias", 7.),
+    col("Layers", 10.),
+    num("Length", 9.),
+    num("Width", 12.),
+    num("Carries", 9.),
+    num("To route", 9.),
+    num("Checks", 9.),
+];
+
+const OF_PARTS: &[Column] = &[
+    col("Part", 10.),
+    col("Value", 22.),
+    col("Footprint", 0.),
+    col("Sheet", 14.),
+    num("Pads", 9.),
+];
+
+const OF_TRACKS: &[Column] = &[
+    col("Net", 0.),
+    col("Layer", 14.),
+    num("Width", 13.),
+    num("Length", 13.),
+    num("Resistance", 16.),
+    num("Max current", 16.),
+];
+
+const OF_VIAS: &[Column] = &[
+    col("Net", 0.),
+    num("Diameter", 18.),
+    num("Hole", 18.),
+    num("Position", 24.),
+];
+
 impl Table<'_> {
-    pub(crate) fn columns(&self) -> &'static [Column] {
-        match self.tab {
-            TableTab::Nets => {
-                &const {
-                    [
-                        col("Net", 0.),
-                        col("Class", 10.),
-                        num("Pins", 7.),
-                        num("Vias", 7.),
-                        col("Layers", 10.),
-                        num("Length", 9.),
-                        num("Width", 12.),
-                        num("Carries", 9.),
-                        num("To route", 9.),
-                        num("Checks", 9.),
-                    ]
-                }
-            }
-            TableTab::Parts if self.grouped => {
-                &const {
-                    [
-                        num("Qty", 7.),
-                        col("Parts", 24.),
-                        col("Value", 18.),
-                        col("Footprint", 22.),
-                        col("Description", 0.),
-                    ]
-                }
-            }
-            TableTab::Parts => {
-                &const {
-                    [
-                        col("Part", 10.),
-                        col("Value", 22.),
-                        col("Footprint", 0.),
-                        col("Sheet", 14.),
-                        num("Pads", 9.),
-                    ]
-                }
-            }
-            TableTab::Tracks => {
-                &const {
-                    [
-                        col("Net", 0.),
-                        col("Layer", 14.),
-                        num("Width", 13.),
-                        num("Length", 13.),
-                        num("Resistance", 16.),
-                        num("Max current", 16.),
-                    ]
-                }
-            }
-            TableTab::Vias => {
-                &const {
-                    [
-                        col("Net", 0.),
-                        num("Diameter", 18.),
-                        num("Hole", 18.),
-                        num("Position", 24.),
-                    ]
-                }
-            }
+    pub(crate) fn columns(&self) -> Cow<'static, [Column]> {
+        if let (TableTab::Parts, Some(bom)) = (self.tab, self.bom) {
+            return Cow::Owned(bom_columns(bom));
+        }
+        Cow::Borrowed(match self.tab {
+            TableTab::Nets => OF_NETS,
+            TableTab::Parts => OF_PARTS,
+            TableTab::Tracks => OF_TRACKS,
+            TableTab::Vias => OF_VIAS,
             TableTab::Drc => OF_BOARD,
             TableTab::Erc => OF_SCHEMATIC,
+        })
+    }
+
+    /// The room at the left for boxes to tick or for marks of lines in doubt, in pixels.
+    pub(crate) fn gutter(&self) -> f32 {
+        let has_marks = |bom: BomRows| !bom.only_doubts && !bom.review.doubts.is_empty();
+        match self.bom {
+            Some(bom) if bom.has_boxes => 28.,
+            Some(bom) if has_marks(bom) => 14.,
+            _ => 0.,
         }
     }
 
@@ -113,8 +124,9 @@ impl Table<'_> {
         let design = self.design;
         match self.tab {
             TableTab::Nets => design.facts.net_list.len(),
-            TableTab::Parts if self.grouped => design.facts.bom.len(),
-            TableTab::Parts => design.facts.part_list.len(),
+            TableTab::Parts => self
+                .bom
+                .map_or(design.facts.part_list.len(), |bom| bom.list.lines.len()),
             TableTab::Tracks => design.board.tracks.len(),
             TableTab::Vias => design.board.vias.len(),
             TableTab::Drc | TableTab::Erc => self.found.map_or(0, |found| found.findings.all.len()),
@@ -122,17 +134,54 @@ impl Table<'_> {
     }
 }
 
-pub(super) const fn col(title: &'static str, width: f32) -> Column {
-    Column {
-        title,
-        width: if width > 0. { Some(width) } else { None },
+/// How wide the sentences about lines in doubt are, in pixels.
+const DOUBTS: f32 = 440.;
+
+/// The columns that the user chose, as wide as they made them. The last one takes the room that is left. What is in
+/// doubt goes in front of them when it is asked for.
+fn bom_columns(bom: BomRows) -> Vec<Column> {
+    let BomRows { list, set, .. } = bom;
+    let last = list.columns.len().saturating_sub(1);
+    let one = |(i, shown): (usize, &ecad_fab::ListColumn)| {
+        let width = set.width(&shown.column);
+        Column {
+            title: match shown.column {
+                BomColumn::Quantity => "Qty".into(),
+                BomColumn::References => "Parts".into(),
+                _ => shown.title.clone().into(),
+            },
+            width: if i == last {
+                Width::RestFrom(width)
+            } else {
+                Width::Pixels(width)
+            },
+            right: shown.column == BomColumn::Quantity,
+        }
+    };
+    let doubt = bom.only_doubts.then(|| Column {
+        title: "To check".into(),
+        width: Width::Pixels(DOUBTS),
         right: false,
-    }
+    });
+    doubt
+        .into_iter()
+        .chain(list.columns.iter().enumerate().map(one))
+        .collect()
+}
+
+pub(super) const fn col(title: &'static str, width: f32) -> Column {
+    column(title, width, false)
 }
 
 pub(super) const fn num(title: &'static str, width: f32) -> Column {
+    column(title, width, true)
+}
+
+/// A column with its share of the width in per cent, or with what is left when that is 0.
+const fn column(title: &'static str, width: f32, right: bool) -> Column {
     Column {
-        right: true,
-        ..col(title, width)
+        title: Cow::Borrowed(title),
+        width: if width > 0. { Width::Share(width) } else { Width::Rest },
+        right,
     }
 }

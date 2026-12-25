@@ -10,8 +10,11 @@ use crate::{
     workspace::Workspace,
 };
 
+/// From this width on, the tabs and what goes with a table have room on one line.
+pub(crate) const ONE_LINE: f32 = 760.;
+
 impl Workspace {
-    pub(crate) fn tables_head(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(crate) fn tables_tabs(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let theme = self.theme.clone();
         let tab = self.settings.layout.dock;
         let set = tab.and_then(Set::of);
@@ -31,20 +34,34 @@ impl Workspace {
         };
         let tabs = tabs("docktabs", "Tables", names, on, &theme, cx, pick).flex_none();
         let scroll = self.scroll("docktabs");
-        let mut out = vec![
-            follows(
-                div().id("tabscroll").flex_1().min_w_0().h_full().overflow_x_scroll(),
-                &scroll,
-                tabs,
-            )
-            .into_any_element(),
-        ];
+        follows(
+            div().id("tabscroll").flex_1().min_w_0().h_full().overflow_x_scroll(),
+            &scroll,
+            tabs,
+        )
+        .into_any_element()
+    }
+
+    /// What the rows of the table on show are, and the filter over them, which gives way on a line of their own.
+    pub(crate) fn tables_controls(
+        &mut self,
+        own_line: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let theme = self.theme.clone();
+        let tab = self.settings.layout.dock;
+        if tab == Some(TableTab::Parts) && self.tables.grouped {
+            self.list_parts();
+        }
+        let set = tab.and_then(Set::of);
+        let mut out = vec![];
         out.extend(set.and_then(|set| self.set_switch(set, cx)));
         if tab.is_some() {
             out.push(
                 field(&self.inputs.tables, &theme, window, cx)
-                    .w(px(120.))
-                    .flex_none()
+                    .when(own_line, |s| s.flex_1().min_w(px(60.)).max_w(px(240.)))
+                    .when(!own_line, |s| s.flex_none().w(px(120.)))
                     .into_any_element(),
             );
         }
@@ -56,8 +73,13 @@ impl Workspace {
             }
             Some(TableTab::Parts) => {
                 let on = self.tables.grouped;
-                let about = "One row for each value and footprint";
+                let about = "One row for each kind of part";
                 out.push(self.row_switch("group", "Group", about, on, |t| t.grouped = !t.grouped, cx));
+                if on {
+                    out.extend(self.progress_note());
+                    out.extend(self.doubts_button(cx));
+                    out.push(self.columns_button(cx));
+                }
             }
             Some(TableTab::Drc | TableTab::Erc) => {
                 let on = self.tables.by_kind;

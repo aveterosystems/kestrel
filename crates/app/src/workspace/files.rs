@@ -132,6 +132,7 @@ impl Workspace {
 
     pub(crate) fn set_design(&mut self, design: Design, file: Option<PathBuf>, cx: &mut Context<Self>) {
         self.solo = None;
+        self.assembly = None;
         if let Err(e) = self.save_setup() {
             self.flash(format!("The last simulation setup could not be saved: {e}"), cx);
         }

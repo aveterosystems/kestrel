@@ -280,7 +280,8 @@ impl Board3dDraw {
     pub(crate) fn arrive(&mut self, from: Option<Flat2>) {
         self.stage = Stage::Here(Instant::now());
         let lens = self.eye.goal().lens;
-        let flipped = from.is_some_and(|f| f.flipped);
+        // Without a flat drawing it shows the side that was asked for while it was out of sight.
+        let flipped = from.map_or(self.eye.below(), |f| f.flipped);
         let to = corner(flipped);
         self.eye.flight = None;
         match from {

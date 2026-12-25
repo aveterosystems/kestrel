@@ -233,7 +233,11 @@ impl Workspace {
                         Some(usize::from(self.split_in_3d)),
                         theme,
                         cx,
-                        |this, i, window, cx| this.run(["d2", "d3"][i], window, cx),
+                        |this, i, window, cx| {
+                            // The keyboard goes with the picture, not to the button.
+                            this.focus.focus(window, cx);
+                            this.run(["d2", "d3"][i], window, cx);
+                        },
                     )
                     .aria_label("Board view"),
                 )

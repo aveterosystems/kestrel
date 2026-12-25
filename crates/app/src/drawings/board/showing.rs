@@ -66,20 +66,27 @@ impl Workspace {
             }
             _ => self.selected_on_board().into_iter().map(drawn).for_each(add),
         }
-        self.reveal_on_board(area, cx);
+        if self.assembly.is_some() && !area.is_empty() {
+            self.reveal_to_build(area, cx);
+        } else {
+            self.reveal_on_board(area, cx);
+        }
     }
 
-    /// Lights the net that is selected. It goes out from a place if there is one.
+    /// Lights the net that is selected, or the parts to place while the board is built. It goes out from a place if there is one.
     pub(crate) fn light_selected(&mut self, from: Option<Point>, cx: &mut Context<Self>) {
         self.lighting = None;
-        let nets = self.lit_nets();
-        if nets.is_empty() {
+        let (nets, parts) = (self.lit_nets(), self.parts_to_light());
+        if nets.is_empty() && parts.is_empty() {
             self.light_board(None, cx);
             return;
         }
         let scene = self.design.scene.clone();
         let made = cx.background_spawn(async move {
-            let what = Arc::new(scene.light(&nets, from));
+            let what = Arc::new(match parts[..] {
+                [] => scene.light(&nets, from),
+                _ => scene.light_parts(&parts),
+            });
             Of { scene, what }
         });
         self.lighting = Some(cx.spawn(async move |this, cx| {
@@ -107,7 +114,7 @@ impl Workspace {
     }
 
     /// Whether the drawing being worked on shows the bottom of the board.
-    fn sees_bottom(&self, cx: &App) -> bool {
+    pub(crate) fn sees_bottom(&self, cx: &App) -> bool {
         match self.active_drawing() {
             DrawingId::Solid => self.board_3d.canvas.read(cx).drawer().eye.below(),
             _ => self.board_shows.flipped,
@@ -117,11 +124,12 @@ impl Workspace {
     pub(crate) fn turn_board_over(&mut self, cx: &mut Context<Self>) {
         let below = !self.sees_bottom(cx);
         self.see_board_side(below, cx);
+        self.build_side(if below { Side::Bottom } else { Side::Top }, cx);
     }
 
     /// Turns every drawing of the board to one side of it.
     pub(crate) fn see_board_side(&mut self, below: bool, cx: &mut Context<Self>) {
-        if self.board_3d.shown && self.board_3d.canvas.read(cx).drawer().eye.below() != below {
+        if self.board_3d.canvas.read(cx).drawer().eye.below() != below {
             self.update_board_3d(cx, |s| s.eye.turn_over());
         }
         if self.board_shows.flipped != below {

@@ -72,7 +72,10 @@ impl Labels {
                 continue;
             }
             let on = p.layers.0 & copper.0;
-            let lit = view.light.as_ref().is_some_and(|l| l.nets.contains(&NetId(p.net)));
+            let lit = view
+                .light
+                .as_ref()
+                .is_some_and(|l| l.nets.contains(&NetId(p.net)) || l.parts.contains(&p.of));
             // On several copper layers a pad has the colour of rings.
             let gold = lit || on & on.wrapping_sub(1) != 0;
             let colour = if gold { Palette::OnGold } else { Palette::OnCopper };

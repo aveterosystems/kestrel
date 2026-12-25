@@ -4,7 +4,7 @@ use std::time::SystemTime;
 
 use ecad_model::{LayerSet, Point};
 
-use crate::assembly::Column;
+use crate::parts::ListChoice;
 
 /// How the files are made. [`Options::new`] gives what most board makers expect.
 #[derive(Clone, Debug)]
@@ -29,10 +29,8 @@ pub struct Options {
     pub tent_bottom: bool,
     /// Silkscreen stays off the mask's openings.
     pub cut_silk: bool,
-    /// The columns of the parts list.
-    pub columns: Vec<Column>,
-    /// The parts list has the parts that are not fitted, marked as such.
-    pub list_not_fitted: bool,
+    /// The columns of the parts list and their order.
+    pub list: ListChoice,
     /// What was left out when the board was read, in plain words. Each becomes a finding.
     pub not_read: Vec<String>,
 }
@@ -75,8 +73,7 @@ impl Options {
             tent_top: true,
             tent_bottom: true,
             cut_silk: false,
-            columns: Column::USUAL.to_vec(),
-            list_not_fitted: true,
+            list: ListChoice::default(),
             not_read: vec![],
         }
     }

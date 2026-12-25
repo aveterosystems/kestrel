@@ -17,7 +17,7 @@ pub(super) struct Piece {
     pub length: f64,
 }
 
-/// All pieces of some nets, and the places on them.
+/// All pieces of some copper, and the places on them.
 #[derive(Default)]
 pub(super) struct Pieces {
     pub all: Vec<Piece>,
@@ -25,11 +25,9 @@ pub(super) struct Pieces {
 }
 
 impl Pieces {
-    /// All copper of some nets.
-    pub fn new(scene: &Scene, nets: &[NetId]) -> Self {
+    pub fn new(scene: &Scene, copper: impl Iterator<Item = Item>) -> Self {
         let mut out = Self::default();
-        let copper = nets.iter().filter(|n| **n != NetId::NONE);
-        for &item in copper.filter_map(|n| scene.copper.get(n.0 as usize)).flatten() {
+        for item in copper {
             let (at, length) = ends(&scene.board, item);
             out.all.push(Piece {
                 item,

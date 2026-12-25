@@ -262,6 +262,11 @@ impl Workspace {
 
     /// What the drawing outlines: what is carried, or else what is selected or looked at in a list.
     pub(crate) fn outlined(&self) -> Vec<ecad_render::Item> {
+        if self.editing.carried.is_none()
+            && let Some(outlines) = self.outlines_to_place()
+        {
+            return outlines;
+        }
         let selected = self.selection.things();
         let things = match &self.editing.carried {
             Some(c) if c.is_new() => c.items.clone(),

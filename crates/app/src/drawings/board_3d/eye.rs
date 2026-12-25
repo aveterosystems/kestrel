@@ -167,6 +167,10 @@ impl Eye3d {
         let mut to = self.goal();
         let [azimuth, tilt] = to.angles();
         to.look(azimuth + PI, PI - tilt, to.centre);
+        // Seen from below, the same board has its middle elsewhere in the picture.
+        if matches!(self.held, Held::All) {
+            to = self.whole(to);
+        }
         self.fly(to, ENTER, true);
     }
 

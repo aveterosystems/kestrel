@@ -31,7 +31,8 @@
 //! - `gerber`: writing a layer as a Gerber file.
 //! - `drill`: Excellon files and drill maps.
 //! - `job`: the Gerber job file.
-//! - `assembly`: part positions and the parts list.
+//! - `parts`: the parts list, on screen and as a file.
+//! - `assembly`: part positions, and rows as CSV.
 //!
 //! What texts say, and their letters, come from `ecad-text`.
 
@@ -42,11 +43,12 @@ mod gerber;
 mod image;
 mod job;
 mod options;
+mod parts;
 mod progress;
 mod set;
 
-pub use assembly::Column;
 pub use finding::{Finding, FindingKind};
 pub use options::{Contents, Options, Program};
+pub use parts::{Column, ListChoice, ListColumn, PartsLine, PartsList, Placed, Review, columns_of, first_pad};
 pub use progress::Progress;
 pub use set::{File, Report, Set, Sums, Target, Written, export, make, make_watched, strangers, write};

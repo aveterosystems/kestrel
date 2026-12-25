@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use ecad_fab::{Column, Contents, Options, Program};
+use ecad_fab::{Contents, ListChoice, Options, Program};
 use ecad_kicad::Plotting;
 use ecad_model::{Board, Layer, LayerId, LayerKind, LayerSet, Point};
 use serde::{Deserialize, Serialize};
@@ -22,9 +22,6 @@ pub(crate) struct Choices {
     pub origin: Origin,
     pub vias: Vias,
     pub cut_silk: bool,
-    /// The columns of the parts list beside the references and their number, by their titles.
-    pub columns: BTreeSet<String>,
-    pub list_not_fitted: bool,
     pub places: Places,
 }
 
@@ -46,11 +43,6 @@ pub(crate) enum Vias {
     Open,
 }
 
-const VALUE: &str = "Value";
-const FOOTPRINT: &str = "Footprint";
-const DESCRIPTION: &str = "Description";
-const DO_NOT_FIT: &str = "Do not fit";
-
 impl Default for Choices {
     fn default() -> Self {
         Self {
@@ -62,8 +54,6 @@ impl Default for Choices {
             origin: Origin::default(),
             vias: Vias::default(),
             cut_silk: false,
-            columns: [VALUE, FOOTPRINT, DO_NOT_FIT].map(str::to_owned).into(),
-            list_not_fitted: true,
             places: Places::default(),
         }
     }
@@ -75,8 +65,15 @@ impl Choices {
         self.board || self.positions || self.parts
     }
 
-    /// What to make of a design. `without` are layers that a maker needs and that are left out all the same.
-    pub(super) fn options(&self, design: &Design, without: LayerSet, not_read: Vec<String>) -> Options {
+    /// What to make of a design. `without` are layers that a maker needs and that are left out all the same, and
+    /// `list` is what the bill of materials has on screen.
+    pub(super) fn options(
+        &self,
+        design: &Design,
+        without: LayerSet,
+        list: ListChoice,
+        not_read: Vec<String>,
+    ) -> Options {
         let program = Program {
             vendor: NAME.into(),
             name: NAME.into(),
@@ -92,10 +89,6 @@ impl Choices {
             Origin::OfBoard => asked.origin.unwrap_or(Point::ZERO),
             Origin::Zero => Point::ZERO,
         };
-        let listed = columns_of(&design.board)
-            .into_iter()
-            .filter(|name| self.columns.contains(name));
-        let columns = [Column::References, Column::Quantity];
         Options {
             contents: Contents {
                 board: self.board,
@@ -107,8 +100,7 @@ impl Choices {
             tent_top,
             tent_bottom,
             cut_silk: self.cut_silk,
-            columns: columns.into_iter().chain(listed.map(column)).collect(),
-            list_not_fitted: self.list_not_fitted,
+            list,
             not_read,
             ..Options::new(&design.name, program)
         }
@@ -146,30 +138,4 @@ pub(super) fn is_needed(layer: &Layer) -> bool {
         layer.kind,
         LayerKind::Copper(_) | LayerKind::Mask | LayerKind::Paste | LayerKind::Silk | LayerKind::Edge
     )
-}
-
-/// The titles of the columns that the parts list of a board can have, in their order. The properties are those that
-/// some part has, such as the maker's number.
-pub(super) fn columns_of(board: &Board) -> Vec<String> {
-    const KNOWN: [&str; 4] = ["Reference", VALUE, FOOTPRINT, DESCRIPTION];
-    let properties = board.footprints.iter().flat_map(|part| &part.properties);
-    let own: BTreeSet<&str> = properties
-        .filter(|p| !p.value.is_empty() && !KNOWN.contains(&&*p.name))
-        .map(|p| &*p.name)
-        // KiCad's notes for itself.
-        .filter(|name| !name.starts_with("ki_") && !["Sheetname", "Sheetfile"].contains(name))
-        .collect();
-    let fixed = [VALUE, FOOTPRINT, DESCRIPTION];
-    let all = fixed.into_iter().chain(own).chain([DO_NOT_FIT]);
-    all.map(str::to_owned).collect()
-}
-
-fn column(title: String) -> Column {
-    match title.as_str() {
-        VALUE => Column::Value,
-        FOOTPRINT => Column::Footprint,
-        DESCRIPTION => Column::Description,
-        DO_NOT_FIT => Column::DoNotFit,
-        _ => Column::Property(title.into()),
-    }
 }
