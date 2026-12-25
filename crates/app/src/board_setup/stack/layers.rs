@@ -46,7 +46,7 @@ impl Workspace {
             .collect();
         let theme = &self.theme;
         let mil = self.unit() == crate::settings::Unit::Mil;
-        let titles = COLUMNS.map(|(name, wide)| {
+        let titles = self.layer_columns().map(|(name, wide)| {
             let name = if name == "µm" && mil { "mil" } else { name };
             let beside = if matches!(name, "Kind" | "Material") {
                 BESIDE
@@ -63,6 +63,11 @@ impl Workspace {
             .min_w_0()
             .child(cells(titles.into()).h(px(TITLES)).px(px(9.)).text_color(theme.ink3))
             .children(rows)
+    }
+
+    fn layer_columns(&self) -> [(&'static str, f32); 7] {
+        let less = if self.stack_page.narrow { 60. } else { 0. };
+        COLUMNS.map(|(name, wide)| (name, if name == "Material" { wide - less } else { wide }))
     }
 
     fn sheet_row(&mut self, i: usize, sheet: &StackLayer, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -88,7 +93,7 @@ impl Workspace {
             permittivity,
             loss,
         ];
-        let row = COLUMNS.iter().map(|c| c.1).zip(row).collect();
+        let row = self.layer_columns().iter().map(|c| c.1).zip(row).collect();
         self.row_of_sheet(i, row, cx).into_any_element()
     }
 

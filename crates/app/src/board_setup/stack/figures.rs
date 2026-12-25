@@ -24,14 +24,16 @@ pub(super) enum Figure {
     Gap(usize),
 }
 
-/// A thickness as it is ordered, without needless noughts.
-pub(super) fn micrometres(length: Nm) -> String {
-    format!("{}", length as f64 / 1e3)
+/// A thickness as it is ordered, with its unit.
+pub(super) fn thin_in_words(length: Nm, unit: Unit) -> String {
+    let name = if unit == Unit::Mil { "mil" } else { "µm" };
+    format!("{} {name}", thin(length, unit))
 }
 
+/// Without needless noughts.
 fn thin(length: Nm, unit: Unit) -> String {
     match unit {
-        Unit::Mm => micrometres(length),
+        Unit::Mm => format!("{}", length as f64 / 1e3),
         Unit::Mil => format!("{}", (length as f64 / 254.).round() / 100.),
     }
 }
@@ -225,7 +227,8 @@ mod tests {
     fn thin_sheets_are_shown_and_read_in_units_that_suit_them() {
         assert_eq!(thin(35_000, Unit::Mm), "35");
         assert_eq!(thin(210_400, Unit::Mm), "210.4");
-        assert_eq!(thin(35_000, Unit::Mil), "1.38");
+        assert_eq!(thin_in_words(35_000, Unit::Mil), "1.38 mil");
+        assert_eq!(thin_in_words(35_000, Unit::Mm), "35 µm");
         assert_eq!(amount::thickness("210.4", Unit::Mm), Ok(210_400));
         assert_eq!(amount::thickness("0.2mm", Unit::Mm), Ok(200_000));
         assert_eq!(amount::thickness("2", Unit::Mil), Ok(50_800));

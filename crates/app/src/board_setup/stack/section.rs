@@ -9,7 +9,7 @@ use gpui::{
     canvas, div, pattern_slash, point, prelude::*, px, relative, rgb,
 };
 
-use super::{Tab, figures::micrometres, name_of, sheets, total};
+use super::{Tab, figures::thin_in_words, name_of, sheets, total};
 use crate::{simulate::planes, widgets::tip, workspace::Workspace};
 
 const RESIN: u32 = 0xb9a36c;
@@ -66,7 +66,7 @@ impl Workspace {
     fn band(&self, at: usize, sheet: &StackLayer, high: f32, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = &self.theme;
         let name = name_of(sheet);
-        let about = format!("{name}, {} µm", micrometres(sheet.thickness));
+        let about = format!("{name}, {}", thin_in_words(sheet.thickness, self.unit()));
         div()
             .id(("band", at))
             .role(Role::Button)

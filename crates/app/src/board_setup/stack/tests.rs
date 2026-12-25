@@ -213,3 +213,35 @@ fn a_board_is_held_to_a_tenth_of_what_was_ordered() {
     assert_eq!(say(1_800_000), ("1.80 mm is 0.20 mm too thick".into(), false));
     assert_eq!(say(1_400_000), ("1.40 mm is 0.20 mm too thin".into(), false));
 }
+
+/// Names and the last column stay in sight in the smallest window, where the drawing gives way.
+#[gpui::test]
+fn a_small_window_shows_the_whole_table(cx: &mut TestAppContext) {
+    let (view, cx) = page(cx);
+    let core = view.update(cx, |this, _| {
+        let stack = &this.design.board.stackup;
+        stack
+            .iter()
+            .position(|sheet| sheet.kind == StackKind::Core)
+            .expect("it has a core")
+    });
+    let last = Box::leak(format!("LossTangent({core})").into_boxed_str());
+    let row = Box::leak(format!("sheet {core}").into_boxed_str());
+    for (wide, first_column) in [(1480., 100.), (1180., 100.), (1179., 100.), (900., 90.)] {
+        cx.simulate_resize(size(px(wide), px(560.)));
+        cx.run_until_parked();
+        let (row, last) = (cx.debug_bounds(row).unwrap(), cx.debug_bounds(last).unwrap());
+        assert!(last.right() <= row.right(), "{wide}");
+        // The system's own buttons are in the title bar. The window drops the last 8 pixels into place.
+        let whole = cx.debug_bounds("setup").unwrap();
+        assert!(
+            whole.top() >= px(crate::layout::arrange::TITLE - 8.) && whole.bottom() <= px(560.),
+            "{whole:?}"
+        );
+        // What the other columns take is the same for every row, so this is what is left for the names.
+        assert!(
+            row.size.width >= px(18. + 578. - if wide < 1180. { 60. } else { 0. } + first_column),
+            "{wide}: {row:?}"
+        );
+    }
+}

@@ -6,7 +6,7 @@ use ecad_model::{LayerId, StackKind, StackLayer};
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Role, Styled, Window, div, prelude::*, px};
 
 use super::{
-    figures::{Figure, micrometres},
+    figures::{Figure, thin_in_words},
     sheets,
     widths::{Fit, holds_tracks},
 };
@@ -19,10 +19,10 @@ use crate::{
 /// How high the titles are, with the boxes under them.
 pub(super) const TITLES: f32 = 62.;
 
-/// How wide the columns are, and each one of a profile.
+/// How wide the columns are, and each one of a profile, which is less in a small window.
 const KIND: f32 = 84.;
 const PLANES: f32 = 106.;
-const PROFILE: f32 = -138.;
+const PROFILE: [f32; 2] = [-138., -108.];
 
 impl Workspace {
     pub(super) fn impedance_table(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -65,6 +65,10 @@ impl Workspace {
             .into_any_element()
     }
 
+    fn profile_column(&self) -> f32 {
+        PROFILE[usize::from(self.stack_page.narrow)]
+    }
+
     /// The names of the columns, with the boxes of every profile under its own.
     fn impedance_titles(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let profiles = self.simulation.setup.signals.profiles.clone();
@@ -83,7 +87,7 @@ impl Workspace {
             };
             let boxes = div().flex().justify_end().gap(px(4.)).child(ohms).children(gap);
             let cell = div().flex().flex_col().gap(px(3.)).child(title).child(boxes);
-            row.push((PROFILE, cell.into_any_element()));
+            row.push((self.profile_column(), cell.into_any_element()));
         }
         cells(row)
             .items_end()
@@ -104,13 +108,19 @@ impl Workspace {
                 let names: Vec<&str> = planes.iter().map(|plane| self.design.layer_name(*plane)).collect();
                 row.push((KIND, div().child(kind(planes.len())).into_any_element()));
                 row.push((PLANES, quiet(names.join(", "))));
-                row.extend(self.widths_on(layer).into_iter().map(|width| (PROFILE, width)));
+                row.extend(
+                    self.widths_on(layer)
+                        .into_iter()
+                        .map(|width| (self.profile_column(), width)),
+                );
             }
             StackKind::Copper(_) => row.push((KIND, quiet("Plane".into()))),
-            _ => row.push((KIND, quiet(format!("{} µm", micrometres(sheet.thickness))))),
+            _ => row.push((KIND, quiet(thin_in_words(sheet.thickness, self.unit())))),
         }
         // Every row has all columns, or those it has would move.
-        let columns = [0., KIND, PLANES].into_iter().chain(std::iter::repeat(PROFILE));
+        let columns = [0., KIND, PLANES]
+            .into_iter()
+            .chain(std::iter::repeat(self.profile_column()));
         let count = 3 + self.simulation.setup.signals.profiles.len();
         let empty = columns
             .take(count)

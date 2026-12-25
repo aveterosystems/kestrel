@@ -32,6 +32,9 @@ use widths::Widths;
 /// nothing else.
 const THICKNESS_TOLERANCE: f64 = 0.1;
 
+/// How wide the program's window has to be for the drawing and a whole table side by side.
+const ROOM_FOR_BOTH: f32 = 1180.;
+
 /// The tables that can stand beside the drawing.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Tab {
@@ -50,6 +53,8 @@ pub(crate) struct StackPage {
     /// What is changed in one half of the board is changed in the other.
     keep_symmetric: bool,
     to_scale: bool,
+    /// There is no room for the drawing, so there is the table alone.
+    narrow: bool,
     /// Goes up when the stack is another one, so that no box keeps what was typed for the last.
     version: u64,
     boxes: TypedBoxes<Figure>,
@@ -63,6 +68,7 @@ impl Default for StackPage {
             chosen: 0,
             keep_symmetric: true,
             to_scale: false,
+            narrow: false,
             version: 0,
             boxes: TypedBoxes::default(),
             widths: Widths::default(),
@@ -82,11 +88,13 @@ impl Workspace {
         if self.design.board.stackup.is_empty() {
             return self.no_stack(cx);
         }
+        self.stack_page.narrow = f32::from(window.viewport_size().width) < ROOM_FOR_BOTH;
         let scroll = self.scroll("setup");
         let (table, titles) = match self.stack_page.tab {
             Tab::Layers => (self.layers_table(window, cx).into_any_element(), layers::TITLES),
             Tab::Impedance => (self.impedance_table(window, cx), impedance::TITLES),
         };
+        let drawing = (!self.stack_page.narrow).then(|| self.cut_through(cx));
         let body = div()
             .id("stack")
             .flex()
@@ -94,7 +102,7 @@ impl Workspace {
             .pl(px(20.))
             .pr(px(24.))
             .pb(px(12.))
-            .child(div().flex_none().pt(px(titles)).child(self.cut_through(cx)))
+            .children(drawing.map(|drawing| div().flex_none().pt(px(titles)).child(drawing)))
             .child(table);
         div()
             .flex()
@@ -157,7 +165,7 @@ impl Workspace {
             .child(tabs.ml(px(-10.)))
             .child(div().flex_1())
             .children(symmetric)
-            .child(div().flex().child(scale.flex_none()))
+            .when(!page.narrow, |s| s.child(div().flex().child(scale.flex_none())))
     }
 
     /// What is wrong with what was typed, and whether the board is as thick as ordered.
