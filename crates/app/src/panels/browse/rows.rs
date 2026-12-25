@@ -19,15 +19,6 @@ impl Workspace {
         let (design, i) = (&self.design, i as usize);
         let board = &design.board;
         Some(match kind {
-            BrowseKind::Nets => {
-                let n = *design.facts.net_list.get(i)?;
-                let routed = self.missing_on(n) == 0;
-                let long = self.net_length(n).filter(|_| routed);
-                (
-                    design.net_marked(n),
-                    long.map_or_else(String::new, |l| self.unit().show(l, 1)),
-                )
-            }
             BrowseKind::Parts => {
                 let f = &board.footprints[*design.facts.part_list.get(i)?];
                 (f.reference().to_owned(), f.value().to_owned())
@@ -82,26 +73,12 @@ impl Workspace {
         let kind = self.browser.kind;
         let (name, small) = self.browse_row_text(kind, i)?;
         let on = self.browse_row_on(kind, i);
-        let missing = match kind {
-            BrowseKind::Nets => self.missing_on(*self.design.facts.net_list.get(i as usize)?),
-            _ => 0,
-        };
         // The sliding highlight marks the first of a selection; the rest mark themselves.
         let more = on && self.selected_browse_row() != Some(row);
         let theme = &self.theme;
         let line = list_line(("browse", row), name, small, on, self.row_height(), theme)
             .role(Role::ListBoxOption)
             .tab_stop(false)
-            .when(missing > 0, |s| {
-                s.child(
-                    div()
-                        .relative()
-                        .flex_none()
-                        .text_size(px(11.5))
-                        .text_color(if on { theme.pick_ink } else { theme.err })
-                        .child(format!("{missing} to route")),
-                )
-            })
             .when(more, |s| s.bg(theme.pick))
             .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
                 let m = e.modifiers();
@@ -136,7 +113,6 @@ impl Workspace {
         self.browser.focus.focus(window, cx);
         let facts = &self.design.facts;
         match self.browser.kind {
-            BrowseKind::Nets => self.select(Selection::Net(facts.net_list[i as usize]), true, cx),
             BrowseKind::Parts => {
                 let p = facts.part_list[i as usize];
                 if add {
@@ -159,10 +135,6 @@ impl Workspace {
     fn browse_row_on(&self, kind: BrowseKind, i: u32) -> bool {
         let facts = &self.design.facts;
         match kind {
-            BrowseKind::Nets => facts
-                .net_list
-                .get(i as usize)
-                .is_some_and(|n| self.selected_net() == Some(*n)),
             BrowseKind::Parts => facts
                 .part_list
                 .get(i as usize)
@@ -185,9 +157,5 @@ impl Workspace {
     pub(super) fn net_length(&self, n: NetId) -> Option<f64> {
         let long = self.connections.as_ref()?.length_of(n).total();
         (long > 0).then_some(long as f64)
-    }
-
-    fn missing_on(&self, n: NetId) -> usize {
-        self.connections.as_ref().map_or(0, |c| c.missing_on(n))
     }
 }

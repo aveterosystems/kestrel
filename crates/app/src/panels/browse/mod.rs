@@ -63,7 +63,7 @@ impl Browser {
     pub(crate) fn new(cx: &mut Context<Workspace>) -> Self {
         Self {
             list: BrowseList::Design,
-            kind: BrowseKind::Nets,
+            kind: BrowseKind::Parts,
             rows: vec![],
             chosen: None,
             holes: vec![],
