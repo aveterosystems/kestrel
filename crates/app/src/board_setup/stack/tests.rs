@@ -5,7 +5,12 @@ use std::sync::Arc;
 use ecad_model::{LayerKind, StackKind};
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
 
-use crate::{board_setup::SetupPage, example, workspace::Workspace, workspace::tests::open};
+use crate::{
+    board_setup::SetupPage,
+    example,
+    workspace::Workspace,
+    workspace::tests::{ALL, open},
+};
 
 type Window<'a> = (Entity<Workspace>, &'a mut VisualTestContext);
 
@@ -27,7 +32,7 @@ fn click(cx: &mut VisualTestContext, name: &'static str) {
 
 fn type_in(cx: &mut VisualTestContext, name: &'static str, words: &str) {
     click(cx, name);
-    cx.simulate_keystrokes("cmd-a");
+    cx.simulate_keystrokes(ALL);
     cx.simulate_input(words);
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
@@ -90,7 +95,7 @@ fn what_cannot_be_is_refused_and_changes_nothing(cx: &mut TestAppContext) {
     }
     // Something better typed after that counts, however the box is left. Only a window in front is told that it was.
     cx.update(|window, _| window.activate_window());
-    cx.simulate_keystrokes("cmd-a");
+    cx.simulate_keystrokes(ALL);
     cx.simulate_input("70");
     click(cx, "Ordered");
     assert_eq!(thickness(&view, cx)[top], 70_000);

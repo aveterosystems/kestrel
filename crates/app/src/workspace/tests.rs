@@ -13,6 +13,9 @@ use crate::{
     workspace::{Workspace, selection::Selection, views::View},
 };
 
+/// Selects everything in a text box. Ctrl+A goes to its start on a Mac.
+pub(crate) const ALL: &str = if cfg!(target_os = "macos") { "cmd-a" } else { "ctrl-a" };
+
 /// A window for tests.
 #[cfg(test)]
 pub(crate) fn open(design: Design, cx: &mut gpui::TestAppContext) -> (Entity<Workspace>, &mut gpui::VisualTestContext) {

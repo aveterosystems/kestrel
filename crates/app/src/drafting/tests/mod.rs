@@ -39,7 +39,10 @@ use crate::{
     design::open::open_design,
     drawings::DrawingId,
     editing::recovery::Recovery,
-    workspace::{Selection, View, Workspace, tests::open},
+    workspace::{
+        Selection, View, Workspace,
+        tests::{ALL, open},
+    },
 };
 use project::Project;
 
@@ -52,9 +55,6 @@ const NONE: Modifiers = Modifiers {
 };
 const SHIFT: Modifiers = Modifiers { shift: true, ..NONE };
 const LEFT: MouseButton = MouseButton::Left;
-
-/// Selects everything in a text box. Ctrl+A goes to its start on a Mac.
-const ALL: &str = if cfg!(target_os = "macos") { "cmd-a" } else { "ctrl-a" };
 
 type Window<'a> = (Entity<Workspace>, &'a mut VisualTestContext);
 
