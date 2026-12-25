@@ -4,6 +4,7 @@
 //!
 //! - `ready`: the board as the router wants it, made away from the interface
 //! - `start`: starting a track; `way`: following the pointer, clicks and going back; `end`: putting it on the board
+//! - `layers`: another layer while a track is on its way, through a via at the head
 //! - `vias`: placing one alone; `drag`: dragging what is there; `by_itself`: finishing a track without the pointer
 //! - `choices`: what is chosen for tracks; `choosers`: where that is shown and changed
 //! - `commands`: the commands of the tools, and their keys
@@ -16,6 +17,7 @@ pub(crate) mod choosers;
 mod commands;
 mod drag;
 mod end;
+mod layers;
 mod picture;
 mod properties;
 mod readout;
@@ -38,6 +40,7 @@ use crate::{drawings::DrawingId, workspace::Workspace};
 use by_itself::Search;
 pub(crate) use choices::{RoutingChoices, after, name};
 use drag::Dragging;
+pub(crate) use layers::PIXELS_FOR_A_LAYER;
 use ready::Wish;
 use way::Track;
 use width_box::WidthBox;
@@ -60,6 +63,8 @@ pub(crate) struct Routing {
     /// The width that was chosen last, and the net it was chosen for.
     width: Option<(NetId, Nm)>,
     width_box: Option<WidthBox>,
+    /// How far the wheel has turned towards the next layer, as a trackpad turns it a little at a time.
+    wheel: f32,
 }
 
 /// What is not on the board yet.

@@ -178,6 +178,15 @@ impl Workspace {
     fn drawing_scrolled(&mut self, drawing: DrawingId, e: &ScrollEvent, cx: &mut Context<Self>) {
         let at = self.canvas_position(drawing, e.position);
         let zoom = e.modifiers.control || e.modifiers.platform;
+        // macOS turns a wheel held with Shift sideways, so the turn may come as `x`.
+        let lines = match e.delta {
+            ScrollDelta::Pixels(d) => f32::from(d.y + d.x) / crate::routing::PIXELS_FOR_A_LAYER,
+            ScrollDelta::Lines(d) => d.y + d.x,
+        };
+        // Downwards goes deeper into the board.
+        if drawing == DrawingId::Board && zoom && e.modifiers.shift && self.wheel_layer(-lines, cx) {
+            return;
+        }
         match e.delta {
             // A trackpad moves the drawing and a wheel zooms it, unless a key says otherwise.
             ScrollDelta::Pixels(d) if !zoom => self.pan_view(drawing, pixels(d), cx),

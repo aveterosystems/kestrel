@@ -69,6 +69,12 @@ impl Workspace {
                 }
             }
             _ if is_system(keystroke) => return false,
+            // A line numbered with this key runs at once, as the layers a via may go to do.
+            key if key.chars().all(|c| c.is_ascii_digit()) && self.menu_line_with_key(key).is_some() => {
+                if let Some(r) = self.menu_line_with_key(key) {
+                    self.run_menu_line(r, window, cx);
+                }
+            }
             letter if letter.chars().count() == 1 => self.menu_letter(letter),
             _ => {}
         }
@@ -98,6 +104,18 @@ impl Workspace {
     }
 
     /// A letter goes to the next line that starts with it.
+    fn menu_line_with_key(&self, key: &str) -> Option<usize> {
+        let Some(Overlay {
+            what: OverlayContent::Menu(list, _),
+            ..
+        }) = &self.overlay
+        else {
+            return None;
+        };
+        let is_it = |line: &MenuLine| line.act.is_some() && line.keys.eq_ignore_ascii_case(key);
+        list.iter().position(|line| line.as_ref().is_some_and(is_it))
+    }
+
     fn menu_letter(&mut self, letter: &str) {
         let Some(Overlay {
             what: OverlayContent::Menu(list, _),

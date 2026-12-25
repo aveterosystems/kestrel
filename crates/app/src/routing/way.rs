@@ -153,6 +153,9 @@ impl Workspace {
         self.change_track(cx, |route| {
             route.change_layer(layer, through);
         });
+        if is_on_its_way {
+            self.tell_if_refused(layer, cx);
+        }
         is_on_its_way
     }
 
