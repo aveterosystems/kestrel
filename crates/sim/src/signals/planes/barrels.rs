@@ -133,18 +133,19 @@ impl<'a> Barrels<'a> {
         }
     }
 
-    /// The electric waves that leave each barrel in the end, for patterns of these strengths: the barrel, their
-    /// order, and how strong each is. `None` where there is no single answer.
-    pub fn waves(&self, across: Number, strengths: &[Number]) -> Option<Vec<(usize, i32, Number)>> {
+    /// The electric waves that leave each barrel in the end, for patterns of these strengths: the barrel, and the
+    /// order and the strength of each wave. `None` where there is no single answer.
+    pub fn waves(&self, across: Number, strengths: &[Number]) -> Option<Vec<(usize, Vec<(i32, Number)>)>> {
         let followed = Followed::new(self.rounds, across);
         let (leave, _) = self.through_openings(&followed, across, false);
         let travel = self.travel(&followed, across, false);
         let leave = leave.times(&Matrix::from_fn(strengths.len(), 1, |i, _| strengths[i]));
         let waves = self.settled(&followed, &travel, across, false).solve(leave)?;
-        let each = followed
-            .each()
-            .flat_map(|(barrel, start, orders)| orders.enumerate().map(move |(i, m)| (barrel, m, start + i)));
-        Some(each.map(|(barrel, m, at)| (barrel, m, waves[(at, 0)])).collect())
+        let of = |(barrel, start, orders): (usize, usize, RangeInclusive<i32>)| {
+            let own = orders.enumerate().map(|(i, m)| (m, waves[(start + i, 0)]));
+            (barrel, own.collect())
+        };
+        Some(followed.each().map(of).collect())
     }
 
     /// The equations that the waves obey once each has met every barrel as often as it will.

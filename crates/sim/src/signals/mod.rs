@@ -10,6 +10,7 @@
 //! - `returns`: the planes and ground vias that a layer change meets
 //! - `room`: keeping the openings of those clear of each other
 //! - `lost`: the figure for an edge, and how far it may be off
+//! - `moving`: the voltage between the planes at any moment while an edge goes past, to be drawn
 //! - `planes`: the power that vias lose between planes, for a layout made simple
 
 mod areas;
@@ -18,6 +19,7 @@ mod edge;
 mod holes;
 mod links;
 mod lost;
+mod moving;
 mod pairs;
 mod planes;
 mod returns;
@@ -39,6 +41,7 @@ pub use edge::Edge;
 pub use links::{Kind, LINKS, Link};
 pub use lost::Lost;
 use lost::lost;
+pub use moving::Moving;
 pub use pairs::Signal;
 use planes::{Lines, Planes, Store};
 pub use returns::Unknown;
@@ -134,15 +137,37 @@ impl<'a> Review<'a> {
         Ok([upper.unwrap_or(one), lower.unwrap_or(one)])
     }
 
-    fn lost(&self, change: &Change, edge: Edge) -> Result<Lost, Unknown> {
+    /// What an edge does between the planes at one layer change, for each space between two of them. That is with
+    /// all the planes it may cross, where [`Lost::most`] comes from, so nothing if there is none to cross.
+    pub fn moving(&self, change: &LayerChange, edge: Edge) -> Result<Vec<Moving>, Unknown> {
+        let change = Change {
+            vias: change.vias.clone(),
+            layers: change.layers,
+        };
+        let crossed = self.crossed(&change, edge)?;
+        let Some(planes) = &crossed.most else { return Ok(vec![]) };
+        let lines = self.lines(&change)?;
+        let middle = self.board.vias[change.vias[0]].at;
+        moving::moving(planes, &crossed.layers, middle, &lines, edge, &self.store).ok_or(Unknown::OutOfReach)
+    }
+
+    fn crossed(&self, change: &Change, edge: Edge) -> Result<Crossed, Unknown> {
         if edge.rise.is_nan() || edge.rise < QUICKEST {
             return Err(Unknown::TooQuick);
         }
-        let crossed = self.returns.crossed(change, self.probe.stack(), edge)?;
-        let lines = Lines {
-            drive: &[1.0, -1.0][..change.vias.len()],
+        self.returns.crossed(change, self.probe.stack(), edge)
+    }
+
+    fn lines(&self, change: &Change) -> Result<Lines<'static>, Unknown> {
+        Ok(Lines {
+            drive: if change.vias.len() == 1 { &[1.0] } else { &[1.0, -1.0] },
             ohms: self.ohms(change)?,
-        };
+        })
+    }
+
+    fn lost(&self, change: &Change, edge: Edge) -> Result<Lost, Unknown> {
+        let crossed = self.crossed(change, edge)?;
+        let lines = self.lines(change)?;
         let first = self.between(&crossed.with_few_grounds(FEW_GROUNDS), &lines, edge);
         // Most places lose too little to matter, and this takes a quarter of the time.
         if let Ok(first) = first

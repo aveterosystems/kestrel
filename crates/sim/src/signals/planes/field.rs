@@ -6,6 +6,8 @@
 //! height, and this is that mean.
 
 use super::barrels::Barrels;
+use super::bessel::Table;
+#[cfg(test)]
 use super::bessel::leaving;
 use super::end::End;
 use super::patterns::Size;
@@ -13,14 +15,15 @@ use super::scatter::{Lines, Scattering};
 use super::store::Store;
 use super::{Number, Planes, outwards};
 use crate::impedance::LIGHT;
+use rayon::prelude::*;
 use std::f64::consts::PI;
 
 /// The voltage between two planes at one frequency.
 pub struct Field {
     /// How fast its waves fade.
     across: Number,
-    /// Waves by where they come from, their order and their strength.
-    waves: Vec<([f64; 2], i32, Number)>,
+    /// Where waves come from, with the order and the strength of each.
+    waves: Vec<([f64; 2], Vec<(i32, Number)>)>,
     /// Where there is metal or an opening, and how far from its middle that goes.
     taken: Vec<([f64; 2], f64)>,
     end: Option<End>,
@@ -45,17 +48,17 @@ impl Field {
             let drive: Vec<Number> = above.iter().zip(&below).map(|(a, b)| at(a) - at(b)).collect();
             let wave = (hertz * 2.0 * PI / LIGHT).powi(2) * planes.gaps[upper].permittivity;
             let across = outwards(-wave);
-            let waves = Barrels::new(&rounds, planes.end).waves(across, &drive)?;
-            let mut all: Vec<_> = waves.iter().map(|&(b, m, by)| (rounds[b].at, m, by)).collect();
+            let leave = Barrels::new(&rounds, planes.end).waves(across, &drive)?;
+            let mut waves: Vec<_> = leave.iter().map(|(b, all)| (rounds[*b].at, all.clone())).collect();
             if let Some(end) = &planes.end {
                 // What the end sends back comes from the image of each barrel and turns the other way.
-                let image =
-                    |&(b, m, by): &(usize, i32, Number)| (end.image(rounds[b].at), -m, by * end.turned(m, false));
-                all.extend(waves.iter().map(image));
+                let turned = |&(m, by): &(i32, Number)| (-m, by * end.turned(m, false));
+                let image = |(b, all): &(usize, Vec<_>)| (end.image(rounds[*b].at), all.iter().map(turned).collect());
+                waves.extend(leave.iter().map(image));
             }
             Some(Self {
                 across,
-                waves: all,
+                waves,
                 taken: rounds.iter().map(|r| (r.at, r.edge())).collect(),
                 end: planes.end,
             })
@@ -64,16 +67,41 @@ impl Field {
     }
 
     /// By how many volts the upper plane is above the lower one. `None` in metal, in an opening and beyond the end.
+    #[cfg(test)]
     pub fn volts(&self, at: [f64; 2]) -> Option<Number> {
+        self.added_up(at, |m, way| leaving(m, self.across * way))
+    }
+
+    /// The same for many places, all within so many metres of the middle. `at` says where each one is.
+    pub fn many_volts(&self, within: f64, count: usize, at: impl Fn(usize) -> [f64; 2] + Sync) -> Vec<Option<Number>> {
+        let table = self.table(within);
+        let one = |i: usize| self.added_up(at(i), |m, way| table.at(m, way));
+        (0..count).into_par_iter().map(one).collect()
+    }
+
+    /// The waves around a barrel, for every distance between a source and a place so far from the middle.
+    fn table(&self, within: f64) -> Table {
+        let order = self
+            .waves
+            .iter()
+            .flat_map(|(_, all)| all.iter().map(|w| w.0.abs()))
+            .max();
+        let nearest = self.taken.iter().map(|t| t.1).fold(f64::INFINITY, f64::min);
+        let furthest = self.waves.iter().map(|(at, _)| at[0].hypot(at[1])).fold(0.0, f64::max);
+        Table::new(self.across, order.unwrap_or(0), [nearest, furthest + within])
+    }
+
+    fn added_up(&self, at: [f64; 2], wave: impl Fn(i32, f64) -> Number) -> Option<Number> {
         let is_taken = |(middle, edge): &([f64; 2], f64)| (at[0] - middle[0]).hypot(at[1] - middle[1]) < *edge;
         let beyond = |end: &End| end.from(at) * end.from(self.taken[0].0) < 0.0;
         if self.taken.iter().any(is_taken) || self.end.as_ref().is_some_and(beyond) {
             return None;
         }
-        let wave = |(from, m, by): &([f64; 2], i32, Number)| {
+        let from_one = |(from, all): &([f64; 2], Vec<(i32, Number)>)| -> Number {
             let (x, y) = (at[0] - from[0], at[1] - from[1]);
-            by * leaving(*m, self.across * x.hypot(y)) * Number::cis(f64::from(*m) * y.atan2(x))
+            let (way, turn) = (x.hypot(y), Number::new(x, y) / x.hypot(y));
+            all.iter().map(|&(m, by)| by * wave(m.abs(), way) * turn.powi(m)).sum()
         };
-        Some(self.waves.iter().map(wave).sum())
+        Some(self.waves.iter().map(from_one).sum())
     }
 }

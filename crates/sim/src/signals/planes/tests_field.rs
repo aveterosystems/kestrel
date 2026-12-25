@@ -111,3 +111,23 @@ fn waves_come_back_from_the_end_of_the_planes() {
     }
     assert!(field.volts([3.1e-3, 0.0]).is_none());
 }
+
+#[test]
+fn many_places_at_once_are_the_same_as_one_by_one() {
+    let mut planes = space(0.5, PAIR, &[(1.0, 0.3), (-9.0, 14.0)]);
+    planes.end = Some(End {
+        at: [6e-3, 0.0],
+        angle: 1.5,
+    });
+    let at = |i: usize| [(i % 40) as f64 * 5e-4 - 1e-2, (i / 40) as f64 * 5e-4 - 1e-2];
+    // As quick as the quickest part of an edge of 25 ps.
+    for hertz in [1e8, 5e9, 50e9] {
+        let field = &fields(&planes, hertz, &[1.0, -1.0])[0];
+        for (i, found) in field.many_volts(1.5e-2, 1600, at).into_iter().enumerate() {
+            let wanted = field.volts(at(i));
+            assert_eq!(found.is_some(), wanted.is_some());
+            let (found, wanted) = (found.unwrap_or_default(), wanted.unwrap_or_default());
+            assert!((found - wanted).norm() < 1e-5, "{hertz}: {found} for {wanted}");
+        }
+    }
+}
