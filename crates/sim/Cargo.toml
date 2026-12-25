@@ -10,6 +10,7 @@ workspace = true
 
 [dependencies]
 ecad-model = { path = "../model" }
+complex-bessel = "0.6"
 i_overlay = "9.4"
 rayon = "1.12"
 serde = { version = "1", features = ["derive"] }

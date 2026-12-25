@@ -43,10 +43,10 @@ pub use stackup::Stackup;
 pub use trust::Trust;
 
 /// Metres per second.
-const LIGHT: f64 = 299_792_458.0;
+pub(crate) const LIGHT: f64 = 299_792_458.0;
 /// Farads per metre.
-const ELECTRIC: f64 = 8.854_187_812_8e-12;
+pub(crate) const ELECTRIC: f64 = 8.854_187_812_8e-12;
 /// Henries per metre.
-const MAGNETIC: f64 = 1.256_637_062_12e-6;
+pub(crate) const MAGNETIC: f64 = 1.256_637_062_12e-6;
 /// Of copper at 20 °C, in ohm metres.
 const RESISTIVITY: f64 = 1.7241e-8;
