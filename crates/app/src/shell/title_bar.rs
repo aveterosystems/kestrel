@@ -5,7 +5,6 @@ use gpui::{Context, FontWeight, IntoElement, MouseButton, ParentElement, Styled,
 use crate::{
     layout::arrange::TITLE,
     shell::window_buttons::window_buttons,
-    simulate::ResultKind,
     widgets::{Seg, choice, icon, icons, press, seg, tip, wash},
     workspace::{View, Workspace},
 };
@@ -15,13 +14,6 @@ const VIEWS: [(View, &str); 4] = [
     (View::Split, "Split"),
     (View::Board, "Board"),
     (View::Simulate, "Simulate"),
-];
-
-pub(super) const SIMS: [(ResultKind, &str); 4] = [
-    (ResultKind::Drop, "Voltage drop"),
-    (ResultKind::Current, "Current"),
-    (ResultKind::Heat, "Heat"),
-    (ResultKind::Signals, "Signals"),
 ];
 
 impl Workspace {

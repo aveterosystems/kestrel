@@ -10,9 +10,8 @@ use crate::{
     drawings::shows::SELECTABLE,
     layout::{Rect, Side},
     overlays::{Page, Popover, customises},
-    shell::title_bar::SIMS,
-    widgets::{Seg, choice, follows, glide, icon, icon_button, icons, opens, place, plate, press, seg, tip, wash},
-    workspace::{View, Workspace},
+    widgets::{follows, glide, icon, icon_button, icons, opens, place, plate, press, tip, wash},
+    workspace::Workspace,
 };
 
 pub(crate) const BOARD_TOOLS: [&str; 8] = ["select", "route", "pair", "tune", "via", "zone", "part", "measure"];
@@ -59,11 +58,7 @@ impl Workspace {
     pub(crate) fn toolbar(&mut self, rect: Rect, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = self.theme.clone();
         let narrow = rect.w < 620.;
-        let tools = if self.view == View::Simulate {
-            self.result_kinds(cx)
-        } else {
-            self.drawing_tools(narrow, cx)
-        };
+        let tools = self.drawing_tools(narrow, cx);
         let note = match (&self.drafting.carried, &self.editing.carried) {
             (Some(carried), _) if !carried.held => carried.note(),
             (_, Some(carried)) if !carried.held => "Click to place it, or press Escape to give up.",
@@ -152,17 +147,6 @@ impl Workspace {
         .text_color(theme.ink3)
         .tooltip(tip(theme, name, self.keys.text(id)))
         .on_click(cx.listener(move |this, _, window, cx| this.toggle_side(side, window, cx)))
-    }
-
-    /// What can be simulated, in place of the tools.
-    fn result_kinds(&self, cx: &mut Context<Self>) -> Stateful<Div> {
-        let on = SIMS.iter().position(|s| s.0 == self.result_kind);
-        let names = SIMS.iter().map(|sim| choice(sim.1)).collect();
-        // Without a ground of its own, like the tools it stands in for.
-        seg("modes", Seg::Plain, names, on, &self.theme, cx, |this, i, _, cx| {
-            this.simulate(SIMS[i].0, cx);
-        })
-        .bg(gpui::transparent_black())
     }
 
     fn drawing_tools(&self, narrow: bool, cx: &mut Context<Self>) -> Stateful<Div> {

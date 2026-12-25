@@ -4,7 +4,7 @@ use gpui::{Context, Window};
 
 use crate::{
     commands::{COMMANDS, Place, index},
-    layout::Panes,
+    layout::{Panel, Panes},
     panels::browse::BrowseList,
     widgets::SWAP,
     workspace::{Workspace, selection::Selection},
@@ -49,6 +49,10 @@ impl Workspace {
                 .map_or_else(|| Selection::of(self.selected_on_board()), Selection::Net);
         }
         if v == View::Simulate {
+            self.change_layout(cx, |l| {
+                l.show(Panel::Simulation, true);
+                l.bring_up(Panel::Simulation);
+            });
             self.look_at_selected_net();
             self.selection = Selection::Nothing;
             self.simulate(self.result_kind, cx);

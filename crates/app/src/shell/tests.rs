@@ -24,18 +24,22 @@ fn the_toolbar_keeps_its_place_and_every_drawing_has_a_bar(cx: &mut TestAppConte
     assert!(places.windows(2).all(|w| w[0] == w[1]), "{places:?}");
 }
 
-/// The sheets are a list beside the nets and parts in every view, so the schematic has no Layers panel.
+/// The left side is the same in every view: nets, parts and sheets, in the same place.
 #[gpui::test]
-fn sheets_are_always_a_list_beside_nets_and_parts(cx: &mut TestAppContext) {
+fn the_left_side_is_the_same_in_every_view(cx: &mut TestAppContext) {
     let (view, cx) = open(example::design(), cx);
     cx.update(|_, cx| cx.set_reduce_motion(true));
-    for (id, layers) in [("vboard", true), ("vsch", false), ("vsplit", true)] {
+    let mut places = vec![];
+    for id in ["vboard", "vsch", "vsplit"] {
         view.update_in(cx, |this, window, cx| this.run(id, window, cx));
         cx.run_until_parked();
         assert!(cx.debug_bounds("Sheets").is_some(), "{id}");
-        let has = view.read_with(cx, |this, _| this.frame.panel(Panel::Layers).is_some());
-        assert_eq!(has, layers, "{id}");
+        places.push(view.read_with(cx, |this, _| this.frame.panel(Panel::Browse)));
     }
+    assert!(
+        places[0].is_some() && places.windows(2).all(|w| w[0] == w[1]),
+        "{places:?}"
+    );
 }
 
 /// Taking up a tool leaves every tool where it was, and the tools follow the drawing that is worked on.

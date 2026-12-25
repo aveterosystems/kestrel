@@ -135,7 +135,7 @@ fn a_header_dragged_across_moves_its_panel(cx: &mut TestAppContext) {
     cx.simulate_mouse_move(at(1300., 500.), left, Modifiers::default());
     cx.simulate_mouse_up(at(1300., 500.), left, Modifiers::default());
     view.update(cx, |this, _| {
-        assert_eq!(this.settings.layout.side_of(Panel::Layers), Side::Right)
+        assert_eq!(this.settings.layout.side_of(Panel::Browse), Side::Right)
     });
 }
 
@@ -325,7 +325,7 @@ fn the_checks_that_open_are_those_of_the_drawing_that_is_worked_on(cx: &mut Test
     }
 }
 
-/// Runs these one after the other, and says whether the layers and a table are then on show, and the grid at the foot.
+/// Runs these one after the other, and says whether the nets and parts and a table are then on show, and the grid at the foot.
 fn after(
     view: &Entity<Workspace>,
     commands: [&'static str; 2],
@@ -337,7 +337,7 @@ fn after(
         }
         let layout = &this.settings.layout;
         (
-            layout.is_on(Panel::Layers),
+            layout.is_on(Panel::Browse),
             layout.is_on(Panel::Tables),
             layout.has(Part::Foot, "grid"),
         )
@@ -354,7 +354,7 @@ fn each_view_keeps_a_layout_of_its_own_when_asked_to(cx: &mut TestAppContext) {
     view.update(cx, |this, cx| this.arrange_views_apart(true, cx));
     // The first time a view is opened it begins with the layout that was there.
     assert_eq!(after(&view, ["vsch", "panel-tables"], cx), (true, false, true));
-    assert_eq!(after(&view, ["vboard", "panel-layers"], cx), (false, true, true));
+    assert_eq!(after(&view, ["vboard", "panel-browse"], cx), (false, true, true));
     assert_eq!(after(&view, ["vsch", ""], cx), (true, false, true));
     // What is left out is left out everywhere.
     view.update(cx, |this, cx| {

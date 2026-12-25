@@ -3,7 +3,7 @@
 use gpui::{AnyElement, Context, IntoElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    drawings::shows::{EXTRAS, STRENGTHS},
+    drawings::shows::{EXTRAS, PRINTED_LAYERS, STRENGTHS},
     overlays::popovers::slide_row,
     widgets::{button, heading, slider, tick},
     workspace::Workspace,
@@ -42,7 +42,9 @@ impl Workspace {
         out.push(heading("Strength").into_any_element());
         out.extend((0..STRENGTHS.len()).map(|i| self.strength_slider(i, cx)));
         out.push(heading("Show").into_any_element());
-        out.extend(EXTRAS.map(|(id, name, _)| {
+        // The printed layers have their tabs in the strip under the board.
+        let others = EXTRAS.into_iter().filter(|e| PRINTED_LAYERS.iter().all(|p| p.0 != e.0));
+        out.extend(others.map(|(id, name, _)| {
             tick(id, name, self.board_shows.extras.contains(id), theme)
                 .on_click(cx.listener(move |this, _, _, cx| this.show_extra(id, cx)))
                 .into_any_element()

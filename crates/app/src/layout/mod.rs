@@ -28,9 +28,9 @@ pub(crate) use saved::{BUILT_IN, built_in};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Panel {
-    Layers,
     Browse,
     Props,
+    Simulation,
     History,
     Library,
     Tables,
@@ -38,9 +38,9 @@ pub(crate) enum Panel {
 
 impl Panel {
     pub(crate) const ALL: [Self; 6] = [
-        Self::Layers,
         Self::Browse,
         Self::Props,
+        Self::Simulation,
         Self::History,
         Self::Library,
         Self::Tables,
@@ -48,9 +48,9 @@ impl Panel {
 
     pub(crate) fn title(self) -> &'static str {
         match self {
-            Self::Layers => "Layers",
             Self::Browse => "Nets and parts",
             Self::Props => "Properties",
+            Self::Simulation => "Simulation",
             Self::History => "History",
             Self::Tables => "Tables",
             Self::Library => "Parts library",
@@ -60,9 +60,9 @@ impl Panel {
 
 pub(crate) fn panel_id(panel: Panel) -> &'static str {
     match panel {
-        Panel::Layers => "layers",
         Panel::Browse => "browse",
         Panel::Props => "props",
+        Panel::Simulation => "simulation",
         Panel::History => "history",
         Panel::Tables => "tables",
         Panel::Library => "library",

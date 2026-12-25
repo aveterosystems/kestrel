@@ -9,7 +9,6 @@ use gpui::{
 
 use crate::{
     commands::{OpenRecent, Run},
-    layout::Panel,
     widgets::Pressed,
     workspace::{View, Workspace},
 };
@@ -37,16 +36,9 @@ impl Render for Workspace {
         let layout = &self.settings.layout;
         self.frame = if self.has_nothing_open() {
             // The panels would have nothing in them.
-            layout
-                .without_sides()
-                .arrange(size, self.panes(), &self.natural_heights)
-        } else if self.view == View::Schematic {
-            // The sheets are a list beside the nets and parts, so the schematic has no use for layers.
-            layout
-                .without(Panel::Layers)
-                .arrange(size, self.panes(), &self.natural_heights)
+            layout.without_sides().arrange(size, self.panes())
         } else {
-            layout.arrange(size, self.panes(), &self.natural_heights)
+            layout.arrange(size, self.panes())
         };
         if self.design.has_board && !self.has_nothing_open() && self.view != View::Schematic {
             self.frame.make_foot();
