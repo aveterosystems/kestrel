@@ -94,9 +94,8 @@ fn by_hand(grounds: &[[f64; 2]], ohms: f64) -> f64 {
     super::lost(Some(&planes_by_hand(grounds)), &lines(ohms), EDGE, &Store::default()).unwrap()
 }
 
-/// The range is that of a single via, away from any end of the planes.
 fn around(range: Lost, figure: f64) {
-    let wanted = Lost::between(figure, figure, false, false);
+    let wanted = Lost::between(figure, figure);
     assert!(
         (range.least / wanted.least - 1.0).abs() < 0.01,
         "{range:?} for {wanted:?}"
@@ -219,7 +218,7 @@ fn halves_of_a_pair_change_together() {
     let pair = found(&b);
     assert_eq!((pair.len(), pair[0].vias.as_slice()), (1, &[0, 1][..]));
     // What one half loses the other nearly makes up for.
-    assert!(pair[0].lost.unwrap().most < by_hand(&[], ohms(&b)) / 5.0);
+    assert!(pair[0].lost.unwrap().least < by_hand(&[], ohms(&b)) / 5.0);
     // Far apart, each is on its own.
     Arc::make_mut(&mut b.vias)[1].at = Point::mm(0.0, 9.0);
     assert!(found(&b).iter().all(|c| c.vias.len() == 1));
@@ -237,8 +236,7 @@ fn a_via_near_the_edge_of_the_board_loses_more() {
         edge(&mut b, slab(-20.0, -20.0, far, 20.0));
         lost(&b).least
     };
-    // The range is wider where the end is felt.
-    let (near, middle, far) = (lost_at(2.0) / 0.8, lost_at(10.0) / 0.8, lost_at(16.0) / 0.9);
+    let (near, middle, far) = (lost_at(2.0), lost_at(10.0), lost_at(16.0));
     // Half of the space is gone, so the waves leave with up to twice the ease.
     assert!((1.5..2.0).contains(&(near / far)), "{near} {far}");
     // An echo that comes after the edge is over changes nothing.

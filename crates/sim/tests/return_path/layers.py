@@ -190,6 +190,7 @@ FAR = MIDDLE._replace(height=0.3, inner=0.12)
 FIRST = MIDDLE._replace(gaps=(0.4,))
 
 BOARD = Layout((0.5,), 0.1, 0.12, 0.22, 0.35, 0.19)
+EDGED = BOARD._replace(end=3.0, box=12.0)  # in one of 8 mm a tenth less is lost, as its round wall is no longer around the waves
 
 # Tracks of about 100 ohm.
 NARROW = Layout((0.5,), 0.2, 0.12, 0.22, 0.35, 0.1, ohms=98.0)
@@ -224,8 +225,8 @@ CASES = {
     "inner far, 0.8": (FAR, ONE, at(0.8, 1, 1, 1)),
     "inner first, none": (FIRST, ONE, []),
     "inner first, 0.8": (FIRST, ONE, at(0.8, 1, 1)),
-    "beside the edge, none": (BOARD._replace(end=3.0), ONE, []),
-    "beside the edge, 1.5": (BOARD._replace(end=3.0), ONE, [(0, -1.5, (1, 1))]),
+    "beside the edge, none": (EDGED, ONE, []),
+    "beside the edge, 1.5": (EDGED, ONE, [(0, -1.5, (1, 1))]),
     "no edge, none": (BOARD, ONE, []),
     "no edge, 1.5": (BOARD, ONE, [(0, -1.5, (1, 1))]),
     "narrow, none": (NARROW, ONE, []),

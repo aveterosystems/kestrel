@@ -3,34 +3,42 @@
 
 use super::tests::{ONE, PAIR, stack};
 use super::*;
+use crate::signals::Lost;
 use Meets::{Joined as J, Open as O};
 
-/// Heights between the planes, the radius of the barrel and of its opening, in millimetres.
+/// Lengths in millimetres.
 struct Kind {
+    /// Between the planes.
     heights: &'static [f64],
+    /// Radius of the barrel, and of its opening.
     barrel: f64,
     opening: f64,
+    /// Of the tracks at both ends.
+    ohms: f64,
 }
 
 const THICK: Kind = Kind {
     heights: &[1.13],
     barrel: 0.17,
     opening: 0.58,
+    ohms: 50.0,
 };
 const THIN: Kind = Kind {
     heights: &[0.2],
     barrel: 0.12,
     opening: 0.3,
+    ohms: 50.0,
 };
 const fn usual(heights: &'static [f64]) -> Kind {
     Kind {
         heights,
         barrel: 0.12,
         opening: 0.35,
+        ohms: 50.0,
     }
 }
 
-/// The share of the power that is lost at 1, 3 and 10 GHz, with tracks of 50 ohms.
+/// The share of the power that is lost at 1, 3 and 10 GHz.
 fn lost(kind: &Kind, signals: &[(f64, f64)], ground: Option<(f64, &[Meets])>) -> [f64; 3] {
     lost_beside(None, kind, signals, ground)
 }
@@ -44,7 +52,7 @@ fn lost_beside(end: Option<End>, kind: &Kind, signals: &[(f64, f64)], ground: Op
     }
     let lines = Lines {
         drive: &[1.0, -1.0][..signals.len()],
-        ohms: [50.0; 2],
+        ohms: [kind.ohms; 2],
     };
     let store = Store::default();
     [1e9, 3e9, 10e9].map(|hertz| Scattering::new(&planes, hertz.into(), &lines, &store).unwrap().lost())
@@ -78,6 +86,25 @@ fn what_a_real_via_loses_is_within_a_tenth() {
                 (found - wanted).abs() <= (wanted / 10.0).max(0.0025),
                 "case {i}: {found:.4} for {wanted}"
             );
+        }
+    }
+}
+
+/// Between thin tracks of 98 ohms a fenced via reads low, and the 3D figure is still in the range we state.
+#[test]
+fn what_a_via_between_thin_tracks_loses_is_in_the_range() {
+    let narrow = Kind {
+        ohms: 98.0,
+        ..usual(&[0.5])
+    };
+    let cases = [
+        (None, [0.0100, 0.0300, 0.0985]),
+        (Some((0.8, &[J, J][..])), [0.0013, 0.0061, 0.0411]),
+    ];
+    for (ground, wanted) in cases {
+        for (found, wanted) in lost(&narrow, ONE, ground).into_iter().zip(wanted) {
+            let range = Lost::between(found, found);
+            assert!(range.least <= wanted && wanted <= range.most, "{range:?} for {wanted}");
         }
     }
 }
@@ -126,9 +153,9 @@ fn what_a_via_past_one_plane_loses_is_in_the_range() {
 }
 
 /// 3 mm from where the board and its planes stop, with a ground via on the other side or none, and the
-/// same without an end.
+/// same without an end. The 3D box is 12 mm to each side with an end, and 16 mm for the first two figures.
 #[test]
-fn what_a_via_beside_the_edge_loses_is_within_a_fifth() {
+fn what_a_via_beside_the_edge_loses_is_within_a_tenth() {
     let kind = usual(&[0.5]);
     let end = Some(End {
         at: [0.0, 3e-3],
@@ -136,14 +163,14 @@ fn what_a_via_beside_the_edge_loses_is_within_a_fifth() {
     });
     let ground = Some((-1.5, &[J, J][..]));
     let cases = [
-        (end, None, 0.21, [0.0312, 0.0938, 0.1305]),
-        (end, ground, 0.2, [0.0041, 0.0253, 0.1237]),
-        (None, None, 0.1, [0.0193, 0.0550, 0.1494]),
-        (None, ground, 0.1, [0.0041, 0.0187, 0.1044]),
+        (end, None, [0.0356, 0.0960, 0.1394]),
+        (end, ground, [0.0042, 0.0273, 0.1302]),
+        (None, None, [0.0193, 0.0550, 0.1494]),
+        (None, ground, [0.0041, 0.0187, 0.1044]),
     ];
-    for (end, ground, within, wanted) in cases {
+    for (end, ground, wanted) in cases {
         for (found, wanted) in lost_beside(end, &kind, ONE, ground).into_iter().zip(wanted) {
-            assert!((found / wanted - 1.0).abs() < within, "{found:.4} for {wanted}");
+            assert!((found / wanted - 1.0).abs() < 0.1, "{found:.4} for {wanted}");
         }
     }
 }

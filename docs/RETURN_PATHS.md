@@ -1,16 +1,17 @@
 # Return paths at a layer change: the proof, and where it ends
 
-Written 2026-12-24. When a signal changes layer through two planes, its return current has to cross from one plane to the other. Ground vias carry it. Without them the space between the planes does, and part of the signal is lost there and disturbs others. This page shows how Kestrel can work that out, what is proven about it, and what is not. Nothing of it is in the program yet.
+Written 2026-12-24, and brought up to date on 2026-12-25. When a signal changes layer through two planes, its return current has to cross from one plane to the other. Ground vias carry it. Without them the space between the planes does, and part of the signal is lost there and disturbs others. This page shows how Kestrel works that out, what is proven about it, and what is not. It is built in `crates/sim/src/signals` and answers from the command line. Nothing of it shows in the window yet.
 
-"Is it right?" is three questions, and each needs its own kind of proof:
+"Is it right?" is four questions, and each needs its own kind of proof:
 
 | | Question | Kind of proof | Answer |
 |---|---|---|---|
 | 1 | Do the equations solve Maxwell's for the shape we state? | Mathematics | **Yes**, derived below, with no fitted figure |
 | 2 | Does the program solve those equations? | Laws it must obey, and a second method | **Yes**, within 0.001 in any S-parameter on the cases below |
-| 3 | Is a real via like the shape we state? | Comparison. Mathematics cannot answer it | **For a single via, yes**: power lost within 5 %, reflection within 0.02. **For a pair, in part**: power lost up to 20 % low, reflection not usable |
+| 3 | Is a real via like the shape we state? | Comparison. Mathematics cannot answer it | **For a single via, yes**: power lost at most 10 % high and 20 % low, reflection within 0.02. **For a pair, in part**: the same for power, and reflection not usable |
+| 4 | Is the figure about the signal on the board, or about a sine wave that never ends? | Causality | It follows the signal's **edge** in time, so only what is near enough to answer in time can count |
 
-A real board adds a fourth: are the board and its materials as the file says? Only a measurement answers that, and we have none for this yet.
+A real board adds one more: are the board and its materials as the file says? Only a measurement answers that, and we have none for this yet.
 
 ## 1. The equations
 
@@ -33,6 +34,12 @@ An upper opening adds the same with a factor −(−1)ⁿ. A 3D problem has beco
 **So** every step is an identity, and the answer is exact once all heights, waves and patterns are kept. A computer keeps some of each. How much that costs is question 2. Nothing in it was adjusted to agree with anything.
 
 The usual short cut keeps only the TEM pattern. For two vias of a pair, 1 mm apart, this makes the reflection 7 % too small. We found that by the comparison below, and it is why the other patterns are here.
+
+**More planes than two.** Two spaces that lie on each other share the field **e** in the openings of the plane between them. Asking that the magnetic field be the same on both sides there adds the equations of the two spaces, and nothing new is assumed. A ground via may be joined to a plane, pass through an opening in it, or not reach it.
+
+**The end of the planes.** The space between two planes is thin against a wave, so hardly any current flows off its open end. There the field is that of a mirror: E_z comes back upright and H_z upside down. A wave of order m that leaves a barrel at angle φ comes back as one of order −m from the image of the barrel, turned by e^(2jmθ), where θ is the way the end runs. This is exact for a perfect mirror. That a real end is one is an assumption, and is tested below.
+
+**The tracks.** The ends of the via meet tracks, and not coaxial lines that fit the openings. The power lost goes about with one over their impedance, so Kestrel's own 2D solver works that out for the track at each end. Before this was seen, a via of Tiny Tapeout read 14.9 % where 3D gives 11.3 %.
 
 ## 2. The program
 
@@ -60,7 +67,42 @@ This is evidence of convergence and not a strict bound. A strict bound for this 
 
 **A second method.** `three_d.py ideal` solves the same shape by finite elements in NGSolve, which shares neither code nor method. Over eight layouts at 1, 3, 10 and 20 GHz, no S-parameter differs by more than 0.0005, and the size of the reflection by no more than 0.4 %. The layouts are one via with 0, 1, 2 and 4 ground vias, an opposed pair with 0 and 1, and two vias 2 mm apart with and without a ground via between them, all with 0.5 mm between the planes.
 
-## 3. A real via
+**In Rust.** The program is written again from the same equations. It agrees with the Python to 2·10⁻⁹ in every wave, with the eight layouts in 3D to 0.0005 in reflection and 0.001 in loss, and keeps the same laws. For six stacks of up to four planes `stack.py` solves the same shape in 3D at 3, 10 and 20 GHz: every wave is within 0.003, and more patterns come closer in all 18 cases. Image barrels written out by hand give the same as the mirror to 10⁻¹¹.
+
+**What it leaves out to be quick.** Waves round far ground vias are followed to a lower order. Over 441 layer changes on three boards this moves no figure of 0.2 % or more by more than 0.2 % of itself.
+
+## 3. The edge, and not a sine wave
+
+**The trouble.** At a steady frequency a wave has been there for ever. The planes and the ground vias around ring like a bell, and the loss depends on vias centimetres away. On Tiny Tapeout at 5 GHz, 40 ground vias within 20 mm instead of 24 within 15 mm moved 38 of 57 figures by more than 10 %, and one by 85 %. Such a figure is true for a sine wave and says nothing useful of a signal.
+
+Adding up the loss over all frequencies in an edge does not cure it. By Parseval's theorem that is the energy lost over all time, and counts what rings between the vias and comes back long after. Doubling the reach still moved figures by up to 45 %.
+
+**The cure.** Kestrel follows the edge in time, and asks what share of its energy has not come out when it is over.
+
+- The edge is the sum of a bell curve, so its slope is x(t) = exp(−t²/2σ²), with the energy √π·σ. From 20 to 80 %, as IBIS states edges, takes 1.683 σ.
+- The waves that come out are b(t) = (1/2π) ∫ B(ω) X(ω) e^(jωt) dω. The integral may run along ω − jα instead, as nothing in B grows without end below the real line. That is the wave for a signal that fades as e^(−αt), made up for afterwards.
+- A sum over steps Δω instead of the integral repeats itself after 2π/Δω. What comes n repetitions late is felt only by e^(−nα·2π/Δω). With α = 0.5/σ and Δω = 0.4/σ that is under 0.0004 in height, and nine frequencies are enough.
+- The energy of b(t) is added up to 4σ after the middle of the edge, and the rest is lost to it.
+
+**What is far cannot count.** This is not a rule of thumb. A thing at a distance d is met after d/v, and is felt at the via after 2d/v. An echo after a time τ overlaps the edge by exp(−(τ/2σ)²). Kestrel counts everything up to d = 2·v·t, where t is the rise from 20 to 80 %, and there the overlap is 0.00001. For 50 ps in FR4 that is 15 mm.
+
+Twice the reach and twice as many ground vias move the figures of 0.2 % and more by at most:
+
+| | 30 ps | 50 ps | 100 ps | 200 ps |
+|---|---|---|---|---|
+| Tiny Tapeout, 314 layer changes | 0.1 % | 0.1 % | 0.0 % | 0.0 % |
+| CM5 Minima, 58 | 0.3 % | 0.0 % | None that large | None that large |
+| Jetson Thor, 69, from every twelfth signal | 0.3 % | 0.1 % | 5.6 % | None that large |
+
+The 5.6 % is one small figure, 0.08 points off. At most 80 ground vias are followed, which is not all of them there.
+
+**A fault this found.** A ground via that passes a layer without copper near it was given an opening so wide that it reached into its neighbours, where the series does not hold. One figure on CM5 Minima then had more energy come out than went in. Openings of ground vias now keep clear of each other, and an answer with energy from nothing is refused.
+
+**Checks.** An echo made by hand counts as the formula above says. Where nothing comes back, the figure is that of the steady frequencies added up by their share, within 2 %. A fence of ground vias 1.5 mm around the via leaves 0.00 % of a 50 ps edge lost, and one at the reach changes less than 0.1 %.
+
+**What the figure leaves out:** the heat in the laminate, which a track of the same length loses as well.
+
+## 4. A real via
 
 `three_d.py real` adds what the shape above leaves out: tracks on both sides, pads, 0.2 mm of prepreg and air. The board is 1 mm between planes, dielectric constant 4.2, no material loss. A pair is driven opposed. Lost is the share of the power that does not come out at any port.
 
@@ -101,20 +143,53 @@ More and smaller elements move the 3D loss by less than 1 % of itself, and the r
 
 What this says:
 
-- **Power lost by a single via** is right within 5 % of itself wherever it is above 2 %. Below that the series reads low.
+- **Power lost by a single via** is right within 5 % of itself wherever it is above 2 %. Below that the series reads low. The wider set below widens this to 10 % high and 20 % low.
 - **Power lost by a pair** reads 13 to 20 % low where it is above 1 %. Below that it can be half of the truth.
 - **Reflection of a single via** is within 0.02. That is good for a large one and says nothing of a small one. **For a pair it is not usable**: it is up to 0.04 off, which is more than the reflection itself.
 - **A ground via 3 mm away does nothing at 10 GHz.** Distance only means something together with frequency.
 - **A pair hardly needs ground vias for its own sake.** Without any it loses 0.1 % at 3 GHz. Flagging each such pair would be noise. A ground via on one side only loses more than none at 3 GHz, as it upsets the balance.
 
-**Not covered:** planes with edges, gaps or poor joints; planes joined only through capacitors; more than one space between planes; pads on inner layers; vias with stubs; lossy material; tracks near each other. The ends of the tracks in the 3D runs are fed by sheets, and the tracks are not quite 50 Ω. Both are part of the reflection there. A larger board around the open vias was not tried.
+**Stacks like those of real boards.** `layers.py` solves a second set, with thin and thick cores, power planes to pass, tracks on inner layers and vias with stubs. Lost, at 1, 3 and 10 GHz:
+
+| Layout | 3D | Series |
+|---|---|---|
+| 1.13 mm, no ground via | 4.2, 11.3, 24.8 % | 4.3, 11.5, 27.0 % |
+| 1.13 mm, ground via at 1.6 mm | 0.84, 3.8, 17.8 % | 0.81, 3.8, 19.3 % |
+| 1.13 mm, pair | 0.01, 0.09, 2.1 % | 0.00, 0.06, 2.1 % |
+| 1.13 mm, pair, one ground via at 1.5 mm | 0.05, 0.23, 1.6 % | 0.04, 0.22, 1.5 % |
+| 0.2 mm, no ground via | 0.78, 2.3, 7.0 % | 0.78, 2.3, 7.1 % |
+| 0.2 mm, ground via at 0.8 mm | 0.10, 0.47, 2.8 % | 0.09, 0.43, 2.7 % |
+| 0.2 mm, ground via at 3 mm | 0.28, 1.3, 7.4 % | 0.26, 1.3, 7.6 % |
+| 0.2 mm, pair | 0.00, 0.02, 0.43 % | 0.00, 0.01, 0.39 % |
+| Past a power plane, no ground via | 3.1, 8.4, 21.7 % | 3.1, 8.5, 22.6 % |
+| Past a power plane, ground via at 0.8 mm | 0.38, 1.7, 9.5 % | 0.36, 1.7, 9.7 % |
+| Past a power plane, ground via at 2 mm | 0.82, 3.6, 18.7 % | 0.80, 3.7, 19.4 % |
+| Past a power plane, pair, ground via at 1.5 mm | 0.03, 0.14, 1.1 % | 0.03, 0.13, 1.1 % |
+| Three spaces, ground via at 0.8 mm | 0.47, 2.1, 11.2 % | 0.45, 2.0, 11.4 % |
+| Past two power planes, ground via at 0.8 mm | 0.47, 2.1, 11.7 % | 0.45, 2.1, 11.8 % |
+
+**To a track on an inner layer** the return current runs on the planes above and below it, and its share in each is not worked out. Kestrel gives two figures: one for only the planes that lie between the two layers, and one for the outer neighbours as well. In all ten layouts tried, at each frequency, the 3D figure lies between the two. They were single vias and a pair, with and without ground vias and stubs, with the track 0.1, 0.2 and 0.3 mm above its plane.
+
+**Between thin tracks**, of 98 Ω, planes 0.5 mm apart: without a ground via 1.0, 3.0 and 9.9 % in 3D, against 1.0, 2.9 and 8.9 % by the series. With one at 0.8 mm, 0.13, 0.61 and 4.1 % in 3D against 0.12, 0.54 and 3.3 %. That is the lowest a single via read, a fifth under the truth.
+
+**Beside the edge of the board**, 3 mm away, planes 0.5 mm apart:
+
+| Layout | 3D | Series with the mirror | Series without |
+|---|---|---|---|
+| No ground via | 3.6, 9.6, 13.9 % | 3.8, 9.8, 14.8 % | 1.9, 5.5, 15.6 % |
+| Ground via at 1.5 mm | 0.42, 2.7, 13.0 % | 0.43, 2.7, 14.3 % | 0.40, 1.9, 10.8 % |
+
+Near an edge up to twice as much is lost, as half of the space is gone, and the mirror gets this right within a tenth. The first 3D figures were up to a fifth lower. Their round box of 8 mm was too small for waves that no longer spread around its middle, and boxes of 12 and 16 mm moved them towards the series. Only one edge is counted, so a via in a corner reads low.
+
+**Not covered:** planes with slots or poor joints; planes joined only through capacitors; pads on inner layers that are joined to nothing; lossy material; tracks near each other. The ends of the tracks in the 3D runs are fed by sheets, and the tracks are not quite 50 Ω. Both are part of the reflection there. A larger board around the open vias was not tried.
 
 ## What a finding may claim
 
-1. A finding speaks of the power lost between the planes, at the frequency the signal's edge reaches. It never speaks of pass or fail.
-2. The figure carries its range, from the table above. A limit is only crossed when the whole range is past it. Otherwise it says *cannot tell*.
+1. A finding speaks of the share of the edge's energy that is lost between the planes. It never speaks of pass or fail.
+2. The figure carries its range: 10 % down and 25 % up, and half a point more for what tracks and pads lose by themselves. These come from the tables above. One layout there falls outside, four ground vias at 1 mm at a steady 10 GHz, with 1.1 % for 0.3 %. Over an edge of 25 ps, estimated from its figures at 3 and 10 GHz, it is inside. A limit is only crossed when the whole range is past it. Otherwise it says *cannot tell*.
 3. A layout outside what was tested says *cannot tell*, and names why.
-4. Each new kind of layout is compared with 3D before it is allowed to say more.
+4. Nothing is said of edges quicker than 25 ps, as much of what is in them lies past the 10 GHz to which real vias were compared.
+5. Each new kind of layout is compared with 3D before it is allowed to say more.
 
 A figure for one real via, good enough to sign off, needs that via solved in 3D. That is a later step of [SIGNALS.md](SIGNALS.md).
 
@@ -124,8 +199,9 @@ The scripts are in `crates/sim/tests/return_path`. They need numpy, scipy and, f
 
 ## Sources
 
-The method is not new. The derivation above is our own working. These are known from their abstracts, and are to be read in full before code in the program rests on them:
+The method is not new. The derivation above is our own working. The program rests on it and on the checks above, and not on these, which are known from their abstracts only:
 
 - L. Tsang and others, US patent [7149666](https://patents.google.com/patent/US7149666B2/en), 2006: vias as scatterers between planes, each height by itself. Google Patents lists it as expired in June 2024. That is not legal advice, and later patents were not searched.
 - Y. Zhang, J. Fan, A. R. Chada and J. L. Drewniak, [A concise multiple scattering method for via array analysis in a circular plate pair](https://scholarsmine.mst.edu/ele_comeng_facwork/2700), IEEE EDAPS, 2008.
 - X. Chang, [dissertation, University of Washington](https://digital.lib.washington.edu/researchworks/items/ef630c21-2798-4387-b19d-36ab7f2c03ad), 2015: openings of any shape and planes with edges. Its abstract says "accurate mostly within 5%" of a commercial 3D solver.
+- The [IBIS specification](https://ibis.org/specs/) states the ramp of a driver from 20 to 80 % of its swing, and Kestrel's edges are stated the same way.

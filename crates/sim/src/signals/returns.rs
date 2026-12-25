@@ -9,6 +9,7 @@ use super::changes::Change;
 use super::edge::Edge;
 use super::holes::{Hole, holes, outside};
 use super::planes::{Barrel, End, Gap, Meets, Planes};
+use super::room::with_room;
 use crate::impedance::Stackup;
 use crate::outline::pieces;
 
@@ -171,13 +172,11 @@ impl<'a> Returns<'a> {
             });
         }
         let end = self.end(origin, reach);
-        let before = |b: &Barrel| end.is_none_or(|e| e.from(b.at) * e.from([0.0; 2]).signum() > b.radius);
         let grounds = self.grounds(change, layers, seen, ground, reach * 1e9);
-        barrels.extend(grounds.into_iter().filter(before));
         Ok(Planes {
             gaps,
             signals: change.vias.len(),
-            barrels,
+            barrels: with_room(barrels, grounds, end),
             end,
         })
     }

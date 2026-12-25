@@ -162,7 +162,7 @@ Each ends with a test against something outside Kestrel, and nothing shows in th
 
 ### Step R: signal review (medium): first release
 
-1. **Layer changes.** The power that a signal loses between two planes where its ground vias are missing or too far. The method, its proof and where it ends are in [RETURN_PATHS.md](RETURN_PATHS.md).
+1. **Layer changes.** What a signal's edge loses between two planes where its ground vias are missing or too far. The method, its proof and where it ends are in [RETURN_PATHS.md](RETURN_PATHS.md). *The engine is built and checked, and lists its findings from the command line (`cargo run --release -p ecad-sim --example signals`). Still to come: ways back from one supply to another through capacitors, which is why it cannot tell of about four in ten changes on dense boards, which signals are fast, what would mend each finding, and the panel.*
 2. **Broken ways back** along a track: planes that end, slots, and copper that is joined to nothing.
 3. **Impedance, skew and crosstalk** from the 2D solver that exists, as findings instead of tables.
 4. **Which signals are fast** is read from net classes, names and parts, shown, and can be corrected.

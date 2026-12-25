@@ -6,6 +6,7 @@
 //! - `edge`: the frequencies in the edge of a signal, and how far it feels
 //! - `holes`: the vias and the pads that go through a board
 //! - `returns`: the planes and ground vias that a layer change meets
+//! - `room`: keeping the openings of those clear of each other
 //! - `lost`: the figure for an edge, and how far it may be off
 //! - `planes`: the power that vias lose between planes, for a layout made simple
 
@@ -17,6 +18,7 @@ mod lost;
 mod pairs;
 mod planes;
 mod returns;
+mod room;
 #[cfg(test)]
 mod tests;
 
@@ -105,8 +107,7 @@ impl<'a> Review<'a> {
             ohms: self.ohms(change)?,
         };
         let one = |planes: &Option<Planes>| lost(planes.as_ref(), &lines, edge, &self.store).ok_or(Unknown::OutOfReach);
-        let near_end = crossed.most.as_ref().is_some_and(|p| p.end.is_some());
         let (least, most) = (one(&crossed.least)?, one(&crossed.most)?);
-        Ok(Lost::between(least, most, change.vias.len() > 1, near_end))
+        Ok(Lost::between(least, most))
     }
 }
