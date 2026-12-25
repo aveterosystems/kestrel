@@ -62,6 +62,16 @@ fn some_marked_become_all_marked_and_only_parts_can_be(cx: &mut TestAppContext) 
     assert_eq!(state(cx), Marked::No);
     // Now both sides say the same.
     assert_eq!(said(&view, cx), "2 parts are to be placed.");
+    view.update_in(cx, |this, window, cx| {
+        this.select(Selection::Parts(vec![0]), false, cx);
+        this.set_view(View::Schematic, cx);
+        this.run("dnp", window, cx);
+    });
+    cx.run_until_parked();
+    pick(cx, Selection::Parts(vec![0, 1]));
+    run(&view, cx, "dnp");
+    let some = "2 parts are not to be placed. The schematic says otherwise for some, and the next update goes by it.";
+    assert_eq!(said(&view, cx), some);
     pick(cx, Selection::Tracks(vec![0]));
     run(&view, cx, "dnp");
     assert_eq!(said(&view, cx), "Select a part on the board first.");

@@ -137,12 +137,10 @@ impl Workspace {
             [part] => format!("{} is", self.design.board.footprints[part].reference()),
             _ => format!("{} parts are", parts.len()),
         };
-        let as_drawn = if on { Marked::Yes } else { Marked::No };
-        let drawn = self.marked_on_sheets(&Selection::Parts(parts), mark);
-        let but = if [Marked::Nothing, as_drawn].contains(&drawn) {
-            ""
-        } else {
-            " The schematic says otherwise, and the next update goes by it."
+        let but = match (self.marked_on_sheets(&Selection::Parts(parts), mark), on) {
+            (Marked::Nothing, _) | (Marked::Yes, true) | (Marked::No, false) => "",
+            (Marked::Some, _) => " The schematic says otherwise for some, and the next update goes by it.",
+            _ => " The schematic says otherwise, and the next update goes by it.",
         };
         self.flash(format!("{who} {}.{but}", mark.in_words(on)), cx);
     }
