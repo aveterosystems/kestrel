@@ -62,9 +62,14 @@ impl Painting {
         Self { ramp, ..self }
     }
 
+    /// Whether the board shows through some of its colours. It is dimmed, so that they stand out from it.
+    pub(crate) fn is_glass(&self) -> bool {
+        self.ramp.iter().any(|colour| colour[3] < 1.0)
+    }
+
     /// Whether it covers the whole board, so that there is nothing left to dim.
     pub(crate) fn covers(&self) -> bool {
-        self.layers.iter().any(|l| l.1 == Through::Board)
+        !self.is_glass() && self.layers.iter().any(|l| l.1 == Through::Board)
     }
 }
 
@@ -98,5 +103,18 @@ impl Scene {
             contour,
             ramp: RAMP,
         }
+    }
+
+    /// Makes squares ready to draw over the whole board, whichever layer is the active one.
+    pub fn paint_over(&self, squares: Vec<Square>, ramp: [Colour; 5]) -> Painting {
+        let first = self.board.copper().next().map(|l| (l, Through::Board, squares));
+        let mut painting = self.paint(&[], first.into_iter().collect(), 0.0);
+        let every = 0..painting.tiles.len() as u32;
+        painting.layers = self
+            .board
+            .copper()
+            .map(|l| (l, Through::Board, every.clone()))
+            .collect();
+        painting.in_colours(ramp)
     }
 }

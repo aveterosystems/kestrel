@@ -171,7 +171,7 @@ impl Renderer {
     pub(super) fn back(&self, front: f32) -> f32 {
         let lit = (front * 3.0).min(1.0) * self.lit_by;
         // Temperature covers the whole board, so there is nothing left to dim.
-        let nets = |p: &GpuPainting| p.painting.layers.iter().any(|l| l.1 == Through::Nets);
+        let nets = |p: &GpuPainting| p.painting.is_glass() || p.painting.layers.iter().any(|l| l.1 == Through::Nets);
         let painted = if self.painting.as_ref().is_some_and(nets) {
             self.painted_by
         } else {

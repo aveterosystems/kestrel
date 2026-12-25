@@ -53,17 +53,18 @@ impl Moving {
         all.map(|(part, w)| part[cell][0] * w[0] - part[cell][1] * w[1]).sum()
     }
 
-    /// The most volts there are anywhere, at any of some moments spread over the whole span.
-    pub fn most(&self) -> f32 {
+    /// The most volts there are anywhere, and at which of some moments spread over the whole span.
+    pub fn peak(&self) -> (f32, f64) {
         const MOMENTS: usize = 40;
         let [from, to] = self.span();
-        let at = |i: usize| self.weights(from + (to - from) * i as f64 / MOMENTS as f64);
-        let most = |i: usize| {
-            let weights = at(i);
+        let at = |i: usize| {
+            let seconds = from + (to - from) * i as f64 / MOMENTS as f64;
+            let weights = self.weights(seconds);
             let volts = (0..self.cells * self.cells).map(|cell| self.volts(cell, &weights).abs());
-            volts.fold(0.0, f32::max)
+            (volts.fold(0.0, f32::max), seconds)
         };
-        (0..=MOMENTS).into_par_iter().map(most).reduce(|| 0.0, f32::max)
+        let higher = |a: (f32, f64), b: (f32, f64)| if b.0 > a.0 { b } else { a };
+        (0..=MOMENTS).into_par_iter().map(at).reduce(|| (0.0, from), higher)
     }
 }
 

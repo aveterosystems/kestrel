@@ -5,7 +5,7 @@
 //! Close by an opening, within about the height of the space, there is more to the field than its mean over the
 //! height, and this is that mean.
 
-use super::barrels::Barrels;
+use super::barrels::{Barrels, Orders};
 use super::bessel::Table;
 #[cfg(test)]
 use super::bessel::leaving;
@@ -23,7 +23,7 @@ pub struct Field {
     /// How fast its waves fade.
     across: Number,
     /// Where waves come from, with the order and the strength of each.
-    waves: Vec<([f64; 2], Vec<(i32, Number)>)>,
+    waves: Vec<([f64; 2], Orders)>,
     /// Where there is metal or an opening, and how far from its middle that goes.
     taken: Vec<([f64; 2], f64)>,
     end: Option<End>,
@@ -97,7 +97,7 @@ impl Field {
         if self.taken.iter().any(is_taken) || self.end.as_ref().is_some_and(beyond) {
             return None;
         }
-        let from_one = |(from, all): &([f64; 2], Vec<(i32, Number)>)| -> Number {
+        let from_one = |(from, all): &([f64; 2], Orders)| -> Number {
             let (x, y) = (at[0] - from[0], at[1] - from[1]);
             let (way, turn) = (x.hypot(y), Number::new(x, y) / x.hypot(y));
             all.iter().map(|&(m, by)| by * wave(m.abs(), way) * turn.powi(m)).sum()

@@ -44,7 +44,8 @@ fn paint_fragment(s: Painted) -> @location(0) vec4f {
     let value = mix(ends.x, ends.y, s.place.y);
     let step = clamp(value, 0.0, 1.0) * 4.0;
     let first = min(u32(step), 3u);
-    var colour = mix(g.ramp[first].rgb, g.ramp[first + 1u].rgb, step - f32(first));
+    let mixed = mix(g.ramp[first], g.ramp[first + 1u], step - f32(first));
+    var colour = mixed.rgb;
     if g.paint.z > 0.0 {
         // How much the value changes from one pixel to the next.
         let slope = length(vec2f(mix(v.y - v.x, v.w - v.z, s.place.y), ends.y - ends.x)) / s.side;
@@ -53,5 +54,5 @@ fn paint_fragment(s: Painted) -> @location(0) vec4f {
         let line = clamp(0.55 * g.ratio + 0.5 - off, 0.0, 1.0) * smoothstep(3.0, 8.0, apart / g.ratio);
         colour = mix(colour, vec3f(1.0), line * 0.5);
     }
-    return finish(colour, alpha);
+    return finish(colour, alpha * mixed.a);
 }

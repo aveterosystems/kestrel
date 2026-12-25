@@ -40,9 +40,9 @@ fn main() {
 fn write(all: &[Moving], out: &str) -> std::io::Result<()> {
     let cells = all.first().map_or(0, |m| m.cells);
     let mut file = std::io::BufWriter::new(std::fs::File::create(out)?);
-    write!(file, "P6 {} {} 255\n", cells * MOMENTS, cells * all.len())?;
+    writeln!(file, "P6 {} {} 255", cells * MOMENTS, cells * all.len())?;
     for moving in all {
-        let (most, [from, to]) = (moving.most(), moving.span());
+        let (most, [from, to]) = (moving.peak().0, moving.span());
         println!(
             "{:?}: up to {:.3} V, {:.1} mm wide, {:.0} to {:.0} ps",
             moving.layers,

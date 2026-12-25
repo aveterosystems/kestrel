@@ -140,6 +140,7 @@ impl Workspace {
         // Going through the list is no reason to leave it.
         self.set_scope(Scope::Board, cx);
         self.simulation.lines.review.shown = Some(at);
+        self.paint_results(cx);
         self.go_to_place(at, None, cx);
     }
 }

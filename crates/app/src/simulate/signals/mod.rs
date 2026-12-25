@@ -9,6 +9,7 @@
 //! - `typing`: what the user types about a line
 //! - `width`: the width, and the gap of a pair, that give an impedance
 //! - `squares`: the colours over the tracks
+//! - `passing`: the voltage between the planes while the edge goes past a layer change, played over the board
 //! - `marks`: what is drawn over those: places without a way back, and where the cut is; `rings`: round the vias where
 //!   a signal loses a part of its edge
 
@@ -17,6 +18,7 @@ mod follow;
 mod judge;
 mod marks;
 mod pairs;
+mod passing;
 mod protocols;
 mod review;
 mod rings;
@@ -24,6 +26,8 @@ mod speed;
 mod squares;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_passing;
 #[cfg(test)]
 mod tests_protocols;
 #[cfg(test)]
@@ -48,6 +52,7 @@ use gpui::Task;
 pub(super) use follow::{Followed, Look};
 pub(super) use judge::{Fault, Judged, Place, is_off, ohms};
 pub(super) use pairs::{signal_name, signals};
+pub(super) use passing::{SECONDS, Space};
 pub(super) use typing::USUAL_TOLERANCE;
 pub(super) use width::{Calculator, Question, Worked};
 pub(crate) use width::{fitting, limits, planes};
@@ -66,6 +71,7 @@ pub(crate) struct Lines {
     pub(super) all: Option<Vec<Signal>>,
     pub(super) speeds: HashMap<Signal, Speed>,
     pub(super) review: review::Reviewed,
+    pub(super) passing: Option<passing::Passing>,
     pub(super) chosen: Option<Signal>,
     bench: follow::Bench,
     following: Option<Work>,
@@ -90,6 +96,7 @@ impl Lines {
             all: None,
             speeds: HashMap::new(),
             review: review::Reviewed::default(),
+            passing: None,
             chosen: None,
             bench: follow::Bench::default(),
             following: None,

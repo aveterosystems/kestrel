@@ -46,6 +46,7 @@ impl Workspace {
     pub(super) fn board_signal_sections(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut out = vec![];
         out.extend(self.layer_changes(window, cx));
+        out.extend(self.passing_section(window, cx));
         out.extend(self.unknown_changes(window, cx));
         out.push(self.signal_list(window, cx));
         out.push(self.class_protocols(window, cx));
@@ -122,7 +123,7 @@ impl Workspace {
         Some(self.section("Not worked out", count.to_string(), body, window, cx))
     }
 
-    fn say_unknown(&self, why: Unknown) -> String {
+    pub(super) fn say_unknown(&self, why: Unknown) -> String {
         let name = |net| net_short(&self.full_net_name(net));
         match why {
             Unknown::NoPlane => "No plane beside the via".into(),

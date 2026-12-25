@@ -13,6 +13,9 @@ use super::end::End;
 use super::matrix::Matrix;
 use super::patterns::{Kind, Patterns};
 
+/// The order and the strength of each wave that leaves one place.
+pub type Orders = Vec<(i32, Number)>;
+
 /// Waves are followed round a signal via at least up to this order, and round others at most.
 const ORDER: i32 = 3;
 /// Of what another barrel does to a signal, orders that make less of it than this are left out.
@@ -135,7 +138,7 @@ impl<'a> Barrels<'a> {
 
     /// The electric waves that leave each barrel in the end, for patterns of these strengths: the barrel, and the
     /// order and the strength of each wave. `None` where there is no single answer.
-    pub fn waves(&self, across: Number, strengths: &[Number]) -> Option<Vec<(usize, Vec<(i32, Number)>)>> {
+    pub fn waves(&self, across: Number, strengths: &[Number]) -> Option<Vec<(usize, Orders)>> {
         let followed = Followed::new(self.rounds, across);
         let (leave, _) = self.through_openings(&followed, across, false);
         let travel = self.travel(&followed, across, false);

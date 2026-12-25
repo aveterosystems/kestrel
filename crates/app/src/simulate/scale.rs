@@ -4,6 +4,7 @@ use gpui::{Div, ParentElement, Styled, canvas, div, fill, point, prelude::*, px,
 
 use crate::{
     simulate::{
+        ResultKind,
         figures::show,
         picture::{Scale, ShownResult},
     },
@@ -13,7 +14,18 @@ use crate::{
 impl Workspace {
     /// What the colours and the lines over them mean, over a corner of the board.
     pub(crate) fn results_scale(&self) -> Option<Div> {
-        let bar = self.simulation.shown.as_ref().map(colours);
+        let bar = self.simulation.shown.as_ref().map(|shown| {
+            let passing = self.simulation.lines.passing.as_ref().and_then(|p| p.shown());
+            let field = shown.what == ResultKind::Signals && passing.is_some();
+            let say = |v: f64| {
+                if field {
+                    format!("{v:+.1} %")
+                } else {
+                    show(shown.what, v)
+                }
+            };
+            colours(shown, say)
+        });
         let legend = self.marks_legend();
         if bar.is_none() && legend.is_empty() {
             return None;
@@ -42,7 +54,7 @@ impl Workspace {
 }
 
 /// The colours from the highest at the top to the lowest, with figures beside them.
-fn colours(shown: &ShownResult) -> Div {
+fn colours(shown: &ShownResult, say: impl Fn(f64) -> String) -> Div {
     let Scale {
         lo,
         top,
@@ -58,7 +70,7 @@ fn colours(shown: &ShownResult) -> Div {
             0 if lowest < lo * 0.999 => "≤ ",
             _ => "",
         };
-        div().child(format!("{more}{}", show(shown.what, v)))
+        div().child(format!("{more}{}", say(v)))
     });
     let colour = |c: [f32; 4]| {
         gpui::Hsla::from(gpui::Rgba {

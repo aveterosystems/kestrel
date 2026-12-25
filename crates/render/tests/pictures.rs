@@ -236,6 +236,48 @@ fn results_show_only_on_the_copper_they_belong_to() {
     });
 }
 
+#[test]
+fn results_can_let_the_board_through() {
+    let size = [400, 200];
+    let items = r#"(gr_rect (start 0 0) (end 40 20) (stroke (width 0.1) (type solid)) (fill no) (layer "Edge.Cuts"))
+        (segment (start 2 5) (end 38 5) (width 4) (layer "F.Cu") (net 1))"#;
+    with_gpu(|gpu| {
+        let scene = gpu.upload(Scene::build(&board(items)));
+        let mut v = view(&scene.scene, size, false);
+        v.names = false;
+        let ends = [[0.0, 0.0, 1.0, 1.0], [1.0, 0.0, 0.0, 1.0]];
+        let clear = [0.5, 0.5, 0.5, 0.0];
+        let ramp = [ends[0], ends[0], clear, ends[1], ends[1]];
+        let painted = |value: f64| Some(Arc::new(scene.scene.paint_over(squares(40, 20, |_, _| value), ramp)));
+        let middle = |p: &Picture| {
+            let [x, y] = v.camera.to_pixel(Point::mm(20.0, 5.0), size).map(|v| v as usize);
+            let i = (y * size[0] as usize + x) * 4;
+            [0, 1, 2].map(|k| f32::from(p.data[i + k]) / 255.0)
+        };
+        let mut seen = vec![];
+        // On whichever layer is the active one.
+        for (layer, value) in [(0, 0.0), (0, 0.5), (0, 1.0), (2, 1.0)] {
+            let mut v = v.clone();
+            (v.active, v.painting) = (LayerId(layer), painted(value));
+            seen.push(middle(&gpu.draw(&scene, &v, size)));
+        }
+        let [low, none, high, below] = seen[..] else {
+            unreachable!()
+        };
+        assert!(low[2] > 0.85 && low[0] < 0.15, "{low:?}");
+        assert!(
+            high[0] > 0.85 && high[2] < 0.15 && below[0] > 0.85,
+            "{high:?} {below:?}"
+        );
+        // The copper is still there where there is nothing to show, but steps back.
+        let (plain, bare) = (middle(&gpu.draw(&scene, &v, size)), v.theme.board);
+        for k in 0..3 {
+            let wanted = plain[k] + (bare[k] - plain[k]) * 0.8;
+            assert!((none[k] - wanted).abs() < 0.02, "{none:?} for {plain:?}");
+        }
+    });
+}
+
 fn zone(net: u32, layer: &str, points: &str) -> String {
     format!(
         r#"(zone (net {net}) (net_name "") (layer "{layer}") (hatch edge 0.5) (polygon (pts {points})) (filled_polygon (layer "{layer}") (pts {points})))"#
