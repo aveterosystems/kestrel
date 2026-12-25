@@ -56,12 +56,12 @@ impl Workspace {
         };
         let edge = match speed.kind {
             Kind::Link(link) => format!(
-                "The edge goes from 10 to 90 %, and is as quick as it may be: {}. Source: {}. Type the figure of your own \
-                 part if you know it.",
+                "It rises as quickly as it may: {}. Source: {}. If you know the figure of your own part, type it, from \
+                 10 to 90 %.",
                 link.quickest(),
                 link.source
             ),
-            Kind::Own(..) => "The edge goes from 10 to 90 %, as your own protocol says.".into(),
+            Kind::Own(..) => "It rises as your own protocol says, from 10 to 90 %.".into(),
             Kind::Slow => {
                 "Slow signals, and those that seldom switch, do no harm with their edges, so it is not reviewed.".into()
             }

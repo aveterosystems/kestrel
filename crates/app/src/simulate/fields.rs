@@ -35,8 +35,13 @@ impl Workspace {
         if !self.simulation.fields.contains_key(&what) {
             let value = value(self);
             let name = name.into();
+            let empty = match what {
+                Figure::NewProtocol => "Name",
+                Figure::NewProtocolEdge => "ps",
+                _ => "–",
+            };
             let made = cx.new(|cx| {
-                let mut s = InputState::new(window, cx).placeholder("–");
+                let mut s = InputState::new(window, cx).placeholder(empty);
                 s.set_accessibility(
                     gpui_base::input::InputAccessibility::new(Some(gpui::Role::TextInput)).with_label(Some(name)),
                 );
