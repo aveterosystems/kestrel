@@ -43,7 +43,7 @@ impl Workspace {
                 "From 10 to 90 %, as you typed it. Clear the box to go by what the board says.".to_owned()
             }
             Kind::Link(link) => format!(
-                "From 10 to 90 %, and as quick as it may be: {}, says {}. Type the figure of your own part if you know it.",
+                "From 10 to 90 %, and as quick as it may be: {}. Source: {}. Type the figure of your own part if you know it.",
                 link.quickest(),
                 link.source
             ),

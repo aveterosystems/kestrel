@@ -51,7 +51,7 @@ pub(in crate::simulate) fn signal_name(design: &Design, signal: Signal) -> Strin
     let same = name.chars().zip(partner.chars()).take_while(|(a, b)| a == b).count();
     let end: String = partner.chars().skip(same).collect();
     if !end.starts_with(['+', '-']) {
-        return format!("{name} / {end}");
+        return format!("{name} / {}", end.trim_end_matches(')'));
     }
     // The sign alone is hard to see, so the word before it comes along.
     let word = partner.rsplit(['.', '_', '/', ' ']).next().unwrap_or(&end);

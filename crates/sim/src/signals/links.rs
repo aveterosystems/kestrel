@@ -2,7 +2,7 @@
 //! it away. Tables of data, with one short function that reads them.
 
 use super::Edge;
-use super::pairs::other_name;
+use super::pairs::other_names;
 use super::words::{Word, words};
 
 /// A kind of link, and the quickest edge a transmitter of it may have.
@@ -160,7 +160,7 @@ pub(super) fn kind_of_pin(function: &str, pair: bool) -> Option<Kind> {
     let words = words(function);
     let open = words.iter().any(|w| w.is_of_a_port() || w.is_one_of(&["GPIO*", "IO*"]));
     (!open && !function.contains(['/', ',']) && !function.contains("{slash}"))
-        .then(|| kind(&words, pair && other_name(function).is_some()))?
+        .then(|| kind(&words, pair && !other_names(function).is_empty()))?
 }
 
 #[cfg(test)]

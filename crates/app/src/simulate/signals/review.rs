@@ -26,6 +26,8 @@ pub(in crate::simulate) struct Reviewed {
     /// How many signals are still to be worked out.
     pub(in crate::simulate) left: usize,
     pub(in crate::simulate) problems: Vec<Problem>,
+    /// The place that the user went to last.
+    pub(in crate::simulate) shown: Option<Point>,
     work: Option<Work>,
 }
 
@@ -132,6 +134,7 @@ impl Workspace {
         self.show_signal(signal, cx);
         // Going through the list is no reason to leave it.
         self.set_scope(Scope::Board, cx);
+        self.simulation.lines.review.shown = Some(at);
         self.go_to_place(at, None, cx);
     }
 }

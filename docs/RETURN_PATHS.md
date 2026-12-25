@@ -217,10 +217,10 @@ Memory limits are for what the memory drives. Controllers are not covered by the
 | Tiny Tapeout | 88 | 226 | 0 | 4 | 5 s |
 | CM5 Minima | 33 | 39 | 0 | 13 | 4 s |
 | RoyalBlue54L | 38 | 45 | 0 | 14 | 4 s |
-| Jetson AGX Thor | 294 | 396 | 2, on USB 3 | 135 | 24 s |
-| VME-WREN | 1017 | 1422 | 35, on DDR4 | 632 | 39 s |
+| Jetson AGX Thor | 286 | 393 | 0 | 135 | 24 s |
+| VME-WREN | 1013 | 1422 | 35, on DDR4 | 632 | 39 s |
 
-With every signal at 50 ps, the slow ones too, Tiny Tapeout had 242 such places and the Jetson 278. Nearly all of what cannot be told is between ground and a supply.
+With every signal at 50 ps, the slow ones too, Tiny Tapeout had 242 such places and the Jetson 278. Two more on the Jetson were false: the halves of a USB 3 pair, `Net-(U21-USB3DN_RXDP3)` and `…RXDM3)`, that KiCad's rule for names does not join. Kestrel's now does. Nearly all of what cannot be told is between ground and a supply.
 
 **Two looks.** Following 80 ground vias takes most of the time, and most places lose nothing. So each is first worked out with the ten nearest ground vias. Below 1 % it is let go, with nought as its lower end. All others are worked out again in full. This rests on measurement and not on a proof. On four boards, at five edges from 30 to 525 ps, 2040 figures were worked out with ten vias and with 80. Twenty of them read lower with ten, by at most 0.019 points, and none was cleared that the full answer would have shown. All five boards above list the same places with the first look as without it, in a fifth to a tenth of the time for the large ones.
 

@@ -7,6 +7,7 @@ use crate::{
     design::names::net_short,
     panels::section::list_line,
     simulate::{
+        is_ground,
         panel::{FEW, remark},
         signals::{Signal, signal_name},
     },
@@ -71,7 +72,8 @@ impl Workspace {
         let name = format!("{}{}", signal_name(&self.design, signal), self.near_part(change.at));
         let small = change.lost.map_or(String::new(), share);
         let at = change.at;
-        let on = self.simulation.lines.chosen == Some(signal);
+        let lines = &self.simulation.lines;
+        let on = lines.chosen == Some(signal) && lines.review.shown == Some(at);
         list_line(("layer change", i), name, small, on, self.row_height(), &self.theme)
             .when(on, |s| s.bg(self.theme.pick))
             .on_click(cx.listener(move |this, _, _, cx| this.show_layer_change(signal, at, cx)))
@@ -117,6 +119,8 @@ impl Workspace {
         match why {
             Unknown::NoPlane => "No plane beside the via".into(),
             Unknown::Broken(layer) => format!("The plane on {} is broken there", self.design.layer_name(layer)),
+            // Ground comes first whichever way the signal goes.
+            Unknown::OtherNet(a, b) if is_ground(&self.full_net_name(b)) => format!("From {} to {}", name(b), name(a)),
             Unknown::OtherNet(a, b) => format!("From {} to {}", name(a), name(b)),
             Unknown::TooQuick => "The edge is quicker than 25 ps".into(),
             Unknown::OutOfReach => "Beyond what can be worked out".into(),
@@ -131,9 +135,9 @@ impl Workspace {
         let words = match known().max_by(|a, b| a.most.total_cmp(&b.most)) {
             _ if count == 0 => "None".to_owned(),
             None => format!("{count}, not worked out"),
-            Some(worst) if worst.stands_out() => format!("{count}, at worst {} lost", share(worst)),
+            Some(worst) if worst.stands_out() => format!("{count}, at worst {}", share(worst)),
             Some(_) if known().count() < count => format!("{count}, some not worked out"),
-            Some(_) => format!("{count}, each under 1 % lost"),
+            Some(_) => format!("{count}, each under 1 %"),
         };
         Some(div().child(text(words)).into_any_element())
     }

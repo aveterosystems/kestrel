@@ -68,7 +68,10 @@ impl Workspace {
         all.extend(chosen.filter(|s| !all.contains(s)));
         let keep = |s: Signal| chosen == Some(s) || self.target_of(s).is_some();
         let (few, more) = self.first_few("signals", all, keep, cx);
-        let rows = few.into_iter().map(|s| self.signal_line(s, chosen == Some(s), cx));
+        // The one that would come up first is not lit before anybody has picked it.
+        let picked = self.selected_net();
+        let is_on = |s: Signal| chosen == Some(s) && s.nets().any(|n| Some(n) == picked);
+        let rows = few.into_iter().map(|s| self.signal_line(s, is_on(s), cx));
         let mut body = vec![Self::wide_rows(rows.collect())];
         body.extend(more);
         body.push(remark(
@@ -87,7 +90,8 @@ impl Workspace {
                 if s.typed.is_some() {
                     "As you typed"
                 } else {
-                    self.kind_name(s)
+                    // How fast it is taken to be is said with the signal itself. Here its name needs the room.
+                    self.kind_name(s).split(" at ").next().unwrap_or_default()
                 }
             })
         };
