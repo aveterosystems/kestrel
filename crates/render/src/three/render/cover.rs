@@ -147,11 +147,9 @@ impl Painter<'_> {
         pass.set_pipeline(&self.pipelines.lit_area);
         let meshes: Vec<_> = fills().flat_map(|f| both(&shown.corners, &f.mesh[detail])).collect();
         areas(pass, &flat.vertices, &flat.indices, &meshes);
-        if !own.nets.indices.is_empty() {
-            // shortcut: lit pads of odd shapes show on every layer, as on the 2D canvas
-            let all = 0..own.nets.indices.len() as u32;
-            areas(pass, own.vertices, own.indices, slice::from_ref(&all));
-        }
+        let here = |r: &&(usize, u32, Range<u32>)| r.1 & bit != 0 && (r.0 == LIT || r.0 == layer.0 as usize);
+        let odd: Vec<_> = own.nets.odd.iter().filter(here).map(|r| r.2.clone()).collect();
+        areas(pass, own.vertices, own.indices, &odd);
         pass.set_pipeline(&self.pipelines.lit);
         pass.set_vertex_buffer(0, flat.prims.slice(..));
         for f in fills().filter(|_| slot.hard == 0.0) {
@@ -159,7 +157,6 @@ impl Painter<'_> {
             edges.into_iter().for_each(|r| pass.draw(0..4, r));
         }
         pass.set_vertex_buffer(0, own.prims.slice(..));
-        let here = |r: &&(usize, u32, Range<u32>)| r.1 & bit != 0 && (r.0 == LIT || r.0 == layer.0 as usize);
         for run in own.nets.runs.iter().filter(here) {
             pass.draw(0..4, run.2.clone());
         }

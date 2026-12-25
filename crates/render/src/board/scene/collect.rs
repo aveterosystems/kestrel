@@ -160,14 +160,15 @@ impl Collected {
             let mut solids = vec![];
             geometry::shape(s, place, &mut solids);
             let layer = s.layer.0 as usize;
+            let class = drawn(board, s.layer);
             // Lines wait to be thinned with their neighbours; the rest are as simple as they get.
             for s in &solids {
                 match s {
                     Solid::Line { .. } => {
-                        let prim = Prim::new(s, Class::Graphic, layer, self.origin);
+                        let prim = Prim::new(s, class, layer, self.origin);
                         self.fine[0].extend(prim.map(|p| (p, self.owner)));
                     }
-                    _ => self.solids(slice::from_ref(s), Class::Graphic, layer, u32::MAX),
+                    _ => self.solids(slice::from_ref(s), class, layer, u32::MAX),
                 }
             }
         }
@@ -198,6 +199,16 @@ impl Collected {
             }
             i += used;
         }
+    }
+}
+
+/// What is drawn on a layer that is not copper. In the mask it leaves an opening.
+pub(super) fn drawn(board: &Board, l: LayerId) -> Class {
+    let layer = board.layers.get(l.0 as usize);
+    if layer.is_some_and(|l| l.kind == LayerKind::Mask) {
+        Class::Opening
+    } else {
+        Class::Graphic
     }
 }
 

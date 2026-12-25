@@ -11,6 +11,11 @@ struct Sheet {
     board: vec4f,
     // How many layers. Then whether the grid has lines.
     counts: vec4u,
+    // What weak copper is mixed with, so that it looks solid. All colours are kept as how far they are from it, as
+    // then it costs nothing for each layer.
+    behind: vec4f,
+    // For each layer, how many times its strength it hides of what is below it.
+    hides: array<vec4f, 4>,
     colours: array<vec4f, 16>,
 }
 
@@ -32,17 +37,23 @@ fn grid_at(p: vec2f, step: f32, at: vec2f) -> f32 {
 }
 
 // Lays the four layers of one mask picture over what is below them.
-fn lay(below: vec4f, cover: vec4f, first: u32) -> vec4f {
-    var out = below;
+fn lay(below: vec4f, cover: vec4f, four: u32) -> vec4f {
     // Most of the picture has nothing on most layers.
-    if any(cover > vec4f(0.0)) {
-        let a = cover * vec4f(sheet.colours[first].a, sheet.colours[first + 1u].a, sheet.colours[first + 2u].a, sheet.colours[first + 3u].a);
-        out = vec4f(sheet.colours[first].rgb * a.x, a.x) + out * (1.0 - a.x);
-        out = vec4f(sheet.colours[first + 1u].rgb * a.y, a.y) + out * (1.0 - a.y);
-        out = vec4f(sheet.colours[first + 2u].rgb * a.z, a.z) + out * (1.0 - a.z);
-        out = vec4f(sheet.colours[first + 3u].rgb * a.w, a.w) + out * (1.0 - a.w);
+    if all(cover <= vec4f(0.0)) {
+        return below;
     }
-    return out;
+    let first = four * 4u;
+    let a = cover * vec4f(sheet.colours[first].a, sheet.colours[first + 1u].a, sheet.colours[first + 2u].a, sheet.colours[first + 3u].a);
+    let hidden = min(a * sheet.hides[four], vec4f(1.0));
+    var out = below;
+    out = one(out, sheet.colours[first].rgb, a.x, hidden.x);
+    out = one(out, sheet.colours[first + 1u].rgb, a.y, hidden.y);
+    out = one(out, sheet.colours[first + 2u].rgb, a.z, hidden.z);
+    return one(out, sheet.colours[first + 3u].rgb, a.w, hidden.w);
+}
+
+fn one(below: vec4f, colour: vec3f, strength: f32, hidden: f32) -> vec4f {
+    return vec4f(colour * strength, hidden) + below * (1.0 - hidden);
 }
 
 @fragment
@@ -59,12 +70,13 @@ fn sheet_fragment(@builtin(position) pos: vec4f) -> @location(0) vec4f {
         let dots = max(grid_at(p, sheet.grid.x, sheet.grid_at.xy) * sheet.grid.z, grid_at(p, sheet.grid.y, sheet.grid_at.zw));
         out = mix(out, vec4f(sheet.grid_colour.rgb, 1.0), dots * sheet.grid_colour.a);
     }
+    out = vec4f(out.rgb - sheet.behind.rgb * out.a, out.a);
     if sheet.counts.x > 0u { out = lay(out, textureLoad(mask_0, at, 0), 0u); }
-    if sheet.counts.x > 4u { out = lay(out, textureLoad(mask_1, at, 0), 4u); }
-    if sheet.counts.x > 8u { out = lay(out, textureLoad(mask_2, at, 0), 8u); }
-    if sheet.counts.x > 12u { out = lay(out, textureLoad(mask_3, at, 0), 12u); }
+    if sheet.counts.x > 4u { out = lay(out, textureLoad(mask_1, at, 0), 1u); }
+    if sheet.counts.x > 8u { out = lay(out, textureLoad(mask_2, at, 0), 2u); }
+    if sheet.counts.x > 12u { out = lay(out, textureLoad(mask_3, at, 0), 3u); }
     if out.a <= 0.0 {
         return vec4f(0.0);
     }
-    return finish(out.rgb / out.a, out.a);
+    return finish(out.rgb / out.a + sheet.behind.rgb, out.a);
 }

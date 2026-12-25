@@ -41,7 +41,6 @@ pub(crate) struct Theme {
     pub err: Hsla,
     pub warn: Hsla,
     pub ok: Hsla,
-    pub silk: Hsla,
 }
 
 impl Theme {
@@ -74,7 +73,6 @@ impl Theme {
                 err: hex(0xff7f6b),
                 warn: hex(0xf0a552),
                 ok: hex(0x74d19b),
-                silk: hex(0xd5d9db),
             }
         } else {
             let (al, ac, ah) = to_oklch(accent);
@@ -104,7 +102,6 @@ impl Theme {
                 err: hex(0xb3261e),
                 warn: hex(0x9a4b00),
                 ok: hex(0x1d6b45),
-                silk: hex(0x5b646c),
             }
         }
     }

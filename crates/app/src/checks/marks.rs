@@ -31,7 +31,8 @@ pub(crate) struct Marked {
 }
 
 impl Marked {
-    /// Those that are accepted get none.
+    /// Those that are accepted get none. Nor do warnings about libraries, which can be one for every part and would
+    /// cover the whole drawing. They are in the lists.
     pub(super) fn new<'a>(findings: impl Iterator<Item = &'a Finding>) -> Self {
         let mut board = Flags::default();
         let mut sheets: BTreeMap<usize, Flags> = BTreeMap::new();
@@ -42,6 +43,7 @@ impl Marked {
             };
             match finding.severity {
                 Severity::Error => flags.errors.push(at),
+                Severity::Warning if finding.kind.is_about_library() => {}
                 Severity::Warning => flags.warnings.push(at),
                 Severity::Excluded | Severity::Ignore => {}
             }
@@ -94,5 +96,40 @@ impl Workspace {
         let middle = Point::new((gap.from.x + gap.to.x) / 2, (gap.from.y + gap.to.y) / 2);
         let [actual, _] = finding.figures(self.unit());
         vec![Mark::Gap(gap.from, gap.to), Mark::Words(middle, actual.into())]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ecad_check::drc;
+
+    use super::*;
+    use crate::checks::finding::Kind;
+
+    #[test]
+    fn warnings_about_libraries_are_not_marked_but_errors_are() {
+        let found = |kind, severity| Finding {
+            kind: Kind::Board(kind),
+            severity,
+            text: String::new(),
+            between: vec![],
+            items: vec![],
+            symbols: vec![],
+            nets: vec![],
+            place: Place::Board {
+                at: Point::default(),
+                layer: None,
+            },
+            found: None,
+            wanted: None,
+            rule: None,
+        };
+        let all = [
+            found(drc::Kind::LibraryMissing, Severity::Warning),
+            found(drc::Kind::SymbolMismatch, Severity::Warning),
+            found(drc::Kind::LibraryMismatch, Severity::Error),
+        ];
+        let marked = Marked::new(all.iter());
+        assert_eq!((marked.board.errors.len(), marked.board.warnings.len()), (1, 1));
     }
 }

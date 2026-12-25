@@ -23,6 +23,8 @@ pub(super) struct Writer<'a> {
     flip: f32,
     /// From the middle of the picture to the scene's origin, in nanometres.
     origin: [f64; 2],
+    /// Whether results of the solver cover the copper.
+    painted: bool,
     taken: Taken,
     letters: &'a mut Vec<Letter>,
     bars: &'a mut Vec<Ink>,
@@ -55,6 +57,7 @@ impl<'a> Writer<'a> {
             exact_scale: c.scale,
             flip: if c.flipped { -1.0 } else { 1.0 },
             origin: [origin.x as f64 - c.centre[0], origin.y as f64 - c.centre[1]],
+            painted: view.painting.is_some(),
             taken: Taken::new(half),
             letters,
             bars,
@@ -73,9 +76,13 @@ impl<'a> Writer<'a> {
     }
 
     /// Writes a word around a place, unless something is written there.
-    pub fn write(&mut self, word: &Word, at: [f32; 2], hand: Hand) -> bool {
+    pub fn write(&mut self, word: &Word, at: [f32; 2], mut hand: Hand) -> bool {
         if !self.taken.take(at, hand.turn, word.width * hand.high, hand.high) {
             return false;
+        }
+        if self.painted && hand.halo == 0.0 {
+            // Results go from dark to bright, and only letters with a halo can be read on all of it.
+            (hand.colour, hand.halo) = (Palette::Ink, 1.5 * self.ratio);
         }
         // A bar needs room above the letters, so they get smaller and move down.
         let (high, bar) = if word.bars.is_empty() {
@@ -98,13 +105,17 @@ impl<'a> Writer<'a> {
             halo: hand.halo,
         }));
         for &(from, to) in &word.bars {
-            self.bar(start, along, [from + 0.1, to - 0.1], high, hand.colour);
+            let ends = [from + 0.1, to - 0.1];
+            if hand.halo > 0.0 {
+                self.bar(start, along, ends, high * 0.14 + 2.0 * hand.halo, Palette::Halo);
+            }
+            self.bar(start, along, ends, high * 0.14, hand.colour);
         }
         true
     }
 
-    /// A line over part of a word, from one distance along it to another.
-    fn bar(&mut self, start: [f32; 2], along: [f32; 2], ends: [f32; 2], high: f32, colour: Palette) {
+    /// A line over part of a word, from one distance along it to another, so many pixels wide.
+    fn bar(&mut self, start: [f32; 2], along: [f32; 2], ends: [f32; 2], width: f32, colour: Palette) {
         let [a, b] = ends.map(|x| {
             let p = [
                 start[0] + along[0] * x + along[1] * 1.23,
@@ -120,7 +131,7 @@ impl<'a> Writer<'a> {
             prim: Prim {
                 a,
                 b,
-                r: high * 0.07 / self.scale,
+                r: width / 2.0 / self.scale,
                 bits: LINE,
                 mask: u32::MAX,
                 ..Default::default()

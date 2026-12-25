@@ -105,3 +105,8 @@ pub(crate) fn colour(c: Hsla) -> Colour {
     let c = Rgba::from(c);
     [c.r, c.g, c.b, c.a]
 }
+
+/// A colour of a drawing as the window takes it.
+pub(crate) fn shown([r, g, b, a]: Colour) -> Hsla {
+    Rgba { r, g, b, a }.into()
+}

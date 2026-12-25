@@ -4,7 +4,7 @@ use std::f64::consts::PI;
 
 use ecad_model::*;
 
-use super::collect::{Collected, Poly};
+use super::collect::{Collected, Poly, drawn};
 use crate::{
     board::layers::{copper_mask, exists, is_copper},
     flat::{
@@ -27,7 +27,7 @@ impl Collected {
         for l in pad.layers.iter() {
             if let Some(grow) = margin(pad, l, board) {
                 let solids = geometry::pad(pad, place, grow);
-                self.solids(&solids, Class::Graphic, l.0 as usize, u32::MAX);
+                self.solids(&solids, drawn(board, l), l.0 as usize, u32::MAX);
             }
         }
         if let Some(hole) = geometry::pad_hole(pad, place) {
@@ -99,7 +99,7 @@ impl Collected {
             } else if is_copper(board, f.layer) {
                 Class::Area
             } else {
-                Class::Graphic
+                drawn(board, f.layer)
             };
             self.polys.push(Poly {
                 rings: self.local(std::slice::from_ref(&f.outline)),

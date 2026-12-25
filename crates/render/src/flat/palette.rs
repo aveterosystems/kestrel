@@ -20,8 +20,10 @@ pub(crate) enum Palette {
     Error,
     Action,
     ActionFaint,
-    OnCopper,
-    OnGold,
+    /// Letters on copper: whichever of the two reads better on its colour.
+    DarkLetters,
+    LightLetters,
+    /// Round letters that may lie on anything.
     Halo,
     /// Connections still to route, and those of the lit nets.
     Route,
@@ -35,5 +37,8 @@ pub(crate) enum Palette {
     WarningFlagHalo,
     /// Round the one that is looked at.
     FlagGlow,
+    /// Names of parts and numbers in holes, and letters on copper that steps back.
+    Name,
+    Aside,
 }
-pub(crate) const PALETTE: usize = LAYERS + 20;
+pub(crate) const PALETTE: usize = LAYERS + 22;

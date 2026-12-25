@@ -47,5 +47,5 @@ fn letter_fragment(l: Glyph) -> @location(0) vec4f {
     let halo = clamp(pen + reach + 0.5 - far, 0.0, 1.0) * 0.8;
     let ground = g.palette[142u];
     let under = finish(ground.rgb, halo);
-    return finish(colour.rgb, ink) + under * (1.0 - ink);
+    return (finish(colour.rgb, ink) + under * (1.0 - ink)) * colour.a;
 }

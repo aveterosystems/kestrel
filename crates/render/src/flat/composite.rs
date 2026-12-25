@@ -21,6 +21,8 @@ pub(crate) struct Composite {
     pub grid_at: [f32; 4],
     pub board: Colour,
     pub counts: [u32; 4],
+    pub behind: Colour,
+    pub hides: [[f32; 4]; BATCH / 4],
     pub colours: [Colour; BATCH],
 }
 
@@ -30,10 +32,25 @@ impl Composite {
         let mut out = Self {
             under,
             counts: [colours.len() as u32, 0, 0, 0],
+            hides: [[1.0; 4]; BATCH / 4],
             ..Default::default()
         };
         out.colours[..colours.len()].copy_from_slice(colours);
         out
+    }
+
+    /// Makes some of the layers hide more of what is below them than their strength says. Where they are not at full
+    /// strength they are mixed with `behind` instead.
+    pub(crate) fn set_hides(&mut self, behind: Colour, hides: impl Iterator<Item = f32>) {
+        self.behind = behind;
+        for colour in &mut self.colours {
+            for (own, behind) in colour.iter_mut().zip(&behind[..3]) {
+                *own -= behind;
+            }
+        }
+        for (to, by) in self.hides.as_flattened_mut().iter_mut().zip(hides) {
+            *to = by;
+        }
     }
 
     pub(crate) fn set_grid(&mut self, grid: Option<Grid>, camera: &Camera, ratio: f32, colour: Colour) {

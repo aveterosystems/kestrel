@@ -8,12 +8,18 @@ use crate::{
         RAMP, Scene, View,
         layers::{copper_mask, is_edge},
     },
-    colour::{Colour, weaker},
+    colour::{Colour, towards, weaker},
     flat::{
         globals::Globals,
         palette::{BOARD, LAYERS, LIT, PALETTE, Palette, THROUGH, VIAS},
     },
 };
+
+/// How much is left of the marks of findings while something else is lit or selected.
+const BESIDE_CHOSEN: f32 = 0.14;
+
+/// How strongly lit areas show on layers other than the active one.
+const LIT_AREAS: f32 = 0.16;
 
 impl Renderer {
     /// For everything that is neither lit nor painted.
@@ -29,15 +35,16 @@ impl Renderer {
             };
             layers[*l] = [(i % 4) as f32, self.levels[*l][0], self.levels[*l][1], least];
         }
-        let mut palette = palette(view);
+        let mut palette = self.stepped_back(view, frame.front);
         for (place, colour) in self.ratsnest_colours(view, frame.front) {
             palette[place as usize] = colour;
         }
         let t = &view.theme;
+        let beside = 1.0 - (1.0 - BESIDE_CHOSEN) * self.chosen_by;
         let colours = [t.ground, t.error, t.warning];
         let flags = self
             .flagged
-            .colours(colours, &scene.outline, &view.camera, view.pixel_ratio, self.lit_by);
+            .colours(colours, &scene.outline, &view.camera, view.pixel_ratio, beside);
         for (place, colour) in flags {
             palette[place as usize] = colour;
         }
@@ -49,12 +56,33 @@ impl Renderer {
             active_mask: copper_mask(&scene.board, [view.active].into_iter().collect()),
             others: view.others(),
             halo: 1.2 * view.pixel_ratio,
-            classes: [s.tracks, s.pads, s.vias, 1.0, 1.0, s.outlines, 1.0, 1.0],
+            classes: [
+                s.tracks,
+                s.pads,
+                s.vias,
+                1.0,
+                1.0,
+                s.outlines,
+                openings(&scene.board, view),
+                1.0,
+            ],
             layers,
             palette,
             ramp: view.painting.as_ref().map_or(RAMP, |p| p.ramp),
             ..seen
         }
+    }
+
+    /// The colours of a view, with all copper and printing nearer to the bare board while something is picked out.
+    fn stepped_back(&self, view: &View, front: f32) -> [Colour; PALETTE] {
+        let mut palette = palette(view);
+        let by = self.back(front);
+        let printed = (0..THROUGH).chain([THROUGH, VIAS, Palette::Faint as usize]);
+        for place in printed {
+            palette[place] = towards(palette[place], view.theme.board, by);
+        }
+        palette[Palette::Name as usize] = weaker(view.theme.ink, 1.0 - 0.8 * by);
+        palette
     }
 
     /// The same for something whose own middle is elsewhere.
@@ -67,20 +95,21 @@ impl Renderer {
         }
     }
 
-    /// For the lit copper alone.
+    /// For the lit copper and for marks in progress, which keep their colours.
     pub(super) fn lit_globals(&self, base: &Globals, view: &View, frame: &Frame) -> Globals {
         let mut g = *base;
         g.front = frame.front;
+        g.palette = palette(view);
         g.classes = [1.0; 8];
         g.layers = [[0.0; 4]; LAYERS];
         let field = self.light.as_ref().and_then(|l| l.light.field.as_ref());
         let place = |l: usize| field.and_then(|f| f.layers.iter().position(|k| k.0 as usize == l));
         let active = view.active.0 as usize;
-        // However many planes are lit one above the other, together they let what is below them through.
-        let planes = frame.lit.iter().filter(|&&l| l != active && place(l).is_some()).count();
-        let plane = 1.0 - 0.65f32.powf(1.0 / planes.max(1) as f32);
+        let others = field.map_or(0, |f| f.layers.iter().filter(|l| l.0 as usize != active).count());
+        // Planes of one net lie over each other, and together they would bury its tracks.
+        let beside = LIT_AREAS / (others.max(1) as f32).sqrt();
         for (i, &l) in frame.lit.iter().enumerate() {
-            let area = if l == active { 0.42 } else { plane };
+            let area = if l == active { 0.42 } else { beside };
             g.layers[l] = [((i + 1) % 4) as f32, 1.0, area, place(l).unwrap_or(0) as f32];
         }
         if let Some(f) = field {
@@ -96,30 +125,39 @@ impl Renderer {
     }
 }
 
+/// How strongly openings in the mask show inside their edge, unless their layer is the active one.
+fn openings(board: &Board, view: &View) -> f32 {
+    let active = board.layers.get(view.active.0 as usize);
+    if active.is_some_and(|l| l.kind == LayerKind::Mask) {
+        1.0
+    } else {
+        0.16
+    }
+}
+
 /// The colours of a view, by their place in the palette.
-fn palette(view: &View) -> [Colour; PALETTE] {
+pub(super) fn palette(view: &View) -> [Colour; PALETTE] {
     let t = &view.theme;
     let mut out = [t.faint; PALETTE];
     for (to, from) in out.iter_mut().zip(t.layers.iter().take(THROUGH)) {
         *to = *from;
     }
-    // A little darker than pads, but just as solid, so tracks do not show through.
-    let mix = |i: usize| t.ring[i] * 0.8 + t.ground[i] * 0.2;
-    let via = [mix(0), mix(1), mix(2), t.ring[3]];
     for (place, colour) in [
         (THROUGH, t.ring),
-        (VIAS, via),
+        (VIAS, t.via),
         (BOARD, t.board),
         (LIT, t.gold),
-        (Palette::Hole as usize, t.ground),
+        (Palette::Hole as usize, t.hole),
         (Palette::Ink as usize, t.ink),
         (Palette::Ground as usize, t.ground),
         (Palette::Gold as usize, t.gold),
         (Palette::Error as usize, t.error),
         (Palette::Action as usize, t.action),
         (Palette::ActionFaint as usize, weaker(t.action, 0.1)),
-        (Palette::OnCopper as usize, t.on_copper),
-        (Palette::OnGold as usize, t.on_gold),
+        (Palette::DarkLetters as usize, t.letters[0]),
+        (Palette::LightLetters as usize, t.letters[1]),
+        (Palette::Name as usize, t.ink),
+        (Palette::Aside as usize, weaker(t.ink, 0.4)),
         (Palette::Halo as usize, t.ground),
         (Palette::FlagGlow as usize, weaker(t.error, 0.25)),
     ] {

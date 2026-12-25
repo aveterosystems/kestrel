@@ -2,7 +2,7 @@
 
 use ecad_model::*;
 
-use super::collect::{Collected, Poly};
+use super::collect::{Collected, Poly, drawn};
 use crate::{
     board::layers::exists,
     flat::prims::{Class, Prim},
@@ -15,27 +15,27 @@ impl Collected {
         if !t.visible || !exists(board, t.layer) {
             return;
         }
-        let layer = t.layer.0 as usize;
+        let (layer, class) = (t.layer.0 as usize, drawn(board, t.layer));
         if let Some(outlines) = &t.outlines {
             for rings in outlines.iter() {
-                self.poly(rings, Class::Graphic, layer, u32::MAX);
+                self.poly(rings, class, layer, u32::MAX);
             }
             return;
         }
         let words = ecad_text::fill_in(&t.text, t.layer, part, board).text;
         let strokes = ecad_text::strokes(&words, &t.style);
         if t.knockout {
-            return self.knockout(t, &strokes);
+            return self.knockout(t, &strokes, class);
         }
         let size = t.style.size.1 as f32;
         for line in lines(t, &strokes) {
-            let prim = Prim::new(&line, Class::Graphic, layer, self.origin);
+            let prim = Prim::new(&line, class, layer, self.origin);
             self.prim(prim.map(|p| Prim { e: size, ..p }));
         }
     }
 
     /// A filled box with the letters cut out of it.
-    fn knockout(&mut self, t: &Text, strokes: &[Vec<[f64; 2]>]) {
+    fn knockout(&mut self, t: &Text, strokes: &[Vec<[f64; 2]>], class: Class) {
         let Some((min, max)) = ecad_text::extent(strokes) else {
             return;
         };
@@ -62,7 +62,7 @@ impl Collected {
         self.polys.push(Poly {
             rings: self.local(&[frame.map(|p| ecad_text::place(t, p)).to_vec()]),
             cut: self.local(&holes),
-            class: Class::Graphic,
+            class,
             layer: t.layer.0 as usize,
             fill: None,
             mask: u32::MAX,

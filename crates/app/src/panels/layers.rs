@@ -1,6 +1,6 @@
 //! The layers panel: the layer being worked on and which can be seen. What happens to the others is on the board.
 
-use ecad_model::StackKind;
+use ecad_model::{LayerKind, StackKind};
 use gpui::{
     AnyElement, Bounds, ClickEvent, Context, Div, ElementId, FontWeight, Hsla, IntoElement, MouseButton, ParentElement,
     Role, SharedString, Stateful, Styled, canvas, div, fill, point, prelude::*, px, size,
@@ -89,11 +89,11 @@ impl Workspace {
         let theme = &self.theme;
         let side = if self.board_shows.flipped { "Bottom" } else { "Top" };
         let extras = [
-            ("silk", "Silkscreen", theme.silk, ""),
+            ("silk", "Silkscreen", self.colour_of_kind(LayerKind::Silk), ""),
             ("courtyard", "Courtyards", theme.ink3, ""),
             ("fab", "Part outlines", theme.ink3, ""),
-            ("mask", "Mask openings", hex(0xa066d3), side),
-            ("paste", "Paste stencil", hex(0x9aa4ad), side),
+            ("mask", "Mask openings", self.colour_of_kind(LayerKind::Mask), side),
+            ("paste", "Paste stencil", self.colour_of_kind(LayerKind::Paste), side),
         ];
         div()
             .pt(px(6.))

@@ -137,9 +137,13 @@ impl SheetRenderer {
         let mut globals = globals(scene, view, size);
         let t = &view.theme;
         let colours = [t.ground, t.error, t.warning];
-        let flags = self
-            .flagged
-            .colours(colours, &scene.page, &view.camera, view.pixel_ratio, self.lit_by);
+        let flags = self.flagged.colours(
+            colours,
+            &scene.page,
+            &view.camera,
+            view.pixel_ratio,
+            1.0 - 0.55 * self.lit_by,
+        );
         for (place, colour) in flags {
             globals.palette[place as usize] = colour;
         }

@@ -14,7 +14,7 @@ use crate::{
         View,
         scene::{Hidden, without},
     },
-    flat::{palette::LIT, seen::Seen},
+    flat::seen::Seen,
     gpu::begin_clear,
 };
 
@@ -81,11 +81,11 @@ impl Renderer {
         for f in fills() {
             pass.draw_indexed(f.mesh[detail].clone(), 0, 0..1);
         }
-        if layers.contains(&LIT) && !light.light.indices.is_empty() {
-            // shortcut: lit pads of odd shapes ignore which copper layers show, give them runs of their own if that is ever noticed
-            pass.set_vertex_buffer(0, light.vertices.slice(..));
-            pass.set_index_buffer(light.indices.slice(..), U32);
-            pass.draw_indexed(0..light.light.indices.len() as u32, 0, 0..1);
+        pass.set_vertex_buffer(0, light.vertices.slice(..));
+        pass.set_index_buffer(light.indices.slice(..), U32);
+        let odd = light.light.odd.iter().filter(|r| r.1 & frame.shown != 0);
+        for run in odd.filter(|r| layers.contains(&r.0)) {
+            pass.draw_indexed(run.2.clone(), 0, 0..1);
         }
         pass.set_pipeline(&self.flat.pipelines.lit);
         pass.set_vertex_buffer(0, gpu.prims.slice(..));

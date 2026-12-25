@@ -18,6 +18,8 @@ pub(crate) enum Class {
     Area,
     Graphic,
     Outline,
+    /// An opening in the mask, which shows as its edge.
+    Opening,
 }
 
 /// The kinds of solid, as in the shader.
