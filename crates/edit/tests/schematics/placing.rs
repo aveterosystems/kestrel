@@ -46,6 +46,34 @@ fn fields_turn_with_the_symbol() {
 }
 
 #[test]
+fn a_part_like_another_says_the_same_under_a_number_of_its_own() {
+    let mut h = Small::default().open();
+    let first = NewSymbol::new(Arc::new(resistor()), at(0, 0));
+    h.apply(&place(first.clone())).unwrap();
+    let mut like = h.schematic().sheets[0].symbols[0].properties.clone();
+    let value = like.iter_mut().find(|field| &*field.name == "Value").unwrap();
+    value.text.text = "10k".into();
+    let mut maker = value.clone();
+    (maker.name, maker.text.text, maker.text.visible) = ("Maker".into(), "Avery".into(), false);
+    like.push(maker);
+    h.apply(&place(NewSymbol {
+        at: at(9, 0),
+        like,
+        ..first
+    }))
+    .unwrap();
+    let symbols = &h.schematic().sheets[0].symbols;
+    let says = |n: usize, name: &str| {
+        let field = symbols[n].properties.iter().find(|field| &*field.name == name);
+        field.map(|field| (field.text.text.to_string(), field.text.visible))
+    };
+    assert_eq!(says(1, "Value").unwrap().0, "10k");
+    assert_eq!(says(1, "Maker"), Some(("Avery".into(), false)));
+    assert_eq!(says(0, "Maker"), None);
+    assert_eq!(&*symbols[1].instances[0].reference, "R2");
+}
+
+#[test]
 fn units_of_one_part_are_placed_one_by_one() {
     let mut def = resistor();
     let mut second = def.units[0].clone();

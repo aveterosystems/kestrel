@@ -47,7 +47,7 @@ impl Workspace {
         }
         match set {
             // Only what has changed since is checked, if something has and the last run is there to go on from.
-            Set::Board if self.is_out_of_date(set) => {
+            Set::Board if self.is_out_of_date(set) || self.compares_with_another() => {
                 let last = self.checks.checked.take();
                 self.check_board(last, cx);
             }
@@ -63,12 +63,25 @@ impl Workspace {
         board.is_some_and(|board| !board::is_same(board, &self.design.board))
     }
 
-    /// Checks the board again after an edit, once its areas are filled again. A run on its way goes on to its end first, and one that was stopped or
+    /// Whether the schematic has changed since the board was compared with it.
+    fn compares_with_another(&self) -> bool {
+        let compared = self.checks.compared.as_ref();
+        compared.is_some_and(|schematic| !Arc::ptr_eq(schematic, &self.design.schematic))
+    }
+
+    /// Checks the board again after an edit of it or of its schematic, once its areas are filled again. A run on its way goes on to its end first, and one that was stopped or
     /// failed stays so until someone asks for it.
     pub(crate) fn check_changes(&mut self, cx: &mut Context<Self>) {
         let is_done = matches!(self.checks.of(Set::Board).state, State::Done) && !self.will_refill();
-        if is_done && self.is_out_of_date(Set::Board) {
+        if is_done && (self.is_out_of_date(Set::Board) || self.compares_with_another()) {
             self.run_checks(Set::Board, cx);
+        }
+    }
+
+    /// Checks the schematic again after an edit, if someone has asked for that before.
+    pub(crate) fn check_draft(&mut self, cx: &mut Context<Self>) {
+        if !matches!(self.checks.of(Set::Schematic).state, State::Never) {
+            self.run_checks(Set::Schematic, cx);
         }
     }
 
@@ -103,7 +116,7 @@ impl Workspace {
             }
         };
         let watched = progress.clone();
-        let board = design.board.clone();
+        let (board, schematic) = (design.board.clone(), design.schematic.clone());
         let files = self.checks.footprint_files.clone();
         let work = move || {
             // Something else may still be reading the last one, and then all is checked again.
@@ -120,7 +133,7 @@ impl Workspace {
                 };
                 this.checks.checked = outcome.checked.map(Arc::new);
                 if let Some(found) = outcome.found {
-                    this.checks.board = Some(board);
+                    (this.checks.board, this.checks.compared) = (Some(board), Some(schematic));
                     this.checks_ended(Set::Board, Ok(found), cx);
                     if !this.editing.is_behind() {
                         this.check_changes(cx);

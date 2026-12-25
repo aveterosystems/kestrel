@@ -50,7 +50,10 @@ pub(crate) struct SheetDraw {
     light: Option<Arc<SheetLight>>,
     pub eye: Eye,
     renderer: Option<SheetRenderer>,
+    /// The sheet as it was last drawn as a whole.
     loaded: Loaded<SheetScene, GpuSheet>,
+    /// The sheet with what has changed since. It stays on show until a new whole one has got there.
+    on_card: Option<GpuSheet>,
 }
 
 impl SheetDraw {
@@ -75,28 +78,49 @@ impl SheetDraw {
     }
 }
 
+impl SheetDraw {
+    /// Brings what is on the graphics card up to date. An edit gets there at once, and a new sheet a few frames later.
+    /// True while something is on its way.
+    fn settle(&mut self, device: &wgpu::Device) -> bool {
+        let Some(scene) = &self.scene else {
+            self.on_card = None;
+            return false;
+        };
+        let on = self.on_card.as_ref();
+        if on.is_some_and(|on| Arc::ptr_eq(&on.scene, scene)) {
+            return false;
+        }
+        if let Some(on) = on.and_then(|on| on.followed(device, scene)) {
+            self.on_card = Some(on);
+            return false;
+        }
+        let card = self.loaded.get(device, scene.whole(), |device, scene| {
+            GpuSheet::new(device, scene).map_err(|e| e.to_string())
+        });
+        if let Card::Here(whole) = card {
+            self.on_card = whole.followed(device, scene);
+            return false;
+        }
+        let same = |on: &GpuSheet| on.scene.sheet().uuid == scene.sheet().uuid && on.scene.instance == scene.instance;
+        self.on_card = self.on_card.take().filter(same);
+        matches!(card, Card::Waiting(_))
+    }
+}
+
 impl Draw for SheetDraw {
     fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        self.on_card = None;
         self.renderer = Some(SheetRenderer::new(device, queue, FORMAT));
     }
 
     fn draw(&mut self, frame: &mut Frame) -> bool {
         let size = [frame.width, frame.height];
         let flying = self.eye.next(size, frame.scale.into());
+        let coming = self.settle(frame.device);
         let view = self.view();
-        let (Some(renderer), Some(scene)) = (&mut self.renderer, &self.scene) else {
+        let (Some(renderer), Some(sheet)) = (&mut self.renderer, &self.on_card) else {
             clear(frame, view.theme.ground);
-            return false;
-        };
-        let card = self.loaded.get(frame.device, scene, |device, scene| {
-            GpuSheet::new(device, scene).map_err(|e| e.to_string())
-        });
-        let sheet = match card {
-            Card::Here(sheet) => sheet,
-            other => {
-                clear(frame, view.theme.ground);
-                return matches!(other, Card::Waiting(_));
-            }
+            return coming;
         };
         let busy = renderer.draw(
             frame.device,
@@ -107,7 +131,7 @@ impl Draw for SheetDraw {
             sheet,
             &view,
         );
-        busy || flying
+        busy || flying || coming
     }
 }
 
@@ -126,6 +150,7 @@ pub(crate) fn canvas(scene: Option<Arc<SheetScene>>, cx: &mut App) -> Entity<Can
             light: None,
             renderer: None,
             loaded: Loaded::default(),
+            on_card: None,
         })
     })
 }

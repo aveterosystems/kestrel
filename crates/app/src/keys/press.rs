@@ -25,6 +25,11 @@ impl Workspace {
     pub(crate) fn key_pressed(&mut self, e: &KeystrokeEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let keystroke = &e.keystroke;
         let plain = !keystroke.modifiers.modified();
+        let by_tab = keystroke.key == "tab";
+        if self.by_tab != by_tab {
+            self.by_tab = by_tab;
+            cx.notify();
+        }
         if self.capture.is_some() {
             self.capture_key(chord(keystroke), cx);
             return true;
@@ -32,6 +37,12 @@ impl Workspace {
         if self.editing.carried.is_some()
             && let Some(chord) = chord(keystroke)
             && self.carry_key(&chord, window, cx)
+        {
+            return true;
+        }
+        if self.drafting.carried.is_some()
+            && let Some(chord) = chord(keystroke)
+            && self.carry_key_on_sheet(&chord, window, cx)
         {
             return true;
         }
@@ -45,6 +56,9 @@ impl Workspace {
         if typing(&e.context_stack) {
             // Escape and Tab leave the box; the box and the system's own shortcuts get the rest.
             if keystroke.key == "escape" && plain {
+                if self.close_name_box(window, cx) {
+                    return true;
+                }
                 self.forget_typed(window, cx);
                 self.focus.focus(window, cx);
                 return true;
@@ -52,6 +66,10 @@ impl Workspace {
             return false;
         }
         let Some(chord) = chord(keystroke) else { return false };
+        if self.sheet_tools.is_busy() && self.tool_key(&chord, cx) {
+            self.held = None;
+            return true;
+        }
         let on_drawing = [&self.focus, &self.panes_focus[0], &self.panes_focus[1]]
             .iter()
             .any(|f| f.is_focused(window));
@@ -83,6 +101,7 @@ impl Workspace {
                     self.select(Selection::Nothing, true, cx);
                 }
             }
+            Press::Nothing if chord == "Tab" && on_drawing && self.select_beneath(cx) => {}
             Press::Nothing if chord == "Enter" && self.go_inside(cx) => {}
             Press::Nothing if chord == "Shift+F10" || chord == "Contextmenu" => {
                 let at = self.sliding.drawn.panes[usize::from(!self.sheet_active())];

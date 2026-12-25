@@ -41,13 +41,23 @@ KiCad files → kicad → model → nets ─→ render → canvas → app
 
 ### How a schematic is edited
 
-`edit::schematic` works as the board does, with a `Command`, a `Change` and a `History` of its own. The window does not use it yet.
+`edit::schematic` works as the board does, with a `Command`, a `Change` and a `History` of its own. In the window `drafting/` owns that history.
 
 - `Command::on` gives the schematic as it would be, for the preview of a drag, and `History::apply` makes the same a step.
 - A command keeps the wires of what it touched in order: `wiring/` puts dots where KiCad does, joins pieces of one line, and keeps wires on what is dragged. It leads them around what they must not join. The rest of the sheet stays as it is, and `Command::Tidy` does all of it.
 - `nets::net_changes` says which nets a step changed, from the `Nets` before and after.
 - `kicad::write_schematic` compares the schematic with what was loaded and gives only the files that differ, each for `save`. It always starts from the loaded files. A new sheet gets the file it names, so ask `new_sheet_path` for a free one first.
 - `kicad::load_sheet` reads a sheet from another file, for `Command::AddSheet` or to paste from it.
+- After saving a schematic the app takes the stamps of what it wrote into `Design::sheet_files`, or it would offer to update the board for its own save.
+
+What the window does with it:
+
+- **Which history** undo and redo work on goes by the drawing that was used last (`Workspace::sheet_active`). The two never share a step.
+- **After a step** `Workspace::schematic_edited` gives the design the new sheets at once, and the selection follows by `Change::follow`. Only the sheets that were touched are drawn anew, as a patch over the scene there is. The nets, the lists and what differs from the board are worked out in the background, and the checks after them.
+- **What follows the pointer** is a `Carried`: things from the sheet, or new ones from a `Template` that are made once, far away from everything else, and only moved from there. When they are put down they are made again in their place, so that a part opens the wire it is put on, and the next one follows.
+- **To place a part** from anywhere, call `Workspace::place_symbol` with its `SymbolDef`.
+- **Tools that draw** act when the button goes down. `sheet_tools/snap.rs` is the one place that says where a click lands and what it joins, for the marks as well as for the click.
+- **Words** that are typed in the panel belong to what was selected when the box was filled, and to that revision of the schematic. After any other change they are dropped.
 
 ## Inside the app
 
@@ -89,9 +99,10 @@ The copper of areas follows from the rest of the board, so it is not part of wha
 
 ### Not losing work
 
+- **The board and the sheets** are saved, asked about and recovered together (`Document` in `editing/documents.rs`). Only files whose text differs are written, child sheets before those they stand in. All of them are looked at before the first is written: when another program has changed one, the user is asked.
 - **Closing, opening something else and quitting** ask first (`Workspace::may_go`). The system asks the app before it quits it on macOS and Windows, for which GPUI is patched; see [vendor/README.md](../vendor/README.md).
-- **A recovery copy** of the edited board is written a little after the last edit, in the background, to the system's folder for application data. It is written under another name first and renamed when it is whole. A lock beside it says that a program still has the board open, so that two windows leave each other's copies alone. It goes away once the board is saved, given up or back as it was. When a design is opened and there is a copy newer than its file, the app asks; the restored board is an edited one, and saving it checks the file as always.
-- **Saving under another name** copies the project's whole folder beside it and renames the copy when it is whole (`ProjectFiles` in `crates/kicad`). It never writes over anything.
+- **A recovery copy** of the edited files is written a little after the last edit, in the background, to a folder in the system's folder for application data. It is written under another name first and renamed when it is whole. A lock beside it says that a program still has the board open, so that two windows leave each other's copies alone. It goes away once the board is saved, given up or back as it was. When a design is opened and there is a copy newer than its file, the app asks; the restored board is an edited one, and saving it checks the file as always.
+- **Saving under another name** copies the project's whole folder beside it and renames the copy when it is whole (`ProjectFiles` in `crates/kicad`). It never writes over anything, and neither does making a new project.
 
 ## Where do I find…
 
@@ -114,6 +125,7 @@ All paths are below `crates/app/src`.
 | The panel or drawing under the pointer while it is dragged | `workspace/drag.rs`, `shell/carried.rs` |
 | The slide to a new layout | `workspace/motion.rs` |
 | **Designs** | |
+| A new, empty project | `workspace/files.rs`, and `write/new_project.rs` in `crates/kicad` |
 | Opening and recent files | `workspace/files.rs`, `design/open.rs` |
 | Lengths, counts and names that panels show | `design/facts/`, `design/names.rs` |
 | What is joined and what is still to route | `design/connections.rs`, worked out by `workspace/connecting.rs` |
@@ -126,8 +138,19 @@ All paths are below `crates/app/src`.
 | When a command that edits can run, and what it does | `editing/commands.rs` |
 | Figures typed in the panel, with units and sums | `editing/boxes.rs`, `editing/amount.rs` |
 | Filling copper areas after each edit | `refilling/run.rs`, `refilling/work.rs` |
-| Saving, and asking before changes are lost | `editing/saving.rs`, `design/board_file.rs` |
+| Saving, and asking before changes are lost | `editing/saving.rs`, `editing/leaving.rs`, `design/board_file.rs`, `design/schematic_file.rs` |
 | Asking before old copper is saved | `editing/areas.rs` |
+| **Drawing a schematic** | |
+| Making a change, undoing it, and what follows it | `drafting/steps.rs`, `drafting/catch_up.rs` |
+| Dragging, pasting, and placing one thing after the other | `drafting/carry.rs`, `drafting/fresh.rs` |
+| What the keys do to things in hand | `drafting/in_hand.rs` |
+| Where a click lands, and what it joins | `sheet_tools/snap.rs`, drawn by `sheet_tools/marks.rs` |
+| Wires and buses; open pins | `sheet_tools/line.rs`, `sheet_tools/wiring.rs` |
+| Labels and texts; child sheets and their pins; the box for a name | `sheet_tools/labels.rs`, `sheet_tools/frames.rs`, `sheet_tools/naming.rs` |
+| The menu of power symbols | `sheet_tools/power.rs` |
+| Fields, labels and sheets changed in the panel | `drafting/words.rs`, `panels/properties/fields.rs`, `panels/properties/labels.rs` |
+| Numbering the parts | `drafting/numbering.rs`, `overlays/popovers/numbering.rs` |
+| "Do not place", and what else a part is left out of | `drafting/marks.rs` |
 | **Updating the board from its schematic** | |
 | Finding what differs, and the window that lists it | `board_update/look.rs`, `board_update/view.rs` |
 | What each change means, why one cannot be made, and where new parts go | `sentences.rs`, `obstacle.rs` and `packing.rs` in `crates/update/src` |

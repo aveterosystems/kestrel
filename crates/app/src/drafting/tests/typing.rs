@@ -1,0 +1,214 @@
+//! What things say, changed in the panel beside the drawing.
+
+use super::*;
+use crate::drafting::{Mark, Marked, Word};
+
+/// The fields of a symbol on the sheet on show, with whether they are drawn.
+fn field(view: &Entity<Workspace>, cx: &VisualTestContext, symbol: usize, name: &str) -> Option<(String, bool)> {
+    let sheet = sheet(view, cx);
+    let found = sheet.symbols[symbol]
+        .properties
+        .iter()
+        .find(|field| &*field.name == name)?;
+    Some((found.text.text.to_string(), found.text.visible))
+}
+
+#[gpui::test]
+fn a_part_says_what_is_typed(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    click(&view, cx, (50.8, 50.8));
+    fill(cx, "box Reference", "R7");
+    assert_eq!(place_of(&view, cx, "R7"), (50.8, 50.8));
+    fill(cx, "box Value", "4k7");
+    assert_eq!(field(&view, cx, 0, "Value").unwrap().0, "4k7");
+    fill(cx, "box Footprint", "Resistor_SMD:R_0603_1608Metric");
+    let after = field(&view, cx, 0, "Footprint").unwrap();
+    assert_eq!(after.0, "Resistor_SMD:R_0603_1608Metric");
+    // What cannot be is said, and changes nothing.
+    fill(cx, "box Reference", "");
+    assert_eq!(place_of(&view, cx, "R7"), (50.8, 50.8));
+    assert_eq!(steps(&view, cx), 3);
+    run(&view, cx, "undo");
+    run(&view, cx, "undo");
+    assert_eq!(field(&view, cx, 0, "Value").unwrap().0, "10k");
+    run(&view, cx, "undo");
+    assert_eq!(place_of(&view, cx, "R1"), (50.8, 50.8));
+}
+
+#[gpui::test]
+fn fields_can_be_added_shown_and_taken_away(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    click(&view, cx, (50.8, 50.8));
+    fill(cx, "box New field", "Supplier");
+    assert_eq!(field(&view, cx, 0, "Supplier").map(|f| f.0), Some(String::new()));
+    fill(cx, "box Supplier", "Any");
+    let was = field(&view, cx, 0, "Supplier").unwrap();
+    assert_eq!(was.0, "Any");
+    click_on(cx, "show Supplier");
+    assert_eq!(field(&view, cx, 0, "Supplier").unwrap().1, !was.1);
+    click_on(cx, "remove Supplier");
+    assert_eq!(field(&view, cx, 0, "Supplier"), None);
+    run(&view, cx, "save");
+    assert!(
+        project.saved().sheets[0].symbols[0]
+            .properties
+            .iter()
+            .all(|f| &*f.name != "Supplier")
+    );
+}
+
+#[gpui::test]
+fn several_parts_change_together(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    click(&view, cx, (50.8, 50.8));
+    click_with(&view, cx, (50.8, 66.04), SHIFT);
+    fill(cx, "box Value", "1k");
+    let values = [0, 1].map(|n| field(&view, cx, n, "Value").unwrap().0);
+    assert_eq!(values, ["1k", "1k"]);
+    click_on(cx, "Do not place");
+    let parts = |cx: &VisualTestContext| {
+        sheet(&view, cx)
+            .symbols
+            .iter()
+            .map(|s| s.do_not_fit)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(parts(cx), [true, true, false, false]);
+    assert_eq!(steps(&view, cx), 2);
+    run(&view, cx, "undo");
+    assert_eq!(parts(cx), [false; 4]);
+}
+
+#[gpui::test]
+fn only_what_differs_is_called_mixed(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    let empty = |cx: &VisualTestContext| {
+        view.read_with(cx, |this, cx| {
+            let (boxes, value) = (&this.drafting.boxes, Word::Field("Value".into()));
+            let words = boxes.state(&value).read(cx).value().to_string();
+            (words, boxes.placeholder(&value))
+        })
+    };
+    click(&view, cx, (50.8, 50.8));
+    fill(cx, "box Value", "");
+    assert_eq!(empty(cx), (String::new(), ""));
+    click_with(&view, cx, (50.8, 66.04), SHIFT);
+    assert_eq!(empty(cx), (String::new(), "Mixed"));
+}
+
+#[gpui::test]
+fn labels_and_sheets_have_words_too(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    // The label stands on its wire, and its letters above that.
+    click(&view, cx, (64.5, 57.6));
+    assert!(matches!(selected(&view, cx)[..], [Item::Label(0)]));
+    fill(cx, "box Text", "HALF");
+    assert_eq!(&*sheet(&view, cx).labels[0].text, "HALF");
+    assert_eq!(joined(&view, cx, "HALF"), ["C1.1", "R1.2", "R2.1"]);
+
+    click(&view, cx, (114.3, 68.));
+    assert!(matches!(selected(&view, cx)[..], [Item::Sheet(0)]));
+    fill(cx, "box Name", "Filter");
+    fill(cx, "box File", "filter.kicad_sch");
+    let child = sheet(&view, cx).children[0].clone();
+    assert_eq!((&*child.name, &*child.file), ("Filter", "filter.kicad_sch"));
+    run(&view, cx, "save");
+    let saved = project.saved();
+    assert_eq!((saved.sheets.len(), &*saved.sheets[1].file), (2, "filter.kicad_sch"));
+    assert!(
+        project.0.join("below.kicad_sch").exists(),
+        "nothing is taken away from the disk"
+    );
+}
+
+#[gpui::test]
+fn words_belong_to_what_was_selected_when_they_were_typed(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    // Only a window in front is told that a box was left.
+    cx.update(|window, _| window.activate_window());
+    click(&view, cx, (50.8, 50.8));
+    click_on(cx, "box Value");
+    press(cx, ALL);
+    cx.simulate_input("4k7");
+    // Going on to another part keeps what was typed for the first.
+    click(&view, cx, (50.8, 66.04));
+    let values = [0, 1].map(|n| field(&view, cx, n, "Value").unwrap().0);
+    assert_eq!(values, ["4k7", "22k"]);
+}
+
+#[gpui::test]
+fn a_box_keeps_its_keys_to_itself(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    click(&view, cx, (50.8, 50.8));
+    click_on(cx, "box Value");
+    press(cx, ALL);
+    // That was about the words, and not about the sheet.
+    assert_eq!(selected(&view, cx), [Item::Symbol(0)]);
+    cx.simulate_input("p w");
+    press(cx, "enter");
+    assert_eq!(field(&view, cx, 0, "Value").unwrap().0, "p w");
+    view.read_with(cx, |this, _| assert_eq!(this.tool, "select"));
+}
+
+#[gpui::test]
+fn the_lines_of_a_text_stay_lines(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    cx.update(|window, _| window.activate_window());
+    run(&view, cx, "note");
+    click(&view, cx, (76.2, 66.04));
+    enter(cx, "one");
+    press(cx, "escape");
+    let says = |cx: &VisualTestContext| sheet(&view, cx).texts[0].text.to_string();
+    click(&view, cx, (77., 65.5));
+    assert_eq!(selected(&view, cx), [Item::Text(0)]);
+    fill(cx, "box Text", "one\\ntwo");
+    assert_eq!(says(cx), "one\ntwo");
+    // Only going in and out of the box is no change.
+    let before = steps(&view, cx);
+    click_on(cx, "box Text");
+    click(&view, cx, (90., 50.));
+    assert_eq!((says(cx).as_str(), steps(&view, cx)), ("one\ntwo", before));
+}
+
+#[gpui::test]
+fn marks_that_differ_become_the_same(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    let listed = |cx: &VisualTestContext| [0, 1].map(|n| sheet(&view, cx).symbols[n].in_bom);
+    let state = |cx: &VisualTestContext| view.read_with(cx, |this, _| this.has_mark(Mark::NotInPartsList));
+    click(&view, cx, (50.8, 50.8));
+    run(&view, cx, "nobom");
+    assert_eq!((listed(cx), state(cx)), ([false, true], Marked::Yes));
+    click_with(&view, cx, (50.8, 66.04), SHIFT);
+    assert_eq!(state(cx), Marked::Some);
+    click_on(cx, "Not in the parts list");
+    assert_eq!((listed(cx), state(cx)), ([false, false], Marked::Yes));
+    assert_eq!(steps(&view, cx), 2);
+    click_on(cx, "Not in the parts list");
+    assert_eq!(listed(cx), [true, true]);
+    run(&view, cx, "undo");
+    run(&view, cx, "undo");
+    assert_eq!(listed(cx), [false, true]);
+}
+
+#[gpui::test]
+fn a_part_that_is_not_fitted_is_found_by_its_other_names(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    for words in ["DNP", "do not populate", "not fitted"] {
+        click(&view, cx, (50.8, 50.8));
+        run(&view, cx, "find");
+        enter(cx, words);
+        assert!(sheet(&view, cx).symbols[0].do_not_fit, "{words}");
+        run(&view, cx, "undo");
+        assert!(!sheet(&view, cx).symbols[0].do_not_fit);
+    }
+}

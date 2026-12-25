@@ -90,6 +90,10 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "update",
             "back",
             "annotate",
+            "dnp",
+            "nobom",
+            "nopos",
+            "noboard",
             "rooms",
             "",
             "drc",
@@ -157,7 +161,9 @@ const PLACE_BOARD: &[&str] = &[
     "enclosure",
 ];
 
-const PLACE_SCHEMATIC: &[&str] = &["symbol", "wire", "bus", "label", "power", "sheet", "nc", "", "text"];
+const PLACE_SCHEMATIC: &[&str] = &[
+    "symbol", "power", "", "wire", "bus", "entry", "", "label", "global", "port", "nc", "", "sheet", "note",
+];
 
 /// What a menu holds in this view. Only Place changes, as boards and sheets hold different things.
 pub(crate) fn menu_items(menu: usize, schematic: bool) -> &'static [&'static str] {

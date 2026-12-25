@@ -1,8 +1,12 @@
 //! The sheet on show, when nothing on it is selected.
 
+use std::sync::Arc;
+
+use ecad_nets::{Item, Page, property};
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*};
 
 use crate::{
+    design::names::by_name,
     panels::{properties::SOME, section::list_line},
     workspace::{Selection, Workspace},
 };
@@ -20,11 +24,7 @@ impl Workspace {
             format!("Sheet {} of {count}", self.sheet + 1),
             vec![],
         )];
-        let on = |i: &&usize| {
-            let on = design.facts.symbols.get(design.board.footprints[**i].reference());
-            on.is_some_and(|l| l.iter().any(|s| s.0 == self.sheet))
-        };
-        let parts: Vec<usize> = design.facts.part_list.iter().filter(on).copied().collect();
+        let parts = self.parts_here();
         let body = if parts.is_empty() {
             vec![
                 div()
@@ -39,13 +39,44 @@ impl Workspace {
         out
     }
 
-    fn part_rows(&self, parts: &[usize], cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let design = &self.design;
-        let rows = parts.iter().take(SOME).map(|&i| {
-            let f = &design.board.footprints[i];
-            let (name, value) = (f.reference().to_owned(), f.value().to_owned());
-            list_line(("part", i), name, value, false, self.row_height(), &self.theme)
-                .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Parts(vec![i]), false, cx)))
+    /// The parts on this sheet by name, each with its symbol there. A new part is not on the board yet, so the board
+    /// cannot tell.
+    pub(crate) fn parts_here(&self) -> Vec<(Arc<str>, u32)> {
+        let on = |(name, uses): (&Arc<str>, &Vec<(usize, u32)>)| {
+            let here = uses.iter().find(|(sheet, _)| *sheet == self.sheet)?;
+            Some((name.clone(), here.1))
+        };
+        let mut parts: Vec<_> = self.design.facts.symbols.iter().filter_map(on).collect();
+        parts.sort_by(|a, b| by_name(&a.0, &b.0));
+        parts
+    }
+
+    fn part_rows(&self, parts: &[(Arc<str>, u32)], cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let sheet = self.sheet;
+        let page = Page::new(&self.design.schematic, sheet);
+        let rows = parts.iter().take(SOME).map(|(name, symbol)| {
+            let symbol = *symbol;
+            let part = self.design.facts.part_of.get(name).copied();
+            let value = page.as_ref().and_then(|page| {
+                let symbol = page.sheet().symbols.get(symbol as usize)?;
+                property(&symbol.properties, "Value").map(str::to_owned)
+            });
+            list_line(
+                ("part", symbol as usize),
+                name.to_string(),
+                value.unwrap_or_default(),
+                false,
+                self.row_height(),
+                &self.theme,
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                let on_sheet = || Selection::Drawn(vec![(sheet as u32, Item::Symbol(symbol))]);
+                this.select(
+                    part.map_or_else(on_sheet, |part| Selection::Parts(vec![part])),
+                    false,
+                    cx,
+                )
+            }))
         });
         let mut out = vec![Self::wide_rows(rows.collect())];
         out.extend(self.cut_short_note(parts.len()));

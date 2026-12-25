@@ -62,7 +62,7 @@ impl Workspace {
             let lead = can.then_some(("Refill", Lead::Refill));
             warn(Severity::Warning, words, lead);
         }
-        if self.has_changes() {
+        if self.editing.is_unsaved() {
             let words = "The last changes are not saved, but will be in the files.".to_owned();
             let lead = self.is_available("save").then_some(("Save", Lead::Save));
             warn(Severity::Warning, words, lead);

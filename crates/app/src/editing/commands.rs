@@ -40,7 +40,17 @@ const ON_SELECTION: [&str; 19] = [
 impl Workspace {
     /// Whether a command changes the board or takes it as it is.
     pub(crate) fn edits(&self, id: &str) -> bool {
-        ON_SELECTION.contains(&id) || matches!(id, "undo" | "redo" | "paste" | "save" | "refill" | "refillchosen")
+        let others = [
+            "undo",
+            "redo",
+            "paste",
+            "save",
+            "mirror",
+            "mirrorup",
+            "refill",
+            "refillchosen",
+        ];
+        ON_SELECTION.contains(&id) || others.contains(&id)
     }
 
     /// Why a command that edits the board, saves it or makes files of it cannot run now, in words for the user. `None`
@@ -62,6 +72,9 @@ impl Workspace {
         if !self.edits(id) {
             return None;
         }
+        if self.sheet_active() {
+            return self.why_not_drafted(id);
+        }
         if !self.design.has_board {
             return Some("There is no board to change.".into());
         }
@@ -72,9 +85,6 @@ impl Workspace {
             return Some("Show the board in 2D first, to place things there.".into());
         }
         if on_selection {
-            if self.sheet_active() {
-                return Some("Nothing can be changed on a schematic yet.".into());
-            }
             let least = match id {
                 "al-across" | "al-down" => 3,
                 "group" => 2,
@@ -100,6 +110,9 @@ impl Workspace {
 
     /// What a command is called now, such as "Undo move".
     pub(crate) fn command_title(&self, id: &str) -> SharedString {
+        if self.sheet_active() {
+            return self.draft_title(id);
+        }
         let plain = index(id).map_or("", |i| COMMANDS[i].title);
         let history = &self.editing.history;
         let step = match id {
@@ -118,6 +131,9 @@ impl Workspace {
 
     /// Runs an editing command. False when it is not one.
     pub(crate) fn run_edit(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
+        if self.sheet_active() {
+            return self.run_draft(id, cx);
+        }
         let items = self.selection.things();
         match id {
             "undo" => self.undo(cx),
@@ -163,16 +179,7 @@ impl Workspace {
 
     /// Moves the selection with the arrow keys. True when there is something to move and it was one of them.
     pub(crate) fn nudge_key(&mut self, chord: &str, cx: &mut Context<Self>) -> bool {
-        // Altium's own keys for this are those with Ctrl.
-        let key = chord.strip_prefix("Ctrl+").unwrap_or(chord);
-        let (steps, key) = key.strip_prefix("Shift+").map_or((1, key), |k| (10, k));
-        let way = match key {
-            "Left" => [-steps, 0],
-            "Right" => [steps, 0],
-            "Up" => [0, -steps],
-            "Down" => [0, steps],
-            _ => return false,
-        };
+        let Some(way) = arrow(chord) else { return false };
         let can = self.why_not("move").is_none();
         if can {
             self.nudge(way, cx);
@@ -278,6 +285,20 @@ impl Workspace {
         let groups = Groups::on(&self.design.board);
         !things.is_empty() && things.iter().all(|i| groups.is_locked(*i))
     }
+}
+
+/// How many steps of the grid an arrow key goes to the right and down.
+pub(crate) fn arrow(chord: &str) -> Option<[i64; 2]> {
+    // Altium's own keys for this are those with Ctrl.
+    let key = chord.strip_prefix("Ctrl+").unwrap_or(chord);
+    let (steps, key) = key.strip_prefix("Shift+").map_or((1, key), |k| (10, k));
+    Some(match key {
+        "Left" => [-steps, 0],
+        "Right" => [steps, 0],
+        "Up" => [0, -steps],
+        "Down" => [0, steps],
+        _ => return None,
+    })
 }
 
 /// The edge a command lines things up by. From below, left and right change places.

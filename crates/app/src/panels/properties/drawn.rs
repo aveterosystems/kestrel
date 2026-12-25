@@ -1,5 +1,7 @@
-//! Something on a sheet that is neither a part nor a net, such as a child sheet or a bus.
+//! What is selected on a sheet and is neither one part nor one net: a label, a child sheet, or several things.
 
+use ecad_edit::schematic::SheetItem;
+use ecad_nets::Item;
 use gpui::{AnyElement, Context, Window, prelude::*};
 
 use crate::{
@@ -21,7 +23,11 @@ impl Workspace {
             button("enter", "Open sheet", &self.theme)
                 .on_click(cx.listener(move |this, _, _, cx| this.show_sheet(i, cx)))
         });
-        let mut out = vec![self.heading(name, about, open.into_iter().collect())];
+        let mut buttons: Vec<_> = open.into_iter().collect();
+        buttons.push(self.command_button("rotate", "Rotate", cx));
+        buttons.push(self.command_button("delete", "Delete", cx));
+        let mut out = vec![self.heading(name, about, buttons)];
+        out.extend(self.drawn_sections(window, cx));
         if !nets.is_empty() {
             let row = self.row_height();
             let rows = nets.iter().take(SOME).map(|&n| {
@@ -41,4 +47,59 @@ impl Workspace {
         }
         out
     }
+
+    /// Several things, of which each kind can be changed together.
+    pub(super) fn many_drawn_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let items = self.chosen_on_sheets();
+        let mut buttons = vec![];
+        for (id, name) in [("rotate", "Rotate"), ("mirror", "Mirror"), ("delete", "Delete")] {
+            buttons.push(self.command_button(id, name, cx));
+        }
+        let mut out = vec![
+            self.heading(format!("{} selected", items.len()), in_words(&items), buttons),
+            self.arrange_things(window, cx),
+        ];
+        out.extend(self.drawn_sections(window, cx));
+        out
+    }
+
+    /// What can be changed about what is selected, kind by kind.
+    fn drawn_sections(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let items = self.chosen_on_sheets();
+        let of = |is: fn(&Item) -> bool| -> Vec<SheetItem> { items.iter().copied().filter(|i| is(&i.item)).collect() };
+        let labels = of(|item| matches!(item, Item::Label(_) | Item::SheetPin(..)));
+        let frames = of(|item| matches!(item, Item::Sheet(_)));
+        let texts = of(|item| matches!(item, Item::Text(_)));
+        let mut out = self.symbol_sections(window, cx);
+        // The one box for words is for labels if there are any, as it would change the texts with them.
+        if !labels.is_empty() && texts.is_empty() {
+            out.push(self.label_section(labels, window, cx));
+        } else if !texts.is_empty() && labels.is_empty() {
+            out.push(self.text_section(window, cx));
+        }
+        if !frames.is_empty() {
+            out.extend(self.frame_section(frames, window, cx));
+        }
+        out
+    }
+}
+
+/// How many of each kind there are.
+fn in_words(items: &[SheetItem]) -> String {
+    const KINDS: [&str; 7] = ["symbol", "wire", "label", "sheet", "sheet pin", "text", "mark"];
+    let mut counts = [0; KINDS.len()];
+    for item in items {
+        counts[match item.item {
+            Item::Symbol(_) | Item::Pin(..) => 0,
+            Item::Wire(_) => 1,
+            Item::Label(_) => 2,
+            Item::Sheet(_) => 3,
+            Item::SheetPin(..) => 4,
+            Item::Text(_) | Item::Field(..) => 5,
+            Item::Junction(_) | Item::NoConnect(_) | Item::BusEntry(_) | Item::Shape(_) => 6,
+        }] += 1;
+    }
+    let some = KINDS.iter().zip(counts).filter(|(_, count)| *count > 0);
+    let words = some.map(|(kind, count)| format!("{count} {kind}{}", if count == 1 { "" } else { "s" }));
+    words.collect::<Vec<_>>().join(", ")
 }

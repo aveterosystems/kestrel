@@ -18,7 +18,7 @@ fn wait(cx: &mut VisualTestContext) {
 /// How many whole copies there are.
 fn copies(file: &Copy) -> usize {
     let folders = fs::read_dir(file.recovery()).into_iter().flatten();
-    let whole = |e: &fs::DirEntry| e.path().join("board.kicad_pcb").exists();
+    let whole = |e: &fs::DirEntry| e.path().join("about.json").exists();
     folders.filter(|e| whole(e.as_ref().unwrap())).count()
 }
 

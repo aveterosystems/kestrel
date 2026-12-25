@@ -3,19 +3,23 @@
 //! - `copper`: the boxes for the width, layer and size of tracks, vias and drawings
 //! - `area`: a copper area and how it is filled
 //! - `board`, `sheet`: a design with nothing selected; `part`, `net`, `drawn`, `many`: what is selected
+//! - `fields`: what symbols and child sheets say, to be changed there; `labels`: the same for labels and texts
 //! - `footprint_picture`: a small drawing of a part's pads
 
 mod area;
 mod board;
 mod copper;
 mod drawn;
+mod fields;
 mod footprint_picture;
+mod labels;
 mod many;
 mod net;
 mod part;
 mod sheet;
 
 use ecad_model::{NetId, Side};
+use ecad_nets::Item as Drawn;
 use gpui::{
     AnyElement, Context, Div, ElementId, FontWeight, IntoElement, ParentElement, SharedString, Stateful, Styled,
     Window, div, prelude::*, px, relative,
@@ -48,7 +52,15 @@ impl Workspace {
                 Some(n) => self.area_properties(n, window, cx),
                 None => self.many_properties(window, cx),
             },
-            (Selection::Drawn(l), _) => self.drawn_properties(l[0], window, cx),
+            (Selection::Drawn(l), _) => {
+                let (parts, net) = (self.selected_parts(), self.selected_net());
+                match (&l[..], &parts[..], net) {
+                    ([(_, Drawn::Symbol(_))], [part], _) => self.part_properties(*part, window, cx),
+                    ([(_, Drawn::Wire(_) | Drawn::Junction(_))], _, Some(net)) => self.net_properties(net, window, cx),
+                    ([one], ..) => self.drawn_properties(*one, window, cx),
+                    _ => self.many_drawn_properties(window, cx),
+                }
+            }
             _ => match self.selected_net() {
                 Some(n) => self.net_properties(n, window, cx),
                 None => self.board_properties(window, cx),

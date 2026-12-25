@@ -18,7 +18,7 @@ pub(super) fn kept(along: Option<Axis>, by: Point) -> Point {
 }
 
 /// The nearest point of the grid, which starts at the corner of the page.
-pub(super) fn snapped(p: Point, grid: i64) -> Point {
+pub(crate) fn snapped(p: Point, grid: i64) -> Point {
     let near = |v: i64| (v + grid / 2).div_euclid(grid.max(1)) * grid;
     Point::new(near(p.x), near(p.y))
 }

@@ -2,7 +2,7 @@
 
 use gpui::{Context, PromptButton, PromptLevel, Window};
 
-use super::saving::Question;
+use super::leaving::Question;
 use crate::{refilling::Wanted, workspace::Workspace};
 
 /// Writes the board in one way or another.

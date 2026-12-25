@@ -8,7 +8,7 @@ use gpui::{
 use gpui_base::{Scrollbar, input::Input};
 
 use crate::{
-    commands::COMMANDS,
+    commands::{COMMANDS, index},
     layout::Rect,
     overlays::{Overlay, OverlayContent, fuzzy},
     widgets::{WINDOW, floating, marked},
@@ -265,8 +265,13 @@ fn best_matches(all: Vec<Found>, ask: &str) -> Vec<Found> {
         .filter_map(|f| {
             let lower = f.name.to_lowercase();
             let name = fuzzy::score(&plain(&lower), ask).max(fuzzy::score(&lower, ask));
-            // A part found by its value counts for less than one found by name.
-            let sub = (f.kind == FoundKind::Part).then(|| fuzzy::score(&f.sub.to_lowercase(), ask));
+            // A part found by its value, or a command by other words, counts for less than one found by name.
+            let other = match f.go {
+                _ if f.kind == FoundKind::Part => f.sub.to_lowercase(),
+                Destination::Run(id) => index(id).map_or("", |i| COMMANDS[i].also).to_owned(),
+                _ => String::new(),
+            };
+            let sub = (!other.is_empty()).then(|| fuzzy::score(&other, ask));
             Some((name.max(sub.flatten().map(|s| s - 5))?, f))
         })
         .collect();

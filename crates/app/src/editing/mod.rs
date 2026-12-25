@@ -8,9 +8,11 @@
 //!   the board with them on it; `places`: the grid they keep to
 //! - `groups`: selecting a group as one, and going inside
 //! - `commands`: the commands that edit, when they can run and what they do
-//! - `saving`: writing the board to its file, and asking before changes are lost; `areas`: not with old copper;
-//!   `recovery`: a copy for when the program stops before that; `copying`: the whole project under another name
-//! - `amount`: reading lengths and angles with units and sums; `boxes`: the boxes they are typed in
+//! - `documents`: the schematic and the board as what is saved; `saving`: writing them to their files; `areas`: not with
+//!   old copper; `leaving`: asking before changes are lost; `recovery`: a copy for when the program stops before that;
+//!   `copying`: the whole project under another name
+//! - `amount`: reading lengths and angles with units and sums; `boxes`: the boxes they are typed in; `typed`: how any
+//!   box shows what the design says, and keeps what is typed
 
 mod amount;
 mod areas;
@@ -20,27 +22,31 @@ mod carry;
 mod catch_up;
 mod commands;
 mod copying;
+mod documents;
 mod groups;
-mod places;
+mod leaving;
+pub(crate) mod places;
 pub(crate) mod recovery;
 mod saving;
 mod steps;
 #[cfg(test)]
 mod tests;
+pub(crate) mod typed;
 
 use std::{sync::Arc, time::Instant};
 
 use ecad_edit::{Change, Clipboard, History};
-use ecad_model::{NetClass, Point};
+use ecad_model::{Board, NetClass, Point};
 use gpui::{Task, UniformListScrollHandle};
 
 use crate::design::{Design, board_file::Stamp};
 use boxes::Boxes;
 use carried::Carried;
+pub(crate) use commands::arrow;
 use groups::Grouped;
+pub(crate) use leaving::Then;
 use recovery::Recovery;
 pub(crate) use recovery::RecoveryCopy;
-pub(crate) use saving::Then;
 
 /// The board of the open design with its way back, and what is being done to it.
 pub(crate) struct Editing {
@@ -135,6 +141,13 @@ impl Editing {
         self.history.add_nets(nets);
     }
 
+    /// Goes over to another board that stands for a schematic without one. Nothing has been done to it.
+    fn replace_board(&mut self, board: Board) {
+        self.history = History::new(board);
+        self.revision += 1;
+        self.version += 1;
+    }
+
     pub(crate) fn history(&self) -> &History {
         &self.history
     }
@@ -144,7 +157,7 @@ impl Editing {
         !self.since.is_empty()
     }
 
-    /// Whether there are changes that are not in the file.
+    /// Whether the board has changes that are not in its file.
     pub(crate) fn is_unsaved(&self) -> bool {
         self.history.version() != self.saved
     }

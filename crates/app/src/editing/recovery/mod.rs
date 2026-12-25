@@ -1,10 +1,10 @@
-//! A copy of the edited board, kept where the system has application data, for when the program or the machine
+//! A copy of what was changed, kept where the system has application data, for when the program or the machine
 //! stops before it is saved.
 //!
-//! - `copy`: one copy on disk, and who holds it; `find`: the copies of a board that were left behind
+//! - `copy`: one copy on disk, and who holds it; `find`: the copies of a project that were left behind
 //! - this file: when a copy is written and when it goes, and asking about one when its design is opened
 //!
-//! A copy is written a little after the last edit. It goes when the board is saved, when the user does not want to
+//! A copy is written a little after the last edit. It goes when everything is saved, when the user does not want to
 //! save it, and when everything is undone.
 
 mod copy;
@@ -19,9 +19,16 @@ use std::{
 
 use gpui::{AppContext, Context, PromptButton, PromptLevel, Task, Window};
 
-use crate::{editing::saving::Question, settings, workspace::Workspace};
-use copy::About;
-pub(crate) use copy::RecoveryCopy;
+use crate::{
+    design::board_file::Stamp,
+    editing::{documents::Document, leaving::Question},
+    settings,
+    workspace::Workspace,
+};
+pub(crate) use copy::{RecoveryCopy, Unsaved};
+
+/// Work that writes a copy.
+type Writing = Box<dyn FnOnce() -> Result<(), String> + Send>;
 
 /// How long the hand has to rest before a copy is written.
 const REST: Duration = Duration::from_secs(2);
@@ -67,20 +74,17 @@ impl Default for Recovery {
 
 impl Workspace {
     /// Sees to it that there is a copy of the changes soon, or none if there are no changes.
-    pub(super) fn keep_recovery(&mut self, cx: &mut Context<Self>) {
-        let file = self.design.file.as_ref().filter(|f| f.refuses().is_none());
-        let Some(file) = file.filter(|_| self.has_changes()) else {
+    pub(crate) fn keep_recovery(&mut self, cx: &mut Context<Self>) {
+        let savable = self.savable();
+        let path = self.known_by().into_iter().next().filter(|_| !savable.is_empty());
+        let Some(path) = path else {
             return self.editing.recovery.forget();
         };
+        let repairs = savable.iter().map(|which| self.repairs(*which)).sum();
         let recovery = &mut self.editing.recovery;
         let Some(root) = &recovery.root else { return };
         if recovery.copy.is_none() {
-            let about = About {
-                path: find::real(&file.path),
-                stamp: self.editing.known,
-                repairs: file.repairs,
-            };
-            recovery.copy = Some(Arc::new(RecoveryCopy::new(root, about)));
+            recovery.copy = Some(Arc::new(RecoveryCopy::new(root, path, repairs)));
         }
         if recovery.writing.is_some() {
             return;
@@ -88,17 +92,17 @@ impl Workspace {
         recovery.writing = Some(cx.spawn(async move |this, cx| {
             loop {
                 for _ in 0..MOST_RESTS {
-                    let revision = this.update(cx, |this, _| this.editing.revision);
+                    let revisions = this.update(cx, |this, _| this.revisions());
                     cx.background_executor().timer(REST).await;
-                    if revision.is_err() || this.update(cx, |this, _| this.editing.revision).ok() == revision.ok() {
+                    if revisions.is_err() || this.update(cx, |this, _| this.revisions()).ok() == revisions.ok() {
                         break;
                     }
                 }
-                let Ok(Some((revision, write))) = this.update(cx, |this, _| this.recovery_to_write()) else {
+                let Ok(Some((revisions, write))) = this.update(cx, |this, _| this.recovery_to_write()) else {
                     return;
                 };
                 let done = cx.background_spawn(async move { write() }).await;
-                let again = this.update(cx, |this, cx| this.recovery_written(revision, done, cx));
+                let again = this.update(cx, |this, cx| this.recovery_written(revisions, done, cx));
                 if !again.unwrap_or(false) {
                     return;
                 }
@@ -106,29 +110,63 @@ impl Workspace {
         }));
     }
 
-    /// What to do away from the interface to write the board as it is now.
-    fn recovery_to_write(&self) -> Option<(u64, impl FnOnce() -> Result<(), String> + Send + use<>)> {
-        let (file, copy) = (self.design.file.clone()?, self.editing.recovery.copy.clone()?);
-        let board = self.editing.history.board().clone();
-        let has_old_areas = self.areas_are_old();
-        let write = move || {
-            let text = file.text(&board)?;
-            copy.write(&text, has_old_areas).map_err(|e| e.to_string())
-        };
-        // A fault in this must not take down the board that it is a copy of.
-        let write = || catch_unwind(AssertUnwindSafe(write)).unwrap_or(Err("There is a fault in this program.".into()));
-        Some((self.editing.revision, write))
+    /// The files that a copy of this project is found by, the first one there is.
+    fn known_by(&self) -> Vec<PathBuf> {
+        let board = self.design.file.as_ref().map(|file| file.path.clone());
+        board.into_iter().chain(self.design.demands.top_sheet.clone()).collect()
     }
 
-    /// Whether the board has changed since, so that another copy has to follow.
-    fn recovery_written(&mut self, revision: u64, done: Result<(), String>, cx: &mut Context<Self>) -> bool {
+    /// What to do away from the interface to write what is not saved as it is now.
+    fn recovery_to_write(&self) -> Option<((u64, u64), Writing)> {
+        let copy = self.editing.recovery.copy.clone()?;
+        let texts = self.unsaved_texts(&self.savable());
+        let has_old_areas = self.areas_are_old();
+        let write = move || copy.write(texts()?, has_old_areas).map_err(|e| e.to_string());
+        // A fault in this must not take down what it is a copy of.
+        let write = || catch_unwind(AssertUnwindSafe(write)).unwrap_or(Err("There is a fault in this program.".into()));
+        Some((self.revisions(), Box::new(write)))
+    }
+
+    /// Works out the text of every file that is not on disk as it should be, with what that is known by.
+    pub(super) fn unsaved_texts(
+        &self,
+        which: &[Document],
+    ) -> impl FnOnce() -> Result<Vec<Unsaved>, String> + Send + use<> {
+        let schematic = self.design.schematic_file.clone();
+        let schematic = schematic.filter(|_| which.contains(&Document::Schematic));
+        let (sheets, written) = (
+            self.drafting.history().schematic().clone(),
+            self.drafting.written.clone(),
+        );
+        let known = self.design.sheet_files.clone();
+        let board = self.design.file.clone().filter(|_| which.contains(&Document::Board));
+        let (on_board, stamp) = (self.editing.history.board().clone(), self.editing.known);
+        move || {
+            let mut all = vec![];
+            if let Some(file) = schematic {
+                let texts = file.texts(&sheets, &written)?.into_iter();
+                all.extend(texts.map(|(path, text)| {
+                    let stamp = known.stamp(&path);
+                    Unsaved { path, stamp, text }
+                }));
+            }
+            if let Some(file) = board {
+                let (path, text) = (file.path.clone(), file.text(&on_board)?);
+                all.push(Unsaved { path, stamp, text });
+            }
+            Ok(all)
+        }
+    }
+
+    /// Whether something has changed since, so that another copy has to follow.
+    fn recovery_written(&mut self, revisions: (u64, u64), done: Result<(), String>, cx: &mut Context<Self>) -> bool {
+        let again = self.revisions() != revisions;
         let recovery = &mut self.editing.recovery;
         if let Err(why) = done
             && !std::mem::replace(&mut recovery.told, true)
         {
             self.flash(format!("Save soon: no recovery copy can be kept. {why}"), cx);
         }
-        let again = self.editing.revision != revision;
         if !again {
             self.editing.recovery.writing = None;
         }
@@ -143,13 +181,14 @@ impl Workspace {
             self.refill_changes(&[], cx);
             return;
         }
-        let (Some(root), Some(file)) = (self.editing.recovery.root.clone(), self.design.file.clone()) else {
+        let Some(root) = self.editing.recovery.root.clone() else {
             return;
         };
+        let paths = self.known_by();
         let look = async move {
-            let copy = find::find(&root, &file.path)?;
-            let changed = Some(file.stamp) != copy.about.stamp;
-            Some((copy, changed))
+            let copy = paths.iter().find_map(|path| find::find(&root, path))?;
+            let is_changed = copy.about.files.iter().any(|file| Stamp::of(&file.path) != file.stamp);
+            Some((copy, is_changed))
         };
         let edition = self.edition;
         let look = cx.background_spawn(look);
@@ -165,17 +204,17 @@ impl Workspace {
 
     /// `changed` says that the file is not as it was when the copy was made.
     fn ask_about_recovery(&mut self, copy: RecoveryCopy, changed: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((file, path)) = self.design.file.clone().zip(self.file.clone()) else {
-            return;
-        };
+        let Some(path) = self.file.clone() else { return };
+        let names = copy.about.files.iter().filter_map(|file| file.path.file_name());
+        let names: Vec<_> = names.map(|name| name.to_string_lossy()).collect();
         let since = copy.written().and_then(|t| SystemTime::now().duration_since(t).ok());
         let mut detail = format!("They were made {} and are still here.", ago(since.unwrap_or_default()));
         if changed {
-            detail += " The file has been written since then, and the restored board would not have what is new in it.";
+            detail += " The file has been written since then, and what is restored would not have what is new in it.";
         }
         let question = Question {
             level: PromptLevel::Info,
-            words: format!("Restore the changes to {} that were not saved?", file.name()),
+            words: format!("Restore the changes to {} that were not saved?", names.join(" and ")),
             detail,
             answers: &[
                 PromptButton::ok("Restore"),

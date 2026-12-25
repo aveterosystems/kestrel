@@ -13,6 +13,8 @@ use ecad_model::{
 };
 use ecad_nets::{Item, Nets, Page, pins, property, stacked};
 
+use crate::design::Design;
+
 /// The nets of the schematic that the board does not have yet, with their classes.
 pub(crate) fn missing_nets(
     board: &Board,
@@ -73,17 +75,38 @@ pub(crate) fn joined(
                     parts.push(part(name, y));
                     parts.len() - 1
                 });
-                for (k2, pin) in (0..).zip(pins(page.sheet(), y, page.unit(y))) {
-                    let net = nets.net(page.instance, Item::Pin(i, k2)).map(|n| nets.name(n));
-                    let net = net.and_then(|n| known.get(n)).copied().unwrap_or(NetId::NONE);
-                    let numbers = stacked(&pin.number).unwrap_or_else(|| vec![pin.number.to_string()]);
-                    parts[k].pads.extend(numbers.iter().map(|n| pad(n, &pin.name, net)));
-                }
+                parts[k]
+                    .pads
+                    .extend(symbol_pads(&page, i, nets, |net| known.get(nets.name(net)).copied()));
             }
         }
         board.footprints = Arc::new(parts.into_iter().map(Arc::new).collect());
     }
     board
+}
+
+/// The pins of a part as the schematic has them now, which the board may not have yet.
+pub(crate) fn drawn_pads(design: &Design, reference: &str) -> Vec<Pad> {
+    let uses = design.facts.symbols.get(reference).into_iter().flatten();
+    let known = |net: ecad_nets::Net| design.facts.net_of.get(net.0 as usize).copied();
+    uses.filter_map(|&(at, symbol)| Some((Page::new(&design.schematic, at)?, symbol)))
+        .flat_map(|(page, symbol)| symbol_pads(&page, symbol, &design.nets, known))
+        .collect()
+}
+
+/// A pad for each pin of a symbol on a sheet, on the net that `known` says the board has for it.
+fn symbol_pads(page: &Page, at: u32, nets: &Nets, known: impl Fn(ecad_nets::Net) -> Option<NetId>) -> Vec<Pad> {
+    let Some(symbol) = page.sheet().symbols.get(at as usize) else {
+        return vec![];
+    };
+    let mut pads = vec![];
+    for (k, pin) in (0..).zip(pins(page.sheet(), symbol, page.unit(symbol))) {
+        let net = nets.net(page.instance, Item::Pin(at, k));
+        let net = net.and_then(&known).unwrap_or(NetId::NONE);
+        let numbers = stacked(&pin.number).unwrap_or_else(|| vec![pin.number.to_string()]);
+        pads.extend(numbers.iter().map(|n| pad(n, &pin.name, net)));
+    }
+    pads
 }
 
 fn is_bus(schematic: &Schematic, nets: &Nets, n: ecad_nets::Net) -> bool {

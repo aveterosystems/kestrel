@@ -9,7 +9,7 @@ fn figures_are_typed_in_the_panel(cx: &mut TestAppContext) {
     click(&view, cx, 110., 100.);
     let typed = |view: &Entity<Workspace>, cx: &mut VisualTestContext, figure: Figure, words: &str, end: &str| {
         view.update_in(cx, |this, window, cx| {
-            let state = this.editing.boxes.state(figure);
+            let state = this.editing.boxes.state(&figure);
             state.update(cx, |s, cx| {
                 s.focus(window, cx);
                 s.set_value("", window, cx);
@@ -22,7 +22,7 @@ fn figures_are_typed_in_the_panel(cx: &mut TestAppContext) {
     };
     let shown = |view: &Entity<Workspace>, cx: &VisualTestContext, figure| {
         view.read_with(cx, |this, cx| {
-            this.editing.boxes.state(figure).read(cx).value().to_string()
+            this.editing.boxes.state(&figure).read(cx).value().to_string()
         })
     };
     assert_eq!(shown(&view, cx, Figure::X), "110.000");
@@ -39,7 +39,7 @@ fn figures_are_typed_in_the_panel(cx: &mut TestAppContext) {
     typed(&view, cx, Figure::Y, "12 apples", "enter");
     assert_eq!(part(&view, cx, "R1"), (33.02, 100., 0.));
     view.read_with(cx, |this, _| {
-        assert_eq!(this.editing.boxes.wrong(Figure::Y), Some("That is not a length."))
+        assert_eq!(this.editing.boxes.wrong(&Figure::Y), Some("That is not a length."))
     });
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
@@ -51,7 +51,7 @@ fn figures_are_typed_in_the_panel(cx: &mut TestAppContext) {
     cx.run_until_parked();
     typed(&view, cx, Figure::ViaSize, "0.2", "enter");
     view.read_with(cx, |this, _| {
-        assert!(this.editing.boxes.wrong(Figure::ViaSize).is_some());
+        assert!(this.editing.boxes.wrong(&Figure::ViaSize).is_some());
         assert_eq!(this.design.board.vias[0].size, mm(0.6));
     });
     typed(&view, cx, Figure::ViaSize, "32mil", "enter");

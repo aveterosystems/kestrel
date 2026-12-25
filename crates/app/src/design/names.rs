@@ -28,6 +28,11 @@ pub(crate) fn net_marked(n: &str) -> String {
     unescape(n)
 }
 
+/// Whether somebody gave a net its name, and it is not only called after one of its pins.
+pub(crate) fn is_named(n: &str) -> bool {
+    !(n.is_empty() || n.starts_with("Net-(") || n.starts_with("unconnected-("))
+}
+
 /// Whether a name with its marks is what was asked for in lower case, typed with them, without, or only in part.
 pub(crate) fn is_found(name: &str, ask: &str) -> bool {
     let name = name.to_lowercase();

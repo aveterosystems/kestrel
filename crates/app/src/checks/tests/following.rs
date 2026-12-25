@@ -90,3 +90,43 @@ fn checks_that_were_stopped_stay_so_after_an_edit(cx: &mut TestAppContext) {
     cx.run_until_parked();
     view.update(cx, |this, _| compare_with_engine(this, "asked for again"));
 }
+
+#[gpui::test]
+fn what_the_board_lacks_follows_an_edit_of_the_schematic(cx: &mut TestAppContext) {
+    let (view, cx) = shown("lacks", true, cx);
+    let lacks = |cx: &VisualTestContext| -> Vec<ecad_model::Point> {
+        view.read_with(cx, |this, _| {
+            let board = found(this, Set::Board);
+            let missing = board
+                .all
+                .iter()
+                .filter(|f| f.kind == Kind::Board(drc::Kind::MissingFootprint));
+            let on_sheet = |f: &super::super::finding::Finding| match f.place {
+                Place::Sheet { at, .. } => Some(at),
+                Place::Board { .. } => None,
+            };
+            missing.filter_map(on_sheet).collect()
+        })
+    };
+    let run = |cx: &mut VisualTestContext, id| {
+        view.update_in(cx, |this, window, cx| this.run(id, window, cx));
+        cx.run_until_parked();
+    };
+    let before = lacks(cx);
+    assert_eq!(before.len(), 1);
+    view.update_in(cx, |this, _, cx| {
+        this.set_view(View::Schematic, cx);
+        this.select(Selection::Drawn(vec![(0, ecad_nets::Item::Symbol(0))]), false, cx);
+        assert!(this.nudge_on_sheet("Right", cx));
+    });
+    cx.run_until_parked();
+    assert!(
+        lacks(cx).len() == 1 && lacks(cx) != before,
+        "the mark goes with the part"
+    );
+    run(cx, "delete");
+    assert_eq!(lacks(cx), [], "nothing is left to be missing");
+    run(cx, "undo");
+    run(cx, "undo");
+    assert_eq!(lacks(cx), before);
+}

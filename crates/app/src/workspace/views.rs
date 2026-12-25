@@ -42,6 +42,12 @@ impl Workspace {
         self.view = v;
         self.bring_arrangement();
         self.tool = "select";
+        if v == View::Board && matches!(self.selection, Selection::Drawn(_)) {
+            // The symbols are out of sight, but not the parts they stand for.
+            self.selection = self
+                .selected_net()
+                .map_or_else(|| Selection::of(self.selected_on_board()), Selection::Net);
+        }
         if v == View::Simulate {
             self.look_at_selected_net();
             self.selection = Selection::Nothing;
@@ -74,11 +80,13 @@ impl Workspace {
             self.split_in_3d &= sheet;
         }
         self.panes_focus[usize::from(!self.sheet_active())].focus(window, cx);
+        self.sheet_tool_taken(cx);
         cx.notify();
     }
 
     /// Puts the tool in hand away.
     pub(crate) fn put_tool_away(&mut self, cx: &mut Context<Self>) {
+        self.end_drawing(false, cx);
         self.tool = "select";
         self.pointer.measured = None;
         cx.notify();

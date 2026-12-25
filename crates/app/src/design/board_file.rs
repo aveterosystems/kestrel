@@ -26,6 +26,11 @@ impl Stamp {
             length: about.len(),
         })
     }
+
+    /// Whether the file was written before a moment.
+    pub(super) fn is_before(&self, moment: SystemTime) -> bool {
+        self.written < moment
+    }
 }
 
 /// A board file as it was read. Every save writes it anew with what is different since.
@@ -47,8 +52,8 @@ pub(crate) struct BoardFile {
 pub(crate) enum Saving {
     /// It is saved. `elsewhere` says that KiCad has the file open as well.
     Done { stamp: Option<Stamp>, elsewhere: bool },
-    /// Another program has written the file meanwhile, so nothing was saved.
-    ChangedOnDisk,
+    /// Another program has written the file with this name meanwhile, so nothing was saved.
+    ChangedOnDisk(String),
     /// Nothing was saved, for this reason.
     Failed(String),
 }
@@ -108,7 +113,7 @@ impl BoardFile {
         };
         // Looked at as late as can be. A file that is gone is no reason to stop: there is nothing to lose.
         if known.is_some() && Stamp::of(&self.path).is_some_and(|now| known != Some(now)) {
-            return Saving::ChangedOnDisk;
+            return Saving::ChangedOnDisk(self.name());
         }
         match ecad_kicad::save(&made, &self.path) {
             Ok(saved) => Saving::Done {

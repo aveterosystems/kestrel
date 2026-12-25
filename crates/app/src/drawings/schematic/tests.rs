@@ -69,7 +69,7 @@ fn the_schematic_and_the_board_select_together(cx: &mut TestAppContext) {
     });
     view.update(cx, |this, cx| this.select(Selection::Nothing, true, cx));
     click(&view, cx, middle);
-    view.read_with(cx, |this, _| assert_eq!(this.selection, Selection::Parts(vec![part])));
+    view.read_with(cx, |this, _| assert_eq!(this.selected_parts(), [part]));
     // The pin of a part that is selected already means its net, which lights up on both.
     click(&view, cx, pin);
     view.read_with(cx, |this, cx| {

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use ecad_kicad::ProjectFiles;
 use gpui::{AppContext, Context, PromptButton, PromptLevel, Window};
 
-use super::saving::Question;
+use super::leaving::Question;
 use crate::workspace::Workspace;
 
 /// A folder with more than this in it may be more than a project, so the user is asked first.
@@ -88,16 +88,15 @@ impl Workspace {
         let name = to.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let kind = open.extension().unwrap_or_default().to_string_lossy();
         let new = to.join(format!("{name}.{kind}"));
-        let revision = self.editing.revision;
-        let edited = self.design.file.clone().filter(|_| self.has_changes());
-        let board = self.editing.history().board().clone();
+        let revisions = self.revisions();
+        let unsaved = self.unsaved();
+        if let Some(why) = unsaved.iter().find_map(|which| self.refuses(*which)) {
+            return self.flash(format!("The project could not be copied. {why}"), cx);
+        }
+        let texts = self.unsaved_texts(&unsaved);
         let copied = cx.background_spawn(async move {
-            let board = edited.map(|file| match file.refuses() {
-                Some(why) => Err(why.to_owned()),
-                None => file.text(&board).map(|text| (file.path.clone(), text)),
-            });
-            let edited = board.transpose()?.into_iter().collect();
-            files.copy_to(&to, edited).map_err(|e| e.to_string())
+            let edited = texts()?.into_iter().map(|file| (file.path, file.text));
+            files.copy_to(&to, edited.collect()).map_err(|e| e.to_string())
         });
         self.flash(format!("Copying the project to {name}."), cx);
         cx.spawn_in(window, async move |this, cx| {
@@ -108,7 +107,7 @@ impl Workspace {
                 // Another design was opened meanwhile.
                 Ok(()) if this.file.as_ref() != Some(&open) => {}
                 // What was changed until then is in the copy.
-                Ok(()) if this.editing.revision == revision => this.read_file(new, None, window, cx),
+                Ok(()) if this.revisions() == revisions => this.read_file(new, None, window, cx),
                 Ok(()) => this.open_file(new, window, cx),
             });
         })

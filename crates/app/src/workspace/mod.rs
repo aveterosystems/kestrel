@@ -38,6 +38,7 @@ use crate::{
     board_update::BoardUpdate,
     checks::Checks,
     design::{Design, connections::Connections},
+    drafting::Drafting,
     drawings::{
         board::{BoardDraw, SharedBoardOnCard},
         board_3d::Board3d,
@@ -53,6 +54,7 @@ use crate::{
     panels::{SoloLayer, browse::Browser, tables::TablesPanel},
     refilling::Refilling,
     settings::{Settings, Unit, keep::SettingsFile},
+    sheet_tools::SheetTools,
     shell::messages::Toast,
     simulate::{ResultKind, Simulation},
     theme::Theme,
@@ -60,6 +62,7 @@ use crate::{
 };
 
 pub(crate) use drag::Drag;
+pub(crate) use select::everywhere;
 pub(crate) use selection::{Selection, drawn, editable};
 pub(crate) use views::View;
 
@@ -79,6 +82,8 @@ pub(crate) struct Workspace {
     /// Goes up when the connections have caught up with the board.
     pub connected: u64,
     pub editing: Editing,
+    pub drafting: Drafting,
+    pub sheet_tools: SheetTools,
     /// Keeps the copper of areas up to date.
     pub refilling: Refilling,
     pub board_update: BoardUpdate,
@@ -111,6 +116,8 @@ pub(crate) struct Workspace {
     pub sheet: usize,
     /// The schematic was the last drawing clicked in, so its keys come first.
     pub on_sheet: bool,
+    /// The last key was Tab, so whoever uses the keyboard to get about wants to see where it is.
+    pub by_tab: bool,
     pub pointer: Pointer,
     pub drag: Option<Drag>,
 

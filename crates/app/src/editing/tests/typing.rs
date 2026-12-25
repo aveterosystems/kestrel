@@ -16,12 +16,12 @@ fn shortcuts_in_a_box_leave_the_board_alone(cx: &mut TestAppContext) {
     };
     let text = |cx: &VisualTestContext| {
         view.read_with(cx, |this, cx| {
-            this.editing.boxes.state(Figure::X).read(cx).value().to_string()
+            this.editing.boxes.state(&Figure::X).read(cx).value().to_string()
         })
     };
     // Something on the board that undo could take back.
     view.update_in(cx, |this, window, cx| {
-        let state = this.editing.boxes.state(Figure::X);
+        let state = this.editing.boxes.state(&Figure::X);
         state.update(cx, |s, cx| s.focus(window, cx));
     });
     cx.run_until_parked();

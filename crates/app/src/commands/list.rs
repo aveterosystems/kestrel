@@ -4,21 +4,21 @@ use crate::commands::{Command, Place};
 
 pub(crate) const COMMANDS: &[Command] = &[
     // Where both halves of a pair with the same keys apply, as beside each other, the schematic's comes first.
-    cmd("wire", "Wire", "P W|Ctrl+W").sch().later(),
+    cmd("wire", "Wire", "P W|Ctrl+W").sch(),
     cmd("findsch", "Find on the schematic", "Ctrl+F").sch().quiet(),
     cmd("route", "Route a track", "P T|Ctrl+W").board().later(),
     cmd("pair", "Route a differential pair", "P I").board().later(),
     cmd("via", "Place a via", "P V").board().later(),
     cmd("part", "Place a part", "P C").board().later(),
     cmd("tune", "Tune track length", "U R").board().later(),
-    cmd("symbol", "Place a part", "P P").sch().later(),
-    cmd("power", "Power symbol", "P O").sch().later(),
-    cmd("mirror", "Mirror left to right", "X").sch().later(),
-    cmd("mirrorup", "Mirror top to bottom", "Y").sch().later(),
+    cmd("symbol", "Place a part", "P P").sch(),
+    cmd("power", "Power symbol", "P O").sch(),
+    cmd("mirror", "Mirror left to right", "X").sch(),
+    cmd("mirrorup", "Mirror top to bottom", "Y").sch(),
     cmd("cut", "Cut", "Ctrl+X"),
     cmd("copy", "Copy", "Ctrl+C"),
     cmd("paste", "Paste", "Ctrl+V"),
-    cmd("duplicate", "Duplicate", "").board(),
+    cmd("duplicate", "Duplicate", ""),
     cmd("update", "Update board from schematic", "D U"),
     cmd("select", "Select", ""),
     cmd("measure", "Measure", "Ctrl+M|R M").board(),
@@ -52,13 +52,13 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("grid", "Choose the grid", "G|Ctrl+G|Ctrl+Shift+G").board(),
     cmd("down", "Next layer", "+|*").board(),
     cmd("up", "Previous layer", "-").board(),
-    cmd("move", "Move the selection", "M M|M S").board(),
+    cmd("move", "Move the selection", "M M|M S"),
     cmd("rotate", "Rotate the selection", "Space"),
     cmd("rotateback", "Rotate the other way", "Shift+Space"),
     cmd("lock", "Lock or unlock", "").board(),
     cmd("copper", "Select connected copper", "Ctrl+H").board(),
     cmd("similar", "Select similar objects", "Shift+F"),
-    cmd("all", "Select everything the filter allows", "Ctrl+A").board(),
+    cmd("all", "Select everything the filter allows", "Ctrl+A"),
     cmd("onlayer", "Select everything on this layer", "S Y").board(),
     cmd("none", "Select nothing", "X A|Shift+C").board(),
     cmd("delete", "Delete the selection", "Delete|Backspace"),
@@ -88,8 +88,11 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("zone", "Copper area", "P G").board().later(),
     cmd("rulearea", "Rule area", "").board().later(),
     cmd("side", "Move to the other side", "").board(),
-    cmd("label", "Net label", "P N").sch().later(),
-    cmd("nc", "No-connect mark", "").sch().later(),
+    cmd("label", "Net label", "P N").sch(),
+    cmd("global", "Global label", "").sch(),
+    cmd("port", "Label for the sheet above", "").sch(),
+    cmd("nc", "No-connect mark", "").sch(),
+    cmd("note", "Text on the sheet", "").sch(),
     cmd("parts", "Table of parts", ""),
     cmd("tracks", "Table of tracks", ""),
     cmd("vias", "Table of vias", ""),
@@ -125,7 +128,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("recent", "Open recent", "").quiet(),
     cmd("csv", "Save this table as CSV", ""),
     cmd("quit", "Quit", "Ctrl+Q").quiet(),
-    cmd("new", "New project", "").later(),
+    cmd("new", "New project", ""),
     cmd("import", "Import from Altium, KiCad, OrCAD or Eagle", "").later(),
     cmd("save", "Save", "Ctrl+S"),
     cmd("saveas", "Save project as", ""),
@@ -157,7 +160,15 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("variants", "Variants", "").later(),
     cmd("rooms", "Repeat a layout", "").later(),
     cmd("back", "Update schematic from board", "").later(),
-    cmd("annotate", "Number the parts", "").later(),
+    cmd("dnp", "Do not place", "")
+        .sch()
+        .also("dnp do not populate not fitted do not fit"),
+    cmd("nobom", "Not in the parts list", "").sch().also("exclude from bom"),
+    cmd("nopos", "Not in the position files", "")
+        .sch()
+        .also("exclude from positions"),
+    cmd("noboard", "Not on the board", "").sch().also("exclude from board"),
+    cmd("annotate", "Number the parts", "T A").sch(),
     cmd("library", "Libraries", "").later(),
     cmd("circuit", "Circuit simulation", "").later(),
     cmd("crosstalk", "Crosstalk", "").later(),
@@ -165,8 +176,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("enclosure", "Add an enclosure", "").board().later(),
     cmd("window2", "Move view to a new window", "").later(),
     cmd("script", "Scripts and plug-ins", "").later(),
-    cmd("bus", "Bus", "P B").sch().later(),
-    cmd("sheet", "Sheet", "P S").sch().later(),
+    cmd("bus", "Bus", "P B").sch(),
+    cmd("entry", "Bus entry", "").sch(),
+    cmd("sheet", "Sheet", "P S").sch(),
 ];
 
 const fn cmd(id: &'static str, title: &'static str, keys: &'static str) -> Command {
@@ -177,6 +189,7 @@ const fn cmd(id: &'static str, title: &'static str, keys: &'static str) -> Comma
         place: Place::Anywhere,
         ready: true,
         hide: false,
+        also: "",
     }
 }
 
@@ -204,6 +217,10 @@ impl Command {
 
     const fn later(self) -> Self {
         Self { ready: false, ..self }
+    }
+
+    const fn also(self, words: &'static str) -> Self {
+        Self { also: words, ..self }
     }
 
     const fn quiet(self) -> Self {
