@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kestrel: generic 3D models</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<style>
+/* The colours are the app's own, from app.css. */
+:root {
+  --h: 262; --c: .008; color-scheme: dark;
+  --base: oklch(.15 var(--c) var(--h)); --panel: oklch(.192 var(--c) var(--h)); --field: oklch(.225 var(--c) var(--h));
+  --raised: oklch(.245 var(--c) var(--h)); --line: oklch(.283 var(--c) var(--h)); --stage: oklch(.172 var(--c) var(--h));
+  --ink: oklch(.95 .003 var(--h)); --ink2: oklch(.785 .008 var(--h)); --ink3: oklch(.665 .01 var(--h));
+  --gold: #f0b93a; --gold-text: #f0c766; --ok: #74d19b; --warn: #f0a552; --link: #93c3e8;
+  --font: Geist, system-ui, sans-serif; --r: 10px;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --base: oklch(.945 var(--c) var(--h)); --panel: oklch(.992 calc(var(--c) * .3) var(--h)); --field: oklch(.968 var(--c) var(--h));
+  --raised: oklch(.955 var(--c) var(--h)); --line: oklch(.905 var(--c) var(--h)); --stage: oklch(.965 var(--c) var(--h));
+  --ink: oklch(.21 .01 var(--h)); --ink2: oklch(.405 .012 var(--h)); --ink3: oklch(.49 .012 var(--h));
+  --gold: #e0a21a; --gold-text: #7a5200; --ok: #1d6b45; --warn: #9a4b00; --link: #155a91;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--base); color: var(--ink); font: 13px/1.45 var(--font); }
+#gl { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+main { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px; }
+header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 22px; }
+h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+h2 { font-size: 14px; font-weight: 600; margin: 34px 0 4px; }
+p.lead { color: var(--ink2); margin: 0; max-width: 720px; }
+.note { color: var(--ink3); margin: 0 0 12px; max-width: 760px; }
+button { font: inherit; color: var(--ink); background: var(--raised); border: 0; box-shadow: inset 0 0 0 1px var(--line); border-radius: 7px; padding: 5px 11px; cursor: pointer; }
+button.primary { background: var(--gold); color: #1d1503; box-shadow: none; font-weight: 500; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; }
+.card { background: var(--panel); border-radius: var(--r); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.view { height: 170px; background: var(--stage); cursor: grab; }
+.card .text { padding: 9px 11px 10px; }
+.card b { font-weight: 500; display: block; }
+.card span { color: var(--ink3); font-size: 12px; display: block; }
+.wide .view { height: 330px; }
+.split .card { display: flex; } .split .card .view { flex: 1; height: auto; min-height: 330px; }
+.split { display: grid; grid-template-columns: 1fr 320px; gap: 6px; }
+.panel { background: var(--panel); border-radius: var(--r); box-shadow: inset 0 0 0 1px var(--line); padding: 12px 14px 14px; }
+.panel h3 { font-size: 13px; font-weight: 600; margin: 0 0 10px; display: flex; justify-content: space-between; }
+.part { font-size: 17px; font-weight: 600; }
+.sub { color: var(--ink2); margin-bottom: 12px; }
+.section { font-weight: 600; margin: 14px 0 6px; display: flex; justify-content: space-between; align-items: center; }
+.pill { font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 9px; background: color-mix(in oklch, var(--gold) 18%, transparent); color: var(--gold-text); }
+.why { color: var(--ink3); font-size: 12px; margin: 0 0 8px; overflow-wrap: anywhere; }
+.fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 8px; }
+.fields label { color: var(--ink3); font-size: 12px; display: block; margin-bottom: 2px; }
+.fields div.box { background: var(--field); border-radius: 7px; box-shadow: inset 0 0 0 1px var(--line); padding: 4px 8px; }
+.row { display: flex; justify-content: space-between; padding: 3px 0; }
+.row span:first-child { color: var(--ink2); }
+.buttons { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+.mini .view { height: 150px; border-radius: 8px; margin-bottom: 4px; }
+.chat { display: flex; flex-direction: column; gap: 10px; }
+.msg { border-radius: 10px; padding: 9px 11px; max-width: 92%; }
+.msg.me { align-self: flex-end; background: var(--raised); }
+.msg.ai { background: var(--field); box-shadow: inset 0 0 0 1px var(--line); }
+.file { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 6px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); font-size: 12px; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0 8px; font-size: 12px; }
+td { padding: 2px 0; } td:nth-child(2) { text-align: right; } td:nth-child(3) { text-align: right; color: var(--ink3); width: 64px; }
+.check { font-size: 12px; } .check .y { color: var(--ok); } .check .n { color: var(--warn); }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<main>
+  <header>
+    <div>
+      <h1>Generic 3D models</h1>
+      <p class="lead">When a board names a model that cannot be found, Kestrel builds one of its own from the package's sizes. They are plain on purpose: one look for every part, clearly a stand-in, never a copy of anyone's library. Drag any view to turn it.</p>
+    </div>
+    <button id="theme">Light</button>
+  </header>
+
+  <h2>On a board</h2>
+  <p class="note">The parts below, placed together. Nothing here comes from a model file.</p>
+  <div class="card wide"><div class="view" data-scene="board"></div></div>
+
+  <h2>Families</h2>
+  <p class="note">Sizes come from the name when it gives them (KiCad and EasyEDA names both do), otherwise from the pads.</p>
+  <div class="grid" id="families"></div>
+
+  <h2>In Properties</h2>
+  <p class="note">The model section of a part whose own model is missing. Each size can be changed, and the change is checked against the pads straight away.</p>
+  <div class="split">
+    <div class="card wide"><div class="view" data-scene="soic8big"></div></div>
+    <div class="panel">
+      <div class="part">U4</div>
+      <div class="sub">SOIC-8_3.9x4.9mm_P1.27mm</div>
+      <div class="section">3D model <span class="pill">Generic</span></div>
+      <p class="why">The board's own is missing: ${EASYEDA2KICAD}/…/SOIC-8_L4.9-W3.9-H1.7-LS6.0-P1.27.wrl. Sizes read from that name.</p>
+      <div class="fields">
+        <div><label>Family</label><div class="box">SOIC</div></div>
+        <div><label>Leads</label><div class="box">8</div></div>
+        <div><label>Pitch</label><div class="box">1.27</div></div>
+        <div><label>Length</label><div class="box">4.90</div></div>
+        <div><label>Width</label><div class="box">3.90</div></div>
+        <div><label>Height</label><div class="box">1.70</div></div>
+      </div>
+      <div class="section">Fit</div>
+      <div class="row"><span>Leads on pads</span><span style="color:var(--ok)">8 of 8</span></div>
+      <div class="row"><span>Inside courtyard</span><span style="color:var(--ok)">Yes</span></div>
+      <div class="buttons"><button>Choose file…</button><button>Keep generic</button></div>
+    </div>
+  </div>
+
+  <h2>Made by the assistant</h2>
+  <p class="note">For a part no family covers, such as this board's battery holder. The assistant reads the datasheet and fills in the sizes; Kestrel builds the model and checks it. Nothing is used until you say so.</p>
+  <div class="split">
+    <div class="card wide"><div class="view" data-scene="holder"></div></div>
+    <div class="panel chat">
+      <div class="msg me">Make a model for BAT1 from this datasheet.<br><span class="file">BH-18650-B5BA016.pdf</span></div>
+      <div class="msg ai">
+        Built a battery holder for one 18650 cell, from the drawing on page 2.
+        <table>
+          <tr><td>Length</td><td>77.6 mm</td><td>page 2</td></tr>
+          <tr><td>Width</td><td>20.6 mm</td><td>page 2</td></tr>
+          <tr><td>Height</td><td>17.0 mm</td><td>page 2</td></tr>
+          <tr><td>Contacts</td><td>6 tabs</td><td>page 3</td></tr>
+        </table>
+        <div class="check"><span class="y">✓</span> Contacts on pads 1 to 6</div>
+        <div class="check"><span class="y">✓</span> Inside the courtyard</div>
+        <div class="check"><span class="n">!</span> 17 mm tall: 2 mm above the case limit set for this side</div>
+        <div class="buttons"><button class="primary">Use it</button><button>Change sizes</button><button>Discard</button></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const families = [
+  ['chipR', 'Chip resistor', '0603 · 1.6 × 0.8 × 0.45'],
+  ['chipC', 'Chip capacitor', '0805 · 2.0 × 1.25 × 1.25'],
+  ['led0603', 'Chip LED', '0603 · red'],
+  ['inductor', 'Power inductor', '4.0 × 4.0 × 3.1'],
+  ['sod123', 'SOD diode', 'SOD-123 · 2.7 × 1.6'],
+  ['smb', 'Moulded diode', 'SMB · 4.4 × 3.6'],
+  ['sot236', 'SOT', 'SOT-23-6 · pitch 0.95'],
+  ['soic8', 'SOIC', 'SOIC-8 · pitch 1.27'],
+  ['tssop20', 'TSSOP and SSOP', 'TSSOP-20 · pitch 0.65'],
+  ['qfn', 'QFN and DFN', 'VQFN-28 · 4 × 4, pitch 0.4'],
+  ['qfp', 'QFP', 'LQFP-48 · 7 × 7, pitch 0.5'],
+  ['bga', 'BGA', '81 balls · pitch 0.8'],
+  ['crystal', 'Crystal', '5032 · metal lid'],
+  ['elco', 'Electrolytic', 'Radial · 6.3 × 7.7'],
+  ['header', 'Pin header', '1 × 4 · 2.54'],
+  ['socket', 'Socket', '1 × 2 · 2.54'],
+  ['tact', 'Tactile switch', '6 × 6 × 5'],
+  ['usbc', 'USB-C socket', '16 pins · mid-mount'],
+  ['ledth', 'Through-hole LED', '3 mm · blue'],
+];
+document.getElementById('families').innerHTML = families.map(([id, name, size]) =>
+  `<div class="card"><div class="view" data-scene="${id}"></div><div class="text"><b>${name}</b><span>${size}</span></div></div>`).join('');
+
+// ---------- materials ----------
+const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .55, metalness: 0, ...o });
+const mat = {
+  body: M(0x232427, { roughness: .7 }), mark: M(0x3b3d42, { roughness: .8 }), grey: M(0x46484d, { roughness: .6 }),
+  tin: M(0xc9cdd2, { roughness: .32, metalness: .55 }), gold: M(0xd8b45c, { roughness: .3, metalness: .55 }),
+  ceramic: M(0xbfa27a, { roughness: .8 }), resistor: M(0x2b2c2f, { roughness: .75 }), white: M(0xe7e4dc, { roughness: .6 }),
+  band: M(0x9aa0a6, { roughness: .6 }), hole: M(0x0c0c0e, { roughness: .9 }), substrate: M(0x3a4a33, { roughness: .7 }),
+  sleeve: M(0x2c3036, { roughness: .5 }), board: M(0x143323, { roughness: .8 }), boardEdge: M(0xb9a77d, { roughness: .8 }),
+  red: M(0xe0453a, { transparent: true, opacity: .8, roughness: .2 }), blue: M(0x4d8fe8, { transparent: true, opacity: .78, roughness: .15 }),
+};
+
+// ---------- building blocks (millimetres, y up, bottom of each block at y) ----------
+function box(sx, sy, sz, m, x = 0, y = 0, z = 0) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m);
+  mesh.position.set(x, y + sy / 2, z);
+  return mesh;
+}
+function rounded(w, l, r) {
+  const s = new THREE.Shape(), x = -w / 2, y = -l / 2;
+  r = Math.min(r, w / 2 - .001, l / 2 - .001);
+  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + l - r); s.quadraticCurveTo(x + w, y + l, x + w - r, y + l);
+  s.lineTo(x + r, y + l); s.quadraticCurveTo(x, y + l, x, y + l - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
+// A moulded body with softened edges: w along x, l along z.
+function body(w, l, h, m, y = 0, r = .12, b = .06) {
+  const g = new THREE.ExtrudeGeometry(rounded(w - 2 * b, l - 2 * b, r), {
+    depth: Math.max(h - 2 * b, .01), bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2, curveSegments: 6 });
+  g.rotateX(-Math.PI / 2); g.translate(0, y + b, 0);
+  return new THREE.Mesh(g, m);
+}
+function cylinder(r, h, m, x = 0, y = 0, z = 0, seg = 40) {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), m);
+  mesh.position.set(x, y + h / 2, z);
+  return mesh;
+}
+function dot(x, y, z, r = .22) { return cylinder(r, .02, mat.mark, x, y, z, 20); }
+function group(...items) { const g = new THREE.Group(); items.flat().forEach(i => g.add(i)); return g; }
+// One row of gull-wing leads leaving the body at x0 and landing out to x1, on the +x side.
+function gullRow(n, pitch, x0, x1, w, t, hs) {
+  const leads = [], knee = x0 + (x1 - x0) * .35;
+  for (let i = 0; i < n; i++) {
+    const z = (i - (n - 1) / 2) * pitch;
+    leads.push(box(knee - x0 + .05, t, w, mat.tin, (x0 + knee) / 2 - .02, hs, z));
+    leads.push(box(t, hs + t, w, mat.tin, knee, 0, z));
+    leads.push(box(x1 - knee, t, w, mat.tin, (knee + x1) / 2, 0, z));
+  }
+  return group(leads);
+}
+function around(row, sides) {
+  return group([...Array(sides)].map((_, i) => { const g = row(); g.rotation.y = i * 2 * Math.PI / sides; return g; }));
+}
+
+// ---------- families ----------
+function chip(L, W, H, bodyMat, top) {
+  const cap = Math.min(.4, L * .2);
+  const parts = [box(L - 2 * cap, H, W, bodyMat), box(cap, H + .01, W + .01, mat.tin, -(L - cap) / 2), box(cap, H + .01, W + .01, mat.tin, (L - cap) / 2)];
+  if (top) parts.push(box(L - 2 * cap - .05, .02, W - .1, top, 0, H));
+  return group(parts);
+}
+function gullPackage(n, pitch, L, W, H, span, w, t = .15) {
+  const perSide = n / 2, stand = .1;
+  const leads = around(() => gullRow(perSide, pitch, W / 2, span / 2, w, t, stand + H * .35), 2);
+  leads.children.forEach(g => g.rotation.y += 0);
+  const p = group(body(W, L, H - stand, mat.body, stand, .1, .08), leads, dot(-W / 2 + .5, H, -L / 2 + .5, Math.min(.3, pitch * .3)));
+  return p;
+}
+const build = {
+  chipR: () => chip(1.6, .8, .45, mat.resistor),
+  chipC: () => chip(2.0, 1.25, 1.25, mat.ceramic),
+  led0603: () => chip(1.6, .8, .35, mat.white, mat.red),
+  inductor: () => group(body(4, 4, 3.1, mat.grey, 0, .5, .2), box(.9, .5, 3.0, mat.tin, -1.6, 0, 0), box(.9, .5, 3.0, mat.tin, 1.6, 0, 0)),
+  sod123: () => group(body(2.7, 1.6, 1.05, mat.body, .05, .12, .08), box(.35, .02, 1.5, mat.band, -.95, 1.05),
+    box(.7, .12, .6, mat.tin, -1.5), box(.7, .12, .6, mat.tin, 1.5)),
+  smb: () => group(body(4.4, 3.6, 2.2, mat.body, .1, .2, .12), box(.6, .02, 3.4, mat.band, -1.5, 2.2),
+    box(.15, 1.2, 2, mat.tin, -2.28), box(1.1, .15, 2, mat.tin, -1.8), box(.15, 1.2, 2, mat.tin, 2.28), box(1.1, .15, 2, mat.tin, 1.8)),
+  sot236: () => { const p = gullPackage(6, .95, 2.9, 1.6, 1.1, 2.8, .4); return p; },
+  soic8: () => gullPackage(8, 1.27, 4.9, 3.9, 1.7, 6.0, .42),
+  tssop20: () => gullPackage(20, .65, 6.5, 4.4, 1.0, 6.4, .25, .12),
+  qfn: () => {
+    const pads = [];
+    for (let s = 0; s < 4; s++) for (let i = 0; i < 7; i++) {
+      const pad = box(.22, .2, .4, mat.tin, 0, 0, 0), g = group(pad);
+      pad.position.set(1.9, .1, (i - 3) * .4); g.rotation.y = s * Math.PI / 2; pads.push(g);
+    }
+    return group(body(4, 4, .9, mat.body, 0, .05, .02), pads, dot(-1.5, .9, -1.5, .18));
+  },
+  qfp: () => group(body(7, 7, 1.4, mat.body, .1, .2, .08),
+    around(() => gullRow(12, .5, 3.5, 4.5, .22, .12, .6), 4), dot(-2.7, 1.5, -2.7, .3)),
+  bga: () => {
+    const balls = [], geo = new THREE.SphereGeometry(.2, 14, 10);
+    for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
+      const b = new THREE.Mesh(geo, mat.tin); b.position.set((i - 4) * .8, .2, (j - 4) * .8); balls.push(b);
+    }
+    return group(balls, box(8, .36, 8, mat.substrate, 0, .3), body(7.4, 7.4, .8, mat.body, .66, .1, .05), dot(-3, 1.46, -3, .25));
+  },
+  crystal: () => group(box(5, .45, 3.2, mat.ceramic), body(4.5, 2.7, .8, mat.tin, .45, .35, .05),
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => box(1.2, .46, 1.0, mat.tin, a * 1.85, -.005, b * 1.15))),
+  elco: () => {
+    const r = 3.15, h = 7.7, stripe = new THREE.Mesh(new THREE.CylinderGeometry(r + .01, r + .01, h - .4, 40, 1, true, 2.6, .9), mat.band);
+    stripe.position.y = .3 + (h - .4) / 2;
+    return group(cylinder(r, h - .4, mat.sleeve, 0, .3), stripe, cylinder(r - .15, .3, mat.tin, 0, h - .1),
+      box(3.8, .04, .25, mat.mark, 0, h + .2), box(.25, .04, 3.8, mat.mark, 0, h + .2), cylinder(r - .3, .3, mat.hole, 0, 0));
+  },
+  header: () => group(box(2.54, 2.5, 10.16, mat.body),
+    [0, 1, 2, 3].map(i => box(.64, 11.5, .64, mat.gold, 0, -3, (i - 1.5) * 2.54))),
+  socket: () => group(box(2.54, 8.5, 5.08, mat.body), [0, 1].map(i => box(1, .02, 1, mat.hole, 0, 8.5, (i - .5) * 2.54))),
+  tact: () => group(box(6, 3.3, 6, mat.body), box(6, .3, 6, mat.tin, 0, 3.3), cylinder(1.75, 1.4, mat.body, 0, 3.6),
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => box(1.6, .2, .7, mat.tin, a * 3.4, 0, b * 2.25))),
+  usbc: () => {
+    const g = new THREE.ExtrudeGeometry(rounded(8.94, 3.26, 1.6), { depth: 7.35, bevelEnabled: false, curveSegments: 12 });
+    g.translate(0, 1.63, -3.675);
+    const mouth = new THREE.Mesh(new THREE.ExtrudeGeometry(rounded(8.2, 2.5, 1.2), { depth: .05, bevelEnabled: false, curveSegments: 12 }), mat.hole);
+    mouth.position.set(0, 1.63, 3.68);
+    return group(new THREE.Mesh(g, mat.tin), mouth, box(.25, .9, 1, mat.tin, -4.4, -.9, -2), box(.25, .9, 1, mat.tin, 4.4, -.9, -2),
+      [...Array(8)].map((_, i) => box(.3, .1, .9, mat.tin, (i - 3.5) * .5, 0, -4.1)));
+  },
+  ledth: () => {
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1.5, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), mat.blue);
+    dome.position.y = 5.3;
+    return group(cylinder(1.9, .9, mat.blue, 0, 1), cylinder(1.5, 3.4, mat.blue, 0, 1.9), dome,
+      box(.45, 3.2, .45, mat.tin, -1.27, -1.6), box(.45, 3.2, .45, mat.tin, 1.27, -1.6));
+  },
+  holder: () => {
+    const L = 77.6, W = 20.6;
+    return group(box(L, 1.5, W, mat.body), box(2.6, 17, W, mat.body, -L / 2 + 1.3), box(2.6, 17, W, mat.body, L / 2 - 1.3),
+      box(L - 5.2, 6, 1.3, mat.body, 0, 0, -W / 2 + .65), box(L - 5.2, 6, 1.3, mat.body, 0, 0, W / 2 - .65),
+      box(.4, 11, 11, mat.tin, -L / 2 + 2.8, 3), box(.4, 11, 11, mat.tin, L / 2 - 2.8, 3),
+      [-1, 0, 1].flatMap(k => [box(3, .2, 2.5, mat.tin, -L / 2 - 1.2, 0, k * 6), box(3, .2, 2.5, mat.tin, L / 2 + 1.2, 0, k * 6)]));
+  },
+};
+build.soic8big = build.soic8;
+
+function onBoard(part) {
+  const b = new THREE.Box3().setFromObject(part), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+  const side = Math.max(s.x, s.z) * 3.2;
+  return group(part, box(side, 1.6, side, mat.board, c.x, -1.6, c.z));
+}
+build.board = () => {
+  const place = (name, x, z, turn = 0) => { const p = build[name](); p.position.set(x, 0, z); p.rotation.y = turn; return p; };
+  const items = [
+    place('qfp', -6, -2), place('soic8', 6, -6, Math.PI / 2), place('qfn', 6, 3), place('tssop20', 14, -3, Math.PI / 2),
+    place('usbc', -17, -9, Math.PI), place('elco', 15, 8), place('header', 21, -4), place('tact', -15, 7), place('crystal', -6, 7),
+    place('inductor', 0, 9), place('sod123', 8, 9), place('smb', -16, -1, Math.PI / 2), place('ledth', 21, 8), place('bga', -6, -12, 0),
+    ...[0, 1, 2, 3].map(i => place('chipR', 0.5 + i * 1.6, -9, Math.PI / 2)), ...[0, 1, 2].map(i => place('chipC', -11.5, -5 + i * 2.2)),
+    place('led0603', 11, 3, Math.PI / 2), place('sot236', 11, -9),
+  ];
+  return group(items, box(48, 1.6, 34, mat.board, 2, -1.6, -1));
+};
+
+// ---------- one renderer for every view ----------
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setClearColor(0x000000, 0);
+const views = [...document.querySelectorAll('[data-scene]')].map(el => {
+  const name = el.dataset.scene, scene = new THREE.Scene();
+  const part = build[name]();
+  scene.add(name === 'board' ? part : onBoard(part));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3f48, .85));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(4, 8, 5); scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xbfd4ff, .35); fill.position.set(-6, 3, -4); scene.add(fill);
+  const bounds = new THREE.Box3().setFromObject(part), size = bounds.getSize(new THREE.Vector3()).length();
+  const centre = bounds.getCenter(new THREE.Vector3());
+  const camera = new THREE.PerspectiveCamera(28, 1, size / 100, size * 20);
+  const away = name === 'board' ? new THREE.Vector3(.55, 1, 1) : new THREE.Vector3(1, .85, 1.25);
+  camera.position.copy(centre).add(away.normalize().multiplyScalar(size * ({ board: 1.55, soic8big: 2.6, holder: 2.1 }[name] || 1.85)));
+  const controls = new THREE.OrbitControls(camera, el);
+  controls.target.copy(centre); controls.enablePan = false; controls.enableDamping = true; controls.update();
+  return { el, scene, camera, controls };
+});
+function frame() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.floor(w * devicePixelRatio) || canvas.height !== Math.floor(h * devicePixelRatio)) renderer.setSize(w, h, false);
+  renderer.setScissorTest(false); renderer.clear(); renderer.setScissorTest(true);
+  for (const v of views) {
+    const r = v.el.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > h || r.right < 0 || r.left > w) continue;
+    v.controls.update();
+    v.camera.aspect = r.width / r.height; v.camera.updateProjectionMatrix();
+    renderer.setViewport(r.left, h - r.bottom, r.width, r.height);
+    renderer.setScissor(r.left, h - r.bottom, r.width, r.height);
+    renderer.render(v.scene, v.camera);
+  }
+  requestAnimationFrame(frame);
+}
+frame();
+
+const theme = document.getElementById('theme');
+theme.onclick = () => {
+  const light = document.documentElement.dataset.theme !== 'light';
+  document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  theme.textContent = light ? 'Dark' : 'Light';
+};
+</script>
+</body>
+</html>
