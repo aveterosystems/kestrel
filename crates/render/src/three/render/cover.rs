@@ -140,7 +140,7 @@ impl Painter<'_> {
         let (scene, flat) = (&self.gpu.scene.flat, &*self.gpu.flat);
         let detail = self.detail(slot);
         let fills = || {
-            let all = own.nets.fills.iter().map(|&f| &scene.fills[f]);
+            let all = own.nets.fills(scene);
             all.filter(|f| f.layer == layer)
         };
         let shown = self.seen.areas(scene, layer.0 as usize, detail);

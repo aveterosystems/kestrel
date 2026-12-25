@@ -165,3 +165,28 @@ fn connections_follow_what_is_moved() {
         assert!(off(&draw(Some(pulled), Point::ZERO), &there) > 200);
     });
 }
+
+#[test]
+fn what_fades_away_is_no_trouble_over_a_board_without_its_areas() {
+    with_gpu(|gpu| {
+        let old = gpu.upload(Scene::build(&board()));
+        let mut without = board();
+        without.zones = Default::default();
+        let new = gpu.upload(Scene::build(&without));
+        let top = without.layer("F.Cu").unwrap();
+        let light = Arc::new(old.scene.light(&[NetId(1)], None));
+        let results = Arc::new(old.scene.paint(&[NetId(1)], vec![(top, Through::Nets, vec![])], 0.0));
+        for (light, painting) in [(Some(light), None), (None, Some(results))] {
+            let mut v = view(&without);
+            (v.light, v.painting) = (light, painting);
+            for time in [0.0, 1.0] {
+                v.time = Some(time);
+                gpu.draw(&old, &v, SIZE);
+            }
+            (v.light, v.painting, v.time) = (None, None, Some(1.02));
+            let fading = gpu.draw(&new, &v, SIZE);
+            v.time = Some(9.0);
+            assert!(off(&fading, &gpu.draw(&new, &v, SIZE)) > 200);
+        }
+    });
+}

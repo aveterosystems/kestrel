@@ -72,7 +72,7 @@ impl Renderer {
         let mut pass = begin_clear(encoder, target);
         pass.set_bind_group(0, &light.bind, &[]);
         let fills = || {
-            let all = light.light.fills.iter().map(|&f| &gpu.scene.fills[f]);
+            let all = light.light.fills(&gpu.scene);
             all.filter(|f| layers.contains(&(f.layer.0 as usize)))
         };
         pass.set_pipeline(&self.flat.pipelines.lit_area);

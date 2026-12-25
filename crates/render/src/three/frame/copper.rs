@@ -34,7 +34,7 @@ impl Frame<'_> {
         let id = self.scene.stack.copper[i];
         let bit = 1u32 << i;
         let own = |r: &(usize, u32, _)| r.1 & bit != 0 && (r.0 == LIT || r.0 == id.0 as usize);
-        let areas_here = light.fills.iter().any(|&f| self.scene.flat.fills[f].layer == id);
+        let areas_here = light.fills(&self.scene.flat).any(|f| f.layer == id);
         if !areas_here && !light.runs.iter().any(own) {
             return None;
         }
