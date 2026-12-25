@@ -7,7 +7,8 @@
 
 use ecad_model::{HAlign, Nm, Point, Text, TextStyle, VAlign};
 
-use crate::line::{measure, write};
+use crate::glyphs::glyph;
+use crate::line::{Advance, Mark, kicad, measure, write};
 
 /// One line of the pen, around the text's own anchor, before it is mirrored or turned. One with a
 /// single point is a dot.
@@ -21,8 +22,34 @@ pub fn pen(style: &TextStyle) -> Nm {
     pen.min((w.min(h) as f64 * 0.25).round() as Nm)
 }
 
+/// How far italic letters lean for each step up.
+pub const TILT: f64 = 0.125;
+
 /// The strokes of a text in the stroke font, whatever font its style asks for.
 pub fn strokes(text: &str, style: &TextStyle) -> Vec<Stroke> {
+    let mut out = vec![];
+    for mark in marks(text, style, &kicad) {
+        match mark {
+            Mark::Letter { letter, at, size } => out.extend(letter_strokes(letter, at, size, style.italic)),
+            Mark::Bar(from, to) => out.push(vec![from, to]),
+        }
+    }
+    out
+}
+
+/// The strokes of one letter that starts at a place on the baseline.
+pub fn letter_strokes(letter: char, at: [f64; 2], size: [f64; 2], italic: bool) -> impl Iterator<Item = Stroke> {
+    let tilt = if italic { TILT } else { 0.0 };
+    let put = move |&[x, y]: &[f64; 2]| {
+        let y = y * size[1];
+        [x * size[0] - y * tilt + at[0], y + at[1]]
+    };
+    glyph(letter).strokes.iter().map(move |s| s.iter().map(put).collect())
+}
+
+/// Where each letter of a text goes when `advance` says how far on the next one starts, for a size of 1. A line that
+/// would get wider than in KiCad's letters is made narrower until it fits.
+pub fn marks(text: &str, style: &TextStyle, advance: Advance) -> Vec<Mark> {
     let lines: Vec<&str> = lines(text).collect();
     let height = style.size.1 as f64;
     let pitch = (height * 1.68 * 0.9583) as i64;
@@ -37,13 +64,19 @@ pub fn strokes(text: &str, style: &TextStyle) -> Vec<Stroke> {
     }
     let mut out = vec![];
     for line in lines {
-        let width = measure(line, style);
+        let (own, room) = (measure(line, style, advance), measure(line, style, &kicad));
+        let width = own.min(room);
         let x = match style.h {
             HAlign::Left => indent,
             HAlign::Centre => -width / 2,
             HAlign::Right => -(width + indent),
         };
-        write(line, style, [x, y], &mut out);
+        let first = out.len();
+        write(line, style, advance, [x, y], &mut out);
+        if own > room {
+            let by = room as f64 / own as f64;
+            out[first..].iter_mut().for_each(|mark| mark.squeeze(x as f64, by));
+        }
         y += pitch;
     }
     out
@@ -58,7 +91,11 @@ pub(crate) fn lines(text: &str) -> impl Iterator<Item = &str> {
 ///
 /// Ported from FONT::StringBoundaryLimits, before it adds room for the pen.
 pub fn width(text: &str, style: &TextStyle) -> f64 {
-    text.split('\n').map(|line| measure(line, style)).max().unwrap_or(0) as f64 - 0.2 * style.size.0 as f64
+    text.split('\n')
+        .map(|line| measure(line, style, &kicad))
+        .max()
+        .unwrap_or(0) as f64
+        - 0.2 * style.size.0 as f64
 }
 
 /// The straight lines that strokes are made of. A dot is a line without a length.

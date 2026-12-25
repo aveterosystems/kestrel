@@ -7,6 +7,7 @@ use ecad_nets::{Item, Net, Nets, Page};
 
 use super::{
     draw,
+    letters::Lettering,
     painter::Painter,
     steps::{Drawing, Hidden},
 };
@@ -24,6 +25,8 @@ pub struct SheetScene {
     pub page: Rect,
     /// What is on it, without the frame. The whole page when there is nothing.
     pub bounds: Rect,
+    /// What its texts are drawn with.
+    pub lettering: Lettering,
     pub(crate) origin: Point,
     /// Everything there was when it was drawn as a whole.
     pub(crate) drawing: Arc<Drawing>,
@@ -39,22 +42,33 @@ pub struct SheetScene {
 impl SheetScene {
     /// `None` when there is no such use of a sheet. `nets` are those of the same schematic.
     pub fn build(schematic: &Schematic, instance: usize, nets: &Arc<Nets>) -> Option<Self> {
-        Self::make(schematic, instance, nets, true)
+        Self::lettered(schematic, instance, nets, Lettering::default())
+    }
+
+    /// The same with its texts in other letters.
+    pub fn lettered(schematic: &Schematic, instance: usize, nets: &Arc<Nets>, lettering: Lettering) -> Option<Self> {
+        Self::make(schematic, instance, nets, lettering, true)
     }
 
     /// The same without the frame and the title block, for a symbol that is looked at by itself.
     pub fn without_frame(schematic: &Schematic, instance: usize, nets: &Arc<Nets>) -> Option<Self> {
-        Self::make(schematic, instance, nets, false)
+        Self::make(schematic, instance, nets, Lettering::default(), false)
     }
 
-    fn make(schematic: &Schematic, instance: usize, nets: &Arc<Nets>, framed: bool) -> Option<Self> {
+    fn make(
+        schematic: &Schematic,
+        instance: usize,
+        nets: &Arc<Nets>,
+        lettering: Lettering,
+        framed: bool,
+    ) -> Option<Self> {
         let page = Page {
             nets: Some(nets),
             ..Page::new(schematic, instance)?
         };
         let (w, h) = draw::paper(&page.sheet().title.paper);
         let paper = Rect::around([Point::ZERO, Point::new(w, h)]);
-        let mut p = Painter::new(Point::new(w / 2, h / 2));
+        let mut p = Painter::new(Point::new(w / 2, h / 2), lettering);
         draw::sheet(&mut p, &page);
         let bounds = p.hits.iter().fold(Rect::EMPTY, |r, h| r.union(h.1.bounds()));
         if framed {
@@ -69,6 +83,7 @@ impl SheetScene {
             nets: nets.clone(),
             page: paper,
             bounds: if bounds.is_empty() { paper } else { bounds },
+            lettering,
             origin,
             drawing: Arc::new(drawing),
             hidden: Hidden::default(),

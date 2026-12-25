@@ -10,7 +10,7 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `kicad` | Reads KiCad files into the model, keeps the text as written, and puts changes back without losing anything. |
 | `nets` | Works out what joins what in a schematic, under KiCad's names. |
 | `step` | Turns the solids in STEP files into coloured triangles. |
-| `text` | What the texts of a board say, breaking them into lines, and the strokes of their letters. |
+| `text` | What the texts of a board say, breaking them into lines, the strokes of KiCad's letters, and the outlines of the letters we draw on schematics. |
 | `render` | Draws boards and sheets with wgpu, flat and in 3D, into any texture. |
 | `sim` | Voltage drop, current and heat on the real copper of a board. |
 | `canvas` | Shows a wgpu picture inside a GPUI window. |
@@ -61,6 +61,16 @@ What the window does with it:
 - **To place a part** from anywhere, call `Workspace::place_symbol` with its `SymbolDef`, or `place_new_symbol` when it has a footprint of its own. The part browser does the second.
 - **Tools that draw** act when the button goes down. `sheet_tools/snap.rs` is the one place that says where a click lands and what it joins, for the marks as well as for the click.
 - **Words** that are typed in the panel belong to what was selected when the box was filled, and to that revision of the schematic. After any other change they are dropped.
+
+### How the texts of a schematic are drawn
+
+They are in IBM Plex Sans Condensed, or in KiCad's strokes when the user wants those (`Lettering`). Only the drawing knows the difference: `ecad_text::width` and `wrap`, and with them the outlines of labels and the lines of boxed texts, always go by KiCad's letters, as other programs read the same files.
+
+- `ecad_text::marks` says where each letter goes. `letters/set.rs` in `render` makes capitals reach as far up and down as the ink of KiCad's, and a line that would get wider than KiCad's is made narrower until it fits.
+- A letter is one thing to draw, like a line, so the order of drawing, hiding and lighting know nothing special about texts. `outlines.wgsl` works out from the outline how much of each pixel it covers. That is sharp at every zoom, and there is no picture of letters to keep.
+- The outlines of both weights go to the graphics card once, packed by `letters/packed.rs`.
+- What the font does not have, such as Chinese, is KiCad's stroke letter with a pen as thick as the lines of the font.
+- Texts on a board keep KiCad's strokes, which are what goes into the Gerber files.
 
 ## Inside the app
 
@@ -184,6 +194,7 @@ All paths are below `crates/app/src`.
 | Clicks, boxes and what lights up | `drawings/pointer.rs`, then `pointer.rs` and `look.rs` of the drawing |
 | Which layers show, dimming, the selection filter | `drawings/shows.rs` |
 | Going from sheet to sheet | `drawings/schematic/sheets.rs` |
+| The letters of schematics, and the switch for KiCad's | `schematic/letters/` in `crates/render`, `drawings/schematic/lettering.rs` |
 | The board in 3D, its cube and its cutting slider | `drawings/board_3d/` |
 | **Panels** | |
 | Layers; nets, parts and sheets; health | `panels/layers.rs`, `panels/browse.rs`, `panels/health.rs` |

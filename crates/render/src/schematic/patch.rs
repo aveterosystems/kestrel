@@ -30,7 +30,7 @@ impl SheetScene {
         let whole = self.whole();
         // The nets are not known until they have been worked out again.
         let page = Page::new(schematic, instance)?;
-        let mut painter = Painter::new(whole.origin);
+        let mut painter = Painter::new(whole.origin, whole.lettering);
         let mut ordered: Vec<Item> = fresh.iter().copied().collect();
         ordered.sort_unstable();
         ordered.iter().for_each(|item| draw::one(&mut painter, &page, *item));
@@ -48,6 +48,7 @@ impl SheetScene {
             nets: Arc::default(),
             page: whole.page,
             bounds: over_all(&hits).unwrap_or(whole.page),
+            lettering: whole.lettering,
             origin: whole.origin,
             drawing: whole.drawing.clone(),
             hidden: whole.drawing.without(|item| still(item).is_none()),

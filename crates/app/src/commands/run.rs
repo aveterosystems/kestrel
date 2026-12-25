@@ -83,6 +83,7 @@ impl Workspace {
             "bodies" => self.board_3d.options.parts,
             "autorefill" => self.settings.refill,
             "walk" | "stopat" | "mark" => self.is_routing_choice(id),
+            "letters" => self.settings.kicad_letters,
             "assemble" => self.assembly.is_some(),
             "lall" => self.board_shows.others == OtherLayers::Show,
             "ldim" => self.board_shows.others == OtherLayers::Dim,
@@ -277,6 +278,7 @@ impl Workspace {
                 self.settings.unit = if self.unit() == Unit::Mm { Unit::Mil } else { Unit::Mm };
                 self.save_settings_soon(cx);
             }
+            "letters" => self.switch_lettering(cx),
             "bare" => self.change_layout(cx, Layout::bare),
             "sideleft" => self.toggle_side(Side::Left, window, cx),
             "sideright" => self.toggle_side(Side::Right, window, cx),

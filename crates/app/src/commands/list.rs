@@ -124,6 +124,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("simheat", "Heat", ""),
     cmd("simsig", "Signals", ""),
     cmd("units", "Switch units", "Q"),
+    cmd("letters", "KiCad's lettering", "").also("font stroke text schematic"),
     cmd("bare", "Hide both sides", "F4"),
     cmd("sideleft", "Left side", "Alt+1"),
     cmd("sideright", "Right side", "Alt+2"),

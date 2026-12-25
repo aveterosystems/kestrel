@@ -23,8 +23,13 @@ fn page_colour(c: u32) -> vec4f {
 
 @vertex
 fn page_vertex(@builtin(vertex_index) vertex: u32, prim: Prim, ink: Ink) -> Shape {
-    let kind = (prim.bits >> 2u) & 7u;
-    var out = cover(vertex, prim, ink.grow * g.ratio, 1.0, g.classes[kind / 4u][kind % 4u]);
+    var out: Shape;
+    if (prim.bits & LETTER) != 0u {
+        out = cover_letter(vertex, prim, ink.line);
+    } else {
+        let kind = (prim.bits >> 2u) & 7u;
+        out = cover(vertex, prim, ink.grow * g.ratio, 1.0, g.classes[kind / 4u][kind % 4u]);
+    }
     let ends = unpack2x16unorm(prim.mask);
     out.far = vec2f(mix(ends.x, ends.y, out.far.x), mix(ends.x, ends.y, out.far.y));
     out.paint = page_colour(ink.colour);
@@ -33,6 +38,9 @@ fn page_vertex(@builtin(vertex_index) vertex: u32, prim: Prim, ink: Ink) -> Shap
 
 @fragment
 fn page_fragment(s: Shape) -> @location(0) vec4f {
+    if (s.bits & LETTER) != 0u {
+        return finish(s.paint.rgb, letter_covers(s) * s.more.w * reached(s.far.x) * s.paint.a);
+    }
     let m = measure(s);
     let alpha = clamp(0.5 + s.more.z - m.x, 0.0, 1.0) * s.more.w * reached(mix(s.far.x, s.far.y, m.y));
     return finish(s.paint.rgb, alpha * s.paint.a);

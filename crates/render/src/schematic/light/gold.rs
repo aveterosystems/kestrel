@@ -12,6 +12,7 @@ use crate::{
     mesh::local,
     schematic::{
         draw,
+        letters::Lettering,
         painter::{Level, Painter, Shade, WIRE},
         steps::{Drawing, Step},
     },
@@ -41,8 +42,15 @@ impl Found<'_> {
     }
 
     /// What turns gold, and the symbols around it in their own colours.
-    pub fn gold(&self, page: &Page, travel: &Travel, glow: &[Prim], origin: Point) -> (Drawing, Drawing) {
-        let (mut gold, mut around) = (Painter::new(origin), Painter::new(origin));
+    pub fn gold(
+        &self,
+        page: &Page,
+        travel: &Travel,
+        glow: &[Prim],
+        (origin, lettering): (Point, Lettering),
+    ) -> (Drawing, Drawing) {
+        let new = || Painter::new(origin, lettering);
+        let (mut gold, mut around) = (new(), new());
         gold.lit = true;
         self.dots(&mut gold, travel);
         self.names(&mut gold, page, travel);

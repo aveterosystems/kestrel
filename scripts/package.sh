@@ -19,7 +19,7 @@ export RUSTFLAGS="--remap-path-prefix=$PWD=/kestrel --remap-path-prefix=$HOME=/h
 # Puts all licences in the folder it is given.
 licences() {
     mkdir -p "$1"
-    cp LICENSE crates/app/fonts/*-OFL.txt "$1"
+    cp LICENSE crates/{app,text}/fonts/*-OFL.txt "$1"
     scripts/third-party-licences.sh >"$1/THIRD-PARTY.txt"
 }
 

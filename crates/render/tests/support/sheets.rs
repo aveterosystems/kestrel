@@ -225,6 +225,36 @@ pub fn buses() -> String {
 }
 
 /// A child sheet with a pin of each shape, on every side.
+/// Every way a text can be drawn, with letters that few fonts have.
+pub fn letters() -> String {
+    let text = |words: &str, (x, y, angle): (f64, f64, u32), size: &str, more: &str| {
+        format!(
+            "(text \"{words}\" (exclude_from_sim no) (at {x} {y} {angle})
+               (effects (font (size {size}) {more}) (justify left bottom)) (uuid \"{}\"))",
+            id()
+        )
+    };
+    let all = [
+        text("The quick brown fox 0123456789", (20.0, 25.0, 0), "2 2", ""),
+        text("Bold ~{RESET} and ~{bold}", (20.0, 30.0, 0), "2 2", "bold"),
+        text("Italic, V_{CC} + x^{2} = ~{A}B", (20.0, 35.0, 0), "2 2", "italic"),
+        text("R ≤ 10 kΩ ±5 %, 4.7 μF ⌀8 ⏚ до 電源 end", (20.0, 40.0, 0), "2 2", ""),
+        text("Bold ⌀8 до 電源 end", (20.0, 45.0, 0), "2 2", "bold"),
+        text("Twice as wide", (20.0, 50.0, 0), "2 4", ""),
+        text("Half as wide", (60.0, 50.0, 0), "2 1", ""),
+        text("A thin pen", (20.0, 55.0, 0), "2 2", "(thickness 0.05)"),
+        text("A thick pen", (45.0, 55.0, 0), "2 2", "(thickness 0.5)"),
+        text("Three\\nlines of\\ndifferent widths", (90.0, 32.0, 0), "2 2", ""),
+        text("upwards ~{UP}", (86.0, 58.0, 90), "2 2", ""),
+        text("WWWWWW@@@", (90.0, 40.0, 0), "2 2", ""),
+        text("a\\tb\\tcolumn", (90.0, 45.0, 0), "2 2", ""),
+        text("AVAToWA fi {slash} “x”", (90.0, 50.0, 0), "2 2", ""),
+        label("global_label", "~{GLOBAL}", "input", (90.0, 56.0), 0),
+        label("global_label", "g_bold_WWW", "output", (125.0, 56.0), 180),
+    ];
+    file(TOP, &all.concat())
+}
+
 pub fn child() -> String {
     let mut pins = String::new();
     for (i, shape) in SHAPES.into_iter().enumerate() {

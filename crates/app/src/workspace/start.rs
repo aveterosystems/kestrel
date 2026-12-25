@@ -134,6 +134,7 @@ impl Workspace {
         this.fill_browser(cx);
         this.connect(cx);
         this.watch_new_schematic(cx);
+        this.follow_lettering(cx);
         if let Some(note) = note {
             this.flash(note, cx);
         }

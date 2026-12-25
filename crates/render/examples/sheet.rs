@@ -1,6 +1,6 @@
 //! Draws one use of a sheet to a PNG: `sheet top.kicad_sch out.png [key=value]...`
 //! Keys: sheet=number or name, at=x,y (mm), width=mm, light, net=name, from=x,y, grid=mm, lines, size=w,h, ratio,
-//! theme=light, select=R1, hover=R1, time=seconds, page
+//! theme=light, kicad (its letters), select=R1, hover=R1, time=seconds, page
 
 use std::{path::Path, sync::Arc, time::Instant};
 
@@ -28,7 +28,12 @@ fn main() {
     let named = |n: &str| schematic.instances.iter().position(|i| &*i.name == n);
     let instance = get("sheet").map_or(0, |s| s.parse().ok().or_else(|| named(s)).expect("no such sheet"));
     let start = Instant::now();
-    let scene = SheetScene::build(&schematic, instance, &nets).expect("no such sheet");
+    let lettering = if has("kicad") {
+        Lettering::KiCad
+    } else {
+        Lettering::Plex
+    };
+    let scene = SheetScene::lettered(&schematic, instance, &nets, lettering).expect("no such sheet");
     println!(
         "scene {:?}, {:?}, on it {:?}",
         start.elapsed(),

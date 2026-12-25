@@ -13,11 +13,12 @@ use std::{ops::Range, sync::Arc};
 
 use super::{
     SheetLight, SheetScene, SheetView,
+    letters::{WIDE, packed},
     steps::{Drawing, Hidden},
 };
 use crate::{
     flat::{Flat, composite::Composite, flags::Flagged, globals::Globals, marks, seen::Seen},
-    gpu::begin_clear,
+    gpu::{begin_clear, bind, numbers},
     settle::{self, Settle},
 };
 use globals::globals;
@@ -30,6 +31,7 @@ use upload::{GpuDrawing, GpuSheetLight};
 pub struct SheetRenderer {
     flat: Flat,
     lit_bind: wgpu::BindGroup,
+    outlines: wgpu::BindGroup,
     lit: Option<GpuSheetLight>,
     /// How strongly the light shows, so it can fade away.
     lit_by: f32,
@@ -41,8 +43,11 @@ impl SheetRenderer {
     /// `format` is that of the textures it will draw into. A plain one gives the same picture as an sRGB one.
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat) -> Self {
         let flat = Flat::new(device, queue, format);
+        let outlines = numbers(device, queue, WIDE, packed()).create_view(&Default::default());
+        let outlines = [(0, wgpu::BindingResource::TextureView(&outlines))];
         Self {
             lit_bind: flat.bind(device, &flat.lit_globals, &flat.no_field),
+            outlines: bind(device, &flat.layouts.outlines, outlines),
             flat,
             lit: None,
             lit_by: 0.0,
@@ -181,6 +186,7 @@ impl SheetRenderer {
 
     /// Everything of a drawing that is in view, in order. Runs of solids that follow each other go in one draw.
     fn steps(&self, pass: &mut wgpu::RenderPass, d: &Drawing, gpu: &GpuDrawing, hidden: &Hidden, seen: &Seen) {
+        pass.set_bind_group(1, &self.outlines, &[]);
         let mut waiting = 0..0;
         let flush = |pass: &mut wgpu::RenderPass, run: &Range<u32>| {
             for shown in hidden.shown(run.clone()) {

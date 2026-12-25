@@ -8,6 +8,6 @@ pub(crate) const FONTS: [&[u8]; 5] = [
     include_bytes!("../fonts/Geist-Regular.ttf"),
     MEDIUM,
     include_bytes!("../fonts/Geist-SemiBold.ttf"),
-    include_bytes!("../fonts/IBMPlexSansCondensed-Regular.ttf"),
-    include_bytes!("../fonts/IBMPlexSansCondensed-SemiBold.ttf"),
+    ecad_text::plex::REGULAR,
+    ecad_text::plex::SEMIBOLD,
 ];

@@ -7,7 +7,7 @@
 use ecad_model::{Nm, TextStyle};
 
 use crate::layout::lines;
-use crate::line::{measure, measure_nodes};
+use crate::line::{kicad, measure, measure_nodes};
 use crate::markup::{self, Node};
 
 /// Breaks lines longer than `room` between their words. A word on its own is never broken.
@@ -19,7 +19,7 @@ pub fn wrap(text: &str, style: &TextStyle, room: Nm) -> String {
 }
 
 fn wrap_line(line: &str, style: &TextStyle, room: Nm) -> String {
-    let space = measure(" ", style);
+    let space = measure(" ", style, &kicad);
     let mut out = String::new();
     // Spaces are only written once a word follows them on the same line.
     let (mut length, mut spaces, mut broken) = (0, 0, false);
@@ -62,13 +62,13 @@ fn words(line: &str, style: &TextStyle) -> Vec<(String, Nm)> {
                 for word in text.split_inclusive(' ') {
                     let bare = word.trim_end();
                     let shown = if bare.is_empty() { word } else { bare };
-                    add(word, measure_nodes(&[Node::Plain(shown)], style));
+                    add(word, measure_nodes(&[Node::Plain(shown)], style, &kicad));
                 }
             }
             Node::Mark(..) => {
                 let mut source = String::new();
                 node.write(&mut source);
-                add(&source, measure_nodes(&[node], style));
+                add(&source, measure_nodes(&[node], style, &kicad));
             }
         }
     }

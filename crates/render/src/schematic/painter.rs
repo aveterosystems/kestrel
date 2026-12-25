@@ -4,10 +4,13 @@ use ecad_model::*;
 use ecad_nets::Item;
 
 use crate::{
-    flat::prims::{Class, Ink, Prim},
+    flat::prims::{self, Class, Ink, Prim},
     geometry::Solid,
     mesh::{self, local},
-    schematic::steps::{Drawing, Step},
+    schematic::{
+        letters::{Lettering, Set},
+        steps::{Drawing, Step},
+    },
 };
 
 /// A thousandth of an inch.
@@ -64,6 +67,7 @@ pub enum Level {
 /// Collects what is drawn, and where each item can be clicked.
 pub struct Painter {
     pub origin: Point,
+    pub lettering: Lettering,
     drawing: Drawing,
     levels: Vec<Level>,
     /// What each step is part of.
@@ -79,9 +83,10 @@ pub struct Painter {
 
 impl Painter {
     /// Nothing yet, on a sheet whose places are counted from `origin`.
-    pub fn new(origin: Point) -> Self {
+    pub fn new(origin: Point, lettering: Lettering) -> Self {
         Self {
             origin,
+            lettering,
             drawing: Drawing::default(),
             levels: vec![],
             owners: vec![],
@@ -94,8 +99,7 @@ impl Painter {
 
     /// `size` is that of the text a line is part of, or zero for what never fades.
     pub fn add(&mut self, level: Level, class: Class, colour: u32, size: Nm, solids: &[Solid]) {
-        let gold = self.lit && colour != Shade::Body as u32;
-        let colour = if gold { Shade::Gold as u32 } else { colour };
+        let colour = self.shown(colour);
         let (first, corners) = (self.drawing.inks.len() as u32, self.drawing.indices.len() as u32);
         for solid in solids {
             match solid {
@@ -110,18 +114,51 @@ impl Painter {
             }
         }
         let bounds = solids.iter().fold(Rect::EMPTY, |r, s| r.union(s.bounds()));
-        if !bounds.is_empty() {
-            self.levels.push(level);
-            self.owners.push(self.owner);
-            self.drawing.steps.push(Step {
-                indices: corners..self.drawing.indices.len() as u32,
-                inks: first..self.drawing.inks.len() as u32,
-                min: local(bounds.min, self.origin),
-                max: local(bounds.max, self.origin),
-                size: size as f32,
-                far: self.far,
-            });
+        self.step(level, size, bounds, first, corners);
+    }
+
+    /// Letters with an outline, which `place` puts on the sheet. `size` is that of their text, and `bounds` holds it.
+    pub fn letters(&mut self, colour: u32, size: Nm, set: &Set, place: impl Fn([f64; 2]) -> Point, bounds: Rect) {
+        let colour = self.shown(colour);
+        let (first, corners) = (self.drawing.inks.len() as u32, self.drawing.indices.len() as u32);
+        for letter in &set.letters {
+            let (from, to) = (place(letter.at), place([letter.at[0] + letter.em[0], letter.at[1]]));
+            let prim = Prim {
+                a: local(from, self.origin),
+                b: local(to, from),
+                r: letter.em[1] as f32,
+                e: size as f32,
+                bits: prims::LETTER | letter.number << 8,
+                mask: 0,
+            };
+            self.ink(prim, colour);
+            if let Some(ink) = self.drawing.inks.last_mut() {
+                ink.line = set.lean as f32;
+            }
         }
+        self.step(Level::Letters, size, bounds, first, corners);
+    }
+
+    /// Ends what is drawn together, of which these were the first line and the first corner.
+    fn step(&mut self, level: Level, size: Nm, bounds: Rect, first: u32, corners: u32) {
+        if bounds.is_empty() {
+            return;
+        }
+        self.levels.push(level);
+        self.owners.push(self.owner);
+        self.drawing.steps.push(Step {
+            indices: corners..self.drawing.indices.len() as u32,
+            inks: first..self.drawing.inks.len() as u32,
+            min: local(bounds.min, self.origin),
+            max: local(bounds.max, self.origin),
+            size: size as f32,
+            far: self.far,
+        });
+    }
+
+    fn shown(&self, colour: u32) -> u32 {
+        let gold = self.lit && colour != Shade::Body as u32;
+        if gold { Shade::Gold as u32 } else { colour }
     }
 
     /// An area as triangles, with a soft line along its edge.
