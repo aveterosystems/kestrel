@@ -14,7 +14,6 @@ mod tests;
 pub(crate) mod view;
 
 pub(crate) use columns::TABS;
-pub(crate) use head::ONE_LINE;
 
 use std::{collections::BTreeMap, sync::Arc};
 

@@ -175,6 +175,15 @@ impl Layout {
         }
     }
 
+    /// The same with one panel taken out, for a view it has nothing to show in.
+    pub(crate) fn without(&self, panel: Panel) -> Self {
+        let mut out = self.clone();
+        for zone in &mut out.zones {
+            zone.retain(|p| *p != panel);
+        }
+        out
+    }
+
     /// F4: hides both sides, or brings both back if neither shows.
     pub(crate) fn bare(&mut self) {
         let hide = !(self.off[0] && self.off[1]);

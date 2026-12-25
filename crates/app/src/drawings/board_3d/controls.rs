@@ -34,6 +34,7 @@ impl Workspace {
         if part == 0. {
             return vec![];
         }
+        let corners = self.pane_corners(self.board_3d.pane);
         let mut out = self.board_3d_tags(cx);
         out.push(self.board_3d_bar(cx).into_any_element());
         out.push(self.board_3d_cube(cx).into_any_element());
@@ -41,7 +42,8 @@ impl Workspace {
             div()
                 .absolute()
                 .inset_0()
-                .rounded(px(self.corner_radius()))
+                .rounded_bl(corners.bottom_left)
+                .rounded_br(corners.bottom_right)
                 .overflow_hidden()
                 .opacity(part)
                 .children(out)

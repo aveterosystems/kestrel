@@ -5,7 +5,7 @@ use std::sync::Arc;
 use ecad_canvas::Canvas;
 use ecad_model::Board;
 use ecad_render::{Scene, three::Library};
-use gpui::{AppContext, Context, Entity, Pixels, Point, ScrollDelta, ScrollEvent, px};
+use gpui::{AppContext, Context, Corners, Entity, Pixels, Point, ScrollDelta, ScrollEvent, px};
 
 use crate::{
     drawings::{
@@ -71,7 +71,7 @@ impl Workspace {
         // There is nothing to put on a grid here.
         sheet.grid = sheet.ground;
         stage.symbol.update(cx, |canvas, cx| {
-            canvas.set_radius(px(RADIUS));
+            canvas.set_corners(Corners::all(px(RADIUS)));
             if !canvas.drawer().is_dressed(&sheet) {
                 canvas.change(cx).dress(sheet);
             }
@@ -81,14 +81,14 @@ impl Workspace {
         let mut theme = self.theme_of_board(board, &copper);
         theme.board = theme.ground;
         stage.footprint.update(cx, |canvas, cx| {
-            canvas.set_radius(px(RADIUS));
+            canvas.set_corners(Corners::all(px(RADIUS)));
             if !canvas.drawer().is_dressed(&theme) {
                 canvas.change(cx).dress(theme.clone());
             }
         });
         let (mask, still) = (self.board_3d.options.colour, cx.reduce_motion());
         stage.model.update(cx, |canvas, cx| {
-            canvas.set_radius(px(RADIUS));
+            canvas.set_corners(Corners::all(px(RADIUS)));
             if !canvas.drawer().is_dressed(&theme, mask, still) {
                 canvas.change(cx).dress(theme, mask, still);
             }

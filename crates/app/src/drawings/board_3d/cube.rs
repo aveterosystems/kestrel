@@ -41,7 +41,8 @@ impl Workspace {
             .role(Role::Group)
             .aria_label("Turn the board")
             .absolute()
-            .top(px(26. - ROOM))
+            // Below the bar of the drawing.
+            .top(px(66. - ROOM))
             .right(px(26. - ROOM))
             .size(px(CUBE + 2. * ROOM))
             .child(

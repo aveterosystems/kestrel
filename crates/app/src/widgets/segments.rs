@@ -32,7 +32,6 @@ pub(crate) fn choice(name: impl Into<SharedString>) -> Choice {
 pub(crate) enum Seg {
     /// In a panel, in the toolbar, or in the title bar.
     Plain,
-    Bar,
     Big,
     /// Plain, with every button as wide as the next.
     Wide,
@@ -50,7 +49,6 @@ pub(crate) fn seg<V: 'static>(
 ) -> Stateful<Div> {
     let (high, pad, inner) = match kind {
         Seg::Big => (31., 14., 25.),
-        Seg::Bar => (30., 10., 24.),
         _ => (29., 10., 23.),
     };
     let wide = kind == Seg::Wide;
@@ -61,9 +59,7 @@ pub(crate) fn seg<V: 'static>(
         .h(px(high))
         .p(px(3.))
         .rounded(px(if kind == Seg::Big { 9. } else { 8. }))
-        .when(matches!(kind, Seg::Big | Seg::Bar), |s| {
-            s.bg(theme.panel).shadow(theme.edge())
-        })
+        .when(kind == Seg::Big, |s| s.bg(theme.panel).shadow(theme.edge()))
         .when(matches!(kind, Seg::Plain | Seg::Wide), |s| s.bg(theme.field))
         .children(list.into_iter().enumerate().map(|(i, c)| {
             let me = on == Some(i);

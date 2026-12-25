@@ -78,7 +78,7 @@ pub enum Fade {
 /// refresh while [`Draw::draw`] asks for it. It never draws while it is hidden.
 pub struct Canvas<D> {
     drawer: D,
-    radius: Pixels,
+    corners: Corners<Pixels>,
     changed: bool,
     scale: f32,
     gpu: Option<Rc<Gpu>>,
@@ -101,7 +101,7 @@ impl<D: Draw> Canvas<D> {
     pub fn new(drawer: D) -> Self {
         Self {
             drawer,
-            radius: Pixels::ZERO,
+            corners: Corners::default(),
             changed: true,
             scale: 0.,
             gpu: None,
@@ -118,13 +118,13 @@ impl<D: Draw> Canvas<D> {
 
     /// Rounds the canvas's corners.
     pub fn rounded(mut self, radius: Pixels) -> Self {
-        self.radius = radius;
+        self.corners = Corners::all(radius);
         self
     }
 
-    /// The same for a canvas that is already in use. It takes effect when the canvas is next painted.
-    pub fn set_radius(&mut self, radius: Pixels) {
-        self.radius = radius;
+    /// Rounds each corner of a canvas that is already in use. It takes effect when the canvas is next painted.
+    pub fn set_corners(&mut self, corners: Corners<Pixels>) {
+        self.corners = corners;
     }
 
     pub fn drawer(&self) -> &D {
@@ -156,7 +156,7 @@ impl<D: Draw> Canvas<D> {
             }
         }
         if let Some(front) = &self.front {
-            window.paint_external_texture(bounds, Corners::all(self.radius), &front.external);
+            window.paint_external_texture(bounds, self.corners, &front.external);
         }
     }
 
@@ -273,7 +273,7 @@ impl<D: Draw> Canvas<D> {
         let size = |picture: &Shared| picture.view.texture().size();
         if let (Some((fading, _)), Some(front)) = (&self.fading, &self.front) {
             if size(fading) == size(front) {
-                window.paint_external_texture(bounds, Corners::all(self.radius), &fading.external);
+                window.paint_external_texture(bounds, self.corners, &fading.external);
             }
             window.request_animation_frame();
         }

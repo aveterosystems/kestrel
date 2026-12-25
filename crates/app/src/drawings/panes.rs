@@ -1,21 +1,18 @@
 //! Which drawing fills which area, and the names and layer controls that float over them.
 
-use gpui::{
-    AnyElement, Context, Div, FontWeight, IntoElement, MouseButton, MouseDownEvent, ParentElement, Role, Stateful,
-    Styled, div, prelude::*, px,
-};
+use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Role, Stateful, Styled, div, prelude::*, px};
 
 use crate::{
     drawings::shows::OtherLayers,
     layout::{Panel, Rect},
-    overlays::{MenuLine, OverlayContent},
-    widgets::{Seg, choice, chooser, floating_bar, opens, place, press, seg, swatch, tip, wash},
-    workspace::{Drag, View, Workspace},
+    overlays::Popover,
+    widgets::{Seg, choice, floating_bar, opens, place, press, quiet, seg, swatch, tip, wash},
+    workspace::{View, Workspace},
 };
 
 /// What an area for drawings holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PaneContent {
+pub(super) enum PaneContent {
     Schematic,
     Board,
     Board3d,
@@ -74,7 +71,6 @@ impl Workspace {
 
     fn pane_view(&mut self, i: usize, what: PaneContent, rect: Rect, cx: &mut Context<Self>) -> AnyElement {
         let theme = self.theme.clone();
-        let split = self.view == View::Split;
         let solid = self.board_3d.shown && self.board_3d.pane == i;
         let name = match what {
             PaneContent::Board if solid => "Board in 3D",
@@ -82,12 +78,14 @@ impl Workspace {
             PaneContent::Board => "Board drawing",
             PaneContent::Board3d => "Board in 3D",
         };
-        let bar = i == 1 && !solid && !self.settings.layout.is_seen(Panel::Layers) && self.view != View::Schematic;
+        let bar = i == 1 && !solid && self.view != View::Schematic && self.design.has_board;
         let ring = theme.act;
+        let corners = self.pane_corners(i);
         let drawing = self.pane_content(what, cx);
         place(rect)
             .id(("pane", i))
-            .rounded(px(self.corner_radius()))
+            .rounded_bl(corners.bottom_left)
+            .rounded_br(corners.bottom_right)
             .overflow_hidden()
             .bg(theme.ground)
             .child(
@@ -98,7 +96,8 @@ impl Workspace {
                     .track_focus(&self.panes_focus[i])
                     .tab_index(0)
                     .size_full()
-                    .rounded(px(self.corner_radius()))
+                    .rounded_bl(corners.bottom_left)
+                    .rounded_br(corners.bottom_right)
                     .border_2()
                     .border_color(gpui::transparent_black())
                     // Not after every shortcut, or it would flash round the drawing while someone works.
@@ -113,96 +112,20 @@ impl Workspace {
                     }))
                     .child(drawing),
             )
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .rounded(px(self.corner_radius()))
-                    .shadow(theme.edge()),
-            )
             .children(
                 self.results_scale()
                     .filter(|_| what == PaneContent::Board && self.view == View::Simulate),
             )
-            .when(split, |s| s.child(self.pane_name_view(i, what, cx)))
             .when(bar, |s| s.child(self.layer_bar(cx)))
             .when(self.board_3d.pane == i, |s| s.children(self.board_3d_tools(cx)))
+            .when(!self.has_nothing_open(), |s| s.child(self.drawing_bar(i, what, cx)))
             .into_any_element()
     }
 
-    /// The name of a drawing, which can be carried to swap the two over.
-    fn pane_name_view(&self, i: usize, what: PaneContent, cx: &mut Context<Self>) -> Stateful<Div> {
-        let theme = &self.theme;
-        let twin = self.settings.layout.twin;
-        let (name, about) = match (i, twin) {
-            (1, _) => ("Board", "Drag to swap sides"),
-            (_, true) => ("3D", "Drag to swap sides. Click to show the schematic here instead."),
-            _ => (
-                "Schematic",
-                "Drag to swap sides. Click to show the board in 3D here instead.",
-            ),
-        };
-        div()
-            .id("chip")
-            .absolute()
-            .left(px(8.))
-            .top(px(8.))
-            .flex()
-            .items_center()
-            .rounded(px(9.))
-            .bg(theme.float.opacity(0.88))
-            .shadow(theme.edge())
-            .occlude()
-            .child(
-                press("name", name, theme)
-                    .h(px(26.))
-                    .px(px(11.))
-                    .rounded(px(9.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .cursor_grab()
-                    .child(name)
-                    .tooltip(tip(theme, about, String::new()))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                            this.drag = Some(Drag::Pane {
-                                second: i == 1,
-                                from: e.position,
-                                at: None,
-                            });
-                            cx.notify();
-                        }),
-                    )
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        if i == 0 {
-                            this.run(if twin { "vsplit" } else { "vtwin" }, window, cx);
-                        }
-                    })),
-            )
-            .when(
-                what == PaneContent::Schematic && !self.design.schematic.instances.is_empty(),
-                |s| {
-                    let button = chooser("sheet", "Sheet", self.design.sheet_name(self.sheet).to_owned(), theme)
-                        .h(px(26.))
-                        .pr(px(6.))
-                        .text_color(theme.ink2);
-                    s.child(opens(button, cx, |this, at, window, cx| {
-                        let list = this.design.facts.sheet_list.iter().map(|l| {
-                            let k = l.at;
-                            let item = MenuLine::new(this.design.sheet_name(k).to_owned(), move |this, _, cx| {
-                                this.set_sheet(k, cx)
-                            });
-                            Some(item.on(k == this.sheet))
-                        });
-                        let list = list.collect();
-                        this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
-                    }))
-                },
-            )
-    }
-
-    /// The layer controls on the drawing, for when the Layers panel is out of the way.
+    /// What the board shows, on the board itself, with a button for each layer when the Layers panel is out of the
+    /// way.
     fn layer_bar(&self, cx: &mut Context<Self>) -> Div {
+        let with_layers = !self.settings.layout.is_seen(Panel::Layers);
         let theme = &self.theme;
         let design = &self.design;
         let others = [OtherLayers::Show, OtherLayers::Dim, OtherLayers::Hide];
@@ -219,26 +142,32 @@ impl Workspace {
                 cx.notify();
             },
         );
-        let layers = design.facts.copper.iter().enumerate().map(|(i, l)| {
-            let on = i == self.board_shows.layer;
-            let seen = self.board_shows.seen.get(i).copied().unwrap_or(true);
-            let name = design.layer_name(*l).to_owned();
-            press(("layer", i), name.clone(), theme)
-                .aria_selected(on)
-                .h(px(26.))
-                .px(px(9.))
-                .gap(px(6.))
-                .rounded(px(6.))
-                .text_color(if on { theme.ink } else { theme.ink2 })
-                .hover(|s| s)
-                .when(on, |s| s.bg(theme.thumb))
-                .when(!on, |s| s.child(wash(theme.raised, 6.)))
-                .when(!seen, |s| s.opacity(0.45))
-                .child(swatch(self.layer_colour(i)))
-                .child(div().relative().child(name))
-                .tooltip(tip(theme, design.facts.role[i].clone(), String::new()))
-                .on_click(cx.listener(move |this, _, _, cx| this.set_layer(i, cx)))
-        });
+        let layers = design
+            .facts
+            .copper
+            .iter()
+            .enumerate()
+            .filter(|_| with_layers)
+            .map(|(i, l)| {
+                let on = i == self.board_shows.layer;
+                let seen = self.board_shows.seen.get(i).copied().unwrap_or(true);
+                let name = design.layer_name(*l).to_owned();
+                press(("layer", i), name.clone(), theme)
+                    .aria_selected(on)
+                    .h(px(26.))
+                    .px(px(9.))
+                    .gap(px(6.))
+                    .rounded(px(6.))
+                    .text_color(if on { theme.ink } else { theme.ink2 })
+                    .hover(|s| s)
+                    .when(on, |s| s.bg(theme.thumb))
+                    .when(!on, |s| s.child(wash(theme.raised, 6.)))
+                    .when(!seen, |s| s.opacity(0.45))
+                    .child(swatch(self.layer_colour(i)))
+                    .child(div().relative().child(name))
+                    .tooltip(tip(theme, design.facts.role[i].clone(), String::new()))
+                    .on_click(cx.listener(move |this, _, _, cx| this.set_layer(i, cx)))
+            });
         div()
             .absolute()
             .left(px(8.))
@@ -251,7 +180,18 @@ impl Workspace {
                     .gap(px(1.))
                     .px(px(5.))
                     .child(modes.mr(px(5.)))
-                    .children(layers),
+                    .children(layers)
+                    .child(self.board_view_button(cx)),
             )
+    }
+
+    /// Opens the choice of what the board shows.
+    fn board_view_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let theme = &self.theme;
+        let view =
+            quiet("view", "View", false, theme).tooltip(tip(theme, "What the board shows", self.keys.text("viewopts")));
+        opens(view, cx, |this, at, window, cx| {
+            this.open_popover(Popover::View, Some(at), window, cx);
+        })
     }
 }

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use ecad_model::Point;
 use ecad_nets::{Item, Net};
 use ecad_render::{Mark, SheetTheme};
-use gpui::{AnyElement, App, Context, IntoElement, px};
+use gpui::{AnyElement, App, Context, IntoElement};
 
 use crate::{
     drawings::{DrawingId, Thing, card::colour, schematic::SheetLook},
@@ -16,10 +16,10 @@ impl Workspace {
     /// The schematic, filling its pane, with everything the pointer does on it.
     pub(crate) fn sheet_view(&self, cx: &mut Context<Self>) -> AnyElement {
         let look = self.sheet_look(cx);
-        let radius = px(self.corner_radius());
+        let corners = self.pane_corners(0);
         let still = cx.reduce_motion();
         self.sheet_canvas.update(cx, |b, cx| {
-            b.set_radius(radius);
+            b.set_corners(corners);
             if b.drawer().look != look || b.drawer().eye.still != still {
                 let b = b.change(cx);
                 (b.look, b.eye.still) = (look, still);

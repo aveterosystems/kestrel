@@ -13,7 +13,7 @@ use crate::{
         tables::view::step,
     },
     widgets::{field, glide_row, plate, ring, tabs},
-    workspace::{Selection, View, Workspace},
+    workspace::{Selection, Workspace},
 };
 
 /// The lists of the browser.
@@ -123,9 +123,8 @@ impl Workspace {
             (BrowseList::Parts, "Parts"),
             (BrowseList::Sheets, "Sheets"),
         ];
-        let n = if self.view == View::Schematic { 2 } else { 3 };
         let on = lists.iter().position(|l| l.0 == self.browser.list);
-        let names = lists.into_iter().take(n).map(|list| list.1);
+        let names = lists.into_iter().map(|list| list.1);
         let pick = move |this: &mut Self, i: usize, window: &mut Window, cx: &mut Context<Self>| {
             this.browser.list = lists[i].0;
             let ask = if this.browser.list == BrowseList::Parts {

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ecad_model::{Board, LayerId, LayerKind, Point, Side, mm};
 use ecad_render::{Grid, Item, LayerMode, Mark, Strengths, Theme};
-use gpui::{AnyElement, App, Context, IntoElement, px};
+use gpui::{AnyElement, App, Context, IntoElement};
 
 use crate::{
     drawings::{DrawingId, Thing, board::BoardLook, card::colour, shows::OtherLayers},
@@ -23,9 +23,9 @@ impl Workspace {
             return self.drawing_view(on, list, None, cx);
         }
         let look = self.board_look(cx);
-        let radius = px(self.corner_radius());
+        let corners = self.pane_corners(1);
         self.board_canvas.update(cx, |b, cx| {
-            b.set_radius(radius);
+            b.set_corners(corners);
             if b.drawer().look != look {
                 b.change(cx).look_at(look);
             }
