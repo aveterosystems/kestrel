@@ -1,6 +1,7 @@
 //! Drags corners, legs and vias of real boards, and has the design rule check and the connections looked at.
 //!
-//! Run it with `cargo test --release -p ecad-route --test drag_corpus -- --ignored --nocapture`.
+//! Run it with `cargo test --release -p ecad-route --test drag_corpus -- --ignored --nocapture`. The second test
+//! pushes aside what is in the way.
 //! `ROUTE_BOARD` picks boards as for the test of routes, and `ROUTE_DRAGS=50` says how many drags on each.
 
 mod replay;
@@ -14,6 +15,22 @@ use replay::*;
 #[test]
 #[ignore = "needs the KiCad corpus"]
 fn what_is_laid_on_real_boards_can_be_dragged() {
+    drag_on_all_boards(|dice| {
+        if dice.below(3) == 0 {
+            Mode::Stop
+        } else {
+            Mode::WalkAround
+        }
+    });
+}
+
+#[test]
+#[ignore = "needs the KiCad corpus"]
+fn what_is_laid_on_real_boards_can_be_dragged_pushing_others_aside() {
+    drag_on_all_boards(|_| Mode::Push);
+}
+
+fn drag_on_all_boards(mode: fn(&mut Dice) -> Mode) {
     let drags = number("ROUTE_DRAGS", 25);
     let (mut all, mut wrong) = (Report::default(), 0);
     for path in demos() {
@@ -23,7 +40,7 @@ fn what_is_laid_on_real_boards_can_be_dragged() {
             continue;
         }
         for _ in 0..drags {
-            wrong += drag(&mut bench, &mut dice, &mut report, &name);
+            wrong += drag(&mut bench, &mut dice, &mut report, &name, mode);
         }
         report.print(&name);
         all.add(report);
@@ -33,15 +50,11 @@ fn what_is_laid_on_real_boards_can_be_dragged() {
 }
 
 /// Drags one thing up to 3 mm in small steps, and counts what is wrong after that.
-fn drag(bench: &mut Bench, dice: &mut Dice, report: &mut Report, name: &str) -> usize {
+fn drag(bench: &mut Bench, dice: &mut Dice, report: &mut Report, name: &str, mode: fn(&mut Dice) -> Mode) -> usize {
     const FAR: Nm = 3_000_000;
     let (what, from, layer) = choose(&bench.board, dice);
     let to = dice.near(from, FAR);
-    let mode = if dice.below(3) == 0 {
-        Mode::Stop
-    } else {
-        Mode::WalkAround
-    };
+    let mode = mode(dice);
     let options = DragOptions { layer, mode, reach: 0 };
     let world = bench.world();
     let told = format!("{what}, {mode:?}");
@@ -69,6 +82,7 @@ fn is_wrong_after(bench: &mut Bench, command: &ecad_edit::Command, told: &str) -
     let before = bench.board.clone();
     let net = net_of(command);
     let missing = bench.joined.missing_on(net);
+    let others = bench.joined.missing() - missing;
     let known = bench.wrong();
     let findings = bench.lay(command);
     // A via of a wrong size is as wrong elsewhere.
@@ -83,14 +97,16 @@ fn is_wrong_after(bench: &mut Bench, command: &ecad_edit::Command, told: &str) -
     };
     let new: Vec<_> = findings.iter().filter(|f| !is_known(f)).collect();
     let still = bench.joined.missing_on(net);
+    // What is pushed aside stays joined.
+    let others_now = bench.joined.missing() - still;
     // Passing a pad of its own net closely can leave a thin neck between the two, which is only a warning.
     let (necks, new): (Vec<_>, Vec<_>) = new.into_iter().partition(|f| f.kind == Kind::ConnectionWidth);
     if !necks.is_empty() {
         println!("{told}: a thin neck, {:?}", necks[0].items);
     }
-    let is_wrong = !new.is_empty() || (still > missing && !is_poured);
+    let is_wrong = !new.is_empty() || (still > missing && !is_poured) || others_now > others;
     if is_wrong {
-        println!("{told}: {missing} were missing and {still} are, {new:?}");
+        println!("{told}: {missing} were missing and {still} are, on others {others} and {others_now}, {new:?}");
     }
     bench.go_to(before);
     is_wrong

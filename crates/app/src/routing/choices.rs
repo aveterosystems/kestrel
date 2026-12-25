@@ -16,8 +16,9 @@ pub(crate) struct RoutingChoices {
 }
 
 /// Every way to deal with what is in the way, in the order that a key steps through them.
-pub(super) const MODES: [(Mode, &str); 3] = [
+pub(super) const MODES: [(Mode, &str); 4] = [
     (Mode::WalkAround, "Walk around"),
+    (Mode::Push, "Push aside"),
     (Mode::Stop, "Stop at them"),
     (Mode::Mark, "Mark clashes"),
 ];
@@ -52,6 +53,7 @@ enum SavedMode {
     Mark,
     Stop,
     WalkAround,
+    Push,
 }
 
 #[derive(Serialize, Deserialize)]

@@ -4,10 +4,12 @@
 //! - `arm`: the track from there to the next place that stays
 //! - `joint`: new ways for the arms of a corner or via
 //! - `slide`: a leg that keeps its direction while its neighbours grow and shrink
+//! - `pushing`: pushing aside what is in the way of it
 
 mod arm;
 mod held;
 mod joint;
+mod pushing;
 mod slide;
 
 use std::sync::Arc;
@@ -17,6 +19,7 @@ use ecad_model::{LayerId, NetId, Nm, Point, Via};
 use ecad_rules::ItemId;
 
 use crate::clash::{Clash, ClashKind, worst_of_each};
+use crate::push::{Pushed, Pusher};
 use crate::room::Room;
 use crate::route::{Laid, Mode};
 use crate::shape::{Corners, Path};
@@ -59,6 +62,10 @@ pub struct Drag {
     /// The last place that it could be at, and the tracks for that.
     at: Point,
     paths: Vec<(Pen, Path)>,
+    /// Made when something is first pushed aside.
+    pusher: Option<Pusher>,
+    /// What is pushed aside for the place it is at.
+    pushed: Pushed,
 }
 
 impl Drag {
@@ -77,6 +84,8 @@ impl Drag {
             rooms,
             via_room,
             world,
+            pusher: None,
+            pushed: Pushed::default(),
         })
     }
 
@@ -88,11 +97,18 @@ impl Drag {
         } else {
             self.joint_to(pointer)
         };
+        if self.mode == Mode::Push && !self.push_aside() {
+            (self.at, self.paths) = before.clone();
+            arrives = false;
+        }
         let is_marked = self.mode == Mode::Mark;
         let mut clashes = if is_marked { self.clashes() } else { Vec::new() };
         if clashes.iter().any(|clash| clash.kind == ClashKind::Outside) {
             (self.at, self.paths) = before;
             (arrives, clashes) = (false, self.clashes());
+        }
+        if !self.is_moved() {
+            self.pushed = Pushed::default();
         }
         Dragged {
             laid: self.laid(),
@@ -142,7 +158,22 @@ impl Drag {
         self.at != self.held.at
     }
 
+    /// What is laid again, and what is pushed aside.
     fn laid(&self) -> Laid {
+        let mut laid = self.own_laid();
+        let pushed = self.pushed.laid();
+        laid.tracks.extend(pushed.tracks);
+        laid.vias.extend(pushed.vias);
+        laid
+    }
+
+    fn replaced(&self) -> Vec<Item> {
+        let mut replaced = self.own_replaced();
+        replaced.extend(self.pushed.replaced());
+        replaced
+    }
+
+    fn own_laid(&self) -> Laid {
         if !self.is_moved() {
             return Laid::default();
         }
@@ -162,7 +193,7 @@ impl Drag {
         }
     }
 
-    fn replaced(&self) -> Vec<Item> {
+    fn own_replaced(&self) -> Vec<Item> {
         let gone = self.held.arms.iter().flat_map(|arm| &arm.gone);
         let mut tracks: Vec<u32> = gone.chain(&self.held.stubs).copied().collect();
         tracks.sort_unstable();

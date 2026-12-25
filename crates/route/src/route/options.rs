@@ -13,6 +13,15 @@ pub enum Mode {
     Stop,
     #[default]
     WalkAround,
+    /// Push tracks and vias of other nets aside, and stop where they cannot be.
+    Push,
+}
+
+impl Mode {
+    /// Whether the way itself takes no notice of what is in it: it is marked or pushed aside afterwards.
+    pub(crate) fn goes_through(self) -> bool {
+        matches!(self, Self::Mark | Self::Push)
+    }
 }
 
 /// How far a via goes when the layer changes.

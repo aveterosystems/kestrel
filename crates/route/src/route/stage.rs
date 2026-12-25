@@ -7,6 +7,7 @@ use super::spot::Spot;
 use super::trail::Trail;
 use super::{Next, Route};
 use crate::clash::ClashKind;
+use crate::push::Pushed;
 use crate::shape::{Corners, Path};
 use crate::tool::Pen;
 
@@ -22,6 +23,8 @@ pub(super) struct Stage {
     pub on: Option<Spot>,
     /// The layer of the next stage.
     pub leads_to: LayerId,
+    /// What this and the clicks before have pushed aside.
+    pub pushed: Pushed,
 }
 
 /// What came of a click.
@@ -64,6 +67,7 @@ impl Route {
         let at = head.path.end().unwrap_or(self.start_of_head());
         let via = self.drill().filter(|_| head.has_via);
         let leads_to = changes.map_or(self.pen.layer, |next| next.layer);
+        let pushed = head.pushed.unwrap_or_else(|| self.pushed_before());
         self.stages.push(Stage {
             path: head.path,
             shapes: head.shapes,
@@ -72,6 +76,7 @@ impl Route {
             via: via.map(|drill| drill.via(at)),
             on: head.on,
             leads_to,
+            pushed,
         });
         if changes.is_some() {
             (self.next, self.via_room) = (None, None);

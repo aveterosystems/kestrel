@@ -9,6 +9,7 @@
 //! - `sizes`: how wide tracks and how large vias have to be
 //! - `trail`: which way the pointer went
 //! - `head`: the part that follows the pointer
+//! - `pushing`: the head when what is in its way is pushed aside
 //! - `stage`: fixing the head and taking it back
 //! - `change`: other layers, widths and modes on the way
 //! - `finish`: going on to the nearest thing by itself
@@ -19,6 +20,7 @@ mod change;
 mod finish;
 mod head;
 mod options;
+mod pushing;
 mod replaced;
 mod result;
 mod sizes;
@@ -33,6 +35,7 @@ use std::sync::atomic::AtomicBool;
 use ecad_model::{LayerId, LayerSet, NetId, Nm, Point, ViaSpan};
 use ecad_rules::ItemId;
 
+use crate::push::Pusher;
 use crate::room::Room;
 use crate::search::PadEnd;
 use crate::shape::{Heading, Path};
@@ -69,6 +72,8 @@ pub struct Route {
     pointer: Point,
     is_done: bool,
     stop: Option<Arc<AtomicBool>>,
+    /// Made when something is first pushed aside.
+    pusher: Option<Pusher>,
 }
 
 /// Where a route starts.

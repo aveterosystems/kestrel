@@ -83,7 +83,7 @@ impl Workspace {
             "ortho" => !self.board_3d.options.flat,
             "bodies" => self.board_3d.options.parts,
             "autorefill" => self.settings.refill,
-            "walk" | "stopat" | "mark" => self.is_routing_choice(id),
+            "walk" | "push" | "stopat" | "mark" => self.is_routing_choice(id),
             "letters" => self.settings.kicad_letters,
             "assemble" => self.assembly.is_some(),
             "lall" => self.board_shows.others == OtherLayers::Show,

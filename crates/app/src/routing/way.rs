@@ -1,10 +1,11 @@
 //! A track on its way: it follows the pointer, and clicks fix it.
 
+use ecad_edit::Outcome;
 use ecad_model::{LayerId, Nm, Point, mm};
 use ecad_route::{Clash, ClashKind, Fixed, Laid, Preview, Route};
 use gpui::{App, Context};
 
-use super::UnderWay;
+use super::{UnderWay, picture::without};
 use crate::workspace::Workspace;
 
 /// A track that is being laid, and what the router said of it last.
@@ -15,6 +16,8 @@ pub(super) struct Track {
     pub in_the_way: Vec<Clash>,
     /// Where its net is still open.
     pub targets: Vec<Point>,
+    /// The board without what it pushes aside.
+    pub hidden: Option<Outcome>,
 }
 
 impl Track {
@@ -24,6 +27,7 @@ impl Track {
             route,
             in_the_way: vec![],
             targets: vec![],
+            hidden: None,
         }
     }
 
@@ -46,8 +50,10 @@ impl Workspace {
         match &mut self.routing.now {
             Some(UnderWay::Track(track)) => {
                 track.route.set_aim(reach, grid);
+                let before = std::mem::take(&mut track.preview.replaced);
                 track.preview = track.route.move_to(at);
                 track.in_the_way = track.route.in_the_way();
+                self.hide_pushed(&before, cx);
             }
             Some(UnderWay::Drag(_)) => self.drag_on(at, cx),
             Some(UnderWay::Search(_)) => {}
@@ -118,11 +124,26 @@ impl Workspace {
     pub(super) fn change_track(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Route)) {
         if let Some(UnderWay::Track(track)) = &mut self.routing.now {
             change(&mut track.route);
+            let before = std::mem::take(&mut track.preview.replaced);
             track.preview = track.route.preview();
             track.in_the_way = track.route.in_the_way();
+            self.hide_pushed(&before, cx);
             self.show_layer_of_track();
             cx.notify();
         }
+    }
+
+    /// Draws the board without what the track pushes aside, when that has changed.
+    fn hide_pushed(&mut self, before: &[ecad_edit::Item], cx: &mut Context<Self>) {
+        let Some(UnderWay::Track(track)) = &mut self.routing.now else {
+            return;
+        };
+        if track.preview.replaced == before {
+            return;
+        }
+        track.hidden = without(self.editing.history().board(), &track.preview.replaced);
+        self.editing.version += 1;
+        self.patch_board(cx);
     }
 
     /// Goes to another layer with the next click. False when no track is on its way.

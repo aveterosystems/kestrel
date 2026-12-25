@@ -28,6 +28,7 @@
 //! - [`route`]: a route while it is being laid
 //! - `place`: places a via alone
 //! - `drag`: drags a corner, a leg or a via of what is laid
+//! - `push`: pushes tracks and vias of other nets aside
 //! - `search`: finds a way through what is on the board
 //! - `tidy`: makes it one that a designer would lay
 //! - `room`: whether there is room for a track or via, by the rules
@@ -41,6 +42,7 @@ mod clash;
 mod drag;
 mod own;
 mod place;
+mod push;
 mod room;
 pub mod route;
 mod search;

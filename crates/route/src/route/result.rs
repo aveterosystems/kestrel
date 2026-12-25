@@ -1,6 +1,6 @@
 //! What is drawn while going, and the command that lays it.
 
-use ecad_edit::{Command, Laying, New};
+use ecad_edit::{Command, Item, Laying, New};
 use ecad_model::{Point, Track, TrackShape, Via};
 use ecad_rules::ItemId;
 
@@ -8,6 +8,7 @@ use super::Route;
 use super::replaced::{self, Replaced};
 use super::stage::Stage;
 use crate::clash::{self, Clash};
+use crate::push::Pushed;
 use crate::shape::{Corners, Path};
 
 /// Tracks and vias.
@@ -45,6 +46,10 @@ pub struct Preview {
     pub arrives: bool,
     /// What it is too close to, the worst first. Only [`Mode::Mark`](super::Mode::Mark) lets that happen.
     pub clashes: Vec<Clash>,
+    /// Tracks and vias of other nets where they are pushed to, by the clicks and the head.
+    pub pushed: Laid,
+    /// What is on the board and has to be hidden, as it is pushed.
+    pub replaced: Vec<Item>,
 }
 
 impl Route {
@@ -53,6 +58,7 @@ impl Route {
         let head = &self.head;
         let end = head.path.end().unwrap_or(self.start_of_head());
         let via = self.drill().filter(|_| head.has_via);
+        let pushed = self.pushed_now();
         Preview {
             fixed: self.laid(),
             head: Laid {
@@ -63,7 +69,14 @@ impl Route {
             on: head.on.map(|spot| spot.item),
             arrives: head.arrives,
             clashes: head.clashes.clone(),
+            pushed: pushed.laid(),
+            replaced: pushed.replaced(),
         }
+    }
+
+    /// What the head and the clicks before it push aside.
+    fn pushed_now(&self) -> Pushed {
+        self.head.pushed.clone().unwrap_or_else(|| self.pushed_before())
     }
 
     /// What keeps the head from the pointer, or what it runs into where that is let through.
@@ -94,8 +107,8 @@ impl Route {
         laid
     }
 
-    /// Lays what clicks have fixed, as one step. Old tracks that it makes needless go with it. `None` when
-    /// nothing is fixed.
+    /// Lays what clicks have fixed, as one step, with what they push aside. Old tracks that it makes needless go
+    /// with it. `None` when nothing is fixed.
     pub fn command(&self) -> Option<Command> {
         let laid = self.laid();
         if laid == Laid::default() {
@@ -105,11 +118,21 @@ impl Route {
             true => replaced::by(self, &laid),
             false => Replaced::default(),
         };
-        let tracks = laid.tracks.into_iter().chain(old.kept).map(New::Track);
+        let pushed = self.pushed_before();
+        let moved = pushed.laid();
+        let tracks = laid
+            .tracks
+            .into_iter()
+            .chain(old.kept)
+            .chain(moved.tracks)
+            .map(New::Track);
+        let vias = laid.vias.into_iter().chain(moved.vias).map(New::Via);
+        let mut remove = old.items;
+        remove.extend(pushed.replaced());
         Some(Command::Route {
             what: Laying::Route,
-            remove: old.items,
-            add: tracks.chain(laid.vias.into_iter().map(New::Via)).collect(),
+            remove,
+            add: tracks.chain(vias).collect(),
         })
     }
 }

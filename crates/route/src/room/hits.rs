@@ -107,6 +107,13 @@ impl Room {
         Some(near?.from)
     }
 
+    /// Everything that the leg is too close to.
+    pub fn too_close(&mut self, a: Point, b: Point) -> Vec<u32> {
+        let mut hits = Vec::new();
+        self.each_hit(a, b, |thing, _| hits.push(thing));
+        hits
+    }
+
     /// Everything that the leg is too close to, with the figures, the worst first.
     pub fn clashes(&mut self, a: Point, b: Point) -> Vec<Clash> {
         let mut hits = Vec::new();

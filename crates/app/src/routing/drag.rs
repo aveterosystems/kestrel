@@ -1,11 +1,15 @@
 //! Dragging a track or a via that is there, with everything that is joined to it kept joined and every rule kept.
 
-use ecad_edit::{Command, Groups, Item, Laying as Step, Outcome};
+use ecad_edit::{Groups, Item, Outcome};
 use ecad_model::{Point, TrackShape};
 use ecad_route::{Clash, Drag, DragOptions, Dragged};
 use gpui::Context;
 
-use super::{UnderWay, picture::picture, ready::Wish};
+use super::{
+    UnderWay,
+    picture::{picture, without},
+    ready::Wish,
+};
 use crate::{
     drawings::{DrawingId, Thing},
     editing::places::{distance, snapped},
@@ -135,12 +139,7 @@ impl Workspace {
             false => dragging.drag.in_the_way(at),
         };
         if before.replaced != dragging.now.replaced {
-            let without = Command::Route {
-                what: Step::DragTrack,
-                remove: dragging.now.replaced.clone(),
-                add: vec![],
-            };
-            dragging.hidden = without.on(self.editing.history().board()).ok();
+            dragging.hidden = without(self.editing.history().board(), &dragging.now.replaced);
             self.editing.version += 1;
             self.patch_board(cx);
         }

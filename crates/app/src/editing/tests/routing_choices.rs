@@ -24,7 +24,7 @@ fn each_choice_has_a_key_before_and_during_a_track(cx: &mut TestAppContext) {
     let first = choices(&view, cx);
     assert_eq!(first, (Corners::FortyFive, Mode::WalkAround, Through::All));
     press(cx, "shift-space shift-r 6");
-    assert_eq!(choices(&view, cx), (Corners::Rounded, Mode::Stop, Through::Between));
+    assert_eq!(choices(&view, cx), (Corners::Rounded, Mode::Push, Through::Between));
     assert_eq!(said(&view, cx), "Vias: between the layers.");
 
     // The via that is to come changes at once.
@@ -40,7 +40,7 @@ fn each_choice_has_a_key_before_and_during_a_track(cx: &mut TestAppContext) {
     assert_eq!(kinds, [ViaKind::Blind, ViaKind::Micro, ViaKind::Through]);
 
     // All the way round.
-    press(cx, "shift-space shift-space shift-space shift-r shift-r");
+    press(cx, "shift-space shift-space shift-space shift-r shift-r shift-r");
     assert_eq!(choices(&view, cx), first);
 }
 

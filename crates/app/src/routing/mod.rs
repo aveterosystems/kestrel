@@ -89,9 +89,13 @@ impl Routing {
         }
     }
 
-    /// The board without the tracks that are being dragged, as they are drawn where they go.
+    /// The board without the tracks and vias that are dragged or pushed aside, as they are drawn where they go.
     pub(crate) fn hidden(&self) -> Option<&Outcome> {
-        self.dragging()?.hidden.as_ref()
+        match &self.now {
+            Some(UnderWay::Track(track)) => track.hidden.as_ref(),
+            Some(UnderWay::Drag(dragging)) => dragging.hidden.as_ref(),
+            _ => None,
+        }
     }
 }
 

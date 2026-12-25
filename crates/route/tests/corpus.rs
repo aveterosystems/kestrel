@@ -1,7 +1,8 @@
 //! Takes the tracks of nets on real boards away and lays them again, and has the design rule check and the
 //! connections looked at after each.
 //!
-//! Run it with `cargo test --release -p ecad-route --test corpus -- --ignored --nocapture`.
+//! Run it with `cargo test --release -p ecad-route --test corpus -- --ignored --nocapture`. The second test lays
+//! the same with what is in the way pushed aside.
 //! `ROUTE_BOARD=video,vme` looks at boards with one of these words in their path alone, `ROUTE_NETS=50` at so
 //! many nets of each. `ROUTE_TELL=1` names every route that did not arrive, and `ROUTE_SAVE=folder` saves the
 //! board after each route there.
@@ -11,6 +12,7 @@ mod replay;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
+use ecad_check::drc::{Finding, Kind};
 use ecad_connect::Line;
 use ecad_model::*;
 use ecad_route::{Corners, *};
@@ -21,6 +23,16 @@ use replay::*;
 #[test]
 #[ignore = "needs the KiCad corpus"]
 fn nets_of_real_boards_can_be_laid_again() {
+    lay_on_all_boards(false);
+}
+
+#[test]
+#[ignore = "needs the KiCad corpus"]
+fn nets_of_real_boards_can_be_laid_again_pushing_others_aside() {
+    lay_on_all_boards(true);
+}
+
+fn lay_on_all_boards(pushes: bool) {
     let nets = number("ROUTE_NETS", 25);
     let (mut all, mut wrong) = (Report::default(), 0);
     for path in demos() {
@@ -32,6 +44,7 @@ fn nets_of_real_boards_can_be_laid_again() {
             name,
             net: NetId::NONE,
             wrong: 0,
+            pushes,
         };
         let mut choice = trial.bench.nets();
         for _ in 0..nets.min(choice.len()) {
@@ -56,6 +69,7 @@ struct Trial {
     name: String,
     net: NetId,
     wrong: usize,
+    pushes: bool,
 }
 
 impl Trial {
@@ -126,7 +140,9 @@ impl Trial {
     fn check(&mut self, route: &Route, told: &str, places: &Places) {
         self.save(route, told, places, "");
         let missing = self.bench.joined.missing_on(self.net);
+        let others = self.bench.joined.missing() - missing;
         let findings = self.bench.lay(&route.command().expect("something to lay"));
+        let findings: Vec<Finding> = findings.into_iter().filter(|f| !self.is_size_as_before(f)).collect();
         for finding in &findings {
             println!("{}: {finding:?}", self.told(told, places));
         }
@@ -134,7 +150,32 @@ impl Trial {
         if still >= missing {
             println!("{}: {missing} were missing and {still} are", self.told(told, places));
         }
-        self.wrong += findings.len() + usize::from(still >= missing);
+        // What is pushed aside stays joined.
+        let others_now = self.bench.joined.missing() - still;
+        if others_now > others {
+            println!(
+                "{}: {others} were missing on other nets and {others_now} are",
+                self.told(told, places)
+            );
+        }
+        self.wrong += findings.len() + usize::from(still >= missing) + usize::from(others_now > others);
+    }
+
+    /// Whether a via is of a wrong size that the board had already, which it is wherever it is laid or pushed to.
+    fn is_size_as_before(&self, finding: &Finding) -> bool {
+        let (board, original) = (&self.bench.board, &self.bench.loaded.board);
+        let is_size = matches!(finding.kind, Kind::HoleSize | Kind::ViaDiameter | Kind::AnnularWidth);
+        let was_there = |item: &ecad_rules::ItemId| match *item {
+            ecad_rules::ItemId::Via(n) => {
+                let via = &board.vias[n as usize];
+                original
+                    .vias
+                    .iter()
+                    .any(|old| (old.size, old.drill) == (via.size, via.drill))
+            }
+            _ => false,
+        };
+        is_size && finding.items.iter().any(was_there)
     }
 
     /// Saves the board as it would be with the route, for a look or for KiCad.
@@ -165,9 +206,14 @@ impl Trial {
             _ => Corners::FortyFive,
         };
         let is_stopping = self.dice.below(6) == 0;
+        let mode = match (self.pushes, is_stopping) {
+            (true, _) => Mode::Push,
+            (false, true) => Mode::Stop,
+            (false, false) => Mode::WalkAround,
+        };
         Options {
             corners,
-            mode: if is_stopping { Mode::Stop } else { Mode::WalkAround },
+            mode,
             ..sizes.clone()
         }
     }
@@ -189,6 +235,7 @@ fn straight(bench: &Bench, line: Line) -> (&'static str, Vec<(Point, Option<Laye
 fn how(options: &Options) -> &'static str {
     match (options.mode, options.corners) {
         (Mode::Stop, _) => "stopping",
+        (Mode::Push, _) => "pushing",
         (_, Corners::FortyFive | Corners::Rounded) => "walking at 45 degrees",
         (_, Corners::Ninety) => "walking at 90 degrees",
         _ => "walking at any angle",

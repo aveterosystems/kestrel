@@ -232,8 +232,8 @@ fn keys_change_the_track_on_its_way(cx: &mut TestAppContext) {
     assert!(tracks(cx).iter().any(|track| matches!(track.shape, TrackShape::Arc(_))));
     press(cx, "shift-r");
     view.read_with(cx, |this, _| {
-        assert_eq!(this.settings.routing.mode, Mode::Stop);
-        assert!(this.is_ticked("stopat") && !this.is_ticked("walk"));
+        assert_eq!(this.settings.routing.mode, Mode::Push);
+        assert!(this.is_ticked("push") && !this.is_ticked("walk"));
     });
     // A key that means something else at other times: the view stays as it is.
     press(cx, "3");
