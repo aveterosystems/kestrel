@@ -69,7 +69,11 @@ impl Scene {
 impl Light {
     /// The lit fills of a scene. A light that fades away may lie over the next scene, where its places mean nothing.
     pub(crate) fn fills<'a>(&'a self, scene: &'a Scene) -> impl Iterator<Item = &'a Fill> {
-        let places = if self.fills.0 == scene.serial { &self.fills.1[..] } else { &[] };
+        let places = if self.fills.0 == scene.serial {
+            &self.fills.1[..]
+        } else {
+            &[]
+        };
         places.iter().map(|&f| &scene.fills[f])
     }
 }
