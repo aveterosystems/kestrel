@@ -31,15 +31,17 @@ impl Workspace {
         if self.parts.part.is_none() {
             return whole;
         }
-        let heading = self.chosen_heading(room, cx);
-        let stage = self.part_stage(room, cx);
+        // In a low panel the line in the list says it. A part out of a zip has no list above it.
+        let has_heading = room.has_drawings() || self.parts.import.is_some();
+        let heading = has_heading.then(|| self.chosen_heading(room, cx)).flatten();
+        let stage = room.has_drawings().then(|| self.part_stage(room, cx));
         let facts = self.part_facts(room, window, cx);
         let checks = self.part_checks(room, cx);
         let buttons = self.part_buttons(room, cx);
         whole
             .children(self.part_banner(cx))
             .children(heading)
-            .child(stage)
+            .children(stage)
             .children(facts)
             .children(checks)
             .children(buttons)

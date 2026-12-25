@@ -23,8 +23,7 @@ impl Workspace {
     pub(super) fn part_stage(&self, room: Room, cx: &mut Context<Self>) -> Div {
         let symbol = self.figure(Drawing::Symbol, "Symbol", cx);
         let footprint = self.figure(Drawing::Footprint, "Footprint", cx);
-        let has_model = room != Room::Panel { is_tall: false };
-        let model = has_model.then(|| self.figure(Drawing::Model, "3D model", cx));
+        let model = room.has_model().then(|| self.figure(Drawing::Model, "3D model", cx));
         let row = || div().flex().gap(px(GAP)).min_h_0();
         let body = match room {
             Room::Window { .. } => row().flex_1().my(px(12.)).child(symbol).child(
@@ -37,7 +36,7 @@ impl Workspace {
                     .child(footprint)
                     .children(model),
             ),
-            Room::Panel { is_tall } => div()
+            Room::Panel { .. } => div()
                 .flex()
                 .flex_col()
                 .flex_none()
@@ -45,7 +44,7 @@ impl Workspace {
                 .my(px(8.))
                 .child(
                     row()
-                        .h(px(if is_tall { 132. } else { 128. }))
+                        .h(px(if room.has_model() { 132. } else { 128. }))
                         .child(symbol)
                         .child(footprint),
                 )

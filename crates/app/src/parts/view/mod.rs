@@ -28,17 +28,27 @@ const SHELVES: f32 = 196.;
 const NARROW: f32 = 880.;
 /// The panel has room for the 3D model from this height on.
 const TALL: f32 = 640.;
+/// And for the symbol and the footprint from this one. Lower than that, the button to place the part comes first.
+const DRAWN: f32 = 520.;
 
 /// Where the part browser is, which decides how much it shows.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Room {
     Window { is_narrow: bool },
-    Panel { is_tall: bool },
+    Panel { high: f32 },
 }
 
 impl Room {
     fn is_panel(self) -> bool {
         matches!(self, Self::Panel { .. })
+    }
+
+    fn has_drawings(self) -> bool {
+        !matches!(self, Self::Panel { high } if high < DRAWN)
+    }
+
+    fn has_model(self) -> bool {
+        !matches!(self, Self::Panel { high } if high < TALL)
     }
 
     /// A button below the details, in the size that fits.
@@ -100,14 +110,14 @@ impl Workspace {
     /// The browser beside the drawings.
     pub(crate) fn parts_panel(&mut self, high: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         self.keep_parts_current(cx);
-        let room = Room::Panel { is_tall: high >= TALL };
+        let room = Room::Panel { high };
         let top = self.parts_top(room, window, cx);
         // A part out of a zip has more to say, and the others can wait until it is looked over.
         let parts = self
             .parts
             .import
             .is_none()
-            .then(|| self.parts_list(room, cx).flex_1().min_h(px(100.)));
+            .then(|| self.parts_list(room, cx).flex_1().min_h(px(66.)));
         let details = self.part_details(room, window, cx).flex_none();
         div()
             .debug_selector(|| "parts panel".into())

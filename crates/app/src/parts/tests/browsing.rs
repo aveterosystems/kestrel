@@ -1,7 +1,7 @@
 //! Searching, shelves, stars, footprints and pins.
 
 use ecad_parts::Weight;
-use gpui::{Modifiers, TestAppContext, px};
+use gpui::{Modifiers, TestAppContext, px, size};
 
 use super::{Project, click, is_shown, on_show, place_of};
 use crate::{layout::Panel, settings::Settings};
@@ -160,6 +160,23 @@ fn the_browser_can_stay_beside_the_drawings(cx: &mut TestAppContext) {
     assert_eq!(on_show(&view, cx), None);
     click("dock parts", cx);
     assert!(is_shown("parts window", cx) && !is_shown("parts panel", cx));
+}
+
+#[gpui::test]
+fn a_low_panel_still_has_its_button(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (_, cx) = project.window(cx);
+    cx.simulate_keystrokes("p c");
+    cx.run_until_parked();
+    click("part AMP4", cx);
+    click("dock parts", cx);
+    assert!(is_shown("figure Symbol", cx));
+    // The smallest that the window goes.
+    cx.simulate_resize(size(px(900.), px(560.)));
+    cx.run_until_parked();
+    assert!(!is_shown("figure Symbol", cx));
+    let [panel, button] = ["parts panel", "place part"].map(|name| cx.debug_bounds(name).unwrap());
+    assert!(button.bottom() <= panel.bottom(), "{button:?} is outside {panel:?}");
 }
 
 #[gpui::test]

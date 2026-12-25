@@ -36,11 +36,11 @@ fn a_part_follows_the_pointer_and_is_one_step(cx: &mut TestAppContext) {
         assert_eq!(&*parts[1].library, "Small:R_0402");
         assert_eq!(this.editing.history().to_undo(), Some("Place a part"));
     });
-    cx.simulate_keystrokes("cmd-z");
+    cx.simulate_keystrokes("ctrl-z");
     cx.run_until_parked();
     assert_eq!(count(cx), 1);
     view.read_with(cx, |this, _| assert!(this.editing.history().to_undo().is_none()));
-    cx.simulate_keystrokes("cmd-shift-z");
+    cx.simulate_keystrokes("ctrl-y");
     cx.run_until_parked();
     assert_eq!(count(cx), 2);
 }
@@ -124,10 +124,10 @@ fn in_the_schematic_a_part_has_the_footprint_that_was_chosen(cx: &mut TestAppCon
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     view.read_with(cx, |this, _| assert_eq!(this.settings.parts.recent, ["Small:R"]));
-    cx.simulate_keystrokes("cmd-z");
+    cx.simulate_keystrokes("ctrl-z");
     cx.run_until_parked();
     assert_eq!(placed(cx), [first]);
-    cx.simulate_keystrokes("cmd-z");
+    cx.simulate_keystrokes("ctrl-z");
     cx.run_until_parked();
     assert_eq!(placed(cx), []);
 }
