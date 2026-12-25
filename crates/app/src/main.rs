@@ -49,6 +49,7 @@ mod fonts;
 mod keys;
 mod layout;
 mod measure;
+mod outlines;
 mod overlays;
 mod panels;
 mod parts;

@@ -81,6 +81,7 @@ impl Workspace {
             marks.push(Mark::Box { area, touching });
         }
         marks.extend(self.routing_marks());
+        marks.extend(self.outline_marks(cx));
         BoardLook {
             visible: visible.collect(),
             active: design.facts.copper.get(shows.layer).copied().unwrap_or(LayerId(0)),

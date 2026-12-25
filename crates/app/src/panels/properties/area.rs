@@ -1,15 +1,15 @@
 //! A copper area: its size and layers, and how it is filled.
 
 use ecad_edit::{AreaSetting, Command, Item, Setting};
-use ecad_model::{Corners, Hatch, Islands, MM, PadJoin, Point, PourStyle, Zone};
+use ecad_model::{Corners, Hatch, Islands, MM, NetId, PadJoin, Point, PourStyle, Zone};
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, Window, div, px};
 
 use crate::{
     editing::boxes::Figure,
-    overlays::{MenuLine, OverlayContent},
+    overlays::{FoundKind, MenuLine, OverlayContent},
     settings::Unit,
     widgets::rows::{pairs, row},
-    widgets::{chooser, opens},
+    widgets::{boxed_chooser, opens},
     workspace::Workspace,
 };
 
@@ -47,11 +47,12 @@ impl Workspace {
         let title = zone.name.as_deref().unwrap_or("Copper area").to_owned();
         let heading = self.heading(title, self.design.net_name(zone.net), buttons);
         let copper = self.area_copper(&zone);
+        let net = self.area_net_chooser(&zone, cx).mb(px(8.)).into_any_element();
         let filling = self.area_filling(&zone, window, cx);
         let unit = self.unit().name();
         vec![
             heading,
-            self.section("Copper", "", vec![copper], window, cx),
+            self.section("Copper", "", vec![net, copper], window, cx),
             self.section("Filling", unit, filling, window, cx),
         ]
     }
@@ -134,7 +135,7 @@ impl Workspace {
     }
 
     /// A named button that shows one property of the area, and lists the others there are.
-    fn area_chooser<T: Clone + PartialEq + 'static>(
+    pub(super) fn area_chooser<T: Clone + PartialEq + 'static>(
         &self,
         name: &'static str,
         choices: &Choices<T>,
@@ -142,16 +143,8 @@ impl Workspace {
         setting: fn(T) -> AreaSetting,
         cx: &mut Context<Self>,
     ) -> Div {
-        let theme = &self.theme;
         let shown = choices.iter().find(|(_, choice)| *choice == now);
-        let button = chooser(name, name, shown.map_or("Other", |(name, _)| *name), theme)
-            .w_full()
-            .h(px(27.))
-            .px(px(9.))
-            .rounded(px(7.))
-            .border_1()
-            .border_color(theme.line)
-            .bg(theme.field);
+        let button = boxed_chooser(name, name, shown.map_or("Other", |(name, _)| *name), &self.theme);
         let choices = choices.to_vec();
         let opened = opens(button, cx, move |this, at, window, cx| {
             let line = |(name, choice): &(&'static str, T)| {
@@ -165,8 +158,30 @@ impl Workspace {
             let list = choices.iter().map(line).collect();
             this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
         });
-        let title = div().text_size(px(12.)).text_color(theme.ink3).mb(px(1.)).child(name);
-        div().flex_1().min_w_0().child(title).child(opened)
+        self.titled(name, opened)
+    }
+
+    /// The net of a copper area, which opens the list of nets to choose another from.
+    fn area_net_chooser(&self, zone: &Zone, cx: &mut Context<Self>) -> Div {
+        let shown = match zone.net {
+            NetId::NONE => "No net".to_owned(),
+            net => self.design.net_name(net).to_owned(),
+        };
+        let button = boxed_chooser("areanet", "Net", shown, &self.theme);
+        let opened = opens(button, cx, |this, _, window, cx| {
+            this.open_palette(Some(FoundKind::AreaNet), window, cx)
+        });
+        self.titled("Net", opened)
+    }
+
+    /// A small name above what it names.
+    pub(super) fn titled(&self, name: &'static str, body: impl IntoElement) -> Div {
+        let title = div()
+            .text_size(px(12.))
+            .text_color(self.theme.ink3)
+            .mb(px(1.))
+            .child(name);
+        div().flex_1().min_w_0().child(title).child(body)
     }
 }
 

@@ -53,6 +53,7 @@ use crate::{
     export::Export,
     keys::{Keys, press::HeldKeys},
     layout::Frame,
+    outlines::Outlines,
     overlays::{Overlay, ShortcutCapture},
     panels::{browse::Browser, tables::TablesPanel},
     parts::PartBrowser,
@@ -89,6 +90,8 @@ pub(crate) struct Workspace {
     pub editing: Editing,
     pub drafting: Drafting,
     pub sheet_tools: SheetTools,
+    /// Draws copper areas, rule areas and the board's outline, and changes their corners.
+    pub outlines: Outlines,
     /// Keeps the copper of areas up to date.
     pub refilling: Refilling,
     /// Lays tracks and vias, and drags them.

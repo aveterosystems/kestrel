@@ -1,11 +1,11 @@
-//! How a copper area is filled, as far as it can be changed on its own.
+//! How a copper area is filled, and what a rule area keeps out, as far as each can be changed on its own.
 
 use ecad_model::*;
 
 use super::Error;
 use super::draft::Draft;
 
-/// A property of a copper area and its new value.
+/// A property of a copper area or a rule area and its new value.
 #[derive(Clone, Debug, PartialEq)]
 pub enum AreaSetting {
     /// To copper of other nets, where no rule asks for more.
@@ -21,32 +21,50 @@ pub enum AreaSetting {
     Style(PourStyle),
     Corners(Corners),
     Islands(Islands),
+    /// Of a rule area alone.
+    Forbids(Keepout),
+    /// Every copper layer the area is on. Copper on the others goes.
+    Layers(LayerSet),
 }
 
 /// The bounds KiCad keeps to.
 const NARROWEST: Nm = MM / 40;
 const FARTHEST: Nm = 500 * MM;
 
-/// Changes an area. False when it is a rule area, which has no copper.
+/// Changes an area. False when it does not have the setting: a rule area has no copper, and a copper area forbids
+/// nothing.
 pub(super) fn set_area(draft: &mut Draft, area: u32, to: &AreaSetting) -> Result<bool, Error> {
-    if draft.board.zones[area as usize].keepout.is_some() {
-        return Ok(false);
-    }
     let mut zone = (*draft.board.zones[area as usize]).clone();
-    match to {
-        AreaSetting::Clearance(clearance) => zone.clearance = *clearance,
-        AreaSetting::SmallestWidth(width) => zone.min_width = *width,
-        AreaSetting::Join(join) => zone.join = *join,
-        AreaSetting::SpokeGap(gap) => zone.spoke_gap = *gap,
-        AreaSetting::SpokeWidth(width) => zone.spoke_width = *width,
-        AreaSetting::Priority(priority) => zone.priority = *priority,
-        AreaSetting::Style(style) => zone.pour.style = style.clone(),
-        AreaSetting::Corners(corners) => zone.pour.corners = *corners,
-        AreaSetting::Islands(islands) => zone.pour.islands = *islands,
+    match (to, zone.keepout.is_some()) {
+        (AreaSetting::Forbids(keepout), true) => zone.keepout = Some(*keepout),
+        (AreaSetting::Layers(layers), _) => set_layers(&draft.board, &mut zone, *layers)?,
+        (AreaSetting::Forbids(_), false) | (_, true) => return Ok(false),
+        (AreaSetting::Clearance(clearance), _) => zone.clearance = *clearance,
+        (AreaSetting::SmallestWidth(width), _) => zone.min_width = *width,
+        (AreaSetting::Join(join), _) => zone.join = *join,
+        (AreaSetting::SpokeGap(gap), _) => zone.spoke_gap = *gap,
+        (AreaSetting::SpokeWidth(width), _) => zone.spoke_width = *width,
+        (AreaSetting::Priority(priority), _) => zone.priority = *priority,
+        (AreaSetting::Style(style), _) => zone.pour.style = style.clone(),
+        (AreaSetting::Corners(corners), _) => zone.pour.corners = *corners,
+        (AreaSetting::Islands(islands), _) => zone.pour.islands = *islands,
     }
-    check(&zone)?;
+    // A rule area has no copper, so how it would be filled is never asked.
+    if zone.keepout.is_none() {
+        check(&zone)?;
+    }
     *draft.zone(area) = zone;
     Ok(true)
+}
+
+fn set_layers(board: &Board, zone: &mut Zone, layers: LayerSet) -> Result<(), Error> {
+    let copper = board.copper().collect::<LayerSet>();
+    if layers == LayerSet::default() || layers.iter().any(|l| !copper.contains(l)) {
+        return Err(Error::Unfit("An area needs one or more copper layers."));
+    }
+    zone.layers = layers;
+    zone.fills.retain(|fill| layers.contains(fill.layer));
+    Ok(())
 }
 
 fn check(zone: &Zone) -> Result<(), Error> {

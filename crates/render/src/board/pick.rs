@@ -45,7 +45,12 @@ impl Scene {
             .near(&area)
             .filter(|e| strength(view, e.item) > 0.0 && e.layers.iter().any(|l| view.shows(&self.board, l)))
             .filter_map(|e| {
-                let miss = self.miss(view, e.item, at)?;
+                // An area's edge is how KiCad picks it, and the only way to reach one that lies under a part.
+                let edge = self.zone_edge(e.item, at).filter(|d| *d <= slack);
+                let miss = match edge {
+                    Some(d) => d,
+                    None => self.miss(view, e.item, at)?,
+                };
                 if miss > slack {
                     return None;
                 }
@@ -54,6 +59,7 @@ impl Scene {
                 let front =
                     e.layers.contains(view.active) || matches!(e.item, Item::Pad(..)) && e.layers.iter().any(facing);
                 let (group, kind) = match e.item {
+                    _ if edge.is_some() => (0, 5),
                     Item::Pad(..) => (0, 0),
                     Item::Via(_) => (0, 1),
                     Item::Track(_) => (0, 2),
@@ -85,7 +91,8 @@ impl Scene {
             Item::PartZone(i, k) => self.board.footprints.get(i as usize)?.zones.get(k as usize),
             _ => None,
         };
-        if let Some(z) = zone.filter(|z| !z.fills.is_empty()) {
+        // Inside an area only its fill can be clicked; one without fill is picked by its edge, as in KiCad.
+        if let Some(z) = zone {
             let hit = |f: &ZoneFill| {
                 view.shows(&self.board, f.layer) && geometry::inside(at, std::slice::from_ref(&f.outline))
             };
@@ -96,9 +103,16 @@ impl Scene {
             .map(|s| s.distance(at))
             .fold(f64::MAX, f64::min)
             .max(0.0);
-        // Areas and parts are large, so only a click inside one counts.
-        let large = matches!(item, Item::Zone(_) | Item::PartZone(..) | Item::Footprint(_));
-        (!large || d == 0.0).then_some(d)
+        // Parts are large, so only a click inside one counts.
+        (!matches!(item, Item::Footprint(_)) || d == 0.0).then_some(d)
+    }
+
+    /// How far a place is from the outline of an area on the board.
+    fn zone_edge(&self, item: Item, at: Point) -> Option<f64> {
+        let Item::Zone(i) = item else { return None };
+        let rings = &self.board.zones.get(i as usize)?.outline;
+        let lines = rings.iter().flat_map(|r| geometry::edges(r));
+        lines.map(|(a, b)| geometry::line_distance(at, a, b)).reduce(f64::min)
     }
 
     /// Everything that lies inside a box, or that it touches.

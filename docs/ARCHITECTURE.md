@@ -167,6 +167,9 @@ All paths are below `crates/app/src`.
 | Laying tracks: following the pointer, clicks, going back | `routing/way.rs`, with the start in `start.rs` and the end in `end.rs` |
 | Placing a via, dragging with the router, finishing by itself | `routing/vias.rs`, `routing/drag.rs`, `routing/by_itself.rs` |
 | The note at the pointer and the panel while routing | `routing/readout.rs`, `routing/properties.rs` |
+| Drawing copper areas, rule areas, keep-outs and the board outline; closing them | `outlines/clicks.rs`, with the geometry in `ecad_edit::outline` |
+| Dragging, adding and removing corners of what is selected | `outlines/grips.rs` |
+| The panel of a rule area; the net of a copper area | `panels/properties/rule_area.rs`, `panels/properties/area.rs` |
 | Filling copper areas after each edit | `refilling/run.rs`, `refilling/work.rs` |
 | Saving, and asking before changes are lost | `editing/saving.rs`, `editing/leaving.rs`, `design/board_file.rs`, `design/schematic_file.rs` |
 | Asking before old copper is saved | `editing/areas.rs` |

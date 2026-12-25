@@ -92,6 +92,26 @@ fn a_click_finds_what_was_meant() {
 }
 
 #[test]
+fn a_click_on_the_edge_of_an_area_inside_a_part_finds_the_area() {
+    // A keep-out has no fill, and this one lies wholly over a part, as KiCad lets one.
+    let b = board(
+        r#"(footprint "x" (layer "F.Cu") (at 5 5)
+             (pad "1" smd rect (at 0 0) (size 2 2) (layers "F.Cu") (net 1 "A"))
+             (pad "2" smd rect (at 8 0) (size 2 2) (layers "F.Cu") (net 2 "B")))
+           (zone (net 0) (net_name "") (layer "F.Cu") (hatch edge 0.5)
+             (keepout (tracks not_allowed) (vias not_allowed) (pads not_allowed) (copperpour not_allowed) (footprints allowed))
+             (polygon (pts (xy 7 4.5) (xy 11 4.5) (xy 11 5.5) (xy 7 5.5))))"#,
+    );
+    let scene = Scene::build(&b);
+    let v = view(&scene);
+    let first = |x, y| scene.pick(&v, Point::mm(x, y), 3.0).first().copied();
+    assert_eq!(first(9.0, 4.5), Some(Item::Zone(0)));
+    assert_eq!(first(9.0, 4.52), Some(Item::Zone(0)));
+    // Well inside it the part is still what is meant.
+    assert_eq!(first(9.0, 5.0), Some(Item::Footprint(0)));
+}
+
+#[test]
 fn a_box_takes_what_is_inside_or_what_it_touches() {
     let b = board(
         r#"(segment (start 0 0) (end 10 0) (width 0.2) (layer "F.Cu") (net 1))

@@ -13,6 +13,7 @@ use crate::{
     design::{Design, open::open_with},
     drawings::shows::BoardShows,
     editing::{RecoveryCopy, Then},
+    outlines::Outlines,
     settings::home::home,
     sheet_tools::SheetTools,
     simulate::Simulation,
@@ -143,6 +144,7 @@ impl Workspace {
         self.editing.open(&design);
         self.drafting.open(&design);
         self.sheet_tools = SheetTools::default();
+        self.outlines = Outlines::default();
         self.export.open(&design);
         self.stack_page = StackPage::default();
         self.simulation = Simulation::new(&design);

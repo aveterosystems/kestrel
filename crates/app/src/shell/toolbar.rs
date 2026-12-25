@@ -43,6 +43,8 @@ fn tool_note(id: &str) -> &'static str {
         "measure" => "Click two points.",
         "zone" => "Click the corners of the area.",
         "rulearea" => "Click the corners of the rule area.",
+        "keepout" => "Click the corners of the keep-out.",
+        "outline" => "Click the corners of the board's outline.",
         "wire" | "bus" => "Click a pin or wire to start.",
         "label" => "Click a wire to name it.",
         "global" => "Click a wire, or where the label goes.",
@@ -66,7 +68,7 @@ impl Workspace {
             _ if self.drags_until_click() => "Click to place it, or press Escape to give up.",
             _ if self.is_held() => "",
             _ if self.routing.is_under_way() => "Click corners, then a pad. Esc to stop.",
-            _ => tool_note(self.tool),
+            _ => self.outline_note().unwrap_or(tool_note(self.tool)),
         };
         place(rect)
             .flex()
@@ -119,6 +121,7 @@ impl Workspace {
             .text_color(self.theme.ink3)
             .child(div().flex_1().min_w_0().truncate().child(note))
             .children(self.routing_choices_in_short(cx))
+            .children(self.outline_choices_in_short(cx))
     }
 
     fn side_button(

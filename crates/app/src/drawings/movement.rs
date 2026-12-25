@@ -91,6 +91,9 @@ impl Workspace {
         if drawing == DrawingId::Sheet && button == MouseButton::Left && self.sheet_pressed(e, window, cx) {
             return;
         }
+        if drawing == DrawingId::Board && button == MouseButton::Left && self.board_pressed(e, cx) {
+            return;
+        }
         match drawing {
             DrawingId::Solid => {
                 let at = self.canvas_position(drawing, e.position);
@@ -125,6 +128,21 @@ impl Workspace {
             return true;
         }
         twice && self.tool == "select" && (self.enter_child_sheet(e, cx) || self.rename_at(at, window, cx))
+    }
+
+    /// A tool that draws outlines works as soon as the button goes down, and a double-click closes the outline. A press on
+    /// a corner of what is selected takes it, and the drag that follows moves it. False when the press may still become
+    /// a click, a box or a drag of something else.
+    fn board_pressed(&mut self, e: &MouseDownEvent, cx: &mut Context<Self>) -> bool {
+        let Some(at) = self.drawing_position(DrawingId::Board, e.position, cx) else {
+            return false;
+        };
+        if self.draws_outline() {
+            self.outline_pressed(at, e.click_count == 2, cx);
+            return true;
+        }
+        self.grip_pressed(at, cx);
+        false
     }
 
     /// The left button leaves what is carried under the pointer, and the right one puts it back.

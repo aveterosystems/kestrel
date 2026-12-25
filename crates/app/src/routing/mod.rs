@@ -36,7 +36,7 @@ use gpui::{AppContext, Context, Task};
 
 use crate::{drawings::DrawingId, workspace::Workspace};
 use by_itself::Search;
-pub(crate) use choices::RoutingChoices;
+pub(crate) use choices::{RoutingChoices, after, name};
 use drag::Dragging;
 use ready::Wish;
 use way::Track;

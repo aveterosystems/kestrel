@@ -3,6 +3,7 @@
 use ecad_model::*;
 
 use super::fragment::Fragment;
+use super::fresh::keepout as keepout_text;
 use super::points::{change_outline, pts};
 use super::pour::{fill_settings, join_word};
 use super::{UNSAVED, Writer};
@@ -12,7 +13,10 @@ impl Writer<'_> {
     pub fn zone(&self, f: &mut Fragment, node: Node, old: &Zone, new: &Zone) -> Result<(), Error> {
         let rings: Vec<Node> = node.all("polygon").filter_map(|p| p.get("pts")).collect();
         let rings: Vec<Node> = rings.into_iter().filter(|r| r.arg(0).is_some()).collect();
-        let is_known = (old.keepout, old.teardrop) == (new.keepout, new.teardrop) && self.has_same_offsets(old, new);
+        // A rule area may forbid other things, but stays a rule area.
+        let is_known = old.keepout.is_some() == new.keepout.is_some()
+            && old.teardrop == new.teardrop
+            && self.has_same_offsets(old, new);
         if !is_known || rings.len() != new.outline.len() || rings.len() != old.outline.len() {
             return Err(UNSAVED);
         }
@@ -20,6 +24,9 @@ impl Writer<'_> {
             change_outline(f, ring, old, new)?;
         }
         self.zone_layers(f, node, old.layers, new.layers)?;
+        if let (true, Some(keepout)) = (old.keepout != new.keepout, new.keepout) {
+            f.replace(node.get("keepout").ok_or(UNSAVED)?, keepout_text(keepout).trim_start())?;
+        }
         settings(f, node, old, new)?;
         if old.fills != new.fills {
             self.fills(f, node, old, new)?;

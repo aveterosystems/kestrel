@@ -153,6 +153,10 @@ impl Workspace {
                 }
             }
             Some(d @ Drag::Drawing { .. }) if land => self.drawing_released(d, window, cx),
+            Some(Drag::Drawing { .. }) => {
+                // A corner that was on its way stays where it was.
+                self.outlines.end_drag();
+            }
             _ => {}
         }
         cx.notify();

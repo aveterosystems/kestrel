@@ -1,7 +1,7 @@
 //! What a right click offers on a net, a part, a drawing or a panel.
 
-use ecad_model::NetId;
-use gpui::{Context, Window};
+use ecad_model::{NetId, Point};
+use gpui::{App, Context, Window};
 
 use crate::{
     commands::COMMANDS,
@@ -80,6 +80,14 @@ impl Workspace {
         list
     }
 
+    /// What can be done with the corner of what is selected at a place, before everything else.
+    fn with_corner(&self, mut list: Vec<Option<MenuLine>>, at: Option<Point>, cx: &App) -> Vec<Option<MenuLine>> {
+        if let Some(line) = at.and_then(|at| self.corner_menu_line(at, cx)) {
+            list.splice(0..0, [Some(line), None]);
+        }
+        list
+    }
+
     /// What can be done with things on the sheet.
     fn drawn_menu(&self) -> Vec<Option<MenuLine>> {
         let ids = [
@@ -134,7 +142,9 @@ impl Workspace {
                 list.extend(self.net_menu(n));
                 list
             }
-            _ if !self.selection.things().is_empty() => self.things_menu(),
+            _ if !self.selection.things().is_empty() => {
+                self.with_corner(self.things_menu(), self.pointer_on_board(), cx)
+            }
             (_, Some(n)) => self.net_menu(n),
             _ => ids
                 .iter()

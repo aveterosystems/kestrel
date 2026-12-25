@@ -10,6 +10,7 @@
 //! - `keeping`: saving, and asking before anything is lost; `recovery`: what is kept when the program stops
 //! - `refilling`: the copper of areas, which follows every edit
 //! - `laying`: tracks and vias; `router_drags`: dragging them with the router
+//! - `outlining`: areas and outlines drawn by clicks, and their corners
 
 mod changing;
 mod grouping;
@@ -17,6 +18,7 @@ mod keeping;
 mod laying;
 mod marking;
 mod moving;
+mod outlining;
 mod recovery;
 mod refilling;
 mod relayering;

@@ -269,7 +269,8 @@ fn fill_name(fill: Fill) -> &'static str {
     }
 }
 
-fn keepout(k: Keepout) -> String {
+/// What a rule area forbids, with a space before it.
+pub(super) fn keepout(k: Keepout) -> String {
     let may = |forbidden: bool| if forbidden { "not_allowed" } else { "allowed" };
     format!(
         " (keepout (tracks {}) (vias {}) (pads {}) (copperpour {}) (footprints {}))",

@@ -70,6 +70,9 @@ impl Workspace {
             self.held = None;
             return true;
         }
+        if self.draws_outline() && self.held.is_none() && self.outline_key(&chord, cx) {
+            return true;
+        }
         let on_drawing = [&self.focus, &self.panes_focus[0], &self.panes_focus[1]]
             .iter()
             .any(|f| f.is_focused(window));
