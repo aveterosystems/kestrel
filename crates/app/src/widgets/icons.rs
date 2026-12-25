@@ -20,6 +20,8 @@ pub(crate) const STOP: &str = r#"<path d="M5 5h6v6H5z"/>"#;
 pub(crate) const CHECK: &str = r#"<path d="M3 8.5l2 2 3.5-4M9.5 11h4M10.5 6h3"/>"#;
 pub(crate) const FILTER: &str = r#"<path d="M2.5 3h11L9.5 8v5l-3-1.5V8z"/>"#;
 
+/// The kestrel of the logo, from `design/logo/mark.svg`.
+pub(crate) const MARK: &str = r##"<path fill="#000" stroke="none" transform="translate(8.4 7.7) scale(.03125) rotate(40)" d="M-4 -136C9 -143 22 -139 28 -130C36 -129 42 -123 42 -113C37 -117 32 -116 29 -112C27 -99 28 -84 38 -86C52 -90 58 -114 82 -117C138 -122 203 -72 246 8C205 -26 169 -38 131 -36C92 -33 50 -20 32 8C24 22 21 44 20 70L40 168Q0 184 -40 168L-20 70C-21 44 -25 22 -35 8C-54 -18 -100 -34 -152 -36C-196 -38 -238 -26 -286 8C-236 -72 -160 -122 -90 -118C-58 -115 -48 -89 -35 -86C-24 -84 -26 -124 -4 -136ZM-42.4 180Q0 197 42.4 180L46.5 200Q0 220 -46.5 200Z"/>"##;
 pub(crate) const EYE: &str =
     r#"<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="1.9"/>"#;
 pub(crate) const EYE_OFF: &str =
