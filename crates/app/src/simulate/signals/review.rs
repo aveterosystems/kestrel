@@ -37,6 +37,11 @@ impl Reviewed {
         self.changes.values().map(|c| c.1.len()).sum()
     }
 
+    /// How many of them nothing can be said of.
+    pub(in crate::simulate) fn count_unknown(&self) -> usize {
+        self.unknown.iter().map(|u| u.1).sum()
+    }
+
     pub(in crate::simulate) fn is_done(&self) -> bool {
         self.left == 0 && self.problems.is_empty() && !self.changes.is_empty()
     }

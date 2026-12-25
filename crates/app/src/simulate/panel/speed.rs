@@ -58,7 +58,8 @@ impl Workspace {
     }
 }
 
-fn capital(words: &str) -> String {
+/// As it stands at the start of a line.
+pub(super) fn capital(words: &str) -> String {
     let mut letters = words.chars();
     let first = letters.next().map(|c| c.to_uppercase().to_string());
     first.unwrap_or_default() + letters.as_str()

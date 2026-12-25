@@ -58,6 +58,7 @@ impl Workspace {
         let review = &self.simulation.lines.review;
         let small = match review.worst.len() {
             _ if !review.is_done() => return None,
+            0 if review.count_unknown() > 0 => format!("{} not worked out", review.count_unknown()),
             0 => "Nothing stands out".to_owned(),
             count => format!("{count} to look at"),
         };

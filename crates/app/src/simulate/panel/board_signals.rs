@@ -31,7 +31,13 @@ impl Workspace {
         };
         let about = match (count, reviewed.left) {
             (0, 0) => "No signal on this board changes layer, unless it is a slow one.".to_owned(),
-            (count, 0) => format!("{count} layer changes were worked out. Slow signals are left out."),
+            (count, 0) => match reviewed.count_unknown() {
+                0 => format!("All {count} layer changes were worked out. Slow signals are left out."),
+                unknown => format!(
+                    "Of {count} layer changes, {unknown} could not be worked out and need your own eye. Slow signals are \
+                     left out."
+                ),
+            },
             (count, left) => format!("{count} layer changes so far, the fastest signals first. {left} signals to go."),
         };
         self.heading(title, about, vec![])
@@ -92,7 +98,7 @@ impl Workspace {
         if unknown.is_empty() {
             return None;
         }
-        let count: usize = unknown.iter().map(|u| u.1).sum();
+        let count = self.simulation.lines.review.count_unknown();
         let supplies = unknown.iter().any(|u| matches!(u.0, Unknown::OtherNet(..)));
         let rows = unknown.into_iter().enumerate().map(|(i, (why, count, signal, at))| {
             list_line(
@@ -137,6 +143,7 @@ impl Workspace {
             None => format!("{count}, not worked out"),
             Some(worst) if worst.stands_out() => format!("{count}, at worst {}", share(worst)),
             Some(_) if known().count() < count => format!("{count}, some not worked out"),
+            Some(_) if count == 1 => "1, under 1 %".to_owned(),
             Some(_) => format!("{count}, each under 1 %"),
         };
         Some(div().child(text(words)).into_any_element())

@@ -6,7 +6,7 @@ use crate::{
     panels::section::list_line,
     simulate::{
         ResultKind,
-        panel::remark,
+        panel::{remark, speed::capital},
         signals::{Fault, Place, Scope, Signal, signal_name},
     },
     workspace::{Selection, View, Workspace},
@@ -86,19 +86,18 @@ impl Workspace {
     pub(super) fn signal_line(&self, signal: Signal, on: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let known = self.simulation.lines.verdicts.get(&signal);
         let speed = || {
-            self.speed_of(signal).map_or("", |s| {
+            self.speed_of(signal).map_or(String::new(), |s| {
                 if s.typed.is_some() {
-                    "As you typed"
+                    "As you typed".to_owned()
                 } else {
                     // How fast it is taken to be is said with the signal itself. Here its name needs the room.
-                    self.kind_name(s).split(" at ").next().unwrap_or_default()
+                    capital(self.kind_name(s).split(" at ").next().unwrap_or_default())
                 }
             })
         };
-        let small = known.map_or_else(
-            || speed().to_owned(),
-            |(usual, target, _)| usual.map_or("No figure".to_owned(), |z| format!("{z:.1} of {target} Ω")),
-        );
+        let small = known.map_or_else(speed, |(usual, target, _)| {
+            usual.map_or("No figure".to_owned(), |z| format!("{z:.1} of {target} Ω"))
+        });
         let name = signal_name(&self.design, signal);
         list_line(
             ("signal", signal.net.0 as usize),
