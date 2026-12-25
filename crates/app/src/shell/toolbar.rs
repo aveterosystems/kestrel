@@ -1,4 +1,5 @@
-//! The tools over the drawings.
+//! The head of the middle panel: the tools of the drawing in front, each always in its place, then a row with what to
+//! do next with the tool in hand and what can be chosen for it.
 
 use gpui::{
     Context, Div, FontWeight, IntoElement, MouseButton, ParentElement, Role, Stateful, Styled, div, prelude::*, px,
@@ -82,39 +83,47 @@ impl Workspace {
             .border_color(theme.line)
             .whitespace_nowrap()
             .child(self.side_button("sideleft", Side::Left, icons::LEFT, cx))
-            .child(
-                // In a narrow window the tools scroll, so what is right of them stays in reach.
-                follows(
-                    div()
-                        .id("strip")
-                        .flex()
-                        .flex_shrink_1()
-                        .min_w_0()
-                        .overflow_x_scroll()
-                        .rounded(px(6.)),
-                    &self.scroll("tools"),
-                    tools
-                        .role(Role::Toolbar)
-                        .aria_label("Tools")
-                        .flex()
-                        .flex_none()
-                        .gap(px(1.)),
+            .when(!self.has_nothing_open(), |s| {
+                s.child(
+                    // In a narrow window the tools scroll, so what is right of them stays in reach.
+                    follows(
+                        div()
+                            .id("strip")
+                            .flex()
+                            .flex_shrink_1()
+                            .min_w_0()
+                            .overflow_x_scroll()
+                            .rounded(px(6.)),
+                        &self.scroll("tools"),
+                        tools
+                            .role(Role::Toolbar)
+                            .aria_label("Tools")
+                            .flex()
+                            .flex_none()
+                            .gap(px(1.)),
+                    )
+                    .on_mouse_down(MouseButton::Right, customises(Page::Toolbar, cx)),
                 )
-                .on_mouse_down(MouseButton::Right, customises(Page::Toolbar, cx)),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .when(!note.is_empty(), |s| s.px(px(8.)))
-                    .flex()
-                    .items_center()
-                    .text_color(theme.ink2)
-                    .child(div().min_w_0().truncate().child(note)),
-            )
+            })
+            .child(self.tool_row(note, cx))
             .child(self.checks_button(cx))
             .child(self.side_button("sidebottom", Side::Bottom, icons::BOTTOM, cx))
             .child(self.side_button("sideright", Side::Right, icons::RIGHT, cx))
+    }
+
+    /// What to do next with the tool in hand, and on the right what can be chosen for it.
+    fn tool_row(&self, note: &'static str, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .px(px(8.))
+            .text_color(self.theme.ink3)
+            .child(div().flex_1().min_w_0().truncate().child(note))
+            .children(self.routing_choices_in_short(cx))
     }
 
     fn side_button(
@@ -158,11 +167,7 @@ impl Workspace {
 
     fn drawing_tools(&self, narrow: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = &self.theme;
-        let set = if self.view == View::Schematic {
-            SHEET_TOOLS
-        } else {
-            BOARD_TOOLS
-        };
+        let set = if self.sheet_active() { SHEET_TOOLS } else { BOARD_TOOLS };
         let hidden = &self.settings.layout.hidden_tools;
         let mut list: Vec<_> = set
             .into_iter()
@@ -175,9 +180,7 @@ impl Workspace {
         let on = list.iter().position(|id| *id == self.tool);
         glide("tools", on, plate(theme, theme.thumb, 6., true))
             .children(list.into_iter().map(|id| self.tool_button(id, narrow, cx)))
-            .when(self.view != View::Schematic, |s| {
-                s.child(self.filter_button(narrow, cx))
-            })
+            .when(!self.sheet_active(), |s| s.child(self.filter_button(narrow, cx)))
     }
 
     fn filter_button(&self, narrow: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -232,6 +235,7 @@ impl Workspace {
         let ready = self.is_available(id);
         let over = theme.ink;
         press(id, name, theme)
+            .debug_selector(move || format!("tool {id}"))
             .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
             .when(!ready, |s| s.aria_description("Not available"))
             .h(px(26.))
@@ -243,7 +247,8 @@ impl Workspace {
             .hover(move |s| s.text_color(over))
             .when(!on, |s| s.child(wash(theme.raised, 6.)))
             .child(icon(icons::tool(id)))
-            .when((on || self.settings.layout.tool_names) && !narrow, |s| {
+            // Names only for all tools at once, so no tool moves when another is taken up.
+            .when(self.settings.layout.tool_names && !narrow, |s| {
                 s.child(
                     div()
                         .relative()

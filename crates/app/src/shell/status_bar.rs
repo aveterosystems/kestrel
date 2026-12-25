@@ -25,7 +25,7 @@ impl Workspace {
         let on = self.status_drawing();
         let layout = self.settings.layout.clone();
         let has = |name: &str| layout.has(Part::Foot, name);
-        let grid = wide > 760. && has("grid");
+        let grid = wide > 760. && has("grid") && !self.has_nothing_open();
         div()
             .id("status")
             .absolute()
@@ -82,7 +82,6 @@ impl Workspace {
                     }))
             }))
             .child(div().flex_1())
-            .when(wide > 1200., |s| s.children(self.routing_choices_in_short(cx)))
             .children(self.inside_in_words().map(|words| {
                 status_item("outside", "Go out of this group", true, &theme)
                     .mr(px(10.))
@@ -100,6 +99,10 @@ impl Workspace {
             .when(grid && on == DrawingId::Board, |s| {
                 s.child(div().mr(px(6.)).child("Grid")).child(self.grid_chooser(cx))
             })
+            // Dimmed rather than gone in 3D, so what is right of it stays in its place.
+            .when(grid && on == DrawingId::Solid, |s| {
+                s.child(div().mr(px(10.)).text_color(theme.ink3).child("Grid –"))
+            })
             .children(has("units").then(|| {
                 status_item("unit", "Switch units", false, &theme)
                     .ml(px(2.))
@@ -107,11 +110,16 @@ impl Workspace {
                     .tooltip(tip(&theme, "Switch units", self.keys.text("units")))
                     .on_click(cx.listener(|this, _, window, cx| this.run("units", window, cx)))
             }))
-            .children(
-                self.zoom_of(on, cx)
-                    .filter(|_| has("zoom"))
-                    .map(|z| div().min_w(px(44.)).text_right().child(format!("{:.0}%", z * 100.))),
-            )
+            .when(has("zoom"), |s| {
+                let zoom = self.zoom_of(on, cx);
+                s.child(
+                    div()
+                        .min_w(px(44.))
+                        .text_right()
+                        .when(zoom.is_none(), |s| s.text_color(theme.ink3))
+                        .child(zoom.map_or("–".to_owned(), |z| format!("{:.0}%", z * 100.))),
+                )
+            })
     }
 
     /// The drawing the figures are about: the one under the pointer, or else the one last clicked in.

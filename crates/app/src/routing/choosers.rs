@@ -1,7 +1,6 @@
-//! What is chosen for tracks and vias, where it can be seen and changed: in the panel, and at the foot of the window
-//! for when the panel is hidden.
+//! What is chosen for tracks and vias, where it can be seen and changed: on the row beside the tools.
 
-use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px};
+use gpui::{Context, Div, ParentElement, SharedString, Styled, div, prelude::*, px};
 
 use super::choices::{CORNERS, MODES, RoutingChoices, THROUGH, name};
 use crate::{
@@ -53,40 +52,23 @@ impl Workspace {
         all
     }
 
-    /// The choices in the panel, two beside each other.
-    pub(super) fn choice_boxes(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let all = self.routing_choices();
-        let rows = all.chunks(2).enumerate().map(|(n, pair)| {
-            let boxes = pair
-                .iter()
-                .map(|one| self.choice_box(one.command, one.title, one.now, cx, one.lines));
-            let boxes: Vec<_> = boxes.collect();
-            div()
-                .when(n > 0, |s| s.mt(px(6.)))
-                .flex()
-                .gap(px(14.))
-                .children(boxes)
-                .into_any_element()
-        });
-        rows.collect()
-    }
-
-    /// The choices at the foot of the window, while a tool that lays copper is in hand.
+    /// The choices on the toolbar's row, while a tool that lays copper is in hand.
     pub(crate) fn routing_choices_in_short(&self, cx: &mut Context<Self>) -> Option<Div> {
         if !self.lays_copper() {
             return None;
         }
         let theme = &self.theme;
         let all = self.routing_choices().into_iter().map(|one| {
-            let id = SharedString::from(format!("foot-{}", one.command));
+            let id = SharedString::from(format!("choose-{}", one.command));
             let button = chooser(id, one.title, one.now, theme)
-                .h(px(23.))
-                .px(px(6.))
+                .h(px(24.))
+                .px(px(7.))
                 .text_color(theme.ink)
+                .bg(theme.field)
                 .tooltip(tip(theme, one.title, self.keys.text(one.command)));
             open_list(button, cx, one.lines)
         });
-        Some(div().flex().gap(px(4.)).mr(px(14.)).children(all.collect::<Vec<_>>()))
+        Some(div().flex().flex_none().gap(px(4.)).children(all.collect::<Vec<_>>()))
     }
 
     /// What is chosen, under its name and the key for the next, with a list to choose another from.
