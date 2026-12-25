@@ -34,7 +34,7 @@ impl Render for Workspace {
         let size = window.viewport_size();
         let size = (f32::from(size.width), f32::from(size.height));
         let layout = &self.settings.layout;
-        self.frame = if self.has_nothing_open() {
+        self.frame = if self.has_nothing_open() && !self.in_footprint() {
             // The panels would have nothing in them.
             layout.without_sides().arrange(size, self.panes())
         } else {

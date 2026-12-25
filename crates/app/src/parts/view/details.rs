@@ -195,7 +195,11 @@ impl Workspace {
             .debug_selector(|| "place part".into())
             .when_some(why, |s, why| s.opacity(0.5).tooltip(tip(theme, why, String::new())))
             .on_click(cx.listener(|this, _, window, cx| this.place_part(window, cx)));
-        Some(row_of_buttons().children(sheet).child(place))
+        let edit = part.footprint.clone().map(|name| {
+            shaped(button("edit-footprint", "Edit footprint", theme))
+                .on_click(cx.listener(move |this, _, window, cx| this.edit_footprint(name.clone(), window, cx)))
+        });
+        Some(row_of_buttons().children(sheet).children(edit).child(place))
     }
 }
 

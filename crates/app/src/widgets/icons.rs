@@ -56,6 +56,13 @@ pub(crate) fn tool(id: &str) -> &'static str {
         "symbol" => r#"<path d="M4.5 3.5h7v9h-7zM2 6h2.5M2 10h2.5M11.5 8H14"/>"#,
         "power" => r#"<path d="M8 13V5M4.5 6.5 8 3l3.5 3.5"/>"#,
         "nc" => r#"<path d="m4 4 8 8M12 4l-8 8"/>"#,
+        "fp-pad" => r#"<path d="M3.5 5h4v6h-4zM9.5 5h3v6h-3z"/>"#,
+        "fp-line" => r#"<path d="M3 13 13 3"/>"#,
+        "fp-arc" => r#"<path d="M3 12.5a6.5 6.5 0 0 1 10 -7"/>"#,
+        "fp-circle" => r#"<path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11"/>"#,
+        "fp-rect" => r#"<path d="M2.5 4h11v8h-11z"/>"#,
+        "fp-poly" => r#"<path d="M3 5.5 8 2.5l5 3.5-2 7H4.5z"/>"#,
+        "fp-text" => r#"<path d="M4 4h8M8 4v8.5M6.5 12.5h3"/>"#,
         _ => r#"<path d="M2.5 3h11v10h-11zM2.5 6h11"/>"#,
     }
 }

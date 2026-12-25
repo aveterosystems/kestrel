@@ -7,7 +7,7 @@ use gpui::{Context, Div, FontWeight, Styled, Task, Window, div, prelude::*, px};
 use crate::{
     NAME,
     commands::{
-        COMMANDS, Command, index,
+        COMMANDS, Command, Place, index,
         menus::{MENUS, menu_items},
     },
     keys::{KeySet, Keys, show},
@@ -137,7 +137,14 @@ impl Workspace {
     fn shortcut_groups(&self, ask: &str) -> Vec<(&'static str, Vec<&'static Command>)> {
         let mut seen = BTreeSet::new();
         let menus = MENUS.iter().enumerate();
-        let menus = menus.map(|(i, m)| (m.0, [menu_items(i, false), menu_items(i, true)].concat()));
+        let menus = menus.map(|(i, m)| {
+            (
+                m.0,
+                [Place::Board, Place::Schematic, Place::Footprint]
+                    .map(|place| menu_items(i, place))
+                    .concat(),
+            )
+        });
         let every = COMMANDS.iter().map(|c| c.id).collect();
         let groups = menus.chain([("Everything else", every)]).map(|(name, ids)| {
             let list: Vec<_> = ids

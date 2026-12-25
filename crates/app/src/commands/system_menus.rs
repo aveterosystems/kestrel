@@ -4,7 +4,7 @@ use gpui::{Action, Context, Menu, MenuItem};
 
 use crate::{
     commands::{
-        COMMANDS, OpenRecent, Run, index,
+        COMMANDS, OpenRecent, Place, Run, index,
         menus::{MENUS, menu_items},
     },
     keys::show,
@@ -25,11 +25,11 @@ impl Workspace {
         if self.own_menus && !cfg!(target_os = "macos") {
             return;
         }
-        let schematic = self.sheet_active();
-        let mut stamp = vec![schematic];
+        let place = self.menu_place();
+        let mut stamp = vec![place == Place::Schematic, place == Place::Footprint];
         let mut names = String::new();
         for (m, _) in MENUS.iter().enumerate() {
-            for id in menu_items(m, schematic) {
+            for id in menu_items(m, place) {
                 stamp.extend([self.is_ticked(id), self.is_available(id)]);
                 names += &self.command_title(id);
             }
@@ -40,7 +40,7 @@ impl Workspace {
         }
         self.menu_stamp = stamp;
         let menus = MENUS.iter().enumerate().map(|(m, (name, _))| {
-            let mut items: Vec<MenuItem> = menu_items(m, schematic)
+            let mut items: Vec<MenuItem> = menu_items(m, place)
                 .iter()
                 .map(|id| self.system_menu_line(id))
                 .collect();

@@ -12,7 +12,7 @@
 
 mod by_itself;
 mod choices;
-mod choosers;
+pub(crate) mod choosers;
 mod commands;
 mod drag;
 mod end;

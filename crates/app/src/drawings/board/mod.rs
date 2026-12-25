@@ -5,8 +5,10 @@
 //! - `showing`: opening a board, bringing things into view and turning it over
 //! - `pointer`: what a click, a box or the pointer means here
 //! - `alone`: a part by itself, for the part browser
+//! - `edited`: a footprint in the footprint editor
 
 mod alone;
+mod edited;
 mod look;
 pub(crate) mod pointer;
 mod showing;
@@ -24,6 +26,8 @@ use ecad_render::{
     Strengths, Theme, View, three,
 };
 use gpui::{App, AppContext, Entity};
+
+pub(crate) use edited::EditedLook;
 
 use crate::drawings::{
     board::shown::{Moment, Shown},

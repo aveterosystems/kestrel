@@ -11,6 +11,7 @@
 //! - `refilling`: filling copper areas again after each edit
 //! - `routing`: laying tracks and vias by hand, and dragging them
 //! - `board_update`: making the board as its schematic has it
+//! - `footprint_editor`: one footprint of a library by itself, in a view of its own
 //! - `bom`: the bill of materials: its columns and presets
 //! - `export`: the files for the board maker and the assembler
 //! - `commands`, `keys`: everything the user can ask for, and the shortcuts for it
@@ -46,6 +47,7 @@ mod example;
 mod export;
 mod faults;
 mod fonts;
+mod footprint_editor;
 mod keys;
 mod layout;
 mod measure;

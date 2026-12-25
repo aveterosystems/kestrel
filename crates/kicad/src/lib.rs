@@ -3,7 +3,8 @@
 //! A [`Tree`] holds a file exactly as written. [`load_board`] and [`load_schematic`] build the
 //! model from trees and hand the trees back, so an edit goes through [`Tree::replace`],
 //! [`Tree::insert`] and [`Tree::remove`] with the `src` number of the item, then [`save`].
-//! [`write_board`] and [`write_schematic`] do that, from a board or schematic as it was edited. [`relayer`] is for
+//! [`write_board`] and [`write_schematic`] do that, from a board or schematic as it was edited, and
+//! [`write_footprint`] for the file of one footprint. [`relayer`] is for
 //! more or fewer copper layers, which nearly everything in the file has a say in.
 
 // A file as text.
@@ -50,4 +51,7 @@ pub use tree::{Children, Node, Repair, RepairKind, Tree};
 pub use versions::{
     BOARD_VERSION, RULES_VERSION, SCHEMATIC_VERSION, SYMBOLS_VERSION, TABLE_VERSION, WORKSHEET_VERSION,
 };
-pub use write::{library_symbol_text, new_project, new_sheet_path, relayer, write_board, write_schematic};
+pub use write::{
+    library_symbol_text, new_footprint, new_project, new_sheet_path, relayer, write_board, write_footprint,
+    write_schematic,
+};

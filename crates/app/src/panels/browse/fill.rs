@@ -51,6 +51,7 @@ impl Workspace {
             BrowseKind::Signals => count(self.browser.signals.len()),
             BrowseKind::Holes => count(self.browser.holes.len()),
             BrowseKind::Rules => count(self.browser.rules.len()),
+            BrowseKind::Footprint => count(self.footprint_rows().len()),
         }
     }
 
@@ -59,7 +60,7 @@ impl Workspace {
         let Some((name, small)) = self.browse_row_text(kind, i) else {
             return false;
         };
-        let small_is_a_name = matches!(kind, BrowseKind::Parts | BrowseKind::Areas);
+        let small_is_a_name = matches!(kind, BrowseKind::Parts | BrowseKind::Areas | BrowseKind::Footprint);
         is_found(&name, ask) || small_is_a_name && is_found(&small, ask)
     }
 }

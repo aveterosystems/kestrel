@@ -86,12 +86,15 @@ impl Workspace {
         let body = div()
             .id("over")
             .track_focus(&focus)
-            .occlude()
             .opacity(seen)
             // Said again here, as what is drawn last does not take these from the window.
             .text_size(px(12.5))
             .line_height(px(17.5))
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            // While it fades away a click goes through to what is under it, as it does around it.
+            .when(!closing, |s| {
+                s.occlude()
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            })
             .child(body);
         let body = body.focus_trap("trap", &focus);
         let dark = self.theme.dark;

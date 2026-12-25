@@ -93,13 +93,8 @@ impl Writer<'_> {
         }
     }
 
-    fn fresh_pad(&self, p: &Pad, name: &mut dyn FnMut() -> String) -> Result<String, Error> {
-        let kind = match p.kind {
-            PadKind::Smd => "smd",
-            PadKind::Through => "thru_hole",
-            PadKind::Unplated => "np_thru_hole",
-            PadKind::Edge => "connect",
-        };
+    pub fn fresh_pad(&self, p: &Pad, name: &mut dyn FnMut() -> String) -> Result<String, Error> {
+        let kind = kind_name(p.kind);
         let turned = if p.angle == 0.0 {
             String::new()
         } else {
@@ -176,7 +171,16 @@ fn attributes(flags: &FootprintFlags) -> String {
     }
 }
 
-fn shape_name(shape: &PadShape) -> &'static str {
+pub(super) fn kind_name(kind: PadKind) -> &'static str {
+    match kind {
+        PadKind::Smd => "smd",
+        PadKind::Through => "thru_hole",
+        PadKind::Unplated => "np_thru_hole",
+        PadKind::Edge => "connect",
+    }
+}
+
+pub(super) fn shape_name(shape: &PadShape) -> &'static str {
     match shape {
         PadShape::Circle => "circle",
         PadShape::Rect => "rect",
@@ -187,7 +191,7 @@ fn shape_name(shape: &PadShape) -> &'static str {
     }
 }
 
-fn hole(p: &Pad) -> String {
+pub(super) fn hole(p: &Pad) -> String {
     let size = match p.drill {
         Some((w, h)) if w != h => format!(" oval {} {}", length(w), length(h)),
         Some((w, _)) => format!(" {}", length(w)),
@@ -202,7 +206,7 @@ fn hole(p: &Pad) -> String {
     format!(" (drill{size}{offset})")
 }
 
-fn corners(shape: &PadShape) -> String {
+pub(super) fn corners(shape: &PadShape) -> String {
     match shape {
         PadShape::RoundRect { ratio } => format!(" (roundrect_rratio {})", number(*ratio)),
         PadShape::Chamfered { ratio, round, corners } => {

@@ -54,6 +54,7 @@ impl Workspace {
         } else {
             buttons.push(self.command_button("lock", if footprint.locked { "Unlock" } else { "Lock" }, cx));
             buttons.push(self.command_button("side", "Other side", cx));
+            buttons.push(self.command_button("editfp", "Edit footprint", cx));
             if self.view == View::Board {
                 buttons.push(self.command_button("vsch", "In schematic", cx));
             }

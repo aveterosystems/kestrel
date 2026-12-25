@@ -43,6 +43,8 @@ pub(crate) enum Place {
     Routing,
     /// Only while a board is built by hand, and there it comes before all others with the same keys.
     Assembly,
+    /// Only in the footprint editor.
+    Footprint,
 }
 
 /// Something the user can ask for.

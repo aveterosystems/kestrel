@@ -25,7 +25,7 @@ impl Workspace {
         let on = self.status_drawing();
         let layout = self.settings.layout.clone();
         let has = |name: &str| layout.has(Part::Foot, name);
-        let grid = wide > 760. && has("grid") && !self.has_nothing_open();
+        let grid = wide > 760. && has("grid") && (!self.has_nothing_open() || self.in_footprint());
         div()
             .id("status")
             .absolute()
@@ -41,7 +41,17 @@ impl Workspace {
             .text_color(theme.ink2)
             .whitespace_nowrap()
             .on_mouse_down(MouseButton::Right, customises(Page::Foot, cx))
-            .children(has("checks").then(|| {
+            .children(
+                self.footprint_checks_status()
+                    .filter(|_| has("checks"))
+                    .map(|(colour, words)| {
+                        status_item("checks", "Show what the checks of the footprint found", false, &theme)
+                            .child(state_ring(colour).bg(colour))
+                            .child(div().relative().child(words))
+                            .on_click(cx.listener(|this, _, window, cx| this.run("none", window, cx)))
+                    }),
+            )
+            .children((has("checks") && !self.in_footprint()).then(|| {
                 status_item("checks", "List what the checks found", self.lists_findings(), &theme)
                     .gap(px(10.))
                     .children(self.checks_status().into_iter().map(|(colour, filled, words)| {
@@ -52,7 +62,7 @@ impl Workspace {
                         this.toggle_checks(window, cx);
                     }))
             }))
-            .when(self.design.has_board && has("toroute"), |s| {
+            .when(self.design.has_board && has("toroute") && !self.in_footprint(), |s| {
                 let (colour, words) = self.routing_status();
                 s.child(
                     status_item("toroute", "List the nets left to route", false, &theme)
@@ -131,7 +141,7 @@ impl Workspace {
     fn has_figures(&self, drawing: DrawingId) -> bool {
         match drawing {
             DrawingId::Sheet => !self.design.sheets.is_empty(),
-            DrawingId::Board | DrawingId::Solid => self.design.has_board,
+            DrawingId::Board | DrawingId::Solid => self.design.has_board || self.in_footprint(),
         }
     }
 
@@ -149,6 +159,7 @@ impl Workspace {
             div().flex().gap(px(10.)).mr(px(14.)).child(pair(p)).children(
                 self.pointer
                     .last_click
+                    .filter(|_| !self.in_footprint())
                     .filter(|m| (m.0 == DrawingId::Sheet) == (drawing == DrawingId::Sheet))
                     .map(|(_, m)| div().text_color(theme.ink3).child(format!("Δ {}", pair(p - m)))),
             )

@@ -51,6 +51,8 @@ impl Writer<'_> {
                 h: new.style.h,
                 v: new.style.v,
                 mirrored: new.style.mirrored,
+                size: new.style.size,
+                thickness: new.style.thickness,
                 ..old.style.clone()
             },
             src: new.src,
@@ -65,8 +67,29 @@ impl Writer<'_> {
             let mut words = node.args().filter(|w| !w.is_list() && w.raw() != b"locked");
             f.replace(words.nth(skipped).ok_or(UNSAVED)?, &quote(&new.text))?;
         }
+        change_size(f, node, &old.style, &new.style)?;
         change_justify(f, node, &old.style, &new.style)?;
         change_outlines(f, node, old, new, moved)
+    }
+}
+
+/// The size of the letters and the width of their strokes.
+fn change_size(f: &mut Fragment, node: Node, old: &TextStyle, new: &TextStyle) -> Result<(), Error> {
+    if (old.size, old.thickness) == (new.size, new.thickness) {
+        return Ok(());
+    }
+    let font = node.get("effects").and_then(|e| e.get("font")).ok_or(UNSAVED)?;
+    if old.size != new.size {
+        // Files give the height first.
+        let size = font.get("size").ok_or(UNSAVED)?;
+        f.length(size, 0, new.size.1)?;
+        f.length(size, 1, new.size.0)?;
+    }
+    match (font.get("thickness"), new.thickness) {
+        _ if old.thickness == new.thickness => Ok(()),
+        (Some(list), None) => f.remove(list),
+        (_, Some(width)) => f.setting(font, "thickness", &["face", "size"], width),
+        (None, None) => Ok(()),
     }
 }
 

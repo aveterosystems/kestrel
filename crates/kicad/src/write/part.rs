@@ -36,6 +36,9 @@ impl Writer<'_> {
         if old.path != new.path {
             f.word(node, "path", &BEFORE_PATH, new.path.as_deref())?;
         }
+        if old.description != new.description {
+            f.word(node, "descr", &BEFORE_PATH[..4], new.description.as_deref())?;
+        }
         change_marks(f, node, &old.flags, &new.flags)?;
         if new.properties.len() == old.properties.len() {
             undrawn_properties(f, node, old, new)?;
@@ -73,7 +76,9 @@ impl Writer<'_> {
             Some(&place) => Some(place),
             None => self.new.origin(src),
         });
-        if before.by_src.len() != after.by_src.len() || !after.unnumbered.is_empty() {
+        let only_kept = after.by_src.keys().all(|src| before.by_src.contains_key(src));
+        let same_count = before.by_src.len() == after.by_src.len() && after.unnumbered.is_empty();
+        if !only_kept || !(same_count || self.in_library) {
             return Err(UNSAVED);
         }
         let still = moved.motion.is_none();
@@ -82,12 +87,16 @@ impl Writer<'_> {
                 (Some(old), Some(new)) if still && old == new => {}
                 // Some things in a part say where they are on the board, so they change when it moves.
                 (Some(old), Some(new)) => self.change(f, child, old, new, Some(&moved))?,
+                (Some(_), None) => f.remove(child)?,
                 (None, None) if !still => self.loose(f, child, &moved.motion)?,
                 (None, None) => {}
-                _ => return Err(UNSAVED),
+                (None, Some(_)) => return Err(UNSAVED),
             }
         }
-        Ok(())
+        after
+            .unnumbered
+            .iter()
+            .try_for_each(|thing| self.add_inside(f, node, thing, new))
     }
 }
 
@@ -100,7 +109,6 @@ fn check(old: &Footprint, new: &Footprint) -> Result<(), Error> {
             .collect::<Vec<_>>()
     };
     let same = old.library == new.library
-        && old.description == new.description
         && old.models == new.models
         && old.net_ties == new.net_ties
         && (old.clearance, old.pad_join) == (new.clearance, new.pad_join)

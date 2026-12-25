@@ -35,7 +35,7 @@ fn length_in(typed: &str, of: f64) -> Result<Nm, &'static str> {
 }
 
 /// Reads an angle in degrees, and brings it within one turn.
-pub(super) fn angle(typed: &str) -> Result<f64, &'static str> {
+pub(crate) fn angle(typed: &str) -> Result<f64, &'static str> {
     let found = read(typed, 1., true).ok_or("That is not an angle.")?;
     Ok(found.value.rem_euclid(360.))
 }

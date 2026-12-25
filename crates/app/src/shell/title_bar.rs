@@ -9,11 +9,13 @@ use crate::{
     workspace::{View, Workspace},
 };
 
-const VIEWS: [(View, &str); 4] = [
+/// The views, of which the footprint editor's is only there while a footprint is open in it.
+const VIEWS: [(View, &str); 5] = [
     (View::Schematic, "Schematic"),
     (View::Split, "Split"),
     (View::Board, "Board"),
     (View::Simulate, "Simulate"),
+    (View::Footprint, "Footprint"),
 ];
 
 impl Workspace {
@@ -22,7 +24,10 @@ impl Workspace {
         let wide = f32::from(window.viewport_size().width);
         let mac = cfg!(target_os = "macos");
         let start = if mac && !window.is_fullscreen() { 86. } else { 24. };
+        let footprint = self.footprint.open.as_deref().filter(|_| self.in_footprint());
         let state = match (&self.file, self.has_changes()) {
+            _ if footprint.is_some_and(|f| f.has_changes()) => "Edited",
+            _ if footprint.is_some() => "Saved",
             _ if self.has_nothing_open() => "",
             (None, _) => "Example",
             (_, true) => "Edited",
@@ -67,7 +72,7 @@ impl Workspace {
                                     .truncate()
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_size(px(13.5))
-                                    .child(self.design.name.clone()),
+                                    .child(footprint.map_or_else(|| self.design.name.to_string(), |f| f.name())),
                             )
                             .child(div().text_color(theme.ink3).pt(px(1.)).child(state))
                     }),
@@ -87,11 +92,16 @@ impl Workspace {
     }
 
     fn view_choice(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let on = VIEWS.iter().position(|v| v.0 == self.view);
+        let count = if self.footprint.open.is_some() {
+            VIEWS.len()
+        } else {
+            VIEWS.len() - 1
+        };
+        let on = VIEWS[..count].iter().position(|v| v.0 == self.view);
         seg(
             "views",
             Seg::Big,
-            VIEWS.iter().map(|v| choice(v.1)).collect(),
+            VIEWS[..count].iter().map(|v| choice(v.1)).collect(),
             on,
             &self.theme,
             cx,
