@@ -232,6 +232,7 @@ impl Workspace {
             "update" => self.review_update(window, cx),
             "export" => self.open_export(window, cx),
             "print" => self.print(cx),
+            "pastemany" => self.ask_for_array(window, cx),
             "power" => self.open_power_menu(None, window, cx),
             "dnp" | "nobom" | "nopos" | "noboard" => {
                 if let Some(mark) = Mark::of_command(id) {

@@ -4,9 +4,10 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
-use super::add::{check_hole, check_layer, check_net, check_width, is_copper};
+use super::add::{check_hole, check_layer, check_net, check_shape, check_width, is_copper};
 use super::area::{AreaSetting, set_area};
 use super::draft::Draft;
+use super::lettering::{TextSetting, is_read_from_below, set_text};
 use super::{Error, check_angle, check_place};
 use crate::item::Item;
 use crate::motion::Motion;
@@ -37,6 +38,10 @@ pub enum Setting {
     Net(NetId),
     /// Of a copper area.
     Area(AreaSetting),
+    /// Of a text on the board.
+    Text(TextSetting),
+    /// What the inside of a drawn circle, box or outline holds.
+    Fill(Fill),
     /// Of a part, as a mark for whoever builds the board. A locked part takes it too, as nothing moves.
     DoNotFit(bool),
     InPartsList(bool),
@@ -131,6 +136,8 @@ fn set_one(draft: &mut Draft, item: Item, to: &Setting) -> Result<bool, Error> {
         }
         (Setting::Layer(layer), _) => return set_layer(draft, item, *layer),
         (Setting::Area(to), Item::Zone(n)) => return set_area(draft, n, to),
+        (Setting::Text(to), Item::Text(n)) => return set_text(draft, n, to),
+        (Setting::Fill(fill), Item::Shape(n)) => return set_fill(draft, n, *fill),
         (Setting::Net(net), _) => return Ok(set_net(draft, item, *net)),
         (Setting::DoNotFit(on), Item::Footprint(n)) => draft.part(n).flags.do_not_fit = *on,
         (Setting::InPartsList(on), Item::Footprint(n)) => draft.part(n).flags.not_in_bom = !on,
@@ -198,7 +205,17 @@ fn set_layer(draft: &mut Draft, item: Item, layer: LayerId) -> Result<bool, Erro
                 shape.net = NetId::NONE;
             }
         }
-        Item::Text(n) => draft.text(n).layer = layer,
+        Item::Text(n) => {
+            let was_below = is_read_from_below(&draft.board, draft.board.texts[n as usize].layer);
+            let below = is_read_from_below(&draft.board, layer);
+            let text = draft.text(n);
+            text.layer = layer;
+            // A text that goes to the other side is read from there, as KiCad turns it.
+            if below != was_below {
+                text.style.mirrored = below;
+                text.outlines = None;
+            }
+        }
         Item::Zone(n) => {
             let zone = draft.zone(n);
             zone.layers = std::iter::once(layer).collect();
@@ -210,6 +227,20 @@ fn set_layer(draft: &mut Draft, item: Item, layer: LayerId) -> Result<bool, Erro
         }
         _ => return Ok(false),
     }
+    Ok(true)
+}
+
+/// Fills a circle, box or outline, or empties it. Lines and arcs have no inside.
+fn set_fill(draft: &mut Draft, n: u32, fill: Fill) -> Result<bool, Error> {
+    let shape = &draft.board.shapes[n as usize];
+    if matches!(
+        shape.kind,
+        ShapeKind::Line { .. } | ShapeKind::Arc(_) | ShapeKind::Bezier(_)
+    ) {
+        return Ok(false);
+    }
+    check_shape(&Shape { fill, ..shape.clone() })?;
+    draft.shape(n).fill = fill;
     Ok(true)
 }
 

@@ -61,13 +61,21 @@ pub(crate) fn draw(all: &[Mark], camera: &Camera, ratio: f32, origin: Point, out
                     line(p, p, origin, Palette::Gold, 6.0 * ratio, 0.0, out);
                 }
             }
-            Mark::Dot(p, t) => line(p, p, origin, tone(t), 7.0 * ratio, 0.0, out),
-            Mark::Ring(p, r, t) => out.extend(disc(p, r as f64).map(|prim| Ink {
-                prim,
-                colour: tone(t) as u32,
-                line: 1.5 * ratio,
-                ..Default::default()
-            })),
+            // Ground round dots and rings, so they still show on a filled shape of their own colour.
+            Mark::Dot(p, t) => {
+                line(p, p, origin, Palette::Ground, 10.0 * ratio, 0.0, out);
+                line(p, p, origin, tone(t), 7.0 * ratio, 0.0, out);
+            }
+            Mark::Ring(p, r, t) => {
+                for (colour, wide) in [(Palette::Ground, 4.5), (tone(t), 1.5)] {
+                    out.extend(disc(p, r as f64).map(|prim| Ink {
+                        prim,
+                        colour: colour as u32,
+                        line: wide * ratio,
+                        ..Default::default()
+                    }));
+                }
+            }
             Mark::Gap(a, b) => gap([a, b], ratio, origin, out),
             Mark::Target(at, from) => target(at, from, ratio, origin, out),
             Mark::Spot(at) => spot(at, ratio, origin, out),

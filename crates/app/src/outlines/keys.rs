@@ -3,7 +3,7 @@
 use gpui::Context;
 
 use super::choices::NEXT;
-use crate::workspace::Workspace;
+use crate::workspace::{Selection, Workspace};
 
 impl Workspace {
     /// A key while a tool that draws outlines is in hand. True when it meant something.
@@ -16,6 +16,11 @@ impl Workspace {
             return true;
         }
         if !self.outlines.is_busy() {
+            // What was just made stays selected, so the first Esc brings back the tool's own settings.
+            if chord == "Escape" && self.selection != Selection::Nothing {
+                self.select(Selection::Nothing, true, cx);
+                return true;
+            }
             return false;
         }
         match chord {
@@ -41,7 +46,14 @@ impl Workspace {
         if !self.outlines.is_busy() {
             return false;
         }
-        let can_close = self.outlines.drawing.as_ref().is_some_and(|d| d.closed().is_ok());
+        let lines = self.tool == "shape" && self.draws_lines();
+        let can_close = self.outlines.drawing.as_ref().is_some_and(|d| {
+            if lines {
+                !d.legs().is_empty()
+            } else {
+                d.closed().is_ok()
+            }
+        });
         if can_close {
             self.close_outline(cx);
         } else {

@@ -13,7 +13,9 @@
 //! - `outlining`: areas and outlines drawn by clicks, and their corners
 
 mod changing;
+mod drawing;
 mod grouping;
+mod hints;
 mod keeping;
 mod laying;
 mod marking;

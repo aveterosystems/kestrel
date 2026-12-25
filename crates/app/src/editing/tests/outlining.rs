@@ -130,6 +130,8 @@ fn a_box_for_the_outline_and_a_corner_dragged_on_it(cx: &mut TestAppContext) {
         assert_eq!(board.shapes.last().unwrap().kind, ShapeKind::Rect { a, b, radius: 0 });
         this.selection.things()
     });
+    // The first Esc lets go of the new rectangle, the second puts the tool away.
+    press(cx, "escape");
     press(cx, "escape");
     view.update(cx, |this, cx| this.select(Selection::of(added), false, cx));
     drag(&view, cx, &[(140., 95.), (142., 97.), (145., 100.)], NONE);

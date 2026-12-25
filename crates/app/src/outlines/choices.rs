@@ -1,8 +1,10 @@
-//! How the corners of a new outline go, which is remembered between runs, and where that is chosen: on the row
+//! What the tools that draw on the board make, which is remembered between runs, and where that is chosen: on the row
 //! beside the tools.
 
-use ecad_edit::outline::Bend;
-use gpui::{Context, Div, ParentElement, Styled, div};
+use ecad_edit::outline::{Bend, ShapeTool};
+use ecad_edit::{HoleKind, MountingHole};
+use ecad_model::{Nm, to_mm};
+use gpui::{Context, Div, ParentElement, Styled, div, px};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -12,14 +14,37 @@ use crate::{
     workspace::Workspace,
 };
 
-/// How outlines are drawn.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+/// How outlines, drawings and holes are made.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct OutlineChoices {
-    /// Of copper areas, rule areas and keep-outs.
+    /// Of copper areas, rule areas, keep-outs, and lines and outlines that are drawn.
     pub areas: AreaCorners,
     /// Of the board's outline.
     pub edge: EdgeShape,
+    /// What the drawing tool makes.
+    #[serde(with = "SavedShape")]
+    pub shape: ShapeTool,
+    /// Whether new circles, boxes and outlines are filled.
+    pub filled: bool,
+    /// Of a new mounting hole.
+    pub hole_drill: Nm,
+    #[serde(with = "SavedHoleKind")]
+    pub hole_kind: HoleKind,
+}
+
+impl Default for OutlineChoices {
+    fn default() -> Self {
+        Self {
+            areas: AreaCorners::default(),
+            edge: EdgeShape::default(),
+            shape: ShapeTool::default(),
+            filled: false,
+            // For M3, the most common screw.
+            hole_drill: MountingHole::COMMON[2].1,
+            hole_kind: HoleKind::default(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,6 +68,24 @@ pub(crate) enum EdgeShape {
     Arcs,
 }
 
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "ShapeTool", rename_all = "lowercase")]
+enum SavedShape {
+    Line,
+    Arc,
+    Circle,
+    Rectangle,
+    Polygon,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "HoleKind", rename_all = "lowercase")]
+enum SavedHoleKind {
+    Unplated,
+    Plated,
+    PlatedWithRing,
+}
+
 const AREA_CORNERS: [(AreaCorners, &str); 3] = [
     (AreaCorners::FortyFive, "45°"),
     (AreaCorners::Ninety, "90°"),
@@ -57,97 +100,198 @@ const EDGE_SHAPES: [(EdgeShape, &str); 5] = [
     (EdgeShape::Arcs, "Lines and arcs"),
 ];
 
+const SHAPES: [(ShapeTool, &str); 5] = [
+    (ShapeTool::Line, "Lines"),
+    (ShapeTool::Arc, "Arc"),
+    (ShapeTool::Circle, "Circle"),
+    (ShapeTool::Rectangle, "Rectangle"),
+    (ShapeTool::Polygon, "Polygon"),
+];
+
+const HOLE_KINDS: [(HoleKind, &str); 3] = [
+    (HoleKind::Unplated, "Not plated"),
+    (HoleKind::Plated, "Plated"),
+    (HoleKind::PlatedWithRing, "Pad ring"),
+];
+
 /// The key that steps to the next choice, as it does for tracks.
 pub(super) const NEXT: &str = "Shift+Space";
 
+/// One of the buttons on the row, each opening its list.
+#[derive(Clone, Copy, PartialEq)]
+enum Chooser {
+    Corners,
+    Edge,
+    Shape,
+    HoleSize,
+    HoleKind,
+}
+
 impl OutlineChoices {
-    /// How the next corner goes, or `None` for a box.
+    /// How the next corner goes, or `None` for a tool that makes what it makes from a fixed number of clicks.
     pub(super) fn bend(&self, tool: &str) -> Option<Bend> {
-        if tool != "outline" {
-            return Some(match self.areas {
-                AreaCorners::FortyFive => Bend::FortyFive,
-                AreaCorners::Ninety => Bend::Ninety,
-                AreaCorners::Free => Bend::Free,
-            });
+        let areas = match self.areas {
+            AreaCorners::FortyFive => Bend::FortyFive,
+            AreaCorners::Ninety => Bend::Ninety,
+            AreaCorners::Free => Bend::Free,
+        };
+        match tool {
+            "outline" => match self.edge {
+                EdgeShape::Box => None,
+                EdgeShape::FortyFive => Some(Bend::FortyFive),
+                EdgeShape::Ninety => Some(Bend::Ninety),
+                EdgeShape::Free => Some(Bend::Free),
+                EdgeShape::Arcs => Some(Bend::Arc),
+            },
+            "shape" => self.shape.clicks().is_none().then_some(areas),
+            "text" | "hole" => None,
+            _ => Some(areas),
         }
-        match self.edge {
-            EdgeShape::Box => None,
-            EdgeShape::FortyFive => Some(Bend::FortyFive),
-            EdgeShape::Ninety => Some(Bend::Ninety),
-            EdgeShape::Free => Some(Bend::Free),
-            EdgeShape::Arcs => Some(Bend::Arc),
+    }
+
+    /// How many clicks make one with a tool that does not draw corner by corner.
+    pub(super) fn clicks(&self, tool: &str) -> usize {
+        match tool {
+            "shape" => self.shape.clicks().unwrap_or(2),
+            "text" | "hole" => 1,
+            _ => 2,
         }
     }
 
     /// Steps to the next choice for the tool, and says what it is called.
-    pub(super) fn step(&mut self, tool: &str) -> &'static str {
-        if tool == "outline" {
-            let (next, name) = after(EDGE_SHAPES, self.edge);
-            self.edge = next;
-            name
-        } else {
-            let (next, name) = after(AREA_CORNERS, self.areas);
-            self.areas = next;
-            name
+    pub(super) fn step(&mut self, tool: &str) -> String {
+        match tool {
+            "outline" => step(&EDGE_SHAPES, &mut self.edge),
+            "shape" => step(&SHAPES, &mut self.shape),
+            "hole" => {
+                let at = MountingHole::COMMON.iter().position(|(_, d)| *d == self.hole_drill);
+                let (name, drill) = MountingHole::COMMON[at.map_or(0, |at| (at + 1) % 4)];
+                self.hole_drill = drill;
+                name.to_owned()
+            }
+            _ => step(&AREA_CORNERS, &mut self.areas),
+        }
+    }
+
+    /// What a hole of the chosen size is called: the screw it takes, or its width.
+    pub(super) fn hole_size(&self) -> String {
+        let common = MountingHole::COMMON.iter().find(|(_, d)| *d == self.hole_drill);
+        common.map_or(format!("{} mm", to_mm(self.hole_drill)), |(name, _)| (*name).to_owned())
+    }
+
+    /// The hole that is made next.
+    pub(super) fn hole(&self) -> MountingHole {
+        MountingHole {
+            drill: self.hole_drill,
+            kind: self.hole_kind,
+        }
+    }
+
+    fn choosers(&self, tool: &str) -> Vec<Chooser> {
+        match tool {
+            "outline" => vec![Chooser::Edge],
+            "shape" if self.shape.clicks().is_none() => vec![Chooser::Shape, Chooser::Corners],
+            "shape" => vec![Chooser::Shape],
+            "hole" => vec![Chooser::HoleSize, Chooser::HoleKind],
+            "text" => vec![],
+            _ => vec![Chooser::Corners],
+        }
+    }
+}
+
+impl Chooser {
+    fn title(self) -> &'static str {
+        match self {
+            Self::Corners => "Corners",
+            Self::Edge | Self::Shape => "Shape",
+            Self::HoleSize => "Size",
+            Self::HoleKind => "Kind",
+        }
+    }
+
+    fn now(self, choices: &OutlineChoices) -> String {
+        match self {
+            Self::Corners => name(&AREA_CORNERS, choices.areas).into(),
+            Self::Edge => name(&EDGE_SHAPES, choices.edge).into(),
+            Self::Shape => name(&SHAPES, choices.shape).into(),
+            Self::HoleSize => choices.hole_size(),
+            Self::HoleKind => name(&HOLE_KINDS, choices.hole_kind).into(),
+        }
+    }
+
+    /// The list to choose from, with what is chosen ticked.
+    fn lines(self, now: &OutlineChoices) -> Vec<MenuLine> {
+        fn lines<T: Copy + PartialEq + 'static>(
+            all: &[(T, &'static str)],
+            now: T,
+            set: fn(&mut OutlineChoices, T),
+        ) -> Vec<MenuLine> {
+            let line = |&(one, name): &(T, &'static str)| {
+                MenuLine::new(name, move |this: &mut Workspace, _, cx| {
+                    this.choose_outline(cx, |choices| set(choices, one))
+                })
+                .on(one == now)
+            };
+            all.iter().map(line).collect()
+        }
+        match self {
+            Self::Corners => lines(&AREA_CORNERS, now.areas, |c, v| c.areas = v),
+            Self::Edge => lines(&EDGE_SHAPES, now.edge, |c, v| c.edge = v),
+            Self::Shape => lines(&SHAPES, now.shape, |c, v| c.shape = v),
+            Self::HoleSize => lines(&MountingHole::COMMON.map(|(n, d)| (d, n)), now.hole_drill, |c, v| {
+                c.hole_drill = v
+            }),
+            Self::HoleKind => lines(&HOLE_KINDS, now.hole_kind, |c, v| c.hole_kind = v),
         }
     }
 }
 
 impl Workspace {
-    /// The choice on the toolbar's row while a tool that draws outlines is in hand.
+    /// The choices on the toolbar's row while a tool that draws on the board is in hand.
     pub(crate) fn outline_choices_in_short(&self, cx: &mut Context<Self>) -> Option<Div> {
         if !self.draws_outline() {
             return None;
         }
         let choices = self.settings.outlines;
-        let (title, now) = if self.tool == "outline" {
-            ("Shape", name(&EDGE_SHAPES, choices.edge))
-        } else {
-            ("Corners", name(&AREA_CORNERS, choices.areas))
-        };
-        let button = tool_chooser("choose-outline", title, now, NEXT.into(), &self.theme);
-        let button = opens(button, cx, |this, at, window, cx| {
-            let list = this.outline_lines().into_iter().map(Some).collect();
-            this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
-        });
-        Some(div().flex().flex_none().child(button))
-    }
-
-    /// The list to choose from, with what is chosen ticked.
-    fn outline_lines(&self) -> Vec<MenuLine> {
-        let now = self.settings.outlines;
-        if self.tool == "outline" {
-            let line = |(one, name): (EdgeShape, &'static str)| {
-                MenuLine::new(name, move |this: &mut Workspace, _, cx| {
-                    this.choose_outline(cx, |choices| choices.edge = one)
-                })
-                .on(one == now.edge)
-            };
-            return EDGE_SHAPES.map(line).into();
-        }
-        let line = |(one, name): (AreaCorners, &'static str)| {
-            MenuLine::new(name, move |this: &mut Workspace, _, cx| {
-                this.choose_outline(cx, |choices| choices.areas = one)
+        let buttons = choices.choosers(self.tool).into_iter().enumerate().map(|(n, chooser)| {
+            // The first one steps by its key.
+            let keys = if n == 0 { NEXT.into() } else { String::new() };
+            let id = ("choose-outline", n);
+            let button = tool_chooser(id, chooser.title(), chooser.now(&choices), keys, &self.theme);
+            opens(button, cx, move |this, at, window, cx| {
+                let list = chooser.lines(&this.settings.outlines).into_iter().map(Some).collect();
+                this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
             })
-            .on(one == now.areas)
-        };
-        AREA_CORNERS.map(line).into()
+        });
+        Some(div().flex().flex_none().gap(px(6.)).children(buttons))
     }
 
-    /// Changes how outlines are drawn, from the next corner on.
-    pub(super) fn choose_outline(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut OutlineChoices)) {
+    /// Changes what the tools make, from the next corner on.
+    pub(crate) fn choose_outline(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut OutlineChoices)) {
         change(&mut self.settings.outlines);
         self.save_settings_soon(cx);
         let bend = self.settings.outlines.bend(self.tool);
         match (&mut self.outlines.drawing, bend) {
             (Some(drawing), Some(bend)) => drawing.bend = bend,
-            // A box is begun by its first corner alone.
+            // What is made by clicks alone starts again from the first one.
             (Some(drawing), None) => {
-                self.outlines.corner = Some(drawing.start());
+                self.outlines.points = vec![drawing.start()];
                 self.outlines.drawing = None;
             }
-            _ => {}
+            (None, Some(_)) => self.outlines.points.clear(),
+            (None, None) => {
+                if self.outlines.points.len() >= self.settings.outlines.clicks(self.tool) {
+                    self.outlines.points.clear();
+                }
+            }
         }
         cx.notify();
     }
+}
+
+/// Steps to the next of a list, and says what it is called.
+fn step<T: Copy + PartialEq, const N: usize>(all: &[(T, &'static str); N], now: &mut T) -> String {
+    let (next, name) = after(*all, *now);
+    *now = next;
+    name.to_owned()
 }

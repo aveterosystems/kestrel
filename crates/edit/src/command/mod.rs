@@ -2,7 +2,7 @@
 //!
 //! `mod` holds the commands and carries out the plain ones. `draft` keeps track of what a command touches,
 //! `units` finds what belongs together and what is locked, `group` makes and breaks up groups, `arrange` aligns
-//! and spaces, `setting` changes one property and `area` one of a copper area, `add` checks and adds new items,
+//! and spaces, `setting` changes one property, `area` one of a copper area and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes,
 //! `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
 //! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
 //! made of.
@@ -12,8 +12,12 @@ mod area;
 mod arrange;
 mod copy;
 mod draft;
+mod drawn;
 mod foreign;
 mod group;
+mod hole;
+mod lettering;
+mod references;
 mod reshape;
 mod setting;
 mod stack;
@@ -34,7 +38,9 @@ use units::Units;
 
 pub use add::New;
 pub use area::AreaSetting;
-pub use copy::Clipboard;
+pub use copy::{Array, Clipboard};
+pub use hole::{HoleKind, MountingHole};
+pub use lettering::{TextSetting, is_read_from_below};
 pub use setting::Setting;
 pub use stack::{Relayered, SheetSetting, StackEdit, add_layers, is_symmetric, opposite, remove_layers, spans_in_use};
 pub use units::movable;
@@ -75,6 +81,14 @@ pub enum Command {
     Paste {
         clipboard: Arc<Clipboard>,
         by: Point,
+    },
+    /// Copies of what was copied, laid out as an array whose first copy is moved by `by` from where it was.
+    PasteArray {
+        clipboard: Arc<Clipboard>,
+        by: Point,
+        array: Array,
+        /// Gives every part the next free reference.
+        renumber: bool,
     },
     Lock {
         items: Vec<Item>,
@@ -244,8 +258,14 @@ impl Command {
                 }
                 draft.remove(gone);
             }
-            Self::Duplicate { items, by } => Clipboard::copy(board, items)?.paste(&mut draft, *by)?,
-            Self::Paste { clipboard, by } => clipboard.paste(&mut draft, *by)?,
+            Self::Duplicate { items, by } => drop(Clipboard::copy(board, items)?.paste(&mut draft, *by)?),
+            Self::Paste { clipboard, by } => drop(clipboard.paste(&mut draft, *by)?),
+            Self::PasteArray {
+                clipboard,
+                by,
+                array,
+                renumber,
+            } => clipboard.paste_array(&mut draft, *by, array, *renumber)?,
             Self::Lock { items, locked } => {
                 let units = Units::each(board, items)?;
                 // A whole group is locked as one, and unlocked with everything in it.
@@ -301,6 +321,7 @@ impl Command {
             Self::Delete { .. } => "Delete",
             Self::Duplicate { .. } => "Duplicate",
             Self::Paste { .. } => "Paste",
+            Self::PasteArray { .. } => "Paste as an array",
             Self::Lock { locked: true, .. } => "Lock",
             Self::Lock { .. } => "Unlock",
             Self::Group { .. } => "Group",

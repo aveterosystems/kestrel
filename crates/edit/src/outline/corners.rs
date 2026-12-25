@@ -27,7 +27,8 @@ impl Grip {
     }
 }
 
-const NONE: Error = Error::Unfit("Only areas and drawn lines, arcs, boxes and outlines have corners to change.");
+const NONE: Error =
+    Error::Unfit("Only areas and drawn lines, arcs, circles, boxes and outlines have corners to change.");
 const TOO_FEW: Error = Error::Unfit("An outline keeps at least three corners.");
 
 /// The grips of an area or a drawing. None for anything else.
@@ -47,6 +48,7 @@ pub fn grips(board: &Board, item: Item) -> Vec<Grip> {
         }
         Form::Line(a, b) => vec![Grip::Corner(a), Grip::Corner(b), Grip::Middle(a, b)],
         Form::Arc(arc) => vec![Grip::Corner(arc.start), Grip::Corner(arc.end)],
+        Form::Circle { centre, radius } => vec![Grip::Corner(centre), Grip::Corner(centre + Point::new(radius, 0))],
     }
 }
 
@@ -62,6 +64,14 @@ pub fn edges(board: &Board, item: Item) -> Vec<(Point, Point)> {
         Some(Form::Rect { corners, .. }) => ring(&corners),
         Some(Form::Line(a, b)) => vec![(a, b)],
         Some(Form::Arc(arc)) => arc.flatten(MM / 200).windows(2).map(|p| (p[0], p[1])).collect(),
+        Some(Form::Circle { centre, radius }) => {
+            let round = Arc3 {
+                start: centre + Point::new(radius, 0),
+                mid: centre - Point::new(radius, 0),
+                end: centre + Point::new(radius, 0),
+            };
+            round.flatten(MM / 200).windows(2).map(|p| (p[0], p[1])).collect()
+        }
         None => vec![],
     }
 }
@@ -107,6 +117,15 @@ pub fn drag_grip(board: &Board, item: Item, grip: Grip, to: Point) -> Result<Com
             })
         }
         (Grip::Middle(..), Form::Arc(_)) => Err(Error::Unfit("An arc has no corner to add.")),
+        // The centre moves the circle, and the point on it makes it larger or smaller.
+        (Grip::Corner(from), Form::Circle { centre, radius }) if from == centre => {
+            Ok(reshape(item, ShapeKind::Circle { centre: to, radius }))
+        }
+        (Grip::Corner(_), Form::Circle { centre, .. }) => {
+            let radius = centre.distance(to).round() as Nm;
+            Ok(reshape(item, ShapeKind::Circle { centre, radius }))
+        }
+        (Grip::Middle(..), Form::Circle { .. }) => Err(NONE),
     }
 }
 
@@ -126,6 +145,7 @@ pub fn remove_corner(board: &Board, item: Item, at: Point) -> Result<Command, Er
             Ok(replace(board, item, ring))
         }
         Form::Line(..) | Form::Arc(_) => join_lines(board, item, at),
+        Form::Circle { .. } => Err(Error::Unfit("A circle has no corner to take away.")),
     }
 }
 
@@ -139,6 +159,10 @@ enum Form {
     },
     Line(Point, Point),
     Arc(Arc3),
+    Circle {
+        centre: Point,
+        radius: Nm,
+    },
 }
 
 impl Form {
@@ -153,7 +177,8 @@ impl Form {
                 }),
                 &ShapeKind::Line { start, end } => Some(Self::Line(start, end)),
                 ShapeKind::Arc(arc) => Some(Self::Arc(*arc)),
-                _ => None,
+                &ShapeKind::Circle { centre, radius } => Some(Self::Circle { centre, radius }),
+                ShapeKind::Bezier(_) => None,
             },
             _ => None,
         }

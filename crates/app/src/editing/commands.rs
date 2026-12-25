@@ -48,6 +48,7 @@ impl Workspace {
             "undo",
             "redo",
             "paste",
+            "pastemany",
             "save",
             "mirror",
             "mirrorup",
@@ -91,7 +92,7 @@ impl Workspace {
         if !self.can_edit() {
             return Some("That works on the board. Go to it first.".into());
         }
-        if matches!(id, "move" | "duplicate" | "paste") && self.drawing_in_pane(1) != DrawingId::Board {
+        if matches!(id, "move" | "duplicate" | "paste" | "pastemany") && self.drawing_in_pane(1) != DrawingId::Board {
             return Some("Show the board in 2D first, to place things there.".into());
         }
         if on_selection {
@@ -331,7 +332,7 @@ fn edge(id: &str, flipped: bool) -> Option<Edge> {
     })
 }
 
-fn middle(area: Rect) -> Point {
+pub(super) fn middle(area: Rect) -> Point {
     Point::new((area.min.x + area.max.x) / 2, (area.min.y + area.max.y) / 2)
 }
 

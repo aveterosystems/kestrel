@@ -5,7 +5,7 @@
 //! - `numbering`: numbering the parts of the schematic
 //! - `appearance`: dark or light, schemes and colours; `colour_editor`: changing one colour
 //!
-//! The one for the columns of the bill of materials is in `bom`.
+//! The one for the columns of the bill of materials is in `bom`, and the one for pasting as an array in `editing`.
 
 mod appearance;
 mod board_view;
@@ -39,6 +39,8 @@ pub(crate) enum Popover {
     Customise(Page),
     Numbering,
     Columns,
+    /// How to paste what was copied as an array, which `editing` holds.
+    Array,
 }
 
 impl Workspace {
@@ -61,6 +63,7 @@ impl Workspace {
             Popover::Customise(page) => self.customise_popover(page, window, cx),
             Popover::Numbering => self.numbering_popover(cx),
             Popover::Columns => self.columns_popover(window, cx),
+            Popover::Array => self.array_popover(window, cx),
         };
         let name = match pop {
             Popover::View => "What the board shows",
@@ -69,6 +72,7 @@ impl Workspace {
             Popover::Customise(_) => "Customise",
             Popover::Numbering => "Number the parts",
             Popover::Columns => "Columns and presets",
+            Popover::Array => "Paste as an array",
         };
         let high = f32::from(window.viewport_size().height) - 60.;
         div().child(follows(
