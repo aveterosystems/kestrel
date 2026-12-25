@@ -61,7 +61,15 @@ impl Renderer {
 }
 
 /// An outline a little way off an item.
-fn around(board: &Board, origin: Point, item: Item, colour: Palette, off: f32, width: f32, out: &mut Vec<Ink>) {
+pub(super) fn around(
+    board: &Board,
+    origin: Point,
+    item: Item,
+    colour: Palette,
+    off: f32,
+    width: f32,
+    out: &mut Vec<Ink>,
+) {
     let mut shapes = solids(board, item);
     if matches!(item, Item::Footprint(_)) {
         // A part's outline is a box, and as one it gets round corners.
@@ -86,7 +94,7 @@ fn around(board: &Board, origin: Point, item: Item, colour: Palette, off: f32, w
 }
 
 /// Odd shapes are made of several, and what shows is the edge of them all together.
-fn joined(shapes: &[Solid], origin: Point) -> Polygon {
+pub(super) fn joined(shapes: &[Solid], origin: Point) -> Polygon {
     let rings = shapes
         .iter()
         .filter_map(|s| s.outline(geometry::TOLERANCE).into_iter().next());

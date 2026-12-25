@@ -7,6 +7,7 @@
 //! - `light`: how light travels along a net
 //! - `paint`: results over the copper
 //! - `ratsnest`: the connections still to route
+//! - `laying`: copper that is being laid
 //! - `pick`: what is under a point or in a box
 //! - `patch`: what has changed since a scene was made
 //! - `render`: the drawing itself
@@ -15,6 +16,7 @@ mod index;
 pub(crate) mod items;
 mod labels;
 pub(crate) mod layers;
+mod laying;
 mod light;
 pub(crate) mod paint;
 mod patch;
@@ -26,6 +28,7 @@ mod theme;
 mod view;
 
 pub use items::Item;
+pub use laying::Laying;
 pub use light::Light;
 pub use paint::{Painting, RAMP, Square, Through};
 pub use patch::{GpuPatch, Patch};

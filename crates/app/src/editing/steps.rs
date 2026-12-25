@@ -150,6 +150,7 @@ impl Workspace {
         self.patch_board(cx);
         self.catch_up(cx);
         self.keep_recovery(cx);
+        self.get_ready_to_route(cx);
         cx.notify();
     }
 

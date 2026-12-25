@@ -17,7 +17,10 @@ use std::{
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::{NAME, drawings::shows::OtherLayers, export::Choices, keys::KeySet, layout::Layout, theme::Looks};
+use crate::{
+    NAME, drawings::shows::OtherLayers, export::Choices, keys::KeySet, layout::Layout, routing::RoutingChoices,
+    theme::Looks,
+};
 
 pub(crate) use unit::Unit;
 
@@ -40,6 +43,8 @@ pub(crate) struct Settings {
     pub unit: Unit,
     /// Copper areas are filled again after each edit.
     pub refill: bool,
+    /// How tracks and vias are laid.
+    pub routing: RoutingChoices,
     pub recent: Vec<PathBuf>,
     /// What is chosen in the Export window.
     pub export: Choices,
@@ -70,6 +75,7 @@ impl Default for Settings {
             keys: BTreeMap::new(),
             unit: Unit::default(),
             refill: true,
+            routing: RoutingChoices::default(),
             recent: vec![],
             export: Choices::default(),
             window: None,
@@ -100,6 +106,7 @@ impl Settings {
         take(value, "keys", &mut s.keys);
         take(value, "unit", &mut s.unit);
         take(value, "refill", &mut s.refill);
+        take(value, "routing", &mut s.routing);
         take(value, "export", &mut s.export);
         take(value, "window", &mut s.window);
         if let Some(l) = value.get("recent") {

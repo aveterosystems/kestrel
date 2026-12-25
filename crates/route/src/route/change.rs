@@ -152,6 +152,12 @@ impl Route {
         self.again()
     }
 
+    /// How far from a thing the pointer may be and still mean it, and the grid for where there is nothing. The
+    /// zoom changes both, so they hold from the next move on.
+    pub fn set_aim(&mut self, reach: Nm, grid: Nm) {
+        (self.options.reach, self.options.grid) = (reach, grid);
+    }
+
     /// Whether an old way goes when the new one takes its place.
     pub fn set_loop_removal(&mut self, is_on: bool) {
         self.options.removes_loops = is_on;

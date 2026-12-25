@@ -30,6 +30,7 @@ impl fmt::Display for Refusal {
             Self::NotCopper => "Choose a copper layer to route on.",
             Self::NoRoom(clash) => match clash.kind {
                 ClashKind::Forbidden => "Tracks are not allowed here.",
+                ClashKind::Outside => "This is outside the board.",
                 ClashKind::Edge => "This is too close to the edge of the board for a track.",
                 ClashKind::TooNarrow | ClashKind::TooWide => "Tracks of this width are not allowed here.",
                 _ => "There is no room for a track of this width here.",
@@ -78,10 +79,9 @@ impl Route {
         };
         let pen = Pen { net, width, layer };
         let mut room = Room::new(world.clone(), Tool::Track(pen), options.corners);
-        if options.mode != Mode::Mark
-            && let Some(clash) = room.clashes(origin.at, origin.at).first()
-        {
-            return Err(Refusal::NoRoom(*clash));
+        let mut clashes = room.clashes(origin.at, origin.at).into_iter();
+        if let Some(clash) = clashes.find(|clash| options.mode != Mode::Mark || clash.kind == ClashKind::Outside) {
+            return Err(Refusal::NoRoom(clash));
         }
         Ok(Self {
             trail: Trail::new(origin.at, width, None),

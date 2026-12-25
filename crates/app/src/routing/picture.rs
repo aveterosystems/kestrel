@@ -1,0 +1,117 @@
+//! What is drawn of copper that is not on the board yet.
+
+use std::sync::Arc;
+
+use ecad_edit::Change;
+use ecad_model::{Nm, Point};
+use ecad_render::{Item, Laying, Mark, Tone};
+use ecad_route::{Clash, Laid};
+use ecad_rules::ItemId;
+
+use super::UnderWay;
+use crate::{
+    drawings::{DrawingId, board::shown::follow},
+    workspace::Workspace,
+};
+
+/// The most places to go to that are marked. A supply net may have hundreds.
+const MOST_TARGETS: usize = 32;
+
+/// Copper to draw, with the distance it asks others to keep and what is in its way.
+pub(super) fn picture(laid: &[&Laid], gap: Nm, in_the_way: &[Clash]) -> Laying {
+    let things = in_the_way
+        .iter()
+        .filter_map(|clash| Some((drawn(clash.item?), clash.wanted)));
+    Laying {
+        tracks: laid.iter().flat_map(|laid| laid.tracks.iter().copied()).collect(),
+        vias: laid.iter().flat_map(|laid| laid.vias.iter().copied()).collect(),
+        gap,
+        in_the_way: things.collect(),
+    }
+}
+
+impl Workspace {
+    /// What is being laid or dragged now.
+    pub(crate) fn laying(&self) -> Option<Arc<Laying>> {
+        let mut picture = match &self.routing.now {
+            Some(UnderWay::Track(track)) => {
+                let preview = &track.preview;
+                picture(
+                    &[&preview.fixed, &preview.head],
+                    track.route.clearance(),
+                    &track.in_the_way,
+                )
+            }
+            Some(UnderWay::Search(search)) => picture(&[&search.fixed], 0, &[]),
+            Some(UnderWay::Drag(dragging)) => picture(&[&dragging.now.laid], 0, &dragging.in_the_way),
+            None => self.via_to_come()?,
+        };
+        if let Some(hidden) = self.routing.hidden() {
+            // Without what is dragged, the rest has other numbers.
+            let has_number = |(item, gap)| Some((follow_one(&hidden.change, item)?, gap));
+            picture.in_the_way = picture.in_the_way.into_iter().filter_map(has_number).collect();
+        }
+        Some(Arc::new(picture))
+    }
+
+    fn via_to_come(&self) -> Option<Laying> {
+        let is_there = self.tool == "via" && self.pointer.spot.is_some_and(|spot| spot.0 == DrawingId::Board);
+        let placed = self.routing.via.as_ref().filter(|_| is_there)?.as_ref().ok()?;
+        let laid = Laid {
+            vias: vec![placed.via],
+            ..Laid::default()
+        };
+        Some(picture(&[&laid], 0, &placed.clashes))
+    }
+
+    /// What was laid last, until the drawing of the board has it.
+    pub(crate) fn landed(&self) -> Option<(u64, Arc<Laying>)> {
+        self.routing.landed.clone()
+    }
+
+    /// What a thing is called on the board as it is drawn, which is without what is dragged. `None` for that.
+    pub(crate) fn unless_dragged(&self, item: Item) -> Option<Item> {
+        match self.routing.hidden() {
+            Some(hidden) => follow_one(&hidden.change, item),
+            None => Some(item),
+        }
+    }
+
+    /// The end of the track, and where its net is still open.
+    pub(crate) fn routing_marks(&self) -> Vec<Mark> {
+        let Some(track) = self.routing.track() else {
+            return vec![];
+        };
+        let end = track.preview.end;
+        let has_arrived = |at: &Point| track.preview.on.is_some() && track.preview.arrives && *at == end;
+        let mut targets: Vec<Point> = track.targets.iter().copied().filter(|at| !has_arrived(at)).collect();
+        targets.sort_by(|a, b| end.distance(*a).total_cmp(&end.distance(*b)));
+        targets.truncate(MOST_TARGETS);
+        let is_near = |n: usize| (n == 0 && track.preview.on.is_none()).then_some(end);
+        let marks = targets
+            .into_iter()
+            .enumerate()
+            .map(|(n, at)| Mark::Target(at, is_near(n)));
+        marks.chain([Mark::Dot(end, Tone::Gold)]).collect()
+    }
+}
+
+fn follow_one(change: &Change, item: Item) -> Option<Item> {
+    item.follow(|item| follow(std::slice::from_ref(change), item))
+}
+
+/// The thing on the board that something in the way is drawn with.
+fn drawn(item: ItemId) -> Item {
+    match item {
+        ItemId::Track(n) => Item::Track(n),
+        ItemId::Via(n) => Item::Via(n),
+        ItemId::Zone(n) => Item::Zone(n),
+        ItemId::Shape(n) => Item::Shape(n),
+        ItemId::Text(n) => Item::Text(n),
+        ItemId::Pad(f, n) => Item::Pad(f, n),
+        ItemId::FootprintZone(f, n) => Item::PartZone(f, n),
+        ItemId::PropertyText(f, n) => Item::Property(f, n),
+        ItemId::FootprintText(f, n) => Item::PartText(f, n),
+        ItemId::Footprint(f) | ItemId::FootprintShape(f, _) => Item::Footprint(f),
+    }
+}

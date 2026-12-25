@@ -1,8 +1,8 @@
 //! Showing a flat drawing, and moving it with the wheel, a pinch or the keys.
 
 use gpui::{
-    AnyElement, Context, CursorStyle, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
-    ParentElement, PinchEvent, Pixels, ScrollDelta, ScrollEvent, Styled, Window, div, prelude::*, px,
+    AnyElement, Context, CursorStyle, HoverListenerMode, InteractiveElement, IntoElement, MouseButton, MouseDownEvent,
+    MouseMoveEvent, ParentElement, PinchEvent, Pixels, ScrollDelta, ScrollEvent, Styled, Window, div, prelude::*, px,
 };
 
 use crate::{
@@ -22,6 +22,7 @@ impl Workspace {
         let theme = &self.theme;
         let here = self.pointer.spot.is_some_and(|p| p.0 == drawing) && self.drag.is_none();
         let note = self.under_pointer().filter(|_| here);
+        let on_board = drawing == DrawingId::Board && self.pointer_on_board().is_some();
         let mut body = div()
             .id("canvas")
             .absolute()
@@ -43,7 +44,8 @@ impl Workspace {
                     .text_color(theme.ink2)
                     .child(why)
             }))
-            .children(note.map(|n| self.pointer_note(n)));
+            .children(note.map(|n| self.pointer_note(n)))
+            .children(self.routing_note().filter(|_| on_board));
         for button in [MouseButton::Left, MouseButton::Middle, MouseButton::Right] {
             body = body.on_mouse_down(
                 button,
@@ -53,13 +55,11 @@ impl Workspace {
         body.on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| {
             this.drawing_hovered(drawing, e.position, e.modifiers, cx)
         }))
-        .on_hover(cx.listener(move |this, over: &bool, window, cx| {
+        // A key must not make it forget where the pointer is, as most tools are used with both.
+        .hover_listener_mode(HoverListenerMode::InputModalityIndependent)
+        .on_hover(cx.listener(move |this, over: &bool, _, cx| {
             if !over && this.drag.is_none() && this.pointer.spot.is_some_and(|p| p.0 == drawing) {
-                this.pointer.over = None;
-                // A key ends the hovering too, but the pointer is still there, and commands go by its place.
-                if !window.last_input_was_keyboard() {
-                    this.pointer.spot = None;
-                }
+                (this.pointer.over, this.pointer.spot) = (None, None);
                 cx.notify();
             }
         }))
@@ -81,9 +81,12 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.pointer.over = None;
-        if self.in_hand() && button != MouseButton::Middle {
+        if (self.in_hand() || self.drags_until_click()) && button != MouseButton::Middle {
             self.drop_carried(drawing, button, e, cx);
             return;
+        }
+        if drawing == DrawingId::Board && button == MouseButton::Left && e.click_count == 2 && self.tool == "route" {
+            return self.end_track_by_click(cx);
         }
         if drawing == DrawingId::Sheet && button == MouseButton::Left && self.sheet_pressed(e, window, cx) {
             return;

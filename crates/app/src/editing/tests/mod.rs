@@ -8,13 +8,17 @@
 //! - `undoing`: quick nudges, and the list of steps
 //! - `keeping`: saving, and asking before anything is lost; `recovery`: what is kept when the program stops
 //! - `refilling`: the copper of areas, which follows every edit
+//! - `laying`: tracks and vias; `router_drags`: dragging them with the router
 
 mod changing;
 mod grouping;
 mod keeping;
+mod laying;
 mod moving;
 mod recovery;
 mod refilling;
+mod router_drags;
+mod routing_choices;
 mod typing;
 mod undoing;
 

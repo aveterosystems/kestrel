@@ -8,10 +8,12 @@
 //! - `pieces`: what has changed since the scene was made
 //! - `names`: names of nets, pads and parts
 //! - `outlines`: what is selected
+//! - `laying`: copper that is being laid
 //! - `ratsnest`: the connections still to route
 
 mod frame;
 mod globals;
+mod laying;
 mod names;
 mod order;
 mod outlines;
@@ -158,6 +160,8 @@ impl Renderer {
                 .write(device, queue, &self.flat, piece.gpu, view, size, piece.moved, None);
         }
         let mut inks = vec![];
+        let now = view.patch.as_ref().map_or(&gpu.scene.board, |p| &p.patch.board);
+        laying::draw(now, gpu.scene.origin, view, &mut inks);
         marks::draw(&view.marks, &view.camera, view.pixel_ratio, gpu.scene.origin, &mut inks);
         self.flat.moving.write(device, queue, &inks);
     }

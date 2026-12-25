@@ -14,7 +14,7 @@
 //! - `amount`: reading lengths and angles with units and sums; `boxes`: the boxes they are typed in; `typed`: how any
 //!   box shows what the design says, and keeps what is typed
 
-mod amount;
+pub(crate) mod amount;
 mod areas;
 pub(crate) mod boxes;
 mod carried;

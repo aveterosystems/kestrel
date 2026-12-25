@@ -195,7 +195,7 @@ fn it_is_laid_as_one_step_that_can_be_undone() {
     route.move_to(at((10.0, 4.0)));
     assert_eq!(route.fix(), Fixed::Arrived);
     let command = route.command().unwrap();
-    let Command::Route { remove, add } = &command else {
+    let Command::Route { remove, add, .. } = &command else {
         panic!()
     };
     assert!(remove.is_empty());

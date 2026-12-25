@@ -73,10 +73,15 @@ fn is_wrong_after(bench: &mut Bench, command: &ecad_edit::Command, told: &str) -
     let findings = bench.lay(command);
     // A via of a wrong size is as wrong elsewhere.
     let is_size = |f: &&Finding| matches!(f.kind, Kind::HoleSize | Kind::ViaDiameter | Kind::AnnularWidth);
-    let is_known = |f: &&Finding| is_size(f) || known.contains(&(f.kind, f.at));
-    let new: Vec<_> = findings.iter().filter(|f| !is_known(f)).collect();
     // What an area joins may be dragged out of it.
     let is_poured = before.zones.iter().any(|zone| zone.net == net);
+    // A via that was joined on one layer only is so elsewhere too.
+    let lone = |all: &[(Kind, Point)]| all.iter().filter(|(kind, _)| *kind == Kind::DanglingVia).count();
+    let is_lone_as_before = is_poured || lone(&bench.wrong()) <= lone(&known);
+    let is_known = |f: &&Finding| {
+        is_size(f) || known.contains(&(f.kind, f.at)) || f.kind == Kind::DanglingVia && is_lone_as_before
+    };
+    let new: Vec<_> = findings.iter().filter(|f| !is_known(f)).collect();
     let still = bench.joined.missing_on(net);
     // Passing a pad of its own net closely can leave a thin neck between the two, which is only a warning.
     let (necks, new): (Vec<_>, Vec<_>) = new.into_iter().partition(|f| f.kind == Kind::ConnectionWidth);

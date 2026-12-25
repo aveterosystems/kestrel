@@ -1,5 +1,7 @@
 //! What a route could finish at.
 
+use std::collections::HashSet;
+
 use ecad_connect::{Connectivity, ItemId as Copper};
 use ecad_model::Point;
 use ecad_rules::ItemId;
@@ -12,6 +14,20 @@ use crate::shape::Corners;
 const MOST_GOALS: usize = 6;
 
 impl Route {
+    /// Where the net is still open: the ends of its missing connections that the start is not joined to.
+    pub fn targets(&self, connected: &Connectivity) -> Vec<Point> {
+        let own = self.origin.item.and_then(|item| copper_of(item, self.origin.at, self));
+        let joined: HashSet<Copper> = own.into_iter().flat_map(|own| connected.cluster_of(own)).collect();
+        let ends = connected.lines_of(self.pen.net).flat_map(|line| [line.from, line.to]);
+        let mut places: Vec<Point> = ends
+            .filter(|end| !joined.contains(&end.item))
+            .map(|end| end.at)
+            .collect();
+        places.sort_unstable();
+        places.dedup();
+        places
+    }
+
     /// The nearest things of the net that the start is not joined to.
     pub(super) fn goals(&self, connected: &Connectivity) -> Vec<Spot> {
         let start = self.start_of_head();

@@ -13,8 +13,9 @@ mod watched;
 use std::sync::Arc;
 
 use ecad_model::{Board, LayerSet, NetId, Nm, Point, Rect};
-use ecad_rules::{Item, Rules};
+use ecad_rules::{BoardEdge, Item, Rules};
 
+use crate::shape::on_leg;
 use index::Index;
 pub(crate) use index::Leg;
 use pour::Pours;
@@ -29,6 +30,8 @@ pub struct World {
     watched: Watched,
     pours: Pours,
     copper: LayerSet,
+    /// `None` when nothing tells what is board and what is not.
+    edge: Option<BoardEdge>,
 }
 
 impl World {
@@ -43,6 +46,7 @@ impl World {
             watched: Watched::new(&rules),
             pours: Pours::new(board),
             copper,
+            edge: Some(BoardEdge::new(board)).filter(BoardEdge::is_whole),
             rules,
         }
     }
@@ -78,6 +82,18 @@ impl World {
     pub(crate) fn near(&self, a: Point, b: Point, reach: Nm, layers: LayerSet) -> impl Iterator<Item = u32> + '_ {
         let all = self.index.near(a, b, reach, layers);
         all.filter(move |&n| self.thing(n).layers.0 & layers.0 != 0)
+    }
+
+    /// Whether a place is not on the board, as far as its edge tells.
+    pub(crate) fn is_outside(&self, at: Point) -> bool {
+        self.edge.as_ref().and_then(|edge| edge.contains(at)) == Some(false)
+    }
+
+    /// The nearest place on the edge.
+    pub(crate) fn nearest_edge(&self, at: Point) -> Option<Point> {
+        let sides = self.edge.iter().flat_map(BoardEdge::sides);
+        let places = sides.map(|&(a, b)| on_leg(at, a, b));
+        places.min_by(|a, b| a.distance(at).total_cmp(&b.distance(at)))
     }
 
     pub(crate) fn watched(&self) -> &Watched {

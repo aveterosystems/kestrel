@@ -1,8 +1,8 @@
 //! What a leg is too close to.
 
 use ecad_model::{Arc3, Nm, Point};
-use ecad_rules::Constraint;
 use ecad_rules::shape::{Core, Outline, Part};
+use ecad_rules::{Constraint, Reason};
 
 use super::demand::width_asked;
 use super::{Obstacle, Room};
@@ -38,7 +38,9 @@ impl Room {
                 return Some(first);
             }
             if to == b {
-                return self.first_place(a, b);
+                // What starts on the board only leaves it over its edge, which is a thing.
+                let outside = self.world.is_outside(a).then_some(Obstacle::Outside(a));
+                return outside.or_else(|| self.first_place(a, b));
             }
             (from, piece) = (to, piece * 2.0);
         }
@@ -125,8 +127,22 @@ impl Room {
             });
         }
         clashes.extend(self.wrong_width(a, b));
+        clashes.extend(self.outside(a));
         clashes.sort_by_key(|clash| std::cmp::Reverse(clash.wanted - clash.found));
         clashes
+    }
+
+    /// A place that is not on the board, and how far it is from there.
+    fn outside(&self, at: Point) -> Option<Clash> {
+        let edge = self.world.nearest_edge(at).filter(|_| self.world.is_outside(at))?;
+        Some(Clash {
+            kind: ClashKind::Outside,
+            item: None,
+            at,
+            found: 0,
+            wanted: at.distance(edge).ceil() as Nm,
+            reason: Reason::Nothing,
+        })
     }
 
     /// Which demand of a thing is broken most.
@@ -142,8 +158,10 @@ impl Room {
             };
             let asked = demand.own + demand.wanted.max(1);
             let near = leg.nearest(other, asked as f64 - ROUNDING)?;
+            // Whatever crosses the edge leaves the board.
+            let leaves = demand.kind == ClashKind::Edge && near.distance <= 0.0;
             Some(Clash {
-                kind: demand.kind,
+                kind: if leaves { ClashKind::Outside } else { demand.kind },
                 item: Some(world.thing(thing).id),
                 at: near.from,
                 found: (near.distance - demand.own as f64).max(0.0).round() as Nm,
@@ -210,6 +228,7 @@ impl Room {
                     self.hit(&leg, thing).is_some()
                 }
                 Obstacle::Place(..) => self.first_place(a, place(middle)).is_some(),
+                Obstacle::Outside(_) => true,
             };
             if is_hit {
                 blocked = middle;

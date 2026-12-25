@@ -18,8 +18,8 @@ use ecad_canvas::{Canvas, Draw, FORMAT, Fade, Frame, wgpu};
 use ecad_edit::Change;
 use ecad_model::{LayerId, LayerSet, Point, Rect};
 use ecad_render::{
-    Camera, Flags, GpuScene, Grid, Item, LayerMode, Light, Mark, Painting, Ratsnest, Renderer, Scene, Strengths, Theme,
-    View, three,
+    Camera, Flags, GpuScene, Grid, Item, LayerMode, Laying, Light, Mark, Painting, Ratsnest, Renderer, Scene,
+    Strengths, Theme, View, three,
 };
 use gpui::{App, AppContext, Entity};
 
@@ -53,6 +53,10 @@ struct BoardLook {
     /// How far the ends of connections on what is carried are from where they were worked out.
     pub pulled: Point,
     pub marks: Vec<Mark>,
+    /// Copper that is not on the board yet.
+    pub laying: Option<Arc<Laying>>,
+    /// What was laid last, and the version of the board that has it. It is drawn until that is on show.
+    pub landed: Option<(u64, Arc<Laying>)>,
     /// Reduced motion: everything is where it ends up at once.
     pub still: bool,
 }
@@ -148,6 +152,8 @@ impl BoardDraw {
             flags: Arc::default(),
             pulled: Point::ZERO,
             marks: vec![],
+            laying: None,
+            landed: None,
             still: false,
         };
         Self {
@@ -226,8 +232,37 @@ impl BoardDraw {
             flags: look.flags.clone(),
             pulled: look.pulled,
             marks: look.marks.clone(),
+            laying: self.laying(),
             time: self.eye.time(),
         }
+    }
+
+    /// Copper that is being laid or has just been. Things in its way have the numbers of one version of the board.
+    fn laying(&self) -> Option<Arc<Laying>> {
+        let look = &self.look;
+        let drawn = self.shown.version();
+        let Some(laying) = &look.laying else {
+            let is_missing = |version: u64| drawn.is_some_and(|drawn| drawn < version);
+            return look.landed.as_ref().filter(|l| is_missing(l.0)).map(|l| l.1.clone());
+        };
+        if drawn == Some(look.version) || laying.in_the_way.is_empty() {
+            return Some(laying.clone());
+        }
+        Some(Arc::new(Laying {
+            in_the_way: vec![],
+            ..(**laying).clone()
+        }))
+    }
+
+    /// The copper at a place, the likeliest first.
+    pub(crate) fn copper_at(&self, at: Point) -> Vec<Item> {
+        let is_copper = |item: &Item| {
+            matches!(
+                item,
+                Item::Pad(..) | Item::Track(_) | Item::Via(_) | Item::Zone(_) | Item::PartZone(..)
+            )
+        };
+        self.pick(at).into_iter().filter(is_copper).collect()
     }
 
     /// How far from something a click may be, on the board.

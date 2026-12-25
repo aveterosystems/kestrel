@@ -60,6 +60,11 @@ impl Workspace {
         self.work_out(work, is_carried, cx);
     }
 
+    /// What is joined, if that is known for the board as it is now.
+    pub(crate) fn current_connections(&self) -> Option<&Arc<Connections>> {
+        self.connections.as_ref().filter(|_| self.connecting.is_none())
+    }
+
     fn work_out(
         &mut self,
         work: impl FnOnce() -> Connections + Send + 'static,
@@ -89,6 +94,8 @@ impl Workspace {
                 }
                 if std::mem::take(&mut this.connect_again) {
                     this.connect_changed(cx);
+                } else {
+                    this.connections_followed(cx);
                 }
                 // After an edit they follow once the board has settled.
                 if is_first {

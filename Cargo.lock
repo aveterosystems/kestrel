@@ -1354,6 +1354,7 @@ dependencies = [
  "ecad-model",
  "ecad-nets",
  "ecad-render",
+ "ecad-route",
  "ecad-rules",
  "ecad-sim",
  "ecad-text",

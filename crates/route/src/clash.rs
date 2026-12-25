@@ -30,6 +30,8 @@ pub enum ClashKind {
     Holes,
     /// The edge of the board is too close.
     Edge,
+    /// It is outside the board or crosses its edge.
+    Outside,
     /// A rule area or a rule forbids it there.
     Forbidden,
     /// The track is narrower than is allowed there.

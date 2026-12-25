@@ -100,6 +100,7 @@ impl Dice {
                 };
                 again.retain(|i| on(i).is_some());
                 Command::Route {
+                    what: ecad_edit::Laying::Route,
                     add: again.iter().filter_map(on).collect(),
                     remove: again,
                 }

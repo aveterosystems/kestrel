@@ -8,7 +8,7 @@ use crate::settings::Unit;
 const DEEP: usize = 32;
 
 /// Reads a length. Figures without a unit are in `unit`.
-pub(super) fn length(typed: &str, unit: Unit) -> Result<Nm, &'static str> {
+pub(crate) fn length(typed: &str, unit: Unit) -> Result<Nm, &'static str> {
     let of = if unit == Unit::Mm { 1e6 } else { 25_400. };
     let found = read(typed, of, false).ok_or("That is not a length.")?;
     let nm = if found.is_length { found.value } else { found.value * of };

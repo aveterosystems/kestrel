@@ -1,4 +1,8 @@
 //! A run that drives the window by itself and prints how long its frames take: `--measure`.
+//!
+//! - `laying`: tracks that are laid and dragged
+
+mod laying;
 
 use std::{cell::RefCell, rc::Rc, time::Instant};
 
@@ -241,6 +245,7 @@ pub(crate) fn run(view: Entity<Workspace>, has_file: bool, window: &mut Window, 
             }
             drag_part("a part with eight pads", 8, &view, cx).await;
             drag_part("the part with the most pads", usize::MAX, &view, cx).await;
+            laying::laying(&view, cx).await;
             let _ = view.update_in(cx, |this, window, cx| this.run("d3", window, cx));
             cx.background_executor().timer(ms(2500)).await;
             let picks = Rc::new(RefCell::new(vec![]));

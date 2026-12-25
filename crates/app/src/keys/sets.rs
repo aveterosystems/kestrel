@@ -47,6 +47,13 @@ impl KeySet {
             // From the KiCad 10 manuals.
             Self::Kicad => &[
                 ("route", "X"),
+                ("turn", "/"),
+                ("corners", "Ctrl+/"),
+                ("vianext", "V"),
+                ("viakind", "Alt+Shift+V"),
+                ("width", "W"),
+                ("finish", "F"),
+                ("drag", "D"),
                 ("pair", "6"),
                 ("tune", "7"),
                 ("via", "V|Ctrl+Shift+X"),

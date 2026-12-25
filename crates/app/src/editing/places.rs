@@ -23,21 +23,19 @@ pub(crate) fn snapped(p: Point, grid: i64) -> Point {
     Point::new(near(p.x), near(p.y))
 }
 
+/// How far a place is from a straight line between two others.
+pub(crate) fn distance(at: Point, a: Point, b: Point) -> f64 {
+    let (along, to) = (b - a, at - a);
+    let ([u, v], [x, y]) = ([along.x as f64, along.y as f64], [to.x as f64, to.y as f64]);
+    let share = ((x * u + y * v) / (u * u + v * v).max(1.)).clamp(0., 1.);
+    (x - u * share).hypot(y - v * share)
+}
+
 /// Whether a place is within reach of the outline of an area.
 pub(super) fn is_on_edge(outline: &[Vec<Point>], at: Point, near: f64) -> bool {
     outline.iter().any(|ring| {
         let ends = ring.iter().zip(ring.iter().cycle().skip(1));
-        ends.into_iter().any(|(&a, &b)| {
-            let (along, to) = (b - a, at - a);
-            let long = (along.x as f64).powi(2) + (along.y as f64).powi(2);
-            let share = (to.x as f64 * along.x as f64 + to.y as f64 * along.y as f64) / long.max(1.);
-            let share = share.clamp(0., 1.);
-            let off = [
-                to.x as f64 - along.x as f64 * share,
-                to.y as f64 - along.y as f64 * share,
-            ];
-            off[0].hypot(off[1]) <= near
-        })
+        ends.into_iter().any(|(&a, &b)| distance(at, a, b) <= near)
     })
 }
 

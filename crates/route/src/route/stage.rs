@@ -6,6 +6,7 @@ use super::head::{self, Head};
 use super::spot::Spot;
 use super::trail::Trail;
 use super::{Next, Route};
+use crate::clash::ClashKind;
 use crate::shape::{Corners, Path};
 use crate::tool::Pen;
 
@@ -26,7 +27,7 @@ pub(super) struct Stage {
 /// What came of a click.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fixed {
-    /// There was nothing to fix.
+    /// There was nothing to fix, or it would leave the board.
     Nothing,
     /// The route goes on from there.
     GoesOn,
@@ -39,6 +40,9 @@ impl Route {
     pub fn fix(&mut self) -> Fixed {
         if self.is_done {
             return Fixed::Arrived;
+        }
+        if self.head.clashes.iter().any(|clash| clash.kind == ClashKind::Outside) {
+            return Fixed::Nothing;
         }
         let head = std::mem::take(&mut self.head);
         let changes = self

@@ -25,6 +25,7 @@ impl Workspace {
             Place::Board => self.view != View::Schematic,
             Place::Schematic => self.sheet_active(),
             Place::ThreeD => self.board_3d.shown && self.view != View::Schematic,
+            Place::Routing => self.has_routing_keys() && self.why_not_route(command.id).is_none(),
         }
     }
 
@@ -77,6 +78,7 @@ impl Workspace {
             "ortho" => !self.board_3d.options.flat,
             "bodies" => self.board_3d.options.parts,
             "autorefill" => self.settings.refill,
+            "walk" | "stopat" | "mark" => self.is_routing_choice(id),
             "lall" => self.board_shows.others == OtherLayers::Show,
             "ldim" => self.board_shows.others == OtherLayers::Dim,
             "lonly" => self.board_shows.others == OtherLayers::Hide,
@@ -111,6 +113,10 @@ impl Workspace {
         if id == "undo" && self.sheet_active() && self.end_drawing(false, cx) {
             return;
         }
+        if self.why_not_route(id).is_none() && self.run_routing(id, window, cx) {
+            cx.notify();
+            return;
+        }
         // What is still on its way would land in the middle of the change.
         if self.edits(id) {
             self.put_back(cx);
@@ -118,6 +124,11 @@ impl Workspace {
         if let Some(why) = self.why_not(id) {
             self.flash(why, cx);
             return;
+        }
+        // What was said of the last step may not hold any more.
+        if matches!(id, "undo" | "redo") {
+            self.toast = None;
+            self.say_nothing_of_net();
         }
         if self.run_edit(id, cx) {
             cx.notify();

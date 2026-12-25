@@ -39,6 +39,8 @@ pub(crate) enum Place {
     Board,
     Schematic,
     ThreeD,
+    /// Only while a tool that lays copper is in hand. Its keys then count before all others.
+    Routing,
 }
 
 /// Something the user can ask for.
@@ -59,6 +61,10 @@ pub(crate) struct Command {
 impl Command {
     /// Two commands can be asked for in the same place, so they cannot share keys.
     pub(crate) fn meets(&self, other: &Self) -> bool {
+        // These come before all others while they count, so they may have the same keys as those.
+        if self.place == Place::Routing || other.place == Place::Routing {
+            return self.place == other.place;
+        }
         self.place == Place::Anywhere || other.place == Place::Anywhere || self.place == other.place
     }
 }

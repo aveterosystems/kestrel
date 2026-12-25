@@ -157,6 +157,11 @@ impl Shown {
         self.on_card.as_ref().map(|on| on.scene.clone())
     }
 
+    /// The version of the board on show, once there is one.
+    pub(super) fn version(&self) -> Option<u64> {
+        self.on_card.as_ref().map(|on| on.moment.version)
+    }
+
     /// The patch on show, and how far what is carried is from its place.
     pub(super) fn patch(&self) -> (Option<Arc<GpuPatch>>, Point) {
         let on = self.on_card.as_ref();

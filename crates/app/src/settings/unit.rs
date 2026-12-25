@@ -18,9 +18,14 @@ impl Unit {
 
     /// A length in nanometres as text, without its unit.
     pub(crate) fn show(self, nm: f64, digits: usize) -> String {
-        match self {
+        let text = match self {
             Self::Mm => format!("{:.digits$}", nm / 1e6),
             Self::Mil => format!("{:.*}", usize::from(digits > 2), nm / 25_400.),
+        };
+        // An empty sum is minus zero, and a little below nothing rounds to it.
+        match text.strip_prefix('-') {
+            Some(zero) if zero.chars().all(|c| matches!(c, '0' | '.')) => zero.to_owned(),
+            _ => text,
         }
     }
 

@@ -131,7 +131,10 @@ impl Workspace {
                 self.update_board(cx, |b| b.eye.flip(below));
             }
             let last = self.board_shows.seen.len().saturating_sub(1);
-            self.set_layer(if below { last } else { 0 }, cx);
+            // A track that is on its way stays on its layer.
+            if !self.routing.is_under_way() {
+                self.set_layer(if below { last } else { 0 }, cx);
+            }
         }
     }
 

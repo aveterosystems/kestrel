@@ -76,6 +76,10 @@ impl Workspace {
         if self.held.is_none() && matches!(chord.as_str(), "Space" | "Enter") && !on_drawing {
             return false;
         }
+        if self.held.is_none() && self.routing_key(&chord, cx) {
+            cx.notify();
+            return true;
+        }
         let held = self.held.take().map(|h| h.keys);
         match self.keys.press(held.as_deref(), &chord, |c| self.applies_here(c)) {
             Press::Run(id) => self.run(id, window, cx),

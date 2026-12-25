@@ -13,9 +13,7 @@ impl Drag {
     /// Whether the leg got to the pointer.
     pub(super) fn slide_to(&mut self, pointer: Point) -> bool {
         let Some(along) = self.direction() else { return false };
-        // Even, so that slanted legs meet on whole nanometres.
-        let far = |to: Point| 2 * (off(along, self.held.at, to) / 2.0).round() as Nm;
-        let (mut free, mut blocked) = (far(self.at), far(pointer));
+        let (mut free, mut blocked) = (self.far(along, self.at), self.far(along, pointer));
         if self.slide_by(along, blocked) {
             return true;
         }
@@ -33,6 +31,17 @@ impl Drag {
         false
     }
 
+    /// The way it would take at the pointer, whether there is room for that or not.
+    pub(super) fn path_at(&self, pointer: Point) -> Option<Path> {
+        let along = self.direction()?;
+        self.path_by(along, self.far(along, pointer))
+    }
+
+    /// How far the leg has to move over to be at a place. Even, so that slanted legs meet on whole nanometres.
+    fn far(&self, along: Step, to: Point) -> Nm {
+        2 * (off(along, self.held.at, to) / 2.0).round() as Nm
+    }
+
     fn direction(&self) -> Option<Step> {
         let [first, second] = &self.held.arms[..] else {
             return None;
@@ -44,28 +53,32 @@ impl Drag {
 
     /// Moves the leg over by so much, if there is room.
     fn slide_by(&mut self, along: Step, far: Nm) -> bool {
+        let Some(path) = self.path_by(along, far) else {
+            return false;
+        };
+        let room = &mut self.rooms[0];
+        if self.mode != Mode::Mark && !path.legs().all(|(a, b)| room.is_clear(a, b)) {
+            return false;
+        }
+        self.paths = vec![(self.held.arms[0].pen, path)];
+        let across = (-along.1, along.0);
+        self.at = go(self.held.at, across, far as f64 / dot_of(along, along));
+        true
+    }
+
+    /// The way with the leg moved over by so much. `None` where that would turn it round.
+    fn path_by(&self, along: Step, far: Nm) -> Option<Path> {
         let far = far as f64;
         let [first, second] = &self.held.arms[..] else {
-            return false;
+            return None;
         };
         let one = end(&first.path.points()[1..], along, along, far);
         let other = end(&second.path.points()[1..], along, (-along.0, -along.1), far);
-        let (Some(&a), Some(&b)) = (one.last(), other.last()) else {
-            return false;
-        };
-        let is_turned = dot(along, b - a) < 0.0;
+        let is_turned = dot(along, *other.last()? - *one.last()?) < 0.0;
         let path = Path::through(one.into_iter().chain(other.into_iter().rev()));
-        let room = &mut self.rooms[0];
-        let is_free = self.mode == Mode::Mark || path.legs().all(|(a, b)| room.is_clear(a, b));
         // Pulled further, it would fold back over what it hangs on.
         let is_folded = path.sharp_corners() > self.held.sharp_corners();
-        if is_turned || is_folded || !is_free {
-            return false;
-        }
-        self.paths = vec![(first.pen, path)];
-        let across = (-along.1, along.0);
-        self.at = go(self.held.at, across, far / dot_of(along, along));
-        true
+        (!is_turned && !is_folded).then_some(path)
     }
 }
 

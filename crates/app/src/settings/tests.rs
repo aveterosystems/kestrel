@@ -86,3 +86,11 @@ fn lengths_read_in_both_units() {
     assert_eq!(Unit::Mil.show(254_000., 3), "10.0");
     assert_eq!(Unit::Mil.show(23_350_000., 2), "919");
 }
+
+#[test]
+fn nothing_never_reads_as_minus_nothing() {
+    assert_eq!(Unit::Mm.full(-0., 2), "0.00 mm");
+    assert_eq!(Unit::Mm.show(-4_000., 2), "0.00");
+    assert_eq!(Unit::Mil.show(-100., 2), "0");
+    assert_eq!(Unit::Mm.show(-10_000., 2), "-0.01");
+}

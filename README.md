@@ -27,7 +27,7 @@
 ![A circuit board turning slowly, its parts fading away to show how warm each spot of it gets](docs/images/turning.webp)
 
 > [!WARNING]
-> Kestrel is in early development. You can open, check, simulate, export and rearrange real KiCad boards with it today. You cannot route tracks or draw schematics yet, and no board has been made from its files. Keep your project in version control, and run KiCad's own checks before you order anything.
+> Kestrel is in early development. You can open, check, simulate, export and rearrange real KiCad boards with it today, lay tracks by hand and draw schematics. New parts can only be copied from ones on the sheet until the part browser is in, and no board has been made from its files. Keep your project in version control, and run KiCad's own checks before you order anything.
 
 ## Why another one?
 
@@ -75,13 +75,15 @@ When the schematic changes, Kestrel lists what differs. You choose what to take 
 | **Files** | Opens KiCad projects, boards, schematics, libraries and custom rules · saves back to the same files · recovers your work after a crash |
 | **Views** | 2D and 3D, alone or beside the schematic · real part models · all layers, one, or the others dimmed · dark, light and your own colours |
 | **Finding things** | Nets that light up on board and schematic together · one search box for parts, nets and commands · tables you can save as CSV · measuring |
-| **Editing the board** | Move, rotate, flip, align, space, group, copy, lock and delete · the board updated from its schematic · undo for all of it, with a history |
+| **Editing the board** | Move, rotate, flip, align, space, group, copy, lock and delete · copper areas refilled after every edit · the board updated from its schematic · undo for all of it, with a history |
+| **Drawing schematics** | Wires, buses, labels, power symbols, child sheets and texts · copies of the parts on the sheet · drag with the wires following · numbering |
+| **Routing** | Tracks laid by hand that go round what is in the way, with vias, widths and corners by the rules · tracks and vias dragged with everything joined to them · a started track finished by itself |
 | **Checks** | Board, schematic, and what differs between them · custom KiCad rules |
 | **Simulation** | Voltage drop · current density · heat · track and pair impedance · crosstalk |
 | **Factory files** | Gerber X2 · drill files and maps · positions · parts list · in a folder or a zip file |
 | **The window** | Panels you can drag, fold and stack · saved layouts · shortcuts of Altium Designer, OrCAD or KiCad, and your own |
 
-**Being built:** routing by hand, copper areas that refill after an edit, drawing schematics, a part browser, a parts list with your own columns, and a guide for building boards by hand.
+**Being built:** a part browser, a parts list with your own columns, and a guide for building boards by hand.
 
 **Planned:** results that follow the pointer while you draw, push and shove, differential pairs and length tuning, footprint, symbol and 3D model editors, eye diagrams and power network analysis, STEP, IPC-2581 and ODB++, import from Altium and Eagle, and plug-ins.
 

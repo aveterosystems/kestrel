@@ -116,7 +116,8 @@ impl Workspace {
             (Selection::Drawn(_), _) => self.drawn_menu(),
             (Selection::Parts(p), _) if p.len() == 1 && !self.is_group() => self.part_menu(p[0]),
             (Selection::Tracks(_) | Selection::Vias(_), Some(n)) if !self.is_group() => {
-                let mut list = self.things_menu();
+                let mut list = vec![self.command_item("drag")];
+                list.extend(self.things_menu());
                 list.push(None);
                 list.extend(self.net_menu(n));
                 list

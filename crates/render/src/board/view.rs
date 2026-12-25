@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
-use super::{GpuPatch, Item, Light, Painting, Ratsnest, Theme};
+use super::{GpuPatch, Item, Laying, Light, Painting, Ratsnest, Theme};
 use crate::{
     camera::{Camera, Grid},
     flat::{flags::Flags, marks::Mark},
@@ -77,6 +77,8 @@ pub struct View {
     /// How far the moving ends of the connections still to route are from their places.
     pub pulled: Point,
     pub marks: Vec<Mark>,
+    /// Copper that is being laid.
+    pub laying: Option<Arc<Laying>>,
     /// Seconds on any clock, for movement. `None` shows how everything ends up, as reduced motion wants.
     pub time: Option<f64>,
 }
@@ -117,6 +119,7 @@ impl View {
             flags: Arc::default(),
             pulled: Point::ZERO,
             marks: vec![],
+            laying: None,
             time: None,
         }
     }

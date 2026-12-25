@@ -1,0 +1,169 @@
+//! The commands of the tools that lay copper, and their keys. Most of them mean something only while a track is on
+//! its way, so they may share keys with the commands for everything else.
+
+use ecad_model::{NetId, Nm};
+use ecad_route::Mode;
+use gpui::{Context, Window};
+
+use super::{
+    UnderWay,
+    choices::{CORNERS, MODES, RoutingChoices, THROUGH, after},
+};
+use crate::{layout::Panel, workspace::Workspace};
+
+/// What a key can do only while a track is on its way.
+const ON_THE_WAY: [&str; 6] = ["turn", "vianext", "width", "takeback", "finish", "endhere"];
+
+impl Workspace {
+    /// Whether the keys of the tools that lay copper count now.
+    pub(crate) fn has_routing_keys(&self) -> bool {
+        self.lays_copper() || self.drags_until_click()
+    }
+
+    /// Why nothing can be laid now, or nothing can be done to the track on its way. `None` for every other command.
+    pub(crate) fn why_not_route(&self, id: &str) -> Option<String> {
+        let is_tool = matches!(id, "route" | "via" | "drag");
+        if is_tool && !self.design.has_board {
+            return Some("There is no board to route on.".into());
+        }
+        if is_tool && let Err(why) = &self.design.demands.board {
+            return Some(why.clone());
+        }
+        if id == "drag" && (!self.can_edit() || self.thing_to_drag().is_none()) {
+            return Some("Point at a track or a via that is in no group, or select one.".into());
+        }
+        if ON_THE_WAY.contains(&id) && self.routing.track().is_none() {
+            return Some("Start a track first.".into());
+        }
+        None
+    }
+
+    /// Why vias are of one kind only, whatever is chosen. `None` when there is a choice.
+    pub(super) fn why_one_kind_of_via(&self) -> Option<&'static str> {
+        if self.tool == "via" {
+            return Some("A via placed by itself goes through the board.");
+        }
+        (self.design.facts.copper.len() <= 2).then_some("On two layers, every via goes through the board.")
+    }
+
+    pub(crate) fn is_routing_choice(&self, id: &str) -> bool {
+        let mode = self.settings.routing.mode;
+        matches!(
+            (id, mode),
+            ("walk", Mode::WalkAround) | ("stopat", Mode::Stop) | ("mark", Mode::Mark)
+        )
+    }
+
+    /// Runs a command of the tools that lay copper. False when it is not one.
+    pub(crate) fn run_routing(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        match id {
+            "walk" => self.set_mode(Mode::WalkAround, cx),
+            "stopat" => self.set_mode(Mode::Stop, cx),
+            "mark" => self.set_mode(Mode::Mark, cx),
+            "mode" => {
+                let (mode, name) = after(MODES, self.settings.routing.mode);
+                self.set_mode(mode, cx);
+                self.flash(format!("Obstacles: {}.", name.to_lowercase()), cx);
+            }
+            "corners" => {
+                let (corners, name) = after(CORNERS, self.settings.routing.corners);
+                self.choose_routing(cx, |choices| choices.corners = corners);
+                self.flash(format!("Corners: {}.", name.to_lowercase()), cx);
+            }
+            "viakind" => {
+                if let Some(why) = self.why_one_kind_of_via() {
+                    self.flash(why, cx);
+                    return true;
+                }
+                let (through, name) = after(THROUGH, self.settings.routing.through);
+                self.choose_routing(cx, |choices| choices.through = through);
+                self.flash(format!("Vias: {}.", name.to_lowercase()), cx);
+            }
+            "turn" => self.change_track(cx, |route| {
+                route.switch_posture();
+            }),
+            "vianext" => self.step_layer(1, cx),
+            "width" => self.next_width(cx),
+            // While a track is on its way, its last click is what was done last.
+            "takeback" => self.take_back_leg(cx),
+            "undo" if self.routing.track().is_some() => self.take_back_leg(cx),
+            "finish" => self.finish_by_itself(cx),
+            "endhere" => self.end_track_here(cx),
+            "routeoptions" => {
+                self.change_layout(cx, |layout| layout.show(Panel::Props, true));
+                self.type_width(window, cx);
+            }
+            "drag" => {
+                if let Some((thing, at)) = self.thing_to_drag() {
+                    self.drag_with_router(thing, at, false, cx);
+                }
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// Escape, and Enter while something is dragged. True when that meant something. Other keys run commands.
+    pub(crate) fn routing_key(&mut self, chord: &str, cx: &mut Context<Self>) -> bool {
+        match chord {
+            "Escape" => self.step_out(cx),
+            "Enter" if self.drags_until_click() => {
+                self.land_drag(cx);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    fn set_mode(&mut self, mode: Mode, cx: &mut Context<Self>) {
+        self.choose_routing(cx, |choices| choices.mode = mode);
+    }
+
+    /// Changes how tracks and vias are laid, from here on.
+    pub(super) fn choose_routing(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut RoutingChoices)) {
+        change(&mut self.settings.routing);
+        self.save_settings_soon(cx);
+        let choices = self.settings.routing;
+        self.change_track(cx, |route| {
+            if route.options().mode != choices.mode {
+                route.set_mode(choices.mode);
+            }
+            if route.options().corners != choices.corners {
+                route.set_corners(choices.corners);
+            }
+        });
+        let to_come = self.routing.track().and_then(|track| track.route.next_layer());
+        if let Some(layer) = to_come {
+            // The via that was to lead there may be of another kind now.
+            self.take_track_to(layer, cx);
+        }
+        cx.notify();
+    }
+
+    /// The narrowest width, the usual one and the widest, one after the other.
+    fn next_width(&mut self, cx: &mut Context<Self>) {
+        let Some(track) = self.routing.track() else { return };
+        let (widths, now) = (track.route.widths(), track.route.width());
+        let mut all = vec![widths.least, widths.usual];
+        all.extend(widths.most);
+        // Without a rule for it, the narrowest is none that anyone would want.
+        all.retain(|&width| width > 1);
+        let wider = all.iter().copied().find(|&width| width > now);
+        self.set_track_width(Some(wider.or(all.first().copied()).unwrap_or(now)), cx);
+    }
+
+    /// Another width from the last click on, or the usual one. The next track of this net begins with it.
+    pub(super) fn set_track_width(&mut self, width: Option<Nm>, cx: &mut Context<Self>) {
+        let mut now = None;
+        self.change_track(cx, |route| {
+            route.set_width(width);
+            now = Some((route.net(), route.width())).filter(|now| now.0 != NetId::NONE);
+        });
+        self.routing.width = now.filter(|_| width.is_some());
+    }
+
+    /// Whether the search for a way can be stopped.
+    pub(super) fn is_searching(&self) -> bool {
+        matches!(self.routing.now, Some(UnderWay::Search(_)))
+    }
+}

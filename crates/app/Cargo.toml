@@ -22,6 +22,7 @@ ecad-kicad = { path = "../kicad" }
 ecad-model = { path = "../model" }
 ecad-nets = { path = "../nets" }
 ecad-render = { path = "../render" }
+ecad-route = { path = "../route" }
 ecad-rules = { path = "../rules" }
 ecad-sim = { path = "../sim" }
 ecad-text = { path = "../text" }

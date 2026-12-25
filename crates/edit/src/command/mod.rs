@@ -100,13 +100,41 @@ pub enum Command {
         to: Setting,
     },
     Add(Vec<New>),
-    /// What a new track leads to: it comes, and what it replaces goes.
+    /// What a new or dragged track leads to: it comes, and what it replaces goes.
     Route {
+        what: Laying,
         remove: Vec<Item>,
         add: Vec<New>,
     },
     /// Makes parts and nets as the schematic has them, locked or not.
     Update(Arc<Update>),
+}
+
+/// What was done to lay tracks and vias, which is what the step is called.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Laying {
+    Route,
+    Via,
+    DragTrack,
+    DragVia,
+}
+
+impl Laying {
+    const ALL: [Self; 4] = [Self::Route, Self::Via, Self::DragTrack, Self::DragVia];
+
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Route => "Route track",
+            Self::Via => "Place via",
+            Self::DragTrack => "Drag track",
+            Self::DragVia => "Drag via",
+        }
+    }
+
+    /// Whether a step of this name is one of them.
+    pub(crate) fn is_name(name: &str) -> bool {
+        Self::ALL.iter().any(|what| what.name() == name)
+    }
 }
 
 /// What items turn about.
@@ -231,7 +259,7 @@ impl Command {
                 setting::set(&mut draft, &units.free, to)?;
             }
             Self::Add(new) => add::add(&mut draft, new)?,
-            Self::Route { remove, add } => {
+            Self::Route { remove, add, .. } => {
                 draft.remove(units(remove)?.concat());
                 add::add(&mut draft, add)?;
             }
@@ -263,7 +291,7 @@ impl Command {
             Self::Space { .. } => "Space evenly",
             Self::Set { .. } => "Change properties",
             Self::Add(_) => "Add",
-            Self::Route { .. } => "Route",
+            Self::Route { what, .. } => what.name(),
             Self::Update(_) => UPDATE,
         }
     }
