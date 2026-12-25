@@ -8,6 +8,7 @@ use std::time::SystemTime;
 
 use ecad_model::{Board, DesignSettings, Layer, Library, LibraryFootprint, LibraryFootprints};
 
+use crate::Error;
 use crate::board::read_footprint;
 use crate::libraries::{KicadFolders, Places};
 use crate::settings::footprint_details;
@@ -76,7 +77,7 @@ impl FootprintFiles {
                 if is_stopped() {
                     break;
                 }
-                let footprint = read_file(path, layers).map(Arc::new);
+                let footprint = load_footprint(path, layers).ok().map(Arc::new);
                 done.push((path.clone(), FootprintFile { changed, footprint }));
             }
             done
@@ -140,13 +141,24 @@ fn look_up<'a>(
     (found, files)
 }
 
-fn read_file(path: &Path, layers: &[Layer]) -> Option<LibraryFootprint> {
-    let tree = Tree::read(path).ok()?;
+/// Reads the file of one footprint, as it would be on a board with these layers.
+pub fn load_footprint(path: &Path, layers: &[Layer]) -> Result<LibraryFootprint, Error> {
+    let text = std::fs::read(path).map_err(|e| Error::file(path, e))?;
+    parse_footprint(text, path, layers).map_err(|e| e.at(path))
+}
+
+/// The same for the text of such a file.
+pub fn parse_footprint(text: Vec<u8>, path: &Path, layers: &[Layer]) -> Result<LibraryFootprint, Error> {
+    let tree = Tree::parse(text)?;
+    let wrong = || Error::WrongKind {
+        path: path.to_owned(),
+        wanted: "footprint",
+    };
     let root = tree.root();
     if !matches!(root.head(), b"footprint" | b"module") {
-        return None;
+        return Err(wrong());
     }
-    let footprint = read_footprint(root, tree.version(), layers)?;
+    let footprint = read_footprint(root, tree.version(), layers).ok_or_else(wrong)?;
     let mut alone = Board {
         footprints: Arc::new(vec![Arc::new(footprint.clone())]),
         ..Board::default()
@@ -154,12 +166,14 @@ fn read_file(path: &Path, layers: &[Layer]) -> Option<LibraryFootprint> {
     read_marks(&tree, &mut alone);
     let mut settings = DesignSettings::default();
     footprint_details(root, &mut settings);
-    Some(LibraryFootprint {
+    Ok(LibraryFootprint {
         footprint,
         details: settings.footprints.into_values().next().unwrap_or_default(),
         pads: settings.pads,
         free_texts: Arc::unwrap_or_clone(alone.free_texts),
-        text: String::from_utf8(tree.to_bytes().into_owned()).ok()?.into(),
+        text: String::from_utf8(tree.to_bytes().into_owned())
+            .map_err(|_| wrong())?
+            .into(),
     })
 }
 

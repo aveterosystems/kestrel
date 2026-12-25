@@ -2,6 +2,7 @@
 //!
 //! - `library`: turns a path as written in a footprint into a file
 //! - `read`: reads a model, or what the cache kept of it
+//! - `triangles`: a footprint's models as plain triangles, for checks
 //! - `loading`: brings all models of a scene to the graphics card, on threads of its own
 //!
 //! How a model is placed follows KiCad's pcbnew/exporters/step/step_pcb_model.cpp:
@@ -12,6 +13,7 @@ mod loading;
 mod read;
 #[cfg(test)]
 mod tests;
+mod triangles;
 
 use ecad_model::*;
 use glam::{DAffine3, DMat3, DVec3};
@@ -19,6 +21,7 @@ use glam::{DAffine3, DMat3, DVec3};
 pub use library::Library;
 pub use loading::{Failed, Progress};
 pub(super) use loading::{GpuShape, Shapes};
+pub use triangles::triangles;
 
 /// One 3D model of a part, where it stands on the board.
 #[derive(Clone, Debug)]

@@ -56,7 +56,7 @@ const NEWER: [(&str, u32); 9] = [
 
 impl Words {
     /// The text of a symbol under the name `id`, in the words of this version, which may be another than its own.
-    fn adapted(self, written: &Written, id: &str) -> Result<String, Error> {
+    pub(super) fn adapted(self, written: &Written, id: &str) -> Result<String, Error> {
         let symbol = Tree::parse(written.text.as_bytes().to_vec())?;
         let mut tree = symbol.clone();
         let root = symbol.root();

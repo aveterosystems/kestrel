@@ -1479,6 +1479,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-parts"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "ecad-kicad",
+ "ecad-model",
+ "ecad-nets",
+ "ecad-render",
+ "flate2",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ecad-render"
 version = "0.1.0"
 dependencies = [
