@@ -8,7 +8,11 @@ use std::{
 use ecad_render::Lettering;
 use gpui::{AnyElement, Context, IntoElement, prelude::*};
 
-use crate::{design::Design, widgets::tick, workspace::Workspace};
+use crate::{
+    design::Design,
+    widgets::{heading, tick},
+    workspace::Workspace,
+};
 
 impl Workspace {
     /// What the user chose. No design and none of its files know of it.
@@ -76,7 +80,7 @@ impl Workspace {
     /// The switch for it, with what it is about.
     pub(crate) fn lettering_switch(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {
         [
-            self.popover_heading("Schematics").into_any_element(),
+            heading("Schematics").into_any_element(),
             tick("letters", "KiCad's lettering", self.settings.kicad_letters, &self.theme)
                 .on_click(cx.listener(|this, _, _, cx| this.switch_lettering(cx)))
                 .into_any_element(),
