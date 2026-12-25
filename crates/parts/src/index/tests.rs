@@ -39,6 +39,11 @@ impl Trial {
         read_index(&self.0.join("project"), &folders, own, &self.kept())
     }
 
+    /// The path of a file as a table of libraries has it, which is with `/` on Windows too.
+    fn listed(&self, file: &str) -> String {
+        self.0.join(file).to_string_lossy().replace('\\', "/")
+    }
+
     fn kept(&self) -> PathBuf {
         self.0.join("cache/index.json")
     }
@@ -66,7 +71,7 @@ fn names(index: &Index) -> Vec<String> {
 fn what_symbols_take_over_and_say_themselves_is_indexed_and_read_back() {
     let trial = Trial::new("symbols");
     trial.write("Timer.kicad_sym", TIMERS);
-    let path = trial.0.join("Timer.kicad_sym").display().to_string();
+    let path = trial.listed("Timer.kicad_sym");
     trial.write(
         "settings/sym-lib-table",
         &format!(r#"(sym_lib_table (lib (name "Clocks")(type "KiCad")(uri "{path}")))"#),
@@ -115,10 +120,9 @@ fn damaged_missing_and_foreign_libraries_are_named_and_the_others_read() {
     );
     trial.write("own.pretty/bad.kicad_mod", "nothing");
     trial.write("bad.kicad_sym", "(kicad_pcb)");
-    let at = |file: &str| trial.0.join(file).display().to_string();
     let row = |name: &str, kind: &str, path: &str| format!(r#"(lib (name "{name}")(type "{kind}")(uri "{path}"))"#);
     let symbols = [
-        row("bad", "KiCad", &at("bad.kicad_sym")),
+        row("bad", "KiCad", &trial.listed("bad.kicad_sym")),
         row("gone", "KiCad", "/nowhere"),
         row("db", "Database", "/x"),
     ];
@@ -128,7 +132,7 @@ fn damaged_missing_and_foreign_libraries_are_named_and_the_others_read() {
     );
     trial.write(
         "project/fp-lib-table",
-        &format!("(fp_lib_table {})", row("own", "KiCad", &at("own.pretty"))),
+        &format!("(fp_lib_table {})", row("own", "KiCad", &trial.listed("own.pretty"))),
     );
     let mut index = trial.read(&[]);
     assert_eq!(names(&index), ["own:R"]);

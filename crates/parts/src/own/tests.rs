@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use ecad_kicad::{KicadFolders, load_symbols};
 
@@ -71,7 +71,7 @@ fn a_part_is_added_once_and_only_replaced_when_told_to() {
     assert_eq!(value(), "one");
     let footprint = load_footprint(&own);
     let model = own.models.join("a.step");
-    assert_eq!(*footprint.models[0].path, *model.to_string_lossy());
+    assert_eq!(Path::new(&*footprint.models[0].path), model);
     assert_eq!(fs::read(&model).unwrap(), b"solid");
     let other = part(&folder, "two", b"other");
     let taken = NotAdded::Taken(vec!["the symbol A".into(), "the 3D model a.step".into()]);
