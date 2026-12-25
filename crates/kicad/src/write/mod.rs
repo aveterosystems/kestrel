@@ -11,9 +11,11 @@
 //! texts. `fresh` and `fresh_part` write new items, `template` writes parts from their library's file, `place`
 //! puts them in, `stackup` changes what the board is made of, `uuid` names them, `groups` says who is with whom, and `marks` reads what the model keeps by number.
 //! `new_project` makes the files of an empty one, and `relayer` gives a board more or fewer copper layers.
+//! `footprint` writes a footprint's own file in the same way, as a board that holds only that part.
 
 mod carried;
 mod copper;
+mod footprint;
 mod fragment;
 mod fresh;
 mod fresh_part;
@@ -52,6 +54,7 @@ use part::Moved;
 use thing::{Thing, Things};
 use uuid::Uuids;
 
+pub use footprint::{new_footprint, write_footprint};
 pub(crate) use marks::read_marks;
 pub use new_project::new_project;
 pub use relayer::relayer;
@@ -73,6 +76,7 @@ pub fn write_board(loaded: &LoadedBoard, edited: &Board) -> Result<Tree, Error> 
         names: &Names::new(&loaded.tree, edited),
         uuids: Uuids::of(&loaded.tree),
         places: HashMap::new(),
+        in_library: false,
     };
     writer.check_settings()?;
     writer.write()
@@ -87,6 +91,8 @@ struct Writer<'a> {
     uuids: Uuids,
     /// Where in the tree things are that were made from it but have numbers of their own.
     places: HashMap<u32, u32>,
+    /// Writing a footprint's own file, where pads, drawings and texts may come and go inside the part.
+    in_library: bool,
 }
 
 impl<'a> Writer<'a> {

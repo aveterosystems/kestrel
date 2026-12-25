@@ -19,10 +19,12 @@ pub(crate) enum BrowseKind {
     Areas,
     Holes,
     Rules,
+    /// What the footprint open in the footprint editor holds.
+    Footprint,
 }
 
 impl BrowseKind {
-    pub(crate) const ALL: [Self; 7] = [
+    pub(crate) const ALL: [Self; 8] = [
         Self::Parts,
         Self::Classes,
         Self::Pairs,
@@ -30,6 +32,7 @@ impl BrowseKind {
         Self::Areas,
         Self::Holes,
         Self::Rules,
+        Self::Footprint,
     ];
 
     pub(crate) fn name(self) -> &'static str {
@@ -41,6 +44,7 @@ impl BrowseKind {
             Self::Areas => "Copper areas",
             Self::Holes => "Holes",
             Self::Rules => "Rules",
+            Self::Footprint => "Footprint",
         }
     }
 
@@ -54,6 +58,7 @@ impl BrowseKind {
             Self::Signals => "Filter signals",
             Self::Holes => "Filter sizes",
             Self::Rules => "Filter rules",
+            Self::Footprint => "Filter the footprint",
         }
     }
 }
@@ -62,6 +67,9 @@ impl Workspace {
     /// Why a kind cannot be listed now, if it cannot.
     pub(crate) fn browse_kind_why_not(&self, kind: BrowseKind) -> Option<&'static str> {
         match kind {
+            BrowseKind::Footprint if !self.in_footprint() => Some("in the footprint editor only"),
+            BrowseKind::Footprint => None,
+            _ if self.in_footprint() => Some("not in a footprint"),
             BrowseKind::Parts => None,
             _ if !self.design.has_board => Some("needs a board"),
             BrowseKind::Areas | BrowseKind::Holes | BrowseKind::Rules if self.view == View::Schematic => {
@@ -78,10 +86,16 @@ impl Workspace {
         self.fill_browser(cx);
     }
 
-    /// Goes back to parts when the kind listed makes no sense in the view.
+    /// Goes back to parts, or to what the footprint holds in the footprint editor, when the kind listed makes no
+    /// sense in the view.
     pub(crate) fn keep_browse_kind_sensible(&mut self, cx: &mut Context<Self>) {
         if self.browse_kind_why_not(self.browser.kind).is_some() {
-            self.set_browse_kind(BrowseKind::Parts, cx);
+            let kind = if self.in_footprint() {
+                BrowseKind::Footprint
+            } else {
+                BrowseKind::Parts
+            };
+            self.set_browse_kind(kind, cx);
         }
     }
 

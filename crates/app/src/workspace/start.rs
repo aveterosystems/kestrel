@@ -73,6 +73,7 @@ impl Workspace {
             board_update: BoardUpdate::default(),
             export: Export::new(&design),
             parts: PartBrowser::new(cx),
+            footprint: Default::default(),
             bom: Bom::default(),
             assembly: None,
             design: Arc::new(design),

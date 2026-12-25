@@ -17,7 +17,7 @@ pub(crate) enum Then {
 }
 
 /// Something to ask the user.
-pub(super) struct Question<'a> {
+pub(crate) struct Question<'a> {
     pub level: PromptLevel,
     pub words: String,
     pub detail: String,
@@ -73,6 +73,11 @@ impl Workspace {
 
     /// Whether the window may go at once. If not, the user is asked about the changes first.
     pub(crate) fn may_go(&mut self, then: Then, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        // The footprint editor's file comes first, as it is asked about on its own.
+        if self.footprint.open.as_ref().is_some_and(|editor| editor.has_changes()) {
+            self.save_footprint_first(move |this, window, cx| this.leave(then, window, cx), window, cx);
+            return false;
+        }
         let may = !self.has_changes();
         if !may {
             self.leave(then, window, cx);
@@ -91,7 +96,7 @@ impl Workspace {
     }
 
     /// Asks one thing at a time.
-    pub(super) fn ask(
+    pub(crate) fn ask(
         &mut self,
         question: Question,
         window: &mut Window,

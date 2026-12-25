@@ -16,7 +16,7 @@ const HIGH: f32 = 29.;
 
 impl Workspace {
     pub(super) fn drawing_bar(&self, i: usize, what: PaneContent, cx: &mut Context<Self>) -> Div {
-        let board = i == 1 && self.design.has_board;
+        let board = i == 1 && self.design.has_board && !self.in_footprint();
         div()
             .absolute()
             .top(px(8.))
@@ -37,6 +37,7 @@ impl Workspace {
         let split = self.view == View::Split;
         let twin = self.settings.layout.twin;
         let (name, about) = match what {
+            PaneContent::Board if self.in_footprint() => ("Footprint", ""),
             PaneContent::Board => ("Board", "Drag to swap sides"),
             PaneContent::Board3d => ("3D", "Drag to swap sides. Click to show the schematic here instead."),
             PaneContent::Schematic => (

@@ -109,6 +109,10 @@ impl Workspace {
     }
 
     pub(crate) fn end_drag(&mut self, land: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !land && self.in_footprint() && matches!(self.drag, Some(Drag::Drawing { .. })) {
+            self.drag = None;
+            return self.footprint_drag_cancelled(cx);
+        }
         match self.drag.take() {
             Some(Drag::Gap { layout, .. }) => {
                 if !land {

@@ -49,6 +49,7 @@ impl Workspace {
             self.command_item("copy"),
             self.command_item("delete"),
             None,
+            self.command_item("editfp"),
             Some(MenuLine::new("Show in both views", move |this, _, cx| {
                 this.set_view(View::Split, cx);
             })),
@@ -114,6 +115,15 @@ impl Workspace {
     }
 
     pub(crate) fn canvas_menu(&mut self, x: f32, y: f32, window: &mut Window, cx: &mut Context<Self>) {
+        if self.in_footprint() {
+            let any = self.footprint.open.as_deref().is_some_and(|e| !e.selection.is_empty());
+            let ids: &[&str] = match any {
+                true => &["rotate", "duplicate", "delete", "", "fit"],
+                false => &["fp-pad", "fp-line", "fp-text", "measure", "", "fit", "all"],
+            };
+            let list = ids.iter().map(|id| self.command_item(id)).collect();
+            return self.open_menu_at(list, x, y, window, cx);
+        }
         let ids: &[&str] = match self.active_drawing() {
             DrawingId::Sheet => &["symbol", "wire", "label", "power", "paste", "", "fit", "upsheet"],
             DrawingId::Board => &[

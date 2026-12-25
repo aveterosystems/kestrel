@@ -210,6 +210,9 @@ impl Workspace {
 
     /// Moves a view by the keyboard, or what is selected on it. True when the key was one of those that do.
     pub(crate) fn drawing_key(&mut self, drawing: DrawingId, chord: &str, cx: &mut Context<Self>) -> bool {
+        if self.in_footprint() {
+            return self.footprint_key(chord, cx);
+        }
         let nudged = match drawing {
             DrawingId::Sheet => self.nudge_on_sheet(chord, cx),
             DrawingId::Board => self.nudge_key(chord, cx),

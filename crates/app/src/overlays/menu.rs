@@ -78,7 +78,7 @@ impl Workspace {
     }
 
     pub(crate) fn open_menu_bar(&mut self, menu: usize, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
-        let list = menu_items(menu, self.sheet_active())
+        let list = menu_items(menu, self.menu_place())
             .iter()
             .map(|id| self.command_item(id));
         let list = list.collect();

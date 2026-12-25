@@ -261,7 +261,7 @@ impl Eye {
     }
 
     /// Stops any flight where it is.
-    pub(super) fn halt(&mut self) {
+    pub(crate) fn halt(&mut self) {
         self.flight = None;
     }
 
@@ -276,7 +276,7 @@ impl Eye {
     }
 
     /// Glides to a zoom in steps. More steps before it gets there add up.
-    pub(super) fn notch(&mut self, at: [f64; 2], factor: f64) {
+    pub(crate) fn notch(&mut self, at: [f64; 2], factor: f64) {
         let mut to = self.goal();
         to.zoom(self.pixel(at), self.size, factor);
         self.held = Held::Nothing;

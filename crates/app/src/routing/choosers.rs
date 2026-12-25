@@ -67,7 +67,7 @@ impl Workspace {
     }
 
     /// What is chosen, under its name and the key for the next, with a list to choose another from.
-    pub(super) fn choice_box(
+    pub(crate) fn choice_box(
         &self,
         id: &'static str,
         title: &'static str,
@@ -115,7 +115,7 @@ fn lines<T: Copy + PartialEq + 'static, const N: usize>(
     all.map(line).into()
 }
 
-fn open_list(
+pub(crate) fn open_list(
     button: gpui::Stateful<Div>,
     cx: &mut Context<Workspace>,
     lines: impl Fn(&Workspace) -> Vec<MenuLine> + 'static,

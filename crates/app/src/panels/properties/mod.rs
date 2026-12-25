@@ -39,6 +39,7 @@ impl Workspace {
         let routing = self.routing_properties(window, cx);
         let drawing = self.outline_properties(window, cx);
         let list = match (&self.selection, self.view) {
+            _ if self.in_footprint() => self.footprint_properties(window, cx),
             _ if built.is_some() => built.unwrap_or_default(),
             _ if routing.is_some() => routing.unwrap_or_default(),
             _ if drawing.is_some() => drawing.unwrap_or_default(),

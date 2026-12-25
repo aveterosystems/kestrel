@@ -99,6 +99,8 @@ impl Workspace {
             }
             out.push(if i == 0 && schematic_first {
                 self.sheet_strip(rect, window, cx)
+            } else if self.in_footprint() {
+                self.footprint_strip(rect)
             } else {
                 self.layer_strip(i, rect, window, cx)
             });
@@ -107,7 +109,7 @@ impl Workspace {
     }
 
     /// The ground of a strip under a drawing, rounded where it meets a corner of the middle panel.
-    pub(super) fn strip(&self, id: impl Into<gpui::ElementId>, label: &'static str, rect: Rect) -> Stateful<Div> {
+    pub(crate) fn strip(&self, id: impl Into<gpui::ElementId>, label: &'static str, rect: Rect) -> Stateful<Div> {
         let corners = self.strip_corners(rect);
         place(rect)
             .id(id)

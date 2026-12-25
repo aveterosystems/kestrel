@@ -8,6 +8,7 @@
 //! - `used`: the parts that this project has already
 //! - `finding`: the shelves, the search and the list
 //! - `chosen`: reading the part that is chosen, and checking it
+//! - `footprint_files`: the file of a footprint, for the footprint editor
 //! - `stage`: the three drawings of it, with the pins that are pointed at lit in all of them
 //! - `thumbs`: the small footprints in the list
 //! - `importing`: parts out of the zips of part sites
@@ -17,6 +18,7 @@
 
 mod chosen;
 mod finding;
+mod footprint_files;
 mod importing;
 mod opening;
 pub(crate) mod places;

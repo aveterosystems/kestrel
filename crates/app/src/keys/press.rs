@@ -111,6 +111,7 @@ impl Workspace {
                 });
             }
             Press::Cancel => {}
+            Press::Nothing if chord == "Escape" && self.in_footprint() => self.footprint_escape(cx),
             Press::Nothing if chord == "Escape" => {
                 if self.tool != "select" {
                     self.put_tool_away(cx);

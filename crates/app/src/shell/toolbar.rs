@@ -8,6 +8,7 @@ use gpui::{
 use crate::{
     commands::{COMMANDS, index},
     drawings::shows::SELECTABLE,
+    footprint_editor::FOOTPRINT_TOOLS,
     layout::{Rect, Side},
     overlays::{Page, Popover, customises},
     widgets::{follows, glide, icon, icon_button, icons, opens, place, plate, press, tip, wash},
@@ -68,6 +69,7 @@ impl Workspace {
             _ if self.drags_until_click() => "Click to place it, or press Escape to give up.",
             _ if self.is_held() => "",
             _ if self.routing.is_under_way() => "Click corners, then a pad. Esc to stop.",
+            _ if self.in_footprint() => self.footprint_note(),
             _ => self.outline_note().unwrap_or(tool_note(self.tool)),
         };
         place(rect)
@@ -80,7 +82,7 @@ impl Workspace {
             .border_color(theme.line)
             .whitespace_nowrap()
             .child(self.side_button("sideleft", Side::Left, icons::LEFT, cx))
-            .when(!self.has_nothing_open(), |s| {
+            .when(!self.has_nothing_open() || self.in_footprint(), |s| {
                 s.child(
                     // In a narrow window the tools scroll, so what is right of them stays in reach.
                     follows(
@@ -122,6 +124,7 @@ impl Workspace {
             .child(div().flex_1().min_w_0().truncate().child(note))
             .children(self.routing_choices_in_short(cx))
             .children(self.outline_choices_in_short(cx))
+            .children(self.footprint_choices_in_short(cx).filter(|_| self.in_footprint()))
     }
 
     fn side_button(
@@ -154,20 +157,32 @@ impl Workspace {
 
     fn drawing_tools(&self, narrow: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = &self.theme;
-        let set = if self.sheet_active() { SHEET_TOOLS } else { BOARD_TOOLS };
+        let set: &[&'static str] = match () {
+            _ if self.in_footprint() => &FOOTPRINT_TOOLS,
+            _ if self.sheet_active() => &SHEET_TOOLS,
+            _ => &BOARD_TOOLS,
+        };
         let hidden = &self.settings.layout.hidden_tools;
         let mut list: Vec<_> = set
-            .into_iter()
+            .iter()
+            .copied()
             .filter(|id| *id == self.tool || !hidden.contains(*id))
             .collect();
         // One that is only in the menu stands with the others for as long as it is in hand.
-        if !BOARD_TOOLS.iter().chain(&SHEET_TOOLS).any(|id| *id == self.tool) {
+        if !BOARD_TOOLS
+            .iter()
+            .chain(&SHEET_TOOLS)
+            .chain(&FOOTPRINT_TOOLS)
+            .any(|id| *id == self.tool)
+        {
             list.push(self.tool);
         }
         let on = list.iter().position(|id| *id == self.tool);
         glide("tools", on, plate(theme, theme.thumb, 6., true))
             .children(list.into_iter().map(|id| self.tool_button(id, narrow, cx)))
-            .when(!self.sheet_active(), |s| s.child(self.filter_button(narrow, cx)))
+            .when(!self.sheet_active() && !self.in_footprint(), |s| {
+                s.child(self.filter_button(narrow, cx))
+            })
     }
 
     fn filter_button(&self, narrow: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -205,6 +220,7 @@ impl Workspace {
     /// Checks the drawing that is worked on.
     fn checks_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let (id, name) = match self.sheet_active() {
+            _ if self.in_footprint() => ("none", "Show what the checks of the footprint found"),
             true => ("erc", "Check the schematic"),
             false => ("drc", "Check the board"),
         };

@@ -199,6 +199,17 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("bus", "Bus", "P B").sch(),
     cmd("entry", "Bus entry", "").sch(),
     cmd("sheet", "Sheet", "P S").sch(),
+    cmd("newfp", "New footprint", "").also("library part make"),
+    cmd("openfp", "Open a footprint file", "").also("kicad_mod library"),
+    cmd("editfp", "Edit footprint", "").also("library"),
+    cmd("fp-close", "Close the footprint", "").footprint(),
+    cmd("fp-pad", "Pad", "P P").footprint(),
+    cmd("fp-line", "Line", "P L").footprint(),
+    cmd("fp-arc", "Arc", "P A").footprint(),
+    cmd("fp-circle", "Circle", "P U").footprint(),
+    cmd("fp-rect", "Rectangle", "P F").footprint(),
+    cmd("fp-poly", "Polygon", "P R").footprint(),
+    cmd("fp-text", "Text", "P S").footprint(),
 ];
 
 const fn cmd(id: &'static str, title: &'static str, keys: &'static str) -> Command {
@@ -224,6 +235,13 @@ impl Command {
     const fn sch(self) -> Self {
         Self {
             place: Place::Schematic,
+            ..self
+        }
+    }
+
+    const fn footprint(self) -> Self {
+        Self {
+            place: Place::Footprint,
             ..self
         }
     }

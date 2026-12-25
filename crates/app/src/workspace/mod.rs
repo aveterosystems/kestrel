@@ -51,6 +51,7 @@ use crate::{
     },
     editing::Editing,
     export::Export,
+    footprint_editor::FootprintEditing,
     keys::{Keys, press::HeldKeys},
     layout::Frame,
     outlines::Outlines,
@@ -99,6 +100,8 @@ pub(crate) struct Workspace {
     pub board_update: BoardUpdate,
     pub export: Export,
     pub parts: PartBrowser,
+    /// The footprint editor, and the footprint open in it.
+    pub footprint: FootprintEditing,
     pub bom: Bom,
     /// The board that is being built by hand, if one is.
     pub assembly: Option<Assembly>,

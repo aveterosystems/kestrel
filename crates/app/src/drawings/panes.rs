@@ -22,6 +22,9 @@ impl Workspace {
     /// This is the one place to put the canvases. An element here has to round its own corners by
     /// `self.corner_radius()`, as clipping is always to a plain rectangle.
     fn pane_content(&self, what: PaneContent, cx: &mut Context<Self>) -> AnyElement {
+        if what == PaneContent::Board && self.in_footprint() {
+            return self.footprint_view(cx);
+        }
         // With two areas it is in the one for the board.
         if self.has_nothing_open() && (what == PaneContent::Board || self.view == View::Schematic) {
             return self.start_view(cx);
@@ -71,6 +74,7 @@ impl Workspace {
         let theme = self.theme.clone();
         let solid = self.board_3d.shown && self.board_3d.pane == i;
         let name = match what {
+            PaneContent::Board if self.in_footprint() => "Footprint drawing",
             PaneContent::Board if solid => "Board in 3D",
             PaneContent::Schematic => "Schematic drawing",
             PaneContent::Board => "Board drawing",
@@ -114,7 +118,9 @@ impl Workspace {
                     .filter(|_| what == PaneContent::Board && self.view == View::Simulate),
             )
             .when(self.board_3d.pane == i, |s| s.children(self.board_3d_tools(cx)))
-            .when(!self.has_nothing_open(), |s| s.child(self.drawing_bar(i, what, cx)))
+            .when(!self.has_nothing_open() || self.in_footprint(), |s| {
+                s.child(self.drawing_bar(i, what, cx))
+            })
             .into_any_element()
     }
 }

@@ -15,12 +15,14 @@
 //! [`outline`] draws new outlines by clicks and changes the corners of those that are there, each as a [`Command`].
 //!
 //! In reading order: `item`, `groups`, `command`, `motion`, `bounds`, `change`, `copper`, `label`, `step`,
-//! `history`, then `outline` and `schematic`.
+//! `history`, then `outline` and `schematic`. `footprint` does the same for a footprint of a library by itself, in
+//! the footprint editor.
 
 mod bounds;
 mod change;
 mod command;
 mod copper;
+pub mod footprint;
 mod groups;
 mod history;
 mod item;

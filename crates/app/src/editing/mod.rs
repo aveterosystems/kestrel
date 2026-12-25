@@ -46,7 +46,7 @@ use boxes::Boxes;
 use carried::Carried;
 pub(crate) use commands::arrow;
 use groups::Grouped;
-pub(crate) use leaving::Then;
+pub(crate) use leaving::{Question, Then};
 use recovery::Recovery;
 pub(crate) use recovery::RecoveryCopy;
 

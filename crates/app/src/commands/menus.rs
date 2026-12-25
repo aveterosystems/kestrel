@@ -1,6 +1,6 @@
 //! What each menu of the menu bar holds.
 
-use crate::NAME;
+use crate::{NAME, commands::Place};
 
 /// The menu bar. An empty name is a line between groups.
 pub(crate) const MENUS: [(&str, &[&str]); 10] = [
@@ -12,6 +12,11 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "open",
             "recent",
             "import",
+            "",
+            "newfp",
+            "openfp",
+            "editfp",
+            "fp-close",
             "",
             "save",
             "saveas",
@@ -215,11 +220,23 @@ const PLACE_SCHEMATIC: &[&str] = &[
     "symbol", "power", "", "wire", "bus", "entry", "", "label", "global", "port", "nc", "", "sheet", "note",
 ];
 
-/// What a menu holds in this view. Only Place changes, as boards and sheets hold different things.
-pub(crate) fn menu_items(menu: usize, schematic: bool) -> &'static [&'static str] {
-    if MENUS[menu].0 == "Place" && schematic {
-        PLACE_SCHEMATIC
-    } else {
-        MENUS[menu].1
+const PLACE_FOOTPRINT: &[&str] = &[
+    "fp-pad",
+    "",
+    "fp-line",
+    "fp-arc",
+    "fp-circle",
+    "fp-rect",
+    "fp-poly",
+    "",
+    "fp-text",
+];
+
+/// What a menu holds in a place. Only Place changes, as boards, sheets and footprints hold different things.
+pub(crate) fn menu_items(menu: usize, place: Place) -> &'static [&'static str] {
+    match place {
+        Place::Schematic if MENUS[menu].0 == "Place" => PLACE_SCHEMATIC,
+        Place::Footprint if MENUS[menu].0 == "Place" => PLACE_FOOTPRINT,
+        _ => MENUS[menu].1,
     }
 }
