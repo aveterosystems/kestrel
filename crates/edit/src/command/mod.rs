@@ -34,7 +34,7 @@ pub use add::New;
 pub use area::AreaSetting;
 pub use copy::Clipboard;
 pub use setting::Setting;
-pub use stack::{SheetSetting, StackEdit, is_symmetric, opposite};
+pub use stack::{Relayered, SheetSetting, StackEdit, add_layers, is_symmetric, opposite, remove_layers};
 pub use units::movable;
 pub(crate) use update::add_net;
 pub use update::{PadUpdate, PartUpdate, Update};

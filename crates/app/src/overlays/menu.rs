@@ -47,6 +47,14 @@ impl MenuLine {
         Self { keys, ..self }
     }
 
+    /// Says why something cannot be done now.
+    pub(crate) fn cannot(why: impl Into<SharedString>) -> Self {
+        Self {
+            act: None,
+            ..Self::new(why, |_, _, _| {})
+        }
+    }
+
     pub(crate) fn head(name: impl Into<SharedString>) -> Self {
         Self {
             act: None,

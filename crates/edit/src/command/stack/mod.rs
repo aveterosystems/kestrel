@@ -1,8 +1,9 @@
 //! Changing what the board is made of: the sheets of its layer stack.
 //!
-//! `mod` holds the changes and what each may be, `mirror` which sheets lie opposite each other, and `start` makes a
-//! stack for a board whose file has none.
+//! `mod` holds the changes and what each may be, `mirror` which sheets lie opposite each other, `start` makes a stack
+//! for a board whose file has none, and `layers` works out one with more or fewer copper layers.
 
+mod layers;
 mod mirror;
 mod start;
 #[cfg(test)]
@@ -14,6 +15,7 @@ use ecad_model::*;
 
 use super::Error;
 
+pub use layers::{Relayered, add_layers, remove_layers};
 pub use mirror::{is_symmetric, opposite};
 
 /// A change to the layer stack. Sheets go by their place in [`Board::stackup`].

@@ -12,8 +12,8 @@
 //! The copper of areas follows from the rest of the board. [`History::follow`] takes it over once it is worked out,
 //! and it then comes and goes with the step before it.
 //!
-//! In reading order: `item`, `groups`, `command`, `motion`, `bounds`, `change`, `copper`, `label`, `history`,
-//! and then `schematic`.
+//! In reading order: `item`, `groups`, `command`, `motion`, `bounds`, `change`, `copper`, `label`, `step`,
+//! `history`, and then `schematic`.
 
 mod bounds;
 mod change;
@@ -25,12 +25,13 @@ mod item;
 mod label;
 mod motion;
 pub mod schematic;
+mod step;
 
 pub use bounds::{around, body, grip};
 pub use change::{Change, Touched};
 pub use command::{
-    AreaSetting, Clipboard, Command, Edge, Error, Laying, New, Outcome, PadUpdate, PartUpdate, Pivot, Setting,
-    SheetSetting, StackEdit, Update, is_symmetric, movable, opposite,
+    AreaSetting, Clipboard, Command, Edge, Error, Laying, New, Outcome, PadUpdate, PartUpdate, Pivot, Relayered,
+    Setting, SheetSetting, StackEdit, Update, add_layers, is_symmetric, movable, opposite, remove_layers,
 };
 pub use groups::Groups;
 pub use history::History;

@@ -5,6 +5,7 @@
 //! - `moving`: dragging, and giving it up; `changing`: figures in the panel, copying and deleting
 //! - `grouping`: groups that go as one, and going inside them
 //! - `typing`: shortcuts pressed in a box
+//! - `relayering`: more and fewer copper layers
 //! - `undoing`: quick nudges, and the list of steps
 //! - `keeping`: saving, and asking before anything is lost; `recovery`: what is kept when the program stops
 //! - `refilling`: the copper of areas, which follows every edit
@@ -17,6 +18,7 @@ mod laying;
 mod moving;
 mod recovery;
 mod refilling;
+mod relayering;
 mod router_drags;
 mod routing_choices;
 mod typing;

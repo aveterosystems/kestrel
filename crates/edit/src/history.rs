@@ -9,8 +9,8 @@ use ecad_model::*;
 use crate::change::Change;
 use crate::command::{Command, Error, Outcome, add_net};
 use crate::copper::{self, Copper};
-use crate::item::Item;
 use crate::label::{REFILL, label};
+use crate::step::{State, Step};
 
 /// A board with its undo and redo steps. A step holds only the items it touched.
 #[derive(Clone, Debug, Default)]
@@ -24,17 +24,10 @@ pub struct History {
     filled_for: Board,
     /// How many states there have ever been, without the first.
     states: u64,
+    /// How many files the board has been read from again, see [`History::file`].
+    files: usize,
     /// Nets that the board has in every state.
     known: Vec<(Arc<str>, NetClass)>,
-}
-
-/// What there is to know about a state of the board, which is there after a step or before all of them.
-#[derive(Clone, Debug, Default)]
-struct State {
-    /// Tells it from every other state there has ever been.
-    number: u64,
-    /// `None` until the areas have been filled for it.
-    copper: Option<Copper>,
 }
 
 impl History {
@@ -43,6 +36,7 @@ impl History {
             first: State {
                 number: 0,
                 copper: Some(Copper::of(&board)),
+                file: 0,
             },
             filled_for: board.clone(),
             board,
@@ -73,6 +67,7 @@ impl History {
                 step.state = State {
                     number: self.states,
                     copper: None,
+                    ..step.state
                 };
                 step.change.after = outcome.change.after;
                 self.undone.clear();
@@ -125,6 +120,7 @@ impl History {
         self.states += 1;
         let label = label(name, &outcome.change, &self.board, &outcome.board);
         let mut step = Step::new(&self.board, &outcome.change, (name, label), self.states);
+        step.state.file = self.state().file;
         // Groups and the layer stack have no say in where copper runs, so areas that were filled still are.
         if outcome.change.touches_nothing() {
             step.state.copper.clone_from(&self.state().copper);
@@ -135,6 +131,39 @@ impl History {
         if self.is_filled() {
             self.filled_for = self.board.clone();
         }
+    }
+
+    /// Takes over the board as it was read again from a file with other copper layers, as one step. What was filled
+    /// still is, as no layer has got other copper.
+    pub fn replace(&mut self, board: Board, name: &'static str) -> Change {
+        let copper = self.is_filled().then(|| Copper::of(&board));
+        let change = Change {
+            restacked: true,
+            relayered: true,
+            ..Change::default()
+        };
+        self.states += 1;
+        self.files += 1;
+        let mut step = Step::new(&self.board, &change, (name, name.to_owned()), self.states);
+        step.whole = Some(Box::new(std::mem::replace(&mut self.board, board)));
+        (step.state.copper, step.state.file) = (copper, self.files);
+        self.done.push(step);
+        self.undone.clear();
+        self.add_known();
+        self.arrived(change)
+    }
+
+    /// Which file the `src` numbers of the board belong to: 0 for the one it was opened from, and one more for each
+    /// time it was [replaced](Self::replace).
+    pub fn file(&self) -> usize {
+        self.state().file
+    }
+
+    /// The same for the board after so many steps, or after the last if there are fewer.
+    pub fn file_at(&self, depth: usize) -> usize {
+        let steps = || self.done.iter().chain(self.undone.iter().rev());
+        let after = depth.checked_sub(1).and_then(|n| steps().nth(n).or(steps().last()));
+        after.map_or(self.first.file, |step| step.state.file)
     }
 
     /// Goes by the state of the board: another one after every step, and the same one again when that step is
@@ -168,11 +197,17 @@ impl History {
     /// Brings back the copper of the state that an undo or redo has led to, if it was ever filled.
     fn arrived(&mut self, mut change: Change) -> Change {
         let Some(copper) = self.state().copper.clone() else {
+            if change.relayered {
+                self.filled_for = copper::without(&self.board);
+            }
             return change;
         };
         let before = self.board.clone();
         copper.put_into(&mut self.board);
         self.filled_for = self.board.clone();
+        if change.relayered {
+            return change;
+        }
         change.refilled = copper::refilled(&before, &self.board);
         change
             .refilled
@@ -207,6 +242,7 @@ impl History {
         let state = State {
             number: if change.is_empty() { self.version() } else { self.states },
             copper: Some(Copper::of(&filled)),
+            file: self.file(),
         };
         match self.done.last_mut() {
             Some(step) => step.state = state,
@@ -264,204 +300,5 @@ impl History {
             Ordering::Greater => h.undo(),
         };
         std::iter::from_fn(|| way(self)).collect()
-    }
-}
-
-/// What it takes to reverse one change: the items as they are on the other side of it.
-#[derive(Clone, Debug)]
-struct Step {
-    name: &'static str,
-    label: String,
-    /// The board after it.
-    state: State,
-    /// The change that led to the board as it is now.
-    change: Change,
-    tracks: Held<Track>,
-    vias: Held<Via>,
-    zones: Held<Arc<Zone>>,
-    footprints: Held<Arc<Footprint>>,
-    shapes: Held<Shape>,
-    texts: Held<Text>,
-    nets: Arc<Vec<Net>>,
-    classes: Arc<Vec<NetClass>>,
-    groups: Arc<Vec<Group>>,
-    made: Arc<Vec<Source>>,
-    locked: Arc<HashSet<u32>>,
-    free_texts: Arc<HashSet<u32>>,
-    thickness: Nm,
-    layers: Arc<Vec<Layer>>,
-    stackup: Arc<Vec<StackLayer>>,
-}
-
-/// The items of one list that a step touched, with the numbers they go back to.
-#[derive(Clone, Debug)]
-struct Held<T> {
-    changed: Vec<(u32, T)>,
-    removed: Vec<(u32, T)>,
-}
-
-/// Runs a macro for each kind of item with its list, as the lists all hold another type.
-macro_rules! each_list {
-    ($run:ident) => {
-        $run!(Track, tracks);
-        $run!(Via, vias);
-        $run!(Zone, zones);
-        $run!(Footprint, footprints);
-        $run!(Shape, shapes);
-        $run!(Text, texts);
-    };
-}
-
-macro_rules! numbers {
-    ($items:expr, $kind:ident) => {
-        $items.iter().filter_map(|i| match i {
-            Item::$kind(n) => Some(*n),
-            _ => None,
-        })
-    };
-}
-
-impl Step {
-    fn new(before: &Board, change: &Change, (name, label): (&'static str, String), number: u64) -> Self {
-        macro_rules! held {
-            ($kind:ident, $list:ident) => {
-                Held {
-                    changed: numbers!(change.changed, $kind)
-                        .map(|n| (n, before.$list[n as usize].clone()))
-                        .collect(),
-                    removed: numbers!(change.removed, $kind)
-                        .map(|n| (n, before.$list[n as usize].clone()))
-                        .collect(),
-                }
-            };
-        }
-        Self {
-            name,
-            label,
-            state: State { number, copper: None },
-            change: change.clone(),
-            tracks: held!(Track, tracks),
-            vias: held!(Via, vias),
-            zones: held!(Zone, zones),
-            footprints: held!(Footprint, footprints),
-            shapes: held!(Shape, shapes),
-            texts: held!(Text, texts),
-            nets: before.nets.clone(),
-            classes: before.classes.clone(),
-            groups: before.groups.clone(),
-            made: before.made.clone(),
-            locked: before.locked.clone(),
-            free_texts: before.free_texts.clone(),
-            thickness: before.thickness,
-            layers: before.layers.clone(),
-            stackup: before.stackup.clone(),
-        }
-    }
-
-    /// Whether a change is more of the same. What the step holds is then what it takes to reverse both.
-    fn goes_on(&self, more: &Change, name: &str) -> bool {
-        let same = self.change.changed == more.changed && self.name == name;
-        let only_changes = |c: &Change| c.removed.is_empty() && c.added.is_empty() && !c.regrouped && !c.restacked;
-        same && only_changes(&self.change) && only_changes(more) && !more.is_empty()
-    }
-
-    /// Goes back over the change, and turns the step into the one that goes forward again.
-    fn reverse(&mut self, board: &mut Board) -> Change {
-        macro_rules! reverse {
-            ($kind:ident, $list:ident) => {
-                let gone: Vec<u32> = numbers!(self.change.added, $kind).collect();
-                self.$list.reverse(&mut board.$list, &gone);
-            };
-        }
-        each_list!(reverse);
-        std::mem::swap(&mut self.nets, &mut board.nets);
-        std::mem::swap(&mut self.classes, &mut board.classes);
-        std::mem::swap(&mut self.groups, &mut board.groups);
-        std::mem::swap(&mut self.made, &mut board.made);
-        std::mem::swap(&mut self.locked, &mut board.locked);
-        std::mem::swap(&mut self.free_texts, &mut board.free_texts);
-        std::mem::swap(&mut self.thickness, &mut board.thickness);
-        std::mem::swap(&mut self.layers, &mut board.layers);
-        std::mem::swap(&mut self.stackup, &mut board.stackup);
-        self.change = self.change.reversed();
-        self.change.clone()
-    }
-}
-
-impl<T: Clone> Held<T> {
-    /// Puts back what the step changed or removed, and holds what stood there instead. `gone` are the
-    /// numbers of what it added.
-    fn reverse(&mut self, list: &mut Arc<Vec<T>>, gone: &[u32]) {
-        if self.changed.is_empty() && self.removed.is_empty() && gone.is_empty() {
-            return;
-        }
-        let list = Arc::make_mut(list);
-        for (n, item) in &mut self.changed {
-            std::mem::swap(item, &mut list[*n as usize]);
-        }
-        let removed = take_out(list, gone);
-        put_in(list, std::mem::replace(&mut self.removed, removed));
-    }
-}
-
-/// Takes items out by their numbers, which must be in order.
-fn take_out<T>(list: &mut Vec<T>, numbers: &[u32]) -> Vec<(u32, T)> {
-    let Some(&first) = numbers.first() else {
-        return Vec::new();
-    };
-    let (mut taken, mut next) = (Vec::with_capacity(numbers.len()), numbers.iter().peekable());
-    let rest = list.split_off(first as usize);
-    for (n, item) in (first..).zip(rest) {
-        if next.next_if_eq(&&n).is_some() {
-            taken.push((n, item));
-        } else {
-            list.push(item);
-        }
-    }
-    taken
-}
-
-/// Puts items in, in order, so that each has its number afterwards.
-fn put_in<T>(list: &mut Vec<T>, items: Vec<(u32, T)>) {
-    let Some(first) = items.first().map(|(n, _)| *n as usize) else {
-        return;
-    };
-    let mut rest = list.split_off(first).into_iter();
-    for (n, item) in items {
-        let before = n as usize - list.len();
-        list.extend(rest.by_ref().take(before));
-        list.push(item);
-    }
-    list.extend(rest);
-}
-
-/// The board without the items with these numbers.
-pub(crate) fn without(board: &mut Board, items: &[Item]) {
-    macro_rules! remove {
-        ($kind:ident, $list:ident) => {
-            let numbers: Vec<u32> = numbers!(items, $kind).collect();
-            if !numbers.is_empty() {
-                take_out(Arc::make_mut(&mut board.$list), &numbers);
-            }
-        };
-    }
-    each_list!(remove);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn items_go_back_where_they_were() {
-        for numbers in [&[][..], &[0], &[4], &[0, 1, 2, 3, 4], &[1, 3, 4], &[0, 2]] {
-            let whole: Vec<u32> = (10..15).collect();
-            let mut list = whole.clone();
-            let taken = take_out(&mut list, numbers);
-            assert_eq!(list.len(), 5 - numbers.len());
-            assert!(taken.iter().all(|(n, v)| *v == n + 10));
-            put_in(&mut list, taken);
-            assert_eq!(list, whole);
-        }
     }
 }

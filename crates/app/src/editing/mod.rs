@@ -3,6 +3,7 @@
 //! What a change means is up to `ecad_edit`. This looks after what the window does about it.
 //!
 //! - `steps`: making a change, undoing it, and taking everything else along
+//! - `relayer`: going over to the board with other copper layers, and back
 //! - `catch_up`: drawing the changed board at once, and working the rest out again in the background
 //! - `carry`: things that go with the pointer, from the drawing or off the clipboard; `carried`: what they are, and
 //!   the board with them on it; `places`: the grid they keep to
@@ -27,6 +28,7 @@ mod groups;
 mod leaving;
 pub(crate) mod places;
 pub(crate) mod recovery;
+pub(crate) mod relayer;
 mod saving;
 mod steps;
 #[cfg(test)]
@@ -52,6 +54,10 @@ pub(crate) use recovery::RecoveryCopy;
 pub(crate) struct Editing {
     /// The only place where the board changes. `Design::board` is a copy of it, which costs nothing.
     history: History,
+    /// The files that its states belong to, by [`History::file`].
+    files: Vec<relayer::Layered>,
+    /// The board with other copper layers is being worked out.
+    relayering: Option<Task<()>>,
     /// Where the list of its steps is scrolled to.
     pub steps_scroll: UniformListScrollHandle,
     /// The last step made with an arrow key, and when. Another one soon after it joins it.
@@ -97,6 +103,8 @@ impl Editing {
         }
         Self {
             history,
+            files: relayer::Layered::first(design),
+            relayering: None,
             steps_scroll: UniformListScrollHandle::new(),
             nudged: None,
             since: vec![],

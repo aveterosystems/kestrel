@@ -8,9 +8,9 @@ use ecad_model::*;
 
 use super::{New, Outcome, group};
 use crate::change::{Change, split};
-use crate::history::without;
 use crate::item::Item;
 use crate::motion::*;
+use crate::step::without;
 
 pub(super) struct Draft {
     pub board: Board,
