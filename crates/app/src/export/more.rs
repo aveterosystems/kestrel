@@ -117,7 +117,7 @@ impl Workspace {
         .into_any_element()
     }
 
-    fn small_print(&self, words: String) -> AnyElement {
+    pub(super) fn small_print(&self, words: String) -> AnyElement {
         div()
             .mt(px(3.))
             .text_size(px(12.))

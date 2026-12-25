@@ -204,7 +204,12 @@ impl Workspace {
         });
     }
 
-    fn checks_ended(&mut self, set: Set, found: Result<(Findings, Vec<String>), String>, cx: &mut Context<Self>) {
+    pub(super) fn checks_ended(
+        &mut self,
+        set: Set,
+        found: Result<(Findings, Vec<String>), String>,
+        cx: &mut Context<Self>,
+    ) {
         let checking = self.checks.of_mut(set);
         let old = checking.findings.clone();
         match found {

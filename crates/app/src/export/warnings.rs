@@ -40,7 +40,12 @@ impl Workspace {
         let mut warn = |severity, words: String, lead| out.push(Warning { severity, words, lead });
         let errors = self.checks.of(Set::Board).findings.as_ref().map_or(0, |f| f.errors);
         if errors > 0 {
-            let words = format!("{}. Files made now will include them.", counted(errors, "error"));
+            let then = if self.settings.export.check_first {
+                "Nothing will be made until they are put right."
+            } else {
+                "Files made now will include them."
+            };
+            let words = format!("{}. {then}", counted(errors, "error"));
             warn(Severity::Error, words, Some(("See checks", Lead::Errors)));
         }
         match self.connections.as_ref().map(|c| c.missing) {

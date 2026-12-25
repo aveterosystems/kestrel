@@ -186,6 +186,7 @@ pub(crate) struct Inputs {
     pub parts: Entity<InputState>,
     pub part_footprint: Entity<InputState>,
     pub preset: Entity<InputState>,
+    pub output_set: Entity<InputState>,
 }
 
 impl Workspace {

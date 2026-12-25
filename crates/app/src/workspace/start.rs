@@ -258,6 +258,7 @@ impl Inputs {
             parts: input("Search by name, package or what it does"),
             part_footprint: input("Search footprints"),
             preset: input("Name these columns"),
+            output_set: input("Name this set"),
         }
     }
 }

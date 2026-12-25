@@ -16,10 +16,21 @@ use crate::{
 
 /// What the user can have made, by what it is for. The endings are those of the files.
 type Kind = (&'static str, &'static str, fn(&mut Choices) -> &mut bool);
-const KINDS: [(&str, &[Kind]); 3] = [
+const KINDS: [(&str, &[Kind]); 4] = [
+    (
+        "Before the files",
+        &[("Check the board and schematic", "stop on errors", |c| {
+            &mut c.check_first
+        })],
+    ),
     (
         "Make the board",
-        &[("Gerber X2 and drill files", "gbr, drl", |c| &mut c.board)],
+        &[
+            ("Gerber X2 and drill files", "gbr, drl", |c| &mut c.board),
+            ("IPC-2581", "xml", |c| &mut c.ipc2581),
+            ("ODB++", "tgz", |c| &mut c.odb),
+            ("Netlist for testing", "d356", |c| &mut c.test_netlist),
+        ],
     ),
     (
         "Fit the parts",
@@ -89,6 +100,7 @@ impl Workspace {
             let list = div().mt(px(4.)).pl(px(17.)).text_color(self.theme.ink3).children(lines);
             out.push(list.into_any_element());
         }
+        out.extend(self.output_sets(window, cx));
         out.extend(self.export_kinds(true, cx));
         out.push(self.export_place(cx));
         let more = self.more_choices(cx);
@@ -255,8 +267,14 @@ impl Workspace {
 
     fn how_far(&self, working: &Working) -> Stateful<Div> {
         let theme = &self.theme;
+        let checks = working
+            .checking
+            .as_ref()
+            .map(|c| c.fraction())
+            .filter(|&f| f < 1.0 && working.percent == 0);
         let words = match working.percent {
             _ if working.progress.is_stopped() => "Stopping…".to_owned(),
+            _ if checks.is_some() => "Checking the design first…".to_owned(),
             100 => "Writing the files…".to_owned(),
             percent => format!("Making the files, {percent}%"),
         };

@@ -1,5 +1,5 @@
 //! The project's own file, which stands beside KiCad's and has what they have no place for: which layers vias may run
-//! between.
+//! between, and the choices of output sets that a KiCad job set cannot hold.
 //!
 //! It is JSON with a version number. What this version does not know in it is kept, and a file that it cannot read, or
 //! that is from a newer version, is never written over.
@@ -80,6 +80,29 @@ pub(crate) fn text(board: &Board, file: &Path) -> Result<Option<Vec<u8>>, String
     let mut text = serde_json::to_vec_pretty(&all).map_err(|e| e.to_string())?;
     text.push(b'\n');
     Ok(Some(text))
+}
+
+/// One part of the file, by its key. Nothing when the file or the part is not there.
+pub(crate) fn part(file: &Path, key: &str) -> Result<Option<Map<String, Value>>, String> {
+    Ok(read(file)?.get(key).and_then(Value::as_object).cloned())
+}
+
+/// Changes one part of the file and writes it, keeping the rest. A part left empty goes.
+pub(crate) fn change_part(file: &Path, key: &str, change: impl FnOnce(&mut Map<String, Value>)) -> Result<(), String> {
+    let mut all = read(file)?;
+    let mut part = all.get(key).and_then(Value::as_object).cloned().unwrap_or_default();
+    change(&mut part);
+    if part.is_empty() {
+        if all.remove(key).is_none() {
+            return Ok(());
+        }
+    } else {
+        all.insert(key.into(), part.into());
+    }
+    all.insert("version".into(), VERSION.into());
+    let mut text = serde_json::to_vec_pretty(&all).map_err(|e| e.to_string())?;
+    text.push(b'\n');
+    write_whole(&text, file).map_err(|e| format!("The project's own file could not be written: {e}."))
 }
 
 /// Writes a file beside the old one first, so that a crash cannot leave half of it.
@@ -182,6 +205,27 @@ mod tests {
         read.spans = Arc::default();
         let without = String::from_utf8(text(&read, &file.0).unwrap().unwrap()).unwrap();
         assert!(without.contains("sam") && !without.contains(SPANS), "{without}");
+    }
+
+    #[test]
+    fn a_part_is_changed_and_the_rest_stays() {
+        let file = File::new("part").with(r#"{"version": 1, "via_spans": [{"from": "F.Cu", "to": "B.Cu"}]}"#);
+        change_part(&file.0, "sets", |all| {
+            all.insert("fab".into(), 3.into());
+        })
+        .unwrap();
+        assert_eq!(part(&file.0, "sets").unwrap().unwrap()["fab"], 3);
+        change_part(&file.0, "sets", |all| {
+            all.remove("fab");
+        })
+        .unwrap();
+        assert_eq!(part(&file.0, "sets"), Ok(None));
+        assert!(fs::read_to_string(&file.0).unwrap().contains("via_spans"));
+        let newer = File::new("newer").with(r#"{"version": 2}"#);
+        assert!(
+            change_part(&newer.0, "sets", |_| {}).is_err(),
+            "a newer file is never written over"
+        );
     }
 
     #[test]

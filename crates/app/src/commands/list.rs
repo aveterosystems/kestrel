@@ -160,7 +160,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("savecopy", "Save a copy of the project", ""),
     cmd("compare", "Compare with an earlier version", "").later(),
     cmd("print", "Print", "Ctrl+P"),
-    cmd("outputs", "Output sets", "").later(),
+    cmd("outputs", "Output sets", ""),
     cmd("pastemany", "Paste as an array", "").board(),
     cmd("group", "Group", "").board(),
     cmd("ungroup", "Ungroup", "").board(),

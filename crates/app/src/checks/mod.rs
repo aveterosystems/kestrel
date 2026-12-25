@@ -3,7 +3,8 @@
 //! The checks themselves are in `ecad-check`. There are two sets: that of the board, which also compares it with its
 //! schematic, and that of the schematic.
 //!
-//! - `run`: starting and stopping the checks, and taking over what they found
+//! - `run`: starting and stopping the checks, and taking over what they found; `before`: both sets at once, for work
+//!   that waits on them
 //! - `board`, `schematic`: one set of checks each, away from the interface; `libraries`: what the board is compared with
 //! - `finding`: one thing that is wrong, and lists of them; `names`: what the things it is about are called
 //! - `choose`: looking at one finding, and going from one to the next; `gap`: where the distance is that is wrong
@@ -11,6 +12,7 @@
 //! - `standing`: how the checks stand, in the tables and the status bar
 //! - `table`: what stands over the rows of the two tables; `properties`: the finding that is looked at
 
+mod before;
 mod board;
 mod choose;
 pub(crate) mod finding;
@@ -26,6 +28,7 @@ mod table;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use before::Found;
 pub(crate) use board::strokes_of;
 
 use std::sync::{Arc, Mutex};

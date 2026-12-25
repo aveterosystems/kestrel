@@ -54,6 +54,26 @@ fn a_board_with_faults_says_so_and_can_still_be_exported(cx: &mut TestAppContext
 }
 
 #[gpui::test]
+fn checks_that_find_errors_stop_the_files(cx: &mut TestAppContext) {
+    let here = Folder::new("checked");
+    let (view, cx) = shown(here.design(FAULTY), cx);
+    view.update(cx, |this, _| this.settings.export.check_first = true);
+    click("Export files", cx);
+    cx.run_until_parked();
+    view.update(cx, |this, _| {
+        assert_eq!(written(this), None, "nothing is made");
+        let note = this.export.note.clone().unwrap_or_default();
+        assert!(note.starts_with("Nothing was made, as the checks found"), "{note}");
+        let words = this.export_warnings()[0].words.clone();
+        assert!(
+            words.ends_with("Nothing will be made until they are put right."),
+            "{words}"
+        );
+    });
+    assert!(!here.at("fab").exists(), "no folder of files");
+}
+
+#[gpui::test]
 fn the_buttons_lead_to_what_is_wrong(cx: &mut TestAppContext) {
     let here = Folder::new("leads");
     let (view, cx) = shown(here.design(FAULTY), cx);

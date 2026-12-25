@@ -69,6 +69,7 @@ fn lists(board: &Board) -> [BTreeSet<String>; 2] {
             board: false,
             positions: true,
             parts: false,
+            ..Contents::NONE
         },
         ..exports::options("")
     };

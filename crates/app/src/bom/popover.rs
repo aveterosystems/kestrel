@@ -85,6 +85,7 @@ impl Workspace {
                 i,
                 "preset",
                 name.clone(),
+                self.settings.bom.name() == Some(name.as_str()),
                 cx.listener(move |this, _, _, cx| this.use_preset(&chosen, cx)),
                 Some(rename.into_any_element()),
                 cx.listener(move |this, _, _, cx| this.delete_preset(&deleted, cx)),

@@ -1,0 +1,98 @@
+//! Both sets of checks run at once for work that waits on them, such as an output set that is checked before its
+//! files are made. What they find fills the tables as any other run does.
+
+use std::sync::{Arc, Mutex};
+
+use ecad_check::drc::Progress;
+use ecad_kicad::FootprintFiles;
+use ecad_model::{Board, Schematic};
+use gpui::Context;
+
+use super::{Set, board, finding::Findings, schematic};
+use crate::{design::Design, workspace::Workspace};
+
+/// What both sets need, taken from the design as it is when they are asked for.
+pub(crate) struct Before {
+    design: Arc<Design>,
+    files: Arc<Mutex<FootprintFiles>>,
+    /// How far the board checks are, and the way to stop them.
+    pub progress: Arc<Progress>,
+}
+
+/// What each set found, with what it could not check. `None` for a set there was nothing for.
+pub(crate) struct Found {
+    /// The board and schematic as they were checked.
+    of: (Board, Arc<Schematic>),
+    board: Option<Result<(Findings, Vec<String>), String>>,
+    schematic: Option<Result<(Findings, Vec<String>), String>>,
+}
+
+impl Before {
+    /// Runs both sets. `None` when it was stopped.
+    pub(crate) fn run(&self) -> Option<Found> {
+        let design = &self.design;
+        let mut found = Found {
+            of: (design.board.clone(), design.schematic.clone()),
+            board: None,
+            schematic: None,
+        };
+        if design.has_board {
+            found.board = Some(match &design.demands.board {
+                Ok(settings) => board::check(design, settings, None, &self.files, &self.progress)
+                    .found
+                    .ok_or_else(String::new),
+                Err(why) => Err(why.clone()),
+            });
+            if self.progress.is_stopped() {
+                return None;
+            }
+        }
+        if !design.schematic.instances.is_empty() {
+            found.schematic = Some(match &design.demands.schematic {
+                Ok(settings) => {
+                    let (libraries, mut missed) = schematic::libraries(design);
+                    missed.extend(schematic::not_built(settings));
+                    Ok((schematic::check(design, settings, libraries.as_ref()), missed))
+                }
+                Err(why) => Err(why.clone()),
+            });
+        }
+        Some(found)
+    }
+}
+
+impl Found {
+    /// How many errors were found, and why the checks could not run if they could not.
+    pub(crate) fn errors(&self) -> Result<usize, String> {
+        let mut errors = 0;
+        for found in [&self.board, &self.schematic].into_iter().flatten() {
+            errors += found.as_ref().map_err(Clone::clone)?.0.errors;
+        }
+        Ok(errors)
+    }
+}
+
+impl Workspace {
+    /// What both sets of checks need, to run away from the window.
+    pub(crate) fn before(&self) -> Before {
+        Before {
+            design: self.design.clone(),
+            files: self.checks.footprint_files(),
+            progress: Arc::default(),
+        }
+    }
+
+    /// Puts what was found into the tables.
+    pub(crate) fn take_found(&mut self, found: Found, cx: &mut Context<Self>) {
+        let found_of = found.of;
+        for (set, found) in [(Set::Board, found.board), (Set::Schematic, found.schematic)] {
+            if let Some(found) = found {
+                if set == Set::Board {
+                    let (board, schematic) = found_of.clone();
+                    (self.checks.board, self.checks.compared) = (Some(board), Some(schematic));
+                }
+                self.checks_ended(set, found, cx);
+            }
+        }
+    }
+}
