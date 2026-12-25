@@ -3,6 +3,7 @@
 //! - `copper`: the boxes for the width, layer and size of tracks, vias and drawings
 //! - `area`: a copper area and how it is filled; `rule_area`: a rule area and what it keeps out
 //! - `board`, `sheet`: a design with nothing selected; `part`, `net`, `drawn`, `many`: what is selected
+//! - `model_3d`: a part's 3D model, its own or Kestrel's, and how it fits
 //! - `fields`: what symbols and child sheets say, to be changed there; `labels`: the same for labels and texts
 //! - `lettering`: texts on the board, and whether drawings are filled
 
@@ -14,6 +15,7 @@ mod fields;
 mod labels;
 mod lettering;
 mod many;
+mod model_3d;
 mod net;
 mod part;
 mod rule_area;

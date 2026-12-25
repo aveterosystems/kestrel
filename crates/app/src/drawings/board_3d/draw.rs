@@ -10,7 +10,7 @@ use ecad_edit::Change;
 use ecad_model::{LayerId, LayerSet};
 use ecad_render::{
     Camera as Flat2, Item, LayerMode, Light, Painting, Scene, Theme,
-    three::{Camera, Cut, GpuScene, Library, Quality, View as View3},
+    three::{Camera, Cut, Failed, Generic, GpuScene, Library, Quality, View as View3},
 };
 use gpui::{App, AppContext, Entity};
 
@@ -93,6 +93,16 @@ pub(super) enum Stage {
     /// On its way back to the flat drawing.
     Going,
     Gone(Instant),
+}
+
+/// What stands for a part in 3D.
+pub(crate) enum ModelShown {
+    /// Its own model.
+    Own,
+    /// Kestrel's own, because its own could not be shown for these reasons.
+    Generic(Box<Generic>, Vec<Failed>),
+    /// A see-through block, as no family fits.
+    Block(Vec<Failed>),
 }
 
 /// What is on the graphics card for a board in 3D.
@@ -208,6 +218,36 @@ impl Board3dDraw {
     /// How many parts' models could not be shown.
     pub(crate) fn missing(&self) -> usize {
         self.loaded.here().map_or(0, |m| m.missing)
+    }
+
+    /// What the view shows for a part's 3D model, once all models are there or have failed. `None` for a part that
+    /// names no model.
+    pub(crate) fn model_shown(&self, part: usize) -> Option<ModelShown> {
+        let made = self.loaded.here().filter(|m| m.whole)?;
+        let then = self.part_then(part)?;
+        let footprint = made.solid.scene.flat.board.footprints.get(then as usize)?;
+        if footprint.models.is_empty() {
+            return None;
+        }
+        let failed = made.solid.progress().failed.into_iter();
+        let failed = failed
+            .filter(|f| footprint.models.iter().any(|m| m.path == f.path))
+            .collect();
+        Some(match made.solid.generic(then) {
+            Some(generic) => ModelShown::Generic(Box::new(generic.clone()), failed),
+            None if made.solid.blocks().contains(&then) => ModelShown::Block(failed),
+            None => ModelShown::Own,
+        })
+    }
+
+    /// The references of the parts that see-through blocks stand for, once all models are there or have failed.
+    pub(crate) fn blocks(&self) -> Vec<String> {
+        let Some(made) = self.loaded.here().filter(|m| m.whole) else {
+            return vec![];
+        };
+        let parts = &made.solid.scene.flat.board.footprints;
+        let named = made.solid.blocks().into_iter().filter_map(|i| parts.get(i as usize));
+        named.map(|f| f.reference().to_owned()).collect()
     }
 
     /// How high a part stands above the board, in nanometres, once its model is there.

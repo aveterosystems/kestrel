@@ -1,16 +1,18 @@
 //! Copies scenes and lights to the graphics card.
 
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use ecad_model::*;
-use glam::DVec3;
+use glam::{DAffine3, DVec3};
 
 use super::Renderer;
 use crate::{
     board::{GpuScene as FlatGpu, Light},
     gpu::{Stream, buffer},
     three::{
+        generic::Generic,
         parts::{GpuShape, Library, Progress, Shapes},
+        render::block_place,
         scene::{Hole, Scene, VIA},
         shape::Shape,
     },
@@ -29,7 +31,20 @@ pub struct GpuScene {
     pub(super) walls: wgpu::Buffer,
     pub(super) holes: wgpu::Buffer,
     pub(in crate::three) block: Arc<GpuShape>,
+    /// For each part, Kestrel's own model for when its own cannot be shown.
+    pub(in crate::three) generic: Vec<Option<StandIn>>,
     pub(super) shapes: Arc<Shapes>,
+}
+
+/// What stands for a part: a shape, where it stands, and which run of Kestrel's own it is in, if it is one.
+pub(in crate::three) type StandsIn = (Arc<GpuShape>, DAffine3, Option<usize>);
+
+/// Kestrel's own model of a part on the graphics card, and where it stands.
+pub(in crate::three) struct StandIn {
+    pub shape: Arc<GpuShape>,
+    pub to: DAffine3,
+    /// Parts of one package share a shape, and this tells which.
+    pub group: usize,
 }
 
 impl GpuScene {
@@ -42,6 +57,7 @@ impl GpuScene {
             walls: buffer(device, &scene.walls, VERTEX),
             holes: buffer(device, &scene.holes, VERTEX),
             block: Arc::new(GpuShape::new(device, block)),
+            generic: stand_ins(device, &scene),
             shapes: Arc::default(),
             scene,
             flat,
@@ -60,14 +76,20 @@ impl GpuScene {
     }
 
     /// How high a part stands above the face it is mounted on, in nanometres. [`Scene::faces`] has the height of that.
-    /// `None` without a model, or until it is there.
+    /// `None` without a model, or until it is there. Kestrel's own model counts where the part's is missing.
     pub fn height(&self, part: u32) -> Option<f64> {
         let below = self.scene.flat.board.footprints.get(part as usize)?.side == Side::Bottom;
         let face = self.scene.stack.faces()[below as usize];
         let shapes = self.shapes();
         let own = self.scene.placed.iter().filter(|p| p.part == part);
-        let shapes = own.filter_map(|p| Some((shapes.get(p.model as usize)?.as_ref()?, &p.to)));
-        let heights = shapes.flat_map(|(s, to)| {
+        let mut shapes: Vec<_> = own
+            .filter_map(|p| Some((shapes.get(p.model as usize)?.clone()?, p.to)))
+            .collect();
+        if shapes.is_empty() {
+            let stand_in = self.stand_ins().into_iter().nth(part as usize).flatten();
+            shapes.extend(stand_in.filter(|s| s.2.is_some()).map(|(shape, to, _)| (shape, to)));
+        }
+        let heights = shapes.iter().flat_map(|(s, to)| {
             let corners = s.shape.corners.iter();
             corners.map(|c| to.transform_point3(DVec3::from(s.shape.place(c).map(f64::from))).z)
         });
@@ -87,6 +109,60 @@ impl GpuScene {
     pub(in crate::three) fn shapes(&self) -> Vec<Option<Arc<GpuShape>>> {
         self.shapes.ready()
     }
+
+    /// What stands for each part whose own model is not there: Kestrel's own, or else a plain block that lets the
+    /// board show through. `None` for a part that has its model, or names none.
+    pub(in crate::three) fn stand_ins(&self) -> Vec<Option<StandsIn>> {
+        let shapes = self.shapes();
+        let mut has = vec![false; self.scene.flat.board.footprints.len()];
+        for p in self
+            .scene
+            .placed
+            .iter()
+            .filter(|p| matches!(shapes.get(p.model as usize), Some(Some(_))))
+        {
+            has[p.part as usize] = true;
+        }
+        let one = |(i, has): (usize, bool)| match self.generic.get(i)? {
+            _ if has => None,
+            Some(own) => Some((own.shape.clone(), own.to, Some(own.group))),
+            None => Some((self.block.clone(), block_place(&self.scene, i as u32)?, None)),
+        };
+        has.into_iter().enumerate().map(one).collect()
+    }
+
+    /// Kestrel's own model of a part, if its own is not there and its package is known.
+    pub fn generic(&self, part: u32) -> Option<&Generic> {
+        let stands_in = self.stand_ins().get(part as usize)?.as_ref()?.2.is_some();
+        stands_in.then(|| self.scene.generic.get(part as usize)?.as_ref().map(|(g, _)| g))?
+    }
+
+    /// The parts that a plain block stands for, as places in the board's footprints.
+    pub fn blocks(&self) -> Vec<u32> {
+        let all = self.stand_ins().into_iter().enumerate();
+        all.filter_map(|(i, s)| s.filter(|s| s.2.is_none()).map(|_| i as u32))
+            .collect()
+    }
+}
+
+/// Puts Kestrel's own models on the graphics card, one shape for each package that differs.
+fn stand_ins(device: &wgpu::Device, scene: &Scene) -> Vec<Option<StandIn>> {
+    let mut known: HashMap<String, (Arc<GpuShape>, usize)> = HashMap::new();
+    let mut one = |(generic, to): &(Generic, DAffine3)| {
+        let mesh = generic.mesh();
+        let key = format!("{:?}", mesh.pieces);
+        let next = known.len();
+        let (shape, group) = match known.get(&key) {
+            Some(found) => found.clone(),
+            None => {
+                let shape = Arc::new(GpuShape::new(device, Shape::built(&mesh)?));
+                known.insert(key, (shape.clone(), next));
+                (shape, next)
+            }
+        };
+        Some(StandIn { shape, to: *to, group })
+    };
+    scene.generic.iter().map(|g| g.as_ref().and_then(&mut one)).collect()
 }
 
 /// A lit net on the graphics card.

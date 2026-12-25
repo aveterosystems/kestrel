@@ -1,0 +1,235 @@
+//! Boxes, cylinders and balls as coloured triangles, in millimetres with z up from the board.
+//! Every shape is a stack of rings joined side by side, closed at both ends.
+
+use std::f64::consts::TAU;
+
+use ecad_step::{Colour, Mesh, Piece, Vertex};
+use glam::DVec3;
+
+/// The colours of the look in `design/mockup/generic-models.html`, chosen so that the 3D view tells metal from
+/// plastic by colour alone (see `shape/stuff.rs`).
+pub(super) mod colour {
+    use ecad_step::Colour;
+
+    /// Matte black moulding.
+    pub const BODY: Colour = [0.137, 0.141, 0.153, 1.0];
+    /// The pin 1 mark, a shade lighter than the body.
+    pub const MARK: Colour = [0.3, 0.31, 0.33, 1.0];
+    pub const GREY: Colour = [0.275, 0.282, 0.302, 1.0];
+    pub const TIN: Colour = [0.8, 0.812, 0.826, 1.0];
+    pub const GOLD: Colour = [0.847, 0.706, 0.361, 1.0];
+    pub const CERAMIC: Colour = [0.75, 0.635, 0.52, 1.0];
+    pub const RESISTOR: Colour = [0.169, 0.173, 0.184, 1.0];
+    pub const WHITE: Colour = [0.906, 0.894, 0.863, 1.0];
+    /// The band of a diode and the stripe of an electrolytic.
+    pub const BAND: Colour = [0.604, 0.627, 0.651, 1.0];
+    pub const HOLE: Colour = [0.047, 0.047, 0.055, 1.0];
+    pub const SUBSTRATE: Colour = [0.227, 0.29, 0.2, 1.0];
+    pub const SLEEVE: Colour = [0.173, 0.188, 0.212, 1.0];
+}
+
+/// A shape being built, one piece for each colour.
+#[derive(Default)]
+pub(super) struct Solid {
+    pieces: Vec<Piece>,
+}
+
+impl Solid {
+    /// What was built.
+    pub fn mesh(self) -> Mesh {
+        let faces = self.pieces.iter().map(|p| p.indices.len() / 3).sum();
+        Mesh {
+            pieces: self.pieces,
+            faces,
+            failed: 0,
+        }
+    }
+
+    /// Each triangle with its colour, for checks.
+    pub fn triangles(&self) -> impl Iterator<Item = (Colour, [[f32; 3]; 3])> + '_ {
+        self.pieces.iter().flat_map(|p| {
+            let corner = |i: &u32| p.vertices[*i as usize].at;
+            p.indices
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .map(move |t| (p.colour, t.each_ref().map(corner)))
+        })
+    }
+
+    /// A box between two corners.
+    pub fn cuboid(&mut self, colour: Colour, min: [f64; 3], max: [f64; 3]) {
+        let ring = rectangle(
+            [(min[0] + max[0]) / 2.0, (min[1] + max[1]) / 2.0],
+            [max[0] - min[0], max[1] - min[1]],
+        );
+        self.loft(colour, &[(min[2], ring.clone()), (max[2], ring)], false);
+    }
+
+    /// A moulded body with its top and bottom edges cut back by `bevel`, `size` wide around `centre`.
+    pub fn moulded(&mut self, colour: Colour, centre: [f64; 2], size: [f64; 2], z: [f64; 2], bevel: f64) {
+        let bevel = bevel
+            .min(size[0] / 4.0)
+            .min(size[1] / 4.0)
+            .min((z[1] - z[0]) / 3.0)
+            .max(0.0);
+        let inner = rectangle(centre, [size[0] - 2.0 * bevel, size[1] - 2.0 * bevel]);
+        let outer = rectangle(centre, size);
+        let rings = [
+            (z[0], inner.clone()),
+            (z[0] + bevel, outer.clone()),
+            (z[1] - bevel, outer),
+            (z[1], inner),
+        ];
+        self.loft(colour, &rings, false);
+    }
+
+    /// An upright cylinder, or a cone when the radii differ.
+    pub fn cylinder(&mut self, colour: Colour, centre: [f64; 2], radius: [f64; 2], z: [f64; 2]) {
+        let rings = [(z[0], circle(centre, radius[0])), (z[1], circle(centre, radius[1]))];
+        self.loft(colour, &rings, true);
+    }
+
+    /// A ball, or the top half of one when `half`.
+    pub fn ball(&mut self, colour: Colour, centre: [f64; 3], radius: f64, half: bool) {
+        let bands = 8;
+        let from = if half { bands / 2 } else { 0 };
+        let rings: Vec<_> = (from..=bands)
+            .map(|i| {
+                let angle = std::f64::consts::PI * (i as f64 / bands as f64 - 0.5);
+                let r = (radius * angle.cos()).max(radius * 1e-3);
+                (centre[2] + radius * angle.sin(), circle([centre[0], centre[1]], r))
+            })
+            .collect();
+        self.loft(colour, &rings, true);
+    }
+
+    /// A strip of the side of an upright cylinder, between two angles in radians, open at its edges.
+    pub fn strip(&mut self, colour: Colour, radius: f64, angles: [f64; 2], z: [f64; 2]) {
+        let steps = 8;
+        let arc: Vec<[f64; 2]> = (0..=steps)
+            .map(|i| {
+                let angle = angles[0] + (angles[1] - angles[0]) * i as f64 / steps as f64;
+                [radius * angle.cos(), radius * angle.sin()]
+            })
+            .collect();
+        let piece = self.piece(colour);
+        for i in 0..steps {
+            let (a, b) = (arc[i], arc[i + 1]);
+            let normal = |p: [f64; 2]| DVec3::new(p[0], p[1], 0.0).normalize_or(DVec3::X);
+            let first = piece.vertices.len() as u32;
+            let corners = [(a, z[0]), (b, z[0]), (b, z[1]), (a, z[1])];
+            piece
+                .vertices
+                .extend(corners.map(|(p, h)| vertex(DVec3::new(p[0], p[1], h), normal(p))));
+            piece.indices.extend([0, 1, 2, 0, 2, 3].map(|k| first + k));
+        }
+    }
+
+    /// Rings of equal length joined side by side, closed at the first and the last. Each ring goes round
+    /// anticlockwise seen from above. `smooth` shades across the sides, as for a round shape.
+    pub fn loft(&mut self, colour: Colour, rings: &[(f64, Vec<[f64; 2]>)], smooth: bool) {
+        let piece = self.piece(colour);
+        for pair in rings.windows(2) {
+            band(piece, &pair[0], &pair[1], smooth);
+        }
+        if let (Some(first), Some(last)) = (rings.first(), rings.last()) {
+            cap(piece, first, -1.0);
+            cap(piece, last, 1.0);
+        }
+    }
+
+    fn piece(&mut self, colour: Colour) -> &mut Piece {
+        let at = match self.pieces.iter().position(|p| p.colour == colour) {
+            Some(at) => at,
+            None => {
+                self.pieces.push(Piece {
+                    colour,
+                    ..Default::default()
+                });
+                self.pieces.len() - 1
+            }
+        };
+        &mut self.pieces[at]
+    }
+}
+
+/// The corners of a rectangle, anticlockwise.
+pub(super) fn rectangle(centre: [f64; 2], size: [f64; 2]) -> Vec<[f64; 2]> {
+    let [x, y] = [size[0] / 2.0, size[1] / 2.0];
+    let [cx, cy] = centre;
+    vec![[cx - x, cy - y], [cx + x, cy - y], [cx + x, cy + y], [cx - x, cy + y]]
+}
+
+/// A circle as a ring, anticlockwise.
+pub(super) fn circle(centre: [f64; 2], radius: f64) -> Vec<[f64; 2]> {
+    let sides = 24;
+    (0..sides)
+        .map(|i| {
+            let angle = TAU * i as f64 / sides as f64;
+            [centre[0] + radius * angle.cos(), centre[1] + radius * angle.sin()]
+        })
+        .collect()
+}
+
+/// The sides between two rings.
+fn band(piece: &mut Piece, low: &(f64, Vec<[f64; 2]>), high: &(f64, Vec<[f64; 2]>), smooth: bool) {
+    let n = low.1.len().min(high.1.len());
+    let point = |ring: &(f64, Vec<[f64; 2]>), i: usize| {
+        let [x, y] = ring.1[i % n];
+        DVec3::new(x, y, ring.0)
+    };
+    let normal = |i: usize| {
+        let (a, b, c) = (point(low, i), point(low, i + 1), point(high, i));
+        // At a point the side rises from the next corner instead.
+        let up = if a.distance(c) > 1e-9 {
+            c - a
+        } else {
+            point(high, i + 1) - b
+        };
+        (b - a).cross(up).normalize_or(DVec3::Z)
+    };
+    let faces: Vec<DVec3> = (0..n).map(normal).collect();
+    for i in 0..n {
+        let (left, right) = if smooth {
+            let before = faces[(i + n - 1) % n];
+            let after = faces[(i + 1) % n];
+            (
+                (before + faces[i]).normalize_or(faces[i]),
+                (faces[i] + after).normalize_or(faces[i]),
+            )
+        } else {
+            (faces[i], faces[i])
+        };
+        let first = piece.vertices.len() as u32;
+        let corners = [
+            (point(low, i), left),
+            (point(low, i + 1), right),
+            (point(high, i + 1), right),
+            (point(high, i), left),
+        ];
+        piece.vertices.extend(corners.map(|(p, normal)| vertex(p, normal)));
+        piece.indices.extend([0, 1, 2, 0, 2, 3].map(|k| first + k));
+    }
+}
+
+/// A flat end, facing down when `way` is below zero.
+fn cap(piece: &mut Piece, ring: &(f64, Vec<[f64; 2]>), way: f64) {
+    let first = piece.vertices.len() as u32;
+    for &[x, y] in &ring.1 {
+        piece
+            .vertices
+            .push(vertex(DVec3::new(x, y, ring.0), DVec3::new(0.0, 0.0, way)));
+    }
+    for i in 1..ring.1.len().saturating_sub(1) as u32 {
+        let (b, c) = if way > 0.0 { (i, i + 1) } else { (i + 1, i) };
+        piece.indices.extend([first, first + b, first + c]);
+    }
+}
+
+fn vertex(p: DVec3, normal: DVec3) -> Vertex {
+    Vertex {
+        at: p.as_vec3().to_array(),
+        normal: normal.as_vec3().to_array(),
+    }
+}

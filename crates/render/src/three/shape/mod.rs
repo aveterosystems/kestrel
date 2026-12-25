@@ -8,6 +8,8 @@ mod add;
 mod disk;
 mod stuff;
 #[cfg(test)]
+pub(crate) use stuff::Stuff;
+#[cfg(test)]
 mod tests;
 
 use std::ops::Range;
@@ -99,15 +101,27 @@ impl Shape {
             faces: 6,
             failed: 0,
         };
+        Self::built(&mesh).unwrap_or_default()
+    }
+
+    /// A shape made in code, plain enough to need one level of detail for all. `None` when it is empty.
+    pub fn built(mesh: &ecad_step::Mesh) -> Option<Self> {
         let mut out = Self {
-            min,
-            max,
+            min: [f32::MAX; 3],
+            max: [f32::MIN; 3],
             ..Default::default()
         };
-        out.add(0, &mesh, 0.0);
+        for v in mesh.pieces.iter().flat_map(|p| &p.vertices) {
+            out.min = [0, 1, 2].map(|i| out.min[i].min(v.at[i]));
+            out.max = [0, 1, 2].map(|i| out.max[i].max(v.at[i]));
+        }
+        if out.min[0] > out.max[0] {
+            return None;
+        }
+        out.add(0, mesh, 0.0);
         let all = out.levels[0].clone();
         out.levels = std::array::from_fn(|_| all.clone());
-        out
+        Some(out)
     }
 
     /// Where a corner is, in millimetres.

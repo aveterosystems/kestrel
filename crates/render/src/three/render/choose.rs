@@ -26,7 +26,7 @@ pub(super) struct Run {
 #[derive(Default)]
 pub(super) struct Chosen {
     pub runs: Vec<Run>,
-    /// Parts that are not placed, which are see-through.
+    /// Parts that are not placed and plain blocks, which are see-through.
     pub ghosts: Vec<Run>,
     /// Those that are selected or hovered, once more.
     pub picked: Vec<Run>,
@@ -41,10 +41,11 @@ impl Renderer {
         }
         let mut picks = vec![];
         for group in self.standing.runs().filter(|group| group[0].shows(view)) {
-            let (runs, solid) = if group[0].placed {
-                (&mut out.runs, self.parts)
-            } else {
-                (&mut out.ghosts, self.parts.min(UNPLACED))
+            let (runs, solid) = match (group[0].placed, group[0].plain()) {
+                (true, false) => (&mut out.runs, self.parts),
+                // A plain block keeps its own share of light through.
+                (true, true) => (&mut out.ghosts, self.parts),
+                (false, _) => (&mut out.ghosts, self.parts.min(UNPLACED)),
             };
             let mut levels: [Vec<Instance>; LEVELS] = Default::default();
             for part in group {

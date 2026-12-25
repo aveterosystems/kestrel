@@ -4,6 +4,7 @@
 //! - `scene`: the body of the board and its holes
 //! - `shape`: 3D models as lists for the graphics card
 //! - `parts`: finds, reads and loads the models, and puts them on the board
+//! - `generic`: Kestrel's own models, built from a package's sizes, for parts whose model is missing
 //! - `camera` and `view`: where the board is seen from, and what is shown of it
 //! - `cut`: which side of a cut stays
 //! - `frame`: works out what one picture needs
@@ -14,6 +15,7 @@
 mod camera;
 mod cut;
 mod frame;
+mod generic;
 mod parts;
 mod pick;
 mod render;
@@ -25,6 +27,7 @@ mod truth;
 mod view;
 
 pub use camera::{Camera, Face, LENS, Volume};
+pub use generic::{Family, Fit, Generic, Sizes, Source, generic};
 pub use parts::{Failed, Library, Progress, triangles};
 pub use pick::Hit;
 #[cfg(test)]
