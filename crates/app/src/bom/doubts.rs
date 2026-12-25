@@ -30,6 +30,8 @@ impl Workspace {
 
     /// Opens the table with only the lines in doubt.
     pub(crate) fn list_doubts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // While a board is built, only what is to be placed is listed.
+        self.stop_building(cx);
         self.list_parts();
         self.bom.only_doubts = true;
         if self.bom.review.doubts.is_empty() {

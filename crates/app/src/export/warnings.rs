@@ -68,7 +68,7 @@ impl Workspace {
             let lead = self.is_available("save").then_some(("Save", Lead::Save));
             warn(Severity::Warning, words, lead);
         }
-        let in_doubt = self.bom.review.doubts.len();
+        let in_doubt = self.bom.in_doubt;
         if in_doubt > 0 && self.settings.export.parts {
             let words = format!("{} of the bill of materials to check.", counted(in_doubt, "line"));
             warn(Severity::Warning, words, Some(("See lines", Lead::Parts)));

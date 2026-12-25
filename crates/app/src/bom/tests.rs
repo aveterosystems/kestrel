@@ -262,6 +262,9 @@ fn lines_in_doubt_are_counted_listed_and_told_on_export(cx: &mut TestAppContext)
         assert_eq!(table.columns()[0].title, "To check");
         assert_eq!(table.cell(this.tables.rows[0] as usize, 0).text, "No part number.");
         this.bom.only_doubts = false;
+        // It is said while a board is built as well, where the table has no marks.
+        this.run("assemble", window, cx);
+        assert!(this.bom.review.doubts.is_empty());
         this.run("export", window, cx);
     });
     cx.run_until_parked();
@@ -271,7 +274,10 @@ fn lines_in_doubt_are_counted_listed_and_told_on_export(cx: &mut TestAppContext)
         .center();
     cx.simulate_click(lead, Modifiers::default());
     cx.run_until_parked();
-    view.update(cx, |this, _| assert_eq!(this.tables.rows.len(), in_doubt));
+    view.update(cx, |this, _| {
+        assert!(this.assembly.is_none());
+        assert_eq!(this.tables.rows.len(), in_doubt);
+    });
 }
 
 #[gpui::test]

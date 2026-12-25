@@ -38,6 +38,8 @@ pub(crate) struct Bom {
     pub list: Arc<PartsList>,
     /// What is in doubt about those lines.
     pub review: Arc<Review>,
+    /// How many lines of the whole list are in doubt, also while only one side is listed.
+    pub in_doubt: usize,
     /// Only the lines in doubt are listed.
     pub only_doubts: bool,
     /// Every column that this design can fill.
@@ -102,11 +104,16 @@ impl Workspace {
         // shortcut: 5,000 parts take 26 ms here and 20,000 take 240 ms, make the list in the background when boards get that
         // large.
         self.bom.list = Arc::new(PartsList::new(&self.design.board, &stamp.choice, side));
-        // Doubts are for whoever buys the parts.
-        self.bom.review = Arc::new(match side {
-            Some(_) => Review::default(),
+        // Doubts are for whoever buys the parts, so they are of the whole list and not marked while a board is built.
+        let review = match side {
+            Some(_) => {
+                let whole = PartsList::new(&self.design.board, &self.settings.bom.now.choice(), None);
+                Review::new(&self.design.board, &whole)
+            }
             None => Review::new(&self.design.board, &self.bom.list),
-        });
+        };
+        self.bom.in_doubt = review.doubts.len();
+        self.bom.review = Arc::new(if side.is_none() { review } else { Review::default() });
         self.bom.made += 1;
         self.bom.stamp = Some(stamp);
     }
