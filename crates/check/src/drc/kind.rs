@@ -1,7 +1,7 @@
 //! Every kind of finding, with KiCad's key for it, which project files use, and KiCad's usual severity.
 //!
 //! The keys are from `pcbnew/drc/drc_item.cpp` and the severities from
-//! `pcbnew/board_design_settings.cpp`.
+//! `pcbnew/board_design_settings.cpp`. KiCad knows no via spans, so that one is our own.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
 use ecad_model::Severity;
@@ -115,5 +115,6 @@ kinds! {
     MissingTuningProfile "missing_tuning_profile" Warning "A net class names a tuning profile that does not exist",
     TuningProfileTracks "tuning_profile_track_geometries" Ignore "A track does not fit its tuning profile",
     PostMachinedLayer "track_on_post_machined_layer" Error "A track joins a via where its ring is machined away",
+    ViaSpan "via_span" Error "A via spans the wrong layers",
     OffCentreTrack "track_not_centered_on_via" Ignore "A track does not end in the middle of a via",
 }
