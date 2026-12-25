@@ -51,7 +51,8 @@ fn tile_fragment(s: Painted) -> @location(0) vec4f {
         colour = mix(colour, vec3f(1.0), line * 0.5);
     }
     // One that lets the board through lies over all that is there.
-    if slot.kinds[0].y > 0.0 && g.ramp[0].a == 1.0 {
+    let outer = min(min(g.ramp[0].a, g.ramp[1].a), min(g.ramp[3].a, g.ramp[4].a));
+    if slot.kinds[0].y > 0.0 && min(outer, g.ramp[2].a) == 1.0 {
         return vec4f(mix(g.board.rgb, colour, slot.kinds[0].x), 1.0);
     }
     let a = cover * slot.kinds[0].x * mixed.a;
