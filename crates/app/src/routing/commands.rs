@@ -50,7 +50,7 @@ impl Workspace {
         let mode = self.settings.routing.mode;
         matches!(
             (id, mode),
-            ("walk", Mode::WalkAround) | ("stopat", Mode::Stop) | ("mark", Mode::Mark)
+            ("walk", Mode::WalkAround) | ("push", Mode::Push) | ("stopat", Mode::Stop) | ("mark", Mode::Mark)
         )
     }
 
@@ -58,6 +58,7 @@ impl Workspace {
     pub(crate) fn run_routing(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         match id {
             "walk" => self.set_mode(Mode::WalkAround, cx),
+            "push" => self.set_mode(Mode::Push, cx),
             "stopat" => self.set_mode(Mode::Stop, cx),
             "mark" => self.set_mode(Mode::Mark, cx),
             "mode" => {

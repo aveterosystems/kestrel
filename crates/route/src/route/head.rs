@@ -5,6 +5,7 @@ use ecad_model::{Point, TrackShape};
 use super::spot::{Look, Spot, find, only};
 use super::{Mode, Route, clearance};
 use crate::clash::{self, Clash};
+use crate::push::Pushed;
 use crate::room::{Room, nearest};
 use crate::search::{self, Ask, Cost, Found, free_part};
 use crate::shape::{Corners, Path, Way};
@@ -22,6 +23,8 @@ pub(super) struct Head {
     /// Whether a via ends it.
     pub has_via: bool,
     pub clashes: Vec<Clash>,
+    /// Everything that is pushed aside with it, and by the clicks before. `None` when nothing has been.
+    pub pushed: Option<Pushed>,
 }
 
 /// How much may be looked at for one move of the pointer. Each thing takes up to one and a half microseconds.
@@ -78,10 +81,24 @@ impl Route {
             Mode::Mark => (self.plain(start, wanted, &cost), true),
             Mode::Stop => self.stopping(start, wanted, &cost, has_via),
             Mode::WalkAround => self.walking(start, wanted, &cost, has_via, most_work),
+            Mode::Push => {
+                let (path, arrives, pushed) = self.pushing(start, wanted, &cost, has_via, most_work);
+                return self.head_of(path, on, arrives, has_via && arrives, Some(pushed));
+            }
         };
         let has_via = has_via && self.via_fits(path.end().unwrap_or(start));
+        match self.after_pushes(&path, has_via, most_work) {
+            Some(pushed) => self.head_of(path, on, arrives, has_via, pushed),
+            None => self.head_of(Path::at(start), on, false, false, Some(self.pushed_before())),
+        }
+    }
+
+    /// The head along a path.
+    fn head_of(&mut self, path: Path, on: Option<Spot>, arrives: bool, has_via: bool, pushed: Option<Pushed>) -> Head {
         let shapes = match self.options.corners {
-            Corners::Rounded => rounded(&mut self.room, &path),
+            // shortcut: pushing goes round straight legs alone, so tracks that push have sharp corners; round them once
+            // arcs can be pushed against
+            Corners::Rounded if pushed.is_none() => rounded(&mut self.room, &path),
             _ => path
                 .legs()
                 .map(|(start, end)| TrackShape::Line { start, end })
@@ -93,6 +110,7 @@ impl Route {
             arrives,
             has_via,
             clashes: Vec::new(),
+            pushed,
             path,
         };
         if self.options.mode == Mode::Mark {
@@ -115,7 +133,7 @@ impl Route {
     }
 
     /// The best of the plain ways, whatever it runs into.
-    fn plain(&self, start: Point, to: Point, cost: &Cost) -> Path {
+    pub(super) fn plain(&self, start: Point, to: Point, cost: &Cost) -> Path {
         let ways = cost.corners.ways(start, to).into_iter().flatten();
         let heading = self.heading();
         let best = ways.min_by(|a, b| {

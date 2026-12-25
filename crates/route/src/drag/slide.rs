@@ -3,7 +3,6 @@
 use ecad_model::{Nm, Point};
 
 use super::Drag;
-use crate::route::Mode;
 use crate::shape::{Path, unit};
 
 /// A direction as a step in each axis.
@@ -57,7 +56,7 @@ impl Drag {
             return false;
         };
         let room = &mut self.rooms[0];
-        if self.mode != Mode::Mark && !path.legs().all(|(a, b)| room.is_clear(a, b)) {
+        if !self.mode.goes_through() && !path.legs().all(|(a, b)| room.is_clear(a, b)) {
             return false;
         }
         self.paths = vec![(self.held.arms[0].pen, path)];

@@ -94,7 +94,9 @@ pub fn place_via(world: &Arc<World>, pointer: Point, options: &ViaOptions) -> Re
             Mode::Stop => Some(wanted)
                 .filter(|&at| room.is_clear(at, at))
                 .ok_or_else(|| no_room(&mut room, wanted))?,
-            Mode::WalkAround => nearest(&mut [&mut room], wanted).ok_or_else(|| no_room(&mut room, wanted))?,
+            Mode::WalkAround | Mode::Push => {
+                nearest(&mut [&mut room], wanted).ok_or_else(|| no_room(&mut room, wanted))?
+            }
         };
         if drill == crate::route::drill(world, net, at, options.kind, span, options.size) {
             return Ok(PlacedVia {

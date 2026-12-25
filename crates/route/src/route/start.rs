@@ -98,6 +98,7 @@ impl Route {
             arrived: Path::default(),
             is_done: false,
             stop: None,
+            pusher: None,
         })
     }
 

@@ -23,7 +23,7 @@ impl Drag {
     pub(super) fn joint_to(&mut self, pointer: Point) -> bool {
         match self.mode {
             Mode::WalkAround => self.walk_to(pointer),
-            Mode::Mark => self.go_plainly(pointer),
+            Mode::Mark | Mode::Push => self.go_plainly(pointer),
             Mode::Stop => self.go_plainly(pointer) || self.go_near(pointer),
         }
     }
@@ -42,7 +42,7 @@ impl Drag {
 
     /// Plain ways to a place, if there is room for them and the via.
     fn go_plainly(&mut self, to: Point) -> bool {
-        let is_marked = self.mode == Mode::Mark;
+        let is_marked = self.mode.goes_through();
         let has_room = self
             .via_room
             .as_mut()

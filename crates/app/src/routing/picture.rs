@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use ecad_edit::Change;
-use ecad_model::{Nm, Point};
+use ecad_edit::{Change, Command, Item as Gone, Laying as Step, Outcome};
+use ecad_model::{Board, Nm, Point};
 use ecad_render::{Item, Laying, Mark, Tone};
 use ecad_route::{Clash, Laid};
 use ecad_rules::ItemId;
@@ -16,6 +16,16 @@ use crate::{
 
 /// The most places to go to that are marked. A supply net may have hundreds.
 const MOST_TARGETS: usize = 32;
+
+/// The board without what goes, to draw it with. `None` when nothing goes.
+pub(super) fn without(board: &Board, gone: &[Gone]) -> Option<Outcome> {
+    let command = Command::Route {
+        what: Step::Route,
+        remove: gone.to_vec(),
+        add: vec![],
+    };
+    (!gone.is_empty()).then(|| command.on(board).ok()).flatten()
+}
 
 /// Copper to draw, with the distance it asks others to keep and what is in its way.
 pub(super) fn picture(laid: &[&Laid], gap: Nm, in_the_way: &[Clash]) -> Laying {
@@ -37,7 +47,7 @@ impl Workspace {
             Some(UnderWay::Track(track)) => {
                 let preview = &track.preview;
                 picture(
-                    &[&preview.fixed, &preview.head],
+                    &[&preview.fixed, &preview.head, &preview.pushed],
                     track.route.clearance(),
                     &track.in_the_way,
                 )
