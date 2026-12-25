@@ -60,9 +60,10 @@ impl Workspace {
             self.leave_results(cx);
         }
         if v == View::Schematic && self.browser.list == BrowseList::Sheets {
-            self.browser.list = BrowseList::Nets;
+            self.browser.list = BrowseList::Design;
             self.fill_browser(cx);
         }
+        self.keep_browse_kind_sensible(cx);
         self.sliding.next = Some((280, SWAP));
         cx.notify();
     }

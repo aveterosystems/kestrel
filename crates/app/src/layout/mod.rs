@@ -40,7 +40,7 @@ impl Panel {
 
     pub(crate) fn title(self) -> &'static str {
         match self {
-            Self::Browse => "Nets and parts",
+            Self::Browse => "Design",
             Self::Props => "Properties",
             Self::Simulation => "Simulation",
             Self::History => "History",

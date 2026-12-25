@@ -99,7 +99,7 @@ impl Workspace {
             }
             Page::Properties => {
                 let sections = SECTIONS.iter().flat_map(|(name, all)| {
-                    let mut list = vec![heading(name).into_any_element()];
+                    let mut list = vec![heading(*name).into_any_element()];
                     let all: Vec<_> = all.iter().map(|name| (*name, *name)).collect();
                     list.extend(self.part_ticks(Part::Properties, &all, cx));
                     list

@@ -35,7 +35,7 @@ pub use board_edge::{BoardEdge, EdgeFault};
 pub(crate) use classes::{ClassFacts, Given};
 pub use courtyards::Courtyards;
 pub(crate) use limits::BoardLimits;
-pub use pairs::Pair;
+pub use pairs::{Pair, all as pairs};
 use paths::Paths;
 pub(crate) use paths::is_pad_meant;
 use ties::Ties;

@@ -1,6 +1,6 @@
 //! What floats over the window, and the small headings on it.
 
-use gpui::{Div, FontWeight, div, prelude::*, px};
+use gpui::{Div, FontWeight, SharedString, div, prelude::*, px};
 
 use crate::theme::Theme;
 
@@ -15,7 +15,7 @@ pub(crate) fn floating(theme: &Theme, corner: f32) -> Div {
 }
 
 /// The heading of a part of it. What is added stands at its right.
-pub(crate) fn heading(name: &'static str) -> Div {
+pub(crate) fn heading(name: impl Into<SharedString>) -> Div {
     div()
         .flex()
         .justify_between()
@@ -23,5 +23,5 @@ pub(crate) fn heading(name: &'static str) -> Div {
         .pt(px(12.))
         .pb(px(4.))
         .font_weight(FontWeight::SEMIBOLD)
-        .child(name)
+        .child(name.into())
 }
