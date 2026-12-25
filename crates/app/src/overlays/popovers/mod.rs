@@ -1,6 +1,6 @@
 //! The small windows that open under a button. This file opens them, frames them and holds the rows they share.
 //!
-//! - `board_view`: what the board shows; `selection_filter`: what a click can select
+//! - `board_view`: what the board shows, and `board_view_3d` what it shows in 3D; `selection_filter`: what a click can select
 //! - `customise`: what the window shows; its pages `layout_page`: layouts and panels, and `toolbar_page`: the tools
 //! - `numbering`: numbering the parts of the schematic
 //! - `appearance`: dark or light, schemes and colours; `colour_editor`: changing one colour
@@ -9,6 +9,7 @@
 
 mod appearance;
 mod board_view;
+mod board_view_3d;
 mod colour_editor;
 mod customise;
 mod layout_page;

@@ -9,6 +9,7 @@ impl Workspace {
     fn middle(&self) -> Rect {
         let drawn = &self.sliding.drawn;
         let bottom = drawn.panes.iter().map(Rect::bottom).fold(drawn.bar.bottom(), f32::max);
+        let bottom = bottom.max(drawn.foot.bottom());
         Rect {
             h: bottom - drawn.bar.y,
             ..drawn.bar

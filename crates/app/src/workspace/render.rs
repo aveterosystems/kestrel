@@ -48,6 +48,9 @@ impl Render for Workspace {
         } else {
             layout.arrange(size, self.panes(), &self.natural_heights)
         };
+        if self.design.has_board && !self.has_nothing_open() && self.view != View::Schematic {
+            self.frame.make_foot();
+        }
         let step = self.sliding.step(&self.frame, window, cx);
         let mut panels = vec![];
         for (list, leaving) in [(&step.leaving, true), (&step.now.panels, false)] {
@@ -86,6 +89,7 @@ impl Render for Workspace {
             .child(self.title_bar(window, cx))
             .child(self.middle_back())
             .children(self.panes_view(step.now.panes, cx))
+            .children(self.layer_strip(step.now.foot, cx))
             .child(self.middle_edge())
             .children(self.name_box_view(window, cx))
             .child(bar)

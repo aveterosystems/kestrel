@@ -1,18 +1,14 @@
-//! What floats over the 3D view: the bar of buttons, the cutting slider and the names of parts.
+//! What floats over the 3D view: the cube to turn it and the names of layers. Its settings are in the board's View menu.
 
 use ecad_model::{LayerId, Nm};
 use ecad_render::three::{Axis, Cut};
-use gpui::{AnyElement, App, Context, Div, IntoElement, ParentElement, Stateful, Styled, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, IntoElement, ParentElement, Styled, div, px};
 
-use crate::{
-    overlays::Popover,
-    widgets::{floating_bar, opens, quiet, slider, swatch, tip},
-    workspace::Workspace,
-};
+use crate::{widgets::swatch, workspace::Workspace};
 
 impl Workspace {
     /// Cuts more or less of the board away, from the side that is nearer to the viewer.
-    pub(super) fn cut_board_3d(&mut self, cut: f32, along: bool, cx: &mut Context<Self>) {
+    pub(crate) fn cut_board_3d(&mut self, cut: f32, along: bool, cx: &mut Context<Self>) {
         (self.board_3d.options.cut, self.board_3d.options.along) = (cut, along);
         let axis = if along { Axis::Y } else { Axis::X };
         let eye = &self.board_3d.canvas.read(cx).drawer().eye;
@@ -36,7 +32,6 @@ impl Workspace {
         }
         let corners = self.pane_corners(self.board_3d.pane);
         let mut out = self.board_3d_tags(cx);
-        out.push(self.board_3d_bar(cx).into_any_element());
         out.push(self.board_3d_cube(cx).into_any_element());
         vec![
             div()
@@ -49,117 +44,6 @@ impl Workspace {
                 .children(out)
                 .into_any_element(),
         ]
-    }
-
-    fn board_3d_bar(&self, cx: &mut Context<Self>) -> Div {
-        let theme = &self.theme;
-        let narrow = self.sliding.drawn.panes[self.board_3d.pane].w < 560.;
-        let bar = floating_bar("solidbar", "3D view", theme)
-            .gap(px(if narrow { 8. } else { 12. }))
-            .pl(px(13.))
-            .pr(px(5.))
-            .text_color(theme.ink2)
-            .whitespace_nowrap()
-            .children(self.board_3d_sliders(narrow, cx))
-            .child(self.board_3d_buttons(cx));
-        div()
-            .absolute()
-            .left(px(8.))
-            .right(px(8.))
-            .bottom(px(12.))
-            .flex()
-            .justify_center()
-            .child(bar)
-    }
-
-    fn board_3d_sliders(&self, narrow: bool, cx: &mut Context<Self>) -> [Div; 2] {
-        let (theme, options) = (&self.theme, &self.board_3d.options);
-        let row = |name: &'static str, slider: Stateful<Div>| {
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .gap(px(8.))
-                .child(name)
-                .child(div().flex().w(px(if narrow { 52. } else { 92. })).child(slider))
-        };
-        let along = options.along;
-        [
-            row(
-                "Separate",
-                slider(
-                    "spread",
-                    "Separate the layers",
-                    options.spread,
-                    true,
-                    theme,
-                    cx,
-                    |this, v, _, cx| {
-                        this.board_3d.options.spread = v;
-                        cx.notify();
-                    },
-                ),
-            ),
-            row(
-                "Cut",
-                slider(
-                    "cut",
-                    "Cut through the board",
-                    options.cut,
-                    true,
-                    theme,
-                    cx,
-                    move |this, v, _, cx| {
-                        this.cut_board_3d(v, along, cx);
-                    },
-                ),
-            ),
-        ]
-    }
-
-    fn board_3d_buttons(&self, cx: &mut Context<Self>) -> Div {
-        let (theme, options) = (&self.theme, &self.board_3d.options);
-        let missing = self.board_3d.canvas.read(cx).drawer().missing();
-        let about = match missing {
-            0 => "Show parts".to_owned(),
-            1 => "Show parts. One 3D model could not be found, so a plain block stands for it.".to_owned(),
-            n => format!("Show parts. {n} 3D models could not be found, so plain blocks stand for them."),
-        };
-        let button = |id: &'static str, name: &'static str, on: bool| quiet(id, name, on, theme).h(px(28.)).px(px(11.));
-        let along = options.along;
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap(px(2.))
-            .when(options.cut > 0., |s| {
-                s.child(
-                    button("way", if along { "Along" } else { "Across" }, false)
-                        .tooltip(tip(theme, "Cut across the board, or along it", String::new()))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.cut_board_3d(this.board_3d.options.cut, !along, cx);
-                        })),
-                )
-            })
-            .child(
-                button("flat", "Flat", options.flat)
-                    .aria_selected(options.flat)
-                    .tooltip(tip(
-                        theme,
-                        "Turn perspective off, for a true-scale view",
-                        self.keys.text("ortho"),
-                    ))
-                    .on_click(cx.listener(|this, _, window, cx| this.run("ortho", window, cx))),
-            )
-            .child(
-                button("parts", "Parts", options.parts)
-                    .aria_selected(options.parts)
-                    .tooltip(tip(theme, about, self.keys.text("bodies")))
-                    .on_click(cx.listener(|this, _, window, cx| this.run("bodies", window, cx))),
-            )
-            .child(opens(button("view", "View", false), cx, |this, at, window, cx| {
-                this.open_popover(Popover::View, Some(at), window, cx);
-            }))
     }
 
     /// The name of each layer beside it, once the layers are far enough apart.

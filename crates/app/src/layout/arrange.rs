@@ -7,6 +7,8 @@ use crate::layout::{Frame, Gap, Layout, Panel, Panes, Rect, Side};
 pub(crate) const TITLE: f32 = 42.;
 pub(super) const STATUS: f32 = 30.;
 pub(crate) const HEAD: f32 = 36.;
+/// How tall the strip of layers under the board is.
+pub(crate) const FOOT: f32 = 34.;
 const FOLD_WIDTH: f32 = 190.;
 
 /// Smallest share of the window the drawings keep, whatever the panels ask for.
