@@ -23,6 +23,7 @@ mod router_drags;
 mod routing_choices;
 mod typing;
 mod undoing;
+mod via_spans;
 
 use std::{
     fs,

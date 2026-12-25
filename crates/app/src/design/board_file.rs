@@ -11,7 +11,7 @@ use ecad_kicad::{BOARD_VERSION, LoadedBoard, Note, Plotting};
 use ecad_model::Board;
 use serde::{Deserialize, Serialize};
 
-use crate::design::demands::Demands;
+use crate::design::{demands::Demands, project_file};
 
 /// What a file is known by: when it was last written, and its length.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,7 +120,7 @@ impl BoardFile {
         self.loaded.plotting()
     }
 
-    /// Writes the board to the file. `known` is what the file was last known by, and without it whatever is there
+    /// Writes the board to the file, and what that has no place for beside it. `known` is what the file was last known by, and without it whatever is there
     /// now is written over. Takes a while for a large board.
     pub(crate) fn save(&self, board: &Board, known: Option<Stamp>) -> Saving {
         if let Some(why) = self.refuses() {
@@ -133,6 +133,14 @@ impl BoardFile {
         // Looked at as late as can be. A file that is gone is no reason to stop: there is nothing to lose.
         if known.is_some() && Stamp::of(&self.path).is_some_and(|now| known != Some(now)) {
             return Saving::ChangedOnDisk(self.name());
+        }
+        let beside = project_file::beside(&self.path);
+        let written = project_file::text(board, &beside).and_then(|text| {
+            let write = |text: Vec<u8>| project_file::write_whole(&text, &beside);
+            text.map_or(Ok(()), write).map_err(|e| e.to_string())
+        });
+        if let Err(why) = written {
+            return Saving::Failed(format!("The via spans cannot be kept. {why}"));
         }
         match ecad_kicad::save(&made, &self.path) {
             Ok(saved) => Saving::Done {

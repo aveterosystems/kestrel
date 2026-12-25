@@ -15,10 +15,12 @@ use ecad_render::three::Library;
 use ecad_sim::Setup;
 
 use crate::{
+    PROJECT_ENDING,
     design::{
         Design,
         board_file::{BoardFile, Stamp},
         demands::Demands,
+        project_file,
         schematic_file::SchematicFile,
         sheet_files::SheetFiles,
     },
@@ -52,7 +54,12 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>) -> Result<Desi
     let mut notes = vec![];
     // The file that was asked for has to open. The one beside it may fail.
     let must_open = kind == "kicad_pcb" || schematic.is_none();
-    let board = part("board", board, must_open, &mut notes)?;
+    let mut board = part("board", board, must_open, &mut notes)?;
+    if let Some(loaded) = &mut board {
+        let copy = copies(PROJECT_ENDING).pop().map(|(_, copy)| copy);
+        let read = project_file::read_into(&mut loaded.board, &copy.unwrap_or(project_file::beside(path)));
+        notes.extend(read.err());
+    }
     let must_open = kind == "kicad_sch" || board.is_none();
     let schematic = part("schematic", schematic, must_open, &mut notes)?;
     if board.is_none() && schematic.is_none() {

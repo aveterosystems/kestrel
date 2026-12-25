@@ -20,7 +20,7 @@ use std::{
 use gpui::{AppContext, Context, PromptButton, PromptLevel, Task, Window};
 
 use crate::{
-    design::board_file::Stamp,
+    design::{board_file::Stamp, project_file},
     editing::{documents::Document, leaving::Question},
     settings,
     workspace::Workspace,
@@ -152,7 +152,16 @@ impl Workspace {
             }
             if let Some(file) = board {
                 let (path, text) = (file.path.clone(), file.text(&on_board)?);
+                let beside = project_file::beside(&path);
                 all.push(Unsaved { path, stamp, text });
+                if let Some(text) = project_file::text(&on_board, &beside)? {
+                    let stamp = Stamp::of(&beside);
+                    all.push(Unsaved {
+                        path: beside,
+                        stamp,
+                        text,
+                    });
+                }
             }
             Ok(all)
         }

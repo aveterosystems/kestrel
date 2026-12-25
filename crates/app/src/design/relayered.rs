@@ -29,7 +29,8 @@ impl Design {
         let file = file.relayered(history.board(), plan)?;
         let mut classes = NetClasses::read(&file.path);
         let class_of = &mut |net: &str| classes.of(net);
-        let board = with_nets(file.board().clone(), &self.schematic, &self.nets, class_of);
+        let mut board = with_nets(file.board().clone(), &self.schematic, &self.nets, class_of);
+        board.spans = plan.spans(history.board()).into();
         history.replace(board, name);
         Ok(self.with_file(history, Arc::new(file)))
     }

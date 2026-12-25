@@ -2,6 +2,7 @@
 //!
 //! - `open`: reading a design from its files
 //! - `board_file`: the file the board is from, and saving it there
+//! - `project_file`: the project's own file, for what KiCad's have no place for
 //! - `relayered`: the design with other copper layers
 //! - `drafted`: the design after an edit of its schematic
 //! - `facts`: what the panels and tables show, worked out when a design is opened
@@ -22,6 +23,7 @@ pub(crate) mod facts;
 pub(crate) mod join;
 pub(crate) mod names;
 pub(crate) mod open;
+pub(crate) mod project_file;
 pub(crate) mod relayered;
 pub(crate) mod schematic_file;
 pub(crate) mod sheet_files;
