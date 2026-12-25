@@ -231,6 +231,24 @@ With every signal at 50 ps, the slow ones too, Tiny Tapeout had 242 such places 
 
 **Two looks.** Following 80 ground vias takes most of the time, and most places lose nothing. So each is first worked out with the ten nearest ground vias. Below 1 % it is let go, with nought as its lower end. All others are worked out again in full. This rests on measurement and not on a proof. On four boards, at five edges from 30 to 525 ps, 2040 figures were worked out with ten vias and with 80. Twenty of them read lower with ten, by at most 0.019 points, and none was cleared that the full answer would have shown. All five boards above list the same places with the first look as without it, in a fifth to a tenth of the time for the large ones.
 
+## The field that is played over the board
+
+*Play the edge* shows the voltage between two planes while an edge of one volt goes past a layer change. It comes from the same equations as the loss, with the waves of every barrel added up at 128 by 128 places. Nothing is drawn that was not worked out.
+
+- **What it is.** The mean over the height between the planes. Further from an opening than about that height it is the field itself, as only the wave that is flat over the height gets there.
+- **In time.** The edge is a sum of 13 frequencies, from 3.5 of its σ before the middle of the edge to 10 after it. Added up without a board in the way, they give a step to within 0.1 %.
+- **With an inner layer** it shows the most planes that the signal may cross, which is the upper end of the range in the finding.
+- **What it leaves out** is the rest of the board: planes are whole but for one straight end nearby, as for the loss, so there is no ringing between the far ends of a real plane.
+
+| Check | Against | Found |
+|---|---|---|
+| Power that runs out through a circle of 8 mm, 9 cases at 1, 5 and 20 GHz | The loss from the S-parameters | Within 1 % |
+| Voltage at an opening | Faraday's law round the barrel | Within 0.1 % |
+| Voltage beside a via that joins the planes | None | Under 1 % of what it is by the signal |
+| Slope at the open end of the planes | None, as in a mirror | Under 0.2 % of what it is halfway |
+
+These show that the field agrees with the loss and with the laws it rests on. The field itself was not compared with a 3D solution or a measurement. The loss was, above.
+
 ## What a finding may claim
 
 1. A finding speaks of the share of the edge's energy that is lost between the planes. It never speaks of pass or fail.

@@ -77,7 +77,7 @@ impl Workspace {
         let about = format!(
             "How far the upper plane is above the lower one, as a share of the signal's own step. It spreads until ground \
              vias hold it, and what gets past them is lost. 0 ps is when the middle of the edge reaches the via. Slowed \
-             {slower} billion times. Right beside a hole it is the mean over the height between the planes."
+             {slower} billion times. The planes are taken as whole, and right beside a hole it is the mean over the height between them."
         );
         vec![
             row.into_any_element(),
