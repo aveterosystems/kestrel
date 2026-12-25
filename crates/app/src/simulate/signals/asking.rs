@@ -252,7 +252,7 @@ impl Workspace {
             return;
         };
         let target = self.target_of(found.signal);
-        let judged = judge(&found.along, target, self.edge_of(found.signal), |piece| {
+        let judged = judge(&found.along, target, self.rise_of(found.signal), |piece| {
             found.delay(piece)
         });
         let verdict = target.map(|t| (judged.usual, t.ohms, judged.passes(t)));

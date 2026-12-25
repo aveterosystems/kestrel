@@ -44,7 +44,7 @@ fn a_protocol_is_set_on_a_class_and_on_a_net_and_goes_with_its_removal(cx: &mut 
     assert_eq!(add(&view, cx, "backplane", "70"), 1, "taken");
     view.update(cx, |w, cx| {
         let usb = signal(w, "USB.D+");
-        let rise = |w: &Workspace| (w.edge_of(usb) * 1e13).round() / 10.;
+        let rise = |w: &Workspace| (w.rise_of(usb) * 1e13).round() / 10.;
         assert!(w.speed_of(usb).unwrap().is_guess());
         let class = w.design.board.nets[usb.net.0 as usize].class as usize;
         let class = Carrier::Class(w.design.board.classes[class].name.to_string());

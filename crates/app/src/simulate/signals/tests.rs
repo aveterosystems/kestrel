@@ -236,17 +236,17 @@ fn the_example_shows_its_pair_and_holds_it_against_a_target(cx: &mut TestAppCont
         let met = |w: &Workspace| w.simulation.lines.judged.met.unwrap();
         let wide = |[low, high]: [f64; 2]| high - low;
         // USB 2.0 takes at least 300 ps, and nobody has to say that these are such lines.
-        assert!((w.edge_of(usb) - 300e-12).abs() < 1e-15);
+        assert!((w.rise_of(usb) - 300e-12).abs() < 1e-15);
         w.figure_typed(Figure::Edge(usb.net), "50", cx);
         let fast = met(w);
         w.figure_typed(Figure::Edge(usb.net), "never", cx);
         w.figure_typed(Figure::Edge(usb.net), "0", cx);
         assert_eq!(met(w), fast);
-        assert!((w.edge_of(usb) - 50e-12).abs() < 1e-15);
+        assert!((w.rise_of(usb) - 50e-12).abs() < 1e-15);
         // A blank box goes back to what the names say.
         w.figure_typed(Figure::Edge(usb.net), "", cx);
         assert!(w.simulation.setup.signals.edges.is_empty());
-        assert!((w.edge_of(usb) - 300e-12).abs() < 1e-15);
+        assert!((w.rise_of(usb) - 300e-12).abs() < 1e-15);
         assert_eq!(w.target_of(usb).map(|t| t.tolerance), Some(0.15));
         assert!(wide(met(w)) < wide(fast), "{:?} {fast:?}", met(w));
         let [low, high] = w.simulation.lines.judged.range.unwrap();

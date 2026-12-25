@@ -24,7 +24,7 @@ impl Workspace {
     }
 
     /// The seconds its signal takes from 10 to 90 %. A slow one is taken for ordinary logic where some edge is needed.
-    pub(in crate::simulate) fn edge_of(&self, signal: Signal) -> f64 {
+    pub(in crate::simulate) fn rise_of(&self, signal: Signal) -> f64 {
         let edge = self.speed_of(signal).and_then(Speed::edge);
         edge.unwrap_or(Edge::of_ordinary_logic()).long_rise()
     }
