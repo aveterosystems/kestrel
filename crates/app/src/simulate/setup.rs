@@ -160,7 +160,7 @@ impl Supplies<'_> {
 
 impl Workspace {
     /// Changes the setup, keeps it, and asks again.
-    pub(super) fn change_setup(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Supplies)) {
+    pub(crate) fn change_setup(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Supplies)) {
         let design = self.design.clone();
         let before = self.simulation.setup.clone();
         change(&mut Supplies {

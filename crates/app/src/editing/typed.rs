@@ -118,6 +118,11 @@ impl<K: Ord + Clone + 'static> TypedBoxes<K> {
         self.0.get(key)?.wrong.as_ref().map(|w| &*w.1)
     }
 
+    /// What is wrong in any of the boxes.
+    pub(crate) fn first_wrong(&self) -> Option<&str> {
+        self.0.values().find_map(|typed| typed.wrong.as_ref()).map(|w| &*w.1)
+    }
+
     /// Puts back what was typed and not entered.
     pub(crate) fn forget(&mut self, window: &mut Window, cx: &mut Context<Workspace>) {
         for typed in self.0.values_mut() {

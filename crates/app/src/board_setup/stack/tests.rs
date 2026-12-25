@@ -1,0 +1,208 @@
+//! The page of the layer stack, used as a designer would.
+
+use std::sync::Arc;
+
+use ecad_model::{LayerKind, StackKind};
+use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
+
+use crate::{board_setup::SetupPage, example, workspace::Workspace, workspace::tests::open};
+
+type Window<'a> = (Entity<Workspace>, &'a mut VisualTestContext);
+
+fn page(cx: &mut TestAppContext) -> Window<'_> {
+    let (view, cx) = open(example::design(), cx);
+    cx.simulate_resize(size(px(1480.), px(872.)));
+    view.update_in(cx, |this, window, cx| {
+        this.open_setup(Some(SetupPage::Stack), window, cx)
+    });
+    cx.run_until_parked();
+    (view, cx)
+}
+
+fn click(cx: &mut VisualTestContext, name: &'static str) {
+    let at = cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} is on show"));
+    cx.simulate_click(at.center(), Modifiers::default());
+    cx.run_until_parked();
+}
+
+fn type_in(cx: &mut VisualTestContext, name: &'static str, words: &str) {
+    click(cx, name);
+    cx.simulate_keystrokes("cmd-a");
+    cx.simulate_input(words);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+}
+
+fn thickness(view: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<i64> {
+    let of = |this: &mut Workspace, _: &mut gpui::Context<Workspace>| {
+        this.design.board.stackup.iter().map(|sheet| sheet.thickness).collect()
+    };
+    view.update(cx, of)
+}
+
+fn copper(view: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<usize> {
+    view.update(cx, |this, _| {
+        let stack = this.design.board.stackup.iter().enumerate();
+        let copper = stack.filter(|(_, sheet)| matches!(sheet.kind, StackKind::Copper(_)));
+        copper.map(|(i, _)| i).collect()
+    })
+}
+
+#[gpui::test]
+fn a_typed_thickness_goes_into_both_halves_and_comes_back(cx: &mut TestAppContext) {
+    let (view, cx) = page(cx);
+    let copper = copper(&view, cx);
+    let (top, bottom) = (copper[0], *copper.last().expect("it has copper"));
+    let before = thickness(&view, cx);
+    let name = Box::leak(format!("Thickness({top})").into_boxed_str());
+    type_in(cx, name, "70");
+    let after = thickness(&view, cx);
+    assert_eq!((after[top], after[bottom]), (70_000, 70_000));
+    view.update_in(cx, |this, window, cx| {
+        this.run("undo", window, cx);
+        assert!(this.shows_setup(), "it stays open");
+    });
+    cx.run_until_parked();
+    assert_eq!(thickness(&view, cx), before);
+    view.update_in(cx, |this, window, cx| {
+        this.run("undo", window, cx);
+        assert!(
+            this.shows_setup() && this.toast.is_some(),
+            "there is no more to undo here"
+        );
+        this.run("redo", window, cx);
+    });
+    assert_eq!(thickness(&view, cx), after);
+}
+
+#[gpui::test]
+fn what_cannot_be_is_refused_and_changes_nothing(cx: &mut TestAppContext) {
+    let (view, cx) = page(cx);
+    let top = copper(&view, cx)[0];
+    let before = thickness(&view, cx);
+    let name = Box::leak(format!("Thickness({top})").into_boxed_str());
+    for wrong in ["0.9", "10001", "-5", "thin"] {
+        type_in(cx, name, wrong);
+        assert_eq!(thickness(&view, cx), before, "{wrong}");
+        view.update(cx, |this, _| {
+            assert!(this.stack_page.boxes.first_wrong().is_some(), "{wrong}")
+        });
+    }
+}
+
+#[gpui::test]
+fn a_menu_leaves_the_window_open_and_changes_the_layer(cx: &mut TestAppContext) {
+    let (view, cx) = page(cx);
+    view.update_in(cx, |this, window, cx| {
+        let list = vec![Some(crate::overlays::MenuLine::new("Plane", |this, _, cx| {
+            let sheet = this
+                .design
+                .board
+                .stackup
+                .iter()
+                .position(|s| matches!(s.kind, StackKind::Copper(_)));
+            let to = ecad_edit::SheetSetting::Use(ecad_model::CopperUse::Power);
+            this.set_sheet_to(sheet.expect("it has copper"), to, cx);
+        }))];
+        this.open_menu_at(list, 600., 300., window, cx);
+        assert!(this.shows_setup(), "the menu is over it");
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("setup").is_some(), "and it is still drawn");
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    view.update(cx, |this, _| {
+        let layer = this.design.facts.copper[0];
+        let kind = this.design.board.layers[layer.0 as usize].kind;
+        assert_eq!(kind, LayerKind::Copper(ecad_model::CopperUse::Power));
+        assert!(this.shows_setup());
+        assert!(
+            this.overlay
+                .as_ref()
+                .is_some_and(|o| matches!(o.what, crate::overlays::OverlayContent::Setup))
+        );
+    });
+    // Escape shuts a menu first, and then the window.
+    view.update_in(cx, |this, window, cx| this.open_menu_at(vec![], 600., 300., window, cx));
+    cx.simulate_keystrokes("escape");
+    view.update(cx, |this, _| assert!(this.shows_setup()));
+    cx.simulate_keystrokes("escape");
+    view.update(cx, |this, _| assert!(!this.shows_setup()));
+}
+
+#[gpui::test]
+fn a_board_without_a_stack_can_start_one(cx: &mut TestAppContext) {
+    let mut design = example::design();
+    design.board.stackup = Arc::default();
+    let (view, cx) = open(design, cx);
+    cx.simulate_resize(size(px(1480.), px(872.)));
+    view.update_in(cx, |this, window, cx| {
+        this.open_setup(Some(SetupPage::Stack), window, cx)
+    });
+    cx.run_until_parked();
+    click(cx, "start stack");
+    assert!(!thickness(&view, cx).is_empty());
+}
+
+#[gpui::test]
+fn the_thickness_ordered_is_kept_with_the_setup(cx: &mut TestAppContext) {
+    let (view, cx) = page(cx);
+    type_in(cx, "Ordered", "0.8");
+    view.update(cx, |this, _| {
+        assert_eq!(this.simulation.setup.ordered_thickness, Some(800_000))
+    });
+    type_in(cx, "Ordered", "11");
+    view.update(cx, |this, _| {
+        assert_eq!(this.simulation.setup.ordered_thickness, Some(800_000))
+    });
+    type_in(cx, "Ordered", "");
+    view.update(cx, |this, _| assert_eq!(this.simulation.setup.ordered_thickness, None));
+}
+
+#[gpui::test]
+fn widths_follow_the_ohms_and_the_stack(cx: &mut TestAppContext) {
+    let (view, cx) = page(cx);
+    // The solver works on threads of its own.
+    cx.executor().allow_parking();
+    click(cx, "Impedance");
+    let width = |cx: &mut VisualTestContext| {
+        for _ in 0..200 {
+            cx.executor().advance_clock(std::time::Duration::from_millis(150));
+            cx.run_until_parked();
+            let widths = view.update(cx, |this, _| {
+                let widths = &this.stack_page.widths;
+                let known = widths.known.as_ref().filter(|_| !widths.are_old());
+                known.map(|known| known.as_ref().expect("the example has a whole stack")[0].1[0].clone())
+            });
+            if let Some(Ok((width, None))) = widths {
+                return width;
+            }
+        }
+        panic!("the widths are never known");
+    };
+    let at_50 = width(cx);
+    type_in(cx, "Ohms(0)", "60");
+    let at_60 = width(cx);
+    assert!(at_60 < at_50, "a thinner track has more ohms: {at_60} and {at_50}");
+    type_in(cx, "Ohms(0)", "9");
+    view.update(cx, |this, _| {
+        assert_eq!(this.simulation.setup.signals.profiles[0].ohms, 60.)
+    });
+    // Thicker insulation under it asks for a wider track.
+    let under = copper(&view, cx)[0] + 1;
+    view.update(cx, |this, cx| {
+        this.set_sheet_to(under, ecad_edit::SheetSetting::Thickness(300_000), cx)
+    });
+    cx.run_until_parked();
+    assert!(width(cx) > at_60);
+}
+
+#[test]
+fn a_board_is_held_to_a_tenth_of_what_was_ordered() {
+    let show = |v: i64| format!("{:.2} mm", v as f64 / 1e6);
+    let say = |is| super::against_order(is, 1_600_000, show);
+    assert_eq!(say(1_760_000), ("1.76 mm is within ±10 %".into(), true));
+    assert_eq!(say(1_440_000), ("1.44 mm is within ±10 %".into(), true));
+    assert_eq!(say(1_800_000), ("1.80 mm is 0.20 mm too thick".into(), false));
+    assert_eq!(say(1_400_000), ("1.40 mm is 0.20 mm too thin".into(), false));
+}

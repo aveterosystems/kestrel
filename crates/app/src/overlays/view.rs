@@ -15,6 +15,29 @@ use crate::{
 
 impl Workspace {
     pub(crate) fn overlay_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let Some(under) = self.overlay.as_mut().and_then(|o| o.under.take()) else {
+            return self.one_overlay(window, cx);
+        };
+        let over = self.overlay.replace(*under);
+        let below = self.one_overlay(window, cx);
+        let under = std::mem::replace(&mut self.overlay, over);
+        let above = self.one_overlay(window, cx);
+        if let Some(over) = &mut self.overlay {
+            over.under = under.map(Box::new);
+        }
+        // What lies below keeps its place among the elements, so that nothing in it starts over.
+        let above = div().id("above").absolute().inset_0().children(above);
+        Some(
+            div()
+                .absolute()
+                .inset_0()
+                .children(below)
+                .child(above)
+                .into_any_element(),
+        )
+    }
+
+    fn one_overlay(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let overlay = self.overlay.as_ref()?;
         let (mut seen, mut rise) = (
             progress(overlay.since, 200, window, cx),

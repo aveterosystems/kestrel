@@ -104,7 +104,10 @@ impl Workspace {
             return;
         };
         self.held = None;
-        self.close_overlay(window, cx);
+        if matches!(id, "undo" | "redo") && self.step_in_stack(id, window, cx) {
+            return;
+        }
+        self.close_overlays(window, cx);
         if !c.ready {
             self.flash(format!("{} is not built yet.", c.title), cx);
             return;

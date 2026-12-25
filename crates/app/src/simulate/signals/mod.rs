@@ -35,6 +35,7 @@ pub(super) use follow::{Followed, Look};
 pub(super) use judge::{Fault, Judged, Place, is_off, ohms};
 pub(super) use pairs::{Signal, signal_name, signal_of, signals};
 pub(super) use width::{Calculator, Question, Worked};
+pub(crate) use width::{fitting, limits, planes};
 
 /// The state of the signals in the Simulate view.
 pub(crate) struct Lines {

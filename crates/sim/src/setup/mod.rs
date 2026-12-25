@@ -9,11 +9,11 @@ mod targets;
 #[cfg(test)]
 mod tests;
 
-use ecad_model::Point;
+use ecad_model::{Nm, Point};
 use serde::{Deserialize, Serialize};
 
 pub use surroundings::{Air, Copper, Laminate, Standing};
-pub use targets::{Signals, Target, USUAL_EDGE};
+pub use targets::{Profile, Signals, Target, USUAL_EDGE};
 
 /// The newest version this code can read. Raise it when an older reader would misunderstand a file.
 pub const VERSION: u32 = 1;
@@ -33,6 +33,9 @@ pub struct Setup {
     /// What lines are held to. The power and heat solver does not look at it.
     #[serde(skip_serializing_if = "Signals::is_usual")]
     pub signals: Signals,
+    /// How thick the finished board was ordered, in nanometres.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ordered_thickness: Option<Nm>,
 }
 
 impl Default for Setup {
@@ -47,6 +50,7 @@ impl Default for Setup {
             copper: Copper::default(),
             laminate: Laminate::default(),
             signals: Signals::default(),
+            ordered_thickness: None,
         }
     }
 }
@@ -84,6 +88,8 @@ impl Setup {
         s.parts.iter_mut().for_each(|p| p.watts = 0.0);
         s.necks.clear();
         s.air = Air::default();
+        s.signals = Signals::default();
+        s.ordered_thickness = None;
         s
     }
 }
