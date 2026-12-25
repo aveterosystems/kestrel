@@ -18,6 +18,8 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("endhere", "End the track here", "Enter").routing(),
     cmd("finish", "Finish the track by itself", "Ctrl+Enter").routing(),
     cmd("routeoptions", "Choices for the track", "Tab").routing(),
+    // As KiCad's key for choosing the layer of a via.
+    cmd("layerlist", "Via to a layer from a list", "<").routing(),
     cmd("drag", "Drag a track or via", "M D").board(),
     cmd("pair", "Route a differential pair", "P I").board().later(),
     cmd("via", "Place a via", "P V").board(),
@@ -64,6 +66,8 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("grid", "Choose the grid", "G|Ctrl+G|Ctrl+Shift+G").board(),
     cmd("down", "Next layer", "+|*").board(),
     cmd("up", "Previous layer", "-").board(),
+    cmd("topcopper", "Top copper layer", "PageUp").board(),
+    cmd("bottomcopper", "Bottom copper layer", "PageDown").board(),
     cmd("move", "Move the selection", "M M|M S"),
     cmd("rotate", "Rotate the selection", "Space"),
     cmd("rotateback", "Rotate the other way", "Shift+Space"),

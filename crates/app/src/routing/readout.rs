@@ -46,6 +46,9 @@ impl Workspace {
         }
         let mut lines = vec![head, div().text_color(self.theme.ink2).child(self.track_so_far(track))];
         lines.extend(preview.head.vias.first().map(|via| self.via_line(via)));
+        if route.next_layer().is_some() && preview.head.vias.is_empty() {
+            lines.push(self.wrong("No room for a via here. Move on a little."));
+        }
         if !preview.arrives {
             lines.push(self.wrong("No short way there. Change layer or go round."));
         }

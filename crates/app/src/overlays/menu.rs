@@ -18,7 +18,7 @@ type MenuAction = Rc<dyn Fn(&mut Workspace, &mut Window, &mut Context<Workspace>
 #[derive(Clone)]
 pub(crate) struct MenuLine {
     pub(super) name: SharedString,
-    keys: String,
+    pub(super) keys: String,
     on: bool,
     /// `None` for one that cannot be used now.
     pub(super) act: Option<MenuAction>,
@@ -133,8 +133,10 @@ impl Workspace {
     }
 
     pub(super) fn run_menu_line(&mut self, row: usize, window: &mut Window, cx: &mut Context<Self>) {
+        // A menu that is fading out has been answered already: a click on it is meant for what is under it.
         let Some(Overlay {
             what: OverlayContent::Menu(list, _),
+            closing: None,
             ..
         }) = &self.overlay
         else {

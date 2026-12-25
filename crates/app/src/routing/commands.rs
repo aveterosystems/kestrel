@@ -12,7 +12,7 @@ use super::{
 use crate::{layout::Panel, workspace::Workspace};
 
 /// What a key can do only while a track is on its way.
-const ON_THE_WAY: [&str; 6] = ["turn", "vianext", "width", "takeback", "finish", "endhere"];
+const ON_THE_WAY: [&str; 7] = ["turn", "vianext", "width", "takeback", "finish", "endhere", "layerlist"];
 
 impl Workspace {
     /// Whether the keys of the tools that lay copper count now.
@@ -84,6 +84,11 @@ impl Workspace {
                 route.switch_posture();
             }),
             "vianext" => self.step_layer(1, cx),
+            // The via tool's key while a track is on its way puts a via in, as in KiCad, and goes on.
+            "via" if self.routing.track().is_some() => self.step_layer(1, cx),
+            "layerlist" => self.open_layer_list(window, cx),
+            "topcopper" => self.go_to_outer_layer(true, cx),
+            "bottomcopper" => self.go_to_outer_layer(false, cx),
             "width" => self.next_width(cx),
             // While a track is on its way, its last click is what was done last.
             "takeback" => self.take_back_leg(cx),

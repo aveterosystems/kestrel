@@ -109,6 +109,9 @@ impl BoardShows {
 
 impl Workspace {
     pub(crate) fn step_layer(&mut self, by: isize, cx: &mut Context<Self>) {
+        if self.step_routing_layer(by, cx) {
+            return;
+        }
         let n = self.board_shows.seen.len();
         if n == 0 {
             return;
