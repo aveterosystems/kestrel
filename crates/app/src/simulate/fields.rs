@@ -46,6 +46,9 @@ impl Workspace {
             cx.subscribe_in(&made, window, move |this, input, e: &InputEvent, _, cx| {
                 let words = input.read(cx).value().trim().to_owned();
                 match e {
+                    InputEvent::PressEnter { .. } if matches!(what, Figure::NewProtocol | Figure::NewProtocolEdge) => {
+                        this.add_typed_protocol(cx)
+                    }
                     InputEvent::PressEnter { .. } => this.setup_figure_entered(what, &words, false, cx),
                     InputEvent::Blur => this.setup_figure_entered(what, &words, true, cx),
                     _ => {}
@@ -144,9 +147,12 @@ impl Workspace {
             Figure::Target(_)
             | Figure::Tolerance(_)
             | Figure::Edge(_)
+            | Figure::ProtocolEdge(_)
             | Figure::Hertz
             | Figure::WidthOhms(_)
             | Figure::WidthGap(_) => self.signal_figure_typed(what, typed, cx),
+            // They count together, once both are there.
+            Figure::NewProtocol | Figure::NewProtocolEdge => true,
         };
         if let Some(f) = self.simulation.fields.get_mut(&what) {
             f.wrong = !good;

@@ -4,11 +4,12 @@
 use super::Edge;
 use super::pairs::other_names;
 use super::words::{Word, words};
+use crate::Signals;
 
 /// A kind of link, and the quickest edge a transmitter of it may have.
 #[derive(Debug, PartialEq)]
 pub struct Link {
-    /// As it follows "taken as".
+    /// Projects are saved with it, so it stays as it is.
     pub name: &'static str,
     /// Seconds from 10 to 90 %, or from 20 to 80 %.
     stated: Stated,
@@ -40,12 +41,41 @@ impl Link {
     }
 }
 
-/// What the words in a name say of a signal.
+/// What a signal is.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind {
     Link(&'static Link),
+    /// A protocol of the user's own, by its place in [`Signals::protocols`].
+    Own(usize, Edge),
     /// It is slow, or switches so seldom that nobody minds what its edges do.
     Slow,
+}
+
+impl Kind {
+    /// What slow signals are called where a protocol is set. Projects are saved with it.
+    pub const SLOW: &str = "Slow";
+
+    /// The one with this name. `None` if there is none any more.
+    pub fn called(name: &str, said: &Signals) -> Option<Self> {
+        let built_in = LINKS.iter().find(|link| link.name == name);
+        let own = || {
+            said.own_protocol(name)
+                .map(|(i, p)| Self::Own(i, Edge::from_10_to_90(p.seconds)))
+        };
+        match built_in {
+            _ if name == Self::SLOW => Some(Self::Slow),
+            Some(link) => Some(Self::Link(link)),
+            None => own(),
+        }
+    }
+
+    pub fn name(self, said: &Signals) -> &str {
+        match self {
+            Self::Link(link) => link.name,
+            Self::Own(i, _) => said.protocols.get(i).map_or("", |p| &p.name),
+            Self::Slow => Self::SLOW,
+        }
+    }
 }
 
 use Stated::{From10, From20};
@@ -53,22 +83,24 @@ use Stated::{From10, From20};
 macro_rules! links {
     ($($id:ident: $name:literal, $stated:expr, $source:literal;)*) => {
         $(pub(super) static $id: Link = Link { name: $name, stated: $stated, source: $source };)*
+        /// Every kind of link that is built in.
+        pub static LINKS: &[&Link] = &[$(&$id),*];
     };
 }
 
 // Where a standard states a slew rate, the time is that for the stretch of volts it is measured over. From 20 to
 // 80 % takes no less. docs/RETURN_PATHS.md quotes each source and says how it was read.
 links! {
-    ORDINARY: "ordinary logic", From10(800e-12),
+    ORDINARY: "Ordinary logic", From10(800e-12),
         "the quickest pin of a Microchip SAM9X60, into 10 pF. Many makers state only how slow a pin may be";
     PAIR: "LVDS", From20(200e-12), "the quickest output of a TI DS90LV049Q-Q1";
     PCIE: "PCI Express at 5 GT/s", From20(30e-12), "0.15 of a bit in a draft of PCI Express 2.0, as Tektronix quotes it";
-    PCIE_CLOCK: "a PCI Express clock", From20(75e-12),
+    PCIE_CLOCK: "PCI Express clock", From20(75e-12),
         "4 V/ns over 300 mV in the PCI Express card specification, as TI SNAA386 quotes it";
     USB3: "USB 3", From20(40e-12), "a TI TUSB546-DCI, as the standard has no limit";
     USB2: "USB 2.0 High Speed", From10(300e-12), "test EL_6 of the USB-IF";
     HDMI: "HDMI 2.0", From20(42.5e-12), "HDMI test HF1-2, as Diodes quotes it";
-    HDMI_CLOCK: "an HDMI clock", From20(75e-12), "HDMI test HF1-2, as Diodes quotes it";
+    HDMI_CLOCK: "HDMI clock", From20(75e-12), "HDMI test HF1-2, as Diodes quotes it";
     DISPLAY_PORT: "DisplayPort", From20(40e-12), "the USB 3 side of a TI TUSB546-DCI, which carries DisplayPort too";
     MIPI: "MIPI D-PHY 1.2", From20(50e-12), "Synopsys at the MIPI Alliance, 2017";
     SFI: "SFI at 10 Gb/s", From20(34e-12), "SFF-8431 4.1, table 12";
@@ -166,12 +198,10 @@ pub(super) fn kind_of_pin(function: &str, pair: bool) -> Option<Kind> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Protocol;
 
-    fn named(name: &str, pair: bool) -> Option<&'static str> {
-        kind(&words(name), pair).map(|kind| match kind {
-            Kind::Link(link) => link.name,
-            Kind::Slow => "slow",
-        })
+    fn named(name: &str, pair: bool) -> Option<String> {
+        kind(&words(name), pair).map(|kind| kind.name(&Signals::default()).to_owned())
     }
 
     #[test]
@@ -180,13 +210,13 @@ mod tests {
         for (name, wanted) in [
             ("/M.2/PCIe_{C5x4}.TX3+", Some("PCI Express at 5 GT/s")),
             ("/M.2/M2_M_PET0_P", Some("PCI Express at 5 GT/s")),
-            ("/SoM_IO2/PCIe_{C2x1}R_CLK+", Some("a PCI Express clock")),
+            ("/SoM_IO2/PCIe_{C2x1}R_CLK+", Some("PCI Express clock")),
             ("/USB Hub/USBC3_TX_{1}+", Some("USB 3")),
             ("/SoM_IO2/USBSS1.RX+", Some("USB 3")),
             ("/USB_C.D_P", Some("USB 2.0 High Speed")),
             ("/Debugger/D+", Some("USB 2.0 High Speed")),
             ("/CM5/HDMI_PI.D0_P", Some("HDMI 2.0")),
-            ("/CM5/HDMI_PI.CK_P", Some("an HDMI clock")),
+            ("/CM5/HDMI_PI.CK_P", Some("HDMI clock")),
             ("/SoM_IO2/DP0.TX0_C+", Some("DisplayPort")),
             ("/CSI/CAM0.CSI2_CLK+", Some("MIPI D-PHY 1.2")),
             ("/CM5/DPHY0_P.D0_P", Some("MIPI D-PHY 1.2")),
@@ -194,22 +224,22 @@ mod tests {
             ("SFP1.TX_P", Some("SFI at 10 Gb/s")),
             ("/SoM_IO2/SFI_REFCLK+", Some("LVDS")),
             ("/CM5/ETH_PI.TRD0_P", Some("Ethernet to 1000BASE-T")),
-            ("/USB DP Alt mode/USBC1_SBU_P", Some("slow")),
-            ("/SoM_IO2/DP0.AUX+", Some("slow")),
+            ("/USB DP Alt mode/USBC1_SBU_P", Some("Slow")),
+            ("/SoM_IO2/DP0.AUX+", Some("Slow")),
             ("RS1_DATA0_P", None),
         ] {
-            assert_eq!(named(name, true), wanted, "{name}");
+            assert_eq!(named(name, true).as_deref(), wanted, "{name}");
         }
         for (name, wanted) in [
             ("/DDR4-PS.DQ17", Some("DDR4")),
-            ("/DDR4-PS.RSTN", Some("slow")),
+            ("/DDR4-PS.RSTN", Some("Slow")),
             ("Net-(U21-USB3DN_RXDP3)", Some("USB 3")),
             ("Net-(U21-USB2DN_DM3)", Some("USB 2.0 High Speed")),
-            ("/CM5/PCIE_PI.nWAKE", Some("slow")),
-            ("/M.2/PCIe_{C1x1}.~{RST}", Some("slow")),
-            ("/CM5/ETH_nLED_ACTIVITY", Some("slow")),
-            ("/I2C_{SYS}.SCL", Some("slow")),
-            ("PWR_EN", Some("slow")),
+            ("/CM5/PCIE_PI.nWAKE", Some("Slow")),
+            ("/M.2/PCIe_{C1x1}.~{RST}", Some("Slow")),
+            ("/CM5/ETH_nLED_ACTIVITY", Some("Slow")),
+            ("/I2C_{SYS}.SCL", Some("Slow")),
+            ("PWR_EN", Some("Slow")),
             // Too little to go by.
             ("/RP2040/QSPI_SD0", None),
             ("uio4", None),
@@ -217,7 +247,7 @@ mod tests {
             ("Net-(U1-DP)", None),
             ("/USB DP Alt mode/USBC1_SSEQ0", None),
         ] {
-            assert_eq!(named(name, false), wanted, "{name}");
+            assert_eq!(named(name, false).as_deref(), wanted, "{name}");
         }
     }
 
@@ -231,6 +261,25 @@ mod tests {
         for pin in ["d30", "D"] {
             assert_eq!(kind_of_pin(pin, true), None, "{pin}");
         }
+    }
+
+    #[test]
+    fn every_name_finds_its_own_kind_again() {
+        let mut said = Signals::default();
+        for link in LINKS {
+            assert_eq!(Kind::called(link.name, &said), Some(Kind::Link(link)));
+        }
+        assert_eq!(Kind::called(Kind::SLOW, &said), Some(Kind::Slow));
+        assert_eq!(Kind::called("Mine", &said), None);
+        said.protocols = vec![Protocol {
+            name: "Mine".into(),
+            seconds: 1e-10,
+        }];
+        let own = Kind::called("Mine", &said).unwrap();
+        assert_eq!(
+            (own, own.name(&said)),
+            (Kind::Own(0, Edge::from_10_to_90(1e-10)), "Mine")
+        );
     }
 
     #[test]

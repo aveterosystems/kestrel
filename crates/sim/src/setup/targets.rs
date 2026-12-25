@@ -3,6 +3,8 @@
 use ecad_model::Nm;
 use serde::{Deserialize, Serialize};
 
+use super::protocols::{Carried, Protocol, can_be};
+
 /// The impedance each line should have, and the frequency its loss is shown at.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -13,6 +15,12 @@ pub struct Signals {
     /// How fast signals are where the user knows better than their names say.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub edges: Vec<Rise>,
+    /// The user's own protocols, beside those that are built in.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub protocols: Vec<Protocol>,
+    /// Which protocol was set on which nets and net classes.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub carried: Vec<Carried>,
     #[serde(skip_serializing_if = "Profile::are_usual")]
     pub profiles: Vec<Profile>,
 }
@@ -91,6 +99,8 @@ impl Default for Signals {
             hertz: 1e9,
             targets: vec![],
             edges: vec![],
+            protocols: vec![],
+            carried: vec![],
             profiles: Profile::usual(),
         }
     }
@@ -111,7 +121,7 @@ impl Signals {
     /// The seconds the user gave the signal of a net, if they can be real.
     pub fn edge(&self, net: &str) -> Option<f64> {
         let found = self.edges.iter().find(|e| e.net == net)?;
-        (1e-12..=1e-6).contains(&found.seconds).then_some(found.seconds)
+        can_be(found.seconds).then_some(found.seconds)
     }
 }
 

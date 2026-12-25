@@ -1,8 +1,9 @@
-//! How fast each signal on the board is, as its names say or as the user does.
+//! How fast each signal on the board is, as the user says or, without that, as its names do.
 
+use ecad_model::NetId;
 use ecad_sim::{
     Rise,
-    signals::{Edge, Kind, Signal, Speed, Speeds, Told},
+    signals::{Edge, Signal, Speed, Speeds, Told},
 };
 use gpui::Context;
 
@@ -35,40 +36,54 @@ impl Workspace {
             s.edges.retain(|e| e.net != net);
             s.edges.extend(seconds.map(|seconds| Rise { net, seconds }));
         });
-        let speed = self.speeds_of(&[signal]).pop();
-        self.simulation.lines.speeds.extend(speed.map(|speed| (signal, speed)));
         if seconds.is_none() {
-            // Made again with what the names say.
+            // Made again with what it goes back to.
             self.simulation.fields.remove(&Figure::Edge(signal.net));
         }
+        self.speeds_changed(cx);
+    }
+
+    /// Takes in what the user said of any speed: one that was set on a class, or behind a part, counts for others too.
+    pub(super) fn speeds_changed(&mut self, cx: &mut Context<Self>) {
+        self.simulation.lines.all = None;
+        self.all_signals();
+        self.know_speed_of_chosen();
         self.judge_signal();
         self.ask_for_review(cx);
         self.paint_results(cx);
     }
 
-    /// What a signal is taken for, such as "USB 3".
-    pub(in crate::simulate) fn kind_name(&self, speed: &Speed) -> &'static str {
-        match speed.kind {
-            Kind::Link(link) => link.name,
-            Kind::Slow => "Slow",
+    /// One that was clicked on the board may not be in the list of signals.
+    pub(super) fn know_speed_of_chosen(&mut self) {
+        let unknown = |s: &Signal| self.speed_of(*s).is_none();
+        if let Some(signal) = self.simulation.lines.chosen.filter(unknown) {
+            let speed = self.speeds_of(&[signal]).pop();
+            self.simulation.lines.speeds.extend(speed.map(|speed| (signal, speed)));
         }
     }
 
-    /// What says so, such as "by its net class PCIe".
-    pub(in crate::simulate) fn told_by(&self, speed: &Speed) -> String {
+    /// What a signal is taken for, such as "USB 3".
+    pub(in crate::simulate) fn kind_name(&self, speed: &Speed) -> &str {
+        speed.kind.name(&self.simulation.setup.signals)
+    }
+
+    /// What says so, such as "Set on net class PCIe."
+    pub(in crate::simulate) fn told_by(&self, signal: Signal, speed: &Speed) -> String {
         let board = &self.design.board;
+        let net = |net: &NetId| net_short(&self.full_net_name(*net));
+        let class = |class: &u32| board.classes.get(*class as usize).map_or("", |c| &c.name).to_owned();
         match &speed.told {
-            None => "nothing says what it is".into(),
-            Some(Told::Name) => "by its name".into(),
-            Some(Told::Joined(net)) => format!("by {}, behind a part in series", net_short(&self.full_net_name(*net))),
-            Some(Told::Class(class)) => {
-                let class = board.classes.get(*class as usize);
-                format!("by its net class {}", class.map_or("", |c| &c.name))
-            }
+            Some(Told::Set(on)) if *on == signal.net => "Set on this net.".into(),
+            Some(Told::Set(on)) => format!("Set on {}, behind a part in series.", net(on)),
+            Some(Told::SetOnClass(on)) => format!("Set on the net class {}.", class(on)),
+            None => "A guess, as nothing says what it is.".into(),
+            Some(Told::Name) => "A guess, by its name.".into(),
+            Some(Told::Joined(by)) => format!("A guess, by {}, behind a part in series.", net(by)),
+            Some(Told::Class(by)) => format!("A guess, by the name of its net class {}.", class(by)),
             Some(Told::Pin(part, pad)) => {
                 let part = &board.footprints[*part];
                 let function = part.pads[*pad].function.as_deref().unwrap_or("");
-                format!("by pin {} of {}", net_short(function), part.reference())
+                format!("A guess, by pin {} of {}.", net_short(function), part.reference())
             }
         }
     }

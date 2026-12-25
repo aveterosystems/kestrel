@@ -97,12 +97,8 @@ impl Workspace {
         let signal = Signal::of(&self.design.board, net);
         self.simulation.lines.scope = Scope::Line;
         if self.simulation.lines.chosen != Some(signal) {
-            // One that was clicked on the board may not be in the list of signals.
-            if self.speed_of(signal).is_none() {
-                let speed = self.speeds_of(&[signal]).pop();
-                self.simulation.lines.speeds.extend(speed.map(|speed| (signal, speed)));
-            }
             self.simulation.lines.choose(signal);
+            self.know_speed_of_chosen();
             self.simulation
                 .fields
                 .retain(|f, _| !matches!(f, Figure::WidthOhms(_) | Figure::WidthGap(_)));

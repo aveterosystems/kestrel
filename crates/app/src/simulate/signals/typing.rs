@@ -16,6 +16,12 @@ use crate::{
 /// How far off a line may be while the user has not said.
 pub(in crate::simulate) const USUAL_TOLERANCE: f64 = 0.1;
 
+/// The seconds in a figure typed in picoseconds, if a signal can rise in them.
+pub(super) fn picoseconds(typed: &str) -> Option<f64> {
+    let typed = figure(typed.trim_end_matches("ps")).filter(|v| (1. ..=1e6).contains(v));
+    typed.map(|v| v * 1e-12)
+}
+
 impl Workspace {
     /// What the user asked of a line.
     pub(in crate::simulate) fn target_of(&self, signal: Signal) -> Option<&Target> {
@@ -88,11 +94,18 @@ impl Workspace {
             }
             Figure::Edge(net) => {
                 let signal = Signal::of(&self.design.board, net);
-                let edge = figure(typed.trim_end_matches("ps")).filter(|v| (1. ..=1e6).contains(v));
+                let edge = picoseconds(typed);
                 if edge.is_some() || blank {
-                    self.set_edge(signal, edge.map(|picoseconds| picoseconds * 1e-12), cx);
+                    self.set_edge(signal, edge, cx);
                 }
                 edge.is_some() || blank
+            }
+            Figure::ProtocolEdge(i) => {
+                let edge = picoseconds(typed);
+                if let Some(seconds) = edge {
+                    self.set_protocol_edge(i, seconds, cx);
+                }
+                edge.is_some()
             }
             Figure::Hertz => {
                 let hertz = hertz(typed);

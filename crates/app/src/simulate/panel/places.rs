@@ -6,7 +6,7 @@ use crate::{
     panels::section::list_line,
     simulate::{
         ResultKind,
-        panel::{remark, speed::capital},
+        panel::remark,
         signals::{Fault, Place, Scope, Signal, signal_name},
     },
     workspace::{Selection, View, Workspace},
@@ -75,8 +75,8 @@ impl Workspace {
         let mut body = vec![Self::wide_rows(rows.collect())];
         body.extend(more);
         body.push(remark(
-            "The fastest first, and what each is taken for. Choose one, or click its track on the board, to see why and \
-             to correct it.",
+            "The fastest first. A question mark is a guess by the names on the board. Choose a signal, or click its track, \
+             to say what it is, or set that for a whole net class below.",
             &self.theme,
         ));
         self.section("Signals", "", body, window, cx)
@@ -90,8 +90,7 @@ impl Workspace {
                 if s.typed.is_some() {
                     "As you typed".to_owned()
                 } else {
-                    // How fast it is taken to be is said with the signal itself. Here its name needs the room.
-                    capital(self.kind_name(s).split(" at ").next().unwrap_or_default())
+                    self.kind_and_guess(s)
                 }
             })
         };

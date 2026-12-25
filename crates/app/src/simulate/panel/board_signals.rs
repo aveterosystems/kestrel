@@ -48,6 +48,8 @@ impl Workspace {
         out.extend(self.layer_changes(window, cx));
         out.extend(self.unknown_changes(window, cx));
         out.push(self.signal_list(window, cx));
+        out.push(self.class_protocols(window, cx));
+        out.push(self.own_protocols(window, cx));
         out
     }
 

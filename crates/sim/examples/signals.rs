@@ -9,7 +9,7 @@ use std::time::Instant;
 use ecad_model::{Board, NetId, to_mm};
 use ecad_sim::Signals;
 use ecad_sim::impedance::is_line;
-use ecad_sim::signals::{Edge, Kind, LayerChange, Review, Signal, Speeds, Unknown};
+use ecad_sim::signals::{Edge, LayerChange, Review, Signal, Speeds, Unknown};
 use rayon::prelude::*;
 
 fn main() {
@@ -44,14 +44,12 @@ fn signals(board: &Board, edge: Option<Edge>) -> Vec<(Signal, Edge)> {
         .iter()
         .filter(|t| t.net != NetId::NONE && !supplies.contains(&t.net));
     let all: HashSet<Signal> = tracks.map(|t| Signal::of(board, t.net)).collect();
+    let said = Signals::default();
     let mut kinds: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     let mut found = vec![];
     for signal in all.into_iter().filter(|s| is_line(board, s.net)) {
-        let speed = speeds.of(signal, &Signals::default());
-        let kind = match speed.kind {
-            Kind::Link(link) => link.name,
-            Kind::Slow => "slow",
-        };
+        let speed = speeds.of(signal, &said);
+        let kind = speed.kind.name(&said);
         kinds.entry(kind).or_default().push(name(board, signal.net));
         found.extend(edge.or(speed.edge()).map(|edge| (signal, edge)));
     }

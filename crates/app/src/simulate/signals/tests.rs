@@ -178,7 +178,7 @@ pub(super) fn settle(cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
-fn signal(w: &Workspace, name: &str) -> Signal {
+pub(super) fn signal(w: &Workspace, name: &str) -> Signal {
     Signal::of(&w.design.board, w.design.board.net(name).unwrap())
 }
 

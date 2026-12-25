@@ -36,7 +36,7 @@ use crate::Problem;
 use crate::impedance::{Probe, Stackup};
 use changes::{Change, Nets};
 pub use edge::Edge;
-pub use links::{Kind, Link};
+pub use links::{Kind, LINKS, Link};
 pub use lost::Lost;
 use lost::lost;
 pub use pairs::Signal;

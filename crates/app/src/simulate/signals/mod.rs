@@ -1,7 +1,7 @@
 //! Signals: the impedance of a line, or of a pair, along its tracks.
 //!
 //! - `pairs`: which nets are lines, and what they are called
-//! - `speed`: how fast each signal is
+//! - `speed`: how fast each signal is; `protocols`: what the user set on nets and net classes, and their own protocols
 //! - `review`: what every signal on the board loses where it changes layer
 //! - `follow`: working out a line away from the interface thread
 //! - `judge`: holding the figures against the target, and finding the worst places
@@ -17,12 +17,15 @@ mod follow;
 mod judge;
 mod marks;
 mod pairs;
+mod protocols;
 mod review;
 mod rings;
 mod speed;
 mod squares;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_protocols;
 #[cfg(test)]
 mod tests_review;
 mod typing;
