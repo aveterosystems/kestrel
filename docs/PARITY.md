@@ -160,8 +160,8 @@ Phases come from [PLAN.md](PLAN.md). "Stated" means the plan promises it without
 | Creepage | Yes | Yes, by custom rule | No | 5, built early |
 | Return path check | Yes | Unconfirmed | No | 6 to decide |
 | 3D part spacing rule | Yes | Unconfirmed | No | 6 to decide |
-| Edit the stackup | Yes, materials library | Yes, in Board Setup | Thickness and material values | 2 |
-| Impedance to width and gap | Simbeor solver | Calculated in tuning profiles | Estimate, outer layers | 3 |
+| Edit the stackup | Yes, materials library | Yes, in Board Setup | Thickness and material values | 2, built but for adding and removing layers |
+| Impedance to width and gap | Simbeor solver | Calculated in tuning profiles | Estimate, outer layers | 3, built early as a table for every layer |
 | Back-drilling | Yes | Yes | No | 5 |
 | Rigid-flex stacks | Yes | Unconfirmed; even layer counts only | No | 7 |
 | Test points | Assign, check, report | Test point pad property | No | 6 to decide |

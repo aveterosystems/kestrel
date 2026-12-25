@@ -215,6 +215,11 @@ All paths are below `crates/app/src`.
 | Impedance on the board, and marks where the return path is missing | `simulate/signals/squares.rs`, `simulate/signals/marks.rs` |
 | The width for a wanted impedance | `simulate/signals/width.rs`, `simulate/panel/width.rs` |
 | The figures in the panels | `simulate/panel/` |
+| **Board setup** | |
+| The layer stack: the drawing and the table | `board_setup/stack/section.rs`, `board_setup/stack/layers.rs` |
+| Its figures typed in, and materials with their figures | `board_setup/stack/figures.rs`, `board_setup/stack/materials.rs` |
+| The width of each impedance on every layer | `board_setup/stack/impedance.rs`, `board_setup/stack/widths.rs` |
+| What a change to the stack does | `command/stack/` in `crates/edit/src`, `write/stackup.rs` in `crates/kicad/src` |
 | **Over the window** | |
 | Palette, list of shortcuts, About | `overlays/palette.rs`, `overlays/shortcuts.rs`, `overlays/about.rs` |
 | Small windows under a button: layouts, filter, appearance | `overlays/popovers/` |
