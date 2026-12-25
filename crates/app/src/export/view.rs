@@ -10,7 +10,7 @@ use gpui::{
 use super::{Choices, Stage, Working, places::path_of, warnings::Warning};
 use crate::{
     checks::{marks::severity_mark, standing::capital},
-    overlays::INSET,
+    overlays::{INSET, room_for_window},
     widgets::{Seg, button, choice, follows, heading, main_button, seg, tick},
     workspace::Workspace,
 };
@@ -33,9 +33,8 @@ const KINDS: [(&str, &[Kind]); 2] = [
 
 impl Workspace {
     pub(crate) fn export_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let screen = window.viewport_size();
-        let high = f32::from(screen.height) - 40.;
-        let wide = 440_f32.min(f32::from(screen.width) - 32.);
+        let (wide, high) = room_for_window(window);
+        let wide = wide.min(440.);
         let name = match self.export.stage {
             Stage::Done(_) => "Exported",
             Stage::Choosing | Stage::Working(_) => "Export",

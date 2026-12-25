@@ -37,7 +37,7 @@ pub(crate) use menu::MenuLine;
 pub(crate) use palette::FoundKind;
 pub(crate) use popovers::{Page, Popover, customises};
 pub(crate) use shortcuts::ShortcutCapture;
-pub(crate) use window::INSET;
+pub(crate) use window::{INSET, room_for_window};
 
 /// What can open over the window.
 pub(crate) enum OverlayContent {

@@ -1,14 +1,27 @@
 //! The frame every window inside this one stands in: its name, the button that closes it, and room at the edges.
 
-use gpui::{Context, Div, FontWeight, Role, Stateful, Styled, div, prelude::*, px};
+use gpui::{Context, Div, FontWeight, Role, Stateful, Styled, Window, div, prelude::*, px};
 
 use crate::{
+    layout::arrange::TITLE,
     widgets::{WINDOW, floating, icon_button, icons},
     workspace::Workspace,
 };
 
 /// The room between the edge of a window and what is in it. The words of its name line up with it.
 pub(crate) const INSET: f32 = 24.;
+
+/// What is left free around a window.
+pub(super) const AROUND: f32 = 16.;
+
+/// How wide and high a window can be. It stays below the title bar, where the system's own buttons are.
+pub(crate) fn room_for_window(window: &Window) -> (f32, f32) {
+    let screen = window.viewport_size();
+    (
+        f32::from(screen.width) - 2. * AROUND,
+        f32::from(screen.height) - TITLE - AROUND,
+    )
+}
 
 impl Workspace {
     pub(crate) fn window_frame(

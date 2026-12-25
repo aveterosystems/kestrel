@@ -18,7 +18,7 @@ mod top;
 
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Stateful, Styled, Window, div, prelude::*, px};
 
-use crate::{layout::Panel, workspace::Workspace};
+use crate::{layout::Panel, overlays::room_for_window, workspace::Workspace};
 
 /// The size of the window, if there is room for it.
 const WIDE: f32 = 1180.;
@@ -72,8 +72,7 @@ impl Workspace {
 
     pub(crate) fn parts_window(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         self.keep_parts_current(cx);
-        let screen = window.viewport_size();
-        let (wide, high) = (f32::from(screen.width) - 40., f32::from(screen.height) - 60.);
+        let (wide, high) = room_for_window(window);
         let (wide, high) = (wide.min(WIDE), high.min(HIGH));
         let is_narrow = wide <= NARROW;
         let room = Room::Window { is_narrow };

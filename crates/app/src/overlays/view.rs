@@ -8,7 +8,7 @@ use gpui_base::{FocusTrapElement, motion::Easing};
 
 use crate::{
     layout::arrange::TITLE,
-    overlays::OverlayContent,
+    overlays::{OverlayContent, window::AROUND},
     widgets::{POP, progress},
     workspace::Workspace,
 };
@@ -115,8 +115,8 @@ impl Workspace {
                 .flex()
                 .justify_center()
                 .items_start()
-                .when(in_middle, |s| s.items_center())
-                .px(px(16.))
+                .when(in_middle, |s| s.items_center().pt(px(TITLE)).pb(px(AROUND)))
+                .px(px(AROUND))
                 .child(div().relative().left(px(aside)).mt(px(top + shift)).child(body))
         } else {
             // Near the foot of the window there is only room above the button.

@@ -13,7 +13,7 @@ use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Role, Styled, W
 
 use crate::{
     layout::Rect,
-    overlays::OverlayContent,
+    overlays::{OverlayContent, room_for_window},
     panels::section::{list_line, scroller},
     widgets::{glide, plate},
     workspace::Workspace,
@@ -50,9 +50,8 @@ impl Workspace {
     }
 
     pub(crate) fn setup_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let screen = window.viewport_size();
-        let wide = 1180_f32.min(f32::from(screen.width) - 32.);
-        let high = 700_f32.min(f32::from(screen.height) - 40.);
+        let (wide, high) = room_for_window(window);
+        let (wide, high) = (wide.min(1180.), high.min(700.));
         let page = match self.setup_page {
             SetupPage::Stack => self.stack_view(window, cx),
             _ => self.rules_view(),
