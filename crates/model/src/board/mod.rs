@@ -9,6 +9,7 @@ mod layers;
 mod nets;
 mod pads;
 mod pours;
+mod spans;
 mod tracks;
 mod zones;
 
@@ -23,6 +24,7 @@ pub use layers::*;
 pub use nets::*;
 pub use pads::*;
 pub use pours::*;
+pub use spans::*;
 pub use tracks::*;
 pub use zones::*;
 
@@ -34,6 +36,9 @@ pub struct Board {
     pub layers: Arc<Vec<Layer>>,
     /// Empty when the file has no physical stack.
     pub stackup: Arc<Vec<StackLayer>>,
+    /// The layers that vias may run between, with that of plain vias among them. Empty when nobody has said, and then
+    /// they may run between any. KiCad's files have no place for it.
+    pub spans: Arc<Vec<ViaSpan>>,
     /// What covers bare copper, such as "ENIG", as the maker is told.
     pub finish: Option<Arc<str>>,
     pub limits: Arc<Limits>,

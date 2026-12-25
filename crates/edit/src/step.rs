@@ -46,6 +46,7 @@ pub(crate) struct Step {
     thickness: Nm,
     layers: Arc<Vec<Layer>>,
     stackup: Arc<Vec<StackLayer>>,
+    spans: Arc<Vec<ViaSpan>>,
 }
 
 /// The items of one list that a step touched, with the numbers they go back to.
@@ -114,6 +115,7 @@ impl Step {
             thickness: before.thickness,
             layers: before.layers.clone(),
             stackup: before.stackup.clone(),
+            spans: before.spans.clone(),
         }
     }
 
@@ -147,6 +149,7 @@ impl Step {
         std::mem::swap(&mut self.thickness, &mut board.thickness);
         std::mem::swap(&mut self.layers, &mut board.layers);
         std::mem::swap(&mut self.stackup, &mut board.stackup);
+        std::mem::swap(&mut self.spans, &mut board.spans);
         self.change = self.change.reversed();
         self.change.clone()
     }

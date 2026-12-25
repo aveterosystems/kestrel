@@ -19,6 +19,23 @@ pub struct Relayered {
     pub sheets: Sheets,
 }
 
+impl Relayered {
+    /// The spans of a board, by the numbers that its layers have then.
+    pub fn spans(&self, board: &Board) -> Vec<ViaSpan> {
+        let now = |layer: LayerId| {
+            let at = self.copper.iter().position(|(_, was)| *was == Some(layer))?;
+            Some(LayerId(at as u8))
+        };
+        let moved = |span: &ViaSpan| {
+            Some(ViaSpan {
+                layers: (now(span.layers.0)?, now(span.layers.1)?),
+                ..*span
+            })
+        };
+        board.spans.iter().filter_map(moved).collect()
+    }
+}
+
 type Sheets = Vec<(StackLayer, Option<usize>)>;
 
 /// Two more copper layers: one right above or below `beside`, and one as far from the other side of the board. They
@@ -65,6 +82,12 @@ pub fn remove_layers(board: &Board, layer: LayerId) -> Result<Relayered, Error> 
     {
         return Err(Error::Unfit(
             "Vias start or end on this layer or the opposite one. Change or delete them first.",
+        ));
+    }
+    let ends = |span: &ViaSpan| gone.contains(&span.layers.0) || gone.contains(&span.layers.1);
+    if board.spans.iter().any(ends) {
+        return Err(Error::Unfit(
+            "A via span ends on this layer or the opposite one. Remove it first.",
         ));
     }
     let mut sheets = numbered(board);
