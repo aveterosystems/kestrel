@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::hash::Hash;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use super::Number;
 use super::patterns::{Patterns, Size};
 use super::space::Space;
 use super::stack::Gap;
@@ -16,7 +17,7 @@ type Kept<K, V> = Mutex<HashMap<K, V>>;
 #[derive(Default)]
 pub struct Store {
     patterns: Kept<(Figures<2>, Size), Option<Arc<Patterns>>>,
-    lone: Kept<(Figures<5>, Size), Arc<Space>>,
+    lone: Kept<(Figures<6>, Size), Arc<Space>>,
 }
 
 fn bits<const N: usize>(figures: [f64; N]) -> Figures<N> {
@@ -40,8 +41,15 @@ impl Store {
         })
     }
 
-    pub fn lone(&self, gap: &Gap, radius: f64, patterns: &Arc<Patterns>, hertz: f64) -> Arc<Space> {
-        let figures = bits([gap.height, gap.permittivity, radius, patterns.opening(), hertz]);
+    pub fn lone(&self, gap: &Gap, radius: f64, patterns: &Arc<Patterns>, hertz: Number) -> Arc<Space> {
+        let figures = bits([
+            gap.height,
+            gap.permittivity,
+            radius,
+            patterns.opening(),
+            hertz.re,
+            hertz.im,
+        ]);
         kept(&self.lone, (figures, patterns.size), || {
             Arc::new(Space::lone(gap, radius, patterns, hertz))
         })

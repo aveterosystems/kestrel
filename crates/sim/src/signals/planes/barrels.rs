@@ -1,6 +1,7 @@
 //! The waves that run between all the barrels of one space, for one shape over its height.
 
 use std::f64::consts::PI;
+use std::ops::RangeInclusive;
 use std::sync::Arc;
 
 use super::Number;
@@ -8,52 +9,100 @@ use super::bessel::{
     growing, growing_scaled, growing_slope, growing_slope_scaled, leaving, leaving_scaled, leaving_slope,
     leaving_slope_scaled,
 };
+use super::end::End;
 use super::matrix::Matrix;
 use super::patterns::{Kind, Patterns};
 
-/// Waves are followed round a barrel at least up to this order.
+/// Waves are followed round a signal via at least up to this order, and round others at most.
 const ORDER: i32 = 3;
+/// Of what another barrel does to a signal, orders that make less of it than this are left out.
+const FAINT: f64 = 1e-4;
 /// Waves that have faded by the 60th power of e on their way are far below any rounding.
 const FADED: f64 = 60.0;
 
 /// One barrel in a space.
 pub struct Round {
+    pub signal: bool,
     pub at: [f64; 2],
     pub radius: f64,
     /// Those of its opening, unless it is joined to both planes.
     pub patterns: Option<Arc<Patterns>>,
 }
 
+impl Round {
+    /// Where waves leave it.
+    fn edge(&self) -> f64 {
+        self.patterns.as_ref().map_or(self.radius, |p| p.opening())
+    }
+}
+
 pub struct Barrels<'a> {
     rounds: &'a [Round],
-    order: i32,
+    end: Option<End>,
     /// The least way from the middle of one to that of another.
     nearest: f64,
     /// The barrel that each unknown belongs to, with its patterns and which of them it is.
     unknowns: Vec<(usize, &'a Patterns, usize)>,
 }
 
-fn way(a: &Round, b: &Round) -> [f64; 2] {
-    [b.at[0] - a.at[0], b.at[1] - a.at[1]]
+/// The orders that are followed round each barrel, for waves that fade at some speed.
+struct Followed {
+    /// `None` for a barrel that such waves do not reach.
+    orders: Vec<Option<i32>>,
+    /// Where those of each barrel begin among all of them.
+    starts: Vec<usize>,
+    count: usize,
+}
+
+impl Followed {
+    fn new(rounds: &[Round], across: Number) -> Self {
+        let orders: Vec<Option<i32>> = rounds.iter().map(|round| order(round, rounds, across)).collect();
+        let mut count = 0;
+        let start = |order: &Option<i32>| {
+            let start = count;
+            count += order.map_or(0, |m| 2 * m as usize + 1);
+            start
+        };
+        Self {
+            starts: orders.iter().map(start).collect(),
+            orders,
+            count,
+        }
+    }
+
+    /// Every barrel that is followed: which it is, where its waves begin, and their orders.
+    fn each(&self) -> impl Iterator<Item = (usize, usize, RangeInclusive<i32>)> {
+        let all = self.orders.iter().zip(&self.starts).enumerate();
+        all.filter_map(|(barrel, (order, &start))| order.map(|m| (barrel, start, -m..=m)))
+    }
+
+    /// The place of one wave among all of them.
+    fn place(&self, barrel: usize, m: i32) -> Option<usize> {
+        self.orders[barrel].map(|order| self.starts[barrel] + (m + order) as usize)
+    }
+}
+
+fn way(from: [f64; 2], to: [f64; 2]) -> [f64; 2] {
+    [to[0] - from[0], to[1] - from[1]]
 }
 
 impl<'a> Barrels<'a> {
-    pub fn new(rounds: &'a [Round]) -> Self {
+    pub fn new(rounds: &'a [Round], end: Option<End>) -> Self {
         let pairs = (0..rounds.len()).flat_map(|i| (0..i).map(move |j| (i, j)));
         let ways = pairs.map(|(i, j)| {
-            let [x, y] = way(&rounds[i], &rounds[j]);
+            let [x, y] = way(rounds[i].at, rounds[j].at);
             x.hypot(y)
         });
+        let images = rounds.iter().filter_map(|r| Some(2.0 * end?.from(r.at).abs()));
         let each = |(barrel, round): (usize, &'a Round)| {
             let open = round.patterns.as_deref().into_iter();
             open.flat_map(move |p| (0..p.list.len()).map(move |i| (barrel, p, i)))
         };
-        let orders = rounds.iter().filter_map(|r| r.patterns.as_ref()).map(|p| p.order());
         Self {
-            nearest: ways.fold(f64::INFINITY, f64::min),
-            order: orders.fold(ORDER, i32::max),
+            nearest: ways.chain(images).fold(f64::INFINITY, f64::min),
             unknowns: rounds.iter().enumerate().flat_map(each).collect(),
             rounds,
+            end,
         }
     }
 
@@ -67,21 +116,18 @@ impl<'a> Barrels<'a> {
         self.unknowns.iter().any(|&(_, p, i)| p.list[i].kind == Kind::Te)
     }
 
-    fn orders(&self) -> usize {
-        2 * self.order as usize + 1
-    }
-
-    /// Whether waves that fade this fast still reach from one barrel to another.
+    /// Whether waves that fade this fast still reach from one barrel to another, or to its own image.
     pub fn feel_each_other(&self, across: Number) -> bool {
-        self.rounds.len() > 1 && across.norm() * self.nearest <= FADED
+        across.norm() * self.nearest <= FADED
     }
 
     /// What each pattern does to each other one by way of other barrels. `across` is how fast waves
     /// fade.
     pub fn between(&self, across: Number, magnetic: bool) -> Matrix {
-        let (leave, arrive) = self.through_openings(across, magnetic);
-        let travel = self.travel(across);
-        let bounce = self.bounce(across, magnetic);
+        let followed = Followed::new(self.rounds, across);
+        let (leave, arrive) = self.through_openings(&followed, across, magnetic);
+        let travel = self.travel(&followed, across, magnetic);
+        let bounce = self.bounce(&followed, across, magnetic);
         let size = travel.rows();
         let equations = Matrix::from_fn(size, size, |i, j| {
             Number::from(f64::from(u8::from(i == j))) - bounce[i] * travel[(i, j)]
@@ -93,14 +139,14 @@ impl<'a> Barrels<'a> {
     }
 
     /// The waves that each pattern sends out, and what each arriving wave does to each pattern.
-    fn through_openings(&self, across: Number, magnetic: bool) -> (Matrix, Matrix) {
-        let (waves, count) = (self.rounds.len() * self.orders(), self.unknowns.len());
+    fn through_openings(&self, followed: &Followed, across: Number, magnetic: bool) -> (Matrix, Matrix) {
+        let (waves, count) = (followed.count, self.unknowns.len());
         let (mut leave, mut arrive) = (Matrix::zero(waves, count), Matrix::zero(count, waves));
         for (x, &(barrel, patterns, i)) in self.unknowns.iter().enumerate() {
             let (pattern, m) = (&patterns.list[i], patterns.list[i].order);
+            let Some(at) = followed.place(barrel, m) else { continue };
             let share = reflected(m, across * self.rounds[barrel].radius, magnetic);
             let ring = pattern.rings[usize::from(magnetic)].iter().zip(&patterns.points);
-            let at = barrel * self.orders() + (m + self.order) as usize;
             for (source, &r) in ring.filter(|(s, _)| **s != Number::ZERO) {
                 let wave = growing(m, across * r) + share * leaving(m, across * r);
                 leave[(at, x)] -= source * wave;
@@ -111,36 +157,75 @@ impl<'a> Barrels<'a> {
     }
 
     /// What each barrel sends back of each wave that reaches it.
-    fn bounce(&self, across: Number, magnetic: bool) -> Vec<Number> {
-        let orders = -self.order..=self.order;
-        let of = |round: &Round| {
-            let radius = across * round.radius;
-            orders.clone().map(move |m| reflected(m, radius, magnetic))
+    fn bounce(&self, followed: &Followed, across: Number, magnetic: bool) -> Vec<Number> {
+        let of = |(barrel, _, orders): (usize, usize, RangeInclusive<i32>)| {
+            let radius = across * self.rounds[barrel].radius;
+            orders.map(move |m| reflected(m, radius, magnetic))
         };
-        self.rounds.iter().flat_map(of).collect()
+        followed.each().flat_map(of).collect()
     }
 
-    /// The waves that leave one barrel, as waves arriving at another (Graf's addition theorem).
-    fn travel(&self, across: Number) -> Matrix {
-        let (count, orders) = (self.rounds.len(), self.orders());
-        let mut out = Matrix::zero(count * orders, count * orders);
-        for to in 0..count {
-            for from in (0..count).filter(|&from| from != to) {
-                let [x, y] = way(&self.rounds[from], &self.rounds[to]);
-                let (way, angle) = (across * x.hypot(y), y.atan2(x));
-                let waves: Vec<Number> = (0..=2 * self.order).map(|m| leaving(m, way)).collect();
-                for (i, a) in (-self.order..=self.order).enumerate() {
-                    for (j, b) in (-self.order..=self.order).enumerate() {
-                        let turn = Number::cis(f64::from(b - a) * angle);
-                        let sign = if a % 2 == 0 { 1.0 } else { -1.0 };
-                        let wave = waves[(b - a).unsigned_abs() as usize];
-                        out[(to * orders + i, from * orders + j)] = wave * turn * sign;
+    /// The waves that leave one barrel, as waves arriving at another: straight, and from its image.
+    fn travel(&self, followed: &Followed, across: Number, magnetic: bool) -> Matrix {
+        let mut out = Matrix::zero(followed.count, followed.count);
+        for (to, row, arriving) in followed.each() {
+            let to = &self.rounds[to];
+            for (from, column, leaves) in followed.each() {
+                let from = &self.rounds[from];
+                let place = |a: i32, b: i32| {
+                    (
+                        row + (a + arriving.end()) as usize,
+                        column + (b + leaves.end()) as usize,
+                    )
+                };
+                let most = arriving.end() + leaves.end();
+                if !std::ptr::eq(from, to) {
+                    let arrives = arriving_from(way(from.at, to.at), across, most);
+                    for (a, b) in arriving.clone().flat_map(|a| leaves.clone().map(move |b| (a, b))) {
+                        out[place(a, b)] += arrives(a, b);
+                    }
+                }
+                if let Some(end) = &self.end {
+                    let arrives = arriving_from(way(end.image(from.at), to.at), across, most);
+                    for (a, b) in arriving.clone().flat_map(|a| leaves.clone().map(move |b| (a, b))) {
+                        out[place(a, b)] += end.turned(b, magnetic) * arrives(a, -b);
                     }
                 }
             }
         }
         out
     }
+}
+
+/// A wave of one order that has gone some way, as a wave of another order there (Graf's addition
+/// theorem). The order of arrival comes first.
+fn arriving_from([x, y]: [f64; 2], across: Number, most: i32) -> impl Fn(i32, i32) -> Number {
+    let angle = y.atan2(x);
+    let waves: Vec<Number> = (0..=most).map(|m| leaving(m, across * x.hypot(y))).collect();
+    move |a, b| {
+        let sign = if a % 2 == 0 { 1.0 } else { -1.0 };
+        waves[(b - a).unsigned_abs() as usize] * Number::cis(f64::from(b - a) * angle) * sign
+    }
+}
+
+/// How far waves are followed round a barrel, if they get from a signal via to it and back at all. What
+/// a thin one does falls with every order by the square of its radius over that way.
+fn order(round: &Round, rounds: &[Round], across: Number) -> Option<i32> {
+    let own = round.patterns.as_ref().map_or(0, |p| p.order());
+    if round.signal {
+        return Some(own.max(ORDER));
+    }
+    let ways = rounds.iter().filter(|r| r.signal).map(|signal| {
+        let [x, y] = way(signal.at, round.at);
+        (x.hypot(y), signal)
+    });
+    let (way, signal) = ways.min_by(|a, b| a.0.total_cmp(&b.0))?;
+    if signal.patterns.as_ref().is_some_and(|p| p.size.every_wave) {
+        return Some(own.max(ORDER));
+    }
+    let share = (round.radius / way).powi(2);
+    let felt = (1..=ORDER).take_while(|&m| share.powi(m) > FAINT).last().unwrap_or(0);
+    (2.0 * (way - signal.edge() - round.edge()) * across.re < FADED).then_some(felt.max(own))
 }
 
 /// How much of an arriving wave leaves a barrel again. On metal the electric wave is zero, and the

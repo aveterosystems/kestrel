@@ -1,5 +1,6 @@
 //! Lists where the signals of a board lose the most power by changing layer.
-//! Run with `cargo run --release -p ecad-sim --example signals 5 board.kicad_pcb`, where 5 is in GHz.
+//! Run with `cargo run --release -p ecad-sim --example signals 50 board.kicad_pcb`, where 50 is how many
+//! picoseconds an edge takes from 20 to 80 %.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
@@ -7,24 +8,27 @@ use std::time::Instant;
 
 use ecad_model::{Board, NetId, to_mm};
 use ecad_sim::impedance::is_line;
-use ecad_sim::signals::{LayerChange, Review, Signal, Unknown};
+use ecad_sim::signals::{Edge, LayerChange, Review, Signal, Unknown};
 use rayon::prelude::*;
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let Some(hertz) = args.next().and_then(|g| g.parse::<f64>().ok()).map(|g| g * 1e9) else {
-        return println!("signals <GHz> <board.kicad_pcb>...");
+    let Some(picoseconds) = args.next().and_then(|p| p.parse::<f64>().ok()) else {
+        return println!("signals <picoseconds> <board.kicad_pcb>...");
+    };
+    let edge = Edge {
+        rise: picoseconds * 1e-12,
     };
     for file in args {
         println!("{file}");
         match ecad_kicad::load_board(Path::new(&file)) {
-            Ok(loaded) => show(&loaded.board, hertz),
+            Ok(loaded) => show(&loaded.board, edge),
             Err(e) => println!("  {e}"),
         }
     }
 }
 
-fn show(board: &Board, hertz: f64) {
+fn show(board: &Board, edge: Edge) {
     let start = Instant::now();
     let review = match Review::new(board) {
         Ok(review) => review,
@@ -42,7 +46,7 @@ fn show(board: &Board, hertz: f64) {
             signals.push(signal);
         }
     }
-    let found = signals.par_iter().flat_map(|s| review.layer_changes(s.net, hertz));
+    let found = signals.par_iter().flat_map(|s| review.layer_changes(s.net, edge));
     let mut found: Vec<LayerChange> = found.collect();
     let seconds = start.elapsed().as_secs_f64();
     println!(
@@ -92,6 +96,7 @@ fn say(board: &Board, reason: Unknown) -> String {
             names.sort_unstable();
             format!("from {} to {}", names[0], names[1])
         }
+        Unknown::TooQuick => "the edge is quicker than what this was checked for".into(),
         Unknown::OutOfReach => "beyond what can be worked out".into(),
     }
 }

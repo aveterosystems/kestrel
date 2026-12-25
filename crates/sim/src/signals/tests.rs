@@ -6,7 +6,7 @@ use ecad_model::*;
 
 use super::planes::{Barrel, Gap, Lines, Meets, Planes, Scattering, Store};
 use super::*;
-use crate::small_boards::{A, GND, board, copper, round, slab, track, via};
+use crate::small_boards::{A, GND, board, copper, edge, round, slab, track, via};
 
 const POWER: NetId = NetId(3);
 /// Of the hole and the opening around it, in millimetres.
@@ -19,6 +19,8 @@ fn plane(b: &mut Board, net: NetId, layer: u8, openings: &[(f64, f64)]) {
     rings.extend(openings.iter().map(|&(x, y)| round(x, y, OPENING, 64)));
     copper(b, net, LayerId(layer), rings);
 }
+
+const EDGE: Edge = Edge { rise: 50e-12 };
 
 /// Laminate of 0.2 mm between the layers.
 fn blank(layers: usize) -> Board {
@@ -38,7 +40,7 @@ fn crossing(b: &mut Board, from: u8, to: u8) {
 }
 
 fn found(b: &Board) -> Vec<LayerChange> {
-    Review::new(b).unwrap().layer_changes(A, 5e9)
+    Review::new(b).unwrap().layer_changes(A, EDGE)
 }
 
 fn lost(b: &Board) -> Lost {
@@ -60,7 +62,7 @@ fn ohms(b: &Board) -> f64 {
 }
 
 /// The same as four layers with whole planes, given to the solver by hand.
-fn by_hand(grounds: &[[f64; 2]], ohms: f64) -> f64 {
+fn planes_by_hand(grounds: &[[f64; 2]]) -> Planes {
     let barrel = |at: &[f64; 2], meets| Barrel {
         at: at.map(|v| v * 1e-3),
         radius: (HOLE / 2.0 + 0.02) * 1e-3,
@@ -73,16 +75,36 @@ fn by_hand(grounds: &[[f64; 2]], ohms: f64) -> f64 {
         height: 0.2e-3,
         permittivity: 4.2,
     }];
-    let planes = Planes {
+    Planes {
         gaps,
         signals: 1,
         barrels,
-    };
-    let lines = Lines {
+        end: None,
+    }
+}
+
+fn lines(ohms: f64) -> Lines<'static> {
+    Lines {
         drive: &[1.0],
         ohms: [ohms; 2],
-    };
-    Scattering::new(&planes, 5e9, &lines, &Store::default()).unwrap().lost()
+    }
+}
+
+fn by_hand(grounds: &[[f64; 2]], ohms: f64) -> f64 {
+    super::lost(Some(&planes_by_hand(grounds)), &lines(ohms), EDGE, &Store::default()).unwrap()
+}
+
+/// The range is that of a single via, away from any end of the planes.
+fn around(range: Lost, figure: f64) {
+    let wanted = Lost::between(figure, figure, false, false);
+    assert!(
+        (range.least / wanted.least - 1.0).abs() < 0.01,
+        "{range:?} for {wanted:?}"
+    );
+    assert!(
+        (range.most / wanted.most - 1.0).abs() < 0.01,
+        "{range:?} for {wanted:?}"
+    );
 }
 
 #[test]
@@ -92,17 +114,13 @@ fn a_board_is_read_as_it_is_drawn() {
     plane(&mut b, GND, 1, &[(0.0, 0.0)]);
     plane(&mut b, GND, 2, &[(0.0, 0.0)]);
     let bare = lost(&b);
-    assert_eq!(bare.least, bare.most);
-    assert!((bare.most / by_hand(&[], ohms(&b)) - 1.0).abs() < 0.01, "{bare:?}");
+    around(bare, by_hand(&[], ohms(&b)));
     // One that joins the planes counts, and one of another net does not.
     via(&mut b, POWER, Point::mm(-1.0, 0.0), 0.6, HOLE);
     assert_eq!(lost(&b), bare);
     via(&mut b, GND, Point::mm(1.0, 0.0), 0.6, HOLE);
     let mended = lost(&b);
-    assert!(
-        (mended.most / by_hand(&[[1.0, 0.0]], ohms(&b)) - 1.0).abs() < 0.01,
-        "{mended:?}"
-    );
+    around(mended, by_hand(&[[1.0, 0.0]], ohms(&b)));
     assert!(mended.most < bare.most / 2.0);
 }
 
@@ -170,6 +188,13 @@ fn what_was_not_proven_is_not_told() {
     copper(&mut b, GND, LayerId(2), vec![slab(-20.0, -20.0, -0.5, 20.0)]);
     assert_eq!(found(&b)[0].lost, Err(Unknown::Broken(LayerId(2))));
 
+    let mut b = blank(4);
+    crossing(&mut b, 0, 3);
+    plane(&mut b, GND, 1, &[(0.0, 0.0)]);
+    plane(&mut b, GND, 2, &[(0.0, 0.0)]);
+    let quick = Review::new(&b).unwrap().layer_changes(A, Edge { rise: 20e-12 });
+    assert_eq!(quick[0].lost, Err(Unknown::TooQuick));
+
     // A via that stays on one layer changes nothing.
     let mut b = blank(4);
     crossing(&mut b, 0, 0);
@@ -198,4 +223,56 @@ fn halves_of_a_pair_change_together() {
     // Far apart, each is on its own.
     Arc::make_mut(&mut b.vias)[1].at = Point::mm(0.0, 9.0);
     assert!(found(&b).iter().all(|c| c.vias.len() == 1));
+}
+
+#[test]
+fn a_via_near_the_edge_of_the_board_loses_more() {
+    let lost_at = |far: f64| {
+        let mut b = blank(4);
+        crossing(&mut b, 0, 3);
+        for layer in [1, 2] {
+            let rings = vec![slab(-20.0, -20.0, far, 20.0), round(0.0, 0.0, OPENING, 64)];
+            copper(&mut b, GND, LayerId(layer), rings);
+        }
+        edge(&mut b, slab(-20.0, -20.0, far, 20.0));
+        lost(&b).least
+    };
+    // The range is wider where the end is felt.
+    let (near, middle, far) = (lost_at(2.0) / 0.8, lost_at(10.0) / 0.8, lost_at(16.0) / 0.9);
+    // Half of the space is gone, so the waves leave with up to twice the ease.
+    assert!((1.5..2.0).contains(&(near / far)), "{near} {far}");
+    // An echo that comes after the edge is over changes nothing.
+    assert!((middle / far - 1.0).abs() < 0.05, "{middle} {far}");
+}
+
+#[test]
+fn an_edge_only_feels_what_it_can_reach_in_time() {
+    // A fence of ground vias on a ring around the signal.
+    let fenced = |far: f64| {
+        let turn = |i: u32| f64::from(i) / 16.0 * std::f64::consts::TAU;
+        let ring: Vec<[f64; 2]> = (0..16).map(|i| [far * turn(i).cos(), far * turn(i).sin()]).collect();
+        by_hand(&ring, 50.0)
+    };
+    let open = by_hand(&[], 50.0);
+    assert!(fenced(1.0) < open / 5.0);
+    let there_and_back = EDGE.reach(4.2) * 1e3;
+    assert!((fenced(there_and_back) / open - 1.0).abs() < 1e-3);
+}
+
+#[test]
+fn where_nothing_comes_back_time_does_not_matter() {
+    // The energy is then also what each steady frequency loses, by its share of the edge.
+    let planes = planes_by_hand(&[]);
+    let steady = |x: f64| {
+        let hertz = x / (std::f64::consts::TAU * EDGE.rise / 1.683_242);
+        let found = Scattering::new(&planes, hertz.into(), &lines(50.0), &Store::default());
+        (-x * x).exp() * found.unwrap().lost()
+    };
+    let sum: f64 = (1..=60).map(|i| steady(f64::from(i) * 0.05)).sum();
+    let mean = sum * 0.05 / (std::f64::consts::PI.sqrt() / 2.0);
+    assert!(
+        (by_hand(&[], 50.0) / mean - 1.0).abs() < 0.02,
+        "{} {mean}",
+        by_hand(&[], 50.0)
+    );
 }

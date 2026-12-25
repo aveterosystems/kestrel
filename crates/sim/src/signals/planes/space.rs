@@ -4,6 +4,7 @@ use std::f64::consts::PI;
 use std::sync::Arc;
 
 use super::barrels::{Barrels, Round, alone};
+use super::end::End;
 use super::matrix::Matrix;
 use super::patterns::{Kind, Patterns};
 use super::stack::Gap;
@@ -33,17 +34,17 @@ struct Shape {
 }
 
 /// Every shape that is followed, the flat one first.
-fn shapes(gap: &Gap, hertz: f64) -> impl Iterator<Item = Shape> {
-    let speed = 2.0 * PI * hertz;
+fn shapes(gap: &Gap, hertz: Number) -> impl Iterator<Item = Shape> {
+    let speed = hertz * 2.0 * PI;
     let (height, permittivity) = (gap.height, gap.permittivity);
     let wave = (speed / LIGHT).powi(2) * permittivity;
     (0..HEIGHTS).map(move |n| {
         let rise = n as f64 * PI / height;
-        let across = outwards(rise * rise - wave);
+        let across = outwards(-wave + rise * rise);
         Shape {
             across,
             electric: J * speed * ELECTRIC * permittivity / (across * across),
-            magnetic: J * rise * rise / (speed * MAGNETIC * across * across),
+            magnetic: J * rise * rise / (speed * across * across * MAGNETIC),
             share: if n == 0 { 1.0 } else { 2.0 } / height,
             turned: n % 2 == 1,
         }
@@ -51,8 +52,8 @@ fn shapes(gap: &Gap, hertz: f64) -> impl Iterator<Item = Shape> {
 }
 
 impl Space {
-    pub fn new(gap: &Gap, rounds: &[Round], hertz: f64, store: &Store) -> Self {
-        let barrels = Barrels::new(rounds);
+    pub fn new(gap: &Gap, rounds: &[Round], end: Option<End>, hertz: Number, store: &Store) -> Self {
+        let barrels = Barrels::new(rounds, end);
         let mut out = Self::empty(barrels.count());
         let mut start = 0;
         for round in rounds {
@@ -76,7 +77,7 @@ impl Space {
     }
 
     /// A barrel with nothing around it.
-    pub fn lone(gap: &Gap, radius: f64, patterns: &Arc<Patterns>, hertz: f64) -> Self {
+    pub fn lone(gap: &Gap, radius: f64, patterns: &Arc<Patterns>, hertz: Number) -> Self {
         let count = patterns.list.len();
         let turns = patterns.list.iter().any(|p| p.kind == Kind::Te);
         let mut out = Self::empty(count);
@@ -93,7 +94,7 @@ impl Space {
         }
         // For the heights left out only the norms are felt, and they fall with the square of the height.
         let rest = 2.0 / gap.height * (gap.height / PI).powi(2) / (HEIGHTS as f64 - 0.5);
-        let storing = J * 2.0 * PI * hertz * ELECTRIC * gap.permittivity;
+        let storing = J * hertz * 2.0 * PI * ELECTRIC * gap.permittivity;
         (0..count).for_each(|i| out.own[(i, i)] += storing * patterns.list[i].norm * rest);
         out
     }

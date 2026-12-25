@@ -33,14 +33,26 @@ pub fn stack(heights: &[f64], signals: &[(f64, f64)], grounds: &[(f64, f64)], jo
         gaps: heights.iter().map(gap).collect(),
         signals: signals.len(),
         barrels: through.chain(grounds).collect(),
+        end: None,
     }
 }
 
 /// With coaxial lines at both ends, as on paper.
 pub fn on_paper(planes: &Planes, hertz: f64, drive: &[f64], size: Size) -> Option<Scattering> {
     let ohms = planes.coaxial();
-    Scattering::sized(planes, hertz, &Lines { drive, ohms }, size, &Store::default())
+    Scattering::sized(planes, hertz.into(), &Lines { drive, ohms }, size, &Store::default())
 }
+
+pub const FAR_MORE: Size = Size {
+    te: 4,
+    tm: 3,
+    count: 4,
+    every_wave: true,
+};
+const EVERY_WAVE: Size = Size {
+    every_wave: true,
+    ..Size::USED
+};
 
 pub const ONE: &[(f64, f64)] = &[(0.0, 0.0)];
 pub const PAIR: &[(f64, f64)] = &[(0.0, -0.5), (0.0, 0.5)];
@@ -137,13 +149,15 @@ fn waves_are_those_of_the_python_twin() {
         ),
     ];
     for (space, hertz, drive, wanted) in cases {
-        let found = on_paper(&space, hertz, drive, Size::USED).unwrap();
-        assert_eq!(found.waves.len(), wanted.len());
-        for (got, wanted) in found.waves.iter().zip(wanted) {
-            assert!(
-                (got - Number::new(wanted.0, wanted.1)).norm() < 2e-9,
-                "{got} instead of {wanted:?}"
-            );
+        for (size, within) in [(EVERY_WAVE, 2e-9), (Size::USED, 2e-6)] {
+            let found = on_paper(&space, hertz, drive, size).unwrap();
+            assert_eq!(found.waves.len(), wanted.len());
+            for (got, wanted) in found.waves.iter().zip(wanted) {
+                assert!(
+                    (got - Number::new(wanted.0, wanted.1)).norm() < within,
+                    "{got} instead of {wanted:?}"
+                );
+            }
         }
     }
 }
@@ -152,7 +166,7 @@ fn waves_are_those_of_the_python_twin() {
 fn laws_hold() {
     let uneven = space(0.5, &[(0.0, 0.0), (1.3, 0.4)], &[(-0.8, 0.9), (0.6, -1.1), (2.4, 1.0)]);
     for hertz in [1e9, 20e9] {
-        let currents = uneven.admittance(hertz, Size::USED, &Store::default()).unwrap();
+        let currents = uneven.admittance(hertz.into(), EVERY_WAVE, &Store::default()).unwrap();
         for i in 0..4 {
             for j in 0..i {
                 let gap = (currents[(i, j)] - currents[(j, i)]).norm();
@@ -161,7 +175,7 @@ fn laws_hold() {
         }
         for drive in [[1.0, 0.0], [1.0, 1.0], [1.0, -1.0], [0.3, -1.0]] {
             assert!(
-                on_paper(&uneven, hertz, &drive, Size::USED).unwrap().lost() > -1e-12,
+                on_paper(&uneven, hertz, &drive, EVERY_WAVE).unwrap().lost() > -1e-12,
                 "power from nothing"
             );
         }
@@ -171,18 +185,17 @@ fn laws_hold() {
     let mut closed = space(0.5, ONE, &ring);
     closed.barrels[1..].iter_mut().for_each(|b| b.radius = 0.1e-3);
     assert!(
-        on_paper(&closed, 10e9, &[1.0], Size::USED).unwrap().lost().abs() < 1e-11,
+        on_paper(&closed, 10e9, &[1.0], EVERY_WAVE).unwrap().lost().abs() < 1e-11,
         "a closed ring leaks"
     );
 }
 
 #[test]
 fn more_patterns_change_little() {
-    let far_more = Size { te: 4, tm: 3, count: 4 };
     for layout in [space(0.5, ONE, &AROUND[..1]), space(0.5, PAIR, &[])] {
         let drive = &[1.0, -1.0][..layout.signals];
         let used = on_paper(&layout, 10e9, drive, Size::USED).unwrap();
-        let finer = on_paper(&layout, 10e9, drive, far_more).unwrap();
+        let finer = on_paper(&layout, 10e9, drive, FAR_MORE).unwrap();
         let gaps = used.waves.iter().zip(&finer.waves).map(|(a, b)| (a - b).norm());
         assert!(gaps.fold(0.0, f64::max) < 3e-4);
     }
@@ -196,4 +209,33 @@ fn what_cannot_be_worked_out_is_refused() {
     let same_place = space(0.5, ONE, ONE);
     assert!(on_paper(&same_place, 1e9, &[1.0], Size::USED).is_none());
     assert!(on_paper(&space(0.5, ONE, &[]), 0.0, &[1.0], Size::USED).is_none());
+}
+
+#[test]
+fn an_end_of_the_planes_is_a_mirror() {
+    let grounds = [(0.4, 1.2), (-0.7, -0.9)];
+    // It runs through (1, 0.5), and each place is as far before it as its image is behind it.
+    let end = End {
+        at: [1e-3, 0.5e-3],
+        angle: 2.0,
+    };
+    let mut before = space(0.5, ONE, &grounds);
+    let mut both = space(0.5, &[(0.0, 0.0), (0.0, 0.0)], &[grounds, grounds].concat());
+    before.end = Some(end);
+    for behind in [1, 4, 5] {
+        both.barrels[behind].at = end.image(both.barrels[behind].at);
+    }
+    for hertz in [1e9, 20e9] {
+        let one = on_paper(&before, hertz, &[1.0], EVERY_WAVE).unwrap();
+        let two = on_paper(&both, hertz, &[1.0, 1.0], EVERY_WAVE).unwrap();
+        for (i, wave) in one.waves.iter().enumerate() {
+            assert!(
+                (wave - two.waves[2 * i]).norm() < 1e-11,
+                "{wave} for {}",
+                two.waves[2 * i]
+            );
+        }
+        let without = on_paper(&space(0.5, ONE, &grounds), hertz, &[1.0], EVERY_WAVE).unwrap();
+        assert!((one.lost() / without.lost() - 1.0).abs() > 0.05);
+    }
 }

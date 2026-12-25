@@ -2,13 +2,15 @@
 
 use std::collections::HashMap;
 
-use ecad_model::{Board, LayerId, NetId, Nm, PadKind, Point};
+use ecad_model::{Board, LayerId, NetId, Nm, Point};
 
 use super::areas::{Areas, WAYS};
 use super::changes::Change;
-use super::planes::{Barrel, Gap, Meets, Planes};
-use crate::copper::pad_centre;
+use super::edge::Edge;
+use super::holes::{Hole, holes, outside};
+use super::planes::{Barrel, End, Gap, Meets, Planes};
 use crate::impedance::Stackup;
+use crate::outline::pieces;
 
 /// Copper further from a via than this is no plane to it.
 const SIGHT: Nm = 1_500_000;
@@ -16,12 +18,13 @@ const SIGHT: Nm = 1_500_000;
 const WHOLE: usize = 24;
 /// With fewer than this there is nothing worth calling a plane.
 const SOME: usize = 8;
-/// Of the plating in a hole, in metres. IPC-6012 class 2 averages this.
-const PLATING: f64 = 20e-6;
-/// Ground vias further off than this, in nanometres, are left out.
-const REACH: f64 = 10e6;
-/// The nearest ones do nearly all of the work.
-const MOST_GROUNDS: usize = 12;
+/// Of the ground vias that the edge feels, only the nearest ones are followed.
+const MOST_GROUNDS: usize = 80;
+
+/// Openings are told apart in steps, in nanometres, as each kind of via is worked out once: fine ones for
+/// the signal's own, and rough ones for ground vias that pass through a plane.
+const OWN_STEP: f64 = 10e3;
+const OTHER_STEP: f64 = 50e3;
 
 /// Why the power lost at a layer change is not known.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -32,18 +35,10 @@ pub enum Unknown {
     Broken(LayerId),
     /// The current has to go from the plane of one net to that of another, by way of capacitors.
     OtherNet(NetId, NetId),
+    /// The edge is quicker than what this was checked for.
+    TooQuick,
     /// The holes stand too close together, or the figures are beyond what can be worked out.
     OutOfReach,
-}
-
-/// A hole that joins layers.
-struct Hole {
-    at: Point,
-    /// Of the outside of its barrel, in metres.
-    radius: f64,
-    /// Of its pad, in nanometres.
-    ring: f64,
-    span: [usize; 2],
 }
 
 /// The planes of a board, and every hole that may join them.
@@ -52,6 +47,8 @@ pub struct Returns<'a> {
     copper: Vec<LayerId>,
     areas: Areas,
     holes: HashMap<NetId, Vec<Hole>>,
+    /// Straight pieces of the edge of the board.
+    edges: Vec<[Point; 2]>,
 }
 
 /// What a via sees on one layer.
@@ -75,37 +72,17 @@ pub struct Crossed {
 impl<'a> Returns<'a> {
     pub fn new(board: &'a Board) -> Self {
         let copper: Vec<LayerId> = board.copper().collect();
-        let place = |layer| copper.iter().position(|&c| c == layer).unwrap_or(0);
-        let mut holes: HashMap<NetId, Vec<Hole>> = HashMap::new();
-        for via in board.vias.iter() {
-            holes.entry(via.net).or_default().push(Hole {
-                at: via.at,
-                radius: outside(via.drill),
-                ring: via.size as f64 / 2.0,
-                span: [place(via.span.0), place(via.span.1)],
-            });
-        }
-        for part in board.footprints.iter() {
-            for pad in part.pads.iter().filter(|p| p.kind == PadKind::Through) {
-                let Some((wide, high)) = pad.drill else { continue };
-                holes.entry(pad.net).or_default().push(Hole {
-                    at: pad_centre(part, pad),
-                    radius: outside(wide.min(high)),
-                    ring: pad.size.0.min(pad.size.1) as f64 / 2.0,
-                    span: [0, copper.len().saturating_sub(1)],
-                });
-            }
-        }
         Self {
             areas: Areas::new(board),
+            holes: holes(board, &copper),
+            edges: pieces(board),
             board,
             copper,
-            holes,
         }
     }
 
     /// The planes and the ground vias that a layer change meets.
-    pub fn crossed(&self, change: &Change, stackup: &Stackup) -> Result<Crossed, Unknown> {
+    pub fn crossed(&self, change: &Change, stackup: &Stackup, edge: Edge) -> Result<Crossed, Unknown> {
         let at = self.board.vias[*change.vias.first().ok_or(Unknown::OutOfReach)?].at;
         let [from, to] = change
             .layers
@@ -127,7 +104,7 @@ impl<'a> Returns<'a> {
             if layers.len() < 2 {
                 return Ok(None);
             }
-            self.planes(change, layers, &seen, ground, stackup).map(Some)
+            self.planes(change, layers, &seen, ground, stackup, edge).map(Some)
         };
         Ok(Crossed {
             least: stack(&inner)?,
@@ -169,19 +146,22 @@ impl<'a> Returns<'a> {
         seen: &[Seen],
         ground: NetId,
         stackup: &Stackup,
+        edge: Edge,
     ) -> Result<Planes, Unknown> {
         let gap = |pair: &[usize]| {
             let (height, permittivity) = stackup.between(self.copper[pair[0]], self.copper[pair[1]])?;
             Some(Gap { height, permittivity })
         };
         let gaps: Option<Vec<Gap>> = layers.windows(2).map(gap).collect();
+        let gaps = gaps.ok_or(Unknown::OutOfReach)?;
+        let reach = gaps.iter().map(|g| edge.reach(g.permittivity)).fold(0.0, f64::max);
         let origin = self.board.vias[change.vias[0]].at;
         let mut barrels = Vec::new();
         for &via in &change.vias {
             let via = &self.board.vias[via];
             let opening = layers
                 .iter()
-                .filter_map(|&l| self.opening(l, via.at, via.size as f64 / 2.0))
+                .filter_map(|&l| self.opening(l, via.at, via.size as f64 / 2.0, OWN_STEP))
                 .fold(f64::INFINITY, f64::min);
             barrels.push(Barrel {
                 at: metres(via.at, origin),
@@ -190,31 +170,52 @@ impl<'a> Returns<'a> {
                 meets: vec![Meets::Open; layers.len()],
             });
         }
-        barrels.extend(self.grounds(change, layers, seen, ground, origin));
+        let end = self.end(origin, reach);
+        let before = |b: &Barrel| end.is_none_or(|e| e.from(b.at) * e.from([0.0; 2]).signum() > b.radius);
+        let grounds = self.grounds(change, layers, seen, ground, reach * 1e9);
+        barrels.extend(grounds.into_iter().filter(before));
         Ok(Planes {
-            gaps: gaps.ok_or(Unknown::OutOfReach)?,
+            gaps,
             signals: change.vias.len(),
             barrels,
+            end,
         })
     }
 
+    /// Where the board ends, if that is within so many metres. It must run straight for at least as far
+    /// as it is off, to either side, as only a long one is like a mirror.
+    // shortcut: one edge, so a via in a corner is seen as by one side of it, until a finding there matters.
+    fn end(&self, origin: Point, reach: f64) -> Option<End> {
+        let off = |edge: &[Point; 2]| {
+            let [a, b] = edge.map(|p| metres(p, origin));
+            let angle = (b[1] - a[1]).atan2(b[0] - a[0]);
+            let end = End { at: a, angle };
+            let (sin, cos) = angle.sin_cos();
+            let along = |p: [f64; 2]| p[0] * cos + p[1] * sin;
+            let far = end.from([0.0; 2]).abs();
+            (far < reach && along(a) <= -far && along(b) >= far).then_some((far, end))
+        };
+        let ends = self.edges.iter().filter_map(off);
+        ends.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, end)| end)
+    }
+
     /// How far off the copper of a layer begins around a pad, half way through all that is seen of it.
-    fn opening(&self, layer: usize, at: Point, ring: f64) -> Option<f64> {
+    fn opening(&self, layer: usize, at: Point, ring: f64, step: f64) -> Option<f64> {
         let around = self.areas.around(self.copper[layer], at, SIGHT + ring as Nm);
         let mut ways: Vec<f64> = around.iter().flatten().map(|(way, _)| *way).collect();
         ways.sort_by(f64::total_cmp);
-        // To the micrometre, so that openings drawn alike count as alike.
-        ways.get(ways.len() / 2).map(|way| (way / 1e3).round() * 1e3)
+        ways.get(ways.len() / 2).map(|way| (way / step).round() * step)
     }
 
-    /// The nearest holes that join at least two of the planes.
-    fn grounds(&self, change: &Change, layers: &[usize], seen: &[Seen], ground: NetId, origin: Point) -> Vec<Barrel> {
+    /// The nearest holes that join at least two of the planes, up to some nanometres away.
+    fn grounds(&self, change: &Change, layers: &[usize], seen: &[Seen], ground: NetId, reach: f64) -> Vec<Barrel> {
+        let origin = self.board.vias[change.vias[0]].at;
         let away = |at: Point| {
             let ways = change.vias.iter().map(|&v| self.board.vias[v].at.distance(at));
             ways.fold(f64::INFINITY, f64::min)
         };
         let holes = self.holes.get(&ground).into_iter().flatten();
-        let mut near: Vec<(f64, &Hole)> = holes.map(|h| (away(h.at), h)).filter(|(way, _)| *way < REACH).collect();
+        let mut near: Vec<(f64, &Hole)> = holes.map(|h| (away(h.at), h)).filter(|(way, _)| *way < reach).collect();
         near.sort_by(|a, b| a.0.total_cmp(&b.0));
         let barrel = |(_, hole): (f64, &Hole)| {
             let meets = layers.iter().map(|&layer| self.meets(hole, layer, seen[layer], ground));
@@ -222,7 +223,7 @@ impl<'a> Returns<'a> {
             let joined = meets.iter().filter(|m| **m == Meets::Joined).count();
             let passed = layers.iter().zip(&meets).filter(|(_, m)| **m == Meets::Open);
             let openings = passed.map(|(&layer, _)| {
-                self.opening(layer, hole.at, hole.ring)
+                self.opening(layer, hole.at, hole.ring, OTHER_STEP)
                     .unwrap_or(hole.ring + SIGHT as f64)
             });
             let opening = openings.fold(hole.ring + SIGHT as f64, f64::min) * 1e-9;
@@ -274,11 +275,6 @@ fn one_net(seen: &[Seen], above: Option<usize>, inner: &[usize], below: Option<u
         Some(other) => Err(Unknown::OtherNet(ground, other)),
         None => Ok(ground),
     }
-}
-
-/// The outer radius of the barrel in a hole, in metres. The drill is the finished hole, as in KiCad.
-fn outside(drill: Nm) -> f64 {
-    drill as f64 / 2.0 * 1e-9 + PLATING
 }
 
 fn metres(at: Point, origin: Point) -> [f64; 2] {

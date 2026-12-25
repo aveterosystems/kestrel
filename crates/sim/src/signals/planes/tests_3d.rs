@@ -2,7 +2,7 @@
 //! scripts are in `tests/return_path`.
 
 use super::patterns::Size;
-use super::tests::{AROUND, ONE, PAIR, on_paper, space, stack};
+use super::tests::{AROUND, FAR_MORE, ONE, PAIR, on_paper, space, stack};
 use super::*;
 
 /// Reflected and lost at 1, 3, 10 and 20 GHz, by `three_d.py ideal`.
@@ -162,7 +162,7 @@ fn stacks_of_planes_are_those_of_a_3d_solver() {
     for (i, (planes, drive, wanted)) in cases.iter().enumerate() {
         for (hertz, wanted) in [3e9, 10e9, 20e9].into_iter().zip(wanted) {
             let found = on_paper(planes, hertz, drive, Size::USED).unwrap();
-            let finer = on_paper(planes, hertz, drive, Size { te: 4, tm: 3, count: 4 }).unwrap();
+            let finer = on_paper(planes, hertz, drive, FAR_MORE).unwrap();
             let gap = |s: &Scattering| found_gap(s, wanted);
             assert!(
                 gap(&finer) < gap(&found),

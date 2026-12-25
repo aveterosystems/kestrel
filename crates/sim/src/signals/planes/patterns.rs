@@ -5,7 +5,7 @@ use std::f64::consts::PI;
 use super::Number;
 use super::bessel::Standing;
 
-/// How many patterns are kept for each opening.
+/// How much is kept of what is without end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Size {
     /// TE patterns go up to this order, or there are none at 0.
@@ -14,16 +14,24 @@ pub struct Size {
     pub tm: i32,
     /// Of each order.
     pub count: usize,
+    /// Whether even waves that hardly matter are followed round the ground vias.
+    pub every_wave: bool,
 }
 
 impl Size {
     /// Within 0.0002 of far more patterns in any S-parameter at 10 GHz.
-    pub const USED: Self = Self { te: 2, tm: 1, count: 2 };
+    pub const USED: Self = Self {
+        te: 2,
+        tm: 1,
+        count: 2,
+        every_wave: false,
+    };
     /// The ordinary pattern and no other.
     pub const PLAIN: Self = Self {
         te: 0,
         tm: -1,
         count: 0,
+        every_wave: false,
     };
 }
 

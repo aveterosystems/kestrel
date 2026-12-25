@@ -10,17 +10,17 @@ import sys
 from collections import namedtuple
 
 import numpy as np
-from netgen.occ import Axes, Cylinder, Glue, OCCGeometry, Pnt, WorkPlane, X, Y, gp_Dir
+from netgen.occ import Axes, Box, Cylinder, Glue, OCCGeometry, Pnt, WorkPlane, X, Y, gp_Dir
 from ngsolve import CF, BilinearForm, HCurl, Integrate, LinearForm, Mesh, curl, ds, dx
 from scipy.special import hankel2
 
 import board
 
-Layout = namedtuple("Layout", "gaps prepreg barrel pad opening width inner height stub ohms er air run box",
-                    defaults=[None, None, False, 50.0, 4.2, 2.0, 4.0, 8.0])
+Layout = namedtuple("Layout", "gaps prepreg barrel pad opening width inner height stub ohms er air run box end",
+                    defaults=[None, None, False, 50.0, 4.2, 2.0, 4.0, 8.0, None])
 """`gaps` between the planes, from the top. The track arrives on the top layer. It leaves on the bottom layer, or on an
 inner one if `height` is given: that far above the lowest plane, and `inner` wide. With `stub` the barrel goes on to the
-bottom all the same. `ohms` ends the tracks."""
+bottom all the same. `ohms` ends the tracks. With `end` the board and its planes stop at that y, beside the tracks."""
 
 
 def disc(place, size):
@@ -58,10 +58,17 @@ def shape(lay, signals, grounds):
         for g in grounds:
             if low < planes[0] - 1e-9 and high > 1e-9:
                 solid = solid - barrel(g[:2], 0, planes[0], lay.barrel)
-        solids.append(solid.mat("air" if low >= top - 1e-9 or high <= -lay.prepreg + 1e-9 else "board"))
+        air = low >= top - 1e-9 or high <= -lay.prepreg + 1e-9
+        if lay.end is None or air:
+            solids.append(solid.mat("air" if air else "board"))
+        else:
+            board_here = Box(Pnt(-20, -20, low), Pnt(20, lay.end, high))
+            solids += [(solid * board_here).mat("board"), (solid - board_here).mat("air")]
     sheets = []
     for i, z in enumerate(planes):
         plane = WorkPlane().Circle(0, 0, lay.box).Face()
+        if lay.end is not None:
+            plane = plane * WorkPlane().MoveTo(0, lay.end - 20).RectangleC(40, 40).Face()
         open_here = signals if z > 0 or end < 0 else []
         for place in open_here + [g[:2] for g in grounds if not g[2][i]]:
             plane = plane - disc(place, lay.opening)
@@ -99,7 +106,10 @@ def name_faces(lay, glued):
     for face in glued.faces:
         low, high = face.bounding_box
         z, wide = face.center.z, high.x - low.x > 2 * lay.box - 0.01
-        if high.z - low.z > 1e-4:
+        past = -np.inf if lay.end is None else face.center.y - lay.end
+        if abs(past) < 1e-6 or past > 0 and high.z - low.z < 1e-4 and -1e-6 < z + lay.prepreg and z < top + 1e-6:
+            face.name = "gap"  # where the board ends, and the layers drawn on in the air past it
+        elif high.z - low.z > 1e-4:
             if face.name is None:
                 face.name = "wall"
         elif np.min(abs(planes - z)) < 1e-6:
@@ -122,7 +132,8 @@ def drawn_area(lay, signals, grounds):
     each -= area(lay.opening) * (len(planes) - (end >= 0))
     if lay.stub:
         each += area(lay.pad) - area(lay.barrel)
-    whole = len(planes) * area(lay.box) + len(signals) * each
+    past = 0 if lay.end is None else lay.box**2 * np.arccos(lay.end / lay.box) - lay.end * np.sqrt(lay.box**2 - lay.end**2)
+    whole = len(planes) * (area(lay.box) - past) + len(signals) * each
     apart = abs(signals[0][1] - signals[-1][1])
     if 0 < apart < 2 * lay.opening:  # the two openings of a pair run into each other
         shared = 2 * lay.opening**2 * np.arccos(apart / 2 / lay.opening) - apart / 2 * np.sqrt(4 * lay.opening**2 - apart**2)
@@ -178,6 +189,8 @@ NEAR = MIDDLE._replace(height=0.1, inner=0.12)
 FAR = MIDDLE._replace(height=0.3, inner=0.12)
 FIRST = MIDDLE._replace(gaps=(0.4,))
 
+BOARD = Layout((0.5,), 0.1, 0.12, 0.22, 0.35, 0.19)
+
 # Tracks of about 100 ohm.
 NARROW = Layout((0.5,), 0.2, 0.12, 0.22, 0.35, 0.1, ohms=98.0)
 
@@ -211,6 +224,10 @@ CASES = {
     "inner far, 0.8": (FAR, ONE, at(0.8, 1, 1, 1)),
     "inner first, none": (FIRST, ONE, []),
     "inner first, 0.8": (FIRST, ONE, at(0.8, 1, 1)),
+    "beside the edge, none": (BOARD._replace(end=3.0), ONE, []),
+    "beside the edge, 1.5": (BOARD._replace(end=3.0), ONE, [(0, -1.5, (1, 1))]),
+    "no edge, none": (BOARD, ONE, []),
+    "no edge, 1.5": (BOARD, ONE, [(0, -1.5, (1, 1))]),
     "narrow, none": (NARROW, ONE, []),
     "narrow, 0.8": (NARROW, ONE, at(0.8, 1, 1)),
 }

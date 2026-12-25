@@ -5,10 +5,10 @@ use std::collections::BTreeSet;
 use ecad_model::{Board, PadKind};
 use rayon::prelude::*;
 
-use super::outline::outline;
 use crate::control::Control;
 use crate::copper::{self, Outlines};
 use crate::holes::{Hole, holes};
+use crate::outline::outline;
 use crate::power::find_part;
 use crate::setup::Setup;
 use crate::stack::{Stack, odd_holes, unfilled};

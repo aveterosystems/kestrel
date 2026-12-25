@@ -10,7 +10,7 @@ use crate::copper::{self, Outlines};
 const JOIN: f64 = 10_000.0;
 
 /// The board's outline and cut-outs, from the pieces drawn on its edge layer.
-pub(super) fn outline(board: &Board) -> Result<Outlines, Problem> {
+pub fn outline(board: &Board) -> Result<Outlines, Problem> {
     let Pieces { mut closed, mut open } = Pieces::of(board);
     while let Some(chain) = open.pop() {
         closed.push(close(chain, &mut open)?);
@@ -22,6 +22,17 @@ pub(super) fn outline(board: &Board) -> Result<Outlines, Problem> {
         ));
     }
     Ok(joined)
+}
+
+/// The straight pieces that are drawn on the edge layer, whether they meet or not. An arc is many short
+/// ones.
+pub fn pieces(board: &Board) -> Vec<[Point; 2]> {
+    let Pieces { mut closed, open } = Pieces::of(board);
+    closed.iter_mut().for_each(|ring| ring.extend(ring.first().copied()));
+    let lines = closed.iter().chain(&open);
+    lines
+        .flat_map(|line| line.windows(2).map(|ends| [ends[0], ends[1]]))
+        .collect()
 }
 
 /// What is drawn on the edge layer.

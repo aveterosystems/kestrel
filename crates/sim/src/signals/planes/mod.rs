@@ -8,6 +8,7 @@
 //! - `stack`: joining the spaces between the planes, which share the fields in their openings
 //! - `space`: one such space, from the field in its openings to their currents
 //! - `store`: what is kept from one via to the next
+//! - `end`: a straight end of all the planes
 //! - `barrels`: how waves run between all the barrels in it
 //! - `patterns`: the shapes a field can have across an opening
 //! - `bessel`: the waves around a barrel
@@ -16,6 +17,7 @@
 
 mod barrels;
 mod bessel;
+mod end;
 mod matrix;
 mod patterns;
 mod scatter;
@@ -26,22 +28,22 @@ mod store;
 mod tests;
 #[cfg(test)]
 mod tests_3d;
+#[cfg(test)]
+mod tests_real;
 
 use complex_bessel::Complex;
 
+pub(super) use end::End;
 pub(super) use scatter::{Lines, Scattering};
 pub(super) use stack::{Barrel, Gap, Meets, Planes};
 pub(super) use store::Store;
 
-type Number = Complex<f64>;
+pub(super) type Number = Complex<f64>;
 
 const J: Number = Number::new(0.0, 1.0);
 
 /// How fast a wave fades with distance, from the square of it. One that does not fade runs outwards.
-fn outwards(square: f64) -> Number {
-    if square >= 0.0 {
-        Number::new(square.sqrt(), 0.0)
-    } else {
-        Number::new(0.0, (-square).sqrt())
-    }
+fn outwards(square: Number) -> Number {
+    // A signal that fades in time puts it above zero, and rounding may put a plain zero on either side.
+    Number::new(square.re, square.im.abs()).sqrt()
 }
