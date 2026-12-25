@@ -31,7 +31,7 @@ mod words;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-use ecad_model::{Schematic, Sheet};
+use ecad_model::{Schematic, Sheet, SymbolDef};
 
 use super::uuid::Uuids;
 use crate::{Error, LoadedSchematic, SheetFile, Tree};
@@ -39,6 +39,13 @@ use sheet::SheetWriter;
 use words::Words;
 
 const UNSAVED: Error = super::UNSAVED;
+
+/// The text of a symbol for a library in the format of this version, under a name of its own. The symbol has to come
+/// with its text, which may be of another version.
+pub fn library_symbol_text(symbol: &SymbolDef, name: &str, version: u32) -> Result<String, Error> {
+    let written = symbol.written.as_ref().ok_or(UNSAVED)?;
+    Words { version }.adapted(written, name)
+}
 
 /// The files that differ after the edits that lead from what was loaded to `edited`, each for [`crate::save`].
 ///

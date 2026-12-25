@@ -39,6 +39,15 @@ pub struct SheetScene {
 impl SheetScene {
     /// `None` when there is no such use of a sheet. `nets` are those of the same schematic.
     pub fn build(schematic: &Schematic, instance: usize, nets: &Arc<Nets>) -> Option<Self> {
+        Self::make(schematic, instance, nets, true)
+    }
+
+    /// The same without the frame and the title block, for a symbol that is looked at by itself.
+    pub fn without_frame(schematic: &Schematic, instance: usize, nets: &Arc<Nets>) -> Option<Self> {
+        Self::make(schematic, instance, nets, false)
+    }
+
+    fn make(schematic: &Schematic, instance: usize, nets: &Arc<Nets>, framed: bool) -> Option<Self> {
         let page = Page {
             nets: Some(nets),
             ..Page::new(schematic, instance)?
@@ -48,7 +57,9 @@ impl SheetScene {
         let mut p = Painter::new(Point::new(w / 2, h / 2));
         draw::sheet(&mut p, &page);
         let bounds = p.hits.iter().fold(Rect::EMPTY, |r, h| r.union(h.1.bounds()));
-        draw::frame(&mut p, &page);
+        if framed {
+            draw::frame(&mut p, &page);
+        }
         let origin = p.origin;
         let (drawing, mut hits) = p.finish();
         hits.sort_by_key(|h| h.0);

@@ -32,9 +32,9 @@ mod write;
 
 pub use board::{LoadedBoard, load_board, load_board_copy};
 pub use error::Error;
-pub use footprint_files::FootprintFiles;
+pub use footprint_files::{FootprintFiles, load_footprint, parse_footprint};
 pub use format::{length, number, quote};
-pub use libraries::{KicadFolders, load_libraries, load_symbol};
+pub use libraries::{KicadFolders, LibraryKind, ListedLibrary, listed_libraries, load_libraries, load_symbol};
 pub use notes::{Note, NoteKind};
 pub use plotting::Plotting;
 pub use project::NetClasses;
@@ -49,4 +49,4 @@ pub use tree::{Children, Node, Repair, RepairKind, Tree};
 pub use versions::{
     BOARD_VERSION, RULES_VERSION, SCHEMATIC_VERSION, SYMBOLS_VERSION, TABLE_VERSION, WORKSHEET_VERSION,
 };
-pub use write::{new_project, new_sheet_path, write_board, write_schematic};
+pub use write::{library_symbol_text, new_project, new_sheet_path, write_board, write_schematic};

@@ -52,7 +52,7 @@ use uuid::Uuids;
 
 pub(crate) use marks::read_marks;
 pub use new_project::new_project;
-pub use schematic::{new_sheet_path, write_schematic};
+pub use schematic::{library_symbol_text, new_sheet_path, write_schematic};
 
 /// An edit of something the model holds, but that no command makes yet.
 const UNSAVED: Error = Error::Edit("this kind of change cannot be saved yet");
