@@ -4,16 +4,13 @@ use ecad_model::*;
 use glam::{DAffine3, DVec3};
 
 use super::{Found, Look};
-use crate::{
-    board::{Item, LayerMode},
-    three::render::block_place,
-};
+use crate::board::{Item, LayerMode};
 
 impl Look<'_> {
     pub(super) fn parts(&self, found: &mut Vec<Found>) {
         let shapes = self.gpu.shapes();
         let parts = &self.scene.flat.board.footprints;
-        let mut has = vec![false; parts.len()];
+        let stand_ins = if self.view.blocks { self.gpu.stand_ins() } else { vec![] };
         let mut meet = |i: usize, shape, to: &DAffine3| {
             // Those that are not placed are not there, or see-through.
             if parts.get(i).is_some_and(|f| f.flags.do_not_fit) {
@@ -27,14 +24,11 @@ impl Look<'_> {
         };
         for p in &self.scene.placed {
             if let Some(Some(shape)) = shapes.get(p.model as usize) {
-                has[p.part as usize] = true;
                 meet(p.part as usize, &shape.shape, &p.to);
             }
         }
-        for i in (0..has.len()).filter(|i| self.view.blocks && !has[*i]) {
-            if let Some(to) = block_place(self.scene, i as u32) {
-                meet(i, &self.gpu.block.shape, &to);
-            }
+        for (i, (shape, to, _)) in stand_ins.iter().enumerate().filter_map(|(i, s)| Some((i, s.as_ref()?))) {
+            meet(i, &shape.shape, to);
         }
     }
 

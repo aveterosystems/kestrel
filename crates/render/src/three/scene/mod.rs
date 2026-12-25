@@ -11,6 +11,7 @@ mod tests;
 use std::{collections::HashMap, sync::Arc};
 
 use ecad_model::*;
+use glam::DAffine3;
 
 use crate::{
     board::{self, scene::edge::edge_rings},
@@ -19,6 +20,7 @@ use crate::{
     serial::Serial,
     three::{
         camera::Volume,
+        generic::{Generic, generic},
         parts::{Placed, place},
         stack::Stack,
     },
@@ -44,6 +46,8 @@ pub struct Scene {
     pub(crate) placed: Vec<Placed>,
     /// Paths as written, and the first part that uses each.
     pub(crate) models: Vec<(Arc<str>, u32)>,
+    /// For each part that names a model, Kestrel's own for when that cannot be shown, and where it stands.
+    pub(crate) generic: Vec<Option<(Generic, DAffine3)>>,
 }
 
 impl Scene {
@@ -59,6 +63,7 @@ impl Scene {
         }
         let Body { face, walls } = Body::new(&rings, &holes[..open as usize]);
         let (placed, models) = parts(board, origin, stack.lands());
+        let generic = generics(board, origin, stack.lands());
         Self {
             serial: Serial::new(),
             stack,
@@ -68,6 +73,7 @@ impl Scene {
             open,
             placed,
             models,
+            generic,
             flat,
         }
     }
@@ -123,4 +129,23 @@ fn parts(board: &Board, origin: Point, lands: [f64; 2]) -> (Vec<Placed>, Vec<(Ar
         }
     }
     (placed, models)
+}
+
+/// Kestrel's own model for each part that names one, and where it stands, which is where a model with no offset,
+/// turn or scale would.
+fn generics(board: &Board, origin: Point, lands: [f64; 2]) -> Vec<Option<(Generic, DAffine3)>> {
+    let plain = Model3d {
+        path: Arc::from(""),
+        visible: true,
+        opacity: 1.0,
+        offset: [0.0; 3],
+        scale: [1.0; 3],
+        rotate: [0.0; 3],
+    };
+    let one = |f: &Footprint| {
+        let to = place(f, &plain, origin, lands);
+        let named = !f.models.is_empty() && to.is_finite();
+        Some((generic(f, &board.layers).filter(|_| named)?, to))
+    };
+    board.footprints.iter().map(|f| one(f)).collect()
 }

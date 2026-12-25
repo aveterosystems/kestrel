@@ -38,7 +38,8 @@ impl Render for Tip {
                 .text_color(theme.ink)
                 .text_size(px(12.5))
                 .line_height(px(17.5))
-                .child(self.text.clone())
+                // Loose text in a row never wraps; a box that may shrink lets a long tip break into lines.
+                .child(div().flex_1().min_w(px(0.)).child(self.text.clone()))
                 .when(!self.keys.is_empty(), |s| {
                     s.child(div().text_color(theme.ink3).child(self.keys.clone()))
                 }),

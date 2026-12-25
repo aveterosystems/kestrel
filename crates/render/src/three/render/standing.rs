@@ -29,7 +29,7 @@ pub(super) struct Stand {
     pub shape: Arc<GpuShape>,
     /// Which run of equal shapes it belongs to.
     pub group: usize,
-    /// It stands for a part without a model.
+    /// It stands for a part whose model is not there: Kestrel's own, or a plain block.
     pub block: bool,
     /// The part is not marked "Do not place".
     pub placed: bool,
@@ -40,6 +40,11 @@ pub(super) struct Stand {
 }
 
 impl Stand {
+    /// A plain block for a part that no family fits, drawn see-through.
+    pub fn plain(&self) -> bool {
+        self.block && self.group == usize::MAX
+    }
+
     /// Whether it is on show at all, solid or see-through.
     pub fn shows(&self, view: &View) -> bool {
         (self.placed || view.not_placed) && (!self.block || view.blocks)
@@ -83,27 +88,29 @@ impl Renderer {
     }
 }
 
+/// How solid a plain block is, so that one big part cannot hide the board.
+const BLOCK: f32 = 0.35;
+
 fn stand_all(gpu: &GpuScene) -> Vec<Stand> {
     let scene = &*gpu.scene;
     let shapes = gpu.shapes();
     let mut out: Vec<Stand> = vec![];
-    let mut has = vec![false; scene.flat.board.footprints.len()];
     for p in &scene.placed {
         if let Some(Some(shape)) = shapes.get(p.model as usize) {
-            has[p.part as usize] = true;
             out.push(Stand {
                 group: p.model as usize,
                 ..Stand::new(scene, p.part, shape, &p.to, p.opacity)
             });
         }
     }
-    for i in (0..has.len()).filter(|i| !has[*i]) {
-        if let Some(to) = block_place(scene, i as u32) {
-            out.push(Stand {
-                block: true,
-                ..Stand::new(scene, i as u32, &gpu.block, &to, 1.0)
-            });
-        }
+    for (i, stand_in) in gpu.stand_ins().into_iter().enumerate() {
+        let Some((shape, to, group)) = stand_in else { continue };
+        let solid = if group.is_some() { 1.0 } else { BLOCK };
+        out.push(Stand {
+            block: true,
+            group: group.map_or(usize::MAX, |g| scene.models.len() + g),
+            ..Stand::new(scene, i as u32, &shape, &to, solid)
+        });
     }
     out.sort_by_key(|s| (s.group, s.placed));
     out

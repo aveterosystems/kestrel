@@ -58,10 +58,20 @@ impl Workspace {
     fn board_3d_ticks(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = &self.theme;
         let options = &self.board_3d.options;
-        let about = match self.board_3d.canvas.read(cx).drawer().missing() {
+        let drawer = self.board_3d.canvas.read(cx).drawer();
+        let found = match drawer.missing() {
             0 => String::new(),
-            1 => "One 3D model could not be found, so a plain block stands for it.".to_owned(),
-            n => format!("{n} 3D models could not be found, so plain blocks stand for them."),
+            1 => "One 3D model could not be found, so Kestrel built its own from the package's sizes.".to_owned(),
+            n => format!("{n} 3D models could not be found, so Kestrel built its own from the packages' sizes."),
+        };
+        let blocks = drawer.blocks();
+        let about = match &blocks[..] {
+            [] => found,
+            [one] => format!("{found} No family fits {one}, so a see-through block stands for it."),
+            [first @ .., last] => format!(
+                "{found} No family fits {} or {last}, so see-through blocks stand for them.",
+                first.join(", ")
+            ),
         };
         let run = |id: &'static str, name: &'static str, on: bool| {
             tick(id, name, on, theme).on_click(cx.listener(move |this, _, window, cx| this.run(id, window, cx)))

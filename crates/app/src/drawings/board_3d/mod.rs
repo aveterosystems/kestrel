@@ -28,7 +28,7 @@ use gpui::{Context, Entity};
 
 use crate::{design::Design, drawings::board::SharedBoardOnCard, workspace::Workspace};
 
-pub(crate) use draw::{Board3dDraw, canvas_of};
+pub(crate) use draw::{Board3dDraw, ModelShown, canvas_of};
 
 /// The board in 3D, which shows in one pane at a time.
 pub(crate) struct Board3d {

@@ -39,6 +39,9 @@ impl Workspace {
             }
         }
         out.push(self.part_pins(footprint, window, cx));
+        if design.has_board {
+            out.extend(self.part_model(part, footprint, window, cx));
+        }
         out.push(self.part_library(part, footprint, window, cx));
         out
     }
