@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use ecad_model::*;
-use ecad_render::three::*;
+use ecad_render::{Through, three::*};
 
 use crate::{
     board::{board, ready_as},
@@ -26,6 +26,32 @@ fn nothing_is_left_of_a_board_that_is_gone() {
             let after = gpu.draw_3d(&mut renderer, &on_card, &view, size);
             let alone = gpu.draw_3d(&mut gpu.renderer_3d(), &on_card, &view, size);
             assert!(after.data == alone.data, "board {n} shows something of the one before");
+        }
+    });
+}
+
+#[test]
+fn what_fades_away_is_no_trouble_over_a_board_without_its_areas() {
+    with_gpu(|gpu| {
+        let size = [300, 200];
+        let mut without = board();
+        without.zones = Default::default();
+        let [old, new] = [&board(), &without].map(|board| ready_as(gpu, board));
+        let flat = &old.0.flat;
+        let top = without.layer("F.Cu").unwrap();
+        let light = Arc::new(flat.light(&[NetId(1)], None));
+        let results = Arc::new(flat.paint(&[NetId(1)], vec![(top, Through::Nets, vec![])], 0.0));
+        for (light, painting) in [(Some(light), None), (None, Some(results))] {
+            let mut renderer = gpu.renderer_3d();
+            let camera = Camera::fit(&old.0.volume(), Face::Corner, size, 10., LENS);
+            let mut view = View::new(&old.0, camera);
+            (view.light, view.painting) = (light, painting);
+            for time in [0.0, 1.0] {
+                view.time = Some(time);
+                gpu.draw_3d(&mut renderer, &old.1, &view, size);
+            }
+            (view.light, view.painting, view.time) = (None, None, Some(1.02));
+            gpu.draw_3d(&mut renderer, &new.1, &view, size);
         }
     });
 }

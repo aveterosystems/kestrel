@@ -27,6 +27,10 @@ impl Workspace {
     /// This is the one place to put the canvases. An element here has to round its own corners by
     /// `self.corner_radius()`, as clipping is always to a plain rectangle.
     fn pane_content(&self, what: PaneContent, cx: &mut Context<Self>) -> AnyElement {
+        // With two areas it is in the one for the board.
+        if self.has_nothing_open() && (what == PaneContent::Board || self.view == View::Schematic) {
+            return self.start_view(cx);
+        }
         let text = match what {
             PaneContent::Board if self.design.has_board => return self.board_view(cx),
             PaneContent::Board => "There is no board in this design.",

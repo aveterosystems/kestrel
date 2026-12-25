@@ -125,7 +125,9 @@ All paths are below `crates/app/src`.
 | **Starting** | |
 | The program starts; its name | `main.rs` |
 | What the command line accepts | `arguments.rs` |
-| The design shown before one is opened | `example/` |
+| The report kept when the program hits a fault | `faults.rs` |
+| What is shown before a project is opened | `drawings/start.rs` |
+| A design to time and test the window with | `example/` |
 | **Commands** | |
 | Every command, its title and keys | `commands/list.rs` |
 | What a command does, and when it is grey | `commands/run.rs` |

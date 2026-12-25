@@ -1,6 +1,7 @@
 //! The drawing areas: the board, the schematic and the board in 3D, and what they share.
 //!
 //! - `panes`: which drawing fills which area, and the names and layer controls that float over them
+//! - `start`: what is there instead of them while no project is open
 //! - `eye`: the camera of a flat drawing and how it moves
 //! - `movement`: moving a drawing with the wheel, a pinch, a drag or the keys
 //! - `pointer`: following the pointer over a drawing, clicks and boxes
@@ -19,6 +20,7 @@ pub(crate) mod pointer;
 pub(crate) mod schematic;
 pub(crate) mod shows;
 pub(crate) mod small_footprint;
+mod start;
 
 use gpui::App;
 

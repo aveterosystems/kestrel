@@ -29,7 +29,7 @@ impl Workspace {
             vec![
                 div()
                     .text_color(theme.ink2)
-                    .child("Only sheets here.")
+                    .child("No parts on this sheet.")
                     .into_any_element(),
             ]
         } else {

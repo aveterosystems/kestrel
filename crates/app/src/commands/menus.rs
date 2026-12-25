@@ -147,7 +147,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "window2",
         ],
     ),
-    ("Help", &["find", "keys", "about"]),
+    ("Help", &["find", "keys", "", "report", "about"]),
 ];
 
 const PLACE_BOARD: &[&str] = &[

@@ -167,6 +167,14 @@ impl Layout {
         }
     }
 
+    /// The same with only the drawings.
+    pub(crate) fn without_sides(&self) -> Self {
+        Self {
+            off: [true; 3],
+            ..self.clone()
+        }
+    }
+
     /// F4: hides both sides, or brings both back if neither shows.
     pub(crate) fn bare(&mut self) {
         let hide = !(self.off[0] && self.off[1]);

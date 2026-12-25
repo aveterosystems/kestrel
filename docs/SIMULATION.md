@@ -275,7 +275,7 @@ Nobody has measured these for us, so they show only that the figures are sensibl
 - Mirror images are the same section.
 - The grid is coarser, at 0.6 of the usual fineness. That alone moves the figures by up to 0.26 %.
 
-**What that gives away.** Twelve nets of the two boards, 737 mm of figures, against a look with everything much closer (`tests/care.rs`): half within 0.15 %, 99 % within 0.27 %, and 0.14 mm of the length off by more than 0.5 %. The worst is 1.6 %, at one of the net's own holes. The first version of this code, which did not weigh by the field, was up to 6 % off beside holes, and 31 % at one.
+**What that gives away.** Twelve nets of the two boards, 754 mm of figures, against a look with everything much closer (`tests/care.rs`): half within 0.15 %, 99 % within 0.27 %, and 0.07 mm of the length off by more than 0.5 %. The worst is 2.0 %, over 0.05 mm at one of the net's own holes. The first version of this code, which did not weigh by the field, was up to 6 % off beside holes, and 31 % at one.
 
 ### Speed
 

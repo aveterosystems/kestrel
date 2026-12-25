@@ -31,6 +31,7 @@ impl Workspace {
         let mac = cfg!(target_os = "macos");
         let start = if mac && !window.is_fullscreen() { 86. } else { 24. };
         let state = match (&self.file, self.has_changes()) {
+            _ if self.has_nothing_open() => "",
             (None, _) => "Example",
             (_, true) => "Edited",
             _ => "Saved",
@@ -58,13 +59,14 @@ impl Workspace {
                 div()
                     .flex_grow_1()
                     .flex_basis(px(0.))
-                    .min_w_0()
+                    // The views leave the middle before a menu is cut off.
+                    .when(!self.own_menus, |s| s.min_w_0())
                     // Inside a child, so the pad does not push the views off the middle.
                     .child(div().flex_none().w(px(start - 24.)))
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    .when(self.own_menus, |s| s.child(self.menu_bar(cx)))
+                    .when(self.own_menus, |s| s.child(self.menu_bar(wide, cx)))
                     .when(!self.own_menus || wide > 1600., |s| {
                         s.min_w_0()
                             .child(
@@ -83,12 +85,11 @@ impl Workspace {
                 div()
                     .flex_grow_1()
                     .flex_basis(px(0.))
-                    .min_w(px(40.))
                     .flex()
                     .justify_end()
                     .items_center()
                     .gap(px(4.))
-                    .child(self.find_button(wide <= 1160., cx))
+                    .child(self.find_button(wide <= if self.own_menus { 1300. } else { 1160. }, cx))
                     .when(cfg!(not(target_os = "macos")), |s| s.child(window_buttons(self, cx))),
             )
     }
@@ -104,6 +105,7 @@ impl Workspace {
             cx,
             |this, i, _, cx| this.set_view(VIEWS[i].0, cx),
         )
+        .debug_selector(|| "views".into())
         .aria_label("Views")
         // Or the press would start moving the window.
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -114,6 +116,7 @@ impl Workspace {
         let theme = &self.theme;
         let over = theme.ink2;
         press("find", "Search or run a command", theme)
+            .debug_selector(|| "find".into())
             .h(px(30.))
             .px(px(10.))
             .gap(px(8.))

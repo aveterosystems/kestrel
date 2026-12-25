@@ -1,8 +1,10 @@
 //! What is remembered between runs, in one file that people can read.
 //!
+//! - `home`: the user's own folder
 //! - `unit`: millimetres or mils
 //! - `keep`: saving soon after a change
 
+pub(crate) mod home;
 pub(crate) mod keep;
 #[cfg(test)]
 mod tests;
@@ -177,9 +179,19 @@ pub(crate) fn path() -> Option<PathBuf> {
 
 /// The folder for copies of boards that are not saved yet.
 pub(crate) fn recovery() -> Option<PathBuf> {
+    beside_settings("recovery")
+}
+
+/// The folder for reports of faults in the program.
+pub(crate) fn faults() -> Option<PathBuf> {
+    beside_settings("faults")
+}
+
+/// A folder for what this computer keeps for itself. It is beside the settings file if that was chosen.
+fn beside_settings(name: &str) -> Option<PathBuf> {
     let var = |k| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
     if let Some(p) = var("ECAD_SETTINGS") {
-        return Some(p.with_extension("recovery"));
+        return Some(p.with_extension(name));
     }
     let base = if cfg!(target_os = "macos") {
         var("HOME")?.join("Library/Application Support")
@@ -188,7 +200,7 @@ pub(crate) fn recovery() -> Option<PathBuf> {
     } else {
         var("XDG_STATE_HOME").or_else(|| Some(var("HOME")?.join(".local/state")))?
     };
-    Some(base.join(NAME).join("recovery"))
+    Some(base.join(NAME).join(name))
 }
 
 /// A place for what can be made again, in a folder that the system or the user may empty.

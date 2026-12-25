@@ -6,7 +6,7 @@ Written 2026-12-23. Items marked **[open]** are not decided. Performance numbers
 
 A fast, clean, cross-platform ECAD tool in Rust. It should match KiCad, feel closer to Altium Designer, and treat simulation of power, heat and signals as a core part of the product.
 
-**Status:** phase 0 is under way. The [interface mockup](../design/mockup/) was approved on 2026-12-23.
+**Status:** the foundations and the viewer with its simulations are built. The board editor, routing by hand and the schematic editor work, with the gaps that the [README](../README.md) lists. The first builds for others, 0.x, are early ones: see [Production ready](#production-ready) for what 1.0 needs. The [interface mockup](../design/mockup/) was approved on 2026-12-23.
 
 **The way in:** Kestrel opens an existing KiCad project, edits it in place, and saves it so that a teammate on KiCad can carry on. Nobody has to migrate. It also means Kestrel is useful before it is finished, because KiCad can do whatever Kestrel cannot do yet.
 
@@ -322,6 +322,31 @@ This lists areas. [PARITY.md](PARITY.md) goes through 167 capabilities one by on
 - **Image tests** for the canvas and the interface.
 - **Real boards.** From phase 2, each phase ships with a board that was actually made.
 - Fetch KiCad's demo projects in CI rather than copying them into the repo, because their licences vary.
+
+## Production ready
+
+Decided on 2026-12-24: Kestrel has to become a tool that a company can trust with its boards. Matching features is not enough. Each line below needs a test or a record that shows it. Builds before that are called early, and say so.
+
+**There today**
+- Saving replaces a file in one step, and a copy of unsaved work survives a crash.
+- A crash leaves a report on the user's own computer. Nothing is sent unless the user sends it. A crash inside a graphics driver leaves none.
+- Every change goes through a pull request with checks on Windows and Linux, and on macOS when GitHub has one free.
+- Checks, saved files and factory files are compared with KiCad on its demo boards.
+
+**Needed before 1.0**
+- **Nothing in a file can crash it.** Every reader is fuzzed, and what it finds becomes a test.
+- **It installs like any other program.** Signed packages for macOS, Windows and Linux, with updates that are signed and can be put off.
+- **It runs on real machines**: older and built-in graphics, high and low pixel density, two screens, a lost graphics device. It says so plainly when a computer cannot run it.
+- **It stays fast.** The times in this plan are measured for each change, and a slower one fails.
+- **It holds up over a day**: hours of editing the largest boards with no growth in memory and no lost step in undo.
+- **It can be used without a mouse**, and with the system's settings for contrast, text size and less motion.
+- **It has a manual**, and every release says what changed.
+
+**Needed before anyone sends a board from it to a factory without KiCad's checks**
+- Boards laid out in Kestrel have been made, fitted and measured.
+- Factory files have been read by a second program besides KiCad, and accepted by at least two makers.
+- Simulated voltage and temperature have been compared with measurements on a real board, with the error published.
+- Several designers who did not build it have used it for real work, and what stopped them has been mended.
 
 ## Main risks
 
