@@ -22,6 +22,9 @@ pub(super) struct Choice {
 }
 
 const LINE: f32 = 27.;
+/// The narrowest and the widest list, and what a letter takes of it. The names of footprints often differ only at the end.
+const WIDE: (f32, f32) = (300., 560.);
+const LETTER: f32 = 7.3;
 /// How many lines are in sight at once.
 const MOST: usize = 12;
 
@@ -38,6 +41,10 @@ impl Workspace {
         let theme = self.theme.clone();
         let (count, choose) = (rows.len(), Rc::new(choose));
         let high = count.clamp(1, MOST) as f32 * LINE;
+        let letters = rows
+            .iter()
+            .map(|row| row.name.chars().count() + row.small.chars().count());
+        let wide = (letters.max().unwrap_or(0) as f32 * LETTER + 44.).clamp(WIDE.0, WIDE.1);
         let scroll = self.parts.choices.clone();
         let list = uniform_list(
             "choices",
@@ -61,7 +68,7 @@ impl Workspace {
         let body = floating(&theme, MENU)
             .relative()
             .occlude()
-            .w(px(300.))
+            .w(px(wide))
             .p(px(6.))
             .text_size(px(12.5))
             .line_height(px(17.5))

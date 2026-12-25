@@ -1,5 +1,7 @@
 //! The part that is chosen: what it is, how it looks, whether it fits together, and what can be done with it.
 
+use std::collections::HashMap;
+
 use gpui::{
     AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Role, Stateful, Styled, Window, div, prelude::*,
     px,
@@ -166,12 +168,7 @@ impl Workspace {
             !has_field || ask.split_whitespace().all(|word| name.contains(word))
         };
         let ids: Vec<String> = part.footprints.iter().filter(found).cloned().collect();
-        let rows = ids.iter().map(|id| Choice {
-            name: without_library(id).to_owned().into(),
-            small: "".into(),
-            is_on: part.footprint.as_ref() == Some(id),
-        });
-        let rows = rows.collect();
+        let rows = footprint_lines(&ids, part.footprint.as_deref());
         let top = has_field.then(|| field(&self.inputs.part_footprint, &self.theme, window, cx).mb(px(6.)));
         self.choices(rows, top, true, cx, move |this, n, cx| {
             if let Some(id) = ids.get(n) {
@@ -216,6 +213,26 @@ fn row_of_buttons(room: Room) -> Div {
         .mt(px(if room.is_panel() { 8. } else { 10. }))
 }
 
+/// The lines of the list of footprints. The library is only named where more than one has a footprint of that name.
+fn footprint_lines(ids: &[String], chosen: Option<&str>) -> Vec<Choice> {
+    let mut uses = HashMap::new();
+    for id in ids {
+        *uses.entry(without_library(id)).or_insert(0) += 1;
+    }
+    let line = |id: &String| {
+        let name = without_library(id);
+        let library = id.split_once(':').filter(|_| uses[name] > 1);
+        Choice {
+            name: name.to_owned().into(),
+            small: library
+                .map_or(String::new(), |(library, _)| library.replace('_', " "))
+                .into(),
+            is_on: chosen == Some(id),
+        }
+    };
+    ids.iter().map(line).collect()
+}
+
 fn without_library(id: &str) -> &str {
     id.split_once(':').map_or(id, |(_, name)| name)
 }
@@ -228,7 +245,7 @@ fn web_address(text: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::web_address;
+    use super::{footprint_lines, web_address};
 
     #[test]
     fn only_pages_on_the_web_are_opened() {
@@ -243,5 +260,21 @@ mod tests {
         ] {
             assert!(web_address(other).is_none(), "{other}");
         }
+    }
+
+    #[test]
+    fn footprints_of_one_name_say_which_library_has_them() {
+        let ids = ["Package_SO:SO-8", "My_parts:SO-8", "Package_SO:SO-14"].map(String::from);
+        let lines = footprint_lines(&ids, Some("My_parts:SO-8"));
+        let shown: Vec<_> = lines
+            .iter()
+            .map(|line| (&*line.name, &*line.small, line.is_on))
+            .collect();
+        let expected = [
+            ("SO-8", "Package SO", false),
+            ("SO-8", "My parts", true),
+            ("SO-14", "", false),
+        ];
+        assert_eq!(shown, expected);
     }
 }
