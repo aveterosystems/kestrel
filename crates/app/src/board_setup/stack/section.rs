@@ -135,7 +135,7 @@ impl Workspace {
             }
             StackKind::Prepreg => whole.bg(field),
             StackKind::Core => whole.bg(field).child(div().absolute().inset_0().bg(pattern_slash(
-                resin.opacity(0.3),
+                resin.opacity(0.55),
                 1.5,
                 7.,
             ))),

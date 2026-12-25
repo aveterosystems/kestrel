@@ -140,7 +140,10 @@ impl Workspace {
         };
         // The one kind that KiCad has beside these.
         let now = choices.iter().find(|c| c.2).map_or("Jumper", |c| c.0);
-        let button = chooser(("kind", i), format!("Kind of {}", name_of(sheet)), now, &self.theme);
+        let button = chooser(("kind", i), format!("Kind of {}", name_of(sheet)), now, &self.theme)
+            .h(px(22.))
+            .px(px(6.))
+            .ml(px(-6.));
         opens(button, cx, move |this, at, window, cx| {
             let line = |(name, to, on): &(&'static str, SheetSetting, bool)| {
                 let to = to.clone();

@@ -88,6 +88,13 @@ fn what_cannot_be_is_refused_and_changes_nothing(cx: &mut TestAppContext) {
             assert!(this.stack_page.boxes.first_wrong().is_some(), "{wrong}")
         });
     }
+    // Something better typed after that counts, however the box is left. Only a window in front is told that it was.
+    cx.update(|window, _| window.activate_window());
+    cx.simulate_keystrokes("cmd-a");
+    cx.simulate_input("70");
+    click(cx, "Ordered");
+    assert_eq!(thickness(&view, cx)[top], 70_000);
+    view.update(cx, |this, _| assert!(this.stack_page.boxes.first_wrong().is_none()));
 }
 
 #[gpui::test]

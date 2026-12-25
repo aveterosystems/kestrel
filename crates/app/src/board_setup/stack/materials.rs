@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ecad_edit::SheetSetting;
 use ecad_model::{StackKind, StackLayer};
-use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, div};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, div, px};
 
 use super::name_of;
 use crate::{
@@ -76,7 +76,10 @@ impl Workspace {
             format!("Material of {}", name_of(sheet)),
             shown,
             &self.theme,
-        );
+        )
+        .h(px(22.))
+        .px(px(6.))
+        .ml(px(-6.));
         opens(button, cx, move |this, at, window, cx| {
             let line = |material: Material| {
                 let Material {

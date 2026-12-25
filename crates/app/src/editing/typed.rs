@@ -27,6 +27,8 @@ struct Typed {
     about: About,
     /// Why what was typed cannot be done, and when that was said.
     wrong: Option<(Instant, String)>,
+    /// What was in the box when it was last entered. Anything else has not been refused.
+    tried: String,
     /// What was being typed, as `typed` gives it, when the box was left. It is still entered, as the box is drawn once
     /// more before it is told that it was left.
     left: Option<(String, String, About)>,
@@ -55,6 +57,7 @@ impl<K: Ord + Clone + 'static> TypedBoxes<K> {
             placeholder: "",
             about: about.clone(),
             wrong: None,
+            tried: String::new(),
             left: None,
         });
         if typed.placeholder != placeholder {
@@ -64,6 +67,9 @@ impl<K: Ord + Clone + 'static> TypedBoxes<K> {
                 .update(cx, |s, cx| s.set_placeholder(placeholder, window, cx));
         }
         let focused = typed.state.focus_handle(cx).is_focused(window);
+        if typed.wrong.is_some() && typed.state.read(cx).value().trim() != typed.tried {
+            typed.wrong = None;
+        }
         // Someone is typing there, unless it is about something else by now.
         if !focused || typed.about != about {
             let words = typed.state.read(cx).value().trim().to_owned();
@@ -91,6 +97,7 @@ impl<K: Ord + Clone + 'static> TypedBoxes<K> {
             return Some(left);
         }
         let words = typed.state.read(cx).value().trim().to_owned();
+        typed.tried.clone_from(&words);
         Some((words, typed.shown.clone(), typed.about.clone()))
     }
 
