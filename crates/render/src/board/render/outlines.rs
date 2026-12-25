@@ -14,11 +14,12 @@ use crate::{
     },
     geometry::{self, Solid},
     mesh::{self, Local, local},
+    serial::Serial,
 };
 
 /// What the outlines were made from: what is selected and hovered, the scene, the pixel ratio and what has
 /// changed since the scene was made.
-pub(super) type Marked = (Arc<Vec<Item>>, Option<Item>, usize, f32, Option<Arc<Patch>>);
+pub(super) type Marked = (Arc<Vec<Item>>, Option<Item>, Serial, f32, Option<Arc<Patch>>);
 
 impl Renderer {
     /// These change far less often than the view moves, so they are kept.
@@ -26,7 +27,7 @@ impl Renderer {
         let from = (
             view.selected.clone(),
             view.hovered,
-            scene as *const Scene as usize,
+            scene.serial,
             view.pixel_ratio,
             view.patch.as_ref().map(|p| p.patch.clone()),
         );

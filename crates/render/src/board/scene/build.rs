@@ -6,6 +6,7 @@ use super::{Scene, collect::collect, edge::edge_rings, pack::pack};
 use crate::{
     board::{Item, index::Index, labels::Labels},
     flat::palette::Palette,
+    serial::Serial,
 };
 
 impl Scene {
@@ -34,6 +35,7 @@ impl Scene {
             || Labels::build(board, &index, origin),
         );
         Self {
+            serial: Serial::new(),
             board: board.clone(),
             bounds,
             outline: if outline.is_empty() { bounds } else { outline },

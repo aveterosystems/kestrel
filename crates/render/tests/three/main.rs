@@ -5,10 +5,12 @@
 //! - `cut`: the layers in a cut
 //! - `pointer`: what is under the pointer
 //! - `results`: the colours of what was worked out
+//! - `another`: one board after another
 //! - `pictures`: the stored pictures
 //!
 //! `PICTURES=write cargo test -p ecad-render --test three` stores new ones. Look at them before committing.
 
+mod another;
 mod board;
 mod cut;
 #[path = "../support/gpu.rs"]

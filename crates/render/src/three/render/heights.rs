@@ -14,6 +14,7 @@ use super::{
 use crate::{
     board,
     gpu::{array_view, begin_clear, bind, buffer, layer_view, picture},
+    serial::Serial,
     three::{
         frame::{Frame, Globals, Slot},
         view::View,
@@ -28,7 +29,7 @@ const EDGE: f64 = 4.0;
 
 pub(super) struct Heights {
     /// The parts it shows, and whether plain blocks are among them.
-    key: ((usize, usize), bool),
+    key: ((Serial, usize), bool),
     grid: Grid,
     pub view: wgpu::TextureView,
 }

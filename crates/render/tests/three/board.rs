@@ -92,7 +92,12 @@ pub fn board() -> Board {
 
 /// The board on the graphics card, with its models loaded.
 pub fn ready(gpu: &Gpu) -> (Arc<Scene>, GpuScene) {
-    let flat = Arc::new(ecad_render::Scene::build(&board()));
+    ready_as(gpu, &board())
+}
+
+/// The same for a board that was changed.
+pub fn ready_as(gpu: &Gpu, board: &Board) -> (Arc<Scene>, GpuScene) {
+    let flat = Arc::new(ecad_render::Scene::build(board));
     let scene = Arc::new(Scene::build(flat.clone()));
     let flat = Arc::new(ecad_render::GpuScene::new(&gpu.device, &gpu.queue, flat).unwrap());
     let mut on_card = GpuScene::new(&gpu.device, scene.clone(), flat);

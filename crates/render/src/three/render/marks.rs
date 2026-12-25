@@ -9,11 +9,12 @@ use crate::{
     board::{self, Item, items::solids},
     flat::prims::{Class, Prim},
     geometry::{self, Solid},
+    serial::Serial,
     three::{scene::Scene, view::View},
 };
 
 /// What marks were last made from: how many shapes there were, what is selected and hovered, and whether parts show.
-type Key = ((usize, usize), Arc<Vec<Item>>, Option<Item>, bool);
+type Key = ((Serial, usize), Arc<Vec<Item>>, Option<Item>, bool);
 
 pub(super) struct Marked {
     key: Key,
