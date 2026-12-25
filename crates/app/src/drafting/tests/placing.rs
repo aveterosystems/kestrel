@@ -1,40 +1,6 @@
 //! Placing parts, power symbols and bus entries.
 
-use ecad_nets::property;
-
 use super::*;
-
-/// What a field of a part says.
-fn says(view: &Entity<Workspace>, cx: &VisualTestContext, part: &str, field: &str) -> String {
-    view.read_with(cx, |this, _| {
-        let mut all = this.drafting.history().schematic().sheets[0].symbols.iter();
-        let one = all.find(|s| &*s.instances[0].reference == part).unwrap();
-        property(&one.properties, field).unwrap_or_default().to_owned()
-    })
-}
-
-#[gpui::test]
-fn another_part_has_the_value_of_the_one_it_is_like(cx: &mut TestAppContext) {
-    let project = Project::new();
-    let (view, cx) = window(&project, cx);
-    click(&view, cx, (50.8, 50.8));
-    fill(cx, "box Value", "47k");
-    press(cx, "escape p p");
-    view.read_with(cx, |this, _| {
-        assert!(
-            this.flags_on(DrawingId::Sheet).is_empty(),
-            "no marks over what is drawn"
-        )
-    });
-    click(&view, cx, (76.2, 64.77));
-    press(cx, "escape");
-    assert_eq!(says(&view, cx, "R3", "Value"), "47k");
-    all_has_caught_up(&view, cx);
-    view.read_with(cx, |this, _| {
-        let parts: Vec<String> = this.parts_here().iter().map(|part| part.0.to_string()).collect();
-        assert_eq!(parts, ["R1", "R2", "R3"], "though the board has no R3 yet");
-    });
-}
 
 #[gpui::test]
 fn a_part_follows_the_pointer_until_escape(cx: &mut TestAppContext) {
@@ -42,7 +8,7 @@ fn a_part_follows_the_pointer_until_escape(cx: &mut TestAppContext) {
     let (view, cx) = window(&project, cx);
     click(&view, cx, (50.8, 50.8));
     hover(&view, cx, (76.2, 64.77));
-    press(cx, "p p");
+    take_a_resistor(&view, cx);
     view.read_with(cx, |this, _| assert_eq!(this.tool, "symbol"));
     assert_eq!(symbols(&view, cx).len(), 4, "it is not there before the click");
     click(&view, cx, (76.3, 64.9));
@@ -74,7 +40,7 @@ fn a_part_with_two_pins_opens_the_wire_it_is_put_on(cx: &mut TestAppContext) {
     let (view, cx) = window(&project, cx);
     click(&view, cx, (50.8, 50.8));
     hover(&view, cx, (80., 64.));
-    press(cx, "p p");
+    take_a_resistor(&view, cx);
     press(cx, "space");
     click(&view, cx, (88.9, 58.42));
     press(cx, "escape");

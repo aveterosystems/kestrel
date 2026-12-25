@@ -1344,6 +1344,7 @@ name = "ecad-app"
 version = "0.1.0"
 dependencies = [
  "async-channel",
+ "crc32fast",
  "ecad-canvas",
  "ecad-check",
  "ecad-connect",
@@ -1353,6 +1354,7 @@ dependencies = [
  "ecad-kicad",
  "ecad-model",
  "ecad-nets",
+ "ecad-parts",
  "ecad-render",
  "ecad-route",
  "ecad-rules",
@@ -1360,6 +1362,7 @@ dependencies = [
  "ecad-text",
  "ecad-update",
  "embed-resource",
+ "flate2",
  "gpui",
  "gpui-base",
  "gpui_platform",

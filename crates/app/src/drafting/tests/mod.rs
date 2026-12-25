@@ -156,6 +156,14 @@ fn sheet(view: &Entity<Workspace>, cx: &VisualTestContext) -> std::sync::Arc<eca
     })
 }
 
+/// Takes another one of the resistors of the design in hand, as the part browser does with a part of a library.
+fn take_a_resistor(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
+    let sheet = sheet(view, cx);
+    let def = sheet.library.iter().find(|def| def.id.ends_with(":R")).unwrap().clone();
+    view.update_in(cx, |this, window, cx| this.place_symbol(def, window, cx));
+    cx.run_until_parked();
+}
+
 /// How many steps can be undone.
 fn steps(view: &Entity<Workspace>, cx: &VisualTestContext) -> usize {
     view.read_with(cx, |this, _| this.drafting.history().depth())

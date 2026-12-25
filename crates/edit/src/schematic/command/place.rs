@@ -27,10 +27,10 @@ pub struct NewSymbol {
     pub body: u32,
     /// `None` takes the letters of the library with a question mark. The other units of a part have its name.
     pub reference: Option<Arc<str>>,
+    /// The footprint that was chosen for it. `None` keeps what the library says.
+    pub footprint: Option<Arc<str>>,
     /// Whether it gets the next free number at once.
     pub numbered: bool,
-    /// The fields of a symbol it is like. It says the same in all of them but its reference.
-    pub like: Vec<SchProperty>,
 }
 
 impl NewSymbol {
@@ -45,8 +45,8 @@ impl NewSymbol {
             unit: 1,
             body: 1,
             reference: None,
+            footprint: None,
             numbered: true,
-            like: vec![],
         }
     }
 
@@ -95,15 +95,10 @@ pub(super) fn place(work: &mut Work, new: &NewSymbol, paths: &[Arc<str>]) -> Res
         src,
     };
     symbol.properties = new.def.properties.iter().map(|p| on_sheet(&symbol, p)).collect();
-    for field in new.like.iter().filter(|field| &*field.name != "Reference") {
-        match symbol.properties.iter_mut().find(|own| own.name == field.name) {
-            Some(own) => own.text.text = field.text.text.clone(),
-            None => {
-                let mut added = field.clone();
-                (added.text.at, added.text.src) = (new.at, None);
-                symbol.properties.push(added);
-            }
-        }
+    if let Some(footprint) = &new.footprint
+        && let Some(field) = symbol.properties.iter_mut().find(|p| &*p.name == "Footprint")
+    {
+        field.text.text = footprint.clone();
     }
     let usual = crate::schematic::uses::field(&symbol, "Reference").unwrap_or("U".into());
     let reference = new.reference.clone().unwrap_or_else(|| without_number(&usual).into());

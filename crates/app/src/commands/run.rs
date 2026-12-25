@@ -206,10 +206,12 @@ impl Workspace {
             "looks" => self.open_popover(Popover::Looks, None, window, cx),
             "toolbar" => self.open_popover(Popover::Customise(Page::Toolbar), None, window, cx),
             "keys" => self.open_overlay(OverlayContent::Keys, Rect::default(), window, cx),
+            "part" => self.open_parts(false, window, cx),
+            "symbol" => self.open_parts(true, window, cx),
+            "library" => self.open_parts(self.sheet_active(), window, cx),
             "update" => self.review_update(window, cx),
             "export" => self.open_export(window, cx),
             "power" => self.open_power_menu(None, window, cx),
-            "symbol" => self.place_another(window, cx),
             "dnp" | "nobom" | "nopos" | "noboard" => {
                 if let Some(mark) = Mark::of_command(id) {
                     self.toggle_mark(mark, cx);

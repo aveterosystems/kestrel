@@ -2,12 +2,13 @@
 
 use std::sync::Arc;
 
-use ecad_model::{LayerId, LayerKind, Point, Side, mm};
+use ecad_model::{Board, LayerId, LayerKind, Point, Side, mm};
 use ecad_render::{Grid, Item, LayerMode, Mark, Strengths, Theme};
 use gpui::{AnyElement, App, Context, IntoElement, px};
 
 use crate::{
     drawings::{DrawingId, Thing, board::BoardLook, card::colour, shows::OtherLayers},
+    theme::hex,
     workspace::{Selection, View, Workspace, drawn},
 };
 
@@ -122,8 +123,12 @@ impl Workspace {
     }
 
     pub(crate) fn board_theme(&self) -> Theme {
+        self.theme_of_board(&self.design.board, &self.design.facts.copper)
+    }
+
+    /// The colours of any board. `copper` are its copper layers from the top.
+    pub(crate) fn theme_of_board(&self, board: &Board, copper: &[LayerId]) -> Theme {
         let theme = &self.theme;
-        let board = &self.design.board;
         let mut to = if theme.dark {
             Theme::dark(board)
         } else {
@@ -138,9 +143,9 @@ impl Workspace {
         to.error = colour(theme.err);
         to.warning = colour(theme.warn);
         to.action = colour(theme.act);
-        for (i, l) in self.design.facts.copper.iter().enumerate() {
+        for (i, l) in copper.iter().enumerate() {
             if let Some(c) = to.layers.get_mut(l.0 as usize) {
-                *c = colour(self.layer_colour(i));
+                *c = colour(hex(self.settings.looks.layer(i, copper.len())));
             }
         }
         to

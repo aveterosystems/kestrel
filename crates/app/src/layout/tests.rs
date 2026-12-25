@@ -150,7 +150,8 @@ fn a_header_joins_an_edge_inserts_and_the_middle_does_nothing() {
     let head = layout.spot(Browse, &f, 1300., 60.).expect("over a header");
     assert_eq!((head.join, head.go), (true, DropMove::Join(Props)));
     let under = layout.spot(Browse, &f, 1300., 830.).expect("under the panel");
-    assert_eq!((under.join, under.go), (false, DropMove::To(Side::Right, 2)));
+    // Behind the two that are hidden there.
+    assert_eq!((under.join, under.go), (false, DropMove::To(Side::Right, 3)));
     assert_eq!(layout.spot(Browse, &f, 700., 400.), None);
     // Nothing is at the bottom yet, so the whole strip lights up.
     let low = layout.spot(Browse, &f, 700., 820.).expect("the bottom");

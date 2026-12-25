@@ -52,6 +52,7 @@ use crate::{
     layout::{Frame, Panel},
     overlays::{Overlay, ShortcutCapture},
     panels::{SoloLayer, browse::Browser, tables::TablesPanel},
+    parts::PartBrowser,
     refilling::Refilling,
     routing::Routing,
     settings::{Settings, Unit, keep::SettingsFile},
@@ -91,6 +92,7 @@ pub(crate) struct Workspace {
     pub routing: Routing,
     pub board_update: BoardUpdate,
     pub export: Export,
+    pub parts: PartBrowser,
     pub file: Option<PathBuf>,
     /// A net or part to select when the design being opened is ready.
     pub select_when_open: Option<String>,
@@ -170,6 +172,8 @@ pub(crate) struct Inputs {
     pub keys: Entity<InputState>,
     pub layout: Entity<InputState>,
     pub view: Entity<InputState>,
+    pub parts: Entity<InputState>,
+    pub part_footprint: Entity<InputState>,
 }
 
 impl Workspace {

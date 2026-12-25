@@ -8,6 +8,11 @@ pub(crate) const SEARCH: &str = r#"<circle cx="7" cy="7" r="4.5"/><path d="m10.5
 pub(crate) const LEFT: &str = r#"<path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3zM6.5 3v10"/>"#;
 pub(crate) const RIGHT: &str = r#"<path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3zM9.5 3v10"/>"#;
 pub(crate) const BOTTOM: &str = r#"<path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3zM2.5 9.5h11"/>"#;
+/// A window over another.
+pub(crate) const WINDOW: &str = r#"<path d="M5.5 5.5V4A1.5 1.5 0 0 1 7 2.5h5A1.5 1.5 0 0 1 13.5 4v5a1.5 1.5 0 0 1-1.5 1.5h-1.5M4 5.5h5A1.5 1.5 0 0 1 10.5 7v5A1.5 1.5 0 0 1 9 13.5H4A1.5 1.5 0 0 1 2.5 12V7A1.5 1.5 0 0 1 4 5.5z"/>"#;
+pub(crate) const STAR: &str = r#"<path d="m8 2.4 1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 11.1l-3.4 1.8.7-3.8-2.8-2.7 3.8-.5z"/>"#;
+pub(crate) const STAR_FULL: &str =
+    r##"<path fill="#000" d="m8 2.4 1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 11.1l-3.4 1.8.7-3.8-2.8-2.7 3.8-.5z"/>"##;
 pub(crate) const FLIP: &str = r#"<path d="M8 2v12M6 5 2.5 8 6 11zM10 5l3.5 3L10 11z"/>"#;
 pub(crate) const FIT: &str = r#"<path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"/>"#;
 pub(crate) const RUN: &str = r#"<path d="M5.5 3.8v8.4L12 8z"/>"#;

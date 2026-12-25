@@ -4,14 +4,12 @@
 //! - `area`: a copper area and how it is filled
 //! - `board`, `sheet`: a design with nothing selected; `part`, `net`, `drawn`, `many`: what is selected
 //! - `fields`: what symbols and child sheets say, to be changed there; `labels`: the same for labels and texts
-//! - `footprint_picture`: a small drawing of a part's pads
 
 mod area;
 mod board;
 mod copper;
 mod drawn;
 mod fields;
-mod footprint_picture;
 mod labels;
 mod many;
 mod net;

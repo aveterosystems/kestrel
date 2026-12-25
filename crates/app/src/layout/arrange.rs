@@ -99,6 +99,13 @@ impl Layout {
         panel == Panel::Layers && !self.grow.contains_key(&panel)
     }
 
+    /// How much of what is left a panel takes against the others beside it. The part browser holds much more than the
+    /// rest of a side.
+    fn weight(&self, panel: Panel, usual: f32) -> f32 {
+        let usual = if panel == Panel::Library { 2.6 } else { usual };
+        self.grow.get(&panel).copied().unwrap_or(usual)
+    }
+
     fn column(&self, side: Side, area: Rect, natural: &BTreeMap<Panel, f32>, frame: &mut Frame) {
         let groups = self.groups(side);
         let gap = self.gap();
@@ -133,10 +140,7 @@ impl Layout {
             }
         }
         let rest = room - fit.iter().map(|&i| heights[i]).sum::<f32>();
-        let weights: Vec<f32> = grow
-            .iter()
-            .map(|&i| self.grow.get(&fronts[i]).copied().unwrap_or(1.))
-            .collect();
+        let weights: Vec<f32> = grow.iter().map(|&i| self.weight(fronts[i], 1.)).collect();
         for (i, v) in grow.iter().zip(shares(rest, &weights, least)) {
             heights[*i] = v;
         }
@@ -163,12 +167,7 @@ impl Layout {
         let open: Vec<bool> = fronts.iter().map(|p| !self.fold.contains(p)).collect();
         let folded = open.iter().filter(|o| !**o).count() as f32 * FOLD_WIDTH;
         let room = (area.w - gap * (fronts.len() as f32 - 1.) - folded).max(0.);
-        let weight = |p: &Panel| {
-            self.grow
-                .get(p)
-                .copied()
-                .unwrap_or(if *p == Panel::Tables { 3. } else { 1. })
-        };
+        let weight = |p: &Panel| self.weight(*p, if *p == Panel::Tables { 3. } else { 1. });
         let weights: Vec<f32> = fronts
             .iter()
             .zip(&open)

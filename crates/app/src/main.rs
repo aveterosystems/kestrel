@@ -47,6 +47,7 @@ mod layout;
 mod measure;
 mod overlays;
 mod panels;
+mod parts;
 mod refilling;
 mod routing;
 mod settings;
@@ -140,6 +141,10 @@ fn quit_from_the_menus(view: &Entity<Workspace>, window: &Window, cx: &mut App) 
 fn follow(workspace: &mut Workspace, arguments: Arguments, window: &mut Window, cx: &mut Context<Workspace>) {
     let known = arguments.run.iter().filter_map(|id| commands::index(id));
     let commands: Vec<_> = known.map(|i| commands::COMMANDS[i].id).collect();
+    if let Some(words) = arguments.find {
+        let input = workspace.inputs.parts.clone();
+        input.update(cx, |input, cx| input.set_value(words, window, cx));
+    }
     match arguments.file {
         Some(file) => {
             workspace.select_when_open = arguments.select;

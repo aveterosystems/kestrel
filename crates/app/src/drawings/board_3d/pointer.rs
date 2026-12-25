@@ -31,7 +31,7 @@ impl Board3dDraw {
         Some(at.map(|v| v / eye.ratio))
     }
 
-    fn touch(&self, at: [f64; 2]) -> Option<Hit> {
+    pub(super) fn touch(&self, at: [f64; 2]) -> Option<Hit> {
         let eye = &self.eye;
         let at = at.map(|v| v * eye.ratio);
         let made = self.loaded.here()?;

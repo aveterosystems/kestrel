@@ -93,7 +93,7 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>) -> Result<Desi
     design.library = Library {
         project: path.parent().unwrap_or(Path::new("")).to_owned(),
         inside: models,
-        cache: settings::cache(),
+        cache: settings::cache("models"),
         ..Default::default()
     };
     design.name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();

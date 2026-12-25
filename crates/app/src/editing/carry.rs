@@ -67,11 +67,17 @@ impl Workspace {
     }
 
     /// Carries what a command has just put on the board, until it is placed.
-    pub(super) fn carry_new(&mut self, command: &Command, about: Option<Point>, cx: &mut Context<Self>) {
+    pub(crate) fn carry_new(
+        &mut self,
+        command: &Command,
+        name: &'static str,
+        about: Option<Point>,
+        cx: &mut Context<Self>,
+    ) {
         match command.on(self.editing.history.board()) {
             Ok(made) => {
                 let items = made.change.added.clone();
-                self.carry(items, vec![made], command.name(), about, false, cx);
+                self.carry(items, vec![made], name, about, false, cx);
             }
             Err(why) => self.flash(why.to_string(), cx),
         }

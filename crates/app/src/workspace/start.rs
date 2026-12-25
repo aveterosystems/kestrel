@@ -23,6 +23,7 @@ use crate::{
     keys::Keys,
     layout::Frame,
     panels::{browse::Browser, tables::TablesPanel},
+    parts::PartBrowser,
     refilling::Refilling,
     routing::Routing,
     settings::{Settings, keep::SettingsFile},
@@ -69,6 +70,7 @@ impl Workspace {
             routing: Routing::default(),
             board_update: BoardUpdate::default(),
             export: Export::new(&design),
+            parts: PartBrowser::new(cx),
             design: Arc::new(design),
             edition: 0,
             connections: None,
@@ -167,6 +169,14 @@ impl Workspace {
                     this.save_view(window, cx);
                 }
             }),
+            cx.subscribe_in(&inputs.parts, window, |this, _, e: &InputEvent, _, cx| {
+                if matches!(e, InputEvent::Change) {
+                    this.search_parts(cx);
+                }
+            }),
+            cx.subscribe_in(&inputs.part_footprint, window, |_, _, _: &InputEvent, _, cx| {
+                cx.notify()
+            }),
             cx.intercept_keystrokes(move |e, window, cx| {
                 if weak
                     .update(cx, |this, cx| this.key_pressed(e, window, cx))
@@ -233,6 +243,8 @@ impl Inputs {
             keys: input("Search by name or key"),
             layout: input("Name this layout"),
             view: input("Name this view"),
+            parts: input("Search by name, package or what it does"),
+            part_footprint: input("Search footprints"),
         }
     }
 }

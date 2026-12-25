@@ -4,7 +4,9 @@
 //! - `sheets`: going from sheet to sheet, and bringing things into view
 //! - `pointer`: what a click, a box or the pointer means here
 //! - `describe`: what is said of a thing on a sheet
+//! - `alone`: a symbol by itself, for the part browser
 
+mod alone;
 mod describe;
 mod look;
 mod pointer;

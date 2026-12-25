@@ -179,7 +179,9 @@ Phases come from [PLAN.md](PLAN.md). "Stated" means the plan promises it without
 | Variants | Fit, value, alternate part | Fit, fields, footprint | No | 4 |
 | Schematic to board changes | Change order, reviewed line by line | Update dialog with choices | List of changes to tick before anything happens | 2 |
 | Board to schematic changes | Yes | Yes | No | 4 |
-| Library search and place | Workspace and file libraries | Yes | Parts in this project only | 2 and 4 |
+| Library search and place | Workspace and file libraries | Yes | Every library in one browser, as a window or a panel | 2 and 4; built |
+| Look at a part before placing it | Symbol and models in the Components panel | Symbol and footprint in the symbol chooser | All three side by side, with pins lit in each, and checked against each other | 4; built |
+| Import a part from a supplier's zip | Unconfirmed | Unconfirmed | Checked, turned if needed, then added to a library of the user's own | 4; built |
 | Symbol and footprint editors | Yes | Yes | No | Footprint 2, symbol 4 |
 | Database and web libraries | Database, Workspace | Database, HTTP | No | 5 |
 | Supply, price, lifecycle | ActiveBOM | Unconfirmed | No | 7 |

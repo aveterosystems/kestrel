@@ -240,6 +240,6 @@ impl Workspace {
     }
 }
 
-pub(super) fn pixels(p: gpui::Point<Pixels>) -> [f64; 2] {
+pub(crate) fn pixels(p: gpui::Point<Pixels>) -> [f64; 2] {
     [p.x, p.y].map(|v| f64::from(f32::from(v)))
 }

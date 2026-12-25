@@ -40,9 +40,14 @@ impl Workspace {
         .detach();
     }
 
-    /// Opens a design, and asks first if there are changes that would be lost.
+    /// Opens a design, and asks first if there are changes that would be lost. What comes in a zip is a part from a
+    /// part site.
     pub(crate) fn open_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        self.leave(Then::Open(path), window, cx);
+        if path.extension().is_some_and(|end| end.eq_ignore_ascii_case("zip")) {
+            self.import_zip(path, window, cx);
+        } else {
+            self.leave(Then::Open(path), window, cx);
+        }
     }
 
     /// Asks for a name and makes an empty project of that name, in a folder of its own.

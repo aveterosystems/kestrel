@@ -31,11 +31,19 @@ pub(crate) enum Panel {
     Browse,
     Props,
     History,
+    Library,
     Tables,
 }
 
 impl Panel {
-    pub(crate) const ALL: [Self; 5] = [Self::Layers, Self::Browse, Self::Props, Self::History, Self::Tables];
+    pub(crate) const ALL: [Self; 6] = [
+        Self::Layers,
+        Self::Browse,
+        Self::Props,
+        Self::History,
+        Self::Library,
+        Self::Tables,
+    ];
 
     pub(crate) fn title(self) -> &'static str {
         match self {
@@ -44,6 +52,7 @@ impl Panel {
             Self::Props => "Properties",
             Self::History => "History",
             Self::Tables => "Tables",
+            Self::Library => "Parts library",
         }
     }
 }
@@ -55,6 +64,7 @@ pub(crate) fn panel_id(panel: Panel) -> &'static str {
         Panel::Props => "props",
         Panel::History => "history",
         Panel::Tables => "tables",
+        Panel::Library => "library",
     }
 }
 

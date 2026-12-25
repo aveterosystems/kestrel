@@ -83,13 +83,13 @@ fn a_part_in_hand_goes_when_another_tool_is_taken(cx: &mut TestAppContext) {
     let (view, cx) = window(&project, cx);
     click(&view, cx, (50.8, 50.8));
     hover(&view, cx, (76.2, 64.77));
-    press(cx, "p p");
+    take_a_resistor(&view, cx);
     press(cx, "p w");
     nothing_is_begun(&view, cx);
     view.read_with(cx, |this, _| assert_eq!(this.tool, "wire"));
     assert_eq!((symbols(&view, cx).len(), steps(&view, cx)), (4, 0));
     press(cx, "escape");
-    press(cx, "p p");
+    take_a_resistor(&view, cx);
     view.update(cx, |this, cx| this.set_sheet(1, cx));
     nothing_is_begun(&view, cx);
     all_has_caught_up(&view, cx);
