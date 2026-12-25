@@ -212,7 +212,7 @@ Each figure is the **quickest** edge that a transmitter of the link may have, so
 | DDR3 | 48.6 ps | Micron's data sheet: 5 V/ns, over 0.24 V | Second hand |
 | DDR4 | 40 ps | JESD79-4, tables 74 and 77: 9 V/ns, over 0.36 V. A lone data line may do 12 V/ns | First hand |
 | LPDDR4 | 24.4 ps | Micron's data sheet: 9 V/ns. That is quicker than the 25 ps this was checked for, so it says *cannot tell* | Second hand |
-| Ethernet to 1000BASE-T | 3 ns, 10 to 90 % | ANSI X3.263 9.1.6, as the [UNH InterOperability Lab](https://www.iol.unh.edu/sites/default/files/testsuites/ethernet/CL25_PMD/PMD_Test_Suite_v3.5.pdf) quotes it, test 25.1.2 | Second hand |
+| Ethernet to 1 Gb/s | 3 ns, 10 to 90 % | ANSI X3.263 9.1.6, as the [UNH InterOperability Lab](https://www.iol.unh.edu/sites/default/files/testsuites/ethernet/CL25_PMD/PMD_Test_Suite_v3.5.pdf) quotes it, test 25.1.2 | Second hand |
 | Ordinary logic | 800 ps, 10 to 90 % | Microchip SAM9X60 data sheet, tables 58-16 and 58-17, into 10 pF. Most makers state only how slow a pin may be. A receiver by TI goes down to 300 ps, so this is no floor | One part |
 
 Memory limits are for what the memory drives. Controllers are not covered by them. PCI Express at 8 GT/s and more, eMMC, SD cards and RGMII had no figure for their quickest edge in anything that could be read. A link that is faster than its row needs its figure typed.

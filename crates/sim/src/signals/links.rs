@@ -109,7 +109,7 @@ links! {
     LPDDR4: "LPDDR4", From20(24.4e-12), "9 V/ns over 0.2 V in Micron's data sheet, for the memory's own outputs";
     DDR4: "DDR4", From20(40e-12), "9 V/ns over 0.36 V in JESD79-4, for the memory's own outputs";
     DDR3: "DDR3", From20(48.6e-12), "5 V/ns over 0.24 V in Micron's data sheet, for the memory's own outputs";
-    ETHERNET: "Ethernet to 1000BASE-T", From10(3e-9), "ANSI X3.263 9.1.6, as the UNH InterOperability Lab quotes it";
+    ETHERNET: "Ethernet to 1 Gb/s", From10(3e-9), "ANSI X3.263 9.1.6, as the UNH InterOperability Lab quotes it";
 }
 
 /// Words that give a link away.
@@ -223,7 +223,7 @@ mod tests {
             ("/SFP/SFI_CONN_RX_P", Some("SFI at 10 Gb/s")),
             ("SFP1.TX_P", Some("SFI at 10 Gb/s")),
             ("/SoM_IO2/SFI_REFCLK+", Some("LVDS")),
-            ("/CM5/ETH_PI.TRD0_P", Some("Ethernet to 1000BASE-T")),
+            ("/CM5/ETH_PI.TRD0_P", Some("Ethernet to 1 Gb/s")),
             ("/USB DP Alt mode/USBC1_SBU_P", Some("Slow")),
             ("/SoM_IO2/DP0.AUX+", Some("Slow")),
             ("RS1_DATA0_P", None),
