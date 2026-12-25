@@ -100,6 +100,11 @@ impl Layout {
         if l.left_out.remove("tables Parts") {
             l.left_out.insert("tables Bill of materials".into());
         }
+        // Nets, tracks and vias are now one list, left out only if all three were.
+        let lists = ["tables Nets", "tables Tracks", "tables Vias"].map(|key| l.left_out.remove(key));
+        if lists.iter().all(|out| *out) {
+            l.left_out.insert("tables List".into());
+        }
 
         let mut seen = BTreeSet::new();
         for z in &mut l.zones {
