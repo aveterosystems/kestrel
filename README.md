@@ -77,6 +77,7 @@ When the schematic changes, Kestrel lists what differs. You choose what to take 
 | **Finding things** | Nets that light up on board and schematic together · one search box for parts, nets and commands · tables you can save as CSV · measuring |
 | **Editing the board** | Move, rotate, flip, align, space, group, copy, lock and delete · copper areas refilled after every edit · the board updated from its schematic · undo for all of it, with a history |
 | **Drawing schematics** | Wires, buses, labels, power symbols, child sheets and texts · drag with the wires following · numbering |
+| **Layer stack** | Thickness, material and use of every layer, both halves kept alike · the track width and gap for each impedance on every layer |
 | **Routing** | Tracks laid by hand that go round what is in the way, with vias, widths and corners by the rules · tracks and vias dragged with everything joined to them · a started track finished by itself |
 | **Checks** | Board, schematic, and what differs between them · custom KiCad rules |
 | **Simulation** | Voltage drop · current density · heat · track and pair impedance · crosstalk |

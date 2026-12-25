@@ -23,44 +23,6 @@ impl Design {
     pub(crate) fn outer(&self, l: LayerId) -> bool {
         self.facts.copper.first() == Some(&l) || self.facts.copper.last() == Some(&l)
     }
-
-    /// The width that gives a surface track this impedance over the next copper layer, or `None`
-    /// on inner layers and where the file does not say enough.
-    pub(crate) fn width_for(&self, ohms: f64, l: LayerId) -> Option<Nm> {
-        if !self.outer(l) || self.facts.copper.len() < 2 {
-            return None;
-        }
-        let stack = &self.board.stackup;
-        let at = stack.iter().position(|s| s.kind == StackKind::Copper(l))?;
-        let is_copper = |k: StackKind| matches!(k, StackKind::Copper(_));
-        let walk: Vec<usize> = if self.facts.copper.first() == Some(&l) {
-            (at + 1..stack.len()).collect()
-        } else {
-            (0..at).rev().collect()
-        };
-        let between: Vec<_> = walk
-            .into_iter()
-            .map(|i| &stack[i])
-            .take_while(|s| !is_copper(s.kind))
-            .collect();
-        let height: Nm = between.iter().map(|s| s.thickness).sum();
-        let er = between.iter().find_map(|s| s.permittivity)?;
-        let z = |w: f64| microstrip(w, height as f64, self.foil(l) as f64, er);
-        let (mut lo, mut hi) = (30_000f64, 3_000_000f64);
-        if height == 0 || z(lo) <= ohms {
-            return None;
-        }
-        for _ in 0..40 {
-            let m = (lo + hi) / 2.;
-            if z(m) > ohms { lo = m } else { hi = m }
-        }
-        Some(lo as Nm)
-    }
-}
-
-/// IPC-2141 for a track on the surface.
-pub(super) fn microstrip(w: f64, h: f64, t: f64, er: f64) -> f64 {
-    87. / (er + 1.41).sqrt() * (5.98 * h / (0.8 * w + t)).ln()
 }
 
 /// IPC-2221: the current that warms a track by 10 °C. Outer layers cool better than inner ones.

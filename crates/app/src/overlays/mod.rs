@@ -1,5 +1,5 @@
 //! What opens over the window: menus, small windows, the palette, the list of shortcuts and About. Only one is
-//! open at a time.
+//! open at a time, but for a menu over the window it was opened from.
 //!
 //! - `view`: drawing the one that is open, where it belongs; `window`: the frame of the small windows
 //! - `keyboard`: the keys that work in it
@@ -37,7 +37,7 @@ pub(crate) use menu::MenuLine;
 pub(crate) use palette::FoundKind;
 pub(crate) use popovers::{Page, Popover, customises};
 pub(crate) use shortcuts::ShortcutCapture;
-pub(crate) use window::INSET;
+pub(crate) use window::{INSET, room_for_window};
 
 /// What can open over the window.
 pub(crate) enum OverlayContent {
@@ -71,10 +71,15 @@ pub(crate) struct Overlay {
     found: Vec<Found>,
     scroll: UniformListScrollHandle,
     paint: Option<ColourOf>,
+    /// The window a menu was opened from, which is there again once the menu shuts.
+    under: Option<Box<Overlay>>,
 }
 
 impl Workspace {
     pub(crate) fn open_overlay(&mut self, what: OverlayContent, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
+        let menu = matches!(what, OverlayContent::Menu(..));
+        let stays = |o: &mut Overlay| menu && o.closing.is_none() && matches!(o.what, OverlayContent::Setup);
+        let under = self.overlay.take_if(stays).map(Box::new);
         // Going from one straight to the next, the keyboard still returns to where it began.
         let back = match self.overlay.take() {
             Some(o) if o.closing.is_none() => o.back,
@@ -82,11 +87,12 @@ impl Workspace {
         };
         let focus = cx.focus_handle();
         focus.focus(window, cx);
-        let menu = matches!(what, OverlayContent::Menu(..));
         self.scrolls.remove("pop");
         self.scrolls.remove("shortcuts");
         self.scrolls.remove("export");
-        self.scrolls.remove("setup");
+        if under.is_none() {
+            self.scrolls.remove("setup");
+        }
         self.overlay = Some(Overlay {
             what,
             at,
@@ -98,6 +104,7 @@ impl Workspace {
             found: vec![],
             scroll: UniformListScrollHandle::new(),
             paint: None,
+            under,
         });
         if menu && window.last_input_was_keyboard() {
             self.menu_step(1);
@@ -109,6 +116,12 @@ impl Workspace {
     pub(crate) fn shows_update(&self) -> bool {
         let open = self.overlay.as_ref().filter(|o| o.closing.is_none());
         open.is_some_and(|o| matches!(o.what, OverlayContent::Update))
+    }
+
+    /// Whether the window of `board_setup` is open and not on its way out. It may be under one of its menus.
+    pub(crate) fn shows_setup(&self) -> bool {
+        let open = self.overlay.as_ref().filter(|o| o.closing.is_none());
+        open.is_some_and(|o| matches!(o.what, OverlayContent::Setup) || o.under.is_some())
     }
 
     /// Whether the keyboard is on what is open itself, and not on one of its buttons.
@@ -139,15 +152,27 @@ impl Workspace {
         }
     }
 
+    /// Shuts all that is open, a menu and the window under it alike.
+    pub(crate) fn close_overlays(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        while self.overlay.as_ref().is_some_and(|o| o.closing.is_none()) {
+            self.close_overlay(window, cx);
+        }
+    }
+
     pub(crate) fn close_overlay(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.capture = None;
         if let Some(o) = &mut self.overlay
             && o.closing.is_none()
         {
             o.closing = Some(Instant::now());
-            match o.back.take() {
-                Some(f) => f.focus(window, cx),
-                None => self.focus.focus(window, cx),
+            let (back, under) = (o.back.take(), o.under.take());
+            match (back, &under) {
+                (Some(f), _) => f.focus(window, cx),
+                (None, Some(under)) => under.focus.focus(window, cx),
+                (None, None) => self.focus.focus(window, cx),
+            }
+            if let Some(under) = under {
+                self.overlay = Some(*under);
             }
             cx.notify();
         }

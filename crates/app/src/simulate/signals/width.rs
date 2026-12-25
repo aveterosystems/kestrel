@@ -1,9 +1,9 @@
 //! What width, and what gap for a pair, gives an impedance on a layer.
 
-use ecad_model::{LayerId, MM, Nm};
+use ecad_model::{CopperUse, LayerId, LayerKind, MM, Nm};
 use ecad_sim::{
     Failure, Problem,
-    impedance::{Found, Limits, Line, Stackup, find_width, find_width_and_gap, impedance_by_width},
+    impedance::{Arrangement, Found, Limits, Line, Stackup, find_width, find_width_and_gap, impedance_by_width},
 };
 use gpui::{AppContext, Context};
 
@@ -81,8 +81,15 @@ impl Workspace {
                 Some(p) => p.planes.into_iter().flatten().collect(),
                 None => planes(&self.design, layer),
             },
-            limits: limits(&self.design, chosen),
+            limits: limits(&self.design, self.clearance_of(chosen)),
         })
+    }
+
+    /// What the class of the line's net asks for.
+    fn clearance_of(&self, signal: Signal) -> Option<Nm> {
+        let board = &self.design.board;
+        let class = board.nets.get(signal.net.0 as usize).map_or(0, |net| net.class);
+        board.classes.get(class as usize)?.clearance
     }
 
     /// What such lines mostly have.
@@ -128,19 +135,17 @@ impl Workspace {
 fn work(design: &Design, question: Question) -> Result<Worked, Failure> {
     let stack = Stackup::new(&design.board).map_err(Failure::Problems)?;
     let Question { ohms, limits, .. } = &question;
+    let gap = question.gap;
     let line = match question.paired {
         true => Line::pair(
             question.layer,
             *limits.width.start(),
-            question.gap.unwrap_or(*limits.gap.start()),
+            gap.unwrap_or(*limits.gap.start()),
             &question.planes,
         ),
         false => Line::single(question.layer, *limits.width.start(), &question.planes),
     };
-    let found = match (question.paired, question.gap) {
-        (true, None) => find_width_and_gap(&stack, &line, *ohms, limits),
-        _ => find_width(&stack, &line, *ohms, limits.width.clone()),
-    };
+    let found = fitting(&stack, &line, *ohms, gap, limits);
     let (line, middle) = match &found {
         Ok(f) => (f.line.clone(), f.line.width),
         Err(_) => (line, 300_000),
@@ -152,29 +157,44 @@ fn work(design: &Design, question: Question) -> Result<Worked, Failure> {
     Ok(Worked { question, found, curve })
 }
 
-/// What the rules of the board and of the net's class allow.
-fn limits(design: &Design, signal: Signal) -> Limits {
+/// The line like this one that has the impedance. A pair without a gap to keep is as tight as it can be.
+pub(crate) fn fitting(
+    stack: &Stackup,
+    line: &Line,
+    ohms: f64,
+    gap: Option<Nm>,
+    limits: &Limits,
+) -> Result<Found, Problem> {
+    match (line.arrangement, gap) {
+        (Arrangement::Pair { .. }, None) => find_width_and_gap(stack, line, ohms, limits),
+        _ => find_width(stack, line, ohms, limits.width.clone()),
+    }
+}
+
+/// What the rules of the board allow, and the clearance of a net's class.
+pub(crate) fn limits(design: &Design, clearance: Option<Nm>) -> Limits {
     let board = &design.board;
-    let class = board.nets.get(signal.net.0 as usize).map_or(0, |n| n.class);
-    let class = board.classes.get(class as usize);
     let least = |all: [Option<Nm>; 2]| all.into_iter().flatten().filter(|v| *v > 0).max().unwrap_or(THINNEST);
     let width = least([board.limits.track_width, None]).min(WIDEST);
-    let gap = least([board.limits.clearance, class.and_then(|c| c.clearance)]).min(FURTHEST);
+    let gap = least([board.limits.clearance, clearance]).min(FURTHEST);
     Limits {
         width: width..=WIDEST,
         gap: gap..=FURTHEST,
     }
 }
 
-/// The nearest layer above and below that is there for ground or power, or simply the nearest ones.
-fn planes(design: &Design, layer: LayerId) -> Vec<LayerId> {
+/// The nearest layer above and below that is there for ground or power, or simply the nearest ones. A layer marked as
+/// a plane is one, whatever has been poured on it so far.
+pub(crate) fn planes(design: &Design, layer: LayerId) -> Vec<LayerId> {
     let copper = &design.facts.copper;
     let Some(at) = design.copper_at(layer) else {
         return vec![];
     };
     let plane = |i: &usize| {
         let role = design.facts.role.get(*i).map_or("", |r| r);
-        role.contains("Ground") || role.contains("Power")
+        let marked = design.board.layers.get(copper[*i].0 as usize).map(|l| l.kind);
+        let is_marked = marked == Some(LayerKind::Copper(CopperUse::Power));
+        is_marked || role.contains("Ground") || role.contains("Power")
     };
     let (above, below) = ((0..at).rev(), at + 1..copper.len());
     let mut found: Vec<usize> = above

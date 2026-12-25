@@ -1,6 +1,6 @@
 //! The window for how the board is made: its layers, and the rules its copper keeps to.
 //!
-//! - `stack`: the page of layers; `rules`: the pages of design rules
+//! - `stack`: the page of the layer stack; `rules`: the pages of design rules
 //! - `grid`: the tables and notes on a page
 
 mod grid;
@@ -13,12 +13,13 @@ use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Role, Styled, W
 
 use crate::{
     layout::Rect,
-    overlays::OverlayContent,
+    overlays::{OverlayContent, room_for_window},
     panels::section::{list_line, scroller},
     widgets::{glide, plate},
     workspace::Workspace,
 };
 use grid::Page;
+pub(crate) use stack::StackPage;
 
 /// The pages, in the order they are listed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -49,18 +50,12 @@ impl Workspace {
     }
 
     pub(crate) fn setup_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let screen = window.viewport_size();
-        let wide = 920_f32.min(f32::from(screen.width) - 32.);
-        let high = 640_f32.min(f32::from(screen.height) - 40.);
-        let page = self.setup_body();
-        let scroll = self.scroll("setup");
-        let page = div()
-            .id("page")
-            .overflow_x_scroll()
-            .pl(px(16.))
-            .pr(px(24.))
-            .pb(px(16.))
-            .children(page);
+        let (wide, high) = room_for_window(window);
+        let (wide, high) = (wide.min(1180.), high.min(700.));
+        let page = match self.setup_page {
+            SetupPage::Stack => self.stack_view(window, cx),
+            _ => self.rules_view(),
+        };
         let whole = self
             .window_frame("setup", "Board setup", wide, cx)
             .h(px(high))
@@ -72,19 +67,32 @@ impl Workspace {
                     .pt(px(6.))
                     .flex()
                     .child(self.setup_pages(cx))
-                    .child(scroller("setupPage", &scroll, page).h_full().min_w_0()),
+                    .child(page.flex_1().h_full().min_w_0()),
             );
         div().child(whole)
     }
 
-    fn setup_body(&self) -> Vec<AnyElement> {
+    fn rules_view(&mut self) -> Div {
+        let scroll = self.scroll("setup");
+        let page = div()
+            .id("page")
+            .overflow_x_scroll()
+            .pl(px(16.))
+            .pr(px(24.))
+            .pb(px(16.))
+            .children(self.rules_body());
+        scroller("setupPage", &scroll, page)
+    }
+
+    fn rules_body(&self) -> Vec<AnyElement> {
         let design = &self.design;
         let page = Page {
             theme: &self.theme,
             unit: self.unit(),
         };
         match self.setup_page {
-            SetupPage::Stack => page.stack(design, |layer| self.colour_of(layer)),
+            // It has a view of its own, as it can be changed.
+            SetupPage::Stack => vec![],
             SetupPage::Classes => page.classes(design),
             SetupPage::BetweenClasses => page.between_classes(&design.board.classes),
             SetupPage::Areas => page.areas(&design.board),

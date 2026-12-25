@@ -9,6 +9,7 @@ use std::{
 use gpui::{AppContext, Context, PathPromptOptions, Window};
 
 use crate::{
+    board_setup::StackPage,
     design::{Design, open::open_with},
     drawings::shows::BoardShows,
     editing::{RecoveryCopy, Then},
@@ -141,6 +142,7 @@ impl Workspace {
         self.drafting.open(&design);
         self.sheet_tools = SheetTools::default();
         self.export.open(&design);
+        self.stack_page = StackPage::default();
         self.simulation = Simulation::new(&design);
         self.board_shows = BoardShows::new(&design);
         self.design = Arc::new(design);

@@ -30,6 +30,7 @@ pub(crate) fn tabs<V: 'static>(
         .children(names.into_iter().enumerate().map(|(i, name)| {
             let (is_on, over, pick) = (on == Some(i), theme.ink, pick.clone());
             press(i, name, theme)
+                .debug_selector(|| name.into())
                 .role(Role::Tab)
                 .aria_selected(is_on)
                 .h_full()

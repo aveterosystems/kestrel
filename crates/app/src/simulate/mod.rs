@@ -40,6 +40,7 @@ use crate::{
 };
 
 pub(crate) use rails::is_ground;
+pub(crate) use signals::{fitting, limits, planes};
 
 /// The results that can be on show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,7 +80,7 @@ pub(crate) struct Simulation {
     pub rails: Vec<Rail>,
     /// The net that is on show.
     net: Option<NetId>,
-    setup: Setup,
+    pub(crate) setup: Setup,
     unsaved: bool,
     saving: Option<Task<()>>,
     engine: Option<(Background, Task<()>)>,

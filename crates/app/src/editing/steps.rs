@@ -52,6 +52,13 @@ impl Workspace {
         (!outcome.change.is_empty()).then_some(outcome.change)
     }
 
+    /// Undoes the last step, or does the last one that was undone again.
+    pub(crate) fn run_step(&mut self, back: bool, cx: &mut Context<Self>) {
+        self.put_back(cx);
+        self.toast = None;
+        if back { self.undo(cx) } else { self.redo(cx) }
+    }
+
     pub(super) fn undo(&mut self, cx: &mut Context<Self>) {
         self.drop_asked_refill();
         if let Some(change) = self.editing.history.undo() {
@@ -100,6 +107,9 @@ impl Workspace {
             };
         }
         self.find_groups();
+        if changes.iter().any(|change| change.restacked) {
+            self.stack_page.restacked();
+        }
         if !matches!(self.selection, Selection::Nothing) {
             self.leave_finding(cx);
         }

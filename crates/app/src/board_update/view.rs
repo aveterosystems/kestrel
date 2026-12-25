@@ -5,6 +5,7 @@ use gpui_base::{Scrollbar, motion::Easing};
 
 use super::{lines::LINE, review::Review};
 use crate::{
+    overlays::room_for_window,
     widgets::{Seg, button, choice, eased, main_button, seg},
     workspace::Workspace,
 };
@@ -13,8 +14,7 @@ const WIDE: f32 = 440.;
 
 impl Workspace {
     pub(crate) fn update_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let screen = window.viewport_size();
-        let list = self.update_list(f32::from(screen.height) * 0.5, cx);
+        let list = self.update_list(room_for_window(window).1 * 0.5, cx);
         let (about, foot, matching) = (self.about_change(), self.update_foot(cx), self.matching_line(cx));
         let whole = self
             .window_frame("update window", "Update board from schematic", wide(window), cx)

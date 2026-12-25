@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use ecad_model::{Board, Rect};
+use ecad_model::{Board, Layer, Nm, Rect, StackLayer};
 
 use crate::bounds::{around, reach};
 use crate::item::Item;
@@ -19,6 +19,8 @@ pub struct Change {
     pub added: Vec<Item>,
     /// Groups were made, broken up or locked, or have other things in them.
     pub regrouped: bool,
+    /// The layer stack is another one.
+    pub restacked: bool,
     /// Areas, and footprints with areas, that only have other copper, in order, with the numbers they have now.
     pub refilled: Vec<Item>,
     /// Around what changed or went, as it was, texts included. Empty when nothing was there.
@@ -35,6 +37,7 @@ impl Default for Change {
             removed: vec![],
             added: vec![],
             regrouped: false,
+            restacked: false,
             refilled: vec![],
             before: Rect::EMPTY,
             after: Rect::EMPTY,
@@ -49,6 +52,7 @@ impl Change {
             before: all(old, [&changed, &removed]),
             after: all(new, [&changed, &added]),
             regrouped: !Arc::ptr_eq(&old.groups, &new.groups) && old.groups != new.groups,
+            restacked: stack_of(old) != stack_of(new),
             changed,
             removed,
             added,
@@ -62,7 +66,12 @@ impl Change {
 
     /// Whether nothing is different but the copper of areas, which follows from the rest.
     pub fn is_only_copper(&self) -> bool {
-        self.changed.is_empty() && self.removed.is_empty() && self.added.is_empty() && !self.regrouped
+        self.touches_nothing() && !self.regrouped && !self.restacked
+    }
+
+    /// Whether everything on the board is where it was, as it was.
+    pub(crate) fn touches_nothing(&self) -> bool {
+        self.changed.is_empty() && self.removed.is_empty() && self.added.is_empty()
     }
 
     /// The number an item has after the step, or `None` when it is gone.
@@ -118,11 +127,17 @@ impl Change {
             removed: self.added.clone(),
             added: self.removed.clone(),
             regrouped: self.regrouped,
+            restacked: self.restacked,
             refilled: self.refilled_before().collect(),
             before: self.after,
             after: self.before,
         }
     }
+}
+
+/// What says how the board itself is made.
+fn stack_of(board: &Board) -> (Nm, &[Layer], &[StackLayer]) {
+    (board.thickness, &board.layers, &board.stackup)
 }
 
 /// All that several changes, one after the other, have touched.

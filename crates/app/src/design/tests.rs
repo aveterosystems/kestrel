@@ -6,7 +6,7 @@ use ecad_model::{Board, LayerId, NetId, Schematic, mm};
 use crate::design::{
     Design,
     connections::Connections,
-    electrical::{ampacity, microstrip, ohms},
+    electrical::{ampacity, ohms},
     names::{by_name, length, net_short},
     open::open_design,
 };
@@ -18,16 +18,6 @@ fn current_matches_the_ipc_2221_chart() {
     assert!((ampacity(254_000, 35_000, false) - 0.4425).abs() < 0.005);
     // A square of one ounce copper is about half a milliohm.
     assert!((ohms(1e6, 1_000_000, 35_000) - 0.000491).abs() < 1e-5);
-}
-
-#[test]
-fn widths_for_an_impedance_solve_the_formula() {
-    let d = crate::example::design();
-    let top = d.facts.copper[0];
-    let w = d.width_for(50., top).expect("the top layer has a plane under it");
-    assert!((microstrip(w as f64, 100_000., d.foil(top) as f64, 4.5) - 50.).abs() < 0.01);
-    assert_eq!(d.width_for(50., d.facts.copper[1]), None);
-    assert_eq!(d.width_for(5000., top), None);
 }
 
 #[test]
