@@ -106,6 +106,7 @@ The copper of areas follows from the rest of the board, so it is not part of wha
 `History` in `crates/edit` keeps the steps that are done and those that were undone. A step holds what it changed as it was before, and nothing of the rest of the board. `version()` is the number of the last step that is done, so the board is as saved when it is the number that was saved.
 
 - `apply` makes a step of a command. `apply_as_one` makes one of several, such as a drag that turned the part on its way.
+- `replace` takes over a whole board, for more or fewer copper layers. KiCad names inner layers by their place, so nearly everything in the file changes: `ecad_kicad::relayer` rewrites it and reads it again. The board then belongs to another file, and `History::file` says which. `Workspace::relayer` works all of it out away from the interface, and undo over such a step goes the same way.
 - `apply_more` puts a command into the last step if that has the same name and changed exactly the same things, and nothing was added, removed or grouped. Otherwise it makes a new step. What was there before the first command stays, so one undo takes back all of it, and the step gets a new number, as the board is not what was saved. Only the arrow keys use it, within a second of each other: `Workspace::edit_by_key`.
 - `labels` gives the names of all steps in order, `depth` how many of them are done, and `go_to` undoes or redoes until so many are. It gives back a `Change` for each step on the way, and the window takes them in at once. The history panel is no more than that list.
 
@@ -222,6 +223,7 @@ All paths are below `crates/app/src`.
 | Its figures typed in, and materials with their figures | `board_setup/stack/figures.rs`, `board_setup/stack/materials.rs` |
 | The width of each impedance on every layer | `board_setup/stack/impedance.rs`, `board_setup/stack/widths.rs` |
 | What a change to the stack does | `command/stack/` in `crates/edit/src`, `write/stackup.rs` in `crates/kicad/src` |
+| Adding and removing copper layers | `board_setup/stack/pairs.rs`, then `editing/relayer.rs` and `design/relayered.rs`; `command/stack/layers.rs` in `crates/edit/src`, `write/relayer/` in `crates/kicad/src` |
 | **Over the window** | |
 | Palette, list of shortcuts, About | `overlays/palette.rs`, `overlays/shortcuts.rs`, `overlays/about.rs` |
 | Small windows under a button: layouts, filter, appearance | `overlays/popovers/` |

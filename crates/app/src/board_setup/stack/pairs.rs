@@ -138,18 +138,55 @@ fn places(board: &Board, sheet: usize) -> Vec<(LayerId, bool)> {
     }
 }
 
-/// What is only on these layers, in words.
+/// What is on these layers, in words.
 fn what_goes(board: &Board, layers: [LayerId; 2]) -> String {
     let tracks = board.tracks.iter().filter(|t| layers.contains(&t.layer)).count();
-    let areas = board.zones.iter().filter(|z| {
-        let mut on = z.layers.iter().peekable();
-        z.keepout.is_none() && on.peek().is_some() && on.all(|layer| layers.contains(&layer))
-    });
+    let areas = board.zones.iter().filter(|z| z.keepout.is_none());
+    let areas = areas.filter(|z| layers.iter().any(|l| z.layers.contains(*l))).count();
     let count = |n: usize, what: &str| format!("{n} {what}{}", if n == 1 { "" } else { "s" });
-    match (tracks, areas.count()) {
-        (0, 0) => "which have no tracks or areas".to_owned(),
-        (tracks, 0) => format!("with {}", count(tracks, "track")),
-        (0, areas) => format!("with {}", count(areas, "copper area")),
-        (tracks, areas) => format!("with {} and {}", count(tracks, "track"), count(areas, "copper area")),
+    let (tracks, areas) = (
+        (tracks > 0).then(|| count(tracks, "track")),
+        (areas > 0).then(|| format!("the copper of {}", count(areas, "area"))),
+    );
+    match (tracks, areas) {
+        (Some(tracks), Some(areas)) => format!("with {tracks} and {areas}"),
+        (Some(one), None) | (None, Some(one)) => format!("with {one}"),
+        (None, None) => "which have no tracks or areas".to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn places_are_beside_the_sheet_that_is_picked() {
+        let board = crate::example::design().board;
+        let at = |kind| board.stackup.iter().position(|s| s.kind == kind).unwrap();
+        let (top, second) = (at(StackKind::Copper(LayerId(0))), at(StackKind::Copper(LayerId(1))));
+        let (first, next) = (LayerId(0), LayerId(1));
+        assert_eq!(places(&board, top), [(first, true)], "never on the outside");
+        assert_eq!(places(&board, top + 1), [(first, true), (next, false)]);
+        assert_eq!(places(&board, second), [(next, false), (next, true)]);
+        assert_eq!(places(&board, 0), [(first, true)], "from the mask inwards");
+        let last = board.copper().last().unwrap();
+        assert_eq!(places(&board, board.stackup.len() - 1), [(last, false)]);
+        assert_eq!(places(&Board::default(), 3), []);
+    }
+
+    #[test]
+    fn what_goes_with_a_layer_is_counted() {
+        let mut board = crate::example::design().board;
+        let track = board.tracks[0];
+        let both = [LayerId(1), LayerId(6)];
+        std::sync::Arc::make_mut(&mut board.zones).clear();
+        let on = |layer: u8| ecad_model::Track {
+            layer: LayerId(layer),
+            ..track
+        };
+        board.tracks = std::sync::Arc::new(vec![on(0)]);
+        assert_eq!(what_goes(&board, both), "which have no tracks or areas");
+        board.tracks = std::sync::Arc::new(vec![on(0), on(1), on(6)]);
+        assert_eq!(what_goes(&board, both), "with 2 tracks");
     }
 }
