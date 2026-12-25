@@ -2,7 +2,12 @@
 
 use gpui::{Context, Div, Styled, div, prelude::*, px};
 
-use crate::{NAME, overlays::INSET, widgets::link, workspace::Workspace};
+use crate::{
+    NAME,
+    overlays::INSET,
+    widgets::{icon, icons, link},
+    workspace::Workspace,
+};
 
 impl Workspace {
     pub(super) fn about_view(&self, cx: &mut Context<Self>) -> Div {
@@ -10,6 +15,7 @@ impl Workspace {
         let line = |s: String| div().mt(px(8.)).text_color(theme.ink2).child(s);
         let body = div()
             .px(px(INSET))
+            .child(div().text_color(theme.act).child(icon(icons::MARK).size(px(72.))))
             .child(line(format!("Version {}, an early build.", env!("CARGO_PKG_VERSION"))))
             .child(line(
                 "It opens, checks, simulates, edits and exports KiCad projects. No board has been made from its files yet, \
