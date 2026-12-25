@@ -3,7 +3,7 @@
 //! A box shows what the board says until someone types in it. Enter, or leaving the box, makes the change, which is
 //! one step. What cannot be read or done is said under the box, and changes nothing.
 
-use ecad_edit::{AreaSetting, Command, Item, Setting};
+use ecad_edit::{AreaSetting, Command, Item, Setting, TextSetting};
 use ecad_model::{Board, Point, Zone};
 use gpui::{Context, Div, ParentElement, Styled, Window, div, px};
 
@@ -27,13 +27,26 @@ pub(crate) enum Figure {
     SpokeGap,
     SpokeWidth,
     Priority,
+    TextHeight,
+    TextThickness,
+    /// Of the next mounting hole, which is a choice of the tool and not of the selection, as are those below.
+    HoleSize,
+    Rows,
+    Columns,
+    PitchX,
+    PitchY,
+    Count,
+    /// How far each copy round a circle turns from the one before.
+    Step,
+    CentreX,
+    CentreY,
 }
 
 /// The boxes that have been on show, each with what is in it.
 pub(crate) type Boxes = TypedBoxes<Figure>;
 
 impl Figure {
-    fn name(self) -> &'static str {
+    pub(super) fn name(self) -> &'static str {
         match self {
             Self::X => "X",
             Self::Y => "Y",
@@ -46,6 +59,17 @@ impl Figure {
             Self::SpokeGap => "Gap round pads",
             Self::SpokeWidth => "Spoke width",
             Self::Priority => "Priority",
+            Self::TextHeight => "Height",
+            Self::TextThickness => "Thickness",
+            Self::HoleSize => "Drill",
+            Self::Rows => "Rows",
+            Self::Columns => "Columns",
+            Self::PitchX => "Across",
+            Self::PitchY => "Down",
+            Self::Count => "Copies",
+            Self::Step => "Angle",
+            Self::CentreX => "Centre X",
+            Self::CentreY => "Centre Y",
         }
     }
 
@@ -62,6 +86,8 @@ impl Figure {
             (Self::Width, Item::Shape(n)) => Some(board.shapes.get(n as usize)?.width as f64),
             (Self::ViaSize, Item::Via(n)) => Some(board.vias.get(n as usize)?.size as f64),
             (Self::ViaHole, Item::Via(n)) => Some(board.vias.get(n as usize)?.drill as f64),
+            (Self::TextHeight, Item::Text(n)) => Some(board.texts.get(n as usize)?.style.size.1 as f64),
+            (Self::TextThickness, Item::Text(n)) => Some(board.texts.get(n as usize)?.style.thickness? as f64),
             (_, Item::Zone(n)) => self.of_area(board.zones.get(n as usize)?),
             _ => None,
         }
@@ -78,10 +104,10 @@ impl Figure {
         })
     }
 
-    fn show(self, value: f64, unit: Unit) -> String {
+    pub(super) fn show(self, value: f64, unit: Unit) -> String {
         match self {
-            Self::Priority => format!("{value}"),
-            Self::Angle => format!("{}", (value * 100.).round() / 100.),
+            Self::Priority | Self::Rows | Self::Columns | Self::Count => format!("{value}"),
+            Self::Angle | Self::Step => format!("{}", (value * 100.).round() / 100.),
             _ => unit.show(value, 3),
         }
     }
@@ -103,6 +129,9 @@ impl Figure {
                 let number = typed.parse().map_err(|_| "A priority is a whole number from 0.")?;
                 Setting::Area(AreaSetting::Priority(number))
             }
+            Self::TextHeight => Setting::Text(TextSetting::Height(length()?)),
+            Self::TextThickness => Setting::Text(TextSetting::Thickness(length()?)),
+            _ => return Err("That is chosen for the tool, not for what is selected."),
         })
     }
 }
@@ -144,6 +173,9 @@ impl Workspace {
     /// What a figure is of all that is selected and has it. `Some(None)` when they differ. What is carried is where it
     /// is now.
     fn figure_of_selection(&self, figure: Figure) -> Option<Option<f64>> {
+        if figure.is_choice() {
+            return Some(self.choice_figure(figure));
+        }
         let things = self.selection.things();
         let carried = self.editing.carried.as_ref().filter(|c| !c.is_new());
         let (board, by) = match carried {
@@ -166,6 +198,9 @@ impl Workspace {
         let Some((words, shown, (revision, about))) = self.editing.boxes.typed(&figure, cx) else {
             return;
         };
+        if figure.is_choice() {
+            return self.choice_entered(figure, &words, &shown, leaving, window, cx);
+        }
         // The numbers of what it was about hold only as long as nothing else has changed the board.
         let holds = revision == self.editing.revision && self.editing.carried.is_none();
         if words == shown || !holds {
@@ -193,7 +228,13 @@ impl Workspace {
         cx.notify();
     }
 
-    fn fill_figure_box(&mut self, figure: Figure, words: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn fill_figure_box(
+        &mut self,
+        figure: Figure,
+        words: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let about = (self.editing.revision, self.selection.clone());
         self.editing.boxes.fill(&figure, words, about, window, cx);
     }

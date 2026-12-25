@@ -57,6 +57,11 @@ fn tool_note(id: &str) -> &'static str {
     }
 }
 
+/// The sentences of a hint, each with its full stop.
+fn sentences(note: &'static str) -> impl Iterator<Item = &'static str> {
+    note.split_inclusive(". ").map(str::trim_end)
+}
+
 impl Workspace {
     pub(crate) fn toolbar(&mut self, rect: Rect, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = self.theme.clone();
@@ -121,10 +126,36 @@ impl Workspace {
             .gap(px(8.))
             .px(px(8.))
             .text_color(self.theme.ink3)
-            .child(div().flex_1().min_w_0().truncate().child(note))
+            .child(self.hint(note))
             .children(self.routing_choices_in_short(cx))
             .children(self.outline_choices_in_short(cx))
             .children(self.footprint_choices_in_short(cx).filter(|_| self.in_footprint()))
+    }
+
+    /// The hint in whole sentences. One that does not fit goes, with those after it, to a line that is cut off, so no
+    /// hint is ever cut mid-word; the whole of it is in the tooltip.
+    fn hint(&self, note: &'static str) -> Stateful<Div> {
+        let mut row = div()
+            .id("hint")
+            .debug_selector(|| "hint".into())
+            .flex_1()
+            .min_w_0()
+            .h(px(18.))
+            .overflow_hidden()
+            .flex()
+            .flex_wrap()
+            // Without something before it, a first sentence too long for the line would stay on it and be cut.
+            .child(div().w(px(0.)).h(px(18.)));
+        for (i, sentence) in sentences(note).enumerate() {
+            row = row.child(
+                div()
+                    .debug_selector(move || format!("hint {i}"))
+                    .flex_none()
+                    .when(i > 0, |s| s.pl(px(4.)))
+                    .child(sentence),
+            );
+        }
+        row.when(!note.is_empty(), |s| s.tooltip(tip(&self.theme, note, String::new())))
     }
 
     fn side_button(

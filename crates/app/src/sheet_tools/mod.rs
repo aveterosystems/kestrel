@@ -2,7 +2,7 @@
 //!
 //! - `snap`: where a click lands, and what it joins there
 //! - `line`: a wire while it is drawn; `wiring`: drawing wires and buses, and marking pins that are left open
-//! - `naming`: the small box that asks for a name in the drawing
+//! - `naming`: the small box that asks for a name in the drawing, also for the words of a text on the board
 //! - `labels`: naming nets, and renaming them; `frames`: child sheets and their pins
 //! - `power`: the menu of power symbols, and `usual_power`: those that are there without KiCad
 //! - `marks`: what is drawn over the sheet meanwhile
@@ -25,6 +25,7 @@ use gpui::{App, Context, Window};
 use crate::{drafting::Template, drawings::schematic::GRID, workspace::Workspace};
 use line::Line;
 use naming::NameBox;
+pub(crate) use naming::Naming;
 
 /// The tools that work by clicks on a sheet.
 const TOOLS: [&str; 8] = ["wire", "bus", "label", "global", "port", "nc", "sheet", "note"];

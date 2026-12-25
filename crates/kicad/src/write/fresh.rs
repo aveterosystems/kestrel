@@ -259,7 +259,7 @@ fn style_name(style: LineStyle) -> &'static str {
     }
 }
 
-fn fill_name(fill: Fill) -> &'static str {
+pub(super) fn fill_name(fill: Fill) -> &'static str {
     match fill {
         Fill::None => "no",
         Fill::Solid => "yes",

@@ -7,6 +7,8 @@ use ecad_model::*;
 use super::add::New;
 use super::draft::Draft;
 use super::foreign::Foreign;
+use super::references::{letters_of, next_reference};
+use super::setting::set_property;
 use super::units::Units;
 use super::{Error, check_place, group};
 use crate::bounds::{around, body};
@@ -40,12 +42,14 @@ impl Clipboard {
         around(self.units.iter().flatten().map(|&i| body(&self.from, i)))
     }
 
-    pub(super) fn paste(&self, draft: &mut Draft, by: Point) -> Result<(), Error> {
+    /// Puts the copies on the board, moved by `by`, and gives what it put there.
+    pub(super) fn paste(&self, draft: &mut Draft, by: Point) -> Result<Vec<Item>, Error> {
         check_place(by)?;
         // The layers of a loaded board are never written to, so sharing them means the same file.
         let same = Arc::ptr_eq(&self.from.layers, &draft.board.layers);
         let mut foreign = (!same).then(|| Foreign::new(&self.from, &draft.board));
         let mut copies = Vec::new();
+        let mut added = Vec::new();
         for unit in &self.units {
             let original = unit.first().and_then(|i| self.from.origin(i.src(&self.from)));
             let number = same.then(|| draft.number(original));
@@ -64,12 +68,87 @@ impl Clipboard {
                 copies.extend(item.src(&self.from).map(|old| (old, number)));
                 let copy = draft.add(new);
                 draft.carry(&[copy], Motion::Shift(by));
+                added.push(copy);
             }
         }
         // The lines of one dimension share their number.
         copies.dedup();
         group::copy(draft, &self.from, same, &copies);
+        Ok(added)
+    }
+}
+
+impl Clipboard {
+    /// Puts copies on the board as an array, the first moved by `by`. With `renumber` every part that is put there
+    /// gets the next free reference with its letters, as KiCad's array tool gives them.
+    pub(super) fn paste_array(&self, draft: &mut Draft, by: Point, array: &Array, renumber: bool) -> Result<(), Error> {
+        for (offset, turn) in array.places()? {
+            let copies = self.paste(draft, by + offset)?;
+            if let Array::Circle { centre, .. } = *array
+                && turn != 0.0
+            {
+                draft.carry(
+                    &copies,
+                    Motion::Turn {
+                        about: centre,
+                        angle: turn,
+                    },
+                );
+            }
+            for item in copies.into_iter().filter(|_| renumber) {
+                let Item::Footprint(n) = item else { continue };
+                let Some(letters) = letters_of(draft.board.footprints[n as usize].reference()) else {
+                    continue;
+                };
+                let reference = next_reference(&draft.board, letters);
+                set_property(draft, n, "Reference", &reference.into())?;
+            }
+        }
         Ok(())
+    }
+}
+
+/// How the copies of an array are laid out.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Array {
+    /// Rows down and columns across, each `pitch` from the one before.
+    Grid { rows: u32, columns: u32, pitch: Point },
+    /// Round a centre, each turned `angle` degrees further than the one before.
+    Circle { count: u32, angle: f64, centre: Point },
+}
+
+/// The most copies one array makes, so a slip of the keyboard cannot fill the board.
+const MOST: u32 = 1000;
+
+impl Array {
+    /// How many copies it makes.
+    pub fn count(&self) -> u32 {
+        match *self {
+            Self::Grid { rows, columns, .. } => rows.saturating_mul(columns),
+            Self::Circle { count, .. } => count,
+        }
+    }
+
+    /// How far each copy is from the first, and how far it turns about the centre, or why it cannot be made.
+    pub fn places(&self) -> Result<Vec<(Point, f64)>, Error> {
+        if !(1..=MOST).contains(&self.count()) {
+            return Err(Error::Unfit("An array has from 1 to 1000 copies."));
+        }
+        match *self {
+            Self::Grid { pitch: Point::ZERO, .. } if self.count() > 1 => {
+                Err(Error::Unfit("The copies would lie on top of each other. Give a pitch."))
+            }
+            Self::Grid { rows, columns, pitch } => Ok((0..rows)
+                .flat_map(|r| {
+                    (0..columns).map(move |c| (Point::new(pitch.x * Nm::from(c), pitch.y * Nm::from(r)), 0.0))
+                })
+                .collect()),
+            Self::Circle { angle, .. } if !angle.is_finite() => Err(Error::Unfit("That is not an angle.")),
+            Self::Circle { count, angle, .. } if count > 1 && (angle.rem_euclid(360.0) == 0.0) => Err(Error::Unfit(
+                "The copies would lie on top of each other. Give an angle.",
+            )),
+            Self::Circle { count, angle, .. } => Ok((0..count).map(|k| (Point::ZERO, angle * f64::from(k))).collect()),
+        }
     }
 }
 

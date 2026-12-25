@@ -1,7 +1,8 @@
-//! The small box that asks for a name in the drawing, where the thing with that name goes.
+//! The small box that asks for a name in the drawing, where the thing with that name goes. On the board it asks for the
+//! words of a text.
 
 use ecad_edit::schematic::SheetItem;
-use ecad_model::{Label, Point, Rect};
+use ecad_model::{Label, LayerId, Point, Rect};
 use gpui::{
     AnyElement, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Role, Styled, Window,
     anchored, deferred, point, px,
@@ -17,14 +18,14 @@ use crate::{
 /// The box while it is open.
 pub(crate) struct NameBox {
     state: Entity<InputState>,
-    /// Where on the sheet it stands.
+    /// Where on the sheet or board it stands.
     pub(super) at: Point,
     pub(super) what: Naming,
 }
 
 /// What gets the name.
 #[derive(Clone, Debug)]
-pub(super) enum Naming {
+pub(crate) enum Naming {
     /// A new label in its place.
     Label(Label),
     /// The label that follows the pointer next.
@@ -36,6 +37,10 @@ pub(super) enum Naming {
     /// A pin on the child sheet at this place in the list of the sheet.
     Pin(u32, Label),
     Text,
+    /// A new text on the board, on a layer.
+    BoardText(LayerId),
+    /// What a text on the board says.
+    BoardWords(ecad_edit::Item),
 }
 
 impl Naming {
@@ -45,14 +50,20 @@ impl Naming {
             Self::Label(_) | Self::Next(_) | Self::Rename(_) => "Net name, then Enter",
             Self::Sheet(_) => "Sheet name, then Enter",
             Self::Pin(..) => "Pin name, then Enter",
-            Self::Text => "Text, then Enter",
+            Self::Text | Self::BoardText(_) | Self::BoardWords(_) => "Text, then Enter",
         }
     }
 }
 
+impl Naming {
+    fn is_on_board(&self) -> bool {
+        matches!(self, Self::BoardText(_) | Self::BoardWords(_))
+    }
+}
+
 impl Workspace {
-    /// Opens the box at a place on the sheet, with a name to type over.
-    pub(super) fn ask_name(
+    /// Opens the box at a place on the sheet or board, with a name to type over.
+    pub(crate) fn ask_name(
         &mut self,
         at: Point,
         name: &str,
@@ -91,10 +102,10 @@ impl Workspace {
 
     /// Closes the box without doing anything. False when there is none.
     pub(crate) fn close_name_box(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.sheet_tools.naming.take().is_none() {
+        let Some(name_box) = self.sheet_tools.naming.take() else {
             return false;
-        }
-        self.panes_focus[0].focus(window, cx);
+        };
+        self.panes_focus[usize::from(name_box.what.is_on_board())].focus(window, cx);
         cx.notify();
         true
     }
@@ -113,9 +124,11 @@ impl Workspace {
                 Naming::Sheet(area) => self.add_sheet(area, &name, cx),
                 Naming::Pin(child, pin) => self.add_sheet_pin(child, pin, &name, cx),
                 Naming::Text => self.add_text(name_box.at, &name, cx),
+                Naming::BoardText(layer) => self.add_board_text(name_box.at, layer, &name, cx),
+                Naming::BoardWords(item) => self.reword_board_text(item, &name, cx),
             };
         if is_done {
-            self.panes_focus[0].focus(window, cx);
+            self.panes_focus[usize::from(name_box.what.is_on_board())].focus(window, cx);
         } else {
             self.sheet_tools.naming = Some(name_box);
         }
@@ -125,9 +138,18 @@ impl Workspace {
     /// The box over the drawing.
     pub(crate) fn name_box_view(&self, window: &Window, cx: &Context<Self>) -> Option<AnyElement> {
         let name_box = self.sheet_tools.naming.as_ref()?;
-        let shows_sheet = matches!(self.view, View::Schematic | View::Split);
-        let eye = self.eye_of(DrawingId::Sheet, cx).filter(|_| shows_sheet)?;
-        let rect = self.sliding.drawn.panes[0];
+        let (eye, rect) = if name_box.what.is_on_board() {
+            (
+                self.eye_of(DrawingId::Board, cx)?,
+                self.sliding.drawn.panes[self.pane_of(DrawingId::Board)],
+            )
+        } else {
+            let shows_sheet = matches!(self.view, View::Schematic | View::Split);
+            (
+                self.eye_of(DrawingId::Sheet, cx).filter(|_| shows_sheet)?,
+                self.sliding.drawn.panes[0],
+            )
+        };
         let [x, y] = eye.on_canvas(name_box.at);
         let (x, y) = (rect.x + x as f32, rect.y + y as f32);
         let theme = &self.theme;

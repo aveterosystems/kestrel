@@ -13,14 +13,17 @@
 //!   old copper; `leaving`: asking before changes are lost; `recovery`: a copy for when the program stops before that;
 //!   `copying`: the whole project under another name
 //! - `amount`: reading lengths and angles with units and sums; `boxes`: the boxes they are typed in; `typed`: how any
-//!   box shows what the design says, and keeps what is typed
+//!   box shows what the design says, and keeps what is typed; `choice_figures`: boxes for what a tool makes next
+//! - `arrays`: pasting what was copied as a grid or round a circle
 
 pub(crate) mod amount;
 mod areas;
+mod arrays;
 pub(crate) mod boxes;
 mod carried;
 mod carry;
 mod catch_up;
+mod choice_figures;
 mod commands;
 mod copying;
 mod documents;
@@ -91,6 +94,10 @@ pub(crate) struct Editing {
     /// Goes up when the facts of the design have caught up.
     pub caught_up: u64,
     boxes: Boxes,
+    /// How the next array is laid out.
+    pub array: arrays::ArrayChoices,
+    /// The box for what texts on the board say.
+    pub words: typed::TypedBoxes<&'static str>,
 }
 
 impl Editing {
@@ -127,6 +134,8 @@ impl Editing {
             recovery: Recovery::default(),
             caught_up: 0,
             boxes: Boxes::default(),
+            array: arrays::ArrayChoices::default(),
+            words: typed::TypedBoxes::default(),
         }
     }
 
@@ -139,6 +148,7 @@ impl Editing {
             version: self.version + 1,
             caught_up: self.caught_up + 1,
             clipboard: self.clipboard.take(),
+            array: self.array,
             recovery: Recovery::new(self.recovery.root.take()),
             ..Self::new(design)
         };

@@ -54,7 +54,7 @@ pub(crate) enum Thing {
 
 impl Workspace {
     /// The area of the window a drawing is in.
-    fn pane_of(&self, drawing: DrawingId) -> usize {
+    pub(crate) fn pane_of(&self, drawing: DrawingId) -> usize {
         match drawing {
             DrawingId::Sheet => 0,
             DrawingId::Board => 1,

@@ -26,12 +26,33 @@ impl Workspace {
 
     /// The layer that everything selected is on, to choose another.
     pub(super) fn layer_box(&self, copper: bool, cx: &mut Context<Self>) -> Div {
-        let theme = &self.theme;
         let mut layers = self.selection.things().into_iter().filter_map(|i| self.layer_of(i));
         let first = layers.next();
         let layer = first.filter(|first| layers.all(|l| l == *first));
+        self.layer_chooser("onlayer", layer, copper, cx, |this, layer, cx| {
+            let items = this.selection.things();
+            this.edit(
+                &Command::Set {
+                    items,
+                    to: Setting::Layer(layer),
+                },
+                cx,
+            );
+        })
+    }
+
+    /// A button with a layer, or "Mixed", that opens the list of layers to choose from. Only copper with `copper`.
+    pub(crate) fn layer_chooser(
+        &self,
+        id: &'static str,
+        layer: Option<LayerId>,
+        copper: bool,
+        cx: &mut Context<Self>,
+        pick: fn(&mut Workspace, LayerId, &mut Context<Workspace>),
+    ) -> Div {
+        let theme = &self.theme;
         let name = layer.map_or("Mixed", |l| self.design.layer_name(l)).to_owned();
-        let button = chooser("onlayer", "Layer", name, theme)
+        let button = chooser(id, "Layer", name, theme)
             .w_full()
             .h(px(27.))
             .px(px(9.))
@@ -50,12 +71,17 @@ impl Workspace {
                     .child("Layer"),
             )
             .child(opens(button, cx, move |this, at, window, cx| {
-                let list = this.layer_lines(copper, layer);
+                let list = this.layer_lines(copper, layer, pick);
                 this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
             }))
     }
 
-    fn layer_lines(&self, copper: bool, on: Option<LayerId>) -> Vec<Option<MenuLine>> {
+    fn layer_lines(
+        &self,
+        copper: bool,
+        on: Option<LayerId>,
+        pick: fn(&mut Workspace, LayerId, &mut Context<Workspace>),
+    ) -> Vec<Option<MenuLine>> {
         let design = &self.design;
         let all = (0..design.board.layers.len().min(128)).map(|n| LayerId(n as u8));
         let list: Vec<LayerId> = if copper {
@@ -65,11 +91,7 @@ impl Workspace {
         };
         let line = |layer: LayerId| {
             let name = design.layer_name(layer).to_owned();
-            let line = MenuLine::new(name, move |this, _, cx| {
-                let items = this.selection.things();
-                let to = Setting::Layer(layer);
-                this.edit(&Command::Set { items, to }, cx);
-            });
+            let line = MenuLine::new(name, move |this, _, cx| pick(this, layer, cx));
             Some(line.on(on == Some(layer)))
         };
         list.into_iter().map(line).collect()

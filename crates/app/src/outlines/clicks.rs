@@ -1,9 +1,10 @@
-//! Corners by clicks, closing the outline, and the one step that puts it on the board.
+//! Corners by clicks, closing the outline, and the one step that puts it on the board. What is made from a fixed
+//! number of clicks is made in `placed`.
 
-use ecad_edit::outline::{Drawing, Leg};
+use ecad_edit::outline::{Drawing, Leg, leg_shape};
 use ecad_edit::{Command, New};
 use ecad_model::{Keepout, LayerSet, NetId, Point, ShapeKind, mm};
-use gpui::Context;
+use gpui::{Context, Window};
 
 use crate::{
     editing::places::snapped,
@@ -16,10 +17,10 @@ const CLOSE_BY: f64 = 8.;
 impl Workspace {
     /// The left button went down with a tool in hand. `twice` says that it is the second time in the same place, which
     /// closes the outline.
-    pub(crate) fn outline_pressed(&mut self, at: Point, twice: bool, cx: &mut Context<Self>) {
+    pub(crate) fn outline_pressed(&mut self, at: Point, twice: bool, window: &mut Window, cx: &mut Context<Self>) {
         let at = self.outline_landing(at, cx);
         let Some(bend) = self.settings.outlines.bend(self.tool) else {
-            return self.box_pressed(at, cx);
+            return self.point_pressed(at, window, cx);
         };
         let Some(drawing) = &mut self.outlines.drawing else {
             // The second click of a double-click belongs to the outline that the first one closed.
@@ -53,6 +54,12 @@ impl Workspace {
         };
         let made = match self.tool {
             "outline" => drawing.closed().map(|legs| self.edge_of(&legs)),
+            "shape" => self
+                .settings
+                .outlines
+                .shape
+                .shapes_of(&drawing)
+                .map(|kinds| self.drawings_of(kinds)),
             _ => drawing.ring().map(|ring| self.area_of(ring)),
         };
         match made {
@@ -65,36 +72,25 @@ impl Workspace {
         }
     }
 
-    /// The first corner of a box, or the second, which puts it on the board.
-    fn box_pressed(&mut self, at: Point, cx: &mut Context<Self>) {
-        let Some(first) = self.outlines.corner else {
-            self.select(Selection::Nothing, false, cx);
-            self.outlines.corner = Some(at);
-            return cx.notify();
-        };
-        if first.x == at.x || first.y == at.y {
+    /// The board's outline as a box between two corners.
+    pub(super) fn edge_box(&mut self, a: Point, b: Point, cx: &mut Context<Self>) {
+        if a.x == b.x || a.y == b.y {
+            // The first corner stays, so the next click can do better.
+            self.outlines.points = vec![a];
             return self.flash("A rectangle needs two corners that are apart both ways.", cx);
         }
-        let rect = ShapeKind::Rect {
-            a: first,
-            b: at,
-            radius: 0,
-        };
+        let rect = ShapeKind::Rect { a, b, radius: 0 };
         let Ok(new) = New::outline(&self.design.board, rect) else {
             return self.flash("The board has no Edge.Cuts layer to draw its outline on.", cx);
         };
-        self.outlines.corner = None;
+        self.outlines.points.clear();
         self.put_outline(vec![new], cx);
     }
 
     /// Lines and arcs on the edge of the board.
     fn edge_of(&self, legs: &[Leg]) -> Option<Vec<New>> {
-        let kind = |leg: &Leg| match *leg {
-            Leg::Line(start, end) => ShapeKind::Line { start, end },
-            Leg::Arc(arc) => ShapeKind::Arc(arc),
-        };
         legs.iter()
-            .map(|leg| New::outline(&self.design.board, kind(leg)).ok())
+            .map(|leg| New::outline(&self.design.board, leg_shape(leg)).ok())
             .collect()
     }
 
@@ -140,7 +136,7 @@ impl Workspace {
     }
 
     /// Puts what was drawn on the board as one step, selects it, and says what it is.
-    fn put_outline(&mut self, new: Vec<New>, cx: &mut Context<Self>) {
+    pub(super) fn put_outline(&mut self, new: Vec<New>, cx: &mut Context<Self>) {
         let Some(change) = self.edit(&Command::Add(new), cx) else {
             return;
         };
@@ -156,6 +152,10 @@ impl Workspace {
             },
             "rulearea" => format!("Rule area on {layer}."),
             "keepout" => "Keep-out on every copper layer.".into(),
+            "shape" => format!(
+                "Drawn on {}.",
+                self.drawing_layer().map_or("", |l| self.design.layer_name(l))
+            ),
             _ => "Board outline drawn.".into(),
         };
         self.flash(said, cx);

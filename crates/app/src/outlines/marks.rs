@@ -1,8 +1,8 @@
-//! What is drawn over the board while an outline is drawn: its pieces so far, the way to the pointer, and the line
-//! that would close it.
+//! What is drawn over the board while something is drawn: its pieces so far, the way to the pointer, the line that
+//! would close it, and the shape or hole that a click would make.
 
 use ecad_edit::outline::Leg;
-use ecad_model::{Point, Rect};
+use ecad_model::{Arc3, Point, Rect, ShapeKind};
 use ecad_render::{Mark, Tone};
 use gpui::App;
 
@@ -10,14 +10,17 @@ use crate::workspace::Workspace;
 
 impl Workspace {
     pub(crate) fn outline_marks(&self, cx: &App) -> Vec<Mark> {
+        let mut marks = self.lasso_marks();
         if !self.draws_outline() {
-            return self.grip_marks(cx);
+            marks.extend(self.grip_marks(cx));
+            return marks;
         }
         let Some(at) = self.pointer_on_board().map(|at| self.outline_landing(at, cx)) else {
-            return vec![];
+            return marks;
         };
-        if let Some(first) = self.outlines.corner {
-            return boxed(first, at);
+        if self.draws_box() {
+            marks.extend(self.click_marks(at));
+            return marks;
         }
         let Some(drawing) = &self.outlines.drawing else {
             return vec![Mark::Dot(at, Tone::Gold)];
@@ -28,17 +31,43 @@ impl Workspace {
             .chain(&drawing.to(at))
             .copied()
             .collect::<Vec<_>>();
-        let mut marks: Vec<Mark> = legs
-            .iter()
-            .flat_map(Leg::pieces)
-            .map(|(a, b)| Mark::Line(a, b, Tone::Gold))
-            .collect();
+        marks.extend(gold(legs.iter().flat_map(Leg::pieces)));
+        let open = self.tool == "shape" && self.draws_lines();
         if at == drawing.start() && drawing.closes_at(at) {
             let radius = self.pixels_on_board(7., cx) as i64;
             marks.push(Mark::Ring(at, radius, Tone::Gold));
-        } else if at != drawing.start() {
+        } else if at != drawing.start() && !open {
             marks.push(Mark::Line(at, drawing.start(), Tone::Ink));
         }
+        marks.push(Mark::Dot(at, Tone::Gold));
+        marks
+    }
+
+    /// What a click at a place would make with a tool that makes what it makes from a fixed number of clicks.
+    fn click_marks(&self, at: Point) -> Vec<Mark> {
+        let mut points = self.outlines.points.clone();
+        points.push(at);
+        let mut marks = match (self.tool, &points[..]) {
+            ("outline", &[a, b]) => gold(pieces(&ShapeKind::Rect { a, b, radius: 0 })),
+            ("hole", _) => {
+                let hole = self.settings.outlines.hole();
+                let pad = if hole.kind == ecad_edit::HoleKind::PlatedWithRing {
+                    hole.drill
+                } else {
+                    hole.drill / 2
+                };
+                vec![
+                    Mark::Ring(at, hole.drill / 2, Tone::Gold),
+                    Mark::Ring(at, pad, Tone::Gold),
+                ]
+            }
+            ("shape", _) => match self.settings.outlines.shape.shape(&points) {
+                Ok(kind) => gold(pieces(&kind)),
+                // Of an arc there is only the way to its middle so far.
+                Err(_) => gold(points.windows(2).map(|p| (p[0], p[1]))),
+            },
+            _ => vec![],
+        };
         marks.push(Mark::Dot(at, Tone::Gold));
         marks
     }
@@ -50,13 +79,36 @@ impl Workspace {
     }
 }
 
-/// The four sides of a box between two corners.
-fn boxed(a: Point, b: Point) -> Vec<Mark> {
-    let r = Rect::around([a, b]);
-    let corners = [r.min, Point::new(r.max.x, r.min.y), r.max, Point::new(r.min.x, r.max.y)];
-    let mut marks: Vec<Mark> = (0..4)
-        .map(|i| Mark::Line(corners[i], corners[(i + 1) % 4], Tone::Gold))
-        .collect();
-    marks.push(Mark::Dot(b, Tone::Gold));
-    marks
+fn gold(pieces: impl IntoIterator<Item = (Point, Point)>) -> Vec<Mark> {
+    pieces.into_iter().map(|(a, b)| Mark::Line(a, b, Tone::Gold)).collect()
+}
+
+/// The straight pieces a drawing is drawn by.
+fn pieces(kind: &ShapeKind) -> Vec<(Point, Point)> {
+    let ring = |corners: &[Point]| {
+        (0..corners.len())
+            .map(|i| (corners[i], corners[(i + 1) % corners.len()]))
+            .collect()
+    };
+    let along = |points: Vec<Point>| points.windows(2).map(|p| (p[0], p[1])).collect();
+    let step = ecad_model::MM / 200;
+    match kind {
+        ShapeKind::Line { start, end } => vec![(*start, *end)],
+        ShapeKind::Arc(arc) => along(arc.flatten(step)),
+        ShapeKind::Circle { centre, radius } => {
+            let edge = *centre + Point::new(*radius, 0);
+            let round = Arc3 {
+                start: edge,
+                mid: *centre - Point::new(*radius, 0),
+                end: edge,
+            };
+            along(round.flatten(step))
+        }
+        ShapeKind::Rect { a, b, .. } => {
+            let r = Rect::around([*a, *b]);
+            ring(&[r.min, Point::new(r.max.x, r.min.y), r.max, Point::new(r.min.x, r.max.y)])
+        }
+        ShapeKind::Polygon(rings) => rings.iter().flat_map(|r| ring(r)).collect::<Vec<_>>(),
+        ShapeKind::Bezier(points) => along(points.to_vec()),
+    }
 }

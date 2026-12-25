@@ -3,6 +3,7 @@
 use ecad_model::*;
 
 use super::fragment::Fragment;
+use super::fresh::fill_name;
 use super::motion::Motion;
 use super::points::{change_outline, points_of, pts};
 use super::{UNSAVED, Writer};
@@ -21,6 +22,7 @@ impl Writer<'_> {
         let known = Shape {
             kind: new.kind.clone(),
             width: new.width,
+            fill: new.fill,
             layer: new.layer,
             net: new.net,
             src: new.src,
@@ -39,6 +41,13 @@ impl Writer<'_> {
                 &["end", "pts", "angle"],
                 new.width,
             )?;
+        }
+        if old.fill != new.fill {
+            let fill = format!("(fill {})", fill_name(new.fill));
+            match node.get("fill") {
+                Some(old) => f.replace(old, &fill)?,
+                None => f.insert(node, &["stroke", "width"], &fill)?,
+            }
         }
         if old.net != new.net {
             self.names.set_net(f, node, new.net)?;
@@ -63,10 +72,16 @@ impl Writer<'_> {
                     radius: r,
                 },
                 ShapeKind::Circle { centre, radius },
-            ) if r == radius => {
+            ) => {
+                // The point on it stays where it was on the circle unless the circle grew or shrank.
                 let edge = node.get("end").and_then(point).ok_or(UNSAVED)?;
+                let edge = if r == radius {
+                    edge - *before + *centre
+                } else {
+                    *centre + Point::new(*radius, 0)
+                };
                 set("center", *centre)?;
-                set("end", edge - *before + *centre)
+                set("end", edge)
             }
             (ShapeKind::Arc(_), ShapeKind::Arc(arc)) if node.get("mid").is_some() => {
                 set("start", arc.start)?;

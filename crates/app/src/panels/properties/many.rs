@@ -95,6 +95,7 @@ impl Workspace {
         if kinds.tracks + kinds.drawings + kinds.areas + kinds.texts > 0 {
             out.push(self.lines_together(&things, &kinds, window, cx));
         }
+        out.extend(self.lettering_section(window, cx));
         if kinds.vias > 0 {
             let boxes = self.figure_boxes(&[Figure::ViaSize, Figure::ViaHole], window, cx);
             out.push(self.section("Vias", self.unit().name(), vec![boxes.into_any_element()], window, cx));
@@ -244,6 +245,7 @@ impl Workspace {
         if kinds.tracks > 0 {
             body.push(pairs_two(&theme, vec![row("Length", unit.show(long, 2))]));
         }
+        body.extend(self.fill_tick(cx));
         let title = if kinds.all_copper() { "Tracks" } else { "Drawn as" };
         self.section(title, unit.name(), body, window, cx)
     }

@@ -144,6 +144,13 @@ impl Workspace {
                     _ => self.carry_to(place, modifiers, cx),
                 };
             }
+            // Option on a thing keeps its drag level, and on nothing draws a lasso instead of a box.
+            if let Some(place) = place.filter(|_| drawing == DrawingId::Board && self.drag.is_some()) {
+                let start = self.drawing_position(drawing, from, cx);
+                if self.lasso_dragged(began && modifiers.alt, start, place, cx) {
+                    return;
+                }
+            }
         }
         self.pointer.over = None;
         if drawing == DrawingId::Solid && (button == MouseButton::Left || shift) {
@@ -220,6 +227,7 @@ impl Workspace {
                     self.board_click(at, thing, add, net, cx);
                 }
             },
+            (MouseButton::Left, true, Some(_)) if self.lasso_released(add, cx) => {}
             (MouseButton::Left, true, Some(at)) if self.tool == "select" => {
                 if let Some(end) = self.drawing_position(drawing, last, cx) {
                     self.select_in_box(drawing, Rect::around([at, end]), last.x < from.x, add, cx);
@@ -236,6 +244,18 @@ impl Workspace {
             DrawingId::Sheet => self.sheet_box(area, touching, cx),
             DrawingId::Board | DrawingId::Solid => self.board_box(area, touching, cx),
         };
+        self.select_found(drawing, found, area.min, add, cx);
+    }
+
+    /// Selects what a box or lasso found, or with `add` adds it to what is selected.
+    pub(crate) fn select_found(
+        &mut self,
+        drawing: DrawingId,
+        found: Selection,
+        at: Point,
+        add: bool,
+        cx: &mut Context<Self>,
+    ) {
         if add && found == Selection::Nothing {
             return;
         }
@@ -244,7 +264,7 @@ impl Workspace {
         } else {
             found
         };
-        self.pointer.clicked = Some((drawing, area.min));
+        self.pointer.clicked = Some((drawing, at));
         self.select(found, false, cx);
     }
 
@@ -343,7 +363,7 @@ impl Workspace {
                 moved: true,
                 button: MouseButton::Left,
                 ..
-            }) if *here == drawing && !self.is_held() && !self.lays_copper() => {
+            }) if *here == drawing && !self.is_held() && !self.lays_copper() && !self.outlines.is_lassoing() => {
                 let area = Rect::around([
                     self.drawing_position(drawing, *from, cx)?,
                     self.drawing_position(drawing, *last, cx)?,

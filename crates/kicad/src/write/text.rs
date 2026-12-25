@@ -53,6 +53,8 @@ impl Writer<'_> {
                 mirrored: new.style.mirrored,
                 size: new.style.size,
                 thickness: new.style.thickness,
+                bold: new.style.bold,
+                italic: new.style.italic,
                 ..old.style.clone()
             },
             src: new.src,
@@ -69,6 +71,7 @@ impl Writer<'_> {
         }
         change_size(f, node, &old.style, &new.style)?;
         change_justify(f, node, &old.style, &new.style)?;
+        change_font(f, node, &old.style, &new.style)?;
         change_outlines(f, node, old, new, moved)
     }
 }
@@ -121,6 +124,25 @@ fn change_justify(f: &mut Fragment, node: Node, old: &TextStyle, new: &TextStyle
         (None, _, Some(text)) => f.insert(node, &["layer", "uuid", "tstamp"], &format!("(effects {text})")),
         _ => Ok(()),
     }
+}
+
+/// Bold and italic, each changed where it stands so the rest of the font stays.
+fn change_font(f: &mut Fragment, node: Node, old: &TextStyle, new: &TextStyle) -> Result<(), Error> {
+    let font = || node.get("effects").and_then(|e| e.get("font")).ok_or(UNSAVED);
+    for (name, was, is) in [("bold", old.bold, new.bold), ("italic", old.italic, new.italic)] {
+        if was == is {
+            continue;
+        }
+        let font = font()?;
+        // Older files say it with a bare word, newer ones with a list.
+        for found in font.args().filter(|n| n.word() == name.as_bytes()) {
+            f.remove(found)?;
+        }
+        if is {
+            f.insert(font, &["face", "size", "thickness", "bold"], &format!("({name} yes)"))?;
+        }
+    }
+    Ok(())
 }
 
 /// The outlines KiCad worked out for letters. A file has them where they are on the board, also in a part.
