@@ -37,3 +37,20 @@ fn sheets_are_always_a_list_beside_nets_and_parts(cx: &mut TestAppContext) {
         assert_eq!(has, layers, "{id}");
     }
 }
+
+/// Taking up a tool leaves every tool where it was, and the tools follow the drawing that is worked on.
+#[gpui::test]
+fn no_tool_moves_when_another_is_taken_up(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    let mut places = vec![];
+    for id in ["vboard", "route", "zone", "measure", "select"] {
+        view.update_in(cx, |this, window, cx| this.run(id, window, cx));
+        cx.run_until_parked();
+        places.push(cx.debug_bounds("tool measure").expect("the measure tool shows"));
+    }
+    assert!(places.windows(2).all(|w| w[0] == w[1]), "{places:?}");
+    view.update_in(cx, |this, window, cx| this.run("vsch", window, cx));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("tool wire").is_some() && cx.debug_bounds("tool route").is_none());
+}

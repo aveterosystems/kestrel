@@ -62,8 +62,6 @@ impl Workspace {
             let unit = self.unit().name();
             out.push(self.section("This track", unit, vec![width, figures], window, cx));
         }
-        let choices = self.choice_boxes(cx);
-        out.push(self.section("Choices", "", choices, window, cx));
         if self.tool == "route" {
             let keys = KEYS.map(|(id, what)| row(self.keys.text(id), what));
             let shown = keys.into_iter().filter(|(keys, _)| !keys.is_empty());
