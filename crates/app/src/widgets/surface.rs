@@ -1,6 +1,6 @@
 //! What floats over the window, and the small headings on it.
 
-use gpui::{Div, FontWeight, Role, Stateful, div, prelude::*, px};
+use gpui::{Div, FontWeight, div, prelude::*, px};
 
 use crate::theme::Theme;
 
@@ -24,19 +24,4 @@ pub(crate) fn heading(name: &'static str) -> Div {
         .pb(px(4.))
         .font_weight(FontWeight::SEMIBOLD)
         .child(name)
-}
-
-/// The bar at the foot of a drawing, which lets a little of it through.
-pub(crate) fn floating_bar(id: &'static str, about: &'static str, theme: &Theme) -> Stateful<Div> {
-    floating(theme, NOTE)
-        .bg(theme.float.opacity(0.92))
-        .id(id)
-        .role(Role::Toolbar)
-        .aria_label(about)
-        .occlude()
-        .flex()
-        .items_center()
-        .h(px(36.))
-        .max_w_full()
-        .overflow_x_scroll()
 }

@@ -1,7 +1,8 @@
 //! The drawing areas: the board, the schematic and the board in 3D, and what they share.
 //!
-//! - `panes`: which drawing fills which area, and the layer controls that float over them
+//! - `panes`: which drawing fills which area
 //! - `bar`: the bar along the top of each drawing, with its name and its own buttons
+//! - `layer_strip`: the strip under the board, with a tab for each copper layer and how the others are drawn
 //! - `start`: what is there instead of them while no project is open
 //! - `eye`: the camera of a flat drawing and how it moves
 //! - `movement`: moving a drawing with the wheel, a pinch, a drag or the keys
@@ -16,6 +17,7 @@ pub(crate) mod board;
 pub(crate) mod board_3d;
 mod card;
 pub(crate) mod eye;
+mod layer_strip;
 mod movement;
 mod panes;
 pub(crate) mod pointer;

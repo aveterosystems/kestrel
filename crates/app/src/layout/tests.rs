@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde_json::json;
 
 use crate::layout::{
-    DropMove, Frame, Gap, Layout,
+    DropMove, FOOT, Frame, Gap, Layout,
     Panel::{self, *},
     Panes, Part, Rect, Side, TableTab,
     arrange::STATUS,
@@ -46,6 +46,35 @@ fn standard_layout_matches_the_mockup_to_the_pixel() {
         [Rect::new(248., 78., 457.5, 764.), Rect::new(706.5, 78., 457.5, 764.)]
     );
     assert_eq!(f.panel(Tables), None);
+}
+
+#[test]
+fn the_strip_of_layers_comes_off_the_bottom_of_both_drawings_and_their_line() {
+    let mut f = frame(&Layout::default());
+    f.make_foot();
+    assert_eq!(f.foot, Rect::new(248., 842. - FOOT, 916., FOOT));
+    assert_eq!(
+        f.panes,
+        [
+            Rect::new(248., 78., 457.5, 764. - FOOT),
+            Rect::new(706.5, 78., 457.5, 764. - FOOT)
+        ]
+    );
+    let line = f.gaps.iter().find(|(g, _)| *g == Gap::Split).map(|(_, r)| r.bottom());
+    assert_eq!(line, Some(842. - FOOT));
+}
+
+#[test]
+fn stacked_drawings_give_the_strip_only_from_the_lower_one() {
+    let mut f = Layout {
+        stack: true,
+        ..Layout::default()
+    }
+    .arrange(WIN, Panes::Both, &[(Layers, 435.)].into());
+    let upper = f.panes[0];
+    f.make_foot();
+    assert_eq!(f.panes[0], upper);
+    assert_eq!(f.panes[1].bottom(), f.foot.y);
 }
 
 #[test]

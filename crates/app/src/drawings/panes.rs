@@ -1,12 +1,10 @@
-//! Which drawing fills which area, and the names and layer controls that float over them.
+//! Which drawing fills which area, with the bar along its top.
 
-use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Role, Stateful, Styled, div, prelude::*, px};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, Role, Styled, div, prelude::*, px};
 
 use crate::{
-    drawings::shows::OtherLayers,
-    layout::{Panel, Rect},
-    overlays::Popover,
-    widgets::{Seg, choice, floating_bar, opens, place, press, quiet, seg, swatch, tip, wash},
+    layout::Rect,
+    widgets::place,
     workspace::{View, Workspace},
 };
 
@@ -78,7 +76,6 @@ impl Workspace {
             PaneContent::Board => "Board drawing",
             PaneContent::Board3d => "Board in 3D",
         };
-        let bar = i == 1 && !solid && self.view != View::Schematic && self.design.has_board;
         let ring = theme.act;
         let corners = self.pane_corners(i);
         let drawing = self.pane_content(what, cx);
@@ -116,82 +113,8 @@ impl Workspace {
                 self.results_scale()
                     .filter(|_| what == PaneContent::Board && self.view == View::Simulate),
             )
-            .when(bar, |s| s.child(self.layer_bar(cx)))
             .when(self.board_3d.pane == i, |s| s.children(self.board_3d_tools(cx)))
             .when(!self.has_nothing_open(), |s| s.child(self.drawing_bar(i, what, cx)))
             .into_any_element()
-    }
-
-    /// What the board shows, on the board itself, with a button for each layer when the Layers panel is out of the
-    /// way.
-    fn layer_bar(&self, cx: &mut Context<Self>) -> Div {
-        let with_layers = !self.settings.layout.is_seen(Panel::Layers);
-        let theme = &self.theme;
-        let design = &self.design;
-        let others = [OtherLayers::Show, OtherLayers::Dim, OtherLayers::Hide];
-        let on = others.iter().position(|o| *o == self.board_shows.others);
-        let modes = seg(
-            "others",
-            Seg::Plain,
-            ["All", "Dim", "Only"].map(choice).into(),
-            on,
-            theme,
-            cx,
-            move |this, i, _, cx| {
-                this.board_shows.others = others[i];
-                cx.notify();
-            },
-        );
-        let layers = design
-            .facts
-            .copper
-            .iter()
-            .enumerate()
-            .filter(|_| with_layers)
-            .map(|(i, l)| {
-                let on = i == self.board_shows.layer;
-                let seen = self.board_shows.seen.get(i).copied().unwrap_or(true);
-                let name = design.layer_name(*l).to_owned();
-                press(("layer", i), name.clone(), theme)
-                    .aria_selected(on)
-                    .h(px(26.))
-                    .px(px(9.))
-                    .gap(px(6.))
-                    .rounded(px(6.))
-                    .text_color(if on { theme.ink } else { theme.ink2 })
-                    .hover(|s| s)
-                    .when(on, |s| s.bg(theme.thumb))
-                    .when(!on, |s| s.child(wash(theme.raised, 6.)))
-                    .when(!seen, |s| s.opacity(0.45))
-                    .child(swatch(self.layer_colour(i)))
-                    .child(div().relative().child(name))
-                    .tooltip(tip(theme, design.facts.role[i].clone(), String::new()))
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_layer(i, cx)))
-            });
-        div()
-            .absolute()
-            .left(px(8.))
-            .right(px(8.))
-            .bottom(px(12.))
-            .flex()
-            .justify_center()
-            .child(
-                floating_bar("layerbar", "Layers", theme)
-                    .gap(px(1.))
-                    .px(px(5.))
-                    .child(modes.mr(px(5.)))
-                    .children(layers)
-                    .child(self.board_view_button(cx)),
-            )
-    }
-
-    /// Opens the choice of what the board shows.
-    fn board_view_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
-        let theme = &self.theme;
-        let view =
-            quiet("view", "View", false, theme).tooltip(tip(theme, "What the board shows", self.keys.text("viewopts")));
-        opens(view, cx, |this, at, window, cx| {
-            this.open_popover(Popover::View, Some(at), window, cx);
-        })
     }
 }

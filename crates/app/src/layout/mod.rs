@@ -20,6 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+pub(crate) use arrange::FOOT;
 pub(crate) use left_out::Part;
 pub(crate) use saved::{BUILT_IN, built_in};
 
@@ -175,10 +176,25 @@ pub(crate) struct Frame {
     pub stage: Rect,
     /// The left or upper drawing, and the board.
     pub panes: [Rect; 2],
+    /// The strip of layers under the drawings, when the board shows. Empty otherwise.
+    pub foot: Rect,
     pub window: (f32, f32),
 }
 
 impl Frame {
+    /// Takes a strip for the layers off the bottom of the drawings, so it never covers them.
+    pub(crate) fn make_foot(&mut self) {
+        let bottom = self.panes.iter().map(Rect::bottom).fold(self.bar.bottom(), f32::max);
+        let low = |r: &Rect| (r.bottom() - bottom).abs() < 1.;
+        self.foot = Rect::new(self.bar.x, bottom - FOOT, self.bar.w, FOOT);
+        for pane in self.panes.iter_mut().filter(|p| low(p)) {
+            pane.h -= FOOT;
+        }
+        for (_, r) in self.gaps.iter_mut().filter(|(g, r)| *g == Gap::Split && low(r)) {
+            r.h -= FOOT;
+        }
+    }
+
     pub(crate) fn panel(&self, p: Panel) -> Option<Rect> {
         self.panels.iter().find(|(q, ..)| *q == p).map(|(.., r)| *r)
     }
