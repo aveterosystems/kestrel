@@ -24,8 +24,11 @@ pub(crate) struct Toast {
 
 impl Workspace {
     pub(crate) fn flash(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
+        let text = text.into();
+        // Long enough to read it: people read some 15 letters in a second.
+        let time = ms(3200.max(text.chars().count() as u64 * 70));
         let timer = cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(ms(3200)).await;
+            cx.background_executor().timer(time).await;
             let _ = this.update(cx, |this, cx| {
                 if let Some(t) = &mut this.toast {
                     t.gone = Some(Instant::now());
@@ -34,7 +37,7 @@ impl Workspace {
             });
         });
         self.toast = Some(Toast {
-            text: text.into(),
+            text,
             at: Instant::now(),
             gone: None,
             _timer: timer,

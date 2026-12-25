@@ -14,10 +14,11 @@ use crate::{
 
 impl Workspace {
     /// The menus, where the system has no bar of its own for them.
-    pub(super) fn menu_bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn menu_bar(&self, wide: f32, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = &self.theme;
         let open = self.open_bar_menu();
         let (ml, view) = (if cfg!(target_os = "macos") { 0. } else { -8. }, cx.entity());
+        let beside = if wide < 1100. { 5. } else { 7. };
         div()
             .id("menus")
             .role(Role::MenuBar)
@@ -37,7 +38,8 @@ impl Workspace {
                 .role(Role::MenuItem)
                 .aria_expanded(me)
                 .h(px(24.))
-                .px(px(7.))
+                .px(px(beside))
+                .debug_selector(|| format!("menu {name}"))
                 .rounded(px(6.))
                 .when(i == 0, |s| s.font_weight(FontWeight::SEMIBOLD))
                 .when(me, |s| s.bg(theme.pick))

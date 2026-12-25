@@ -12,8 +12,8 @@ impl Workspace {
             .px(px(INSET))
             .child(line(format!("Version {}, an early build.", env!("CARGO_PKG_VERSION"))))
             .child(line(
-                "It opens, checks, simulates, edits and exports KiCad projects. Routing tracks and drawing schematics \
-                 are still to come."
+                "It opens, checks, simulates, edits and exports KiCad projects. No board has been made from its files yet, \
+                 so run KiCad's own checks before you order anything."
                     .into(),
             ))
             .child(line(
