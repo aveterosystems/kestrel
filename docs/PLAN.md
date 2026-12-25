@@ -375,7 +375,37 @@ A web version, mobile versions, real-time collaboration and a native file format
 
 ## Next step
 
-Drawing schematics and the part browser, then laying and dragging tracks in the window. After those, the list in "Where Kestrel goes beyond KiCad" from the top.
+Decided on 2026-12-25: everything below is wanted, in this order. Each item is done when it works in the window, not when it is a menu item. Waves run five or six at a time and never two in the same part of the window.
+
+**Wave 1: make a board from nothing, and dense routing**
+1. Draw copper areas, rule areas, keep-outs and the board outline.
+2. Push and shove while routing and dragging.
+3. Footprint editor.
+4. PDF of schematic and board, and printing.
+5. Via protection (IPC-4761: tented, plugged, filled, capped), via in pad, stacked and staggered microvias, and their aspect ratios as rules and checks.
+
+**Wave 2**
+6. Lines, shapes, text, dimensions, mounting holes, paste as an array, lasso selection.
+7. Differential pairs: route, drag and tune them.
+8. Length and delay tuning, with signals through series parts (xSignals).
+9. Symbol editor.
+10. Output sets (job sets), IPC-2581, ODB++ and IPC-D-356.
+
+**Wave 3**
+11. Fan out a part, and escape routes under a BGA.
+12. Teardrops, via stitching and shielding, tidying tracks.
+13. Routing several nets together, and routing the selected nets by themselves.
+14. Variants, and updating the schematic from the board.
+15. Return path and reference plane checks; crosstalk as a check.
+
+**Wave 4**
+16. Repeating a layout for repeated channels.
+17. Test points, back drilling drawn by the designer.
+18. STEP export and panels.
+19. DXF import, comparing with an earlier version.
+20. Circuit simulation with ngspice, emissions, power network analysis, eye diagrams.
+
+After those, the list in "Where Kestrel goes beyond KiCad" from the top.
 
 ## Sources
 
