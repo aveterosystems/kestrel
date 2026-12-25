@@ -10,6 +10,7 @@ use crate::{
     background::{in_background, on_few_cores},
     layout::Rect,
     overlays::OverlayContent,
+    settings::home::home,
     workspace::Workspace,
 };
 
@@ -59,8 +60,7 @@ impl Workspace {
         let is_zip = self.settings.export.zip;
         let board = self.board_path();
         let asked = if is_zip {
-            let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-            let folder = board.parent().map_or(home, Path::to_owned);
+            let folder = board.parent().map_or_else(home, Path::to_owned);
             let name = format!("{}-fab.zip", self.design.name);
             let asked = cx.prompt_for_new_path(&folder, Some(&name));
             cx.background_executor()
