@@ -308,7 +308,7 @@ pub(crate) fn share(width: Width) -> Div {
 }
 
 /// How narrow a table can get before it scrolls to the side.
-fn narrowest(table: &Table) -> f32 {
+pub(super) fn narrowest(table: &Table) -> f32 {
     let columns = table.columns();
     let pixels = |column: &Column| match column.width {
         Width::Pixels(w) | Width::RestFrom(w) => w,
@@ -318,8 +318,13 @@ fn narrowest(table: &Table) -> f32 {
     match set {
         // The margins at both sides come on top.
         1.0.. => set + 12. + table.gutter(),
-        _ if columns.len() > 7 || table.tab == TableTab::Drc => 620.,
-        _ => 420.,
+        _ => match table.tab {
+            TableTab::Nets => 800.,
+            TableTab::Drc => 620.,
+            TableTab::Tracks => 560.,
+            _ if columns.len() > 7 => 620.,
+            _ => 480.,
+        },
     }
 }
 

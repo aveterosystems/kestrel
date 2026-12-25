@@ -11,7 +11,7 @@ use crate::{
     example,
     layout::TableTab,
     panels::tables::{
-        columns::{LISTED, TABS, Table},
+        columns::{LISTED, TABS, Table, Width},
         found::{Folding, Found, Show},
     },
     settings::Unit,
@@ -201,5 +201,21 @@ fn the_controls_of_a_table_are_on_a_line_under_its_tabs_at_any_width(cx: &mut gp
         let columns = cx.debug_bounds("columns").expect("the columns can be chosen");
         assert!(columns.top() > tab.bottom(), "{wide}");
         assert!(columns.size.width > gpui::px(70.), "its name is cut off at {wide}");
+    }
+}
+
+#[test]
+fn every_title_fits_its_column_at_the_narrowest() {
+    let design = example::design();
+    for (tab, _) in TABS.into_iter().chain(LISTED).chain([(TableTab::Erc, "")]) {
+        let table = table(&design, tab);
+        let inside = super::view::narrowest(&table) - 12.;
+        for column in table.columns().iter() {
+            if let Width::Share(share) = column.width {
+                // About 6.5 pixels a letter at the size of the titles, and 8 at each side.
+                let needs = column.title.len() as f32 * 6.5 + 16.;
+                assert!(inside * share / 100. >= needs, "{} in {tab:?}", column.title);
+            }
+        }
     }
 }

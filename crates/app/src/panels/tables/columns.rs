@@ -105,9 +105,9 @@ const OF_TRACKS: &[Column] = &[
 
 const OF_VIAS: &[Column] = &[
     col("Net", 0.),
-    num("Diameter", 18.),
-    num("Hole", 18.),
-    num("Position", 24.),
+    num("Diameter", 20.),
+    num("Hole", 14.),
+    num("Position", 34.),
 ];
 
 impl Table<'_> {
