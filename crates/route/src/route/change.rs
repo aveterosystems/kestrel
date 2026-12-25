@@ -1,6 +1,6 @@
 //! Other layers, widths and modes on the way.
 
-use ecad_model::{LayerId, LayerSet, Nm, Point, ViaKind};
+use ecad_model::{LayerId, LayerSet, Nm, Point, ViaSpan};
 use ecad_rules::Constraint;
 
 use super::options::{Mode, Through};
@@ -24,8 +24,7 @@ impl Route {
                 self.go_on_layer(layer);
                 self.start_trail();
             } else {
-                let kind = self.kind_of_via(layer, through);
-                self.next = Some(Next { layer, kind });
+                self.next = self.span_to(layer, through).map(|span| Next { layer, span });
                 self.fit_via_to(self.pointer);
             }
         }
@@ -44,28 +43,33 @@ impl Route {
         }
     }
 
-    fn kind_of_via(&self, layer: LayerId, through: Through) -> ViaKind {
-        let copper = self.world.copper();
-        let outer = [copper.iter().next(), copper.iter().last()];
-        let is_outer = |layer| outer.contains(&Some(layer));
-        match (through, is_outer(layer), is_outer(self.pen.layer)) {
-            (Through::Micro, ..) => ViaKind::Micro,
-            (Through::All, ..) | (_, true, true) => ViaKind::Through,
-            (_, false, false) => ViaKind::Buried,
-            _ => ViaKind::Blind,
+    /// The span of the via to a layer. From the stack's own list there is always one that does, as plain vias are in it.
+    fn span_to(&self, layer: LayerId, through: Through) -> Option<ViaSpan> {
+        let board = self.world.board();
+        let wants_micro = through == Through::Micro;
+        if through == Through::All {
+            return board.through_span();
         }
+        if board.spans.is_empty() {
+            return Some(ViaSpan {
+                layers: (layer.min(self.pen.layer), layer.max(self.pen.layer)),
+                is_micro: wants_micro,
+            });
+        }
+        let fits = board.spans.iter().filter(|span| span.joins(layer, self.pen.layer));
+        let shortest = fits.min_by_key(|span| {
+            let length = span.layers.1.0 - span.layers.0.0;
+            (wants_micro && !span.is_micro, length, span.is_micro)
+        });
+        shortest.copied().or(board.through_span())
     }
 
     /// The via that leads to the next layer.
     pub(super) fn drill_to(&self, next: Option<Next>, at: Point) -> Option<Drill> {
-        let Next { layer, kind } = next?;
-        let copper = self.world.copper();
-        let span = match kind {
-            ViaKind::Through => (copper.iter().next()?, copper.iter().last()?),
-            _ => (layer.min(self.pen.layer), layer.max(self.pen.layer)),
-        };
+        let span = next?.span;
+        let kind = self.world.board().kind_of_span(span);
         let chosen = self.options.via;
-        Some(sizes::drill(&self.world, self.pen.net, at, kind, span, chosen))
+        Some(sizes::drill(&self.world, self.pen.net, at, kind, span.layers, chosen))
     }
 
     /// Takes the via that the rules prefer at a place, as the project's own rules may ask for others elsewhere.

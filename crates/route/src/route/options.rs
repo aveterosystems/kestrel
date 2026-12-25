@@ -21,9 +21,10 @@ pub enum Through {
     /// From the top to the bottom.
     #[default]
     All,
-    /// Between the two layers alone, which makes it blind or buried.
+    /// Between the two layers alone, which makes it blind or buried. Where the stack has no such span, the shortest
+    /// of those that join the two.
     Between,
-    /// The same, made with a laser.
+    /// The same, made with a laser where the stack has such a span.
     Micro,
 }
 

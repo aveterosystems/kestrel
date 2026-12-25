@@ -132,6 +132,35 @@ fn vias_between_layers_go_no_further_than_asked() {
 }
 
 #[test]
+fn vias_keep_to_the_spans_of_the_stack() {
+    let span = |from, to, is_micro| ViaSpan {
+        layers: (LayerId(from), LayerId(to)),
+        is_micro,
+    };
+    let through = span(0, 3, false);
+    let board = Board {
+        spans: vec![through, span(0, 1, true), span(0, 2, false)].into(),
+        ..board()
+    };
+    let cases = [
+        (0, 1, Through::Between, span(0, 1, true), ViaKind::Micro),
+        (0, 1, Through::All, through, ViaKind::Through),
+        (0, 2, Through::Micro, span(0, 2, false), ViaKind::Blind),
+        // The shortest that joins the two goes on to a layer that is not asked for.
+        (1, 2, Through::Between, span(0, 2, false), ViaKind::Blind),
+        (3, 2, Through::Between, through, ViaKind::Through),
+    ];
+    for (from, to, how, wanted, kind) in cases {
+        let mut route = start_with(&board, (0.0, 0.0), Options::on(LayerId(from)));
+        route.move_to(at((5.0, 0.0)));
+        let preview = route.change_layer(LayerId(to), how);
+        let [new] = preview.head.vias[..] else { panic!() };
+        assert_eq!((new.kind, new.span), (kind, wanted.layers), "{from} to {to}, {how:?}");
+        assert!(board.has_span_for(&new));
+    }
+}
+
+#[test]
 fn a_via_keeps_from_things_on_layers_the_track_never_sees() {
     let board = with_tracks(vec![track(1, 2, (5.0, -5.0), (5.0, 5.0))]);
     let mut route = start(&board, (0.0, 0.0));

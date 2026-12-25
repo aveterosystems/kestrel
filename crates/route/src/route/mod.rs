@@ -30,7 +30,7 @@ mod trail;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use ecad_model::{LayerId, LayerSet, NetId, Nm, Point, ViaKind};
+use ecad_model::{LayerId, LayerSet, NetId, Nm, Point, ViaSpan};
 use ecad_rules::ItemId;
 
 use crate::room::Room;
@@ -84,7 +84,8 @@ struct Origin {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Next {
     layer: LayerId,
-    kind: ViaKind,
+    /// Of the via that leads there.
+    span: ViaSpan,
 }
 
 impl Route {
