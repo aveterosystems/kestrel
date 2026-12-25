@@ -67,3 +67,11 @@ fn mistakes_have_their_line() {
     }
     assert!(read("", &facts()).unwrap().is_empty());
 }
+
+#[test]
+fn the_names_of_the_rules_come_in_file_order_and_a_broken_file_gives_none() {
+    let source =
+        "(version 1)\n(rule \"HV\" (constraint clearance (min 2mm)))\n(rule wide (constraint track_width (min 1mm)))";
+    assert_eq!(super::rule_names(source), ["HV", "wide"]);
+    assert!(super::rule_names("(version 1) (rule \"open\"").is_empty());
+}

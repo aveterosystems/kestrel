@@ -93,6 +93,20 @@ impl Kinds {
     }
 }
 
+/// The names of the project's own rules in file order, without working out what they ask for. Nothing
+/// when the file cannot be read.
+pub fn rule_names(source: &str) -> Vec<String> {
+    let Ok(lists) = brackets::read(source) else {
+        return vec![];
+    };
+    let name = |list: &brackets::Item| list.rest().first()?.word().map(str::to_owned);
+    lists
+        .iter()
+        .filter(|l| l.head() == Some("rule"))
+        .filter_map(name)
+        .collect()
+}
+
 /// The rules in file order, or what is wrong with them.
 pub(crate) fn read(source: &str, facts: &Facts) -> Result<Vec<CustomRule>, Vec<Problem>> {
     let source = variables::expand(source, &facts.board, &facts.settings);
