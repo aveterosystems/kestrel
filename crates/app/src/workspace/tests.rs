@@ -1,11 +1,12 @@
 use std::sync::Arc;
 
 use ecad_model::{Board, NetId, Schematic};
-use gpui::{Entity, Modifiers, MouseButton, TestAppContext, point, px, size};
+use gpui::{Entity, Focusable, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px, size};
 
 use crate::{
     commands::COMMANDS,
     design::Design,
+    drawings::{DrawingId, eye::Eye},
     editing::recovery::Recovery,
     layout::{Panel, Part, Side, TableTab},
     parts::places::Places,
@@ -154,6 +155,43 @@ fn keys_go_to_commands_or_to_what_is_being_typed(cx: &mut TestAppContext) {
         assert_eq!(this.tool, "select");
         assert_eq!(this.inputs.browse.read(cx).value().as_ref(), "pt");
     });
+}
+
+#[gpui::test]
+fn a_click_on_a_button_leaves_the_keyboard_to_the_drawing(cx: &mut TestAppContext) {
+    let (view, cx) = open(crate::example::design(), cx);
+    cx.simulate_resize(size(px(1480.), px(872.)));
+    let click = |cx: &mut VisualTestContext, name: &'static str| {
+        let at = cx.debug_bounds(name).expect(name).center();
+        cx.simulate_click(at, Modifiers::default());
+        cx.run_until_parked();
+    };
+    let keyboard_moved = |cx: &mut VisualTestContext| {
+        view.update_in(cx, |this, window, _| {
+            let places = [&this.focus, &this.panes_focus[0], &this.panes_focus[1]];
+            !places.iter().any(|f| f.is_focused(window))
+        })
+    };
+    for name in ["Schematic", "Board", "Only", "3D", "2D"] {
+        click(cx, name);
+        assert!(!keyboard_moved(cx), "{name} took the keyboard");
+    }
+    let middle =
+        |cx: &mut VisualTestContext| view.read_with(cx, |this, cx| this.eye_of(DrawingId::Board, cx).map(Eye::middle));
+    let before = middle(cx);
+    cx.simulate_keystrokes("right");
+    assert_ne!(middle(cx), before);
+
+    // A text box does let go, so that what was typed counts.
+    view.update_in(cx, |this, window, cx| {
+        this.inputs.browse.update(cx, |i, cx| i.focus(window, cx))
+    });
+    click(cx, "Only");
+    assert!(keyboard_moved(cx));
+    let typing = view.update_in(cx, |this, window, cx| {
+        this.inputs.browse.read(cx).focus_handle(cx).is_focused(window)
+    });
+    assert!(!typing);
 }
 
 /// The example with every track taken off one of its nets, and that net.

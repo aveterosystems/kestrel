@@ -2,11 +2,12 @@
 
 use ecad_text::plain;
 use gpui::{
-    Div, ElementId, Hsla, InteractiveElement, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement,
-    Styled, div, prelude::*, px,
+    Div, ElementId, Hsla, InteractiveElement, MouseButton, ParentElement, Role, SharedString, Stateful,
+    StatefulInteractiveElement, Styled, div, prelude::*, px,
 };
 
 use crate::{
+    keys::press::typing,
     theme::Theme,
     widgets::{
         highlight::{ring, wash},
@@ -31,6 +32,12 @@ pub(crate) fn press(id: impl Into<ElementId>, name: impl Into<SharedString>, the
         .whitespace_nowrap()
         .cursor_pointer()
         .active(|s| s.opacity(0.8))
+        // The mouse leaves the keyboard where it is, so that keys still reach the drawing. Only a box lets go of it.
+        .on_mouse_down(MouseButton::Left, |_, window, _| {
+            if !typing(&window.context_stack()) {
+                window.prevent_default();
+            }
+        })
         .focus_visible(move |s| s.shadow(shadow).text_bg(gpui::transparent_black()))
         .child(asks_for_sight())
 }
