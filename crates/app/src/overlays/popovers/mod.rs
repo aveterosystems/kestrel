@@ -17,7 +17,9 @@ mod numbering;
 mod selection_filter;
 mod toolbar_page;
 
-use gpui::{AnyElement, App, ClickEvent, Context, Div, Entity, IntoElement, Role, Styled, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, ClickEvent, Context, Div, Entity, IntoElement, Role, Styled, Toggled, Window, div, prelude::*, px,
+};
 use gpui_base::input::InputState;
 
 use crate::{
@@ -96,12 +98,14 @@ impl Workspace {
         ))
     }
 
-    /// Something the user saved under a name, to use again or delete.
+    /// Something the user saved under a name, to use again or delete. `on` marks the one in use.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn saved_row(
         &self,
         i: usize,
         what: &str,
         name: String,
+        on: bool,
         again: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         more: Option<AnyElement>,
         delete: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -119,6 +123,8 @@ impl Workspace {
                     .px(px(9.))
                     .rounded(px(8.))
                     .hover(|s| s)
+                    .when(on, |s| s.bg(theme.raised))
+                    .aria_toggled(if on { Toggled::True } else { Toggled::False })
                     .child(wash(theme.raised, 8.))
                     .child(div().relative().min_w_0().truncate().child(name.clone()))
                     .on_click(again),

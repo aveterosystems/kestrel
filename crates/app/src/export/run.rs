@@ -8,6 +8,7 @@ use gpui::{AsyncWindowContext, Context, PathPromptOptions, PromptButton, PromptL
 use super::{Outcome, Stage, Working, places::name_of, warnings::counted};
 use crate::{
     background::{in_background, on_few_cores},
+    checks::Found,
     layout::Rect,
     overlays::OverlayContent,
     settings::home::home,
@@ -27,6 +28,7 @@ impl Workspace {
         }
         (self.export.lists_unread, self.export.lists_findings) = (false, false);
         self.export.note = None;
+        self.list_sets();
         self.open_overlay(OverlayContent::Export, Rect::default(), window, cx);
     }
 
@@ -48,7 +50,7 @@ impl Workspace {
     }
 
     /// The board's file, or nothing for the example.
-    fn board_path(&self) -> PathBuf {
+    pub(super) fn board_path(&self) -> PathBuf {
         self.design
             .file
             .as_ref()
@@ -116,19 +118,28 @@ impl Workspace {
             unread,
         );
         let drawings = self.drawings(choices.schematic_pdf, choices.board_pdf, &options);
+        let before = choices.check_first.then(|| self.before());
+        let checking = before.as_ref().map(|before| before.progress.clone());
         let board = self.design.board.clone();
         let progress = Arc::new(Progress::default());
         let (watched, to) = (progress.clone(), target.clone());
         let work = move || {
+            let found = match &before {
+                Some(before) => Some(on_few_cores(|| before.run())?),
+                None => None,
+            };
+            if let Some(refusal) = found.as_ref().and_then(refusal) {
+                return Some((found, Err(refusal)));
+            }
             // The PDFs say how far they have to go before the other files start, so the bar never goes back.
             watched.begin(drawings.steps());
             let mut set = on_few_cores(|| make_watched(&board, &options, &watched))?;
             match on_few_cores(|| drawings.make(&watched))? {
                 Ok(pdfs) => set.files.extend(pdfs),
-                Err(why) => return Some(Err(why)),
+                Err(why) => return Some((found, Err(why))),
             }
             let others = strangers(&set, &to, &earlier);
-            Some(Ok((set, others)))
+            Some((found, Ok((set, others))))
         };
         let made = in_background(work, cx);
         let design = self.design.name.clone();
@@ -137,8 +148,15 @@ impl Workspace {
             let done = match made.await {
                 None => Err(FAULT.to_owned()),
                 Some(None) => Err(STOPPED.to_owned()),
-                Some(Some(Err(why))) => Err(why),
-                Some(Some(Ok((set, others)))) => put(set, &others, &target, of_task, &this, cx).await,
+                Some(Some((found, made))) => {
+                    if let Some(found) = found {
+                        let _ = this.update(cx, |this, cx| this.take_found(found, cx));
+                    }
+                    match made {
+                        Err(why) => Err(why),
+                        Ok((set, others)) => put(set, &others, &target, of_task, &this, cx).await,
+                    }
+                }
             };
             let _ = this.update_in(cx, |this, window, cx| {
                 this.export_ended(design, target, done, cx);
@@ -148,6 +166,7 @@ impl Workspace {
         self.export.note = None;
         self.export.stage = Stage::Working(Working {
             percent: 0,
+            checking,
             _tasks: [task, self.watch_export(progress.clone(), cx)],
             progress,
         });
@@ -179,7 +198,7 @@ impl Workspace {
     /// Asks the files on their way to stop. What becomes of them is said once they have.
     pub(super) fn stop_export(&mut self, cx: &mut Context<Self>) {
         if let Stage::Working(working) = &self.export.stage {
-            working.progress.stop();
+            working.stop();
             cx.notify();
         }
     }
@@ -211,6 +230,18 @@ impl Workspace {
             }
         }
         cx.notify();
+    }
+}
+
+/// Why no file is made after the checks, if none is.
+fn refusal(found: &Found) -> Option<String> {
+    match found.errors() {
+        Err(why) => Some(format!("Nothing was made, as the checks could not run. {why}")),
+        Ok(0) => None,
+        Ok(errors) => Some(format!(
+            "Nothing was made, as the checks found {}. They are in the tables of checks.",
+            counted(errors, "error")
+        )),
     }
 }
 

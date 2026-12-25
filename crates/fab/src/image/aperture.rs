@@ -108,9 +108,78 @@ pub(super) fn fan(ring: &mut Vec<Point>, disc: &Disc, from: f64, by: f64) {
     }));
 }
 
+/// Shapes that IPC-2581 and ODB++ have names for, with their sizes.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Standard {
+    Circle(Nm),
+    Rect(Nm, Nm),
+    Oval(Nm, Nm),
+    Rounded(Nm, Nm, Nm),
+}
+
+impl Aperture {
+    /// What the shape is, if it is one of the plain ones.
+    pub(crate) fn standard(&self) -> Option<Standard> {
+        let Aperture::Hull(discs) = self else {
+            return None;
+        };
+        let width = discs.first()?.width;
+        if discs.iter().any(|d| d.width != width) {
+            return None;
+        }
+        match discs.as_slice() {
+            [Disc { at: Point::ZERO, .. }] if width > 0 => Some(Standard::Circle(width)),
+            [a, b] if a.at == -b.at && width > 0 && (a.at.x == 0 || a.at.y == 0) => {
+                let (w, h) = (2 * a.at.x.abs(), 2 * a.at.y.abs());
+                Some(Standard::Oval(w + width, h + width))
+            }
+            [_, _, _, _] => {
+                let (w, h) = centred_box(discs)?;
+                match width {
+                    0 => Some(Standard::Rect(w, h)),
+                    _ => Some(Standard::Rounded(w + width, h + width, width / 2)),
+                }
+            }
+            _ => None,
+        }
+    }
+}
+
+/// The size of an upright box centred on 0, 0 whose corners are these points.
+fn centred_box(discs: &[Disc]) -> Option<(Nm, Nm)> {
+    let (x, y) = (discs[0].at.x.abs(), discs[0].at.y.abs());
+    let corners = [(1, 1), (1, -1), (-1, 1), (-1, -1)].map(|(sx, sy)| Point::new(sx * x, sy * y));
+    let is_box = x > 0 && y > 0 && corners.iter().all(|c| discs.iter().any(|d| d.at == *c));
+    is_box.then_some((2 * x, 2 * y))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn hull(width: Nm, points: &[(Nm, Nm)]) -> Aperture {
+        Aperture::Hull(
+            points
+                .iter()
+                .map(|&(x, y)| Disc {
+                    at: Point::new(x, y),
+                    width,
+                })
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn plain_pads_get_the_files_own_shapes() {
+        assert_eq!(Aperture::circle(10).standard(), Some(Standard::Circle(10)));
+        let corners = [(5, 3), (5, -3), (-5, -3), (-5, 3)];
+        assert_eq!(hull(0, &corners).standard(), Some(Standard::Rect(10, 6)));
+        assert_eq!(hull(2, &corners).standard(), Some(Standard::Rounded(12, 8, 1)));
+        assert_eq!(hull(4, &[(-3, 0), (3, 0)]).standard(), Some(Standard::Oval(10, 4)));
+        assert_eq!(hull(0, &[(5, 3), (5, -3), (-5, -3), (-4, 3)]).standard(), None);
+        assert_eq!(hull(4, &[(-3, 1), (3, -1)]).standard(), None);
+    }
+
     use crate::image::areas::twice_area;
 
     fn disc(x: Nm, y: Nm, width: Nm) -> Disc {

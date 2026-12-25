@@ -42,13 +42,30 @@ pub struct Contents {
     pub board: bool,
     pub positions: bool,
     pub parts: bool,
+    /// The whole board in one IPC-2581 revision C file.
+    pub ipc2581: bool,
+    /// The whole board as an ODB++ folder, in a tgz file.
+    pub odb: bool,
+    /// The IPC-D-356A netlist for testing the bare board.
+    pub test_netlist: bool,
 }
 
 impl Contents {
+    /// Gerber and drill files, positions and the parts list: what most makers ask for.
     pub const ALL: Self = Self {
         board: true,
         positions: true,
         parts: true,
+        ..Self::NONE
+    };
+
+    pub const NONE: Self = Self {
+        board: false,
+        positions: false,
+        parts: false,
+        ipc2581: false,
+        odb: false,
+        test_netlist: false,
     };
 }
 

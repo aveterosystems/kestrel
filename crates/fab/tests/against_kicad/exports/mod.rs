@@ -106,6 +106,17 @@ impl Export {
         }
     }
 
+    /// Another file of KiCad's, made once. Nothing when KiCad cannot make it of this board.
+    pub fn made(&self, what: &str, options: &[&str], to: &str) -> Option<PathBuf> {
+        let path = self.folder.join(to);
+        let tried = self.folder.join(format!("{to}.tried"));
+        if !tried.exists() {
+            self.run(what, options, to);
+            std::fs::write(tried, "").unwrap();
+        }
+        path.exists().then_some(path)
+    }
+
     /// KiCad cannot read some of its test boards, whose files are then missing.
     fn run(&self, what: &str, options: &[&str], to: &str) {
         // A slash at the end tells KiCad that it is a folder.

@@ -23,6 +23,7 @@ impl Workspace {
                 i,
                 "view",
                 name,
+                false,
                 cx.listener(move |this, _, _, cx| {
                     if let Some(v) = this.settings.views.get(&mine) {
                         this.board_shows.load(v);

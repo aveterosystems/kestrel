@@ -1,5 +1,6 @@
 //! What a board maker and an assembler need, made from a board: Gerber X2 files of every layer with a
-//! job file, Excellon drill files with maps, part positions and a parts list.
+//! job file, Excellon drill files with maps, part positions, a parts list,
+//! the whole board in IPC-2581 and ODB++, and a netlist for testing it bare.
 //!
 //! [`export`] writes them all into a folder or a zip file, and tells what it wrote and what is not in
 //! the files as it was meant. [`make`] gives the same files in memory, and [`write`] puts them there. In
@@ -29,11 +30,14 @@
 //! - `set`: the whole set of files, and writing it.
 //! - `image`: what is on a layer.
 //! - `drawing`: the same as plain lines and areas, for a drawing of the board.
+//! - `outline`: the board's outline, joined from its edge.
 //! - `gerber`: writing a layer as a Gerber file.
 //! - `drill`: Excellon files and drill maps.
 //! - `job`: the Gerber job file.
+//! - `ipc2581`: the whole board in one IPC-2581 file; `odb`: the same as an ODB++ product.
 //! - `parts`: the parts list, on screen and as a file.
 //! - `assembly`: part positions, and rows as CSV.
+//! - `test_netlist`: the IPC-D-356A netlist for testing a bare board.
 //!
 //! What texts say, and their letters, come from `ecad-text`.
 
@@ -43,11 +47,15 @@ mod drill;
 mod finding;
 mod gerber;
 mod image;
+mod ipc2581;
 mod job;
+mod odb;
 mod options;
+mod outline;
 mod parts;
 mod progress;
 mod set;
+mod test_netlist;
 
 pub use drawing::{Drawn, drawing, holes};
 pub use finding::{Finding, FindingKind};

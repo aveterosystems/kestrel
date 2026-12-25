@@ -9,5 +9,5 @@ mod holes;
 mod map;
 
 pub(crate) use excellon::document;
-pub(crate) use holes::{Hole, passes};
+pub(crate) use holes::{Hole, Pass, PassKind, passes};
 pub(crate) use map::drawing;

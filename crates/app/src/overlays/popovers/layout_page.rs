@@ -40,6 +40,7 @@ impl Workspace {
                 i,
                 "layout",
                 name,
+                false,
                 cx.listener(move |this, _, _, cx| {
                     if let Some(l) = this.settings.layouts.get(&mine).cloned() {
                         this.use_layout(l, cx);

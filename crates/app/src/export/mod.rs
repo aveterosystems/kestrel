@@ -6,6 +6,7 @@
 //!   each design went, and which of them are ours
 //! - `unread`: what the files will lack, as it was not read of the board, in plain words
 //! - `warnings`: what to know before files are made, and the way to each
+//! - `sets`: output sets, saved in the project as KiCad job sets; `set_list`: using, saving and deleting them
 //! - `drawings`: PDFs of the schematic and the board, which printing uses as well
 //! - `run`: making and writing them in the background, stopping that, and asking before files of others are replaced
 //! - `print`: printing the drawing in use through the system
@@ -18,6 +19,8 @@ mod outcome;
 mod places;
 mod print;
 mod run;
+mod set_list;
+mod sets;
 #[cfg(test)]
 mod tests;
 mod unread;
@@ -48,6 +51,10 @@ pub(crate) struct Export {
     lists_findings: bool,
     /// A PDF on its way to the printer.
     printing: Option<Task<()>>,
+    /// The names of the project's output sets.
+    sets: Vec<String>,
+    /// The set whose choices were taken over last.
+    set: Option<String>,
 }
 
 #[derive(Default)]
@@ -61,14 +68,25 @@ enum Stage {
 /// Files on their way. They stop when this goes.
 struct Working {
     progress: Arc<Progress>,
+    /// The checks that come first, if the user asked for them.
+    checking: Option<Arc<ecad_check::drc::Progress>>,
     /// How far they are, in per cent, as it was last shown.
     percent: u32,
     _tasks: [Task<()>; 2],
 }
 
+impl Working {
+    fn stop(&self) {
+        self.progress.stop();
+        if let Some(checking) = &self.checking {
+            checking.stop();
+        }
+    }
+}
+
 impl Drop for Working {
     fn drop(&mut self) {
-        self.progress.stop();
+        self.stop();
     }
 }
 
@@ -91,6 +109,8 @@ impl Export {
             lists_unread: false,
             lists_findings: false,
             printing: None,
+            sets: vec![],
+            set: None,
         }
     }
 

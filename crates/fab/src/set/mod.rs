@@ -22,7 +22,7 @@ use crate::finding::{Finding, FindingKind};
 use crate::options::Options;
 use crate::parts::PartsList;
 use crate::progress::Progress;
-use crate::{drill, gerber, job};
+use crate::{drill, gerber, ipc2581, job, odb, test_netlist};
 
 pub use earlier::{Sums, strangers};
 pub use names::safe as safe_name;
@@ -139,8 +139,11 @@ pub fn make_watched(board: &Board, options: &Options, progress: &Progress) -> Op
     };
     let not_read = options.not_read.iter().map(|what| note(FindingKind::NotRead, what));
     set.findings.extend(not_read);
-    // Every layer is a step, and so are the drill files and those for the assembler.
-    progress.begin(if contents.board { board.layers.len() + 2 } else { 1 });
+    // Every layer is a step, and so are the drill files, those for the assembler and each file of the whole board.
+    let layers = if contents.board { board.layers.len() + 1 } else { 0 };
+    let whole = if contents.ipc2581 { ipc2581::steps(board) } else { 0 };
+    let odb = if contents.odb { odb::steps(board) } else { 0 };
+    progress.begin(layers + 1 + whole + odb);
     if contents.board {
         if !has_outline(board) {
             set.findings.push(note(FindingKind::NoOutline, ""));
@@ -156,6 +159,29 @@ pub fn make_watched(board: &Board, options: &Options, progress: &Progress) -> Op
     }
     add_assembly(&mut set, board, options, &name);
     progress.step();
+    if contents.ipc2581 {
+        let file = ipc2581::document(board, options, progress)?;
+        set.add(format!("{name}-ipc2581.xml"), "IPC-2581", file);
+    }
+    if contents.odb {
+        match odb::document(board, options, progress)? {
+            Ok(packed) => set.files.push(File {
+                name: format!("{name}-odb.tgz"),
+                about: "ODB++".to_owned(),
+                contents: packed,
+            }),
+            Err(why) => set
+                .findings
+                .push(note(FindingKind::NotRead, &format!("the ODB++ file, as {why}"))),
+        }
+    }
+    if contents.test_netlist {
+        set.add(
+            format!("{name}.d356"),
+            "Netlist for testing",
+            test_netlist::document(board, options),
+        );
+    }
     // The same copper area can be unfilled on many layers.
     let mut seen = HashSet::new();
     set.findings.retain(|f| {

@@ -141,6 +141,7 @@ fn only_what_was_asked_for_is_in_the_set() {
         board: false,
         positions: false,
         parts: true,
+        ..crate::Contents::NONE
     };
     let progress = Progress::default();
     let set = make_watched(&Board::default(), &options, &progress).unwrap();

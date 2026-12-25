@@ -230,7 +230,7 @@ impl Workspace {
             "symbol" => self.open_parts(true, window, cx),
             "library" => self.open_parts(self.sheet_active(), window, cx),
             "update" => self.review_update(window, cx),
-            "export" => self.open_export(window, cx),
+            "export" | "outputs" => self.open_export(window, cx),
             "print" => self.print(cx),
             "pastemany" => self.ask_for_array(window, cx),
             "power" => self.open_power_menu(None, window, cx),

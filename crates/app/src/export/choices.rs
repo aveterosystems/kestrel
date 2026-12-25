@@ -19,6 +19,11 @@ pub(crate) struct Choices {
     pub zip: bool,
     pub schematic_pdf: bool,
     pub board_pdf: bool,
+    pub ipc2581: bool,
+    pub odb: bool,
+    pub test_netlist: bool,
+    /// Check the board and the schematic before any file is made, and make none if they have errors.
+    pub check_first: bool,
     /// PDFs in the colours of the theme, rather than black and white.
     pub pdf_in_colour: bool,
     /// All layers of the board on one page of its PDF, rather than each on a page of its own.
@@ -62,6 +67,10 @@ impl Default for Choices {
             zip: false,
             schematic_pdf: false,
             board_pdf: false,
+            ipc2581: false,
+            odb: false,
+            test_netlist: false,
+            check_first: false,
             pdf_in_colour: true,
             pdf_together: false,
             pdf_fit: false,
@@ -78,7 +87,14 @@ impl Default for Choices {
 impl Choices {
     /// Whether any file is asked for.
     pub(super) fn has_any(&self) -> bool {
-        self.board || self.positions || self.parts || self.schematic_pdf || self.board_pdf
+        self.board
+            || self.positions
+            || self.parts
+            || self.schematic_pdf
+            || self.board_pdf
+            || self.ipc2581
+            || self.odb
+            || self.test_netlist
     }
 
     /// What to make of a design. `without` are layers that a maker needs and that are left out all the same, and
@@ -110,6 +126,9 @@ impl Choices {
                 board: self.board,
                 positions: self.positions,
                 parts: self.parts,
+                ipc2581: self.ipc2581,
+                odb: self.odb,
+                test_netlist: self.test_netlist,
             },
             layers: self.layers(&design.board, without),
             origin,
