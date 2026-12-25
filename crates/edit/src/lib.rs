@@ -29,8 +29,8 @@ pub mod schematic;
 pub use bounds::{around, body, grip};
 pub use change::{Change, Touched};
 pub use command::{
-    AreaSetting, Clipboard, Command, Edge, Error, Laying, New, Outcome, PadUpdate, PartUpdate, Pivot, Setting, Update,
-    movable,
+    AreaSetting, Clipboard, Command, Edge, Error, Laying, New, Outcome, PadUpdate, PartUpdate, Pivot, Setting,
+    SheetSetting, StackEdit, Update, is_symmetric, movable, opposite,
 };
 pub use groups::Groups;
 pub use history::History;

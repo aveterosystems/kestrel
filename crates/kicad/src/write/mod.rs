@@ -9,7 +9,7 @@
 //! `motion` finds how something was moved, `points` writes outlines and `pour` how zones are filled. `copper`, `zone`, `shape`, `text`,
 //! `part` and `pad` change items of their kind, and `carried` moves the ones the model has only as lines and
 //! texts. `fresh` and `fresh_part` write new items, `template` writes parts from their library's file, `place`
-//! puts them in, `uuid` names them, `groups` says who is with whom, and `marks` reads what the model keeps by number.
+//! puts them in, `stackup` changes what the board is made of, `uuid` names them, `groups` says who is with whom, and `marks` reads what the model keeps by number.
 //! `new_project` makes the files of an empty one.
 
 mod carried;
@@ -29,6 +29,7 @@ mod points;
 mod pour;
 mod schematic;
 mod shape;
+mod stackup;
 mod template;
 mod text;
 mod thing;
@@ -90,10 +91,8 @@ impl<'a> Writer<'a> {
     /// Refuses to leave out a change without a word.
     fn check_settings(&self) -> Result<(), Error> {
         let (old, new) = (self.old, self.new);
-        let same = old.thickness == new.thickness
-            && old.title == new.title
-            && old.layers == new.layers
-            && old.stackup == new.stackup
+        let same = old.title == new.title
+            && old.layers.len() == new.layers.len()
             && old.finish == new.finish
             && old.limits == new.limits
             // Those of new nets are in the project's file and not in this one.
@@ -104,6 +103,7 @@ impl<'a> Writer<'a> {
 
     fn write(&self) -> Result<Tree, Error> {
         let mut tree = self.tree.clone();
+        self.stack(&mut tree)?;
         let (before, after) = (Things::on(self.old), Things::on(self.new));
         let grouped = self.newly_grouped();
         let is_nameless = |src: u32, node: Node| grouped.contains(&src) && groups::name(node).is_none();

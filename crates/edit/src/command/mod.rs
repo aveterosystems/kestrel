@@ -4,7 +4,7 @@
 //! `units` finds what belongs together and what is locked, `group` makes and breaks up groups, `arrange` aligns
 //! and spaces, `setting` changes one property and `area` one of a copper area, `add` checks and adds new items,
 //! `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
-//! another board fit.
+//! another board fit. `stack` changes what the board itself is made of.
 
 mod add;
 mod area;
@@ -14,6 +14,7 @@ mod draft;
 mod foreign;
 mod group;
 mod setting;
+mod stack;
 mod units;
 mod update;
 
@@ -33,6 +34,7 @@ pub use add::New;
 pub use area::AreaSetting;
 pub use copy::Clipboard;
 pub use setting::Setting;
+pub use stack::{SheetSetting, StackEdit, is_symmetric, opposite};
 pub use units::movable;
 pub(crate) use update::add_net;
 pub use update::{PadUpdate, PartUpdate, Update};
@@ -108,6 +110,8 @@ pub enum Command {
     },
     /// Makes parts and nets as the schematic has them, locked or not.
     Update(Arc<Update>),
+    /// Changes what the board itself is made of.
+    Stack(StackEdit),
 }
 
 /// What was done to lay tracks and vias, which is what the step is called.
@@ -264,6 +268,7 @@ impl Command {
                 add::add(&mut draft, add)?;
             }
             Self::Update(to) => update::update(&mut draft, to)?,
+            Self::Stack(edit) => stack::change(&mut draft.board, edit)?,
         }
         let outcome = draft.finish(board, locked);
         let after = outcome.change.after;
@@ -293,6 +298,7 @@ impl Command {
             Self::Add(_) => "Add",
             Self::Route { what, .. } => what.name(),
             Self::Update(_) => UPDATE,
+            Self::Stack(_) => "Change layer stack",
         }
     }
 }

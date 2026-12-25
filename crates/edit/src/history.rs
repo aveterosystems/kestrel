@@ -281,6 +281,9 @@ struct Step {
     made: Arc<Vec<Source>>,
     locked: Arc<HashSet<u32>>,
     free_texts: Arc<HashSet<u32>>,
+    thickness: Nm,
+    layers: Arc<Vec<Layer>>,
+    stackup: Arc<Vec<StackLayer>>,
 }
 
 /// The items of one list that a step touched, with the numbers they go back to.
@@ -342,13 +345,16 @@ impl Step {
             made: before.made.clone(),
             locked: before.locked.clone(),
             free_texts: before.free_texts.clone(),
+            thickness: before.thickness,
+            layers: before.layers.clone(),
+            stackup: before.stackup.clone(),
         }
     }
 
     /// Whether a change is more of the same. What the step holds is then what it takes to reverse both.
     fn goes_on(&self, more: &Change, name: &str) -> bool {
         let same = self.change.changed == more.changed && self.name == name;
-        let only_changes = |c: &Change| c.removed.is_empty() && c.added.is_empty() && !c.regrouped;
+        let only_changes = |c: &Change| c.removed.is_empty() && c.added.is_empty() && !c.regrouped && !c.restacked;
         same && only_changes(&self.change) && only_changes(more) && !more.is_empty()
     }
 
@@ -367,6 +373,9 @@ impl Step {
         std::mem::swap(&mut self.made, &mut board.made);
         std::mem::swap(&mut self.locked, &mut board.locked);
         std::mem::swap(&mut self.free_texts, &mut board.free_texts);
+        std::mem::swap(&mut self.thickness, &mut board.thickness);
+        std::mem::swap(&mut self.layers, &mut board.layers);
+        std::mem::swap(&mut self.stackup, &mut board.stackup);
         self.change = self.change.reversed();
         self.change.clone()
     }
