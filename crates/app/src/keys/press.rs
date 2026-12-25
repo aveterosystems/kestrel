@@ -76,6 +76,9 @@ impl Workspace {
         let on_drawing = [&self.focus, &self.panes_focus[0], &self.panes_focus[1]]
             .iter()
             .any(|f| f.is_focused(window));
+        let pane = (0..2)
+            .find(|&i| self.panes_focus[i].is_focused(window))
+            .unwrap_or(usize::from(!self.sheet_active()));
         // These work what has the keyboard, such as a button or a list.
         let is_for_focus = match chord.as_str() {
             "Space" | "Enter" => true,
@@ -121,10 +124,7 @@ impl Workspace {
                 let at = self.sliding.drawn.panes[usize::from(!self.sheet_active())];
                 self.canvas_menu(at.x + at.w / 2., at.y + at.h / 2., window, cx);
             }
-            Press::Nothing
-                if self.panes_focus[1].is_focused(window) && self.drawing_key(self.drawing_in_pane(1), &chord, cx) => {}
-            Press::Nothing
-                if self.panes_focus[0].is_focused(window) && self.drawing_key(self.drawing_in_pane(0), &chord, cx) => {}
+            Press::Nothing if on_drawing && self.drawing_key(self.drawing_in_pane(pane), &chord, cx) => {}
             Press::Nothing => return false,
         }
         cx.notify();
@@ -188,7 +188,7 @@ impl Workspace {
 }
 
 /// Whether a text box has the keys.
-fn typing(contexts: &[KeyContext]) -> bool {
+pub(crate) fn typing(contexts: &[KeyContext]) -> bool {
     contexts.iter().any(|c| c.contains("Input"))
 }
 
