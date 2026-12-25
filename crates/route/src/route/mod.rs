@@ -98,6 +98,16 @@ impl Route {
         self.pen.layer
     }
 
+    /// The layer that the next click leads to through a via, if one was asked for.
+    pub fn next_layer(&self) -> Option<LayerId> {
+        self.next.map(|next| next.layer)
+    }
+
+    /// The distance that the head asks others to keep.
+    pub fn clearance(&self) -> Nm {
+        clearance(&self.world, self.pen, self.start_of_head())
+    }
+
     /// The width of the head.
     pub fn width(&self) -> Nm {
         self.pen.width

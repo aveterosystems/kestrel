@@ -1,13 +1,13 @@
 //! What is drawn while going, and the command that lays it.
 
-use ecad_edit::{Command, New};
+use ecad_edit::{Command, Laying, New};
 use ecad_model::{Point, Track, TrackShape, Via};
 use ecad_rules::ItemId;
 
 use super::Route;
 use super::replaced::{self, Replaced};
 use super::stage::Stage;
-use crate::clash::Clash;
+use crate::clash::{self, Clash};
 use crate::shape::{Corners, Path};
 
 /// Tracks and vias.
@@ -15,6 +15,19 @@ use crate::shape::{Corners, Path};
 pub struct Laid {
     pub tracks: Vec<Track>,
     pub vias: Vec<Via>,
+}
+
+impl Laid {
+    /// How long the tracks are along their middle, in nanometres.
+    pub fn length(&self) -> f64 {
+        let length = |track: &Track| match track.shape {
+            TrackShape::Line { start, end } => start.distance(end),
+            TrackShape::Arc(arc) => arc
+                .sweep()
+                .map_or(arc.start.distance(arc.end), |sweep| sweep.radius * sweep.by.abs()),
+        };
+        self.tracks.iter().map(length).sum()
+    }
 }
 
 /// A route as it is now. Nothing of it is on the board yet.
@@ -53,6 +66,18 @@ impl Route {
         }
     }
 
+    /// What keeps the head from the pointer, or what it runs into where that is let through.
+    pub fn in_the_way(&mut self) -> Vec<Clash> {
+        if self.head.arrives || self.is_done {
+            return self.head.clashes.clone();
+        }
+        let room = match &mut self.via_room {
+            Some(via_room) => via_room,
+            None => &mut self.room,
+        };
+        clash::worst_of_each(room.clashes(self.pointer, self.pointer))
+    }
+
     /// What clicks have fixed, with the pieces that go straight on joined to one.
     fn laid(&self) -> Laid {
         let mut laid = Laid::default();
@@ -82,6 +107,7 @@ impl Route {
         };
         let tracks = laid.tracks.into_iter().chain(old.kept).map(New::Track);
         Some(Command::Route {
+            what: Laying::Route,
             remove: old.items,
             add: tracks.chain(laid.vias.into_iter().map(New::Via)).collect(),
         })

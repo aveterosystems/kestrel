@@ -1,0 +1,68 @@
+//! Copper that is being laid, the room it asks for, and what is in its way.
+
+use ecad_model::*;
+
+use super::outlines::{around, joined};
+use crate::{
+    board::{View, items::solids},
+    flat::{
+        marks::line,
+        palette::{Palette, VIAS},
+        prims::{Class, Ink, Prim},
+    },
+    geometry::{self, Solid},
+};
+
+/// Adds all of it, the lowest first. `board` is the one that the numbers of things in the way are of.
+pub(super) fn draw(board: &Board, origin: Point, view: &View, out: &mut Vec<Ink>) {
+    let Some(laying) = &view.laying else { return };
+    let ratio = view.pixel_ratio;
+    let pixels = |length: Nm| (length as f64 * view.camera.scale) as f32;
+    for &(item, gap) in &laying.in_the_way {
+        around(board, origin, item, Palette::Error, 0.0, 2.0 * ratio, out);
+        // A border does not grow, and would only be drawn twice.
+        let grows = !solids(board, item).iter().any(|s| matches!(s, Solid::Poly(_)));
+        if gap > 0 && grows {
+            around(board, origin, item, Palette::Error, pixels(gap), ratio, out);
+        }
+    }
+    let disc = |via: &Via, across: Nm| Solid::disc(via.at, across as f64 / 2.0);
+    let tracks: Vec<(Solid, usize)> = laying
+        .tracks
+        .iter()
+        .flat_map(|t| geometry::track(t).into_iter().map(|solid| (solid, t.layer.0 as usize)))
+        .collect();
+    if laying.gap > 0 {
+        let wide = |solid: &Solid| grown(solid, laying.gap as f64);
+        let rings = laying.vias.iter().map(|via| wide(&disc(via, via.size)));
+        let all: Vec<Solid> = tracks.iter().map(|(solid, _)| wide(solid)).chain(rings).collect();
+        let colour = if laying.in_the_way.is_empty() {
+            Palette::Gold
+        } else {
+            Palette::Error
+        };
+        for ring in joined(&all, origin) {
+            geometry::edges(&ring).for_each(|(a, b)| line(a, b, origin, colour, ratio, 0.0, out));
+        }
+    }
+    let mut fill = |solid: &Solid, colour: usize| {
+        out.extend(Prim::new(solid, Class::Graphic, 0, origin).map(|prim| Ink {
+            prim,
+            colour: colour as u32,
+            ..Default::default()
+        }));
+    };
+    tracks.iter().for_each(|(solid, layer)| fill(solid, *layer));
+    for via in &laying.vias {
+        fill(&disc(via, via.size), VIAS);
+        fill(&disc(via, via.drill), Palette::Hole as usize);
+    }
+}
+
+fn grown(solid: &Solid, by: f64) -> Solid {
+    let mut grown = solid.clone();
+    if let Solid::Line { r, .. } | Solid::Arc { r, .. } = &mut grown {
+        *r += by;
+    }
+    grown
+}

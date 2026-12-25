@@ -1,0 +1,107 @@
+//! The board as the router wants it. Making that takes longer than a frame on a large board, so it is done away
+//! from the interface, as soon as it is likely to be needed.
+
+use std::{
+    panic::{AssertUnwindSafe, catch_unwind},
+    sync::Arc,
+};
+
+use ecad_model::Point;
+use ecad_route::World;
+use ecad_rules::Rules;
+use gpui::{AppContext, Context};
+
+use crate::{checks::strokes_of, workspace::Workspace};
+
+/// What the pointer asked for before the board was ready for it.
+#[derive(Clone, Copy)]
+pub(super) enum Wish {
+    Track(Point),
+    Via(Point),
+    /// From where to where so far, and whether the button is still down for it.
+    Drag {
+        from: Point,
+        to: Point,
+        held: bool,
+        let_go: bool,
+    },
+}
+
+impl Workspace {
+    /// Makes the board ready for a tool that needs it.
+    pub(crate) fn get_ready_to_route(&mut self, cx: &mut Context<Self>) {
+        if self.lays_copper() {
+            self.ready_world(cx);
+        }
+    }
+
+    /// The nets or their classes have changed, so what was made ready no longer holds.
+    pub(crate) fn rules_changed(&mut self, cx: &mut Context<Self>) {
+        self.routing.world = None;
+        self.get_ready_to_route(cx);
+    }
+
+    /// The board as it is now, for the router. `None` while that is being made.
+    pub(crate) fn ready_world(&mut self, cx: &mut Context<Self>) -> Option<Arc<World>> {
+        let now = self.editing.revision;
+        let ready = self.routing.world.as_ref().filter(|ready| ready.0 == now);
+        if let Some((_, world)) = ready {
+            return Some(world.clone());
+        }
+        self.make_world(cx);
+        None
+    }
+
+    fn make_world(&mut self, cx: &mut Context<Self>) {
+        let Ok(settings) = self.design.demands.board.clone() else {
+            return;
+        };
+        if self.routing.making.is_some() {
+            return;
+        }
+        let revision = self.editing.revision;
+        let board = self.editing.history().board().clone();
+        let work = move || Arc::new(World::new(Arc::new(Rules::new(&board, &settings, strokes_of))));
+        // A fault in this must not take down the board that is open.
+        let made = cx.background_spawn(async move { catch_unwind(AssertUnwindSafe(work)) });
+        self.routing.making = Some(cx.spawn(async move |this, cx| {
+            let made = made.await;
+            // The window may be gone by now.
+            let _ = this.update(cx, |this, cx| {
+                this.routing.making = None;
+                let Ok(world) = made else {
+                    this.routing.wish = None;
+                    return this.flash(
+                        "There is a fault in this program. Nothing can be routed on this board.",
+                        cx,
+                    );
+                };
+                let old = this.routing.world.replace((revision, world));
+                cx.background_spawn(async move { drop(old) }).detach();
+                this.world_is_ready(cx);
+            });
+        }));
+    }
+
+    /// Does what was asked for in the meantime.
+    fn world_is_ready(&mut self, cx: &mut Context<Self>) {
+        if self.ready_world(cx).is_none() {
+            return;
+        }
+        match self.routing.wish.take() {
+            Some(Wish::Track(at)) => self.start_track(at, cx),
+            Some(Wish::Via(at)) => self.place_via(at, cx),
+            Some(Wish::Drag { from, to, held, let_go }) => {
+                self.begin_drag(from, held, cx);
+                self.follow_pointer(to, cx);
+                if let_go {
+                    self.land_drag(cx);
+                }
+            }
+            None => {}
+        }
+        if let Some(at) = self.pointer_on_board() {
+            self.follow_pointer(at, cx);
+        }
+    }
+}

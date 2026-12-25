@@ -53,6 +53,7 @@ use crate::{
     overlays::{Overlay, ShortcutCapture},
     panels::{SoloLayer, browse::Browser, tables::TablesPanel},
     refilling::Refilling,
+    routing::Routing,
     settings::{Settings, Unit, keep::SettingsFile},
     sheet_tools::SheetTools,
     shell::messages::Toast,
@@ -86,6 +87,8 @@ pub(crate) struct Workspace {
     pub sheet_tools: SheetTools,
     /// Keeps the copper of areas up to date.
     pub refilling: Refilling,
+    /// Lays tracks and vias, and drags them.
+    pub routing: Routing,
     pub board_update: BoardUpdate,
     pub export: Export,
     pub file: Option<PathBuf>,

@@ -73,6 +73,7 @@ impl Workspace {
         if let Some((area, touching)) = self.drag_box(DrawingId::Board, cx) {
             marks.push(Mark::Box { area, touching });
         }
+        marks.extend(self.routing_marks());
         BoardLook {
             visible: visible.collect(),
             active: design.facts.copper.get(shows.layer).copied().unwrap_or(LayerId(0)),
@@ -114,6 +115,8 @@ impl Workspace {
                 _ => self.flags_on(DrawingId::Board),
             },
             marks,
+            laying: self.laying(),
+            landed: self.landed(),
             still: cx.reduce_motion(),
         }
     }

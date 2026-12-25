@@ -3,11 +3,11 @@
 use std::fmt;
 use std::sync::Arc;
 
-use ecad_edit::{Command, New};
+use ecad_edit::{Command, Laying, New};
 use ecad_model::{LayerId, NetId, Nm, Point, Via, ViaKind};
 use ecad_rules::ItemId;
 
-use crate::clash::Clash;
+use crate::clash::{Clash, ClashKind};
 use crate::room::{Room, nearest};
 use crate::route::{Mode, drill, look_for};
 use crate::shape::Corners;
@@ -44,6 +44,7 @@ impl PlacedVia {
     /// Places it, as one step.
     pub fn command(&self) -> Command {
         Command::Route {
+            what: Laying::Via,
             remove: Vec::new(),
             add: vec![New::Via(self.via)],
         }
@@ -62,6 +63,7 @@ impl fmt::Display for NoVia {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::NoNet => "Choose a net for the via, or place it on something that has one.",
+            Self::NoRoom(Some(clash)) if clash.kind == ClashKind::Outside => "This is outside the board.",
             Self::NoRoom(_) => "There is no room for a via here.",
         })
     }
@@ -86,7 +88,9 @@ pub fn place_via(world: &Arc<World>, pointer: Point, options: &ViaOptions) -> Re
         let drill = drill(world, net, at, options.kind, span, options.size);
         let mut room = Room::new(world.clone(), Tool::Via(drill), Corners::FortyFive);
         at = match options.mode {
-            Mode::Mark => wanted,
+            Mode::Mark => Some(wanted)
+                .filter(|&at| !world.is_outside(at))
+                .ok_or_else(|| no_room(&mut room, wanted))?,
             Mode::Stop => Some(wanted)
                 .filter(|&at| room.is_clear(at, at))
                 .ok_or_else(|| no_room(&mut room, wanted))?,
@@ -108,5 +112,7 @@ pub fn place_via(world: &Arc<World>, pointer: Point, options: &ViaOptions) -> Re
 }
 
 fn no_room(room: &mut Room, at: Point) -> NoVia {
-    NoVia::NoRoom(room.clashes(at, at).first().copied())
+    let clashes = room.clashes(at, at);
+    let outside = clashes.iter().find(|clash| clash.kind == ClashKind::Outside);
+    NoVia::NoRoom(outside.or(clashes.first()).copied())
 }

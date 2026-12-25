@@ -12,7 +12,7 @@ mod tests;
 
 use std::collections::{BTreeMap, HashMap};
 
-use crate::commands::{COMMANDS, Command, index};
+use crate::commands::{COMMANDS, Command, Place, index};
 
 pub(crate) use names::{chord, show, stroke};
 pub(crate) use sets::KeySet;
@@ -197,7 +197,8 @@ impl Keys {
         };
         // The system shows the last one it was given, and the first is the one we want shown.
         let mut all = vec![];
-        for (c, of) in COMMANDS.iter().zip(&self.of) {
+        // Those for a track on its way mean something else at any other time.
+        for (c, of) in COMMANDS.iter().zip(&self.of).filter(|(c, _)| c.place != Place::Routing) {
             all.extend(of.iter().filter(safe).rev().map(|k| (c.id, stroke(k))));
         }
         all

@@ -73,11 +73,18 @@ impl Workspace {
             self.tool_hovered(place, cx);
             return cx.notify();
         }
-        self.pointer.over = match (drawing, place) {
-            (DrawingId::Sheet, Some(place)) => self.sheet_thing(place, cx).map(Thing::Sheet),
-            _ => self.board_thing_under(drawing, at, cx).map(Thing::Board),
+        if drawing == DrawingId::Board && (self.lays_copper() || self.drags_until_click()) {
+            place.into_iter().for_each(|place| self.drag_to_place(place, cx));
         }
-        .filter(|_| self.tool == "select");
+        let is_outlined = matches!(self.tool, "select" | "route") && !self.routing.is_under_way();
+        self.pointer.over = match (drawing, place) {
+            _ if !is_outlined => None,
+            (DrawingId::Sheet, Some(place)) => self.sheet_thing(place, cx).map(Thing::Sheet),
+            (DrawingId::Board, Some(place)) if self.tool == "route" => {
+                self.copper_to_start_on(place, cx).map(Thing::Board)
+            }
+            _ => self.board_thing_under(drawing, at, cx).map(Thing::Board),
+        };
         cx.notify();
     }
 
@@ -108,6 +115,11 @@ impl Workspace {
         *last = at;
         let place = self.drawing_position(drawing, at, cx);
         if drawing != DrawingId::Solid && button == MouseButton::Left {
+            if let Some(place) = place.filter(|_| drawing == DrawingId::Board && self.lays_copper()) {
+                self.pointer.spot = Some((drawing, place));
+                self.pointer.position = at;
+                return self.follow_pointer(place, cx);
+            }
             if began && self.tool == "select" && self.picked_up(drawing, from, modifiers, cx) {
                 // A thing that is locked cannot be dragged, and no box is meant by that either.
                 self.drag = self.drag.take().filter(|_| self.is_held());
@@ -165,6 +177,12 @@ impl Workspace {
         if drawing == DrawingId::Solid && moved {
             return;
         }
+        if drawing == DrawingId::Board && button == MouseButton::Left && self.lays_copper() {
+            if let Some(at) = self.drawing_position(drawing, last, cx) {
+                self.click_to_lay(at, net, cx);
+            }
+            return;
+        }
         let at = self.drawing_position(drawing, from, cx);
         match (button, moved, at) {
             (MouseButton::Left, false, _) if self.view == View::Simulate => {
@@ -219,6 +237,9 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.step_out(cx) {
+            return;
+        }
         if self.tool != "select" {
             // Once ends what was begun, and once more puts the tool itself away.
             if !self.end_drawing(true, cx) {
@@ -299,7 +320,7 @@ impl Workspace {
                 moved: true,
                 button: MouseButton::Left,
                 ..
-            }) if *here == drawing && !self.is_held() => {
+            }) if *here == drawing && !self.is_held() && !self.lays_copper() => {
                 let area = Rect::around([
                     self.drawing_position(drawing, *from, cx)?,
                     self.drawing_position(drawing, *last, cx)?,

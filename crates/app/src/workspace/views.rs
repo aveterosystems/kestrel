@@ -81,6 +81,7 @@ impl Workspace {
         }
         self.panes_focus[usize::from(!self.sheet_active())].focus(window, cx);
         self.sheet_tool_taken(cx);
+        self.get_ready_to_route(cx);
         cx.notify();
     }
 

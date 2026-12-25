@@ -114,7 +114,13 @@ impl Workspace {
         self.flash(note, cx);
     }
 
+    /// Works on another layer. A track that is on its way goes there with the next click.
     pub(crate) fn set_layer(&mut self, l: usize, cx: &mut Context<Self>) {
+        if let Some(&layer) = self.design.facts.copper.get(l)
+            && self.take_track_to(layer, cx)
+        {
+            return;
+        }
         self.board_shows.layer = l;
         if let Some(seen) = self.board_shows.seen.get_mut(l) {
             *seen = true;

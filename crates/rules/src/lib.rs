@@ -24,5 +24,5 @@ pub use change::Change;
 pub use constraint::Constraint;
 pub use custom::Problem;
 pub use engine::{Answer, ClassPart, Reason, Rules};
-pub use facts::{Courtyards, Pair};
+pub use facts::{BoardEdge, Courtyards, EdgeFault, Pair};
 pub use item::{Item, ItemId};

@@ -67,6 +67,9 @@ impl Workspace {
             (Some(carried), _) if !carried.held => carried.note(),
             (_, Some(carried)) if !carried.held => "Click to place it, or press Escape to give up.",
             _ if self.draws_line() => "Space turns the corner, Backspace takes it back, Esc ends the wire.",
+            _ if self.drags_until_click() => "Click to place it, or press Escape to give up.",
+            _ if self.is_held() => "",
+            _ if self.routing.is_under_way() => "Click corners, then a pad. Esc to stop.",
             _ => tool_note(self.tool),
         };
         place(rect)

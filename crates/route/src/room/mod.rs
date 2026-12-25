@@ -30,6 +30,8 @@ pub(crate) enum Obstacle {
     Thing(u32),
     /// A place where one of the project's own rules does not allow it, by the corners of its box.
     Place(Point, Point),
+    /// The place is not on the board.
+    Outside(Point),
 }
 
 /// The room for one track or via. It remembers what it has found, as neighbouring places of the pointer ask

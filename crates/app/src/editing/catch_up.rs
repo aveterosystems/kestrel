@@ -23,7 +23,7 @@ use crate::{
 
 impl Workspace {
     /// Draws the board as it is now, with what is carried in a scene of its own that can move by itself.
-    pub(super) fn patch_board(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn patch_board(&mut self, cx: &mut Context<Self>) {
         let editing = &mut self.editing;
         if editing.patching.is_some() {
             editing.patch_again = true;
@@ -39,7 +39,12 @@ impl Workspace {
             changes.extend(now.changes);
             (board, moving) = (now.board, now.moving);
         }
-        let carries = editing.carried.is_some();
+        let hidden = self.routing.hidden();
+        if let Some(hidden) = hidden {
+            changes.push(hidden.change.clone());
+            board = hidden.board.clone();
+        }
+        let carries = editing.carried.is_some() || hidden.is_some();
         let made = cx.background_spawn(async move {
             let patch = patch(&scene, &board, &changes, &moving);
             Moment {
@@ -79,7 +84,7 @@ impl Workspace {
     }
 
     /// Works out the scene and the facts for the board as it is now.
-    pub(super) fn catch_up(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn catch_up(&mut self, cx: &mut Context<Self>) {
         if self.editing.catching_up.is_some() || self.editing.since.is_empty() || self.editing.carried.is_some() {
             return;
         }
@@ -142,6 +147,7 @@ impl Workspace {
         self.light_selected(None, cx);
         self.show_draft(cx);
         self.light_sheet(None, cx);
+        self.rules_changed(cx);
     }
 
     /// The names of the parts or the net that are selected as such. `None` for anything else.

@@ -115,8 +115,12 @@ fn the_end_of_a_track_stays_on_its_pad() {
 fn a_leg_stops_at_what_is_in_its_way() {
     let mut board = with_pads(vec![pad(2, (5.0, 4.0))]);
     board.tracks = bridge().tracks;
-    let new = take(&board, (5.0, 2.0), Mode::WalkAround).move_to(at((5.0, 3.5)));
+    // The pad is beside the pointer, and what counts is where the leg would be.
+    let (mut drag, there) = (take(&board, (5.0, 2.0), Mode::WalkAround), at((3.0, 3.5)));
+    let new = drag.move_to(there);
     assert!(!new.arrives);
+    let told = drag.in_the_way(there);
+    assert_eq!((told.len(), told[0].kind), (1, ClashKind::Copper));
     // Half the pad, the clearance and half the track are left between them.
     let y = through(&new.laid.tracks)[1].y;
     assert!((mm(3.2) - 4..=mm(3.2)).contains(&y), "{y}");

@@ -36,7 +36,9 @@ use crate::{
 impl Workspace {
     pub(super) fn properties_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let p = self.settled(window, cx);
+        let routing = self.routing_properties(window, cx);
         let list = match (&self.selection, self.view) {
+            _ if routing.is_some() => routing.unwrap_or_default(),
             (_, View::Simulate) => self.results_properties(window, cx),
             _ if self.is_group() => self.many_properties(window, cx),
             (Selection::Nothing, view) => match self.finding_properties(window, cx) {

@@ -103,8 +103,8 @@ impl Workspace {
             };
         }
         match (refilling.base.clone(), refilling.wanted.clone()) {
-            // The board would change under what is carried. It is filled when that has landed.
-            (Some(base), Some(wanted)) if self.editing.carried.is_none() => self.fill_again(base, wanted, cx),
+            // The board would change under what is carried or laid. It is filled when that has landed.
+            (Some(base), Some(wanted)) if !self.holds_board() => self.fill_again(base, wanted, cx),
             (None, _) if is_wanted || self.settings.refill => self.fill_first(cx),
             _ => {}
         }
@@ -188,7 +188,7 @@ impl Workspace {
     fn filled_again(&mut self, made: Refilled, version: u64, cx: &mut Context<Self>) {
         let last = self.refilling.base.replace(Arc::new(made.base));
         cx.background_spawn(async move { drop(last) }).detach();
-        if self.editing.carried.is_some() || self.editing.history().version() != version {
+        if self.holds_board() || self.editing.history().version() != version {
             return self.refill_next(cx);
         }
         let is_step = self

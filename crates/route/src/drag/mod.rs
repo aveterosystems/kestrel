@@ -12,11 +12,11 @@ mod slide;
 
 use std::sync::Arc;
 
-use ecad_edit::{Command, Item, New};
-use ecad_model::{LayerId, Nm, Point, Via};
+use ecad_edit::{Command, Item, Laying, New};
+use ecad_model::{LayerId, NetId, Nm, Point, Via};
 use ecad_rules::ItemId;
 
-use crate::clash::{Clash, worst_of_each};
+use crate::clash::{Clash, ClashKind, worst_of_each};
 use crate::room::Room;
 use crate::route::{Laid, Mode};
 use crate::shape::{Corners, Path};
@@ -82,21 +82,45 @@ impl Drag {
 
     /// Follows the pointer. The board stays as it is.
     pub fn move_to(&mut self, pointer: Point) -> Dragged {
-        let arrives = if self.held.is_leg {
+        let before = (self.at, self.paths.clone());
+        let mut arrives = if self.held.is_leg {
             self.slide_to(pointer)
         } else {
             self.joint_to(pointer)
         };
+        let is_marked = self.mode == Mode::Mark;
+        let mut clashes = if is_marked { self.clashes() } else { Vec::new() };
+        if clashes.iter().any(|clash| clash.kind == ClashKind::Outside) {
+            (self.at, self.paths) = before;
+            (arrives, clashes) = (false, self.clashes());
+        }
         Dragged {
             laid: self.laid(),
             replaced: if self.is_moved() { self.replaced() } else { Vec::new() },
             arrives,
-            clashes: if self.mode == Mode::Mark {
-                self.clashes()
-            } else {
-                Vec::new()
-            },
+            clashes,
         }
+    }
+
+    /// What keeps it from a place, or what it runs into where that is let through.
+    pub fn in_the_way(&mut self, pointer: Point) -> Vec<Clash> {
+        if self.mode == Mode::Mark {
+            return self.clashes();
+        }
+        if self.held.is_leg {
+            let path = self.path_at(pointer);
+            let legs = path.iter().flat_map(Path::legs);
+            return worst_of_each(legs.flat_map(|(a, b)| self.rooms[0].clashes(a, b)).collect());
+        }
+        let room = self.via_room.as_mut().or(self.rooms.first_mut());
+        worst_of_each(room.map_or_else(Vec::new, |room| room.clashes(pointer, pointer)))
+    }
+
+    /// The net of what is dragged.
+    pub fn net(&self) -> NetId {
+        let via = self.held.via.map(|(_, via)| via.net);
+        via.or(self.held.arms.first().map(|arm| arm.pen.net))
+            .unwrap_or_default()
     }
 
     /// Lays it as it was last shown, as one step. `None` when it is where it was.
@@ -104,6 +128,11 @@ impl Drag {
         let laid = self.laid();
         let tracks = laid.tracks.into_iter().map(New::Track);
         self.is_moved().then(|| Command::Route {
+            what: if self.held.via.is_some() {
+                Laying::DragVia
+            } else {
+                Laying::DragTrack
+            },
             remove: self.replaced(),
             add: tracks.chain(laid.vias.into_iter().map(New::Via)).collect(),
         })

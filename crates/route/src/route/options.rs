@@ -40,6 +40,8 @@ pub struct Options {
     pub via: Option<(Nm, Nm)>,
     /// How far from a thing the pointer may be and still mean it, which depends on the zoom.
     pub reach: Nm,
+    /// The head ends on this grid where there is nothing to end on. 0 for none.
+    pub grid: Nm,
     /// Whether an old track goes when the new one makes it needless.
     pub removes_loops: bool,
 }
@@ -54,6 +56,7 @@ impl Options {
             width: None,
             via: None,
             reach: 0,
+            grid: 0,
             removes_loops: true,
         }
     }

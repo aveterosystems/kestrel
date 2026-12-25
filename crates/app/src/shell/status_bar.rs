@@ -82,6 +82,7 @@ impl Workspace {
                     }))
             }))
             .child(div().flex_1())
+            .when(wide > 1200., |s| s.children(self.routing_choices_in_short(cx)))
             .children(self.inside_in_words().map(|words| {
                 status_item("outside", "Go out of this group", true, &theme)
                     .mr(px(10.))

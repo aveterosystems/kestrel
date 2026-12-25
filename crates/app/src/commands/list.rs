@@ -6,9 +6,21 @@ pub(crate) const COMMANDS: &[Command] = &[
     // Where both halves of a pair with the same keys apply, as beside each other, the schematic's comes first.
     cmd("wire", "Wire", "P W|Ctrl+W").sch(),
     cmd("findsch", "Find on the schematic", "Ctrl+F").sch().quiet(),
-    cmd("route", "Route a track", "P T|Ctrl+W").board().later(),
+    cmd("route", "Route a track", "P T|Ctrl+W").board(),
+    // These come before others with the same keys, as they count first while a track is on its way.
+    cmd("turn", "Turn the corner of the track", "Space").routing(),
+    cmd("vianext", "Via to the next layer", "*|L").routing(),
+    cmd("width", "Next width of the track", "3").routing(),
+    cmd("corners", "Next style of corners", "Shift+Space").routing(),
+    cmd("mode", "Next way to treat obstacles", "Shift+R").routing(),
+    cmd("viakind", "Next kind of via", "6").routing(),
+    cmd("takeback", "Take back the last click", "Backspace").routing(),
+    cmd("endhere", "End the track here", "Enter").routing(),
+    cmd("finish", "Finish the track by itself", "Ctrl+Enter").routing(),
+    cmd("routeoptions", "Choices for the track", "Tab").routing(),
+    cmd("drag", "Drag a track or via", "M D").board(),
     cmd("pair", "Route a differential pair", "P I").board().later(),
-    cmd("via", "Place a via", "P V").board().later(),
+    cmd("via", "Place a via", "P V").board(),
     cmd("part", "Place a part", "P C").board().later(),
     cmd("tune", "Tune track length", "U R").board().later(),
     cmd("symbol", "Place a part", "P P").sch(),
@@ -74,8 +86,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("undo", "Undo", "Ctrl+Z"),
     cmd("redo", "Redo", "Ctrl+Y|Ctrl+Shift+Z"),
     cmd("follow", "Tracks follow parts that move", "").later(),
-    cmd("walk", "Walk around obstacles", "").later(),
-    cmd("mark", "Go through and mark clashes", "").later(),
+    cmd("walk", "Walk around obstacles", ""),
+    cmd("stopat", "Stop at obstacles", ""),
+    cmd("mark", "Go through and mark clashes", ""),
     cmd("drc", "Board checks", "T D R"),
     cmd("erc", "Schematic checks", "T E"),
     cmd("nextfound", "Next finding", "F8|Ctrl+Shift+F3"),
@@ -204,6 +217,13 @@ impl Command {
     const fn sch(self) -> Self {
         Self {
             place: Place::Schematic,
+            ..self
+        }
+    }
+
+    const fn routing(self) -> Self {
+        Self {
+            place: Place::Routing,
             ..self
         }
     }

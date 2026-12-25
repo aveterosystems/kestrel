@@ -131,6 +131,7 @@ impl Workspace {
         }
         self.forget_checks(cx);
         self.forget_refilling(cx);
+        self.forget_routing(cx);
         self.editing.open(&design);
         self.drafting.open(&design);
         self.sheet_tools = SheetTools::default();

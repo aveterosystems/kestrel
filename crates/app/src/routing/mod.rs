@@ -1,0 +1,116 @@
+//! Laying tracks and vias by hand, and dragging those that are there.
+//!
+//! Which way a track goes and what the rules allow is up to `ecad_route`. This asks it, and shows what it says.
+//!
+//! - `ready`: the board as the router wants it, made away from the interface
+//! - `start`: starting a track; `way`: following the pointer, clicks and going back; `end`: putting it on the board
+//! - `vias`: placing one alone; `drag`: dragging what is there; `by_itself`: finishing a track without the pointer
+//! - `choices`: what is chosen for tracks; `choosers`: where that is shown and changed
+//! - `commands`: the commands of the tools, and their keys
+//! - `picture`: what is drawn; `readout`: the note at the pointer; `words`: what is in the way, in words
+//! - `properties`: the panel; `width_box`: the box for the width in it
+
+mod by_itself;
+mod choices;
+mod choosers;
+mod commands;
+mod drag;
+mod end;
+mod picture;
+mod properties;
+mod readout;
+mod ready;
+mod start;
+mod vias;
+mod way;
+mod width_box;
+mod words;
+
+use std::sync::Arc;
+
+use ecad_edit::Outcome;
+use ecad_model::{NetId, Nm};
+use ecad_render::Laying;
+use ecad_route::{NoVia, PlacedVia, World};
+use gpui::{AppContext, Context, Task};
+
+use crate::{drawings::DrawingId, workspace::Workspace};
+use by_itself::Search;
+pub(crate) use choices::RoutingChoices;
+use drag::Dragging;
+use ready::Wish;
+use way::Track;
+use width_box::WidthBox;
+
+/// The tools that lay copper, and what they are doing.
+#[derive(Default)]
+pub(crate) struct Routing {
+    /// The board as the router wants it, and the revision that it is of.
+    world: Option<(u64, Arc<World>)>,
+    making: Option<Task<()>>,
+    /// What was asked for while that was being made.
+    wish: Option<Wish>,
+    now: Option<UnderWay>,
+    /// Where the next click would put a via, or why it would not.
+    via: Option<Result<PlacedVia, NoVia>>,
+    /// What was laid last. It is drawn until the drawing of the board has this version.
+    landed: Option<(u64, Arc<Laying>)>,
+    /// A net to say how much is left of, once that is known.
+    tell: Option<NetId>,
+    /// The width that was chosen last, and the net it was chosen for.
+    width: Option<(NetId, Nm)>,
+    width_box: Option<WidthBox>,
+}
+
+/// What is not on the board yet.
+enum UnderWay {
+    Track(Box<Track>),
+    Search(Search),
+    Drag(Box<Dragging>),
+}
+
+impl Routing {
+    /// Whether something is being laid or dragged, so that the board must not change under it.
+    pub(crate) fn is_under_way(&self) -> bool {
+        self.now.is_some()
+    }
+
+    fn track(&self) -> Option<&Track> {
+        match &self.now {
+            Some(UnderWay::Track(track)) => Some(track),
+            _ => None,
+        }
+    }
+
+    fn dragging(&self) -> Option<&Dragging> {
+        match &self.now {
+            Some(UnderWay::Drag(dragging)) => Some(dragging),
+            _ => None,
+        }
+    }
+
+    /// The board without the tracks that are being dragged, as they are drawn where they go.
+    pub(crate) fn hidden(&self) -> Option<&Outcome> {
+        self.dragging()?.hidden.as_ref()
+    }
+}
+
+impl Workspace {
+    /// Forgets the design that was open.
+    pub(crate) fn forget_routing(&mut self, cx: &mut Context<Self>) {
+        self.stop_search();
+        let old = std::mem::take(&mut self.routing);
+        // A large board takes a while to let go of.
+        cx.background_spawn(async move { drop(old.world) }).detach();
+    }
+
+    /// Whether a click on the board lays copper.
+    pub(crate) fn lays_copper(&self) -> bool {
+        matches!(self.tool, "route" | "via") && self.can_edit() && self.drawing_in_pane(1) == DrawingId::Board
+    }
+
+    /// Whether the board has to stay as it is, because something on it is on its way.
+    pub(crate) fn holds_board(&self) -> bool {
+        self.editing.carried.is_some() || self.routing.is_under_way()
+    }
+}

@@ -35,7 +35,7 @@ KiCad files → kicad → model → nets ─→ render → canvas → app
 - `fill` works out the copper of areas by what the same `rules` ask for. The app runs it in the background after each edit, and keeps the last result, so that only the areas an edit touches are filled again.
 - Updating the board from its schematic goes from `check`, which finds what differs, to `update`, which makes a list to accept from it and one command of `edit` out of what was accepted.
 - `fab` makes a whole set of files in memory from the board as it was when they were asked for, and only then writes them. The app keeps the sums of what it wrote, so that it asks before it replaces a file that is not from an export.
-- The app does not use `route` yet.
+- `route` works on a **world**, which is the board found by place, made from the same `rules`. The app makes one in the background as soon as a tool that lays copper is in hand, asks it for a preview on every move of the pointer, and gives the command that comes of it to `edit`.
 - Engine crates know nothing of the window, so each can be tested without one. Only `app` and `canvas` import GPUI.
 - Long work (opening, building a scene, solving, painting results, sorting long tables, finding what is joined, filling areas, checking, exporting) runs away from the interface thread, and the window takes in the answer when it comes.
 
@@ -89,6 +89,16 @@ The copper of areas follows from the rest of the board, so it is not part of wha
 - Copies of the project ask as saving does. A recovery copy is written with the copper as it is and a note when that is old, and then the areas are filled once it has been restored.
 - Areas are never filled when the project's rules or parts of the board could not be read, as the copper could then touch what it should not.
 
+### How tracks are laid
+
+`ecad_route` decides which way a track goes and what is allowed. `routing/` in the app follows the pointer with it and shows what it says.
+
+- What is under way (a track, a search for its end or a drag) is not on the board. It is drawn straight from the last preview, over the board, as `Laying` in `crates/render`. Only the tracks that are being dragged are taken out of the drawing, by a patch.
+- When it ends, one command goes to `edit`, and everything above follows. The last preview stays on show until the drawing of the board has the new copper, so nothing blinks.
+- A world is of one revision of the board. After an edit it is made again, and what the user asks for before it is there is done as soon as it is.
+- While something is under way the board must not change under it. So copper areas wait, and every command that edits, a new selection and another view end it first: a track is laid as far as clicks have fixed it, and a drag goes back.
+- Commands that only mean something then have the place `Routing`. Their keys count before all others, so they may be the same as those of other commands.
+
 ### How the history works
 
 `History` in `crates/edit` keeps the steps that are done and those that were undone. A step holds what it changed as it was before, and nothing of the rest of the board. `version()` is the number of the last step that is done, so the board is as saved when it is the number that was saved.
@@ -137,6 +147,9 @@ All paths are below `crates/app/src`.
 | Dragging, pasting, the grid | `editing/carry.rs`, `editing/places.rs` |
 | When a command that edits can run, and what it does | `editing/commands.rs` |
 | Figures typed in the panel, with units and sums | `editing/boxes.rs`, `editing/amount.rs` |
+| Laying tracks: following the pointer, clicks, going back | `routing/way.rs`, with the start in `start.rs` and the end in `end.rs` |
+| Placing a via, dragging with the router, finishing by itself | `routing/vias.rs`, `routing/drag.rs`, `routing/by_itself.rs` |
+| The note at the pointer and the panel while routing | `routing/readout.rs`, `routing/properties.rs` |
 | Filling copper areas after each edit | `refilling/run.rs`, `refilling/work.rs` |
 | Saving, and asking before changes are lost | `editing/saving.rs`, `editing/leaving.rs`, `design/board_file.rs`, `design/schematic_file.rs` |
 | Asking before old copper is saved | `editing/areas.rs` |

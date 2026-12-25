@@ -27,6 +27,10 @@ impl Workspace {
         let Some(thing) = self.board_thing_at(at, cx).map(editable) else {
             return false;
         };
+        if self.is_for_router(thing) {
+            self.drag_with_router(thing, at, true, cx);
+            return true;
+        }
         let selected = self.selection.things().contains(&thing);
         if let Item::Zone(n) = thing {
             // An area lies under everything else, so pressing in the middle of it means a box.
@@ -46,7 +50,9 @@ impl Workspace {
 
     /// Whether something is carried for as long as the button is down.
     pub(crate) fn is_held(&self) -> bool {
-        self.editing.carried.as_ref().is_some_and(|c| c.held) || self.drafting.carried.as_ref().is_some_and(|c| c.held)
+        self.editing.carried.as_ref().is_some_and(|c| c.held)
+            || self.drafting.carried.as_ref().is_some_and(|c| c.held)
+            || self.router_is_held()
     }
 
     /// Whether something goes with the pointer, on the board or on a sheet.
@@ -106,6 +112,9 @@ impl Workspace {
 
     /// Follows the pointer.
     pub(crate) fn carry_to(&mut self, at: Point, modifiers: Modifiers, cx: &mut Context<Self>) {
+        if self.editing.carried.is_none() {
+            return self.drag_to_place(at, cx);
+        }
         // KiCad lets go of the grid for that key, and Altium has none that does.
         let free = self.settings.key_set == KeySet::Kicad && (modifiers.control || modifiers.platform);
         let grid = if free { 1 } else { mm(f64::from(self.board_shows.grid)) };
@@ -194,7 +203,7 @@ impl Workspace {
             return self.land_on_sheet(cx);
         }
         let Some(mut carried) = self.editing.carried.take() else {
-            return;
+            return self.land_drag(cx);
         };
         let moved = carried.shift().on(carried.board(self.editing.history.board()));
         match moved {
@@ -213,9 +222,10 @@ impl Workspace {
         }
     }
 
-    /// Puts what is carried back where it came from.
+    /// Puts what is carried back where it came from, and ends a track that is on its way.
     pub(crate) fn put_back(&mut self, cx: &mut Context<Self>) {
         self.put_back_on_sheet(cx);
+        self.stop_routing(cx);
         if let Some(carried) = self.editing.carried.take() {
             // The button may still be down, and drags nothing any more.
             self.drag = self.drag.take().filter(|_| !carried.held);
@@ -240,7 +250,7 @@ impl Workspace {
     }
 
     /// Where the pointer is on the flat board, if it is over it.
-    pub(super) fn pointer_on_board(&self) -> Option<Point> {
+    pub(crate) fn pointer_on_board(&self) -> Option<Point> {
         self.pointer.spot.filter(|s| s.0 == DrawingId::Board).map(|s| s.1)
     }
 
@@ -254,13 +264,17 @@ impl Workspace {
                 let selected: HashSet<Item> = selected.into_iter().collect();
                 c.items.iter().copied().filter(|i| selected.contains(i)).collect()
             }
-            None => return self.selected_items().to_vec(),
+            // What is dragged is not on the drawing, so the rest has other numbers there.
+            None => {
+                let selected = self.selected_items();
+                return selected.iter().filter_map(|&item| self.unless_dragged(item)).collect();
+            }
         };
         things.into_iter().map(drawn).collect()
     }
 
     /// Whether the board is on show and can be changed.
-    pub(super) fn can_edit(&self) -> bool {
+    pub(crate) fn can_edit(&self) -> bool {
         self.design.has_board && matches!(self.view, View::Split | View::Board)
     }
 }

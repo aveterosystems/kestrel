@@ -4,11 +4,13 @@
 //! - `classes`: what each net class asks for, with the class each value came from
 //! - `pairs`: which nets are the two halves of a differential pair
 //! - `areas`: rule areas and zones, as rules name them
+//! - `board_edge`: what is board and what is not
 //! - `courtyards`: the space each footprint keeps for itself
 //! - `paths`: what lies between two pads of a net
 //! - `ties`: which nets the copper of a net tie may touch
 
 mod areas;
+mod board_edge;
 mod classes;
 mod courtyards;
 mod limits;
@@ -29,6 +31,7 @@ use crate::Item;
 use crate::expression::matches_wildcard;
 use crate::shape::{self, DrawText, Outline, Strokes};
 pub(crate) use areas::AreaFacts;
+pub use board_edge::{BoardEdge, EdgeFault};
 pub(crate) use classes::{ClassFacts, Given};
 pub use courtyards::Courtyards;
 pub(crate) use limits::BoardLimits;
