@@ -6,35 +6,18 @@
 //! and compares with libraries too.
 
 mod boards;
+mod dice;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use boards::{corpus, draw};
+use dice::Dice;
 use ecad_check::drc::{Checked, Kind, Progress};
 use ecad_kicad::{FootprintFiles, KicadFolders};
 use ecad_model::{Board, DesignSettings, Footprint, Point, Severity, Track, TrackShape};
 use ecad_rules::Rules;
-
-/// Numbers that are the same on every run.
-struct Dice(u64);
-
-impl Dice {
-    fn below(&mut self, limit: usize) -> usize {
-        self.0 = self
-            .0
-            .wrapping_mul(6_364_136_223_846_793_005)
-            .wrapping_add(1_442_695_040_888_963_407);
-        (self.0 >> 33) as usize % limit.max(1)
-    }
-
-    /// Up to a millimetre each way.
-    fn step(&mut self) -> Point {
-        let mut one = || self.below(2_000_001) as i64 - 1_000_000;
-        Point::new(one(), one())
-    }
-}
 
 fn moved(track: &Track, by: Point) -> Track {
     let mut track = *track;
@@ -60,7 +43,7 @@ fn edit(board: &mut Board, what: usize, dice: &mut Dice) {
     let (tracks, vias) = (board.tracks.len(), board.vias.len());
     let (footprints, zones) = (board.footprints.len(), board.zones.len());
     let n = dice.below([tracks, footprints, vias, tracks, tracks, vias, zones, zones][what]);
-    let by = dice.step();
+    let by = dice.step(1_000_000);
     match what {
         0 if tracks > 0 => Arc::make_mut(&mut board.tracks)[n] = moved(&board.tracks[n], by),
         1 if footprints > 0 => {

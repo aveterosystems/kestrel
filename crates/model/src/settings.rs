@@ -75,6 +75,8 @@ pub struct PadDetails {
     /// From the pad to the chip inside the part.
     pub die_length: Nm,
     pub unused_rings: UnusedRings,
+    /// The file gives it a width or a height of nothing or less, which reading it made up for.
+    pub has_no_size: bool,
 }
 
 /// What becomes of a pad's copper on layers where nothing joins it.

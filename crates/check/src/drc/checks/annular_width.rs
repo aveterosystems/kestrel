@@ -5,9 +5,11 @@
 
 use ecad_model::{Footprint, LayerId, Pad, PadKind, PadShape, Point};
 use ecad_rules::shape::{self, Core, Outline, Part};
-use ecad_rules::{Constraint, Item};
+use ecad_rules::{Constraint, Item, ItemId};
 
-use super::{Check, Kind, Measured, item_of, items, never_near, out_of_range};
+use super::super::polygon;
+use super::super::scene::is_flashed;
+use super::{Check, Finding, Kind, Measured, Scene, item_of, items, never_near, out_of_range};
 
 pub(super) const ANNULAR_WIDTH: Check = Check {
     kinds: &[Kind::AnnularWidth],
@@ -23,27 +25,33 @@ pub(super) const ANNULAR_WIDTH: Check = Check {
         let Some((id, item)) = item_of(scene, subject) else {
             return;
         };
-        let ask = |layer| scene.rules.ask(Constraint::AnnularWidth, item, None, layer);
-        let finding = match item {
-            Item::Via(v) => {
-                let found = Measured::one((v.size / 2 - v.drill / 2) as f64);
-                out_of_range(Kind::AnnularWidth, vec![id], v.at, &ask(Some(v.span.0)), found)
-            }
-            Item::Pad(f, p) => {
-                let layer = scene.board.copper().next();
-                let asked = ask(layer);
-                if asked.min.is_none() && asked.max.is_none() {
-                    return;
-                }
-                let width = layer.and_then(|layer| ring(f, p, layer, asked.least() as f64));
-                let at = f.place.apply(p.at);
-                width.and_then(|w| out_of_range(Kind::AnnularWidth, vec![id], at, &asked, Measured::one(w)))
-            }
-            _ => None,
+        let rings = item.layers(scene.board);
+        let layers = scene.board.copper().filter(|&layer| match item {
+            Item::Via(v) => rings.contains(layer) && (v.pads.contains(layer) || v.pads.0 & rings.0 == 0),
+            Item::Pad(_, p) => is_flashed(p, layer, scene.copper()),
+            _ => false,
+        });
+        // The ring is the same on every layer, but the project's own rules can ask for another one on some.
+        let count = match scene.rules.has_custom(Constraint::AnnularWidth) {
+            true => usize::MAX,
+            false => 1,
         };
-        out.extend(finding);
+        out.extend(layers.take(count).find_map(|layer| check(scene, id, item, layer)));
     },
 };
+
+fn check(scene: &Scene, id: ItemId, item: Item, layer: LayerId) -> Option<Finding> {
+    let asked = scene.rules.ask(Constraint::AnnularWidth, item, None, Some(layer));
+    if asked.min.is_none() && asked.max.is_none() {
+        return None;
+    }
+    let (at, width) = match item {
+        Item::Via(v) => (v.at, (v.size / 2 - v.drill / 2) as f64),
+        Item::Pad(f, p) => (f.place.apply(p.at), ring(f, p, layer, asked.least() as f64)?),
+        _ => return None,
+    };
+    out_of_range(Kind::AnnularWidth, vec![id], at, &asked, Measured::one(width)).map(|finding| finding.on(layer))
+}
 
 /// How wide the ring of a pad is, together with pads of the same number that it lies on.
 fn ring(footprint: &Footprint, pad: &Pad, layer: LayerId, wanted: f64) -> Option<f64> {
@@ -71,8 +79,7 @@ fn ring(footprint: &Footprint, pad: &Pad, layer: LayerId, wanted: f64) -> Option
 fn plain_ring(pad: &Pad) -> Option<f64> {
     let is_plain = match pad.shape {
         PadShape::Circle | PadShape::Oval | PadShape::Rect | PadShape::RoundRect { .. } => true,
-        PadShape::Chamfered { ratio, .. } => ratio <= 0.30,
-        PadShape::Trapezoid { .. } | PadShape::Custom { .. } => false,
+        PadShape::Chamfered { .. } | PadShape::Trapezoid { .. } | PadShape::Custom { .. } => false,
     };
     let (w, h) = pad.drill.filter(|_| is_plain && pad.offset == Point::ZERO)?;
     let height = if pad.shape == PadShape::Circle {
@@ -84,46 +91,22 @@ fn plain_ring(pad: &Pad) -> Option<f64> {
     Some(beside.min((height - h) as f64 / 2.0).max(0.0))
 }
 
-/// How many directions around a hole are looked at.
-const DIRECTIONS: usize = 360;
-
 /// How far the wall of a hole is from the nearest place without copper, or in another hole.
-// shortcut: found in steps of a degree, so a gap that is narrower than that can be missed; cut the
-// outlines up exactly if one ever is.
 fn distance_to_outside(hole: &Part, copper: &Outline, holes: &Outline) -> f64 {
-    let is_copper = |p: Point| copper.contains(p) && !holes.contains(p);
-    let (a, b) = match hole.core {
-        Core::Line(a, b) => (a, b),
-        Core::Point(p) => (p, p),
+    let bare = Part::new(hole.core.clone(), 0.0);
+    let start = match hole.core {
+        Core::Point(p) | Core::Line(p, _) => p,
         _ => return 0.0,
     };
-    let along = ((b.y - a.y) as f64).atan2((b.x - a.x) as f64);
-    let most = copper.bounds;
-    let far = Point::distance(most.min, most.max);
-    let ways = (0..DIRECTIONS).map(|n| {
-        let turn = std::f64::consts::TAU * n as f64 / DIRECTIONS as f64;
-        // Half of the way round belongs to each end of a slot.
-        let from = if turn.cos() >= 0.0 { b } else { a };
-        let (sin, cos) = (turn + along).sin_cos();
-        let at = |r: f64| Point::new(from.x + (r * cos).round() as i64, from.y + (r * sin).round() as i64);
-        if !is_copper(at(hole.radius)) {
-            return 0.0;
-        }
-        // The first way out, looked for in steps and then between two of them.
-        let step = (far / 400.0).max(1.0);
-        let mut inside = hole.radius;
-        while inside < far && is_copper(at(inside + step)) {
-            inside += step;
-        }
-        let mut outside = inside + step;
-        while outside - inside > 1.0 {
-            let middle = (inside + outside) / 2.0;
-            match is_copper(at(middle)) {
-                true => inside = middle,
-                false => outside = middle,
-            }
-        }
-        inside - hole.radius
+    let left = polygon::without(copper, holes);
+    if !left.contains(start) {
+        return 0.0;
+    }
+    let sides = left.parts.iter().flat_map(|part| match &part.core {
+        Core::Area(area) => area.sides(),
+        _ => &[],
     });
-    ways.fold(f64::INFINITY, f64::min)
+    let ways = sides.filter_map(|&(a, b)| bare.nearest(&Part::new(Core::Line(a, b), 0.0), f64::INFINITY));
+    let nearest = ways.map(|way| way.distance).fold(f64::INFINITY, f64::min);
+    (nearest - hole.radius).max(0.0)
 }

@@ -4,7 +4,7 @@
 //! Copyright (C) CERN. Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 //! GPL-3.0-or-later.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use ecad_connect::ItemId as Joined;
 use ecad_model::{NetId, Nm};
@@ -62,17 +62,22 @@ struct Route {
 
 /// A net has one route for each rule that is about some of it.
 fn routes(scene: &Scene, net: NetId, constraint: Constraint) -> Vec<(u32, Answer, Route)> {
-    let mut by_rule: BTreeMap<u32, (Answer, Vec<ItemId>)> = BTreeMap::new();
+    let mut by_rule: BTreeMap<u32, (Answer, HashSet<ItemId>)> = BTreeMap::new();
     for (id, item) in scene.net(net) {
         let layer = item.layers(scene.board).iter().next();
         let asked = scene.rules.ask(constraint, item, None, layer);
-        // shortcut: lengths in time are not checked, as the board has no tuning profiles yet. Do so
-        // once the impedance solver gives the delay of a track.
+        // shortcut: lengths in time are not checked but named by `rules_in_time`, as the board has no tuning
+        // profiles yet. Check them once the impedance solver gives the delay of a track.
         if let (Reason::Rule(rule), false) = (asked.reason, asked.in_time) {
-            by_rule.entry(rule).or_insert((asked, Vec::new())).1.push(id);
+            by_rule.entry(rule).or_insert((asked, HashSet::new())).1.insert(id);
         }
     }
-    let routes = by_rule.into_iter().map(|(rule, (asked, items))| {
+    let routes = by_rule.into_iter().map(|(rule, (asked, own))| {
+        let items = scene.net(net).filter(|&(id, item)| {
+            let layer = item.layers(scene.board).iter().next();
+            own.contains(&id) || scene.rules.is_on_way_of(rule, item, layer)
+        });
+        let items: Vec<ItemId> = items.map(|(id, _)| id).collect();
         let route = Route {
             net,
             length: length(scene, net, &items),

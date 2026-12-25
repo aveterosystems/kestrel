@@ -208,3 +208,37 @@ fn rules_look_into_the_areas_and_courtyards_they_name() {
     // Lengths are for whole nets anyway.
     assert!(!rules.depend_on_ways());
 }
+
+#[test]
+fn the_ends_of_a_way_are_named_by_part_or_by_pad() {
+    let part = footprint("U1", (0.0, 0.0), Vec::new());
+    let pin = pad("2", GND, (0.0, 0.0));
+    let is_meant = |written| crate::facts::is_pad_meant(&part, &pin, written);
+    assert!(["U1", "u1-2", "U1-*", "U?-2", "*", "*2"].into_iter().all(is_meant));
+    assert!(!["U", "U12", "U2-*", "U1-3", "X*", ""].into_iter().any(is_meant));
+}
+
+#[test]
+fn rules_that_cannot_do_their_work_are_named() {
+    let rules = rules(
+        r#"(rule fine (condition "A.NetClass == 'HV' && A.insideArea('Quiet*')") (constraint clearance (min 1mm)))
+        (rule typo (condition "A.NetClass == 'HVV' || B.insideArea('Loud')") (constraint clearance (min 1mm)))
+        (rule far (condition "A.insideCourtyard('U9') || A.fromTo('U9', 'U1')") (constraint length (max 1mm)))
+        (rule way (condition "A.fromTo('U1-*', 'U2-*')") (constraint length (max 9mm)))
+        (rule hv (condition "A.NetClass == 'HV' && A.fromTo('U1-*', 'U2-*')") (constraint length (max 9mm)))"#,
+        |board| {
+            let part = |name, at, net| Arc::new(footprint(name, at, vec![pad("1", net, (0.0, 0.0))]));
+            board.footprints = Arc::new(vec![
+                part("U1", (0.0, 0.0), GND),
+                part("U2", (10.0, 0.0), GND),
+                part("U1", (0.0, 5.0), HV),
+            ]);
+            board.zones = Arc::new(vec![Arc::new(zone("Quiet corner", GND, (0.0, 0.0), 1.0))]);
+        },
+    );
+    let names = rules.unknown_names();
+    let names: Vec<(&str, &str)> = names.iter().map(|(rule, name)| (*rule, &**name)).collect();
+    assert_eq!(names, [("far", "U9"), ("typo", "HVV"), ("typo", "Loud")]);
+    // Nothing joins the two pads of the first net, and the other net has one end alone.
+    assert_eq!(rules.nets_without_a_way(), [("way", GND)]);
+}

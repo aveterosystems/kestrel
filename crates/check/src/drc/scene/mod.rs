@@ -29,7 +29,7 @@ pub(super) use openings::{has_no_copper, layer_of, openings};
 pub(super) use outlines::{bounds, hole_of, is_flashed};
 pub(super) use tiles::Tile;
 
-use outlines::{OnLayers, outlines};
+use outlines::{OnLayers, outlines, overhang};
 
 pub(super) struct Scene<'a> {
     pub rules: &'a Rules,
@@ -44,6 +44,9 @@ pub(super) struct Scene<'a> {
     fills: Vec<Index>,
     /// The holes of pads and vias.
     pub holes: Index,
+    /// The furthest that any hole reaches beyond its own copper. Whoever looks for holes near copper by the
+    /// outlines of copper has to look this much further.
+    pub overhang: Nm,
     /// The courtyards of footprints, on the top and on the bottom.
     pub courtyards: [Index; 2],
     pub boundary: Boundary,
@@ -87,6 +90,8 @@ impl<'a> Scene<'a> {
             .par_iter()
             .filter_map(|&id| hole_of(id.find(board)?).map(|outline| Entry { id, outline }));
         let holes = Index::new(holes.collect());
+        let overhang = ids.par_iter().filter_map(|id| Some(overhang(id.find(board)?)));
+        let overhang = overhang.max().unwrap_or(0);
         let courtyards = [Side::Top, Side::Bottom].map(|side| Index::new(courtyards(rules, side)));
         Self {
             rules,
@@ -95,6 +100,7 @@ impl<'a> Scene<'a> {
             layers: layers.into_par_iter().map(Index::new).collect(),
             fills: fills.into_par_iter().map(Index::new).collect(),
             holes,
+            overhang,
             courtyards,
             boundary: Boundary::new(board, &ids),
             nets: nets(board, &ids),

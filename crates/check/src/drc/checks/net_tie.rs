@@ -10,6 +10,7 @@ use ecad_model::{LayerId, NetId, Pad, Point};
 use ecad_rules::Item;
 use ecad_rules::shape::{self, Near, Outline};
 
+use super::super::polygon;
 use super::copper::Pair;
 
 /// Whether one of the two is a part of a net tie, and the other meets it at the tie's pad of its
@@ -20,12 +21,24 @@ pub(super) fn enters_tie(pair: &Pair, nets: [Option<NetId>; 2], near: &Near) -> 
         let Some(net) = nets[copper].filter(|net| *net != NetId::NONE) else {
             return false;
         };
+        if near.distance <= 0.0 && matches!(pair.items[tie], Item::Pad(..)) {
+            return is_met_in_own_pad(net, pair, copper, tie);
+        }
         let is_at_pad = |at| is_in_tie(net, pair.layer, at, pair.items[tie]);
         // KiCad only looks at the place where the two meet, which depends on how it cuts up outlines.
         let is_apart = near.distance > 0.0 && matches!(pair.items[tie], Item::Shape(..));
         let touches = |pad: Outline| is_apart || pad.touches(pair.outlines[copper]);
         is_at_pad(near.from) || is_at_pad(near.to) || tie_pads(net, pair.layer, pair.items[tie]).any(touches)
     })
+}
+
+/// Whether copper runs onto a pad of a net tie only where the pad of its own net is as well. Further on it
+/// joins the nets beside the tie.
+fn is_met_in_own_pad(net: NetId, pair: &Pair, copper: usize, tie: usize) -> bool {
+    let own: Vec<_> = tie_pads(net, pair.layer, pair.items[tie]).collect();
+    let own = Outline::new(own.into_iter().flat_map(|pad| pad.parts).collect());
+    let met = polygon::shared(pair.outlines[copper], pair.outlines[tie]);
+    !own.is_empty() && polygon::without(&met, &own).is_empty()
 }
 
 /// The pads of `net` in the net tie that `item` is a part of.

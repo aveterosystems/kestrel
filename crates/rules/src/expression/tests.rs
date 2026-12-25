@@ -20,6 +20,7 @@ fn check(facts: &Facts, a: Item, b: Option<Item>, cases: &[(&str, bool)]) {
             a,
             b,
             layer: Some(TOP),
+            any_way: false,
         };
         assert_eq!(expression.holds(&question), *wanted, "{source}");
     }

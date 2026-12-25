@@ -21,7 +21,7 @@ pub(super) const PADS: Check = Check {
         if matches!(pad.kind, PadKind::Through | PadKind::Unplated) && hole_size(pad).is_none() {
             say(Kind::PadWithoutHole, "");
         }
-        if let Some(note) = impossible(footprint, pad) {
+        if let Some(note) = impossible(scene, footprint, pad) {
             say(Kind::PadStackInvalid, note);
         }
         let odd = [
@@ -43,9 +43,13 @@ fn hole_size(pad: &Pad) -> Option<(Nm, Nm)> {
     pad.drill.filter(|&(w, h)| w > 0 && h > 0)
 }
 
-fn impossible(footprint: &Footprint, pad: &Pad) -> Option<&'static str> {
+fn impossible(scene: &Scene, footprint: &Footprint, pad: &Pad) -> Option<&'static str> {
     let is_custom = matches!(pad.shape, PadShape::Custom { .. });
     let (w, h) = pad.size;
+    let details = pad.src.and_then(|src| scene.rules.settings().pads.get(&src));
+    if details.is_some_and(|details| details.has_no_size) {
+        return Some("the file gives it a size of nothing or less, and another one is shown");
+    }
     if !is_custom && (w <= 0 || (h <= 0 && pad.shape != PadShape::Circle)) {
         return Some("a pad must have a size");
     }

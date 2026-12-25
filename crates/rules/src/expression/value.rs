@@ -82,7 +82,8 @@ impl Value {
         })
     }
 
-    fn pattern(&self) -> Option<&str> {
+    /// Text as it was written.
+    pub fn pattern(&self) -> Option<&str> {
         match self {
             Self::Text(text) | Self::Wildcard(text) => Some(text),
             _ => None,

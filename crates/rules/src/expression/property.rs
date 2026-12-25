@@ -6,8 +6,8 @@
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
 use ecad_model::{
-    Arc3, Footprint, HAlign, Nm, Pad, PadJoin, PadShape, Point, Rect, Shape, ShapeKind, Text, TrackShape, VAlign, Via,
-    Zone,
+    Arc3, Footprint, HAlign, NetId, Nm, Pad, PadJoin, PadShape, Point, Rect, Shape, ShapeKind, Text, TrackShape,
+    VAlign, Via, Zone,
 };
 
 use super::{Value, names};
@@ -109,6 +109,18 @@ properties! {
     Knockout = "knockout",
     HorizontalJustification = "horizontal justification",
     VerticalJustification = "vertical justification",
+}
+
+impl Property {
+    /// Whether any net or net class has this name. Other properties are not looked at.
+    pub fn has_any(self, name: &Value, facts: &Facts) -> bool {
+        let is_name = |own: Value| own.equals(name, facts) == Some(true);
+        match self {
+            Self::NetName => (0..facts.board.nets.len() as u32).any(|net| is_name(Value::Net(NetId(net)))),
+            Self::NetClass | Self::NetClassWithSpace => facts.has_class(|class| is_name(Value::text(class))),
+            _ => true,
+        }
+    }
 }
 
 fn length(of: Nm) -> Value {

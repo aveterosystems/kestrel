@@ -3,15 +3,16 @@
 //! Ported from KiCad's `pcbnew/drc/drc_test_provider_copper_clearance.cpp`.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 //!
-//! A pair of items gives one finding, on the first layer where they are too close, where KiCad gives
-//! one for each layer.
+//! A pair of items gives one finding of each kind, on the first layer where they are too close, where
+//! KiCad gives one for each layer.
 
 use std::collections::HashSet;
 
 use ecad_model::{LayerId, NetId, Pad, PadKind, Point, Rect, TrackShape};
 use ecad_rules::shape::{self, Near, Outline};
-use ecad_rules::{Constraint, Item, ItemId};
+use ecad_rules::{Answer, Constraint, Item, ItemId, Reason};
 
+use super::super::polygon::CURVE_ERROR;
 use super::super::scene::{Entry, is_flashed};
 use super::net_tie::{enters_tie, is_in_tie, leads_to};
 use super::{Check, Finding, Kind, Limit, Scene, item_of, items, too_near};
@@ -40,7 +41,7 @@ fn is_copper(scene: &Scene, item: Item) -> bool {
 
 fn reach(scene: &Scene) -> ecad_model::Nm {
     let largest = |constraint| scene.rules.largest(constraint);
-    largest(Constraint::Clearance).max(largest(Constraint::HoleClearance))
+    largest(Constraint::Clearance).max(largest(Constraint::HoleClearance) + scene.overhang)
 }
 
 /// Two items on one layer.
@@ -63,7 +64,7 @@ fn against_items(scene: &Scene, id: ItemId, item: Item, out: &mut Vec<Finding>) 
         };
         for Entry { id: other, outline } in index.near(&own.bounds, reach(scene)) {
             // The first of the two in the board's lists looks at both.
-            if *other <= id || done.contains(other) {
+            if *other <= id {
                 continue;
             }
             let Some(with) = scene.item(*other) else { continue };
@@ -73,11 +74,9 @@ fn against_items(scene: &Scene, id: ItemId, item: Item, out: &mut Vec<Finding>) 
                 items: [item, with],
                 outlines: [&own, outline],
             };
-            let before = out.len();
-            check_pair(scene, &pair, out);
-            if out.len() > before {
-                done.insert(*other);
-            }
+            let mut found = Vec::new();
+            check_pair(scene, &pair, &mut found);
+            out.extend(found.into_iter().filter(|f| done.insert((*other, f.kind))));
         }
     }
 }
@@ -100,7 +99,8 @@ fn check_pair(scene: &Scene, pair: &Pair, out: &mut Vec<Finding>) {
     // Two pads without a net are different things, and other copper without one is not.
     let has_track = pair.items.iter().any(|i| matches!(i, Item::Track(_) | Item::Via(_)));
     let one_net = nets[0] == nets[1] && !both_pads;
-    if nets[0] == nets[1] && (has_track || nets[0] != Some(NetId::NONE)) {
+    let has_bare_hole = pair.items.iter().any(|i| is_bare_hole(scene, *i, pair.layer));
+    if nets[0] == nets[1] && ((has_track && !has_bare_hole) || nets[0] != Some(NetId::NONE)) {
         return;
     }
     if is_one_drawing(a, b) || takes_net_of(scene, a, b) || takes_net_of(scene, b, a) {
@@ -115,7 +115,7 @@ fn check_pair(scene: &Scene, pair: &Pair, out: &mut Vec<Finding>) {
         return;
     }
     let before = out.len();
-    if !one_net && !pair.items.iter().any(|i| is_bare_hole(scene, *i, pair.layer)) {
+    if !one_net && !has_bare_hole {
         check_copper(scene, pair, nets, out);
     }
     let is_told = out.len() > before && !has_track;
@@ -194,21 +194,24 @@ fn names(scene: &Scene, nets: [Option<NetId>; 2]) -> String {
 fn check_copper(scene: &Scene, pair: &Pair, nets: [Option<NetId>; 2], out: &mut Vec<Finding>) {
     let ([a, b], layer) = (pair.items, pair.layer);
     let asked = scene.rules.ask(Constraint::Clearance, a, Some(b), Some(layer));
-    if asked.least() <= 0 {
-        return;
-    }
-    let Some(near) = pair.outlines[0].nearest(pair.outlines[1], too_near(asked.least())) else {
+    let near = least_gap(&asked).and_then(|gap| pair.outlines[0].nearest(pair.outlines[1], gap));
+    let Some(near) = near.filter(|near| !enters_tie(pair, nets, near)) else {
         return;
     };
-    if enters_tie(pair, nets, &near) {
-        return;
-    }
     let kind = kind_of_contact(pair, nets, &near);
     let finding = Finding::new(kind, pair.ids, near.to).on(layer).because(&asked);
     out.push(match kind {
         Kind::Clearance => finding.measured(Limit::AtLeast(asked.least()), near.distance),
         _ => finding.noting(names(scene, nets)),
     });
+}
+
+/// How near copper of two nets may not come. Where no distance is asked for it may still not touch,
+/// unless a net tie or a rule for less than nothing lets it, as KiCad's manual has it. KiCad itself says
+/// nothing then.
+pub(super) fn least_gap(asked: &Answer) -> Option<f64> {
+    let may_touch = asked.reason == Reason::NetTie || asked.min.is_none_or(|min| min < 0);
+    (!may_touch).then(|| too_near(asked.least()))
 }
 
 fn kind_of_contact(pair: &Pair, nets: [Option<NetId>; 2], near: &Near) -> Kind {
@@ -297,7 +300,7 @@ fn against_zones(scene: &Scene, id: ItemId, item: Item, out: &mut Vec<Finding>) 
             };
             let one_net = zone.net != NetId::NONE && (net == Some(zone.net) || leads_to(zone.net, layer, item, &own));
             let is_pair_of_teardrops = matches!(item, Item::Zone(..)) && zone.teardrop && *other <= id;
-            if one_net || is_pair_of_teardrops || *other == id || done.contains(other) {
+            if one_net || is_pair_of_teardrops || *other == id {
                 continue;
             }
             let pair = Pair {
@@ -306,31 +309,46 @@ fn against_zones(scene: &Scene, id: ItemId, item: Item, out: &mut Vec<Finding>) 
                 items: [item, with],
                 outlines: [&own, outline],
             };
-            let before = out.len();
-            check_fill(scene, &pair, out);
-            if out.len() > before {
-                done.insert(*other);
-            }
+            let mut found = Vec::new();
+            check_fill(scene, &pair, &mut found);
+            out.extend(found.into_iter().filter(|f| done.insert((*other, f.kind))));
         }
     }
 }
 
 fn check_fill(scene: &Scene, pair: &Pair, out: &mut Vec<Finding>) {
     let [item, zone] = pair.items;
-    let mut check = |constraint, kind, outline: &Outline| {
-        let asked = scene.rules.ask(constraint, item, Some(zone), Some(pair.layer));
-        if asked.least() <= 0 {
-            return;
-        }
-        if let Some(near) = outline.nearest(pair.outlines[1], too_near(asked.least())) {
+    let ask = |constraint| scene.rules.ask(constraint, item, Some(zone), Some(pair.layer));
+    let is_bare = is_bare_hole(scene, item, pair.layer);
+    if !is_bare {
+        let asked = ask(Constraint::Clearance);
+        // Copper without a net may touch more of the same where no distance is asked for.
+        let is_one = item.net(scene.board) == zone.net(scene.board);
+        let gap = least_gap(&asked).filter(|_| !is_one || asked.least() > 0);
+        let near = gap.and_then(|gap| pair.outlines[0].nearest(pair.outlines[1], gap));
+        out.extend(near.map(|near| {
+            let nets = pair.items.map(|i| i.net(scene.board));
+            let is_joined = near.distance <= 0.0 && !nets.contains(&None) && !is_one;
+            let kind = if is_joined { Kind::Short } else { Kind::Clearance };
             let finding = Finding::new(kind, pair.ids, near.from).on(pair.layer).because(&asked);
-            out.push(finding.measured(Limit::AtLeast(asked.least()), near.distance));
-        }
-    };
-    if !is_bare_hole(scene, item, pair.layer) {
-        check(Constraint::Clearance, Kind::Clearance, pair.outlines[0]);
+            match kind {
+                Kind::Short => finding.noting(names(scene, nets)),
+                _ => finding.measured(Limit::AtLeast(asked.least()), near.distance),
+            }
+        }));
     }
-    if let Some(hole) = hole_on(scene, item, pair.layer) {
-        check(Constraint::HoleClearance, Kind::HoleClearance, &hole);
-    }
+    let asked = ask(Constraint::HoleClearance);
+    let hole = hole_on(scene, item, pair.layer).and_then(|hole| match asked.min {
+        Some(1..) => Some(hole),
+        // Right up to the wall is allowed then, and the curves of a fill are only so exact.
+        Some(0) | None if is_bare => Some(hole.grown(-CURVE_ERROR)),
+        _ => None,
+    });
+    let near = hole.and_then(|hole| hole.nearest(pair.outlines[1], too_near(asked.least())));
+    out.extend(near.map(|near| {
+        let finding = Finding::new(Kind::HoleClearance, pair.ids, near.from).on(pair.layer);
+        finding
+            .because(&asked)
+            .measured(Limit::AtLeast(asked.least()), near.distance)
+    }));
 }

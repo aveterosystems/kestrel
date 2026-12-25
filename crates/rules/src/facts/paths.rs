@@ -7,7 +7,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, OnceLock, RwLock};
 
-use ecad_model::{Board, LayerSet, NetId, Point, TrackShape};
+use ecad_model::{Board, Footprint, LayerSet, NetId, Pad, Point, TrackShape};
 
 use crate::expression::matches_wildcard;
 use crate::shape::{self, Outline};
@@ -106,16 +106,34 @@ impl<'a> Piece<'a> {
             && (reaches(self, other) || reaches(other, self))
     }
 
-    /// Whether a rule means this pad, by `U1-3` or by `U1`, and how often.
     fn times_meant(&self, written: &str) -> usize {
-        let Item::Pad(f, p) = self.item else { return 0 };
-        let written = written.to_lowercase();
-        let names = [format!("{}-{}", f.reference(), p.number), f.reference().to_owned()];
-        names
-            .iter()
-            .filter(|name| matches_wildcard(&written, &name.to_lowercase()))
-            .count()
+        match self.item {
+            Item::Pad(f, p) => times_meant(f, p, written),
+            _ => 0,
+        }
     }
+}
+
+/// Whether a rule means this pad, by `U1-3` or by `U1`, and how often.
+fn times_meant(f: &Footprint, p: &Pad, written: &str) -> usize {
+    // Most pads differ in the first letters already, and to write out the names of them all takes long.
+    let letters = written.bytes().take_while(|letter| !b"*?".contains(letter));
+    let pairs = letters.zip(f.reference().bytes());
+    let mut plain = pairs.take_while(|(a, b)| a.is_ascii() && b.is_ascii());
+    if plain.any(|(a, b)| !a.eq_ignore_ascii_case(&b)) {
+        return 0;
+    }
+    let written = written.to_lowercase();
+    let names = [format!("{}-{}", f.reference(), p.number), f.reference().to_owned()];
+    names
+        .iter()
+        .filter(|name| matches_wildcard(&written, &name.to_lowercase()))
+        .count()
+}
+
+/// Whether a rule about a way from or to `written` means this pad.
+pub(crate) fn is_pad_meant(f: &Footprint, p: &Pad, written: &str) -> bool {
+    times_meant(f, p, written) > 0
 }
 
 fn find(board: &Board, ids: &[ItemId], from: &str, to: &str) -> HashSet<usize> {

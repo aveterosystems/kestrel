@@ -45,7 +45,7 @@ pub fn load(name: &str) -> LoadedBoard {
 }
 
 /// What KiCad's design rule check says, with its usual settings. `None` when it cannot open the
-/// board. Reports are kept in the target folder, as all of them together take over an hour to make.
+/// board. `$KICAD_CLI` can give the place of KiCad's program. Reports are kept in the target folder, as all of them together take over an hour to make.
 pub fn report(name: &str) -> Option<Value> {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("connect-drc");
     std::fs::create_dir_all(&folder).unwrap();
@@ -54,7 +54,8 @@ pub fn report(name: &str) -> Option<Value> {
         // Without its project, so that nothing is turned off. The corpus itself is never written to.
         let board = folder.join(format!("{}.kicad_pcb", std::process::id()));
         std::fs::copy(corpus().join(name), &board).unwrap();
-        let mut command = Command::new("/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli");
+        let usual = "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli";
+        let mut command = Command::new(std::env::var_os("KICAD_CLI").unwrap_or(usual.into()));
         command.env("KICAD_CONFIG_HOME", &folder);
         command.args("pcb drc --format json --severity-all --all-track-errors -o".split(' '));
         command.arg(&report).arg(&board).output().expect("KiCad is not here");

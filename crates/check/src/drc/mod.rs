@@ -4,7 +4,7 @@
 //! [`Progress`]. After an edit, [`Checked::update`] checks again only what is near it.
 //!
 //! - `kind`: every kind of finding, with its usual severity
-//! - `left_out`: what a project asks for and nothing here looks for yet
+//! - `left_out`: what a project asks for and nothing here looks for yet, so that silence is not an answer
 //! - `finding`: one thing that is wrong
 //! - `polygon`: outlines as polygons, for what is only seen on all the copper of a net together
 //! - `scene`: the board as the checks see it
@@ -27,7 +27,7 @@ mod stale;
 
 pub use finding::{Finding, Limit};
 pub use kind::Kind;
-pub use left_out::left_out;
+pub use left_out::{empty_areas, left_out, rules_in_time};
 pub use run::{Checked, Progress};
 
 use scene::Scene;

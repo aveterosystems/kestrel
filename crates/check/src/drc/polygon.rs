@@ -15,13 +15,16 @@ pub(super) const CURVE_ERROR: Nm = 5000;
 /// have a narrow side in common.
 const END_ERROR: f64 = 1000.0;
 
+/// The same where a few outlines are measured to the nanometre.
+const LEAST_ERROR: Nm = 10;
+
 /// Closed lines that do not cross. Outlines have a positive area and holes a negative one.
 pub(super) type Rings = Vec<Vec<Point>>;
 
 /// Everything inside any of these outlines.
 pub(super) fn union<'a>(outlines: impl IntoIterator<Item = &'a Outline>) -> Rings {
     let parts = outlines.into_iter().flat_map(|outline| &outline.parts);
-    let paths = parts.flat_map(paths_of).collect();
+    let paths = parts.flat_map(roughly).collect();
     from_paths(joined(&paths, FillRule::NonZero))
 }
 
@@ -31,13 +34,39 @@ pub(super) fn union_within<'a>(outlines: impl IntoIterator<Item = &'a Outline>, 
     let near = parts.filter(|part| part.bounds().intersects(window));
     let paths = near.flat_map(|part| match &part.core {
         // All that is far away of a large zone is left out before anything else is done with it.
-        Core::Area(area) if part.radius == 0.0 => paths_of(&Part::area(area.near(window), 0.0)),
-        _ => paths_of(part),
+        Core::Area(area) if part.radius == 0.0 => roughly(&Part::area(area.near(window), 0.0)),
+        _ => roughly(part),
     });
     let paths: Paths64 = paths.collect();
     let window = Rect64::new(window.min.x, window.min.y, window.max.x, window.max.y);
     let paths = rect_clip_64(&window, &paths);
     from_paths(joined(&paths, FillRule::NonZero))
+}
+
+/// What is inside both, to ten nanometres.
+pub(super) fn shared(a: &Outline, b: &Outline) -> Outline {
+    combined(ClipType::Intersection, a, b)
+}
+
+/// What is inside `a` and not inside `b`, to ten nanometres.
+pub(super) fn without(a: &Outline, b: &Outline) -> Outline {
+    combined(ClipType::Difference, a, b)
+}
+
+fn combined(how: ClipType, a: &Outline, b: &Outline) -> Outline {
+    let [a, b] = [a, b].map(|outline| {
+        let paths = outline.parts.iter().flat_map(finely).collect();
+        joined(&paths, FillRule::NonZero)
+    });
+    let mut clipper = Clipper64::new();
+    clipper.add_subject(&a);
+    clipper.add_clip(&b);
+    let mut paths = Paths64::new();
+    clipper.execute(how, FillRule::NonZero, &mut paths, None);
+    match paths.is_empty() {
+        true => Outline::default(),
+        false => Outline::new(vec![Part::area(from_paths(paths), 0.0)]),
+    }
 }
 
 fn joined(paths: &Paths64, rule: FillRule) -> Paths64 {
@@ -57,15 +86,23 @@ fn turned_out(mut path: Path64) -> Path64 {
     path
 }
 
-fn paths_of(part: &Part) -> Paths64 {
+fn roughly(part: &Part) -> Paths64 {
+    paths_of(part, CURVE_ERROR, END_ERROR)
+}
+
+fn finely(part: &Part) -> Paths64 {
+    paths_of(part, LEAST_ERROR, LEAST_ERROR as f64)
+}
+
+fn paths_of(part: &Part, curve_error: Nm, end_error: f64) -> Paths64 {
     let grown = |points: &[Point], end| {
         let paths = vec![to_path(points)];
-        inflate_paths_64(&paths, part.radius, JoinType::Round, end, 2.0, CURVE_ERROR as f64)
+        inflate_paths_64(&paths, part.radius, JoinType::Round, end, 2.0, curve_error as f64)
     };
     match &part.core {
-        Core::Point(p) => vec![to_path(&around_line(*p, *p, part.radius))],
-        Core::Line(a, b) => vec![to_path(&around_line(*a, *b, part.radius))],
-        Core::Arc(arc, _) => grown(&arc.flatten(CURVE_ERROR), EndType::Round),
+        Core::Point(p) => vec![to_path(&around_line(*p, *p, part.radius, end_error))],
+        Core::Line(a, b) => vec![to_path(&around_line(*a, *b, part.radius, end_error))],
+        Core::Arc(arc, _) => grown(&arc.flatten(curve_error), EndType::Round),
         Core::Area(area) => {
             let rings: Paths64 = area.rings().iter().map(|ring| to_path(ring)).collect();
             let rings = match rings.len() {
@@ -80,7 +117,7 @@ fn paths_of(part: &Part) -> Paths64 {
                     JoinType::Round,
                     EndType::Polygon,
                     2.0,
-                    CURVE_ERROR as f64,
+                    curve_error as f64,
                 ),
                 false => rings,
             }
@@ -89,9 +126,9 @@ fn paths_of(part: &Part) -> Paths64 {
 }
 
 /// Everything within `radius` of a line, and a little more, so that nothing of a curve is lost.
-fn around_line(a: Point, b: Point, radius: f64) -> Vec<Point> {
+fn around_line(a: Point, b: Point, radius: f64, error: f64) -> Vec<Point> {
     use std::f64::consts::PI;
-    let error = (END_ERROR / radius.max(1.0)).min(0.5);
+    let error = (error / radius.max(1.0)).min(0.5);
     let steps = (PI / (2.0 * (1.0 - error).acos())).ceil().max(4.0) as usize;
     let outside = radius / (PI / (2 * steps) as f64).cos();
     let along = ((b.y - a.y) as f64).atan2((b.x - a.x) as f64);
@@ -142,6 +179,25 @@ mod tests {
         assert_eq!(size(&union([&frame, &corner])), 81.0 - 25.0 + 3.0);
         let window = Rect::around([Point::mm(0.0, 0.0), Point::mm(3.0, 3.0)]);
         assert_eq!(size(&union_within([&frame, &corner], &window)), 9.0 - 1.0);
+    }
+
+    #[test]
+    fn what_is_shared_and_what_is_left_make_up_the_whole() {
+        let disc = |x: f64| Outline::new(vec![Part::new(Core::Point(Point::mm(x, 0.0)), 1e6)]);
+        let area = |outline: &Outline| match outline.parts.first().map(|part| &part.core) {
+            Some(Core::Area(area)) => size(&area.rings().to_vec()),
+            _ => 0.0,
+        };
+        let (both, left) = (shared(&disc(0.0), &disc(1.0)), without(&disc(0.0), &disc(1.0)));
+        // Two circles that go through each other's middle.
+        let lens = 2.0 * std::f64::consts::PI / 3.0 - 3f64.sqrt() / 2.0;
+        assert!((area(&both) - lens).abs() < 1e-3, "{}", area(&both));
+        assert!(
+            (area(&left) + lens - std::f64::consts::PI).abs() < 1e-3,
+            "{}",
+            area(&left)
+        );
+        assert!(shared(&disc(0.0), &disc(3.0)).is_empty() && without(&disc(0.0), &disc(0.0)).is_empty());
     }
 
     #[test]

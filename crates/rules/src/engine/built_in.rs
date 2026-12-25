@@ -3,7 +3,7 @@
 //! Ported from `DRC_ENGINE::loadImplicitRules` in KiCad's `pcbnew/drc/drc_engine.cpp`.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
-use ecad_model::{LayerKind, Nm, ViaKind};
+use ecad_model::{LayerKind, Nm, ViaKind, Zone};
 
 use super::{Answer, ClassPart, Reason};
 use crate::expression::Question;
@@ -159,23 +159,30 @@ fn of_via(question: &Question, limits: &BoardLimits) -> Answer {
 pub(super) fn largest(facts: &Facts, constraint: Constraint) -> Nm {
     let limits = &facts.limits;
     let own = |f: &ecad_model::Footprint| f.pads.iter().filter_map(|p| p.clearance).chain(f.clearance).max();
-    let zones = || {
-        let in_footprints = facts.board.footprints.iter().flat_map(|f| &f.zones);
-        facts.board.zones.iter().chain(in_footprints)
-    };
     let of_footprints = || facts.board.footprints.iter().filter_map(|f| own(f)).max().unwrap_or(0);
+    let of_zones = |size: fn(&Zone) -> Nm| {
+        let in_footprints = facts.board.footprints.iter().flat_map(|f| &f.zones);
+        let zones = facts.board.zones.iter().chain(in_footprints);
+        zones.map(|z| size(z)).max().unwrap_or(0)
+    };
     match constraint {
         Constraint::Clearance => {
             let classes = facts.classes().iter().map(|c| c.clearance.value).max().unwrap_or(0);
-            let zones = zones().map(|z| z.clearance).max().unwrap_or(0);
-            classes.max(zones).max(of_footprints()).max(limits.clearance)
+            classes
+                .max(of_zones(|z| z.clearance))
+                .max(of_footprints())
+                .max(limits.clearance)
         }
         Constraint::HoleClearance => limits.hole_clearance.max(of_footprints()),
         Constraint::EdgeClearance => limits.edge_clearance,
         Constraint::HoleToHole => limits.hole_to_hole,
         Constraint::SilkClearance => limits.silk_clearance,
         Constraint::ConnectionWidth => limits.connection_width,
-        Constraint::SpokeGap => zones().map(|z| z.spoke_gap).max().unwrap_or(0),
+        Constraint::SpokeGap => {
+            let pads = facts.board.footprints.iter().flat_map(|f| &f.pads);
+            let of_pads = pads.filter_map(|p| p.joining.gap).max().unwrap_or(0);
+            of_pads.max(of_zones(|z| z.spoke_gap))
+        }
         _ => 0,
     }
 }

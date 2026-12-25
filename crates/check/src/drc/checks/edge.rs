@@ -3,11 +3,12 @@
 //! Ported from KiCad's `pcbnew/drc/drc_test_provider_edge_clearance.cpp`.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
-use ecad_model::{LayerKind, PadKind, PadUse, Point, Track};
+use ecad_model::{LayerKind, PadKind, PadUse, Point, Track, TrackShape};
 use ecad_rules::shape::{self, Core, Near, Outline};
 use ecad_rules::{Answer, Constraint, Item, ItemId};
 
 use super::super::scene::Entry;
+use super::track_size::middle;
 use super::{Check, Finding, Kind, Limit, Scene, item_of, items, too_near};
 
 pub(super) const EDGE: Check = Check {
@@ -22,7 +23,8 @@ pub(super) const EDGE: Check = Check {
             return;
         };
         if let Some(outline) = copper(scene, id, item) {
-            out.extend(nearest(scene, id, item, &outline, Kind::EdgeClearance));
+            let finding = nearest(scene, id, item, &outline, Kind::EdgeClearance);
+            out.extend(finding.or_else(|| off_the_board(scene, id, item)));
         }
         for layer in item.layers(scene.board).iter() {
             if scene.kind(layer) != Some(LayerKind::Silk) {
@@ -34,6 +36,23 @@ pub(super) const EDGE: Check = Check {
         }
     },
 };
+
+/// Tracks and vias that lie wholly outside the board, or in a hole of it, are lost however far the edge is.
+/// Parts out there are waiting to be placed, so their pads do not count. KiCad says nothing of either.
+fn off_the_board(scene: &Scene, id: ItemId, item: Item) -> Option<Finding> {
+    let places = match item {
+        Item::Track(track) => match track.shape {
+            TrackShape::Line { start, end } => vec![start, middle(track), end],
+            TrackShape::Arc(arc) => vec![arc.start, arc.mid, arc.end],
+        },
+        Item::Via(via) => vec![via.at],
+        _ => return None,
+    };
+    let is_off = |&at: &Point| scene.boundary.contains(at) == Some(false);
+    let at = places[places.len() / 2];
+    let finding = || Finding::new(Kind::EdgeClearance, [id], at).noting("it is not on the board");
+    places.iter().all(is_off).then(finding)
+}
 
 /// Castellated pads and edge connectors belong at the edge.
 fn is_at_risk(scene: &Scene, item: Item) -> bool {
