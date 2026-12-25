@@ -84,6 +84,8 @@ pub(crate) struct TablesPanel {
     scroll: UniformListScrollHandle,
     /// A line of the bill of materials to bring into view once the rows on show have it.
     pub line_to_show: Option<usize>,
+    /// What the list held last, to go back to from another tab.
+    pub listed: TableTab,
 }
 
 impl Default for TablesPanel {
@@ -102,6 +104,7 @@ impl Default for TablesPanel {
             task: None,
             scroll: UniformListScrollHandle::new(),
             line_to_show: None,
+            listed: TableTab::Nets,
         }
     }
 }
@@ -315,6 +318,9 @@ impl Workspace {
     pub(crate) fn show_table(&mut self, tab: TableTab, window: &mut Window, cx: &mut Context<Self>) {
         let was = self.settings.layout.is_seen(Panel::Tables);
         let asked = self.tables.ask(tab);
+        if columns::tab_of(tab) == TableTab::Nets {
+            self.tables.listed = tab;
+        }
         self.inputs.tables.update(cx, |i, cx| i.set_value(asked, window, cx));
         if was {
             self.settings.layout.dock = Some(tab);

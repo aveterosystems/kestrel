@@ -26,7 +26,8 @@ impl Workspace {
             .then(|| ANALYSES.iter().position(|a| a.0 == self.result_kind))
             .flatten();
         let names = ANALYSES.iter().map(|a| choice(a.1)).collect();
-        let pick = seg("analyses", Seg::Plain, names, on, &self.theme, cx, |this, i, _, cx| {
+        // Shared out across the panel, so all four fit at its narrowest.
+        let pick = seg("analyses", Seg::Wide, names, on, &self.theme, cx, |this, i, _, cx| {
             this.set_view(View::Simulate, cx);
             this.simulate(ANALYSES[i].0, cx);
         });

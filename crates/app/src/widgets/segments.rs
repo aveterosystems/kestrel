@@ -73,7 +73,8 @@ pub(crate) fn seg<V: 'static>(
                 .h(px(inner))
                 .rounded(px(6.))
                 .justify_center()
-                .when(wide, |s| s.flex_1())
+                // A little room at the sides, so a long name never touches the plate under it.
+                .when(wide, |s| s.flex_1().px(px(6.)))
                 .when(!wide, |s| s.px(px(pad)))
                 .text_color(if me { theme.ink } else { theme.ink3 })
                 .when(me, |s| s.font_weight(FontWeight::MEDIUM))

@@ -76,8 +76,9 @@ impl Workspace {
                 .id("pop")
                 .role(Role::Dialog)
                 .aria_label(name)
+                // Wide enough for the five pages of Customise as tabs.
                 .w(px(if matches!(pop, Popover::Customise(_)) {
-                    340.
+                    368.
                 } else {
                     252.
                 }))

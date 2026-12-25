@@ -37,7 +37,6 @@ impl Workspace {
         let board = &self.design.board;
         let count = |n: usize| (0..n as u32).collect();
         match kind {
-            BrowseKind::Nets => count(self.design.facts.net_list.len()),
             BrowseKind::Parts => count(self.design.facts.part_list.len()),
             BrowseKind::Classes => count(board.classes.len()),
             BrowseKind::Pairs => positive_halves(board, &self.browser.pairs)

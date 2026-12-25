@@ -231,6 +231,11 @@ fn older_and_damaged_layouts_still_open() {
     // The parts tab was renamed, and one left out stays left out.
     let l = Layout::read(&json!({"left_out": ["tables Parts"]}));
     assert!(!l.has(Part::Tables, "Bill of materials") && l.has(Part::Tables, "Parts"));
+    // Nets, tracks and vias became one list, which is left out only if all three were.
+    let l = Layout::read(&json!({"left_out": ["tables Nets", "tables Tracks", "tables Vias"]}));
+    assert!(!l.has(Part::Tables, "List") && l.has(Part::Tables, "Nets"));
+    let l = Layout::read(&json!({"left_out": ["tables Nets", "tables Vias"]}));
+    assert!(l.has(Part::Tables, "List") && l.left_out.is_empty());
 }
 
 #[test]

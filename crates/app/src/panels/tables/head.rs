@@ -5,7 +5,10 @@ use gpui::{AnyElement, Context, IntoElement, Styled, Window, div, prelude::*, px
 use crate::{
     checks::Set,
     layout::{Panel, Part, TableTab},
-    panels::tables::{TablesPanel, columns::TABS},
+    panels::tables::{
+        TablesPanel,
+        columns::{LISTED, TABS, tab_of},
+    },
     widgets::{Seg, choice, field, follows, icon_button, icons, quiet, seg, tabs, tip},
     workspace::Workspace,
 };
@@ -14,9 +17,7 @@ impl Workspace {
     pub(crate) fn tables_tabs(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let theme = self.theme.clone();
         let tab = self.settings.layout.dock;
-        let set = tab.and_then(Set::of);
-        // Both sets of checks are behind the one tab.
-        let shown = set.map_or(tab, |_| Some(TableTab::Drc));
+        let shown = tab.map(tab_of);
         // One that is left out is still there while it is on show.
         let layout = &self.settings.layout;
         let all = TABS.into_iter();
@@ -26,7 +27,11 @@ impl Workspace {
         let on = all.iter().position(|tab| Some(tab.0) == shown);
         let names: Vec<_> = all.iter().map(|tab| tab.1).collect();
         let pick = move |this: &mut Self, i: usize, window: &mut Window, cx: &mut Context<Self>| {
-            let tab = Set::of(all[i].0).map_or(all[i].0, |_| this.checks_tab());
+            let tab = match all[i].0 {
+                TableTab::Drc => this.checks_tab(),
+                TableTab::Nets => this.tables.listed,
+                tab => tab,
+            };
             this.show_table(tab, window, cx);
         };
         let tabs = tabs("docktabs", "Tables", names, on, &theme, cx, pick).flex_none();
@@ -56,6 +61,10 @@ impl Workspace {
         let set = tab.and_then(Set::of);
         let mut out = vec![];
         out.extend(set.and_then(|set| self.set_switch(set, cx)));
+        out.extend(
+            tab.filter(|t| tab_of(*t) == TableTab::Nets)
+                .map(|t| self.list_switch(t, cx)),
+        );
         if tab.is_some() {
             out.push(
                 field(&self.inputs.tables, &theme, window, cx)
@@ -128,6 +137,18 @@ impl Workspace {
             pick,
         );
         Some(switch.aria_label("What was checked").into_any_element())
+    }
+
+    /// What kind of thing the list holds.
+    fn list_switch(&self, listed: TableTab, cx: &mut Context<Self>) -> AnyElement {
+        let names = LISTED.map(|(_, name)| choice(name));
+        let pick = |this: &mut Self, at: usize, window: &mut Window, cx: &mut Context<Self>| {
+            this.show_table(LISTED[at].0, window, cx);
+        };
+        let on = LISTED.iter().position(|l| l.0 == listed);
+        seg("listed", Seg::Plain, names.into(), on, &self.theme, cx, pick)
+            .aria_label("What is listed")
+            .into_any_element()
     }
 
     /// A button that turns something about the rows on and off.

@@ -1,4 +1,4 @@
-//! The kinds of thing the browser lists, which of them make sense in a view, and the chooser between them.
+//! The kinds of thing the browser lists (nets are in the List table below), which of them make sense in a view, and the chooser between them.
 
 use gpui::{Context, Stateful, Styled, Window, px};
 
@@ -11,7 +11,6 @@ use crate::{
 /// A kind of thing the browser lists.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BrowseKind {
-    Nets,
     Parts,
     Classes,
     Pairs,
@@ -20,18 +19,10 @@ pub(crate) enum BrowseKind {
 }
 
 impl BrowseKind {
-    pub(crate) const ALL: [Self; 6] = [
-        Self::Nets,
-        Self::Parts,
-        Self::Classes,
-        Self::Pairs,
-        Self::Areas,
-        Self::Holes,
-    ];
+    pub(crate) const ALL: [Self; 5] = [Self::Parts, Self::Classes, Self::Pairs, Self::Areas, Self::Holes];
 
     pub(crate) fn name(self) -> &'static str {
         match self {
-            Self::Nets => "Nets",
             Self::Parts => "Parts",
             Self::Classes => "Net classes",
             Self::Pairs => "Differential pairs",
@@ -43,7 +34,6 @@ impl BrowseKind {
     /// What the filter asks for.
     fn ask(self) -> &'static str {
         match self {
-            Self::Nets => "Filter nets",
             Self::Parts => "Filter parts",
             Self::Classes => "Filter classes",
             Self::Pairs => "Filter pairs",
@@ -57,7 +47,7 @@ impl Workspace {
     /// Why a kind cannot be listed now, if it cannot.
     pub(crate) fn browse_kind_why_not(&self, kind: BrowseKind) -> Option<&'static str> {
         match kind {
-            BrowseKind::Nets | BrowseKind::Parts => None,
+            BrowseKind::Parts => None,
             _ if !self.design.has_board => Some("needs a board"),
             BrowseKind::Areas | BrowseKind::Holes if self.view == View::Schematic => Some("on the board only"),
             _ => None,
@@ -71,10 +61,10 @@ impl Workspace {
         self.fill_browser(cx);
     }
 
-    /// Goes back to nets when the kind listed makes no sense in the view.
+    /// Goes back to parts when the kind listed makes no sense in the view.
     pub(crate) fn keep_browse_kind_sensible(&mut self, cx: &mut Context<Self>) {
         if self.browse_kind_why_not(self.browser.kind).is_some() {
-            self.set_browse_kind(BrowseKind::Nets, cx);
+            self.set_browse_kind(BrowseKind::Parts, cx);
         }
     }
 

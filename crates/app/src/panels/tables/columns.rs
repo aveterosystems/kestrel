@@ -49,14 +49,29 @@ pub(crate) struct Table<'a> {
     pub unit: Unit,
 }
 
-/// The tabs. That of the checks holds two tables, one for the board and one for the schematic.
-pub(crate) const TABS: [(TableTab, &str); 5] = [
+/// The tabs, each under the first of its tables. That of the checks holds two tables, one for the board and one
+/// for the schematic, and the list holds one for each kind of thing listed, as Altium's PCB List does.
+pub(crate) const TABS: [(TableTab, &str); 3] = [
     (TableTab::Drc, "Checks"),
-    (TableTab::Nets, "Nets"),
+    (TableTab::Nets, "List"),
     (TableTab::Parts, "Bill of materials"),
+];
+
+/// The kinds of thing the list can hold.
+pub(crate) const LISTED: [(TableTab, &str); 3] = [
+    (TableTab::Nets, "Nets"),
     (TableTab::Tracks, "Tracks"),
     (TableTab::Vias, "Vias"),
 ];
+
+/// The tab a table is under.
+pub(crate) fn tab_of(table: TableTab) -> TableTab {
+    match table {
+        TableTab::Erc => TableTab::Drc,
+        TableTab::Tracks | TableTab::Vias => TableTab::Nets,
+        _ => table,
+    }
+}
 
 const OF_NETS: &[Column] = &[
     col("Net", 0.),
@@ -90,9 +105,9 @@ const OF_TRACKS: &[Column] = &[
 
 const OF_VIAS: &[Column] = &[
     col("Net", 0.),
-    num("Diameter", 18.),
-    num("Hole", 18.),
-    num("Position", 24.),
+    num("Diameter", 20.),
+    num("Hole", 14.),
+    num("Position", 34.),
 ];
 
 impl Table<'_> {
