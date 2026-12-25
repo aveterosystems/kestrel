@@ -8,8 +8,8 @@ impl Workspace {
     /// Where the middle panel is drawn: the toolbar and the drawings below it.
     fn middle(&self) -> Rect {
         let drawn = &self.sliding.drawn;
-        let bottom = drawn.panes.iter().map(Rect::bottom).fold(drawn.bar.bottom(), f32::max);
-        let bottom = bottom.max(drawn.foot.bottom());
+        let bottom = drawn.panes.iter().chain(&drawn.feet).map(Rect::bottom);
+        let bottom = bottom.fold(drawn.bar.bottom(), f32::max);
         Rect {
             h: bottom - drawn.bar.y,
             ..drawn.bar
@@ -32,7 +32,12 @@ impl Workspace {
 
     /// The corners of a drawing: round only where it meets a corner of the middle panel.
     pub(crate) fn pane_corners(&self, pane: usize) -> Corners<Pixels> {
-        corners_within(self.middle(), self.sliding.drawn.panes[pane], self.corner_radius())
+        self.strip_corners(self.sliding.drawn.panes[pane])
+    }
+
+    /// The corners of a strip or a drawing at `rect` that meet a lower corner of the middle panel get its rounding.
+    pub(crate) fn strip_corners(&self, rect: Rect) -> Corners<Pixels> {
+        corners_within(self.middle(), rect, self.corner_radius())
     }
 }
 

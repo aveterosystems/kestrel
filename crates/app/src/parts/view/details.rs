@@ -12,7 +12,7 @@ use crate::{
     parts::{
         Choosing,
         chosen::Part,
-        view::{Room, choices::Choice},
+        view::{choices::Choice, shaped},
     },
     widgets::{button, chooser, field, icon_button, icons, main_button, tip},
     workspace::Workspace,
@@ -22,35 +22,36 @@ use crate::{
 const FEW: usize = 12;
 
 impl Workspace {
-    pub(super) fn part_details(&mut self, room: Room, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let whole = div().flex().flex_col().min_w_0().min_h_0();
-        let whole = match room {
-            Room::Window { .. } => whole.pl(px(16.)).pr(px(INSET)).py(px(14.)),
-            Room::Panel { .. } => whole.px(px(10.)).pt(px(9.)).pb(px(10.)),
-        };
+    pub(super) fn part_details(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let whole = div()
+            .flex()
+            .flex_col()
+            .min_w_0()
+            .min_h_0()
+            .pl(px(16.))
+            .pr(px(INSET))
+            .py(px(14.));
         if self.parts.part.is_none() {
             return whole;
         }
-        // In a low panel the line in the list says it. A part out of a zip has no list above it.
-        let has_heading = room.has_drawings() || self.parts.import.is_some();
-        let heading = has_heading.then(|| self.chosen_heading(room, cx)).flatten();
-        let stage = room.has_drawings().then(|| self.part_stage(room, cx));
-        let facts = self.part_facts(room, window, cx);
-        let checks = self.part_checks(room, cx);
-        let buttons = self.part_buttons(room, cx);
+        let heading = self.chosen_heading(cx);
+        let stage = self.part_stage(cx);
+        let facts = self.part_facts(window, cx);
+        let checks = self.part_checks(cx);
+        let buttons = self.part_buttons(cx);
         whole
             .children(self.part_banner(cx))
             .children(heading)
-            .children(stage)
+            .child(stage)
             .children(facts)
             .children(checks)
             .children(buttons)
     }
 
-    fn chosen_heading(&self, room: Room, cx: &mut Context<Self>) -> Option<Div> {
+    fn chosen_heading(&self, cx: &mut Context<Self>) -> Option<Div> {
         let part = self.parts.part.as_ref()?;
         let theme = &self.theme;
-        let (size, high) = if room.is_panel() { (15., 21.) } else { (18., 25.) };
+        let (size, high) = (18., 25.);
         let about = match &*part.description {
             "" => "No description".to_owned(),
             text => text.to_owned(),
@@ -66,11 +67,7 @@ impl Workspace {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(part.name().to_owned()),
             )
-            .child(if room.is_panel() {
-                div().text_color(theme.ink2).truncate().child(about)
-            } else {
-                div().text_color(theme.ink2).line_clamp(2).child(about)
-            });
+            .child(div().text_color(theme.ink2).line_clamp(2).child(about));
         Some(
             div()
                 .flex()
@@ -99,7 +96,7 @@ impl Workspace {
     }
 
     /// Its footprint, which can be another one, its size and its library.
-    fn part_facts(&mut self, room: Room, window: &mut Window, cx: &mut Context<Self>) -> Option<Div> {
+    fn part_facts(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Div> {
         let theme = self.theme.clone();
         let part = self.parts.part.as_ref()?;
         let named = part.footprint.as_deref()?;
@@ -112,7 +109,7 @@ impl Workspace {
                 unit.full(part.size.1 as f64, 2)
             )
         });
-        let library = part.library().replace('_', " ");
+        let library_name = part.library().replace('_', " ");
         let value = if many {
             let shown = chooser("footprint", "Footprint", short, &theme)
                 .debug_selector(|| "part footprint".into())
@@ -130,18 +127,16 @@ impl Workspace {
         } else {
             div().truncate().text_color(theme.ink).child(short)
         };
-        let label = (!room.is_panel()).then(|| div().flex_none().text_color(theme.ink3).child("Footprint"));
-        let library = (!room.is_panel()).then(|| {
-            let line = div().flex_none().max_w(px(150.)).truncate();
-            line.text_color(theme.ink3).child(library)
-        });
+        let label = div().flex_none().text_color(theme.ink3).child("Footprint");
+        let library = div().flex_none().max_w(px(150.)).truncate();
+        let library = library.text_color(theme.ink3).child(library_name);
         let first = div()
             .flex()
             .flex_1()
             .min_w_0()
             .items_center()
             .gap(px(9.))
-            .children(label)
+            .child(label)
             .child(value.flex_1().min_w_0());
         Some(
             div()
@@ -149,12 +144,12 @@ impl Workspace {
                 .flex_none()
                 .items_center()
                 .h(px(27.))
-                .gap(px(if room.is_panel() { 10. } else { 16. }))
+                .gap(px(16.))
                 .text_color(theme.ink2)
                 .whitespace_nowrap()
                 .child(first)
                 .children(size.map(|size| div().flex_none().child(size)))
-                .children(library),
+                .child(library),
         )
     }
 
@@ -179,16 +174,16 @@ impl Workspace {
         })
     }
 
-    fn part_buttons(&self, room: Room, cx: &mut Context<Self>) -> Option<Div> {
+    fn part_buttons(&self, cx: &mut Context<Self>) -> Option<Div> {
         let part = self.parts.part.as_ref()?;
         let theme = &self.theme;
         let sheet = web_address(&part.datasheet).map(|address| {
-            room.shaped(button("datasheet", "Datasheet", theme))
+            shaped(button("datasheet", "Datasheet", theme))
                 .role(Role::Link)
                 .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&address)))
         });
-        if let Some(buttons) = self.import_buttons(room, cx) {
-            return Some(row_of_buttons(room).children(sheet).children(buttons));
+        if let Some(buttons) = self.import_buttons(cx) {
+            return Some(row_of_buttons().children(sheet).children(buttons));
         }
         let name = if self.places_in_sheet() {
             "Place in the schematic"
@@ -196,23 +191,16 @@ impl Workspace {
             "Place on the board"
         };
         let why = self.why_not_place();
-        let place = room
-            .shaped(main_button("place", name, theme))
+        let place = shaped(main_button("place", name, theme))
             .debug_selector(|| "place part".into())
-            .when(room.is_panel(), |s| s.flex_1())
             .when_some(why, |s, why| s.opacity(0.5).tooltip(tip(theme, why, String::new())))
             .on_click(cx.listener(|this, _, window, cx| this.place_part(window, cx)));
-        Some(row_of_buttons(room).children(sheet).child(place))
+        Some(row_of_buttons().children(sheet).child(place))
     }
 }
 
-fn row_of_buttons(room: Room) -> Div {
-    div()
-        .flex()
-        .flex_none()
-        .justify_end()
-        .gap(px(6.))
-        .mt(px(if room.is_panel() { 8. } else { 10. }))
+fn row_of_buttons() -> Div {
+    div().flex().flex_none().justify_end().gap(px(6.)).mt(px(10.))
 }
 
 /// The lines of the list of footprints. The library is only named where more than one has a footprint of that name.

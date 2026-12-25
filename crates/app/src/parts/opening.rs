@@ -1,26 +1,21 @@
-//! The part browser as a window, or as a panel beside the drawings. The layout remembers which it is.
+//! Opening the part browser, which is a window over the drawings, and its keys.
 
 use gpui::{Context, Focusable, Keystroke, Window};
 
 use crate::{
-    layout::{Panel, Rect},
+    layout::Rect,
     overlays::OverlayContent,
     workspace::{View, Workspace},
 };
 
 impl Workspace {
-    /// Whether the part browser is a panel now, and not a window.
-    pub(crate) fn parts_docked(&self) -> bool {
-        self.settings.layout.is_on(Panel::Library)
-    }
-
     /// Whether the part browser is anywhere in sight.
     pub(super) fn parts_on_show(&self) -> bool {
         let in_window = matches!(
             self.overlay.as_ref().map(|overlay| &overlay.what),
             Some(OverlayContent::Parts)
         );
-        in_window || self.parts_docked()
+        in_window
     }
 
     /// Opens the part browser, or goes to it where it stays beside the drawings.
@@ -29,31 +24,13 @@ impl Workspace {
             self.set_view(View::Schematic, cx);
         }
         self.parts.for_sheet = for_sheet;
-        if self.parts_docked() {
-            self.change_layout(cx, |layout| layout.show(Panel::Library, true));
-        } else {
-            self.open_overlay(OverlayContent::Parts, Rect::default(), window, cx);
-        }
+        self.open_overlay(OverlayContent::Parts, Rect::default(), window, cx);
         self.need_libraries(cx);
         self.find_parts(cx);
         self.inputs.parts.clone().update(cx, |input, cx| {
             input.focus(window, cx);
             input.select_all(window, cx);
         });
-    }
-
-    /// Makes a panel of the window, or a window of the panel.
-    pub(super) fn dock_parts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.parts.choosing = None;
-        if self.parts_docked() {
-            self.parts.for_sheet = self.sheet_active();
-            self.change_layout(cx, |layout| layout.show(Panel::Library, false));
-            self.open_overlay(OverlayContent::Parts, Rect::default(), window, cx);
-        } else {
-            self.close_overlay(window, cx);
-            self.change_layout(cx, |layout| layout.show(Panel::Library, true));
-        }
-        self.focus_part_search(window, cx);
     }
 
     fn focus_part_search(&self, window: &mut Window, cx: &mut Context<Self>) {

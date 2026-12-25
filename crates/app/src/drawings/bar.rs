@@ -7,8 +7,7 @@ use gpui::{
 
 use crate::{
     drawings::panes::PaneContent,
-    overlays::{MenuLine, OverlayContent},
-    widgets::{Seg, choice, chooser, icon_button, icons, opens, press, seg, tip},
+    widgets::{Seg, choice, icon_button, icons, press, seg, tip},
     workspace::{Drag, View, Workspace},
 };
 
@@ -71,29 +70,7 @@ impl Workspace {
                         }
                     }))
             });
-        self.on_drawing(div().id("chip")).child(label).when(
-            what == PaneContent::Schematic && !self.design.schematic.instances.is_empty(),
-            |s| s.child(self.sheet_chooser(cx)),
-        )
-    }
-
-    fn sheet_chooser(&self, cx: &mut Context<Self>) -> Stateful<Div> {
-        let theme = &self.theme;
-        let button = chooser("sheet", "Sheet", self.design.sheet_name(self.sheet).to_owned(), theme)
-            .h(px(HIGH))
-            .pr(px(8.))
-            .text_color(theme.ink2);
-        opens(button, cx, |this, at, window, cx| {
-            let list = this.design.facts.sheet_list.iter().map(|l| {
-                let k = l.at;
-                let item = MenuLine::new(this.design.sheet_name(k).to_owned(), move |this, _, cx| {
-                    this.set_sheet(k, cx)
-                });
-                Some(item.on(k == this.sheet))
-            });
-            let list = list.collect();
-            this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
-        })
+        self.on_drawing(div().id("chip")).child(label)
     }
 
     /// Whether the board is drawn flat or in 3D.

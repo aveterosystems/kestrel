@@ -9,10 +9,7 @@ use gpui::{
 
 use crate::{
     layout::Rect,
-    parts::{
-        stage::{Drawing, RADIUS},
-        view::Room,
-    },
+    parts::stage::{Drawing, RADIUS},
     widgets::{NOTE, floating, marked, rect},
     workspace::Workspace,
 };
@@ -20,36 +17,26 @@ use crate::{
 const GAP: f32 = 6.;
 
 impl Workspace {
-    pub(super) fn part_stage(&self, room: Room, cx: &mut Context<Self>) -> Div {
+    pub(super) fn part_stage(&self, cx: &mut Context<Self>) -> Div {
         let symbol = self.figure(Drawing::Symbol, "Symbol", cx);
         let footprint = self.figure(Drawing::Footprint, "Footprint", cx);
-        let model = room.has_model().then(|| self.figure(Drawing::Model, "3D model", cx));
-        let row = || div().flex().gap(px(GAP)).min_h_0();
-        let body = match room {
-            Room::Window { .. } => row().flex_1().my(px(12.)).child(symbol).child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_w_0()
-                    .gap(px(GAP))
-                    .child(footprint)
-                    .children(model),
-            ),
-            Room::Panel { .. } => div()
-                .flex()
-                .flex_col()
-                .flex_none()
-                .gap(px(GAP))
-                .my(px(8.))
-                .child(
-                    row()
-                        .h(px(if room.has_model() { 132. } else { 128. }))
-                        .child(symbol)
-                        .child(footprint),
-                )
-                .children(model.map(|model| row().h(px(132.)).child(model))),
-        };
+        let model = self.figure(Drawing::Model, "3D model", cx);
+        let side = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .gap(px(GAP))
+            .child(footprint)
+            .child(model);
+        let body = div()
+            .flex()
+            .gap(px(GAP))
+            .min_h_0()
+            .flex_1()
+            .my(px(12.))
+            .child(symbol)
+            .child(side);
         body.relative().children(self.pin_note())
     }
 

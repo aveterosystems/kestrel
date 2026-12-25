@@ -94,10 +94,8 @@ impl Layout {
         if self.compact { 4. } else { 6. }
     }
 
-    /// How much of what is left a panel takes against the others beside it. The part browser holds much more than the
-    /// rest of a side.
+    /// How much of what is left a panel takes against the others beside it.
     fn weight(&self, panel: Panel, usual: f32) -> f32 {
-        let usual = if panel == Panel::Library { 2.6 } else { usual };
         self.grow.get(&panel).copied().unwrap_or(usual)
     }
 

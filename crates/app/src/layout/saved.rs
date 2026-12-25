@@ -13,10 +13,10 @@ impl Default for Layout {
     fn default() -> Self {
         use Panel::*;
         Self {
-            zones: [vec![Browse], vec![Props, Simulation, Library, History], vec![Tables]],
+            zones: [vec![Browse], vec![Props, Simulation, History], vec![Tables]],
             tabs: [Simulation].into(),
             front: vec![],
-            hidden: [History, Library].into(),
+            hidden: [History].into(),
             fold: BTreeSet::new(),
             grow: BTreeMap::new(),
             size: [236., 304., 246.],
@@ -41,13 +41,13 @@ pub(crate) fn built_in(name: &str) -> Layout {
     let base = Layout::default();
     match name {
         "Routing" => Layout {
-            zones: [vec![Props, Simulation], vec![Browse, History, Library], vec![Tables]],
-            hidden: [Browse, History, Library].into(),
+            zones: [vec![Props, Simulation], vec![Browse, History], vec![Tables]],
+            hidden: [Browse, History].into(),
             ..base
         },
         "Review" => Layout {
-            zones: [vec![Browse], vec![Props, Simulation, Library, History], vec![Tables]],
-            hidden: [Library].into(),
+            zones: [vec![Browse], vec![Props, Simulation, History], vec![Tables]],
+            hidden: [History].into(),
             dock: Some(TableTab::Drc),
             ..base
         },

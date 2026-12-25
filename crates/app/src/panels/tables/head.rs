@@ -73,6 +73,18 @@ impl Workspace {
                     out.extend(self.doubts_button(cx));
                     out.push(self.columns_button(cx));
                 }
+                if self.design.has_board {
+                    let build = if self.assembly.is_some() {
+                        "Stop building"
+                    } else {
+                        "Build by hand"
+                    };
+                    out.push(
+                        self.command_button("assemble", build, cx)
+                            .flex_none()
+                            .into_any_element(),
+                    );
+                }
             }
             Some(TableTab::Drc | TableTab::Erc) => {
                 let on = self.tables.by_kind;

@@ -5,21 +5,19 @@ use gpui::{Context, Div, ParentElement, Stateful, Styled, div, prelude::*, px};
 
 use crate::{
     checks::marks::severity_mark,
-    parts::view::Room,
     theme::Theme,
     widgets::{button, icon, icons},
     workspace::Workspace,
 };
 
 impl Workspace {
-    /// A line for each check. The panel only has room for those that are not all right.
-    pub(super) fn part_checks(&self, room: Room, cx: &mut Context<Self>) -> Option<Div> {
+    /// A line for each check.
+    pub(super) fn part_checks(&self, cx: &mut Context<Self>) -> Option<Div> {
         let part = self.parts.part.as_ref()?;
-        let shown = part
+        let lines = part
             .checks
             .iter()
-            .filter(|check| !room.is_panel() || check.weight != Weight::Good);
-        let lines = shown.map(|check| check_line(check, &self.theme).children(self.turn_button(check, cx)));
+            .map(|check| check_line(check, &self.theme).children(self.turn_button(check, cx)));
         let lines: Vec<_> = lines.collect();
         Some(
             div()
@@ -27,11 +25,9 @@ impl Workspace {
                 .flex_col()
                 .flex_none()
                 .gap(px(2.))
-                .map(|s| match room {
-                    // Room for two lines, so that nothing jumps when the second comes.
-                    Room::Window { .. } => s.mt(px(10.)).min_h(px(50.)),
-                    Room::Panel { .. } => s.mt(px(4.)).text_size(px(12.)),
-                })
+                // Room for two lines, so that nothing jumps when the second comes.
+                .mt(px(10.))
+                .min_h(px(50.))
                 .children(lines),
         )
     }

@@ -139,7 +139,6 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("panel-simulation", "Simulation panel", ""),
     cmd("panel-history", "History panel", ""),
     cmd("panel-tables", "Tables panel", "Shift+F12"),
-    cmd("panel-library", "Parts library panel", ""),
     cmd("theme", "Switch between dark and light", ""),
     cmd("looks", "Colours and schemes", ""),
     cmd("keys", "Shortcuts", "?"),
