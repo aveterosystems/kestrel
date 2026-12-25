@@ -1,7 +1,7 @@
 //! The properties panel: what is selected, or the board itself when nothing is.
 //!
 //! - `copper`: the boxes for the width, layer and size of tracks, vias and drawings
-//! - `area`: a copper area and how it is filled
+//! - `area`: a copper area and how it is filled; `rule_area`: a rule area and what it keeps out
 //! - `board`, `sheet`: a design with nothing selected; `part`, `net`, `drawn`, `many`: what is selected
 //! - `fields`: what symbols and child sheets say, to be changed there; `labels`: the same for labels and texts
 
@@ -14,6 +14,7 @@ mod labels;
 mod many;
 mod net;
 mod part;
+mod rule_area;
 mod sheet;
 
 use ecad_model::{NetId, Side};
@@ -36,9 +37,11 @@ impl Workspace {
         let p = self.settled(window, cx);
         let built = self.assembly_properties(window, cx);
         let routing = self.routing_properties(window, cx);
+        let drawing = self.outline_properties(window, cx);
         let list = match (&self.selection, self.view) {
             _ if built.is_some() => built.unwrap_or_default(),
             _ if routing.is_some() => routing.unwrap_or_default(),
+            _ if drawing.is_some() => drawing.unwrap_or_default(),
             _ if self.is_group() => self.many_properties(window, cx),
             (Selection::Nothing, view) => match self.finding_properties(window, cx) {
                 Some(list) => list,
@@ -49,9 +52,10 @@ impl Workspace {
             (Selection::Parts(l) | Selection::Tracks(l) | Selection::Vias(l), _) if l.len() > 1 => {
                 self.many_properties(window, cx)
             }
-            (Selection::Things(l), _) => match self.only_area(l) {
-                Some(n) => self.area_properties(n, window, cx),
-                None => self.many_properties(window, cx),
+            (Selection::Things(l), _) => match (self.only_area(l), self.only_rule_area(l)) {
+                (Some(n), _) => self.area_properties(n, window, cx),
+                (_, Some(n)) => self.rule_area_properties(n, window, cx),
+                _ => self.many_properties(window, cx),
             },
             (Selection::Drawn(l), _) => {
                 let (parts, net) = (self.selected_parts(), self.selected_net());

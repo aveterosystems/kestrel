@@ -76,6 +76,10 @@ impl Workspace {
         if drawing == DrawingId::Board && (self.lays_copper() || self.drags_until_click()) {
             place.into_iter().for_each(|place| self.drag_to_place(place, cx));
         }
+        if drawing == DrawingId::Board && self.draws_outline() {
+            self.pointer.over = None;
+            return cx.notify();
+        }
         let is_outlined = matches!(self.tool, "select" | "route") && !self.routing.is_under_way();
         self.pointer.over = match (drawing, place) {
             _ if !is_outlined => None,
@@ -119,6 +123,11 @@ impl Workspace {
                 self.pointer.spot = Some((drawing, place));
                 self.pointer.position = at;
                 return self.follow_pointer(place, cx);
+            }
+            if let Some(place) = place.filter(|_| drawing == DrawingId::Board && self.outlines.is_dragging()) {
+                self.pointer.spot = Some((drawing, place));
+                self.pointer.position = at;
+                return self.drag_grip_to(place, cx);
             }
             if began && self.tool == "select" && self.picked_up(drawing, from, modifiers, cx) {
                 // A thing that is locked cannot be dragged, and no box is meant by that either.
@@ -176,6 +185,12 @@ impl Workspace {
         };
         if drawing == DrawingId::Solid && moved {
             return;
+        }
+        if self.outlines.is_dragging() {
+            return match moved {
+                true => self.land_grip(cx),
+                false => self.outlines.end_drag(),
+            };
         }
         if drawing == DrawingId::Board && button == MouseButton::Left && self.lays_copper() {
             if let Some(at) = self.drawing_position(drawing, last, cx) {
@@ -242,12 +257,14 @@ impl Workspace {
         }
         if self.tool != "select" {
             // Once ends what was begun, and once more puts the tool itself away.
-            if !self.end_drawing(true, cx) {
+            if !self.end_drawing(true, cx) && !self.right_click_outline(cx) {
                 self.put_tool_away(cx);
             }
             return;
         }
         let found = match (drawing, at) {
+            // A corner of the selected outline keeps it selected, so the menu can take that corner away.
+            (DrawingId::Board, Some(at)) if self.is_on_grip(at, cx) => Selection::Nothing,
             (DrawingId::Sheet, Some(at)) => self.sheet_meant(at, net, cx),
             _ => self.board_meant(self.board_thing_under(drawing, from, cx), net),
         };

@@ -25,7 +25,9 @@ impl Workspace {
             Item::Pad(..) => pads,
             Item::Track(_) => tracks,
             Item::Via(_) => vias,
-            Item::Zone(_) | Item::PartZone(..) => areas && item.net(&self.design.board) != NetId::NONE,
+            // Areas of no net, such as rule areas, have their own properties; those inside a part do not.
+            Item::Zone(_) => areas,
+            Item::PartZone(..) => areas && item.net(&self.design.board) != NetId::NONE,
             Item::Shape(_) | Item::Text(_) => true,
         }
     }

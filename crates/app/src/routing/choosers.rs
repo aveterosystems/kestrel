@@ -1,11 +1,11 @@
 //! What is chosen for tracks and vias, where it can be seen and changed: on the row beside the tools.
 
-use gpui::{Context, Div, ParentElement, SharedString, Styled, div, prelude::*, px};
+use gpui::{Context, Div, ParentElement, SharedString, Styled, div, px};
 
 use super::choices::{CORNERS, MODES, RoutingChoices, THROUGH, name};
 use crate::{
     overlays::{MenuLine, OverlayContent},
-    widgets::{chooser, opens, tip},
+    widgets::{chooser, opens, tool_chooser},
     workspace::Workspace,
 };
 
@@ -60,12 +60,7 @@ impl Workspace {
         let theme = &self.theme;
         let all = self.routing_choices().into_iter().map(|one| {
             let id = SharedString::from(format!("choose-{}", one.command));
-            let button = chooser(id, one.title, one.now, theme)
-                .h(px(24.))
-                .px(px(7.))
-                .text_color(theme.ink)
-                .bg(theme.field)
-                .tooltip(tip(theme, one.title, self.keys.text(one.command)));
+            let button = tool_chooser(id, one.title, one.now, self.keys.text(one.command), theme);
             open_list(button, cx, one.lines)
         });
         Some(div().flex().flex_none().gap(px(4.)).children(all.collect::<Vec<_>>()))

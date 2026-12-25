@@ -12,8 +12,10 @@
 //! The copper of areas follows from the rest of the board. [`History::follow`] takes it over once it is worked out,
 //! and it then comes and goes with the step before it.
 //!
+//! [`outline`] draws new outlines by clicks and changes the corners of those that are there, each as a [`Command`].
+//!
 //! In reading order: `item`, `groups`, `command`, `motion`, `bounds`, `change`, `copper`, `label`, `step`,
-//! `history`, and then `schematic`.
+//! `history`, then `outline` and `schematic`.
 
 mod bounds;
 mod change;
@@ -24,6 +26,7 @@ mod history;
 mod item;
 mod label;
 mod motion;
+pub mod outline;
 pub mod schematic;
 mod step;
 

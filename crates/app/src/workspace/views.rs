@@ -77,6 +77,7 @@ impl Workspace {
             self.set_view(View::Board, cx);
         }
         self.put_back(cx);
+        self.end_outline(cx);
         self.tool = id;
         self.pointer.measured = None;
         let sheet = place == Some(Place::Schematic);
@@ -93,6 +94,7 @@ impl Workspace {
     /// Puts the tool in hand away.
     pub(crate) fn put_tool_away(&mut self, cx: &mut Context<Self>) {
         self.end_drawing(false, cx);
+        self.end_outline(cx);
         self.tool = "select";
         self.pointer.measured = None;
         cx.notify();

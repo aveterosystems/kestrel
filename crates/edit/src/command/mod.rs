@@ -4,7 +4,8 @@
 //! `units` finds what belongs together and what is locked, `group` makes and breaks up groups, `arrange` aligns
 //! and spaces, `setting` changes one property and `area` one of a copper area, `add` checks and adds new items,
 //! `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
-//! another board fit. `stack` changes what the board itself is made of.
+//! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
+//! made of.
 
 mod add;
 mod area;
@@ -13,6 +14,7 @@ mod copy;
 mod draft;
 mod foreign;
 mod group;
+mod reshape;
 mod setting;
 mod stack;
 mod units;
@@ -112,6 +114,13 @@ pub enum Command {
     Update(Arc<Update>),
     /// Changes what the board itself is made of.
     Stack(StackEdit),
+    /// Other corners for areas and drawings. An area takes a [`ShapeKind::Polygon`]. What is removed and added goes
+    /// with it, such as a line split in two where a corner is added. Nothing is done when any of it is locked.
+    Reshape {
+        change: Vec<(Item, ShapeKind)>,
+        remove: Vec<Item>,
+        add: Vec<New>,
+    },
 }
 
 /// What was done to lay tracks and vias, which is what the step is called.
@@ -272,6 +281,7 @@ impl Command {
             }
             Self::Update(to) => update::update(&mut draft, to)?,
             Self::Stack(edit) => stack::change(&mut draft.board, edit)?,
+            Self::Reshape { change, remove, add } => locked = reshape::reshape(&mut draft, change, remove, add)?,
         }
         let outcome = draft.finish(board, locked);
         let after = outcome.change.after;
@@ -302,6 +312,7 @@ impl Command {
             Self::Route { what, .. } => what.name(),
             Self::Update(_) => UPDATE,
             Self::Stack(_) => "Change layer stack",
+            Self::Reshape { .. } => "Change shape",
         }
     }
 }

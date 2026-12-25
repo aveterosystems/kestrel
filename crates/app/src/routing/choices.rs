@@ -37,13 +37,13 @@ pub(super) const THROUGH: [(Through, &str); 3] = [
 ];
 
 /// The one after `now`, and what it is called.
-pub(super) fn after<T: Copy + PartialEq, const N: usize>(all: [(T, &'static str); N], now: T) -> (T, &'static str) {
+pub(crate) fn after<T: Copy + PartialEq, const N: usize>(all: [(T, &'static str); N], now: T) -> (T, &'static str) {
     let at = all.iter().position(|(one, _)| *one == now).unwrap_or(0);
     all[(at + 1) % N]
 }
 
 /// What it is called.
-pub(super) fn name<T: PartialEq>(all: &[(T, &'static str)], now: T) -> &'static str {
+pub(crate) fn name<T: PartialEq>(all: &[(T, &'static str)], now: T) -> &'static str {
     all.iter().find(|(one, _)| *one == now).map_or("", |(_, name)| name)
 }
 

@@ -23,7 +23,7 @@ use serde_json::Value;
 
 use crate::{
     NAME, bom::BomSettings, drawings::shows::OtherLayers, export::Choices, keys::KeySet, layout::Layout,
-    parts::KeptParts, routing::RoutingChoices, theme::Looks,
+    outlines::OutlineChoices, parts::KeptParts, routing::RoutingChoices, theme::Looks,
 };
 
 pub(crate) use unit::Unit;
@@ -53,6 +53,8 @@ pub(crate) struct Settings {
     pub refill: bool,
     /// How tracks and vias are laid.
     pub routing: RoutingChoices,
+    /// How copper areas, rule areas and the board's outline are drawn.
+    pub outlines: OutlineChoices,
     pub recent: Vec<PathBuf>,
     /// What is chosen in the Export window.
     pub export: Choices,
@@ -92,6 +94,7 @@ impl Default for Settings {
             symbol_style: SymbolStyle::default(),
             refill: true,
             routing: RoutingChoices::default(),
+            outlines: OutlineChoices::default(),
             recent: vec![],
             export: Choices::default(),
             parts: KeptParts::default(),
@@ -128,6 +131,7 @@ impl Settings {
         take(value, "symbol_style", &mut s.symbol_style);
         take(value, "refill", &mut s.refill);
         take(value, "routing", &mut s.routing);
+        take(value, "outlines", &mut s.outlines);
         take(value, "export", &mut s.export);
         take(value, "parts", &mut s.parts);
         if let Some(bom) = value.get("bom") {

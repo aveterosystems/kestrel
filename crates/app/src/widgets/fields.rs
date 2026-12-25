@@ -71,6 +71,39 @@ pub(crate) fn chooser(
         .child(icon(icons::CARET).size(px(14.)))
 }
 
+/// A chooser in a panel, in a box as wide as it may be.
+pub(crate) fn boxed_chooser(
+    id: impl Into<ElementId>,
+    name: impl Into<SharedString>,
+    value: impl Into<SharedString>,
+    theme: &Theme,
+) -> Stateful<Div> {
+    chooser(id, name, value, theme)
+        .w_full()
+        .h(px(27.))
+        .px(px(9.))
+        .rounded(px(7.))
+        .border_1()
+        .border_color(theme.line)
+        .bg(theme.field)
+}
+
+/// A chooser on the row beside the tools, for how the tool in hand works, with its name and key as the tip.
+pub(crate) fn tool_chooser(
+    id: impl Into<ElementId>,
+    name: &'static str,
+    value: impl Into<SharedString>,
+    keys: String,
+    theme: &Theme,
+) -> Stateful<Div> {
+    chooser(id, name, value, theme)
+        .h(px(24.))
+        .px(px(7.))
+        .text_color(theme.ink)
+        .bg(theme.field)
+        .tooltip(super::tip(theme, name, keys))
+}
+
 /// The name typed in a box, which is then emptied. With no name yet, the box is ready for one.
 pub(crate) fn name_from(input: &Entity<InputState>, window: &mut Window, cx: &mut App) -> Option<String> {
     let name = input.read(cx).value().trim().to_owned();

@@ -33,6 +33,30 @@ impl New {
         }))
     }
 
+    /// A new area with the settings KiCad gives one: copper of a net, or with `keepout` a rule area that forbids that.
+    pub fn area(layers: LayerSet, net: NetId, ring: Vec<Point>, keepout: Option<Keepout>) -> Self {
+        // KiCad's defaults, from `pcbnew/zone_settings.cpp`.
+        Self::Zone(Arc::new(Zone {
+            name: None,
+            net: if keepout.is_some() { NetId::NONE } else { net },
+            layers,
+            outline: vec![ring],
+            fills: vec![],
+            priority: 0,
+            clearance: MM / 2,
+            min_width: MM / 4,
+            join: PadJoin::Spokes,
+            spoke_gap: MM / 2,
+            spoke_width: MM / 2,
+            pour: Pour::default(),
+            keepout,
+            teardrop: false,
+            locked: false,
+            uuid: 0,
+            src: None,
+        }))
+    }
+
     pub(super) fn set_src(&mut self, src: Source) {
         match self {
             Self::Track(t) => t.src = src,
@@ -157,7 +181,7 @@ pub(super) fn check_hole(size: Nm, drill: Nm) -> Result<(), Error> {
     }
 }
 
-fn check_outline(polygon: &Polygon) -> Result<(), Error> {
+pub(super) fn check_outline(polygon: &Polygon) -> Result<(), Error> {
     if !polygon.is_empty() && polygon.iter().all(|ring| ring.len() >= 3) {
         Ok(())
     } else {
@@ -165,7 +189,7 @@ fn check_outline(polygon: &Polygon) -> Result<(), Error> {
     }
 }
 
-fn check_shape(s: &Shape) -> Result<(), Error> {
+pub(super) fn check_shape(s: &Shape) -> Result<(), Error> {
     if s.width < 0 || (s.width == 0 && s.fill == Fill::None) {
         return Err(Error::Unfit("A drawing needs a line width or a filling."));
     }

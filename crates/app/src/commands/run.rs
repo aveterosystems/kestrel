@@ -123,6 +123,9 @@ impl Workspace {
             return;
         }
         // A step back while something is drawn takes back that, and nothing that is on the sheet already.
+        if id == "undo" && self.outlines.is_busy() && self.take_back_corner(cx) {
+            return;
+        }
         if id == "undo" && self.sheet_active() && self.end_drawing(false, cx) {
             return;
         }
