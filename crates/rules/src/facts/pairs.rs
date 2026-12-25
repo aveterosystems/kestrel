@@ -15,7 +15,8 @@ pub struct Pair {
     pub is_positive: bool,
 }
 
-pub(super) fn all(board: &Board) -> Vec<Option<Pair>> {
+/// The pair each net of the board is one half of, by net number.
+pub fn all(board: &Board) -> Vec<Option<Pair>> {
     let by_name: HashMap<&str, usize> = board.nets.iter().enumerate().map(|(n, net)| (&*net.name, n)).collect();
     let pair = |name: &str| {
         let (base, other, is_positive) = split(name)?;

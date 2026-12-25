@@ -131,12 +131,3 @@ pub(crate) fn plate(
         });
     }
 }
-
-/// The line under the open tab.
-pub(crate) fn underline(theme: &Theme) -> impl Fn(Bounds<Pixels>, &mut Window) + 'static {
-    let act = theme.act;
-    move |b, window| {
-        let line = Bounds::new(point(b.left(), b.bottom() - px(2.)), size(b.size.width, px(2.)));
-        window.paint_quad(fill(line, act));
-    }
-}

@@ -32,7 +32,14 @@ impl Workspace {
         let tabs = tabs("docktabs", "Tables", names, on, &theme, cx, pick).flex_none();
         let scroll = self.scroll("docktabs");
         follows(
-            div().id("tabscroll").flex_1().min_w_0().h_full().overflow_x_scroll(),
+            div()
+                .id("tabscroll")
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .flex()
+                .items_center()
+                .overflow_x_scroll(),
             &scroll,
             tabs,
         )
