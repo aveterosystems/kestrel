@@ -94,7 +94,9 @@ pub(super) fn place(work: &mut Work, new: &NewSymbol, paths: &[Arc<str>]) -> Res
         instances: Vec::new(),
         src,
     };
-    symbol.properties = new.def.properties.iter().map(|p| on_sheet(&symbol, p)).collect();
+    // What starts with `ki_` says something of the symbol in its library, and is no field of a part.
+    let fields = new.def.properties.iter().filter(|p| !p.name.starts_with("ki_"));
+    symbol.properties = fields.map(|p| on_sheet(&symbol, p)).collect();
     if let Some(footprint) = &new.footprint
         && let Some(field) = symbol.properties.iter_mut().find(|p| &*p.name == "Footprint")
     {

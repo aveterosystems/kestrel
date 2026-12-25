@@ -46,6 +46,20 @@ fn fields_turn_with_the_symbol() {
 }
 
 #[test]
+fn what_a_library_says_of_a_symbol_is_no_field_of_the_part() {
+    let mut def = resistor();
+    let mut filters = def.properties[1].clone();
+    filters.name = "ki_fp_filters".into();
+    def.properties.push(filters);
+    let mut h = Small::default().open();
+    h.apply(&place(NewSymbol::new(Arc::new(def), at(0, 0)))).unwrap();
+    let sheet = &h.schematic().sheets[0];
+    assert!(sheet.symbols[0].properties.iter().all(|p| !p.name.starts_with("ki_")));
+    // The copy of the library symbol keeps it.
+    assert!(sheet.library[0].properties.iter().any(|p| &*p.name == "ki_fp_filters"));
+}
+
+#[test]
 fn units_of_one_part_are_placed_one_by_one() {
     let mut def = resistor();
     let mut second = def.units[0].clone();

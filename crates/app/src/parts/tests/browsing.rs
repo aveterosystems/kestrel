@@ -1,7 +1,7 @@
 //! Searching, shelves, stars, footprints and pins.
 
 use ecad_parts::Weight;
-use gpui::{Modifiers, TestAppContext};
+use gpui::{Modifiers, TestAppContext, px};
 
 use super::{Project, click, is_shown, on_show, place_of};
 use crate::{layout::Panel, settings::Settings};
@@ -84,6 +84,11 @@ fn another_footprint_can_be_chosen(cx: &mut TestAppContext) {
     };
     assert_eq!(footprint(cx).as_deref(), Some("Small:R_0402"));
     click("part footprint", cx);
+    let [button, line] = ["part footprint", "choice R_0402"].map(|name| cx.debug_bounds(name).unwrap());
+    assert!(
+        (line.left() - button.left()).abs() < px(20.),
+        "the list is at its button"
+    );
     click("choice R_0603", cx);
     assert_eq!(footprint(cx).as_deref(), Some("Small:R_0603"));
     assert!(!is_shown("choice R_0402", cx));

@@ -92,6 +92,8 @@ impl Workspace {
                 cx.stop_propagation();
                 cx.notify();
             }));
+        // The place is worked out from the size of what is put there, so what reaches over the window is one level down.
+        let shown = div().relative().child(around).child(body);
         let corner = if above { Anchor::BottomLeft } else { Anchor::TopLeft };
         div()
             .absolute()
@@ -102,8 +104,7 @@ impl Workspace {
                 anchored()
                     .anchor(corner)
                     .snap_to_window_with_margin(px(8.))
-                    .child(around)
-                    .child(body),
+                    .child(shown),
             ))
             .into_any_element()
     }
