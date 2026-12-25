@@ -101,24 +101,24 @@ impl<'a> Review<'a> {
         changes.into_par_iter().map(one).collect()
     }
 
-    /// The layer changes of many signals, each with its own edge. `tell` hears of each signal as soon as it is
-    /// worked out, on whatever thread that was, and of nothing more once `stop` is set.
+    /// The layer changes of many signals, each with its own edge. `tell` hears of each signal soon after it is
+    /// worked out, on the thread this was called on, and of nothing more once `stop` is set.
     pub fn every(
         &self,
         signals: &[(Signal, Edge)],
         stop: &AtomicBool,
-        tell: impl Fn(Signal, Edge, Vec<LayerChange>) + Sync,
+        mut tell: impl FnMut(Signal, Edge, Vec<LayerChange>),
     ) {
+        let is_stopped = || stop.load(Ordering::Relaxed);
         for some in signals.chunks(TOGETHER) {
-            some.par_iter().for_each(|&(signal, edge)| {
-                if stop.load(Ordering::Relaxed) {
-                    return;
-                }
-                let changes = self.layer_changes(signal.net, edge);
-                if !stop.load(Ordering::Relaxed) {
-                    tell(signal, edge, changes);
-                }
-            });
+            let one = |&(signal, edge): &(Signal, Edge)| (!is_stopped()).then(|| self.layer_changes(signal.net, edge));
+            let found: Vec<_> = some.par_iter().map(one).collect();
+            if is_stopped() {
+                return;
+            }
+            for (&(signal, edge), changes) in some.iter().zip(found) {
+                tell(signal, edge, changes.unwrap_or_default());
+            }
         }
     }
 

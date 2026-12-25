@@ -1,6 +1,6 @@
 # Return paths at a layer change: the proof, and where it ends
 
-Written 2026-12-24, and brought up to date on 2026-12-25. When a signal changes layer through two planes, its return current has to cross from one plane to the other. Ground vias carry it. Without them the space between the planes does, and part of the signal is lost there and disturbs others. This page shows how Kestrel works that out, what is proven about it, and what is not. It is built in `crates/sim/src/signals` and answers from the command line. Nothing of it shows in the window yet.
+Written 2026-12-24, and brought up to date on 2026-12-25. When a signal changes layer through two planes, its return current has to cross from one plane to the other. Ground vias carry it. Without them the space between the planes does, and part of the signal is lost there and disturbs others. This page shows how Kestrel works that out, what is proven about it, and what is not. It is built in `crates/sim/src/signals`, and shows in the window under Simulate, Signals.
 
 "Is it right?" is four questions, and each needs its own kind of proof:
 
@@ -182,6 +182,47 @@ What this says:
 Near an edge up to twice as much is lost, as half of the space is gone, and the mirror gets this right within a tenth. The first 3D figures were up to a fifth lower. Their round box of 8 mm was too small for waves that no longer spread around its middle, and boxes of 12 and 16 mm moved them towards the series. Only one edge is counted, so a via in a corner reads low.
 
 **Not covered:** planes with slots or poor joints; planes joined only through capacitors; pads on inner layers that are joined to nothing; lossy material; tracks near each other. The ends of the tracks in the 3D runs are fed by sheets, and the tracks are not quite 50 Ω. Both are part of the reflection there. A larger board around the open vias was not tried.
+
+## Which edge a signal has
+
+A layer change that costs an edge of 30 ps a tenth costs one of 800 ps nothing that can be measured. So each signal is taken with an edge of its own (`speeds.rs` and `links.rs`). What the user types goes first. Then come the names of the net, of the nets behind parts in series, of its net class and of the pins it goes to. Where none of them says anything it is taken for ordinary logic, or for LVDS if it is a pair. Resets, enables, slow buses and the like are left out. The window shows what each signal is taken for, what says so and where the figure comes from.
+
+Each figure is the **quickest** edge that a transmitter of the link may have, so real ones lose less than what is shown. It holds at the transmitter, and copper only makes an edge slower. "Second hand" means read in what a maker or a test house quotes, and not in the standard.
+
+| Link | Quickest edge used | Read in | |
+|---|---|---|---|
+| PCI Express, taken at 5 GT/s | 30 ps, 20 to 80 % | [Tektronix 071-1772-00](https://download.tek.com/manual/071177200.pdf), table 2: "0.15 UI (min)" of 200 ps, from draft 0.3 of the second generation | Second hand |
+| Its clock | 75 ps, 20 to 80 % | [TI SNAA386](https://ti.com/lit/SNAA386), table 4-2: "0.6 V/ns to 4 V/ns", from −150 to +150 mV | Second hand |
+| USB 3 | 40 ps, 20 to 80 % | A TI TUSB546-DCI data sheet. USB 3.2 states no limit. Whether 40 ps is that part's least or its usual figure was not confirmed | One part |
+| USB 2.0 High Speed | 300 ps, 10 to 90 % | [USB 2.0 electrical test 1.08](https://www.usb.org/sites/default/files/USB2%20Electrical%20Compliance%20Specification%20v1.08.pdf), EL_6: "greater than 300 ps". The specification says 500 ps, and [update 87](https://compliance.usb.org/index.asp?UpdateFile=Electrical&Format=Standard) lets 100 ps pass with a warning | First hand |
+| HDMI 2.0, and its clock | 42.5 and 75 ps, 20 to 80 % | [Diodes, a test report](https://www.diodes.com/assets/Part-Support-Files/PI3HDX1204B1/PI3HDX1204B1_App_HDMI2.0-CTS2.0-compliance-test-report.pdf), test HF1-2: "VALUE >= 42.500 ps" | Second hand |
+| DisplayPort | 40 ps, 20 to 80 % | The USB 3 figure of the same TI part. No public limit was found | One part |
+| MIPI D-PHY 1.2 | 50 ps, 20 to 80 % | [Synopsys, slides at the MIPI Alliance](https://www.mipi.org/hubfs/Bangaloe-Synopsys-Enabling-Higher-Data-Rates-1.pdf), 2017 | Second hand |
+| SFI at 10 Gb/s | 34 ps, 20 to 80 % | SFF-8431 4.1, table 12, at the host's connector | First hand |
+| SGMII | 100 ps, 20 to 80 % | TI DP83869HM data sheet | One part |
+| SATA at 6 Gb/s | 33 ps, 20 to 80 % | [Serial ATA 3.5a](https://sata-io.org/system/files/specifications/Serial%20ATA%20Revision%203.5a.pdf), table 54 | First hand |
+| LVDS, and any pair that nothing names | 200 ps, 20 to 80 % | [TI DS90LV049Q-Q1](https://www.ti.com/lit/gpn/ds90lv049q-q1), SNLS300D | One part |
+| DDR3 | 48.6 ps | Micron's data sheet: 5 V/ns, over 0.24 V | Second hand |
+| DDR4 | 40 ps | JESD79-4, tables 74 and 77: 9 V/ns, over 0.36 V. A lone data line may do 12 V/ns | First hand |
+| LPDDR4 | 24.4 ps | Micron's data sheet: 9 V/ns. That is quicker than the 25 ps this was checked for, so it says *cannot tell* | Second hand |
+| Ethernet to 1000BASE-T | 3 ns, 10 to 90 % | ANSI X3.263 9.1.6, as the [UNH InterOperability Lab](https://www.iol.unh.edu/sites/default/files/testsuites/ethernet/CL25_PMD/PMD_Test_Suite_v3.5.pdf) quotes it, test 25.1.2 | Second hand |
+| Ordinary logic | 800 ps, 10 to 90 % | Microchip SAM9X60 data sheet, tables 58-16 and 58-17, into 10 pF. Most makers state only how slow a pin may be. A receiver by TI goes down to 300 ps, so this is no floor | One part |
+
+Memory limits are for what the memory drives. Controllers are not covered by them. PCI Express at 8 GT/s and more, eMMC, SD cards and RGMII had no figure for their quickest edge in anything that could be read. A link that is faster than its row needs its figure typed.
+
+**What that does on real boards.** Each signal with its own edge, slow ones left out, on four cores of a MacBook that was busy with other work:
+
+| Board | Signals | Layer changes | May lose 1 % or more | Cannot tell | Time |
+|---|---|---|---|---|---|
+| Tiny Tapeout | 88 | 226 | 0 | 4 | 5 s |
+| CM5 Minima | 33 | 39 | 0 | 13 | 4 s |
+| RoyalBlue54L | 38 | 45 | 0 | 14 | 4 s |
+| Jetson AGX Thor | 294 | 396 | 2, on USB 3 | 135 | 24 s |
+| VME-WREN | 1017 | 1422 | 35, on DDR4 | 632 | 39 s |
+
+With every signal at 50 ps, the slow ones too, Tiny Tapeout had 242 such places and the Jetson 278. Nearly all of what cannot be told is between ground and a supply.
+
+**Two looks.** Following 80 ground vias takes most of the time, and most places lose nothing. So each is first worked out with the ten nearest ground vias. Below 1 % it is let go, with nought as its lower end. All others are worked out again in full. This rests on measurement and not on a proof. On four boards, at five edges from 30 to 525 ps, 2040 figures were worked out with ten vias and with 80. Twenty of them read lower with ten, by at most 0.019 points, and none was cleared that the full answer would have shown. All five boards above list the same places with the first look as without it, in a fifth to a tenth of the time for the large ones.
 
 ## What a finding may claim
 

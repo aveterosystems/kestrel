@@ -1,6 +1,6 @@
 //! Boards built by hand, whose vias and planes are known.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use ecad_model::*;
 
@@ -164,24 +164,20 @@ fn many_signals_are_each_worked_out_with_their_own_edge() {
     }
     let review = Review::new(&b).unwrap();
     let asked = [(A, 50e-12), (POWER, 400e-12)].map(|(net, rise)| (Signal::of(&b, net), Edge { rise }));
-    let heard = Mutex::new(vec![]);
     let stop = AtomicBool::new(false);
     let ask = || {
-        review.every(&asked, &stop, |signal, edge, all| {
-            heard.lock().unwrap().push((signal, edge, all))
-        })
+        let mut heard = vec![];
+        review.every(&asked, &stop, |signal, edge, all| heard.push((signal, edge, all)));
+        heard
     };
-    ask();
-    let mut found = std::mem::take(&mut *heard.lock().unwrap());
-    found.sort_by_key(|f| f.0.net.0);
+    let found = ask();
     let wanted = asked.map(|(signal, edge)| (signal, edge, review.layer_changes(signal.net, edge)));
     assert_eq!(found, wanted);
     let most = |i: usize| found[i].2[0].lost.unwrap().most;
     assert!(most(0) > 3.0 * most(1), "{} {}", most(0), most(1));
     // Nothing more is told once it was stopped.
     stop.store(true, Ordering::Relaxed);
-    ask();
-    assert!(heard.lock().unwrap().is_empty());
+    assert!(ask().is_empty());
 }
 
 #[test]
