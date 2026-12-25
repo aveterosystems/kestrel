@@ -230,7 +230,7 @@ fn part_name(part: &Footprint) -> String {
 mod tests {
     use std::sync::Arc;
 
-    use ecad_model::{FootprintFlags, Placement, Property, Side};
+    use ecad_model::{Placement, Property, Side};
 
     use super::*;
 
@@ -247,19 +247,7 @@ mod tests {
             side: Side::Top,
             locked: false,
             properties: vec![property("Reference", reference), property("Value", "10k")],
-            description: None,
-            path: None,
-            flags: FootprintFlags::default(),
-            pads: vec![],
-            shapes: vec![],
-            texts: vec![],
-            zones: vec![],
-            models: vec![],
-            net_ties: vec![],
-            clearance: None,
-            pad_join: None,
-            template: None,
-            src: None,
+            ..Footprint::default()
         })
     }
 

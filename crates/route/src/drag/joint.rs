@@ -4,7 +4,7 @@ use ecad_model::Point;
 
 use super::Drag;
 use super::arm::Arm;
-use crate::room::{Room, nearest};
+use crate::room::{Room, nearest_where};
 use crate::route::{Mode, clearance};
 use crate::search::{self, Ask, Cost, Found};
 use crate::shape::{Corners, Heading, Path};
@@ -29,9 +29,10 @@ impl Drag {
     }
 
     fn walk_to(&mut self, pointer: Point) -> bool {
-        let mut rooms: Vec<&mut Room> = self.rooms.iter_mut().chain(&mut self.via_room).collect();
-        let Some(goal) = nearest(&mut rooms, pointer) else {
-            return false;
+        let mut rooms: Vec<&mut Room> = self.rooms.iter_mut().chain(&mut self.via_rooms).collect();
+        let (world, from) = (&self.world, self.held.at);
+        let Some(goal) = nearest_where(&mut rooms, pointer, |at| may_go(world, from, at)) else {
+            return self.go_near(pointer);
         };
         let most_work = WORK / self.rooms.len().max(1) as u64;
         self.lay(goal, |world, room, arm, leads_on| {
@@ -43,10 +44,8 @@ impl Drag {
     /// Plain ways to a place, if there is room for them and the via.
     fn go_plainly(&mut self, to: Point) -> bool {
         let is_marked = self.mode.goes_through();
-        let has_room = self
-            .via_room
-            .as_mut()
-            .is_none_or(|room| is_marked || room.is_clear(to, to));
+        let is_clear = self.via_rooms.iter_mut().all(|room| room.is_clear(to, to));
+        let has_room = is_marked || (is_clear && may_go(&self.world, self.held.at, to));
         has_room
             && self.lay(to, |world, room, arm, leads_on| {
                 let cost = cost(world, arm.pen, to, leads_on);
@@ -100,6 +99,11 @@ impl Drag {
         (self.at, self.paths) = (to, paths);
         true
     }
+}
+
+/// Whether a joint that was at `from` may be at a place. A via without tracks could jump over the edge of the board.
+fn may_go(world: &World, from: Point, to: Point) -> bool {
+    !world.is_outside(to) || world.is_outside(from)
 }
 
 /// Ways for two arms that make one track. Each is given the direction in which the other goes on.

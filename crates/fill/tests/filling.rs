@@ -107,6 +107,28 @@ fn filling_again_after_an_edit_is_as_good_as_starting_over() {
 }
 
 #[test]
+fn filling_again_follows_what_a_pad_or_via_is_on_one_layer() {
+    let mut small = busy();
+    small.add_via(3, Point::mm(4.0, 10.0));
+    let on_top = LayerSet::from_iter([TOP]);
+    check(&small, |s| {
+        Arc::make_mut(&mut s.board.vias)[0].others = vec![(on_top, 2 * MM)]
+    });
+    check(&small, |s| {
+        Arc::make_mut(&mut s.board.vias)[0].machining = drilled_out(3 * MM)
+    });
+    check(&small, |s| {
+        let part = Arc::make_mut(&mut Arc::make_mut(&mut s.board.footprints)[4]);
+        part.pads[0].others = vec![PadLook {
+            layers: on_top,
+            shape: PadShape::Rect,
+            size: (2 * MM, MM),
+            offset: Point::mm(0.5, 0.0),
+        }];
+    });
+}
+
+#[test]
 fn copper_goes_into_the_board() {
     let mut small = busy();
     let filled = small.fill();

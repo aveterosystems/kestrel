@@ -63,7 +63,7 @@ impl Pusher {
             }
         }
         for (n, moved) in state.vias.iter().enumerate() {
-            if own != Own::Via(n) && self.too_near(piece, &Piece::Via(moved.via)) {
+            if own != Own::Via(n) && self.too_near(piece, &Piece::via(&moved.via)) {
                 return Some(Hit::Via(n));
             }
         }
@@ -73,7 +73,7 @@ impl Pusher {
     /// Whether two pieces are too close.
     pub(super) fn too_near(&mut self, a: &Piece, b: &Piece) -> bool {
         self.looked_at += 1;
-        let are_vias = matches!((a, b), (Piece::Via(_), Piece::Via(_)));
+        let are_vias = matches!((a, b), (Piece::Via(..), Piece::Via(..)));
         if a.net() == b.net() && !are_vias {
             return false;
         }

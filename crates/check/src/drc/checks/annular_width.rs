@@ -3,7 +3,7 @@
 //! Ported from KiCad's `pcbnew/drc/drc_test_provider_annular_width.cpp`.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
-use ecad_model::{Footprint, LayerId, Pad, PadKind, PadShape, Point};
+use ecad_model::{Footprint, LayerId, LayerSet, Pad, PadKind, PadShape, Point};
 use ecad_rules::shape::{self, Core, Outline, Part};
 use ecad_rules::{Constraint, Item, ItemId};
 
@@ -26,17 +26,25 @@ pub(super) const ANNULAR_WIDTH: Check = Check {
             return;
         };
         let rings = item.layers(scene.board);
-        let layers = scene.board.copper().filter(|&layer| match item {
-            Item::Via(v) => rings.contains(layer) && (v.pads.contains(layer) || v.pads.0 & rings.0 == 0),
-            Item::Pad(_, p) => is_flashed(p, layer, scene.copper()),
+        let has_ring = |layer: &LayerId| match item {
+            Item::Via(v) => rings.contains(*layer) && (v.pads.contains(*layer) || v.pads.0 & rings.0 == 0),
+            Item::Pad(_, p) => is_flashed(p, *layer, scene.copper()),
             _ => false,
-        });
-        // The ring is the same on every layer, but the project's own rules can ask for another one on some.
+        };
+        // Where the ring looks the same, the project's own rules alone can ask for another one on some layers.
         let count = match scene.rules.has_custom(Constraint::AnnularWidth) {
             true => usize::MAX,
             false => 1,
         };
-        out.extend(layers.take(count).find_map(|layer| check(scene, id, item, layer)));
+        let looks: Vec<LayerSet> = match item {
+            Item::Via(v) => v.sizes().map(|(layers, _)| layers).collect(),
+            Item::Pad(_, p) => p.looks(scene.copper()).map(|(layers, _)| layers).collect(),
+            _ => Vec::new(),
+        };
+        out.extend(looks.iter().filter_map(|look| {
+            let mut layers = look.iter().filter(has_ring).take(count);
+            layers.find_map(|layer| check(scene, id, item, layer))
+        }));
     },
 };
 
@@ -46,7 +54,7 @@ fn check(scene: &Scene, id: ItemId, item: Item, layer: LayerId) -> Option<Findin
         return None;
     }
     let (at, width) = match item {
-        Item::Via(v) => (v.at, (v.size / 2 - v.drill / 2) as f64),
+        Item::Via(v) => (v.at, (v.size_on(layer) / 2 - v.drill / 2) as f64),
         Item::Pad(f, p) => (f.place.apply(p.at), ring(f, p, layer, asked.least() as f64)?),
         _ => return None,
     };
@@ -55,7 +63,7 @@ fn check(scene: &Scene, id: ItemId, item: Item, layer: LayerId) -> Option<Findin
 
 /// How wide the ring of a pad is, together with pads of the same number that it lies on.
 fn ring(footprint: &Footprint, pad: &Pad, layer: LayerId, wanted: f64) -> Option<f64> {
-    let outline = |p: &Pad| Outline::new(shape::pad(p, &footprint.place, 0));
+    let outline = |p: &Pad| Outline::new(shape::pad(&p.on(layer), &footprint.place, 0));
     let hole = shape::hole(pad, &footprint.place)?;
     let own = outline(pad);
     let same = |p: &&Pad| !std::ptr::eq(*p, pad) && !p.number.is_empty() && p.number == pad.number;
@@ -65,7 +73,7 @@ fn ring(footprint: &Footprint, pad: &Pad, layer: LayerId, wanted: f64) -> Option
     let holes: Vec<Part> = holes.into_iter().flatten().collect();
     let is_cut = holes.iter().any(|h| h.bounds().intersects(&own.bounds));
     // More copper of the same pad can only make the ring wider, but another hole in it cuts it.
-    let alone = plain_ring(pad);
+    let alone = plain_ring(&pad.on(layer));
     if alone.is_some_and(|width| !is_cut && (width >= wanted || others.is_empty())) {
         return alone;
     }

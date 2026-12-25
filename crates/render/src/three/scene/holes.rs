@@ -68,14 +68,51 @@ impl Hole {
     }
 }
 
-/// Holes of parts, then vias, and how many are the first kind.
+/// The holes that machining makes over another one, and the copper layers on which that one still has a wall.
+fn milled(board: &Board, hole: &Hole, machining: &Option<Box<Machining>>, copper: &[LayerId]) -> (Vec<Hole>, u32) {
+    let mut wider: Vec<Hole> = vec![];
+    let mut left = hole.span;
+    let widths = copper.iter().map(|&layer| board.milled(machining.as_deref(), layer));
+    // shortcut: a cone is cut out of each copper layer alone, give the drill shader a second width to slope
+    // it in between when somebody wants to look into one.
+    for (i, width) in widths.enumerate() {
+        let Some(width) = width else { continue };
+        left &= !(1 << i);
+        let r = width as f32 / 2.0;
+        match wider.iter_mut().find(|h| h.r == r) {
+            Some(same) => same.span |= 1 << i,
+            None => wider.push(Hole {
+                r,
+                plating: 0.0,
+                span: 1 << i,
+                net: NetId::NONE.0,
+                ..*hole
+            }),
+        }
+    }
+    (wider, left)
+}
+
+/// Holes of parts and those that are drilled out again, then vias, and how many are the first kind.
 pub(super) fn holes(board: &Board, origin: Point) -> (Vec<Hole>, u32) {
     let copper: Vec<LayerId> = board.copper().take(32).collect();
     let all = copper_mask(board, copper.iter().copied().collect());
     let pads = board.footprints.iter().flat_map(|f| f.pads.iter().map(move |p| (f, p)));
-    let mut out: Vec<Hole> = pads.filter_map(|(f, p)| Hole::of_pad(f, p, all, origin)).collect();
+    let (mut out, mut vias) = (vec![], vec![]);
+    for (f, p) in pads {
+        if let Some(hole) = Hole::of_pad(f, p, all, origin) {
+            let (wider, span) = milled(board, &hole, &p.machining, &copper);
+            out.push(Hole { span, ..hole });
+            out.extend(wider);
+        }
+    }
+    for v in board.vias.iter().filter(|v| v.drill > 0) {
+        let hole = Hole::of_via(v, &copper, origin);
+        let (wider, span) = milled(board, &hole, &v.machining, &copper);
+        vias.push(Hole { span, ..hole });
+        out.extend(wider);
+    }
     let open = out.len() as u32;
-    let vias = board.vias.iter().filter(|v| v.drill > 0);
-    out.extend(vias.map(|v| Hole::of_via(v, &copper, origin)));
+    out.append(&mut vias);
     (out, open)
 }

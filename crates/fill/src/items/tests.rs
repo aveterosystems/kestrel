@@ -94,40 +94,18 @@ fn pad(shape: PadShape, drill: Option<(Nm, Nm)>) -> Pad {
         drill,
         layers: LayerSet(1),
         net: NetId::NONE,
-        function: None,
-        mask_margin: None,
-        paste_margin: None,
-        paste_ratio: None,
-        clearance: None,
-        joining: Default::default(),
-        src: None,
+        ..Pad::default()
     }
 }
 
 fn footprint(pad: Pad) -> Footprint {
     Footprint {
-        library: "".into(),
-        uuid: "".into(),
         place: Placement {
             at: Point::mm(10.0, 10.0),
             angle: 90.0,
         },
-        side: Side::Top,
-        locked: false,
-        properties: Vec::new(),
-        description: None,
-        path: None,
-        flags: FootprintFlags::default(),
         pads: vec![pad],
-        shapes: Vec::new(),
-        texts: Vec::new(),
-        zones: Vec::new(),
-        models: Vec::new(),
-        net_ties: Vec::new(),
-        clearance: None,
-        pad_join: None,
-        template: None,
-        src: None,
+        ..Footprint::default()
     }
 }
 

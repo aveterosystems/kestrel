@@ -2,12 +2,13 @@
 //! findings and the settings of single pads, vias and footprints.
 //!
 //! This file reads the project and rule files. `items` reads the board's own tree, `strays` finds in it
-//! what is on layers that the board does not have, and `electrical` reads what the project asks of its
-//! schematic.
+//! what is on layers that the board does not have, `component_classes` reads which parts get a class by what
+//! they are, and `electrical` what the project asks of its schematic.
 //!
 //! The keys are those of KiCad's `pcbnew/board_design_settings.cpp`.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
+mod component_classes;
 mod electrical;
 mod items;
 mod strays;
@@ -56,7 +57,7 @@ fn from_project(json: &Value) -> DesignSettings {
         limits: limits(&design["rules"]),
         micro_vias: micro_vias(&json["net_settings"]["classes"]),
         fillets_go_outside: design["zones_allow_external_fillets"].as_bool().unwrap_or(false),
-        variables: variables(&json["text_variables"]),
+        class_rules: component_classes::class_rules(&json["component_class_settings"]),
         tuning_profiles: tuning_profiles(json),
         ..Default::default()
     }
@@ -99,12 +100,6 @@ fn micro_vias(classes: &Value) -> HashMap<Arc<str>, MicroViaClass> {
         Some((c["name"].as_str()?.into(), sizes))
     };
     classes.as_array().into_iter().flatten().filter_map(class).collect()
-}
-
-fn variables(json: &Value) -> HashMap<Arc<str>, Arc<str>> {
-    let all = json.as_object().into_iter().flatten();
-    all.filter_map(|(name, value)| Some((name.as_str().into(), value.as_str()?.into())))
-        .collect()
 }
 
 /// The profiles that net classes name. KiCad does not look at the one of the default class.

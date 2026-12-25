@@ -3,7 +3,6 @@
 use std::collections::BTreeSet;
 
 use ecad_fab::{Contents, ListChoice, Options, Program};
-use ecad_kicad::Plotting;
 use ecad_model::{Board, Layer, LayerId, LayerKind, LayerSet, Point};
 use serde::{Deserialize, Serialize};
 
@@ -111,14 +110,8 @@ impl Choices {
             name: NAME.into(),
             version: env!("CARGO_PKG_VERSION").into(),
         };
-        let asked = plotting(design);
-        let [tent_top, tent_bottom] = match self.vias {
-            Vias::AsOnBoard => asked.covers_vias,
-            Vias::Covered => [true; 2],
-            Vias::Open => [false; 2],
-        };
         let origin = match self.origin {
-            Origin::OfBoard => asked.origin.unwrap_or(Point::ZERO),
+            Origin::OfBoard => design.board.drill_origin.unwrap_or(Point::ZERO),
             Origin::Zero => Point::ZERO,
         };
         Options {
@@ -132,8 +125,11 @@ impl Choices {
             },
             layers: self.layers(&design.board, without),
             origin,
-            tent_top,
-            tent_bottom,
+            tented: match self.vias {
+                Vias::AsOnBoard => None,
+                Vias::Covered => Some(true),
+                Vias::Open => Some(false),
+            },
             cut_silk: self.cut_silk,
             list,
             not_read,
@@ -160,11 +156,6 @@ impl Choices {
             self.drawings.contains(&*layer.name)
         }
     }
-}
-
-/// What the file of the board asks for. The example has no file, and then it is what KiCad gives a new board.
-pub(super) fn plotting(design: &Design) -> Plotting {
-    design.file.as_ref().map(|file| file.plotting()).unwrap_or_default()
 }
 
 /// Whether nobody could make the board without this layer.

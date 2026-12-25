@@ -107,17 +107,144 @@ fn footprints_are_put_where_kicad_puts_them() {
 }
 
 #[test]
+fn copper_that_differs_from_layer_to_layer_is_read() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../edit/tests/files/rare.kicad_pcb");
+    let b = load_board(&path).unwrap().board;
+    let layers = ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"].map(|name| b.layer(name).unwrap());
+    let sizes = |n: usize| layers.map(|l| b.vias[n].size_on(l));
+    assert_eq!(sizes(2), [600_000, 500_000, 500_000, 900_000]);
+    assert_eq!(sizes(3), [600_000, 600_000, 700_000, 800_000]);
+
+    let pads = &b.footprints[2].pads;
+    let pad = |n: usize, layer: usize| pads[n].on(layers[layer]);
+    assert_eq!(
+        (pad(0, 0).size, pad(0, 0).offset),
+        ((1_600_000, 2_000_000), mm(0.1, 0.2))
+    );
+    assert_eq!(
+        (&pad(0, 1).shape, pad(0, 2).size),
+        (&PadShape::Circle, (1_200_000, 1_200_000))
+    );
+    let back = pad(0, 3);
+    assert!(matches!(&back.shape, PadShape::Custom { rect: true, parts } if parts.len() == 1));
+    assert_eq!((back.size, back.offset), ((1_000_000, 1_000_000), mm(0.3, 0.0)));
+    assert!(b.vias[3].free && !b.vias[2].free);
+    assert_eq!(&*pads[0].pin_type, "power_in");
+    // The mask over the back is like the copper there.
+    assert_eq!(pads[0].on(b.layer("B.Mask").unwrap()).size, back.size);
+    assert_eq!(
+        [0, 1, 2, 3].map(|l| pad(1, l).shape.clone()),
+        [PadShape::Circle, PadShape::Rect, PadShape::Circle, PadShape::Oval,]
+    );
+}
+
+#[test]
+fn how_vias_are_closed_is_read() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../edit/tests/files/rare.kicad_pcb");
+    let b = load_board(&path).unwrap().board;
+    let bare = |n: usize| [Side::Top, Side::Bottom].map(|side| b.is_bare(&b.vias[n], side));
+    // The board leaves the bottom open. The second via opens the top itself, and does not reach the bottom.
+    assert_eq!([bare(0), bare(1)], [[false, true], [true, false]]);
+    let cover = b.vias[1].cover.or(b.cover);
+    assert_eq!((cover.filled, cover.capped), (Some(true), Some(true)));
+    assert_eq!(cover.plugged, [Some(false), Some(true)]);
+    assert_eq!(b.vias[0].cover.or(b.cover).filled, Some(false));
+    assert_eq!(b.drill_origin, Some(mm(100.0, 120.0)));
+}
+
+#[test]
+fn what_is_drilled_out_again_is_read() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../edit/tests/files/rare.kicad_pcb");
+    let b = load_board(&path).unwrap().board;
+    let widths = |machining| [0, 1, 2, 3].map(|n| b.milled(machining, LayerId(n)).map(|width| width / 10_000));
+    // Without a stack-up the inner layers are a third of the board apart, where the cone is a point already.
+    let via = &b.vias[4].machining;
+    assert_eq!(widths(via.as_deref()), [Some(100), None, Some(50), Some(50)]);
+    let pad = &b.footprints[2].pads[1].machining;
+    assert_eq!(widths(pad.as_deref()), [Some(110), None, None, Some(250)]);
+    assert!(b.vias[3].machining.is_none());
+}
+
+#[test]
+fn what_parts_join_and_pads_are_for_is_read() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../edit/tests/files/rare.kicad_pcb");
+    let b = load_board(&path).unwrap().board;
+    let part = &b.footprints[2];
+    let groups: Vec<_> = part.joined_pads.iter().map(|group| group.join(" ")).collect();
+    assert_eq!(
+        (part.same_numbers_join, groups.join(", ").as_str()),
+        (true, "1 2, 3 4 5")
+    );
+    let used: Vec<_> = part.pads.iter().map(|pad| pad.used_as).collect();
+    assert_eq!(used, [PadUse::Castellated, PadUse::Plain]);
+}
+
+#[test]
+fn what_only_the_library_shows_is_not_on_the_board() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../edit/tests/files/rare.kicad_pcb");
+    let b = load_board(&path).unwrap().board;
+    let part = &b.footprints[2];
+    assert_eq!(part.private.layers, on(&b, &["Dwgs.User", "F.Fab"]));
+    assert_eq!((part.private.shapes.len(), part.private.texts.len()), (1, 1));
+    assert_eq!((part.shapes.len(), part.texts.len()), (1, 0));
+    let shown = |n: usize| part.properties[n].text.as_ref().unwrap().visible;
+    assert!(shown(0) && !shown(1));
+}
+
+#[test]
 fn what_has_no_place_in_the_model_is_drawn() {
     let b = load_board(&file("new.kicad_pcb")).unwrap().board;
     let words: Vec<_> = b.texts.iter().map(|t| (&*t.text, t.at)).collect();
-    // The text of a box starts at its margins.
-    assert_eq!(words, [("Boxed", mm(11.0, 31.0)), ("20.00 mm", mm(20.0, 43.85))]);
+    // The text of a box starts at its margins, from the outside of the line round it.
+    assert_eq!(words, [("Boxed", mm(10.95, 30.95)), ("20.00 mm", mm(20.0, 43.85))]);
     let has = |start, end| {
         let line = ShapeKind::Line { start, end };
         b.shapes.iter().any(|s| s.kind == line)
     };
     assert!(has(mm(10.0, 40.5), mm(10.0, 45.5)));
     assert!(has(mm(10.0, 45.0), mm(30.0, 45.0)));
+}
+
+#[test]
+fn lines_break_and_stop_at_texts() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../edit/tests/files/rare.kicad_pcb");
+    let b = load_board(&path).unwrap().board;
+    let boxed = b.texts.iter().find(|t| t.room.is_some()).unwrap();
+    // Upright, its lines have the longer side of the box, less its margins and the pen, and with the line round it.
+    assert_eq!(boxed.room, Some(mm(13.35, 0.0).x));
+    // The board has no title.
+    assert_eq!(ecad_text::says(boxed, None, &b).text, "Rev B of , not to\nbe sold");
+    let leader = b.texts.iter().find(|t| &*t.text == "Plugged").unwrap();
+    let frame = b.shapes.iter().find_map(|s| match &s.kind {
+        ShapeKind::Polygon(rings) if s.src == leader.src => Some(Rect::around(rings.concat())),
+        _ => None,
+    });
+    let reaches = ShapeKind::Line {
+        start: mm(125.0, 114.0),
+        end: Point::new(frame.unwrap().min.x, mm(0.0, 114.0).y),
+    };
+    assert!(b.shapes.iter().any(|s| s.kind == reaches));
+}
+
+/// As KiCad plots the dimensions of its test board `issue5990`.
+#[test]
+fn a_point_on_the_crossbar_gets_no_line_to_it() {
+    let folder = Folder::new("dimension");
+    let path = folder.0.join("a.kicad_pcb");
+    let text = "(kicad_pcb (version 20260206) (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal) (17 \"Dwgs.User\" user))
+        (dimension (type orthogonal) (layer \"Dwgs.User\") (pts (xy 0 0) (xy 60 23)) (height 60) (orientation 1)
+        (style (thickness 0.1) (arrow_length 1) (extension_height 0.6) (extension_offset 0.5))))";
+    std::fs::write(&path, text).unwrap();
+    let board = load_board(&path).unwrap().board;
+    let level: Vec<_> = board
+        .shapes
+        .iter()
+        .filter_map(|s| match s.kind {
+            ShapeKind::Line { start, end } if start.y == end.y && start != end => Some((start, end)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(level, [(mm(0.5, 0.0), mm(60.6, 0.0))]);
 }
 
 #[test]

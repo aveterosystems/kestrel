@@ -6,9 +6,11 @@
 
 use std::cell::Cell;
 
-use ecad_model::{Board, Footprint, LayerId, Pad};
+use ecad_model::{Board, Footprint, LayerId, Pad, Text};
 
 use crate::escapes::unescape;
+use crate::evaluate::evaluate;
+use crate::wrap::wrap;
 
 /// How much variables may add to one text, so names that keep filling in more names end.
 const MOST: usize = 1 << 16;
@@ -19,6 +21,9 @@ const DEEPEST: u32 = 6;
 /// Stands for the `${` of a name that was written as `\${` to be left alone, until all are filled in.
 const LEFT_ALONE: &str = "\u{FDD0}";
 
+/// The same for `\@{`.
+const SUM_LEFT_ALONE: &str = "\u{FDD1}";
+
 /// What a text says.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Filled {
@@ -27,21 +32,30 @@ pub struct Filled {
     pub unknown: Option<String>,
 }
 
-/// The text with its variables filled in and its escapes undone, for a text of this part, if any.
-// shortcut: expressions in @{} and the project's own variables stay as written, fill them in once the model carries those
+/// The text with its variables filled in, its sums worked out and its escapes undone, for a text of this part,
+/// if any.
 pub fn fill_in(text: &str, layer: LayerId, part: Option<&Footprint>, board: &Board) -> Filled {
     let filler = Filler {
         layer,
         board,
         left: Cell::new(MOST),
     };
-    let text = filler.fill(unescape(text), part, 0);
+    let text = filler.fill(unescape(text).replace("\\@{", SUM_LEFT_ALONE), part, 0);
     let unknown = text.find("${").and_then(|start| {
         let rest = &text[start..];
         Some(rest[..=closing(rest)?].to_owned())
     });
-    let text = text.replace(LEFT_ALONE, "${");
+    let text = text.replace(LEFT_ALONE, "${").replace(SUM_LEFT_ALONE, "@{");
     Filled { text, unknown }
+}
+
+/// What a text on the board says, broken into the lines it is drawn with.
+pub fn says(text: &Text, part: Option<&Footprint>, board: &Board) -> Filled {
+    let mut says = fill_in(&text.text, text.layer, part, board);
+    if let Some(room) = text.room {
+        says.text = wrap(&says.text, &text.style, room);
+    }
+    says
 }
 
 struct Filler<'a> {
@@ -54,10 +68,10 @@ impl Filler<'_> {
     /// `depth` is how many variables this text came out of.
     fn fill(&self, mut text: String, part: Option<&Footprint>, depth: u32) -> String {
         for _ in 0..DEEPEST {
-            if !text.contains("${") {
+            if !text.contains("${") && !text.contains("@{") {
                 break;
             }
-            let next = self.once(&text, part, depth);
+            let next = evaluate(&self.once(&text, part, depth));
             if next == text {
                 break;
             }
@@ -82,7 +96,7 @@ impl Filler<'_> {
             };
             let mut name = rest[2..end].to_owned();
             if name.contains("${") && depth < DEEPEST {
-                name = self.once(&name, part, depth + 1);
+                name = evaluate(&self.once(&name, part, depth + 1));
             }
             match self.value(&name, part, depth) {
                 Some(value) => out.push_str(&value),
@@ -131,7 +145,7 @@ impl Filler<'_> {
 }
 
 /// Where the brace that a variable opens is closed.
-fn closing(variable: &str) -> Option<usize> {
+pub(crate) fn closing(variable: &str) -> Option<usize> {
     let mut depth = 0;
     variable.bytes().position(|byte| {
         depth += i32::from(byte == b'{') - i32::from(byte == b'}');
@@ -174,8 +188,9 @@ fn of_board<'a>(name: &str, board: &'a Board) -> Option<&'a str> {
         "COMPANY" => &title.company,
         "PAPER" => &title.paper,
         _ => {
-            let number: usize = name.strip_prefix("COMMENT")?.parse().ok()?;
-            title.comments.get(number.checked_sub(1)?)?
+            let number = name.strip_prefix("COMMENT").and_then(|n| n.parse::<usize>().ok());
+            let comment = number.and_then(|n| title.comments.get(n.checked_sub(1)?));
+            comment.or_else(|| board.variables.get(name))?
         }
     };
     Some(found)
@@ -200,6 +215,38 @@ mod tests {
         let meant = says("\\${NOBODY} ${open", &board);
         assert_eq!(meant.text, "${NOBODY} ${open");
         assert_eq!(meant.unknown, None);
+    }
+
+    #[test]
+    fn the_project_names_values_and_sums_can_use_them() {
+        let known = [("ROW", "4"), ("NAME", "R${ROW}"), ("TITLE", "not this")];
+        let mut board = Board::default();
+        board.title.title = "Title".into();
+        board.variables = std::sync::Arc::new(known.map(|(name, value)| (name.into(), value.into())).into());
+        let told = says("${TITLE} ${NAME} @{${ROW} * 2} \\@{1 + 1} @{${NOBODY} + 1}", &board);
+        assert_eq!(told.text, "Title R4 8 @{1 + 1} @{${NOBODY} + 1}");
+        assert_eq!(told.unknown.as_deref(), Some("${NOBODY}"));
+    }
+
+    #[test]
+    fn what_a_text_says_is_broken_once_it_is_filled_in() {
+        let mut board = Board::default();
+        board.title.title = "a rather long one".into();
+        let text = Text {
+            text: "${TITLE}".into(),
+            at: Default::default(),
+            angle: 0.0,
+            style: crate::layout::tests::style(),
+            room: Some(10 * ecad_model::MM),
+            layer: LayerId(0),
+            knockout: false,
+            outlines: None,
+            visible: true,
+            src: None,
+        };
+        assert_eq!(super::says(&text, None, &board).text, "a rather\nlong one");
+        let free = Text { room: None, ..text };
+        assert_eq!(super::says(&free, None, &board).text, "a rather long one");
     }
 
     #[test]

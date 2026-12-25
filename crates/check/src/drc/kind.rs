@@ -21,7 +21,6 @@ macro_rules! kinds {
             /// project.
             pub const NOT_BUILT: &'static [Self] = &[
                 Self::TuningProfileTracks,
-                Self::PostMachinedLayer,
             ];
 
             /// KiCad's name for it, as in project files.

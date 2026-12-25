@@ -62,6 +62,7 @@ impl New {
             knockout: false,
             outlines: None,
             visible: true,
+            room: None,
             src: None,
         })
     }

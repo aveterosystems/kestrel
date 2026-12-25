@@ -19,6 +19,11 @@ pub fn small() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/files/small.kicad_pcb")
 }
 
+/// The same board with what few boards have: copper that differs from layer to layer, and so on.
+pub fn rare() -> PathBuf {
+    small().with_file_name("rare.kicad_pcb")
+}
+
 pub fn load(path: &Path) -> LoadedBoard {
     load_board(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }

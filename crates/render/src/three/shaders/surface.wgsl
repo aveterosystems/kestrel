@@ -39,14 +39,16 @@ fn face_fragment(b: Board) -> @location(0) vec4f {
     }
     let px = vec2i(b.pos.xy);
     let side = b.look.x;
-    let hole = read(px, b.a.w);
+    let open = read(px, b.a.y);
+    let bare = select(1.0, open, b.a.y != 255u);
+    // Holes of vias go through the mask where it is open.
+    let dimple = read(px, b.b.w);
+    let hole = max(read(px, b.a.w), dimple * bare);
     if hole >= 0.996 {
         discard;
     }
     let under = select(1u, 0u, side > 0.0);
     let copper = plain_copper(b);
-    let open = read(px, b.a.y);
-    let bare = select(1.0, open, b.a.y != 255u);
     // Printing on what is to be soldered is left out when boards are made.
     let silk = read(px, b.a.z) * (1.0 - open);
     let mask = g.paints[MASK_TOP + under].rgb;
@@ -86,7 +88,6 @@ fn face_fragment(b: Board) -> @location(0) vec4f {
             colour = mix(colour, lit(Stuff(vec3f(0.40, 0.41, 0.42) * (0.92 + 0.16 * grain), 0.35, 0.65, up), b.at, side, shadow), paste);
         }
         // A covered hole is a dimple in the mask.
-        let dimple = read(px, b.b.w);
         colour = mix(colour, coat * 0.55, dimple * (1.0 - bare));
         colour = mix(colour, lit(Stuff(g.paints[SILK_TOP + under].rgb, 0.0, 0.8, n), b.at, side, shadow), silk);
     }

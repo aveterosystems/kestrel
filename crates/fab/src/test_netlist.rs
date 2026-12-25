@@ -92,7 +92,6 @@ impl Record<'_> {
 
 fn vias<'a>(board: &'a Board, options: &Options) -> Vec<Record<'a>> {
     let copper: Vec<LayerId> = board.copper().collect();
-    let mask = u8::from(options.tent_top) | (u8::from(options.tent_bottom) << 1);
     let records = board.vias.iter().map(|via| {
         let span = [via.span.0, via.span.1].map(|l| copper.iter().position(|&c| c == l).map_or(0, |i| i + 1));
         let access = match span {
@@ -101,6 +100,8 @@ fn vias<'a>(board: &'a Board, options: &Options) -> Vec<Record<'a>> {
             [_, last] if last == copper.len() => last,
             [first, _] => first,
         };
+        let cover = via.cover.or(board.cover);
+        let [top, bottom] = cover.tented.map(|side| options.tented.or(side).unwrap_or(true));
         Record {
             net: via.net,
             part: "VIA",
@@ -113,7 +114,7 @@ fn vias<'a>(board: &'a Board, options: &Options) -> Vec<Record<'a>> {
             at: from(options.origin, via.at),
             size: (via.size, 0),
             rotation: 0,
-            mask,
+            mask: u8::from(top) | (u8::from(bottom) << 1),
         }
     });
     records.collect()
@@ -257,5 +258,32 @@ mod tests {
         assert_eq!(access(&copper, set(&[3])), Some(4));
         assert_eq!(access(&copper, set(&[2])), Some(3));
         assert_eq!(access(&copper, set(&[10])), None);
+    }
+
+    #[test]
+    fn mask_covers_a_via_as_it_says_itself_then_as_the_board_does() {
+        let via = |top| ecad_model::Via {
+            cover: ecad_model::Cover {
+                tented: [top, None],
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut board = Board {
+            vias: vec![via(Some(false)), via(None)].into(),
+            ..Board::default()
+        };
+        let program = crate::Program {
+            vendor: String::new(),
+            name: String::new(),
+            version: String::new(),
+        };
+        let mut options = Options::new("board", program);
+        let masks = |board: &Board, options: &Options| vias(board, options).iter().map(|v| v.mask).collect::<Vec<u8>>();
+        assert_eq!(masks(&board, &options), [2, 3]);
+        board.cover.tented = [None, Some(false)];
+        assert_eq!(masks(&board, &options), [0, 1]);
+        options.tented = Some(true);
+        assert_eq!(masks(&board, &options), [3, 3]);
     }
 }

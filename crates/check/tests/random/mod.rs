@@ -1,4 +1,5 @@
-//! Small boards full of copper laid at random, on which much is too near or touches.
+//! Small boards full of copper laid at random, on which much is too near or touches. Some pads and vias look different
+//! on some layers or are drilled out again on others, some vias keep their net, and some parts join nets or pads.
 
 use std::sync::Arc;
 
@@ -8,7 +9,7 @@ use crate::dice::Dice;
 use crate::sketch::Files;
 
 /// Parts of one pad each, in every shape, turned and not, and with holes and copper off the middle.
-pub const PADS: [&str; 10] = [
+pub const PADS: [&str; 12] = [
     "smd circle (at 0 0) (size 1 1)",
     "smd rect (at 0 0) (size 1.2 0.4)",
     "smd rect (at 0.3 -0.2 30) (size 0.5 1.1)",
@@ -18,9 +19,26 @@ pub const PADS: [&str; 10] = [
     "smd roundrect (at 0 0 200) (size 1 1) (roundrect_rratio 0.1) (chamfer_ratio 0.3) (chamfer top_left bottom_right)",
     "thru_hole oval (at 0 0 45) (size 1.6 1) (drill oval 0.9 0.4 (offset 0.2 0))",
     "thru_hole circle (at 0 0) (size 1 1) (drill 0.5)",
+    "thru_hole circle (at 0 0) (size 1 1) (drill 0.5) (padstack (mode front_inner_back)
+        (layer \"Inner\" (shape roundrect) (size 1.4 0.6) (roundrect_rratio 0.2))
+        (layer \"B.Cu\" (shape rect) (size 0.8 1.3) (offset 0.2 0.1)))",
+    "thru_hole rect (at 0 0 20) (size 1.2 0.8) (drill 0.4 (offset 0.1 0)) (padstack (mode custom)
+        (layer \"In2.Cu\" (shape circle) (size 0.7 0.7)))",
     "smd custom (at 0 0 15) (size 0.3 0.3) (options (clearance outline) (anchor circle)) (primitives
         (gr_poly (pts (xy 0 0) (xy 1 0.2) (xy 0.4 0.4) (xy 0.5 1.1) (xy -0.2 0.6)) (width 0.1) (fill yes))
         (gr_arc (start -0.1 0) (mid -0.6 -0.3) (end -0.4 -0.9) (width 0.2)))",
+];
+
+/// Parts of several pads: one that ties two nets together, one that joins its pads inside, and one that does so with
+/// pads of one number.
+const PARTS: [(&str, [&str; 3]); 3] = [
+    (
+        "(net_tie_pad_groups \"1, 2\") (fp_poly (pts (xy -0.7 -0.1) (xy 0 -0.1) (xy 0 0.1) (xy -0.7 0.1))
+            (stroke (width 0) (type solid)) (fill yes) (layer \"F.Cu\"))",
+        ["1", "2", "3"],
+    ),
+    ("(jumper_pad_groups (\"1\" \"3\"))", ["1", "2", "3"]),
+    ("(duplicate_pad_numbers_are_jumpers yes)", ["1", "2", "1"]),
 ];
 
 /// The nets, layers and parts that boards are made from.
@@ -30,8 +48,17 @@ pub fn parts() -> (Board, DesignSettings) {
         let pad = pad.replacen("(size", &format!("(layers \"{layers}\") (net 1 \"A\") (size"), 1);
         format!("(footprint \"P{n}\" (layer \"F.Cu\") (at 0 0) (pad \"1\" {pad}))\n")
     };
-    let body: String = PADS.iter().enumerate().map(part).collect();
-    Files::new("random", &body, "", "", "[]").load()
+    let pads: String = PADS.iter().enumerate().map(part).collect();
+    let several = |(n, (words, numbers)): (usize, &(&str, [&str; 3]))| {
+        let pad = |(place, number): (usize, &&str)| {
+            let x = place as f64 * 0.7 - 0.7;
+            format!("(pad \"{number}\" smd rect (at {x} 0) (size 0.5 0.6) (layers \"F.Cu\") (net 1 \"A\"))")
+        };
+        let pads: String = numbers.iter().enumerate().map(pad).collect();
+        format!("(footprint \"S{n}\" (layer \"F.Cu\") (at 0 0) {words} {pads})\n")
+    };
+    let several: String = PARTS.iter().enumerate().map(several).collect();
+    Files::new("random", &(pads + &several), "", "", "[]").load()
 }
 
 /// `parts` is what [`parts`] gives. All lies within a few millimetres of `centre`.
@@ -47,6 +74,9 @@ pub fn board(parts: &Board, centre: Point, dice: &mut Dice) -> Board {
         for pad in &mut footprint.pads {
             pad.angle += [0.0, 90.0, 33.0, 211.7][dice.below(4)];
             pad.net = net(dice);
+            if pad.drill.is_some() {
+                pad.machining = machining(&copper, dice);
+            }
         }
     }
     board
@@ -111,17 +141,56 @@ fn via(centre: Point, copper: &[LayerId], dice: &mut Dice) -> Via {
         // Without a ring on the inner layers.
         pads = [copper[first], copper[last]].into_iter().collect();
     }
+    let others = match dice.below(3) {
+        0 => vec![(
+            [copper[1], copper[last]].into_iter().collect(),
+            [350_000, 950_000][dice.below(2)],
+        )],
+        _ => Vec::new(),
+    };
     Via {
         at: spot(centre, dice),
         size: [400_000, 600_000, 801_234][dice.below(3)],
+        others,
         drill: 300_000,
+        machining: machining(copper, dice).filter(|_| kind == ViaKind::Through),
         kind,
         span: (copper[first], copper[last]),
         pads,
         net: net(dice),
-        locked: false,
-        src: None,
+        free: dice.below(3) == 0,
+        ..Via::default()
     }
+}
+
+/// A hole that is drilled out again from the bottom, or that has a wide mouth at the top. Mostly none.
+fn machining(copper: &[LayerId], dice: &mut Dice) -> Option<Box<Machining>> {
+    let last = copper.len() - 1;
+    let machining = match dice.below(6) {
+        0 => Machining {
+            back_drills: [
+                None,
+                Some(BackDrill {
+                    width: [550_000, 1_100_000][dice.below(2)],
+                    span: (copper[last], copper[1 + dice.below(last)]),
+                }),
+            ],
+            ..Machining::default()
+        },
+        1 => Machining {
+            recesses: [
+                Some(Recess {
+                    width: 1_500_000,
+                    depth: 700_000,
+                    cone: [None, Some(90.0)][dice.below(2)],
+                }),
+                None,
+            ],
+            ..Machining::default()
+        },
+        _ => return None,
+    };
+    Some(Box::new(machining))
 }
 
 /// A star with its corners at random distances, filled up to its edge.

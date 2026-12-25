@@ -116,7 +116,7 @@ fn net_of(command: &ecad_edit::Command) -> NetId {
     let ecad_edit::Command::Route { add, .. } = command else {
         return NetId::NONE;
     };
-    match add[0] {
+    match &add[0] {
         ecad_edit::New::Track(track) => track.net,
         ecad_edit::New::Via(via) => via.net,
         _ => NetId::NONE,

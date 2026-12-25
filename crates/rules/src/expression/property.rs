@@ -160,7 +160,7 @@ impl Property {
         self.of_any(item, facts).or_else(|| match item {
             Item::Track(t) => (self == Self::Width).then(|| length(t.width)),
             Item::Via(v) | Item::ViaHole(v) => self.of_via(v),
-            Item::Pad(_, p) | Item::PadHole(_, p) => self.of_pad(p, facts),
+            Item::Pad(_, p) | Item::PadHole(_, p) => self.of_pad(p),
             Item::Zone(z, _) => self.of_zone(z),
             Item::Shape(s, f) => self.of_shape(s, f),
             Item::Text(t, _) => self.of_text(t),
@@ -237,8 +237,7 @@ impl Property {
         })
     }
 
-    fn of_pad(self, p: &Pad, facts: &Facts) -> Option<Value> {
-        let details = facts.pad_details(p);
+    fn of_pad(self, p: &Pad) -> Option<Value> {
         let short = p.size.0.min(p.size.1) as f64;
         let ratio = match p.shape {
             PadShape::RoundRect { ratio } | PadShape::Chamfered { round: ratio, .. } => ratio,
@@ -249,7 +248,7 @@ impl Property {
             Self::PadShape => Value::text(names::pad_shape(&p.shape)),
             Self::PadNumber => Value::text_or_number(&p.number),
             Self::PinName => Value::text_or_number(p.function.as_deref().unwrap_or("")),
-            Self::PinType => Value::PinType(details.pin_type.clone()),
+            Self::PinType => Value::PinType(p.pin_type.clone()),
             Self::SizeX => length(p.size.0),
             Self::SizeY => length(p.size.1),
             Self::CornerRadiusRatio | Self::RoundRadiusRatio => Value::Number(ratio),
@@ -261,7 +260,7 @@ impl Property {
             Self::HoleSizeX => length(p.drill.map_or(0, |d| d.0)),
             Self::HoleSizeY => length(p.drill.map_or(0, |d| d.1)),
             Self::Orientation => Value::Number(p.angle),
-            Self::FabricationProperty => Value::text(names::pad_use(details.used_as)),
+            Self::FabricationProperty => Value::text(names::pad_use(p.used_as)),
             // The model gives a pad the margins of its footprint where it has none of its own.
             Self::ClearanceOverride => own(p.clearance.map(|c| c as f64)),
             Self::MaskMarginOverride => own(p.mask_margin.map(|c| c as f64)),

@@ -3,24 +3,29 @@
 //! `layers` and `nets` are what the rest refers to. `tracks`, `zones`, `footprints` with their
 //! `pads`, and `drawings` are what is on it.
 
+mod covers;
 mod drawings;
 mod footprints;
 mod layers;
+mod machining;
 mod nets;
+mod opposites;
 mod pads;
 mod pours;
 mod spans;
 mod tracks;
 mod zones;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::{Nm, Source};
+use crate::{Nm, Point, Source};
 
+pub use covers::*;
 pub use drawings::*;
 pub use footprints::*;
 pub use layers::*;
+pub use machining::*;
 pub use nets::*;
 pub use pads::*;
 pub use pours::*;
@@ -33,6 +38,8 @@ pub use zones::*;
 pub struct Board {
     pub thickness: Nm,
     pub title: Title,
+    /// What `${NAME}` stands for in this project, in texts.
+    pub variables: Arc<HashMap<Arc<str>, Arc<str>>>,
     pub layers: Arc<Vec<Layer>>,
     /// Empty when the file has no physical stack.
     pub stackup: Arc<Vec<StackLayer>>,
@@ -41,7 +48,12 @@ pub struct Board {
     pub spans: Arc<Vec<ViaSpan>>,
     /// What covers bare copper, such as "ENIG", as the maker is told.
     pub finish: Option<Arc<str>>,
+    pub special: SpecialWork,
     pub limits: Arc<Limits>,
+    /// How the holes of vias are closed that do not say it themselves.
+    pub cover: Cover,
+    /// The place that files for making the board are measured from, if one was chosen.
+    pub drill_origin: Option<Point>,
     pub classes: Arc<Vec<NetClass>>,
     pub nets: Arc<Vec<Net>>,
     pub tracks: Arc<Vec<Track>>,
@@ -93,24 +105,6 @@ impl Board {
             .map(|i| LayerId(i as u8))
     }
 
-    /// The layer something is on once it is turned over. One that belongs to no side is its own opposite.
-    pub fn opposite(&self, layer: LayerId) -> LayerId {
-        let Some(l) = self.layers.get(layer.0 as usize) else {
-            return layer;
-        };
-        if matches!(l.kind, LayerKind::Copper(_)) {
-            return LayerId(self.copper().count() as u8 - 1 - layer.0);
-        }
-        // shortcut: pairs among the user's own layers are not known, read their front and back types from
-        // the file once a board with such a pair turns up.
-        let other = match l.name.split_once('.') {
-            Some(("F", kind)) => self.layer(&format!("B.{kind}")),
-            Some(("B", kind)) => self.layer(&format!("F.{kind}")),
-            _ => None,
-        };
-        other.unwrap_or(layer)
-    }
-
     /// Whether there is anything to look at.
     pub fn is_drawn(&self) -> bool {
         !(self.footprints.is_empty() && self.tracks.is_empty() && self.shapes.is_empty() && self.zones.is_empty())
@@ -123,6 +117,19 @@ impl Board {
             .enumerate()
             .filter(|(_, l)| matches!(l.kind, LayerKind::Copper(_)))
             .map(|(i, _)| LayerId(i as u8))
+    }
+
+    /// Whether a net is one that KiCad makes up for a pin that is joined to nothing.
+    pub fn is_unconnected(&self, net: NetId) -> bool {
+        let name = self.nets.get(net.0 as usize).map_or("", |net| &net.name);
+        name.rsplit('/')
+            .next()
+            .is_some_and(|name| name.starts_with("unconnected-("))
+    }
+
+    /// Whether a pad is for a pin that may be joined to anything, and is not joined to anything yet.
+    pub fn is_free(&self, pad: &Pad) -> bool {
+        &*pad.pin_type == "free" && self.is_unconnected(pad.net)
     }
 
     /// The net with exactly this name.
@@ -191,26 +198,5 @@ mod tests {
         });
         assert_eq!((board.nets.len(), before.nets.len()), (2, 1));
         assert!(Arc::ptr_eq(&board.tracks, &before.tracks));
-    }
-
-    #[test]
-    fn layers_have_an_opposite() {
-        let layer = |name: &str| Layer {
-            name: name.into(),
-            title: None,
-            kind: if name.ends_with(".Cu") {
-                LayerKind::Copper(CopperUse::Signal)
-            } else {
-                LayerKind::User
-            },
-            side: Side::Inner,
-        };
-        let names = "F.Cu In1.Cu In2.Cu B.Cu F.Mask B.Mask Dwgs.User F.Fab";
-        let board = Board {
-            layers: Arc::new(names.split(' ').map(layer).collect()),
-            ..Default::default()
-        };
-        let opposites = (0..8).map(|n| board.opposite(LayerId(n)).0);
-        assert_eq!(opposites.collect::<Vec<_>>(), [3, 2, 1, 0, 5, 4, 6, 7]);
     }
 }

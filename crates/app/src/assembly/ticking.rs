@@ -31,7 +31,7 @@ impl Workspace {
         let placed = self.settings.placed.entry(key).or_default();
         let is_placed = !placed.left(board, parts).is_empty();
         for part in parts.iter().filter_map(|part| board.footprints.get(*part as usize)) {
-            placed.set(part, is_placed);
+            placed.set(board, part, is_placed);
         }
         self.save_settings_soon(cx);
         let line = self.line_at().map(|line| &self.bom.list.lines[line].parts);

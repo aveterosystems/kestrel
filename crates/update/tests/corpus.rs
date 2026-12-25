@@ -365,7 +365,9 @@ fn an_empty_board_gets_everything() {
                 let is_refused = refused.iter().any(|r| what.contains(&format!(" {r} ")));
                 let is_new = known.get(what).is_none_or(|known| *known < *count);
                 // KiCad 10.0.0 takes a net inside a bus for another than the one outside, given up after it.
-                let is_old = name.contains("issue23719") && what.contains("P5V_IF_Rtn");
+                let is_old = name.contains("issue23719") && what.contains("P5V_IF_Rtn")
+                    // It does not work out sums in names, mended after it.
+                    || name.contains("issue24044") && what.contains("net_conflict");
                 is_new && !is_old && !is_refused && !what.contains("filters") && !what.contains("No pad found")
             });
             if !found.is_empty() {

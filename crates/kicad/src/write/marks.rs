@@ -19,7 +19,12 @@ pub(crate) fn read_marks(tree: &Tree, board: &mut Board) {
         .map(|s| s.src)
         .chain(board.texts.iter().map(|t| t.src));
     let on_parts = |f: &Footprint| {
-        let texts = f.properties.iter().filter_map(|p| p.text.as_ref()).chain(&f.texts);
+        let texts = f
+            .properties
+            .iter()
+            .filter_map(|p| p.text.as_ref())
+            .chain(&f.texts)
+            .chain(&f.private.texts);
         texts.map(|t| t.src).collect::<Vec<_>>()
     };
     let part_texts: Vec<Source> = board.footprints.iter().flat_map(|f| on_parts(f)).collect();

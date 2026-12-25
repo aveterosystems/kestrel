@@ -40,8 +40,13 @@ pub struct Verdict {
 }
 
 /// What is joined for sure among the copper of one net, and what may be.
-fn joined(pieces: &[&Piece]) -> [Groups; 2] {
+fn joined(board: &Board, pieces: &[&Piece]) -> [Groups; 2] {
     let mut groups = [0, 1].map(|_| Groups((0..pieces.len()).collect()));
+    for (a, b) in (0..pieces.len()).flat_map(|b| (0..b).map(move |a| (a, b))) {
+        if is_joined_inside(board, pieces[a].id, pieces[b].id) {
+            groups.iter_mut().for_each(|groups| groups.join(a, b));
+        }
+    }
     for (a, b) in pairs_within(pieces, 1000.0) {
         let Some(gap) = pieces[a].joint(pieces[b]) else {
             continue;
@@ -55,18 +60,35 @@ fn joined(pieces: &[&Piece]) -> [Groups; 2] {
     groups
 }
 
+/// Whether two pads are joined inside their part.
+fn is_joined_inside(board: &Board, a: ItemId, b: ItemId) -> bool {
+    let (ItemId::Pad(f, a), ItemId::Pad(g, b)) = (a, b) else {
+        return false;
+    };
+    let part = &board.footprints[f as usize];
+    if f != g {
+        return false;
+    }
+    let numbers = [a, b].map(|n| &part.pads[n as usize].number);
+    let is_joined = part
+        .joined_pads
+        .iter()
+        .any(|group| numbers.iter().all(|&number| group.contains(number)));
+    is_joined || (part.same_numbers_join && numbers[0] == numbers[1])
+}
+
 /// In how many pieces a net is to the judge. `None` if it cannot tell for sure, or if copper of another net counts
 /// as part of this one.
 pub fn pieces_of(board: &Board, connected: &Connectivity, net: NetId) -> Option<usize> {
     let own: Vec<Piece> = pieces(board).into_iter().filter(|p| p.net == net).collect();
-    count(&own, connected, net)
+    count(board, &own, connected, net)
 }
 
-fn count(own: &[Piece], connected: &Connectivity, net: NetId) -> Option<usize> {
+fn count(board: &Board, own: &[Piece], connected: &Connectivity, net: NetId) -> Option<usize> {
     let own: Vec<&Piece> = own.iter().filter(|piece| piece.all_layers().0 != 0).collect();
     let theirs: BTreeSet<_> = connected.clusters(net).flatten().map(in_rules).collect();
     let ours: BTreeSet<_> = own.iter().map(|piece| (piece.id, piece.part)).collect();
-    let [most, least] = joined(&own).map(|mut groups| {
+    let [most, least] = joined(board, &own).map(|mut groups| {
         let all: BTreeSet<usize> = (0..own.len()).map(|n| groups.of(n)).collect();
         all.len()
     });
@@ -84,7 +106,7 @@ pub fn judge(board: &Board) -> Verdict {
     for net in (1..board.nets.len()).map(|n| NetId(n as u32)) {
         verdict.nets += 1;
         let own = on_net.remove(&net).unwrap_or_default();
-        let Some(ours) = count(&own, &connected, net) else {
+        let Some(ours) = count(board, &own, &connected, net) else {
             verdict.left_out += 1;
             continue;
         };

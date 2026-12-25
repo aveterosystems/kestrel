@@ -14,19 +14,23 @@
 //!
 //! Items the model has a type for:
 //! - [`tracks`], [`vias`], [`zones`], [`shapes`] and [`texts`]
-//! - [`footprints`], with [`pads`], [`margins`] and [`models`]
+//! - [`footprints`], with [`pads`], their [`looks`], [`margins`] and [`models`]
 //! - [`pours`]: how a zone is filled, and how pads ask to be joined to it
 //! - [`rings`]: which layers a via or pad keeps its ring on
 //!
 //! Items that become the lines and texts KiCad draws for them:
-//! - [`text_boxes`], [`tables`], [`dimensions`] and [`targets`]
+//! - [`text_boxes`], [`tables`], [`dimensions`] with their [`dimension_text`], and [`targets`]
 
 mod assembly;
+mod covers;
+mod dimension_text;
 mod dimensions;
 mod footprints;
 mod header;
 mod items;
 mod layers;
+mod looks;
+mod machining;
 mod margins;
 mod models;
 mod nets;
@@ -45,9 +49,11 @@ mod vias;
 mod zones;
 
 pub(crate) use footprints::read_footprint;
+pub(crate) use pads::PAD_USES;
 pub(crate) use pours::hatch_offsets;
 
 use std::path::Path;
+use std::sync::Arc;
 
 use ecad_model::Board;
 
@@ -87,6 +93,10 @@ pub(crate) fn from_tree(tree: Tree, path: &Path) -> LoadedBoard {
     let bad_project = project.is_err();
     let (mut board, mut notes) = assembly::read_board(&tree, project.unwrap_or(None));
     read_marks(&tree, &mut board);
+    if let Some(name) = path.file_name() {
+        let name = name.to_string_lossy();
+        Arc::make_mut(&mut board.variables).insert("FILENAME".into(), name.into());
+    }
     if bad_project {
         notes.insert(0, Note::of_project());
     }

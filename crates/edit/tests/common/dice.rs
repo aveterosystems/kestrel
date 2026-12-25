@@ -95,7 +95,7 @@ impl Dice {
                 let mut again = no_texts(self.items(b, 5));
                 let on = |i: &Item| match *i {
                     Item::Track(n) => Some(New::Track(b.tracks[n as usize])),
-                    Item::Via(n) => Some(New::Via(b.vias[n as usize])),
+                    Item::Via(n) => Some(New::Via(b.vias[n as usize].clone())),
                     _ => None,
                 };
                 again.retain(|i| on(i).is_some());

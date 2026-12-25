@@ -2,17 +2,17 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Layer, LayerId, LayerKind, StackKind, StackLayer};
+use ecad_model::{Layer, LayerId, LayerKind, SpecialWork, StackKind, StackLayer};
 
 use crate::Node;
 use crate::notes::Notes;
-use crate::values::{first_length, first_number, first_text, shared_text};
+use crate::values::{first_length, first_number, first_raw, first_text, shared_text};
 
-/// Gives the sheets from the top down, and fills in `finish` if the stack names one.
+/// Gives the sheets from the top down, and fills in what it says of the whole board.
 pub(super) fn read_stackup<'a>(
     node: Node<'a>,
     layers: &[Layer],
-    finish: &mut Option<Arc<str>>,
+    (finish, special): (&mut Option<Arc<str>>, &mut SpecialWork),
     notes: &mut Notes<'a>,
 ) -> Vec<StackLayer> {
     let mut stack: Vec<StackLayer> = Vec::new();
@@ -28,9 +28,13 @@ pub(super) fn read_stackup<'a>(
                 read_sheets(word, name, on_board.map(|n| (n, &layers[n])), &mut stack, notes);
             }
             b"copper_finish" => *finish = word.arg(0).map(shared_text),
-            // KiCad writes these whether or not they are asked for.
-            b"edge_plating" | b"dielectric_constraints" | b"edge_connector" if !word.is_on() => {}
-            b"edge_plating" | b"dielectric_constraints" | b"edge_connector" => notes.left_out(word),
+            b"dielectric_constraints" => special.impedance = word.is_on(),
+            b"edge_plating" => special.plated_edge = word.is_on(),
+            b"edge_connector" => {
+                special.edge_connector = word.is_on();
+                special.slanted_connector = first_raw(word) == b"bevelled";
+            }
+            // Pads say it themselves.
             b"castellated_pads" => {}
             _ => notes.unknown(word),
         }
@@ -80,6 +84,8 @@ fn read_sheets<'a>(
             b"color" => sheet.colour = word.arg(0).map(shared_text),
             b"epsilon_r" => sheet.permittivity = first_number(word),
             b"loss_tangent" => sheet.loss_tangent = first_number(word),
+            // Where and how the two above change with frequency, which counts for simulations alone.
+            b"spec_frequency" | b"dielectric_model" => notes.left_out(word),
             _ => notes.unknown(word),
         }
     }

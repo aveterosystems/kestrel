@@ -4,7 +4,9 @@
 //! GERBER_JOBFILE_WRITER in KiCad's pcbnew/exporters/gerber_jobfile_writer.cpp.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 
-use ecad_model::{Board, LayerId, LayerKind, LayerSet, NetId, Nm, Point, Rect, Side, StackKind, StackLayer, to_mm};
+use ecad_model::{
+    Board, LayerId, LayerKind, LayerSet, NetId, Nm, PadUse, Point, Rect, Side, StackKind, StackLayer, to_mm,
+};
 use serde_json::{Map, Value, json};
 
 use crate::gerber::{of_layer, project, time};
@@ -27,6 +29,26 @@ pub(crate) fn document(board: &Board, files: &[(LayerId, String)], options: &Opt
     }
     if let Some(finish) = board.finish.as_deref().filter(|f| !f.is_empty()) {
         general["Finish"] = finish.into();
+    }
+    let any_pad = |used_as| {
+        board
+            .footprints
+            .iter()
+            .flat_map(|f| &f.pads)
+            .any(|p| p.used_as == used_as)
+    };
+    let special = board.special;
+    for (what, is_so) in [
+        ("ImpedanceControlled", special.impedance),
+        ("Castellated", any_pad(PadUse::Castellated)),
+        ("Press-fit", any_pad(PadUse::PressFit)),
+        ("EdgePlating", special.plated_edge),
+        ("EdgeConnector", special.edge_connector),
+        ("EdgeConnectorBevelled", special.slanted_connector),
+    ] {
+        if is_so {
+            general[what] = true.into();
+        }
     }
     let job = json!({
         "Header": {
@@ -155,14 +177,19 @@ fn material(board: &Board) -> Vec<Value> {
             row.insert("Thickness".to_owned(), to_mm(sheet.thickness).into());
         }
         let number = |v: f64| Value::from(v.to_string());
+        // Asking for these where nothing needs them only makes a board dearer.
+        let is_kept = board.special.impedance;
         let more = [
             ("Material", sheet.material.as_deref().map(Value::from)),
             ("Color", sheet.colour.as_deref().map(|c| colour(c).into())),
             (
                 "DielectricConstant",
-                sheet.permittivity.filter(|v| *v > 1.0).map(number),
+                sheet.permittivity.filter(|v| is_kept && *v > 1.0).map(number),
             ),
-            ("LossTangent", sheet.loss_tangent.filter(|v| *v > 0.0).map(number)),
+            (
+                "LossTangent",
+                sheet.loss_tangent.filter(|v| is_kept && *v > 0.0).map(number),
+            ),
         ];
         for (key, value) in more {
             if let Some(value) = value {

@@ -72,6 +72,27 @@ pub(crate) fn bits(kind: u32, class: Class, layer: usize) -> u32 {
     kind | (class as u32) << 2 | (layer as u32) << 8
 }
 
+/// Copper layers that follow each other, for the upper bits of a mesh: the first, and above that how many.
+/// Zero stands for no such list.
+pub(crate) fn span(mask: u32) -> u32 {
+    if mask == u32::MAX {
+        return 0;
+    }
+    mask.trailing_zeros() & 31 | mask.count_ones() << 5
+}
+
+/// A list of copper layers as lists of layers that follow each other.
+pub(crate) fn runs(mask: u32) -> impl Iterator<Item = u32> {
+    let mut left = mask;
+    std::iter::from_fn(move || {
+        let first = left.isolate_lowest_one();
+        // Adding the first carries over all that follow it.
+        let run = left & !left.wrapping_add(first);
+        left &= !run;
+        (run != 0).then_some(run)
+    })
+}
+
 impl Prim {
     /// Its place among the layers.
     pub(crate) fn layer(&self) -> usize {
@@ -142,4 +163,23 @@ pub(crate) struct Tile {
     pub min: [i32; 2],
     pub side: i32,
     pub values: [u16; 4],
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn layers_are_told_as_runs_that_follow_each_other() {
+        let all = |mask| runs(mask).collect::<Vec<_>>();
+        assert_eq!(all(0b1011_0110), [0b110, 0b11_0000, 0b1000_0000]);
+        assert_eq!(
+            (all(0), all(u32::MAX), all(1 << 31)),
+            (vec![], vec![u32::MAX], vec![1 << 31])
+        );
+        assert_eq!(
+            [0b110, 1, 1 << 31, u32::MAX].map(span),
+            [1 | 2 << 5, 1 << 5, 31 | 1 << 5, 0]
+        );
+    }
 }

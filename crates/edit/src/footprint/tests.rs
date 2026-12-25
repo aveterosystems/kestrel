@@ -35,13 +35,8 @@ fn pad(number: &str, x: f64, y: f64) -> Pad {
         drill: None,
         layers: pad_layers(PadKind::Smd, &layers()),
         net: NetId::NONE,
-        function: None,
-        mask_margin: None,
-        paste_margin: None,
-        paste_ratio: None,
-        clearance: None,
-        joining: PadJoining::default(),
         src: Some(9),
+        ..Pad::default()
     }
 }
 
@@ -79,6 +74,7 @@ fn footprint() -> Footprint {
         knockout: false,
         outlines: None,
         visible: true,
+        room: None,
         src: Some(1),
     };
     Footprint {
@@ -92,19 +88,10 @@ fn footprint() -> Footprint {
             value: "REF**".into(),
             text: Some(text("REF**")),
         }],
-        description: None,
-        path: None,
-        flags: FootprintFlags::default(),
         pads: vec![pad("1", -2.0, 0.0), pad("2", 2.0, 0.0)],
         shapes: vec![line(5)],
-        texts: vec![],
-        zones: vec![],
-        models: vec![],
-        net_ties: vec![],
-        clearance: None,
-        pad_join: None,
-        template: None,
         src: Some(0),
+        ..Footprint::default()
     }
 }
 

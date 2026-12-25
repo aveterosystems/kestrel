@@ -46,8 +46,8 @@ pub(crate) struct Item {
     pub net: NetId,
     /// What it counts as, which may come from what it is joined to.
     pub carried: NetId,
-    /// Its shape, and on which layers. A hole with rings has two: the rings, and its plated wall
-    /// on the layers without one.
+    /// Its shape, and on which layers. A hole has several: its rings, of which some may differ, and its
+    /// plated wall on the layers without one.
     parts: Vec<(LayerSet, Copper)>,
     /// Every layer it has copper on.
     pub layers: LayerSet,
@@ -55,15 +55,22 @@ pub(crate) struct Item {
     // shortcut: a pad with no plated hole joins on its first layer only, as in KiCad, since nothing
     // links its sides. Make an item of each side if copper on the other one has to join too.
     joins: LayerSet,
+    /// Where machining left no more of it than a wider hole, which no zone joins.
+    milled: LayerSet,
     pub bounds: Rect,
     /// Where lines of the ratsnest may end.
     pub anchors: Vec<Point>,
     /// Everything it shares a point of copper with, whatever the net.
     pub touching: Vec<Slot>,
+    /// The pads that its part joins it to inside.
+    pub inside: Vec<Slot>,
     /// Which cluster of its net it is in.
     pub cluster: u32,
     /// The end that leads nowhere.
     pub loose: Option<Point>,
+    /// For a via, that it keeps its net whatever it touches. For a pad, that it takes any net, and so has no
+    /// say in that of others.
+    pub is_free: bool,
 }
 
 impl Item {
@@ -71,10 +78,19 @@ impl Item {
     pub fn new(id: ItemId, board: &Board, copper: LayerSet) -> Option<Self> {
         match id {
             ItemId::Track(i) => Some(Self::track(id, board.tracks.get(i)?)),
-            ItemId::Via(i) => Some(Self::via(id, board.vias.get(i)?)),
+            ItemId::Via(i) => {
+                let via = board.vias.get(i)?;
+                let mut item = Self::via(id, via);
+                item.mill(via.machining.as_deref(), via.at, board);
+                Some(item)
+            }
             ItemId::Pad { footprint, pad } => {
                 let footprint = board.footprints.get(footprint)?;
-                Self::pad(id, footprint.pads.get(pad)?, &footprint.place, copper)
+                let pad = footprint.pads.get(pad)?;
+                let mut item = Self::pad(id, pad, &footprint.place, copper)?;
+                item.is_free = board.is_free(pad);
+                item.mill(pad.machining.as_deref(), footprint.place.apply(pad.at), board);
+                Some(item)
             }
             ItemId::Shape(i) => {
                 let shape = board.shapes.get(i)?;
@@ -106,11 +122,29 @@ impl Item {
             parts: vec![(layers, copper)],
             layers,
             joins: layers,
+            milled: LayerSet::default(),
             anchors,
             touching: Vec::new(),
+            inside: Vec::new(),
             cluster: 0,
             loose: None,
+            is_free: false,
         }
+    }
+
+    /// Something that may look different on some of its layers.
+    fn with_parts(
+        id: ItemId,
+        net: NetId,
+        parts: impl Iterator<Item = (LayerSet, Vec<Solid>)>,
+        anchors: Vec<Point>,
+    ) -> Self {
+        let mut item = Self::with(id, net, LayerSet::default(), Copper::Solids(Vec::new()), anchors);
+        item.parts.clear();
+        parts
+            .filter(|(layers, _)| layers.0 != 0)
+            .for_each(|(layers, solids)| item.add(layers, solids));
+        item
     }
 
     fn track(id: ItemId, track: &Track) -> Self {
@@ -124,8 +158,12 @@ impl Item {
     }
 
     fn via(id: ItemId, via: &Via) -> Self {
-        let copper = Copper::Solids(vec![Solid::disc(via.at, via.size as f64 / 2.0)]);
-        let mut item = Self::with(id, via.net, via.pads, copper, vec![via.at]);
+        let rings = via.sizes().map(|(layers, size)| {
+            let ring = Solid::disc(via.at, size as f64 / 2.0);
+            (LayerSet(layers.0 & via.pads.0), vec![ring])
+        });
+        let mut item = Self::with_parts(id, via.net, rings, vec![via.at]);
+        item.is_free = via.free;
         let span: LayerSet = (via.span.0.0..=via.span.1.0).map(LayerId).collect();
         item.add_barrel(Solid::disc(via.at, via.drill as f64 / 2.0), span);
         item
@@ -136,8 +174,9 @@ impl Item {
         if layers == LayerSet::default() && pad.kind != PadKind::Through {
             return None;
         }
-        let solids = Copper::Solids(solid::pad(pad, place));
-        let mut item = Self::with(id, pad.net, layers, solids, vec![solid::pad_centre(pad, place)]);
+        let middle = solid::pad_centre(&pad.on(layers.iter().next().unwrap_or_default()), place);
+        let looks = pad.looks(layers).map(|(layers, pad)| (layers, solid::pad(&pad, place)));
+        let mut item = Self::with_parts(id, pad.net, looks, vec![middle]);
         if let (PadKind::Through, Some(hole)) = (pad.kind, solid::pad_hole(pad, place)) {
             item.add_barrel(hole, copper);
         }
@@ -161,15 +200,36 @@ impl Item {
         Some(Self::with(id, net, layers, Copper::Pour(Arc::new(pour)), anchors))
     }
 
+    /// Puts the hole that machining leaves in place of its copper, on the layers that it reaches.
+    fn mill(&mut self, machining: Option<&Machining>, at: Point, board: &Board) {
+        if machining.is_none() {
+            return;
+        }
+        let joins = self.joins;
+        for layer in self.layers.iter() {
+            if let Some(width) = board.milled(machining, layer) {
+                self.milled.insert(layer);
+                self.parts.iter_mut().for_each(|(on, _)| on.0 &= !(1 << layer.0));
+                self.add([layer].into_iter().collect(), vec![Solid::disc(at, width as f64 / 2.0)]);
+            }
+        }
+        self.joins = joins;
+    }
+
     /// `span` holds every layer the hole runs through.
     fn add_barrel(&mut self, wall: Solid, span: LayerSet) {
         let bare = LayerSet(span.0 & !self.layers.0);
         if bare != LayerSet::default() {
-            self.bounds = self.bounds.union(wall.bounds);
-            self.layers.0 |= bare.0;
-            self.joins.0 |= bare.0;
-            self.parts.push((bare, Copper::Solids(vec![wall])));
+            self.add(bare, vec![wall]);
         }
+    }
+
+    fn add(&mut self, layers: LayerSet, solids: Vec<Solid>) {
+        let copper = Copper::Solids(solids);
+        self.bounds = self.bounds.union(copper.bounds());
+        self.layers.0 |= layers.0;
+        self.joins.0 |= layers.0;
+        self.parts.push((layers, copper));
     }
 
     pub fn first_layer(&self) -> Option<LayerId> {
@@ -185,15 +245,21 @@ impl Item {
     }
 
     /// Whether its net is the user's word, rather than taken from what it touches.
-    // shortcut: KiCad also keeps the net of vias marked as free, which the model does not hold. Ask
-    // here once it does.
-    fn is_fixed(&self) -> bool {
-        self.is_pad() || self.is_fill()
+    pub fn is_fixed(&self) -> bool {
+        self.is_pad() || self.is_fill() || self.is_free
     }
 
     /// Whether touching joins the two, as it does unless both hold on to nets of their own.
     pub fn may_join(&self, other: &Self) -> bool {
-        self.joins.0 & other.joins.0 != 0 && !(self.is_fixed() && other.is_fixed() && self.net != other.net)
+        // As in KiCad a track still joins what is left of a hole, which its checks then find.
+        let milled = |fill: &Self, hole: &Self| if fill.is_fill() { hole.milled.0 } else { 0 };
+        let on = self.joins.0 & other.joins.0 & !milled(self, other) & !milled(other, self);
+        on != 0 && !self.keeps_apart(other)
+    }
+
+    /// Whether both hold on to nets of their own.
+    pub fn keeps_apart(&self, other: &Self) -> bool {
+        self.is_fixed() && other.is_fixed() && self.net != other.net
     }
 
     /// The first layer on which the two share a point of copper.

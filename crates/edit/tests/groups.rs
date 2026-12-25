@@ -208,6 +208,33 @@ fn a_group_with_an_image_stays_where_it_is() {
     assert!(text.contains(&format!("(members \"{uuid}\")")), "{text}");
 }
 
+/// KiCad names no teardrops, and keeps a pattern of tracks that has none left.
+#[test]
+fn what_has_no_name_in_the_file_gets_one_in_a_group() {
+    let folder = Folder::new("nameless");
+    let path = folder.0.join("a.kicad_pcb");
+    let text = std::fs::read_to_string(small()).unwrap();
+    let start = text.find("\t(group \"Input\"").unwrap();
+    let empty = "\t(generated\n\t\t(uuid \"60000000-0000-4000-8000-000000000001\")\n\t\t(members)\n\t)\n";
+    let text = text[..start].replacen("\t\t(uuid \"50000000-0000-4000-8000-000000000001\")\n", "", 1) + empty + ")\n";
+    std::fs::write(&path, text).unwrap();
+    let loaded = load(&path);
+    assert!(loaded.board.groups.len() == 1 && loaded.board.groups[0].members.is_empty());
+    let mut h = History::new(loaded.board.clone());
+    let area = Item::Zone(0);
+    let copy = Command::Duplicate {
+        items: vec![area],
+        by: Point::mm(0.0, 40.0),
+    };
+    let copy = step(&mut h, copy).change.added[0];
+    step(&mut h, group(&[LOOSE, copy]));
+    step(&mut h, group(&[TRACK, area]));
+    assert_eq!(
+        saved(&loaded, h.board()),
+        [vec![LOOSE, copy], vec![TRACK, area], vec![]]
+    );
+}
+
 #[test]
 fn a_copy_of_a_thing_without_a_name_stays_in_its_group() {
     let folder = Folder::new("nameless");

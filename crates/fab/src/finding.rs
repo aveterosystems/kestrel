@@ -32,6 +32,8 @@ pub enum FindingKind {
     UnfilledZone,
     /// Nothing is drawn on the board's edge.
     NoOutline,
+    /// Some holes are to be closed or cut wider in a way that the files do not say, or only in a comment.
+    HolesToFinish,
     /// A place is too far out for the files. It is left out.
     TooFar,
     /// The folder already held this file. It is not part of the set and was left alone.
@@ -50,6 +52,7 @@ impl fmt::Display for Finding {
             FindingKind::MissingLetter => write!(f, "The font has no “{what}”. A question mark is drawn")?,
             FindingKind::UnfilledZone => write!(f, "Copper area {what} is not filled")?,
             FindingKind::NoOutline => write!(f, "The board has no outline")?,
+            FindingKind::HolesToFinish => write!(f, "{what}, which makers may not see in the files. Tell yours")?,
             FindingKind::TooFar => write!(f, "{what} is too far out to be in the files")?,
             FindingKind::OtherFile => write!(f, "{what} was already in the folder and is not part of this set")?,
         }

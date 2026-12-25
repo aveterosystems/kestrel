@@ -191,6 +191,11 @@ impl<'a> Names<'a> {
         self.version >= 20230924
     }
 
+    /// How a via says that it keeps its net, which older versions take without a value only.
+    pub fn free(&self) -> &'static str {
+        if self.has_lists() { "(free yes)" } else { "(free)" }
+    }
+
     pub fn flag_text(&self, name: &str) -> String {
         if self.has_lists() {
             format!("({name} yes)")

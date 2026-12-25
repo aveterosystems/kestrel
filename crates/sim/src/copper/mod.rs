@@ -11,7 +11,7 @@ mod strokes;
 #[cfg(test)]
 mod tests;
 
-use ecad_model::{Board, LayerId, NetId, PadKind, Point};
+use ecad_model::{Board, LayerId, Machining, NetId, PadKind, Point};
 use i_overlay::core::fill_rule::FillRule;
 
 pub(crate) use curves::{bezier, circle, rounded_box};
@@ -32,8 +32,10 @@ pub(crate) fn on_layer(board: &Board, layer: LayerId, net: Option<NetId>) -> Out
     for t in board.tracks.iter().filter(|t| t.layer == layer && ours(t.net)) {
         track(t, &mut rings);
     }
-    for v in board.vias.iter().filter(|v| v.pads.contains(layer) && ours(v.net)) {
-        rings.push(via_pad(v));
+    let is_left = |m: &Option<Box<Machining>>| board.milled(m.as_deref(), layer).is_none();
+    let vias = board.vias.iter().filter(|v| v.pads.contains(layer) && ours(v.net));
+    for v in vias.filter(|v| is_left(&v.machining)) {
+        rings.push(via_pad(v, layer));
     }
     let zones = board.zones.iter().chain(board.footprints.iter().flat_map(|f| &f.zones));
     for z in zones.filter(|z| z.keepout.is_none() && ours(z.net)) {
@@ -52,8 +54,8 @@ pub(crate) fn on_layer(board: &Board, layer: LayerId, net: Option<NetId>) -> Out
                 .for_each(|p| *p = fp.place.apply(*p));
         }
         for p in &fp.pads {
-            if p.layers.contains(layer) && p.kind != PadKind::Unplated && ours(p.net) {
-                pad(fp, p, &mut rings);
+            if p.layers.contains(layer) && p.kind != PadKind::Unplated && ours(p.net) && is_left(&p.machining) {
+                pad(fp, &p.on(layer), &mut rings);
             }
         }
     }

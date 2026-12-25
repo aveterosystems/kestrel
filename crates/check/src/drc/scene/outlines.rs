@@ -25,9 +25,9 @@ pub(super) fn outlines(rules: &Rules, id: ItemId) -> OnLayers {
         Item::Text(t, _) if !t.visible => Vec::new(),
         Item::Pad(f, p) => of_pad(rules, f, p).into_iter().filter(|(l, _)| is_checked(l)).collect(),
         Item::Via(v) => {
-            let copper = item.layers(board).iter().map(|l| (l, Arc::new(shape::via(v, l))));
+            let copper = item.layers(board).iter().map(|l| (l, Arc::new(rules.outline(item, l))));
             let opening = |l| {
-                let radius = v.size as f64 / 2.0 + openings::margin(rules, item, l) as f64;
+                let radius = v.size_on(l) as f64 / 2.0 + openings::margin(rules, item, l) as f64;
                 let ring = shape::Part::new(shape::Core::Point(v.at), radius);
                 (l, Arc::new(Outline::new(vec![ring])))
             };
@@ -44,8 +44,11 @@ pub(super) fn outlines(rules: &Rules, id: ItemId) -> OnLayers {
 /// The ring, the opening or the hole alone, whatever there is on each layer.
 fn of_pad(rules: &Rules, footprint: &Footprint, pad: &Pad) -> OnLayers {
     let board = rules.board();
+    let item = Item::Pad(footprint, pad);
     let copper: LayerSet = board.copper().collect();
-    let ring = Arc::new(Outline::new(shape::pad(pad, &footprint.place, 0)));
+    let ring_on = |l| Arc::new(Outline::new(shape::pad(&pad.on(l), &footprint.place, 0)));
+    // Most pads are the same everywhere, so their outline is made once and shared.
+    let usual = ring_on(board.copper().next().unwrap_or(LayerId(0)));
     let hole = shape::hole(pad, &footprint.place).map(|h| Arc::new(Outline::new(vec![h])));
     let drilled = if hole.is_some() { copper.0 } else { 0 };
     let is_mask = |l: LayerId| {
@@ -53,12 +56,16 @@ fn of_pad(rules: &Rules, footprint: &Footprint, pad: &Pad) -> OnLayers {
         layer.is_some_and(|l| l.kind == LayerKind::Mask)
     };
     let on = |l: LayerId| match is_flashed(pad, l, copper) {
+        _ if copper.contains(l) && board.milled(pad.machining.as_deref(), l).is_some() => {
+            Some((l, Arc::new(rules.outline(item, l))))
+        }
         true if is_mask(l) => {
-            let margin = openings::margin(rules, Item::Pad(footprint, pad), l);
-            let opening = shape::pad(pad, &footprint.place, margin);
+            let margin = openings::margin(rules, item, l);
+            let opening = shape::pad(&pad.on(l), &footprint.place, margin);
             Some((l, Arc::new(Outline::new(opening))))
         }
-        true => Some((l, ring.clone())),
+        true if pad.others.is_empty() => Some((l, usual.clone())),
+        true => Some((l, ring_on(l))),
         false => Some((l, hole.clone()?)),
     };
     LayerSet(pad.layers.0 | drilled).iter().filter_map(on).collect()
@@ -96,13 +103,19 @@ pub(in crate::drc) fn hole_of(item: Item) -> Option<Arc<Outline>> {
 /// How far a hole reaches beyond the copper of its own pad or via, as it does where a file has the two mixed up.
 pub(super) fn overhang(item: Item) -> Nm {
     let Some(hole) = hole_of(item) else { return 0 };
-    let copper = match item {
-        Item::Pad(f, p) => Outline::new(shape::pad(p, &f.place, 0)).bounds,
-        Item::Via(v) => shape::Part::new(shape::Core::Point(v.at), v.size as f64 / 2.0).bounds(),
-        _ => return 0,
+    let beyond = |copper: Rect| {
+        let (min, max) = (copper.min - hole.bounds.min, hole.bounds.max - copper.max);
+        min.x.max(min.y).max(max.x).max(max.y).max(0)
     };
-    let (min, max) = (copper.min - hole.bounds.min, hole.bounds.max - copper.max);
-    min.x.max(min.y).max(max.x).max(max.y).max(0)
+    match item {
+        Item::Pad(f, p) => {
+            let looks = p.looks(p.layers);
+            let copper = looks.map(|(_, pad)| Outline::new(shape::pad(&pad, &f.place, 0)).bounds);
+            copper.map(beyond).max().unwrap_or(0)
+        }
+        Item::Via(v) => (v.drill - v.sizes().map(|(_, size)| size).min().unwrap_or(v.size)).max(0) / 2,
+        _ => 0,
+    }
 }
 
 /// Whether a pad has copper, or an opening, on a layer. An unplated hole that is as large as its pad
@@ -112,10 +125,11 @@ pub(in crate::drc) fn is_flashed(pad: &Pad, layer: LayerId, copper: LayerSet) ->
     if !pad.layers.contains(layer) {
         return false;
     }
-    if pad.kind != PadKind::Unplated || !copper.contains(layer) || pad.offset != Point::ZERO {
+    if pad.kind != PadKind::Unplated || !copper.contains(layer) || pad.on(layer).offset != Point::ZERO {
         return true;
     }
     let Some((w, h)) = pad.drill else { return true };
+    let pad = pad.on(layer);
     match pad.shape {
         PadShape::Circle if w == h => w < pad.size.0,
         PadShape::Oval if w != h => w < pad.size.0 || h < pad.size.1,

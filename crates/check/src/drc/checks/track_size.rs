@@ -48,9 +48,13 @@ pub(super) const VIA_DIAMETER: Check = Check {
     reach: never_near,
     run: |scene, subject, out| {
         if let Some((id, item @ Item::Via(v))) = item_of(scene, subject) {
-            let asked = scene.rules.ask(Constraint::ViaDiameter, item, None, Some(v.span.0));
-            let found = Measured::one(v.size as f64);
-            out.extend(out_of_range(Kind::ViaDiameter, vec![id], v.at, &asked, found));
+            for (layers, size) in v.sizes() {
+                let layer = layers.iter().next().unwrap_or(v.span.0);
+                let asked = scene.rules.ask(Constraint::ViaDiameter, item, None, Some(layer));
+                let found = Measured::one(size as f64);
+                let finding = out_of_range(Kind::ViaDiameter, vec![id], v.at, &asked, found);
+                out.extend(finding.map(|f| if v.others.is_empty() { f } else { f.on(layer) }));
+            }
         }
     },
 };

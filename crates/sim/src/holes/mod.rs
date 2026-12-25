@@ -5,8 +5,9 @@
 mod ring;
 
 use std::f64::consts::{PI, TAU};
+use std::ops::Range;
 
-use ecad_model::{Board, Footprint, NetId, Pad, PadKind, PadShape, Point};
+use ecad_model::{Board, Footprint, Machining, NetId, Pad, PadKind, PadShape, Point};
 
 use crate::copper;
 use crate::mesh::Xy;
@@ -21,9 +22,9 @@ pub(crate) struct Hole {
     /// The two ends of the middle line of a slot, relative to `at`. Both zero for a round hole.
     pub slot: Point,
     pub drill: f64,
-    /// Copper around it that belongs to its own pad.
+    /// Copper around it that belongs to its own pad, on the layer where that is narrowest.
     pub ring: f64,
-    pub layers: std::ops::Range<usize>,
+    pub layers: Range<usize>,
     pub via: bool,
     /// Layers it touches, and its value there.
     pub nodes: Vec<(usize, usize)>,
@@ -94,20 +95,28 @@ pub(crate) fn holes(board: &Board, stack: &Stack, wanted: impl Fn(NetId) -> bool
             at: v.at,
             slot: Point::ZERO,
             drill: v.drill as f64,
-            ring: v.size as f64 / 2.0,
-            layers: stack.span(v.span.0, v.span.1),
+            ring: v.sizes().map(|(_, size)| size).min().unwrap_or(v.size) as f64 / 2.0,
+            layers: left(board, stack, &v.machining, stack.span(v.span.0, v.span.1)),
             via: true,
             nodes: vec![],
         });
     }
     for fp in board.footprints.iter() {
         for p in fp.pads.iter().filter(|p| p.kind == PadKind::Through && wanted(p.net)) {
-            if let Some(h) = pad_hole(fp, p, stack) {
+            if let Some(mut h) = pad_hole(fp, p, stack) {
+                h.layers = left(board, stack, &p.machining, h.layers);
                 out.push(h);
             }
         }
     }
     out
+}
+
+/// The layers between which machining leaves the wall of a hole. It takes that away from the outside.
+fn left(board: &Board, stack: &Stack, machining: &Option<Box<Machining>>, layers: Range<usize>) -> Range<usize> {
+    let has_wall = |i: &usize| board.milled(machining.as_deref(), stack.copper[*i].id).is_none();
+    let first = layers.clone().find(has_wall).unwrap_or(layers.end);
+    first..layers.rev().find(has_wall).map_or(first, |last| last + 1)
 }
 
 fn pad_hole(fp: &Footprint, p: &Pad, stack: &Stack) -> Option<Hole> {
@@ -116,11 +125,11 @@ fn pad_hole(fp: &Footprint, p: &Pad, stack: &Stack) -> Option<Hole> {
     if short <= 0 {
         return None;
     }
-    let offset = p.offset.distance(Point::ZERO);
-    let ring = match p.shape {
+    let ring_of = |p: &Pad| match p.shape {
         PadShape::Custom { .. } => 0.0,
-        _ => p.size.0.min(p.size.1) as f64 / 2.0 - offset,
+        _ => p.size.0.min(p.size.1) as f64 / 2.0 - p.offset.distance(Point::ZERO),
     };
+    let ring = p.looks(p.layers).map(|(_, p)| ring_of(&p)).fold(ring_of(p), f64::min);
     Some(Hole {
         net: p.net,
         at: copper::pad_centre(fp, p),

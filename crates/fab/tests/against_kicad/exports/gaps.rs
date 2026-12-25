@@ -4,38 +4,26 @@
 use ecad_model::{Board, Layer, LayerKind};
 
 /// What starts such a thing in a board file, a word it must hold, and why it differs.
-const ON_ONE_LAYER: [(&str, &str, &str); 12] = [
+const ON_ONE_LAYER: [(&str, &str, &str); 5] = [
     ("dimension", "", "dimensions are drawn anew when KiCad reads them"),
-    ("gr_text_box", "", "lines of text boxes are not broken"),
-    ("fp_text_box", "", "lines of text boxes are not broken"),
-    ("table_cell", "", "lines of text boxes are not broken"),
     ("barcode", "", "barcodes are not in the board"),
-    ("image", "", "images are not in the board"),
     ("gr_text", "(face", "the font is not on this computer"),
     ("fp_text", "(face", "the font is not on this computer"),
     ("property", "(face", "the font is not on this computer"),
-    (
-        "gr_text",
-        VARIABLE,
-        "the project's own text variables are not in the board",
-    ),
-    (
-        "fp_text",
-        VARIABLE,
-        "the project's own text variables are not in the board",
-    ),
-    (
-        "property",
-        VARIABLE,
-        "the project's own text variables are not in the board",
-    ),
 ];
 
-/// Stands for any variable that the board file sets in a property of its own.
-const VARIABLE: &str = "${}";
-
 /// Boards that differ for reasons of their own, on layers whose name holds the second word.
-const ONE_BY_ONE: [(&str, &str, &str); 4] = [
+const ONE_BY_ONE: [(&str, &str, &str); 7] = [
+    (
+        "padstacks_complex",
+        "In2.Cu",
+        "KiCad draws nothing of a pad with a height below zero",
+    ),
+    (
+        "padstacks_complex",
+        "B.Mask",
+        "10.0.0 opens the mask at the back as wide as the front of a pad with a shape on every layer",
+    ),
     (
         "issue25650",
         ".Cu",
@@ -52,24 +40,22 @@ const ONE_BY_ONE: [(&str, &str, &str); 4] = [
         "the middle of an arc is too far out for KiCad's numbers",
     ),
     ("issue24264", "Cmts", "10.0.0 leaves out a line without a length"),
+    (
+        "issue5567",
+        "F.Cu",
+        "10.0.0 asks the project what ${REVISION} is before the title block",
+    ),
 ];
 
 /// The reasons known for this board and layer.
 pub fn known(name: &str, file: &str, board: &Board, layer: &Layer, distance: f64) -> Vec<&'static str> {
     let quoted = format!("\"{}\"", layer.name);
-    let own = own_variables(file);
     let mut out: Vec<_> = ON_ONE_LAYER
         .iter()
-        .filter(|(start, word, _)| nodes(file, start).any(|n| n.contains(&quoted) && holds(n, word, &own)))
+        .filter(|(start, word, _)| nodes(file, start).any(|n| n.contains(&quoted) && n.contains(word)))
         .map(|&(_, _, why)| why)
         .collect();
     let mask = layer.kind == LayerKind::Mask;
-    if (mask || matches!(layer.kind, LayerKind::Copper(_))) && file.contains("(padstack") {
-        out.push("pads and vias of another shape on each layer are not in the board");
-    }
-    if mask && nodes(file, "via").any(|n| n.contains("(tenting")) {
-        out.push("vias with a tenting of their own are not in the board");
-    }
     let hole = |n: &str| n.contains("np_thru_hole") && n.contains("(layers \"*.Mask\")");
     if mask && nodes(file, "pad").any(hole) {
         out.push("a bare hole on no copper layer looks like any other in the board");
@@ -84,22 +70,6 @@ pub fn known(name: &str, file: &str, board: &Board, layer: &Layer, distance: f64
     out.extend(one.map(|&(_, _, why)| why));
     out.dedup();
     out
-}
-
-fn holds(node: &str, word: &str, own: &[String]) -> bool {
-    match word {
-        VARIABLE => own.iter().any(|v| node.contains(v)),
-        _ => node.contains(word),
-    }
-}
-
-/// The variables that properties of the board itself set, as a text names them.
-fn own_variables(file: &str) -> Vec<String> {
-    let lines = file.lines().filter_map(|l| {
-        let inner = l.strip_prefix("  (property \"").or(l.strip_prefix("\t(property \""))?;
-        inner.split_once('"')
-    });
-    lines.map(|(name, _)| format!("${{{name}}}")).collect()
 }
 
 /// Every node of a file that starts with this word, whole.

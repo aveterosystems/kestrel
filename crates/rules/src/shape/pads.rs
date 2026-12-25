@@ -12,9 +12,10 @@ use super::{Core, Part};
 /// How many lines a rounded corner of a pad with cut corners is made of.
 const CORNER_STEPS: usize = 24;
 
-/// The copper of a pad, or its opening in the mask when it is `grown` by the margin.
+/// The copper of a pad, or its opening in the mask when it is `grown` by the margin. For a pad that
+/// differs by layer, ask for the one layer with [`Pad::on`].
 pub fn pad(pad: &Pad, place: &Placement, grown: Nm) -> Vec<Part> {
-    let centre = centre(pad, place);
+    let centre = pad_centre(pad, place);
     let own = Placement {
         at: centre,
         angle: pad.angle,
@@ -46,7 +47,7 @@ pub fn pad(pad: &Pad, place: &Placement, grown: Nm) -> Vec<Part> {
 }
 
 /// The middle of its copper, which need not be over its hole.
-pub(crate) fn centre(pad: &Pad, place: &Placement) -> Point {
+pub fn pad_centre(pad: &Pad, place: &Placement) -> Point {
     place.apply(pad.at) + pad.offset.rotated(pad.angle)
 }
 

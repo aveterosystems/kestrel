@@ -38,6 +38,28 @@ impl<'a> Foreign<'a> {
         layers.iter().filter_map(|l| self.layer(l)).collect()
     }
 
+    /// The layers on which a pad looks different. What holds for all inner layers here does so there.
+    fn look(&self, layers: LayerSet, to: &Board) -> LayerSet {
+        let inner = |board: &Board| {
+            let sides = board.copper().zip(board.layers.iter());
+            let inner = sides.filter(|(_, layer)| layer.side == Side::Inner);
+            inner.map(|(id, _)| id).collect::<LayerSet>()
+        };
+        let own = inner(self.from);
+        let all = own.0 != 0 && layers.0 & own.0 == own.0;
+        LayerSet(self.set(layers).0 | if all { inner(to).0 } else { 0 })
+    }
+
+    /// Back-drills through layers that the other board lacks are not taken along.
+    fn machining(&self, machining: &mut Option<Box<Machining>>) {
+        for drill in machining.iter_mut().flat_map(|m| &mut m.back_drills) {
+            *drill = drill.and_then(|d| {
+                let span = (self.layer(d.span.0)?, self.layer(d.span.1)?);
+                Some(BackDrill { span, ..d })
+            });
+        }
+    }
+
     /// The net of the same name, which the other board gets if it has none.
     fn net(&mut self, net: NetId, draft: &mut Draft) -> NetId {
         if net == NetId::NONE {
@@ -68,6 +90,10 @@ impl<'a> Foreign<'a> {
                     v.span = (self.needed(v.span.0)?, self.needed(v.span.1)?);
                 }
                 super::add::settle_span(&draft.board, v)?;
+                for (layers, _) in &mut v.others {
+                    *layers = self.look(*layers, &draft.board);
+                }
+                self.machining(&mut v.machining);
                 v.net = self.net(v.net, draft);
             }
             New::Zone(z) => {
@@ -107,18 +133,23 @@ impl<'a> Foreign<'a> {
             pad.src = None;
             pad.layers = self.set(pad.layers);
             pad.net = self.net(pad.net, draft);
-            if let PadShape::Custom { parts, .. } = &mut pad.shape {
-                // These are on whatever layers the pad is on.
-                let first = pad.layers.iter().next().unwrap_or(LayerId(0));
-                parts.iter_mut().for_each(|s| s.layer = first);
+            self.machining(&mut pad.machining);
+            for look in &mut pad.others {
+                look.layers = self.look(look.layers, &draft.board);
             }
+            pad.others.retain(|look| look.layers != LayerSet::default());
         }
-        f.shapes.retain_mut(|s| {
-            s.src = None;
-            self.layer(s.layer).map(|l| s.layer = l).is_some()
-        });
-        f.shapes.iter_mut().for_each(|s| s.net = self.net(s.net, draft));
-        f.texts.retain_mut(|t| self.text(t, draft));
+        for shapes in [&mut f.shapes, &mut f.private.shapes] {
+            shapes.retain_mut(|s| {
+                s.src = None;
+                self.layer(s.layer).map(|l| s.layer = l).is_some()
+            });
+            shapes.iter_mut().for_each(|s| s.net = self.net(s.net, draft));
+        }
+        for texts in [&mut f.texts, &mut f.private.texts] {
+            texts.retain_mut(|t| self.text(t, draft));
+        }
+        f.private.layers = self.set(f.private.layers);
         for p in &mut f.properties {
             if p.text.as_mut().is_some_and(|t| !self.text(t, draft)) {
                 p.text = None;

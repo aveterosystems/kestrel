@@ -59,11 +59,12 @@ pub fn judge(board: &Board, checked: &Checked) -> Verdict {
         if a.net == b.net && a.net != NetId::NONE {
             continue;
         }
-        let may_meet = may_meet(rules, board, [a, b]);
+        let may_meet = may_meet(board, [a, b]);
+        let is_tied = is_tied(board, a, b) || is_tied(board, b, a);
         let mut note = |near: &mut Near, gap: f64, limit: f64, layer: LayerId| {
             verdict.compared += 1;
             let words = format!("{:?} and {:?} on {layer:?}: {gap:.0} of {limit:.0} nm", a.id, b.id);
-            if gap < limit - DOUBT && !may_meet {
+            if gap < limit - DOUBT && !may_meet && !is_tied {
                 near.insert(pair(a.id, b.id), (true, words));
             } else if gap < limit + DOUBT {
                 verdict.in_doubt += usize::from(!may_meet);
@@ -115,7 +116,7 @@ pub fn judge(board: &Board, checked: &Checked) -> Verdict {
 }
 
 /// Pairs that nothing has to be said about, by the rules of KiCad.
-fn may_meet(rules: &Rules, board: &Board, [a, b]: [&Piece; 2]) -> bool {
+fn may_meet(board: &Board, [a, b]: [&Piece; 2]) -> bool {
     let (Some(first), Some(second)) = (a.id.find(board), b.id.find(board)) else {
         return true;
     };
@@ -123,15 +124,27 @@ fn may_meet(rules: &Rules, board: &Board, [a, b]: [&Piece; 2]) -> bool {
         (Item::Pad(f, p), Item::Pad(g, q)) => std::ptr::eq(f, g) && !p.number.is_empty() && p.number == q.number,
         _ => false,
     };
-    (a.net == b.net && a.net == NetId::NONE) || is_one_pad || is_free(rules, first) || is_free(rules, second)
+    (a.net == b.net && a.net == NetId::NONE) || is_one_pad || is_free(board, first) || is_free(board, second)
+}
+
+/// Whether `pad` is one of a net tie that leads to the net of `other`. How near that may come depends on where it meets
+/// the tie, on which the judge has no say.
+fn is_tied(board: &Board, pad: &Piece, other: &Piece) -> bool {
+    let Some(Item::Pad(part, pad)) = pad.id.find(board) else {
+        return false;
+    };
+    let mut groups = part.net_ties.iter().filter(|group| group.contains(&pad.number));
+    groups.any(|group| {
+        let mut pads = part.pads.iter().filter(|p| group.contains(&p.number));
+        pads.any(|p| p.net == other.net)
+    })
 }
 
 /// Whether it is the pad of a pin that may be joined to anything, and is not joined yet.
-pub fn is_free(rules: &Rules, item: Item) -> bool {
+pub fn is_free(board: &Board, item: Item) -> bool {
     let Item::Pad(_, pad) = item else { return false };
-    let name = &rules.board().nets[pad.net.0 as usize].name;
-    let details = pad.src.and_then(|src| rules.settings().pads.get(&src));
-    details.is_some_and(|details| &*details.pin_type == "free") && name.contains("unconnected-(")
+    let name = &board.nets[pad.net.0 as usize].name;
+    &*pad.pin_type == "free" && name.contains("unconnected-(")
 }
 
 /// Below which gap two pieces are too near. `None` where they may touch.

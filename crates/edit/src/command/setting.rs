@@ -247,7 +247,11 @@ fn set_fill(draft: &mut Draft, n: u32, fill: Fill) -> Result<bool, Error> {
 fn set_net(draft: &mut Draft, item: Item, net: NetId) -> bool {
     match item {
         Item::Track(n) => draft.track(n).net = net,
-        Item::Via(n) => draft.via(n).net = net,
+        Item::Via(n) => {
+            let via = draft.via(n);
+            // A net that somebody chose is not to be taken back by what the via touches.
+            (via.net, via.free) = (net, net != NetId::NONE);
+        }
         Item::Zone(n) => {
             let zone = &draft.board.zones[n as usize];
             if zone.keepout.is_some() || !zone.layers.iter().any(|l| is_copper(&draft.board, l)) {

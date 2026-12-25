@@ -216,6 +216,47 @@ fn another_footprint_keeps_the_place_and_the_fields() {
     assert!(text.contains("(members \"10000000-0000-4000-8000-000000000001\""));
 }
 
+/// A library's part with pads that differ per layer, holes drilled out again and drawings only the library shows.
+#[test]
+fn what_is_rare_in_a_library_comes_along_on_both_sides() {
+    let board = std::fs::read_to_string(rare()).unwrap();
+    let part = list(&board, "(footprint \"Test:Differs_per_layer\"");
+    let part = part.replace("(net \"GND\")", "").replace("(net \"OUT\")", "");
+    let loaded = load(&small());
+    for over in [false, true] {
+        let mut h = History::new(loaded.board.clone());
+        if over {
+            let (items, about) = (vec![R1], Pivot::Each);
+            h.apply(&Command::TurnOver { items, about }).unwrap();
+        }
+        let new = PartUpdate {
+            footprint: Some(diode(h.board(), |_| {
+                part.replacen("(layer", "(version 20260206) (layer", 1)
+            })),
+            pads: vec![pad(h.board(), 0, "OUT", "input"), pad(h.board(), 1, "GND", "")],
+            ..Default::default()
+        };
+        let all = Update {
+            parts: vec![(0, new.clone())],
+            add: vec![(Point::mm(50.0, 50.0), new)],
+            ..Default::default()
+        };
+        step(&mut h, update(all));
+        for made in [0, 2].map(|n: usize| &h.board().footprints[n]) {
+            assert_eq!((made.private.shapes.len(), made.private.texts.len()), (1, 1));
+            assert!(made.pads.iter().all(|p| !p.others.is_empty()) && made.same_numbers_join);
+            assert_eq!((&*made.pads[0].pin_type, &*made.pads[1].pin_type), ("input", ""));
+        }
+        let (text, read) = saved_and_read(&loaded, h.board());
+        assert_same_but_names(&read.board, h.board());
+        assert_eq!(text.matches("(pinfunction \"P0\")").count(), 2);
+        assert!(
+            on_one_line(&text).contains("(pinfunction \"P0\") (pintype \"input\")"),
+            "{text}"
+        );
+    }
+}
+
 #[test]
 fn a_copy_of_a_changed_part_is_written_like_it() {
     let loaded = load(&small());
@@ -257,7 +298,7 @@ fn everything_at_once_is_one_step() {
             pad: 0,
             net: NetId(h.board().nets.len() as u32),
             function: Some("Pin".into()),
-            ..Default::default()
+            pin_type: "passive".into(),
         }],
         ..Default::default()
     };
@@ -295,6 +336,7 @@ fn everything_at_once_is_one_step() {
     let (text, read) = saved_and_read(&loaded, h.board());
     assert_same_but_names(&read.board, h.board());
     assert!(text.contains("(attr through_hole exclude_from_bom)") && text.contains("(path \"/new\")"));
+    assert!(on_one_line(&text).contains("(pinfunction \"Pin\") (pintype \"passive\")"));
     h.undo().unwrap();
     assert_eq!(written(&loaded, h.board()), std::fs::read_to_string(small()).unwrap());
 }

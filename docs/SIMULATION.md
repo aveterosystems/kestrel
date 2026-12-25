@@ -168,7 +168,7 @@ A stop took at most 36 ms on the three smaller boards, 0.25 s on Video and 2.1 s
 - Steady current only: no switching, ripple, start-up or short overloads.
 - Etching, which makes tracks narrower at the top, copper roughness and solder mask are left out.
 - Enclosures, heatsinks, cables and parts that block the air are left out. A part sheds heat from its top only with a junction-to-case figure.
-- Filled and capped vias are treated as plain ones. Back-drills are not read.
+- Filled and capped vias are treated as plain ones.
 - Heat meshes stop at about 3 million squares and laminate squares at 0.1 mm, so the estimate for a large board can stay at 2 to 6 %.
 
 ## Impedance of tracks

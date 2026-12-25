@@ -5,7 +5,7 @@ use ecad_model::{Arc3, Board, LayerId, Nm, Point};
 use super::dictionary::{Dictionary, polygon};
 use super::stackup::drill_layer;
 use super::xml::{Xml, mm, name, number, place};
-use crate::drill::{Hole, Pass, PassKind};
+use crate::drill::{Hole, MadeFor, Pass, PassKind};
 use crate::image::{Aperture, Ink, Mark, marks};
 use crate::options::Options;
 use crate::progress::Progress;
@@ -50,10 +50,10 @@ pub(super) fn holes(pass: &Pass, options: &Options, progress: &Progress) -> Opti
     xml.open("Set", &[]);
     let mut count = 0;
     for tool in &pass.tools {
-        let plating = match (pass.kind, tool.via) {
-            (PassKind::Unplated, _) => "NONPLATED",
-            (_, true) => "VIA",
-            (_, false) => "PLATED",
+        let plating = match (pass.kind, tool.made_for) {
+            (PassKind::Unplated | PassKind::Back, _) => "NONPLATED",
+            (_, MadeFor::Via) => "VIA",
+            _ => "PLATED",
         };
         for hole in &tool.holes {
             count += 1;
@@ -182,5 +182,65 @@ fn is_one_area(aperture: &Aperture) -> bool {
     match aperture {
         Aperture::Hull(_) => true,
         Aperture::Areas(areas) => areas.len() == 1,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ecad_model::{BackDrill, Board, CopperUse, Layer, LayerKind, MM, Machining, Side, Via};
+
+    use super::*;
+
+    #[test]
+    fn a_back_drill_is_a_wider_hole_without_plating() {
+        let copper = |name: &str, side| Layer {
+            name: name.into(),
+            title: None,
+            kind: LayerKind::Copper(CopperUse::Signal),
+            side,
+        };
+        let layers = vec![
+            copper("F.Cu", Side::Top),
+            copper("In1.Cu", Side::Inner),
+            copper("B.Cu", Side::Bottom),
+        ];
+        let back = BackDrill {
+            width: MM,
+            span: (LayerId(2), LayerId(1)),
+        };
+        let machining = Machining {
+            back_drills: [None, Some(back)],
+            ..Machining::default()
+        };
+        let via = Via {
+            drill: MM / 2,
+            span: (LayerId(0), LayerId(2)),
+            machining: Some(machining.into()),
+            ..Via::default()
+        };
+        let board = Board {
+            layers: layers.into(),
+            vias: vec![via].into(),
+            ..Board::default()
+        };
+        let options = Options::new(
+            "board",
+            crate::Program {
+                vendor: String::new(),
+                name: String::new(),
+                version: String::new(),
+            },
+        );
+        let passes = crate::drill::passes(&board);
+        let made: Vec<String> = passes
+            .iter()
+            .filter_map(|p| holes(p, &options, &Progress::default()))
+            .collect();
+        let [through, back] = &made[..] else {
+            panic!("{made:?}");
+        };
+        assert!(through.contains(r#"diameter="0.5" platingStatus="VIA""#), "{through}");
+        assert!(back.contains(r#"layerRef="Drill_Backdrill-L3-L2""#), "{back}");
+        assert!(back.contains(r#"diameter="1" platingStatus="NONPLATED""#), "{back}");
     }
 }

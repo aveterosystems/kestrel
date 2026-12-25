@@ -1,7 +1,7 @@
 //! What is under the pointer that a route can start or end on, and where exactly.
 
 use ecad_model::{LayerId, LayerSet, NetId, Nm, Pad, PadShape, Point, Track, TrackShape};
-use ecad_rules::shape::{Core, Outline, Part};
+use ecad_rules::shape::{self, Core, Outline, Part};
 use ecad_rules::{Item, ItemId};
 
 use crate::search::PadEnd;
@@ -15,7 +15,7 @@ pub(crate) struct Spot {
     /// The middle of a pad or via, a place on the middle line of a track, or the pointer on an area.
     pub at: Point,
     pub net: NetId,
-    /// Where it has copper.
+    /// Where a track to that place is joined to it.
     pub layers: LayerSet,
     pub end: Option<PadEnd>,
 }
@@ -37,7 +37,7 @@ pub(crate) fn find(world: &World, look: Look) -> Option<Spot> {
     let near = world.near(look.at, look.at, look.reach, look.layers).filter_map(|n| {
         let thing = world.thing(n);
         let fits = thing.kind == Kind::Copper
-            && thing.rings.0 & look.layers.0 != 0
+            && thing.rings.0 & thing.joins.0 & look.layers.0 != 0
             && look.net.is_none_or(|net| net == thing.net);
         if !fits {
             return None;
@@ -70,7 +70,10 @@ pub(crate) fn look_for(world: &World, at: Point, reach: Nm, net: Option<NetId>) 
 fn spot(world: &World, n: u32, at: Point) -> Option<(u8, Spot)> {
     let thing = world.thing(n);
     let (rank, at, end) = match world.item(n)? {
-        Item::Pad(f, p) => (0, f.place.apply(p.at) + p.offset.rotated(p.angle), long_axis(p)),
+        Item::Pad(f, p) => {
+            let look = p.on(thing.rings.iter().next()?);
+            (0, shape::pad_centre(&look, &f.place), long_axis(&look))
+        }
         Item::Via(v) => (1, v.at, None),
         Item::Track(t) => (2, on_track(t, at), None),
         Item::Shape(..) => (3, at, None),
@@ -80,7 +83,7 @@ fn spot(world: &World, n: u32, at: Point) -> Option<(u8, Spot)> {
         item: thing.id,
         at,
         net: thing.net,
-        layers: thing.rings,
+        layers: thing.joins,
         end,
     };
     Some((rank, spot))

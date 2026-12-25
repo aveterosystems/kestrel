@@ -78,6 +78,7 @@ pub(super) fn schematic(symbol: &SymbolDef) -> Schematic {
             path: "/".into(),
             page: "1".into(),
         }]),
+        ..Default::default()
     }
 }
 

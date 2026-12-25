@@ -8,7 +8,7 @@ use ecad_model::{LayerId, NetId, Nm, Point, Via, ViaKind};
 use ecad_rules::ItemId;
 
 use crate::clash::{Clash, ClashKind};
-use crate::room::{Room, nearest};
+use crate::room::{Room, nearest_where};
 use crate::route::{Mode, drill, look_for};
 use crate::shape::Corners;
 use crate::tool::Tool;
@@ -25,6 +25,7 @@ pub struct ViaOptions {
     /// Size and hole. `None` takes what the rules prefer.
     pub size: Option<(Nm, Nm)>,
     /// Marking lets it go anywhere, stopping only where the pointer is, and walking to the nearest place with room.
+    /// Neither of the last two places it beside the board.
     pub mode: Mode,
     /// How far from a thing the pointer may be and still mean it.
     pub reach: Nm,
@@ -46,7 +47,7 @@ impl PlacedVia {
         Command::Route {
             what: Laying::Via,
             remove: Vec::new(),
-            add: vec![New::Via(self.via)],
+            add: vec![New::Via(self.via.clone())],
         }
     }
 }
@@ -82,6 +83,7 @@ pub fn place_via(world: &Arc<World>, pointer: Point, options: &ViaOptions) -> Re
         _ => options.span,
     };
     let wanted = on.map_or(pointer, |spot| spot.at);
+    let is_on_board = |at| !world.is_outside(at);
     // Where it ends up another size may be asked for, and that then holds.
     let mut at = wanted;
     for _ in 0..2 {
@@ -89,19 +91,30 @@ pub fn place_via(world: &Arc<World>, pointer: Point, options: &ViaOptions) -> Re
         let mut room = Room::new(world.clone(), Tool::Via(drill), Corners::FortyFive);
         at = match options.mode {
             Mode::Mark => Some(wanted)
-                .filter(|&at| !world.is_outside(at))
+                .filter(|&at| is_on_board(at))
                 .ok_or_else(|| no_room(&mut room, wanted))?,
             Mode::Stop => Some(wanted)
-                .filter(|&at| room.is_clear(at, at))
+                .filter(|&at| is_on_board(at) && room.is_clear(at, at))
                 .ok_or_else(|| no_room(&mut room, wanted))?,
             Mode::WalkAround | Mode::Push => {
-                nearest(&mut [&mut room], wanted).ok_or_else(|| no_room(&mut room, wanted))?
+                nearest_where(&mut [&mut room], wanted, is_on_board).ok_or_else(|| no_room(&mut room, wanted))?
             }
         };
         if drill == crate::route::drill(world, net, at, options.kind, span, options.size) {
+            let on = if at == wanted {
+                on
+            } else {
+                look_for(world, at, 0, Some(net))
+            };
+            let on = on.map(|spot| spot.item);
+            // An area or nothing at all gives it no net when the board is opened again, so it has to keep its own.
+            let is_free = net != NetId::NONE && matches!(on, None | Some(ItemId::Zone(_)));
             return Ok(PlacedVia {
-                via: drill.via(at),
-                on: on.filter(|_| at == wanted).map(|spot| spot.item),
+                via: Via {
+                    free: is_free,
+                    ..drill.via(at)
+                },
+                on,
                 clashes: if options.mode == Mode::Mark {
                     room.clashes(at, at)
                 } else {

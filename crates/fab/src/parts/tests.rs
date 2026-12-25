@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Board, Footprint, FootprintFlags, Placement, Property, Side};
+use ecad_model::{Board, Footprint, Property, Side};
 
 use super::*;
 
@@ -16,24 +16,8 @@ pub(super) fn part(reference: &str, value: &str, own: &[(&str, &str)]) -> Footpr
     });
     Footprint {
         library: "Resistor_SMD:R_0402".into(),
-        uuid: "".into(),
-        place: Placement::default(),
-        side: Side::Top,
-        locked: false,
         properties: properties.collect(),
-        description: None,
-        path: None,
-        flags: FootprintFlags::default(),
-        pads: vec![],
-        shapes: vec![],
-        texts: vec![],
-        zones: vec![],
-        models: vec![],
-        net_ties: vec![],
-        clearance: None,
-        pad_join: None,
-        template: None,
-        src: None,
+        ..Footprint::default()
     }
 }
 
@@ -147,6 +131,28 @@ fn names_that_disagree_on_a_part_stay_apart() {
         property("Part Number"),
     ];
     let file = "References,MPN,\"Part Number\"\nR1,A,HOUSE-1\nR2,A,HOUSE-2\n";
+    assert_eq!(csv(&board, &choice(asked)), file);
+}
+
+#[test]
+fn texts_with_variables_count_as_what_they_say() {
+    let mut board = board([
+        part("R1", "${LOAD}", &[("MPN", "${MAKER}-1"), ("Part Number", "RC-1")]),
+        part("R2", "1k", &[("MPN", "RC-1")]),
+        part("R3", "@{0.5 * 2}k", &[("Part Number", "${MAKER}-${VALUE}")]),
+    ]);
+    board.variables = Arc::new(
+        [("LOAD", "1k"), ("MAKER", "RC")]
+            .map(|(name, is)| (name.into(), is.into()))
+            .into(),
+    );
+    let asked = [
+        Column::References,
+        Column::Value,
+        property("MPN"),
+        property("Part Number"),
+    ];
+    let file = "References,Value,MPN\n\"R1, R2\",1k,RC-1\nR3,1k,RC-1k\n";
     assert_eq!(csv(&board, &choice(asked)), file);
 }
 

@@ -72,7 +72,7 @@ fn is_known(scene: &Scene, footprint: Option<&Footprint>, name: &str, depth: usi
         let mut all = f.properties.iter();
         all.find(|p| p.name.eq_ignore_ascii_case(name)).map(|p| &p.value)
     });
-    if let Some(value) = property.or(scene.rules.settings().variables.get(name)) {
+    if let Some(value) = property.or(scene.board.variables.get(name)) {
         return settled(value);
     }
     let is_comment = name.strip_prefix("COMMENT").is_some_and(|n| n.parse::<u8>().is_ok());

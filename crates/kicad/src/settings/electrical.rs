@@ -8,7 +8,7 @@ use std::path::Path;
 use ecad_model::{ErcExclusion, ErcSettings, Nm, PinMatrix, Point, Severity};
 use serde_json::Value;
 
-use super::{read_if_there, severities, variables};
+use super::{read_if_there, severities};
 use crate::Error;
 
 /// A thousandth of an inch.
@@ -37,7 +37,6 @@ fn from_project(json: &Value) -> ErcSettings {
         exclusions: list(&erc["erc_exclusions"]).iter().filter_map(exclusion).collect(),
         pins: matrix(&erc["pin_map"]).map(Box::new),
         grid: grid.map_or(usual.grid, |g| (g * MIL).round() as Nm),
-        variables: variables(&json["text_variables"]),
         net_classes: list(&json["net_settings"]["classes"])
             .iter()
             .filter_map(class)
@@ -94,8 +93,7 @@ mod tests {
                     "rule_severities": {{"label_dangling": "warning", "wire_dangling": "ignore"}}
                 }},
                 "net_settings": {{"classes": [{{"name": "Default"}}, {{"name": "Fast"}}]}},
-                "schematic": {{"connection_grid_size": 25.0}},
-                "text_variables": {{"BOARD": "One"}}
+                "schematic": {{"connection_grid_size": 25.0}}
             }}"#
         );
         let s = from_project(&serde_json::from_str(&json).unwrap());
@@ -104,10 +102,7 @@ mod tests {
             s.pins.as_ref().unwrap()[3][..3],
             [Severity::Ignore, Severity::Warning, Severity::Error]
         );
-        assert_eq!(
-            (s.grid, s.net_classes.len(), &*s.variables["BOARD"]),
-            (635_000, 2, "One")
-        );
+        assert_eq!((s.grid, s.net_classes.len()), (635_000, 2));
         assert_eq!(s.exclusions.len(), 2);
         let first = &s.exclusions[0];
         assert_eq!(

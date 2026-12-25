@@ -21,7 +21,8 @@ impl Drag {
             ecad_model::TrackShape::Line { start, end } => Some(Piece::Leg(pen_of(track), start, end)),
             ecad_model::TrackShape::Arc(_) => None,
         });
-        let moving: Vec<Piece> = tracks.chain(laid.vias.iter().copied().map(Piece::Via)).collect();
+        let drills = self.held.drills(&self.world).into_iter();
+        let moving: Vec<Piece> = tracks.chain(drills.map(|drill| Piece::Via(drill, self.at))).collect();
         let taken = self.own_replaced().into_iter().filter_map(|item| match item {
             Item::Track(n) => Some(ItemId::Track(n)),
             Item::Via(n) => Some(ItemId::Via(n)),

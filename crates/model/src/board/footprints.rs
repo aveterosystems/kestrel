@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use crate::{Nm, Pad, PadJoin, Placement, Shape, Side, Source, Text, Zone};
+use crate::{LayerSet, Nm, Pad, PadJoin, Placement, Shape, Side, Source, Text, Zone};
 
 /// A part on the board.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Footprint {
     /// Library and name, such as `Capacitor_SMD:C_0402_1005Metric`.
     pub library: Arc<str>,
@@ -24,26 +24,23 @@ pub struct Footprint {
     pub pads: Vec<Pad>,
     pub shapes: Vec<Shape>,
     pub texts: Vec<Text>,
+    pub private: Private,
     /// These are where they are on the board, not in the footprint's own coordinates.
     pub zones: Vec<Arc<Zone>>,
     pub models: Vec<Model3d>,
     /// Pad numbers that are meant to touch, for net ties.
     pub net_ties: Vec<Vec<Arc<str>>>,
+    /// The numbers of pads that are joined inside the part.
+    pub joined_pads: Vec<Vec<Arc<str>>>,
+    /// Pads with one number are joined inside the part.
+    pub same_numbers_join: bool,
     pub clearance: Option<Nm>,
     /// How its pads are joined to areas where they do not say so themselves.
     pub pad_join: Option<PadJoin>,
-    /// What it was made from, for a part that got its footprint in the app.
-    pub template: Option<Arc<Template>>,
+    /// The library's file, for a part that got its footprint in the app. Saving starts from it, as it says more than
+    /// the model holds.
+    pub template: Option<Arc<str>>,
     pub src: Source,
-}
-
-/// A footprint in its library, which saving starts from, as it says more than the model holds.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Template {
-    /// The library's file.
-    pub text: Arc<str>,
-    /// The kind of the pin on each pad, in KiCad's words. Empty where there is none.
-    pub pin_types: Vec<Arc<str>>,
 }
 
 impl Footprint {
@@ -61,6 +58,15 @@ impl Footprint {
     pub fn value(&self) -> &str {
         self.property("Value").unwrap_or("")
     }
+}
+
+/// Drawings that only the library shows. They are not on the board.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Private {
+    /// The layers whose drawings and texts are private in this footprint.
+    pub layers: LayerSet,
+    pub shapes: Vec<Shape>,
+    pub texts: Vec<Text>,
 }
 
 /// What a footprint is, and which lists leave it out.

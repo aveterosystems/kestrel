@@ -71,12 +71,19 @@ impl Held {
     }
 
     fn via(own: OwnCopper, n: u32) -> Result<Self, NoDrag> {
-        let via = own.world.board().vias[n as usize];
+        let via = own.world.board().vias[n as usize].clone();
         if via.locked {
             return Err(NoDrag::Locked);
         }
-        let joined = own.touching(via.at, via.size, own.world.copper(), ItemId::Via(n));
-        let (arms, stubs) = arms(own, via.at, via.size, &joined).ok_or(NoDrag::Held)?;
+        let mut joined: Vec<ItemId> = Vec::new();
+        for drill in drills(own.world, &via).iter().filter(|drill| !drill.is_cut) {
+            for item in own.touching(via.at, drill.size, drill.on, ItemId::Via(n)) {
+                if !joined.contains(&item) {
+                    joined.push(item);
+                }
+            }
+        }
+        let (arms, stubs) = arms(own, via.at, via.widest(), &joined).ok_or(NoDrag::Held)?;
         Ok(Self {
             at: via.at,
             arms,
@@ -139,15 +146,36 @@ impl Held {
         Path::through(points.copied()).sharp_corners()
     }
 
-    pub fn drill(&self) -> Option<Drill> {
-        self.via.map(|(_, via)| Drill {
-            net: via.net,
-            size: via.size,
-            hole: via.drill,
-            kind: via.kind,
-            span: via.span,
-        })
+    pub fn drills(&self, world: &World) -> Vec<Drill> {
+        let via = self.via.iter();
+        via.flat_map(|(_, via)| drills(world, via)).collect()
     }
+}
+
+/// What a via is on all of its layers: one drill for each look.
+fn drills(world: &World, via: &Via) -> Vec<Drill> {
+    let board = world.board();
+    let span = world.copper().iter().filter(|l| (via.span.0..=via.span.1).contains(l));
+    let mut drills: Vec<Drill> = Vec::new();
+    for layer in span {
+        let milled = board.milled(via.machining.as_deref(), layer);
+        let is_cut = milled.is_some();
+        // On a layer where it never has a ring there is still its hole.
+        let size = milled.unwrap_or(via.size_on(layer)).max(via.drill);
+        match drills.iter_mut().find(|d| (d.size, d.is_cut) == (size, is_cut)) {
+            Some(drill) => drill.on.insert(layer),
+            None => drills.push(Drill {
+                net: via.net,
+                size,
+                hole: via.drill,
+                kind: via.kind,
+                span: via.span,
+                on: [layer].into_iter().collect(),
+                is_cut,
+            }),
+        }
+    }
+    drills
 }
 
 /// One for each way out of a joint along the tracks there, and the tracks that are all within it. `None` when

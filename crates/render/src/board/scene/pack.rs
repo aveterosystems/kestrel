@@ -13,7 +13,7 @@ use super::{
 use crate::{
     flat::{
         palette::{LAYERS, Palette},
-        prims::{Class, Ink, Prim, bits},
+        prims::{Class, Ink, Prim, bits, span},
     },
     mesh::{self, Mesh, Vertex},
 };
@@ -64,7 +64,8 @@ pub(super) fn pack(all: Vec<Collected>) -> Lists {
 }
 
 fn fill(p: Poly) -> Filled {
-    let mesh = mesh::fill(&p.rings, &p.cut, bits(0, p.class, p.layer), &DETAIL);
+    let bits = bits(0, p.class, p.layer) | span(p.mask) << 16;
+    let mesh = mesh::fill(&p.rings, &p.cut, bits, &DETAIL);
     (p, mesh)
 }
 

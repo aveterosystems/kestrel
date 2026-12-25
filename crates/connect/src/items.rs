@@ -110,13 +110,21 @@ impl Items {
             .collect()
     }
 
-    /// What an item is joined to: all it touches, unless both hold on to different nets.
+    /// What an item is joined to: all it touches and what its part joins it to, unless both hold on to different nets.
     pub fn joined(&self, slot: Slot) -> impl Iterator<Item = (Slot, &Item)> {
         let item = &self[slot];
-        item.touching
+        let named = |&other: &Slot| (other, &self[other]);
+        let touching = item
+            .touching
             .iter()
-            .map(|&other| (other, &self[other]))
-            .filter(|(_, other)| item.may_join(other))
+            .map(named)
+            .filter(|(_, other)| item.may_join(other));
+        let inside = item
+            .inside
+            .iter()
+            .map(named)
+            .filter(|(_, other)| !item.keeps_apart(other));
+        touching.chain(inside)
     }
 
     /// The same, but only what counts as the same net.

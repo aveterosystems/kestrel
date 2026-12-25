@@ -81,7 +81,7 @@ impl Route {
         let mut moving: Vec<Piece> = path.legs().map(|(a, b)| Piece::Leg(pen, a, b)).collect();
         let end = path.end().unwrap_or(self.start_of_head());
         if let Some(drill) = self.drill().filter(|_| has_via) {
-            moving.push(Piece::Via(drill.via(end)));
+            moving.push(Piece::Via(drill, end));
         }
         let pusher = self
             .pusher
@@ -100,7 +100,7 @@ impl Route {
                     pieces.extend(arc.flatten(ARC).windows(2).map(|w| leg((w[0], w[1]))));
                 }
             }
-            pieces.extend(stage.via.map(Piece::Via));
+            pieces.extend(stage.via.as_ref().map(Piece::via));
         }
         pieces
     }

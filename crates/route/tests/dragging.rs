@@ -281,3 +281,26 @@ fn nothing_changes_until_it_has_moved() {
     drag.move_to(at((3.0, 4.0)));
     assert!(drag.command().is_some());
 }
+
+/// No track holds it back, so it could jump over the edge.
+#[test]
+fn a_via_without_tracks_stays_on_the_board() {
+    let mut board = with_edge();
+    board.vias = vec![via(1, (0, 3), (0.0, 0.0))].into();
+    for mode in [Mode::Stop, Mode::WalkAround] {
+        let mut drag = take(&board, (0.0, 0.0), mode);
+        for x in [3.0, 8.0] {
+            drag.move_to(at((x, 0.0)));
+        }
+        let dragged = drag.move_to(at((9.0, 0.0)));
+        let x = to_mm(dragged.laid.vias[0].at.x);
+        assert!((4.19..=4.2).contains(&x), "{mode:?} ends at {x}");
+        // Walking round things it is there once it is as near as there is room.
+        assert_eq!(dragged.arrives, mode == Mode::WalkAround);
+        assert!(drag.move_to(at((-3.0, 1.0))).arrives);
+    }
+    // One that lies beside the board can be brought onto it.
+    board.vias = vec![via(1, (0, 3), (8.0, 0.0))].into();
+    let mut drag = take(&board, (8.0, 0.0), Mode::WalkAround);
+    assert!(drag.move_to(at((9.0, 0.0))).arrives && drag.move_to(at((0.0, 0.0))).arrives);
+}

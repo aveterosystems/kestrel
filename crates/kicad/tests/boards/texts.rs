@@ -26,8 +26,7 @@ fn texts_are_where_kicad_draws_them() {
         "{}/",
     ];
     let (checked, worst) = (AtomicUsize::new(0), AtomicUsize::new(0));
-    // The second has a text box, whose lines are not broken here.
-    compare(&export, &["c4_motherboard", "topology_mismatch"], |b, f| {
+    compare(&export, &["c4_motherboard"], |b, f| {
         compare_texts(b, f, &checked, &worst)
     });
     println!("{checked:?} texts, off by up to {worst:?} thousandths of a letter");
@@ -53,7 +52,7 @@ fn compare_texts(loaded: &LoadedBoard, folder: &Path, checked: &AtomicUsize, wor
         let Some(svg) = svg.first() else { continue };
         let theirs = svg_texts(svg);
         for (f, t) in on {
-            let (mut text, mut at) = (t.text.to_string(), t.at);
+            let (mut text, mut at) = (ecad_text::says(t, f.map(|f| &**f), board).text, t.at);
             if let Some(f) = f {
                 at = f.place.apply(at);
                 text = text

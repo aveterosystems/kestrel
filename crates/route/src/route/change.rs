@@ -35,7 +35,7 @@ impl Route {
     pub(super) fn layers_of_start(&self) -> LayerSet {
         match self.stages.last() {
             None => self.origin.layers,
-            Some(stage) => match (stage.via, stage.on) {
+            Some(stage) => match (&stage.via, stage.on) {
                 (Some(via), _) => via.pads,
                 (None, Some(spot)) => spot.layers,
                 (None, None) => only(stage.leads_to),

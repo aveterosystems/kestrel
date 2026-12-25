@@ -42,25 +42,15 @@ fn footprint(reference: &str, value: &str, library: &str, about: &str, at: (f64,
             at: Point::mm(at.0, at.1),
             angle: 0.,
         },
-        side: Side::Top,
         locked: reference.starts_with('J'),
         properties: vec![property("Reference", reference), property("Value", value)],
         description: Some(about.into()),
-        path: None,
         flags: FootprintFlags {
             smd: true,
             ..Default::default()
         },
         pads,
-        shapes: vec![],
-        texts: vec![],
-        zones: vec![],
-        models: vec![],
-        net_ties: vec![],
-        clearance: None,
-        pad_join: None,
-        template: None,
-        src: None,
+        ..Footprint::default()
     }
 }
 
@@ -114,7 +104,6 @@ fn pad(number: usize, function: &str, net: NetId, at: (f64, f64), size: (f64, f6
         at: Point::mm(at.0, at.1),
         angle: 0.,
         size: (mm(size.0), mm(size.1)),
-        offset: Point::ZERO,
         drill: hole.then(|| (mm(1.), mm(1.))),
         layers: if hole {
             (0..8).map(LayerId).collect()
@@ -123,11 +112,6 @@ fn pad(number: usize, function: &str, net: NetId, at: (f64, f64), size: (f64, f6
         },
         net,
         function: Some(function.into()),
-        mask_margin: None,
-        paste_margin: None,
-        paste_ratio: None,
-        clearance: None,
-        joining: Default::default(),
-        src: None,
+        ..Pad::default()
     }
 }

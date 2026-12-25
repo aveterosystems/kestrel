@@ -79,8 +79,7 @@ pub(super) const HOLES: Check = Check {
             PadKind::Unplated => Kind::PlainHoleInCourtyard,
             PadKind::Smd | PadKind::Edge => return,
         };
-        let details = pad.src.and_then(|src| scene.rules.settings().pads.get(&src));
-        if details.is_some_and(|d| d.used_as == PadUse::Heatsink) {
+        if pad.used_as == PadUse::Heatsink {
             return;
         }
         let hole = Outline::new(shape::hole(pad, &own.place).into_iter().collect());

@@ -152,7 +152,7 @@ fn new_items_are_written_as_kicad_does() {
         New::Track(track),
         New::outline(b, edge).unwrap(),
         New::Text(text),
-        New::Via(b.vias[1]),
+        New::Via(b.vias[1].clone()),
         New::Zone(b.zones[0].clone()),
         New::Footprint(part.into()),
     ]);
@@ -263,6 +263,20 @@ fn a_copy_of_an_area_without_a_name_keeps_its_own() {
 }
 
 #[test]
+fn what_few_boards_have_is_written_anew_as_well() {
+    let loaded = load(&rare());
+    let b = &loaded.board;
+    let vias = b.vias.iter().map(|via| New::Via(via.clone()));
+    let parts = b.footprints.iter().map(|part| {
+        let mut part = (**part).clone();
+        part.uuid = "".into();
+        New::Footprint(part.into())
+    });
+    let board = edited(&loaded, &[Command::Add(vias.chain(parts).collect())]);
+    assert_same_but_names(&again(&write_board(&loaded, &board).unwrap(), &rare()), &board);
+}
+
+#[test]
 fn a_flat_dimension_that_is_turned_measures_the_other_way() {
     let folder = Folder::new("dimension");
     let path = folder.0.join("a.kicad_pcb");
@@ -303,9 +317,11 @@ fn a_net_that_nothing_is_on_stays_out_of_the_file() {
 
 #[test]
 fn any_row_of_changes_is_read_back_as_it_was() {
-    let loaded = load(&small());
-    for n in 0..200 {
-        check(&loaded, &small(), n, 12);
+    for path in [small(), rare()] {
+        let loaded = load(&path);
+        for n in 0..200 {
+            check(&loaded, &path, n, 12);
+        }
     }
 }
 
@@ -406,9 +422,16 @@ fn is_known(tree: &Tree, done: &[Command], difference: &str) -> bool {
     // On a layer without a side the text of a box starts at its other edge once it is turned over.
     let over = |c: &Command| matches!(c, Command::TurnOver { .. });
     let boxed = |n: ecad_kicad::Node| matches!(n.head(), b"gr_text_box" | b"table");
+    // There the text of a dimension also reaches the other way from its place, so its lines stop elsewhere.
+    let measure = |n: ecad_kicad::Node| n.head() == b"dimension";
+    // Only of upright boxes KiCad counts the line round it, so at an angle the text goes in by half that line.
     // KiCad has no way to say that a target is locked.
     let lock = |c: &Command| matches!(c, Command::Lock { .. });
     let target = |n: ecad_kicad::Node| n.head() == b"target";
+    // A field on a private layer cannot be seen, so nobody can turn it over by itself. It would show then.
+    let field = |i: &Item| matches!(i, Item::Property(..));
+    let bares = |c: &Command| matches!(c, Command::TurnOver { items, .. } if items.iter().any(field));
+    let private = |n: ecad_kicad::Node| n.get("private_layers").is_some();
     // A whole circle in an outline has no direction in the file, so once turned over it is read the other way round.
     let circle = |a: ecad_kicad::Node| {
         let at = |word| {
@@ -424,7 +447,9 @@ fn is_known(tree: &Tree, done: &[Command], difference: &str) -> bool {
     difference.starts_with("shapes") && done.iter().any(lock) && has(&target)
         || difference.starts_with("zones") && done.iter().any(over) && has(&round)
         || difference.starts_with("shapes") && done.iter().any(odd) && has(&upright)
-        || difference.starts_with("texts") && done.iter().any(over) && has(&boxed)
+        || difference.starts_with("shapes") && done.iter().any(over) && has(&measure)
+        || difference.starts_with("texts") && done.iter().any(|c| over(c) || odd(c)) && has(&boxed)
+        || difference.starts_with("footprints") && done.iter().any(bares) && has(&private)
 }
 
 /// Needs the corpus: `cargo test --release -- --ignored`.

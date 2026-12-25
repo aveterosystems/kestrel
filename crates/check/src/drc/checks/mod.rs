@@ -15,6 +15,7 @@ mod hole_to_hole;
 mod isolated_copper;
 mod lengths;
 mod loose;
+mod machined;
 mod mask;
 mod necks;
 mod net_copper;
@@ -90,6 +91,7 @@ pub(super) const ALL: &[Check] = &[
     track_angle::TRACK_ANGLE,
     off_centre::OFF_CENTRE,
     loose::LOOSE,
+    machined::MACHINED,
     isolated_copper::ISOLATED,
     spokes::STARVED,
     net_copper::NET_COPPER,

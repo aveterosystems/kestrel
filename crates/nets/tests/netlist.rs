@@ -47,7 +47,7 @@ fn tops() -> Vec<PathBuf> {
 const LOST: &str =
     "KiCad 10.0.0 loses buses such as I2C_{SYS} between sheets, and the project's own board has our names";
 const FIXED: &str = "a fault KiCad has put right since 10.0.0";
-const SUMS: &str = "expressions in @{} are not worked out";
+const SUMS: &str = "KiCad 10.0.0 does not work out sums in names, mended after it";
 const UNNUMBERED: &str = "KiCad 10.0.0 does not name nets after parts without a number";
 
 /// Projects that differ from KiCad, and why.

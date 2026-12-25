@@ -250,8 +250,7 @@ fn blind(from: u8, to: u8) -> Via {
         kind: ViaKind::Blind,
         pads: LayerSet::default(),
         net: NetId::NONE,
-        locked: false,
-        src: None,
+        ..Default::default()
     }
 }
 

@@ -61,18 +61,23 @@ pub fn pad(net: u32, at: Point, size: f64) -> Pad {
         at,
         angle: 0.0,
         size: (size, size),
-        offset: Point::ZERO,
-        drill: None,
         layers: LayerSet::from_iter([TOP]),
         net: NetId(net),
-        function: None,
-        mask_margin: None,
-        paste_margin: None,
-        paste_ratio: None,
-        clearance: None,
-        joining: Default::default(),
-        src: None,
+        ..Pad::default()
     }
+}
+
+/// Drills a hole out again on the top layer.
+pub fn drilled_out(width: Nm) -> Option<Box<Machining>> {
+    let drill = BackDrill {
+        width,
+        span: (TOP, TOP),
+    };
+    let machining = Machining {
+        back_drills: [Some(drill), None],
+        ..Machining::default()
+    };
+    Some(machining.into())
 }
 
 impl SmallBoard {
@@ -128,27 +133,23 @@ impl SmallBoard {
 
     pub fn add_pads(&mut self, pads: Vec<Pad>) {
         let footprint = Footprint {
-            library: "".into(),
-            uuid: "".into(),
-            place: Placement::default(),
-            side: Side::Top,
-            locked: false,
-            properties: Vec::new(),
-            description: None,
-            path: None,
-            flags: FootprintFlags::default(),
             pads,
-            shapes: Vec::new(),
-            texts: Vec::new(),
-            zones: Vec::new(),
-            models: Vec::new(),
-            net_ties: Vec::new(),
-            clearance: None,
-            pad_join: None,
-            template: None,
-            src: None,
+            ..Footprint::default()
         };
         Arc::make_mut(&mut self.board.footprints).push(Arc::new(footprint));
+    }
+
+    /// 0.6 mm wide with a hole of 0.3 mm, on both layers.
+    pub fn add_via(&mut self, net: u32, at: Point) {
+        Arc::make_mut(&mut self.board.vias).push(Via {
+            at,
+            size: 6 * MM / 10,
+            drill: 3 * MM / 10,
+            span: (TOP, BOTTOM),
+            pads: LayerSet::from_iter([TOP, BOTTOM]),
+            net: NetId(net),
+            ..Via::default()
+        });
     }
 
     pub fn add_track(&mut self, net: u32, start: (f64, f64), end: (f64, f64)) {
@@ -188,8 +189,12 @@ pub fn copper(filled: &Filled, area: ItemId) -> f64 {
 
 /// Whether an area has copper at a place on the top layer.
 pub fn has(filled: &Filled, area: ItemId, x: f64, y: f64) -> bool {
+    has_on(TOP, filled, area, x, y)
+}
+
+pub fn has_on(layer: LayerId, filled: &Filled, area: ItemId, x: f64, y: f64) -> bool {
     let p = Point::mm(x, y);
-    filled.fills(area).iter().filter(|f| f.layer == TOP).any(|f| {
+    filled.fills(area).iter().filter(|f| f.layer == layer).any(|f| {
         let next = f.outline.iter().cycle().skip(1);
         let crossed = f.outline.iter().zip(next).filter(|(a, b)| {
             let along = (p.y - a.y) as f64 / (b.y - a.y) as f64;

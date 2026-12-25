@@ -53,10 +53,6 @@ impl<'a> Reader<'a> {
         let Some(text_box) = self.read_text_box(node, frame, &mut items.notes) else {
             return;
         };
-        // The model has no width to break the lines at.
-        items
-            .notes
-            .approximate("a text box, whose lines are not broken to its width", node);
         if let (Some(border), Some(layer)) = (text_box.border, text_box.layer) {
             items.shapes.push(Shape {
                 kind: ShapeKind::Polygon(vec![text_box.outline]),
@@ -84,10 +80,11 @@ impl<'a> Reader<'a> {
         let style = written
             .style
             .unwrap_or_else(|| effects(None, DEFAULT_TEXT_SIZE, notes).style);
+        let pen = written.border.as_ref().map_or(0, |b| b.width.max(0));
         let border = written.border.filter(|b| written.bordered.unwrap_or(b.width >= 0));
-        let usual_margin = border.as_ref().map_or(0, |b| b.width / 2) + (style.size.1 as f64 * 0.75).round() as Nm;
+        let usual_margin = pen / 2 + (style.size.1 as f64 * 0.75).round() as Nm;
         // Inside a footprint the box is turned with it, so its corners are found before that turn.
-        let corners = corners(&outline, written.angle);
+        let corners = corners(&outline, written.angle, pen);
         let margins = written.margins.unwrap_or([usual_margin; 4]);
         let at = anchor(corners, &style, written.angle, margins);
         let frame_angle = if frame.in_footprint { frame.place.angle } else { 0.0 };
@@ -97,6 +94,7 @@ impl<'a> Reader<'a> {
             text,
             at,
             angle: (written.angle + frame_angle).rem_euclid(360.0),
+            room: Some(room(corners, &style, written.angle, margins, node)),
             style,
             layer,
             knockout: written.knockout,
@@ -146,12 +144,13 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// The corners of a box or outline as its text sees them: top left, then clockwise.
-fn corners(points: &[Point], angle: f64) -> [Point; 4] {
+/// The corners of a box or outline as its text sees them: top left, then clockwise. KiCad counts the line round an
+/// upright one as part of it.
+fn corners(points: &[Point], angle: f64, pen: Nm) -> [Point; 4] {
     let angle = angle.rem_euclid(360.0);
     let quarter = (angle / 90.0).round();
     if angle == quarter * 90.0 {
-        let r = Rect::around(points.iter().copied());
+        let r = Rect::around(points.iter().copied()).grown(pen / 2);
         let (tl, tr) = (r.min, Point::new(r.max.x, r.min.y));
         let (br, bl) = (r.max, Point::new(r.min.x, r.max.y));
         return match quarter as i64 % 4 {
@@ -170,6 +169,21 @@ fn corners(points: &[Point], angle: f64) -> [Point; 4] {
         a if a < 270.0 => [right, bottom, left, top],
         _ => [top, right, bottom, left],
     }
+}
+
+/// How wide the lines of its text can be.
+fn room(corners: [Point; 4], style: &TextStyle, angle: f64, margins: [Nm; 4], node: Node) -> Nm {
+    let [left, top, right, bottom] = margins;
+    let margins = if angle.rem_euclid(180.0) == 0.0 {
+        left + right
+    } else {
+        top + bottom
+    };
+    let pen = match node.head() {
+        b"table_cell" => ecad_text::pen(style),
+        _ => style.thickness.unwrap_or(0),
+    };
+    corners[0].distance(corners[1]) as Nm - margins - pen
 }
 
 fn middle(a: Point, b: Point) -> Point {
@@ -217,13 +231,14 @@ mod tests {
     fn corners_start_where_the_text_does() {
         let p = Point::new;
         let square = [p(0, 0), p(10, 0), p(10, 4), p(0, 4)];
-        assert_eq!(corners(&square, 0.0), square);
-        assert_eq!(corners(&square, 90.0), [p(0, 4), p(0, 0), p(10, 0), p(10, 4)]);
+        assert_eq!(corners(&square, 0.0, 0), square);
+        assert_eq!(corners(&square, 0.0, 2)[0], p(-1, -1));
+        assert_eq!(corners(&square, 90.0, 0), [p(0, 4), p(0, 0), p(10, 0), p(10, 4)]);
         // Any other angle has to agree with a box that was turned by it.
         let long = [p(0, 0), p(1000, 0), p(1000, 100), p(0, 100)];
         for angle in [30.0, 120.0, 210.0, 300.0] {
             let turned = long.map(|c| c.rotated(angle));
-            assert_eq!(corners(&turned, angle), turned, "{angle}");
+            assert_eq!(corners(&turned, angle, 2), turned, "{angle}");
         }
     }
 }

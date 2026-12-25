@@ -1,14 +1,13 @@
 //! The track from what is dragged to the next place that stays.
 
-use ecad_model::{Nm, Point, Track, TrackShape};
-use ecad_rules::shape::{Core, Outline, Part};
+use ecad_model::{LayerId, Nm, Point, Track, TrackShape};
+use ecad_rules::shape::{self, Core, Outline, Part};
 use ecad_rules::{Item, ItemId};
 
 use crate::own::{OwnCopper, other_end, part};
 use crate::route::{ends, only};
 use crate::shape::{Heading, Path, on_leg};
 use crate::tool::Pen;
-use crate::world::Kind;
 
 /// It gives way when its end is dragged.
 pub(super) struct Arm {
@@ -98,7 +97,7 @@ fn first_joint(own: OwnCopper, n: u32, joint: (Point, Nm), from: Point, to: Poin
     let near = own.world.near(from, to, track.width, only(track.layer));
     let joints = near.filter_map(|m| {
         let thing = own.world.thing(m);
-        if thing.kind != Kind::Copper || thing.net != own.net || thing.id == id {
+        if !thing.is_copper_of(own.net) || thing.id == id {
             return None;
         }
         let copper = &thing.body(own.world.board()).copper;
@@ -106,16 +105,16 @@ fn first_joint(own: OwnCopper, n: u32, joint: (Point, Nm), from: Point, to: Poin
             return None;
         }
         let touched = line.nearest(copper, half)?.from;
-        Some(on_leg(middle_of(own, m, touched, half), from, to))
+        Some(on_leg(middle_of(own, m, (touched, track.layer), half), from, to))
     });
     joints.min_by(|a, b| a.distance(from).total_cmp(&b.distance(from)))
 }
 
 /// Where a thing that touches a track somewhere is meant to join it: at its middle or its end. What only crosses
 /// joins it where the two meet.
-fn middle_of(own: OwnCopper, thing: u32, touched: Point, near: f64) -> Point {
+fn middle_of(own: OwnCopper, thing: u32, (touched, layer): (Point, LayerId), near: f64) -> Point {
     match own.world.item(thing) {
-        Some(Item::Pad(f, p)) => f.place.apply(p.at) + p.offset.rotated(p.angle),
+        Some(Item::Pad(f, p)) => shape::pad_centre(&p.on(layer), &f.place),
         Some(Item::Via(v)) => v.at,
         Some(Item::Track(t)) => {
             let (a, b) = ends(t);

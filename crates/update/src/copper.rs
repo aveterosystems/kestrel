@@ -39,7 +39,7 @@ pub(crate) fn follow(
         let joined = joined.get_or_insert_with(|| Connectivity::new(board));
         for cluster in joined.clusters(net) {
             if let Some(to) = destination(&cluster, moved, &gone) {
-                all.extend(cluster.iter().filter_map(|&id| Some((line(id)?, to))));
+                all.extend(cluster.iter().filter_map(|&id| Some((line(id, board)?, to))));
             }
         }
     }
@@ -70,11 +70,11 @@ fn destination(cluster: &[ItemId], moved: &HashMap<(usize, usize), NetId>, gone:
     (first != NetId::NONE && nets.all(|net| net == Some(&first))).then_some(first)
 }
 
-/// A line that can follow alone. An area belongs to its whole net.
-fn line(id: ItemId) -> Option<Item> {
+/// A line that can follow alone. An area belongs to its whole net, and a free via keeps its own.
+fn line(id: ItemId, board: &Board) -> Option<Item> {
     match id {
         ItemId::Track(n) => Some(Item::Track(n as u32)),
-        ItemId::Via(n) => Some(Item::Via(n as u32)),
+        ItemId::Via(n) => (!board.vias[n].free).then_some(Item::Via(n as u32)),
         ItemId::Shape(n) => Some(Item::Shape(n as u32)),
         ItemId::Pad { .. } | ItemId::Drawn { .. } | ItemId::Fill { .. } => None,
     }

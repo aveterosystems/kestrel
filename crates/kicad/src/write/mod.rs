@@ -6,12 +6,14 @@
 //!
 //! In reading order: `mod` compares the two boards, `thing` sorts what is on them by its place in the file,
 //! `fragment` changes the text of one item, `names` knows what layers and nets are called in the file,
-//! `motion` finds how something was moved, `points` writes outlines and `pour` how zones are filled. `copper`, `zone`, `shape`, `text`,
-//! `part` and `pad` change items of their kind, and `carried` moves the ones the model has only as lines and
-//! texts. `fresh` and `fresh_part` write new items, `template` writes parts from their library's file, `place`
-//! puts them in, `stackup` changes what the board is made of, `uuid` names them, `groups` says who is with whom, and `marks` reads what the model keeps by number.
-//! `new_project` makes the files of an empty one, and `relayer` gives a board more or fewer copper layers.
-//! `footprint` writes a footprint's own file in the same way, as a board that holds only that part.
+//! `motion` finds how something was moved, `points` writes outlines and `pour` how zones are filled. `copper`,
+//! `zone`, `shape`, `text`, `part` and `pad` change items of their kind, `padstack` what a pad or via is on other
+//! layers, `machining` what is drilled out of it again, and `carried` moves the ones the model has only as lines
+//! and texts. `fresh` and `fresh_part` write new items, `template` writes parts from their library's file, `place`
+//! puts them in, `stackup` changes what the board is made of, `uuid` names them, `groups` says who is with whom,
+//! and `marks` reads what the model keeps by number. `new_project` makes the files of an empty one, and `relayer`
+//! gives a board more or fewer copper layers. `footprint` writes a footprint's own file in the same way, as a board
+//! that holds only that part.
 
 mod carried;
 mod copper;
@@ -20,11 +22,13 @@ mod fragment;
 mod fresh;
 mod fresh_part;
 mod groups;
+mod machining;
 mod marks;
 mod motion;
 mod names;
 mod new_project;
 mod pad;
+mod padstack;
 mod part;
 mod place;
 mod points;
@@ -101,8 +105,10 @@ impl<'a> Writer<'a> {
         let (old, new) = (self.old, self.new);
         let same = old.title == new.title
             && old.layers.len() == new.layers.len()
-            && old.finish == new.finish
+            && (&old.finish, old.special) == (&new.finish, new.special)
             && old.limits == new.limits
+            && (old.cover, old.drill_origin) == (new.cover, new.drill_origin)
+            && old.variables == new.variables
             // Those of new nets are in the project's file and not in this one.
             && new.classes.starts_with(&old.classes)
             && new.nets.starts_with(&old.nets);
@@ -115,6 +121,7 @@ impl<'a> Writer<'a> {
         let (before, after) = (Things::on(self.old), Things::on(self.new));
         let grouped = self.newly_grouped();
         let is_nameless = |src: u32, node: Node| grouped.contains(&src) && groups::name(node).is_none();
+        // KiCad gives some things no name, such as teardrops, but a group lists what is in it by name.
         let name_if_grouped = |fragment: &mut Fragment, src: u32, node: Node| {
             if !is_nameless(src, node) {
                 return Ok(());

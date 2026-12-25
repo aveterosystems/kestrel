@@ -76,6 +76,12 @@ pub(crate) fn drill(
         hole: USUAL_HOLE,
         kind,
         span,
+        on: world
+            .copper()
+            .iter()
+            .filter(|l| (span.0..=span.1).contains(l))
+            .collect(),
+        is_cut: false,
     };
     let via = drill.via(at);
     let ask = |constraint| world.rules().ask(constraint, Item::Via(&via), None, None);

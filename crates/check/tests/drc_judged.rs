@@ -30,7 +30,8 @@ fn edit(board: &mut Board, centre: Point, dice: &mut Dice) {
     vias[via].at = vias[via].at + dice.step(500_000);
     vias[via].net = NetId(dice.below(5) as u32);
     let footprints = Arc::make_mut(&mut board.footprints);
-    let part = Arc::make_mut(&mut footprints[dice.below(random::PADS.len())]);
+    let count = footprints.len();
+    let part = Arc::make_mut(&mut footprints[dice.below(count)]);
     part.place.at = part.place.at + dice.step(500_000);
     let zone = Arc::make_mut(&mut Arc::make_mut(&mut board.zones)[dice.below(4)]);
     let corner = &mut zone.fills[0].outline[0];

@@ -53,14 +53,8 @@ impl Connectivity {
 
     /// Pads that share a number are one pad, whatever nets were made up for those left open.
     fn is_one_pad(&self, [a, b]: [&Pad; 2]) -> bool {
-        let is_open = |net: NetId| {
-            let name = self.board.nets.get(net.0 as usize).map_or("", |net| &net.name);
-            name.rsplit('/')
-                .next()
-                .is_some_and(|name| name.starts_with("unconnected-("))
-        };
         let has_none = a.net == NetId::NONE || b.net == NetId::NONE;
-        a.number == b.number && (has_none || is_open(a.net) && is_open(b.net))
+        a.number == b.number && (has_none || self.board.is_unconnected(a.net) && self.board.is_unconnected(b.net))
     }
 
     /// Whether `item` touches a net tie at the pad for its own net, where it covers the rest too.

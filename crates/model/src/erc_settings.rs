@@ -28,8 +28,6 @@ pub struct ErcSettings {
     pub pins: Option<Box<PinMatrix>>,
     /// Where pins and the ends of wires should lie.
     pub grid: Nm,
-    /// What `${NAME}` stands for.
-    pub variables: HashMap<Arc<str>, Arc<str>>,
     pub net_classes: Vec<Arc<str>>,
 }
 
@@ -40,7 +38,6 @@ impl Default for ErcSettings {
             exclusions: vec![],
             pins: None,
             grid: 1_270_000,
-            variables: HashMap::new(),
             net_classes: vec![],
         }
     }

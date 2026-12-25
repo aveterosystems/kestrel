@@ -106,6 +106,7 @@ fn sheets_are_listed_under_their_parents_in_page_order() {
             place(Some(1), "11"),
             place(Some(2), "3"),
         ]),
+        ..Schematic::default()
     };
     let list = &Design::new(Board::default(), s).facts.sheet_list;
     let list: Vec<_> = list.iter().map(|l| (l.at, l.deep)).collect();

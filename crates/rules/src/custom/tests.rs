@@ -4,9 +4,9 @@ use super::*;
 use crate::sample;
 
 fn facts() -> Facts {
-    let mut settings = ecad_model::DesignSettings::default();
-    settings.variables.insert("GAP".into(), "0.3mm".into());
-    Facts::new(&sample::board(), Arc::new(settings), sample::no_text, None)
+    let mut board = sample::board();
+    Arc::make_mut(&mut board.variables).insert("GAP".into(), "0.3mm".into());
+    Facts::new(&board, Arc::default(), sample::no_text, None)
 }
 
 #[test]

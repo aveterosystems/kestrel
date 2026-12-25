@@ -17,8 +17,7 @@ fn how_long_a_set_takes() {
         let Ok(loaded) = ecad_kicad::load_board(&board.board()) else {
             continue;
         };
-        let file = std::fs::read_to_string(board.board()).unwrap();
-        let options = exports::options(&file);
+        let options = exports::options();
         let best = |run: &dyn Fn()| {
             let times = (0..5).map(|_| {
                 let start = Instant::now();

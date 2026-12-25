@@ -16,7 +16,7 @@ fn job_files_say_the_same() {
             continue;
         };
         let theirs: Value = serde_json::from_str(&theirs).unwrap();
-        let set = exports::ours(&export, &loaded.board, &exports::options(""));
+        let set = exports::ours(&export, &loaded.board, &exports::options());
         let ours = set.files.iter().find(|f| f.name.ends_with(".gbrjob")).unwrap();
         let ours: Value = serde_json::from_str(ours.text()).unwrap();
         boards += 1;
@@ -36,6 +36,17 @@ fn general(export: &Export, ours: &Value, theirs: &Value) -> Vec<String> {
     for what in ["LayerNumber", "BoardThickness", "Finish"] {
         // KiCad writes its usual board where the file says nothing.
         if !same(&ours[what], &theirs[what]) && !ours[what].is_null() {
+            out.push(format!("{what}: {} {}", ours[what], theirs[what]));
+        }
+    }
+    for what in [
+        "ImpedanceControlled",
+        "Castellated",
+        "Press-fit",
+        "EdgePlating",
+        "EdgeConnector",
+    ] {
+        if ours[what] != theirs[what] {
             out.push(format!("{what}: {} {}", ours[what], theirs[what]));
         }
     }
