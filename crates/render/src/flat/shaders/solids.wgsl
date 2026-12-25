@@ -31,7 +31,7 @@ struct Globals {
     // For each layer: channel, strength of items, strength of areas, and half its thinnest line in pixels.
     // For lit copper the last is its place in the grid of distances.
     layers: array<vec4f, 132>,
-    palette: array<vec4f, 154>,
+    palette: array<vec4f, 156>,
     // For painted results: their place among the masks, how strongly they show, and the step between contour lines.
     paint: vec4f,
     ramp: array<vec4f, 5>,
@@ -48,6 +48,8 @@ const AREA = 3u;
 const OPENING = 6u;
 // Pixels across the edge of an opening.
 const RIM = 1.4;
+// The class of what belongs to a part that is not placed.
+const UNPLACED = 7u;
 const NEVER = vec4f(0.0, 0.0, 2.0, 1.0);
 
 struct Prim {

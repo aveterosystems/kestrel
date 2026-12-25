@@ -1,7 +1,7 @@
 //! Draws a board in 3D to a PNG: `picture3d board.kicad_pcb out.png [key=value]...`
 //! Keys: from=top|bottom|front|back|left|right|corner, turn=azimuth,tilt (degrees), at=x,y (mm), width=mm, flat,
 //! cut=x|y,mm, spread=mm, layer=F.Cu, only, show=layer,layer, net=name, start=x,y, light-theme, mask=rrggbb,
-//! parts=0..1, blocks, paste, low, select=R1,R2, hover=R3, size=w,h, ratio, cache=folder, results=drop|current|heat.
+//! parts=0..1, not-placed, blocks, paste, low, select=R1,R2, hover=R3, size=w,h, ratio, cache=folder, results=drop|current|heat.
 
 use std::{path::Path, sync::Arc, time::Instant};
 
@@ -107,6 +107,7 @@ fn main() {
     }
     view.mask = get("mask").map(|m| rgb(u32::from_str_radix(m, 16).expect("a colour")));
     view.parts = get("parts").map_or(1.0, |p| number(p) as f32);
+    view.not_placed = has("not-placed");
     view.blocks = has("blocks");
     view.paste = has("paste");
     view.spread = get("spread").map_or(0.0, |s| number(s) * 1e6);

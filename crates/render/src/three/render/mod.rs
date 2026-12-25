@@ -65,6 +65,8 @@ const ALONG: u32 = 8192;
 const GHOST: f32 = 0.28;
 /// The same over results, whose colours have to stay what their scale says.
 const FAINT: f32 = 0.14;
+/// How solid parts are that are not placed. They are there to be seen, so more than those that a net shines through.
+const UNPLACED: f32 = 0.55;
 
 /// Draws views of a scene. It remembers the last one so that changes can settle softly, so keep one
 /// for each canvas, and give each `draw` a `submit` of its own.
@@ -206,7 +208,7 @@ impl Renderer {
         }
         self.draw_channels(encoder, gpu, &frame, &plan);
         self.draw_results(encoder, &plan, places.results);
-        self.draw_body(encoder, gpu, view, &frame, &plan, &chosen.runs, places.tubes);
+        self.draw_body(encoder, gpu, view, &frame, &plan, &chosen, places.tubes);
         if picked {
             self.draw_picked(encoder, view, &chosen, &places);
         }

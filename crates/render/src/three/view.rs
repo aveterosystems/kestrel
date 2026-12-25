@@ -54,6 +54,8 @@ pub struct View {
     pub paste: bool,
     /// How solid parts are: 0 hides them, and anything below 1 lets the board show through.
     pub parts: f32,
+    /// Parts that are marked not to be placed, see-through. Otherwise their pads are bare, as on the finished board.
+    pub not_placed: bool,
     /// Plain blocks for parts whose model is not there.
     pub blocks: bool,
     /// How far each copper layer is pulled from the next, in nanometres.
@@ -94,6 +96,7 @@ impl View {
             mask: None,
             paste: false,
             parts: 1.0,
+            not_placed: false,
             blocks: false,
             spread: 0.0,
             cut: None,

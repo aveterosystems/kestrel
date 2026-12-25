@@ -4,6 +4,7 @@
 //! - `places`: straight down it looks as in 2D
 //! - `cut`: the layers in a cut
 //! - `pointer`: what is under the pointer
+//! - `placed`: parts that are marked "Do not place"
 //! - `results`: the colours of what was worked out
 //! - `another`: one board after another
 //! - `pictures`: the stored pictures
@@ -16,6 +17,7 @@ mod cut;
 #[path = "../support/gpu.rs"]
 mod gpu;
 mod pictures;
+mod placed;
 mod places;
 mod pointer;
 mod results;

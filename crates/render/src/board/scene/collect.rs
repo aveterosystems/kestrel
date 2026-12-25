@@ -25,6 +25,8 @@ pub(super) struct Collected {
     pub origin: Point,
     /// What is being added now.
     pub owner: Owner,
+    /// It is a part that is not placed.
+    pub unplaced: bool,
     /// Drawn alike at every level of detail.
     pub plain: Vec<(Prim, Owner)>,
     /// Drawn lines, for each level of detail.
@@ -102,6 +104,7 @@ impl Collected {
     }
 
     fn part(&mut self, f: &Footprint, board: &Board) {
+        self.unplaced = f.flags.do_not_fit;
         self.shapes(&f.shapes, &f.place, board);
         f.pads.iter().for_each(|p| self.pad(p, &f.place, board));
         let fields = f.properties.iter().filter_map(|p| p.text.as_ref());
@@ -114,6 +117,9 @@ impl Collected {
         }
         f.zones.iter().for_each(|z| self.zone(z, None, &f.place, board));
         self.edge(&f.shapes, &f.place, board);
+        if self.unplaced {
+            self.cross(f, board);
+        }
     }
 
     pub(super) fn solids(&mut self, solids: &[Solid], class: Class, layer: usize, mask: u32) {
@@ -159,8 +165,7 @@ impl Collected {
         {
             let mut solids = vec![];
             geometry::shape(s, place, &mut solids);
-            let layer = s.layer.0 as usize;
-            let class = drawn(board, s.layer);
+            let (layer, class) = (s.layer.0 as usize, self.drawing(s.layer, board));
             // Lines wait to be thinned with their neighbours; the rest are as simple as they get.
             for s in &solids {
                 match s {

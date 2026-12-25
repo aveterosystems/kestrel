@@ -20,6 +20,8 @@ pub(crate) enum Class {
     Outline,
     /// An opening in the mask, which shows as its edge.
     Opening,
+    /// Drawings of a part that is not placed, and the cross over it.
+    Unplaced,
 }
 
 /// The kinds of solid, as in the shader.

@@ -62,6 +62,8 @@ pub(crate) struct Options3d {
     at: Option<Cut>,
     pub flat: bool,
     pub parts: bool,
+    /// Parts that are not placed show see-through.
+    pub not_placed: bool,
     pub mask: bool,
     pub board: bool,
     /// In place of the colour from the board's stack.
@@ -77,6 +79,7 @@ impl Default for Options3d {
             at: None,
             flat: false,
             parts: true,
+            not_placed: false,
             mask: true,
             board: true,
             colour: None,

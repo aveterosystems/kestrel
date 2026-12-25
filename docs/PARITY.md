@@ -65,7 +65,7 @@ Phases come from [PLAN.md](PLAN.md). "Stated" means the plan promises it without
 | View presets | 0, 8, 9 and number pad: six sides, isometric | Six-sided navigator widget | Six sides on a cube | 1 |
 | Orthographic or perspective | Both | Both | Both | 1 |
 | Turn about a chosen point | At the cursor, hold Shift | Space sets it | No | 6 to decide |
-| Show or hide parts | Shift+Z | By type: SMD, through-hole, not fitted | All parts, Shift+Z | 1 |
+| Show or hide parts | Shift+Z | By type: SMD, through-hole, not placed | All parts, Shift+Z. Parts that are not placed are left out, or see-through | 1 |
 | Show or hide mask, silk, copper, board body | Transparency slider per layer | Eye per item | Yes | 1 |
 | Layer transparency | Slider per layer | Set with the layer colour | No | 6 to decide |
 | Part transparency | Per part | Slider on each footprint model | No | 6 to decide |

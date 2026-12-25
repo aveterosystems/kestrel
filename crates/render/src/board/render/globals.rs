@@ -21,6 +21,9 @@ const BESIDE_CHOSEN: f32 = 0.14;
 /// How strongly lit areas show on layers other than the active one.
 const LIT_AREAS: f32 = 0.16;
 
+/// How strongly the drawing of a part shows that is not placed.
+const UNPLACED: f32 = 0.35;
+
 impl Renderer {
     /// For everything that is neither lit nor painted.
     pub(super) fn globals(&self, scene: &Scene, view: &View, size: [u32; 2], frame: &Frame) -> Globals {
@@ -38,6 +41,10 @@ impl Renderer {
         let mut palette = self.stepped_back(view, frame.front);
         for (place, colour) in self.ratsnest_colours(view, frame.front) {
             palette[place as usize] = colour;
+        }
+        for (place, side) in [(Palette::CrossTop, Side::Top), (Palette::CrossBottom, Side::Bottom)] {
+            let beside = 1.0 - 0.8 * self.back(frame.front);
+            palette[place as usize] = weaker(view.theme.ink, self.strength_of(&scene.board, side) * beside);
         }
         let t = &view.theme;
         let beside = 1.0 - (1.0 - BESIDE_CHOSEN) * self.chosen_by;
@@ -64,7 +71,7 @@ impl Renderer {
                 1.0,
                 s.outlines,
                 openings(&scene.board, view),
-                1.0,
+                UNPLACED,
             ],
             layers,
             palette,
@@ -83,6 +90,14 @@ impl Renderer {
         }
         palette[Palette::Name as usize] = weaker(view.theme.ink, 1.0 - 0.8 * by);
         palette
+    }
+
+    /// How strongly the layers of one side show at most, but for those that are of the whole board.
+    fn strength_of(&self, board: &Board, side: Side) -> f32 {
+        let layers = board.layers.iter().zip(&self.levels);
+        let whole = |kind| matches!(kind, LayerKind::Edge | LayerKind::Margin | LayerKind::User);
+        let own = layers.filter(|(layer, _)| layer.side == side && !whole(layer.kind));
+        own.map(|(_, level)| level[0]).fold(0.0, f32::max)
     }
 
     /// The same for something whose own middle is elsewhere.

@@ -10,7 +10,7 @@ use super::{GpuScene, Renderer};
 use crate::{
     board::Item,
     serial::Serial,
-    three::{parts::GpuShape, scene::Scene},
+    three::{parts::GpuShape, scene::Scene, view::View},
 };
 
 /// A part as the graphics card takes it.
@@ -31,13 +31,22 @@ pub(super) struct Stand {
     pub group: usize,
     /// It stands for a part without a model.
     pub block: bool,
+    /// The part is not marked "Do not place".
+    pub placed: bool,
     pub instance: Instance,
     /// The middle in millimetres from the scene's origin, and how far it reaches.
     pub middle: DVec3,
     pub reach: f64,
 }
 
-/// All parts of a scene, equal shapes next to each other.
+impl Stand {
+    /// Whether it is on show at all, solid or see-through.
+    pub fn shows(&self, view: &View) -> bool {
+        (self.placed || view.not_placed) && (!self.block || view.blocks)
+    }
+}
+
+/// All parts of a scene, equal shapes next to each other, and of those the ones that are placed.
 #[derive(Default)]
 pub(super) struct Standing {
     /// The scene, and how many shapes it had.
@@ -45,6 +54,13 @@ pub(super) struct Standing {
     pub all: Vec<Stand>,
     /// How far down and up they reach in millimetres.
     pub reach: [f64; 2],
+}
+
+impl Standing {
+    /// Runs of parts to draw together: of one shape, and all placed or all not.
+    pub fn runs(&self) -> impl Iterator<Item = &[Stand]> {
+        self.all.chunk_by(|a, b| (a.group, a.placed) == (b.group, b.placed))
+    }
 }
 
 impl Renderer {
@@ -89,7 +105,7 @@ fn stand_all(gpu: &GpuScene) -> Vec<Stand> {
             });
         }
     }
-    out.sort_by_key(|s| s.group);
+    out.sort_by_key(|s| (s.group, s.placed));
     out
 }
 
@@ -100,7 +116,8 @@ impl Stand {
         // Across a surface directions scale the other way from places.
         let normals = to.matrix3.inverse().transpose();
         let normals = if normals.is_finite() { normals } else { to.matrix3 };
-        let side = scene.flat.board.footprints[part as usize].side;
+        let footprint = &scene.flat.board.footprints[part as usize];
+        let side = footprint.side;
         let ends = [solid, 0.0, if side == Side::Bottom { -1.0 } else { 1.0 }];
         let m = &boxed.matrix3;
         let long = [m.x_axis, m.y_axis, m.z_axis].map(|v| v.length_squared());
@@ -110,6 +127,7 @@ impl Stand {
             shape: shape.clone(),
             group: usize::MAX,
             block: false,
+            placed: !footprint.flags.do_not_fit,
             instance: Instance {
                 rows: [0, 1, 2].map(|i| m.row(i).extend(boxed.translation[i]).as_vec4().to_array()),
                 normals: [0, 1, 2].map(|i| normals.row(i).as_vec3().extend(ends[i]).to_array()),
