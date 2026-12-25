@@ -18,7 +18,7 @@ fn job_files_say_the_same() {
         let theirs: Value = serde_json::from_str(&theirs).unwrap();
         let set = exports::ours(&export, &loaded.board, &exports::options(""));
         let ours = set.files.iter().find(|f| f.name.ends_with(".gbrjob")).unwrap();
-        let ours: Value = serde_json::from_str(&ours.contents).unwrap();
+        let ours: Value = serde_json::from_str(ours.text()).unwrap();
         boards += 1;
         let mut said = general(&export, &ours, &theirs);
         said.extend(rules(&export, &ours, &theirs));

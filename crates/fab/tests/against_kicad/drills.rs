@@ -18,7 +18,7 @@ fn holes_are_the_same() {
         };
         let set = exports::ours(export, &loaded.board, &exports::options(""));
         let ours = set.files.iter().filter(|f| f.name.ends_with(".drl"));
-        let mut ours = by_function(ours.map(|f| f.contents.clone()));
+        let mut ours = by_function(ours.map(|f| f.text().to_owned()));
         let theirs = by_function(their_files(export));
         if theirs.is_empty() {
             println!("{}: KiCad has no drill files", export.name);

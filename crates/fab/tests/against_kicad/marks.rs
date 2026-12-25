@@ -80,7 +80,7 @@ fn lists(board: &Board) -> [BTreeSet<String>; 2] {
     };
     let lines = PartsList::new(board, &choice, None).lines;
     let bought = lines.into_iter().flat_map(|line| line.references);
-    [first_column(&file.contents), bought.collect()]
+    [first_column(file.text()), bought.collect()]
 }
 
 fn positions(board: &Path) -> BTreeSet<String> {

@@ -115,13 +115,20 @@ impl Workspace {
             self.settings.bom.now.choice(),
             unread,
         );
+        let drawings = self.drawings(choices.schematic_pdf, choices.board_pdf, &options);
         let board = self.design.board.clone();
         let progress = Arc::new(Progress::default());
         let (watched, to) = (progress.clone(), target.clone());
         let work = move || {
-            let set = on_few_cores(|| make_watched(&board, &options, &watched))?;
+            // The PDFs say how far they have to go before the other files start, so the bar never goes back.
+            watched.begin(drawings.steps());
+            let mut set = on_few_cores(|| make_watched(&board, &options, &watched))?;
+            match on_few_cores(|| drawings.make(&watched))? {
+                Ok(pdfs) => set.files.extend(pdfs),
+                Err(why) => return Some(Err(why)),
+            }
             let others = strangers(&set, &to, &earlier);
-            Some((set, others))
+            Some(Ok((set, others)))
         };
         let made = in_background(work, cx);
         let design = self.design.name.clone();
@@ -130,7 +137,8 @@ impl Workspace {
             let done = match made.await {
                 None => Err(FAULT.to_owned()),
                 Some(None) => Err(STOPPED.to_owned()),
-                Some(Some((set, others))) => put(set, &others, &target, of_task, &this, cx).await,
+                Some(Some(Err(why))) => Err(why),
+                Some(Some(Ok((set, others)))) => put(set, &others, &target, of_task, &this, cx).await,
             };
             let _ = this.update_in(cx, |this, window, cx| {
                 this.export_ended(design, target, done, cx);

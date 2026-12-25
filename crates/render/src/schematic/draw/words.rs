@@ -30,6 +30,9 @@ impl Painter {
             Lettering::KiCad => letters::set_in_strokes(text, &style),
         }?;
         let place = |[x, y]: [f64; 2]| Point::new(x.round() as Nm, y.round() as Nm).rotated(angle) + at;
+        if self.printed.is_some() {
+            self.print_words(colour, text, &style, at, angle, &set);
+        }
         let ([left, top], [right, bottom]) = (set.min, set.max);
         let area = Solid::Box {
             c: place([(left + right) / 2.0, (top + bottom) / 2.0]),

@@ -19,7 +19,7 @@ pub(super) fn layer(layer: &Layer) -> String {
 }
 
 /// A name every file system can hold.
-pub(super) fn safe(name: &str) -> String {
+pub fn safe(name: &str) -> String {
     let allowed = |c: char| !c.is_control() && !r#"/\:*?"<>|"#.contains(c);
     let name: String = name.chars().map(|c| if allowed(c) { c } else { '_' }).collect();
     let name = name.trim_matches([' ', '.']);

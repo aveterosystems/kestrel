@@ -25,6 +25,8 @@ pub struct Weight {
 /// The shape of a letter.
 #[derive(Debug, Default)]
 pub struct Letter {
+    /// Its number in the font file, for a PDF that embeds the font.
+    pub glyph: u16,
     /// How far on the next letter starts.
     pub advance: f64,
     /// Its outline as curves from a point past another to a third. Straight sides are curves too.
@@ -88,6 +90,7 @@ fn outline(face: &Face, glyph: GlyphId) -> Letter {
     let area = face.outline_glyph(glyph, &mut pen);
     let corner = |x: i16, y: i16| [f64::from(x), f64::from(y)];
     Letter {
+        glyph: glyph.0,
         advance: f64::from(face.glyph_hor_advance(glyph).unwrap_or(0)),
         curves: pen.curves,
         min: area.map_or([0.0; 2], |r| corner(r.x_min, r.y_min)),

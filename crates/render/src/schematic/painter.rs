@@ -9,6 +9,7 @@ use crate::{
     mesh::{self, local},
     schematic::{
         letters::{Lettering, Set},
+        print::Printed,
         steps::{Drawing, Step},
     },
 };
@@ -79,6 +80,8 @@ pub struct Painter {
     pub far: u32,
     /// Draws everything but the inside of bodies in gold.
     pub lit: bool,
+    /// Everything drawn as it is, for a PDF, when that is asked for.
+    pub(super) printed: Option<Vec<(Level, Printed)>>,
 }
 
 impl Painter {
@@ -94,12 +97,25 @@ impl Painter {
             hits: vec![],
             far: 0,
             lit: false,
+            printed: None,
         }
     }
 
     /// `size` is that of the text a line is part of, or zero for what never fades.
     pub fn add(&mut self, level: Level, class: Class, colour: u32, size: Nm, solids: &[Solid]) {
         let colour = self.shown(colour);
+        if let Some(printed) = &mut self.printed {
+            let solid = |solid: &Solid| {
+                (
+                    level,
+                    Printed::Solid {
+                        solid: solid.clone(),
+                        colour,
+                    },
+                )
+            };
+            printed.extend(solids.iter().map(solid));
+        }
         let (first, corners) = (self.drawing.inks.len() as u32, self.drawing.indices.len() as u32);
         for solid in solids {
             match solid {

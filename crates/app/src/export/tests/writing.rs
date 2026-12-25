@@ -155,3 +155,24 @@ fn a_design_without_a_file_asks_where_to_first(cx: &mut TestAppContext) {
         assert_eq!(written(this), Some(names(&here.at("made")).len()))
     });
 }
+
+#[gpui::test]
+fn a_drawing_of_the_board_can_go_alone(cx: &mut TestAppContext) {
+    let here = Folder::new("pdf");
+    let (view, cx) = shown(here.design(SMALL), cx);
+    for kind in [
+        "Gerber X2 and drill files",
+        "Bill of materials",
+        "Pick and place",
+        "Board drawing",
+    ] {
+        click(kind, cx);
+    }
+    click("Export files", cx);
+    view.update(cx, |this, _| assert_eq!(written(this), Some(1)));
+    let files = names(&here.at("fab"));
+    assert_eq!(files.len(), 1, "{files:?}");
+    assert!(files[0].ends_with("-board.pdf"), "{files:?}");
+    let pdf = fs::read(here.at("fab").join(&files[0])).unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+}

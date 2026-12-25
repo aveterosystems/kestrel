@@ -24,7 +24,7 @@ fn attributes_are_the_same() {
             let (Some(ours), Some(theirs)) = (ours, export.gerber(layer)) else {
                 continue;
             };
-            let (ours, theirs) = (gerber::read(&ours.contents), gerber::read(&theirs));
+            let (ours, theirs) = (gerber::read(ours.text()), gerber::read(&theirs));
             layers += 1;
             let mut say = |what: &str| wrong.push(format!("{} {}: {what}", export.name, layer.name));
             // For drawings KiCad says little more than "user", where we give the name of the layer.
@@ -50,7 +50,7 @@ fn attributes_are_the_same() {
             }
         }
         for file in set.files.iter().filter(|f| f.name.ends_with("-map.gbr")) {
-            let map = gerber::read(&file.contents);
+            let map = gerber::read(file.text());
             wrong.extend(map.faults.iter().map(|f| format!("{} {}: {f}", export.name, file.name)));
         }
     }

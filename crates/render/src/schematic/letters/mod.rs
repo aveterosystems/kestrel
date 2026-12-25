@@ -10,7 +10,7 @@ mod set;
 mod tests;
 
 pub use packed::{WIDE, packed};
-pub use set::{Line, Set, set, set_in_strokes};
+pub use set::{Line, Placed, Set, set, set_in_strokes};
 
 /// Which letters the texts of a sheet are drawn with.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

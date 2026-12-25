@@ -16,6 +16,7 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `canvas` | Shows a wgpu picture inside a GPUI window. |
 | `app` | The window: `ecad-app`, the program itself. |
 | `connect`, `rules`, `check` | Which copper is joined, what the design rules ask for, and the checks built on both. |
+| `pdf` | PDF drawings of the schematic and of chosen layers of the board, drawn by `render` and `fab` as the screen and the Gerber files have them. |
 | `fill`, `edit`, `fab` | Filling copper areas, changes of boards and schematics with undo, and the files a maker needs with the list of parts to buy. |
 | `parts` | Every symbol and footprint of the libraries: an index kept between starts, the search, whether a part fits together, and parts out of the zips of part sites. |
 | `update` | Turns accepted differences between a board and its schematic into one step of `edit`. |

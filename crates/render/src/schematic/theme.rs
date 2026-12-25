@@ -1,6 +1,7 @@
 //! The colours of a sheet.
 
-use crate::colour::{Colour, rgb};
+use super::painter::Shade;
+use crate::colour::{Colour, rgb, towards};
 
 /// Every colour of a sheet. The two built-in ones come from the approved mockup.
 #[derive(Clone, Debug, PartialEq)]
@@ -71,5 +72,108 @@ impl SheetTheme {
             warning: rgb(0x9a4b00),
             action: rgb(0xb98412),
         }
+    }
+}
+
+impl SheetTheme {
+    /// The colour of something drawn, as the screen shows it. It takes the places in the palette and the colours from
+    /// files that the painter hands out, as `pages.wgsl` does.
+    pub fn paint(&self, colour: u32) -> Colour {
+        let mut out = if colour & 1 << 31 != 0 {
+            self.own(colour)
+        } else {
+            self.shade(colour & 255)
+        };
+        if colour & 1 << 29 != 0 {
+            out = towards(out, self.ground, 0.5);
+        }
+        out
+    }
+
+    /// The colour on paper in black and white: black, grey where it is faded, and nothing for the inside of symbols
+    /// and areas in colours of their own, which are only there to be seen.
+    pub fn in_black(colour: u32) -> Option<Colour> {
+        let is_own = colour & 1 << 31 != 0;
+        if is_own && colour & 1 << 30 != 0 || !is_own && colour & 255 == Shade::Body as u32 {
+            return None;
+        }
+        let grey = if colour & 1 << 29 != 0 { 0.5 } else { 0.0 };
+        Some([grey, grey, grey, 1.0])
+    }
+
+    fn shade(&self, place: u32) -> Colour {
+        let shades = [
+            (Shade::Frame, self.frame),
+            (Shade::Zone, self.zone),
+            (Shade::Quiet, self.quiet),
+            (Shade::Ink, self.ink),
+            (Shade::Graphic, self.graphic),
+            (Shade::Line, self.line),
+            (Shade::Body, self.body),
+            (Shade::Wire, self.wire),
+            (Shade::Bus, self.bus),
+            (Shade::Error, self.error),
+            (Shade::Gold, self.gold),
+        ];
+        let found = shades.into_iter().find(|(shade, _)| *shade as u32 == place);
+        found.map_or(self.ink, |(_, colour)| colour)
+    }
+
+    /// A colour from the file. Files are made for white paper, so on a dark ground areas get dark enough to write on,
+    /// and lines light enough to see.
+    fn own(&self, colour: u32) -> Colour {
+        let [_, r, g, b] = colour.to_be_bytes();
+        let strength = (colour >> 24 & 31) as f32 / 31.0;
+        let own = [r, g, b].map(|c| f32::from(c) / 255.0);
+        let light = |c: [f32; 3]| 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+        let [gr, gg, gb, _] = self.ground;
+        if light([gr, gg, gb]) >= 0.5 {
+            return [own[0], own[1], own[2], strength];
+        }
+        let is_area = colour & 1 << 30 != 0;
+        let dim = (1.0 - light(own) / 0.45).clamp(0.0, 1.0) * 0.7;
+        let [r, g, b, _] = if is_area {
+            towards(self.ground, [own[0], own[1], own[2], 1.0], 0.22)
+        } else {
+            towards([own[0], own[1], own[2], 1.0], [1.0; 4], dim)
+        };
+        [r, g, b, strength]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::schematic::painter::{FADED, own};
+
+    #[test]
+    fn colours_are_those_of_the_screen() {
+        let light = SheetTheme::light();
+        assert_eq!(light.paint(Shade::Wire as u32), light.wire);
+        assert_eq!(light.paint(Shade::Body as u32), light.body);
+        let half = light.paint(Shade::Ink as u32 | FADED);
+        assert_eq!(half, towards(light.ink, light.ground, 0.5));
+        // A file's own colour stays as it is on white paper, with its strength in five bits.
+        let red = light.paint(own([255, 0, 0, 255], false));
+        assert_eq!(red, [1.0, 0.0, 0.0, 1.0]);
+        // On a dark ground a black line gets lighter, and a black area takes on the ground.
+        let dark = SheetTheme::dark();
+        let line = dark.paint(own([0, 0, 0, 255], false));
+        assert!((line[0] - 0.7).abs() < 1e-6);
+        let area = dark.paint(own([0, 0, 0, 255], true));
+        assert!((area[0] - dark.ground[0] * 0.78).abs() < 1e-6);
+    }
+
+    #[test]
+    fn black_and_white_leaves_out_what_is_only_there_to_be_seen() {
+        let black = Some([0.0, 0.0, 0.0, 1.0]);
+        assert_eq!(SheetTheme::in_black(Shade::Wire as u32), black);
+        assert_eq!(SheetTheme::in_black(own([255, 0, 0, 255], false)), black);
+        assert_eq!(SheetTheme::in_black(Shade::Body as u32), None);
+        assert_eq!(SheetTheme::in_black(own([255, 0, 0, 255], true)), None);
+        assert_eq!(
+            SheetTheme::in_black(Shade::Line as u32 | FADED),
+            Some([0.5, 0.5, 0.5, 1.0])
+        );
     }
 }

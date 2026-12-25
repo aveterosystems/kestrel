@@ -3,7 +3,8 @@
 //! [`Scene::build`] does the slow work and belongs on a background thread, as does [`GpuScene::new`].
 //! After that a [`Renderer`] draws a [`View`] of it, and nothing in a view needs either again.
 //! For a sheet it is the same with [`SheetScene`], [`GpuSheet`], [`SheetRenderer`] and [`SheetView`],
-//! and for a board in 3D with the types of [`three`].
+//! and for a board in 3D with the types of [`three`]. [`SheetPrint`] is the same drawing of a sheet as plain lines,
+//! areas and texts, for a PDF.
 
 // What is drawn.
 mod board;
@@ -35,7 +36,9 @@ pub use flat::{
     flags::Flags,
     marks::{Mark, Tone},
 };
+pub use geometry::Solid;
 pub use gpu::TooLarge;
 pub use schematic::{
-    GpuSheet, Lettering, SheetLight, SheetRenderer, SheetScene, SheetStyle, SheetTheme, SheetView, SymbolStyle,
+    GpuSheet, Lettering, Placed, Printed, PrintedText, SheetLight, SheetPrint, SheetRenderer, SheetScene, SheetStyle,
+    SheetTheme, SheetView, SymbolStyle,
 };

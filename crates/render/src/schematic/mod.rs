@@ -9,6 +9,7 @@
 //! - `letters`: the font texts are drawn with
 //! - `painter` and `steps`: collect that as lists for the graphics card, and put them in order
 //! - `light`: how light travels along a net's wires
+//! - `print`: the same drawing as plain lines, areas and texts, for a PDF
 //! - `pick`: what is under a point or in a box
 //! - `render`: the drawing itself
 
@@ -18,6 +19,7 @@ mod light;
 mod painter;
 mod patch;
 mod pick;
+mod print;
 mod render;
 mod scene;
 mod steps;
@@ -26,8 +28,9 @@ mod symbol_style;
 mod theme;
 mod view;
 
-pub use letters::Lettering;
+pub use letters::{Lettering, Placed};
 pub use light::SheetLight;
+pub use print::{Printed, PrintedText, SheetPrint};
 pub use render::{GpuSheet, SheetRenderer};
 pub use scene::SheetScene;
 pub use style::SheetStyle;

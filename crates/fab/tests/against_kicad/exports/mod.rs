@@ -174,7 +174,7 @@ pub fn ours(export: &Export, board: &Board, options: &Options) -> Set {
         File {
             name: path.file_name().unwrap().to_string_lossy().into_owned(),
             about: String::new(),
-            contents: std::fs::read_to_string(path).unwrap(),
+            contents: std::fs::read(path).unwrap(),
         }
     };
     Set {

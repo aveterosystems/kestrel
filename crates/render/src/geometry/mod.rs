@@ -28,7 +28,7 @@ pub(crate) const TOLERANCE: Nm = 1000;
 
 /// A filled shape. `r` is a radius: half the width of a line or arc, and the corners of a box.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum Solid {
+pub enum Solid {
     /// A line with round ends. With both ends in one place it is a disc.
     Line { a: Point, b: Point, r: f64 },
     /// A round-ended arc, `half` radians either side of `mid`, with y pointing down.

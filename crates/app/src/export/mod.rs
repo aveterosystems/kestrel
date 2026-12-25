@@ -6,13 +6,17 @@
 //!   each design went, and which of them are ours
 //! - `unread`: what the files will lack, as it was not read of the board, in plain words
 //! - `warnings`: what to know before files are made, and the way to each
+//! - `drawings`: PDFs of the schematic and the board, which printing uses as well
 //! - `run`: making and writing them in the background, stopping that, and asking before files of others are replaced
+//! - `print`: printing the drawing in use through the system
 //! - `view`: the window; `more`: the choices that are folded away; `outcome`: what was written
 
 mod choices;
+mod drawings;
 mod more;
 mod outcome;
 mod places;
+mod print;
 mod run;
 #[cfg(test)]
 mod tests;
@@ -42,6 +46,8 @@ pub(crate) struct Export {
     unread: Vec<String>,
     lists_unread: bool,
     lists_findings: bool,
+    /// A PDF on its way to the printer.
+    printing: Option<Task<()>>,
 }
 
 #[derive(Default)]
@@ -84,6 +90,7 @@ impl Export {
             unread: unread::of(design),
             lists_unread: false,
             lists_findings: false,
+            printing: None,
         }
     }
 
@@ -93,8 +100,10 @@ impl Export {
             working @ Stage::Working(_) => working,
             _ => Stage::Choosing,
         };
+        let printing = self.printing.take();
         *self = Self {
             stage,
+            printing,
             ..Self::new(design)
         };
     }

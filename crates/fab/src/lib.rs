@@ -28,6 +28,7 @@
 //! - `progress`: how far the work is, and stopping it.
 //! - `set`: the whole set of files, and writing it.
 //! - `image`: what is on a layer.
+//! - `drawing`: the same as plain lines and areas, for a drawing of the board.
 //! - `gerber`: writing a layer as a Gerber file.
 //! - `drill`: Excellon files and drill maps.
 //! - `job`: the Gerber job file.
@@ -37,6 +38,7 @@
 //! What texts say, and their letters, come from `ecad-text`.
 
 mod assembly;
+mod drawing;
 mod drill;
 mod finding;
 mod gerber;
@@ -47,8 +49,9 @@ mod parts;
 mod progress;
 mod set;
 
+pub use drawing::{Drawn, drawing, holes};
 pub use finding::{Finding, FindingKind};
 pub use options::{Contents, Options, Program};
 pub use parts::{Column, ListChoice, ListColumn, PartsLine, PartsList, Placed, Review, columns_of, first_pad};
 pub use progress::Progress;
-pub use set::{File, Report, Set, Sums, Target, Written, export, make, make_watched, strangers, write};
+pub use set::{File, Report, Set, Sums, Target, Written, export, make, make_watched, safe_name, strangers, write};
