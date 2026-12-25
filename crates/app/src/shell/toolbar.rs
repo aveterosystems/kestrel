@@ -74,8 +74,12 @@ impl Workspace {
         };
         place(rect)
             .flex()
-            .items_start()
-            .gap(px(6.))
+            .items_center()
+            .gap(px(4.))
+            .pl(px(6.))
+            .pr(px(6.))
+            .border_b_1()
+            .border_color(theme.line)
             .whitespace_nowrap()
             .child(self.side_button("sideleft", Side::Left, icons::LEFT, cx))
             .child(
@@ -87,9 +91,7 @@ impl Workspace {
                         .flex_shrink_1()
                         .min_w_0()
                         .overflow_x_scroll()
-                        // The choice of simulation brings a frame of its own.
-                        .when(self.view != View::Simulate, |s| s.bg(theme.panel).shadow(theme.edge()))
-                        .rounded(px(8.)),
+                        .rounded(px(6.)),
                     &self.scroll("tools"),
                     tools
                         .role(Role::Toolbar)
@@ -104,14 +106,13 @@ impl Workspace {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .h(px(30.))
                     .when(!note.is_empty(), |s| s.px(px(8.)))
                     .flex()
                     .items_center()
                     .text_color(theme.ink2)
                     .child(div().min_w_0().truncate().child(note)),
             )
-            .child(self.view_buttons(cx))
+            .child(self.checks_button(cx))
             .child(self.side_button("sidebottom", Side::Bottom, icons::BOTTOM, cx))
             .child(self.side_button("sideright", Side::Right, icons::RIGHT, cx))
     }
@@ -134,7 +135,7 @@ impl Workspace {
                 Side::Right => "Show or hide the right side",
             },
             body,
-            false,
+            true,
             theme,
         )
         .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
@@ -148,9 +149,11 @@ impl Workspace {
     fn result_kinds(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let on = SIMS.iter().position(|s| s.0 == self.result_kind);
         let names = SIMS.iter().map(|sim| choice(sim.1)).collect();
-        seg("modes", Seg::Bar, names, on, &self.theme, cx, |this, i, _, cx| {
+        // Without a ground of its own, like the tools it stands in for.
+        seg("modes", Seg::Plain, names, on, &self.theme, cx, |this, i, _, cx| {
             this.simulate(SIMS[i].0, cx);
         })
+        .bg(gpui::transparent_black())
     }
 
     fn drawing_tools(&self, narrow: bool, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -170,7 +173,7 @@ impl Workspace {
             list.push(self.tool);
         }
         let on = list.iter().position(|id| *id == self.tool);
-        glide("tools", on, plate(theme, theme.thumb, 8., true))
+        glide("tools", on, plate(theme, theme.thumb, 6., true))
             .children(list.into_iter().map(|id| self.tool_button(id, narrow, cx)))
             .when(self.view != View::Schematic, |s| {
                 s.child(self.filter_button(narrow, cx))
@@ -191,13 +194,13 @@ impl Workspace {
         opens(button, cx, |this, at, window, cx| {
             this.open_popover(Popover::Filter, Some(at), window, cx);
         })
-        .h(px(30.))
+        .h(px(26.))
         .px(px(if narrow { 6. } else { 8. }))
         .gap(px(7.))
-        .rounded(px(8.))
+        .rounded(px(6.))
         .text_color(if few { theme.gold_text } else { theme.ink2 })
         .when(!few, |s| s.hover(move |s| s.text_color(over)))
-        .child(wash(theme.raised, 8.))
+        .child(wash(theme.raised, 6.))
         .child(icon(icons::FILTER))
         .when(few && !narrow, |s| {
             s.child(div().relative().child(if picked.is_empty() {
@@ -209,62 +212,14 @@ impl Workspace {
         .tooltip(tip(theme, "What clicks and boxes can select", self.keys.text("filter")))
     }
 
-    /// Turning the board, seeing it in 3D, and fitting it to the view.
-    fn view_buttons(&self, cx: &mut Context<Self>) -> Div {
-        let theme = &self.theme;
-        let flat = self.view == View::Schematic;
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap(px(4.))
-            .when(!flat, |s| {
-                let keys = [self.keys.text("d2"), self.keys.text("d3")];
-                let list = ["2D", "3D"].into_iter().zip(keys).map(|(n, k)| {
-                    let mut c = choice(n);
-                    c.tip = Some((format!("Show the board in {n}").into(), k));
-                    c
-                });
-                s.child(
-                    seg(
-                        "dims",
-                        Seg::Bar,
-                        list.collect(),
-                        Some(usize::from(self.split_in_3d)),
-                        theme,
-                        cx,
-                        |this, i, window, cx| {
-                            // The keyboard goes with the picture, not to the button.
-                            this.focus.focus(window, cx);
-                            this.run(["d2", "d3"][i], window, cx);
-                        },
-                    )
-                    .aria_label("Board view"),
-                )
-                .child(
-                    icon_button("flip", "Flip board", icons::FLIP, false, theme)
-                        .text_color(theme.ink3)
-                        .tooltip(tip(theme, "Flip board", self.keys.text("flip")))
-                        .on_click(cx.listener(|this, _, window, cx| this.run("flip", window, cx))),
-                )
-            })
-            .child(self.checks_button(cx))
-            .child(
-                icon_button("fit", "Fit to view", icons::FIT, false, theme)
-                    .text_color(theme.ink3)
-                    .tooltip(tip(theme, "Fit to view", self.keys.text("fit")))
-                    .on_click(cx.listener(|this, _, window, cx| this.run("fit", window, cx))),
-            )
-    }
-
     /// Checks the drawing that is worked on.
     fn checks_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let (id, name) = match self.sheet_active() {
             true => ("erc", "Check the schematic"),
             false => ("drc", "Check the board"),
         };
-        icon_button("checks", name, icons::CHECK, false, &self.theme)
-            .text_color(self.theme.ink3)
+        icon_button("checks", name, icons::CHECK, true, &self.theme)
+            .debug_selector(|| "checks".into())
             .when(!self.is_available(id), |s| s.opacity(0.45))
             .tooltip(tip(&self.theme, name, self.keys.text(id)))
             .on_click(cx.listener(move |this, _, window, cx| this.run(id, window, cx)))
@@ -279,14 +234,14 @@ impl Workspace {
         press(id, name, theme)
             .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
             .when(!ready, |s| s.aria_description("Not available"))
-            .h(px(30.))
+            .h(px(26.))
             .px(px(if narrow { 6. } else { 8. }))
             .gap(px(7.))
-            .rounded(px(8.))
+            .rounded(px(6.))
             .text_color(if on { theme.ink } else { theme.ink2 })
             .when(!ready, |s| s.opacity(0.45))
             .hover(move |s| s.text_color(over))
-            .when(!on, |s| s.child(wash(theme.raised, 8.)))
+            .when(!on, |s| s.child(wash(theme.raised, 6.)))
             .child(icon(icons::tool(id)))
             .when((on || self.settings.layout.tool_names) && !narrow, |s| {
                 s.child(

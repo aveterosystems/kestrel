@@ -1,6 +1,7 @@
 //! The drawing areas: the board, the schematic and the board in 3D, and what they share.
 //!
-//! - `panes`: which drawing fills which area, and the names and layer controls that float over them
+//! - `panes`: which drawing fills which area, and the layer controls that float over them
+//! - `bar`: the bar along the top of each drawing, with its name and its own buttons
 //! - `start`: what is there instead of them while no project is open
 //! - `eye`: the camera of a flat drawing and how it moves
 //! - `movement`: moving a drawing with the wheel, a pinch, a drag or the keys
@@ -10,6 +11,7 @@
 //! - `card`: getting a scene onto the graphics card
 //! - `board`, `schematic`, `board_3d`: the three drawings
 
+mod bar;
 pub(crate) mod board;
 pub(crate) mod board_3d;
 mod card;

@@ -71,7 +71,8 @@ impl Layout {
             Panes::Both => self.split,
         };
         let share = if self.swap { 1. - share } else { share };
-        let gap = if panes == Panes::Both { self.gap() } else { 0. };
+        // Two drawings in the one panel are parted by a line, not a gap.
+        let gap = if panes == Panes::Both { 1. } else { 0. };
         let (one, two, between);
         if self.stack {
             let cut = (area.h - gap) * share;

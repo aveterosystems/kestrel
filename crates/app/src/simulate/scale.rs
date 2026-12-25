@@ -22,9 +22,9 @@ impl Workspace {
         Some(
             div()
                 .absolute()
-                .right(px(14.))
-                // Below the cube in 3D.
-                .top(px(if self.board_3d.shown { 108. } else { 14. }))
+                // The key of a drawing keeps to its lower left corner, out of the way of its bar.
+                .left(px(12.))
+                .bottom(px(12.))
                 .flex()
                 .flex_col()
                 .gap(px(6.))

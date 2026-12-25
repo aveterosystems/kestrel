@@ -36,14 +36,14 @@ fn check(layout: &Layout) {
 
 #[test]
 fn standard_layout_matches_the_mockup_to_the_pixel() {
-    // Read off the mockup at 1480 by 872.
+    // Read off the mockup at 1480 by 872. The two drawings share the middle panel, a line apart.
     let f = frame(&Layout::default());
     assert_eq!(f.panel(Layers), Some(Rect::new(6., 42., 236., 435.)));
     assert_eq!(f.panel(Browse), Some(Rect::new(6., 483., 236., 359.)));
     assert_eq!(f.panel(Props), Some(Rect::new(1170., 42., 304., 800.)));
     assert_eq!(
         f.panes,
-        [Rect::new(248., 78., 455., 764.), Rect::new(709., 78., 455., 764.)]
+        [Rect::new(248., 78., 457.5, 764.), Rect::new(706.5, 78., 457.5, 764.)]
     );
     assert_eq!(f.panel(Tables), None);
 }

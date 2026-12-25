@@ -9,8 +9,9 @@ use gpui::{
 
 use crate::{
     commands::{OpenRecent, Run},
+    layout::Panel,
     widgets::Pressed,
-    workspace::Workspace,
+    workspace::{View, Workspace},
 };
 
 impl Render for Workspace {
@@ -38,6 +39,11 @@ impl Render for Workspace {
             // The panels would have nothing in them.
             layout
                 .without_sides()
+                .arrange(size, self.panes(), &self.natural_heights)
+        } else if self.view == View::Schematic {
+            // The sheets are a list beside the nets and parts, so the schematic has no use for layers.
+            layout
+                .without(Panel::Layers)
                 .arrange(size, self.panes(), &self.natural_heights)
         } else {
             layout.arrange(size, self.panes(), &self.natural_heights)
@@ -78,7 +84,9 @@ impl Render for Workspace {
             .text_size(px(12.5))
             .line_height(px(17.5))
             .child(self.title_bar(window, cx))
+            .child(self.middle_back())
             .children(self.panes_view(step.now.panes, cx))
+            .child(self.middle_edge())
             .children(self.name_box_view(window, cx))
             .child(bar)
             .children(panels)

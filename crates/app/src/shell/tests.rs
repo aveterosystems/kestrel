@@ -1,0 +1,39 @@
+use gpui::TestAppContext;
+
+use crate::{example, layout::Panel, workspace::tests::open};
+
+/// The buttons at the right of the toolbar stay where they are in every view, and each drawing has its own bar.
+#[gpui::test]
+fn the_toolbar_keeps_its_place_and_every_drawing_has_a_bar(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    let mut places = vec![];
+    for (id, bars) in [
+        ("vboard", &["fit 1"][..]),
+        ("vsch", &["fit 0"]),
+        ("vsplit", &["fit 0", "fit 1"]),
+        ("simdrop", &["fit 1"]),
+    ] {
+        view.update_in(cx, |this, window, cx| this.run(id, window, cx));
+        cx.run_until_parked();
+        places.push(cx.debug_bounds("checks").expect("the checks button shows"));
+        for bar in bars {
+            assert!(cx.debug_bounds(bar).is_some(), "{id} has no {bar}");
+        }
+    }
+    assert!(places.windows(2).all(|w| w[0] == w[1]), "{places:?}");
+}
+
+/// The sheets are a list beside the nets and parts in every view, so the schematic has no Layers panel.
+#[gpui::test]
+fn sheets_are_always_a_list_beside_nets_and_parts(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    for (id, layers) in [("vboard", true), ("vsch", false), ("vsplit", true)] {
+        view.update_in(cx, |this, window, cx| this.run(id, window, cx));
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("Sheets").is_some(), "{id}");
+        let has = view.read_with(cx, |this, _| this.frame.panel(Panel::Layers).is_some());
+        assert_eq!(has, layers, "{id}");
+    }
+}

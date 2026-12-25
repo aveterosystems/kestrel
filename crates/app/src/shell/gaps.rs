@@ -20,6 +20,8 @@ impl Workspace {
         let tall = rect.h > rect.w;
         let held = matches!(self.drag, Some(Drag::Gap { gap: g, .. }) if g == gap);
         let (grip, act) = (theme.ink3, theme.act);
+        // Two drawings share one panel, so a line parts them where panels have a gap.
+        let line = (gap == Gap::Split).then_some(theme.line);
         let name = match gap {
             Gap::Side(s) => format!("Resize the {} side", s.name()),
             Gap::Panel(p) => format!("Resize {}", p.title()),
@@ -83,6 +85,15 @@ impl Workspace {
                 canvas(
                     |b, window, _| window.insert_hitbox(b, HitboxBehavior::Normal),
                     move |b, hit, window, cx| {
+                        if let Some(line) = line {
+                            let s = if tall {
+                                size(px(1.), b.size.height)
+                            } else {
+                                size(b.size.width, px(1.))
+                            };
+                            let mid = Bounds::new(b.center() - point(s.width / 2., s.height / 2.), s);
+                            window.paint_quad(fill(mid, line));
+                        }
                         let on = f32::from(u8::from(held || hit.is_hovered(window)));
                         let a = eased("shade", on, 160, Easing::EaseOut, window, cx);
                         let long = 32. * (0.4 + 0.6 * eased("size", on, 280, POP, window, cx));

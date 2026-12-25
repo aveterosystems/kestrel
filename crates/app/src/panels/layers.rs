@@ -1,4 +1,4 @@
-//! The layers panel: the layer being worked on, which can be seen, and what happens to the others.
+//! The layers panel: the layer being worked on and which can be seen. What happens to the others is on the board.
 
 use ecad_model::StackKind;
 use gpui::{
@@ -7,13 +7,11 @@ use gpui::{
 };
 
 use crate::{
-    drawings::shows::OtherLayers,
     layout::Panel,
-    overlays::Popover,
     panels::section::scroller,
     theme::{Theme, hex},
-    widgets::{Seg, choice, glide, icon, icons, ms, opens, press, quiet, seg, tip, wash},
-    workspace::{View, Workspace},
+    widgets::{glide, icon, icons, ms, press, tip, wash},
+    workspace::Workspace,
 };
 
 /// A layer held down shows alone until it is let go.
@@ -25,64 +23,13 @@ pub(crate) struct SoloLayer {
 impl Workspace {
     pub(super) fn layers_body(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let scroll = self.scroll("layers");
-        if self.view == View::Schematic {
-            let rows = self.sheet_rows(cx);
-            let body = self.measure_panel(Panel::Layers, div().flex().flex_col().px(px(6.)).children(rows), cx);
-            return scroller("sheets", &scroll, body).into_any_element();
-        }
         let body = div()
             .flex()
             .flex_col()
-            .child(self.other_layers(cx))
             .child(self.copper_layers(cx))
             .child(self.extra_layers(cx));
         let body = self.measure_panel(Panel::Layers, body, cx);
         scroller("layers", &scroll, body).into_any_element()
-    }
-
-    /// What happens to the layers that are not being worked on.
-    fn other_layers(&self, cx: &mut Context<Self>) -> Div {
-        let theme = &self.theme;
-        let others = [OtherLayers::Show, OtherLayers::Dim, OtherLayers::Hide];
-        let on = others.iter().position(|o| *o == self.board_shows.others);
-        let keys = self.keys.text("others");
-        let list = [
-            ("All", "Show every layer"),
-            ("Dim", "Dim the other layers"),
-            ("Only", "Show only the layer you are on"),
-        ];
-        let list = list.map(|(name, about)| {
-            let mut c = choice(name);
-            c.tip = Some((about.into(), keys.clone()));
-            c
-        });
-        let view =
-            quiet("view", "View", false, theme).tooltip(tip(theme, "What the board shows", self.keys.text("viewopts")));
-        div()
-            .flex()
-            .items_center()
-            .gap(px(6.))
-            .px(px(8.))
-            .pb(px(8.))
-            .child(
-                seg(
-                    "others",
-                    Seg::Wide,
-                    list.into(),
-                    on,
-                    theme,
-                    cx,
-                    move |this, i, _, cx| {
-                        this.board_shows.others = others[i];
-                        cx.notify();
-                    },
-                )
-                .aria_label("Other layers")
-                .flex_1(),
-            )
-            .child(opens(view, cx, |this, at, window, cx| {
-                this.open_popover(Popover::View, Some(at), window, cx);
-            }))
     }
 
     /// The copper in the order of the stack, with what lies between.
