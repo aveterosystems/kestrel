@@ -75,9 +75,11 @@ impl Workspace {
                 MouseButton::Left,
                 cx.listener(move |this, _, _, cx| this.hold_layer(i, cx)),
             )
-            .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| this.release_layer(cx)))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, cx| this.release_layer(cx)))
-            .on_click(cx.listener(move |this, _, _, cx| this.set_layer(i, cx)))
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(move |this, _, _, cx| this.release_layer(i, false, cx)),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| this.release_layer(i, true, cx)))
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |this, _, _, cx| this.toggle_seen(i, cx)),
