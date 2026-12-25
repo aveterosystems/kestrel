@@ -25,7 +25,7 @@ mod truth;
 mod view;
 
 pub use camera::{Camera, Face, LENS, Volume};
-pub use parts::{Failed, Library, Progress};
+pub use parts::{Failed, Library, Progress, triangles};
 pub use pick::Hit;
 #[cfg(test)]
 pub(crate) use render::SHADER;

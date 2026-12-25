@@ -54,6 +54,46 @@ pub fn load_libraries(top: &Path, schematic: &Schematic, folders: &KicadFolders)
     }
 }
 
+/// Which of the two tables of libraries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum LibraryKind {
+    Symbols,
+    Footprints,
+}
+
+impl LibraryKind {
+    /// What KiCad calls the file of the table, in the user's settings and beside a project.
+    pub fn table(self) -> &'static str {
+        match self {
+            Self::Symbols => "sym-lib-table",
+            Self::Footprints => "fp-lib-table",
+        }
+    }
+}
+
+/// A library that is switched on in a table.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListedLibrary {
+    pub name: Arc<str>,
+    /// With its variables filled in.
+    pub path: PathBuf,
+    /// Whether it is of KiCad's own kind, which is the only one that is read.
+    pub is_kicads: bool,
+}
+
+/// The libraries that a project in this folder can use, by name: those of the user, and its own in place of any
+/// with the same name.
+pub fn listed_libraries(project: &Path, folders: &KicadFolders, kind: LibraryKind) -> Vec<ListedLibrary> {
+    let rows = Places { project, folders }.table(kind.table());
+    let on = rows.into_iter().filter(|(_, row)| !row.off);
+    on.map(|(name, row)| ListedLibrary {
+        name,
+        is_kicads: row.kind == "KiCad",
+        path: row.path.into(),
+    })
+    .collect()
+}
+
 /// A line of a table.
 pub(crate) struct Row {
     kind: String,
