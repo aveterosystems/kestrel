@@ -17,4 +17,5 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [dev-dependencies]
+ecad-connect = { path = "../connect" }
 ecad-kicad = { path = "../kicad" }

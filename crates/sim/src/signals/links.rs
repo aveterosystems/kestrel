@@ -1,0 +1,242 @@
+//! The kinds of link a board can have, how quick the edges of each may be, and which words in a name give
+//! it away. Tables of data, with one short function that reads them.
+
+use super::Edge;
+use super::pairs::other_name;
+use super::words::{Word, words};
+
+/// A kind of link, and the quickest edge a transmitter of it may have.
+#[derive(Debug, PartialEq)]
+pub struct Link {
+    /// As it follows "taken as".
+    pub name: &'static str,
+    /// Seconds from 10 to 90 %, or from 20 to 80 %.
+    stated: Stated,
+    /// Who states that, and of what.
+    pub source: &'static str,
+}
+
+#[derive(Debug, PartialEq)]
+enum Stated {
+    From10(f64),
+    From20(f64),
+}
+
+impl Link {
+    pub fn edge(&self) -> Edge {
+        match self.stated {
+            Stated::From10(seconds) => Edge::from_10_to_90(seconds),
+            Stated::From20(rise) => Edge { rise },
+        }
+    }
+
+    /// The quickest edge in words, such as "30 ps from 20 to 80 %".
+    pub fn quickest(&self) -> String {
+        let (seconds, levels) = match self.stated {
+            Stated::From10(seconds) => (seconds, "10 to 90"),
+            Stated::From20(seconds) => (seconds, "20 to 80"),
+        };
+        format!("{} ps from {levels} %", (seconds * 1e13).round() / 10.0)
+    }
+}
+
+/// What the words in a name say of a signal.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Kind {
+    Link(&'static Link),
+    /// It is slow, or switches so seldom that nobody minds what its edges do.
+    Slow,
+}
+
+use Stated::{From10, From20};
+
+macro_rules! links {
+    ($($id:ident: $name:literal, $stated:expr, $source:literal;)*) => {
+        $(pub(super) static $id: Link = Link { name: $name, stated: $stated, source: $source };)*
+    };
+}
+
+// Where a standard states a slew rate, the time is that for the stretch of volts it is measured over. From 20 to
+// 80 % takes no less. docs/RETURN_PATHS.md quotes each source and says how it was read.
+links! {
+    ORDINARY: "ordinary logic", From10(800e-12),
+        "the quickest pin of a Microchip SAM9X60, into 10 pF. Many makers state only how slow a pin may be";
+    PAIR: "LVDS", From20(200e-12), "the quickest output of a TI DS90LV049Q-Q1";
+    PCIE: "PCI Express at 5 GT/s", From20(30e-12), "0.15 of a bit in a draft of PCI Express 2.0, as Tektronix quotes it";
+    PCIE_CLOCK: "a PCI Express clock", From20(75e-12),
+        "4 V/ns over 300 mV in the PCI Express card specification, as TI SNAA386 quotes it";
+    USB3: "USB 3", From20(40e-12), "a TI TUSB546-DCI, as the standard has no limit";
+    USB2: "USB 2.0 High Speed", From10(300e-12), "test EL_6 of the USB-IF";
+    HDMI: "HDMI 2.0", From20(42.5e-12), "HDMI test HF1-2, as Diodes quotes it";
+    HDMI_CLOCK: "an HDMI clock", From20(75e-12), "HDMI test HF1-2, as Diodes quotes it";
+    DISPLAY_PORT: "DisplayPort", From20(40e-12), "the USB 3 side of a TI TUSB546-DCI, which carries DisplayPort too";
+    MIPI: "MIPI D-PHY 1.2", From20(50e-12), "Synopsys at the MIPI Alliance, 2017";
+    SFI: "SFI at 10 Gb/s", From20(34e-12), "SFF-8431 4.1, table 12";
+    SGMII: "SGMII", From20(100e-12), "a TI DP83869HM";
+    SATA: "SATA at 6 Gb/s", From20(33e-12), "Serial ATA 3.5a, table 54";
+    LPDDR4: "LPDDR4", From20(24.4e-12), "9 V/ns over 0.2 V in Micron's data sheet, for the memory's own outputs";
+    DDR4: "DDR4", From20(40e-12), "9 V/ns over 0.36 V in JESD79-4, for the memory's own outputs";
+    DDR3: "DDR3", From20(48.6e-12), "5 V/ns over 0.24 V in Micron's data sheet, for the memory's own outputs";
+    ETHERNET: "Ethernet to 1000BASE-T", From10(3e-9), "ANSI X3.263 9.1.6, as the UNH InterOperability Lab quotes it";
+}
+
+/// Words that give a link away.
+struct Mark {
+    link: &'static Link,
+    /// One of these has to be there.
+    any: &'static [&'static str],
+    /// And one of these, if there are some.
+    with: &'static [&'static str],
+    /// Only for the two nets of a pair.
+    pair: bool,
+}
+
+const fn mark(link: &'static Link, any: &'static [&'static str], with: &'static [&'static str], pair: bool) -> Mark {
+    Mark { link, any, with, pair }
+}
+
+const CLOCK: &[&str] = &["CLK*", "CK*", "REFCLK*", "CKREF*"];
+const PCI: &[&str] = &["PCI*", "PEX*", "PEG*"];
+const SERIAL: &[&str] = &[
+    "SFP*", "SFI*", "XFI*", "QSFP*", "GTH*", "GTX*", "GTY*", "GTP*", "MGT*", "UPHY*",
+];
+
+/// The first one that fits counts.
+static MARKS: [Mark; 21] = [
+    mark(&PCIE_CLOCK, PCI, CLOCK, true),
+    mark(&PCIE, PCI, &[], true),
+    mark(&PCIE, &["PET", "PER", "PETP", "PETN", "PERP", "PERN"], &[], true),
+    mark(&USB3, &["USB*", "SS"], &["TX*", "RX*"], true),
+    mark(&USB3, &["SSTX*", "SSRX*"], &[], false),
+    mark(&USB3, &["USB*"], &["RXDP", "RXDM", "TXDP", "TXDM"], false),
+    mark(&USB2, &["USB*"], &["D", "DP", "DM", "DN"], false),
+    mark(&USB2, &["USB*"], &[], true),
+    mark(&HDMI_CLOCK, &["HDMI*", "TMDS*", "DVI*"], CLOCK, true),
+    mark(&HDMI, &["HDMI*", "TMDS*", "DVI*"], &[], true),
+    mark(
+        &DISPLAY_PORT,
+        &["DP", "EDP", "DISPLAYPORT"],
+        &["TX", "ML", "LANE", "D", "L"],
+        true,
+    ),
+    mark(&MIPI, &["CSI*", "DSI*", "DPHY*", "MIPI*"], &[], true),
+    mark(&SATA, &["SATA*"], &[], true),
+    mark(&SGMII, &["SGMII*", "QSGMII*"], &[], true),
+    mark(&PAIR, SERIAL, CLOCK, true),
+    mark(&SFI, SERIAL, &[], true),
+    mark(&ETHERNET, &["ETH*", "MDI", "TRD", "TRX", "TD", "RD"], &[], true),
+    mark(&LPDDR4, &["LPDDR*"], &[], false),
+    mark(&DDR4, &["DDR4*", "DDR5*"], &[], false),
+    mark(&DDR3, &["DDR*", "DQS*"], &[], false),
+    mark(&USB2, &["D"], &[], true),
+];
+
+/// Resets, enables, lights, buses that a resistor pulls up, and nets that carry no signal at all.
+#[rustfmt::skip]
+static SLOW: [&str; 101] = [
+    "RST", "RESET", "PERST", "POR", "SRST", "HRESET", "EN", "ENABLE", "PEN", "SHDN", "SLEEP", "STBY", "SUSCLK", "DIS",
+    "DISABLE", "TXDIS", "RECOVERY", "LED*", "BL", "PG", "PGOOD", "PWRGD", "PWR", "POWER", "GOOD", "DONE", "INIT",
+    "PROG", "INT", "IRQ", "ALERT", "FAULT", "FLT", "FLG", "ERR", "WAKE", "PEWAKE", "CLKREQ", "PRSNT", "PRESENT",
+    "DET", "DETECT", "HPD", "HPDIN", "HOTPLUG", "CEC", "CC", "SBU", "AUX", "ID", "MODABS", "ABS", "RSSI", "LOS",
+    "VCONN", "DISCH", "SCL", "SDA", "I2C", "SMB", "SMBUS", "MDC", "MDIO", "UART", "CTS", "RTS", "CAN", "BOOT",
+    "BOOTSEL", "MODE", "STRAP", "CFG", "SEL", "WP", "HOLD", "BTN", "BUTTON", "BUT", "KEY", "SW", "LX", "PHASE",
+    "VDRV", "FB", "COMP", "ISET", "ILIM", "SENSE", "MON", "VREF", "VBUS", "ZQ", "NTC", "TEMP", "FAN", "PWM", "TACH",
+    "ADC", "XTAL", "XTALIN", "XTALOUT",
+];
+
+/// Nothing if no word says what it is.
+pub(super) fn kind(words: &[Word], pair: bool) -> Option<Kind> {
+    let any = |all: &[&str]| words.iter().any(|w| w.is_one_of(all));
+    if any(&SLOW) || words.iter().any(|w| w.without_mark().is_one_of(&SLOW)) {
+        return Some(Kind::Slow);
+    }
+    let fits = |m: &&Mark| (pair || !m.pair) && any(m.any) && (m.with.is_empty() || any(m.with));
+    MARKS.iter().find(fits).map(|m| Kind::Link(m.link))
+}
+
+/// The same for the name of a pin. One that can be many things does not say which of them this is, and one that
+/// is no half of a pair says nothing of pairs, such as the D30 of a connector.
+pub(super) fn kind_of_pin(function: &str, pair: bool) -> Option<Kind> {
+    let words = words(function);
+    let open = words.iter().any(|w| w.is_of_a_port() || w.is_one_of(&["GPIO*", "IO*"]));
+    (!open && !function.contains(['/', ',']) && !function.contains("{slash}"))
+        .then(|| kind(&words, pair && other_name(function).is_some()))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn named(name: &str, pair: bool) -> Option<&'static str> {
+        kind(&words(name), pair).map(|kind| match kind {
+            Kind::Link(link) => link.name,
+            Kind::Slow => "slow",
+        })
+    }
+
+    #[test]
+    fn names_from_real_boards_say_what_they_are() {
+        // From the CM5 Minima, Jetson AGX Thor baseboard, VME-WREN and Tiny Tapeout boards that come with KiCad.
+        for (name, wanted) in [
+            ("/M.2/PCIe_{C5x4}.TX3+", Some("PCI Express at 5 GT/s")),
+            ("/M.2/M2_M_PET0_P", Some("PCI Express at 5 GT/s")),
+            ("/SoM_IO2/PCIe_{C2x1}R_CLK+", Some("a PCI Express clock")),
+            ("/USB Hub/USBC3_TX_{1}+", Some("USB 3")),
+            ("/SoM_IO2/USBSS1.RX+", Some("USB 3")),
+            ("/USB_C.D_P", Some("USB 2.0 High Speed")),
+            ("/Debugger/D+", Some("USB 2.0 High Speed")),
+            ("/CM5/HDMI_PI.D0_P", Some("HDMI 2.0")),
+            ("/CM5/HDMI_PI.CK_P", Some("an HDMI clock")),
+            ("/SoM_IO2/DP0.TX0_C+", Some("DisplayPort")),
+            ("/CSI/CAM0.CSI2_CLK+", Some("MIPI D-PHY 1.2")),
+            ("/CM5/DPHY0_P.D0_P", Some("MIPI D-PHY 1.2")),
+            ("/SFP/SFI_CONN_RX_P", Some("SFI at 10 Gb/s")),
+            ("SFP1.TX_P", Some("SFI at 10 Gb/s")),
+            ("/SoM_IO2/SFI_REFCLK+", Some("LVDS")),
+            ("/CM5/ETH_PI.TRD0_P", Some("Ethernet to 1000BASE-T")),
+            ("/USB DP Alt mode/USBC1_SBU_P", Some("slow")),
+            ("/SoM_IO2/DP0.AUX+", Some("slow")),
+            ("RS1_DATA0_P", None),
+        ] {
+            assert_eq!(named(name, true), wanted, "{name}");
+        }
+        for (name, wanted) in [
+            ("/DDR4-PS.DQ17", Some("DDR4")),
+            ("/DDR4-PS.RSTN", Some("slow")),
+            ("Net-(U21-USB3DN_RXDP3)", Some("USB 3")),
+            ("Net-(U21-USB2DN_DM3)", Some("USB 2.0 High Speed")),
+            ("/CM5/PCIE_PI.nWAKE", Some("slow")),
+            ("/M.2/PCIe_{C1x1}.~{RST}", Some("slow")),
+            ("/CM5/ETH_nLED_ACTIVITY", Some("slow")),
+            ("/I2C_{SYS}.SCL", Some("slow")),
+            ("PWR_EN", Some("slow")),
+            // Too little to go by.
+            ("/RP2040/QSPI_SD0", None),
+            ("uio4", None),
+            ("Net-(R5-Pad1)", None),
+            ("Net-(U1-DP)", None),
+            ("/USB DP Alt mode/USBC1_SSEQ0", None),
+        ] {
+            assert_eq!(named(name, false), wanted, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_pin_with_many_uses_says_nothing() {
+        assert_eq!(kind_of_pin("SCL", false), Some(Kind::Slow));
+        for pin in ["GPIO29_ADC3", "PA9/I2C1_SCL", "PB6_SCL", "SDA{slash}SDIO", "Pin_1"] {
+            assert_eq!(kind_of_pin(pin, false), None, "{pin}");
+        }
+        assert_eq!(kind_of_pin("D+", true), Some(Kind::Link(&USB2)));
+        for pin in ["d30", "D"] {
+            assert_eq!(kind_of_pin(pin, true), None, "{pin}");
+        }
+    }
+
+    #[test]
+    fn edges_are_quoted_as_their_source_states_them() {
+        assert_eq!(HDMI.quickest(), "42.5 ps from 20 to 80 %");
+        assert_eq!(USB2.quickest(), "300 ps from 10 to 90 %");
+        assert!((USB2.edge().rise - 197.0e-12).abs() < 0.1e-12 && HDMI.edge().rise == 42.5e-12);
+    }
+}

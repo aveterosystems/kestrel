@@ -31,6 +31,11 @@ impl Lost {
             most: (a.max(b) * (1.0 + LOW) + TRACKS).min(1.0),
         }
     }
+
+    /// Whether it may be more than the tracks by themselves leave in doubt. Below that it says nothing of the via.
+    pub fn stands_out(self) -> bool {
+        self.most >= 2.0 * TRACKS
+    }
 }
 
 /// The figure for one stack of planes, and nothing where there is none to cross. `None` where it is

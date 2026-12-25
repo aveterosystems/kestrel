@@ -34,7 +34,7 @@ pub enum Unknown {
     NoPlane,
     /// The plane on this layer ends or is split beside the via.
     Broken(LayerId),
-    /// The current has to go from the plane of one net to that of another, by way of capacitors.
+    /// The current has to go between the planes of two nets, by way of capacitors. The lower net comes first.
     OtherNet(NetId, NetId),
     /// The edge is quicker than what this was checked for.
     TooQuick,
@@ -68,6 +68,21 @@ pub struct Crossed {
     /// `None` where the return current can stay on one plane.
     pub least: Option<Planes>,
     pub most: Option<Planes>,
+}
+
+impl Crossed {
+    /// With no more than so many of the nearest ground vias.
+    pub fn with_few_grounds(&self, count: usize) -> Self {
+        let few = |planes: &Option<Planes>| {
+            let mut planes = planes.clone()?;
+            planes.barrels.truncate(planes.signals + count);
+            Some(planes)
+        };
+        Self {
+            least: few(&self.least),
+            most: few(&self.most),
+        }
+    }
 }
 
 impl<'a> Returns<'a> {
@@ -271,7 +286,7 @@ fn one_net(seen: &[Seen], above: Option<usize>, inner: &[usize], below: Option<u
     });
     let ground = nets.next().ok_or(Unknown::NoPlane)?;
     match nets.find(|&net| net != ground) {
-        Some(other) => Err(Unknown::OtherNet(ground, other)),
+        Some(other) => Err(Unknown::OtherNet(ground.min(other), ground.max(other))),
         None => Ok(ground),
     }
 }

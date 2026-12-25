@@ -39,7 +39,7 @@ impl Signal {
 }
 
 /// The name of the other net of a pair, and whether the name given is that of the positive one.
-fn other_name(name: &str) -> Option<(String, bool)> {
+pub(super) fn other_name(name: &str) -> Option<(String, bool)> {
     let counted = |c: char| c.is_ascii_digit() || c == '_';
     let (at, sign) = name.char_indices().rev().find(|(_, c)| !counted(*c))?;
     let (other, positive) = match sign {
@@ -67,6 +67,8 @@ mod tests {
             ("LANE_P_12", Some(("LANE_N_12", true))),
             ("CLKN2", Some(("CLKP2", false))),
             ("DATA0", None),
+            ("USB_DP_R", None),
+            ("12_3", None),
             ("tx_p", None),
             ("", None),
             ("Ω+", Some(("Ω-", true))),

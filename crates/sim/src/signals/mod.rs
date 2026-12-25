@@ -1,6 +1,8 @@
 //! A review of what harms signals on a board.
 //!
 //! - `pairs`: which nets belong together
+//! - `speeds`: how fast each signal is, and what says so; `words`: the words in a name
+//! - `links`: the kinds of link there are, and how quick their edges may be
 //! - `changes`: where a signal goes from one layer to another
 //! - `areas`: quick answers about filled copper
 //! - `edge`: the frequencies in the edge of a signal, and how far it feels
@@ -14,13 +16,18 @@ mod areas;
 mod changes;
 mod edge;
 mod holes;
+mod links;
 mod lost;
 mod pairs;
 mod planes;
 mod returns;
 mod room;
+mod speeds;
 #[cfg(test)]
 mod tests;
+mod words;
+
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use ecad_model::{Board, LayerId, NetId, Point};
 use rayon::prelude::*;
@@ -29,16 +36,25 @@ use crate::Problem;
 use crate::impedance::{Probe, Stackup};
 use changes::{Change, Nets};
 pub use edge::Edge;
+pub use links::{Kind, Link};
 pub use lost::Lost;
 use lost::lost;
 pub use pairs::Signal;
 use planes::{Lines, Planes, Store};
-use returns::Returns;
 pub use returns::Unknown;
+use returns::{Crossed, Returns};
+pub use speeds::{Speed, Speeds, Told};
 
 /// Nothing is said of edges quicker than this many seconds, as most of what is past 10 GHz in them was
 /// never compared with a 3D solution.
 const QUICKEST: f64 = 25e-12;
+
+/// So many signals are worked out before the next ones start, so that those that come first are told first.
+const TOGETHER: usize = 16;
+
+/// So many ground vias are enough for a first look. With fewer the loss reads higher or the same: of 2040 figures
+/// on real boards none read more than 0.02 points lower, and docs/RETURN_PATHS.md says how that was measured.
+const FEW_GROUNDS: usize = 10;
 
 /// A place where a signal goes from one layer to another through planes, and what that costs it.
 #[derive(Clone, Debug, PartialEq)]
@@ -85,6 +101,27 @@ impl<'a> Review<'a> {
         changes.into_par_iter().map(one).collect()
     }
 
+    /// The layer changes of many signals, each with its own edge. `tell` hears of each signal as soon as it is
+    /// worked out, on whatever thread that was, and of nothing more once `stop` is set.
+    pub fn every(
+        &self,
+        signals: &[(Signal, Edge)],
+        stop: &AtomicBool,
+        tell: impl Fn(Signal, Edge, Vec<LayerChange>) + Sync,
+    ) {
+        for some in signals.chunks(TOGETHER) {
+            some.par_iter().for_each(|&(signal, edge)| {
+                if stop.load(Ordering::Relaxed) {
+                    return;
+                }
+                let changes = self.layer_changes(signal.net, edge);
+                if !stop.load(Ordering::Relaxed) {
+                    tell(signal, edge, changes);
+                }
+            });
+        }
+    }
+
     /// Of the tracks on the upper and on the lower layer. A via in a pad has none on that side, and
     /// what is there is taken to fit the track on the other.
     fn ohms(&self, change: &Change) -> Result<[f64; 2], Unknown> {
@@ -106,8 +143,18 @@ impl<'a> Review<'a> {
             drive: &[1.0, -1.0][..change.vias.len()],
             ohms: self.ohms(change)?,
         };
-        let one = |planes: &Option<Planes>| lost(planes.as_ref(), &lines, edge, &self.store).ok_or(Unknown::OutOfReach);
-        let (least, most) = (one(&crossed.least)?, one(&crossed.most)?);
-        Ok(Lost::between(least, most))
+        let first = self.between(&crossed.with_few_grounds(FEW_GROUNDS), &lines, edge);
+        // Most places lose too little to matter, and this takes a quarter of the time.
+        if let Ok(first) = first
+            && !first.stands_out()
+        {
+            return Ok(Lost { least: 0.0, ..first });
+        }
+        self.between(&crossed, &lines, edge)
+    }
+
+    fn between(&self, crossed: &Crossed, lines: &Lines, edge: Edge) -> Result<Lost, Unknown> {
+        let one = |planes: &Option<Planes>| lost(planes.as_ref(), lines, edge, &self.store).ok_or(Unknown::OutOfReach);
+        Ok(Lost::between(one(&crossed.least)?, one(&crossed.most)?))
     }
 }

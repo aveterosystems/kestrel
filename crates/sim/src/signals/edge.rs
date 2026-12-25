@@ -12,6 +12,8 @@ use crate::impedance::LIGHT;
 
 /// How many σ such an edge takes from 20 to 80 % of its height: 2·√2·erfinv(0.6).
 const RISE: f64 = 1.683_242;
+/// The same from 10 to 90 %: 2·√2·erfinv(0.8).
+const LONG_RISE: f64 = 2.563_103;
 /// Between the angular frequencies that are added up, in 1/σ. The sum repeats itself after 2π/STEP.
 const STEP: f64 = 0.4;
 /// Past this many steps there is less than 0.001 % of the energy.
@@ -31,6 +33,18 @@ pub struct Edge {
 }
 
 impl Edge {
+    /// From the seconds that the same edge takes from 10 to 90 %, as many data sheets state it.
+    pub const fn from_10_to_90(seconds: f64) -> Self {
+        Self {
+            rise: seconds * RISE / LONG_RISE,
+        }
+    }
+
+    /// Seconds from 10 to 90 % of its height.
+    pub fn long_rise(self) -> f64 {
+        self.rise * LONG_RISE / RISE
+    }
+
     fn sigma(self) -> f64 {
         self.rise / RISE
     }
@@ -75,6 +89,13 @@ mod tests {
     /// A wave that comes out some σ late.
     fn late(hertz: Number, by: f64) -> Number {
         (Number::new(0.0, -2.0 * PI * by * EDGE.sigma()) * hertz).exp()
+    }
+
+    #[test]
+    fn an_edge_is_the_same_whichever_way_it_is_stated() {
+        // The normal distribution has 20 % below −0.841621 σ, and 10 % below −1.281552 σ.
+        assert!((RISE / 2.0 - 0.841_621).abs() < 1e-6 && (LONG_RISE / 2.0 - 1.281_552).abs() < 1e-6);
+        assert!((Edge::from_10_to_90(EDGE.long_rise()).rise - EDGE.rise).abs() < 1e-24);
     }
 
     #[test]

@@ -1585,6 +1585,7 @@ name = "ecad-sim"
 version = "0.1.0"
 dependencies = [
  "complex-bessel",
+ "ecad-connect",
  "ecad-kicad",
  "ecad-model",
  "i_overlay",

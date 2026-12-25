@@ -13,7 +13,7 @@ use ecad_model::{Nm, Point};
 use serde::{Deserialize, Serialize};
 
 pub use surroundings::{Air, Copper, Laminate, Standing};
-pub use targets::{Profile, Signals, Target, USUAL_EDGE};
+pub use targets::{Profile, Rise, Signals, Target};
 
 /// The newest version this code can read. Raise it when an older reader would misunderstand a file.
 pub const VERSION: u32 = 1;
@@ -69,7 +69,11 @@ impl Setup {
             Some(v) if v > VERSION => {
                 Err("The simulation setup was saved by a newer version of this program. Update to open it.".into())
             }
-            Some(_) => serde_json::from_str(text).map_err(broken),
+            Some(_) => {
+                let mut saved = serde_json::from_str(text).map_err(broken)?;
+                targets::move_edges(&mut saved);
+                serde_json::from_value(saved).map_err(broken)
+            }
         }
     }
 

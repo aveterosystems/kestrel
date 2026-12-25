@@ -1,25 +1,27 @@
-//! Lists where the signals of a board lose the most power by changing layer.
-//! Run with `cargo run --release -p ecad-sim --example signals 50 board.kicad_pcb`, where 50 is how many
-//! picoseconds an edge takes from 20 to 80 %.
+//! Lists how fast the signals of a board are taken to be, and where they lose the most by changing layer.
+//! Run with `cargo run --release -p ecad-sim --example signals board.kicad_pcb`. With a number before the
+//! boards, every edge is taken to rise in that many picoseconds from 20 to 80 %.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 use std::time::Instant;
 
 use ecad_model::{Board, NetId, to_mm};
+use ecad_sim::Signals;
 use ecad_sim::impedance::is_line;
-use ecad_sim::signals::{Edge, LayerChange, Review, Signal, Unknown};
+use ecad_sim::signals::{Edge, Kind, LayerChange, Review, Signal, Speeds, Unknown};
 use rayon::prelude::*;
 
 fn main() {
-    let mut args = std::env::args().skip(1);
-    let Some(picoseconds) = args.next().and_then(|p| p.parse::<f64>().ok()) else {
-        return println!("signals <picoseconds> <board.kicad_pcb>...");
-    };
-    let edge = Edge {
+    let mut files: Vec<String> = std::env::args().skip(1).collect();
+    let given = files.first().and_then(|p| p.parse::<f64>().ok());
+    if given.is_some() {
+        files.remove(0);
+    }
+    let edge = given.map(|picoseconds| Edge {
         rise: picoseconds * 1e-12,
-    };
-    for file in args {
+    });
+    for file in files {
         println!("{file}");
         match ecad_kicad::load_board(Path::new(&file)) {
             Ok(loaded) => show(&loaded.board, edge),
@@ -28,25 +30,47 @@ fn main() {
     }
 }
 
-fn show(board: &Board, edge: Edge) {
+/// Every signal that is not slow, with its edge.
+fn signals(board: &Board, edge: Option<Edge>) -> Vec<(Signal, Edge)> {
+    let supplies = supplies(board);
+    let stops = |net: NetId| supplies.contains(&net) || name(board, net).contains("GND");
+    let joined: Vec<Vec<NetId>> = ecad_connect::signals(board, stops)
+        .into_iter()
+        .map(|s| s.nets)
+        .collect();
+    let speeds = Speeds::new(board, &joined);
+    let tracks = board
+        .tracks
+        .iter()
+        .filter(|t| t.net != NetId::NONE && !supplies.contains(&t.net));
+    let all: HashSet<Signal> = tracks.map(|t| Signal::of(board, t.net)).collect();
+    let mut kinds: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let mut found = vec![];
+    for signal in all.into_iter().filter(|s| is_line(board, s.net)) {
+        let speed = speeds.of(signal, &Signals::default());
+        let kind = match speed.kind {
+            Kind::Link(link) => link.name,
+            Kind::Slow => "slow",
+        };
+        kinds.entry(kind).or_default().push(name(board, signal.net));
+        found.extend(edge.or(speed.edge()).map(|edge| (signal, edge)));
+    }
+    for (kind, names) in kinds {
+        println!("  {:5} {kind}: {}", names.len(), names[..names.len().min(6)].join(", "));
+    }
+    found
+}
+
+fn show(board: &Board, edge: Option<Edge>) {
     let start = Instant::now();
     let review = match Review::new(board) {
         Ok(review) => review,
         Err(problems) => return problems.iter().for_each(|p| println!("  {}", p.text)),
     };
-    let supplies = supplies(board);
-    let mut signals: Vec<Signal> = Vec::new();
-    for track in board
-        .tracks
-        .iter()
-        .filter(|t| t.net != NetId::NONE && !supplies.contains(&t.net))
-    {
-        let signal = Signal::of(board, track.net);
-        if !signals.contains(&signal) && is_line(board, track.net) {
-            signals.push(signal);
-        }
-    }
-    let found = signals.par_iter().flat_map(|s| review.layer_changes(s.net, edge));
+    let signals = signals(board, edge);
+    let found = signals
+        .par_iter()
+        .flat_map(|&(s, edge)| review.layer_changes(s.net, edge));
     let mut found: Vec<LayerChange> = found.collect();
     let seconds = start.elapsed().as_secs_f64();
     println!(
@@ -61,7 +85,7 @@ fn show(board: &Board, edge: Edge) {
     unknown
         .iter()
         .for_each(|(why, count)| println!("  {count:5} cannot tell: {why}"));
-    found.retain(|c| c.lost.is_ok_and(|l| l.most >= 0.01));
+    found.retain(|c| c.lost.is_ok_and(|l| l.stands_out()));
     found.sort_by(|a, b| most(b).total_cmp(&most(a)));
     println!("  {:5} may lose 1 % or more", found.len());
     for change in found.iter().take(25) {

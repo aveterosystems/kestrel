@@ -1,6 +1,6 @@
 //! Boards built by hand, whose vias and planes are known.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use ecad_model::*;
 
@@ -121,6 +121,67 @@ fn a_board_is_read_as_it_is_drawn() {
     let mended = lost(&b);
     around(mended, by_hand(&[[1.0, 0.0]], ohms(&b)));
     assert!(mended.most < bare.most / 2.0);
+}
+
+#[test]
+fn a_quick_look_only_clears_what_loses_nothing() {
+    // More ground vias than the first look takes in, all of them on one side.
+    let seen = |rise: f64| {
+        let mut b = blank(4);
+        crossing(&mut b, 0, 3);
+        plane(&mut b, GND, 1, &[(0.0, 0.0)]);
+        plane(&mut b, GND, 2, &[(0.0, 0.0)]);
+        for i in 0..24 {
+            let (along, row) = (f64::from(i % 6), f64::from(i / 6));
+            via(&mut b, GND, Point::mm(3.0 + row, along - 2.5), 0.5, HOLE);
+        }
+        let review = Review::new(&b).unwrap();
+        let change = &review.nets.changes(Signal::of(&b, A))[0];
+        let edge = Edge { rise };
+        let crossed = review.returns.crossed(change, review.probe.stack(), edge).unwrap();
+        let ohms = review.ohms(change).unwrap();
+        let drive = &[1.0];
+        let whole = review.between(&crossed, &Lines { drive, ohms }, edge).unwrap();
+        (whole, review.lost(change, edge).unwrap())
+    };
+    let (whole, told) = seen(50e-12);
+    assert!(whole.stands_out() && told == whole, "{told:?} {whole:?}");
+    let (whole, told) = seen(500e-12);
+    assert!(!told.stands_out() && told.least == 0.0, "{told:?}");
+    assert!(told.most >= whole.most, "{told:?} {whole:?}");
+}
+
+#[test]
+fn many_signals_are_each_worked_out_with_their_own_edge() {
+    let mut b = blank(4);
+    crossing(&mut b, 0, 3);
+    let far = Point::mm(9.0, 9.0);
+    track(&mut b, POWER, LayerId(0), 0.2, Point::mm(4.0, 9.0), far);
+    track(&mut b, POWER, LayerId(3), 0.2, far, Point::mm(14.0, 9.0));
+    via(&mut b, POWER, far, 0.6, HOLE);
+    for layer in [1, 2] {
+        plane(&mut b, GND, layer, &[(0.0, 0.0), (9.0, 9.0)]);
+    }
+    let review = Review::new(&b).unwrap();
+    let asked = [(A, 50e-12), (POWER, 400e-12)].map(|(net, rise)| (Signal::of(&b, net), Edge { rise }));
+    let heard = Mutex::new(vec![]);
+    let stop = AtomicBool::new(false);
+    let ask = || {
+        review.every(&asked, &stop, |signal, edge, all| {
+            heard.lock().unwrap().push((signal, edge, all))
+        })
+    };
+    ask();
+    let mut found = std::mem::take(&mut *heard.lock().unwrap());
+    found.sort_by_key(|f| f.0.net.0);
+    let wanted = asked.map(|(signal, edge)| (signal, edge, review.layer_changes(signal.net, edge)));
+    assert_eq!(found, wanted);
+    let most = |i: usize| found[i].2[0].lost.unwrap().most;
+    assert!(most(0) > 3.0 * most(1), "{} {}", most(0), most(1));
+    // Nothing more is told once it was stopped.
+    stop.store(true, Ordering::Relaxed);
+    ask();
+    assert!(heard.lock().unwrap().is_empty());
 }
 
 #[test]
