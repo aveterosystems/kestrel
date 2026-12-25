@@ -49,6 +49,24 @@ fn all_seen(eye: &Eye3d) -> bool {
 }
 
 #[test]
+fn a_small_view_is_still_filled() {
+    // The picture of a part's model in the smallest window, on a screen with two pixels to a point.
+    let small = [506, 172];
+    let mut eye = drawing().eye;
+    eye.next(small, 2.);
+    let corners = eye.volume.corners().into_iter();
+    let heights: Vec<f64> = corners
+        .map(|c| eye.camera.to_pixel(c, small).expect("in front of the camera")[1])
+        .collect();
+    let [top, bottom] = [
+        heights.iter().copied().fold(f64::MAX, f64::min),
+        heights.iter().copied().fold(0., f64::max),
+    ];
+    assert!(top >= 0. && bottom <= 172., "{top} {bottom}");
+    assert!(bottom - top > 172. * 0.6, "only {} of 172 pixels", bottom - top);
+}
+
+#[test]
 fn it_tilts_up_from_the_flat_drawing_and_lies_down_on_it_again() {
     for flipped in [false, true] {
         let mut d = drawing();
