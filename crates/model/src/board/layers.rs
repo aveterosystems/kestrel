@@ -5,7 +5,7 @@ use std::sync::Arc;
 use crate::Nm;
 
 /// A place in [`Board::layers`](crate::Board::layers).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct LayerId(pub u8);
 
 /// Which layers something is on. It has room for 128, and one past those is never in it.
@@ -65,8 +65,9 @@ pub enum CopperUse {
 }
 
 /// Where a layer is in the board.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Side {
+    #[default]
     Top,
     Inner,
     Bottom,
@@ -94,8 +95,21 @@ pub struct StackLayer {
     /// Relative dielectric constant.
     pub permittivity: Option<f64>,
     pub loss_tangent: Option<f64>,
-    /// Copper surface roughness, RMS.
+    /// Copper surface roughness, RMS. The files of KiCad 10 have no word for it.
     pub roughness: Option<Nm>,
+}
+
+/// What makes a board dearer to make and that no drawing of it shows, so that the maker has to be told.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SpecialWork {
+    /// Tracks have to keep to an impedance, so the insulation has to be as the stack says.
+    pub impedance: bool,
+    /// The edge of the board is plated.
+    pub plated_edge: bool,
+    /// It has contacts at its edge that go into a connector.
+    pub edge_connector: bool,
+    /// The edge with those contacts is cut at a slant.
+    pub slanted_connector: bool,
 }
 
 /// What a sheet of the stack is made of.

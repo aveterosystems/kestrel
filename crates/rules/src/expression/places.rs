@@ -22,7 +22,8 @@ pub(super) fn whole_shape(item: Item, question: &Question) -> Outline {
     match item {
         Item::Zone(z, _) => Outline::new(vec![shape::Part::area(z.outline.clone(), 0.0)]),
         Item::Footprint(f) => {
-            let pads = f.pads.iter().flat_map(|p| shape::pad(p, &f.place, 0));
+            let looks = f.pads.iter().flat_map(|p| p.looks(p.layers));
+            let pads = looks.flat_map(|(_, pad)| shape::pad(&pad, &f.place, 0));
             let drawings = f.shapes.iter().flat_map(|s| shape::drawing(s, &f.place));
             Outline::new(pads.chain(drawings).collect())
         }

@@ -1,10 +1,9 @@
 //! What some board makers and assemblers ask for: layers, origin, vias, silkscreen, the parts list and how PDFs look.
 
-use ecad_kicad::Plotting;
-use ecad_model::{LayerId, to_mm};
+use ecad_model::{Board, LayerId, to_mm};
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, Toggled, div, prelude::*, px};
 
-use super::choices::{Choices, Origin, Vias, is_needed, plotting};
+use super::choices::{Choices, Origin, Vias, is_needed};
 use crate::{
     widgets::{Seg, choice, heading, quiet, seg},
     workspace::Workspace,
@@ -21,7 +20,7 @@ impl Workspace {
     /// All of it has a good answer already, so it is folded away at first.
     pub(super) fn more_choices(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let choices = &self.settings.export;
-        let asked = plotting(&self.design);
+        let board = &self.design.board;
         let origin = seg(
             "exportOrigin",
             Seg::Wide,
@@ -53,10 +52,10 @@ impl Workspace {
             self.export_layers(cx).into_any_element(),
             heading("Measured from").into_any_element(),
             origin.into_any_element(),
-            self.small_print(origin_words(asked, choices.origin)),
+            self.small_print(origin_words(board, choices.origin)),
             heading("Mask over vias").into_any_element(),
             vias.into_any_element(),
-            self.small_print(vias_words(asked, choices.vias)),
+            self.small_print(vias_words(board, choices.vias)),
             silk.mt(px(8.)).into_any_element(),
             heading("Columns of the bill of materials").into_any_element(),
             self.built_in_presets(cx),
@@ -196,17 +195,17 @@ fn switch(set: &mut std::collections::BTreeSet<String>, name: String, on: bool) 
     if on { set.insert(name) } else { set.remove(&name) }
 }
 
-fn origin_words(asked: Plotting, chosen: Origin) -> String {
-    match (asked.origin, chosen) {
+fn origin_words(board: &Board, chosen: Origin) -> String {
+    match (board.drill_origin, chosen) {
         (Some(at), Origin::OfBoard) => format!("At {:.2}, {:.2} mm on this board.", to_mm(at.x), to_mm(at.y)),
         (None, Origin::OfBoard) => "This board has none, so it is 0, 0.".to_owned(),
         (_, Origin::Zero) => "The top left corner of the sheet the board is drawn on.".to_owned(),
     }
 }
 
-fn vias_words(asked: Plotting, chosen: Vias) -> String {
+fn vias_words(board: &Board, chosen: Vias) -> String {
     let covers = match chosen {
-        Vias::AsOnBoard => asked.covers_vias,
+        Vias::AsOnBoard => board.cover.tented.map(|side| side.unwrap_or(true)),
         Vias::Covered => [true; 2],
         Vias::Open => [false; 2],
     };

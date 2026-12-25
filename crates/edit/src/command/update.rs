@@ -54,7 +54,7 @@ pub struct PadUpdate {
     pub net: NetId,
     /// The name of its pin.
     pub function: Option<Arc<str>>,
-    /// The kind of its pin in KiCad's words. It is kept for parts that get a footprint from a library.
+    /// The kind of its pin in KiCad's words.
     pub pin_type: Arc<str>,
 }
 
@@ -137,21 +137,20 @@ fn from_library(draft: &mut Draft, name: &Arc<str>, from: &LibraryFootprint) -> 
         }
     };
     part.pads.iter_mut().for_each(|p| number(&mut p.src));
-    part.shapes.iter_mut().for_each(|s| number(&mut s.src));
+    let shapes = part.shapes.iter_mut().chain(&mut part.private.shapes);
+    shapes.for_each(|s| number(&mut s.src));
     let zones = part.zones.iter_mut();
     zones.for_each(|z| number(&mut Arc::make_mut(z).src));
     let texts = part.properties.iter_mut().filter_map(|p| p.text.as_mut());
-    texts.chain(&mut part.texts).for_each(|t| number(&mut t.src));
+    let texts = texts.chain(&mut part.texts).chain(&mut part.private.texts);
+    texts.for_each(|t| number(&mut t.src));
     let free = from.free_texts.iter().filter_map(|old| numbers.get(old)).copied();
     Arc::make_mut(&mut draft.board.free_texts).extend(free);
     part.library = name.clone();
     part.uuid = Arc::default();
     part.locked = false;
     part.path = None;
-    part.template = Some(Arc::new(Template {
-        text: from.text.clone(),
-        pin_types: vec![Arc::default(); part.pads.len()],
-    }));
+    part.template = Some(from.text.clone());
     part
 }
 
@@ -227,9 +226,7 @@ fn change_part(draft: &mut Draft, n: u32, to: &PartUpdate) -> Result<(), Error> 
         let pad = part.pads.get_mut(change.pad).ok_or(missing)?;
         pad.net = change.net;
         pad.function = change.function.clone();
-        if let Some(template) = &mut part.template {
-            Arc::make_mut(template).pin_types[change.pad] = change.pin_type.clone();
-        }
+        pad.pin_type = change.pin_type.clone();
     }
     Ok(())
 }
@@ -250,6 +247,7 @@ fn add_field(draft: &mut Draft, n: u32, name: &Arc<str>, value: &Arc<str>) {
         knockout: false,
         visible: false,
         outlines: None,
+        room: None,
         style: TextStyle {
             size: (MM, MM),
             thickness: Some(MM * 15 / 100),

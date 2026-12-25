@@ -4,7 +4,7 @@
 //! Copyright (C) 2014-2017 CERN. Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 //! GPL-3.0-or-later.
 
-use ecad_model::{Footprint, Nm, Pad, PadJoin, PadJoining, PadKind, PourStyle};
+use ecad_model::{Footprint, Machining, Nm, Pad, PadJoin, PadJoining, PadKind, PourStyle};
 use ecad_rules::{Item, ItemId};
 
 use super::Site;
@@ -45,11 +45,20 @@ pub(super) fn lost_ring(pad: &Pad, site: &Site) -> bool {
     pad.kind == PadKind::Through && !pad.layers.contains(site.layer)
 }
 
+/// Whether machining takes the ring and wall of a hole away on the layer, so that nothing can join it there.
+pub(super) fn is_milled(site: &Site, machining: &Option<Box<Machining>>) -> bool {
+    let board = site.scene.rules.board();
+    board.milled(machining.as_deref(), site.layer).is_some()
+}
+
 fn how(site: &Site, footprint: &Footprint, pad: &Pad) -> How {
     let zone = site.area.zone;
     let middle = || footprint.place.apply(pad.at);
     let restored = || site.scene.areas.restores_ring(pad.net, middle(), 0.0, site.layer);
-    if !site.area.joins(pad.net) || lost_ring(pad, site) && !zone.teardrop && !restored() {
+    if !site.area.joins(pad.net) || is_milled(site, &pad.machining) {
+        return How::Apart;
+    }
+    if lost_ring(pad, site) && !zone.teardrop && !restored() {
         return How::Apart;
     }
     if zone.teardrop {
@@ -91,6 +100,7 @@ impl<'a> Joins<'a> {
     fn add_pad(&mut self, site: &Site<'a>, entry: &'a Entry<'a>, copper: &Locator) {
         let Item::Pad(footprint, pad) = entry.item else { return };
         let zone = site.area.zone;
+        let pad = &*pad.on(site.layer);
         let shape = |grow| shape_in_area(pad_outline(footprint, pad, grow), &pad.joining);
         let gap_to_any = || zone.clearance.max(site.gap_to_any(entry.item).unwrap_or(0));
         match how(site, footprint, pad) {
@@ -120,11 +130,11 @@ impl<'a> Joins<'a> {
         if !hatched || !site.area.joins(via.net) || !via_has_ring(site, via) {
             return;
         }
-        self.gaps.extend(via_outline(via, zone.spoke_gap));
+        self.gaps.extend(via_outline(via, site.layer, zone.spoke_gap));
         self.spoked.push(Spoked {
             entry,
             gap: zone.spoke_gap,
-            width: zone.spoke_width.min(via.size),
+            width: zone.spoke_width.min(via.size_on(site.layer)),
             angle: Some(0.0),
         });
     }
@@ -132,6 +142,9 @@ impl<'a> Joins<'a> {
 
 /// Whether a via has a ring on the layer, or gets one back from the area it stands in.
 pub(super) fn via_has_ring(site: &Site, via: &ecad_model::Via) -> bool {
+    if is_milled(site, &via.machining) {
+        return false;
+    }
     let reach = (via.drill / 2 + 1) as f64;
     via.pads.contains(site.layer) || site.scene.areas.restores_ring(via.net, via.at, reach, site.layer)
 }

@@ -5,8 +5,8 @@
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 
 use ecad_model::{
-    Board, Footprint, Layer, LayerId, LayerKind, NetId, Pad, PadKind, Placement, Shape, Side, Text, TrackShape, Via,
-    Zone,
+    Board, Footprint, Layer, LayerId, LayerKind, NetId, Pad, PadKind, PadUse, Placement, Shape, Side, Text, TrackShape,
+    Via, Zone,
 };
 
 use super::{Aperture, Ink, Mark, Owner, Pin, openings, pads, shapes, texts};
@@ -95,11 +95,12 @@ impl<'a> Artist<'a, '_> {
 
     fn pad(&mut self, pad: &'a Pad, part: &'a Footprint) {
         let copper = self.is_copper();
-        if copper && pads::is_bare_hole(pad) {
+        let look = pad.on(self.id);
+        if copper && pads::is_bare_hole(&look) {
             return;
         }
-        let margin = pads::margin(pad, self.layer.kind, self.board);
-        let Some(aperture) = pads::aperture(pad, margin) else {
+        let margin = pads::margin(&look, self.layer.kind, self.board);
+        let Some(aperture) = pads::aperture(&look, margin) else {
             return;
         };
         let owner = Owner {
@@ -113,7 +114,7 @@ impl<'a> Artist<'a, '_> {
             }),
             ..self.part_owner(part)
         };
-        let at = pads::centre(pad, &part.place);
+        let at = pads::centre(&look, &part.place);
         self.add(
             Ink::Flash { aperture, at },
             self.function(self.pad_function(pad)),
@@ -122,10 +123,21 @@ impl<'a> Artist<'a, '_> {
     }
 
     fn pad_function(&self, pad: &Pad) -> &'static str {
+        let outer = self.is_outer();
+        match pad.used_as {
+            _ if pad.kind == PadKind::Unplated => return "WasherPad",
+            PadUse::GlobalFiducial => return "FiducialPad,Global",
+            PadUse::LocalFiducial => return "FiducialPad,Local",
+            PadUse::Heatsink => return "HeatsinkPad",
+            PadUse::Castellated => return "CastellatedPad",
+            PadUse::Bga if outer => return "BGAPad,CuDef",
+            PadUse::TestPoint if outer => return "TestPad",
+            _ => {}
+        }
         match pad.kind {
             PadKind::Unplated => "WasherPad",
             PadKind::Through => "ComponentPad",
-            _ if !self.is_outer() => "Conductor",
+            _ if !outer => "Conductor",
             PadKind::Edge => "ConnectorPad",
             PadKind::Smd if pads::mask_margin(pad, &self.board.limits) < 0 => "SMDPad,SMDef",
             PadKind::Smd => "SMDPad,CuDef",
@@ -143,9 +155,10 @@ impl<'a> Artist<'a, '_> {
 
     fn via(&mut self, via: &Via) {
         let limits = &self.board.limits;
+        let size = via.size_on(self.id);
         let width = match self.layer.kind {
-            LayerKind::Copper(_) if via.pads.contains(self.id) => via.size,
-            LayerKind::Mask if self.is_open(via) => via.size + 2 * limits.mask_margin.max(-via.size / 2),
+            LayerKind::Copper(_) if via.pads.contains(self.id) => size,
+            LayerKind::Mask if self.is_open(via) => size + 2 * limits.mask_margin.max(-size / 2),
             _ => return,
         };
         if width > 0 {
@@ -157,18 +170,11 @@ impl<'a> Artist<'a, '_> {
 
     /// Whether the mask on this side leaves a via bare.
     fn is_open(&self, via: &Via) -> bool {
-        let tented = match self.layer.side {
-            Side::Top => self.options.tent_top,
-            Side::Bottom => self.options.tent_bottom,
-            Side::Inner => true,
-        };
-        let outer = |l: LayerId| {
-            self.board
-                .layers
-                .get(l.0 as usize)
-                .is_some_and(|l| l.side == self.layer.side)
-        };
-        !tented && (outer(via.span.0) || outer(via.span.1))
+        let (board, side) = (self.board, self.layer.side);
+        match self.options.tented {
+            Some(tented) => !tented && board.reaches(via, side),
+            None => board.is_bare(via, side),
+        }
     }
 
     fn shape(&mut self, shape: &Shape, place: &Placement, function: &'static str, owner: Owner<'a>) {

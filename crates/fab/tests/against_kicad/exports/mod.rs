@@ -154,22 +154,14 @@ impl Export {
     }
 }
 
-/// The set KiCad makes of this board. Whether vias are tented is not in the board as read.
-pub fn options(file: &str) -> Options {
+/// The set KiCad makes of a board.
+pub fn options() -> Options {
     let program = Program {
         vendor: "Test".into(),
         name: "Test".into(),
         version: "1".into(),
     };
-    let setup = file.split_once("(setup").map_or("", |(_, rest)| rest);
-    let tenting = setup.split_once("(tenting").map_or("", |(_, rest)| rest);
-    let tenting: String = tenting.chars().take(60).filter(|c| !c.is_whitespace()).collect();
-    let open = tenting.starts_with("none") || file.contains("(viasonmask true)") || file.contains("(viasonmask yes)");
-    Options {
-        tent_top: !open && !tenting.starts_with("(frontno)"),
-        tent_bottom: !open && !tenting.starts_with("(frontno)(backno)") && !tenting.starts_with("(frontyes)(backno)"),
-        ..Options::new("board", program)
-    }
+    Options::new("board", program)
 }
 
 /// Our files of a board. `OURS=<folder>` takes them from there instead of making them, such as those that the window

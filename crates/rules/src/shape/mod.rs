@@ -22,8 +22,8 @@ mod text;
 
 pub use area::{Area, Side, twice_area};
 pub use distance::{Near, crossing};
-pub use items::{drawing, of_zone_layer, outline, track, via};
-pub use pads::{hole, pad};
+pub use items::{drawing, milled, of_zone_layer, outline, track, via};
+pub use pads::{hole, pad, pad_centre};
 pub use rings::{RingFault, RingFaultKind, Rings, close};
 pub(crate) use text::strokes;
 pub use text::{DrawText, Strokes};

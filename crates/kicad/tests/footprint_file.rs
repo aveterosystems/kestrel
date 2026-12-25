@@ -134,6 +134,23 @@ fn every_edit_of_the_editor_is_saved_and_read_back() {
 }
 
 #[test]
+fn a_pad_keeps_its_looks_on_other_layers_when_its_size_changes() {
+    let layers = layers();
+    let stack = "(padstack (mode front_inner_back) (layer \"Inner\" (shape circle) (size 0.9 0.9)) \
+        (layer \"B.Cu\" (shape circle) (size 1.1 1.1)))";
+    let pad = format!(
+        "(pad \"3\" thru_hole circle (at 0 0) (size 1.4 1.4) (drill 0.5) (layers \"*.Cu\" \"*.Mask\") {stack})"
+    );
+    let text = SOIC.replace("(embedded_fonts no)", &format!("{pad} (embedded_fonts no)"));
+    let mut f = read(&text, &layers);
+    assert_eq!(f.pads[2].others.len(), 1, "a library has no inner layers");
+    f.pads[2].size = (mm(1.6), mm(1.6));
+    let written = write_footprint(&text, &layers, &f).unwrap();
+    assert_eq!(plain(&read(&written, &layers)), plain(&f), "{written}");
+    assert!(written.contains(stack), "{written}");
+}
+
+#[test]
 fn a_new_footprint_has_its_fields_and_nothing_else() {
     let layers = layers();
     let text = new_footprint("Mine");

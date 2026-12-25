@@ -5,7 +5,8 @@
 /// The sign says who alone found it: `+` for us, `-` for KiCad.
 #[rustfmt::skip]
 const KNOWN: &[(char, &str, &str, usize, &str)] = &[
-    ('-', "lib_footprint_mismatch", "issue24758.kicad_pcb", 1, "a pad with another size on inner layers, which the model does not hold"),
+    ('+', "clearance", "issue24211.kicad_pcb", 8, "the command line of 10.0.0 does not give parts the component classes that the project sets by a condition, mended after it"),
+    ('-', "clearance", "issue5567.kicad_pcb", 1, "10.0.0 asks the project what ${REVISION} is before the title block, turned round after it"),
     ('-', "via_dangling", "issue5830.kicad_pcb", 6, "the file says that no hole joins the area round them, but its copper reaches at least 0.37 mm round their middles, and filling it again in KiCad makes the two agree"),
     ('-', "track_dangling", "VCU118_REV2-0_071417.kicad_pcb", 22, "21 end in pads of a negative size, which are told as pads that cannot be made; one arc has a via at one end and an arc at the other, at the very same points"),
     ('-', "via_dangling", "VCU118_REV2-0_071417.kicad_pcb", 3, "they join pads of a negative size, which are told as pads that cannot be made"),

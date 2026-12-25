@@ -109,7 +109,7 @@ pub fn rule_names(source: &str) -> Vec<String> {
 
 /// The rules in file order, or what is wrong with them.
 pub(crate) fn read(source: &str, facts: &Facts) -> Result<Vec<CustomRule>, Vec<Problem>> {
-    let source = variables::expand(source, &facts.board, &facts.settings);
+    let source = variables::expand(source, &facts.board);
     let lists = brackets::read(&source).map_err(|problem| vec![problem])?;
     let mut problems = Vec::new();
     let mut rules = Vec::new();

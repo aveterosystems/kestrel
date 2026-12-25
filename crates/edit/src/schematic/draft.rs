@@ -129,6 +129,7 @@ impl<'s> Draft<'s> {
             Schematic {
                 sheets: Arc::new(self.sheets),
                 instances: Arc::new(instances),
+                variables: old.variables.clone(),
             }
         };
         let far = schematic

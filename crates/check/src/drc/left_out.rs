@@ -25,7 +25,6 @@ fn is_asked_for(kind: Kind, rules: &Rules) -> bool {
             .tuning_profiles
             .iter()
             .any(|profile| profile.has_widths),
-        Kind::PostMachinedLayer => rules.settings().has_machined_holes,
         _ => true,
     }
 }

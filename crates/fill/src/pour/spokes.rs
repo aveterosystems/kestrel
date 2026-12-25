@@ -73,12 +73,16 @@ fn spokes_of(site: &Site, spoked: &Spoked) -> Vec<Spoke> {
     let past = spoked.gap + OVERLAP + web / 2;
     let (half, round, angle, turn, middle) = match spoked.entry.item {
         Item::Pad(footprint, pad) => {
-            let angle = spoked.angle.unwrap_or_else(|| usual_angle(pad));
-            let (half, shift) = box_round(pad);
-            let middle = pad_middle(footprint, pad) + shift.rotated(pad.angle);
-            (half, is_round(pad), angle, pad.angle, middle)
+            let pad = pad.on(site.layer);
+            let angle = spoked.angle.unwrap_or_else(|| usual_angle(&pad));
+            let (half, shift) = box_round(&pad);
+            let middle = pad_middle(footprint, &pad) + shift.rotated(pad.angle);
+            (half, is_round(&pad), angle, pad.angle, middle)
         }
-        Item::Via(via) => ((via.size / 2, via.size / 2), true, 0.0, 0.0, via.at),
+        Item::Via(via) => {
+            let half = via.size_on(site.layer) / 2;
+            ((half, half), true, 0.0, 0.0, via.at)
+        }
         _ => return Vec::new(),
     };
     let half = ((half.0 + past) as f64, (half.1 + past) as f64);

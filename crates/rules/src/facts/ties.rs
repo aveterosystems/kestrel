@@ -29,8 +29,8 @@ impl Ties {
             let joined: Vec<NetId> = pads.iter().map(|p| p.net).collect();
             for pad in &pads {
                 nets.entry(address(*pad)).or_default().extend(&joined);
-                let pad = Outline::new(shape::pad(pad, &f.place, 0));
                 for shape in &copper {
+                    let pad = Outline::new(shape::pad(&pad.on(shape.layer), &f.place, 0));
                     if pad.touches(&Outline::new(shape::drawing(shape, &f.place))) {
                         nets.entry(address(*shape)).or_default().extend(&joined);
                     }

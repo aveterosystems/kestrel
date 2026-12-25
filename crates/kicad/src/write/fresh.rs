@@ -97,11 +97,15 @@ impl Writer<'_> {
         };
         let layers = [v.span.0, v.span.1].map(|l| quote(self.names.layer(l))).join(" ");
         format!(
-            "(via{kind} {} (size {}) (drill {}) (layers {layers}) {} {} {})",
+            "(via{kind} {} (size {}) (drill {}){} (layers {layers}) {} {}{} {} {} {})",
             at("at", v.at),
             length(v.size),
             length(v.drill),
+            self.fresh_machining(v.machining.as_deref()),
             self.lock(v.locked),
+            if v.free { self.names.free() } else { "" },
+            cover(&v.cover),
+            self.via_padstack(v),
             self.names.net(v.net, false),
             name()
         )
@@ -267,6 +271,26 @@ pub(super) fn fill_name(fill: Fill) -> &'static str {
         Fill::ReverseHatch => "reverse_hatch",
         Fill::CrossHatch => "cross_hatch",
     }
+}
+
+/// What closes the hole of a via, in the order KiCad has it.
+fn cover(cover: &Cover) -> String {
+    let word = |name: &str, on: Option<bool>| match on {
+        Some(on) => format!(" ({name} {})", if on { "yes" } else { "no" }),
+        None => String::new(),
+    };
+    let sides = |name: &str, [front, back]: [Option<bool>; 2]| match (front, back) {
+        (None, None) => String::new(),
+        _ => format!(" ({name}{}{})", word("front", front), word("back", back)),
+    };
+    [
+        sides("tenting", cover.tented),
+        word("capping", cover.capped),
+        sides("covering", cover.covered),
+        sides("plugging", cover.plugged),
+        word("filling", cover.filled),
+    ]
+    .concat()
 }
 
 /// What a rule area forbids, with a space before it.

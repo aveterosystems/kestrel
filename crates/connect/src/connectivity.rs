@@ -101,7 +101,35 @@ impl Connectivity {
         for (id, &slot) in ids.into_iter().zip(&slots) {
             self.places.set(id, slot);
         }
+        self.join_inside(&slots);
         slots
+    }
+
+    /// Joins the pads of new parts that are jumpers. A part comes and goes with all of its pads.
+    ///
+    /// Ported from `CN_CONNECTIVITY_ALGO::updateJumperPads` in KiCad's
+    /// `pcbnew/connectivity/connectivity_algo.cpp`.
+    /// Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
+    fn join_inside(&mut self, came: &[Slot]) {
+        let of_pad = |&slot: &Slot| match self.items[slot].id {
+            ItemId::Pad { footprint, .. } => Some(footprint),
+            _ => None,
+        };
+        let mut parts: Vec<usize> = came.iter().filter_map(of_pad).collect();
+        parts.dedup();
+        for index in parts {
+            let part = &self.board.footprints[index];
+            for group in jumpers(part) {
+                let slots = group
+                    .into_iter()
+                    .filter_map(|pad| self.places.get(ItemId::Pad { footprint: index, pad }));
+                let slots: Vec<Slot> = slots.collect();
+                for pair in slots.windows(2) {
+                    self.items[pair[0]].inside.push(pair[1]);
+                    self.items[pair[1]].inside.push(pair[0]);
+                }
+            }
+        }
     }
 
     /// Works out the clusters and missing connections of some nets again.
@@ -222,6 +250,29 @@ impl Connectivity {
         ends.sort_unstable_by_key(|end| end.item);
         ends
     }
+}
+
+/// The pads that a part joins inside, by their places in its list.
+fn jumpers(part: &Footprint) -> Vec<Vec<usize>> {
+    let places = |wanted: &dyn Fn(&Pad) -> bool| {
+        let pads = part.pads.iter().enumerate();
+        pads.filter(|(_, pad)| wanted(pad)).map(|(place, _)| place).collect()
+    };
+    let named = part
+        .joined_pads
+        .iter()
+        .map(|group| places(&|pad| group.contains(&pad.number)));
+    let mut groups: Vec<Vec<usize>> = named.collect();
+    if part.same_numbers_join {
+        let is_first = |place: usize| {
+            part.pads[..place]
+                .iter()
+                .all(|pad| pad.number != part.pads[place].number)
+        };
+        let first = (0..part.pads.len()).filter(|&place| is_first(place));
+        groups.extend(first.map(|place| places(&|pad| pad.number == part.pads[place].number)));
+    }
+    groups
 }
 
 // The state is handed to and from background threads.

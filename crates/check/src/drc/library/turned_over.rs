@@ -42,7 +42,16 @@ fn turn_pad(pad: &mut Pad, board: &Board) {
     pad.angle = -pad.angle;
     pad.offset = over(pad.offset);
     pad.layers = other_side(pad.layers, board);
-    match &mut pad.shape {
+    turn_pad_shape(&mut pad.shape, board);
+    for look in &mut pad.others {
+        look.layers = other_side(look.layers, board);
+        look.offset = over(look.offset);
+        turn_pad_shape(&mut look.shape, board);
+    }
+}
+
+fn turn_pad_shape(shape: &mut PadShape, board: &Board) {
+    match shape {
         PadShape::Trapezoid { delta } => *delta = over(*delta),
         PadShape::Chamfered { corners, .. } => corners.reverse(),
         PadShape::Custom { parts, .. } => parts.iter_mut().for_each(|part| turn_shape(part, board)),

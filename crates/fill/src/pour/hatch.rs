@@ -31,13 +31,13 @@ pub(super) fn rings(site: &Site, joins: &Joins, start: &Region) -> Region {
             Region { rings: outside }.without(&inside)
         };
         let band = match spoked.entry.item {
-            Item::Via(via) => round(via.at, via.size / 2),
-            Item::Pad(footprint, pad) if super::spokes::is_round(pad) => {
-                round(pad_middle(footprint, pad), pad.size.0 / 2)
-            }
-            Item::Pad(footprint, pad) => {
-                Region::union(&pad_outline(footprint, pad, outer)).without(&pad_outline(footprint, pad, inner))
-            }
+            Item::Via(via) => round(via.at, via.size_on(site.layer) / 2),
+            Item::Pad(footprint, pad) => match pad.on(site.layer) {
+                pad if super::spokes::is_round(&pad) => round(pad_middle(footprint, &pad), pad.size.0 / 2),
+                pad => {
+                    Region::union(&pad_outline(footprint, &pad, outer)).without(&pad_outline(footprint, &pad, inner))
+                }
+            },
             _ => continue,
         };
         bands.extend(band.rings);

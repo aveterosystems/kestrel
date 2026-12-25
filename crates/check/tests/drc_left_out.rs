@@ -7,20 +7,25 @@ use ecad_model::TuningProfile;
 use ecad_rules::Rules;
 use sketch::*;
 
-/// What is left out on a board with one via.
-fn missing(severities: &str, inside_via: &str) -> Vec<Kind> {
-    let via = via(1, (0.0, 0.0), 0.8, 0.3).replace("(net 1)", &format!("(net 1) {inside_via}"));
-    let (board, settings) = Files::new("left-out", &via, "", severities, "[]").load();
+/// What is left out on a board with one net class that names a profile.
+fn missing(severities: &str, has_widths: bool) -> Vec<Kind> {
+    let (board, mut settings) = Files::new("left-out", &pad(1), "", severities, "[]").load();
+    settings.tuning_profiles = vec![TuningProfile {
+        class: "A".into(),
+        name: "thin".into(),
+        is_known: true,
+        has_widths,
+    }];
     left_out(&Rules::new(&board, &settings, no_text))
 }
 
 #[test]
 fn only_what_the_project_asks_for_is_left_out() {
-    let drilled_back = "(backdrill (size 0.5) (layers \"B.Cu\" \"F.Cu\"))";
-    assert_eq!(missing("", ""), []);
-    assert_eq!(missing("", drilled_back), [Kind::PostMachinedLayer]);
-    let ignored = "\"track_on_post_machined_layer\": \"ignore\"";
-    assert_eq!(missing(ignored, drilled_back), []);
+    let on = "\"tuning_profile_track_geometries\": \"error\"";
+    assert_eq!(missing(on, false), []);
+    assert_eq!(missing(on, true), [Kind::TuningProfileTracks]);
+    let ignored = "\"tuning_profile_track_geometries\": \"ignore\"";
+    assert_eq!(missing(ignored, true), []);
 }
 
 #[test]

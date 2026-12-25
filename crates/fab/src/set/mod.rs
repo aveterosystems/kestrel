@@ -155,6 +155,9 @@ pub fn make_watched(board: &Board, options: &Options, progress: &Progress) -> Op
         let job = job::document(board, &layers, options);
         set.add(format!("{name}-job.gbrjob"), "Job file", job);
         add_drills(&mut set, board, options, &name);
+        let untold = drill::untold(board);
+        set.findings
+            .extend(untold.iter().map(|what| note(FindingKind::HolesToFinish, what)));
         progress.step();
     }
     add_assembly(&mut set, board, options, &name);

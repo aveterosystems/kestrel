@@ -113,8 +113,9 @@ fn alone(parts: &[PartId], pieces: &Pieces, wiring: Option<&Wiring>) -> Vec<(Par
     for (n, (layer, bounds, _, copper)) in nodes.iter().enumerate() {
         let node = groups.add();
         for wire in wiring.near(bounds) {
-            let on_layer = wiring.wires[wire].layers.contains(*layer);
-            if on_layer && groups.of(wire) != groups.of(node) && copper.meets(&wiring.wires[wire].rings) {
+            let wire_there = &wiring.wires[wire];
+            let may_join = wire_there.layers.contains(*layer) && !wire_there.is_milled;
+            if may_join && groups.of(wire) != groups.of(node) && copper.meets(&wire_there.rings) {
                 groups.join(wire, node);
             }
         }

@@ -1,4 +1,4 @@
-//! What single pads, vias, footprints and groups of a board file ask for themselves.
+//! What single pads, footprints and groups of a board file ask for themselves.
 //!
 //! The words are those of KiCad's `pcbnew/pcb_io/kicad_sexpr/pcb_io_kicad_sexpr_parser.cpp`.
 //! Copyright (C) 2012 CERN. Copyright The KiCad Developers, see AUTHORS.txt for contributors.
@@ -7,7 +7,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use ecad_model::{DesignSettings, FootprintDetails, Nm, PadDetails, PadUse, Tented, UnusedRings};
+use ecad_model::{DesignSettings, FootprintDetails, Nm, PadDetails, UnusedRings};
 
 use super::Accepted;
 use crate::board::hatch_offsets;
@@ -17,46 +17,16 @@ use crate::{LoadedBoard, Node};
 pub(super) fn read(loaded: &LoadedBoard, settings: &mut DesignSettings, accepted: &[Accepted]) {
     let root = loaded.tree.root();
     let setup = root.get("setup");
-    let usual = setup.and_then(|s| s.get("tenting"));
-    settings.tented = usual.map_or(Tented::default(), |t| tented(t, Tented::default()));
     settings.mask_bridges_in_footprints = setup
         .and_then(|s| s.get("allow_soldermask_bridges_in_footprints"))
         .is_some_and(Node::is_on);
     let layer_of = |layer: Node| loaded.board.layer(&first_text(layer));
     let zones = setup.and_then(|s| s.get("zone_defaults"));
     settings.hatch_offsets = zones.map(|z| hatch_offsets(z, layer_of)).unwrap_or_default();
-    for property in root.all("property") {
-        if let (Some(name), Some(value)) = (property.arg(0), property.arg(1)) {
-            settings.variables.insert(shared_text(name), shared_text(value));
-        }
-    }
-    for item in root.args() {
-        match item.head() {
-            b"via" => {
-                settings.has_machined_holes |= is_machined(item);
-                if let Some(own) = item.get("tenting") {
-                    let own = tented(own, settings.tented);
-                    settings.vias.insert(item.id(), own);
-                }
-            }
-            b"footprint" | b"module" => footprint(item, settings),
-            _ => {}
-        }
-    }
+    root.args()
+        .filter(|item| matches!(item.head(), b"footprint" | b"module"))
+        .for_each(|part| footprint(part, settings));
     read_uuids(root, settings, accepted);
-}
-
-/// `(tenting (front yes) (back no))`, or `(tenting front)` in older files.
-fn tented(node: Node, usual: Tented) -> Tented {
-    let side = |name: &str, usual: bool| match node.get(name) {
-        Some(side) => side.is_on(),
-        None if node.args().any(|a| !a.is_list()) => node.has(name),
-        None => usual,
-    };
-    Tented {
-        top: side("front", usual.top),
-        bottom: side("back", usual.bottom),
-    }
 }
 
 pub(crate) fn footprint(node: Node, settings: &mut DesignSettings) {
@@ -73,10 +43,7 @@ pub(crate) fn footprint(node: Node, settings: &mut DesignSettings) {
         settings.footprints.insert(node.id(), own);
     }
     for pad in node.all("pad") {
-        settings.has_machined_holes |= is_machined(pad);
         let own = PadDetails {
-            used_as: pad.get("property").map_or(PadUse::Plain, pad_use),
-            pin_type: pad.get("pintype").map(first_text).unwrap_or_default(),
             die_length: pad.get("die_length").and_then(first_length).unwrap_or(0),
             unused_rings: unused_rings(pad),
             has_no_size: has_no_size(pad),
@@ -96,36 +63,12 @@ fn has_no_size(pad: Node) -> bool {
     !is_custom && (pad.get("size").is_none() || !sizes.all(|size| pair(size).is_some_and(is_whole)))
 }
 
-fn is_machined(hole: Node) -> bool {
-    let words = [
-        "backdrill",
-        "tertiary_drill",
-        "front_post_machining",
-        "back_post_machining",
-    ];
-    words.iter().any(|word| hole.get(word).is_some())
-}
-
 fn unused_rings(pad: Node) -> UnusedRings {
     let is_on = |name: &str| pad.get(name).is_some_and(Node::is_on);
     match (is_on("remove_unused_layers"), is_on("keep_end_layers")) {
         (false, _) => UnusedRings::Keep,
         (true, false) => UnusedRings::Remove,
         (true, true) => UnusedRings::KeepEnds,
-    }
-}
-
-fn pad_use(property: Node) -> PadUse {
-    match property.arg(0).map_or(&b""[..], Node::raw) {
-        b"pad_prop_bga" => PadUse::Bga,
-        b"pad_prop_fiducial_glob" => PadUse::GlobalFiducial,
-        b"pad_prop_fiducial_loc" => PadUse::LocalFiducial,
-        b"pad_prop_testpoint" => PadUse::TestPoint,
-        b"pad_prop_heatsink" => PadUse::Heatsink,
-        b"pad_prop_castellated" => PadUse::Castellated,
-        b"pad_prop_mechanical" => PadUse::Mechanical,
-        b"pad_prop_pressfit" => PadUse::PressFit,
-        _ => PadUse::Plain,
     }
 }
 
@@ -228,24 +171,18 @@ mod tests {
     #[test]
     fn pads_and_footprints_keep_what_they_ask_for() {
         let s = settings(
-            r#"(kicad_pcb (setup (tenting front))
+            r#"(kicad_pcb
                 (footprint "a" (attr smd allow_missing_courtyard)
                     (component_classes (class "Hot"))
-                    (pad "1" smd rect (size 1 1) (property pad_prop_heatsink) (pintype "free"))
-                    (pad "2" smd rect (size 1 1)))
-                (via (backdrill (size 0.5)) (tenting (front no))))"#,
+                    (pad "1" smd rect (size 1 1) (die_length 0.3))
+                    (pad "2" smd rect (size 1 1))))"#,
         );
-        assert!(s.has_machined_holes);
         let footprint = s.footprints.values().next().unwrap();
         assert!(footprint.no_courtyard && !footprint.mask_bridges);
         assert_eq!(&*footprint.classes[0], "Hot");
         assert_eq!(s.pads.len(), 1);
         let pad = s.pads.values().next().unwrap();
-        assert_eq!(pad.used_as, PadUse::Heatsink);
-        assert_eq!(&*pad.pin_type, "free");
-        assert_eq!((s.tented.top, s.tented.bottom), (true, false));
-        let via = s.vias.values().next().unwrap();
-        assert_eq!((via.top, via.bottom), (false, false));
+        assert_eq!(pad.die_length, 300_000);
     }
 
     #[test]

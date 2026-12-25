@@ -58,7 +58,8 @@ pub struct Drag {
     held: Held,
     /// One for each arm.
     rooms: Vec<Room>,
-    via_room: Option<Room>,
+    /// One for each look of the via.
+    via_rooms: Vec<Room>,
     /// The last place that it could be at, and the tracks for that.
     at: Point,
     paths: Vec<(Pen, Path)>,
@@ -74,15 +75,16 @@ impl Drag {
         let held = Held::pick(&world, at, &options)?;
         let room = |tool| Room::new(world.clone(), tool, Corners::FortyFive);
         let rooms = held.arms.iter().map(|arm| room(Tool::Track(arm.pen))).collect();
-        let via = held.via.map(|(n, _)| ItemId::Via(n));
-        let via_room = held.drill().map(|drill| room(Tool::Via(drill)).without(via));
+        let via = held.via.as_ref().map(|(n, _)| ItemId::Via(*n));
+        let drills = held.drills(&world).into_iter();
+        let via_rooms = drills.map(|drill| room(Tool::Via(drill)).without(via)).collect();
         Ok(Self {
             at: held.at,
             paths: Vec::new(),
             mode: options.mode,
             held,
             rooms,
-            via_room,
+            via_rooms,
             world,
             pusher: None,
             pushed: Pushed::default(),
@@ -128,13 +130,22 @@ impl Drag {
             let legs = path.iter().flat_map(Path::legs);
             return worst_of_each(legs.flat_map(|(a, b)| self.rooms[0].clashes(a, b)).collect());
         }
-        let room = self.via_room.as_mut().or(self.rooms.first_mut());
-        worst_of_each(room.map_or_else(Vec::new, |room| room.clashes(pointer, pointer)))
+        let rooms = if self.via_rooms.is_empty() {
+            self.rooms.get_mut(..1).unwrap_or_default()
+        } else {
+            &mut self.via_rooms
+        };
+        worst_of_each(
+            rooms
+                .iter_mut()
+                .flat_map(|room| room.clashes(pointer, pointer))
+                .collect(),
+        )
     }
 
     /// The net of what is dragged.
     pub fn net(&self) -> NetId {
-        let via = self.held.via.map(|(_, via)| via.net);
+        let via = self.held.via.as_ref().map(|(_, via)| via.net);
         via.or(self.held.arms.first().map(|arm| arm.pen.net))
             .unwrap_or_default()
     }
@@ -182,10 +193,10 @@ impl Drag {
             .iter()
             .flat_map(|(pen, path)| path.legs().map(|(a, b)| pen.leg(a, b)));
         let kept = self.held.arms.iter().filter_map(|arm| arm.kept);
-        let via = self.held.via.map(|(_, via)| Via {
+        let via = self.held.via.as_ref().map(|(_, via)| Via {
             at: self.at,
             src: None,
-            ..via
+            ..via.clone()
         });
         Laid {
             tracks: new.chain(kept).collect(),
@@ -198,7 +209,7 @@ impl Drag {
         let mut tracks: Vec<u32> = gone.chain(&self.held.stubs).copied().collect();
         tracks.sort_unstable();
         tracks.dedup();
-        let via = self.held.via.map(|(n, _)| Item::Via(n));
+        let via = self.held.via.as_ref().map(|(n, _)| Item::Via(*n));
         tracks.into_iter().map(Item::Track).chain(via).collect()
     }
 
@@ -210,7 +221,7 @@ impl Drag {
                 clashes.extend(path.legs().flat_map(|(a, b)| room.clashes(a, b)));
             }
         }
-        if let Some(room) = &mut self.via_room {
+        for room in &mut self.via_rooms {
             clashes.extend(room.clashes(self.at, self.at));
         }
         worst_of_each(clashes)

@@ -94,7 +94,7 @@ fn unmatched(read: Vec<String>, made: Vec<String>) -> Option<String> {
     left.first().map(|m| format!("\nread nothing\nmade {m}"))
 }
 
-/// Lines from left to right and upright boxes from their top left corner, as a dimension, table or text box may
+/// Lines from left to right and boxes one way round from their first corner, as a dimension, table or text box may
 /// come back the other way round.
 fn settled(s: &Shape) -> Shape {
     let mut s = Shape {
@@ -102,24 +102,20 @@ fn settled(s: &Shape) -> Shape {
         net: NetId::NONE,
         ..s.clone()
     };
-    if let ShapeKind::Line { start, end } = &mut s.kind {
-        // Not by x alone, as the ends of an upright line may be a nanometre apart in x.
-        if 3 * start.x + 7 * start.y > 3 * end.x + 7 * end.y {
-            std::mem::swap(start, end);
+    // Not by x alone, as the ends of an upright line may be a nanometre apart in x.
+    let place = |p: &Point| 3 * p.x + 7 * p.y;
+    match &mut s.kind {
+        ShapeKind::Line { start, end } if place(start) > place(end) => std::mem::swap(start, end),
+        ShapeKind::Polygon(rings) if rings.len() == 1 && rings[0].len() == 4 => {
+            let ring = &mut rings[0];
+            let (across, up) = (ring[1] - ring[0], ring[3] - ring[0]);
+            if (across.x as f64 * up.y as f64) < across.y as f64 * up.x as f64 {
+                ring.reverse();
+            }
+            let first = (0..4).min_by_key(|&n| place(&ring[n])).unwrap_or(0);
+            ring.rotate_left(first);
         }
-    }
-    if let ShapeKind::Polygon(rings) = &mut s.kind
-        && let [ring] = &mut rings[..]
-        && ring.len() == 4
-    {
-        let r = Rect::around(ring.iter().copied());
-        let corners = vec![r.min, Point::new(r.max.x, r.min.y), r.max, Point::new(r.min.x, r.max.y)];
-        if corners
-            .iter()
-            .all(|c| ring.iter().any(|r| r.distance(*c) <= NEAR as f64))
-        {
-            *ring = corners;
-        }
+        _ => {}
     }
     s
 }
@@ -159,7 +155,8 @@ fn plain(b: &Board) -> Plain {
                     src: None,
                     net: NetId::NONE,
                     pads: LayerSet(0),
-                    ..*v
+                    others: b.copper().map(|l| ([l].into_iter().collect(), v.size_on(l))).collect(),
+                    ..v.clone()
                 },
             )
         })),
@@ -210,7 +207,12 @@ fn part_words(b: &Board, f: &Footprint) -> (Footprint, Vec<Arc<str>>, Vec<bool>)
         .map(|p| net(p.net))
         .chain(f.zones.iter().map(|z| net(z.net)))
         .collect();
-    let texts = f.properties.iter().filter_map(|p| p.text.as_ref()).chain(&f.texts);
+    let texts = f
+        .properties
+        .iter()
+        .filter_map(|p| p.text.as_ref())
+        .chain(&f.texts)
+        .chain(&f.private.texts);
     let marks = |t: &Text| {
         t.src
             .map_or([false; 2], |n| [b.locked.contains(&n), b.free_texts.contains(&n)])
@@ -221,20 +223,22 @@ fn part_words(b: &Board, f: &Footprint) -> (Footprint, Vec<Arc<str>>, Vec<bool>)
     (f.src, f.uuid, f.template) = (None, "".into(), None);
     f.pads.iter_mut().for_each(|p| {
         (p.src, p.net) = (None, NetId::NONE);
+        p.others = b.copper().map(|l| look_on(p, l)).collect();
         if p.kind == PadKind::Through {
             p.layers.0 &= !copper.0;
         }
-        if let PadShape::Custom { parts, .. } = &mut p.shape {
-            parts.iter_mut().for_each(|s| s.src = None);
-        }
+        without_sources(&mut p.shape);
     });
-    f.shapes.iter_mut().for_each(|s| {
+    f.shapes.iter_mut().chain(&mut f.private.shapes).for_each(|s| {
         *s = Shape {
             net: s.net,
             ..settled(s)
         }
     });
-    f.texts.iter_mut().for_each(|t| t.src = None);
+    f.texts
+        .iter_mut()
+        .chain(&mut f.private.texts)
+        .for_each(|t| t.src = None);
     f.properties
         .iter_mut()
         .filter_map(|p| p.text.as_mut())
@@ -247,6 +251,25 @@ fn part_words(b: &Board, f: &Footprint) -> (Footprint, Vec<Arc<str>>, Vec<bool>)
         });
     }
     (f, nets, marks)
+}
+
+/// What a pad looks like on a layer, as other layers may be said to look the same in more than one way.
+fn look_on(p: &Pad, layer: LayerId) -> PadLook {
+    let p = p.on(layer);
+    let mut shape = p.shape.clone();
+    without_sources(&mut shape);
+    PadLook {
+        layers: [layer].into_iter().collect(),
+        shape,
+        size: p.size,
+        offset: p.offset,
+    }
+}
+
+fn without_sources(shape: &mut PadShape) {
+    if let PadShape::Custom { parts, .. } = shape {
+        parts.iter_mut().for_each(|s| s.src = None);
+    }
 }
 
 /// Whether two items in words differ only in the last digits of their numbers.

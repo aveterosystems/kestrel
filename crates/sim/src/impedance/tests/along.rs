@@ -153,8 +153,7 @@ fn a_slot_in_the_plane_is_found() {
         span: (TOP, THIRD),
         pads: Default::default(),
         net: SIGNAL,
-        locked: false,
-        src: None,
+        ..Via::default()
     }]);
     let found = pieces(&board, None);
     assert_eq!(found[0].path, Return::AtHole);

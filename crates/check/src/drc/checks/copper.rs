@@ -81,10 +81,11 @@ fn against_items(scene: &Scene, id: ItemId, item: Item, out: &mut Vec<Finding>) 
     }
 }
 
-/// What the item is on a layer: its copper, or its hole where it has none.
+/// What the item is on a layer: its copper, or its hole where it has none, as wide as it is milled there.
 fn own_outline(scene: &Scene, item: Item, layer: LayerId) -> Option<Outline> {
+    let is_milled = shape::milled(item, layer, scene.board).is_some();
     let outline = match item {
-        Item::Pad(f, p) if !is_flashed(p, layer, scene.copper()) => {
+        Item::Pad(f, p) if !is_milled && !is_flashed(p, layer, scene.copper()) => {
             Outline::new(shape::hole(p, &f.place).into_iter().collect())
         }
         _ => scene.rules.outline(item, layer),
@@ -142,14 +143,7 @@ fn is_bare_hole(scene: &Scene, item: Item, layer: LayerId) -> bool {
 /// Whether a pad is for a pin that may be joined to anything, and is not joined to anything yet.
 pub(in crate::drc) fn is_free(scene: &Scene, pad: Item) -> bool {
     let Item::Pad(_, p) = pad else { return false };
-    let details = p.src.and_then(|src| scene.rules.settings().pads.get(&src));
-    is_unconnected(scene, p.net) && details.is_some_and(|d| &*d.pin_type == "free")
-}
-
-/// Whether a net is one that KiCad makes up for a pin that is joined to nothing.
-fn is_unconnected(scene: &Scene, net: NetId) -> bool {
-    let name = scene.net_name(net);
-    name.rsplit('/').next().is_some_and(|n| n.starts_with("unconnected-("))
+    scene.board.is_free(p)
 }
 
 /// Whether `pad` is a pin that is free to be joined to anything, and has taken the net of `track`.
@@ -160,20 +154,21 @@ fn takes_net_of(scene: &Scene, pad: Item, track: Item) -> bool {
     if !is_free(scene, pad) {
         return false;
     }
-    let copper = Outline::new(shape::pad(p, &f.place, 0));
     let layers = scene.copper_layers(pad);
     let touching = layers.iter().flat_map(|l| {
+        let copper = Outline::new(shape::pad(&p.on(l), &f.place, 0));
         let near = scene.layer(l).near(&copper.bounds, 0);
-        near.filter(|e| matches!(e.id, ItemId::Track(_) | ItemId::Via(_)) && e.outline.touches(&copper))
+        let near = near.filter(|e| matches!(e.id, ItemId::Track(_) | ItemId::Via(_)) && e.outline.touches(&copper));
+        near.map(|e| e.id).collect::<Vec<_>>()
     });
-    let first = touching.map(|e| e.id).min().and_then(|id| scene.item(id));
+    let first = touching.min().and_then(|id| scene.item(id));
     first.is_some_and(|first| first.net(scene.board) == track.net(scene.board))
 }
 
 /// Pads with one number are one pad, so they need one net.
 fn parts_of_a_pad(scene: &Scene, pair: &Pair, (p, q): (&Pad, &Pad), out: &mut Vec<Finding>) {
     let differ = p.net != q.net && p.net != NetId::NONE && q.net != NetId::NONE;
-    if differ && !(is_unconnected(scene, p.net) && is_unconnected(scene, q.net)) {
+    if differ && !(scene.board.is_unconnected(p.net) && scene.board.is_unconnected(q.net)) {
         let at = pair.items[1].placement().apply(q.at);
         out.push(
             Finding::new(Kind::Short, pair.ids, at)

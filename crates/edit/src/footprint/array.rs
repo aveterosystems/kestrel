@@ -58,7 +58,7 @@ pub(super) fn array(
         let mut copy = first.clone();
         copy.at = first.at + Point::new(i64::from(c) * pitch.x, i64::from(r) * pitch.y);
         copy.number = next_number(&first.number, count);
-        New::Pad(copy)
+        New::Pad(Box::new(copy))
     });
     let mut selected = vec![pad];
     selected.extend(add(f, copies.collect())?);

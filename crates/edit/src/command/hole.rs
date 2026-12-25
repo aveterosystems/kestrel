@@ -88,10 +88,8 @@ impl New {
             uuid: Arc::default(),
             place: Placement { at, angle: 0.0 },
             side: Side::Top,
-            locked: false,
             properties,
             description: Some(format!("Mounting Hole {}mm", to_mm(drill)).into()),
-            path: None,
             flags: FootprintFlags {
                 not_in_bom: true,
                 not_in_positions: true,
@@ -100,13 +98,7 @@ impl New {
             pads: vec![pad(board, hole)],
             shapes,
             texts: words_at("${REFERENCE}", 0, "F.Fab").into_iter().collect(),
-            zones: vec![],
-            models: vec![],
-            net_ties: vec![],
-            clearance: None,
-            pad_join: None,
-            template: None,
-            src: None,
+            ..Footprint::default()
         })))
     }
 }
@@ -130,13 +122,7 @@ fn pad(board: &Board, hole: MountingHole) -> Pad {
         drill: Some((drill, drill)),
         layers: board.copper().chain(masks).collect(),
         net: NetId::NONE,
-        function: None,
-        mask_margin: None,
-        paste_margin: None,
-        paste_ratio: None,
-        clearance: None,
-        joining: PadJoining::default(),
-        src: None,
+        ..Pad::default()
     }
 }
 
@@ -183,6 +169,7 @@ fn text(words: &str, at: Point, layer: LayerId) -> Text {
         knockout: false,
         outlines: None,
         visible: true,
+        room: None,
         src: None,
     }
 }

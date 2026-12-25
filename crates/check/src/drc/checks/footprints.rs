@@ -37,13 +37,9 @@ pub(super) const FOOTPRINTS: Check = Check {
 
 /// What a footprint is by its pads, where that is not what it says.
 fn other_type(scene: &Scene, f: &Footprint) -> Option<&'static str> {
-    let used_as = |p: &Pad| {
-        let details = p.src.and_then(|src| scene.rules.settings().pads.get(&src));
-        details.map_or(PadUse::Plain, |d| d.used_as)
-    };
     let counts = |p: &&Pad| {
         use PadUse::*;
-        matches!(used_as(p), Plain | Bga | TestPoint | PressFit)
+        matches!(p.used_as, Plain | Bga | TestPoint | PressFit)
     };
     let mut pads = f.pads.iter().filter(counts);
     let is_through = pads.clone().any(|p| p.kind == PadKind::Through);
@@ -83,7 +79,7 @@ fn joined_pads(scene: &Scene, n: u32, f: &Footprint, layer: LayerId, out: &mut V
     let group = |p: &Pad| f.net_ties.iter().position(|group| group.contains(&p.number));
     for piece in pieces {
         let is_joined = |p: &Pad| {
-            let pad = Outline::new(shape::pad(p, &f.place, 0));
+            let pad = Outline::new(shape::pad(&p.on(layer), &f.place, 0));
             piece.iter().any(|one| one.touches(&pad))
         };
         let mut pads = f.pads.iter().enumerate().filter(|(_, p)| is_joined(p));

@@ -36,6 +36,8 @@ pub(crate) struct Project {
     assigned: HashMap<String, Vec<Arc<str>>>,
     pub limits: Limits,
     pub bus_aliases: Vec<BusAlias>,
+    /// What `${NAME}` stands for, with the names of the files.
+    pub variables: HashMap<Arc<str>, Arc<str>>,
 }
 
 fn length(of: &Value, key: &str) -> Option<Nm> {
@@ -63,7 +65,12 @@ impl Project {
             Err(e) => return Err(Error::file(path, e)),
         };
         let json: Value = serde_json::from_slice(&text).map_err(|e| Error::file(path, e.into()))?;
-        Ok(Some(Self::new(&json)))
+        let mut project = Self::new(&json);
+        if let Some(name) = path.file_stem() {
+            let name = name.to_string_lossy();
+            project.variables.insert("PROJECTNAME".into(), name.into());
+        }
+        Ok(Some(project))
     }
 
     fn new(json: &Value) -> Self {
@@ -120,6 +127,11 @@ impl Project {
                 name: name.as_str().into(),
                 members: words(members),
             });
+        }
+        for (name, value) in json["text_variables"].as_object().into_iter().flatten() {
+            if let Some(value) = value.as_str() {
+                project.variables.insert(name.as_str().into(), value.into());
+            }
         }
         project
     }

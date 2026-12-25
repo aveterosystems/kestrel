@@ -3,8 +3,13 @@
 use std::f64::consts::PI;
 
 use ecad_model::*;
+use i_overlay::{
+    core::{fill_rule::FillRule, overlay::Overlay, overlay_rule::OverlayRule},
+    i_float::int::point::IntPoint,
+    mesh::int::{outline::offset::IntOutlineOffset, style::IntOutlineStyle},
+};
 
-use super::{Solid, at, edges, shape};
+use super::{Solid, TOLERANCE, at, edges, shape};
 
 /// The copper, mask opening or paste of a pad, `grow` larger on each side.
 pub(crate) fn pad(pad: &Pad, place: &Placement, grow: (Nm, Nm)) -> Vec<Solid> {
@@ -14,6 +19,13 @@ pub(crate) fn pad(pad: &Pad, place: &Placement, grow: (Nm, Nm)) -> Vec<Solid> {
     let half = ((w + gx).max(0.0), (h + gy).max(0.0));
     if half.0 == 0.0 || half.1 == 0.0 {
         return vec![];
+    }
+    let is_drawn = matches!(
+        pad.shape,
+        PadShape::Trapezoid { .. } | PadShape::Chamfered { .. } | PadShape::Custom { .. }
+    );
+    if gx < 0.0 && is_drawn {
+        return shrunk(&self::pad(pad, place, (0, 0)), -grow.0);
     }
     let short = half.0.min(half.1);
     let rounded = |r: f64| {
@@ -47,7 +59,7 @@ pub(crate) fn pad(pad: &Pad, place: &Placement, grow: (Nm, Nm)) -> Vec<Solid> {
             };
             for part in parts {
                 let mut wider = part.clone();
-                wider.width += 2 * grow.0.max(0);
+                wider.width += 2 * grow.0;
                 shape(&wider, &here, &mut out);
             }
             out
@@ -72,8 +84,30 @@ pub(crate) fn pad_hole(pad: &Pad, place: &Placement) -> Option<Solid> {
     })
 }
 
+/// What is left of some solids once their edge moves in by this much.
+fn shrunk(solids: &[Solid], by: Nm) -> Vec<Solid> {
+    let ring = |points: Vec<Point>| -> Vec<IntPoint<i64>> {
+        let forward = edges(&points)
+            .map(|(a, b)| a.x as f64 * b.y as f64 - b.x as f64 * a.y as f64)
+            .sum::<f64>()
+            > 0.0;
+        let points = points.into_iter().map(|p| IntPoint::new(p.x, p.y));
+        if forward {
+            points.collect()
+        } else {
+            points.rev().collect()
+        }
+    };
+    let rings: Vec<_> = solids.iter().flat_map(|s| s.outline(TOLERANCE)).map(ring).collect();
+    let whole = Overlay::from_subj(&rings).overlay(OverlayRule::Subject, FillRule::NonZero);
+    let whole: Vec<_> = whole.into_iter().flatten().collect();
+    let left = whole.outline(&IntOutlineStyle::new(-by)).unwrap_or_default();
+    let points = |ring: Vec<IntPoint<i64>>| ring.iter().map(|p| Point::new(p.x, p.y)).collect();
+    let area = |rings: Vec<_>| Solid::Poly(rings.into_iter().map(points).collect());
+    left.into_iter().map(area).collect()
+}
+
 /// An outline made wider by drawing a round line along its edge.
-// shortcut: these shapes do not shrink, so a paste margin below zero is ignored; offset them with i_overlay if it matters
 fn grown(ring: Vec<Point>, by: f64) -> Vec<Solid> {
     let mut out: Vec<_> = if by > 0.0 {
         edges(&ring).map(|(a, b)| Solid::Line { a, b, r: by }).collect()

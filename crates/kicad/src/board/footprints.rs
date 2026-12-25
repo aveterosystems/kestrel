@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Footprint, FootprintFlags, Layer, Placement, Property, Side, Text};
+use ecad_model::{Footprint, FootprintFlags, Layer, LayerSet, Placement, Property, Side, Text};
 
 use super::items::Items;
 use super::layers::LayerTable;
@@ -59,6 +59,7 @@ impl<'a> Reader<'a> {
         self.settle_old(node, &mut footprint);
         footprint.shapes = inner.shapes;
         footprint.texts.append(&mut inner.texts);
+        set_private_apart(&mut footprint);
         footprint.zones = inner.zones;
         items.notes.merge(inner.notes);
         items.footprints.push((footprint, rings));
@@ -76,27 +77,13 @@ impl<'a> Reader<'a> {
                 .filter(|n| !n.is_list())
                 .map(shared_text)
                 .unwrap_or_default(),
-            uuid: Arc::default(),
             place: Placement {
                 at: at.and_then(point).unwrap_or_default(),
                 angle: at.map_or(0.0, angle),
             },
             side: if on_bottom { Side::Bottom } else { Side::Top },
-            locked: false,
-            properties: Vec::new(),
-            description: None,
-            path: None,
-            flags: FootprintFlags::default(),
-            pads: Vec::new(),
-            shapes: Vec::new(),
-            texts: Vec::new(),
-            zones: Vec::new(),
-            models: Vec::new(),
-            net_ties: Vec::new(),
-            clearance: None,
-            pad_join: None,
-            template: None,
             src: Some(node.id()),
+            ..Footprint::default()
         }
     }
 
@@ -118,20 +105,17 @@ impl<'a> Reader<'a> {
                 let names = group.text();
                 names.split(',').map(|name| name.trim().into()).collect()
             })),
+            b"jumper_pad_groups" => {
+                let numbers = |group: Node<'a>| group.children().map(shared_text).collect();
+                footprint.joined_pads = word.args().filter(|group| group.is_list()).map(numbers).collect();
+            }
+            b"duplicate_pad_numbers_are_jumpers" => footprint.same_numbers_join = word.is_on(),
+            b"private_layers" => footprint.private.layers = self.layers.all_in(word),
             b"model" => footprint.models.push(read_model(word, notes)),
             b"at" | b"layer" | b"tags" | b"placed" | b"autoplace_cost90" | b"autoplace_cost180" | b"embedded_fonts" => {
             }
-            b"stackup"
-            | b"units"
-            | b"private_layers"
-            | b"duplicate_pad_numbers_are_jumpers"
-            | b"jumper_pad_groups"
-            | b"thermal_width"
-            | b"thermal_gap"
-            | b"group"
-            | b"embedded_files"
-            | b"component_classes"
-            | b"variant" => notes.left_out(word),
+            b"stackup" | b"units" | b"thermal_width" | b"thermal_gap" | b"group" | b"embedded_files"
+            | b"component_classes" | b"variant" => notes.left_out(word),
             _ => return false,
         }
         true
@@ -174,6 +158,29 @@ impl<'a> Reader<'a> {
             b"value" => set_property(footprint, "Value", value, text),
             _ => footprint.texts.extend(text),
         }
+    }
+}
+
+/// Takes what is on private layers off the board. KiCad still plots the reference and the value there.
+fn set_private_apart(footprint: &mut Footprint) {
+    let Footprint {
+        private,
+        shapes,
+        texts,
+        properties,
+        ..
+    } = footprint;
+    if private.layers == LayerSet::default() {
+        return;
+    }
+    let layers = private.layers;
+    private.shapes = shapes.extract_if(.., |s| layers.contains(s.layer)).collect();
+    private.texts = texts.extract_if(.., |t| layers.contains(t.layer)).collect();
+    let fields = properties
+        .iter_mut()
+        .filter(|p| !matches!(&*p.name, "Reference" | "Value"));
+    for text in fields.filter_map(|p| p.text.as_mut()) {
+        text.visible &= !layers.contains(text.layer);
     }
 }
 

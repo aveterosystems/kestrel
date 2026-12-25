@@ -1,10 +1,12 @@
 //! The board as the router sees it: everything that a track may have to keep away from, found by place.
 //!
 //! - `thing`: one thing to keep away from, and its exact outlines
+//! - `drilled`: pads and vias, which can look different on each layer
 //! - `index`: finds what is near a leg
 //! - `watched`: places that the project's own rules look into, where they can ask for something else
 //! - `pour`: the filled copper of areas, which is in nobody's way but can be started from and ended on
 
+mod drilled;
 mod index;
 mod pour;
 mod thing;

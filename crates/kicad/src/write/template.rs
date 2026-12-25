@@ -33,7 +33,7 @@ impl Writer<'_> {
     /// `src` is the part's number, and `is_new` says that the file does not have the part yet.
     pub fn started_from_library(&self, part: &Footprint, src: u32, is_new: bool) -> Result<String, Error> {
         let template = part.template.as_ref().ok_or(UNSAVED)?;
-        let library = Tree::parse(template.text.as_bytes().to_vec())?;
+        let library = Tree::parse(template.as_bytes().to_vec())?;
         let version = library.version();
         if version < OLDEST {
             let mut count = 0;
@@ -44,7 +44,7 @@ impl Writer<'_> {
         }
         let start = self.on_a_board(&library, part, src, is_new)?;
         let start = format!("(kicad_pcb (version {version})\n\t{start}\n)");
-        let text = self.changed(&Tree::parse(start.into_bytes())?, part, template)?;
+        let text = self.changed(&Tree::parse(start.into_bytes())?, part)?;
         if is_new { self.rename(text, src, None) } else { Ok(text) }
     }
 
@@ -123,7 +123,7 @@ impl Writer<'_> {
     }
 
     /// The part as it is on the board, made from the footprint in `tree`.
-    fn changed(&self, tree: &Tree, part: &Footprint, template: &Template) -> Result<String, Error> {
+    fn changed(&self, tree: &Tree, part: &Footprint) -> Result<String, Error> {
         let node = tree.root().get("footprint").ok_or(UNSAVED)?;
         let mut from = read_footprint(node, tree.version(), &self.new.layers).ok_or(UNSAVED)?;
         let mut fragment = Fragment::of(tree, node)?;
@@ -154,7 +154,6 @@ impl Writer<'_> {
             ..*self
         };
         writer.part(&mut fragment, node, &from, &new)?;
-        self.pin_types(&mut fragment, node, &from, template)?;
         for property in &others {
             self.other_property(&mut fragment, node, property, part)?;
         }
@@ -206,24 +205,6 @@ impl Writer<'_> {
         self.text(&mut own, kept, old.ok_or(UNSAVED)?, new, Some(&place))?;
         f.insert(node, &after[..7], &own.finish()?)
     }
-
-    fn pin_types(&self, f: &mut Fragment, node: Node, from: &Footprint, template: &Template) -> Result<(), Error> {
-        for (pad, kind) in from
-            .pads
-            .iter()
-            .zip(&template.pin_types)
-            .filter(|(_, kind)| !kind.is_empty())
-        {
-            let pad = node.args().find(|n| Some(n.id()) == pad.src).ok_or(UNSAVED)?;
-            f.word(
-                pad,
-                "pintype",
-                &["net", "layers", "roundrect_rratio", "chamfer"],
-                Some(kind),
-            )?;
-        }
-        Ok(())
-    }
 }
 
 fn is_zero_margin(node: Node) -> bool {
@@ -245,8 +226,8 @@ fn place_of<'a>(part: Node<'a>, name: &str) -> Option<Node<'a>> {
 fn places(part: &Footprint, from: &Footprint) -> Result<HashMap<u32, u32>, Error> {
     fn numbers(f: &Footprint) -> Vec<Source> {
         let texts = f.properties.iter().filter_map(|p| p.text.as_ref()).chain(&f.texts);
-        let texts = texts.map(|t| t.src);
-        let shapes = f.shapes.iter().map(|s| s.src);
+        let texts = texts.chain(&f.private.texts).map(|t| t.src);
+        let shapes = f.shapes.iter().chain(&f.private.shapes).map(|s| s.src);
         let zones = f.zones.iter().map(|z| z.src);
         texts
             .chain(shapes)

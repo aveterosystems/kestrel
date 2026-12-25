@@ -1,8 +1,10 @@
 //! Moving, turning and turning over whatever a board holds, by KiCad's rules.
 //!
 //! `mod` holds the motion itself and what it does to copper and drawings, `sides` which layer is opposite
-//! which, `text` how texts stay readable, and `part` what becomes of the insides of a part.
+//! which, `text` how texts stay readable, `part` what becomes of the insides of a part, and `looks` what
+//! becomes of pads and vias that differ from one side to the other.
 
+mod looks;
 mod part;
 mod sides;
 mod text;
@@ -97,9 +99,15 @@ pub(crate) fn move_track(t: &mut Track, motion: Motion, sides: &Sides) {
 
 pub(crate) fn move_via(v: &mut Via, motion: Motion, sides: &Sides) {
     v.at = motion.point(v.at);
-    if motion.is_over() && v.kind != ViaKind::Through {
+    if !motion.is_over() {
+        return;
+    }
+    looks::swap_sizes(v, sides);
+    v.cover = v.cover.turned_over();
+    looks::turn_machining_over(&mut v.machining, sides);
+    v.pads = motion.layers(v.pads, sides);
+    if v.kind != ViaKind::Through {
         v.span = (sides.opposite(v.span.1), sides.opposite(v.span.0));
-        v.pads = motion.layers(v.pads, sides);
     }
 }
 

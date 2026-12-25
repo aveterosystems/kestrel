@@ -185,7 +185,7 @@ impl Workspace {
                 (Selection::Tracks(list), "same width and layer")
             }
             Selection::Vias(v) => {
-                let me = board.vias[v[0]];
+                let me = &board.vias[v[0]];
                 (
                     Selection::Vias(alike(board.vias.len(), &mut |i| board.vias[i].size == me.size)),
                     "same size",

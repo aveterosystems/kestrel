@@ -3,7 +3,7 @@
 //! Ported from `PAD::CheckPad` in KiCad's `pcbnew/pad.cpp`.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
-use ecad_model::{Footprint, LayerKind, Nm, Pad, PadKind, PadShape, PadUse, Rect, Side};
+use ecad_model::{Footprint, LayerKind, LayerSet, Nm, Pad, PadKind, PadShape, PadUse, Rect, Side};
 use ecad_rules::Item;
 use ecad_rules::shape::{self, Core, Outline, Part};
 
@@ -21,14 +21,15 @@ pub(super) const PADS: Check = Check {
         if matches!(pad.kind, PadKind::Through | PadKind::Unplated) && hole_size(pad).is_none() {
             say(Kind::PadWithoutHole, "");
         }
-        if let Some(note) = impossible(scene, footprint, pad) {
+        let looks = || pad.looks(LayerSet(u128::MAX));
+        if let Some(note) = looks().find_map(|(_, pad)| impossible(scene, footprint, &pad)) {
             say(Kind::PadStackInvalid, note);
         }
+        let odd_look = |pad: &Pad| odd_hole(footprint, pad).or_else(|| odd_margins(scene, pad));
         let odd = [
-            odd_hole(footprint, pad),
-            odd_margins(scene, pad),
+            looks().find_map(|(_, pad)| odd_look(&pad)),
             odd_layers(scene, pad),
-            odd_use(scene, pad),
+            odd_use(pad),
         ];
         if let Some(note) = odd.into_iter().flatten().next() {
             say(Kind::PadStack, note);
@@ -167,11 +168,10 @@ fn odd_layers(scene: &Scene, pad: &Pad) -> Option<&'static str> {
     }
 }
 
-fn odd_use(scene: &Scene, pad: &Pad) -> Option<&'static str> {
-    let details = pad.src.and_then(|src| scene.rules.settings().pads.get(&src))?;
+fn odd_use(pad: &Pad) -> Option<&'static str> {
     let is_plain = pad.kind == PadKind::Unplated;
     let is_through = pad.kind == PadKind::Through;
-    match details.used_as {
+    match pad.used_as {
         PadUse::GlobalFiducial | PadUse::LocalFiducial if is_plain => Some("a fiducial is usually plated"),
         PadUse::TestPoint if is_plain => Some("a test point is usually plated"),
         PadUse::Heatsink if is_plain => Some("a heatsink pad is usually plated"),

@@ -1,4 +1,6 @@
-use ecad_model::{Pad, PadKind, PadShape, Side, Source};
+use std::sync::Arc;
+
+use ecad_model::{Pad, Side};
 
 use super::*;
 use crate::parts::{
@@ -18,7 +20,7 @@ fn list(board: &Board) -> PartsList {
 fn ticks_hold_by_reference_and_value() {
     let old = board([part("R1", "1k", &[]), part("R2", "1k", &[]), part("R3", "2k", &[])]);
     let mut placed = Placed::default();
-    old.footprints.iter().for_each(|part| placed.set(part, true));
+    old.footprints.iter().for_each(|part| placed.set(&old, part, true));
     // The parts stand in another order now, one has another value and one is new.
     let new = board([
         part("R4", "1k", &[]),
@@ -32,8 +34,21 @@ fn ticks_hold_by_reference_and_value() {
     let kept = serde_json::to_string(&placed).unwrap();
     assert_eq!(kept, r#"{"R1":"1k","R2":"1k","R3":"2k"}"#);
     assert_eq!(serde_json::from_str::<Placed>(&kept).unwrap(), placed);
-    placed.set(&new.footprints[1], false);
+    placed.set(&new, &new.footprints[1], false);
     assert_eq!(placed.left(&new, &[0, 1, 2, 3]), [0, 1, 2]);
+}
+
+#[test]
+fn a_part_whose_value_comes_from_the_project_is_placed_again_once_that_changes() {
+    let with = |load: &str| {
+        let mut board = board([part("R1", "${LOAD}", &[])]);
+        board.variables = Arc::new([("LOAD".into(), load.into())].into());
+        board
+    };
+    let (old, new) = (with("1k"), with("2k"));
+    let mut placed = Placed::default();
+    placed.set(&old, &old.footprints[0], true);
+    assert_eq!((placed.left(&old, &[0]), placed.left(&new, &[0])), (vec![], vec![0]));
 }
 
 #[test]
@@ -51,16 +66,16 @@ fn the_next_line_is_one_with_work_left() {
     let all = [0, 1, 2];
     assert_eq!(next(&placed, &all, None), Some(0));
     assert_eq!(next(&placed, &all, Some(0)), Some(1));
-    placed.set(&board.footprints[2], true);
+    placed.set(&board, &board.footprints[2], true);
     assert_eq!(next(&placed, &all, Some(0)), Some(2));
     // One of two is not the whole line, and after the last line it starts again.
-    placed.set(&board.footprints[0], true);
+    placed.set(&board, &board.footprints[0], true);
     assert_eq!(next(&placed, &all, Some(2)), Some(0));
     // Only the lines on show, in the order they have there.
     assert_eq!(next(&placed, &[2, 0], Some(2)), Some(0));
     assert_eq!(next(&placed, &[1], Some(0)), None);
-    placed.set(&board.footprints[1], true);
-    placed.set(&board.footprints[3], true);
+    placed.set(&board, &board.footprints[1], true);
+    placed.set(&board, &board.footprints[3], true);
     assert_eq!(next(&placed, &all, Some(1)), None);
     assert_eq!(placed.count(&board, &list), (4, 4));
 }
@@ -69,22 +84,7 @@ fn the_next_line_is_one_with_work_left() {
 fn a_first_pad_is_shown_where_the_way_round_matters() {
     let pad = |number: &str| Pad {
         number: number.into(),
-        kind: PadKind::Smd,
-        shape: PadShape::Rect,
-        at: Default::default(),
-        angle: 0.,
-        size: (1, 1),
-        offset: Default::default(),
-        drill: None,
-        layers: Default::default(),
-        net: Default::default(),
-        function: None,
-        mask_margin: None,
-        paste_margin: None,
-        paste_ratio: None,
-        clearance: None,
-        joining: Default::default(),
-        src: Source::default(),
+        ..Pad::default()
     };
     let first = |reference: &str, library: &str, numbers: &[&str]| {
         let mut part = part(reference, "", &[]);

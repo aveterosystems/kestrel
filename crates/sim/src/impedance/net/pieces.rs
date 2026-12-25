@@ -90,10 +90,14 @@ pub(super) fn join(board: &Board, net: NetId, samples: &[Sample], solved: &HashM
 
 /// The net's own holes, with how far the planes around them may be open.
 fn holes(board: &Board, net: NetId) -> Vec<(Point, f64)> {
-    let vias = board.vias.iter().filter(|v| v.net == net).map(|v| (v.at, v.size));
+    let vias = board.vias.iter().filter(|v| v.net == net).map(|v| (v.at, v.widest()));
     let pads = board.footprints.iter().flat_map(|f| {
         let ours = f.pads.iter().filter(|p| p.net == net && p.kind == PadKind::Through);
-        ours.map(|p| (f.place.apply(p.at), p.size.0.max(p.size.1)))
+        ours.map(|p| {
+            let sizes = p.others.iter().map(|look| look.size).chain([p.size]);
+            let widest = sizes.map(|(width, height)| width.max(height)).max();
+            (f.place.apply(p.at), widest.unwrap_or(0))
+        })
     });
     vias.chain(pads)
         .map(|(at, size)| (at, size as f64 / 2.0 + AROUND_HOLE))

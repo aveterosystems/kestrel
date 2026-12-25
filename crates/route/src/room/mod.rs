@@ -3,6 +3,7 @@
 //!
 //! - `demand`: what the rules ask for between the track or via and one thing
 //! - `hits`: what a leg is too close to
+//! - `tied`: what may be near the parts that join nets on purpose
 //! - `rings`: where a leg can pass things
 //! - `nearest`: the nearest place with room
 
@@ -10,6 +11,7 @@ mod demand;
 mod hits;
 mod nearest;
 mod rings;
+mod tied;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -21,7 +23,7 @@ use crate::shape::Corners;
 use crate::tool::Tool;
 use crate::world::World;
 use demand::Need;
-pub(crate) use nearest::nearest;
+pub(crate) use nearest::{nearest, nearest_where};
 
 /// Something in the way.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

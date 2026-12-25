@@ -115,9 +115,29 @@ impl LayerTable {
         LayerSet(sets.fold(0, |all, set| all | set.0))
     }
 
+    /// The layers a part of a padstack is about: what is over an outer copper layer goes with it.
+    pub fn in_padstack(&self, node: Node) -> LayerSet {
+        if node.arg(0).is_some_and(|name| unquoted(name.raw()) == b"Inner") {
+            // shortcut: a pad copied in the footprint editor loses its look on inner layers, as a footprint is read
+            // for two layers. Upgrade when the editor shows those looks.
+            return self.named.get(b"*In.Cu".as_slice()).copied().unwrap_or_default();
+        }
+        let Some(copper) = self.only_in(node) else {
+            return LayerSet::default();
+        };
+        let side = self.layer(copper).side;
+        let goes_with = |id: &LayerId| *id == copper || side != Side::Inner && self.layer(*id).side == side;
+        self.ids().filter(goes_with).collect()
+    }
+
+    /// The layer with this name, if the board has it.
+    pub fn named(&self, name: Node) -> Option<LayerId> {
+        self.named.get(unquoted(name.raw()))?.iter().next()
+    }
+
     /// The layer a list such as `(layer "F.Cu")` names, if the board has it.
     pub fn only_in(&self, node: Node) -> Option<LayerId> {
-        self.named.get(unquoted(node.arg(0)?.raw()))?.iter().next()
+        self.named(node.arg(0)?)
     }
 
     /// The layer of an item. Without one that the board has, the item cannot be shown.
@@ -203,7 +223,12 @@ fn layer_kind(name: &str, usage: &[u8]) -> (LayerKind, Side) {
     let side = match side {
         "F" => Side::Top,
         "B" => Side::Bottom,
-        _ => Side::Inner,
+        // The user can say of the other layers where they belong.
+        _ => match usage {
+            b"front" => Side::Top,
+            b"back" => Side::Bottom,
+            _ => Side::Inner,
+        },
     };
     let kind = match kind {
         "Cu" => LayerKind::Copper(match usage {

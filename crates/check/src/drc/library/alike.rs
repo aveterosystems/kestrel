@@ -3,8 +3,7 @@
 //! Its texts, its models and what a board may set for itself, such as clearances and mask margins, do not
 //! count.
 //!
-//! shortcut: barcodes, and pads that differ from layer to layer, are not compared, compare them once the model
-//! has them.
+//! shortcut: barcodes are not compared, compare them once the model has them.
 
 use ecad_model::{Footprint, FootprintDetails, LayerSet, LibraryFootprint, Pad, PadDetails, PadKind, Side, Source};
 
@@ -38,6 +37,7 @@ pub(super) fn is_alike(scene: &Scene, own: &Footprint, library: &LibraryFootprin
         && pads::are_alike(
             &described(own, copper, own_details),
             &described(other, copper, library_details),
+            copper,
             Leeway {
                 // A footprint that does not name its layers takes all that the board has.
                 may_have: if details.has_own_layers {

@@ -45,7 +45,7 @@ impl Workspace {
         self.drawing_view(on, list, failed, cx)
     }
 
-    fn board_look(&self, cx: &App) -> BoardLook {
+    pub(super) fn board_look(&self, cx: &App) -> BoardLook {
         let shows = &self.board_shows;
         let design = &self.design;
         let near = if shows.flipped { Side::Bottom } else { Side::Top };
@@ -64,7 +64,8 @@ impl Workspace {
                 LayerKind::Fab => l.side == near && on("fab"),
                 LayerKind::Mask => l.side == near && on("mask"),
                 LayerKind::Paste => l.side == near && on("paste"),
-                LayerKind::Adhesive | LayerKind::Margin | LayerKind::User => false,
+                LayerKind::User => on("notes"),
+                LayerKind::Adhesive | LayerKind::Margin => false,
             };
             show.then_some(id)
         });

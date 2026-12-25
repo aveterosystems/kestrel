@@ -10,15 +10,11 @@ use super::is_flashed;
 
 /// The layers of solder mask that leave a via open.
 pub(in crate::drc) fn openings(rules: &Rules, via: &Via) -> impl Iterator<Item = LayerId> {
-    let (board, settings) = (rules.board(), rules.settings());
-    let own = via.src.and_then(|src| settings.vias.get(&src));
-    let tented = *own.unwrap_or(&settings.tented);
-    let ends = [
-        (Side::Top, tented.top, board.copper().next() == Some(via.span.0)),
-        (Side::Bottom, tented.bottom, board.copper().last() == Some(via.span.1)),
-    ];
-    let open = ends.into_iter().filter(|(_, tented, reaches)| *reaches && !tented);
-    open.filter_map(|(side, ..)| layer_of(board, LayerKind::Mask, side))
+    let board = rules.board();
+    let bare = [Side::Top, Side::Bottom]
+        .into_iter()
+        .filter(|&side| board.is_bare(via, side));
+    bare.filter_map(|side| layer_of(board, LayerKind::Mask, side))
 }
 
 /// How much larger the opening for a pad or via is than its copper. It never takes more than there
@@ -26,8 +22,11 @@ pub(in crate::drc) fn openings(rules: &Rules, via: &Via) -> impl Iterator<Item =
 pub(super) fn margin(rules: &Rules, item: Item, mask: LayerId) -> Nm {
     let asked = || rules.ask(Constraint::MaskExpansion, item, None, Some(mask));
     let smallest = match item {
-        Item::Pad(_, p) if rules.board().copper().any(|l| p.layers.contains(l)) => p.size.0.min(p.size.1),
-        Item::Via(v) => v.size,
+        Item::Pad(_, p) if rules.board().copper().any(|l| p.layers.contains(l)) => {
+            let (width, height) = p.on(mask).size;
+            width.min(height)
+        }
+        Item::Via(v) => v.size_on(mask),
         // A pad that is an opening alone has the size it is meant to have.
         _ => return 0,
     };

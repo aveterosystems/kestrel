@@ -55,35 +55,39 @@ fn off_the_board(scene: &Scene, id: ItemId, item: Item) -> Option<Finding> {
 }
 
 /// Castellated pads and edge connectors belong at the edge.
-fn is_at_risk(scene: &Scene, item: Item) -> bool {
+fn is_at_risk(_: &Scene, item: Item) -> bool {
     match item {
         Item::Footprint(_) => false,
         Item::Zone(zone, _) => zone.keepout.is_none(),
         Item::Text(text, _) => text.visible,
-        Item::Pad(_, pad) => pad.kind != PadKind::Edge && used_as(scene, item) != PadUse::Castellated,
+        Item::Pad(_, pad) => pad.kind != PadKind::Edge && pad.used_as != PadUse::Castellated,
         _ => true,
     }
 }
 
-fn used_as(scene: &Scene, pad: Item) -> PadUse {
-    let details = pad.source().and_then(|src| scene.rules.settings().pads.get(&src));
-    details.map_or(PadUse::Plain, |details| details.used_as)
-}
-
-/// The copper of an item. All layers look alike but for those of a zone, which count together.
+/// The copper of an item on all of its layers together, as the edge goes through every one of them.
 fn copper(scene: &Scene, id: ItemId, item: Item) -> Option<Outline> {
     let on = ecad_model::LayerSet(item.layers(scene.board).0 & scene.copper().0);
-    match item {
-        Item::Zone(..) => {
-            let fills = on.iter().filter_map(|l| scene.fills(l).of(id));
-            Some(Outline::new(fills.flat_map(|o| o.parts.iter().cloned()).collect()))
-        }
-        Item::Via(v) => {
-            let ring = on.iter().find(|&l| v.pads.contains(l)).or(on.iter().next())?;
-            Some(shape::via(v, ring))
-        }
-        _ => Some(scene.rules.outline(item, on.iter().next()?)),
-    }
+    let first = match item {
+        Item::Via(v) => on.iter().find(|&l| v.pads.contains(l)),
+        _ => None,
+    };
+    let first = first.or(on.iter().next())?;
+    let parts = |l| match item {
+        Item::Zone(..) => scene.fills(l).of(id).map_or_else(Vec::new, |fill| fill.parts.clone()),
+        _ => scene.rules.outline(item, l).parts,
+    };
+    let is_alike = match item {
+        Item::Zone(..) => false,
+        Item::Via(v) => v.others.is_empty() && v.machining.is_none(),
+        Item::Pad(_, p) => p.others.is_empty() && p.machining.is_none(),
+        _ => true,
+    };
+    Some(Outline::new(if is_alike {
+        parts(first)
+    } else {
+        on.iter().flat_map(parts).collect()
+    }))
 }
 
 /// The edge that is nearest to an item of those that are too close to it.
@@ -126,7 +130,7 @@ fn ends_in_castellation(scene: &Scene, track: &Track, at: Point) -> bool {
     let place = ecad_model::Rect::around([at]);
     let mut near = scene.layer(track.layer).near(&place, 0);
     near.any(|entry| match scene.item(entry.id) {
-        Some(pad @ Item::Pad(f, p)) if used_as(scene, pad) == PadUse::Castellated => {
+        Some(Item::Pad(f, p)) if p.used_as == PadUse::Castellated => {
             let hole = shape::hole(p, &f.place).into_iter().collect();
             Outline::new(hole).contains(at)
         }

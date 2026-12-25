@@ -255,7 +255,16 @@ fn a_design_counts_as_free_of_errors_only_when_all_was_checked(cx: &mut TestAppC
         );
         let mut design = Design::new(this.design.board.clone(), ecad_model::Schematic::default());
         demands.unread.push("Board: something was not read.".to_owned());
-        demands.board.as_mut().unwrap().has_machined_holes = true;
+        let asked = demands.board.as_mut().unwrap();
+        asked
+            .severities
+            .insert(drc::Kind::TuningProfileTracks.key().into(), Severity::Error);
+        asked.tuning_profiles.push(ecad_model::TuningProfile {
+            class: "Fast".into(),
+            name: "Thin".into(),
+            is_known: true,
+            has_widths: true,
+        });
         design.demands = Arc::new(demands);
         this.set_design(design, None, cx);
     });
@@ -263,7 +272,7 @@ fn a_design_counts_as_free_of_errors_only_when_all_was_checked(cx: &mut TestAppC
     view.update(cx, |this, _| {
         let words: Vec<_> = this.checks_status().into_iter().map(|part| part.2).collect();
         assert_eq!(words, ["0 errors", "0 warnings", "Not all checked"]);
-        let not_built = "Not looked for yet: a track joins a via where its ring is machined away.";
+        let not_built = "Not looked for yet: a track does not fit its tuning profile.";
         assert_eq!(
             this.not_checked(Set::Board),
             [not_built, "Board: something was not read."]

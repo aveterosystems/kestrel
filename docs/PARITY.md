@@ -162,7 +162,7 @@ Phases come from [PLAN.md](PLAN.md). "Stated" means the plan promises it without
 | 3D part spacing rule | Yes | Unconfirmed | No | 6 to decide |
 | Edit the stackup | Yes, materials library | Yes, in Board Setup | Thickness and material values | 2, built; layers come and go in pairs |
 | Impedance to width and gap | Simbeor solver | Calculated in tuning profiles | Estimate, outer layers | 3, built early as a table for every layer |
-| Back-drilling | Yes | Yes | No | 5 |
+| Back-drilling | Yes | Yes | No | 5, read and exported early |
 | Rigid-flex stacks | Yes | Unconfirmed; even layer counts only | No | 7 |
 | Test points | Assign, check, report | Test point pad property | No | 6 to decide |
 

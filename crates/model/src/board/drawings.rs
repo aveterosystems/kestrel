@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::{Arc3, LayerId, NetId, Nm, Point, Source};
+use crate::{Arc3, LayerId, NetId, Nm, Placement, Point, Source};
 
 /// Closed outlines. The first is the outside and the rest are holes.
 pub type Polygon = Vec<Vec<Point>>;
@@ -121,6 +121,8 @@ pub struct Text {
     /// On the page, whatever the footprint's own angle.
     pub angle: f64,
     pub style: TextStyle,
+    /// How wide its lines can be in a text box or a table. Longer ones are broken between their words.
+    pub room: Option<Nm>,
     pub layer: LayerId,
     /// Cut out of a filled box instead of drawn.
     pub knockout: bool,
@@ -128,4 +130,21 @@ pub struct Text {
     pub outlines: Option<Arc<Vec<Polygon>>>,
     pub visible: bool,
     pub src: Source,
+}
+
+impl Text {
+    /// A text of a part at `place`, where it is on the board. Its angle already is the one on the board.
+    pub fn on_board(&self, place: &Placement) -> Self {
+        let placed = |ring: &Vec<Point>| ring.iter().map(|&p| place.apply(p)).collect();
+        let glyph = |glyph: &Polygon| glyph.iter().map(placed).collect();
+        let outlines = self
+            .outlines
+            .as_ref()
+            .map(|all| Arc::new(all.iter().map(glyph).collect()));
+        Self {
+            at: place.apply(self.at),
+            outlines,
+            ..self.clone()
+        }
+    }
 }

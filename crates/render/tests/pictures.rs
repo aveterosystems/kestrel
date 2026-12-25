@@ -34,6 +34,35 @@ fn pads_seen_from_below() {
     });
 }
 
+/// The look of a pad on one layer must not show on the others, whatever it is drawn with.
+#[test]
+fn each_layer_shows_its_own_look_of_a_pad() {
+    let pad = |inner: &str| {
+        format!(
+            r#"(gr_rect (start 0 0) (end 10 10) (stroke (width 0.1) (type solid)) (fill no) (layer "Edge.Cuts"))
+            (footprint "p" (layer "F.Cu") (at 5 5) (pad "1" thru_hole circle (at 0 0) (size 3 3) (drill 1)
+              (layers "*.Cu") (padstack (mode custom)
+                (layer "In1.Cu" {inner})
+                (layer "In2.Cu" (shape circle) (size 2 2))
+                (layer "B.Cu" {inner}))))"#
+        )
+    };
+    let arrow = r#"(shape custom) (size 1 1) (options (anchor rect))
+        (primitives (gr_poly (pts (xy 0 0) (xy 4 1) (xy 0 4)) (width 0.1) (fill yes)))"#;
+    let round = "(shape circle) (size 1 1)";
+    with_gpu(|gpu| {
+        let mut draw = |inner: &str, layer: u8| {
+            let scene = gpu.upload(Scene::build(&board(&pad(inner))));
+            let mut v = view(&scene.scene, [200, 200], false);
+            (v.names, v.active, v.mode) = (false, LayerId(layer), LayerMode::Only);
+            gpu.draw(&scene, &v, [200, 200]).data
+        };
+        for (layer, is_alike) in [(0, true), (1, false), (2, true), (3, false)] {
+            assert_eq!(draw(arrow, layer) == draw(round, layer), is_alike, "layer {layer}");
+        }
+    });
+}
+
 const TRACKS: &str = r#"
     (gr_rect (start 0 0) (end 40 20) (stroke (width 0.1) (type solid)) (fill no) (layer "Edge.Cuts"))
     (segment (start 2 2) (end 14 2) (width 1) (layer "F.Cu") (net 1))

@@ -57,7 +57,7 @@ impl Workspace {
         }
         let points = editor.points.clone();
         let made = match (tool, points.as_slice()) {
-            ("fp-pad", [at]) => Some(New::Pad(editor.new_pad(*at))),
+            ("fp-pad", [at]) => Some(New::Pad(Box::new(editor.new_pad(*at)))),
             ("fp-text", [at]) => Some(New::Text(editor.new_text(*at))),
             ("fp-line", [a, b]) => Some(New::Shape(editor.new_shape(ShapeKind::Line { start: *a, end: *b }))),
             ("fp-arc", [start, mid, end]) => {
@@ -187,6 +187,7 @@ impl FootprintEditor {
             knockout: false,
             outlines: None,
             visible: true,
+            room: None,
             src: None,
         }
     }
@@ -232,13 +233,7 @@ fn first_pad(kind: PadKind, layers: &[Layer]) -> Pad {
         drill,
         layers: pad_layers(kind, layers),
         net: NetId::NONE,
-        function: None,
-        mask_margin: None,
-        paste_margin: None,
-        paste_ratio: None,
-        clearance: None,
-        joining: PadJoining::default(),
-        src: None,
+        ..Pad::default()
     }
 }
 

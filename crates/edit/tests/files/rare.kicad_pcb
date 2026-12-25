@@ -1,0 +1,512 @@
+(kicad_pcb
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(general
+		(thickness 1.6)
+		(legacy_teardrops no)
+	)
+	(paper "A4")
+	(layers
+		(0 "F.Cu" signal)
+		(4 "In1.Cu" signal)
+		(6 "In2.Cu" signal)
+		(2 "B.Cu" signal)
+		(9 "F.Adhes" user "F.Adhesive")
+		(11 "B.Adhes" user "B.Adhesive")
+		(13 "F.Paste" user)
+		(15 "B.Paste" user)
+		(5 "F.SilkS" user "F.Silkscreen")
+		(7 "B.SilkS" user "B.Silkscreen")
+		(1 "F.Mask" user)
+		(3 "B.Mask" user)
+		(17 "Dwgs.User" user "User.Drawings")
+		(25 "Edge.Cuts" user)
+		(31 "F.CrtYd" user "F.Courtyard")
+		(29 "B.CrtYd" user "B.Courtyard")
+		(35 "F.Fab" user)
+		(33 "B.Fab" user)
+	)
+	(setup
+		(pad_to_mask_clearance 0)
+		(tenting
+			(front yes)
+			(back no)
+		)
+		(filling no)
+		(aux_axis_origin 100 120)
+	)
+	(footprint "Resistor_SMD:R_0603_1608Metric"
+		(layer "F.Cu")
+		(uuid "10000000-0000-4000-8000-000000000001")
+		(at 110 100)
+		(property "Reference" "R1"
+			(at 0 -1.43 0)
+			(layer "F.SilkS")
+			(uuid "10000000-0000-4000-8000-000000000002")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "Value" "10k"
+			(at 0 1.43 0)
+			(layer "F.Fab")
+			(uuid "10000000-0000-4000-8000-000000000003")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+				(justify left)
+			)
+		)
+		(attr smd)
+		(future_word "KiCad 11 may know this" 1.50)
+		(fp_line
+			(start -0.8 0.4)
+			(end 0.8 0.4)
+			(stroke
+				(width 0.12)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "10000000-0000-4000-8000-000000000004")
+		)
+		(pad "1" smd roundrect
+			(at -0.825 0)
+			(size 0.8 0.95)
+			(layers "F.Cu" "F.Mask" "F.Paste")
+			(roundrect_rratio 0.25)
+			(net "GND")
+			(uuid "10000000-0000-4000-8000-000000000005")
+		)
+		(pad "2" smd roundrect
+			(at 0.825 0)
+			(size 0.8 0.95)
+			(layers "F.Cu" "F.Mask" "F.Paste")
+			(roundrect_rratio 0.25)
+			(net "OUT")
+			(uuid "10000000-0000-4000-8000-000000000006")
+		)
+		(embedded_fonts no)
+	)
+	(footprint "Connector:Pin_1x01"
+		(locked yes)
+		(layer "F.Cu")
+		(uuid "20000000-0000-4000-8000-000000000001")
+		(at 130 100 90)
+		(property "Reference" "J1"
+			(at 0 -2 90)
+			(layer "F.SilkS")
+			(uuid "20000000-0000-4000-8000-000000000002")
+			(effects
+				(font
+					(size 1 1)
+				)
+			)
+		)
+		(attr through_hole)
+		(pad "1" thru_hole circle
+			(at 0 0 90)
+			(size 1.7 1.7)
+			(drill 1)
+			(layers "*.Cu" "*.Mask")
+			(net "OUT")
+			(uuid "20000000-0000-4000-8000-000000000003")
+		)
+		(embedded_fonts no)
+	)
+	(footprint "Test:Differs_per_layer"
+		(layer "F.Cu")
+		(uuid "70000000-0000-4000-8000-000000000001")
+		(at 140 90 45)
+		(property "Reference" "U1"
+			(at 0 -3 45)
+			(layer "F.SilkS")
+			(uuid "70000000-0000-4000-8000-000000000002")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "Maker" "Private"
+			(at 0 3 45)
+			(layer "F.Fab")
+			(uuid "70000000-0000-4000-8000-000000000005")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(attr through_hole)
+		(duplicate_pad_numbers_are_jumpers yes)
+		(jumper_pad_groups ("1" "2") ("3" "4" "5"))
+		(private_layers "Dwgs.User" "F.Fab")
+		(fp_line
+			(start -3 1)
+			(end 3 2)
+			(stroke
+				(width 0.1)
+				(type solid)
+			)
+			(layer "F.Fab")
+			(uuid "70000000-0000-4000-8000-000000000006")
+		)
+		(fp_line
+			(start -3 -1)
+			(end 3 -1)
+			(stroke
+				(width 0.12)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "70000000-0000-4000-8000-000000000007")
+		)
+		(fp_text user "Only in the library"
+			(at 0 4 45)
+			(layer "Dwgs.User")
+			(uuid "70000000-0000-4000-8000-000000000008")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(pad "1" thru_hole roundrect
+			(at -2 0 45)
+			(size 1.6 2)
+			(drill 0.8
+				(offset 0.1 0.2)
+			)
+			(property pad_prop_castellated)
+			(layers "*.Cu" "*.Mask")
+			(roundrect_rratio 0.25)
+			(net "GND")
+			(pintype "power_in")
+			(uuid "70000000-0000-4000-8000-000000000003")
+			(padstack
+				(mode front_inner_back)
+				(layer "Inner"
+					(shape circle)
+					(size 1.2 1.2)
+				)
+				(layer "B.Cu"
+					(shape custom)
+					(size 1 1)
+					(offset 0.3 0)
+					(options
+						(anchor rect)
+					)
+					(primitives
+						(gr_poly
+							(pts
+								(xy 0 0) (xy 1.5 0.25) (xy 0 1)
+							)
+							(width 0.1)
+							(fill yes)
+						)
+					)
+				)
+			)
+		)
+		(pad "2" thru_hole circle
+			(at 2 0 45)
+			(size 2 2)
+			(drill 0.8)
+			(tertiary_drill
+				(size 1.1)
+				(layers "F.Cu" "F.Cu")
+			)
+			(back_post_machining counterbore
+				(size 2.5)
+				(depth 0.4)
+			)
+			(layers "*.Cu" "*.Mask")
+			(net "OUT")
+			(uuid "70000000-0000-4000-8000-000000000004")
+			(padstack
+				(mode custom)
+				(layer "In1.Cu"
+					(shape rect)
+					(size 1 1.4)
+				)
+				(layer "B.Cu"
+					(shape oval)
+					(size 1.5 2.5)
+				)
+			)
+		)
+		(embedded_fonts no)
+	)
+	(gr_line
+		(start 120 90)
+		(end 125 90)
+		(stroke
+			(width 0.2)
+			(type dash)
+		)
+		(locked yes)
+		(layer "F.SilkS")
+		(uuid "30000000-0000-4000-8000-000000000001")
+	)
+	(gr_rect
+		(start 100 80)
+		(end 150 120)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "Edge.Cuts")
+		(uuid "30000000-0000-4000-8000-000000000002")
+	)
+	(gr_text "Rev A"
+		(at 140 110 0)
+		(layer "F.SilkS")
+		(uuid "30000000-0000-4000-8000-000000000003")
+		(effects
+			(font
+				(size 1.5 1.5)
+				(thickness 0.3)
+			)
+			(justify left bottom)
+		)
+	)
+	(dimension
+		(type aligned)
+		(layer "Dwgs.User")
+		(uuid "30000000-0000-4000-8000-000000000004")
+		(pts
+			(xy 100 80) (xy 150 80)
+		)
+		(height -4)
+		(format
+			(prefix "")
+			(suffix "")
+			(units 3)
+			(units_format 1)
+			(precision 4)
+		)
+		(style
+			(thickness 0.1)
+			(arrow_length 1.27)
+			(text_position_mode 0)
+			(arrow_direction outward)
+			(extension_height 0.58642)
+			(extension_offset 0.5)
+			(keep_text_aligned yes)
+		)
+		(gr_text "50.0000 mm"
+			(at 125 74.85 0)
+			(layer "Dwgs.User")
+			(uuid "30000000-0000-4000-8000-000000000004")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+	)
+	(gr_text_box "Rev B of ${TITLE}, not to be sold"
+		(start 142 85)
+		(end 148 100)
+		(margins 0.8 0.8 0.8 0.8)
+		(angle 90)
+		(layer "F.SilkS")
+		(uuid "30000000-0000-4000-8000-000000000005")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+			(justify left top)
+		)
+		(border yes)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+	)
+	(dimension
+		(type leader)
+		(layer "F.Fab")
+		(uuid "30000000-0000-4000-8000-000000000006")
+		(pts
+			(xy 121 110) (xy 125 114)
+		)
+		(format
+			(prefix "")
+			(suffix "")
+			(units 0)
+			(units_format 0)
+			(precision 4)
+			(override_value "Plugged")
+		)
+		(style
+			(thickness 0.1)
+			(arrow_length 1.27)
+			(text_position_mode 0)
+			(arrow_direction outward)
+			(text_frame 1)
+			(extension_offset 0.5)
+		)
+		(gr_text "Plugged"
+			(at 131 114 0)
+			(layer "F.Fab")
+			(uuid "30000000-0000-4000-8000-000000000006")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+	)
+	(segment
+		(start 110.825 100)
+		(end 118 100)
+		(width 0.25)
+		(layer "F.Cu")
+		(net "OUT")
+		(uuid "40000000-0000-4000-8000-000000000001")
+	)
+	(arc
+		(start 118 100)
+		(mid 120.12132 100.87868)
+		(end 121 103)
+		(width 0.25)
+		(layer "F.Cu")
+		(net "OUT")
+		(uuid "40000000-0000-4000-8000-000000000002")
+	)
+	(segment
+		(start 121 103)
+		(end 121 110)
+		(width 0.25)
+		(locked yes)
+		(layer "F.Cu")
+		(net "OUT")
+		(uuid "40000000-0000-4000-8000-000000000003")
+	)
+	(via
+		(at 121 110)
+		(size 0.6)
+		(drill 0.3)
+		(layers "F.Cu" "B.Cu")
+		(net "OUT")
+		(uuid "40000000-0000-4000-8000-000000000004")
+	)
+	(via blind
+		(at 105 110)
+		(size 0.6)
+		(drill 0.3)
+		(layers "F.Cu" "In1.Cu")
+		(tenting
+			(front no)
+			(back none)
+		)
+		(capping yes)
+		(covering
+			(front yes)
+			(back no)
+		)
+		(plugging
+			(front no)
+			(back yes)
+		)
+		(filling yes)
+		(net "GND")
+		(uuid "40000000-0000-4000-8000-000000000005")
+	)
+	(via
+		(at 135 115)
+		(size 0.6)
+		(drill 0.3)
+		(layers "F.Cu" "B.Cu")
+		(padstack
+			(mode front_inner_back)
+			(layer "Inner"
+				(size 0.5)
+			)
+			(layer "B.Cu"
+				(size 0.9)
+			)
+		)
+		(net "GND")
+		(uuid "40000000-0000-4000-8000-000000000006")
+	)
+	(via
+		(at 137 115)
+		(size 0.6)
+		(drill 0.3)
+		(layers "F.Cu" "B.Cu")
+		(free yes)
+		(padstack
+			(mode custom)
+			(layer "In2.Cu"
+				(size 0.7)
+			)
+			(layer "B.Cu"
+				(size 0.8)
+			)
+		)
+		(net "OUT")
+		(uuid "40000000-0000-4000-8000-000000000007")
+	)
+	(via
+		(at 139 115)
+		(size 0.6)
+		(drill 0.3)
+		(backdrill
+			(size 0.5)
+			(layers "B.Cu" "In2.Cu")
+		)
+		(front_post_machining countersink
+			(size 1)
+			(angle 90)
+		)
+		(layers "F.Cu" "B.Cu")
+		(net "OUT")
+		(uuid "40000000-0000-4000-8000-000000000008")
+	)
+	(zone
+		(net "GND")
+		(layer "B.Cu")
+		(uuid "50000000-0000-4000-8000-000000000001")
+		(name "Ground")
+		(hatch edge 0.5)
+		(connect_pads
+			(clearance 0.3)
+		)
+		(min_thickness 0.25)
+		(fill yes
+			(thermal_gap 0.3)
+			(thermal_bridge_width 0.3)
+		)
+		(polygon
+			(pts
+				(xy 102 82) (xy 148 82) (xy 148 118) (xy 102 118)
+			)
+		)
+		(filled_polygon
+			(layer "B.Cu")
+			(pts
+				(xy 102.125 82.125) (xy 147.875 82.125) (xy 147.875 117.875) (xy 102.125 117.875)
+			)
+		)
+	)
+	(group "Input"
+		(uuid "60000000-0000-4000-8000-000000000001")
+		(members "10000000-0000-4000-8000-000000000001" "40000000-0000-4000-8000-000000000001")
+	)
+	(embedded_fonts no)
+)

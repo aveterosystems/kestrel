@@ -57,13 +57,13 @@ const KNOWN: &[(char, &str, usize, &str)] = &[
         2,
         "10.0.0 tells an empty data sheet from ~, given up after it",
     ),
-    ('+', "issue24044", 8, SUMS),
+    ('+', "issue24044", 4, SUMS),
     ('-', "issue24044", 2, SUMS),
 ];
+const SUMS: &str = "the board was saved while KiCad worked out the sums of sheet pins without a page number";
 const SPLIT: &str = "10.0.0 loses buses between sheets, and the board has the names we give";
 const BLANKS: &str = "only blanks at the ends of the description differ, which KiCad drops by itself";
 const OPENED_ALONE: &str = "a sheet of another project, whose parts 10.0.0 takes for ones without a number";
-const SUMS: &str = "we do not work out sums in names";
 
 fn theirs(report: &Value) -> Vec<Bare> {
     let nm = |v: &Value| (v.as_f64().unwrap() * 1e6).round() as i64;

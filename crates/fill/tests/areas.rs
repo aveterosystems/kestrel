@@ -130,6 +130,21 @@ fn islands_go_when_the_area_says_so() {
 }
 
 #[test]
+fn a_via_holds_copper_only_where_its_ring_is_left() {
+    let right = |machining| {
+        let (mut small, id) = cut_in_two(Islands::Remove);
+        // A via leads from there to a pad on the other side.
+        small.add_via(1, Point::mm(11.0, 8.0));
+        Arc::make_mut(&mut small.board.vias)[0].machining = machining;
+        let mut below = pad(1, Point::mm(11.0, 8.0), 1.0);
+        below.layers = LayerSet::from_iter([BOTTOM]);
+        small.add_pads(vec![below]);
+        has(&small.fill(), id, 11.0, 11.0)
+    };
+    assert!(right(None) && !right(drilled_out(MM / 2)));
+}
+
+#[test]
 fn an_area_that_holds_on_to_nothing_stays() {
     let (mut small, id) = cut_in_two(Islands::Remove);
     small.board.footprints = Default::default();

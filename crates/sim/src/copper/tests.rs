@@ -74,17 +74,9 @@ fn pads_have_the_area_of_their_shape() {
         at: Point::mm(1.0, 2.0),
         angle: 30.0,
         size: (mm(2.0), mm(1.0)),
-        offset: Point::ZERO,
-        drill: None,
         layers: Default::default(),
         net: NetId(1),
-        function: None,
-        mask_margin: None,
-        paste_margin: None,
-        paste_ratio: None,
-        clearance: None,
-        joining: Default::default(),
-        src: None,
+        ..Pad::default()
     };
     let cases = [
         (PadShape::Rect, 2.0),

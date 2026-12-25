@@ -155,13 +155,20 @@ fn tracks_follow_a_net_with_a_new_name() {
 fn only_tracks_of_the_pads_that_leave_go_with_them() {
     let folder = Folder::new("split");
     // R1's second pad was on R2's net and its first on a net of its own that is right.
-    let mut project = project(&folder, &placed(["/B", "/A", "/A", LOOSE]), &[]);
+    let via = |more: &str| {
+        format!("(via (at 15 10) (size 0.6) (drill 0.3) (layers \"F.Cu\" \"B.Cu\") {more} (net \"/A\") (uuid \"v\"))")
+    };
+    let items = placed(["/B", "/A", "/A", LOOSE]) + &via("") + &via("(free yes)");
+    let mut project = project(&folder, &items, &[]);
     let mut h = History::new(project.board.board.clone());
     // Everything but R2: its first pad stays on A, so the net as a whole has not moved.
     accept(&mut project, &mut h, |p| !p.subject.starts_with("R2"));
     assert_eq!(nets(h.board(), "R1"), ["/A", "/B"]);
     assert_eq!(nets(h.board(), "R2")[0], "/A");
     assert_eq!(track_nets(h.board()), ["/A", "/B", "/A"]);
+    // A via at the end of the track goes along, but not one that is free.
+    let via_nets: Vec<_> = h.board().vias.iter().map(|v| v.net).collect();
+    assert_eq!(via_nets, ["/B", "/A"].map(|name| h.board().net(name).unwrap()));
 }
 
 #[test]

@@ -20,7 +20,7 @@ pub(super) const OFF_CENTRE: Check = Check {
             let Some(Item::Via(via)) = scene.item(other) else {
                 return None;
             };
-            let on_via = |p: &Point| p.distance(via.at) <= via.size as f64 / 2.0;
+            let on_via = |p: &Point| p.distance(via.at) <= via.size_on(track.layer) as f64 / 2.0;
             let at = ends(track).into_iter().filter(on_via).find(|&p| p != via.at)?;
             (!has_centred_track(scene, other, via, track)).then_some((other, at))
         });
@@ -30,7 +30,7 @@ pub(super) const OFF_CENTRE: Check = Check {
     },
 };
 
-fn ends(track: &Track) -> [Point; 2] {
+pub(super) fn ends(track: &Track) -> [Point; 2] {
     match track.shape {
         TrackShape::Line { start, end } => [start, end],
         TrackShape::Arc(arc) => [arc.start, arc.end],

@@ -2,7 +2,7 @@
 
 use ecad_model::{Arc3, Board, LayerId, Nm, Point, Polygon};
 
-use crate::drill::passes;
+use crate::drill::{PassKind, passes};
 use crate::image::{Ink, marks};
 use crate::options::Options;
 
@@ -34,9 +34,10 @@ pub fn drawing(board: &Board, id: LayerId, options: &Options) -> Vec<(Drawn, boo
     out
 }
 
-/// Every hole of the board as a line as wide as the bit, which is a disc where its ends meet.
+/// Every hole of the board, without what is drilled out of plated ones again, as a line as wide as the bit, which is a disc where its ends meet.
 pub fn holes(board: &Board) -> Vec<Drawn> {
-    let tools = passes(board).into_iter().flat_map(|pass| pass.tools);
+    let passes = passes(board).into_iter().filter(|pass| pass.kind != PassKind::Back);
+    let tools = passes.flat_map(|pass| pass.tools);
     let holes = tools.flat_map(|tool| tool.holes.into_iter().map(move |hole| (hole, tool.width)));
     let line = |(hole, width): (crate::drill::Hole, Nm)| Drawn::Line {
         start: hole.start,

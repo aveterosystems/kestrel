@@ -96,6 +96,104 @@ fn holes_join_the_layers_they_run_through() {
 }
 
 #[test]
+fn jumpers_join_pads_inside() {
+    let numbered = |number: &str, x| Pad {
+        number: number.into(),
+        ..pad(1, (x, 0.0))
+    };
+    let pads = || {
+        vec![
+            numbered("1", 0.0),
+            numbered("1", 5.0),
+            numbered("2", 10.0),
+            numbered("3", 15.0),
+        ]
+    };
+    let pieces = |change: fn(&mut Footprint)| {
+        let mut jumper = part((0.0, 0.0), pads());
+        change(&mut jumper);
+        look(&mut board(1, 1), vec![], vec![], vec![jumper], vec![])
+            .clusters(NetId(1))
+            .count()
+    };
+    assert_eq!(pieces(|_| ()), 4);
+    assert_eq!(pieces(|part| part.same_numbers_join = true), 3);
+    assert_eq!(pieces(|part| part.joined_pads = vec![vec!["2".into(), "3".into()]]), 3);
+    // A group takes every pad with one of its numbers.
+    assert_eq!(pieces(|part| part.joined_pads = vec![vec!["1".into(), "3".into()]]), 2);
+}
+
+#[test]
+fn a_zone_does_not_join_a_hole_that_is_drilled_out_again() {
+    let drilled = |back: bool| {
+        let drill = BackDrill {
+            width: mm(0.5),
+            span: (LayerId(1), LayerId(1)),
+        };
+        let machining = Machining {
+            back_drills: [Some(drill), None],
+            ..Machining::default()
+        };
+        let via = Via {
+            machining: back.then(|| machining.into()),
+            ..via(1, (0, 1), (0.0, 0.0))
+        };
+        let zones = vec![zone(1, 1, &[((-1.0, -1.0), (1.0, 1.0))])];
+        look(&mut board(2, 1), vec![], vec![via], vec![], zones)
+            .clusters(NetId(1))
+            .count()
+    };
+    assert_eq!((drilled(false), drilled(true)), (1, 2));
+}
+
+#[test]
+fn a_free_via_keeps_its_net_and_a_free_pad_has_no_say() {
+    let lead = || vec![track(0, 0, (0.0, 0.0), (5.0, 0.0))];
+    let parts = || vec![part((0.0, 0.0), vec![pad(1, (0.0, 0.0))])];
+    let at_end = |free| Via {
+        free,
+        ..via(2, (0, 1), (5.0, 0.0))
+    };
+    let net_and_shorts = |free| {
+        let state = look(&mut board(2, 2), lead(), vec![at_end(free)], parts(), vec![]);
+        (net_of(&state, ItemId::Via(0)), state.shorts().len())
+    };
+    assert_eq!(net_and_shorts(false), (1, 0));
+    assert_eq!(net_and_shorts(true), (2, 1));
+
+    // A track from a free pin to another pad is on the net of the other.
+    let mut b = board(1, 2);
+    Arc::make_mut(&mut b.nets)[1].name = "unconnected-(U1-Pad1)".into();
+    let ends = |kind: &str| {
+        let mut free = pad(1, (0.0, 0.0));
+        free.pin_type = kind.into();
+        vec![part((0.0, 0.0), vec![free, pad(2, (5.0, 0.0))])]
+    };
+    let state = look(&mut b, lead(), vec![], ends("free"), vec![]);
+    assert_eq!(net_of(&state, ItemId::Track(0)), 2);
+    let state = look(&mut b, lead(), vec![], ends("input"), vec![]);
+    assert_eq!(net_of(&state, ItemId::Track(0)), 0);
+}
+
+#[test]
+fn a_ring_reaches_as_far_as_it_is_wide_on_each_layer() {
+    let vias = vec![Via {
+        others: vec![(on(&[1]), mm(0.4)), (on(&[2]), mm(1.6))],
+        ..via(1, (0, 2), (0.0, 0.0))
+    }];
+    // Out of reach only of the narrow ring, though the last one starts twice as far away.
+    let tracks = vec![
+        track(1, 0, (0.35, 0.0), (5.0, 0.0)),
+        track(1, 1, (0.35, 0.0), (5.0, 0.0)),
+        track(1, 2, (0.7, 0.0), (5.0, 0.0)),
+    ];
+    let state = look(&mut board(3, 1), tracks, vias, vec![], vec![]);
+    let mut pieces: Vec<usize> = state.clusters(NetId(1)).map(|items| items.len()).collect();
+    pieces.sort_unstable();
+    assert_eq!(pieces, [1, 3]);
+}
+
+#[test]
 fn shorts_leave_out_what_is_meant_to_touch() {
     let crossing = vec![
         track(1, 0, (0.0, 0.0), (4.0, 0.0)),

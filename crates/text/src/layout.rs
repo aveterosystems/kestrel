@@ -5,7 +5,7 @@
 //! Copyright (C) 2021 Ola Rinta-Koski
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 
-use ecad_model::{HAlign, Nm, Point, Text, TextStyle, VAlign};
+use ecad_model::{HAlign, Nm, Point, Rect, Text, TextStyle, VAlign};
 
 use crate::glyphs::glyph;
 use crate::line::{Advance, Mark, kicad, measure, write};
@@ -96,6 +96,35 @@ pub fn width(text: &str, style: &TextStyle) -> f64 {
         .max()
         .unwrap_or(0) as f64
         - 0.2 * style.size.0 as f64
+}
+
+/// The box KiCad has in mind for a text, around its anchor before it is turned. It has room above and below.
+///
+/// Ported from EDA_TEXT::GetTextBox.
+pub fn bounds(text: &str, style: &TextStyle) -> Rect {
+    let height = style.size.1 as f64;
+    let room = 2.0 * (pen(style) as f64 * 1.5).round();
+    let tall = height + room;
+    let slack = (tall * 0.17).round();
+    let more_lines = lines(text).count() as f64 - 1.0;
+    let bar = if text.contains("~{") { tall / 6.0 } else { 0.0 };
+    let size = (
+        width(text, style).max(0.0) + room,
+        tall + slack + bar + more_lines * height * 1.68 * 0.9583,
+    );
+    let slant = if style.italic { height * 0.125 } else { 0.0 };
+    let left = match (style.h, style.mirrored) {
+        (HAlign::Left, false) | (HAlign::Right, true) => 0.0,
+        (HAlign::Centre, _) => (slant - size.0) / 2.0,
+        (HAlign::Left, true) | (HAlign::Right, false) => slant - size.0,
+    };
+    let top = match style.v {
+        VAlign::Top => -slack,
+        VAlign::Middle => -size.1 / 2.0,
+        VAlign::Bottom => slack - size.1,
+    };
+    let corner = |x: f64, y: f64| Point::new(x.round() as Nm, y.round() as Nm);
+    Rect::around([corner(left, top), corner(left + size.0, top + size.1)])
 }
 
 /// The straight lines that strokes are made of. A dot is a line without a length.

@@ -58,7 +58,7 @@ fn what_makers_ask_for_is_folded_away_and_changes_the_files(cx: &mut TestAppCont
     view.update(cx, |this, _| {
         let options = options(this);
         assert_eq!(options.origin, Point::ZERO);
-        assert!(!options.tent_top && !options.tent_bottom && options.cut_silk);
+        assert!(options.tented == Some(false) && options.cut_silk);
         assert!(!options.layers.contains(layer("F.Paste")(this)));
         assert!(options.layers.contains(layer("F.Fab")(this)));
         // The file has the columns of the table on screen.

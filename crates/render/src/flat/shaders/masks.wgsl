@@ -27,11 +27,30 @@ struct Area {
     @location(1) @interpolate(flat) bits: u32,
 }
 
+// The copper layers that `span` in prims.rs stands for.
+fn span_mask(span: u32) -> u32 {
+    let count = span >> 5u;
+    if count == 0u {
+        return 0xffffffffu;
+    }
+    return (0xffffffffu >> (32u - count)) << (span & 31u);
+}
+
 @vertex
 fn area_vertex(v: Corner) -> Area {
+    return area_of(v, span_mask(v.bits >> 16u));
+}
+
+@vertex
+fn lit_area_vertex(v: Corner) -> Area {
+    return area_of(v, 0xffffffffu);
+}
+
+fn area_of(v: Corner, mask: u32) -> Area {
     var out: Area;
     let layer = g.layers[(v.bits >> 8u) & 255u];
-    out.paint = vec4f(layer.x, strength(v.bits, 0xffffffffu), layer.w, f32(v.bits >> 16u) / 65535.0);
+    // The last is only for lit copper, which has how far the light travels where the rest has its layers.
+    out.paint = vec4f(layer.x, strength(v.bits, mask), layer.w, f32(v.bits >> 16u) / 65535.0);
     out.bits = v.bits;
     out.pos = ndc(px(v.at) + v.pull * 4.0 * g.inset);
     return out;

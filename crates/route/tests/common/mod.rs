@@ -38,6 +38,19 @@ pub fn board() -> Board {
     board
 }
 
+/// A board of 10 mm by 10 mm round the origin, with vias at least 0.5 mm from its edge.
+pub fn with_edge() -> Board {
+    let mut board = board();
+    board.limits = Arc::new(Limits {
+        edge_clearance: Some(mm(0.5)),
+        ..Limits::default()
+    });
+    let corners = [(-5.0, -5.0), (5.0, -5.0), (5.0, 5.0), (-5.0, 5.0), (-5.0, -5.0)];
+    let side = |ends: &[At]| sketch::line(EDGE, 0, ends[0], ends[1]);
+    board.shapes = corners.windows(2).map(side).collect::<Vec<_>>().into();
+    board
+}
+
 /// A curved track of the net "1" on the first layer.
 pub fn bow(start: At, mid: At, end: At) -> Track {
     Track {

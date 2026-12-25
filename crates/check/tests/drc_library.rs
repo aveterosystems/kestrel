@@ -45,7 +45,7 @@ const FINE: [(&str, &str); 7] = [
     ("(xy 0 0) (xy 0.3 0) (xy 0.2 0.4)", "(xy 0.3 0) (xy 0.2 0.4) (xy 0 0)"),
     ("(attr smd)", "(attr smd exclude_from_bom)"),
 ];
-const CHANGED: [(&str, &str); 17] = [
+const CHANGED: [(&str, &str); 18] = [
     (" (remove_unused_layers yes)", ""),
     ("(attr smd)", "(attr through_hole)"),
     ("(attr smd)", "(attr smd allow_soldermask_bridges)"),
@@ -65,6 +65,10 @@ const CHANGED: [(&str, &str); 17] = [
     ("(roundrect_rratio 0.25)", "(roundrect_rratio 0.2)"),
     ("(roundrect_rratio 0.25)", "(roundrect_rratio 0.25) (die_length 0.5)"),
     ("(drill 0.3)", "(drill 0.4)"),
+    (
+        "(drill 0.3)",
+        "(drill 0.3) (padstack (mode front_inner_back) (layer \"B.Cu\" (shape oval) (size 1.2 0.6)))",
+    ),
     ("(layers \"F.Cu\" \"F.Mask\") (r", "(layers \"F.Cu\") (r"),
 ];
 

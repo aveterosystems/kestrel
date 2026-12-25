@@ -80,7 +80,7 @@ pub fn near_copper(checked: &Checked, board: &Board, dice: &mut Dice) -> Option<
         target.id.find(board),
         Some(like.layer),
     );
-    let may_touch = asked.reason == Reason::NetTie || is_free(checked.rules(), target.id.find(board)?);
+    let may_touch = asked.reason == Reason::NetTie || is_free(board, target.id.find(board)?);
     if may_touch || asked.min? <= 1_000 {
         return None;
     }
@@ -123,13 +123,12 @@ pub fn near_copper(checked: &Checked, board: &Board, dice: &mut Dice) -> Option<
 
 /// A track, via, pad or filled piece on a layer.
 fn target(board: &Board, layer: LayerId, dice: &mut Dice) -> Option<Piece> {
-    let copper: LayerSet = board.copper().collect();
     let is_there = |piece: &Piece| piece.layers.contains(layer) && piece.net != NetId::NONE;
     let found = |_| match dice.below(4) {
         0 => some_track(board, dice).map(|(n, track)| judge::track(ItemId::Track(n as u32), &track)),
         1 => {
             let n = dice.below(board.vias.len());
-            Some(judge::via(ItemId::Via(n as u32), board.vias.get(n)?))
+            Some(judge::via(ItemId::Via(n as u32), board, board.vias.get(n)?))
         }
         2 => {
             let n = dice.below(board.zones.len());
@@ -140,12 +139,8 @@ fn target(board: &Board, layer: LayerId, dice: &mut Dice) -> Option<Piece> {
             let f = dice.below(board.footprints.len());
             let footprint = board.footprints.get(f)?;
             let n = dice.below(footprint.pads.len());
-            judge::pad(
-                ItemId::Pad(f as u32, n as u32),
-                footprint,
-                footprint.pads.get(n)?,
-                copper,
-            )
+            let id = ItemId::Pad(f as u32, n as u32);
+            judge::pad(id, board, footprint, footprint.pads.get(n)?)
         }
     };
     (0..20).filter_map(found).find(is_there)
@@ -208,7 +203,7 @@ pub fn near_edge(checked: &Checked, board: &Board, dice: &mut Dice) -> Option<Fa
 /// A second via beside one, so that the walls of their holes are too near.
 pub fn near_holes(checked: &Checked, board: &Board, dice: &mut Dice) -> Option<Fault> {
     let n = dice.below(board.vias.len());
-    let via = *board.vias.get(n)?;
+    let via = board.vias.get(n)?.clone();
     let rules = checked.rules();
     let asked = rules.ask(Constraint::HoleToHole, Item::Via(&via), Some(Item::Via(&via)), None);
     let nearer = NEARER[dice.below(NEARER.len())];

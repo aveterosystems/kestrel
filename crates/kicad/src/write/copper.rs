@@ -5,6 +5,7 @@ use ecad_model::*;
 use super::fragment::Fragment;
 use super::motion::Motion;
 use super::names::alike;
+use super::pad::swap_sides;
 use super::{UNSAVED, Writer};
 use crate::values::point;
 use crate::{Error, Node};
@@ -53,6 +54,39 @@ impl Writer<'_> {
                 f.replace(word, &alike(word, self.names.layer(layer)))?;
             }
         }
+        if old.free != new.free {
+            node.all("free").try_for_each(|word| f.remove(word))?;
+            if new.free {
+                let before = [
+                    "layers",
+                    "remove_unused_layers",
+                    "keep_end_layers",
+                    "start_end_only",
+                    "locked",
+                ];
+                f.insert(node, &before, self.names.free())?;
+            }
+        }
+        if old.cover != new.cover {
+            // Nothing but turning a via over changes it so far.
+            if old.cover.turned_over() != new.cover {
+                return Err(UNSAVED);
+            }
+            for word in ["tenting", "covering", "plugging"]
+                .into_iter()
+                .filter_map(|word| node.get(word))
+            {
+                swap_sides(f, word)?;
+            }
+        }
+        if old.machining != new.machining {
+            let turned = |m: &Machining| m.turned_over(|l| self.new.opposite(l));
+            if old.machining.as_deref().map(turned).as_ref() != new.machining.as_deref() {
+                return Err(UNSAVED);
+            }
+            self.turn_machining_over(f, node)?;
+        }
+        self.via_sizes(f, node, old, new)?;
         self.net_and_lock(f, node, (old.net, old.locked), (new.net, new.locked))
     }
 

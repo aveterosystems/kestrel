@@ -16,7 +16,7 @@ pub(super) struct Described<'a> {
 }
 
 /// Only pads that lose their unused rings may lack layers.
-pub(super) fn are_alike(own: &[Described], library: &[Described], leeway: Leeway) -> bool {
+pub(super) fn are_alike(own: &[Described], library: &[Described], copper: LayerSet, leeway: Leeway) -> bool {
     pair_up(own, library, |a, b| {
         let may_lack = match a.details.unused_rings {
             UnusedRings::Keep => LayerSet::default(),
@@ -24,13 +24,22 @@ pub(super) fn are_alike(own: &[Described], library: &[Described], leeway: Leeway
         };
         a.number == b.number
             && are_close(a.pad.at, b.pad.at)
-            && are_close(a.pad.offset, b.pad.offset)
-            && (a.pad.kind, a.pad.size, a.pad.drill) == (b.pad.kind, b.pad.size, b.pad.drill)
+            && (a.pad.kind, a.pad.used_as, a.pad.drill) == (b.pad.kind, b.pad.used_as, b.pad.drill)
             && is_same_angle(a.angle, b.angle)
             && Leeway { may_lack, ..leeway }.covers(a.pad.layers, b.pad.layers)
             && has_same_details(&a.details, &b.details)
-            && is_same_shape(&a.pad.shape, &b.pad.shape)
+            && looks_same(a.pad, b.pad, copper)
     })
+}
+
+/// On all of its copper, as it may differ from layer to layer.
+fn looks_same(a: &Pad, b: &Pad, copper: LayerSet) -> bool {
+    let is_same =
+        |a: &Pad, b: &Pad| a.size == b.size && are_close(a.offset, b.offset) && is_same_shape(&a.shape, &b.shape);
+    if a.others.is_empty() && b.others.is_empty() {
+        return is_same(a, b);
+    }
+    copper.iter().all(|layer| is_same(&a.on(layer), &b.on(layer)))
 }
 
 /// How far two shares or angles may be apart.
@@ -42,7 +51,7 @@ fn is_same_angle(a: f64, b: f64) -> bool {
 }
 
 fn has_same_details(a: &PadDetails, b: &PadDetails) -> bool {
-    (a.die_length, a.used_as, a.unused_rings) == (b.die_length, b.used_as, b.unused_rings)
+    (a.die_length, a.unused_rings) == (b.die_length, b.unused_rings)
 }
 
 fn is_same_shape(a: &PadShape, b: &PadShape) -> bool {

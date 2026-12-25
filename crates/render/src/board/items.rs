@@ -56,7 +56,9 @@ impl Item {
     }
 }
 
-/// What an item covers, or nothing when there is no such item.
+/// What an item covers, on all its layers together, or nothing when there is no such item.
+// shortcut: a lit pad or via shows its widest shape on every layer, light each layer apart once nets
+// with padstacks are common.
 pub(crate) fn solids(board: &Board, item: Item) -> Vec<Solid> {
     let find = || -> Option<Vec<Solid>> {
         let part = |i: u32| board.footprints.get(i as usize);
@@ -73,13 +75,13 @@ pub(crate) fn solids(board: &Board, item: Item) -> Vec<Solid> {
             Item::Via(i) => board
                 .vias
                 .get(i as usize)
-                .map(|v| vec![Solid::disc(v.at, v.size as f64 / 2.0)])?,
+                .map(|v| vec![Solid::disc(v.at, v.widest() as f64 / 2.0)])?,
             Item::Pad(i, k) => {
                 let (f, p) = (part(i)?, part(i)?.pads.get(k as usize)?);
                 let bare = p.kind == PadKind::Unplated;
                 geometry::pad_hole(p, &f.place)
                     .filter(|_| bare)
-                    .map_or_else(|| geometry::pad(p, &f.place, (0, 0)), |h| vec![h])
+                    .map_or_else(|| pad_solids(p, &f.place), |h| vec![h])
             }
             Item::Footprint(i) => {
                 let area = part_box(part(i)?, board);
@@ -107,13 +109,16 @@ pub(crate) fn solids(board: &Board, item: Item) -> Vec<Solid> {
     find().unwrap_or_default()
 }
 
+/// The copper of a pad on all its layers together.
+pub(crate) fn pad_solids(pad: &Pad, place: &Placement) -> Vec<Solid> {
+    let looks = pad.looks(LayerSet(u128::MAX));
+    looks.flat_map(|(_, pad)| geometry::pad(&pad, place, (0, 0))).collect()
+}
+
 /// The box around a text, turned with it.
 fn text_box(t: &Text, part: Option<&Footprint>, board: &Board) -> Vec<Solid> {
     let place = part.map_or_else(Placement::default, |f| f.place);
-    let t = Text {
-        at: place.apply(t.at),
-        ..t.clone()
-    };
+    let t = &t.on_board(&place);
     if let Some(o) = &t.outlines {
         let r = Rect::around(o.iter().flatten().flatten().copied());
         return if r.is_empty() {
@@ -122,13 +127,13 @@ fn text_box(t: &Text, part: Option<&Footprint>, board: &Board) -> Vec<Solid> {
             vec![Solid::Poly(vec![geometry::corners(&r).to_vec()])]
         };
     }
-    let words = ecad_text::fill_in(&t.text, t.layer, part, board).text;
+    let words = ecad_text::says(t, part, board).text;
     let Some((min, max)) = ecad_text::extent(&ecad_text::strokes(&words, &t.style)) else {
         return vec![];
     };
     let r = ecad_text::pen(&t.style) as f64 / 2.0;
     vec![Solid::Box {
-        c: ecad_text::place(&t, [(min[0] + max[0]) / 2.0, (min[1] + max[1]) / 2.0]),
+        c: ecad_text::place(t, [(min[0] + max[0]) / 2.0, (min[1] + max[1]) / 2.0]),
         half: ((max[0] - min[0]) / 2.0 + r, (max[1] - min[1]) / 2.0 + r),
         r: 0.0,
         angle: t.angle,
@@ -139,7 +144,7 @@ fn text_box(t: &Text, part: Option<&Footprint>, board: &Board) -> Vec<Solid> {
 fn part_box(f: &Footprint, board: &Board) -> Rect {
     let pads = f.pads.iter().fold(Rect::EMPTY, |r, p| {
         let hole = geometry::pad_hole(p, &f.place).map_or(Rect::EMPTY, |h| h.bounds());
-        r.union(bounds(&geometry::pad(p, &f.place, (0, 0)))).union(hole)
+        r.union(bounds(&pad_solids(p, &f.place))).union(hole)
     });
     let drawn = |body: bool| {
         let mut solids = vec![];

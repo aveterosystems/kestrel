@@ -7,7 +7,7 @@ use std::{
 };
 
 use ecad_edit::Relayered;
-use ecad_kicad::{BOARD_VERSION, LoadedBoard, Note, Plotting};
+use ecad_kicad::{BOARD_VERSION, LoadedBoard, Note};
 use ecad_model::Board;
 use serde::{Deserialize, Serialize};
 
@@ -115,13 +115,8 @@ impl BoardFile {
         &self.loaded.notes
     }
 
-    /// What the file says of the files to be made for the maker.
-    pub(crate) fn plotting(&self) -> Plotting {
-        self.loaded.plotting()
-    }
-
-    /// Writes the board to the file, and what that has no place for beside it. `known` is what the file was last known by, and without it whatever is there
-    /// now is written over. Takes a while for a large board.
+    /// Writes the board to the file, and what that has no place for beside it. `known` is what the file was last known
+    /// by, and without it whatever is there now is written over. Takes a while for a large board.
     pub(crate) fn save(&self, board: &Board, known: Option<Stamp>) -> Saving {
         if let Some(why) = self.refuses() {
             return Saving::Failed(why.into());

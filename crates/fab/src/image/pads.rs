@@ -207,17 +207,9 @@ mod tests {
             at: Point::ZERO,
             angle: 0.0,
             size: (2_000_000, 1_000_000),
-            offset: Point::ZERO,
-            drill: None,
             layers: LayerSet::default(),
             net: NetId::NONE,
-            function: None,
-            mask_margin: None,
-            paste_margin: None,
-            paste_ratio: None,
-            clearance: None,
-            joining: Default::default(),
-            src: None,
+            ..Pad::default()
         }
     }
 

@@ -98,7 +98,7 @@ impl Pusher {
     ) -> Option<Vec<Own>> {
         let own = match target {
             Target::Line(line) => Own::Line(state.add_line(line)),
-            Target::Via(n) => Own::Via(state.add_via(n, self.world.board().vias[n as usize])),
+            Target::Via(n) => Own::Via(state.add_via(n, self.world.board().vias[n as usize].clone())),
             Target::Moved(own) => own,
         };
         match own {
@@ -151,7 +151,7 @@ impl Pusher {
                 .ring(Obstacle::Thing(thing), line.start())
                 .to_vec(),
             Hit::Driver(piece) | Hit::Line(_, piece) => self.ring_round(&piece, &line.pieces().next()?),
-            Hit::Via(v) => self.ring_round(&Piece::Via(state.vias[v].via), &line.pieces().next()?),
+            Hit::Via(v) => self.ring_round(&Piece::via(&state.vias[v].via), &line.pieces().next()?),
         };
         let line = &state.lines[n];
         let ways: Vec<Path> = [true, false]
@@ -190,7 +190,7 @@ fn pieces_of(state: &Pushed, drivers: Drivers, own: Own) -> Vec<Piece> {
     match own {
         Own::Drivers => drivers.moving.to_vec(),
         Own::Line(n) => state.lines[n].pieces().collect(),
-        Own::Via(n) => vec![Piece::Via(state.vias[n].via)],
+        Own::Via(n) => vec![Piece::via(&state.vias[n].via)],
     }
 }
 

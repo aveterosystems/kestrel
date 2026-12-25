@@ -101,7 +101,6 @@ fn via(at: (f64, f64), size: f64, drill: f64, net: NetId) -> Via {
         span: (LayerId(0), LayerId(7)),
         pads: (0..8).map(LayerId).collect(),
         net,
-        locked: false,
-        src: None,
+        ..Via::default()
     }
 }

@@ -8,23 +8,26 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 mod tests;
 
+use super::column::filled;
 use super::list::{PartsList, letters};
 
-/// The parts that have been placed. Each is held by its reference with the value it had, so this still holds after the
-/// board has changed, and a part that got another value has to be placed again.
+/// The parts that have been placed. Each is held by its reference with the value it had, variables filled in, so this
+/// still holds after the board has changed, and a part that got another value has to be placed again.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Placed(BTreeMap<String, String>);
 
 impl Placed {
-    pub fn has(&self, part: &Footprint) -> bool {
-        self.0.get(part.reference()).is_some_and(|value| value == part.value())
+    pub fn has(&self, board: &Board, part: &Footprint) -> bool {
+        let is_same = |value: &String| *value == filled(part.value(), part, board);
+        self.0.get(part.reference()).is_some_and(is_same)
     }
 
     /// Ticks a part off, or takes the tick away.
-    pub fn set(&mut self, part: &Footprint, is_placed: bool) {
+    pub fn set(&mut self, board: &Board, part: &Footprint, is_placed: bool) {
         if is_placed {
-            self.0.insert(part.reference().to_owned(), part.value().to_owned());
+            let value = filled(part.value(), part, board);
+            self.0.insert(part.reference().to_owned(), value);
         } else {
             self.0.remove(part.reference());
         }
@@ -37,7 +40,12 @@ impl Placed {
 
     /// Those of some parts that are still to be placed.
     pub fn left(&self, board: &Board, parts: &[u32]) -> Vec<u32> {
-        let is_left = |part: &u32| board.footprints.get(*part as usize).is_some_and(|part| !self.has(part));
+        let is_left = |part: &u32| {
+            board
+                .footprints
+                .get(*part as usize)
+                .is_some_and(|part| !self.has(board, part))
+        };
         parts.iter().copied().filter(is_left).collect()
     }
 

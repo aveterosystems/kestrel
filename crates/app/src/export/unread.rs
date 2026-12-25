@@ -5,17 +5,17 @@ use ecad_kicad::{Note, NoteKind};
 use crate::design::Design;
 
 /// Words of KiCad's files that make no difference to the files of a maker: what copper areas are filled again by, as
-/// their copper itself is in the file, what only checks go by, and what is only for editing.
-const HARMLESS: [&str; 38] = [
+/// their copper itself is in the file, what only checks and simulations go by, and what is only for
+/// editing, as pictures to draw over are.
+const HARMLESS: [&str; 39] = [
     "allow_missing_courtyard",
     "allow_soldermask_bridges",
     "allow_soldermask_bridges_in_footprints",
     "component_classes",
     "die_delay",
     "die_length",
-    "duplicate_pad_numbers_are_jumpers",
+    "dielectric_model",
     "embedded_files",
-    "fill_segments",
     "generated",
     "gr_bbox",
     "gr_vector",
@@ -28,14 +28,16 @@ const HARMLESS: [&str; 38] = [
     "hatch_smoothing_level",
     "hatch_smoothing_value",
     "hatch_thickness",
+    "image",
     "island_area_min",
     "island_removal_mode",
-    "jumper_pad_groups",
     "mode",
     "placement",
     "point",
+    "property",
     "radius",
     "smoothing",
+    "spec_frequency",
     "teardrops",
     "thermal_bridge_angle",
     "thermal_bridge_width",
@@ -48,25 +50,8 @@ const HARMLESS: [&str; 38] = [
 ];
 
 /// Words of KiCad's files that a maker or an assembler has to do with, and what they stand for.
-const KNOWN: [(&str, &str); 17] = [
-    ("backdrill", "holes that are drilled out from the back"),
+const KNOWN: [(&str, &str); 3] = [
     ("barcode", "barcodes"),
-    ("capping", "vias to be capped"),
-    ("covering", "vias to be covered"),
-    ("dielectric_constraints", "that the board has controlled impedance"),
-    ("edge_connector", "that the board has an edge connector"),
-    ("edge_plating", "that edges of the board are plated"),
-    ("filling", "vias to be filled"),
-    ("image", "pictures"),
-    ("padstack", "pads and vias that differ from layer to layer"),
-    ("plugging", "vias to be plugged"),
-    (
-        "private_layers",
-        "that drawings of some parts are private, so they are in the files although KiCad leaves them out",
-    ),
-    ("property", "what some pads are for, such as test points"),
-    ("tenting", "vias and pads that the mask covers in their own way"),
-    ("tertiary_drill", "holes that are drilled out twice"),
     ("variant", "variants of parts, as the files are of the main one"),
     ("variants", "variants of the design, as the files are of the main one"),
 ];

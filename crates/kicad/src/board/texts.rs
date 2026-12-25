@@ -54,6 +54,7 @@ impl<'a> Reader<'a> {
                 turned.rem_euclid(360.0)
             },
             style: style.unwrap_or_else(|| effects(None, DEFAULT_TEXT_SIZE, notes).style),
+            room: None,
             layer,
             knockout,
             outlines,

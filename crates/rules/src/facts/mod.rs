@@ -2,6 +2,7 @@
 //!
 //! - `limits`: the limits for the whole board, with KiCad's own where the project says nothing
 //! - `classes`: what each net class asks for, with the class each value came from
+//! - `component_classes`: those of each part
 //! - `pairs`: which nets are the two halves of a differential pair
 //! - `areas`: rule areas and zones, as rules name them
 //! - `board_edge`: what is board and what is not
@@ -12,6 +13,7 @@
 mod areas;
 mod board_edge;
 mod classes;
+mod component_classes;
 mod courtyards;
 mod limits;
 mod pairs;
@@ -22,10 +24,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock, RwLock};
 
-use ecad_model::{
-    Board, DesignSettings, Footprint, FootprintDetails, LayerId, LayerKind, LayerSet, NetId, Pad, PadDetails, Side,
-    Text,
-};
+use ecad_model::{Board, DesignSettings, Footprint, FootprintDetails, LayerId, LayerKind, LayerSet, NetId, Side, Text};
 
 use crate::Item;
 use crate::expression::matches_wildcard;
@@ -47,6 +46,8 @@ pub(crate) struct Facts {
     pub limits: BoardLimits,
     pub areas: Vec<AreaFacts>,
     classes: Vec<ClassFacts>,
+    assignments: Vec<component_classes::Assignment>,
+    component_classes: Vec<OnceLock<Vec<Arc<str>>>>,
     pairs: Vec<Option<Pair>>,
     /// Places of footprints by their address, which stays the same as long as the board is kept.
     footprints: HashMap<usize, usize>,
@@ -68,6 +69,8 @@ impl Facts {
             limits: BoardLimits::new(&board.limits, &settings.limits),
             areas: areas::all(board),
             classes: classes::all(board, &settings),
+            assignments: component_classes::assignments(&settings.class_rules),
+            component_classes: board.footprints.iter().map(|_| OnceLock::new()).collect(),
             pairs: pairs::all(board),
             footprints: board
                 .footprints
@@ -86,30 +89,11 @@ impl Facts {
     }
 
     pub fn outline(&self, item: Item, layer: LayerId) -> Outline {
-        let outline = |item| shape::outline(item, layer, &self.board, self.draw_text);
-        match item {
-            Item::Text(text, footprint) => outline(Item::Text(&self.with_variables(text), footprint)),
-            _ => outline(item),
-        }
+        shape::outline(item, layer, &self.board, self.draw_text)
     }
 
     pub fn strokes(&self, text: &Text, footprint: Option<&Footprint>) -> Strokes {
-        shape::strokes(&self.with_variables(text), footprint, &self.board, self.draw_text)
-    }
-
-    /// Fills in the project's own variables. Whoever draws the text knows those of the board.
-    fn with_variables<'t>(&self, text: &'t Text) -> Cow<'t, Text> {
-        if !text.text.contains("${") {
-            return Cow::Borrowed(text);
-        }
-        let mut words = text.text.to_string();
-        for (name, value) in &self.settings.variables {
-            words = words.replace(&format!("${{{name}}}"), value);
-        }
-        Cow::Owned(Text {
-            text: words.into(),
-            ..text.clone()
-        })
+        shape::strokes(text, footprint, &self.board, self.draw_text)
     }
 
     pub fn net_name(&self, net: NetId) -> &str {
@@ -152,15 +136,6 @@ impl Facts {
     /// The pair that a net is one half of.
     pub fn pair(&self, net: NetId) -> Option<&Pair> {
         self.pairs.get(net.0 as usize)?.as_ref()
-    }
-
-    pub fn component_classes(&self, f: &Footprint) -> &[Arc<str>] {
-        self.of_footprint(f).map_or(&[], |details| &details.classes)
-    }
-
-    pub fn pad_details(&self, pad: &Pad) -> PadDetails {
-        let details = pad.src.and_then(|src| self.settings.pads.get(&src));
-        details.cloned().unwrap_or_default()
     }
 
     pub fn footprint_details(&self, f: &Footprint) -> FootprintDetails {

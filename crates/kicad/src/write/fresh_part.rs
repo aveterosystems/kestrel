@@ -14,6 +14,7 @@ use super::fresh::On;
 use super::part::flag_words;
 use super::points::at;
 use super::pour::{joining, zone_connect};
+use crate::board::PAD_USES;
 use crate::{Error, length, number, quote};
 
 impl Writer<'_> {
@@ -58,11 +59,26 @@ impl Writer<'_> {
             let groups: Vec<_> = f.net_ties.iter().map(|g| quote(&g.join(","))).collect();
             let _ = write!(out, " (net_tie_pad_groups {})", groups.join(" "));
         }
-        out.push_str(" (duplicate_pad_numbers_are_jumpers no)");
-        for s in &f.shapes {
+        let join = if f.same_numbers_join { "yes" } else { "no" };
+        let _ = write!(out, " (duplicate_pad_numbers_are_jumpers {join})");
+        if !f.joined_pads.is_empty() {
+            let numbers = |group: &[Arc<str>]| group.iter().map(|n| quote(n)).collect::<Vec<_>>().join(" ");
+            let groups = f.joined_pads.iter().map(|group| format!(" ({})", numbers(group)));
+            let _ = write!(out, " (jumper_pad_groups{})", groups.collect::<String>());
+        }
+        if f.private.layers != LayerSet::default() {
+            let names: String = f
+                .private
+                .layers
+                .iter()
+                .map(|l| format!(" {}", quote(self.names.layer(l))))
+                .collect();
+            let _ = write!(out, " (private_layers{names})");
+        }
+        for s in f.shapes.iter().chain(&f.private.shapes) {
             let _ = write!(out, " {}", self.fresh_shape(s, On::Part, "", name)?);
         }
-        for t in &f.texts {
+        for t in f.texts.iter().chain(&f.private.texts) {
             let start = format!("fp_text user {}", quote(&t.text));
             let _ = write!(out, " {}", self.fresh_text(t, &start, "", name, Some(&f.place)));
         }
@@ -113,6 +129,10 @@ impl Writer<'_> {
             let _ = write!(out, " {}", at("rect_delta", delta));
         }
         out.push_str(&hole(p));
+        if let Some((word, _)) = PAD_USES.iter().find(|(_, used_as)| *used_as == p.used_as) {
+            let _ = write!(out, " (property {word})");
+        }
+        out.push_str(&self.fresh_machining(p.machining.as_deref()));
         let _ = write!(out, " {}", self.names.layers(p.layers, true));
         if p.kind == PadKind::Through {
             out.push_str(" (remove_unused_layers no)");
@@ -123,6 +143,9 @@ impl Writer<'_> {
         }
         if let Some(function) = &p.function {
             let _ = write!(out, " (pinfunction {})", quote(function));
+        }
+        if !p.pin_type.is_empty() {
+            let _ = write!(out, " (pintype {})", quote(&p.pin_type));
         }
         let lengths = [
             ("solder_mask_margin", p.mask_margin),
@@ -138,17 +161,37 @@ impl Writer<'_> {
             let _ = write!(out, " (solder_paste_margin_ratio {})", number(ratio));
         }
         out.push_str(&joining(&p.joining));
-        if let PadShape::Custom { rect, parts } = &p.shape {
-            let clearance = if p.joining.hull { "convexhull" } else { "outline" };
-            let anchor = if *rect { "rect" } else { "circle" };
-            let _ = write!(out, " (options (clearance {clearance}) (anchor {anchor})) (primitives");
-            for s in parts {
-                let _ = write!(out, " {}", self.fresh_shape(s, On::Pad, "", name)?);
-            }
-            out.push(')');
+        let clearance = if p.joining.hull { "convexhull" } else { "outline" };
+        out.push_str(&self.primitives(&p.shape, &format!(" (clearance {clearance})"), name)?);
+        let _ = write!(out, " {} ", name());
+        out.push_str(&self.pad_padstack(p, |look| self.fresh_look(look, name))?);
+        Ok(out + ")")
+    }
+
+    /// The drawings of a shape of its own. `start` is what stands before its other options.
+    fn primitives(&self, shape: &PadShape, start: &str, name: &mut dyn FnMut() -> String) -> Result<String, Error> {
+        let PadShape::Custom { rect, parts } = shape else {
+            return Ok(String::new());
+        };
+        let anchor = if *rect { "rect" } else { "circle" };
+        let mut out = format!(" (options{start} (anchor {anchor})) (primitives");
+        for s in parts {
+            let _ = write!(out, " {}", self.fresh_shape(s, On::Pad, "", name)?);
         }
-        let _ = write!(out, " {})", name());
-        Ok(out)
+        Ok(out + ")")
+    }
+
+    /// What a padstack says about a pad on one layer.
+    fn fresh_look(&self, look: &PadLook, name: &mut dyn FnMut() -> String) -> Result<String, Error> {
+        let (width, height) = (length(look.size.0), length(look.size.1));
+        let mut out = format!("(shape {}) (size {width} {height})", shape_name(&look.shape));
+        if let PadShape::Trapezoid { delta } = look.shape {
+            let _ = write!(out, " {}", at("rect_delta", delta));
+        }
+        if look.offset != Point::ZERO {
+            let _ = write!(out, " {}", at("offset", look.offset));
+        }
+        Ok(out + &corners(&look.shape) + &self.primitives(&look.shape, "", name)?)
     }
 }
 

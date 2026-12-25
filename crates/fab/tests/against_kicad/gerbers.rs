@@ -32,7 +32,7 @@ fn gerbers_show_the_same() {
             continue;
         };
         let file = std::fs::read_to_string(export.board()).unwrap();
-        let options = exports::options(&file);
+        let options = exports::options();
         let start = Instant::now();
         let set = exports::ours(&export, &loaded.board, &options);
         println!("== {} {:.2?}", export.name, start.elapsed());
@@ -88,7 +88,7 @@ fn settings_work_as_they_do_in_kicad() {
             origin: exports::drill_origin(&file),
             decimals: 5,
             cut_silk: true,
-            ..exports::options(&file)
+            ..exports::options()
         };
         let set = ecad_fab::make(&loaded.board, &options);
         for layer in loaded.board.layers.iter() {

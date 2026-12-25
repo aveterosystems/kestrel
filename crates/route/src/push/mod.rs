@@ -50,7 +50,7 @@ pub(crate) struct Pushed {
 }
 
 /// A via of the board somewhere else.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 struct MovedVia {
     n: u32,
     via: Via,
@@ -74,7 +74,7 @@ impl Pushed {
     pub fn laid(&self) -> Laid {
         Laid {
             tracks: self.lines.iter().flat_map(Line::laid).collect(),
-            vias: self.vias.iter().map(|moved| moved.via).collect(),
+            vias: self.vias.iter().map(|moved| moved.via.clone()).collect(),
         }
     }
 

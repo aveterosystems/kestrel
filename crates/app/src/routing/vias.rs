@@ -30,7 +30,7 @@ impl Workspace {
         match self.via_at(at, &world, cx) {
             Ok(placed) => {
                 let laid = Laid {
-                    vias: vec![placed.via],
+                    vias: vec![placed.via.clone()],
                     ..Laid::default()
                 };
                 // It is selected then, so the next one takes its net where there is none.

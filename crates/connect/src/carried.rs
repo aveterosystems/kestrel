@@ -1,7 +1,7 @@
 //! Which net each piece of copper counts as.
 //!
-//! Tracks, vias and drawn copper take the net of the pad they lead to. Zones pass nothing on, except
-//! to a via that touches nothing else.
+//! Tracks, vias and drawn copper take the net of the pad they lead to, unless a via is marked as free.
+//! Zones pass nothing on, except to a via that touches nothing else.
 //!
 //! Ported from `CN_CONNECTIVITY_ALGO::propagateConnections` and `searchConnections` in KiCad's
 //! `pcbnew/connectivity/connectivity_algo.cpp` and `CN_CLUSTER::Add` in `connectivity_items.cpp`.
@@ -25,7 +25,7 @@ pub(crate) fn settle(items: &mut Items, changed: &[Slot]) -> Vec<(Slot, NetId)> 
         let group = without_zones(items, start, &mut seen);
         let shared = shared_net(items, &group);
         for slot in group {
-            let net = shared.filter(|_| !items[slot].is_pad());
+            let net = shared.filter(|_| !items[slot].is_fixed());
             let net = net.unwrap_or_else(|| own_net(items, slot));
             let before = std::mem::replace(&mut items[slot].carried, net);
             if before != net {
@@ -62,7 +62,7 @@ fn shared_net(items: &Items, group: &[Slot]) -> Option<NetId> {
         if net == NetId::NONE {
             continue;
         }
-        if item.is_pad() && of_pads.replace(net).is_some_and(|other| other != net) {
+        if item.is_pad() && !item.is_free && of_pads.replace(net).is_some_and(|other| other != net) {
             return None;
         }
         if first.is_none_or(|(id, _)| item.id < id) {
@@ -75,7 +75,7 @@ fn shared_net(items: &Items, group: &[Slot]) -> Option<NetId> {
 /// The net it has on the board, or for a via that touches zones alone, the net of one of those.
 fn own_net(items: &Items, slot: Slot) -> NetId {
     let item = &items[slot];
-    if !matches!(item.id, ItemId::Via(_)) || !items.joined(slot).all(|(_, other)| other.is_fill()) {
+    if item.is_free || !matches!(item.id, ItemId::Via(_)) || !items.joined(slot).all(|(_, other)| other.is_fill()) {
         return item.net;
     }
     let zones: Vec<NetId> = items.joined(slot).map(|(_, zone)| zone.net).collect();

@@ -1,6 +1,6 @@
 //! A schematic: sheets, and the symbols and wires on them.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::{Fill, LineStyle, Nm, Placement, Point, ShapeKind, Source, TextStyle, Title};
@@ -12,6 +12,8 @@ pub struct Schematic {
     pub sheets: Arc<Vec<Arc<Sheet>>>,
     /// Every place a sheet is used, the top first. A file used twice is here twice.
     pub instances: Arc<Vec<SheetInstance>>,
+    /// What `${NAME}` stands for in this project, in texts.
+    pub variables: Arc<HashMap<Arc<str>, Arc<str>>>,
 }
 
 /// One use of a sheet.

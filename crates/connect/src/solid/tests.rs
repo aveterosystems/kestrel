@@ -95,16 +95,9 @@ fn is_copper(shape: PadShape, x: f64, y: f64) -> bool {
         angle: 120.0,
         size: (mm(2.0), mm(1.0)),
         offset: Point::mm(0.5, 0.0),
-        drill: None,
         layers: LayerSet::default(),
         net: NetId::NONE,
-        function: None,
-        mask_margin: None,
-        paste_margin: None,
-        paste_ratio: None,
-        clearance: None,
-        joining: Default::default(),
-        src: None,
+        ..Pad::default()
     };
     let place = Placement {
         at: Point::mm(10.0, 20.0),

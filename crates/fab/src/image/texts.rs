@@ -4,15 +4,13 @@
 //! GetKnockoutTextMargin in include/gr_text.h.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 
-use std::sync::Arc;
-
 use ecad_model::{Board, Footprint, Nm, Point, Polygon, Rect, Text};
 
 use super::{Ink, areas};
 use crate::finding::{Finding, FindingKind};
 
 pub(crate) fn inks(text: &Text, part: Option<&Footprint>, board: &Board, findings: &mut Vec<Finding>) -> Vec<Ink> {
-    let text = &on_board(text, part);
+    let text = &part.map_or_else(|| text.clone(), |part| text.on_board(&part.place));
     let letters = match &text.outlines {
         Some(outlines) => outlines.iter().cloned().map(Ink::Region).collect(),
         None => drawn(text, part, board, findings),
@@ -24,21 +22,8 @@ pub(crate) fn inks(text: &Text, part: Option<&Footprint>, board: &Board, finding
     }
 }
 
-/// The text where it is on the board. Its angle already is.
-fn on_board(text: &Text, part: Option<&Footprint>) -> Text {
-    let mut text = text.clone();
-    if let Some(part) = part {
-        text.at = part.place.apply(text.at);
-        if let Some(outlines) = &mut text.outlines {
-            let points = Arc::make_mut(outlines).iter_mut().flatten().flatten();
-            points.for_each(|p| *p = part.place.apply(*p));
-        }
-    }
-    text
-}
-
 fn drawn(text: &Text, part: Option<&Footprint>, board: &Board, findings: &mut Vec<Finding>) -> Vec<Ink> {
-    let words = ecad_text::fill_in(&text.text, text.layer, part, board);
+    let words = ecad_text::says(text, part, board);
     let mut report = |kind, what: &str| {
         findings.push(Finding {
             kind,

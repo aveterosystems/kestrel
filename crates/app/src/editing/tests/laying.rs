@@ -362,7 +362,7 @@ fn vias_are_placed_one_after_the_other(cx: &mut TestAppContext) {
     // On the middle line of the track, and of its net.
     let last = |cx: &VisualTestContext| {
         view.read_with(cx, |this, _| {
-            let via = *this.design.board.vias.last().unwrap();
+            let via = this.design.board.vias.last().unwrap();
             (via.at.x, this.design.board.nets[via.net.0 as usize].name.to_string())
         })
     };
