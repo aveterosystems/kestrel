@@ -9,7 +9,10 @@ mod layers;
 mod sheets;
 mod solo_layer;
 
-use gpui::{AnyElement, Context, Div, Hsla, ParentElement, Role, SharedString, Stateful, Styled, div, prelude::*, px};
+use gpui::{
+    AnyElement, Context, Div, Hsla, ParentElement, Role, SharedString, Stateful, Styled, TextRun, Window, div, font,
+    prelude::*, px,
+};
 
 pub(crate) use solo_layer::SoloLayer;
 
@@ -21,14 +24,17 @@ use crate::{
     workspace::Workspace,
 };
 
-/// The width a tab takes for each letter of its name, at the size the strip uses.
-// shortcut: estimates names rather than measuring them, upgrade to the text system's widths if tabs are cut off.
-const LETTER: f32 = 7.2;
-/// A tab's width besides its name: padding, a gap and its swatch.
-const TAB_FRAME: f32 = 20.;
+/// A tab's width besides its name and swatch: its padding.
+const TAB_FRAME: f32 = 18.;
+/// A swatch and the gap after it.
 const SWATCH: f32 = 14.;
 /// The width of the button that opens the rest.
 const MORE: f32 = 56.;
+
+/// The line in the menu of the tab at an index.
+pub(super) type TabLine = fn(&Workspace, usize) -> MenuLine;
+/// Lines that always end the menu of a strip.
+pub(super) type MenuLines = fn(&Workspace) -> Vec<Option<MenuLine>>;
 
 /// One tab, with the room it needs.
 pub(super) struct StripTab {
@@ -37,9 +43,18 @@ pub(super) struct StripTab {
     pub width: f32,
 }
 
-/// A tab's width from its name, and whether it has a swatch.
-pub(super) fn tab_width(name: &str, swatch: bool) -> f32 {
-    TAB_FRAME + name.chars().count() as f32 * LETTER + if swatch { SWATCH } else { 0. }
+/// A tab's width: its name as the window draws it, and its swatch if it has one.
+pub(super) fn tab_width(name: &str, swatch: bool, window: &Window) -> f32 {
+    let run = TextRun {
+        len: name.len(),
+        font: font("Geist"),
+        ..Default::default()
+    };
+    let line = window
+        .text_system()
+        .shape_line(name.to_owned().into(), px(12.5), &[run], None);
+    // Rounded up, so a tab is never cut off by a fraction of a pixel.
+    TAB_FRAME + f32::from(line.width).ceil() + if swatch { SWATCH } else { 0. }
 }
 
 /// Which tabs show in `room`: as many as fit from the first, keeping room for the button that opens the rest, with
@@ -70,16 +85,22 @@ fn fitting(widths: &[f32], room: f32) -> usize {
 
 impl Workspace {
     /// Puts the strips under the drawings: the sheets under the schematic and the layers under the board.
-    pub(crate) fn strips(&self, feet: [Rect; 2], schematic_first: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(crate) fn strips(
+        &self,
+        feet: [Rect; 2],
+        schematic_first: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
         let mut out = vec![];
         for (i, rect) in feet.into_iter().enumerate() {
             if rect.w < 1. || rect.h < 1. {
                 continue;
             }
             out.push(if i == 0 && schematic_first {
-                self.sheet_strip(rect, cx)
+                self.sheet_strip(rect, window, cx)
             } else {
-                self.layer_strip(i, rect, cx)
+                self.layer_strip(i, rect, window, cx)
             });
         }
         out
@@ -103,26 +124,38 @@ impl Workspace {
     }
 
     /// The tabs that fit in `room`, with the one in use, then a button with the number of the rest, which lists
-    /// them in a menu. `menu` gives the line of the tab at an index.
+    /// them in a menu. `menu` gives the line of the tab at an index, and `tail` any lines that always end the menu,
+    /// in which case the button is always there.
     pub(super) fn tab_row(
         &self,
         id: &'static str,
         tabs: Vec<StripTab>,
         (room, in_use): (f32, Option<usize>),
-        menu: fn(&Workspace, usize) -> MenuLine,
+        (menu, tail): (TabLine, Option<MenuLines>),
         cx: &mut Context<Self>,
     ) -> Div {
         let widths: Vec<f32> = tabs.iter().map(|t| t.width).collect();
         let shown = showing(&widths, room, in_use);
         let rest: Vec<usize> = (0..tabs.len()).filter(|k| !shown.contains(k)).collect();
-        let more = (!rest.is_empty()).then(|| {
-            let button = chooser(id, "More", format!("+{}", rest.len()), &self.theme)
+        let more = (!rest.is_empty() || tail.is_some()).then(|| {
+            let count = if rest.is_empty() {
+                "More".into()
+            } else {
+                format!("+{}", rest.len())
+            };
+            let button = chooser(id, "More", count, &self.theme)
                 .flex_none()
                 .h(px(26.))
                 .px(px(8.))
                 .text_color(self.theme.ink2);
             opens(button, cx, move |this, at, window, cx| {
-                let list = rest.iter().map(|k| Some(menu(this, *k))).collect();
+                let mut list: Vec<_> = rest.iter().map(|k| Some(menu(this, *k))).collect();
+                if let Some(tail) = tail {
+                    if !list.is_empty() {
+                        list.push(None);
+                    }
+                    list.extend(tail(this));
+                }
                 this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
             })
         });
@@ -183,11 +216,5 @@ mod tests {
         assert_eq!(fitting(&[50.; 4], 160.), 2);
         assert_eq!(fitting(&[50.], 10.), 0);
         assert_eq!(fitting(&[], 0.), 0);
-    }
-
-    #[test]
-    fn a_longer_name_or_a_swatch_takes_more_room() {
-        assert!(tab_width("Courtyard", false) > tab_width("Silk", false));
-        assert_eq!(tab_width("F.Cu", true) - tab_width("F.Cu", false), SWATCH);
     }
 }
