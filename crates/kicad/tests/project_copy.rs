@@ -44,6 +44,7 @@ fn the_copy_has_its_new_name_everywhere() {
             ("old.kicad_pcb", "(kicad_pcb (model \"${KIPRJMOD}/../3d/a.step\"))"),
             ("old.kicad_dru", "(version 1)"),
             ("old.simulation.json", "{}"),
+            ("old.kestrel", "{}"),
             ("old.kicad_sym", "(kicad_symbol_lib)"),
             ("old notes.txt", "about \"old.kicad_pcb\""),
             ("libs/a.pretty/old.kicad_mod", "(footprint)"),
@@ -76,6 +77,7 @@ fn the_copy_has_its_new_name_everywhere() {
     assert_eq!(
         names(&new),
         [
+            &format!("{name}.kestrel"),
             &format!("{name}.kicad_dru"),
             &format!("{name}.kicad_pcb"),
             &format!("{name}.kicad_pro"),
@@ -89,7 +91,7 @@ fn the_copy_has_its_new_name_everywhere() {
             "sub/part.kicad_sch",
         ]
     );
-    assert_eq!(found.count(), 10);
+    assert_eq!(found.count(), 11);
     let read = |name: &str| fs::read_to_string(new.join(name)).unwrap();
     assert_eq!(
         read(&format!("{name}.kicad_pro")),
