@@ -16,9 +16,11 @@ fn ink_vertex(@builtin(vertex_index) vertex: u32, prim: Prim, ink: Ink) -> Shape
             s = min(s * 1e6, 1.0);
         }
     }
+    // Crosses stay in the scene, so only here is it known how large a pixel is to the user.
+    let grow = ink.grow * select(1.0, g.ratio, ((prim.bits >> 2u) & 7u) == UNPLACED);
     // A line with no width of its own is as wide as its pixels say.
-    var out = cover(vertex, prim, ink.grow + ink.line, s, select(0.5, 0.0, prim.r == 0.0));
-    out.more.z = ink.grow;
+    var out = cover(vertex, prim, grow + ink.line, s, select(0.5, 0.0, prim.r == 0.0));
+    out.more.z = grow;
     out.paint = vec4f(f32(ink.colour), ink.line, ink.dash, 0.0);
     return out;
 }

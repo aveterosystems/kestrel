@@ -3,6 +3,7 @@
 //! - `build`: makes a scene from a board
 //! - `collect`: turns each thing on the board into solids and outlines
 //! - `copper` and `words`: the same for pads, vias and zones, and for texts
+//! - `unplaced`: how parts that are not placed look
 //! - `edge`: the board's outline as closed rings
 //! - `pack`: sorts it all by layer and place into the lists
 //! - `owners`: which item each piece in the lists is of
@@ -15,6 +16,7 @@ mod copper;
 pub(crate) mod edge;
 mod owners;
 mod pack;
+mod unplaced;
 mod words;
 
 use std::ops::Range;

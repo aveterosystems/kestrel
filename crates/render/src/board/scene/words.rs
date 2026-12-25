@@ -2,7 +2,7 @@
 
 use ecad_model::*;
 
-use super::collect::{Collected, Poly, drawn};
+use super::collect::{Collected, Poly};
 use crate::{
     board::layers::exists,
     flat::prims::{Class, Prim},
@@ -15,7 +15,7 @@ impl Collected {
         if !t.visible || !exists(board, t.layer) {
             return;
         }
-        let (layer, class) = (t.layer.0 as usize, drawn(board, t.layer));
+        let (layer, class) = (t.layer.0 as usize, self.drawing(t.layer, board));
         if let Some(outlines) = &t.outlines {
             for rings in outlines.iter() {
                 self.poly(rings, class, layer, u32::MAX);

@@ -71,6 +71,7 @@ pub(crate) struct Look3d {
     pub(super) mask: Option<ecad_render::Colour>,
     pub(super) paste: bool,
     pub(super) parts: bool,
+    pub(super) not_placed: bool,
     /// Without the board's material its layers show through each other.
     pub(super) body: bool,
     /// How far the layers are apart, from 0 to 1.
@@ -135,6 +136,7 @@ impl Board3dDraw {
                 mask: None,
                 paste: false,
                 parts: true,
+                not_placed: false,
                 body: true,
                 spread: 0.,
                 cut: None,
@@ -224,6 +226,7 @@ impl Board3dDraw {
             mask: look.mask,
             paste: look.paste,
             parts: f32::from(u8::from(look.parts)),
+            not_placed: look.not_placed,
             // Until then they would only flash by.
             blocks: self.loaded.here().is_some_and(|m| m.whole),
             spread: self.spread(),

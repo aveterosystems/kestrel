@@ -5,7 +5,7 @@ use std::{ops::Range, sync::Arc};
 use glam::DVec3;
 
 use super::{
-    Renderer,
+    Renderer, UNPLACED,
     standing::{Instance, Stand},
 };
 use crate::three::{
@@ -26,6 +26,8 @@ pub(super) struct Run {
 #[derive(Default)]
 pub(super) struct Chosen {
     pub runs: Vec<Run>,
+    /// Parts that are not placed, which are see-through.
+    pub ghosts: Vec<Run>,
     /// Those that are selected or hovered, once more.
     pub picked: Vec<Run>,
     pub instances: Vec<Instance>,
@@ -38,17 +40,19 @@ impl Renderer {
             return out;
         }
         let mut picks = vec![];
-        for group in self.standing.all.chunk_by(|a, b| a.group == b.group) {
-            if group[0].block && !view.blocks {
-                continue;
-            }
+        for group in self.standing.runs().filter(|group| group[0].shows(view)) {
+            let (runs, solid) = if group[0].placed {
+                (&mut out.runs, self.parts)
+            } else {
+                (&mut out.ghosts, self.parts.min(UNPLACED))
+            };
             let mut levels: [Vec<Instance>; LEVELS] = Default::default();
             for part in group {
                 let Some(level) = level(part, frame, view) else {
                     continue;
                 };
                 let mut instance = part.instance;
-                instance.normals[0][3] *= self.parts;
+                instance.normals[0][3] *= solid;
                 levels[level].push(instance);
                 if let Some(selected) = self.marked.as_ref().and_then(|m| m.parts.get(&part.part)) {
                     instance.normals[1][3] = *selected as u8 as f32;
@@ -56,7 +60,7 @@ impl Renderer {
                 }
             }
             for (level, all) in levels.iter().enumerate().filter(|(_, all)| !all.is_empty()) {
-                out.runs.push(run(&mut out.instances, &group[0].shape, level, all));
+                runs.push(run(&mut out.instances, &group[0].shape, level, all));
             }
         }
         for (shape, level, instance) in picks {

@@ -124,11 +124,12 @@ impl Workspace {
         .into_any_element()
     }
 
-    fn board_3d_ticks(&self, cx: &mut Context<Self>) -> [AnyElement; 3] {
+    fn board_3d_ticks(&self, cx: &mut Context<Self>) -> [AnyElement; 4] {
         let theme = &self.theme;
         let options = &self.board_3d.options;
-        let list: [(&str, bool, Option3d); 3] = [
+        let list: [(&str, bool, Option3d); 4] = [
             ("Parts", options.parts, |o| &mut o.parts),
+            ("Parts not placed", options.not_placed, |o| &mut o.not_placed),
             ("Solder mask", options.mask, |o| &mut o.mask),
             ("Board material", options.board, |o| &mut o.board),
         ];

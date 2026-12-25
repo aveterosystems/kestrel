@@ -95,6 +95,7 @@ impl Workspace {
             mask: options.colour.and_then(|i| MASKS.get(i)).map(|m| rgb(m.1)),
             paste: on("paste"),
             parts: options.parts,
+            not_placed: options.not_placed,
             body: options.board,
             spread: f64::from(options.spread),
             cut: options.at,

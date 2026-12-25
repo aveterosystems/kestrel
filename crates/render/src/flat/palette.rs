@@ -40,5 +40,8 @@ pub(crate) enum Palette {
     /// Names of parts and numbers in holes, and letters on copper that steps back.
     Name,
     Aside,
+    /// Crosses over parts that are not placed, for each side of the board.
+    CrossTop,
+    CrossBottom,
 }
-pub(crate) const PALETTE: usize = LAYERS + 22;
+pub(crate) const PALETTE: usize = LAYERS + 24;

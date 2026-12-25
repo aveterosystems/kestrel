@@ -149,13 +149,13 @@ impl Renderer {
         }
     }
 
-    /// All parts, with little detail.
+    /// All parts that are placed, with little detail.
     fn draw_standing(&self, pass: &mut wgpu::RenderPass, view: &View) {
         let mut first = 0;
-        for group in self.standing.all.chunk_by(|a, b| a.group == b.group) {
+        for group in self.standing.runs() {
             let run = first..first + group.len() as u32;
             first = run.end;
-            if group[0].block && !view.blocks {
+            if !group[0].placed || !group[0].shows(view) {
                 continue;
             }
             let shape = &group[0].shape;

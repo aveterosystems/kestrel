@@ -15,6 +15,10 @@ impl Look<'_> {
         let parts = &self.scene.flat.board.footprints;
         let mut has = vec![false; parts.len()];
         let mut meet = |i: usize, shape, to: &DAffine3| {
+            // Those that are not placed are not there, or see-through.
+            if parts.get(i).is_some_and(|f| f.flags.do_not_fit) {
+                return;
+            }
             let below = parts.get(i).is_some_and(|f| f.side == Side::Bottom);
             let lift = self.moved[if below { self.moved.len() - 1 } else { 0 }];
             let to = DAffine3::from_translation(DVec3::new(0.0, 0.0, lift)) * *to;

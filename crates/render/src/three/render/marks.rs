@@ -15,7 +15,7 @@ use crate::{
 
 /// What marks were last made from: how many shapes there were, what is selected and hovered, and whether parts show and
 /// whether some are lit.
-type Key = ((Serial, usize), Arc<Vec<Item>>, Option<Item>, [bool; 2]);
+type Key = ((Serial, usize), Arc<Vec<Item>>, Option<Item>, [bool; 3]);
 
 pub(super) struct Marked {
     key: Key,
@@ -43,14 +43,14 @@ impl Renderer {
             self.standing.key,
             view.selected.clone(),
             view.hovered,
-            [solid, lights_parts],
+            [solid, view.not_placed, lights_parts],
         );
         if self.marked.as_ref().is_some_and(|m| m.key == key) {
             return;
         }
         let stands = |i: u32| {
             let mut all = self.standing.all.iter();
-            solid && all.any(|s| s.part == i && (!s.block || view.blocks))
+            solid && all.any(|s| s.part == i && s.shows(view))
         };
         // On a lit part all pads are gold, so one that is marked needs the other colour.
         let selected = view

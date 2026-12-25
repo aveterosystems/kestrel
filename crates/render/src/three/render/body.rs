@@ -1,6 +1,13 @@
 //! The main pass: parts, barrels, the sides and the faces of the board, and the cut.
 
-use super::{Renderer, choose::Run, pipelines::Solid, room::Room, slots::place, upload::GpuScene};
+use super::{
+    Renderer,
+    choose::{Chosen, Run},
+    pipelines::Solid,
+    room::Room,
+    slots::place,
+    upload::GpuScene,
+};
 use crate::{
     board::LayerMode,
     three::{
@@ -28,7 +35,7 @@ impl Renderer {
         view: &View,
         frame: &Frame,
         plan: &Plan,
-        runs: &[Run],
+        chosen: &Chosen,
         tubes: usize,
     ) {
         let Some(room) = &self.room else { return };
@@ -37,6 +44,7 @@ impl Renderer {
         let pipelines = &self.pipelines.solid[cut as usize];
         pass.set_bind_group(0, self.globals_bind(0), &[]);
         pass.set_bind_group(1, &room.main, &place(tubes));
+        let runs = &chosen.runs;
         let solid = self.parts >= 0.995;
         if solid {
             self.draw_parts(&mut pass, &pipelines.part, runs, false);
@@ -56,10 +64,11 @@ impl Renderer {
         self.draw_faces(&mut pass, pipelines, gpu, frame, plan);
         if solid {
             self.draw_parts(&mut pass, &pipelines.glass, runs, true);
-        } else if self.parts > 0.0 {
+        }
+        for ghosts in [(!solid).then_some(runs), Some(&chosen.ghosts)].into_iter().flatten() {
             // Only the nearest surface of each part shows, or its insides would make a muddle.
-            self.draw_parts(&mut pass, &pipelines.hidden, runs, false);
-            self.draw_parts(&mut pass, &pipelines.ghost, runs, false);
+            self.draw_parts(&mut pass, &pipelines.hidden, ghosts, false);
+            self.draw_parts(&mut pass, &pipelines.ghost, ghosts, false);
         }
     }
 
