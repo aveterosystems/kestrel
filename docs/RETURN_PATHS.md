@@ -8,7 +8,7 @@ Written 2026-12-24. When a signal changes layer through two planes, its return c
 |---|---|---|---|
 | 1 | Do the equations solve Maxwell's for the shape we state? | Mathematics | **Yes**, derived below, with no fitted figure |
 | 2 | Does the program solve those equations? | Laws it must obey, and a second method | **Yes**, within 0.001 in any S-parameter on the cases below |
-| 3 | Is a real via like the shape we state? | Comparison. Mathematics cannot answer it | **Only in part.** Power lost is close for a single via and well low for a pair. Reflection is not usable |
+| 3 | Is a real via like the shape we state? | Comparison. Mathematics cannot answer it | **For a single via, yes**: power lost within 5 %, reflection within 0.02. **For a pair, in part**: power lost up to 20 % low, reflection not usable |
 
 A real board adds a fourth: are the board and its materials as the file says? Only a measurement answers that, and we have none for this yet.
 
@@ -64,27 +64,50 @@ This is evidence of convergence and not a strict bound. A strict bound for this 
 
 `three_d.py real` adds what the shape above leaves out: tracks on both sides, pads, 0.2 mm of prepreg and air. The board is 1 mm between planes, dielectric constant 4.2, no material loss. A pair is driven opposed. Lost is the share of the power that does not come out at any port.
 
-| | Lost at 3 GHz: 3D | Series | Lost at 10 GHz: 3D | Series |
-|---|---|---|---|---|
-| One, no ground via | 10.8 % | 10.4 % | 27.2 % | 25.5 % |
-| One, ground via at 3 mm | 6.0 % | 5.7 % | 27.7 % | 26.2 % |
-| One, ground via at 1 mm | 2.5 % | 2.3 % | 14.2 % | 12.6 % |
-| One, four at 1 mm | 0.14 % | 0.03 % | 1.2 % | 0.3 % |
-| Pair, no ground via | 0.08 % | 0.05 % | 2.3 % | 1.7 % |
-| Pair, ground via on one side | 0.21 % | 0.18 % | 1.7 % | 1.3 % |
-| Pair, one on each side | 0.02 % | 0.01 % | 0.34 % | 0.16 % |
-| Pair, no ground via, shared opening | 0.09 % | 0.05 % | 2.4 % | 1.7 % |
+**Can the 3D solver be trusted here?** It was held against a second method that has nothing in common with it, Yee's time steps on a grid (`three_d.py grid`). For that, a via with square parts stands in a closed box, so that both solve the same drawing. The grid's error halves with its cells, measured on three grids, and its limit follows from that. For a single via and for a pair with one ground via, at 2, 5, 10 and 20 GHz:
 
-A mesh twice as fine moves the 3D loss at 10 GHz by less than 2 %.
+| | Largest gap |
+|---|---|
+| What gets through | 0.016 dB |
+| What is reflected, all of it above −30 dB | 0.15 dB |
+| Any S-parameter | 0.003 |
+
+The first version of this page rested on a worse 3D solution, and its figures were wrong. Thin copper has its strongest field at its edges, and elements of one size there left small reflections up to 2 dB off, and several times too large on some of the round vias, though finer meshes hardly moved them. Elements that shrink towards each edge cured it. Only the second method showed the fault.
+
+| Lost | 3 GHz: 3D | Series | 10 GHz: 3D | Series |
+|---|---|---|---|---|
+| One, no ground via | 10.4 % | 10.4 % | 25.1 % | 25.5 % |
+| One, ground via at 3 mm | 5.8 % | 5.7 % | 25.8 % | 26.2 % |
+| One, ground via at 1 mm | 2.4 % | 2.3 % | 12.9 % | 12.6 % |
+| One, four at 1 mm | 0.14 % | 0.03 % | 1.1 % | 0.3 % |
+| Pair, no ground via | 0.08 % | 0.05 % | 2.0 % | 1.7 % |
+| Pair, ground via on one side | 0.20 % | 0.18 % | 1.6 % | 1.3 % |
+| Pair, one on each side | 0.02 % | 0.01 % | 0.32 % | 0.16 % |
+| Pair, no ground via, shared opening | 0.09 % | 0.05 % | 2.1 % | 1.7 % |
+| Pair, one side, shared opening | 0.21 % | 0.18 % | 1.7 % | 1.3 % |
+
+| Reflected | 3 GHz: 3D | Series | 10 GHz: 3D | Series |
+|---|---|---|---|---|
+| One, no ground via | 0.100 | 0.092 | 0.169 | 0.176 |
+| One, ground via at 3 mm | 0.091 | 0.082 | 0.191 | 0.199 |
+| One, ground via at 1 mm | 0.051 | 0.040 | 0.113 | 0.115 |
+| One, four at 1 mm | 0.019 | 0.001 | 0.013 | 0.003 |
+| Pair, no ground via | 0.024 | 0.007 | 0.017 | 0.016 |
+| Pair, ground via on one side | 0.030 | 0.017 | 0.036 | 0.047 |
+| Pair, one on each side | 0.031 | 0.014 | 0.014 | 0.040 |
+| Pair, one on each side, shared opening | 0.025 | 0.014 | 0.003 | 0.040 |
+
+More and smaller elements move the 3D loss by less than 1 % of itself, and the reflection by less than 0.001 against the finest run.
 
 What this says:
 
-- **Power lost** is the figure to use. For a single via that loses more than 2 %, the series reads 4 to 11 % low. For a pair it reads 14 to 53 % low, though the largest of these are of losses under 0.5 %. It is low in every case tried, which is a pattern and not a law.
-- **Reflection cannot be judged this way.** At 3 GHz a real via with four ground vias reflects 2.7 %, and the series says 0.1 %, because the pads and the outer layers make most of it. A plan to grade a missing ground via by its reflection was dropped for this reason.
+- **Power lost by a single via** is right within 5 % of itself wherever it is above 2 %. Below that the series reads low.
+- **Power lost by a pair** reads 13 to 20 % low where it is above 1 %. Below that it can be half of the truth.
+- **Reflection of a single via** is within 0.02. That is good for a large one and says nothing of a small one. **For a pair it is not usable**: it is up to 0.04 off, which is more than the reflection itself.
 - **A ground via 3 mm away does nothing at 10 GHz.** Distance only means something together with frequency.
-- **A pair hardly needs ground vias for its own sake.** Without any it loses 0.1 % at 3 GHz. Flagging each such pair would be noise. A ground via on one side only can be worse than none at 3 GHz, as it upsets the balance.
+- **A pair hardly needs ground vias for its own sake.** Without any it loses 0.1 % at 3 GHz. Flagging each such pair would be noise. A ground via on one side only loses more than none at 3 GHz, as it upsets the balance.
 
-**Not covered:** planes with edges, gaps or poor joints; planes joined only through capacitors; more than one space between planes; pads on inner layers; vias with stubs; lossy material; tracks near each other. The ends of the tracks in the 3D runs are fed by sheets, whose own effect is part of the reflection there.
+**Not covered:** planes with edges, gaps or poor joints; planes joined only through capacitors; more than one space between planes; pads on inner layers; vias with stubs; lossy material; tracks near each other. The ends of the tracks in the 3D runs are fed by sheets, and the tracks are not quite 50 Ω. Both are part of the reflection there. A larger board around the open vias was not tried.
 
 ## What a finding may claim
 
@@ -97,7 +120,7 @@ A figure for one real via, good enough to sign off, needs that via solved in 3D.
 
 ## Running it
 
-The scripts are in `crates/sim/tests/return_path`. They need numpy, scipy and, for `three_d.py`, ngsolve (6.2.2608 was used).
+The scripts are in `crates/sim/tests/return_path`. They need numpy, scipy and, for the 3D ones, ngsolve (6.2.2608 was used). `three_d.py grid` also needs numba. The longest takes about half an hour on four cores.
 
 ## Sources
 

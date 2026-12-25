@@ -127,7 +127,7 @@ These are cheap now and painful to retrofit:
 | Plugins | `wasmtime` (sandboxed) | |
 | STEP and solids | OpenCASCADE through `opencascade` | Large C++ build, LGPL. Keep it in an optional crate. |
 | Circuit simulation | ngspice | Mostly BSD, with some LGPL and GPL files |
-| Full-wave EM | Palace (Apache-2.0); openEMS (GPL-3) | Run as separate programs |
+| Full-wave EM | NGSolve (LGPL-2.1, with GPL parts) | Run as a separate program |
 | Autorouting | Freerouting, through DSN and SES files | GPL-3, Java, separate program |
 | Router | Our own | Topola (Rust, MIT) is worth watching but is work in progress |
 
@@ -208,7 +208,7 @@ Simulation is the main reason to choose Kestrel over KiCad, so it starts in the 
 | Circuits | Does the circuit work? | ngspice | 4 |
 | Signals | Does the link pass its standard, and what costs the most? | 2D and 3D field solutions joined as S-parameters, then the standard's own method | 5 |
 | Power network AC | Are there enough capacitors, in the right places? | Plane and capacitor impedance against a target | 5 |
-| Vias in 3D | What do vias, pads and gaps in planes do at high frequency? | Palace, checked against openEMS | 5 |
+| Vias in 3D | What do vias, pads and gaps in planes do at high frequency? | NGSolve, checked against Yee's method | 5 |
 
 Every solver must pass these before users see its results:
 

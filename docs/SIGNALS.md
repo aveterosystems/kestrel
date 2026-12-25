@@ -106,21 +106,18 @@ A via whose return current has no ground via near it is not local at any useful 
 
 ### The 3D solver
 
-**Choice: [Palace](https://github.com/awslabs/palace), run as a separate program, with [openEMS](https://github.com/thliebig/openEMS) as the second opinion.** We do not write our own.
+**Choice: [NGSolve](https://ngsolve.org), run as a separate program.** It was only our referee at first. The trial of step 0 made it the choice. We do not write our own.
 
-| | Palace 0.20 | openEMS 0.37 |
-|---|---|---|
-| Method | Finite elements, by frequency | Finite differences, over time |
-| Curved holes and slanted tracks | Followed by curved elements | Steps on a grid |
-| Error control | Refines its own mesh by estimated error | By hand |
-| Many frequencies | Adaptive sweep from a few solved points | All from one pulse |
-| Causal laminate (Djordjevic-Sarkar) | Built in since 0.20 | To check |
-| Rough copper | Not built in. To try: a table of effective conductivity | To check |
-| Licence | Apache-2.0 | GPL-3.0 |
-| macOS | Built in their own tests | To check |
-| Windows | Not mentioned, apart from WSL | Ready-made |
+| | NGSolve 6.2 | Palace 0.20 | openEMS 0.37 |
+|---|---|---|---|
+| Method | Finite elements, by frequency | Finite elements, by frequency | Finite differences, over time |
+| Ready-made for macOS, Linux and Windows | **Yes, by its makers** | Only a package by one person | Windows only |
+| Download on macOS, with its mesher | about 75 MB, and Python | 58 MB | Built from source |
+| Elements that shrink towards edges | **Yes, and it needs them** | Refines its own mesh by estimated error | By hand |
+| Ports, causal laminate, rough copper, sweep over frequency | We write them | Mostly built in. Rough copper not found | In part |
+| Licence | LGPL-2.1, with a GPL solver built in | Apache-2.0 | GPL-3.0 |
 
-Their methods have nothing in common, so when both agree, the answer is unlikely to be a fault of either. The mesh for Palace comes from [Gmsh](https://gmsh.info) (GPL-2.0-or-later), also as a separate program.
+What speaks for Palace is that more of it is ready. What speaks for NGSolve is that its makers build it for all three systems (we have run it on macOS only), that it meshes by itself, and has been held against the truth by us. A small own solver by Yee's method, in our tests, is the second opinion.
 
 ### From frequency to time
 
@@ -174,18 +171,28 @@ Each ends with a test against something outside Kestrel, and nothing shows in th
 **Outside truth:** NGSolve in 3D for every kind of layer change that a finding may speak of.
 **Done when:** on the seven demo boards an experienced designer agrees with nine of ten findings (**target**). A finding that nobody would act on counts as wrong.
 
-### Step 0: prove the 3D solver (small, decides the rest)
+### Step 0: prove the 3D solver (done but for the last list)
 
-A throwaway trial, before anything is built on it.
+The trial of 24 and 25 December 2026, on a MacBook held to four cores. The scripts are in `crates/sim/tests/return_path`.
 
-1. Build Palace, Gmsh and openEMS on macOS and Linux. Find out what Windows takes.
-2. Solve by hand-written input: a coaxial line, a stripline, one via through four layers with and without ground vias, and the same via as a pair.
-3. Try both ways of feeding a block. Palace's wave ports must lie on the outer wall and take the line as lossless there; its lumped ports have neither limit but need their own effect removed.
-4. Try rough copper through a table of effective conductivity.
-5. Write down time, memory and size of the download.
+| Case | Against | Target | Found |
+|---|---|---|---|
+| Coaxial line with a lossy plug, to 40 GHz | The exact answer | 0.1 % | **0.002 %** |
+| Real via, single and as a pair, 2 to 20 GHz: what gets through | Yee's method | 0.1 dB | **0.016 dB** |
+| The same: what is reflected | Yee's method | 1 dB | **0.15 dB** |
+| Vias between two planes, eight layouts | Our series | None set | **0.0005** in any S-parameter |
+| Microstrip, impedance in a box | 2D electrostatics | 0.5 % | **0.25 %**, before the cure for edges |
+| Kestrel's own 2D solver, the same line without a box | 2D electrostatics | None set | **0.15 %**, and 0.12 % in delay |
 
-**Done when:** the coaxial line is within 0.1 % of the exact answer, the stripline agrees with our 2D solver within 0.5 %, and the two 3D solvers agree on the via within 0.1 dB up to 20 GHz (**targets**). A via must also solve in minutes on a laptop.
-**If it fails:** openEMS becomes the main solver. If neither will do, the plan stops at step 4 plus figures without vias, marked as such, and we say so in public.
+A real via takes about 25 to 50 seconds for each frequency, with 0.6 to 1.4 million unknowns.
+
+What it taught:
+
+1. **A mesh that no longer moves is not yet right.** With elements of one size the answer looked settled and was up to 2 dB off. Each kind of block needs a second method once.
+2. **The box must be large.** Walls 1.6 mm from a microstrip 0.2 mm high moved its impedance by 1.2 % and its delay by 0.8 %.
+3. **The area of the metal in the mesh is checked against the drawing**, on every run. Twice a sheet had lost its name, and nothing else said so.
+
+**Still to do:** the thin stripline was only within 0.4 % of its exact answer, with the old elements. Run it on Linux and Windows. Rough copper. Reach DC. A sweep over frequency from a few solved points. Whether it ships with its own Python or as a program built from its C++ library.
 
 ### Step 1: true materials (small)
 
@@ -219,7 +226,7 @@ The language that all later steps speak.
 3. A line beside itself. In a tuning meander the next bend couples to the last one and the signal takes a short cut, so the delay is less than the length says.
 4. True return paths. A plane only counts if it is joined to the ground of the driver and the receiver. A power plane counts through its capacitors. Crossing a gap makes a block for step 5.
 
-**Outside truth:** three coupled lines from the literature, already in our tests; a meander and a pair of crossing layers in openEMS and Palace.
+**Outside truth:** three coupled lines from the literature, already in our tests; a meander and a pair of crossing layers in NGSolve and by Yee's method.
 **Done when:** S-parameters of four test lines agree with the 3D solvers within 0.05 dB and 0.5° for each 10 mm up to 20 GHz (**target**).
 
 ### Step 4: the path from pin to pin (medium)
@@ -241,7 +248,7 @@ The language that all later steps speak.
 5. Keep every answer under a key made of its shape and materials. The same via appears a hundred times on a board, and is solved once.
 6. In the same way: the pads of a capacitor, a sharp bend, a gap in a plane, a connector's launch, the break-out under a BGA with all its neighbours.
 
-**Outside truth:** exact cases, then Palace against openEMS on a set of twelve blocks, then the measured boards.
+**Outside truth:** exact cases, then NGSolve against Yee's method on a set of twelve blocks, then the measured boards.
 **Done when:** on all twelve, the two solvers differ by less than 0.1 dB in what passes and 1 dB in what reflects above −30 dB, up to each block's stated top frequency (**target**). Blocks that cannot do this are listed with the reason.
 
 ### Step 6: the whole channel (medium)
@@ -328,7 +335,7 @@ Six kinds of proof. Each result in the window rests on the first four at least.
 |---|---|---|
 | 1 | Exact answers | Coaxial line and its joints, parallel plates |
 | 2 | Finer grid, larger block | Every solve |
-| 3 | Another method | Palace against openEMS against our 2D solver |
+| 3 | Another method | NGSolve against Yee's method against our 2D solver |
 | 4 | The official code | IEEE 370, COM |
 | 5 | Somebody else's measurement | See below |
 | 6 | **Our own board, foretold** | See below |
@@ -372,7 +379,7 @@ None that we have been able to look into gives a differential via with its shape
 | `sim`, folder `ibis` | | Reading IBIS files (8) |
 | `model`, `kicad` | | Signals, `net_chains`, `spec_frequency`, `dielectric_model`, links to model files (1, 4) |
 | `connect` | | Finding paths through series parts (4) |
-| `blocks` | Yes | Cutting out a block, its mesh, running Palace and openEMS, the store (5) |
+| `blocks` | Yes | Cutting out a block, its mesh, running the 3D solver, the store (5) |
 | `app` | | `simulate/signals`, which is there already |
 
 `blocks` is made in step 5 and not before, as it runs other programs. Everything runs without a window. Results go into the setup file only as the last verdict with its date; the solved blocks go into the system's cache and can be deleted at any time.
@@ -383,7 +390,7 @@ None that we have been able to look into gives a differential via with its shape
 
 | Risk | What we do |
 |---|---|
-| Palace is hard to ship, above all on Windows | Step 0 finds out. A separate download, and openEMS where Palace will not go |
+| NGSolve needs Python and pieces written by us | A separate download. Each piece is tested against an exact case |
 | A 3D block takes too long | The store, the via planner, and coarse answers with a wider range first |
 | The user does not know roughness or tolerances | Ask only when it matters; keep stackups of makers for reuse; say *cannot tell* |
 | Fields that are not local, so that cutting is wrong | The three checks. Report the place, no verdict above it |
@@ -398,7 +405,7 @@ None that we have been able to look into gives a differential via with its shape
 |---|---|---|
 | 1 | 3D in phase 5 instead of 7? | **Yes**, and [PLAN.md](PLAN.md) says so now. Without vias there is no verdict |
 | 2 | Which standard first? **[open]** | Ethernet, as it is the only one whose code and channels are open. Then USB, then PCI Express |
-| 3 | 3D solver inside the program or as a download? **[open]** | A download, after step 0 has shown its size |
+| 3 | 3D solver inside the program or as a download? **[open]** | A download, of about 75 MB on macOS |
 | 4 | What comes first? | **The review**, decided 2026-12-24. It helps most boards and needs nothing that is not known |
 | 5 | Our own test board? **[open]** | Yes, designed during step 5. Get quotes for boards, cut and measurement first |
 | 6 | Join PCI-SIG? **[open]** | Not before step 7 works for Ethernet. The fee is said to be $5,000 a year |
@@ -415,6 +422,7 @@ Read for this plan, on 2026-12-24:
 - B. Casper, M. Haycock and R. Mooney, [An accurate and efficient analysis method for multi-Gb/s chip-to-chip signaling schemes](https://people.engr.tamu.edu/spalermo/ecen689/link_modeling_pda_casper_vlsi_2002.pdf), 2002.
 - Y. Ding and others, [Power supply induced jitter for IBIS models](https://www.ibis.org/summits/aug21a/ding.pdf), 2021.
 - [IEEE 370 code](https://opensource.ieee.org/elec-char/ieee-370), [COM code](https://opensource.ieee.org/802-com/com_code) and [SiCoPR](https://github.com/tbermen/SiCoPR), each with its licence.
+- [NGSolve](https://ngsolve.org) 6.2.2608: its packages, their sizes and licences.
 - [Palace](https://awslabs.github.io/palace/stable) 0.20: its guide to boundaries, materials and installation.
 - KiCad's source at 11.0.0-rc1: `dielectric_djordjevic_sarkar`, `board_stackup.cpp`, `net_chains`, `kibis`.
 
