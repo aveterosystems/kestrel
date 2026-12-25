@@ -106,11 +106,16 @@ impl Workspace {
     }
 }
 
-/// The box round the places of things. The middle of it is what they turn about.
-pub(super) fn places(schematic: &Schematic, items: &[SheetItem]) -> Rect {
+/// The box round the places of things, some of which are seen so far from theirs. The middle of it is what they turn
+/// about.
+pub(super) fn places(schematic: &Schematic, items: &[SheetItem], displaced: &[(SheetItem, Point)]) -> Rect {
     let mut around = Rect::EMPTY;
     for item in items {
-        add_places(schematic, *item, &mut |p| around.add(p));
+        let by = displaced
+            .iter()
+            .find(|one| one.0 == *item)
+            .map_or(Point::ZERO, |one| one.1);
+        add_places(schematic, *item, &mut |p| around.add(p + by));
     }
     around
 }

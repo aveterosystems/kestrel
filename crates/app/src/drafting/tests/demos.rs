@@ -8,6 +8,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use ecad_render::SymbolStyle;
+
 use super::{kicad::nets_by_kicad, *};
 use crate::design::Design;
 
@@ -129,6 +131,16 @@ fn work(view: &Entity<Workspace>, nets: &Joined, cx: &mut VisualTestContext) {
 #[gpui::test]
 #[ignore = "needs the corpus and KiCad"]
 fn work_on_kicads_demos_changes_no_nets(cx: &mut TestAppContext) {
+    work_on_demos(SymbolStyle::AsDrawn, cx);
+}
+
+#[gpui::test]
+#[ignore = "needs the corpus and KiCad"]
+fn nor_does_it_with_symbols_in_another_style(cx: &mut TestAppContext) {
+    work_on_demos(SymbolStyle::American, cx);
+}
+
+fn work_on_demos(style: SymbolStyle, cx: &mut TestAppContext) {
     for (demo, name) in [
         ("royalblue54L_feather", "RoyalBlue54L-Feather"),
         ("video", "video"),
@@ -139,9 +151,11 @@ fn work_on_kicads_demos_changes_no_nets(cx: &mut TestAppContext) {
         let top = project.0.join(format!("{name}.kicad_sch"));
         let before = by_kicad(&top);
         let (view, wcx) = window_on(&project, top.clone(), cx);
+        view.update(wcx, |this, cx| this.set_symbol_style(style, cx));
+        wcx.run_until_parked();
         let ours = view.read_with(wcx, |this, _| by_us(&this.design));
         show_the_fullest(&view, wcx);
-        print!("{demo}: ");
+        print!("{demo}, {style:?}: ");
         work(&view, &ours, wcx);
         wcx.executor().advance_clock(Duration::from_secs(2));
         wcx.run_until_parked();

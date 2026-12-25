@@ -1,5 +1,6 @@
 //! Whether a command can be used now, whether it is ticked, and what it does.
 
+use ecad_render::SymbolStyle;
 use gpui::{Context, Window};
 
 use crate::{
@@ -88,6 +89,9 @@ impl Workspace {
             "lall" => self.board_shows.others == OtherLayers::Show,
             "ldim" => self.board_shows.others == OtherLayers::Dim,
             "lonly" => self.board_shows.others == OtherLayers::Hide,
+            "symbols-drawn" => self.settings.symbol_style == SymbolStyle::AsDrawn,
+            "symbols-european" => self.settings.symbol_style == SymbolStyle::European,
+            "symbols-us" => self.settings.symbol_style == SymbolStyle::American,
             "simdrop" => sim(ResultKind::Drop),
             "simcurrent" => sim(ResultKind::Current),
             "simheat" => sim(ResultKind::Heat),
@@ -279,6 +283,9 @@ impl Workspace {
                 self.save_settings_soon(cx);
             }
             "letters" => self.switch_lettering(cx),
+            "symbols-drawn" => self.set_symbol_style(SymbolStyle::AsDrawn, cx),
+            "symbols-european" => self.set_symbol_style(SymbolStyle::European, cx),
+            "symbols-us" => self.set_symbol_style(SymbolStyle::American, cx),
             "bare" => self.change_layout(cx, Layout::bare),
             "sideleft" => self.toggle_side(Side::Left, window, cx),
             "sideright" => self.toggle_side(Side::Right, window, cx),

@@ -64,7 +64,7 @@ impl Workspace {
         let base = self.drafting.history.schematic();
         let about = match carried.grab.filter(|_| carried.is_new) {
             Some(place) => Pivot::Point(place),
-            None => pivot(carried.schematic(base), &carried.items),
+            None => pivot(carried.schematic(base), &carried.items, carried.displaced()),
         };
         let command = command(carried.items.clone(), about, carried.wires());
         let base = self.drafting.history.schematic();
@@ -72,18 +72,18 @@ impl Workspace {
             .drafting
             .carried
             .as_mut()
-            .map_or(Ok(()), |c| c.change(base, &command));
+            .map_or(Ok(()), |c| c.change(base, command));
         self.shown_or_said(done, cx);
     }
 }
 
 /// One thing turns about itself, and several about a point of the grid in the middle of their places. So what was on
 /// the grid stays on it.
-pub(super) fn pivot(schematic: &Schematic, items: &[SheetItem]) -> Pivot {
+pub(super) fn pivot(schematic: &Schematic, items: &[SheetItem], displaced: &[(SheetItem, Point)]) -> Pivot {
     if items.len() == 1 {
         return Pivot::Each;
     }
-    let area = places(schematic, items);
+    let area = places(schematic, items, displaced);
     let middle = Point::new(area.min.x.midpoint(area.max.x), area.min.y.midpoint(area.max.y));
     Pivot::Point(snapped(middle, GRID))
 }

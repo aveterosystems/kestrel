@@ -17,6 +17,7 @@ use std::{
 };
 
 use ecad_fab::Placed;
+use ecad_render::SymbolStyle;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
@@ -46,6 +47,8 @@ pub(crate) struct Settings {
     pub unit: Unit,
     /// Schematics are drawn with KiCad's strokes in place of the program's own letters.
     pub kicad_letters: bool,
+    /// How resistors and the like are drawn in schematics. It has no part in any design or its files.
+    pub symbol_style: SymbolStyle,
     /// Copper areas are filled again after each edit.
     pub refill: bool,
     /// How tracks and vias are laid.
@@ -86,6 +89,7 @@ impl Default for Settings {
             keys: BTreeMap::new(),
             unit: Unit::default(),
             kicad_letters: false,
+            symbol_style: SymbolStyle::default(),
             refill: true,
             routing: RoutingChoices::default(),
             recent: vec![],
@@ -121,6 +125,7 @@ impl Settings {
         take(value, "keys", &mut s.keys);
         take(value, "unit", &mut s.unit);
         take(value, "kicad_letters", &mut s.kicad_letters);
+        take(value, "symbol_style", &mut s.symbol_style);
         take(value, "refill", &mut s.refill);
         take(value, "routing", &mut s.routing);
         take(value, "export", &mut s.export);

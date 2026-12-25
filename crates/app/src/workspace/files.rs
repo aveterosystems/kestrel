@@ -92,7 +92,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let revisions = self.revisions();
-        let lettering = self.lettering();
+        let style = self.sheet_style();
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         self.flash(format!("Opening {name}."), cx);
         let read = {
@@ -100,7 +100,7 @@ impl Workspace {
             let failed = format!("{name} could not be opened, because of a fault in this program.");
             // A fault while reading must not take down what is already open.
             cx.background_spawn(async move {
-                let read = AssertUnwindSafe(|| open_with(&path, copy.as_ref(), lettering));
+                let read = AssertUnwindSafe(|| open_with(&path, copy.as_ref(), style));
                 (catch_unwind(read).unwrap_or(Err(failed)), copy)
             })
         };
@@ -158,7 +158,7 @@ impl Workspace {
         self.watch_new_schematic(cx);
         self.board_opened(cx);
         self.set_sheet(0, cx);
-        self.follow_lettering(cx);
+        self.follow_sheet_style(cx);
         match (self.design.has_board, self.design.sheets.is_empty()) {
             (false, false) => self.set_view(View::Schematic, cx),
             _ if self.view == View::Simulate => self.simulate(self.result_kind, cx),

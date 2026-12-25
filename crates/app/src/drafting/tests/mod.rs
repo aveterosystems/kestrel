@@ -10,6 +10,7 @@
 //! - `circuit`: a whole design from an empty project, which KiCad has to read as we do
 //! - `demos`: KiCad's own demos, worked on and compared, and how long that takes; `kicad`: asking KiCad
 //! - `saving`: the files, asking before anything is lost, and what other programs do meanwhile
+//! - `styles`: symbols and their texts in another style than the files have them in
 //! - `undoing`: steps back and forth, next to those of the board; `selecting`: clicks, boxes and Tab
 
 mod changing;
@@ -25,6 +26,7 @@ mod placing;
 mod project;
 mod saving;
 mod selecting;
+mod styles;
 mod typing;
 mod undoing;
 mod wiring;

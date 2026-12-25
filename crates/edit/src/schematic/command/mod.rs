@@ -1,7 +1,7 @@
 //! What can be done to a schematic.
 //!
-//! `mod` holds the commands. `arrange` moves, turns, mirrors and aligns, and `delete` takes away. `copy`
-//! duplicates and pastes. `setting` changes properties, `fields` those that are texts. `draw` adds wires, labels
+//! `mod` holds the commands. `arrange` moves, turns, mirrors and aligns, `displaced` does so with texts that begin
+//! somewhere else, and `delete` takes away. `copy` duplicates and pastes. `setting` changes properties, `fields` those that are texts. `draw` adds wires, labels
 //! and drawings, `place` symbols and `sheets` sheets. `number` gives parts their numbers, in the way `counting`
 //! works out.
 
@@ -9,6 +9,7 @@ mod arrange;
 mod copy;
 mod counting;
 mod delete;
+mod displaced;
 mod draw;
 mod fields;
 mod number;
@@ -121,6 +122,12 @@ pub enum Command {
         instance: usize,
         page: Arc<str>,
     },
+    /// Another command, with fields of symbols that begin so far from their places, as on a sheet that draws them
+    /// there. Those that it leaves alone stay at their places.
+    Displaced {
+        fields: Vec<(SheetItem, Point)>,
+        command: Box<Command>,
+    },
 }
 
 /// What becomes of the wires on things that move.
@@ -178,7 +185,11 @@ impl Command {
     /// preview of a drag, made anew from the same schematic for every frame.
     pub fn on(&self, schematic: &Schematic) -> Result<Outcome, Error> {
         let mut draft = Draft::new(schematic);
-        let to = &mut draft;
+        self.carry_out(&mut draft)?;
+        draft.finish()
+    }
+
+    fn carry_out(&self, to: &mut Draft) -> Result<(), Error> {
         match self {
             Self::Move { items, by, wires } => arrange::shift(to, items, *by, *wires)?,
             Self::Turn {
@@ -212,8 +223,9 @@ impl Command {
             Self::UseSheet { child, to: source } => sheets::use_sheet(to, *child, source)?,
             Self::RenameFile { sheet, file } => sheets::rename_file(to, *sheet, file)?,
             Self::SetPage { instance, page } => sheets::set_page(to, *instance, page)?,
+            Self::Displaced { fields, command } => displaced::carry_out(to, fields, command)?,
         }
-        draft.finish()
+        Ok(())
     }
 
     /// What to call it, as in "Undo move".
@@ -237,6 +249,7 @@ impl Command {
             Self::UseSheet { .. } => "Change sheet file",
             Self::RenameFile { .. } => "Rename sheet file",
             Self::SetPage { .. } => "Change page number",
+            Self::Displaced { command, .. } => command.name(),
         }
     }
 }

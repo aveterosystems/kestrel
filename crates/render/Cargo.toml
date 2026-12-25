@@ -16,6 +16,7 @@ i_overlay = "9.4"
 i_triangle = "0.53"
 rayon = "1.12"
 rstar = "0.14"
+serde = { version = "1", features = ["derive"] }
 wgpu = "31"
 
 [dev-dependencies]

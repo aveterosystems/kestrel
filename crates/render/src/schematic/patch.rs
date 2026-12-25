@@ -8,7 +8,7 @@ use std::{collections::HashSet, sync::Arc};
 use ecad_model::*;
 use ecad_nets::{Item, Page};
 
-use super::{SheetScene, draw, painter::Painter};
+use super::{SheetScene, draw, painter::Painter, symbol_style::follow};
 
 impl SheetScene {
     /// The scene that was drawn as a whole: this one, or the one it is a patch of.
@@ -29,8 +29,9 @@ impl SheetScene {
     ) -> Option<Self> {
         let whole = self.whole();
         // The nets are not known until they have been worked out again.
-        let page = Page::new(schematic, instance)?;
-        let mut painter = Painter::new(whole.origin, whole.lettering);
+        let drawn = follow(whole, schematic, instance, fresh, &now);
+        let page = Page::new(&drawn, instance)?;
+        let mut painter = Painter::new(whole.origin, whole.style.lettering);
         let mut ordered: Vec<Item> = fresh.iter().copied().collect();
         ordered.sort_unstable();
         ordered.iter().for_each(|item| draw::one(&mut painter, &page, *item));
@@ -45,16 +46,17 @@ impl SheetScene {
         Some(Self {
             schematic: schematic.clone(),
             instance,
+            style: whole.style,
             nets: Arc::default(),
             page: whole.page,
             bounds: over_all(&hits).unwrap_or(whole.page),
-            lettering: whole.lettering,
             origin: whole.origin,
             drawing: whole.drawing.clone(),
             hidden: whole.drawing.without(|item| still(item).is_none()),
             over,
             hits,
             whole: Some(whole.clone()),
+            drawn,
         })
     }
 }

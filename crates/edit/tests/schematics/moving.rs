@@ -304,3 +304,33 @@ fn a_part_whose_pins_change_places_is_mirrored_where_it_stands() {
     h.apply(&mirror(Axis::X)).unwrap();
     assert_eq!(joined(h.schematic()), before);
 }
+
+#[test]
+fn a_field_begins_where_it_is_said_to_be_seen() {
+    let mut h = two_parts().open();
+    let (value, by) = (Item::Field(0, 1), at(3, 1));
+    let thing = SheetItem { sheet: 0, item: value };
+    let begun = |command: Command| Command::Displaced {
+        fields: vec![(thing, by)],
+        command: Box::new(command),
+    };
+    let place = |h: &History| h.schematic().sheets[0].symbols[0].properties[1].text.at;
+    // One that does not move stays at its own place, and nothing has changed.
+    assert!(h.apply(&begun(drag(&[value], 0, 0))).unwrap().change.is_empty());
+    let own = place(&h);
+    h.apply(&begun(drag(&[value], 1, 0))).unwrap();
+    assert_eq!((place(&h), h.to_undo()), (own + at(4, 1), Some("Move")));
+    h.undo();
+    // Nor does a locked one, whoever else moves.
+    h.apply(&Command::Lock {
+        items: vec![SheetItem {
+            sheet: 0,
+            item: Item::Symbol(0),
+        }],
+        locked: true,
+    })
+    .unwrap();
+    h.apply(&begun(drag(&[value, Item::Symbol(1)], 1, 0))).unwrap();
+    assert_eq!(place(&h), own);
+    assert_eq!(h.schematic().sheets[0].symbols[1].place.at, at(15, 0));
+}

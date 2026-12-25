@@ -43,6 +43,7 @@ impl Workspace {
         let items = self.chosen_on_sheets();
         self.take_in_hand(
             Carried {
+                displaced: self.displaced(&items),
                 items,
                 outcomes: vec![],
                 name: "Move",
@@ -76,6 +77,7 @@ impl Workspace {
         self.take_in_hand(
             Carried {
                 items: made.change.added.clone(),
+                displaced: vec![],
                 outcomes: vec![made],
                 name: command.name(),
                 grab: Some(about),

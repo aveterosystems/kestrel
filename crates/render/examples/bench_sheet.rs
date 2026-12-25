@@ -1,4 +1,5 @@
-//! Prints how long the largest sheet of a project takes: `bench_sheet top.kicad_sch [width height]`
+//! Prints how long the largest sheet of a project takes, as drawn and with its symbols in the other styles:
+//! `bench_sheet top.kicad_sch [width height]`
 
 use std::{path::Path, sync::Arc, time::Instant};
 
@@ -42,6 +43,18 @@ fn main() {
     let most = (0..schematic.instances.len()).max_by_key(|&i| build(i).counts());
     let instance = most.unwrap();
     let scene = several("scene", || build(instance));
+    let styles = [("European", SymbolStyle::European), ("American", SymbolStyle::American)];
+    let styled = styles.map(|(name, symbols)| {
+        let style = SheetStyle {
+            symbols,
+            ..Default::default()
+        };
+
+        let scene = several(name, || SheetScene::styled(&schematic, instance, &nets, style).unwrap());
+        let all = || (0..schematic.instances.len()).map(|i| SheetScene::styled(&schematic, i, &nets, style));
+        several("all sheets", || all().collect::<Vec<_>>());
+        (name, scene)
+    });
     let sheet = scene.sheet();
     println!(
         "{} sheets, {} nets; {}: {} symbols, {} wires, {} labels, {} solids, {} triangles",
@@ -103,6 +116,21 @@ fn main() {
     ] {
         view.light = light;
         view.grid = grid;
+        timer.frames(&mut gpu, name, size, area, |gpu, encoder, target, camera, time| {
+            let view = SheetView {
+                pixel_ratio: 2.0,
+                camera,
+                time: Some(time),
+                ..view.clone()
+            };
+            gpu.sheets
+                .draw(&gpu.device, &gpu.queue, encoder, target, size, &sheet, &view);
+        });
+    }
+    (view.light, view.grid) = (None, None);
+    for (name, scene) in styled {
+        println!("{name}: {} solids, {} triangles", scene.counts().0, scene.counts().1);
+        let sheet = gpu.upload_sheet(scene);
         timer.frames(&mut gpu, name, size, area, |gpu, encoder, target, camera, time| {
             let view = SheetView {
                 pixel_ratio: 2.0,

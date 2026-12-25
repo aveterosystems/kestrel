@@ -17,7 +17,8 @@ impl Workspace {
     /// Carries out a command on the schematic as one step. Says why if it cannot be done, and what stayed because it
     /// is locked. `None` when nothing came of it.
     pub(crate) fn draft(&mut self, command: &Command, cx: &mut Context<Self>) -> Option<Change> {
-        let outcome = self.drafting.history.apply(command);
+        let command = self.as_seen(command);
+        let outcome = self.drafting.history.apply(&command);
         self.drafted(outcome, cx)
     }
 
@@ -27,11 +28,13 @@ impl Workspace {
         let is_more = self.drafting.nudged.take().is_some_and(|(version, at, selection)| {
             version == self.drafting.history.version() && now - at < PAUSE && selection == self.selection
         });
-        let history = &mut self.drafting.history;
         let outcome = if is_more {
-            history.apply_more(command)
+            // It goes on from where the last one took it, so that a text can be brought across its symbol, off which
+            // it is drawn again each time everything has caught up.
+            self.drafting.history.apply_more(command)
         } else {
-            history.apply(command)
+            let command = self.as_seen(command);
+            self.drafting.history.apply(&command)
         };
         self.drafted(outcome, cx);
         self.drafting.nudged = Some((self.drafting.history.version(), now, self.selection.clone()));

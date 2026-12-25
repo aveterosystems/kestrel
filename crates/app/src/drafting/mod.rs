@@ -6,7 +6,7 @@
 //! - `steps`: making a change, undoing it, and taking everything else along
 //! - `catch_up`: working out the nets, and all that goes by them, in the background
 //! - `saved`: what follows once the schematic is in its files
-//! - `chosen`: the things on the sheets that commands work on, and what to call them
+//! - `chosen`: the things on the sheets that commands work on, and what to call them; `seen`: where they are seen
 //! - `carry`: things that go with the pointer, from the sheet or new ones; `in_hand`: the keys that work meanwhile
 //! - `carried`: what they are, and the
 //!   schematic with them on it; `fresh`: new things that follow each other
@@ -25,6 +25,7 @@ mod in_hand;
 mod marks;
 mod numbering;
 mod saved;
+mod seen;
 mod steps;
 #[cfg(test)]
 mod tests;

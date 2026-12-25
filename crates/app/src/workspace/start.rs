@@ -133,7 +133,7 @@ impl Workspace {
         this.fill_browser(cx);
         this.connect(cx);
         this.watch_new_schematic(cx);
-        this.follow_lettering(cx);
+        this.follow_sheet_style(cx);
         if let Some(note) = note {
             this.flash(note, cx);
         }
