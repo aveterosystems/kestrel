@@ -247,7 +247,7 @@ Place, move, rotate, align, group. Route with collision highlighting and walk-ar
 
 Done when: a real board is laid out in Kestrel, manufactured, and works. DRC results match `kicad-cli pcb drc` on the test boards, with every difference explained.
 
-Then the assistant: first answering questions about the open design, then proposing edits.
+Then the assistant, in wave 2 of "Next step": first answering questions about the open design, then proposing edits.
 
 ### Phase 3: serious routing
 
@@ -377,6 +377,8 @@ A web version, mobile versions, real-time collaboration and a native file format
 
 Decided on 2026-12-25: everything below is wanted, in this order. Each item is done when it works in the window, not when it is a menu item. Waves run five or six at a time and never two in the same part of the window.
 
+Apart from the waves: Kestrel's own generic 3D models, built from a package's sizes for any part whose model is missing, so that no board shows bare boxes and no KiCad model stands in. The look is in `design/mockup/generic-models.html`.
+
 **Wave 1: make a board from nothing, and dense routing**
 1. Draw copper areas, rule areas, keep-outs and the board outline.
 2. Push and shove while routing and dragging.
@@ -390,20 +392,21 @@ Decided on 2026-12-25: everything below is wanted, in this order. Each item is d
 8. Length and delay tuning, with signals through series parts (xSignals).
 9. Symbol editor.
 10. Output sets (job sets), IPC-2581, ODB++ and IPC-D-356.
+11. The assistant (see "Assistant"): answers questions about the open design, then proposes edits that the checks test before they are offered. Its first job is making 3D models for parts that no generic family covers, from the datasheet.
 
 **Wave 3**
-11. Fan out a part, and escape routes under a BGA.
-12. Teardrops, via stitching and shielding, tidying tracks.
-13. Routing several nets together, and routing the selected nets by themselves.
-14. Variants, and updating the schematic from the board.
-15. Return path and reference plane checks; crosstalk as a check.
+12. Fan out a part, and escape routes under a BGA.
+13. Teardrops, via stitching and shielding, tidying tracks.
+14. Routing several nets together, and routing the selected nets by themselves.
+15. Variants, and updating the schematic from the board.
+16. Return path and reference plane checks; crosstalk as a check.
 
 **Wave 4**
-16. Repeating a layout for repeated channels.
-17. Test points, back drilling drawn by the designer.
-18. STEP export and panels.
-19. DXF import, comparing with an earlier version.
-20. Circuit simulation with ngspice, emissions, power network analysis, eye diagrams.
+17. Repeating a layout for repeated channels.
+18. Test points, back drilling drawn by the designer.
+19. STEP export and panels.
+20. DXF import, comparing with an earlier version.
+21. Circuit simulation with ngspice, emissions, power network analysis, eye diagrams.
 
 After those, the list in "Where Kestrel goes beyond KiCad" from the top.
 
