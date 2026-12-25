@@ -40,6 +40,19 @@ impl Workspace {
                     apart.map_or_else(String::new, |d| format!("Δ {}", self.unit().show(d, 2))),
                 )
             }
+            BrowseKind::Signals => {
+                let signal = self.browser.signals.get(i)?;
+                let long = self.signal_length(signal);
+                (
+                    self.plainest_net(signal),
+                    long.map_or_else(String::new, |l| self.unit().show(l, 1)),
+                )
+            }
+            BrowseKind::Rules => {
+                let name = self.browser.rules.get(i)?.clone();
+                let broken = self.broken_by(&name).map_or(0, |found| found.len());
+                (name, if broken > 0 { broken.to_string() } else { String::new() })
+            }
             BrowseKind::Areas => {
                 let zone = board.zones.get(i)?;
                 let name = zone
@@ -121,7 +134,9 @@ impl Workspace {
                     self.select(Selection::Parts(vec![p]), true, cx);
                 }
             }
-            BrowseKind::Classes | BrowseKind::Pairs => self.browser.chosen = Some(i),
+            BrowseKind::Classes | BrowseKind::Pairs | BrowseKind::Signals | BrowseKind::Rules => {
+                self.browser.chosen = Some(i)
+            }
             BrowseKind::Areas => self.select(Selection::Things(vec![Item::Zone(i)]), true, cx),
             BrowseKind::Holes => {
                 let items = self.browser.holes[i as usize].items.clone();
@@ -139,7 +154,9 @@ impl Workspace {
                 .part_list
                 .get(i as usize)
                 .is_some_and(|p| self.selected_parts().contains(p)),
-            BrowseKind::Classes | BrowseKind::Pairs => self.browser.chosen == Some(i),
+            BrowseKind::Classes | BrowseKind::Pairs | BrowseKind::Signals | BrowseKind::Rules => {
+                self.browser.chosen == Some(i)
+            }
             BrowseKind::Areas => self.selection == Selection::Things(vec![Item::Zone(i)]),
             BrowseKind::Holes => self
                 .browser

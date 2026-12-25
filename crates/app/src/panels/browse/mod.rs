@@ -5,7 +5,9 @@
 //! - `fill`: the rows of the kind chosen that match what was typed, and the holes grouped by size
 //! - `body`: the panel itself: the chooser, the filter, the list and the header tabs
 //! - `rows`: one row, and what choosing it does
-//! - `members`: under the list, the nets of the class or pair chosen
+//! - `members`: under the list, what the class, pair, signal or rule chosen holds
+//! - `signals`: nets joined by parts in series, their names and lengths
+//! - `rules`: every rule of the board, and what breaks each
 //! - `sheets`: the list of sheets
 
 mod body;
@@ -13,7 +15,9 @@ mod fill;
 mod kinds;
 mod members;
 mod rows;
+mod rules;
 mod sheets;
+mod signals;
 
 use ecad_edit::Item;
 use ecad_model::Nm;
@@ -47,7 +51,7 @@ pub(crate) struct Browser {
     pub kind: BrowseKind,
     /// The rows that match what was typed. What a number means depends on the kind.
     pub rows: Vec<u32>,
-    /// The class or pair whose nets show under the list.
+    /// The class, pair, signal or rule whose members show under the list.
     pub chosen: Option<u32>,
     /// Every size of hole on the board, smallest first.
     pub holes: Vec<Hole>,
@@ -55,6 +59,10 @@ pub(crate) struct Browser {
     pub asked: Option<BrowseKind>,
     /// The pair each net is one half of, by net number.
     pub pairs: Vec<Option<ecad_rules::Pair>>,
+    /// The signals of the board, in name order.
+    pub signals: Vec<ecad_connect::Signal>,
+    /// Every rule by the name the checks give it.
+    pub rules: Vec<String>,
     pub scroll: UniformListScrollHandle,
     pub focus: FocusHandle,
 }
@@ -69,6 +77,8 @@ impl Browser {
             holes: vec![],
             asked: None,
             pairs: vec![],
+            signals: vec![],
+            rules: vec![],
             scroll: UniformListScrollHandle::new(),
             focus: cx.focus_handle(),
         }
