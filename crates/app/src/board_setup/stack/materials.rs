@@ -6,7 +6,10 @@ use ecad_edit::SheetSetting;
 use ecad_model::{StackKind, StackLayer};
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, div, px};
 
-use super::name_of;
+use super::{
+    layers::{BESIDE, chosen_in},
+    name_of,
+};
 use crate::{
     overlays::{MenuLine, OverlayContent},
     widgets::{chooser, opens},
@@ -65,6 +68,7 @@ impl Workspace {
             let usual = if sheet.kind == StackKind::Finish { "" } else { "Copper" };
             let name = now.as_deref().unwrap_or(usual).to_owned();
             return div()
+                .pl(px(BESIDE))
                 .truncate()
                 .text_color(self.theme.ink3)
                 .child(name)
@@ -76,11 +80,8 @@ impl Workspace {
             format!("Material of {}", name_of(sheet)),
             shown,
             &self.theme,
-        )
-        .h(px(22.))
-        .px(px(6.))
-        .ml(px(-6.));
-        opens(button, cx, move |this, at, window, cx| {
+        );
+        let button = opens(button, cx, move |this, at, window, cx| {
             let line = |material: Material| {
                 let Material {
                     name,
@@ -100,8 +101,8 @@ impl Workspace {
             };
             let list = on_offer(&this.design.board.stackup).into_iter().map(line).collect();
             this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
-        })
-        .into_any_element()
+        });
+        chosen_in(button)
     }
 }
 

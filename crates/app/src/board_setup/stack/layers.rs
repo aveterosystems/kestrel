@@ -26,6 +26,9 @@ const COLUMNS: [(&str, f32); 7] = [
 /// How high the row of titles is.
 pub(super) const TITLES: f32 = 28.;
 
+/// The room beside the words of a chooser, which the other words of its column keep as well.
+pub(super) const BESIDE: f32 = 6.;
+
 /// Copper as it is ordered: an ounce spread over a square foot.
 const OUNCE: f64 = 34_800.;
 
@@ -45,7 +48,12 @@ impl Workspace {
         let mil = self.unit() == crate::settings::Unit::Mil;
         let titles = COLUMNS.map(|(name, wide)| {
             let name = if name == "µm" && mil { "mil" } else { name };
-            (wide, div().child(name).into_any_element())
+            let beside = if matches!(name, "Kind" | "Material") {
+                BESIDE
+            } else {
+                0.
+            };
+            (wide, div().pl(px(beside)).child(name).into_any_element())
         });
         div()
             .id("layers")
@@ -133,6 +141,7 @@ impl Workspace {
                 .into(),
             StackKind::Finish => {
                 return div()
+                    .pl(px(BESIDE))
                     .text_color(self.theme.ink3)
                     .child("Solder mask")
                     .into_any_element();
@@ -140,19 +149,16 @@ impl Workspace {
         };
         // The one kind that KiCad has beside these.
         let now = choices.iter().find(|c| c.2).map_or("Jumper", |c| c.0);
-        let button = chooser(("kind", i), format!("Kind of {}", name_of(sheet)), now, &self.theme)
-            .h(px(22.))
-            .px(px(6.))
-            .ml(px(-6.));
-        opens(button, cx, move |this, at, window, cx| {
+        let button = chooser(("kind", i), format!("Kind of {}", name_of(sheet)), now, &self.theme);
+        let button = opens(button, cx, move |this, at, window, cx| {
             let line = |(name, to, on): &(&'static str, SheetSetting, bool)| {
                 let to = to.clone();
                 Some(MenuLine::new(*name, move |this, _, cx| this.set_sheet_to(i, to.clone(), cx)).on(*on))
             };
             let list = choices.iter().map(line).collect();
             this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
-        })
-        .into_any_element()
+        });
+        chosen_in(button)
     }
 
     /// Changes one sheet, and the one opposite if the halves are kept alike.
@@ -160,6 +166,12 @@ impl Workspace {
         let mirrored = self.stack_page.keep_symmetric;
         self.change_stack(StackEdit::Sheet { sheet, to, mirrored }, cx);
     }
+}
+
+/// A chooser as it stands in a cell, with room for the ring that shows where the keyboard is.
+pub(super) fn chosen_in(button: Stateful<Div>) -> AnyElement {
+    let button = button.h(px(22.)).px(px(BESIDE)).max_w_full();
+    div().flex().child(button).into_any_element()
 }
 
 /// How much copper that is, as it is ordered.
