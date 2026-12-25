@@ -41,6 +41,10 @@ impl Workspace {
             self.command_item("side"),
             self.command_item("similar"),
             None,
+            self.command_item("dnp"),
+            self.command_item("nobom"),
+            self.command_item("nopos"),
+            None,
             self.command_item("cut"),
             self.command_item("copy"),
             self.command_item("delete"),
@@ -62,6 +66,14 @@ impl Workspace {
         ];
         let line = |id: &&'static str| self.command_item(id);
         let mut list: Vec<_> = ids.iter().map(line).collect();
+        if self.has_mark(Mark::DoNotPlace) != Marked::Nothing {
+            list.extend([
+                None,
+                self.command_item("dnp"),
+                self.command_item("nobom"),
+                self.command_item("nopos"),
+            ]);
+        }
         if self.chosen_areas().is_some() {
             list.extend([None, self.command_item("refillchosen"), self.command_item("refill")]);
         }

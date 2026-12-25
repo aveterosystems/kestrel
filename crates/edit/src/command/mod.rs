@@ -258,7 +258,10 @@ impl Command {
             Self::Space { items, along } => arrange::space(&mut draft, units(items)?, *along)?,
             Self::Set { items, to } => {
                 // Whatever is in a group can have a setting of its own.
-                let units = Units::each(board, items)?;
+                let mut units = Units::each(board, items)?;
+                if to.is_mark() {
+                    units.free.append(&mut units.locked);
+                }
                 locked = units.locked.concat();
                 setting::set(&mut draft, &units.free, to)?;
             }

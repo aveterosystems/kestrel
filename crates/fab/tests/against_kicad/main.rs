@@ -15,6 +15,7 @@ mod drills;
 mod exports;
 mod gerbers;
 mod job;
+mod marks;
 mod parts;
 mod positions;
 mod reader;

@@ -219,3 +219,32 @@ fn what_cannot_be_done_says_why() {
     let usual: Vec<_> = all.iter().filter(|p| p.is_usual()).map(|p| &*p.subject).collect();
     assert_eq!(usual, ["R2"]);
 }
+
+#[test]
+fn a_mark_that_only_the_board_has_goes_with_an_update_unless_it_is_refused() {
+    let folder = Folder::new("marks");
+    let marked = "(path \"/R1-1\") (attr dnp exclude_from_bom exclude_from_pos_files)";
+    let items = placed(["/A", "/B", "/B", LOOSE]).replacen("(path \"/R1-1\")", marked, 1);
+    let mut project = project(&folder, &items, &[]);
+    let mut h = History::new(project.board.board.clone());
+    let (all, _) = project.proposals(h.board());
+    let said: Vec<_> = all.iter().map(|p| (p.kind, &*p.subject, &*p.note)).collect();
+    let line = |note| (Kind::Mark, "R1", note);
+    assert_eq!(
+        said,
+        [
+            line("Do not place: off"),
+            line("Not in the parts list: off"),
+            line("Not in the position files: off")
+        ]
+    );
+    assert!(all.iter().all(|p| p.is_usual()));
+    accept(&mut project, &mut h, |p| !p.note.starts_with("Do not place"));
+    let flags = h.board().footprints[0].flags;
+    assert_eq!(
+        (flags.do_not_fit, flags.not_in_bom, flags.not_in_positions),
+        (true, false, false)
+    );
+    accept(&mut project, &mut h, |_| true);
+    assert_eq!(project.differences(h.board()), []);
+}
