@@ -11,7 +11,7 @@ use crate::{
     example,
     layout::TableTab,
     panels::tables::{
-        columns::{TABS, Table},
+        columns::{LISTED, TABS, Table},
         found::{Folding, Found, Show},
     },
     settings::Unit,
@@ -72,7 +72,7 @@ fn every_cell_of_every_table_can_be_asked_for() {
         set: &set,
         only_doubts: true,
     };
-    for (tab, _) in TABS {
+    for (tab, _) in TABS.into_iter().chain(LISTED) {
         for bom in [None, Some(bom)] {
             for unit in [Unit::Mm, Unit::Mil] {
                 let t = Table {
@@ -197,7 +197,7 @@ fn the_controls_of_a_table_are_on_a_line_under_its_tabs_at_any_width(cx: &mut gp
         cx.simulate_resize(gpui::size(gpui::px(wide), gpui::px(872.)));
         view.update_in(cx, |this, window, cx| this.run("bom", window, cx));
         cx.run_until_parked();
-        let tab = cx.debug_bounds("Tracks").expect("the tabs show");
+        let tab = cx.debug_bounds("List").expect("the tabs show");
         let columns = cx.debug_bounds("columns").expect("the columns can be chosen");
         assert!(columns.top() > tab.bottom(), "{wide}");
         assert!(columns.size.width > gpui::px(70.), "its name is cut off at {wide}");
