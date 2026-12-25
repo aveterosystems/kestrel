@@ -228,6 +228,9 @@ fn older_and_damaged_layouts_still_open() {
     // A panel the file has never heard of starts hidden.
     let l = Layout::read(&json!({"zones": [["layers"], ["props"], ["tables"]], "hidden": []}));
     assert!(!l.is_on(History) && l.is_on(Props));
+    // The parts tab was renamed, and one left out stays left out.
+    let l = Layout::read(&json!({"left_out": ["tables Parts"]}));
+    assert!(!l.has(Part::Tables, "Bill of materials") && l.has(Part::Tables, "Parts"));
 }
 
 #[test]
