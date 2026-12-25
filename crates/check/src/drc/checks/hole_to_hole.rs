@@ -6,7 +6,7 @@
 use ecad_model::{Nm, Point, ViaKind};
 use ecad_rules::{Constraint, Item, ItemId};
 
-use super::{Check, Finding, Kind, Limit, Scene, TOLERANCE, item_of, items};
+use super::{Check, Finding, Kind, Limit, Scene, TOLERANCE, item_of, items, too_near};
 
 pub(super) const HOLE_TO_HOLE: Check = Check {
     kinds: &[Kind::HoleToHole, Kind::HolesOnHoles],
@@ -57,7 +57,8 @@ fn check_pair(scene: &Scene, ids: [ItemId; 2], [a, b]: [Item; 2]) -> Option<Find
     }
     let asked = scene.rules.ask(Constraint::HoleToHole, a, Some(b), None);
     let found = (between - (width / 2 + other_width / 2) as f64).max(0.0).floor();
-    let is_close = found < (asked.least() - TOLERANCE).max(0) as f64;
+    // Holes that run into each other break drills even where no distance is asked for.
+    let is_close = found < too_near(asked.least()) && asked.min.is_none_or(|min| min >= 0);
     let finding = Finding::new(Kind::HoleToHole, ids, at).because(&asked);
     is_close.then(|| finding.measured(Limit::AtLeast(asked.least()), found))
 }

@@ -12,7 +12,8 @@ const SIZE: Nm = 10_000_000;
 /// How far beyond a tile its copper is looked at. What is wrong within a tile must show within this.
 const MARGIN: Nm = 2_000_000;
 
-const LARGEST: Nm = 1_000_000_000;
+/// KiCad cannot hold anything larger.
+const LARGEST: Nm = 1 << 32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(in crate::drc) struct Tile {
@@ -33,7 +34,7 @@ impl Tile {
         tiles
     }
 
-    /// None for things without a size, or more than a metre across, which only damaged files have.
+    /// None for things without a size, or larger than a board can be, which only damaged files have.
     fn under(layer: LayerId, bounds: &Rect) -> impl Iterator<Item = Self> + use<> {
         let across = |min: Nm, max: Nm| {
             let is_sound = max.checked_sub(min).is_some_and(|size| size <= LARGEST);

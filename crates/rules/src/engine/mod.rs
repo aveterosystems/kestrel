@@ -4,6 +4,7 @@
 //! - `built_in`: what the board setup and the net classes ask for
 //! - `local`: what single pads, footprints and zones ask for themselves
 //! - `forbidden`: what may not be somewhere at all
+//! - `unmet`: which rules cannot do what they are there for
 //!
 //! The strongest comes first: settings of a pad or footprint, then custom rules, of which the last
 //! one in the file that fits wins, then net classes and the board setup.
@@ -18,6 +19,7 @@ mod forbidden;
 mod local;
 #[cfg(test)]
 mod tests;
+mod unmet;
 
 use std::borrow::Cow;
 use std::sync::{Arc, OnceLock};
@@ -104,6 +106,7 @@ impl Rules {
             a,
             b,
             layer,
+            any_way: false,
         };
         if let Some(answer) = local::override_for(&question) {
             return answer;
@@ -135,6 +138,7 @@ impl Rules {
             a: Item::Pad(footprint, pad),
             b: Some(Item::Zone(zone, None)),
             layer: Some(layer),
+            any_way: false,
         };
         let custom = |question: &Question| {
             let mut fitting = self.fitting(question);
@@ -163,6 +167,7 @@ impl Rules {
             a: item,
             b: None,
             layer: layers.iter().next(),
+            any_way: false,
         };
         let failed = self.fitting(&question).filter(|(_, demand)| {
             let test = demand.test.as_ref();
@@ -185,6 +190,14 @@ impl Rules {
         !self.by_constraint[constraint as usize].is_empty()
     }
 
+    /// The custom rules with a limit in time, and what each limits.
+    pub fn in_time(&self) -> impl Iterator<Item = (&str, Constraint)> {
+        self.custom.iter().flat_map(|rule| {
+            let demands = rule.demands.iter().filter(|demand| demand.in_time);
+            demands.map(|demand| (&*rule.name, demand.constraint))
+        })
+    }
+
     /// Whether a custom rule looks at what is in the courtyard of this footprint or in this zone, so
     /// that moving it can change what is asked of other things.
     pub fn look_into(&self, place: Item) -> bool {
@@ -200,6 +213,25 @@ impl Rules {
             let is_about_ways = rule.condition.as_ref().is_some_and(|c| c.is_about_ways());
             is_about_ways && !rule.demands.iter().all(is_length)
         })
+    }
+
+    /// Whether a custom rule is about a way from one pad to another, and `item` lies on that way. Two
+    /// ways share the pads and vias where they meet, whichever rule is the stronger one there.
+    pub fn is_on_way_of(&self, rule: u32, item: Item, layer: Option<LayerId>) -> bool {
+        let Some(rule) = self.custom.get(rule as usize) else {
+            return false;
+        };
+        let question = Question {
+            facts: &self.facts,
+            constraint: Constraint::Length,
+            a: item,
+            b: None,
+            layer,
+            any_way: false,
+        };
+        let condition = rule.condition.as_ref().filter(|condition| condition.is_about_ways());
+        let is_on_layer = layer.is_none_or(|l| rule.layers.is_none_or(|layers| layers.contains(l)));
+        is_on_layer && condition.is_some_and(|condition| condition.holds(&question))
     }
 
     /// The most that any two items can have to keep apart.

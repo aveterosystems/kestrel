@@ -52,7 +52,7 @@ fn is_asked(scene: &Scene) -> bool {
 
 fn reach(scene: &Scene) -> Nm {
     let largest = |constraint| scene.rules.largest(constraint);
-    largest(Constraint::PhysicalClearance).max(largest(Constraint::PhysicalHoleClearance))
+    largest(Constraint::PhysicalClearance).max(largest(Constraint::PhysicalHoleClearance) + scene.overhang)
 }
 
 /// What an item looks like on a layer, and what is near it there.

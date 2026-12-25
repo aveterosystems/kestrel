@@ -3,15 +3,18 @@
 //! Ported from KiCad's `pcbnew/drc/drc_test_provider_copper_clearance.cpp`.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
+use std::collections::HashSet;
+
 use ecad_model::{LayerId, NetId, Zone};
 use ecad_rules::shape::{Outline, Part};
 use ecad_rules::{Constraint, Item, ItemId};
 
 use super::super::scene::Entry;
+use super::copper::least_gap;
 use super::{Check, Finding, Kind, Limit, Scene, Subject, item_of, items, too_near};
 
 pub(super) const PAIRS: Check = Check {
-    kinds: &[Kind::Clearance, Kind::ZonesIntersect],
+    kinds: &[Kind::Clearance, Kind::Short, Kind::ZonesIntersect],
     subjects: |scene| {
         let zones = scene.zones.iter().filter(|(_, zone)| !zone.teardrop);
         zones.map(|(id, _)| Subject::Item(*id)).collect()
@@ -62,7 +65,7 @@ fn edge_of(zone: &Zone) -> Outline {
 }
 
 fn other_nets(scene: &Scene, id: ItemId, (item, zone): (Item, &Zone), out: &mut Vec<Finding>) {
-    let mut done = Vec::new();
+    let mut done = HashSet::new();
     for layer in zone.layers.iter().filter(|&l| scene.copper().contains(l)) {
         let fills = scene.fills(layer);
         let Some(own) = fills.of(id) else { continue };
@@ -70,15 +73,19 @@ fn other_nets(scene: &Scene, id: ItemId, (item, zone): (Item, &Zone), out: &mut 
             let Some(with @ Item::Zone(rival, _)) = scene.item(*other) else {
                 continue;
             };
-            if *other <= id || rival.net == zone.net || rival.teardrop || done.contains(other) {
+            if *other <= id || rival.net == zone.net || rival.teardrop {
                 continue;
             }
             let asked = scene.rules.ask(Constraint::Clearance, item, Some(with), Some(layer));
             // Fills are computed, so KiCad gives them none of the slack that drawn things have.
-            let limit = asked.least() as f64 - 0.5;
-            if let Some(near) = own.nearest(outline, limit) {
-                done.push(*other);
-                let finding = Finding::new(Kind::Clearance, [id, *other], near.from).on(layer);
+            let limit = least_gap(&asked).map(|_| (asked.least() as f64 - 0.5).max(0.5));
+            let near = limit.and_then(|limit| own.nearest(outline, limit));
+            let near = near.map(|near| match near.distance > 0.0 {
+                true => (Kind::Clearance, near),
+                false => (Kind::Short, near),
+            });
+            if let Some((kind, near)) = near.filter(|(kind, _)| done.insert((*other, *kind))) {
+                let finding = Finding::new(kind, [id, *other], near.from).on(layer);
                 out.push(
                     finding
                         .because(&asked)

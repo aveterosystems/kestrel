@@ -7,11 +7,11 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use ecad_model::{DesignSettings, FootprintDetails, PadDetails, PadUse, Tented, UnusedRings};
+use ecad_model::{DesignSettings, FootprintDetails, Nm, PadDetails, PadUse, Tented, UnusedRings};
 
 use super::Accepted;
 use crate::board::hatch_offsets;
-use crate::values::{first_length, first_text, shared_text};
+use crate::values::{first_length, first_text, pair, shared_text};
 use crate::{LoadedBoard, Node};
 
 pub(super) fn read(loaded: &LoadedBoard, settings: &mut DesignSettings, accepted: &[Accepted]) {
@@ -79,11 +79,21 @@ pub(crate) fn footprint(node: Node, settings: &mut DesignSettings) {
             pin_type: pad.get("pintype").map(first_text).unwrap_or_default(),
             die_length: pad.get("die_length").and_then(first_length).unwrap_or(0),
             unused_rings: unused_rings(pad),
+            has_no_size: has_no_size(pad),
         };
         if own != PadDetails::default() {
             settings.pads.insert(pad.id(), own);
         }
     }
+}
+
+/// A pad with a shape of its own has the size of that shape.
+fn has_no_size(pad: Node) -> bool {
+    let is_custom = pad.arg(2).is_some_and(|shape| &*shape.text() == "custom");
+    let is_whole = |(w, h): (Nm, Nm)| w > 0 && h > 0;
+    let on_layers = pad.get("padstack").into_iter().flat_map(|stack| stack.all("layer"));
+    let mut sizes = on_layers.filter_map(|layer| layer.get("size")).chain(pad.get("size"));
+    !is_custom && (pad.get("size").is_none() || !sizes.all(|size| pair(size).is_some_and(is_whole)))
 }
 
 fn is_machined(hole: Node) -> bool {
@@ -221,8 +231,8 @@ mod tests {
             r#"(kicad_pcb (setup (tenting front))
                 (footprint "a" (attr smd allow_missing_courtyard)
                     (component_classes (class "Hot"))
-                    (pad "1" smd rect (property pad_prop_heatsink) (pintype "free"))
-                    (pad "2" smd rect))
+                    (pad "1" smd rect (size 1 1) (property pad_prop_heatsink) (pintype "free"))
+                    (pad "2" smd rect (size 1 1)))
                 (via (backdrill (size 0.5)) (tenting (front no))))"#,
         );
         assert!(s.has_machined_holes);

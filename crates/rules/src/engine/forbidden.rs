@@ -16,6 +16,7 @@ impl Rules {
             a: item,
             b: None,
             layer: None,
+            any_way: false,
         };
         let (kind, layers) = (kind_of(item), self.layers_of(item));
         let is_on = |rule: u32| {

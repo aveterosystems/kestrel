@@ -37,6 +37,7 @@ pub use courtyards::Courtyards;
 pub(crate) use limits::BoardLimits;
 pub use pairs::Pair;
 use paths::Paths;
+pub(crate) use paths::is_pad_meant;
 use ties::Ties;
 
 pub(crate) struct Facts {
@@ -123,6 +124,12 @@ impl Facts {
         } else {
             0
         }
+    }
+
+    /// Whether a net class, or a part of one, has a name that fits.
+    pub fn has_class(&self, fits: impl Fn(&str) -> bool) -> bool {
+        let parts = |class| self.class_parts(class).iter();
+        (0..self.classes.len() as u32).any(|class| fits(self.class_name(class)) || parts(class).any(|name| fits(name)))
     }
 
     pub fn class(&self, class: u32) -> &ClassFacts {

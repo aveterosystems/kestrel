@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Footprint, LayerId, LayerKind, LayerSet, Pad, PadKind, PadShape, Point, Rect};
+use ecad_model::{Footprint, LayerId, LayerKind, LayerSet, Nm, Pad, PadKind, PadShape, Point, Rect};
 use ecad_rules::shape::{self, Outline};
 use ecad_rules::{Item, ItemId, Rules};
 
@@ -91,6 +91,18 @@ pub(in crate::drc) fn hole_of(item: Item) -> Option<Arc<Outline>> {
         _ => return None,
     };
     Some(Arc::new(Outline::new(vec![hole])))
+}
+
+/// How far a hole reaches beyond the copper of its own pad or via, as it does where a file has the two mixed up.
+pub(super) fn overhang(item: Item) -> Nm {
+    let Some(hole) = hole_of(item) else { return 0 };
+    let copper = match item {
+        Item::Pad(f, p) => Outline::new(shape::pad(p, &f.place, 0)).bounds,
+        Item::Via(v) => shape::Part::new(shape::Core::Point(v.at), v.size as f64 / 2.0).bounds(),
+        _ => return 0,
+    };
+    let (min, max) = (copper.min - hole.bounds.min, hole.bounds.max - copper.max);
+    min.x.max(min.y).max(max.x).max(max.y).max(0)
 }
 
 /// Whether a pad has copper, or an opening, on a layer. An unplated hole that is as large as its pad

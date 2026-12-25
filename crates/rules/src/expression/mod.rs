@@ -80,6 +80,8 @@ pub(crate) struct Question<'a> {
     pub a: Item<'a>,
     pub b: Option<Item<'a>>,
     pub layer: Option<LayerId>,
+    /// Takes everything to lie between the pads of `fromTo`, to tell what a rule about a way is meant for.
+    pub any_way: bool,
 }
 
 impl<'a> Question<'a> {
@@ -119,6 +121,29 @@ impl Expression {
     pub fn looks_into(&self, place: Item, facts: &Facts) -> bool {
         self.root
             .calls(&|function, arguments| function.looks_into(place, arguments, facts))
+    }
+
+    /// The names in it that nothing on the board has.
+    pub fn unknown_names(&self, facts: &Facts) -> Vec<Arc<str>> {
+        let mut names = Vec::new();
+        self.root.visit(&mut |node| names.extend(node.unknown_name(facts)));
+        names
+    }
+
+    /// The two ends of the way it is about.
+    pub fn ends(&self) -> Option<[Arc<str>; 2]> {
+        let mut ends = None;
+        self.root.visit(&mut |node| {
+            if let Node::Call(_, function, arguments) = node
+                && function.is_about_ways()
+                && let [Node::Value(from), Node::Value(to)] = &arguments[..]
+            {
+                ends = ends
+                    .take()
+                    .or_else(|| Some([from.pattern()?.into(), to.pattern()?.into()]));
+            }
+        });
+        ends
     }
 
     /// Whether it matters which way a net takes.
@@ -172,6 +197,36 @@ impl Node {
                 operator.calculate(a, b).map(Value::Number)
             }
             Self::Property(..) | Self::Call(..) | Self::Not(_) => None,
+        }
+    }
+
+    fn visit(&self, look: &mut dyn FnMut(&Self)) {
+        look(self);
+        match self {
+            Self::Value(_) | Self::Property(..) => {}
+            Self::Call(_, _, arguments) => arguments.iter().for_each(|of| of.visit(look)),
+            Self::Not(of) => of.visit(look),
+            Self::Two(_, two) => two.iter().for_each(|of| of.visit(look)),
+        }
+    }
+
+    /// The name of an area, part, layer, class or net that this asks for, if there is none.
+    fn unknown_name(&self, facts: &Facts) -> Option<Arc<str>> {
+        match self {
+            Self::Call(_, function, arguments) => match arguments.first()? {
+                Self::Value(name) => {
+                    let name = name.pattern()?;
+                    (!function.knows(name, facts)).then(|| name.into())
+                }
+                _ => None,
+            },
+            Self::Two(Operator::Equal, two) => match &**two {
+                [Self::Property(_, property), Self::Value(name)] | [Self::Value(name), Self::Property(_, property)] => {
+                    (!property.has_any(name, facts)).then(|| name.pattern().unwrap_or("").into())
+                }
+                _ => None,
+            },
+            _ => None,
         }
     }
 

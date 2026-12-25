@@ -12,7 +12,7 @@ use ecad_rules::Rules;
 use ecad_rules::shape::Strokes;
 
 const START: &str = r#"(kicad_pcb (version 20241229) (generator "test") (general (thickness 1.6))
-    (layers (0 "F.Cu" signal) (2 "B.Cu" signal) (1 "F.Mask" user) (3 "B.Mask" user) (5 "F.SilkS" user)
+    (layers (0 "F.Cu" signal) (4 "In1.Cu" signal) (6 "In2.Cu" signal) (2 "B.Cu" signal) (1 "F.Mask" user) (3 "B.Mask" user) (5 "F.SilkS" user)
         (25 "Edge.Cuts" user) (31 "F.CrtYd" user "F.Courtyard"))
     (net 0 "") (net 1 "A") (net 2 "B") (net 3 "D_P") (net 4 "D_N")"#;
 
@@ -101,9 +101,10 @@ pub fn via(net: u32, (x, y): (f64, f64), size: f64, drill: f64) -> String {
 
 /// A zone that is filled with one piece.
 pub fn zone(net: u32, fill: &[(f64, f64)]) -> String {
+    let name = ["", "A", "B", "D_P", "D_N"][net as usize];
     let points: String = fill.iter().map(|(x, y)| format!("(xy {x} {y})")).collect();
     format!(
-        "(zone (net {net}) (net_name \"A\") (layer \"F.Cu\") (hatch edge 0.5) (connect_pads yes (clearance 0.2))
+        "(zone (net {net}) (net_name \"{name}\") (layer \"F.Cu\") (hatch edge 0.5) (connect_pads yes (clearance 0.2))
         (min_thickness 0.1) (fill yes) (polygon (pts {points})) (filled_polygon (layer \"F.Cu\") (pts {points})))\n"
     )
 }

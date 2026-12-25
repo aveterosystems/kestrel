@@ -11,7 +11,7 @@ use ecad_connect::{Connectivity, ItemId};
 use ecad_model::Board;
 use serde_json::Value;
 
-/// KiCad stops a list here.
+/// KiCad stops a list here, or one further, which differs from run to run.
 const FULL: usize = 199;
 
 /// How many things of one kind only KiCad has, and how many only we have.
@@ -28,14 +28,16 @@ const KNOWN: &[(&str, &[Apart])] = &[
     // The file says that holes do not join the zones around them, but the zones cover them.
     // Filling the zones again in KiCad makes the two agree.
     ("issue5830.kicad_pcb", &[("missing", 3, 0), ("loose vias", 6, 0)]),
-    // KiCad thinks that a nearly straight arc 1.2 mm long touches every track on its layer.
+    // 52 arcs with a middle that lies past an end. KiCad 10.0.0 takes the long way round for them here, and the
+    // short way in its own Gerber files, as we do.
     ("issue22475.kicad_pcb", &[("shorts", 199, 0)]),
     // KiCad 10.0.0 overlooks the last pad of a net tie, which the file is there to show.
     ("issue24974.kicad_pcb", &[("shorts", 2, 0)]),
     // Pads marked as free may touch what they like. The model does not hold the mark.
     ("issue26293.kicad_pcb", &[("shorts", 0, 3)]),
-    // Pads of a negative size, which count here as copper and which KiCad reports as damaged. One
-    // of the tracks is an arc between a via and another arc, and why KiCad finds it loose is unknown.
+    // Pads of a negative size, which count here as copper and which the checks report as impossible. One of
+    // the tracks is an arc that KiCad finds loose though it starts in the middle of a via and ends on the very
+    // point where another arc starts.
     ("8851_HW-U1-VCU118_REV2-0_071417.kicad_pcb", &[("loose tracks", 22, 0), ("loose vias", 3, 0)]),
     // The edges of a track and a pad meet exactly, without overlap.
     ("soldermask_track_to_pad.kicad_pcb", &[("shorts", 1, 0)]),
@@ -139,7 +141,7 @@ fn loose(said: &Said, state: &Connectivity, kind: &str) -> (usize, usize) {
     let is_via = |item: &ItemId| matches!(item, ItemId::Via(_));
     let ends = state.loose_ends().into_iter().map(|end| end.item);
     let ours: BTreeSet<_> = ends.filter(|item| is_via(item) == (kind == "via_dangling")).collect();
-    let theirs: Vec<_> = said.violations(kind).collect();
+    let theirs: Vec<_> = said.violations(kind).take(FULL).collect();
     let hits = theirs
         .iter()
         .filter(|v| said.named(v)[0].iter().any(|item| ours.contains(item)));
@@ -162,6 +164,7 @@ fn shorts(said: &Said, state: &Connectivity) -> (usize, usize) {
     };
     let theirs: Vec<_> = said
         .violations("shorting_items")
+        .take(FULL)
         .chain(said.violations("tracks_crossing"))
         .collect();
     let missed = theirs.iter().filter(|v| !find(v)).count();

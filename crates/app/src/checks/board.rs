@@ -60,6 +60,9 @@ pub(super) fn check(
         let mut missed = unread_rules(checked.rules());
         missed.extend(libraries::unread(design, checked.rules().settings()));
         missed.extend(not_built(checked.rules()));
+        missed.extend(in_time(checked.rules()));
+        missed.extend(unmet(checked.rules()));
+        missed.extend(empty_areas(&design.board));
         (Findings::new(all), missed)
     });
     Outcome { checked, found }
@@ -82,6 +85,53 @@ fn unread_rules(rules: &Rules) -> Vec<String> {
 fn not_built(rules: &Rules) -> Option<String> {
     let titles: Vec<&str> = drc::left_out(rules).iter().map(|kind| kind.title()).collect();
     (!titles.is_empty()).then(|| format!("Not looked for yet: {}.", titles.join("; ").to_lowercase()))
+}
+
+/// Names the project's own rules that limit a length by the time a signal takes.
+fn in_time(rules: &Rules) -> Option<String> {
+    let names = drc::rules_in_time(rules);
+    (!names.is_empty()).then(|| format!("Not checked, as the limit is a time: {}.", names.join(", ")))
+}
+
+/// Names the project's own rules that ask about something this board does not have.
+fn unmet(rules: &Rules) -> Vec<String> {
+    let mut out = Vec::new();
+    let names = rules.unknown_names();
+    if !names.is_empty() {
+        let names: Vec<String> = names.iter().map(|(rule, name)| format!("{rule} ({name})")).collect();
+        let names = names.join(", ");
+        out.push(format!("Rules that name something this board does not have: {names}."));
+    }
+    let nets = rules.nets_without_a_way();
+    if !nets.is_empty() {
+        let name = |net: &NetId| {
+            rules
+                .board()
+                .nets
+                .get(net.0 as usize)
+                .map_or("", |n| &n.name)
+                .to_owned()
+        };
+        let nets: Vec<String> = nets
+            .iter()
+            .map(|(rule, net)| format!("{} ({rule})", name(net)))
+            .collect();
+        let nets = nets.join(", ");
+        out.push(format!("Not checked, as no single way joins the two ends: {nets}."));
+    }
+    out
+}
+
+fn empty_areas(board: &Board) -> Option<String> {
+    Some(match drc::empty_areas(board) {
+        0 => return None,
+        1 => "1 copper area is not filled on all its layers, so nothing was checked against it there.".to_owned(),
+        count => {
+            format!(
+                "{count} copper areas are not filled on all their layers, so nothing was checked against them there."
+            )
+        }
+    })
 }
 
 /// The strokes of a text, with what it stands for filled in.

@@ -2,11 +2,11 @@
 
 use std::sync::OnceLock;
 
-use ecad_model::{Footprint, PadKind, Side, ViaKind};
+use ecad_model::{Footprint, LayerSet, NetId, PadKind, Side, ViaKind};
 
 use super::places::{is_enclosed, meets_area, whole_shape};
 use super::{Node, Question, Value, matches_wildcard};
-use crate::facts::{AreaFacts, Facts};
+use crate::facts::{self, AreaFacts, Facts};
 use crate::{Constraint, Item};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -119,6 +119,32 @@ impl Function {
         self.kind == FromTo
     }
 
+    /// Whether anything on the board has the name it is given.
+    pub fn knows(&self, name: &str, facts: &Facts) -> bool {
+        let mut footprints = facts.board.footprints.iter();
+        let mut nets = (0..facts.board.nets.len() as u32).map(NetId);
+        let is_side = matches!(name, "A" | "B");
+        match self.kind {
+            IntersectsCourtyard | IntersectsFrontCourtyard | IntersectsBackCourtyard => {
+                is_side || footprints.any(|f| facts.is_meant(f, name))
+            }
+            IntersectsArea | IntersectsKeepout | EnclosedByArea => is_side || !facts.areas_named(name).is_empty(),
+            MemberOfFootprint => footprints.any(|f| facts.is_meant(f, name)),
+            MemberOfSheet => footprints.any(|f| is_on_sheet(f, name, false)),
+            MemberOfSheetOrChildren => footprints.any(|f| is_on_sheet(f, name, true)),
+            MemberOfGroup => {
+                let mut groups = facts.settings.groups.values().flat_map(|names| names.iter());
+                groups.any(|group| matches_wildcard(name, group))
+            }
+            ExistsOnLayer => facts.layers_named(name) != LayerSet::default(),
+            HasNetclass | HasExactNetclass => facts.has_class(|class| class == name),
+            HasComponentClass => footprints.any(|f| facts.component_classes(f).iter().any(|c| **c == *name)),
+            InDiffPair => nets.any(|net| is_in_pair(net, name, facts)),
+            FromTo => footprints.any(|f| f.pads.iter().any(|pad| facts::is_pad_meant(f, pad, name))),
+            IsPlated | IsMicroVia | IsBlindVia | IsBuriedVia | IsBlindBuriedVia | IsCoupledDiffPair | GetField => true,
+        }
+    }
+
     pub fn call(&self, item: Item, arguments: &[Node], question: &Question) -> Value {
         let text = |n: usize| match arguments.get(n).map(|a| a.value(question)) {
             Some(Value::Text(text) | Value::Wildcard(text)) => text,
@@ -130,7 +156,7 @@ impl Function {
             return Value::from(false);
         }
         if self.kind == FromTo {
-            return Value::from(question.facts.is_between(item, &argument, &text(1)));
+            return Value::from(question.any_way || question.facts.is_between(item, &argument, &text(1)));
         }
         if self.kind == GetField {
             return match item {
@@ -167,13 +193,7 @@ impl Function {
             MemberOfSheet => footprint_of(item).is_some_and(|f| is_on_sheet(f, argument, false)),
             MemberOfSheetOrChildren => footprint_of(item).is_some_and(|f| is_on_sheet(f, argument, true)),
             IsCoupledDiffPair => is_coupled(question),
-            InDiffPair => net().and_then(|n| facts.pair(n)).is_some_and(|pair| {
-                matches_wildcard(argument, &pair.name)
-                    || pair
-                        .name
-                        .strip_suffix('_')
-                        .is_some_and(|name| matches_wildcard(argument, name))
-            }),
+            InDiffPair => net().is_some_and(|net| is_in_pair(net, argument, facts)),
             HasNetclass => net().is_some_and(|n| {
                 let parts = facts.class_parts(facts.class_of(n));
                 parts.iter().any(|name| **name == *argument)
@@ -243,6 +263,13 @@ impl Function {
         let area = facts.areas.iter().find(|a| std::ptr::eq(&*a.zone, zone));
         area.is_some_and(|area| other(area) && holds(area))
     }
+}
+
+fn is_in_pair(net: NetId, wanted: &str, facts: &Facts) -> bool {
+    facts.pair(net).is_some_and(|pair| {
+        let without_line = pair.name.strip_suffix('_');
+        matches_wildcard(wanted, &pair.name) || without_line.is_some_and(|name| matches_wildcard(wanted, name))
+    })
 }
 
 fn footprint_of<'a>(item: Item<'a>) -> Option<&'a Footprint> {
