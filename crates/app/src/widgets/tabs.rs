@@ -1,18 +1,20 @@
-//! Tabs with a line under the one that is open.
+//! Tabs, with a raised plate under the one that is open that slides to the next. Every row of tabs is drawn from
+//! these, whether it chooses a list inside a panel or one of several panels in one place, so they all look alike.
 
 use gpui::{
-    Context, FontWeight, InteractiveElement, ParentElement, Role, Stateful, StatefulInteractiveElement, Styled, Window,
-    prelude::*, px,
+    Context, ElementId, FontWeight, InteractiveElement, ParentElement, Role, SharedString, Stateful,
+    StatefulInteractiveElement, Styled, Window, px,
 };
 
 use crate::{
     theme::Theme,
     widgets::{
         buttons::press,
-        sliding::{glide, underline},
+        sliding::{glide, plate},
     },
 };
 
+/// A row of tabs, choosing one of a few things.
 pub(crate) fn tabs<V: 'static>(
     id: &'static str,
     about: &'static str,
@@ -22,23 +24,42 @@ pub(crate) fn tabs<V: 'static>(
     cx: &mut Context<V>,
     pick: impl Fn(&mut V, usize, &mut Window, &mut Context<V>) + 'static + Clone,
 ) -> Stateful<gpui::Div> {
-    glide(id, on, underline(theme))
-        .role(Role::TabList)
+    tab_row(id, on, theme)
         .aria_label(about)
-        .flex()
-        .h_full()
         .children(names.into_iter().enumerate().map(|(i, name)| {
-            let (is_on, over, pick) = (on == Some(i), theme.ink, pick.clone());
-            press(i, name, theme)
+            let pick = pick.clone();
+            tab(i, name, on == Some(i), theme)
                 .debug_selector(|| name.into())
-                .role(Role::Tab)
-                .aria_selected(is_on)
-                .h_full()
-                .px(px(10.))
-                .text_color(if is_on { theme.ink } else { theme.ink3 })
-                .when(is_on, |s| s.font_weight(FontWeight::MEDIUM))
-                .hover(move |s| s.text_color(over))
-                .child(name)
                 .on_click(cx.listener(move |this, _, window, cx| pick(this, i, window, cx)))
         }))
+}
+
+/// The ground of a row of tabs, with the plate under the open one.
+pub(crate) fn tab_row(id: impl Into<ElementId>, on: Option<usize>, theme: &Theme) -> Stateful<gpui::Div> {
+    glide(id, on, plate(theme, theme.thumb, 6., true))
+        .role(Role::TabList)
+        .flex()
+        .items_center()
+        .gap(px(2.))
+        .p(px(1.))
+}
+
+/// One tab.
+pub(crate) fn tab(
+    id: impl Into<ElementId>,
+    name: impl Into<SharedString>,
+    on: bool,
+    theme: &Theme,
+) -> Stateful<gpui::Div> {
+    let (name, over) = (name.into(), theme.ink);
+    press(id, name.clone(), theme)
+        .role(Role::Tab)
+        .aria_selected(on)
+        .h(px(23.))
+        .px(px(10.))
+        .rounded(px(6.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(if on { theme.ink } else { theme.ink3 })
+        .hover(move |s| s.text_color(over))
+        .child(name)
 }

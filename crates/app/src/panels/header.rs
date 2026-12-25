@@ -1,14 +1,14 @@
 //! The top of a panel: its name or tabs, and what can be done to it.
 
 use gpui::{
-    AnyElement, Context, Div, FontWeight, IntoElement, MouseButton, MouseDownEvent, ParentElement, Role, Stateful,
-    Styled, Window, div, prelude::*, px,
+    AnyElement, Context, Div, FontWeight, IntoElement, MouseButton, MouseDownEvent, ParentElement, Stateful, Styled,
+    Window, div, prelude::*, px,
 };
 
 use crate::{
     layout::{Panel, Rect, arrange::HEAD, panel_id},
     panels::section::caret,
-    widgets::{glide, icon_button, icons, opens, plate, press, tip},
+    widgets::{icon_button, icons, opens, press, tab, tab_row, tip},
     workspace::{Drag, Workspace},
 };
 
@@ -78,28 +78,14 @@ impl Workspace {
     ) -> AnyElement {
         let theme = self.theme.clone();
         let on = tabs.iter().position(|x| *x == panel);
-        let list = glide(("strip", tabs[0] as usize), on, plate(&theme, theme.thumb, 6., true))
-            .role(Role::TabList)
+        let list = tab_row(("strip", tabs[0] as usize), on, &theme)
             .aria_label("Panels")
-            .flex()
             .flex_1()
             .min_w_0()
             .overflow_hidden()
-            .gap(px(2.))
-            .p(px(1.))
             .children(tabs.iter().map(|&x| {
-                let over = theme.ink;
-                press(panel_id(x), x.title(), &theme)
-                    .role(Role::Tab)
-                    .aria_selected(x == panel)
-                    .h(px(23.))
-                    .px(px(10.))
-                    .rounded(px(6.))
+                tab(panel_id(x), x.title(), x == panel, &theme)
                     .cursor_grab()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(if x == panel { theme.ink } else { theme.ink3 })
-                    .hover(move |s| s.text_color(over))
-                    .child(x.title())
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, e: &MouseDownEvent, _, cx| this.grab_panel(x, e, cx)),
