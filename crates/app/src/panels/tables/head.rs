@@ -10,9 +10,6 @@ use crate::{
     workspace::Workspace,
 };
 
-/// From this width on, the tabs and what goes with a table have room on one line.
-pub(crate) const ONE_LINE: f32 = 760.;
-
 impl Workspace {
     pub(crate) fn tables_tabs(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let theme = self.theme.clone();
@@ -42,13 +39,8 @@ impl Workspace {
         .into_any_element()
     }
 
-    /// What the rows of the table on show are, and the filter over them, which gives way on a line of their own.
-    pub(crate) fn tables_controls(
-        &mut self,
-        own_line: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
+    /// What the rows of the table on show are, and the filter over them, on a line under the tabs.
+    pub(crate) fn tables_controls(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = self.theme.clone();
         let tab = self.settings.layout.dock;
         if tab == Some(TableTab::Parts) && self.tables.grouped {
@@ -60,8 +52,9 @@ impl Workspace {
         if tab.is_some() {
             out.push(
                 field(&self.inputs.tables, &theme, window, cx)
-                    .when(own_line, |s| s.flex_1().min_w(px(60.)).max_w(px(240.)))
-                    .when(!own_line, |s| s.flex_none().w(px(120.)))
+                    .flex_1()
+                    .min_w(px(60.))
+                    .max_w(px(240.))
                     .into_any_element(),
             );
         }

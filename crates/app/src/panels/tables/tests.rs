@@ -190,16 +190,16 @@ fn finding(n: usize) -> Finding {
 }
 
 #[gpui::test]
-fn a_narrow_panel_has_its_tabs_and_its_controls_on_two_lines(cx: &mut gpui::TestAppContext) {
+fn the_controls_of_a_table_are_on_a_line_under_its_tabs_at_any_width(cx: &mut gpui::TestAppContext) {
     let (view, cx) = open(example::design(), cx);
     cx.update(|_, cx| cx.set_reduce_motion(true));
-    for (wide, is_apart) in [(1480., false), (900., true)] {
+    for wide in [1480., 900.] {
         cx.simulate_resize(gpui::size(gpui::px(wide), gpui::px(872.)));
         view.update_in(cx, |this, window, cx| this.run("bom", window, cx));
         cx.run_until_parked();
         let tab = cx.debug_bounds("Tracks").expect("the tabs show");
         let columns = cx.debug_bounds("columns").expect("the columns can be chosen");
-        assert_eq!(columns.top() > tab.bottom(), is_apart, "{wide}");
+        assert!(columns.top() > tab.bottom(), "{wide}");
         assert!(columns.size.width > gpui::px(70.), "its name is cut off at {wide}");
     }
 }
