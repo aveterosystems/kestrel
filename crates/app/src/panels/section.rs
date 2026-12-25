@@ -143,6 +143,8 @@ pub(crate) fn scroller(id: &'static str, scroll: &ScrollHandle, body: impl IntoE
         .relative()
         .flex_1()
         .min_h_0()
+        // In a row it would otherwise grow to its longest line instead of cutting it short.
+        .min_w_0()
         .child(follows(div().id(id).size_full().overflow_y_scroll(), scroll, body))
         .child(div().absolute().inset_0().child(Scrollbar::vertical(scroll)))
 }

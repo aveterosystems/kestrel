@@ -20,6 +20,8 @@ impl Workspace {
         let kind = self.browser.kind;
         self.browser.holes = holes_by_size(&self.design.board);
         self.browser.pairs = ecad_rules::pairs(&self.design.board);
+        self.browser.signals = self.find_signals();
+        self.browser.rules = self.every_rule();
         let candidates = self.browse_candidates(kind);
         self.browser.rows = if self.browser.list == BrowseList::Sheets {
             vec![]
@@ -46,7 +48,9 @@ impl Workspace {
             BrowseKind::Areas => (0..board.zones.len() as u32)
                 .filter(|z| board.zones[*z as usize].keepout.is_none())
                 .collect(),
+            BrowseKind::Signals => count(self.browser.signals.len()),
             BrowseKind::Holes => count(self.browser.holes.len()),
+            BrowseKind::Rules => count(self.browser.rules.len()),
         }
     }
 

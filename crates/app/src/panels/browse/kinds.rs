@@ -14,20 +14,33 @@ pub(crate) enum BrowseKind {
     Parts,
     Classes,
     Pairs,
+    /// Nets joined by parts in series, as Altium's xSignals.
+    Signals,
     Areas,
     Holes,
+    Rules,
 }
 
 impl BrowseKind {
-    pub(crate) const ALL: [Self; 5] = [Self::Parts, Self::Classes, Self::Pairs, Self::Areas, Self::Holes];
+    pub(crate) const ALL: [Self; 7] = [
+        Self::Parts,
+        Self::Classes,
+        Self::Pairs,
+        Self::Signals,
+        Self::Areas,
+        Self::Holes,
+        Self::Rules,
+    ];
 
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Parts => "Parts",
             Self::Classes => "Net classes",
             Self::Pairs => "Differential pairs",
+            Self::Signals => "Signals",
             Self::Areas => "Copper areas",
             Self::Holes => "Holes",
+            Self::Rules => "Rules",
         }
     }
 
@@ -38,7 +51,9 @@ impl BrowseKind {
             Self::Classes => "Filter classes",
             Self::Pairs => "Filter pairs",
             Self::Areas => "Filter areas",
+            Self::Signals => "Filter signals",
             Self::Holes => "Filter sizes",
+            Self::Rules => "Filter rules",
         }
     }
 }
@@ -49,7 +64,9 @@ impl Workspace {
         match kind {
             BrowseKind::Parts => None,
             _ if !self.design.has_board => Some("needs a board"),
-            BrowseKind::Areas | BrowseKind::Holes if self.view == View::Schematic => Some("on the board only"),
+            BrowseKind::Areas | BrowseKind::Holes | BrowseKind::Rules if self.view == View::Schematic => {
+                Some("on the board only")
+            }
             _ => None,
         }
     }
