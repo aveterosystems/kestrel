@@ -1,10 +1,10 @@
 //! Searching, shelves, stars, footprints and pins.
 
 use ecad_parts::Weight;
-use gpui::{Modifiers, TestAppContext, px, size};
+use gpui::{Modifiers, TestAppContext, px};
 
 use super::{Project, click, is_shown, on_show, place_of};
-use crate::{layout::Panel, settings::Settings};
+use crate::settings::Settings;
 
 #[gpui::test]
 fn typing_finds_a_part_and_shows_it_checked(cx: &mut TestAppContext) {
@@ -131,52 +131,6 @@ fn pointing_at_a_pin_lights_all_that_are_joined(cx: &mut TestAppContext) {
     cx.simulate_mouse_move(away, None, Modifiers::default());
     cx.run_until_parked();
     assert!(!is_shown("part pins", cx));
-}
-
-#[gpui::test]
-fn the_browser_can_stay_beside_the_drawings(cx: &mut TestAppContext) {
-    let project = Project::new();
-    let (view, cx) = project.window(cx);
-    cx.simulate_keystrokes("p c");
-    cx.run_until_parked();
-    click("part AMP4", cx);
-    click("dock parts", cx);
-    assert!(is_shown("parts panel", cx) && !is_shown("parts window", cx));
-    assert_eq!(on_show(&view, cx).as_deref(), Some("AMP4"));
-    // It is remembered with the layout.
-    view.read_with(cx, |this, _| {
-        let saved = serde_json::to_value(&this.settings).unwrap();
-        assert!(Settings::read(&saved).layout.is_on(Panel::Library));
-    });
-    // The keys that open the window go to the panel now, and the arrows work there.
-    view.update_in(cx, |this, window, cx| this.focus.focus(window, cx));
-    cx.simulate_keystrokes("p c");
-    cx.simulate_input("res");
-    cx.run_until_parked();
-    assert!(!is_shown("parts window", cx));
-    assert_eq!(on_show(&view, cx).as_deref(), Some("R"));
-    click("part shelf", cx);
-    click("choice My parts", cx);
-    assert_eq!(on_show(&view, cx), None);
-    click("dock parts", cx);
-    assert!(is_shown("parts window", cx) && !is_shown("parts panel", cx));
-}
-
-#[gpui::test]
-fn a_low_panel_still_has_its_button(cx: &mut TestAppContext) {
-    let project = Project::new();
-    let (_, cx) = project.window(cx);
-    cx.simulate_keystrokes("p c");
-    cx.run_until_parked();
-    click("part AMP4", cx);
-    click("dock parts", cx);
-    assert!(is_shown("figure Symbol", cx));
-    // The smallest that the window goes.
-    cx.simulate_resize(size(px(900.), px(560.)));
-    cx.run_until_parked();
-    assert!(!is_shown("figure Symbol", cx));
-    let [panel, button] = ["parts panel", "place part"].map(|name| cx.debug_bounds(name).unwrap());
-    assert!(button.bottom() <= panel.bottom(), "{button:?} is outside {panel:?}");
 }
 
 #[gpui::test]

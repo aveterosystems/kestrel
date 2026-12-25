@@ -53,7 +53,7 @@ pub(crate) struct Table<'a> {
 pub(crate) const TABS: [(TableTab, &str); 5] = [
     (TableTab::Drc, "Checks"),
     (TableTab::Nets, "Nets"),
-    (TableTab::Parts, "Parts"),
+    (TableTab::Parts, "Bill of materials"),
     (TableTab::Tracks, "Tracks"),
     (TableTab::Vias, "Vias"),
 ];

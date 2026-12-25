@@ -15,13 +15,9 @@ use crate::{
 };
 
 impl Workspace {
-    /// Whether the part goes in the schematic and not on the board. The panel follows the drawing being worked on.
+    /// Whether the part goes in the schematic and not on the board.
     pub(super) fn places_in_sheet(&self) -> bool {
-        if self.parts_docked() {
-            self.sheet_active()
-        } else {
-            self.parts.for_sheet
-        }
+        self.parts.for_sheet
     }
 
     /// Why the part on show cannot be placed, in words for the user.
@@ -61,9 +57,7 @@ impl Workspace {
         let layers = self.design.board.layers.clone();
         let read = in_background(cx, move || load_footprint(&file, &layers));
         self.put_back(cx);
-        if !self.parts_docked() {
-            self.close_overlay(window, cx);
-        }
+        self.close_overlay(window, cx);
         self.show_flat_board(cx);
         self.panes_focus[1].focus(window, cx);
         let edition = self.edition;
@@ -97,9 +91,7 @@ impl Workspace {
             footprint: part.footprint.as_deref().map(Into::into),
             ..NewSymbol::new(Arc::new(part.symbol.clone()), Point::ZERO)
         };
-        if !self.parts_docked() {
-            self.close_overlay(window, cx);
-        }
+        self.close_overlay(window, cx);
         self.place_new_symbol(new, window, cx);
         self.part_was_placed(&id, cx);
     }

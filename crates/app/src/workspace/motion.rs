@@ -26,7 +26,7 @@ pub(crate) struct DrawnPlaces {
     pub panels: Vec<(Panel, Vec<Panel>, Rect)>,
     pub bar: Rect,
     pub panes: [Rect; 2],
-    pub foot: Rect,
+    pub feet: [Rect; 2],
 }
 
 /// A slide to a new layout.
@@ -65,7 +65,7 @@ impl Sliding {
                 panels: frame.panels.clone(),
                 bar: frame.bar,
                 panes: frame.panes,
-                foot: frame.foot,
+                feet: frame.feet,
             },
             leaving: vec![],
             fresh: vec![],
@@ -100,8 +100,10 @@ impl Step {
             self.leaving.extend(gone.cloned());
         }
         self.now.bar = moving.from.bar.mix(&self.now.bar, k);
-        self.now.foot = moving.from.foot.mix(&self.now.foot, k);
         for (r, f) in self.now.panes.iter_mut().zip(&moving.from.panes) {
+            *r = f.mix(r, k);
+        }
+        for (r, f) in self.now.feet.iter_mut().zip(&moving.from.feet) {
             *r = f.mix(r, k);
         }
     }

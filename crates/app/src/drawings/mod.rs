@@ -2,8 +2,7 @@
 //!
 //! - `panes`: which drawing fills which area
 //! - `bar`: the bar along the top of each drawing, with its name and its own buttons
-//! - `layer_strip`: the strip under the board, with a tab for each layer and how the others are drawn
-//! - `solo_layer`: a copper layer held down shows alone
+//! - `strips`: the strip under each drawing, with a tab for each layer or sheet
 //! - `start`: what is there instead of them while no project is open
 //! - `eye`: the camera of a flat drawing and how it moves
 //! - `movement`: moving a drawing with the wheel, a pinch, a drag or the keys
@@ -18,20 +17,19 @@ pub(crate) mod board;
 pub(crate) mod board_3d;
 mod card;
 pub(crate) mod eye;
-mod layer_strip;
 mod movement;
 mod panes;
 pub(crate) mod pointer;
 pub(crate) mod schematic;
 pub(crate) mod shows;
 pub(crate) mod small_footprint;
-mod solo_layer;
 mod start;
+mod strips;
 
 use gpui::App;
 
 pub(crate) use movement::pixels;
-pub(crate) use solo_layer::SoloLayer;
+pub(crate) use strips::SoloLayer;
 
 use crate::{
     drawings::eye::Eye,

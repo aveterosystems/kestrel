@@ -76,19 +76,6 @@ fn escape_puts_a_part_back(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn from_the_panel_the_browser_stays_open(cx: &mut TestAppContext) {
-    let project = Project::new();
-    let (view, cx) = project.window(cx);
-    cx.simulate_keystrokes("p c");
-    cx.run_until_parked();
-    click("dock parts", cx);
-    click("part AMP4", cx);
-    click("place part", cx);
-    assert!(is_shown("parts panel", cx));
-    view.read_with(cx, |this, _| assert!(this.editing.carried.is_some()));
-}
-
-#[gpui::test]
 fn in_the_schematic_a_part_has_the_footprint_that_was_chosen(cx: &mut TestAppContext) {
     let project = Project::new();
     project.write("t.kicad_sch", SHEET);

@@ -8,7 +8,7 @@ use crate::{
     parts::{
         Choosing,
         importing::Import,
-        view::{Room, choices::Choice},
+        view::{choices::Choice, shaped},
     },
     widgets::{button, chooser, main_button},
     workspace::Workspace,
@@ -76,7 +76,7 @@ impl Workspace {
     }
 
     /// The buttons for a part out of a zip, in place of those for placing.
-    pub(super) fn import_buttons(&self, room: Room, cx: &mut Context<Self>) -> Option<[AnyElement; 2]> {
+    pub(super) fn import_buttons(&self, cx: &mut Context<Self>) -> Option<[AnyElement; 2]> {
         let import = self.parts.import.as_ref()?;
         let theme = &self.theme;
         let name = if import.taken.is_empty() {
@@ -84,14 +84,11 @@ impl Workspace {
         } else {
             "Replace"
         };
-        let no = room
-            .shaped(button("leave import", "Cancel", theme))
+        let no = shaped(button("leave import", "Cancel", theme))
             .debug_selector(|| "leave import".into())
             .on_click(cx.listener(|this, _, _, cx| this.leave_import(cx)));
-        let yes = room
-            .shaped(main_button("keep import", name, theme))
+        let yes = shaped(main_button("keep import", name, theme))
             .debug_selector(|| "keep import".into())
-            .when(room.is_panel(), |s| s.flex_1())
             .on_click(cx.listener(|this, _, window, cx| this.keep_import(window, cx)));
         Some([no.into_any_element(), yes.into_any_element()])
     }

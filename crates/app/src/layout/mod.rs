@@ -32,19 +32,11 @@ pub(crate) enum Panel {
     Props,
     Simulation,
     History,
-    Library,
     Tables,
 }
 
 impl Panel {
-    pub(crate) const ALL: [Self; 6] = [
-        Self::Browse,
-        Self::Props,
-        Self::Simulation,
-        Self::History,
-        Self::Library,
-        Self::Tables,
-    ];
+    pub(crate) const ALL: [Self; 5] = [Self::Browse, Self::Props, Self::Simulation, Self::History, Self::Tables];
 
     pub(crate) fn title(self) -> &'static str {
         match self {
@@ -53,7 +45,6 @@ impl Panel {
             Self::Simulation => "Simulation",
             Self::History => "History",
             Self::Tables => "Tables",
-            Self::Library => "Parts library",
         }
     }
 }
@@ -65,7 +56,6 @@ pub(crate) fn panel_id(panel: Panel) -> &'static str {
         Panel::Simulation => "simulation",
         Panel::History => "history",
         Panel::Tables => "tables",
-        Panel::Library => "library",
     }
 }
 
@@ -176,22 +166,19 @@ pub(crate) struct Frame {
     pub stage: Rect,
     /// The left or upper drawing, and the board.
     pub panes: [Rect; 2],
-    /// The strip of layers under the drawings, when the board shows. Empty otherwise.
-    pub foot: Rect,
+    /// The strip under each drawing: its layers or its sheets. Empty for a drawing without one.
+    pub feet: [Rect; 2],
     pub window: (f32, f32),
 }
 
 impl Frame {
-    /// Takes a strip for the layers off the bottom of the drawings, so it never covers them.
-    pub(crate) fn make_foot(&mut self) {
-        let bottom = self.panes.iter().map(Rect::bottom).fold(self.bar.bottom(), f32::max);
-        let low = |r: &Rect| (r.bottom() - bottom).abs() < 1.;
-        self.foot = Rect::new(self.bar.x, bottom - FOOT, self.bar.w, FOOT);
-        for pane in self.panes.iter_mut().filter(|p| low(p)) {
-            pane.h -= FOOT;
-        }
-        for (_, r) in self.gaps.iter_mut().filter(|(g, r)| *g == Gap::Split && low(r)) {
-            r.h -= FOOT;
+    /// Takes a strip off the bottom of each drawing that has one, so it never covers the drawing.
+    pub(crate) fn make_feet(&mut self, has: [bool; 2]) {
+        for (i, pane) in self.panes.iter_mut().enumerate() {
+            if has[i] && pane.w > 1. && pane.h > FOOT {
+                pane.h -= FOOT;
+                self.feet[i] = Rect::new(pane.x, pane.bottom(), pane.w, FOOT);
+            }
         }
     }
 

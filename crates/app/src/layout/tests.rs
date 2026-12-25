@@ -17,9 +17,9 @@ fn frame(layout: &Layout) -> Frame {
 /// Two panels on the left, for the tests of moving panels about.
 fn two_on_the_left() -> Layout {
     Layout {
-        zones: [vec![History, Browse], vec![Props, Simulation, Library], vec![Tables]],
+        zones: [vec![History, Browse], vec![Props, Simulation], vec![Tables]],
         tabs: [Simulation].into(),
-        hidden: [Library].into(),
+        hidden: [].into(),
         ..Layout::default()
     }
 }
@@ -56,32 +56,34 @@ fn standard_layout_matches_the_mockup_to_the_pixel() {
 }
 
 #[test]
-fn the_strip_of_layers_comes_off_the_bottom_of_both_drawings_and_their_line() {
+fn each_drawing_gives_up_the_bottom_of_itself_for_its_strip() {
     let mut f = frame(&Layout::default());
-    f.make_foot();
-    assert_eq!(f.foot, Rect::new(248., 842. - FOOT, 916., FOOT));
+    f.make_feet([true, true]);
     assert_eq!(
-        f.panes,
+        f.feet,
         [
-            Rect::new(248., 78., 457.5, 764. - FOOT),
-            Rect::new(706.5, 78., 457.5, 764. - FOOT)
+            Rect::new(248., 842. - FOOT, 457.5, FOOT),
+            Rect::new(706.5, 842. - FOOT, 457.5, FOOT)
         ]
     );
+    assert_eq!(f.panes[0], Rect::new(248., 78., 457.5, 764. - FOOT));
+    // The line between them runs on down between the strips.
     let line = f.gaps.iter().find(|(g, _)| *g == Gap::Split).map(|(_, r)| r.bottom());
-    assert_eq!(line, Some(842. - FOOT));
+    assert_eq!(line, Some(842.));
 }
 
 #[test]
-fn stacked_drawings_give_the_strip_only_from_the_lower_one() {
+fn stacked_drawings_each_keep_their_strip_under_them_and_one_without_gives_nothing() {
     let mut f = Layout {
         stack: true,
         ..Layout::default()
     }
     .arrange(WIN, Panes::Both);
     let upper = f.panes[0];
-    f.make_foot();
-    assert_eq!(f.panes[0], upper);
-    assert_eq!(f.panes[1].bottom(), f.foot.y);
+    f.make_feet([false, true]);
+    assert_eq!((f.panes[0], f.feet[0]), (upper, Rect::default()));
+    assert_eq!(f.panes[1].bottom(), f.feet[1].y);
+    assert_eq!(f.feet[1].bottom(), 842.);
 }
 
 #[test]
@@ -145,13 +147,12 @@ fn tabs_share_a_spot_and_only_the_front_one_shows() {
 #[test]
 fn panels_move_along_a_side_with_their_tabs() {
     let mut layout = two_on_the_left();
-    layout.join(Library, Browse);
-    layout.show(Library, true);
-    assert_eq!(layout.groups(Side::Left), [vec![History], vec![Browse, Library]]);
-    layout.nudge(Library, false);
-    assert_eq!(layout.groups(Side::Left), [vec![Browse, Library], vec![History]]);
+    layout.join(Props, Browse);
+    assert_eq!(layout.groups(Side::Left), [vec![History], vec![Browse, Props]]);
+    layout.nudge(Props, false);
+    assert_eq!(layout.groups(Side::Left), [vec![Browse, Props], vec![History]]);
     layout.nudge(Browse, false);
-    assert_eq!(layout.groups(Side::Left), [vec![Browse, Library], vec![History]]);
+    assert_eq!(layout.groups(Side::Left), [vec![Browse, Props], vec![History]]);
 }
 
 #[test]
@@ -187,8 +188,8 @@ fn a_header_joins_an_edge_inserts_and_the_middle_does_nothing() {
     let head = layout.spot(Browse, &f, 1300., 60.).expect("over a header");
     assert_eq!((head.join, head.go), (true, DropMove::Join(Props)));
     let under = layout.spot(Browse, &f, 1300., 830.).expect("under the panel");
-    // Behind the one that is hidden there.
-    assert_eq!((under.join, under.go), (false, DropMove::To(Side::Right, 3)));
+    // Behind the two there.
+    assert_eq!((under.join, under.go), (false, DropMove::To(Side::Right, 2)));
     assert_eq!(layout.spot(Browse, &f, 700., 400.), None);
     // Nothing is at the bottom yet, so the whole strip lights up.
     let low = layout.spot(Browse, &f, 700., 820.).expect("the bottom");

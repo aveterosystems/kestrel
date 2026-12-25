@@ -9,7 +9,7 @@ use gpui_base::Scrollbar;
 
 use crate::{
     drawings::small_footprint,
-    parts::{finding::Shelf, view::Room},
+    parts::finding::Shelf,
     widgets::{glide_row, link, plate, press, ring, wash},
     workspace::Workspace,
 };
@@ -19,14 +19,14 @@ const LINE: f32 = 48.;
 const SIDE: f32 = 6.;
 
 impl Workspace {
-    pub(super) fn parts_list(&mut self, room: Room, cx: &mut Context<Self>) -> Div {
+    pub(super) fn parts_list(&mut self, cx: &mut Context<Self>) -> Div {
         let count = self.parts.rows.places.len();
         let body = if self.parts.shows_notes {
             self.library_notes()
         } else if count == 0 {
             self.empty_list(cx)
         } else {
-            self.filled_list(count, room, cx)
+            self.filled_list(count, cx)
         };
         div()
             .flex()
@@ -36,7 +36,7 @@ impl Workspace {
             .children(self.notes_line(cx))
     }
 
-    fn filled_list(&mut self, count: usize, room: Room, cx: &mut Context<Self>) -> AnyElement {
+    fn filled_list(&mut self, count: usize, cx: &mut Context<Self>) -> AnyElement {
         let theme = self.theme.clone();
         let (scroll, focus) = (self.parts.scroll.clone(), ring(&theme));
         let list = uniform_list(
@@ -46,8 +46,7 @@ impl Workspace {
                 let places = this.parts.rows.places.get(range.clone()).unwrap_or_default().to_vec();
                 this.need_thumbs(&places, cx);
                 let rows = places.into_iter().zip(range);
-                rows.filter_map(|(at, n)| this.part_row(n, at, room, cx))
-                    .collect::<Vec<_>>()
+                rows.filter_map(|(at, n)| this.part_row(n, at, cx)).collect::<Vec<_>>()
             }),
         )
         .track_scroll(&scroll)
@@ -59,7 +58,7 @@ impl Workspace {
             .relative()
             .flex_1()
             .min_h_0()
-            .mt(px(if room.is_panel() { 0. } else { 8. }))
+            .mt(px(8.))
             .track_focus(&self.parts.focus)
             .tab_index(0)
             .focus_visible(move |s| s.shadow(focus))
@@ -75,7 +74,7 @@ impl Workspace {
             .into_any_element()
     }
 
-    fn part_row(&self, n: usize, at: SymbolPlace, room: Room, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn part_row(&self, n: usize, at: SymbolPlace, cx: &mut Context<Self>) -> Option<AnyElement> {
         let search = self.parts.search.as_ref()?;
         let (library, entry) = search.index.symbol(at)?;
         let theme = &self.theme;
@@ -117,7 +116,7 @@ impl Workspace {
             .when(!is_on, |s| s.child(wash(theme.raised, 9.)))
             .child(small_footprint::picture(thumb.footprint, self.small_inks()))
             .child(texts)
-            .when(!room.is_panel() && !thumb.name.is_empty(), |s| {
+            .when(!thumb.name.is_empty(), |s| {
                 let tag = div().relative().flex_none().max_w(px(92.)).truncate();
                 s.child(tag.text_size(px(12.)).text_color(quiet).child(thumb.name))
             })

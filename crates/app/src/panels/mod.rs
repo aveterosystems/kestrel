@@ -62,7 +62,6 @@ impl Workspace {
             Panel::Simulation => self.simulation_body(window, cx),
             Panel::History => self.history_body(window, cx),
             Panel::Tables => self.tables_body(cx),
-            Panel::Library => self.parts_panel(rect.h, window, cx),
         });
         place(rect)
             .id(("panel", p as usize))
