@@ -6,8 +6,8 @@ use super::{UNSAVED, Writer};
 use crate::{Error, Node, Tree, length, number, quote};
 
 /// One sheet of the stack in the file, which may be one of several in a layer of insulation.
-struct Sheet<'a> {
-    layer: Node<'a>,
+pub(super) struct Sheet<'a> {
+    pub layer: Node<'a>,
     /// What stands before its words.
     first: Node<'a>,
     words: Vec<Node<'a>>,
@@ -27,24 +27,9 @@ impl Writer<'_> {
             }
         }
         if old.thickness != new.thickness {
-            self.thickness(tree)?;
+            set_thickness(self.tree.root(), tree, new.thickness)?;
         }
         Ok(())
-    }
-
-    fn thickness(&self, tree: &mut Tree) -> Result<(), Error> {
-        let (root, thickness) = (self.tree.root(), length(self.new.thickness));
-        let list = format!("(thickness {thickness})");
-        let Some(general) = root.get("general") else {
-            let first = root
-                .args()
-                .filter(|n| matches!(n.head(), b"version" | b"generator" | b"generator_version"));
-            return tree.insert(root.id(), first.last().map(Node::id), &format!("(general {list})"));
-        };
-        match general.get("thickness").and_then(|t| t.arg(0)) {
-            Some(word) => tree.replace(word.id(), &thickness),
-            None => tree.insert(general.id(), general.children().next().map(Node::id), &list),
-        }
     }
 
     /// The word in the table of layers that says what a copper layer is for.
@@ -93,7 +78,12 @@ impl Writer<'_> {
     }
 
     fn new_stack(&self, tree: &mut Tree) -> Result<(), Error> {
-        let sheets: Vec<String> = self.new.stackup.iter().map(|s| self.sheet_text(s)).collect();
+        let sheets: Vec<String> = self
+            .new
+            .stackup
+            .iter()
+            .map(|s| sheet_text(s, &self.new.layers))
+            .collect();
         let stack = format!("(stackup {})", sheets.join(" "));
         let root = self.tree.root();
         match root.get("setup") {
@@ -104,37 +94,56 @@ impl Writer<'_> {
             }
         }
     }
+}
 
-    /// A sheet as KiCad writes it.
-    fn sheet_text(&self, sheet: &StackLayer) -> String {
-        let named = self.new.layers.iter().find(|l| l.name == sheet.name);
-        let kind = match (sheet.kind, named) {
-            (StackKind::Copper(_), _) => "copper".to_owned(),
-            (StackKind::Core, _) => "core".to_owned(),
-            (StackKind::Prepreg, _) => "prepreg".to_owned(),
-            (StackKind::Finish, layer) => {
-                let side = if layer.is_some_and(|l| l.side == Side::Bottom) {
-                    "Bottom"
-                } else {
-                    "Top"
-                };
-                let what = match layer.map(|l| l.kind) {
-                    Some(LayerKind::Silk) => "Silk Screen",
-                    Some(LayerKind::Paste) => "Solder Paste",
-                    _ => "Solder Mask",
-                };
-                format!("{side} {what}")
-            }
-        };
-        let mut text = format!("(layer {} (type {})", quote(&sheet.name), quote(&kind));
-        if sheet.thickness > 0 {
-            text += &format!(" (thickness {})", length(sheet.thickness));
-        }
-        for (name, value) in words_of(sheet).into_iter().filter_map(|(n, v)| Some((n, v?))) {
-            text += &format!(" ({name} {value})");
-        }
-        text + ")"
+/// Says how thick the board is. `root` is that of the file as it was read, and `tree` takes the change.
+pub(super) fn set_thickness(root: Node, tree: &mut Tree, thickness: Nm) -> Result<(), Error> {
+    let thickness = length(thickness);
+    let list = format!("(thickness {thickness})");
+    let Some(general) = root.get("general") else {
+        let first = root
+            .args()
+            .filter(|n| matches!(n.head(), b"version" | b"generator" | b"generator_version"));
+        return tree.insert(root.id(), first.last().map(Node::id), &format!("(general {list})"));
+    };
+    match general.get("thickness").and_then(|t| t.arg(0)) {
+        Some(word) => tree.replace(word.id(), &thickness),
+        None => tree.insert(general.id(), general.children().next().map(Node::id), &list),
     }
+}
+
+/// A sheet as KiCad writes it.
+pub(super) fn sheet_text(sheet: &StackLayer, layers: &[Layer]) -> String {
+    let named = layers.iter().find(|l| l.name == sheet.name);
+    let kind = match (sheet.kind, named) {
+        (StackKind::Copper(_), _) => "copper".to_owned(),
+        (StackKind::Core, _) => "core".to_owned(),
+        (StackKind::Prepreg, _) => "prepreg".to_owned(),
+        (StackKind::Finish, layer) => {
+            let side = if layer.is_some_and(|l| l.side == Side::Bottom) {
+                "Bottom"
+            } else {
+                "Top"
+            };
+            let what = match layer.map(|l| l.kind) {
+                Some(LayerKind::Silk) => "Silk Screen",
+                Some(LayerKind::Paste) => "Solder Paste",
+                _ => "Solder Mask",
+            };
+            format!("{side} {what}")
+        }
+    };
+    let mut text = format!("(layer {} (type {})", quote(&sheet.name), quote(&kind));
+    if let Some(colour) = &sheet.colour {
+        text += &format!(" (color {})", quote(colour));
+    }
+    if sheet.thickness > 0 {
+        text += &format!(" (thickness {})", length(sheet.thickness));
+    }
+    for (name, value) in words_of(sheet).into_iter().filter_map(|(n, v)| Some((n, v?))) {
+        text += &format!(" ({name} {value})");
+    }
+    text + ")"
 }
 
 /// What a sheet says of its material, in the order KiCad has it.
@@ -147,7 +156,7 @@ fn words_of(sheet: &StackLayer) -> [(&'static str, Option<String>); 3] {
 }
 
 /// The sheets of a stack, in the order that reading gives them in.
-fn sheets_of(stack: Node) -> Vec<Sheet> {
+pub(super) fn sheets_of(stack: Node) -> Vec<Sheet> {
     let mut sheets = Vec::new();
     for layer in stack.all("layer") {
         let Some(name) = layer.args().next() else { continue };

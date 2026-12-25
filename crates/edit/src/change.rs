@@ -21,6 +21,9 @@ pub struct Change {
     pub regrouped: bool,
     /// The layer stack is another one.
     pub restacked: bool,
+    /// The board has other copper layers, and was read again for that. No number holds, and nothing says what became of
+    /// one thing or another.
+    pub relayered: bool,
     /// Areas, and footprints with areas, that only have other copper, in order, with the numbers they have now.
     pub refilled: Vec<Item>,
     /// Around what changed or went, as it was, texts included. Empty when nothing was there.
@@ -38,6 +41,7 @@ impl Default for Change {
             added: vec![],
             regrouped: false,
             restacked: false,
+            relayered: false,
             refilled: vec![],
             before: Rect::EMPTY,
             after: Rect::EMPTY,
@@ -53,6 +57,7 @@ impl Change {
             after: all(new, [&changed, &added]),
             regrouped: !Arc::ptr_eq(&old.groups, &new.groups) && old.groups != new.groups,
             restacked: stack_of(old) != stack_of(new),
+            relayered: false,
             changed,
             removed,
             added,
@@ -66,7 +71,7 @@ impl Change {
 
     /// Whether nothing is different but the copper of areas, which follows from the rest.
     pub fn is_only_copper(&self) -> bool {
-        self.touches_nothing() && !self.regrouped && !self.restacked
+        self.touches_nothing() && !self.regrouped && !self.restacked && !self.relayered
     }
 
     /// Whether everything on the board is where it was, as it was.
@@ -76,6 +81,9 @@ impl Change {
 
     /// The number an item has after the step, or `None` when it is gone.
     pub fn follow(&self, item: Item) -> Option<Item> {
+        if self.relayered {
+            return None;
+        }
         if let Item::Property(f, p) = item {
             let Some(Item::Footprint(f)) = self.follow(Item::Footprint(f)) else {
                 return None;
@@ -128,6 +136,7 @@ impl Change {
             added: self.removed.clone(),
             regrouped: self.regrouped,
             restacked: self.restacked,
+            relayered: self.relayered,
             refilled: self.refilled_before().collect(),
             before: self.after,
             after: self.before,

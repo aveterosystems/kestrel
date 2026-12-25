@@ -10,7 +10,7 @@
 //! `part` and `pad` change items of their kind, and `carried` moves the ones the model has only as lines and
 //! texts. `fresh` and `fresh_part` write new items, `template` writes parts from their library's file, `place`
 //! puts them in, `stackup` changes what the board is made of, `uuid` names them, `groups` says who is with whom, and `marks` reads what the model keeps by number.
-//! `new_project` makes the files of an empty one.
+//! `new_project` makes the files of an empty one, and `relayer` gives a board more or fewer copper layers.
 
 mod carried;
 mod copper;
@@ -27,6 +27,7 @@ mod part;
 mod place;
 mod points;
 mod pour;
+mod relayer;
 mod schematic;
 mod shape;
 mod stackup;
@@ -53,6 +54,7 @@ use uuid::Uuids;
 
 pub(crate) use marks::read_marks;
 pub use new_project::new_project;
+pub use relayer::relayer;
 pub use schematic::{library_symbol_text, new_sheet_path, write_schematic};
 
 /// An edit of something the model holds, but that no command makes yet.

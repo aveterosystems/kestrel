@@ -22,7 +22,7 @@ use std::path::Path;
 
 use crate::Error;
 
-use edits::Edit;
+pub(crate) use edits::Edit;
 pub use node::{Children, Node};
 use repair::repair;
 pub use repair::{Repair, RepairKind};

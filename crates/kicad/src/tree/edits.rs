@@ -10,7 +10,7 @@ use crate::layout::prettify;
 
 /// New text for a range of the old one.
 #[derive(Clone, Debug)]
-pub(super) struct Edit {
+pub(crate) struct Edit {
     pub range: Range<usize>,
     pub text: String,
 }
@@ -39,6 +39,12 @@ impl Tree {
     /// Takes a node out, with the space in front of it.
     pub fn remove(&mut self, id: u32) -> Result<(), Error> {
         let node = self.node(id).ok_or(Error::Edit("there is no such place in the file"))?;
+        let Edit { range, text } = self.removal(node);
+        self.edit(range, text)
+    }
+
+    /// What it takes to take a node out, with the space in front of it.
+    pub(crate) fn removal(&self, node: Node) -> Edit {
         let Range { mut start, end } = node.span();
         while start > 0 && is_space(self.text[start - 1]) {
             start -= 1;
@@ -50,7 +56,22 @@ impl Tree {
         }
         let would_join = self.is_word_part(start.checked_sub(1)) && self.is_word_part(Some(end));
         let gap = if would_join && !follows_comment { " " } else { "" };
-        self.edit(start..end, gap.to_owned())
+        Edit {
+            range: start..end,
+            text: gap.to_owned(),
+        }
+    }
+
+    /// Carries out very many edits, of which none may touch another or what was edited before. One at a time would
+    /// take the longer the more there are.
+    pub(crate) fn edit_all(&mut self, edits: Vec<Edit>) -> Result<(), Error> {
+        self.edits.extend(edits);
+        self.edits.sort_by_key(|e| (e.range.start, e.range.end));
+        let overlap = |pair: &[Edit]| pair[1].range.start < pair[0].range.end;
+        if self.edits.windows(2).any(overlap) {
+            return Err(Error::Edit("two changes were for the same place in the file"));
+        }
+        Ok(())
     }
 
     /// Adds `text`, which must be one word, string or list, to the list `parent`: after its child

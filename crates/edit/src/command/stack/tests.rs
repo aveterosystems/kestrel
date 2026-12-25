@@ -11,7 +11,11 @@ fn board() -> Board {
             Some((_, "Mask")) => LayerKind::Mask,
             _ => LayerKind::User,
         },
-        side: Side::Inner,
+        side: match name {
+            "F.Cu" => Side::Top,
+            "B.Cu" => Side::Bottom,
+            _ => Side::Inner,
+        },
     };
     let names = ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu", "F.Mask", "B.Mask"];
     let bare = Board {
@@ -114,4 +118,129 @@ fn a_change_is_one_step_and_goes_back_whole() {
     assert_eq!(parts(history.board()), parts(&before));
     history.go_to(3);
     assert_eq!(parts(history.board()), parts(&after));
+}
+
+fn kinds(plan: &Relayered) -> String {
+    let letter = |(sheet, _): &(StackLayer, _)| match sheet.kind {
+        StackKind::Copper(_) => 'C',
+        StackKind::Core => 'o',
+        StackKind::Prepreg => 'p',
+        StackKind::Finish => '-',
+    };
+    plan.sheets.iter().map(letter).collect()
+}
+
+/// Which layers the new ones were, with a dot for one that is new.
+fn were(plan: &Relayered) -> String {
+    let one = |(_, was): &(Layer, Option<LayerId>)| was.map_or(".".to_owned(), |l| l.0.to_string());
+    plan.copper.iter().map(one).collect()
+}
+
+/// The board as it would be with nothing on it.
+fn bare(board: &Board, plan: &Relayered) -> Board {
+    let others = board.layers.iter().skip(board.copper().count()).cloned();
+    Board {
+        layers: Arc::new(plan.copper.iter().map(|c| c.0.clone()).chain(others).collect()),
+        stackup: Arc::new(plan.sheets.iter().map(|s| s.0.clone()).collect()),
+        ..board.clone()
+    }
+}
+
+#[test]
+fn copper_layers_are_added_in_pairs_as_far_from_either_side() {
+    let mut board = board();
+    Arc::make_mut(&mut board.layers)[1].title = Some("GND".into());
+    // -CoCpCoC-
+    let below = |n| add_layers(&board, LayerId(n), true).unwrap();
+    let top = below(0);
+    assert_eq!((kinds(&top).as_str(), were(&top).as_str()), ("-CpCoCpCoCpC-", "0.12.3"));
+    let middle = below(1);
+    assert_eq!(
+        (kinds(&middle).as_str(), were(&middle).as_str()),
+        ("-CoCpCpCpCoC-", "01..23")
+    );
+    let names: Vec<&str> = top.copper.iter().map(|c| &*c.0.name).collect();
+    assert_eq!(names, ["F.Cu", "In1.Cu", "In2.Cu", "In3.Cu", "In4.Cu", "B.Cu"]);
+    assert_eq!(
+        top.copper[2].0.title.as_deref(),
+        Some("GND"),
+        "a name goes with its layer"
+    );
+    assert_eq!(top.sheets[4].0.name.as_ref(), "dielectric 2");
+    let new = bare(&board, &top);
+    assert!(is_symmetric(&new.stackup) && known(&new));
+    // The same pair, asked for from the other side.
+    assert_eq!(add_layers(&board, LayerId(3), false).unwrap(), top);
+    assert!(add_layers(&board, LayerId(0), false).is_err());
+    assert!(add_layers(&board, LayerId(3), true).is_err());
+    assert!(add_layers(&board, LayerId(9), true).is_err());
+}
+
+fn known(board: &Board) -> bool {
+    let copper = board.stackup.iter().filter_map(|s| match s.kind {
+        StackKind::Copper(layer) => Some((layer, s.name.clone())),
+        _ => None,
+    });
+    copper.eq(board.copper().map(|l| (l, board.layers[l.0 as usize].name.clone())))
+}
+
+#[test]
+fn a_pair_that_was_added_can_go_again() {
+    let board = board();
+    for (beside, is_below) in [(0, true), (1, true), (1, false), (2, true), (3, false)] {
+        let more = add_layers(&board, LayerId(beside), is_below).unwrap();
+        let added = more.copper.iter().position(|c| c.1.is_none()).unwrap();
+        let new = bare(&board, &more);
+        let back = remove_layers(&new, LayerId(added as u8)).unwrap();
+        let back = bare(&new, &back);
+        assert_eq!(back.layers, board.layers, "beside {beside}");
+        assert!(is_symmetric(&back.stackup) && known(&back));
+    }
+    assert!(remove_layers(&board, LayerId(0)).is_err() && remove_layers(&board, LayerId(3)).is_err());
+}
+
+#[test]
+fn there_are_between_2_and_32_copper_layers() {
+    let mut board = board();
+    while let Ok(plan) = add_layers(&board, LayerId(1), true) {
+        board = bare(&board, &plan);
+    }
+    assert_eq!(board.copper().count(), 32);
+    while let Ok(plan) = remove_layers(&board, LayerId(1)) {
+        board = bare(&board, &plan);
+    }
+    assert_eq!((board.copper().count(), kinds_of(&board).as_str()), (2, "-CoC-"));
+    let without = Board {
+        stackup: Arc::default(),
+        ..board
+    };
+    assert!(add_layers(&without, LayerId(0), true).is_err(), "it has no stack");
+}
+
+fn kinds_of(board: &Board) -> String {
+    let sheets = board.stackup.iter().cloned().map(|s| (s, None)).collect();
+    kinds(&Relayered { copper: vec![], sheets })
+}
+
+#[test]
+fn a_layer_stays_while_a_via_ends_on_it() {
+    let mut board = board();
+    let via = |from, to| Via {
+        span: (LayerId(from), LayerId(to)),
+        at: Point::ZERO,
+        size: 600_000,
+        drill: 300_000,
+        kind: ViaKind::Blind,
+        pads: LayerSet::default(),
+        net: NetId::NONE,
+        locked: false,
+        src: None,
+    };
+    board.vias = Arc::new(vec![via(0, 3)]);
+    assert!(remove_layers(&board, LayerId(1)).is_ok());
+    board.vias = Arc::new(vec![via(0, 2)]);
+    assert!(
+        remove_layers(&board, LayerId(1)).is_err(),
+        "it ends on the opposite one"
+    );
 }

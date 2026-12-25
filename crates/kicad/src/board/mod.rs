@@ -78,6 +78,11 @@ pub fn load_board_copy(copy: &Path, path: &Path) -> Result<LoadedBoard, Error> {
             wanted: "board",
         });
     }
+    Ok(from_tree(tree, path))
+}
+
+/// Reads a board from its text, with everything else from where its file is.
+pub(crate) fn from_tree(tree: Tree, path: &Path) -> LoadedBoard {
     let project = Project::read(&path.with_extension("kicad_pro"));
     let bad_project = project.is_err();
     let (mut board, mut notes) = assembly::read_board(&tree, project.unwrap_or(None));
@@ -85,5 +90,5 @@ pub fn load_board_copy(copy: &Path, path: &Path) -> Result<LoadedBoard, Error> {
     if bad_project {
         notes.insert(0, Note::of_project());
     }
-    Ok(LoadedBoard { board, tree, notes })
+    LoadedBoard { board, tree, notes }
 }
