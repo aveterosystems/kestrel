@@ -19,7 +19,8 @@ impl Default for Layout {
             hidden: [History].into(),
             fold: BTreeSet::new(),
             grow: BTreeMap::new(),
-            size: [236., 304., 246.],
+            // The two sides are the same width, so the middle sits in the middle.
+            size: [270., 270., 246.],
             off: [false; 3],
             split: 0.5,
             stack: false,
