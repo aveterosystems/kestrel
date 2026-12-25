@@ -194,7 +194,7 @@ All paths are below `crates/app/src`.
 | Clicks, boxes and what lights up | `drawings/pointer.rs`, then `pointer.rs` and `look.rs` of the drawing |
 | Which layers show, dimming, the selection filter | `drawings/shows.rs` |
 | Going from sheet to sheet | `drawings/schematic/sheets.rs` |
-| The letters of schematics, and the switch for KiCad's | `schematic/letters/` in `crates/render`, `drawings/schematic/lettering.rs` |
+| The letters of schematics, KiCad's or our own, and European and US symbols | The choices are in `drawings/schematic/style.rs`; what they look like is in `schematic/letters/` and `schematic/symbol_style/` in `crates/render/src` |
 | The board in 3D, its cube and its cutting slider | `drawings/board_3d/` |
 | **Panels** | |
 | Layers; nets, parts and sheets; health | `panels/layers.rs`, `panels/browse.rs`, `panels/health.rs` |

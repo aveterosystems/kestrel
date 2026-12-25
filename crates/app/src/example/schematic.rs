@@ -185,8 +185,10 @@ fn symbol_def(id: &str, reference: &str, pins: &[(&str, &str)]) -> SymbolDef {
             .map(|(i, pin)| pin_def(i, pins.len(), pin.0, reference))
             .collect(),
     };
+    let letters = reference.trim_end_matches(|c: char| c.is_ascii_digit());
     SymbolDef {
         id: id.into(),
+        properties: vec![property("Reference", letters, (0., 0.), HAlign::Left, false)],
         show_pin_numbers: !two,
         show_pin_names: !two,
         pin_name_offset: mm(0.508),

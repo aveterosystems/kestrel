@@ -99,7 +99,7 @@ impl Workspace {
             "delete" => self.delete_from_sheet(items, cx),
             "move" => self.carry_on_sheet(self.pointer_on_sheet(), false, cx),
             "rotate" | "rotateback" => {
-                let about = pivot(self.drafting.history.schematic(), &items);
+                let about = pivot(self.drafting.history.schematic(), &items, &self.displaced(&items));
                 let clockwise = id == "rotateback";
                 self.draft(
                     &Command::Turn {
@@ -112,7 +112,7 @@ impl Workspace {
                 );
             }
             "mirror" | "mirrorup" => {
-                let about = pivot(self.drafting.history.schematic(), &items);
+                let about = pivot(self.drafting.history.schematic(), &items, &self.displaced(&items));
                 let along = if id == "mirror" { Axis::X } else { Axis::Y };
                 self.draft(
                     &Command::Mirror {
@@ -193,7 +193,7 @@ impl Workspace {
     }
 
     fn duplicate_on_sheet(&mut self, items: Vec<SheetItem>, cx: &mut Context<Self>) {
-        let area = places(self.drafting.history.schematic(), &items);
+        let area = places(self.drafting.history.schematic(), &items, &[]);
         let command = Command::Duplicate {
             items,
             by: FAR,
@@ -222,8 +222,9 @@ impl Workspace {
     /// Puts things at the same distance from each other, between the first and the last.
     fn space_on_sheet(&mut self, items: Vec<SheetItem>, along: Axis, cx: &mut Context<Self>) {
         let schematic = self.drafting.history.schematic();
+        let displaced = self.displaced(&items);
         let far = |item: &SheetItem| {
-            let middle = middle(places(schematic, std::slice::from_ref(item)));
+            let middle = middle(places(schematic, std::slice::from_ref(item), &displaced));
             if along == Axis::X { middle.x } else { middle.y }
         };
         let mut places: Vec<_> = items.iter().map(|item| (far(item), *item)).collect();
@@ -247,7 +248,10 @@ impl Workspace {
                 by,
                 wires: FOLLOW,
             };
-            match command.on(outcomes.last().map_or(schematic, |o| &o.schematic)) {
+            match self
+                .as_seen(&command)
+                .on(outcomes.last().map_or(schematic, |o| &o.schematic))
+            {
                 Ok(outcome) => outcomes.push(outcome),
                 Err(why) => return self.flash(why.to_string(), cx),
             }

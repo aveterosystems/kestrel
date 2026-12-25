@@ -3,12 +3,14 @@
 use ecad_edit::schematic::{Command, Corners, Error, Outcome, SheetItem, Wires};
 use ecad_model::{Point, Schematic};
 
-use crate::drafting::fresh::Template;
+use crate::drafting::{fresh::Template, seen::from_places};
 
 /// What goes with the pointer.
 pub(crate) struct Carried {
     /// By the numbers of the schematic they are on now, which has whatever is new.
     pub(super) items: Vec<SheetItem>,
+    /// The texts among them that were seen so far from their places when they were picked up.
+    pub(super) displaced: Vec<(SheetItem, Point)>,
     /// What has already happened to them, each from the schematic of the one before.
     pub(super) outcomes: Vec<Outcome>,
     /// What the step will be called.
@@ -45,6 +47,11 @@ impl Carried {
         self.outcomes.last().map_or(base, |o| &o.schematic)
     }
 
+    /// The texts that are still to go from where they are seen. The first thing that happens to them takes them there.
+    pub(super) fn displaced(&self) -> &[(SheetItem, Point)] {
+        if self.outcomes.is_empty() { &self.displaced } else { &[] }
+    }
+
     pub(super) fn wires(&self) -> Wires {
         if self.loose || self.is_new {
             Wires::Leave
@@ -60,12 +67,13 @@ impl Carried {
             by: self.by,
             wires: self.wires(),
         };
-        self.now = Some(shift.on(self.schematic(base))?);
+        self.now = Some(from_places(self.displaced().to_vec(), shift).on(self.schematic(base))?);
         Ok(())
     }
 
     /// Does something else to them, such as turning them, before they go where the pointer is.
-    pub(super) fn change(&mut self, base: &Schematic, command: &Command) -> Result<(), Error> {
+    pub(super) fn change(&mut self, base: &Schematic, command: Command) -> Result<(), Error> {
+        let command = from_places(self.displaced().to_vec(), command);
         let outcome = command.on(self.schematic(base))?;
         self.items = self.items.iter().filter_map(|i| outcome.change.follow(*i)).collect();
         self.outcomes.push(outcome);

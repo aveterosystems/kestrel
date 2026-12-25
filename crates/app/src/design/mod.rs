@@ -36,7 +36,7 @@ use ecad_edit::{Change, schematic};
 use ecad_kicad::NetClasses;
 use ecad_model::{Board, LayerId, NetClass, NetId, Schematic};
 use ecad_nets::Nets;
-use ecad_render::{Lettering, Scene, SheetScene, three::Library};
+use ecad_render::{Scene, SheetScene, SheetStyle, three::Library};
 use ecad_sim::Setup;
 use rayon::prelude::*;
 
@@ -75,7 +75,7 @@ pub(crate) struct Design {
     /// Every use of a sheet ready to draw.
     pub sheets: Vec<Option<Arc<SheetScene>>>,
     /// What the texts of the sheets are drawn with, as the user wants it.
-    pub lettering: Lettering,
+    pub sheet_style: SheetStyle,
     /// What the user said about power and heat, and where that is kept. Without a place it is not kept.
     pub setup: Setup,
     pub setup_file: Option<PathBuf>,
@@ -94,14 +94,14 @@ pub(crate) fn usual_class() -> NetClass {
     }
 }
 
-fn draw_sheets(schematic: &Schematic, nets: &Arc<Nets>, lettering: Lettering) -> Vec<Option<Arc<SheetScene>>> {
-    let one = |i| SheetScene::lettered(schematic, i, nets, lettering).map(Arc::new);
+fn draw_sheets(schematic: &Schematic, nets: &Arc<Nets>, sheet_style: SheetStyle) -> Vec<Option<Arc<SheetScene>>> {
+    let one = |i| SheetScene::styled(schematic, i, nets, sheet_style).map(Arc::new);
     (0..schematic.instances.len()).into_par_iter().map(one).collect()
 }
 
 impl Design {
     pub(crate) fn new(board: Board, schematic: impl Into<Arc<Schematic>>) -> Self {
-        Self::with_classes(board, schematic, Lettering::default(), &mut |_| usual_class())
+        Self::with_classes(board, schematic, SheetStyle::default(), &mut |_| usual_class())
     }
 
     /// What there is before a project is opened.
@@ -116,7 +116,7 @@ impl Design {
     pub(crate) fn with_classes(
         board: Board,
         schematic: impl Into<Arc<Schematic>>,
-        lettering: Lettering,
+        sheet_style: SheetStyle,
         class_of: &mut dyn FnMut(&str) -> NetClass,
     ) -> Self {
         // What an edit leaves alone is known by being the very same, so it starts from what the history has.
@@ -133,14 +133,14 @@ impl Design {
         let board = joined(board, &schematic, &nets, class_of);
         let (scene, sheets) = rayon::join(
             || Arc::new(Scene::build(&board)),
-            || draw_sheets(&schematic, &nets, lettering),
+            || draw_sheets(&schematic, &nets, sheet_style),
         );
         Self {
             name,
             facts: Arc::new(Facts::new(&board, &schematic, &nets)),
             scene,
             sheets,
-            lettering,
+            sheet_style,
             board,
             has_board,
             file: None,
@@ -158,15 +158,15 @@ impl Design {
 
     /// Every use of a sheet, drawn as a whole.
     pub(crate) fn draw_sheets(&self) -> Vec<Option<Arc<SheetScene>>> {
-        draw_sheets(&self.schematic, &self.nets, self.lettering)
+        draw_sheets(&self.schematic, &self.nets, self.sheet_style)
     }
 
-    /// Whether all sheets are drawn with the letters they should have.
-    pub(crate) fn is_lettered(&self) -> bool {
+    /// Whether all sheets are drawn in the style they should have.
+    pub(crate) fn is_in_style(&self) -> bool {
         self.sheets
             .iter()
             .flatten()
-            .all(|sheet| sheet.lettering == self.lettering)
+            .all(|sheet| sheet.style == self.sheet_style)
     }
 
     /// The design with the empty board of its file, for a schematic whose board is still to be made. `None` when there

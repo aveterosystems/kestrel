@@ -73,7 +73,7 @@ When the schematic changes, Kestrel lists what differs. You choose what to take 
 | Area | What you can do |
 |---|---|
 | **Files** | Opens KiCad projects, boards, schematics, libraries and custom rules · saves back to the same files · recovers your work after a crash |
-| **Views** | 2D and 3D, alone or beside the schematic · real part models · all layers, one, or the others dimmed · dark, light and your own colours |
+| **Views** | 2D and 3D, alone or beside the schematic · real part models · all layers, one, or the others dimmed · European or US symbols, whatever the files hold · dark, light and your own colours |
 | **Finding things** | Nets that light up on board and schematic together · one search box for parts, nets and commands · tables you can save as CSV · measuring |
 | **Editing the board** | Move, rotate, flip, align, space, group, copy, lock and delete · copper areas refilled after every edit · the board updated from its schematic · undo for all of it, with a history |
 | **Drawing schematics** | Wires, buses, labels, power symbols, child sheets and texts · drag with the wires following · numbering |

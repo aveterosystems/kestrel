@@ -7,9 +7,9 @@ use ecad_nets::{Item, Net, Nets, Page};
 
 use super::{
     draw,
-    letters::Lettering,
     painter::Painter,
     steps::{Drawing, Hidden},
+    style::SheetStyle,
 };
 use crate::geometry::Solid;
 
@@ -19,14 +19,16 @@ pub struct SheetScene {
     pub schematic: Schematic,
     /// A place in [`Schematic::instances`].
     pub instance: usize,
+    pub style: SheetStyle,
+    /// The schematic with its symbols in that style and their texts out of the way, which is what is drawn and
+    /// picked. It is of no use to anything that reads or saves a design.
+    pub(super) drawn: Schematic,
     /// The nets of the whole schematic. There are none in a [patch](Self::patched).
     pub nets: Arc<Nets>,
     /// The sheet of paper.
     pub page: Rect,
     /// What is on it, without the frame. The whole page when there is nothing.
     pub bounds: Rect,
-    /// What its texts are drawn with.
-    pub lettering: Lettering,
     pub(crate) origin: Point,
     /// Everything there was when it was drawn as a whole.
     pub(crate) drawing: Arc<Drawing>,
@@ -42,33 +44,28 @@ pub struct SheetScene {
 impl SheetScene {
     /// `None` when there is no such use of a sheet. `nets` are those of the same schematic.
     pub fn build(schematic: &Schematic, instance: usize, nets: &Arc<Nets>) -> Option<Self> {
-        Self::lettered(schematic, instance, nets, Lettering::default())
+        Self::styled(schematic, instance, nets, SheetStyle::default())
     }
 
-    /// The same with its texts in other letters.
-    pub fn lettered(schematic: &Schematic, instance: usize, nets: &Arc<Nets>, lettering: Lettering) -> Option<Self> {
-        Self::make(schematic, instance, nets, lettering, true)
+    /// The same drawn in another style.
+    pub fn styled(schematic: &Schematic, instance: usize, nets: &Arc<Nets>, style: SheetStyle) -> Option<Self> {
+        Self::make(schematic, instance, nets, style, true)
     }
 
     /// The same without the frame and the title block, for a symbol that is looked at by itself.
     pub fn without_frame(schematic: &Schematic, instance: usize, nets: &Arc<Nets>) -> Option<Self> {
-        Self::make(schematic, instance, nets, Lettering::default(), false)
+        Self::make(schematic, instance, nets, SheetStyle::default(), false)
     }
 
-    fn make(
-        schematic: &Schematic,
-        instance: usize,
-        nets: &Arc<Nets>,
-        lettering: Lettering,
-        framed: bool,
-    ) -> Option<Self> {
+    fn make(schematic: &Schematic, instance: usize, nets: &Arc<Nets>, style: SheetStyle, framed: bool) -> Option<Self> {
+        let drawn = style.apply(schematic, instance, Some(nets));
         let page = Page {
             nets: Some(nets),
-            ..Page::new(schematic, instance)?
+            ..Page::new(&drawn, instance)?
         };
         let (w, h) = draw::paper(&page.sheet().title.paper);
         let paper = Rect::around([Point::ZERO, Point::new(w, h)]);
-        let mut p = Painter::new(Point::new(w / 2, h / 2), lettering);
+        let mut p = Painter::new(Point::new(w / 2, h / 2), style.lettering);
         draw::sheet(&mut p, &page);
         let bounds = p.hits.iter().fold(Rect::EMPTY, |r, h| r.union(h.1.bounds()));
         if framed {
@@ -80,35 +77,53 @@ impl SheetScene {
         Some(Self {
             schematic: schematic.clone(),
             instance,
+            style,
             nets: nets.clone(),
             page: paper,
             bounds: if bounds.is_empty() { paper } else { bounds },
-            lettering,
             origin,
             drawing: Arc::new(drawing),
             hidden: Hidden::default(),
             over: Drawing::default(),
             hits,
             whole: None,
+            drawn,
         })
     }
 
-    /// The page it is, with its nets.
+    /// The page as it is drawn, with its nets.
     pub(super) fn page(&self) -> Page<'_> {
         Page {
-            schematic: &self.schematic,
+            schematic: &self.drawn,
             instance: self.instance,
             nets: Some(&self.nets),
         }
     }
 
-    /// The sheet this is a use of.
+    /// The sheet this is a use of, as it is drawn.
     pub fn sheet(&self) -> &Sheet {
         self.page().sheet()
     }
 
+    /// How far from its place in the design a text is drawn, which is nothing for most. Whoever moves a text on the
+    /// sheet begins from there: it lands where it is seen to once this is added to the way it went.
+    pub fn text_shift(&self, item: Item) -> Point {
+        let at = |schematic: &Schematic| {
+            let Item::Field(symbol, field) = item else { return None };
+            let sheet = Page::new(schematic, self.instance)?.sheet();
+            let field = sheet.symbols.get(symbol as usize)?.properties.get(field as usize)?;
+            Some(field.text.at)
+        };
+        at(&self.drawn)
+            .zip(at(&self.schematic))
+            .map_or(Point::ZERO, |(drawn, own)| drawn - own)
+    }
+
     /// The same after a change to other sheets alone.
     pub fn with_nets(&self, schematic: &Schematic, nets: &Arc<Nets>) -> Self {
+        let mut drawn = schematic.clone();
+        let sheet = schematic.instances[self.instance].sheet;
+        Arc::make_mut(&mut drawn.sheets)[sheet] = self.drawn.sheets[sheet].clone();
         Self {
             schematic: schematic.clone(),
             nets: nets.clone(),
@@ -117,6 +132,7 @@ impl SheetScene {
             over: Drawing::default(),
             hits: self.hits.clone(),
             whole: None,
+            drawn,
             ..*self
         }
     }

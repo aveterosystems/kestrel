@@ -21,7 +21,11 @@ fn covered(gpu: &mut Gpu, text: &str, angle: f64, lettering: Lettering, scale: f
     let sheet = Arc::make_mut(&mut Arc::make_mut(&mut schematic.sheets)[0]);
     Arc::make_mut(&mut sheet.texts)[0].angle = angle;
     let nets = Arc::new(Nets::build(&schematic));
-    let scene = SheetScene::lettered(&schematic, 0, &nets, lettering).unwrap();
+    let style = SheetStyle {
+        lettering,
+        ..Default::default()
+    };
+    let scene = SheetScene::styled(&schematic, 0, &nets, style).unwrap();
     let side = (scale * 6.0) as u32;
     let mut view = SheetView::new(Camera::fit(scene.page, [side; 2], 0.0, false));
     view.camera.centre = [50.3e6, 49.1e6];

@@ -1,6 +1,6 @@
 //! Draws one use of a sheet to a PNG: `sheet top.kicad_sch out.png [key=value]...`
 //! Keys: sheet=number or name, at=x,y (mm), width=mm, light, net=name, from=x,y, grid=mm, lines, size=w,h, ratio,
-//! theme=light, kicad (its letters), select=R1, hover=R1, time=seconds, page
+//! theme=light, kicad (its letters), symbols=european or us, select=R1, hover=R1, time=seconds, page
 
 use std::{path::Path, sync::Arc, time::Instant};
 
@@ -33,7 +33,13 @@ fn main() {
     } else {
         Lettering::Plex
     };
-    let scene = SheetScene::lettered(&schematic, instance, &nets, lettering).expect("no such sheet");
+    let symbols = match get("symbols") {
+        Some("european") => SymbolStyle::European,
+        Some("us") => SymbolStyle::American,
+        _ => SymbolStyle::AsDrawn,
+    };
+    let style = SheetStyle { lettering, symbols };
+    let scene = SheetScene::styled(&schematic, instance, &nets, style).expect("no such sheet");
     println!(
         "scene {:?}, {:?}, on it {:?}",
         start.elapsed(),

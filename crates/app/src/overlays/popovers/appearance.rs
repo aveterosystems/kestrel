@@ -1,4 +1,5 @@
 //! Dark or light, the colour scheme, the letters of schematics, and the colour of each layer.
+//! Dark or light, the colour scheme, how symbols are drawn, and the colour of each layer.
 
 use gpui::{
     AnyElement, Context, FontWeight, IntoElement, Styled, div, linear_color_stop, linear_gradient, prelude::*, px,
@@ -32,7 +33,7 @@ impl Workspace {
         out.push(self.schemes(cx));
         out.push(heading("Your own").into_any_element());
         out.extend(self.own_scheme(cx));
-        out.extend(self.lettering_switch(cx));
+        out.extend(self.sheet_style_choices(cx));
         out.push(
             heading("Layer colours")
                 .child(

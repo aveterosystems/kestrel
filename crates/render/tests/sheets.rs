@@ -57,7 +57,11 @@ fn letters_of_every_kind() {
     with_gpu(|gpu| {
         let schematic = sheets::load(&sheets::letters());
         let nets = Arc::new(Nets::build(&schematic));
-        let kicad = SheetScene::lettered(&schematic, 0, &nets, Lettering::KiCad).unwrap();
+        let style = SheetStyle {
+            lettering: Lettering::KiCad,
+            ..Default::default()
+        };
+        let kicad = SheetScene::styled(&schematic, 0, &nets, style).unwrap();
         let sheet = gpu.upload_sheet(kicad);
         let view = SheetView::new(Camera::fit(sheet.scene.bounds, [1200, 480], 8.0, false));
         compare("sheet-kicad-letters", &gpu.draw_sheet(&sheet, &view, [1200, 480]));

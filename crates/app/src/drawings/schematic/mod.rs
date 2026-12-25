@@ -1,7 +1,7 @@
 //! The schematic, one sheet at a time.
 //!
 //! - `look`: what is drawn, in which colours, and what is lit
-//! - `lettering`: which letters the sheets are drawn with
+//! - `style`: the letters and the symbols that the user wants on every sheet
 //! - `sheets`: going from sheet to sheet, and bringing things into view
 //! - `pointer`: what a click, a box or the pointer means here
 //! - `describe`: what is said of a thing on a sheet
@@ -9,10 +9,10 @@
 
 mod alone;
 mod describe;
-mod lettering;
 mod look;
 mod pointer;
 mod sheets;
+mod style;
 #[cfg(test)]
 mod tests;
 

@@ -11,7 +11,7 @@ use std::{
 };
 
 use ecad_kicad::{LoadedBoard, LoadedSchematic, NetClasses};
-use ecad_render::{Lettering, three::Library};
+use ecad_render::{SheetStyle, three::Library};
 use ecad_sim::Setup;
 
 use crate::{
@@ -30,7 +30,7 @@ use crate::{
 
 /// Reads a KiCad project from any one of its files, with those of them from a recovery copy that it has. This is the one place files come in: it runs off the interface thread, and an error is shown to the user as
 /// it stands.
-pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, lettering: Lettering) -> Result<Design, String> {
+pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, sheet_style: SheetStyle) -> Result<Design, String> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     if !path.exists() {
         return Err(format!("{name} is not there any more."));
@@ -78,7 +78,7 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, lettering: Let
     let mut design = Design::with_classes(
         board.as_ref().map(|b| b.board.clone()).unwrap_or_default(),
         schematic.as_ref().map(|s| s.schematic.clone()).unwrap_or_default(),
-        lettering,
+        sheet_style,
         &mut |net| classes.of(net),
     );
     design.demands = Arc::new(demands);
@@ -112,7 +112,7 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, lettering: Let
 /// The same without a recovery copy.
 #[cfg(test)]
 pub(crate) fn open_design(path: &Path) -> Result<Design, String> {
-    open_with(path, None, Lettering::default())
+    open_with(path, None, SheetStyle::default())
 }
 
 /// A file that was read, one that failed, or none if it is not there.

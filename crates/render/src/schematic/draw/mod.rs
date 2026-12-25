@@ -25,6 +25,7 @@ pub use frame::frame;
 pub use labels::{label, sheet_pin};
 pub use paper::paper;
 pub use pins::pin_ends;
+pub use shapes::shape;
 pub use symbols::symbol;
 pub use wires::{dot, wire_width};
 

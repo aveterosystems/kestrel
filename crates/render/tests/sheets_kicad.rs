@@ -153,7 +153,11 @@ fn project(gpu: &mut gpu::Gpu, name: &str, top: &Path, out: &mut Vec<Share>) {
         let path = Page::new(&schematic, i).unwrap().path();
         let path = path.trim_end_matches('/');
         let svg = folder.join(format!("{stem}{}.svg", path.replace('/', "-")));
-        let scene = SheetScene::lettered(&schematic, i, &nets, Lettering::KiCad).unwrap();
+        let style = SheetStyle {
+            lettering: Lettering::KiCad,
+            ..Default::default()
+        };
+        let scene = SheetScene::styled(&schematic, i, &nets, style).unwrap();
         let (w, h) = (scene.page.max.x as f64 / 1e6, scene.page.max.y as f64 / 1e6);
         let scale = (8000.0 / w.max(h)).min(20.0);
         let size = [w, h].map(|l| (l * scale).ceil() as u32);
