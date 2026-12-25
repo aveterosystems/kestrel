@@ -102,6 +102,7 @@ fn a_change_is_one_step_and_goes_back_whole() {
     };
     let done = history.apply(&set(2, to, true)).unwrap();
     assert!(done.change.restacked && !done.change.is_only_copper());
+    assert!(history.is_filled(), "no copper runs elsewhere for it");
     history
         .apply(&set(3, SheetSetting::Use(CopperUse::Power), true))
         .unwrap();

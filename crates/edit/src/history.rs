@@ -124,10 +124,17 @@ impl History {
         }
         self.states += 1;
         let label = label(name, &outcome.change, &self.board, &outcome.board);
-        self.done
-            .push(Step::new(&self.board, &outcome.change, (name, label), self.states));
+        let mut step = Step::new(&self.board, &outcome.change, (name, label), self.states);
+        // Groups and the layer stack have no say in where copper runs, so areas that were filled still are.
+        if outcome.change.touches_nothing() {
+            step.state.copper.clone_from(&self.state().copper);
+        }
+        self.done.push(step);
         self.undone.clear();
         self.board = outcome.board.clone();
+        if self.is_filled() {
+            self.filled_for = self.board.clone();
+        }
     }
 
     /// Goes by the state of the board: another one after every step, and the same one again when that step is

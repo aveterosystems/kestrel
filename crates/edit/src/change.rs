@@ -66,11 +66,12 @@ impl Change {
 
     /// Whether nothing is different but the copper of areas, which follows from the rest.
     pub fn is_only_copper(&self) -> bool {
-        self.changed.is_empty()
-            && self.removed.is_empty()
-            && self.added.is_empty()
-            && !self.regrouped
-            && !self.restacked
+        self.touches_nothing() && !self.regrouped && !self.restacked
+    }
+
+    /// Whether everything on the board is where it was, as it was.
+    pub(crate) fn touches_nothing(&self) -> bool {
+        self.changed.is_empty() && self.removed.is_empty() && self.added.is_empty()
     }
 
     /// The number an item has after the step, or `None` when it is gone.

@@ -64,6 +64,28 @@ fn new_copper_is_no_step_and_goes_back_with_the_last_one() {
 }
 
 #[test]
+fn a_step_that_moves_nothing_leaves_the_copper_as_it_was_filled() {
+    let mut h = history();
+    let group = Command::Group {
+        items: vec![R1, Item::Zone(0)],
+    };
+    h.apply(&group).unwrap();
+    assert!(h.is_filled() && h.depth() == 1);
+    h.undo();
+    h.apply(&shift(1.0)).unwrap();
+    // Old copper stays old, and comes back with the step it was filled for.
+    h.apply(&group).unwrap();
+    assert!(!h.is_filled());
+    h.follow(filled(h.board(), 9));
+    let whole = h.board().clone();
+    h.undo();
+    assert!(!h.is_filled());
+    h.redo();
+    assert!(h.is_filled());
+    assert_same(h.board(), &whole);
+}
+
+#[test]
 fn a_refill_that_was_asked_for_is_a_step() {
     let mut h = history();
     let opened = h.board().clone();
@@ -96,9 +118,11 @@ fn every_state_keeps_the_copper_that_was_made_for_it() {
             match dice.below(6) {
                 0 | 1 => {
                     let command = dice.command(h.board());
-                    if h.apply(&command).is_ok_and(|done| !done.change.is_empty()) {
+                    let done = h.apply(&command).map(|done| done.change).unwrap_or_default();
+                    if !done.is_empty() {
+                        let moved = !(done.changed.is_empty() && done.removed.is_empty() && done.added.is_empty());
                         states.truncate(at + 1);
-                        states.push((h.board().clone(), false));
+                        states.push((h.board().clone(), !moved && states[at].1));
                         at += 1;
                     }
                 }
