@@ -5,6 +5,7 @@
 //!
 //! - `follower`: follows a net, and keeps what it has solved for the next
 //! - `closer`: the whole cross-section at one place
+//! - `probe`: only the impedance at one place, for many places of a board
 //! - `pieces`: the cuts along a track, and joining their figures to pieces
 //! - `apart`: the parts of a pair where a cut does not meet the partner
 //! - `cut`: from one cut to a cross-section, and how closely to look
@@ -20,6 +21,7 @@ mod follower;
 mod layers;
 mod level;
 mod pieces;
+mod probe;
 
 use ecad_model::{LayerId, Nm, Point};
 
@@ -29,6 +31,7 @@ pub use copper::is_line;
 #[cfg(test)]
 pub(super) use cut::Care;
 pub use follower::Follower;
+pub(crate) use probe::Probe;
 
 /// How the current of a track finds its way back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

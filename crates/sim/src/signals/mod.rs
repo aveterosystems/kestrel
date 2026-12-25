@@ -17,10 +17,10 @@ mod tests;
 use ecad_model::{Board, LayerId, NetId, Point};
 
 use crate::Problem;
-use crate::impedance::Stackup;
+use crate::impedance::{Probe, Stackup};
 use changes::{Change, Nets};
 pub use pairs::Signal;
-use planes::{Planes, Scattering, Store};
+use planes::{Lines, Planes, Scattering, Store};
 use returns::Returns;
 pub use returns::Unknown;
 
@@ -48,6 +48,7 @@ pub struct Review<'a> {
     board: &'a Board,
     nets: Nets<'a>,
     returns: Returns<'a>,
+    probe: Probe,
     store: Store,
 }
 
@@ -57,7 +58,8 @@ impl<'a> Review<'a> {
         Ok(Self {
             board,
             nets: Nets::new(board),
-            returns: Returns::new(board, Stackup::new(board)?),
+            returns: Returns::new(board),
+            probe: Probe::new(board, Stackup::new(board)?),
             store: Store::default(),
         })
     }
@@ -74,11 +76,26 @@ impl<'a> Review<'a> {
         changes.into_iter().map(one).collect()
     }
 
+    /// Of the tracks on the upper and on the lower layer. A via in a pad has none on that side, and
+    /// what is there is taken to fit the track on the other.
+    fn ohms(&self, change: &Change) -> Result<[f64; 2], Unknown> {
+        let partner = change.vias.get(1).map(|&v| self.board.vias[v].net);
+        let [upper, lower] = change.layers.map(|layer| {
+            let (track, at, along) = self.nets.leaving(change.vias[0], layer)?;
+            self.probe.ohms(track, at, along, partner)
+        });
+        let one = upper.or(lower).ok_or(Unknown::NoPlane)?;
+        Ok([upper.unwrap_or(one), lower.unwrap_or(one)])
+    }
+
     fn lost(&self, change: &Change, hertz: f64) -> Result<Lost, Unknown> {
-        let crossed = self.returns.crossed(change)?;
-        let drive = &[1.0, -1.0][..change.vias.len()];
+        let crossed = self.returns.crossed(change, self.probe.stack())?;
+        let lines = Lines {
+            drive: &[1.0, -1.0][..change.vias.len()],
+            ohms: self.ohms(change)?,
+        };
         let lost = |planes: Option<Planes>| match planes {
-            Some(planes) => Scattering::new(&planes, hertz, drive, &self.store)
+            Some(planes) => Scattering::new(&planes, hertz, &lines, &self.store)
                 .map(|s| s.lost())
                 .ok_or(Unknown::OutOfReach),
             None => Ok(0.0),

@@ -2,13 +2,16 @@
 
 use std::collections::HashMap;
 
-use ecad_model::{Board, LayerId, NetId, Pad, PadKind, Point, Track, TrackShape, Via};
+use ecad_model::{Board, LayerId, NetId, Nm, Pad, PadKind, Point, Track, TrackShape, Via};
 
 use super::pairs::Signal;
 use crate::copper::pad_centre;
 
 /// Halves of a pair that change layer further apart than this, in nanometres, do so each by itself.
 const TOGETHER: f64 = 3e6;
+
+/// This far from a via, in nanometres, a track is a line like any other.
+const PAST_OPENING: f64 = 1.5e6;
 
 /// One place where a signal goes from one layer to another.
 #[derive(Clone, Debug, PartialEq)]
@@ -79,6 +82,24 @@ impl<'a> Nets<'a> {
         out
     }
 
+    /// The longest track that leaves a via on a layer, with a place on it past the opening around the
+    /// via, and the way it goes there.
+    pub fn leaving(&self, via: usize, layer: LayerId) -> Option<(&'a Track, Point, Point)> {
+        let via = &self.board.vias[via];
+        let tracks = self.tracks.get(&via.net).into_iter().flatten().copied();
+        let ours = tracks.filter(|t| t.layer == layer && touches(t, via));
+        let longest = ours.max_by(|a, b| length(a).total_cmp(&length(b)))?;
+        let (near, far) = match &longest.shape {
+            TrackShape::Arc(arc) => return Some((longest, arc.mid, arc.end - arc.start)),
+            TrackShape::Line { start, end } if start.distance(via.at) < end.distance(via.at) => (*start, *end),
+            TrackShape::Line { start, end } => (*end, *start),
+        };
+        let along = far - near;
+        let share = (PAST_OPENING / length(longest)).min(0.5);
+        let step = |d: Nm| (d as f64 * share).round() as Nm;
+        Some((longest, near + Point::new(step(along.x), step(along.y)), along))
+    }
+
     /// The highest and the lowest layer that tracks or pads reach a via on, if they are not the same.
     fn layers_joined(&self, number: usize) -> Option<[LayerId; 2]> {
         let via = &self.board.vias[number];
@@ -94,6 +115,13 @@ impl<'a> Nets<'a> {
         places.sort_unstable();
         let (first, last) = (*places.first()?, *places.last()?);
         (first < last).then(|| [self.copper[first], self.copper[last]])
+    }
+}
+
+fn length(track: &Track) -> f64 {
+    match &track.shape {
+        TrackShape::Line { start, end } => start.distance(*end),
+        TrackShape::Arc(arc) => arc.length(),
     }
 }
 

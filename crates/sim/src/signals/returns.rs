@@ -26,7 +26,7 @@ const MOST_GROUNDS: usize = 12;
 /// Why the power lost at a layer change is not known.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Unknown {
-    /// The track has no plane to run over on one of its layers.
+    /// The signal has no plane to run over beside the via.
     NoPlane,
     /// The plane on this layer ends or is split beside the via.
     Broken(LayerId),
@@ -49,7 +49,6 @@ struct Hole {
 /// The planes of a board, and every hole that may join them.
 pub struct Returns<'a> {
     board: &'a Board,
-    stackup: Stackup,
     copper: Vec<LayerId>,
     areas: Areas,
     holes: HashMap<NetId, Vec<Hole>>,
@@ -74,7 +73,7 @@ pub struct Crossed {
 }
 
 impl<'a> Returns<'a> {
-    pub fn new(board: &'a Board, stackup: Stackup) -> Self {
+    pub fn new(board: &'a Board) -> Self {
         let copper: Vec<LayerId> = board.copper().collect();
         let place = |layer| copper.iter().position(|&c| c == layer).unwrap_or(0);
         let mut holes: HashMap<NetId, Vec<Hole>> = HashMap::new();
@@ -100,14 +99,13 @@ impl<'a> Returns<'a> {
         Self {
             areas: Areas::new(board),
             board,
-            stackup,
             copper,
             holes,
         }
     }
 
     /// The planes and the ground vias that a layer change meets.
-    pub fn crossed(&self, change: &Change) -> Result<Crossed, Unknown> {
+    pub fn crossed(&self, change: &Change, stackup: &Stackup) -> Result<Crossed, Unknown> {
         let at = self.board.vias[*change.vias.first().ok_or(Unknown::OutOfReach)?].at;
         let [from, to] = change
             .layers
@@ -129,7 +127,7 @@ impl<'a> Returns<'a> {
             if layers.len() < 2 {
                 return Ok(None);
             }
-            self.planes(change, layers, &seen, ground).map(Some)
+            self.planes(change, layers, &seen, ground, stackup).map(Some)
         };
         Ok(Crossed {
             least: stack(&inner)?,
@@ -164,9 +162,16 @@ impl<'a> Returns<'a> {
     }
 
     /// The layers of some planes, with the vias of a change and the ground vias around them.
-    fn planes(&self, change: &Change, layers: &[usize], seen: &[Seen], ground: NetId) -> Result<Planes, Unknown> {
+    fn planes(
+        &self,
+        change: &Change,
+        layers: &[usize],
+        seen: &[Seen],
+        ground: NetId,
+        stackup: &Stackup,
+    ) -> Result<Planes, Unknown> {
         let gap = |pair: &[usize]| {
-            let (height, permittivity) = self.stackup.between(self.copper[pair[0]], self.copper[pair[1]])?;
+            let (height, permittivity) = stackup.between(self.copper[pair[0]], self.copper[pair[1]])?;
             Some(Gap { height, permittivity })
         };
         let gaps: Option<Vec<Gap>> = layers.windows(2).map(gap).collect();

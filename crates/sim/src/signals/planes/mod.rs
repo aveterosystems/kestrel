@@ -29,7 +29,7 @@ mod tests_3d;
 
 use complex_bessel::Complex;
 
-pub(super) use scatter::Scattering;
+pub(super) use scatter::{Lines, Scattering};
 pub(super) use stack::{Barrel, Gap, Meets, Planes};
 pub(super) use store::Store;
 

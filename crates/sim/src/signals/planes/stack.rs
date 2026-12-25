@@ -88,12 +88,13 @@ impl Planes {
         present.map(|b| (b, round(b))).unzip()
     }
 
-    /// The impedance of the coaxial line that a signal via leads into, at the top and at the bottom.
-    pub fn line(&self, signal: usize) -> [f64; 2] {
-        let ends = [self.gaps.first(), self.gaps.last()];
-        ends.map(|g| {
-            let permittivity = g.map_or(1.0, |g| g.permittivity);
-            MAGNETIC * LIGHT / (2.0 * PI * permittivity.sqrt()) * self.volt(signal)
+    /// The impedance of the coaxial lines at the top and at the bottom, which is where the shape on
+    /// paper ends. A real via ends in tracks.
+    #[cfg(test)]
+    pub fn coaxial(&self) -> [f64; 2] {
+        [self.gaps[0], self.gaps[self.gaps.len() - 1]].map(|gap| {
+            let plain = MAGNETIC * LIGHT / (2.0 * PI);
+            plain / gap.permittivity.sqrt() * self.volt(0)
         })
     }
 

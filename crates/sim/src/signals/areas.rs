@@ -1,6 +1,6 @@
 //! Filled copper, kept so that it is quick to ask what lies at or around a place.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::f64::consts::TAU;
 
 use ecad_model::{Board, LayerId, NetId, Nm, Point, Rect};
@@ -115,7 +115,7 @@ impl Grid {
     fn at(&self, place: Point) -> Option<NetId> {
         let far = self.corner.x + self.columns * CELL;
         let line = Rect::around([place, Point::new(far.max(place.x), place.y)]);
-        let mut crossed: HashMap<u32, HashMap<u32, ()>> = HashMap::new();
+        let mut crossed: HashMap<u32, HashSet<u32>> = HashMap::new();
         for cell in self.touched(line) {
             for &number in &self.cells[cell] {
                 let edge = &self.edges[number as usize];
@@ -123,7 +123,7 @@ impl Grid {
                 if (a.y > place.y) != (b.y > place.y) {
                     let share = (place.y - a.y) as f64 / (b.y - a.y) as f64;
                     if a.x as f64 + share * (b.x - a.x) as f64 > place.x as f64 {
-                        crossed.entry(edge.outline).or_default().insert(number, ());
+                        crossed.entry(edge.outline).or_default().insert(number);
                     }
                 }
             }
@@ -165,5 +165,47 @@ impl Edge {
             return None;
         }
         Some(a + (b - a) * up / (up - down)).filter(|&d| d >= 0.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::small_boards::{GND, board, copper, round, slab};
+
+    #[test]
+    fn copper_is_where_it_was_drawn() {
+        let mut b = board(2, 35.0, 1.0);
+        let layer = LayerId(1);
+        // A round hole of 2 mm in a sheet that spans many squares, and another net beside it.
+        let sheet = vec![slab(-9.7, -6.3, 8.1, 7.9), round(1.3, 0.4, 1.0, 256)];
+        copper(&mut b, GND, layer, sheet);
+        copper(&mut b, NetId(3), layer, vec![slab(9.0, -6.0, 12.0, 6.0)]);
+        let areas = Areas::new(&b);
+        let wanted = |x: f64, y: f64| {
+            let in_box = |[left, low, right, high]: [f64; 4]| (left..right).contains(&x) && (low..high).contains(&y);
+            let in_hole = (x - 1.3).hypot(y - 0.4) < 1.0;
+            match (
+                in_box([-9.7, -6.3, 8.1, 7.9]) && !in_hole,
+                in_box([9.0, -6.0, 12.0, 6.0]),
+            ) {
+                (true, _) => Some(GND),
+                (_, true) => Some(NetId(3)),
+                _ => None,
+            }
+        };
+        for i in 0..60 {
+            for j in 0..45 {
+                let (x, y) = (-11.03 + 0.41 * f64::from(i), -8.07 + 0.37 * f64::from(j));
+                assert_eq!(areas.at(layer, Point::mm(x, y)), wanted(x, y), "{x} {y}");
+            }
+        }
+        assert_eq!(areas.at(LayerId(0), Point::ZERO), None);
+        // From the middle of the hole its edge is 1 mm off, every way.
+        for seen in areas.around(layer, Point::mm(1.3, 0.4), 1_500_000) {
+            let (way, net) = seen.unwrap();
+            assert!((way / 1e6 - 1.0).abs() < 1e-3 && net == GND, "{way}");
+        }
+        assert_eq!(areas.around(layer, Point::mm(1.3, 0.4), 900_000), [None; WAYS]);
     }
 }

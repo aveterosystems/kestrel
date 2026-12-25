@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
-use super::planes::{Barrel, Gap, Meets, Planes, Scattering, Store};
+use super::planes::{Barrel, Gap, Lines, Meets, Planes, Scattering, Store};
 use super::*;
 use crate::small_boards::{A, GND, board, copper, round, slab, track, via};
 
@@ -47,8 +47,20 @@ fn lost(b: &Board) -> Lost {
     all[0].lost.unwrap()
 }
 
+/// Ohms of its tracks, by the solver that is tested in `impedance`.
+fn ohms(b: &Board) -> f64 {
+    let review = Review::new(b).unwrap();
+    let change = &review.nets.changes(Signal::of(b, A))[0];
+    let [upper, lower] = review.ohms(change).unwrap();
+    assert!(
+        (upper / lower - 1.0).abs() < 1e-3 && (40.0..70.0).contains(&upper),
+        "{upper} {lower}"
+    );
+    upper
+}
+
 /// The same as four layers with whole planes, given to the solver by hand.
-fn by_hand(grounds: &[[f64; 2]]) -> f64 {
+fn by_hand(grounds: &[[f64; 2]], ohms: f64) -> f64 {
     let barrel = |at: &[f64; 2], meets| Barrel {
         at: at.map(|v| v * 1e-3),
         radius: (HOLE / 2.0 + 0.02) * 1e-3,
@@ -66,7 +78,11 @@ fn by_hand(grounds: &[[f64; 2]]) -> f64 {
         signals: 1,
         barrels,
     };
-    Scattering::new(&planes, 5e9, &[1.0], &Store::default()).unwrap().lost()
+    let lines = Lines {
+        drive: &[1.0],
+        ohms: [ohms; 2],
+    };
+    Scattering::new(&planes, 5e9, &lines, &Store::default()).unwrap().lost()
 }
 
 #[test]
@@ -77,14 +93,32 @@ fn a_board_is_read_as_it_is_drawn() {
     plane(&mut b, GND, 2, &[(0.0, 0.0)]);
     let bare = lost(&b);
     assert_eq!(bare.least, bare.most);
-    assert!((bare.most / by_hand(&[]) - 1.0).abs() < 0.01, "{bare:?}");
+    assert!((bare.most / by_hand(&[], ohms(&b)) - 1.0).abs() < 0.01, "{bare:?}");
     // One that joins the planes counts, and one of another net does not.
     via(&mut b, POWER, Point::mm(-1.0, 0.0), 0.6, HOLE);
     assert_eq!(lost(&b), bare);
     via(&mut b, GND, Point::mm(1.0, 0.0), 0.6, HOLE);
     let mended = lost(&b);
-    assert!((mended.most / by_hand(&[[1.0, 0.0]]) - 1.0).abs() < 0.01, "{mended:?}");
+    assert!(
+        (mended.most / by_hand(&[[1.0, 0.0]], ohms(&b)) - 1.0).abs() < 0.01,
+        "{mended:?}"
+    );
     assert!(mended.most < bare.most / 2.0);
+}
+
+#[test]
+fn thin_tracks_lose_less() {
+    let lost_with = |width: f64| {
+        let mut b = blank(4);
+        crossing(&mut b, 0, 3);
+        Arc::make_mut(&mut b.tracks)
+            .iter_mut()
+            .for_each(|t| t.width = mm(width));
+        plane(&mut b, GND, 1, &[(0.0, 0.0)]);
+        plane(&mut b, GND, 2, &[(0.0, 0.0)]);
+        lost(&b).most
+    };
+    assert!(lost_with(0.08) < 0.8 * lost_with(0.35));
 }
 
 #[test]
@@ -160,7 +194,7 @@ fn halves_of_a_pair_change_together() {
     let pair = found(&b);
     assert_eq!((pair.len(), pair[0].vias.as_slice()), (1, &[0, 1][..]));
     // What one half loses the other nearly makes up for.
-    assert!(pair[0].lost.unwrap().most < by_hand(&[]) / 5.0);
+    assert!(pair[0].lost.unwrap().most < by_hand(&[], ohms(&b)) / 5.0);
     // Far apart, each is on its own.
     Arc::make_mut(&mut b.vias)[1].at = Point::mm(0.0, 9.0);
     assert!(found(&b).iter().all(|c| c.vias.len() == 1));

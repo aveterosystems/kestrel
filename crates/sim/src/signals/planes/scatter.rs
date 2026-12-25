@@ -5,6 +5,15 @@ use super::patterns::Size;
 use super::store::Store;
 use super::{Number, Planes};
 
+/// The lines that lead to the signal vias and away from them.
+#[derive(Clone, Copy, Debug)]
+pub struct Lines<'a> {
+    /// The wave that comes in at the top of each via: 1 for a single one, 1 and −1 for a pair.
+    pub drive: &'a [f64],
+    /// Their impedance at the top and at the bottom.
+    pub ohms: [f64; 2],
+}
+
 /// What comes out of the ends of the vias, for waves of a given size going into the upper ends.
 #[derive(Clone, Debug)]
 pub struct Scattering {
@@ -14,18 +23,16 @@ pub struct Scattering {
 }
 
 impl Scattering {
-    /// `drive` holds one wave for each signal via: 1 for a single one, 1 and −1 for a pair. `None`
-    /// where the figures are beyond what can be worked out.
-    pub fn new(planes: &Planes, hertz: f64, drive: &[f64], store: &Store) -> Option<Self> {
-        Self::sized(planes, hertz, drive, Size::USED, store)
+    /// `None` where the figures are beyond what can be worked out.
+    pub fn new(planes: &Planes, hertz: f64, lines: &Lines, store: &Store) -> Option<Self> {
+        Self::sized(planes, hertz, lines, Size::USED, store)
     }
 
-    pub(super) fn sized(planes: &Planes, hertz: f64, drive: &[f64], size: Size, store: &Store) -> Option<Self> {
+    pub(super) fn sized(planes: &Planes, hertz: f64, lines: &Lines, size: Size, store: &Store) -> Option<Self> {
         let currents = planes.admittance(hertz, size, store)?;
         let ends = currents.rows();
-        let wave = |i: usize| Number::from(drive.get(i).copied().unwrap_or(0.0));
-        let line = |i: usize| planes.line(i % planes.signals)[i / planes.signals];
-        let root = |i| line(i).sqrt();
+        let wave = |i: usize| Number::from(lines.drive.get(i).copied().unwrap_or(0.0));
+        let root = |i: usize| lines.ohms[i / planes.signals].sqrt();
         // Waves are volts over the root of Z, so that their squares are power. With y = √Z·Y·√Z what comes
         // out is b = 2(1 + y)⁻¹a − a.
         let one = |i, j| Number::from(f64::from(u8::from(i == j)));
@@ -33,7 +40,7 @@ impl Scattering {
         let volts = equations.solve(Matrix::from_fn(ends, 1, |i, _| wave(i) * 2.0))?;
         Some(Self {
             waves: (0..ends).map(|i| volts[(i, 0)] - wave(i)).collect(),
-            into: drive.iter().map(|d| d * d).sum(),
+            into: lines.drive.iter().map(|d| d * d).sum(),
         })
     }
 

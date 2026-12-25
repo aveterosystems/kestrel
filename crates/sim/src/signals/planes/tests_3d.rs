@@ -2,7 +2,7 @@
 //! scripts are in `tests/return_path`.
 
 use super::patterns::Size;
-use super::tests::{AROUND, ONE, PAIR, space, stack};
+use super::tests::{AROUND, ONE, PAIR, on_paper, space, stack};
 use super::*;
 
 /// Reflected and lost at 1, 3, 10 and 20 GHz, by `three_d.py ideal`.
@@ -55,7 +55,7 @@ fn power_lost_is_that_of_a_3d_solver() {
     ];
     for (i, (space, drive, wanted)) in cases.iter().enumerate() {
         for (hertz, (reflected, lost)) in [1e9, 3e9, 10e9, 20e9].into_iter().zip(wanted) {
-            let found = Scattering::new(space, hertz, drive, &Store::default()).unwrap();
+            let found = on_paper(space, hertz, drive, Size::USED).unwrap();
             let into = drive.iter().map(|d| d * d).sum::<f64>();
             let back = found.waves[..drive.len()].iter().map(|w| w.norm_sqr()).sum::<f64>();
             assert!(
@@ -159,11 +159,10 @@ fn stacks_of_planes_are_those_of_a_3d_solver() {
     for barrel in &mut cases[5].0.barrels {
         (barrel.radius, barrel.opening) = (0.12e-3, 0.3e-3);
     }
-    let store = Store::default();
     for (i, (planes, drive, wanted)) in cases.iter().enumerate() {
         for (hertz, wanted) in [3e9, 10e9, 20e9].into_iter().zip(wanted) {
-            let found = Scattering::new(planes, hertz, drive, &store).unwrap();
-            let finer = Scattering::sized(planes, hertz, drive, Size { te: 4, tm: 3, count: 4 }, &store).unwrap();
+            let found = on_paper(planes, hertz, drive, Size::USED).unwrap();
+            let finer = on_paper(planes, hertz, drive, Size { te: 4, tm: 3, count: 4 }).unwrap();
             let gap = |s: &Scattering| found_gap(s, wanted);
             assert!(
                 gap(&finer) < gap(&found),

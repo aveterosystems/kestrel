@@ -36,6 +36,12 @@ pub fn stack(heights: &[f64], signals: &[(f64, f64)], grounds: &[(f64, f64)], jo
     }
 }
 
+/// With coaxial lines at both ends, as on paper.
+pub fn on_paper(planes: &Planes, hertz: f64, drive: &[f64], size: Size) -> Option<Scattering> {
+    let ohms = planes.coaxial();
+    Scattering::sized(planes, hertz, &Lines { drive, ohms }, size, &Store::default())
+}
+
 pub const ONE: &[(f64, f64)] = &[(0.0, 0.0)];
 pub const PAIR: &[(f64, f64)] = &[(0.0, -0.5), (0.0, 0.5)];
 pub const AROUND: &[(f64, f64)] = &[(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)];
@@ -131,7 +137,7 @@ fn waves_are_those_of_the_python_twin() {
         ),
     ];
     for (space, hertz, drive, wanted) in cases {
-        let found = Scattering::new(&space, hertz, drive, &Store::default()).unwrap();
+        let found = on_paper(&space, hertz, drive, Size::USED).unwrap();
         assert_eq!(found.waves.len(), wanted.len());
         for (got, wanted) in found.waves.iter().zip(wanted) {
             assert!(
@@ -155,10 +161,7 @@ fn laws_hold() {
         }
         for drive in [[1.0, 0.0], [1.0, 1.0], [1.0, -1.0], [0.3, -1.0]] {
             assert!(
-                Scattering::new(&uneven, hertz, &drive, &Store::default())
-                    .unwrap()
-                    .lost()
-                    > -1e-12,
+                on_paper(&uneven, hertz, &drive, Size::USED).unwrap().lost() > -1e-12,
                 "power from nothing"
             );
         }
@@ -168,11 +171,7 @@ fn laws_hold() {
     let mut closed = space(0.5, ONE, &ring);
     closed.barrels[1..].iter_mut().for_each(|b| b.radius = 0.1e-3);
     assert!(
-        Scattering::new(&closed, 10e9, &[1.0], &Store::default())
-            .unwrap()
-            .lost()
-            .abs()
-            < 1e-11,
+        on_paper(&closed, 10e9, &[1.0], Size::USED).unwrap().lost().abs() < 1e-11,
         "a closed ring leaks"
     );
 }
@@ -182,8 +181,8 @@ fn more_patterns_change_little() {
     let far_more = Size { te: 4, tm: 3, count: 4 };
     for layout in [space(0.5, ONE, &AROUND[..1]), space(0.5, PAIR, &[])] {
         let drive = &[1.0, -1.0][..layout.signals];
-        let used = Scattering::new(&layout, 10e9, drive, &Store::default()).unwrap();
-        let finer = Scattering::sized(&layout, 10e9, drive, far_more, &Store::default()).unwrap();
+        let used = on_paper(&layout, 10e9, drive, Size::USED).unwrap();
+        let finer = on_paper(&layout, 10e9, drive, far_more).unwrap();
         let gaps = used.waves.iter().zip(&finer.waves).map(|(a, b)| (a - b).norm());
         assert!(gaps.fold(0.0, f64::max) < 3e-4);
     }
@@ -193,8 +192,8 @@ fn more_patterns_change_little() {
 fn what_cannot_be_worked_out_is_refused() {
     let mut shut = space(0.5, ONE, &[]);
     shut.barrels[0].opening = shut.barrels[0].radius;
-    assert!(Scattering::new(&shut, 1e9, &[1.0], &Store::default()).is_none());
+    assert!(on_paper(&shut, 1e9, &[1.0], Size::USED).is_none());
     let same_place = space(0.5, ONE, ONE);
-    assert!(Scattering::new(&same_place, 1e9, &[1.0], &Store::default()).is_none());
-    assert!(Scattering::new(&space(0.5, ONE, &[]), 0.0, &[1.0], &Store::default()).is_none());
+    assert!(on_paper(&same_place, 1e9, &[1.0], Size::USED).is_none());
+    assert!(on_paper(&space(0.5, ONE, &[]), 0.0, &[1.0], Size::USED).is_none());
 }
