@@ -11,6 +11,7 @@
 //! - `symbol` tells which pins a symbol shows, and `page` what the texts of a sheet say on one use
 //!   of it.
 //! - `names` escapes names as KiCad does, and `bus` reads what a bus label stands for.
+//! - `meaning` is what the name of a net tells a reader: whether it is a ground, and its voltage.
 //! - `graph` finds what is joined, and names it.
 //! - `bundles` puts nets together that belong together by their names.
 //! - `changes` says what became of the nets when the schematic was edited.
@@ -21,6 +22,7 @@ mod changes;
 mod graph;
 mod group;
 mod item;
+mod meaning;
 mod names;
 mod nets;
 mod page;
@@ -33,6 +35,7 @@ pub use ecad_text::unescape;
 pub use graph::{bus_group, touches, whole_wire};
 pub use group::Group;
 pub use item::Item;
+pub use meaning::{is_ground, net_marked, net_short, volts};
 pub use names::escape;
 pub use nets::{Net, Nets};
 pub use page::{Owner, Page};
