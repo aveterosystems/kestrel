@@ -54,6 +54,7 @@ impl Workspace {
             "mirrorup",
             "refill",
             "refillchosen",
+            "fanout",
         ];
         ON_SELECTION.contains(&id) || others.contains(&id)
     }
@@ -121,6 +122,7 @@ impl Workspace {
             "redo" if self.editing.history.to_redo().is_none() => Some("There is nothing to redo.".into()),
             "refill" | "refillchosen" => self.why_not_refill(id).map(Into::into),
             "paste" if self.editing.clipboard.is_none() => Some("Nothing has been copied yet.".into()),
+            "fanout" => self.why_not_fan_out(),
             _ => None,
         }
     }

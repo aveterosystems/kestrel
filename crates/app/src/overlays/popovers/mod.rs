@@ -6,8 +6,8 @@
 //! - `appearance`: dark or light, schemes and colours; `colour_editor`: changing one colour
 //!
 //! The one for the columns of the bill of materials is in `bom`, the one for pasting as an array in `editing`, the one
-//! for importing a DXF drawing in `dxf_import`, the one for comparing with an earlier version in `compare`, and those
-//! for teardrops, stitching, shielding and tidying in `copper_jobs`.
+//! for importing a DXF drawing in `dxf_import`, the one for comparing with an earlier version in `compare`, those for
+//! teardrops, stitching, shielding and tidying in `copper_jobs`, and the one for fanning out a part in `fanout`.
 
 mod appearance;
 mod board_view;
@@ -54,6 +54,8 @@ pub(crate) enum Popover {
     Stitch,
     Shield,
     Tidy,
+    /// How to fan out the selected part, which `fanout` holds.
+    Fanout,
 }
 
 impl Workspace {
@@ -83,6 +85,7 @@ impl Workspace {
             Popover::Stitch => self.via_rows_popover(false, window, cx),
             Popover::Shield => self.via_rows_popover(true, window, cx),
             Popover::Tidy => self.tidy_popover(cx),
+            Popover::Fanout => self.fanout_popover(window, cx),
         };
         let name = match pop {
             Popover::View => "What the board shows",
@@ -98,6 +101,7 @@ impl Workspace {
             Popover::Stitch => "Stitch with vias",
             Popover::Shield => "Shield with vias",
             Popover::Tidy => "Tidy tracks",
+            Popover::Fanout => "Fan out a part",
         };
         let high = f32::from(window.viewport_size().height) - 60.;
         div().child(follows(

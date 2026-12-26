@@ -4,9 +4,10 @@
 //! `TRY_FILE=<copy of a board> TRY_STEPS=<script> ECAD_SETTINGS=<own file> cargo test --release -p ecad-app by_hand -- --ignored`
 //!
 //! The script has one step on each line, in points from the top left of the window:
-//! `click x y`, `double x y`, `right x y`, `move x y`, `down x y`, `up x y`, `wheel x y dy`, `key cmd-z`, `text words`,
-//! `wait <ms>`, `size width height` and `picture <file.png>`. What is after a `#` is not read. `dxf <file>` and
-//! `compare <file>` stand for the answer of the file dialogue of importing a drawing and of comparing with a file.
+//! `click x y`, `double x y`, `right x y`, `move x y`, `down x y`, `up x y`, `wheel x y dy` (`wheel x y dy cmd` zooms),
+//! `key cmd-z`, `text words`, `wait <ms>`, `size width height` and `picture <file.png>`. What is after a `#` is not read.
+//! `dxf <file>` and `compare <file>` stand for the answer of the file dialogue of importing a drawing and of comparing
+//! with a file.
 //!
 //! For a Mac only. It is GPUI's own window but not the system's: the menu bar, file dialogues and how smoothly it moves are not tried.
 
@@ -92,6 +93,10 @@ impl Trial {
             "wheel" => self.send(ScrollEvent {
                 position: at(),
                 delta: ScrollDelta::Pixels(point(px(0.), px(read(2)))),
+                modifiers: Modifiers {
+                    platform: rest.split_whitespace().nth(3) == Some("cmd"),
+                    ..Modifiers::default()
+                },
                 ..Default::default()
             }),
             "key" => self.key(rest),
