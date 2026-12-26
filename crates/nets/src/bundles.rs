@@ -22,11 +22,14 @@ const WITH_POINT: usize = 2;
 const WITH_LINE: usize = 3;
 const NUMBERED: usize = 4;
 
+/// Whether a point ends the start of any of them, and the members as in [`Bundle::members`].
+type Started = (bool, Vec<(usize, String)>);
+
 /// The bundles among nets with these names, as KiCad writes them, by the names of the bundles. Every net is in one at
 /// most, and keeps its order there.
 pub fn bundles(names: &[&str]) -> Vec<Bundle> {
     let locals: Vec<String> = names.iter().map(|name| local(name)).collect();
-    let mut started: BTreeMap<&str, (bool, Vec<(usize, String)>)> = BTreeMap::new();
+    let mut started: BTreeMap<&str, Started> = BTreeMap::new();
     for (i, name) in locals.iter().enumerate() {
         if let Some(start) = start_of(name) {
             let (has_point, members) = started.entry(start.name).or_default();
@@ -97,7 +100,8 @@ fn start_of(name: &str) -> Option<Start<'_>> {
     };
     let at = point.or_else(line)?;
     let (start, rest) = (&inside[..at], &inside[at + 1..]);
-    let is_word = start.starts_with(|c: char| c.is_ascii_alphabetic()) && !rest.is_empty();
+    let has_letter = start.contains(|c: char| c.is_ascii_alphabetic());
+    let is_word = has_letter && start.starts_with(|c: char| c.is_ascii_alphanumeric()) && !rest.is_empty();
     is_word.then(|| Start {
         name: start,
         rest: barred.map_or_else(|| rest.to_owned(), |_| format!("~{{{rest}}}")),
@@ -113,8 +117,9 @@ fn is_whole(text: &str) -> bool {
 /// `D` and 7 for `D7`.
 fn number_of(name: &str) -> Option<(&str, u32)> {
     let stem = name.trim_end_matches(|c: char| c.is_ascii_digit());
-    let is_word = stem.starts_with(|c: char| c.is_ascii_alphabetic());
-    Some((stem, name[stem.len()..].parse().ok()?)).filter(|_| is_word)
+    let number = name[stem.len()..].parse().ok()?;
+    stem.starts_with(|c: char| c.is_ascii_alphabetic())
+        .then_some((stem, number))
 }
 
 #[cfg(test)]
@@ -170,6 +175,10 @@ mod tests {
                 "/TVI1"
             ]),
             [bundle("DQ[0..10]", &["DQ0", "DQ1", "DQ2", "DQ10"])]
+        );
+        assert_eq!(
+            found(&["/DCDC/5V_BOOT", "/DCDC/5V_FB", "/DCDC/5V_SW", "+5V"]),
+            [bundle("5V", &["BOOT", "FB", "SW"])]
         );
     }
 
