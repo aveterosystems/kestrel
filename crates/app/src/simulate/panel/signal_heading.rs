@@ -26,6 +26,9 @@ impl Workspace {
         if lines.found.is_none() {
             return self.heading(name, format!("{}…", lines.step.unwrap_or("Starting")), vec![]);
         }
+        if let Some((title, about)) = self.edge_heading() {
+            return self.heading(title, about, vec![]);
+        }
         let judged = &lines.judged;
         let title = match judged.usual {
             Some(z) => format!("{z:.1} Ω"),

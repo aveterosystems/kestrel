@@ -99,6 +99,12 @@ enum Figure {
     Target(NetId),
     Tolerance(NetId),
     Edge(NetId),
+    /// The resistance of what drives a line, and of the resistor in series with it.
+    DriverOhms(NetId),
+    SeriesOhms(NetId),
+    /// What hangs on a pin of a line, by its part and its pad there: ohms and picofarads to ground.
+    EndOhms(NetId, usize, usize),
+    EndFarads(NetId, usize, usize),
     /// How fast one of the user's own protocols is, by its place in the list.
     ProtocolEdge(usize),
     /// The name and the picoseconds of one that is not in the list yet.

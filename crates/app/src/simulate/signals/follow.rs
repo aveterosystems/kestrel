@@ -9,6 +9,7 @@ use ecad_model::{Board, LayerId, NetId, Nm};
 use ecad_sim::{
     Control, Failure,
     impedance::{AlongNet, Answer, Cross, Follower, Mode, Piece, Stackup, solve},
+    signals::route::{NoRoute, Route},
 };
 use rayon::prelude::*;
 
@@ -27,6 +28,8 @@ pub(in crate::simulate) struct Followed {
     pub along: Vec<(NetId, AlongNet)>,
     /// How the line carries a signal, for each layer and width it has.
     pub modes: HashMap<(LayerId, Nm), Mode>,
+    /// The way of an edge down its copper. `None` for a pair, whose halves would have to be followed together.
+    pub route: Option<Result<Arc<Route>, NoRoute>>,
 }
 
 /// A cut across the line at one place.
@@ -146,7 +149,14 @@ pub(super) fn follow(board: &Board, signal: Signal, bench: &Bench, control: &Con
         if stopped(control) {
             return Err(Failure::Stopped);
         }
-        Ok(Followed { signal, along, modes })
+        let is_single = signal.partner.is_none();
+        let route = is_single.then(|| Route::new(board, &stack, signal.net, &along[0].1).map(Arc::new));
+        Ok(Followed {
+            signal,
+            along,
+            modes,
+            route,
+        })
     })
 }
 

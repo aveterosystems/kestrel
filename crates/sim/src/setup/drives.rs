@@ -1,5 +1,7 @@
 //! What drives a net and what hangs on its other pins, for the edge that is sent down its tracks.
 
+use std::ops::RangeInclusive;
+
 use serde::{Deserialize, Serialize};
 
 use super::Signals;
@@ -42,15 +44,11 @@ pub struct End {
 }
 
 impl Drive {
-    /// Whether some ohms can be those of a driver, or of a resistor at a pin.
-    pub fn can_be_ohms(ohms: f64) -> bool {
-        (0.1..=1e6).contains(&ohms)
-    }
-
-    /// Whether some farads can hang on a pin of a signal. With more it would take microseconds to settle.
-    pub fn can_be_farads(farads: f64) -> bool {
-        (0.0..=1e-9).contains(&farads)
-    }
+    /// The ohms that a driver, or a resistor in series with it, can have. With more the edge would be no edge.
+    pub const OHMS: RangeInclusive<f64> = 0.1..=1000.0;
+    /// The ohms that can hang on another pin, and the farads. With more of those it would take microseconds to settle.
+    pub const END_OHMS: RangeInclusive<f64> = 1.0..=1e6;
+    pub const END_FARADS: RangeInclusive<f64> = 1e-15..=1e-9;
 
     /// What hangs on a pin, if anything was said of it.
     pub fn end(&self, pin: &Pin) -> Option<&End> {
@@ -77,11 +75,11 @@ impl Signals {
         let Some(mut found) = self.drives.iter().find(|drive| drive.net == net).cloned() else {
             return Drive::default();
         };
-        found.ohms = found.ohms.filter(|ohms| Drive::can_be_ohms(*ohms));
-        found.series = found.series.filter(|ohms| Drive::can_be_ohms(*ohms));
+        found.ohms = found.ohms.filter(|ohms| Drive::OHMS.contains(ohms));
+        found.series = found.series.filter(|ohms| Drive::OHMS.contains(ohms));
         for end in &mut found.ends {
-            end.ohms = end.ohms.filter(|ohms| Drive::can_be_ohms(*ohms));
-            end.farads = end.farads.filter(|farads| Drive::can_be_farads(*farads));
+            end.ohms = end.ohms.filter(|ohms| Drive::END_OHMS.contains(ohms));
+            end.farads = end.farads.filter(|farads| Drive::END_FARADS.contains(farads));
         }
         found
     }

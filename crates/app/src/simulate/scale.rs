@@ -4,9 +4,9 @@ use gpui::{Div, ParentElement, Styled, canvas, div, fill, point, prelude::*, px,
 
 use crate::{
     simulate::{
-        ResultKind,
         figures::show,
         picture::{Scale, ShownResult},
+        signals::volts_of,
     },
     workspace::Workspace,
 };
@@ -15,7 +15,8 @@ impl Workspace {
     /// What the colours and the lines over them mean, over a corner of the board.
     pub(crate) fn results_scale(&self) -> Option<Div> {
         let bar = self.simulation.shown.as_ref().map(|shown| {
-            let say = |v: f64| show(shown.what, v);
+            let is_edge = self.edge_on_board().is_some();
+            let say = |v: f64| if is_edge { volts_of(v) } else { show(shown.what, v) };
             colours(shown, say)
         });
         let legend = self.marks_legend();

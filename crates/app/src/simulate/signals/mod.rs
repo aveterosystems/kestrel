@@ -9,6 +9,8 @@
 //! - `typing`: what the user types about a line
 //! - `width`: the width, and the gap of a pair, that give an impedance
 //! - `squares`: the colours over the tracks
+//! - `wiring`: what drives a line and what hangs on its pins
+//! - `running`: an edge on its way down the line, played over the board; `voltage`: its colours; `pins`: the names there
 //! - `marks`: what is drawn over those: places without a way back, and where the cut is; `rings`: round the vias where
 //!   a signal loses a part of its edge
 
@@ -17,9 +19,11 @@ mod follow;
 mod judge;
 mod marks;
 mod pairs;
+mod pins;
 mod protocols;
 mod review;
 mod rings;
+mod running;
 mod speed;
 mod squares;
 #[cfg(test)]
@@ -28,8 +32,12 @@ mod tests;
 mod tests_protocols;
 #[cfg(test)]
 mod tests_review;
+#[cfg(test)]
+mod tests_running;
 mod typing;
+mod voltage;
 mod width;
+mod wiring;
 
 use std::{
     collections::HashMap,
@@ -48,9 +56,12 @@ use gpui::Task;
 pub(super) use follow::{Followed, Look};
 pub(super) use judge::{Fault, Judged, Place, is_off, ohms};
 pub(super) use pairs::{signal_name, signals};
+pub(super) use running::{Course, Running, SECONDS};
 pub(super) use typing::USUAL_TOLERANCE;
+pub(super) use voltage::volts_of;
 pub(super) use width::{Calculator, Question, Worked};
 pub(crate) use width::{fitting, limits, planes};
+pub(super) use wiring::USUAL_OHMS;
 
 /// What the panel is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,6 +78,7 @@ pub(crate) struct Lines {
     pub(super) speeds: HashMap<Signal, Speed>,
     pub(super) review: review::Reviewed,
     pub(super) chosen: Option<Signal>,
+    pub(super) running: Running,
     bench: follow::Bench,
     following: Option<Work>,
     /// What is being worked out now.
@@ -91,6 +103,7 @@ impl Lines {
             speeds: HashMap::new(),
             review: review::Reviewed::default(),
             chosen: None,
+            running: Running::default(),
             bench: follow::Bench::default(),
             following: None,
             step: None,

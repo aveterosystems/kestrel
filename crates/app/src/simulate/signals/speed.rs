@@ -50,6 +50,7 @@ impl Workspace {
         self.know_speed_of_chosen();
         self.judge_signal();
         self.ask_for_review(cx);
+        self.ask_for_edge(cx);
         self.paint_results(cx);
     }
 

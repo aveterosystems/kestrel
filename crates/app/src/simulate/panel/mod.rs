@@ -11,6 +11,7 @@
 //! - `speed`: how fast one signal is; `protocols`: what each net class carries, and the user's own protocols
 //! - `signal_heading`: the impedance of a line in one figure
 //! - `signals`: a line's target, its length, delay and loss, and its crosstalk
+//! - `edge`: an edge along the track, `edge_chart`: its voltage against time, and `edge_ends`: what is at its ends
 //! - `places`: the worst places of a line, and the rows of the list of signals
 //! - `cross_section`: the cut across a line, drawn to scale
 //! - `width`: the width that gives an impedance; `width_chart`: impedance against width
@@ -21,6 +22,9 @@ mod cables;
 mod chips;
 mod copper;
 mod cross_section;
+mod edge;
+mod edge_chart;
+mod edge_ends;
 mod heading;
 mod heat;
 mod places;

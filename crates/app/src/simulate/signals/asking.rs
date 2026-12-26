@@ -20,7 +20,7 @@ use crate::{
         Figure, ResultKind,
         figures::show,
         signals::{
-            Calculator, Followed, Judged, Look, Scope, Signal, Work,
+            Calculator, Followed, Judged, Look, Running, Scope, Signal, Work,
             follow::{follow, look},
             judge::{judge, ohms},
             signals,
@@ -212,6 +212,7 @@ impl Workspace {
                 if let Some((net, piece)) = first {
                     self.look_closely(net, piece, cx);
                 }
+                self.ask_for_edge(cx);
             }
             Err(Failure::Stopped) => {}
             Err(Failure::Problems(problems)) => lines.problems = problems,
@@ -275,6 +276,7 @@ impl super::Lines {
         (self.following, self.looking, self.step) = (None, None, None);
         (self.found, self.look, self.judged) = (None, None, Judged::default());
         self.problems.clear();
+        self.running = Running::default();
         // What was chosen for the last line does not fit this one.
         self.calculator = Calculator::default();
     }
@@ -289,11 +291,18 @@ impl super::Lines {
 pub(super) fn from_line(at: Point, from: Point, to: Point) -> f64 {
     let along = [(to.x - from.x) as f64, (to.y - from.y) as f64];
     let off = [(at.x - from.x) as f64, (at.y - from.y) as f64];
+    let share = share_along(at, from, to);
+    (off[0] - along[0] * share).hypot(off[1] - along[1] * share)
+}
+
+/// How far down a straight line from one point to another the place nearest to a third is, from 0 to 1.
+pub(super) fn share_along(at: Point, from: Point, to: Point) -> f64 {
+    let along = [(to.x - from.x) as f64, (to.y - from.y) as f64];
+    let off = [(at.x - from.x) as f64, (at.y - from.y) as f64];
     let long = along[0].powi(2) + along[1].powi(2);
-    let share = if long > 0. {
+    if long > 0. {
         ((along[0] * off[0] + along[1] * off[1]) / long).clamp(0., 1.)
     } else {
         0.
-    };
-    (off[0] - along[0] * share).hypot(off[1] - along[1] * share)
+    }
 }
