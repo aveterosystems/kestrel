@@ -80,10 +80,11 @@ impl Writer<'_> {
         }
         if old.machining != new.machining {
             let turned = |m: &Machining| m.turned_over(|l| self.new.opposite(l));
-            if old.machining.as_deref().map(turned).as_ref() != new.machining.as_deref() {
-                return Err(UNSAVED);
+            if old.machining.as_deref().map(turned).as_ref() == new.machining.as_deref() {
+                self.turn_machining_over(f, node)?;
+            } else {
+                self.change_back_drills(f, node, old.machining.as_deref(), new.machining.as_deref())?;
             }
-            self.turn_machining_over(f, node)?;
         }
         self.via_sizes(f, node, old, new)?;
         self.net_and_lock(f, node, (old.net, old.locked), (new.net, new.locked))

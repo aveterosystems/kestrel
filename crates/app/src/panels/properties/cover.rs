@@ -146,7 +146,7 @@ fn cover_lines(own: Option<Cover>) -> Vec<Option<MenuLine>> {
 }
 
 /// The one value they all have, or `None` when they differ.
-fn same<T: PartialEq>(mut values: impl Iterator<Item = T>) -> Option<T> {
+pub(super) fn same<T: PartialEq>(mut values: impl Iterator<Item = T>) -> Option<T> {
     let first = values.next()?;
     values.all(|value| value == first).then_some(first)
 }

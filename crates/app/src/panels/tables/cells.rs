@@ -66,6 +66,7 @@ impl Table<'_> {
             TableTab::Parts => self.part_cell(row, column),
             TableTab::Tracks => self.track_cell(row, column),
             TableTab::Vias => self.via_cell(row, column),
+            TableTab::TestPoints => self.test_point_cell(row, column),
             TableTab::Changes => self.change_cell(row, column),
             TableTab::Drc | TableTab::Erc => self.finding_cell(row, column),
         }
@@ -204,6 +205,35 @@ impl Table<'_> {
                 number(r, format!("{:.1} mΩ", r * 1000.))
             }
             _ => number(design.amps(track), format!("{:.2} A", design.amps(track))),
+        })
+    }
+
+    fn test_point_cell(&self, row: usize, column: usize) -> Option<Cell> {
+        let (design, unit) = (self.design, self.unit);
+        let &(part, pad) = design.facts.test_points.get(row)?;
+        let footprint = design.board.footprints.get(part)?;
+        let pad = footprint.pads.get(pad)?;
+        let outer = |n: usize| {
+            design
+                .facts
+                .copper
+                .get(n)
+                .is_some_and(|&l| pad.drill.is_some() || pad.layers.contains(l))
+        };
+        let last = design.facts.copper.len().saturating_sub(1);
+        Some(match column {
+            0 => net_name(design, pad.net),
+            1 => text(format!("{}-{}", footprint.reference(), pad.number)),
+            2 => text(match (outer(0), outer(last)) {
+                (true, true) => "Both",
+                (false, true) => "Bottom",
+                _ => "Top",
+            }),
+            _ => {
+                let at = footprint.place.apply(pad.at);
+                let (x, y) = (at.x as f64, at.y as f64);
+                number(x, format!("{}, {}", unit.show(x, 2), unit.show(y, 2)))
+            }
         })
     }
 

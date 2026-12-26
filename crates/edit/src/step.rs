@@ -48,6 +48,7 @@ pub(crate) struct Step {
     stackup: Arc<Vec<StackLayer>>,
     spans: Arc<Vec<ViaSpan>>,
     signal_checks: Arc<SignalChecks>,
+    test_points: Arc<TestPointChecks>,
     via_rules: Arc<ViaRules>,
     variants: Variants,
 }
@@ -120,6 +121,7 @@ impl Step {
             stackup: before.stackup.clone(),
             spans: before.spans.clone(),
             signal_checks: before.signal_checks.clone(),
+            test_points: before.test_points.clone(),
             via_rules: before.via_rules.clone(),
             variants: before.variants.clone(),
         }
@@ -158,6 +160,7 @@ impl Step {
         std::mem::swap(&mut self.stackup, &mut board.stackup);
         std::mem::swap(&mut self.spans, &mut board.spans);
         std::mem::swap(&mut self.signal_checks, &mut board.signal_checks);
+        std::mem::swap(&mut self.test_points, &mut board.test_points);
         std::mem::swap(&mut self.via_rules, &mut board.via_rules);
         std::mem::swap(&mut self.variants, &mut board.variants);
         self.change = self.change.reversed();

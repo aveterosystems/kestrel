@@ -175,6 +175,9 @@ fn from_engine(found: &drc::Finding, design: &Design, rules: &Rules) -> Finding 
             drc::Kind::ReferenceGap | drc::Kind::ReferenceChange | drc::Kind::Crosstalk => {
                 Some(("Signal checks".into(), SetupPage::Signals))
             }
+            drc::Kind::UntestedNet | drc::Kind::TestPointSpacing | drc::Kind::TestPointNearPart => {
+                Some(("Test points".into(), SetupPage::Testing))
+            }
             drc::Kind::ViaInPad | drc::Kind::StackedMicrovias | drc::Kind::AspectRatio => {
                 Some(("Via rules".into(), SetupPage::Stack))
             }
@@ -308,4 +311,5 @@ pub(super) fn is_same(a: &Board, b: &Board) -> bool {
         && Arc::ptr_eq(&a.stackup, &b.stackup)
         && Arc::ptr_eq(&a.spans, &b.spans)
         && Arc::ptr_eq(&a.signal_checks, &b.signal_checks)
+        && Arc::ptr_eq(&a.test_points, &b.test_points)
 }

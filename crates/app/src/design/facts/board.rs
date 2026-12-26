@@ -5,7 +5,7 @@ use std::{
     sync::Arc,
 };
 
-use ecad_model::{Board, CopperUse, LayerId, LayerKind, NetId, Nm, Point, Rect, ShapeKind, StackKind};
+use ecad_model::{Board, CopperUse, LayerId, LayerKind, NetId, Nm, PadUse, Point, Rect, ShapeKind, StackKind};
 
 use crate::design::{
     electrical::{ampacity, foil},
@@ -139,6 +139,20 @@ pub(crate) fn parts(board: &Board) -> Vec<usize> {
         .collect();
     list.sort_by(|x, y| by_name(footprints[*x].reference(), footprints[*y].reference()));
     list
+}
+
+/// The pads that are test points, as a part and a pad of it, in the order of the parts and then of their pads.
+pub(super) fn test_points(board: &Board, parts: &[usize]) -> Vec<(usize, usize)> {
+    let mut out = vec![];
+    for &part in parts {
+        let pads = &board.footprints[part].pads;
+        let mut tested: Vec<usize> = (0..pads.len())
+            .filter(|&p| pads[p].used_as == PadUse::TestPoint)
+            .collect();
+        tested.sort_by(|a, b| by_name(&pads[*a].number, &pads[*b].number));
+        out.extend(tested.into_iter().map(|pad| (part, pad)));
+    }
+    out
 }
 
 pub(super) fn part_of_reference(board: &Board) -> HashMap<Arc<str>, usize> {

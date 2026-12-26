@@ -5,7 +5,8 @@
 //! and spaces, `setting` changes one property, `area` one of a copper area, `cover` how the hole of a via is closed and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes,
 //! `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
 //! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
-//! made of, and `signal_checks` what the checks of return paths and crosstalk ask for.
+//! made of, `signal_checks` what the checks of return paths and crosstalk ask for, `test_point_checks` what those of test
+//! points ask for, and `drilling` the back drills of holes and which pads are test points.
 
 mod add;
 mod area;
@@ -14,6 +15,7 @@ mod copy;
 mod cover;
 mod draft;
 mod drawn;
+mod drilling;
 mod foreign;
 mod group;
 mod hole;
@@ -23,6 +25,7 @@ mod reshape;
 mod setting;
 mod signal_checks;
 mod stack;
+mod test_point_checks;
 mod units;
 mod update;
 
@@ -42,11 +45,13 @@ pub use add::New;
 pub use area::AreaSetting;
 pub use copy::{Array, Clipboard};
 pub use cover::CoverPart;
+pub use drilling::is_plated_hole;
 pub use hole::{HoleKind, MountingHole};
 pub use lettering::{TextSetting, is_read_from_below};
 pub use setting::Setting;
 pub use signal_checks::fits as signal_checks_fit;
 pub use stack::{Relayered, SheetSetting, StackEdit, add_layers, is_symmetric, opposite, remove_layers, spans_in_use};
+pub use test_point_checks::fits as test_point_checks_fit;
 pub use units::movable;
 pub(crate) use update::add_net;
 pub use update::{PadUpdate, PartUpdate, Update};
@@ -144,6 +149,8 @@ pub enum Command {
     Stack(StackEdit),
     /// What the checks of return paths and crosstalk look at, and their limits.
     SignalChecks(SignalChecks),
+    /// What the checks of test points ask for.
+    TestPoints(TestPointChecks),
     /// Other corners for areas and drawings. An area takes a [`ShapeKind::Polygon`]. What is removed and added goes
     /// with it, such as a line split in two where a corner is added. Nothing is done when any of it is locked.
     Reshape {
@@ -339,6 +346,7 @@ impl Command {
             Self::Update(to) => update::update(&mut draft, to)?,
             Self::Stack(edit) => stack::change(&mut draft.board, edit)?,
             Self::SignalChecks(to) => signal_checks::change(&mut draft.board, to)?,
+            Self::TestPoints(to) => test_point_checks::change(&mut draft.board, to)?,
             Self::Reshape { change, remove, add } => locked = reshape::reshape(&mut draft, change, remove, add)?,
             Self::Variants(to) => draft.board.variants = to.clone(),
         }
@@ -374,6 +382,7 @@ impl Command {
             Self::Update(_) => UPDATE,
             Self::Stack(_) => "Change layer stack",
             Self::SignalChecks(_) => "Change signal checks",
+            Self::TestPoints(_) => "Change test point checks",
             Self::Reshape { .. } => "Change shape",
             Self::Variants(_) => "Change variants",
         }

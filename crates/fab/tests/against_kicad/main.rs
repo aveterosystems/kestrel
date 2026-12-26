@@ -9,6 +9,7 @@
 //!
 //! - `exports`: KiCad's files, and the reasons why some differ.
 //! - `reader`: reading Gerber and Excellon files, and comparing areas.
+//! - `marked`: a board with test points and back drills set here, beside what KiCad makes of it.
 
 mod attributes;
 mod drills;
@@ -16,6 +17,7 @@ mod exports;
 mod gerbers;
 mod ipc2581;
 mod job;
+mod marked;
 mod marks;
 mod odb;
 mod parts;

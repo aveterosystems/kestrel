@@ -2,7 +2,7 @@
 //!
 //! The keys are from `pcbnew/drc/drc_item.cpp` and the severities from
 //! `pcbnew/board_design_settings.cpp`. KiCad knows no via spans, vias in pads, stacks of microvias, aspect ratios,
-//! return paths or crosstalk, so those are our own.
+//! return paths, crosstalk, back drills that do not fit or test points, so those are our own.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
 use ecad_model::Severity;
@@ -123,4 +123,8 @@ kinds! {
     ReferenceGap "reference_plane_gap" Warning "A track runs over a gap in its plane",
     ReferenceChange "reference_plane_change" Warning "A signal changes plane with no way back near",
     Crosstalk "crosstalk" Warning "Crosstalk from a net beside it is over the limit",
+    BackDrill "backdrill_out_of_stack" Error "A back drill does not fit its hole or the stack",
+    UntestedNet "net_without_test_point" Warning "A net has no test point",
+    TestPointSpacing "test_point_spacing" Warning "Test points are too close together for probes",
+    TestPointNearPart "test_point_near_part" Warning "A test point is too close to a part for a probe",
 }

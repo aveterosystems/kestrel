@@ -14,6 +14,7 @@ mod pads;
 mod pours;
 mod signal_checks;
 mod spans;
+mod test_points;
 mod tracks;
 mod via_rules;
 mod zones;
@@ -33,6 +34,7 @@ pub use pads::*;
 pub use pours::*;
 pub use signal_checks::*;
 pub use spans::*;
+pub use test_points::*;
 pub use tracks::*;
 pub use via_rules::*;
 pub use zones::*;
@@ -52,6 +54,8 @@ pub struct Board {
     pub spans: Arc<Vec<ViaSpan>>,
     /// Checks of return paths and crosstalk. KiCad's files have no place for them either.
     pub signal_checks: Arc<SignalChecks>,
+    /// Checks that probes can test the board. KiCad's files have no place for them either.
+    pub test_points: Arc<TestPointChecks>,
     /// What vias of each kind get and may be. KiCad's files have no place for it either.
     pub via_rules: Arc<ViaRules>,
     /// What covers bare copper, such as "ENIG", as the maker is told.

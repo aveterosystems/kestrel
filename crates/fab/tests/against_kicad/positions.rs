@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use ecad_model::{Board, Footprint};
 
-use crate::exports;
+use crate::exports::{self, Export};
 
 type Row = Vec<String>;
 
@@ -16,40 +16,49 @@ fn positions_are_the_same() {
         let Ok(loaded) = ecad_kicad::load_board(&export.board()) else {
             continue;
         };
-        let set = exports::ours(&export, &loaded.board, &exports::options());
-        let left_out = not_fitted(&loaded.board);
         boards += 1;
-        for (ending, file, read) in [
-            (".csv", "pos.csv", csv as fn(&str) -> Vec<Row>),
-            (".pos", "pos.pos", columns),
-        ] {
-            let ours = set
-                .files
-                .iter()
-                .find(|f| f.name.ends_with(&format!("positions{ending}")));
-            let ours = read(ours.unwrap().text());
-            let Ok(theirs) = std::fs::read_to_string(export.folder.join(file)) else {
-                println!("{}: KiCad has no {file}", export.name);
-                continue;
-            };
-            let mut theirs = read(&theirs);
-            theirs.retain(|r| !left_out.contains(&[r[0].clone(), r[2].clone()]));
-            parts += ours.len();
-            let extra: Vec<_> = ours.iter().filter(|r| !theirs.iter().any(|t| same(r, t))).collect();
-            let missing: Vec<_> = theirs.iter().filter(|r| !ours.iter().any(|t| same(r, t))).collect();
-            if !extra.is_empty() || !missing.is_empty() || ours.len() != theirs.len() {
-                let (a, b) = (extra.first(), missing.first());
-                wrong.push(format!(
-                    "{} {file}: {} {a:?}, {} {b:?}",
-                    export.name,
-                    extra.len(),
-                    missing.len()
-                ));
-            }
-        }
+        let (rows, differ) = compare(&export, &loaded.board);
+        parts += rows;
+        wrong.extend(differ);
     }
     println!("{boards} boards, {parts} rows");
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// Our position files of a board beside KiCad's: how many rows ours have, and what differs.
+pub fn compare(export: &Export, board: &Board) -> (usize, Vec<String>) {
+    let set = exports::ours(export, board, &exports::options());
+    let left_out = not_fitted(board);
+    let (mut parts, mut wrong) = (0, vec![]);
+    for (ending, file, read) in [
+        (".csv", "pos.csv", csv as fn(&str) -> Vec<Row>),
+        (".pos", "pos.pos", columns),
+    ] {
+        let ours = set
+            .files
+            .iter()
+            .find(|f| f.name.ends_with(&format!("positions{ending}")));
+        let ours = read(ours.unwrap().text());
+        let Ok(theirs) = std::fs::read_to_string(export.folder.join(file)) else {
+            println!("{}: KiCad has no {file}", export.name);
+            continue;
+        };
+        let mut theirs = read(&theirs);
+        theirs.retain(|r| !left_out.contains(&[r[0].clone(), r[2].clone()]));
+        parts += ours.len();
+        let extra: Vec<_> = ours.iter().filter(|r| !theirs.iter().any(|t| same(r, t))).collect();
+        let missing: Vec<_> = theirs.iter().filter(|r| !ours.iter().any(|t| same(r, t))).collect();
+        if !extra.is_empty() || !missing.is_empty() || ours.len() != theirs.len() {
+            let (a, b) = (extra.first(), missing.first());
+            wrong.push(format!(
+                "{} {file}: {} {a:?}, {} {b:?}",
+                export.name,
+                extra.len(),
+                missing.len()
+            ));
+        }
+    }
+    (parts, wrong)
 }
 
 /// KiCad lists these unless it is told not to. We never do.

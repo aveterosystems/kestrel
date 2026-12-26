@@ -100,6 +100,7 @@ impl Workspace {
             let boxes = self.figure_boxes(&[Figure::ViaSize, Figure::ViaHole], window, cx);
             out.push(self.section("Vias", self.unit().name(), vec![boxes.into_any_element()], window, cx));
             out.extend(self.via_cover(window, cx));
+            out.extend(self.via_back_drills(window, cx));
         }
         let nets = things.iter().filter(|i| !matches!(i, Item::Footprint(_)));
         let nets: Vec<NetId> = nets

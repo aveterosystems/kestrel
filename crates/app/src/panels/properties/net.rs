@@ -33,6 +33,7 @@ impl Workspace {
                     out.push(self.this_via(via, window, cx));
                 }
                 out.extend(self.via_cover(window, cx));
+                out.extend(self.via_back_drills(window, cx));
             }
             _ => {}
         }

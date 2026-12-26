@@ -9,7 +9,7 @@ use std::{
 use gpui::{AppContext, Context, PathPromptOptions, Window};
 
 use crate::{
-    board_setup::{SignalsPage, StackPage},
+    board_setup::{SignalsPage, StackPage, TestingPage},
     design::{Design, open::open_with},
     drawings::shows::BoardShows,
     editing::{RecoveryCopy, Then},
@@ -152,6 +152,7 @@ impl Workspace {
         self.export.open(&design);
         self.stack_page = StackPage::default();
         self.signals_page = SignalsPage::default();
+        self.testing_page = TestingPage::default();
         self.simulation = Simulation::new(&design);
         self.board_shows = BoardShows::new(&design);
         self.design = Arc::new(design);

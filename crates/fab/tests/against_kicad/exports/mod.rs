@@ -68,7 +68,7 @@ pub fn kicad_cli() -> PathBuf {
 
 impl Export {
     /// Lets KiCad make its files of a copy of the board, unless an earlier run did.
-    fn of(board: &Path, name: String) -> Self {
+    pub fn of(board: &Path, name: String) -> Self {
         let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("kicad-fab").join(&name);
         let out = Self { name, folder };
         if out.folder.join("done").exists() {

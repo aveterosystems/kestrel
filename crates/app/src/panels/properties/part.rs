@@ -40,6 +40,7 @@ impl Workspace {
             // A symbol that is selected on a sheet is not moved on the board from there.
             if matches!(self.selection, Selection::Parts(_)) {
                 out.push(self.part_position(part, window, cx));
+                out.push(self.part_fabrication(part, window, cx));
             }
         }
         out.push(self.part_pins(footprint, window, cx));

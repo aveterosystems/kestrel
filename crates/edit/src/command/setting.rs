@@ -8,6 +8,7 @@ use super::add::{check_hole, check_layer, check_net, check_shape, check_width, i
 use super::area::{AreaSetting, set_area};
 use super::cover::CoverPart;
 use super::draft::Draft;
+use super::drilling::{set_back_drill, set_test_point};
 use super::lettering::{TextSetting, is_read_from_below, set_text};
 use super::{Error, check_angle, check_place};
 use crate::item::Item;
@@ -51,12 +52,21 @@ pub enum Setting {
     DoNotFit(bool),
     InPartsList(bool),
     InPositions(bool),
+    /// Of a part: whether its pads are test points, as a mark for whoever tests the board.
+    TestPoint(bool),
+    /// Of a via, or of every plated hole of a part: the back drill from the top (0) or the bottom (1), or none.
+    BackDrill(usize, Option<BackDrill>),
+    /// Of a via or part: how wide its back drills from one side are, where it has them.
+    BackDrillWidth(usize, Nm),
 }
 
 impl Setting {
     /// Whether it is a mark on a part, which changes nothing of the board itself.
     pub(super) fn is_mark(&self) -> bool {
-        matches!(self, Self::DoNotFit(_) | Self::InPartsList(_) | Self::InPositions(_))
+        matches!(
+            self,
+            Self::DoNotFit(_) | Self::InPartsList(_) | Self::InPositions(_) | Self::TestPoint(_)
+        )
     }
 }
 
@@ -149,6 +159,12 @@ fn set_one(draft: &mut Draft, item: Item, to: &Setting) -> Result<bool, Error> {
         (Setting::DoNotFit(on), Item::Footprint(n)) => draft.part(n).flags.do_not_fit = *on,
         (Setting::InPartsList(on), Item::Footprint(n)) => draft.part(n).flags.not_in_bom = !on,
         (Setting::InPositions(on), Item::Footprint(n)) => draft.part(n).flags.not_in_positions = !on,
+        (Setting::TestPoint(on), Item::Footprint(n)) => return Ok(set_test_point(draft, n, *on)),
+        (Setting::BackDrill(side, to), _) => return set_back_drill(draft, item, *side, &|_| Some(*to)),
+        (Setting::BackDrillWidth(side, width), _) => {
+            let widened = |old: Option<BackDrill>| old.map(|drill| Some(BackDrill { width: *width, ..drill }));
+            return set_back_drill(draft, item, *side, &widened);
+        }
         _ => return Ok(false),
     }
     Ok(true)
