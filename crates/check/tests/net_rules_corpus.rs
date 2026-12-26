@@ -57,10 +57,7 @@ fn settings_come_and_go_and_leave_every_file_as_it_was() {
         // Those that have a rule already get its figures in our words, such as 13.3mm for 13.30mm.
         let was: Vec<(NetId, NetRules)> = nets.map(|net| (net, rules.net_rules(net))).collect();
         ruled += was.iter().filter(|(_, own)| *own != NetRules::default()).count();
-        let was: Vec<_> = was
-            .into_iter()
-            .filter(|(_, own)| *own == NetRules::default())
-            .collect();
+        let was: Vec<_> = was.into_iter().filter(|(_, own)| *own == NetRules::default()).collect();
         let layer = loaded.board.copper().last().unwrap();
         let to: Vec<_> = was.iter().map(|(net, own)| (*net, some_settings(own, layer))).collect();
         let same = rules.change_nets(&was).unwrap();
