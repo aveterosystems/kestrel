@@ -253,10 +253,11 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Div {
         let value = self.figure_of_selection(figure);
-        let placeholder = match figure {
-            Figure::BendHeight | Figure::BendSpacing => "Auto",
-            _ if figure.is_for_laying() => "By rules",
-            _ if value.is_none() => "Not set",
+        let placeholder = match (figure, value) {
+            (Figure::BendHeight | Figure::BendSpacing, _) => "Auto",
+            (figure, _) if figure.is_for_laying() => "By rules",
+            (_, Some(Some(_))) => "",
+            (_, None) => "Not set",
             _ => "Mixed",
         };
         let shown = value.flatten().map_or(String::new(), |v| figure.show(v, self.unit()));

@@ -80,7 +80,9 @@ impl Workspace {
     /// `None` for a via whose hole has no size in the file, as nothing is known of its copper.
     fn via_current(&mut self, via: &Via, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let mut typed = via.clone();
-        typed.drill = self.length_typed(Figure::ViaHole, cx).unwrap_or(via.drill);
+        // A hole as wide as the via cannot be, so nothing is said of what it would carry.
+        let hole = self.length_typed(Figure::ViaHole, cx).filter(|&hole| hole < via.size);
+        typed.drill = hole.unwrap_or(via.drill);
         if typed.drill <= 0 {
             return None;
         }

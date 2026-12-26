@@ -43,21 +43,25 @@ impl Workspace {
                 .child(
                     div()
                         .flex()
+                        // In a narrow panel the usual one goes beneath.
+                        .flex_wrap()
                         .justify_between()
-                        .gap(px(8.))
+                        .gap_x(px(8.))
                         .mt(px(7.))
                         .child(words)
-                        .child(self.usual_link(figure, allowed.usual, now, cx)),
+                        .child(self.usual_link(figure, &allowed, now, cx)),
                 )
                 .into_any_element()
         });
         [row].into_iter().chain(limits).collect()
     }
 
-    /// The usual length, to take with a click unless the selection has it.
-    fn usual_link(&self, figure: Figure, usual: Nm, now: Nm, cx: &mut Context<Self>) -> AnyElement {
+    /// The usual length, to take with a click unless the selection has it. The hole of a via can be too wide for its usual
+    /// diameter, and then there is nothing to take either.
+    fn usual_link(&self, figure: Figure, allowed: &Widths, now: Nm, cx: &mut Context<Self>) -> AnyElement {
+        let usual = allowed.usual;
         let name = format!("Usual {}", self.unit().short(usual as f64));
-        if usual == now {
+        if usual == now || !allowed.allow(usual) {
             return div().flex_none().child(name).into_any_element();
         }
         link(("usual", figure as usize), name, &self.theme)

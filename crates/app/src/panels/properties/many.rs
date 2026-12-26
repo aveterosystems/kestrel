@@ -176,6 +176,9 @@ impl Workspace {
                 press(id, name, &theme)
                     .when(!ready, |s| s.aria_description("Not available"))
                     .size(px(30.))
+                    // All of them stay in sight in a narrow panel.
+                    .flex_shrink(1.)
+                    .min_w_0()
                     .justify_center()
                     .rounded(px(9.))
                     .text_color(theme.ink2)

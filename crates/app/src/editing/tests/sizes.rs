@@ -78,6 +78,13 @@ fn a_via_has_limits_for_its_ring_and_its_hole(cx: &mut TestAppContext) {
         );
         assert_eq!(this.design.board.vias[0].drill, mm(0.3));
     });
+    // Round a hole that is wider than the usual via there is no usual diameter to take, only a usual hole.
+    for (figure, words) in [(Figure::ViaSize, "0.9"), (Figure::ViaHole, "0.7")] {
+        type_in(&view, cx, figure, words);
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+    }
+    assert!(cx.debug_bounds("usual Diameter").is_none() && cx.debug_bounds("usual Hole").is_some());
     // The whole net is one click away.
     press(cx, "Whole net");
     view.update_in(cx, |this, window, cx| this.run("wholenet", window, cx));

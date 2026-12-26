@@ -133,7 +133,7 @@ impl Workspace {
         let texts = self.selected_texts();
         let first = texts.first().map(|(_, t)| t.text.to_string()).unwrap_or_default();
         let same = texts.iter().all(|(_, t)| *t.text == *first);
-        let shown = if same { first } else { String::new() };
+        let (shown, placeholder) = if same { (first, "") } else { (String::new(), "Mixed") };
         let about = (self.editing.revision, self.selection.clone());
         let entered = |this: &mut Self, leaving, window: &mut Window, cx: &mut Context<Self>| {
             this.words_entered(leaving, window, cx)
@@ -141,7 +141,7 @@ impl Workspace {
         let make = |window: &mut Window, cx: &mut Context<Self>| new_box("Text".into(), entered, window, cx);
         let theme = self.theme.clone();
         let boxes = &mut self.editing.words;
-        let body = boxes.show_in_row(&WORDS, (shown, ("Mixed", ""), about), make, &theme, window, cx);
+        let body = boxes.show_in_row(&WORDS, (shown, (placeholder, ""), about), make, &theme, window, cx);
         let refusal = refusal(boxes.wrong(&WORDS), &theme);
         div().debug_selector(|| "box text".into()).child(body).children(refusal)
     }
