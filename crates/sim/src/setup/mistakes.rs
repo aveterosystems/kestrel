@@ -1,6 +1,6 @@
 //! What makes no sense in a setup, in words that say what to change.
 
-use super::{Air, Cable, Copper, Demand, Laminate, Load, Neck, PartHeat, Setup, Supply};
+use super::{Air, Cable, Copper, Demand, Laminate, Load, Neck, PartHeat, Reading, Setup, Supply};
 
 /// Everything found wrong so far.
 #[derive(Default)]
@@ -14,6 +14,7 @@ impl Setup {
         self.loads.iter().for_each(|l| found.in_load(l));
         self.parts.iter().for_each(|p| found.in_part(p));
         self.cables.iter().for_each(|c| found.in_cable(c));
+        self.readings.iter().for_each(|r| found.in_reading(r));
         self.necks.iter().for_each(|n| found.in_neck(n));
         found.in_air(&self.air);
         found.in_copper(&self.copper);
@@ -22,6 +23,9 @@ impl Setup {
         found.0
     }
 }
+
+/// °C that a board can have at all.
+const REAL: std::ops::Range<f64> = -273.15..1000.0;
 
 fn zero_up(v: f64) -> bool {
     v.is_finite() && v >= 0.0
@@ -95,6 +99,15 @@ impl Mistakes {
         );
     }
 
+    fn in_reading(&mut self, r: &Reading) {
+        let kept = r.against.iter();
+        let numbers = kept.flat_map(|a| a.shares.into_iter().chain([a.ambient_c, a.celsius]));
+        self.need(
+            REAL.contains(&r.celsius) && numbers.into_iter().all(f64::is_finite),
+            "A measured temperature isn't realistic.",
+        );
+    }
+
     fn in_neck(&mut self, n: &Neck) {
         self.need(
             n.ends[0] != n.ends[1],
@@ -104,7 +117,7 @@ impl Mistakes {
 
     fn in_air(&mut self, air: &Air) {
         self.need(
-            (-273.15..1000.0).contains(&air.ambient_c),
+            REAL.contains(&air.ambient_c),
             "The ambient temperature isn't realistic.",
         );
         self.need(zero_up(air.speed), "The air speed can't be negative.");

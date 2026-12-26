@@ -110,6 +110,36 @@ A cable you give to a connector takes heat off its pins, or brings some when its
 
 **What this gets wrong.** The wire starts at the pads: the metal and the contacts of the connector are not between them, so a cable can take off less than it says here. It is taken to be straight, level and alone, and wires in a bundle shed less. Insulation of other kinds is thinner on small wires. The strands of a real cable can have 15 % more resistance than their size says.
 
+### Measured temperatures
+
+A temperature measured on the real board tells more than the place it was taken at. A board that is warmer there than worked out has weaker cooling, thinner copper or a worse laminate, and that warms its other places too.
+
+**How.** The solves behind the range already say how much each of these moves every place, so they also say how places move together. From that follow the likeliest temperature of each and the doubt that is left ([Rasmussen and Williams, Gaussian Processes for Machine Learning, 2006](https://gaussianprocess.org/gpml/), equations 2.25 and 2.26), on the logarithm of the rise. Nothing in the model is fitted to the reading.
+
+- **The reading itself** counts as good to 2 °C or 2 %, whichever is more, [what thermal cameras reach](https://www.flir.com/discover/rd-science/infrared-camera-accuracy-and-uncertainty-in-plain-language/).
+- **Cooling, copper, laminate and plating** are taken to be off alike all over the board.
+- **What is not known of a part** is shared by two places only as far as its heat takes the same way to both. The way goes from the chip through the board into the air, one resistance after the other, so that is the cooler one's rise over the warmer one's. It fades to nothing half-way to the next part that gives off heat.
+- **A reading outside its likely range is not used**, and the panel says so. Then something is wrong that the range does not know of: the power, the air, or the place.
+
+**What it does not do.** The watts through cables and into the air stay as they were worked out. Copper is not made more resistive by a warmer reading. No source we have measured both a chip and the board round it, so what one tells of the other rests on the reasoning above alone.
+
+**What one reading does.** On every board that was measured more than once, the hottest case is taken as the reading. This is how far off the others were before and after it. They are other places on the board, or the same place with another load or other air:
+
+| Source | Other cases | Within 10 % | Mean error | More than 10 % too cool | Inside its likely range | Likely range |
+|---|---|---|---|---|---|---|
+| Chalmers | 8 | 38 → 38 % | 14.7 → 14.0 % | 62 → 62 % | 88 → 75 % | ±31 → ±8 % |
+| Eveloy, large board | 55 | 98 → 95 % | 4.5 → 4.6 % | 2 → 0 % | 100 → 100 % | ±46 → ±43 % |
+| Eveloy, small board | 5 | 40 → 80 % | 9.7 → 7.2 % | 60 → 0 % | 100 → 100 % | ±48 → ±12 % |
+| IPC-2152 | 12 | 75 → 83 % | 8.0 → 5.6 % | 17 → 8 % | 100 → 100 % | ±37 → ±10 % |
+| onsemi | 7 | 57 → 43 % | 16.4 → 16.9 % | 29 → 29 % | 100 → 100 % | ±48 → ±35 % |
+| Nokia | 4 | 100 → 100 % | 4.3 → 3.2 % | 0 → 0 % | 100 → 100 % | ±47 → ±10 % |
+| Brooks and Adam | 6 | 33 → 83 % | 13.2 → 4.9 % | 17 → 17 % | 100 → 100 % | ±35 → ±11 % |
+| Utah State | 21 | 14 → 33 % | 24.6 → 18.0 % | 0 → 0 % | 100 → 100 % | ±48 → ±42 % |
+| Semikron | 5 | 40 → 80 % | 14.5 → 4.1 % | 0 → 0 % | 100 → 100 % | ±31 → ±6 % |
+| All | 123 | 67 → 75 % | 10.6 → 8.3 % | 11 → 7 % | 99 → 98 % | ±44 → ±32 % |
+
+The onsemi board does not gain, and the large board of Eveloy was close already. A case is inside its range when the two are no further apart than the range and the error of the measurement, 2 °C or 2 %, together. That holds for 121 of the 123. Had they been measured without any error it would hold for 92 %, and for only 3 of the 8 of Chalmers: **there the range after a reading is too narrow.** `crates/sim/tests/after_one_reading.py` works the table out from what the measured tests print.
+
 ## Exact cases
 
 `cargo test --release -p ecad-sim --test exact -- --nocapture`
@@ -520,6 +550,7 @@ A stop took at most 36 ms on the three smaller boards, 0.25 s on Video and 2.1 s
 - A coil, jumper or bead has no ground pin, so its return goes to the regulator behind it.
 - The setup is saved beside the project as `<project>.simulation.json`. KiCad's own files are never written.
 - The limits are fixed for now: 3 % of a net's voltage, there and back, and 85 °C. When 85 °C lies inside the likely range, the verdict is "Unsure".
+- Under Measured you type what you measured: the top of a part, its chip, the board under it, or any place you click. Turn off "Measured with these settings" and the readings still count while you try another power, other air or another layout.
 - Beside each temperature stands its likely range. The panel says so when the board is smaller, larger, hotter or has more layers than any that was measured, and when the air is faster or comes from a side that is not known.
 - Under Chips, each part that gives off heat takes what its data sheet says: the resistance to the board and to the top, the metal under the chip, and its height. It then shows the chip and the top as well.
 - A connector gets its cable under Heat: its size in mm² or AWG, the pins that have a wire, insulated or bare, and whether the size is a guess. Pads that only hold a part to the board, which KiCad calls MP, have none unless you name them.

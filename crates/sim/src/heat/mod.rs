@@ -14,7 +14,8 @@
 //! - `solving` finds the temperatures, with the cooling that `air` works out for the hot `patch` of each face
 //!   the `warm_air` that lies over the rest of it, and the `wind` that blows along it from a known side,
 //!   stirred by the `bumps` in its way.
-//! - `results` turns them into answers, with the `doubt` that comes from what is not known about the board.
+//! - `results` turns them into answers, with the `doubt` that comes from what is not known about the board and what
+//!   `readings` of the real one tell of each `place` on it.
 
 mod air;
 mod body;
@@ -31,8 +32,10 @@ mod network;
 mod package;
 mod parts;
 mod patch;
+mod place;
 mod planes;
 mod plated;
+mod readings;
 mod results;
 mod shape;
 mod shares;
@@ -44,6 +47,7 @@ mod wire;
 use ecad_model::{LayerId, Point};
 
 use crate::map::Map;
+use crate::setup::Expected;
 
 pub(crate) use model::Model;
 pub(crate) use shape::Shape;
@@ -63,6 +67,9 @@ pub struct Heat {
     pub parts: Vec<PartResult>,
     /// One for each cable of the setup, in the same order.
     pub cables: Vec<CableResult>,
+    /// One for each reading of the setup, in the same order. The temperatures above take in those that are used. Those of
+    /// cables, and the watts, stay as they were worked out.
+    pub readings: Vec<ReadingResult>,
     /// Hottest first, some distance apart.
     pub hottest: Vec<HotPlace>,
     /// Watts put in by parts and by loss in the copper.
@@ -101,6 +108,17 @@ pub struct PartResult {
     pub junction: Option<f64>,
     /// Kelvin by which the hottest spot may well be off either way, as in [`HotPlace::within`].
     pub within: f64,
+    /// The share of their rise by which the top and the chip may well be off.
+    pub body_within: f64,
+}
+
+/// What became of a temperature that was measured.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReadingResult {
+    /// What it is held against. `None` when nothing is worked out for that place.
+    pub expected: Option<Expected>,
+    /// Whether it counts. One that is further off than all that is not known explains does not.
+    pub used: bool,
 }
 
 /// What the wires of one cable do.
@@ -126,4 +144,6 @@ pub struct HotPlace {
     /// Kelvin by which it may well be off either way: from the copper as it was made, the laminate, the plating,
     /// the air's cooling and the mesh.
     pub within: f64,
+    /// What that comes from before any reading, as in [`Expected::shares`].
+    pub shares: [f64; 6],
 }

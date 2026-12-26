@@ -71,6 +71,9 @@ impl Workspace {
             }
             _ => None,
         };
+        if self.result_kind == ResultKind::Heat && self.picks_measured(cx) {
+            return;
+        }
         match (self.result_kind, part) {
             (ResultKind::Signals, _) => self.signals_click(thing, cx),
             (ResultKind::Heat, Some(p)) => {

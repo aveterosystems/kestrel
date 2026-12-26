@@ -2,7 +2,7 @@
 
 /// A square matrix, row after row.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct Square {
+pub(crate) struct Square {
     pub size: usize,
     pub cells: Vec<f64>,
 }

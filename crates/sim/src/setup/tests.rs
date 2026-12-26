@@ -34,6 +34,25 @@ fn a_setup_survives_saving() {
             guessed: true,
             amps: Some(3.0),
         }],
+        readings: vec![
+            Reading {
+                of: Measured::Top("U1".into()),
+                celsius: 81.5,
+                against: Some(Expected {
+                    ambient_c: 25.0,
+                    celsius: 77.0,
+                    shares: [0.1, 0.0, 0.2, 0.0, 0.1, 0.2],
+                }),
+            },
+            Reading {
+                of: Measured::Spot {
+                    layer: "F.Cu".into(),
+                    at: Point::mm(4.0, 5.0),
+                },
+                celsius: 40.0,
+                against: None,
+            },
+        ],
         necks: vec![Neck {
             name: "A".into(),
             net: "+3V3".into(),
@@ -48,8 +67,9 @@ fn a_setup_survives_saving() {
         "{text}"
     );
     assert_eq!(Setup::from_json(&text), Ok(setup));
-    // An older program can still open what has no cables.
-    assert!(!Setup::default().to_json().contains("cables"));
+    // An older program can still open what has neither cables nor readings.
+    let plain = Setup::default().to_json();
+    assert!(!plain.contains("cables") && !plain.contains("readings"));
 }
 
 #[test]

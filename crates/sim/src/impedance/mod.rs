@@ -16,7 +16,7 @@
 //! - `edge`: what the edge of a signal meets along them
 
 mod answer;
-mod dense;
+pub(crate) mod dense;
 mod edge;
 mod field;
 mod loss;

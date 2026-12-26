@@ -20,7 +20,7 @@ use crate::{Failure, Problem};
 const USUAL: f64 = 0.5;
 
 /// Some copper: its values, each with its square metres.
-type Lumps = Vec<(u32, f64)>;
+pub(super) type Lumps = Vec<(u32, f64)>;
 
 impl Builder<'_> {
     /// Adds the parts that give off heat.
