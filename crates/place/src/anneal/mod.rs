@@ -3,6 +3,7 @@
 //! of Solid-State Circuits 20(2), 1985) bodies may overlap at a price that rises, and are moved less far as it cools.
 //!
 //! - `moves`: what is tried
+//! - `lining`: the moves that make rows
 //! - `attempt`: taking a move or leaving it
 //! - `near`: what bodies next to each other cost
 //! - `crossing`: lines that cross
@@ -11,6 +12,7 @@
 mod attempt;
 mod boxes;
 mod crossing;
+mod lining;
 mod moves;
 mod near;
 

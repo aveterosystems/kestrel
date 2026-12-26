@@ -33,13 +33,18 @@ impl Line {
         Rect::around([self.from, self.to])
     }
 
-    /// Whether the two cross. Those on two sides of the board do not meet, as in the paper on Cypress, ISPD 2025.
+    /// Whether it matters if the two cross. Those on two sides of the board do not meet, as in the paper on Cypress,
+    /// ISPD 2025.
+    pub fn may_cross(&self, other: &Self) -> bool {
+        self.wire != other.wire && (self.side == other.side || self.side > 1 || other.side > 1)
+    }
+
+    /// Whether the two cross where that matters.
     pub fn crosses(&self, other: &Self) -> bool {
         let apart = |a: i64, b: i64, c: i64, d: i64| a.max(b) <= c.min(d) || c.max(d) <= a.min(b);
         if apart(self.from.x, self.to.x, other.from.x, other.to.x)
             || apart(self.from.y, self.to.y, other.from.y, other.to.y)
-            || self.wire == other.wire
-            || (self.side < 2 && other.side < 2 && self.side != other.side)
+            || !self.may_cross(other)
         {
             return false;
         }

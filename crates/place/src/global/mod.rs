@@ -5,19 +5,26 @@
 //! Bodies turn as in its algorithm 2, between steps. With so few of them each simply takes the best of its four
 //! turns, instead of learning how likely each is.
 //!
-//! - `pull`: wires and crossings
+//! - `forces`: what pulls each body
+//! - `pull`: how wires and crossings grow, for any pins
 //! - `density`: the field
+//! - `still`: where nothing can go
+//! - `descent`: how far each step goes
 
 mod density;
+mod descent;
+mod forces;
 mod pull;
+mod still;
 
 use ecad_model::{Nm, Point, Rect};
 
-use crate::anneal::Line;
 use crate::dice::Dice;
-use crate::scene::{Body, Kind, PinAt, Scene, Spot, area, half_round};
+use crate::scene::{Body, Scene, Spot, area, half_round};
 use density::{COUNT, Charge, Field};
+use descent::Descent;
 use pull::Place;
+use still::still;
 
 /// How it goes about it. Each try has its own.
 #[derive(Clone, Copy, Debug)]
@@ -55,8 +62,8 @@ pub(crate) fn global(
 ) -> Vec<Spot> {
     let mut global = Global::new(scene, settings, dice);
     let mut strength = 0.0;
-    let (mut last, mut last_push) = (global.at.clone(), Vec::new());
-    let (mut ahead, mut momentum) = (global.at.clone(), 1.0f64);
+    let mut descent = Descent::from(&global.at);
+    let short = global.square[0].min(global.square[1]);
     for step in 0..STEPS {
         if step % 20 == 0 {
             global.settle_turns();
@@ -64,47 +71,22 @@ pub(crate) fn global(
                 break;
             }
         }
-        let before = std::mem::replace(&mut global.at, ahead.clone());
-        let pull = global.pull();
-        let field = global.field();
+        global.at.clone_from(&descent.ahead);
+        let (pull, field) = (global.pull(), global.field());
         if step == 0 {
-            let sum = |list: &[Place]| {
-                list.iter()
-                    .take(scene.movable.len())
-                    .flatten()
-                    .map(|v| v.abs())
-                    .sum::<f64>()
-            };
-            strength = 0.1 * sum(&pull) / sum(&field).max(1e-9);
+            strength = 0.1 * total(&pull[..scene.movable.len()]) / total(&field[..scene.movable.len()]).max(1e-9);
         }
-        let push: Vec<Place> = (0..ahead.len())
+        let push = (0..pull.len())
             .map(|n| global.eased(n, strength, pull[n], field[n]))
             .collect();
-        // Nesterov's method with the step of ePlace, algorithm 2: as far as the slope changed over the last step.
-        let length = if last_push.is_empty() {
-            let steepest = push.iter().flatten().fold(1e-9f64, |most, v| most.max(v.abs()));
-            global.square[0].min(global.square[1]) / steepest
-        } else {
-            distance(&ahead, &last) / distance(&push, &last_push).max(1e-12)
-        };
-        let next: Vec<Place> = (0..push.len())
-            .map(|n| global.within([0, 1].map(|axis| ahead[n][axis] - length * push[n][axis])))
-            .collect();
-        let faster = (1.0 + (4.0 * momentum * momentum + 1.0).sqrt()) / 2.0;
-        let carry = (momentum - 1.0) / faster;
-        (last, last_push, momentum) = (ahead, push, faster);
-        let further =
-            |n: usize| global.within([0, 1].map(|axis| next[n][axis] + carry * (next[n][axis] - before[n][axis])));
-        ahead = (0..next.len()).map(further).collect();
-        global.at = next;
+        global.at = descent.step(push, short, |at| global.within(at));
         strength *= STRONGER;
     }
     global.spots()
 }
 
-fn distance(a: &[Place], b: &[Place]) -> f64 {
-    let square = |(a, b): (&Place, &Place)| (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2);
-    a.iter().zip(b).map(square).sum::<f64>().sqrt()
+fn total(slopes: &[Place]) -> f64 {
+    slopes.iter().flatten().map(|v| v.abs()).sum()
 }
 
 const NM: f64 = 1e-6;
@@ -223,94 +205,6 @@ impl<'a> Global<'a> {
         over / area.max(1e-9)
     }
 
-    /// Where a pin is.
-    fn pin(&self, (b, pin): PinAt, numbers: &[usize]) -> Place {
-        let (body, spot) = (&self.scene.bodies[b as usize], self.spots[b as usize]);
-        let own = body.poses[spot.turn as usize].pins[pin as usize];
-        let base = match self.at.get(numbers[b as usize]) {
-            Some(at) => {
-                let middle = round(body, spot.turn).1;
-                [at[0] - middle[0], at[1] - middle[1]]
-            }
-            None => {
-                let from = spot.at - self.scene.ground.bounds.min;
-                [from.x as f64 * NM, from.y as f64 * NM]
-            }
-        };
-        [base[0] + own.x as f64 * NM, base[1] + own.y as f64 * NM]
-    }
-
-    /// The place of each body among those that move, or none.
-    fn numbers(&self) -> Vec<usize> {
-        let mut numbers = vec![usize::MAX; self.scene.bodies.len()];
-        self.scene.movable.iter().enumerate().for_each(|(n, &b)| numbers[b] = n);
-        numbers
-    }
-
-    /// How the length of the wires and the crossings grow with the place of each.
-    fn pull(&self) -> Vec<Place> {
-        let numbers = self.numbers();
-        let mut slopes = vec![[0.0; 2]; self.at.len()];
-        let mut add = |body: u32, axis: usize, by: f64| {
-            if let Some(slope) = slopes.get_mut(numbers[body as usize]) {
-                slope[axis] += by;
-            }
-        };
-        let mut net = |pins: &[PinAt], weight: f64| {
-            let places: Vec<Place> = pins.iter().map(|&pin| self.pin(pin, &numbers)).collect();
-            for axis in 0..2 {
-                let along: Vec<f64> = places.iter().map(|p| p[axis]).collect();
-                // As smooth as the squares of the field are coarse (ePlace, section 5).
-                pull::wire(&along, self.square[axis], weight, |n, by| add(pins[n].0, axis, by));
-            }
-        };
-        for wire in self.scene.wires.iter().filter(|wire| !wire.is_poured) {
-            net(&wire.pins, 1.0);
-        }
-        for want in &self.scene.wants {
-            match &want.kind {
-                Kind::Near {
-                    from: (b, Some(pin)),
-                    to,
-                    ..
-                } => net(&[(*b, *pin), *to], want.weight),
-                Kind::Loop(pins) => net(pins, want.weight),
-                _ => {}
-            }
-        }
-        let lines = self.lines();
-        let places: Vec<[Place; 2]> = lines
-            .iter()
-            .map(|(_, pins)| pins.map(|pin| self.pin(pin, &numbers)))
-            .collect();
-        for (n, (line, pins)) in lines.iter().enumerate() {
-            for (m, (other, others)) in lines.iter().enumerate().skip(n + 1) {
-                if line.wire == other.wire || line.side < 2 && other.side < 2 && line.side != other.side {
-                    continue;
-                }
-                let ends = [places[n][0], places[n][1], places[m][0], places[m][1]];
-                if let Some((_, slopes)) = pull::crossing(ends) {
-                    for (pin, slope) in pins.iter().chain(others).zip(slopes) {
-                        // Where two lines are nearly level the slope has no end.
-                        for (axis, by) in slope.into_iter().enumerate() {
-                            add(pin.0, axis, self.settings.crossing * by.clamp(-1.0, 1.0));
-                        }
-                    }
-                }
-            }
-        }
-        slopes
-    }
-
-    fn lines(&self) -> Vec<(Line, [PinAt; 2])> {
-        let spots = self.spots();
-        let links = self.scene.links(&spots);
-        links
-            .iter()
-            .map(|link| (Line::of(self.scene, link, &spots), [link.from, link.to]))
-            .collect()
-    }
-
     /// The slope for one, by how fast it changes there: more pins and more area make a body slower. These are the
     /// preconditioners of ePlace, equation 34, as DREAMPlace 3.0 has them (J. Gu et al., ICCAD 2020).
     fn eased(&self, n: usize, strength: f64, pull: Place, field: Place) -> Place {
@@ -363,34 +257,4 @@ impl<'a> Global<'a> {
         }
         spots
     }
-}
-
-/// How much of each square on a side has no room for anything that moves.
-fn still(scene: &Scene, spots: &[Spot], side: usize) -> Vec<f64> {
-    let bounds = scene.ground.bounds;
-    let size = bounds.max - bounds.min;
-    let corner =
-        |x: usize, y: usize| bounds.min + Point::new(size.x * x as Nm / COUNT as Nm, size.y * y as Nm / COUNT as Nm);
-    let fixed = (0..scene.bodies.len()).filter(|&b| !scene.bodies[b].moves);
-    let taken: Vec<Rect> = fixed
-        .flat_map(|b| {
-            scene.pose(b, spots[b]).boxes[side]
-                .iter()
-                .map(move |r| crate::scene::moved(r, spots[b].at))
-        })
-        .chain(scene.ground.walls[side].iter().copied())
-        .collect();
-    let share = |n: usize| {
-        let (x, y) = (n % COUNT, n / COUNT);
-        let square = Rect::around([corner(x, y), corner(x + 1, y + 1)]);
-        if !scene.ground.holds(&square) {
-            return 1.0;
-        }
-        let shared = |r: &Rect| {
-            let across = (r.max.x.min(square.max.x) - r.min.x.max(square.min.x)).max(0) as f64;
-            across * (r.max.y.min(square.max.y) - r.min.y.max(square.min.y)).max(0) as f64
-        };
-        (taken.iter().map(shared).sum::<f64>() / area(&square).max(1.0)).min(1.0)
-    };
-    (0..COUNT * COUNT).map(share).collect()
 }
