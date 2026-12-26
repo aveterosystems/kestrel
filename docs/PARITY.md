@@ -1,224 +1,246 @@
-Checked 2026-12-23 against the Altium Designer documentation (26.12.2) and the KiCad 10 manuals (10.0.8), with KiCad 11 RC1 features marked "v11". "Unconfirmed" means no source was found, not that the feature is missing.
-Phases come from [PLAN.md](PLAN.md). "Stated" means the plan promises it without giving a phase; "0 (mockup)" means the mockup shows it and phase 0 rebuilds it; "6 to decide" means no earlier phase needs it, so phase 6 builds it or drops it with a reason. The mockup is as of 2026-12-23, and "menu item only" or "listed" means it is shown but not built.
+Altium and KiCad were checked on 2026-12-23 against the Altium Designer documentation (26.12.2) and the KiCad 10 manuals (10.0.8), with KiCad 11 RC1 features marked "v11". "Unconfirmed" means no source was found, not that the feature is missing.
+Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count only what can be reached in the window; "shown, not built" means the command is there but does nothing yet.
 
 ## 1. Workspace
 
-| Capability | Altium | KiCad | In the mockup | Planned phase |
+| Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| Dock panels on any side | Left, right, top, bottom; allowed sides set per panel | Panels dock; user steps unconfirmed | Left, right and bottom; drag or menu | 0 (mockup) |
-| Float panels | Anywhere, also outside the main window | Settings store floating sizes; user steps unconfirmed | No, docked only | 1 |
-| Pin or auto-hide | Pin icon; slides out from an edge button | Unconfirmed | Fold to a header, or hide a side; no slide-out | 1 |
-| Group panels | As tabs, or tiled inside each other | Unconfirmed | Drop on another header to make tabs | 0 (mockup) |
-| Resize panels | Yes, sizes saved in the layout | Yes, sizes saved | Drag any gap, sizes kept | 0 (mockup) |
-| Collapse or hide panels | F4 hides floating panels | Toggled from View, Panels | Fold, hide, hide a side, F4 hides both | 0 (mockup) |
-| See-through floating panels | While editing, or as the cursor nears | Unconfirmed | No | 6 to decide |
-| Saved layouts | Save, load, reset; stored as a file | Unconfirmed | Four built in, plus your own | 0 (mockup) |
-| Edit toolbars | Add, remove, copy, create, restore | Edited in Preferences (v10) | Choose tools, show names | 1 |
-| Edit menus | Yes, with custom commands | Unconfirmed | No | 6 to decide |
-| Remap shortcuts | Primary and alternative key per command | Hotkey editor, import from file | Any command, over three key sets | 1 |
-| Command search | Unconfirmed | Unconfirmed | Yes | 1 |
-| Second monitor | Panels and documents; remembers window by type | Separate editors; layout memory unconfirmed | Menu item only | 1 |
-| Split view | Vertical or horizontal, any two documents | Unconfirmed | Schematic and board, or 2D and 3D; resize, stack | 0 (mockup) |
-| Two views of one board | Unconfirmed | Unconfirmed | 2D beside 3D | 1 |
-| Dark and light themes | Unconfirmed | Follows Windows setting (v10) | Yes, with schemes and your own colours | 0 (mockup) |
-| Mouse, trackpad, 3D mouse settings | 3D mouse; touch controls | Mouse, trackpad and SpaceMouse pages | No settings | 6 to decide |
+| Dock panels on any side | Left, right, top, bottom; allowed sides set per panel | Panels dock; user steps unconfirmed | Partly. Left, right and bottom, by drag or menu | The top; allowed sides per panel |
+| Float panels | Anywhere, also outside the main window | Settings store floating sizes; user steps unconfirmed | No. Panels are docked only | Floating panels, also outside the main window |
+| Pin or auto-hide | Pin icon; slides out from an edge button | Unconfirmed | Partly. Panels fold to a header, and a side can be hidden | Panels that slide out from an edge |
+| Group panels | As tabs, or tiled inside each other | Unconfirmed | Yes. Drop on another header to make tabs | – |
+| Resize panels | Yes, sizes saved in the layout | Yes, sizes saved | Yes. Drag any gap; sizes are saved | – |
+| Collapse or hide panels | F4 hides floating panels | Toggled from View, Panels | Yes. Fold, hide, hide a side; F4 hides both sides | – |
+| See-through floating panels | While editing, or as the cursor nears | Unconfirmed | No | All of it |
+| Saved layouts | Save, load, reset; stored as a file | Unconfirmed | Yes. Five built in, your own by name, one per view if you like | Layouts as a file |
+| Edit toolbars | Add, remove, copy, create, restore | Edited in Preferences (v10) | Partly. Choose the tools, show their names | New toolbars, order of the tools |
+| Edit menus | Yes, with custom commands | Unconfirmed | No | Own menus and commands |
+| Remap shortcuts | Primary and alternative key per command | Hotkey editor, import from file | Yes. Any command, over Altium, OrCAD or KiCad keys | Import from a file |
+| Command search | Unconfirmed | Unconfirmed | Yes. Commands, parts, nets and sheets | – |
+| Second monitor | Panels and documents; remembers window by type | Separate editors; layout memory unconfirmed | No. Shown, not built | Views or panels in a second window |
+| Split view | Vertical or horizontal, any two documents | Unconfirmed | Partly. Schematic and board, or 2D and 3D; side by side or stacked | Any two documents, such as two sheets |
+| Two views of one board | Unconfirmed | Unconfirmed | Partly. 2D beside 3D | – |
+| Dark and light themes | Unconfirmed | Follows Windows setting (v10) | Yes. Both, with schemes and your own colours | Following the system's setting |
+| Mouse, trackpad, 3D mouse settings | 3D mouse; touch controls | Mouse, trackpad and SpaceMouse pages | No. Mouse and trackpad work one fixed way | Settings; 3D mouse |
 
 ## 2. Layers and object display
 
-| Capability | Altium | KiCad | In the mockup | Planned phase |
+| Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| Layer list with eye and colour | All layer types, grouped, eye per group | All layers in one list | Copper, silk, courtyards, outlines, mask, paste | 1 |
-| Mask, paste, outline and user layers | Yes | Yes | Yes, no user layers | 1 |
-| Change layer colour | Click swatch; colour profiles | Double-click swatch; needs custom theme | Yes, all copper layers | 1 |
-| Single layer mode | Shift+S cycles enabled modes | Ctrl+H cycles normal, dim, hide | All, Dim, Only; hold a layer to see it alone | 0 (mockup) |
-| Grey and one-grey (monochrome) modes | Both | Unconfirmed; dim only | No | 6 to decide |
-| Keep a chosen layer shown in single mode | Yes, visibility set to permanent | Unconfirmed | No | 1 |
-| Adjust dim strength | Sliders for dimmed, masked, highlighted; [ and ] keys | v11 slider for outside a group; general setting unconfirmed | Slider | 1 |
-| Single layer in 3D | Yes | Layers can be hidden one by one | Yes, follows the layer mode | 1 |
-| Built-in layer presets | All, Signal, Plane, NonSignal, Mechanical | Several | All, Signals, Ground, Outer | 1 |
-| User layer presets | Save, rename, delete, import, export | Save and delete, kept in the project | Save, use, delete | 1 |
-| What a preset stores | Layers, active layer, flipped side | Layers and object types | Layers, mode, side, strengths, 3D settings | 1 |
-| Quick preset switch | Button by the layer tabs | Hold Ctrl, press Tab | Pop-up list | 1 |
-| Whole-view settings | Stores visibility, transparency and 3D settings | 3D viewer presets | Saved with the view | 1 |
-| Saved viewports | Location markers saved with the board | Named viewports, Shift+Tab | No | 1 |
-| Show or hide by object type | Eye for each type | Objects tab | Eight kinds | 1 |
-| Hide tracks, vias, pads or areas | Yes | Yes | Strength sliders down to 0% | 1 |
-| Transparency by object type | Slider per type, 0 to 100% | Sliders for tracks, vias, pads, zones | Tracks, pads, vias, areas | 1 |
-| Transparency by object and layer | Grid of types against layers | Object opacity times layer opacity | No | 6 to decide |
-| Outline (draft) drawing | Per object type | Pads, vias, tracks | No | 6 to decide |
-| Net colours | Per net, on tracks too; F5 toggles | Per net and class; all copper, ratsnest or none | Per net, on the schematic and the board; F5 toggles | 1 |
-| Net highlight | Live on hover, or Ctrl+click | Backtick key, or from a net list | Yes, on click | 1 |
-| Ratsnest | Colour can show start and end layers | Hide per net; visible layers only | Shown, no controls | 1 |
-| Flip board | Ctrl+F, also swaps drawing order | Menu or panel; layer order unchanged | Yes, 2D and 3D | 0 (mockup) |
-| Layer tabs along the canvas | Yes, coloured | Unconfirmed | No | 6 to decide |
-| Pick from stacked objects | Pick list pop-up | Long click shows a menu | No | 6 to decide |
-| Selection filter | Yes | Yes, with locked items | Yes, no locked option | 1 |
-| Lasso select | Unconfirmed | Yes (v10) | No | 1 |
-| Select by query or matching properties | Queries, Find Similar | v11 Find by Properties | Select similar, fixed criteria | 6 to decide |
-| Cross-select schematic, board, 3D | Schematic and board | All three | All three | 1 |
+| Layer list with eye and colour | All layer types, grouped, eye per group | All layers in one list | Partly. A tab for each copper layer, and one each for silk, courtyards, outlines, mask and paste | One list of all layers, with top and bottom apart |
+| Mask, paste, outline and user layers | Yes | Yes | Partly. Mask, paste and outlines, both sides together; drawings and notes as one | Each side and each user layer by itself |
+| Change layer colour | Click swatch; colour profiles | Double-click swatch; needs custom theme | Partly. Every copper layer | Colours of the other layers; colour profiles |
+| Single layer mode | Shift+S cycles enabled modes | Ctrl+H cycles normal, dim, hide | Yes. All, Dim or Only, Shift+S; hold a layer to see it alone | – |
+| Grey and one-grey (monochrome) modes | Both | Unconfirmed; dim only | No | Both modes |
+| Keep a chosen layer shown in single mode | Yes, visibility set to permanent | Unconfirmed | No | All of it |
+| Adjust dim strength | Sliders for dimmed, masked, highlighted; [ and ] keys | v11 slider for outside a group; general setting unconfirmed | Yes. Slider, and the [ and ] keys | Separate strengths for masked and highlighted |
+| Single layer in 3D | Yes | Layers can be hidden one by one | Yes. Follows the layer mode | – |
+| Built-in layer presets | All, Signal, Plane, NonSignal, Mechanical | Several | Yes. All, Signals, Ground, Outer | Mechanical and similar sets |
+| User layer presets | Save, rename, delete, import, export | Save and delete, kept in the project | Partly. Save, use, delete | Rename, import and export; presets kept with the project |
+| What a preset stores | Layers, active layer, flipped side | Layers and object types | Yes. Layers, layer in work, layer mode, other objects shown, strengths, flipped side | – |
+| Quick preset switch | Button by the layer tabs | Hold Ctrl, press Tab | Partly. From the View list | A key or button to step through them |
+| Whole-view settings | Stores visibility, transparency and 3D settings | 3D viewer presets | Partly. Saved with the view, without the 3D settings | 3D settings in a saved view |
+| Saved viewports | Location markers saved with the board | Named viewports, Shift+Tab | No | Named places on the board |
+| Show or hide by object type | Eye for each type | Objects tab | Partly. Silk, references, names, courtyards, outlines, mask, paste, notes, marks, ratsnest; copper by sliders | One list with an eye for every type |
+| Hide tracks, vias, pads or areas | Yes | Yes | Yes. Sliders down to 0% | – |
+| Transparency by object type | Slider per type, 0 to 100% | Sliders for tracks, vias, pads, zones | Yes. Tracks, pads, vias, areas | Other types |
+| Transparency by object and layer | Grid of types against layers | Object opacity times layer opacity | No | All of it |
+| Outline (draft) drawing | Per object type | Pads, vias, tracks | No | All of it |
+| Net colours | Per net, on tracks too; F5 toggles | Per net and class; all copper, ratsnest or none | Yes. Per net and class, on schematic and board; F5 steps through all copper, ratsnest, off | – |
+| Net highlight | Live on hover, or Ctrl+click | Backtick key, or from a net list | Partly. On click, on schematic and board | Highlight while hovering |
+| Ratsnest | Colour can show start and end layers | Hide per net; visible layers only | Yes. On or off for all, or for one net | Colours for the layers at each end; lines of visible layers only |
+| Flip board | Ctrl+F, also swaps drawing order | Menu or panel; layer order unchanged | Yes. 2D and 3D | – |
+| Layer tabs along the canvas | Yes, coloured | Unconfirmed | Yes. Coloured, under the board | – |
+| Pick from stacked objects | Pick list pop-up | Long click shows a menu | Partly. On the schematic, Tab steps through what lies underneath | Anything like it on the board; a pick list |
+| Selection filter | Yes | Yes, with locked items | Partly. Parts, pads, tracks, vias and copper areas on the board | Texts, drawings and locked items; a filter on the schematic |
+| Lasso select | Unconfirmed | Yes (v10) | Partly. On the board, Alt+drag | On the schematic |
+| Select by query or matching properties | Queries, Find Similar | v11 Find by Properties | Partly. Select similar on the board, by fixed properties | Queries, choosing the properties; the schematic |
+| Cross-select schematic, board, 3D | Schematic and board | All three | Yes. All three | – |
 
 ## 3. 3D
 
-| Capability | Altium | KiCad | In the mockup | Planned phase |
+| Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| 3D view with selection | In the same editor, keys 1, 2, 3 | Separate viewer | Yes, tilts from 2D | 1 |
-| View presets | 0, 8, 9 and number pad: six sides, isometric | Six-sided navigator widget | Six sides on a cube | 1 |
-| Orthographic or perspective | Both | Both | Both | 1 |
-| Turn about a chosen point | At the cursor, hold Shift | Space sets it | No | 6 to decide |
-| Show or hide parts | Shift+Z | By type: SMD, through-hole, not placed | All parts, Shift+Z. Parts that are not placed are left out, or see-through | 1 |
-| Show or hide mask, silk, copper, board body | Transparency slider per layer | Eye per item | Yes | 1 |
-| Layer transparency | Slider per layer | Set with the layer colour | No | 6 to decide |
-| Part transparency | Per part | Slider on each footprint model | No | 6 to decide |
-| Stretch board thickness | 1 to 100 times | Unconfirmed | Pulls layers apart | 0 (mockup) |
-| Realistic or layer colours | Both | Realistic, CAD, solid; board editor copper colours | Realistic with mask colours; layer colours when apart | 1 |
-| Saved 3D views | In view configurations | Presets and viewports | Settings, not the camera | 1 |
-| Cross-section | One to three draggable planes; advanced option | Unconfirmed | One plane, across or along | 1 |
-| Measure in 3D | Between parts or faces | Unconfirmed | No | 2 |
-| 3D clearance check | Live, as a rule, with vertical gap | Unconfirmed; courtyard check is 2D | No | 6 to decide |
-| Import an enclosure | STEP, Parasolid, SolidWorks | As a footprint model; dedicated import unconfirmed | Menu item only | STEP import 5; enclosure 6 to decide |
-| Edit parts in 3D | Yes | Unconfirmed; viewer only | No | 6 to decide |
-| Simple bodies for parts with no model | Extruded, cylinder, sphere | Extruded bodies (v11) | No | 6 to decide |
-| Image export | Chosen resolution, clipboard | Chosen size, clipboard | PNG at screen size | 5 |
-| Ray tracing | Unconfirmed | Yes, also from the command line | No | 5 |
-| 3D PDF | Yes | Yes (v10) | No | 6 |
-| 3D video | Key-frame editor | Unconfirmed | No | 6 to decide |
-| STEP export | Yes, also Parasolid | Yes, also GLB, STL, BREP and more | Listed, not built | 5 |
-| Fold flex | Slider, bends in order | Unconfirmed | No | 7 |
-| Live link to mechanical CAD | CoDesigner | Unconfirmed | No | 6 to decide |
+| 3D view with selection | In the same editor, keys 1, 2, 3 | Separate viewer | Yes. Tilts from 2D; click to select | – |
+| View presets | 0, 8, 9 and number pad: six sides, isometric | Six-sided navigator widget | Yes. Six sides on a cube, and an angled view | – |
+| Orthographic or perspective | Both | Both | Yes. Both | – |
+| Turn about a chosen point | At the cursor, hold Shift | Space sets it | Yes. About the place under the pointer | – |
+| Show or hide parts | Shift+Z | By type: SMD, through-hole, not placed | Partly. All parts, Shift+Z, and parts not placed | By type, such as SMD or through-hole |
+| Show or hide mask, silk, copper, board body | Transparency slider per layer | Eye per item | Yes | – |
+| Layer transparency | Slider per layer | Set with the layer colour | No | All of it |
+| Part transparency | Per part | Slider on each footprint model | No | All of it |
+| Stretch board thickness | 1 to 100 times | Unconfirmed | Yes. A slider pulls the layers apart | – |
+| Realistic or layer colours | Both | Realistic, CAD, solid; board editor copper colours | Yes. Realistic with mask colours; layer colours when apart | – |
+| Saved 3D views | In view configurations | Presets and viewports | No. Saved views hold only 2D settings | 3D settings and camera in a saved view |
+| Cross-section | One to three draggable planes; advanced option | Unconfirmed | Partly. One plane, across or along | Two or three planes at once |
+| Measure in 3D | Between parts or faces | Unconfirmed | No. Measuring is on the flat board | Distances between parts or faces, and heights |
+| 3D clearance check | Live, as a rule, with vertical gap | Unconfirmed; courtyard check is 2D | No | All of it |
+| Import an enclosure | STEP, Parasolid, SolidWorks | As a footprint model; dedicated import unconfirmed | No. Shown, not built | STEP enclosure around the board |
+| Edit parts in 3D | Yes | Unconfirmed; viewer only | No. View and select only | Moving parts, and placing their models |
+| Simple bodies for parts with no model | Extruded, cylinder, sphere | Extruded bodies (v11) | Yes. Kestrel's own models by package, else a block | Bodies drawn by hand |
+| Image export | Chosen resolution, clipboard | Chosen size, clipboard | Partly. PNG, up to 3840 pixels wide | Chosen size; clipboard |
+| Ray tracing | Unconfirmed | Yes, also from the command line | No | All of it |
+| 3D PDF | Yes | Yes (v10) | No | All of it |
+| 3D video | Key-frame editor | Unconfirmed | No | All of it |
+| STEP export | Yes, also Parasolid | Yes, also GLB, STL, BREP and more | Yes. Board, with parts, copper and silk as you choose | Parasolid, GLB, STL and other formats |
+| Fold flex | Slider, bends in order | Unconfirmed | No | All of it |
+| Live link to mechanical CAD | CoDesigner | Unconfirmed | No | All of it |
 
 ## 4. Routing
 
-| Capability | Altium | KiCad | In the mockup | Planned phase |
+| Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| Interactive routing | Yes | Yes | Yes, with vias | 2 |
-| Obstacle modes | Ignore, stop, walk around, push, hug and push | Highlight, walk around, shove | Walk around, mark; push listed, not built | 2 |
-| Push and shove | Yes | Yes, vias too | Listed, not built | 3 |
-| Show clearance while routing | Ctrl+W | Yes | Live number and warning | 2 |
-| Corner styles, any angle | Five styles | 45 and 90, arcs; free angle in highlight mode | 45 only, can swap side | 2 |
-| Route differential pairs | Yes | Yes; dragging whole pairs v11 | Yes, walks around, checks itself, shows impedance | 3 |
-| Route several nets together | Interactive multi-routing | One after another; together unconfirmed | No | 6 to decide |
-| Length tuning | Accordion, trombone, sawtooth | Single, pair, skew | Trombone waves on one track | 3 |
-| Live length target | Gauge while tuning | Pop-up by the cursor | Yes, waves stop at the target | 3 |
-| Delay (time) rules | Yes, with pin-package delay | Yes, tuning profiles (v10) | No | 3 |
-| Signal paths through series parts | xSignals | Net groups for totals; more unconfirmed | No | 3 |
-| Fanout | Automatic, by rule | Unconfirmed | No | 6 to decide |
-| Finish or route selected | ActiveRoute | Finish track (F), finish selected | No | 2 and 3 |
-| Full autorouter | Situs, or ActiveRoute for chosen nets | External, through DSN and SES | No | 3 |
-| Tidy existing tracks | Gloss selected | Cleanup; optimise selected v11 | No | 2 and 3 |
-| Follow an outline | Follow mode | Unconfirmed | No | 6 to decide |
-| Neck down between pads | Automatic, in open beta | By custom rule; automatic unconfirmed | At pads, set per net; key 3 changes width | 6 to decide |
-| Drag tracks | Yes, with the obstacle modes | Yes, with the router modes | Slides and stops at other copper; vias too | 3 |
-| Drag parts with tracks attached | Yes, as a preference | Yes, highlight mode only | Yes | 3 |
-| Via stitching and shielding | Both | v11, with exclusions; free vias before | No | 3 |
-| Teardrops | Yes | Yes | No | 3 |
-| Blind, buried, micro vias | Via types in the stackup | Yes, without a list of spans | Next-layer vias only | 2, built: spans in the stackup, kept to while routing and checked; back drilling 5 |
-| Pin and gate swap | Yes, also pairs | Yes (v10) | No | 4 |
+| Interactive routing | Yes | Yes | Yes. With vias and layer changes on the way | – |
+| Obstacle modes | Ignore, stop, walk around, push, hug and push | Highlight, walk around, shove | Yes. Walk around, push, stop, mark clashes | Hug and push |
+| Push and shove | Yes | Yes, vias too | Yes. Tracks and vias | Rounded corners while pushing |
+| Show clearance while routing | Ctrl+W | Yes | Yes. Outline round the track, and the figure | – |
+| Corner styles, any angle | Five styles | 45 and 90, arcs; free angle in highlight mode | Yes. 45°, rounded, 90°, any angle | – |
+| Route differential pairs | Yes | Yes; dragging whole pairs v11 | Yes. At the pair's width and gap; dragging one half takes the other along | – |
+| Route several nets together | Interactive multi-routing | One after another; together unconfirmed | No. Shown, not built | All of it |
+| Length tuning | Accordion, trombone, sawtooth | Single, pair, skew | Yes. Accordion, trombone, sawtooth; single, pair, skew | – |
+| Live length target | Gauge while tuning | Pop-up by the cursor | Yes. Length now and target, and the bends stop there | – |
+| Delay (time) rules | Yes, with pin-package delay | Yes, tuning profiles (v10) | Partly. Tuning and checks follow a delay rule from KiCad's custom rules | Setting one in the window; pin-package delay |
+| Signal paths through series parts | xSignals | Net groups for totals; more unconfirmed | Partly. Shows the nets, the parts between and the length of all | Rules and tuning for the whole path |
+| Fanout | Automatic, by rule | Unconfirmed | Yes. One part at a time: dog bone or in pad, and escape on inner layers | By rule, for several parts at once |
+| Finish or route selected | ActiveRoute | Finish track (F), finish selected | Partly. Finishes the track in hand, Ctrl+Enter | Routing the selected nets; shown, not built |
+| Full autorouter | Situs, or ActiveRoute for chosen nets | External, through DSN and SES | No | Autorouter, or DSN and SES files for another one |
+| Tidy existing tracks | Gloss selected | Cleanup; optimise selected v11 | Partly. Removes spare tracks and vias and joins straight ones, with a preview | Smoothing and shortening what is laid (gloss) |
+| Follow an outline | Follow mode | Unconfirmed | No | All of it |
+| Neck down between pads | Automatic, in open beta | By custom rule; automatic unconfirmed | Partly. At pads, with width and length set per net | Between pads along the way |
+| Drag tracks | Yes, with the obstacle modes | Yes, with the router modes | Yes. Tracks, corners and vias, with the router modes | Rounded corners (arcs), and tracks in a group |
+| Drag parts with tracks attached | Yes, as a preference | Yes, highlight mode only | No. Shown, not built; tracks stay where they are | All of it |
+| Via stitching and shielding | Both | v11, with exclusions; free vias before | Yes. A grid over an area or shape, or rows beside tracks | Exclusions; updating them after changes |
+| Teardrops | Yes | Yes | Yes. Add and remove, whole board or selection | – |
+| Blind, buried, micro vias | Via types in the stackup | Yes, without a list of spans | Yes. Spans in the stackup, kept to while routing and checked | – |
+| Pin and gate swap | Yes, also pairs | Yes (v10) | Partly. Swapped units on a board are taken back to the schematic | A swap tool on the board; pins and pairs |
 
 ## 5. Placement and editing
 
-| Capability | Altium | KiCad | In the mockup | Planned phase |
+| Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| Move, rotate, lock | Yes | Yes | Yes | 2 |
-| Flip a part to the other side | Yes | F | Yes | 2 |
-| Align and space evenly | Yes | Yes | Yes | 2 |
-| Push other parts away | Yes, also avoid mode | Unconfirmed | No | 6 to decide |
-| Place from the schematic selection | Yes, by cross-select | Yes, pack and move | Shows selection only | 6 to decide |
-| Arrange in an area or room | Yes | Pack and move; auto-place | No | 6 to decide |
-| Arrays and paste array | Yes | Grid and circular | No | 2 |
-| Grids and polar grids | Several, by area | Per object type; local grids v11 | One grid, fixed sizes | 6 to decide |
-| Snap to objects, guides | Yes | Pads, tracks, shapes | Grid and pads, no setting | 2 |
-| Edit many at once | Properties, list panel | Properties, bulk tools | Yes, width and layer | Stated |
-| Groups | Unions | Yes | Menu item only | 2 |
-| Board outline and cutouts | Board planning mode | Drawn on Edge Cuts | Shown, no tool | 2 |
-| DXF import | Yes | Yes | No | 2 basics, 6 rest |
-| Geometric constraints | Unconfirmed | v11 | No | 6 |
-| Copy layout to repeated circuits | Rooms; also in flat designs | Repeat Layout | No | 3 |
+| Move, rotate, lock | Yes | Yes | Yes. Also by typed X, Y and angle | – |
+| Flip a part to the other side | Yes | F | Yes. Also while moving it | – |
+| Align and space evenly | Yes | Yes | Yes | – |
+| Push other parts away | Yes, also avoid mode | Unconfirmed | No | Pushing and avoiding other parts |
+| Place from the schematic selection | Yes, by cross-select | Yes, pack and move | No. The parts are shown on the board only | Picking up the selected parts and placing them |
+| Arrange in an area or room | Yes | Pack and move; auto-place | No. New parts are set down packed beside the board | Arranging chosen parts in an area or by sheet |
+| Arrays and paste array | Yes | Grid and circular | Yes. Grid or circle, with new numbers | – |
+| Grids and polar grids | Several, by area | Per object type; local grids v11 | Partly. One grid with six fixed sizes | Own sizes, polar grids, grids by area, grid origin |
+| Snap to objects, guides | Yes | Pads, tracks, shapes | Partly. Tracks snap to pads and tracks; moved parts go by the grid | Snapping of moved parts and drawings; guides |
+| Edit many at once | Properties, list panel | Properties, bulk tools | Yes. Position, width, layer, vias, areas, text, values, net rules | Editing in a list |
+| Groups | Unions | Yes | Yes. On the board | – |
+| Board outline and cutouts | Board planning mode | Drawn on Edge Cuts | Yes. Rectangle, lines and arcs; corners can be dragged, added and removed | Outline from a 3D body |
+| DXF import | Yes | Yes | Yes. Layer, units, scale, line width and position | – |
+| Geometric constraints | Unconfirmed | v11 | No | All of it |
+| Copy layout to repeated circuits | Rooms; also in flat designs | Repeat Layout | No. Shown, not built | All of it |
 
 ## 6. Copper areas
 
-| Capability | Altium | KiCad | In the mockup | Planned phase |
+| Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| Draw and refill | Yes, automatic refill as an option | Yes, manual by default | Yes, refills after each change | 2 |
-| Priority, thermals, hatch | Yes | Yes, zone manager | Spokes or solid, islands; newest area wins; no hatch | 2 |
-| Switch an area off for now | Shelve | Unconfirmed | No | 6 to decide |
-| Plane layers and splits | Yes | Unconfirmed; uses zones | No | 6 to decide |
-| Keep-out areas | Yes, per object type | Rule areas | Areas with their own widths and clearance; no keep-out | 2 |
+| Draw and refill | Yes, automatic refill as an option | Yes, manual by default | Partly. Draw with straight lines; refills by itself or on command | Arcs in the outline |
+| Priority, thermals, hatch | Yes | Yes, zone manager | Yes. Also islands and corners | Width and gap of the hatch |
+| Switch an area off for now | Shelve | Unconfirmed | No | All of it |
+| Plane layers and splits | Yes | Unconfirmed; uses zones | No. Copper areas are used instead | Plane layers with split lines |
+| Keep-out areas | Yes, per object type | Rule areas | Yes. Tracks, vias, pads, copper areas, parts; one layer or all copper | – |
 
 ## 7. Rules, checks, stackup
 
-| Capability | Altium | KiCad | In the mockup | Planned phase |
+| Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| Net classes | Yes | Yes, several per net | Yes, several per net, added and edited in the app | 2 |
-| Rules of a single net | Yes, by a rule that names it | By custom rule, typed as text | In the net's properties, for one net or many at once | 2 |
-| Clearance table, class against class | Constraint Manager, spreadsheet style | Custom rules or form editor; table unconfirmed | Yes | 2 |
-| Rules set from the schematic | Yes, shared with the board | Net classes and directives | No | 4 |
-| Rules by query or expression | Yes | Yes | Name patterns when filling a class or group | 2 |
-| Form-based rule editor | Yes | Yes (v10) | Tables for every rule type shown | 2 |
-| Rules by area | Rooms | Rule areas | Yes | 2 |
-| Live checks | Yes | On demand; router stops violations | Clearance, holes, rings, width, edge, length, courtyards | 2 |
-| Full check and list | Yes | Yes | Live for those; the rest are stored KiCad results | 2 |
-| Accept a violation | Waive | Exclude | Allow one or all alike, with a reason | 2 |
-| Creepage | Yes | Yes, by custom rule | No | 5, built early |
-| Return path check | Yes | Unconfirmed | No | 6 to decide |
-| 3D part spacing rule | Yes | Unconfirmed | No | 6 to decide |
-| Edit the stackup | Yes, materials library | Yes, in Board Setup | Thickness and material values | 2, built; layers come and go in pairs |
-| Impedance to width and gap | Simbeor solver | Calculated in tuning profiles | Estimate, outer layers | 3, built early as a table for every layer |
-| Back-drilling | Yes | Yes | No | 5, read and exported early |
-| Rigid-flex stacks | Yes | Unconfirmed; even layer counts only | No | 7 |
-| Test points | Assign, check, report | Test point pad property | No | 6 to decide |
+| Net classes | Yes | Yes, several per net | Yes. Add, edit, rename; several per net | – |
+| Rules of a single net | Yes, by a rule that names it | By custom rule, typed as text | Yes. In the net's properties, for one net or many at once | – |
+| Clearance table, class against class | Constraint Manager, spreadsheet style | Custom rules or form editor; table unconfirmed | Partly. A table to read; it shows the larger class clearance | Setting a clearance between two classes |
+| Rules set from the schematic | Yes, shared with the board | Net classes and directives | Partly. A net's class and rules can be set with the net selected on a sheet | Directives placed on the sheet |
+| Rules by query or expression | Yes | Yes | Partly. KiCad's custom rules are kept to, and classes take name patterns | Writing such rules in the window |
+| Form-based rule editor | Yes | Yes (v10) | Partly. Forms for classes, single nets, stackup, test points and signal checks | Forms for board limits, lengths by group and other rules |
+| Rules by area | Rooms | Rule areas | Partly. Draw areas and choose what is kept out; KiCad's rules by area are kept to | Own widths and clearance for an area |
+| Live checks | Yes | On demand; router stops violations | Yes. After each edit | – |
+| Full check and list | Yes | Yes | Yes. Board and schematic | Choosing which checks are errors, warnings or off |
+| Accept a violation | Waive | Exclude | Partly. Those accepted in KiCad are shown as accepted | Accepting one in the window |
+| Creepage | Yes | Yes, by custom rule | Yes. By KiCad's custom rule | Setting the rule in the window |
+| Return path check | Yes | Unconfirmed | Yes. Gaps, layer changes and crosstalk; off by default | – |
+| 3D part spacing rule | Yes | Unconfirmed | No | All of it |
+| Edit the stackup | Yes, materials library | Yes, in Board Setup | Yes. Thickness, materials, layers in pairs | Materials library |
+| Impedance to width and gap | Simbeor solver | Calculated in tuning profiles | Yes. A table for every layer, single and pair | – |
+| Back-drilling | Yes | Yes | Yes. Set, checked and exported | – |
+| Rigid-flex stacks | Yes | Unconfirmed; even layer counts only | No | All of it |
+| Test points | Assign, check, report | Test point pad property | Partly. Mark parts as test points, check every net, list them | A tool to place one; automatic assignment |
 
 ## 8. Schematic, variants, libraries
 
-| Capability | Altium | KiCad | In the mockup | Planned phase |
+| Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| Wires, buses, labels, sheets | Yes | Yes | Wires, labels, power symbols; no buses or sheets | 4, built early |
-| Move a wire's corner by its square | Yes, the wire's ends stay | Yes, the other end of each line stays | No | Built: the other ends stay, at any angle |
-| Signal harnesses | Yes | Bus aliases and groups | No | 4 for buses, built early; harness 6 to decide |
-| Electrical checks | Yes | Yes | Yes, stored results | 4 |
-| Annotate parts | Schematic, board, positional | Yes, also by board position | New parts only | 4, built early; not by board position |
-| Repeated channels | Yes, one sheet many times | Repeated sheets | Shown, no tool | 4 |
-| Reuse blocks | Yes | Design blocks | No | 4 |
-| Variants | Fit, value, alternate part | Fit, fields, footprint | No | 4 |
-| Schematic to board changes | Change order, reviewed line by line | Update dialog with choices | List of changes to tick before anything happens | 2 |
-| Board to schematic changes | Yes | Yes | No | 4 |
-| Library search and place | Workspace and file libraries | Yes | Every library in one browser, as a window or a panel | 2 and 4; built |
-| Look at a part before placing it | Symbol and models in the Components panel | Symbol and footprint in the symbol chooser | All three side by side, with pins lit in each, and checked against each other | 4; built |
-| Import a part from a supplier's zip | Unconfirmed | Unconfirmed | Checked, turned if needed, then added to a library of the user's own | 4; built |
-| Symbol and footprint editors | Yes | Yes | No | Footprint 2, symbol 4 |
-| Database and web libraries | Database, Workspace | Database, HTTP | No | 5 |
-| Supply, price, lifecycle | ActiveBOM | Unconfirmed | No | 7 |
-| BOM | Many formats, templates | Fields table, CSV | Yes, CSV | 2, full in 4 |
+| Wires, buses, labels, sheets | Yes | Yes | Yes. Also bus entries, sheet pins and power symbols | Drawing wires at other angles than 90° |
+| Move a wire's corner by its square | Yes, the wire's ends stay | Yes, the other end of each line stays | Yes. The other ends stay, at any angle | – |
+| Signal harnesses | Yes | Bus aliases and groups | No. Bus aliases in KiCad files are read | Harnesses; making bus aliases |
+| Electrical checks | Yes | Yes | Yes. KiCad's list of checks; once run, again after each edit | Editing the pin conflict table and severities |
+| Annotate parts | Schematic, board, positional | Yes, also by board position | Partly. All, sheet or selection; across or down | By position on the board |
+| Repeated channels | Yes, one sheet many times | Repeated sheets | Partly. A sheet can be used again by its file name | One sheet many times from one symbol; repeating its layout |
+| Reuse blocks | Yes | Design blocks | No. Copy and paste only | Saved blocks with their layout |
+| Variants | Fit, value, alternate part | Fit, fields, footprint | Partly. Fitted or not, and value | Other fields, footprint, alternate part |
+| Schematic to board changes | Change order, reviewed line by line | Update dialog with choices | Yes. A list to tick before anything happens | – |
+| Board to schematic changes | Yes | Yes | Partly. References, values, footprints, swapped units | Swapped pins, which are listed to do by hand |
+| Library search and place | Workspace and file libraries | Yes | Yes. Every library in one browser | – |
+| Look at a part before placing it | Symbol and models in the Components panel | Symbol and footprint in the symbol chooser | Yes. Symbol, footprint and 3D side by side, checked against each other | – |
+| Import a part from a supplier's zip | Unconfirmed | Unconfirmed | Yes. Checked, then added to a library of your own | – |
+| Symbol and footprint editors | Yes | Yes | Yes. Both, saved as KiCad libraries | Placing the 3D model in the footprint |
+| Database and web libraries | Database, Workspace | Database, HTTP | No | Both |
+| Supply, price, lifecycle | ActiveBOM | Unconfirmed | No | All of it |
+| BOM | Many formats, templates | Fields table, CSV | Partly. Grouped table, own columns, checks, CSV | Other formats, templates |
 
 ## 9. Outputs and documents
 
-| Capability | Altium | KiCad | In the mockup | Planned phase |
+| Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| Gerber and drill | Yes, X2 | Yes, X2 | Listed, not built | 2 |
-| Pick and place | Yes | Yes | Yes, CSV | 2 |
-| IPC-2581 and ODB++ | Both | Both | Listed, not built | 5 |
-| Saved output sets | Output jobs | Job sets | Ticks, not saved | 5 |
-| Release with checks and versions | Yes | Job sets can run checks | Warning only | 7 |
-| Fabrication and assembly drawings | Draftsman: linked views, tables, tolerances | Plots, dimensions, tables, drawing sheets | Listed as PDF, not built | PDF 4; linked drawings 6 to decide |
-| Check the output files | CAM editor | Gerber viewer | No | 5 |
-| Panelisation | Linked board arrays, V-groove, tabs | Unconfirmed | No | 5 |
+| Gerber and drill | Yes, X2 | Yes, X2 | Yes. X2 | – |
+| Pick and place | Yes | Yes | Yes. CSV | – |
+| IPC-2581 and ODB++ | Both | Both | Yes. Both | – |
+| Saved output sets | Output jobs | Job sets | Yes. Saved as KiCad job sets | – |
+| Release with checks and versions | Yes | Job sets can run checks | Partly. Checks before export, and saved versions, each by itself | One release with its files and version together |
+| Fabrication and assembly drawings | Draftsman: linked views, tables, tolerances | Plots, dimensions, tables, drawing sheets | Partly. Schematic and board PDFs, with frame | Dimensions, tables, linked views |
+| Check the output files | CAM editor | Gerber viewer | No | A Gerber viewer |
+| Panelisation | Linked board arrays, V-groove, tabs | Unconfirmed | Yes. Rows and columns, rails, V-score or tabs, fiducials, tooling holes; made as a KiCad board | Panels of different boards; links to the board |
 
 ## 10. Simulation, teamwork, automation
 
-| Capability | Altium | KiCad | In the mockup | Planned phase |
+| Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| Circuit simulation | Yes | Yes, ngspice | No | 4 |
-| Signal analysis | Reflections, crosstalk | Unconfirmed on the board | USB pair impedance | 3 and 5 |
-| Voltage drop | Add-on by Keysight | Unconfirmed | Yes | 1 |
-| Heat on the board | Unconfirmed | Unconfirmed | Yes | 1 |
-| Git | Commit and update inside the app | Status; panel with common commands v11 | Yes, versions are commits; no push or pull | Commit built |
-| Visual compare | Yes, schematic, board, BOM | v11 | No | 1 view, 6 merge |
-| Local history | Project History (Workspace) | Yes, with restore | Yes, with restore, and the checks and voltage drop of each version | Built |
-| Comments and tasks | Yes | Unconfirmed | No | 7 |
-| Several people on one board | Compare and merge, live presence | Git merge v11 | No | Ruled out live; review 7 |
-| Scripts and plugins | DelphiScript and more | Python plugins | No | 6 |
-| Command line and headless use | Unconfirmed | Yes; API server v11 | No | CLI 0, API 6 |
-| Import other tools | Many, KiCad included | Many, Altium included | No | 6 |
-| Several boards, wire harnesses | Both | Unconfirmed | No | 7 |
+| Circuit simulation | Yes | Yes, ngspice | No. Shown, not built | All of it |
+| Signal analysis | Reflections, crosstalk | Unconfirmed on the board | Yes. Impedance, loss, crosstalk, an edge along the track | – |
+| Voltage drop | Add-on by Keysight | Unconfirmed | Yes. Also current density | – |
+| Heat on the board | Unconfirmed | Unconfirmed | Yes. With heatsinks, wind, cables and measured temperatures | – |
+| Git | Commit and update inside the app | Status; panel with common commands v11 | Partly. Save, list and bring back versions | Push, pull, branches |
+| Visual compare | Yes, schematic, board, BOM | v11 | Partly. Schematic and board against a version or file: a list and marks | BOM compare; merging |
+| Local history | Project History (Workspace) | Yes, with restore | Yes. Undo list, and versions with their errors and voltage drop | – |
+| Comments and tasks | Yes | Unconfirmed | No | All of it |
+| Several people on one board | Compare and merge, live presence | Git merge v11 | No | All of it |
+| Scripts and plugins | DelphiScript and more | Python plugins | No. Shown, not built | All of it |
+| Command line and headless use | Unconfirmed | Yes; API server v11 | No | All of it |
+| Import other tools | Many, KiCad included | Many, Altium included | No. Shown, not built; KiCad files open directly | Altium, OrCAD, Eagle and others |
+| Several boards, wire harnesses | Both | Unconfirmed | No | Both |
+
+## 11. Everyday editing
+
+Found missing while checking the list above. The Altium and KiCad columns here are from general knowledge and have not been looked up.
+
+| Capability | Altium | KiCad | Kestrel | Still missing |
+|---|---|---|---|---|
+| Find and replace texts and fields | Yes | Yes | No. The search finds parts, nets and sheets | All of it |
+| Repeat the last item | Yes | Yes | No | All of it |
+| Break a wire or a track | Yes | Yes | No | All of it |
+| Wires at 45° or any angle | Yes | Yes | No. New wires are level and upright | Both while drawing |
+| Lines, shapes, tables and pictures on a sheet | Yes | Yes | No. Those in a file are shown | Tools for them |
+| Page size, title block, text variables | Yes | Yes | No. Those in a file are shown | Editing them |
+| Net class directives on a sheet | Yes | Yes | No | Placing them |
+| Lock and group on a sheet | Yes | Yes | No. On the board only | Both |
+| Drag a track arc, round the corners of tracks | Yes | Yes | No. Arcs can be laid, not dragged | Both |
+| Dimensions on the board | Yes | Yes | No. Shown, not built | A tool for them |
+| Swap the places of two parts | Yes | Yes | No | All of it |
+| Set the grid and drill origins | Yes | Yes | No. A drill origin in the file is used for export | Both |
+| Remove unused pads, merge or subtract areas | Yes | Yes | No | Both |
+| Zoom to a box or to the selection | Yes | Yes | No. Fit and centre only | Both |
+| Set how serious each check is | Yes | Yes | No. KiCad's settings are read and kept to | Setting them |
 
 ## Sources
 

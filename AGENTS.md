@@ -102,4 +102,5 @@ GitHub lists the titles in the changelog of each release, so write each one as a
   - The report and the pull request say what was tried and what was seen, with the pictures in the report. What was not tried is named. A feature nobody has tried is not merged.
 - For an engine without a window, run it on a real board and check its answer against an outside truth.
 - Before you finish: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`.
+- Update the documents a change makes out of date in the same pull request: [docs/PARITY.md](docs/PARITY.md) for what the program can do, `docs/PLAN.md` for what is next, the table of crates above, and the document of the feature.
 - Report what you measured and what you did not check. Do not round up.
