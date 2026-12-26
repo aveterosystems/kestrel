@@ -21,7 +21,7 @@ pub enum Family {
 }
 
 /// The letters parts are numbered with: the class letters of IEEE 315-1975, clause 22, what KiCad's own libraries use,
-/// and what else is common.
+/// and what else is common. `T` is not in it, as it is a transformer to some and a transistor to others.
 const LETTERS: &[(&str, Family)] = &[
     ("U", Family::Chips),
     ("IC", Family::Chips),
@@ -46,7 +46,6 @@ const LETTERS: &[(&str, Family)] = &[
     ("L", Family::Inductors),
     ("FB", Family::Inductors),
     ("FL", Family::Inductors),
-    ("T", Family::Inductors),
     ("JP", Family::Jumpers),
     ("SJ", Family::Jumpers),
     ("NT", Family::Jumpers),
