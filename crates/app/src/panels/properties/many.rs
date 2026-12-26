@@ -1,6 +1,6 @@
 //! Several things together, and one that is neither a part nor on a net of its own.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use ecad_edit::Item;
 use ecad_model::NetId;
@@ -10,9 +10,10 @@ use crate::{
     commands::{COMMANDS, index},
     design::names::length,
     editing::boxes::Figure,
+    layout::Part,
     panels::{properties::SOME, section::list_line},
     widgets::{icon, icons, press, tip, wash},
-    workspace::{Selection, Workspace, drawn},
+    workspace::{Selection, View, Workspace, drawn},
 };
 
 /// How many of each kind are selected.
@@ -47,6 +48,10 @@ impl Kinds {
         self.parts + self.areas + self.drawings + self.texts == 0
     }
 
+    fn only_parts(&self) -> bool {
+        self.parts > 0 && self.tracks + self.vias + self.areas + self.drawings + self.texts == 0
+    }
+
     fn in_words(&self) -> String {
         let all = [
             (self.parts, "part"),
@@ -75,19 +80,17 @@ impl Workspace {
         let kinds = Kinds::of(&things);
         let mut out = vec![self.many_heading(&things, &kinds, cx)];
         if things.len() > 1 {
-            out.push(self.arrange_things(window, cx));
+            out.extend(self.arrange_things(cx));
         }
-        out.extend(self.places_together(&kinds, window, cx));
-        let parts: Vec<usize> = things
-            .iter()
-            .filter_map(|i| {
-                if let Item::Footprint(n) = i {
-                    Some(*n as usize)
-                } else {
-                    None
-                }
-            })
-            .collect();
+        let parts = footprints_of(&things);
+        // What is chosen for parts reaches each of them, but not those in a group, which is changed as one.
+        if kinds.only_parts() && things.len() > 1 && !self.has_groups() {
+            out.extend(self.parts_together(&parts, window, cx));
+        }
+        // As with one part, nothing is moved on the board from a sheet.
+        if self.view != View::Schematic {
+            out.extend(self.places_together(&kinds, window, cx));
+        }
         if !parts.is_empty() {
             out.push(self.selected_part_groups(&parts, window, cx));
         }
@@ -142,6 +145,7 @@ impl Workspace {
                 let net = self.design.board.zones.get(*n as usize).map_or(NetId::NONE, |z| z.net);
                 self.heading("Copper area", self.design.net_name(net), buttons)
             }
+            _ if kinds.only_parts() => self.parts_heading(self.called(&footprints_of(things)), buttons),
             _ => self.heading(format!("{} selected", things.len()), kinds.in_words(), buttons),
         }
     }
@@ -163,19 +167,25 @@ impl Workspace {
         ))
     }
 
-    /// The buttons that line things up.
-    pub(super) fn arrange_things(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let theme = self.theme.clone();
+    /// The buttons that line things up, right below the name of what is selected.
+    pub(super) fn arrange_things(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.settings.layout.has(Part::Properties, "Arrange") {
+            return None;
+        }
+        let theme = &self.theme;
         let arrange = div()
+            .debug_selector(|| "arrange".into())
             .flex()
+            .flex_none()
             .justify_between()
-            .mx(px(-6.))
+            .px(px(8.))
+            .pb(px(8.))
             .children(icons::ALIGN.iter().map(|(id, body)| {
                 let name = index(id).map_or("", |i| COMMANDS[i].title);
                 let ready = self.is_available(id);
                 let about = self.about_command(id, name);
                 let id = *id;
-                press(id, name, &theme)
+                press(id, name, theme)
                     .when(!ready, |s| s.aria_description("Not available"))
                     .size(px(30.))
                     // All of them stay in sight in a narrow panel.
@@ -188,41 +198,11 @@ impl Workspace {
                     .when(!ready, |s| s.opacity(0.5))
                     .child(wash(theme.raised, 9.))
                     .child(icon(body))
-                    .tooltip(tip(&theme, about, self.keys.text(id)))
+                    .tooltip(tip(theme, about, self.keys.text(id)))
                     .on_click(cx.listener(move |this, _, window, cx| this.run(id, window, cx)))
             }))
             .into_any_element();
-        self.section("Arrange", "", vec![arrange], window, cx)
-    }
-
-    /// The parts that are selected, with those of the same value and footprint together.
-    fn selected_part_groups(&mut self, selected: &[usize], window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let theme = self.theme.clone();
-        let design = self.design.clone();
-        let chosen: HashSet<usize> = selected.iter().copied().collect();
-        let mut groups: Vec<(&str, &str, Vec<usize>)> = vec![];
-        for part in design.facts.part_list.iter().filter(|part| chosen.contains(part)) {
-            let footprint = &design.board.footprints[*part];
-            let (value, library) = (footprint.value(), &*footprint.library);
-            match groups.iter_mut().find(|g| (g.0, g.1) == (value, library)) {
-                Some(group) => group.2.push(*part),
-                None => groups.push((value, library, vec![*part])),
-            }
-        }
-        let rows = groups.into_iter().enumerate().map(|(k, (value, _, parts))| {
-            let names: Vec<_> = parts.iter().map(|p| design.board.footprints[*p].reference()).collect();
-            list_line(
-                ("group", k),
-                names.join(", "),
-                value.to_owned(),
-                false,
-                self.row_height(),
-                &theme,
-            )
-            .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Parts(parts.clone()), false, cx)))
-        });
-        let rows = vec![Self::wide_rows(rows.collect())];
-        self.section("Parts", selected.len().to_string(), rows, window, cx)
+        Some(arrange)
     }
 
     /// The width, layer and length of tracks, and of what else is on a layer.
@@ -283,4 +263,12 @@ impl Workspace {
         rows.extend(self.cut_short_note(on_nets.len()));
         self.section("On nets", on_nets.len().to_string(), rows, window, cx)
     }
+}
+
+fn footprints_of(things: &[Item]) -> Vec<usize> {
+    let part = |thing: &Item| match thing {
+        Item::Footprint(n) => Some(*n as usize),
+        _ => None,
+    };
+    things.iter().filter_map(part).collect()
 }

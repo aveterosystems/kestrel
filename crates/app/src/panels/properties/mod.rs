@@ -4,14 +4,17 @@
 //!   and has to; `layer`: the row for the layer of tracks, drawings and texts
 //! - `cover`: what closes the holes of the selected vias; `drilling`: their back drills, and those of a part's holes
 //! - `area`: a copper area and how it is filled; `rule_area`: a rule area and what it keeps out
-//! - `board`, `sheet`: a design with nothing selected; `part`, `net`, `drawn`, `many`: what is selected
+//! - `board`, `sheet`: a design with nothing selected; `part`, `net`, `drawn`, `many`: what is selected;
+//!   `several`: parts alone, several of them
 //! - `symbol`: the heading of a symbol, and one that the board does not have yet
 //! - `model_3d`: a part's 3D model, its own or Kestrel's, and how it fits
-//! - `fields`: what symbols and child sheets say, to be changed there; `footprint`: the row for the footprint;
-//!   `adding`: empty fields and new ones; `labels`: the same for labels and texts
+//! - `fields`: what symbols and child sheets say, to be changed there; `field_end`: showing and removing a field;
+//!   `differing`: what several say where they do not agree; `footprint`: the row for the footprint; `adding`: empty
+//!   fields and new ones; `labels`: the same for labels and texts
 //! - `included`: whether a part is on the board, in the parts list and assembled; `pins`: its pins and where they lead
 //! - `lettering`: texts on the board, and whether drawings are filled
 //! - `heading`: the top of it: a picture, the name, a line about it and the buttons
+//! - `heat`: how warm a part gets against the limit
 //! - `naming`: the reference and value of a part on the board
 //! - `variant`: the variant chosen: how a part differs in it, and its name
 
@@ -20,11 +23,14 @@ mod area;
 mod board;
 mod cover;
 mod current;
+mod differing;
 mod drawn;
 mod drilling;
+mod field_end;
 mod fields;
 mod footprint;
 mod heading;
+mod heat;
 mod included;
 mod labels;
 mod layer;
@@ -37,6 +43,7 @@ mod net;
 mod part;
 mod pins;
 mod rule_area;
+mod several;
 mod sheet;
 mod symbol;
 mod track;

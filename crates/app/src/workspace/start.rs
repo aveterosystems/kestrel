@@ -118,6 +118,7 @@ impl Workspace {
                 "Fabrication",
                 "Library",
                 "Method",
+                "Matching parts",
                 "More choices",
                 "Protection",
                 "Rules",

@@ -4,8 +4,9 @@
 //! `TRY_FILE=<copy of a board> TRY_STEPS=<script> ECAD_SETTINGS=<own file> cargo test --release -p ecad-app by_hand -- --ignored`
 //!
 //! The script has one step on each line, in points from the top left of the window:
-//! `click x y`, `double x y`, `right x y`, `move x y`, `down x y`, `up x y`, `wheel x y dy` (`wheel x y dy cmd` zooms),
-//! `key cmd-z`, `text words`, `wait <ms>`, `size width height` and `picture <file.png>`. What is after a `#` is not read.
+//! `click x y`, `add x y` (a click with Shift), `double x y`, `right x y`, `move x y`, `down x y`, `up x y`,
+//! `wheel x y dy` (`wheel x y dy cmd` zooms), `key cmd-z`, `text words`, `wait <ms>`, `size width height` and
+//! `picture <file.png>`. What is after a `#` is not read.
 //! `dxf <file>` and `compare <file>` stand for the answer of the file dialogue of importing a drawing and of comparing
 //! with a file.
 //!
@@ -29,6 +30,8 @@ struct Trial {
     view: Entity<Workspace>,
     /// The button that is down, as a move with one is a drag.
     held: Option<MouseButton>,
+    /// What the keyboard holds while the mouse is used.
+    modifiers: Modifiers,
 }
 
 #[test]
@@ -74,6 +77,7 @@ impl Trial {
             window,
             view,
             held: None,
+            modifiers: Modifiers::default(),
         }
     }
 
@@ -93,6 +97,11 @@ impl Trial {
         match what {
             "move" => self.move_to(at()),
             "click" => self.click(at(), MouseButton::Left, 1),
+            "add" => {
+                self.modifiers.shift = true;
+                self.click(at(), MouseButton::Left, 1);
+                self.modifiers.shift = false;
+            }
             "right" => self.click(at(), MouseButton::Right, 1),
             "double" => {
                 self.click(at(), MouseButton::Left, 1);
@@ -158,7 +167,7 @@ impl Trial {
             position,
             button,
             click_count,
-            modifiers: Modifiers::default(),
+            modifiers: self.modifiers,
             first_mouse: false,
         });
     }
@@ -169,7 +178,7 @@ impl Trial {
             position,
             button,
             click_count,
-            modifiers: Modifiers::default(),
+            modifiers: self.modifiers,
         });
     }
 

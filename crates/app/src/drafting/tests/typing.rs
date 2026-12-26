@@ -112,9 +112,21 @@ fn several_parts_change_together(cx: &mut TestAppContext) {
     let (view, cx) = window(&project, cx);
     click(&view, cx, (50.8, 50.8));
     click_with(&view, cx, (50.8, 66.04), SHIFT);
-    fill(cx, "box Value", "1k");
-    let values = [0, 1].map(|n| field(&view, cx, n, "Value").unwrap().0);
-    assert_eq!(values, ["1k", "1k"]);
+    let values = |cx: &VisualTestContext| [0, 1].map(|n| field(&view, cx, n, "Value").unwrap().0);
+    // They differ, so what they say is listed, and one click gives it to both.
+    click_on(cx, "box Value");
+    click_on(cx, "value 1");
+    assert_eq!((values(cx), steps(&view, cx)), (["22k", "22k"].map(String::from), 1));
+    run(&view, cx, "undo");
+    assert_eq!(values(cx), ["10k", "22k"]);
+    // Values that differ can still be hidden together.
+    click_on(cx, "box Value");
+    click_on(cx, "show Value");
+    assert!((0..2).all(|n| !field(&view, cx, n, "Value").unwrap().1));
+    run(&view, cx, "undo");
+    click_on(cx, "another value");
+    enter(cx, "1k");
+    assert_eq!(values(cx), ["1k", "1k"]);
     click_on(cx, "include Assembly");
     let parts = |cx: &VisualTestContext| {
         sheet(&view, cx)
@@ -127,6 +139,22 @@ fn several_parts_change_together(cx: &mut TestAppContext) {
     assert_eq!(steps(&view, cx), 2);
     run(&view, cx, "undo");
     assert_eq!(parts(cx), [false; 4]);
+}
+
+#[gpui::test]
+fn a_value_that_is_not_typed_after_all_leaves_the_list(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    // Only a window in front is told that a box was left.
+    cx.update(|window, _| window.activate_window());
+    click(&view, cx, (50.8, 50.8));
+    click_with(&view, cx, (50.8, 66.04), SHIFT);
+    click_on(cx, "box Value");
+    click_on(cx, "another value");
+    assert!(view.read_with(cx, |this, _| this.opened().fields.len() == 1));
+    press(cx, "escape");
+    assert!(view.read_with(cx, |this, _| this.opened().fields.is_empty()));
+    assert_eq!(steps(&view, cx), 0);
 }
 
 #[gpui::test]
@@ -144,6 +172,8 @@ fn only_what_differs_is_called_mixed(cx: &mut TestAppContext) {
     fill(cx, "box Value", "");
     assert_eq!(empty(cx), (String::new(), ""));
     click_with(&view, cx, (50.8, 66.04), SHIFT);
+    click_on(cx, "box Value");
+    click_on(cx, "another value");
     assert_eq!(empty(cx), (String::new(), "Mixed"));
 }
 

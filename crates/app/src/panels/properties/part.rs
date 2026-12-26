@@ -36,7 +36,7 @@ impl Workspace {
         if self.view != View::Board {
             out.extend(self.fields_section(window, cx));
         } else if is_on_board {
-            out.push(self.part_naming(part, footprint, window, cx));
+            out.push(self.part_naming(footprint, window, cx));
         }
         out.extend(self.part_variant(part, window, cx));
         if self.view != View::Board {
@@ -44,6 +44,7 @@ impl Workspace {
         }
         if is_on_board {
             out.push(self.part_position(part, window, cx));
+            out.extend(self.heat_section(footprint.reference(), window, cx));
         }
         out.extend(self.part_pins(footprint.reference(), &footprint.pads, window, cx));
         out.extend(self.part_fabrication(is_on_board.then_some(part), window, cx));
@@ -95,7 +96,7 @@ impl Workspace {
     }
 
     /// The library and name of a part's symbol. Empty when the schematic does not have the part.
-    fn symbol_id(&self, reference: &str) -> &str {
+    pub(super) fn symbol_id(&self, reference: &str) -> &str {
         let symbol = self.symbol_of(reference).and_then(|(at, n)| self.symbol_at(at, n));
         symbol.map_or("", |symbol| &symbol.id)
     }

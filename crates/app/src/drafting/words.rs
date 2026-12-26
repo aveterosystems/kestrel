@@ -135,11 +135,15 @@ impl Workspace {
             .children(refusal)
     }
 
+    /// What one thing says, on the sheet on show if it says something else on every sheet.
+    pub(crate) fn words_of(&self, word: &Word, thing: SheetItem) -> Option<String> {
+        word.of(&self.design.schematic, self.sheet, thing)
+    }
+
     /// What the selection says. `Some(None)` when not all of it says the same.
     pub(crate) fn word_of_selection(&self, word: &Word) -> Option<Option<String>> {
-        let schematic = &self.design.schematic;
         let things = self.chosen_on_sheets().into_iter();
-        let mut all = things.filter_map(|thing| word.of(schematic, self.sheet, thing));
+        let mut all = things.filter_map(|thing| self.words_of(word, thing));
         let first = all.next()?;
         Some(all.all(|other| other == first).then_some(first))
     }
@@ -149,6 +153,15 @@ impl Workspace {
         let Some((words, shown, about)) = self.drafting.boxes.typed(word, cx) else {
             return;
         };
+        let is_empty = |this: &Self| {
+            this.word_of_selection(word)
+                .flatten()
+                .is_some_and(|said| said.is_empty())
+        };
+        if let (Word::Field(name), true) = (word, leaving && !is_empty(self)) {
+            // Where several differ, the list of what they say takes its place again.
+            self.shut_field(name, cx);
+        }
         // What it was about has other numbers once something else has changed the schematic.
         let holds = about.0 == self.drafting.revision && self.drafting.carried.is_none();
         if words == shown.trim() || !holds {
@@ -185,6 +198,17 @@ impl Workspace {
             Err(why) => self.drafting.boxes.refuse(word, why),
         }
         cx.notify();
+    }
+
+    /// Gives a field of all that is selected the same words.
+    pub(crate) fn give_field(&mut self, name: &Arc<str>, words: &str, _: &mut Window, cx: &mut Context<Self>) {
+        if words.is_empty() {
+            self.keep_open(name);
+        }
+        match self.make_it_say(&Word::Field(name.clone()), words, &self.selection.clone()) {
+            Ok(change) => self.schematic_edited(&change, cx),
+            Err(why) => self.flash(why, cx),
+        }
     }
 
     fn make_it_say(&mut self, word: &Word, words: &str, about: &Selection) -> Result<Change, String> {

@@ -7,6 +7,7 @@
 //! - `readings`: temperatures measured on the real board, in the setup
 //! - `figures`: reading and writing figures with units; `fields`: the boxes they are typed in
 //! - `flow`: what one track or via has to carry, by the answer or by what the setup draws
+//! - `part_heat`: how warm one part gets, by the answer
 //! - `solver`: asking the solver, and taking in its answers
 //! - `stale`: dropping them when the board is edited
 //! - `picture`: turning an answer into colours over the board; `scale`: the bar that says what the colours mean
@@ -21,6 +22,7 @@ mod fields;
 mod figures;
 mod flow;
 mod panel;
+mod part_heat;
 mod picture;
 mod pointer;
 pub(crate) mod rails;
@@ -57,7 +59,9 @@ use crate::{
     },
 };
 
+pub(crate) use figures::give_or_take;
 pub(crate) use flow::Needs;
+pub(crate) use part_heat::PartWarmth;
 pub(crate) use rails::is_ground;
 pub(crate) use signals::{fitting, limits, planes};
 

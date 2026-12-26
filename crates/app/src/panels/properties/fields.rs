@@ -3,27 +3,17 @@
 
 use std::sync::Arc;
 
-use ecad_edit::schematic::{Command, FieldSetting, Setting, SheetItem};
+use ecad_edit::schematic::{Command, Setting, SheetItem};
 use ecad_model::{SchProperty, Symbol};
 use ecad_nets::Item;
-use gpui::{
-    AnyElement, Context, Div, IntoElement, MouseButton, ParentElement, SharedString, Styled, Window, div, prelude::*,
-    px,
-};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div};
 
 use crate::{
     drafting::Word,
     overlays::{MenuLine, OverlayContent},
-    widgets::{
-        icon_button, icons, opens, press, row_chooser,
-        rows::{ROW, named},
-        tip,
-    },
+    widgets::{opens, row_chooser, rows::named},
     workspace::Workspace,
 };
-
-/// Fields that belong to every part, so they cannot be taken away.
-const KEPT: [&str; 5] = ["Reference", "Value", "Footprint", "Datasheet", "Description"];
 
 /// Those that always have a row, in this order, empty or not.
 const FIRST: [&str; 3] = ["Reference", "Value", "Footprint"];
@@ -33,7 +23,7 @@ const FIRST: [&str; 3] = ["Reference", "Value", "Footprint"];
 pub(super) struct FieldRow {
     pub name: Arc<str>,
     /// Whether it is drawn with every one of them. `None` of one that they do not have yet.
-    is_shown: Option<bool>,
+    pub is_shown: Option<bool>,
     is_empty: bool,
 }
 
@@ -157,6 +147,11 @@ impl Workspace {
         } else {
             Word::Field(field.name.clone())
         };
+        if self.word_of_selection(&word) == Some(None) && !self.opened().fields.contains(&field.name) {
+            let said = self.said_by(symbols, &word);
+            let more = self.field_lines(field, symbols, cx);
+            return self.differing_row(&field.name, said, Self::give_field, more, cx);
+        }
         let body = self.word_row(word, window, cx);
         let end = self.field_end(field, symbols, cx);
         named(
@@ -165,68 +160,6 @@ impl Workspace {
             div().relative().child(body).child(end),
         )
         .into_any_element()
-    }
-
-    /// What can be done with a field besides typing: showing it on the sheet, and taking it away. It is there while the
-    /// row is pointed at, or while the keyboard goes from one thing to the next.
-    pub(super) fn field_end(&self, field: &FieldRow, symbols: &[SheetItem], cx: &mut Context<Self>) -> Div {
-        let theme = &self.theme;
-        let id = |what: &str| SharedString::from(format!("{what} {}", field.name));
-        let set = |to: FieldSetting| {
-            let name = field.name.clone();
-            Command::Set {
-                items: symbols.to_vec(),
-                to: Setting::Field { name, to },
-            }
-        };
-        let show = field.is_shown.map(|is_shown| {
-            let (name, about) = if is_shown {
-                ("On sheet", "Hide on the sheet")
-            } else {
-                ("Hidden", "Show on the sheet")
-            };
-            let (over, to) = (theme.ink, set(FieldSetting::Visible(!is_shown)));
-            press(id("show"), about, theme)
-                .debug_selector(|| format!("show {}", field.name))
-                .px(px(5.))
-                .rounded(px(5.))
-                .text_size(px(12.))
-                .text_color(theme.ink3)
-                .hover(move |s| s.text_color(over))
-                .tooltip(tip(theme, about, String::new()))
-                .child(name)
-                .on_click(cx.listener(move |this, _, _, cx| drop(this.draft(&to, cx))))
-        });
-        let remove = (!KEPT.contains(&&*field.name)).then(|| {
-            let to = field.is_shown.map(|_| set(FieldSetting::Remove));
-            let name = field.name.clone();
-            icon_button(id("remove"), "Remove this field", icons::CLOSE, true, theme)
-                .debug_selector(|| format!("remove {}", field.name))
-                .size(px(20.))
-                .tooltip(tip(theme, "Remove this field", String::new()))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.shut_field(&name, cx);
-                    if let Some(to) = &to {
-                        this.draft(to, cx);
-                    }
-                }))
-        });
-        div()
-            .absolute()
-            .top(px(1.))
-            .right(px(1.))
-            .h(px(25.))
-            .pl(px(4.))
-            .pr(px(3.))
-            .flex()
-            .items_center()
-            .rounded(px(6.))
-            .bg(theme.field)
-            // It must not hide the row from the pointer, which would take it away again, but a press is not for the box.
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .when(!self.by_tab, |s| s.opacity(0.).group_hover(ROW, |s| s.opacity(1.)))
-            .children(show)
-            .children(remove)
     }
 
     /// Which unit of its part it is, for parts that have several.

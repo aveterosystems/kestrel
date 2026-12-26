@@ -28,7 +28,7 @@ pub(crate) fn chip(
         .role(Role::CheckBox)
         .aria_toggled(on.map_or(Toggled::Mixed, Toggled::from))
         .flex_auto()
-        .max_w(px(110.))
+        .max_w(px(130.))
         .h(px(29.))
         .px(px(4.))
         .gap(px(3.))

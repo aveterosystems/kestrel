@@ -1,5 +1,5 @@
-//! Empty fields that were opened to be filled in, and the box for the name of a new one. They stay in sight until
-//! something else is selected, so that nothing moves away under the pointer.
+//! Empty fields that were opened to be filled in, the box for the name of a new one, and the list of what several parts
+//! say. They stay in sight until something else is selected, so that nothing moves away under the pointer.
 
 use std::sync::Arc;
 
@@ -16,6 +16,8 @@ pub(crate) struct Opened {
     /// What was selected then. It means nothing for anything else.
     about: Selection,
     pub fields: Vec<Arc<str>>,
+    /// The field whose different values are listed.
+    pub listed: Option<Arc<str>>,
     /// Whether a new field is being named.
     pub names_one: bool,
     /// The box that the keyboard goes to as soon as it is there.
@@ -46,6 +48,7 @@ impl Workspace {
     /// Opens an empty field, with the keyboard in it.
     pub(crate) fn open_field(&mut self, name: Arc<str>, cx: &mut Context<Self>) {
         self.keep_open(&name);
+        self.drafting.opened.listed = None;
         self.drafting.opened.next = Some(Word::Field(name));
         cx.notify();
     }
@@ -68,6 +71,13 @@ impl Workspace {
         self.drafting.opened = Opened::default();
     }
 
+    /// Lists the different values of a field, or puts the list away.
+    pub(crate) fn list_values(&mut self, name: &Arc<str>, cx: &mut Context<Self>) {
+        let listed = &mut self.open_more().listed;
+        *listed = (listed.as_ref() != Some(name)).then(|| name.clone());
+        cx.notify();
+    }
+
     /// Asks for the name of a new field.
     pub(crate) fn ask_field_name(&mut self, cx: &mut Context<Self>) {
         let opened = self.open_more();
@@ -77,10 +87,14 @@ impl Workspace {
 
     /// Goes to a box that was asked for, now that it is drawn.
     pub(super) fn go_to_opened(&mut self, word: &Word, window: &mut Window, cx: &mut Context<Self>) {
-        if self.drafting.opened.next.as_ref() == Some(word) {
-            self.drafting.opened.next = None;
+        if self.is_opened_now(word) {
             self.drafting.boxes.focus(word, window, cx);
         }
+    }
+
+    /// Whether a box was asked for just now. It is said once.
+    pub(crate) fn is_opened_now(&mut self, word: &Word) -> bool {
+        self.drafting.opened.next.take_if(|next| next == word).is_some()
     }
 
     /// Opens a row for a new field. Nothing is written until it says something, so a name alone changes nothing.

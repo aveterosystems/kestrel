@@ -31,7 +31,7 @@ const PAGES: [(Page, &str); 5] = [
 
 /// The titled parts of the properties, by what is selected. Those with one name go together.
 const SECTIONS: [(&str, &[&str]); 4] = [
-    ("Board", &["Routing", "Copper by layer"]),
+    ("Board", &["Routing", "Copper by layer", "Parts"]),
     (
         "Net",
         &[
@@ -54,6 +54,7 @@ const SECTIONS: [(&str, &[&str]); 4] = [
             "Variant",
             "Include in",
             "Position",
+            "Heat",
             "Pins",
             "Fabrication",
             "3D model",
@@ -62,7 +63,14 @@ const SECTIONS: [(&str, &[&str]); 4] = [
     ),
     (
         "Multiple selection",
-        &["Arrange", "On nets", "Parts", "Vias", "Protection", "Back drilling"],
+        &[
+            "Arrange",
+            "On nets",
+            "Matching parts",
+            "Vias",
+            "Protection",
+            "Back drilling",
+        ],
     ),
 ];
 
