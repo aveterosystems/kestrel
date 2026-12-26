@@ -10,7 +10,7 @@ use crate::{
     workspace::{Workspace, selection::Selection},
 };
 
-/// What the window is for at the moment: the buttons in the title bar.
+/// What the window is for at the moment: the tabs in the title bar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum View {
     Schematic,

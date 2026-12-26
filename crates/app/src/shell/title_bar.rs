@@ -1,23 +1,13 @@
-//! The top of the window: the menus, the name of the design and the views.
+//! The top of the window: the menus, the views, the name of the design and the search.
 
 use gpui::{Context, FontWeight, IntoElement, MouseButton, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
     layout::arrange::TITLE,
     shell::window_buttons::window_buttons,
-    widgets::{Seg, choice, icon, icons, press, seg, tip, wash},
-    workspace::{View, Workspace},
+    widgets::{icon, icons, press, tip, wash},
+    workspace::Workspace,
 };
-
-/// The views, of which the editors' are only there while something is open in them.
-const VIEWS: [(View, &str); 6] = [
-    (View::Schematic, "Schematic"),
-    (View::Split, "Split"),
-    (View::Board, "Board"),
-    (View::Simulate, "Simulate"),
-    (View::Footprint, "Footprint"),
-    (View::Symbol, "Symbol"),
-];
 
 impl Workspace {
     pub(crate) fn title_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -45,8 +35,6 @@ impl Workspace {
             .h(px(TITLE))
             .flex()
             .items_center()
-            .gap(px(16.))
-            .pl(px(16.))
             .pr(px(self.settings.layout.gap()))
             .on_mouse_down(MouseButton::Left, |e, window, _| {
                 if e.click_count == 2 {
@@ -57,18 +45,22 @@ impl Workspace {
             })
             .child(
                 div()
-                    .flex_grow_1()
-                    .flex_basis(px(0.))
-                    // The views leave the middle before a menu is cut off.
-                    .when(!self.own_menus, |s| s.min_w_0())
-                    // Inside a child, so the pad does not push the views off the middle.
-                    .child(div().flex_none().w(px(start - 24.)))
+                    .flex_none()
+                    .min_w(px(self.first_tab_from()))
+                    .pl(px(start))
+                    .when(self.own_menus, |s| s.pr(px(12.)).child(self.menu_bar(wide, cx))),
+            )
+            .child(self.view_tabs(self.own_menus && wide < 1200., cx))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
                     .flex()
                     .items_center()
+                    .justify_center()
                     .gap(px(8.))
-                    .when(self.own_menus, |s| s.child(self.menu_bar(wide, cx)))
-                    .when(!self.own_menus || wide > 1600., |s| {
-                        s.min_w_0()
+                    .when(!self.own_menus || wide > 1440., |s| {
+                        s.px(px(16.))
                             .child(
                                 div()
                                     .min_w_0()
@@ -80,38 +72,8 @@ impl Workspace {
                             .child(div().text_color(theme.ink3).pt(px(1.)).child(state))
                     }),
             )
-            .child(self.view_choice(cx))
-            .child(
-                div()
-                    .flex_grow_1()
-                    .flex_basis(px(0.))
-                    .flex()
-                    .justify_end()
-                    .items_center()
-                    .gap(px(4.))
-                    .child(self.find_button(wide <= if self.own_menus { 1300. } else { 1160. }, cx))
-                    .when(cfg!(not(target_os = "macos")), |s| s.child(window_buttons(self, cx))),
-            )
-    }
-
-    fn view_choice(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let open = |v: &&(View, &str)| match v.0 {
-            View::Footprint => self.footprint.open.is_some(),
-            View::Symbol => self.symbol.open.is_some(),
-            _ => true,
-        };
-        let views: Vec<View> = VIEWS.iter().filter(open).map(|v| v.0).collect();
-        let names = VIEWS.iter().filter(open).map(|v| choice(v.1)).collect();
-        let on = views.iter().position(|v| *v == self.view);
-        seg("views", Seg::Big, names, on, &self.theme, cx, move |this, i, _, cx| {
-            if let Some(view) = views.get(i) {
-                this.set_view(*view, cx);
-            }
-        })
-        .debug_selector(|| "views".into())
-        .aria_label("Views")
-        // Or the press would start moving the window.
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(self.find_button(wide <= if self.own_menus { 1440. } else { 1160. }, cx))
+            .when(cfg!(not(target_os = "macos")), |s| s.child(window_buttons(self, cx)))
     }
 
     /// Opens the palette. In a narrow window only its icon shows.
@@ -125,24 +87,12 @@ impl Workspace {
             .gap(px(8.))
             .mr(px(4.))
             .rounded(px(8.))
-            .bg(theme.panel)
-            .shadow(theme.edge())
             .text_color(theme.ink3)
             .hover(move |s| s.text_color(over))
-            .child(wash(theme.raised, 8.))
+            .child(wash(theme.ink.opacity(0.06), 8.))
             .child(icon(icons::SEARCH))
             .when(!short, |s| {
-                s.flex_shrink_1()
-                    .w(px(270.))
-                    .min_w_0()
-                    .child(
-                        div()
-                            .relative()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .child("Search or run a command"),
-                    )
+                s.child(div().relative().child("Search or run a command"))
                     .child(div().relative().child(self.keys.text("find")))
             })
             .when(short, |s| {

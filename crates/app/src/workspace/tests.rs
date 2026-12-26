@@ -109,8 +109,8 @@ fn without_a_project_there_is_only_the_start(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn no_menu_is_cut_off(cx: &mut TestAppContext) {
-    let (_, cx) = open(crate::example::design(), cx);
-    for wide in [1000., 1099., 1101., 1299., 1301., 1480., 1700.] {
+    let (view, cx) = open(crate::example::design(), cx);
+    let fits = |cx: &mut VisualTestContext, wide: f32| {
         cx.simulate_resize(size(px(wide), px(560.)));
         cx.run_until_parked();
         let help = cx.debug_bounds("menu Help").expect("the last menu");
@@ -121,6 +121,18 @@ fn no_menu_is_cut_off(cx: &mut TestAppContext) {
             views.right() <= find.left() && find.right() <= px(wide),
             "{wide}: {views:?}, {find:?}"
         );
+    };
+    for wide in [1000., 1099., 1101., 1199., 1201., 1439., 1441., 1700.] {
+        fits(cx, wide);
+    }
+    for editor in ["newfp", "newsym"] {
+        view.update_in(cx, |this, window, cx| this.run(editor, window, cx));
+        cx.run_until_parked();
+    }
+    assert!(cx.debug_bounds("Footprint").is_some() && cx.debug_bounds("Symbol").is_some());
+    // The letters of tests are wider than the real ones, with which this fits from 1000.
+    for wide in [1099., 1199., 1201., 1439., 1441., 1700.] {
+        fits(cx, wide);
     }
 }
 
