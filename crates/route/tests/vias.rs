@@ -140,3 +140,25 @@ fn a_via_goes_in_a_pad_only_where_the_board_allows_it() {
     let placed = place(&board, Mode::Stop).unwrap();
     assert_eq!((placed.via.at, placed.via.cover.filled), (at((0.0, 0.0)), Some(true)));
 }
+
+#[test]
+fn the_ring_and_the_hole_of_a_via_hold_each_other_in() {
+    let mut board = board();
+    board.limits = Arc::new(Limits {
+        via_size: Some(mm(0.4)),
+        hole: Some(mm(0.2)),
+        annular_ring: Some(mm(0.1)),
+        ..Default::default()
+    });
+    let rules = |board: &Board| Rules::new(board, &DesignSettings::default(), |_, _, _| Strokes::default());
+    let standing = via(1, (0, 1), (0.0, 0.0));
+    let [size, hole] = Widths::of_via(&rules(&board), &standing);
+    assert_eq!(size.least, standing.drill + mm(0.2));
+    assert_eq!((hole.least, hole.most), (mm(0.2), Some(standing.size - mm(0.2))));
+    assert!(size.allow(standing.size) && hole.allow(standing.drill));
+    // Without a ring to keep to, the board's own least counts.
+    Arc::make_mut(&mut board.limits).annular_ring = Some(0);
+    let mut thin = standing.clone();
+    thin.drill = mm(0.2);
+    assert_eq!(Widths::of_via(&rules(&board), &thin)[0].least, mm(0.4));
+}

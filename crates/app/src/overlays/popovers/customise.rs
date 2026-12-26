@@ -37,6 +37,8 @@ const SECTIONS: [(&str, &[&str]); 4] = [
         &[
             "This track",
             "This via",
+            "Current",
+            "Whole net",
             "Protection",
             "Back drilling",
             "Sheets",

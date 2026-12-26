@@ -1,61 +1,32 @@
-//! One net.
+//! One net: how much copper it has and where, what it joins and what its class asks for.
 
-use ecad_model::{NetId, Nm, Track, Via};
+use ecad_model::{NetId, Nm};
 use ecad_text::unescape;
-use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*};
 
 use crate::{
-    design::{facts::NetFacts, names::length},
-    editing::boxes::Figure,
+    design::facts::NetFacts,
     panels::{
-        properties::SOME,
+        properties::{SOME, heading::Named},
         section::list_line,
         tables::cells::{areas, widths},
     },
-    widgets::rows::{cells, pairs_two, row, text},
+    widgets::rows::{cells, pairs, pairs_two, row, text, totals},
     widgets::{icons, link},
     workspace::{Selection, View, Workspace},
 };
 
 impl Workspace {
     pub(super) fn net_properties(&mut self, id: NetId, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let design = self.design.clone();
-        let net = design.net(id);
         let mut out = vec![self.net_heading(id, cx)];
-        match &self.selection {
-            Selection::Tracks(list) => {
-                if let Some(track) = list.first().and_then(|i| design.board.tracks.get(*i)) {
-                    out.push(self.this_track(track, window, cx));
-                }
-            }
-            Selection::Vias(list) => {
-                if let Some(via) = list.first().and_then(|i| design.board.vias.get(*i)) {
-                    out.push(self.this_via(via, window, cx));
-                }
-                out.extend(self.via_cover(window, cx));
-                out.extend(self.via_back_drills(window, cx));
-            }
-            _ => {}
-        }
-        if design.has_board {
-            out.push(self.net_routing(id, net, window, cx));
-        }
-        out.extend(self.net_sheets(id, window, cx));
-        out.push(self.net_pins(net, window, cx));
-        out.extend(self.net_rules(id, window, cx));
+        out.extend(self.whole_net(id, window, cx));
         out
     }
 
     fn net_heading(&self, id: NetId, cx: &mut Context<Self>) -> AnyElement {
         let design = &self.design;
         let class = design.class_name(id);
-        let mut commands = vec![];
-        if design.has_board {
-            commands.push(("route", "Route"));
-            if self.view != View::Schematic && !self.board_3d.shown {
-                commands.push(("d3", "See in 3D"));
-            }
-        }
+        let mut commands = self.net_commands();
         commands.extend(self.other_drawing());
         let buttons = self.head_commands(&commands, cx);
         let picture = Some(Self::icon_picture(icons::tool("route")));
@@ -71,64 +42,76 @@ impl Workspace {
         self.heading_of(picture, design.net_marked(id), Some(about.into_any_element()), buttons)
     }
 
-    fn this_track(&mut self, track: &Track, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let theme = self.theme.clone();
-        let design = self.design.clone();
-        let unit = self.unit();
-        let rows = vec![
-            row("Length", unit.show(length(track), 2)),
-            row("Carries", format!("{:.2} A", design.amps(track))),
-        ];
-        let note = div()
-            .mt(px(7.))
-            .text_color(theme.ink3)
-            .child("Current for a 10 °C rise, by IPC-2221.")
-            .into_any_element();
-        let body = vec![self.width_and_layer(true, window, cx), pairs_two(&theme, rows), note];
-        self.section("This track", unit.name(), body, window, cx)
-    }
-
-    fn this_via(&mut self, via: &Via, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let theme = self.theme.clone();
-        let unit = self.unit();
-        let boxes = self.figure_boxes(&[Figure::ViaSize, Figure::ViaHole], window, cx);
-        let place = self.figure_boxes(&[Figure::X, Figure::Y], window, cx).mt(px(7.));
-        let mut body = vec![boxes.into_any_element(), place.into_any_element()];
-        if via.drill == 0 {
-            let note = "The file gives this hole no size.";
-            body.push(div().mt(px(7.)).text_color(theme.err).child(note).into_any_element());
+    /// What can be done with a net on the board.
+    pub(super) fn net_commands(&self) -> Vec<Named> {
+        let mut commands = vec![];
+        if self.design.has_board {
+            commands.push(("route", "Route"));
+            if self.view != View::Schematic && !self.board_3d.shown {
+                commands.push(("d3", "See in 3D"));
+            }
         }
-        self.section("This via", unit.name(), body, window, cx)
+        commands
     }
 
-    fn net_routing(&mut self, id: NetId, net: &NetFacts, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let theme = self.theme.clone();
+    /// What is said of a net as a whole, below what is said of a piece of it.
+    pub(super) fn whole_net(&mut self, id: NetId, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let design = self.design.clone();
+        let net = design.net(id);
+        let mut out = vec![];
+        if design.has_board {
+            out.push(self.net_totals(id, net, window, cx));
+            out.extend(self.net_layers(id, net, window, cx));
+        }
+        out.extend(self.net_sheets(id, window, cx));
+        out.push(self.net_pins(net, window, cx));
+        out.extend(self.net_rules(id, window, cx));
+        out
+    }
+
+    fn net_totals(&mut self, id: NetId, net: &NetFacts, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let known = self.connections.as_ref();
+        let long = known.map_or("–".into(), |c| self.unit().full(c.length_of(id).total() as f64, 2));
+        let note = known.map_or(String::new(), |c| match c.missing_on(id) {
+            0 => "All routed".to_owned(),
+            missing => format!("{missing} to route"),
+        });
+        let figures = vec![
+            ("Length", long),
+            ("Vias", net.vias.to_string()),
+            ("Pins", net.pins.len().to_string()),
+        ];
+        let body = vec![totals(&self.theme, figures)];
+        self.section("Whole net", note, body, window, cx)
+    }
+
+    /// How its copper is spread over the layers. `None` while it has none.
+    fn net_layers(
+        &mut self,
+        id: NetId,
+        net: &NetFacts,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let design = self.design.clone();
         let unit = self.unit();
         let areas: Vec<_> = areas(&design, id).iter().map(|l| design.layer_name(l)).collect();
-        let areas = if areas.is_empty() {
-            "None".to_owned()
-        } else {
-            areas.join(", ")
-        };
-        let long = self.connections.as_ref().map(|c| c.length_of(id));
-        let mut rows = vec![
-            row("Length", long.map_or("–".into(), |l| unit.full(l.total() as f64, 2))),
-            row("Vias", net.vias.to_string()),
-        ];
-        if let Some(long) = long.filter(|l| l.vias > 0) {
-            rows.push(row("In vias", unit.show(long.vias as f64, 2)));
-        }
+        let mut rows = vec![];
         if net.tracks > 0 {
-            rows.push(row("Width", widths(net.width, unit)));
+            rows.push(row("Widths", format!("{} {}", widths(net.width, unit), unit.name())));
         }
-        rows.push(row("Areas", areas));
-        let bars = div()
-            .mt(px(7.))
-            .child(self.layer_bars(&net.by_layer))
-            .into_any_element();
-        let body = vec![pairs_two(&theme, rows), bars];
-        self.section("Routing", "", body, window, cx)
+        let long = self.connections.as_ref().map(|c| c.length_of(id));
+        if let Some(long) = long.filter(|l| l.vias > 0) {
+            rows.push(row("In vias", unit.full(long.vias as f64, 2)));
+        }
+        if !areas.is_empty() {
+            rows.push(row("Areas", areas.join(", ")));
+        }
+        if rows.is_empty() {
+            return None;
+        }
+        let body = vec![self.layer_bars(&net.by_layer), pairs(&self.theme, rows)];
+        Some(self.section("Copper by layer", unit.name(), body, window, cx))
     }
 
     /// The sheets the net is on.

@@ -5,10 +5,11 @@ use std::sync::Arc;
 use ecad_edit::schematic::{Change, Command, FieldSetting, Setting, SheetItem};
 use ecad_model::{SchProperty, Schematic};
 use ecad_nets::{Item, unescape};
-use gpui::{Context, Div, InteractiveElement, ParentElement, Styled, Window, div, px};
+use gpui::{Context, Div, InteractiveElement, ParentElement, Styled, Window, div};
 
 use crate::{
     editing::typed::new_box,
+    widgets::refusal,
     workspace::{Selection, Workspace},
 };
 
@@ -118,20 +119,20 @@ impl Workspace {
         let make = |window: &mut Window, cx: &mut Context<Self>| new_box(name, entered, window, cx);
         let theme = self.theme.clone();
         let boxes = &mut self.drafting.boxes;
-        let what = (shown, placeholder, about);
         let body = if in_row {
+            let what = (shown, (placeholder, ""), about);
             boxes.show_in_row(&word, what, make, &theme, window, cx)
         } else {
-            boxes.show(&word, what, make, &theme, window, cx)
+            boxes.show(&word, (shown, placeholder, about), make, &theme, window, cx)
         };
-        let wrong = boxes.wrong(&word).map(str::to_owned);
+        let refusal = refusal(boxes.wrong(&word), &theme);
         self.go_to_opened(&word, window, cx);
         div()
             .debug_selector(|| format!("box {}", word.name()))
             .flex_1()
             .min_w_0()
             .child(body)
-            .children(wrong.map(|why| div().px(px(7.)).my(px(4.)).text_color(theme.err).child(why)))
+            .children(refusal)
     }
 
     /// What the selection says. `Some(None)` when not all of it says the same.

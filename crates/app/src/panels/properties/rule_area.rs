@@ -2,7 +2,7 @@
 
 use ecad_edit::{AreaSetting, Command, Item, Setting};
 use ecad_model::{Keepout, LayerSet, Zone};
-use gpui::{AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Styled, Window, div, prelude::*};
 
 use crate::{
     widgets::rows::{pairs, row},
@@ -64,10 +64,7 @@ impl Workspace {
         let now = if zone.layers == copper { copper } else { zone.layers };
         let layers = self.area_chooser("Covers", &choices, now, AreaSetting::Layers, cx);
         let shown = row(if names.len() == 1 { "Layer" } else { "Layers" }, names.join(", "));
-        vec![
-            div().flex().mb(px(6.)).child(layers).into_any_element(),
-            pairs(&self.theme, vec![shown]),
-        ]
+        vec![layers, pairs(&self.theme, vec![shown])]
     }
 
     /// A switch for each thing it can keep out.

@@ -3,18 +3,18 @@
 
 use ecad_edit::{Command, Item, Setting, is_plated_hole};
 use ecad_model::{BackDrill, LayerId, MM, Machining, Nm, PadUse};
-use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use super::cover::same;
 use crate::{
     editing::boxes::Figure,
     overlays::{MenuLine, OverlayContent},
-    widgets::rows::{pairs, row},
-    widgets::{chooser, mixed_tick, opens},
+    widgets::rows::{named, pairs, row},
+    widgets::{mixed_tick, opens, row_chooser},
     workspace::Workspace,
 };
 
-const SIDES: [&str; 2] = ["Drill back from top", "Drill back from bottom"];
+const SIDES: [&str; 2] = ["From top", "From bottom"];
 const WIDTHS: [Figure; 2] = [Figure::BackDrillTop, Figure::BackDrillBottom];
 
 /// How much wider than its hole a new back drill is, as makers usually ask for.
@@ -33,8 +33,16 @@ impl Workspace {
         if holes.is_empty() {
             return None;
         }
+        let has = |side: usize| holes.iter().any(|hole| hole.machining.back_drills[side].is_some());
+        // It is folded until it is wanted, so its title says whether there is anything in it.
+        let note = match (has(0), has(1)) {
+            (false, false) => "None",
+            (true, false) => "From top",
+            (false, true) => "From bottom",
+            (true, true) => "From both sides",
+        };
         let body = self.back_drill_rows(&holes, window, cx);
-        Some(self.section("Back drilling", self.unit().name(), body, window, cx))
+        Some(self.section("Back drilling", note, body, window, cx))
     }
 
     /// What machines are told about parts: whether they are in the position files and, for a `part` of the board,
@@ -46,16 +54,16 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let mut body: Vec<_> = self.position_tick(cx).into_iter().collect();
-        let mut note = "";
         if let Some(part) = part {
             body.push(self.test_point_tick(part, cx));
             let holes = self.chosen_holes(|item| matches!(item, Item::Footprint(_)));
             if !holes.is_empty() {
-                note = self.unit().name();
+                let title = div().mt(px(4.)).text_color(self.theme.ink3).child("Back drilling");
+                body.push(title.into_any_element());
                 body.extend(self.back_drill_rows(&holes, window, cx));
             }
         }
-        (!body.is_empty()).then(|| self.section("Fabrication", note, body, window, cx))
+        (!body.is_empty()).then(|| self.section("Fabrication", "", body, window, cx))
     }
 
     fn test_point_tick(&self, part: usize, cx: &mut Context<Self>) -> AnyElement {
@@ -90,18 +98,10 @@ impl Workspace {
                     .iter()
                     .map(|hole| hole.machining.back_drills[side].map(|d| d.span.1)),
             );
-            let chooser = self.end_chooser(side, ends, holes, cx).flex_1().min_w_0();
-            let is_drilled = holes.iter().any(|hole| hole.machining.back_drills[side].is_some());
-            let width = is_drilled.then(|| self.figure_boxes(&[WIDTHS[side]], window, cx).flex_1().min_w_0());
-            out.push(
-                div()
-                    .flex()
-                    .gap(px(6.))
-                    .mb(px(6.))
-                    .child(chooser)
-                    .children(width)
-                    .into_any_element(),
-            );
+            out.push(self.end_row(side, ends, holes, cx));
+            if holes.iter().any(|hole| hole.machining.back_drills[side].is_some()) {
+                out.push(self.figure_row(WIDTHS[side], window, cx));
+            }
             let drill = same(holes.iter().map(|hole| hole.machining.back_drills[side])).flatten();
             if let Some(stub) = drill.and_then(|drill| self.design.board.stub_left(&drill)) {
                 stubs.push(row(
@@ -117,37 +117,24 @@ impl Workspace {
     }
 
     /// The last layer the drill from one side takes, or none, to choose another. `None` when the holes differ.
-    fn end_chooser(&self, side: usize, end: Option<Option<LayerId>>, holes: &[Hole], cx: &mut Context<Self>) -> Div {
-        let theme = &self.theme;
+    fn end_row(&self, side: usize, end: Option<Option<LayerId>>, holes: &[Hole], cx: &mut Context<Self>) -> AnyElement {
         let name = match end {
             None => "Mixed",
             Some(None) => "None",
             Some(Some(layer)) => self.design.layer_name(layer),
         };
         let id = ["backdrilltop", "backdrillbottom"][side];
-        let button = chooser(id, SIDES[side], name.to_owned(), theme)
-            .debug_selector(move || id.into())
-            .w_full()
-            .h(px(27.))
-            .px(px(9.))
-            .rounded(px(7.))
-            .border_1()
-            .border_color(theme.line)
-            .bg(theme.field);
+        let button = row_chooser(id, SIDES[side], name.to_owned(), &self.theme).debug_selector(move || id.into());
         // A new drill is as wide as one the holes have, or a little wider than the first hole.
         let width = holes
             .iter()
             .find_map(|hole| hole.machining.back_drills[side].map(|d| d.width));
         let width = width.unwrap_or(holes.first().map_or(0, |hole| hole.drill) + MARGIN);
-        let label = div()
-            .text_size(px(12.))
-            .text_color(theme.ink3)
-            .mb(px(1.))
-            .child(SIDES[side]);
-        div().child(label).child(opens(button, cx, move |this, at, window, cx| {
+        let opened = opens(button, cx, move |this, at, window, cx| {
             let list = this.end_lines(side, end, width);
             this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
-        }))
+        });
+        named(&self.theme, SIDES[side], div().child(opened)).into_any_element()
     }
 
     /// None, then every copper layer but the outer ones.
@@ -175,7 +162,13 @@ impl Workspace {
             };
             line(self.design.layer_name(layer).to_owned(), Some(drill))
         });
-        [line("None".into(), None), None].into_iter().chain(layers).collect()
+        let mut lines = vec![line("None".into(), None)];
+        // Boards of two layers have none in between.
+        if copper.len() > 2 {
+            lines.push(None);
+        }
+        lines.extend(layers);
+        lines
     }
 
     /// The vias, or the plated holes of parts, among what is selected that `wanted` accepts. A part counts once, by its

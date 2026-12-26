@@ -4,9 +4,13 @@ use std::sync::Arc;
 
 use ecad_edit::{Command, Setting};
 use ecad_model::Footprint;
-use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Window, div, prelude::*};
 
-use crate::{editing::typed::new_box, widgets::rows::named, workspace::Workspace};
+use crate::{
+    editing::typed::new_box,
+    widgets::{refusal, rows::named},
+    workspace::Workspace,
+};
 
 /// The keys of the two boxes, which are also their names.
 const NAMES: [&str; 2] = ["Reference", "Value"];
@@ -42,12 +46,12 @@ impl Workspace {
         let body = self
             .editing
             .words
-            .show_in_row(&key, (shown.to_owned(), "", about), make, &theme, window, cx);
-        let wrong = self.editing.words.wrong(&key).map(str::to_owned);
+            .show_in_row(&key, (shown.to_owned(), ("", ""), about), make, &theme, window, cx);
+        let refusal = refusal(self.editing.words.wrong(&key), &theme);
         div()
             .debug_selector(move || format!("box {key}"))
             .child(body)
-            .children(wrong.map(|why| div().px(px(7.)).my(px(4.)).text_color(theme.err).child(why)))
+            .children(refusal)
     }
 
     fn naming_entered(&mut self, key: &'static str, leaving: bool, window: &mut Window, cx: &mut Context<Self>) {

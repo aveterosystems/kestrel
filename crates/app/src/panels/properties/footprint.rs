@@ -110,7 +110,7 @@ fn texts(name: String, about: String, theme: &crate::theme::Theme) -> Div {
     // A pitch at the end is worth another line, and more where the panel is narrow.
     let name = div()
         .whitespace_normal()
-        .line_clamp(4)
+        .line_clamp(5)
         .line_height(px(16.))
         .when(has_more, |s| s.font_weight(FontWeight::MEDIUM))
         .child(name);

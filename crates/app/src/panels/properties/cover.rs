@@ -9,7 +9,7 @@ use gpui::{
 
 use crate::{
     overlays::{MenuLine, OverlayContent},
-    widgets::{chooser, mixed_switch, mixed_tick, opens},
+    widgets::{mixed_switch, mixed_tick, opens, row_chooser, rows::named},
     workspace::Workspace,
 };
 
@@ -36,7 +36,8 @@ impl Workspace {
         let own = vias.iter().all(|via| via.cover == first.cover).then_some(first.cover);
         let board = &self.design.board;
         let done: Vec<Cover> = vias.iter().map(|via| cover_of(board, via)).collect();
-        let mut body = vec![self.cover_box(own, cx).mb(px(4.)).into_any_element()];
+        let kind = own.as_ref().map_or("Mixed", Ipc4761::name_of);
+        let mut body = vec![self.cover_row(own, kind, cx)];
         let on = |part: CoverPart| same(done.iter().map(|cover| part.of(cover))).flatten();
         let titles = SIDES.map(|side| div().w(px(SIDE)).flex().justify_end().child(side));
         body.push(
@@ -69,7 +70,7 @@ impl Workspace {
                 .into_any_element()
         });
         body.extend(rows);
-        Some(self.section("Protection", "IPC-4761", body, window, cx))
+        Some(self.section("Protection", kind, body, window, cx))
     }
 
     /// Switches one part for all the vias selected: on unless all of them have it.
@@ -93,22 +94,13 @@ impl Workspace {
     }
 
     /// The type that the vias say, to choose another.
-    fn cover_box(&self, own: Option<Cover>, cx: &mut Context<Self>) -> Div {
-        let theme = &self.theme;
-        let name = own.as_ref().map_or("Mixed", Ipc4761::name_of);
-        let button = chooser("viacover", "Protection", name, theme)
-            .debug_selector(|| "via cover".into())
-            .w_full()
-            .h(px(27.))
-            .px(px(9.))
-            .rounded(px(7.))
-            .border_1()
-            .border_color(theme.line)
-            .bg(theme.field);
-        div().child(opens(button, cx, move |this, at, window, cx| {
+    fn cover_row(&self, own: Option<Cover>, kind: &'static str, cx: &mut Context<Self>) -> AnyElement {
+        let button = row_chooser("viacover", "Protection", kind, &self.theme).debug_selector(|| "via cover".into());
+        let opened = opens(button, cx, move |this, at, window, cx| {
             let list = cover_lines(own);
             this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
-        }))
+        });
+        named(&self.theme, "IPC-4761", div().child(opened)).into_any_element()
     }
 
     fn chosen_vias(&self) -> Vec<&Via> {

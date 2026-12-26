@@ -1,5 +1,6 @@
 //! Whether a command can be used now, whether it is ticked, and what it does.
 
+use ecad_model::NetId;
 use ecad_render::SymbolStyle;
 use gpui::{Context, Window};
 
@@ -61,6 +62,7 @@ impl Workspace {
                 "toroute" | "onlayer" => self.design.has_board,
                 "all" => self.design.has_board || self.can_draft(),
                 "copper" => self.has_copper(),
+                "wholenet" => self.selected_net().is_some_and(|net| net != NetId::NONE),
                 "drc" => self.can_check(Set::Board),
                 "erc" => self.can_check(Set::Schematic),
                 "nextfound" | "prevfound" => self.has_findings(),
@@ -238,6 +240,10 @@ impl Workspace {
             "none" => self.select(Selection::Nothing, true, cx),
             "copper" if self.has_copper() => self.select_copper(cx),
             "copper" => self.flash("Select a net, a track or a via first.", cx),
+            "wholenet" => match self.selected_net().filter(|net| *net != NetId::NONE) {
+                Some(net) => self.select(Selection::Net(net), false, cx),
+                None => self.flash("Select something on one net first.", cx),
+            },
             "props" => self.change_layout(cx, |l| l.show(Panel::Props, true)),
             "find" | "findsch" => self.open_palette(None, window, cx),
             "jumppart" => self.open_palette(Some(FoundKind::Part), window, cx),

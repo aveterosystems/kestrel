@@ -1,6 +1,6 @@
 //! Rows of names with their figures, and rows in columns.
 
-use gpui::{AnyElement, Div, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px};
+use gpui::{AnyElement, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px};
 
 use crate::{theme::Theme, widgets::marked};
 
@@ -8,7 +8,7 @@ pub(crate) type Rows = Vec<(SharedString, AnyElement)>;
 
 /// How wide the column of names is, and how far the words in a box stand from its edge. All values begin below each
 /// other, in a box or not.
-const NAME: f32 = 82.;
+pub(crate) const NAME: f32 = 82.;
 pub(crate) const INSET: f32 = 8.;
 
 /// What a box in a row belongs to, so that it shows itself when the pointer is anywhere on the row.
@@ -75,6 +75,18 @@ pub(crate) fn pairs_two(theme: &Theme, rows: Rows) -> AnyElement {
                 .children(c)
         }))
         .into_any_element()
+}
+
+/// Figures side by side, each under its name.
+pub(crate) fn totals(theme: &Theme, figures: Vec<(&'static str, String)>) -> AnyElement {
+    let figures = figures.into_iter().map(|(name, figure)| {
+        div()
+            // A long figure takes room from the short ones beside it.
+            .flex_auto()
+            .child(div().text_size(px(12.)).text_color(theme.ink3).child(name))
+            .child(div().font_weight(FontWeight::MEDIUM).child(figure))
+    });
+    div().flex().gap(px(12.)).children(figures).into_any_element()
 }
 
 /// A line of a small table. A width of 0 takes what is left, and a negative one is right-aligned.
