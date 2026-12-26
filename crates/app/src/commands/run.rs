@@ -266,6 +266,7 @@ impl Workspace {
             "setup" => self.open_setup(None, window, cx),
             "stack" => self.open_setup(Some(SetupPage::Stack), window, cx),
             "rules" => self.open_setup(Some(SetupPage::Classes), window, cx),
+            "crosstalk" => self.open_setup(Some(SetupPage::Signals), window, cx),
             "parts" | "bom" => {
                 self.tables.grouped = id == "bom";
                 self.show_table(TableTab::Parts, window, cx);

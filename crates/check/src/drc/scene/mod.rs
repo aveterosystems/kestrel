@@ -15,7 +15,7 @@ mod outlines;
 mod tiles;
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use ecad_connect::Connectivity;
 use ecad_model::{Board, LayerId, LayerKind, LayerSet, NetId, Nm, Rect, Side, Zone};
@@ -56,6 +56,8 @@ pub(super) struct Scene<'a> {
     pub zones: Vec<(ItemId, &'a Zone)>,
     /// Filled zones by their address, for the next scene.
     zone_outlines: ZoneOutlines,
+    /// What the checks of return paths and crosstalk share.
+    pub signals: OnceLock<super::signals::Shared>,
 }
 
 /// Outlines of zones that need not be made again. The zone is kept so that its address stays its own.
@@ -106,6 +108,7 @@ impl<'a> Scene<'a> {
             nets: nets(board, &ids),
             zones,
             zone_outlines,
+            signals: OnceLock::new(),
             to_check: ids,
         }
     }

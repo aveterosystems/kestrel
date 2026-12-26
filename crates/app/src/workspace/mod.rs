@@ -35,7 +35,7 @@ use gpui_base::input::InputState;
 
 use crate::{
     assembly::Assembly,
-    board_setup::{SetupPage, StackPage},
+    board_setup::{SetupPage, SignalsPage, StackPage},
     board_update::BoardUpdate,
     bom::Bom,
     checks::Checks,
@@ -147,6 +147,7 @@ pub(crate) struct Workspace {
     pub all_pins: bool,
     pub setup_page: SetupPage,
     pub stack_page: StackPage,
+    pub signals_page: SignalsPage,
     pub tables: TablesPanel,
     pub scrolls: BTreeMap<&'static str, ScrollHandle>,
 

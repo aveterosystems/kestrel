@@ -12,6 +12,7 @@ mod nets;
 mod opposites;
 mod pads;
 mod pours;
+mod signal_checks;
 mod spans;
 mod tracks;
 mod zones;
@@ -29,6 +30,7 @@ pub use machining::*;
 pub use nets::*;
 pub use pads::*;
 pub use pours::*;
+pub use signal_checks::*;
 pub use spans::*;
 pub use tracks::*;
 pub use zones::*;
@@ -46,6 +48,8 @@ pub struct Board {
     /// The layers that vias may run between, with that of plain vias among them. Empty when nobody has said, and then
     /// they may run between any. KiCad's files have no place for it.
     pub spans: Arc<Vec<ViaSpan>>,
+    /// Checks of return paths and crosstalk. KiCad's files have no place for them either.
+    pub signal_checks: Arc<SignalChecks>,
     /// What covers bare copper, such as "ENIG", as the maker is told.
     pub finish: Option<Arc<str>>,
     pub special: SpecialWork,

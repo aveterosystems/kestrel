@@ -24,7 +24,9 @@ mod unmet;
 use std::borrow::Cow;
 use std::sync::{Arc, OnceLock};
 
-use ecad_model::{Board, DesignSettings, Footprint, LayerId, NetId, Nm, Pad, PadJoin, PadKind, Text, Zone};
+use ecad_model::{
+    Board, DesignSettings, Footprint, LayerId, NetId, Nm, Pad, PadJoin, PadKind, SignalChecks, Text, Zone,
+};
 
 use crate::custom::{self, CustomRule, Demand, Problem};
 use crate::expression::Question;
@@ -262,6 +264,22 @@ impl Rules {
     }
 
     /// The pair that a net is one half of.
+    /// What the checks of return paths and crosstalk ask for.
+    pub fn signal_checks(&self) -> &SignalChecks {
+        &self.board().signal_checks
+    }
+
+    /// Whether the return path and crosstalk of a net are checked: when one of its classes is listed for it.
+    pub fn checks_signals(&self, net: NetId) -> bool {
+        let listed = &self.signal_checks().classes;
+        net != NetId::NONE
+            && self
+                .facts
+                .class_parts(self.facts.class_of(net))
+                .iter()
+                .any(|part| listed.contains(part))
+    }
+
     pub fn pair(&self, net: NetId) -> Option<&Pair> {
         self.facts.pair(net)
     }

@@ -1,5 +1,6 @@
 //! The project's own file, which stands beside KiCad's and has what they have no place for: which layers vias may run
-//! between, and the choices of output sets that a KiCad job set cannot hold.
+//! between, the choices of output sets that a KiCad job set cannot hold, and what the checks of return paths and
+//! crosstalk look at.
 //!
 //! It is JSON with a version number. What this version does not know in it is kept, and a file that it cannot read, or
 //! that is from a newer version, is never written over.
@@ -10,7 +11,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use ecad_model::{Board, LayerId, ViaSpan};
+use ecad_edit::signal_checks_fit;
+use ecad_model::{Board, LayerId, Nm, SignalChecks, ViaSpan};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -20,6 +22,7 @@ use crate::PROJECT_ENDING;
 const VERSION: u64 = 1;
 
 const SPANS: &str = "via_spans";
+const CHECKS: &str = "signal_checks";
 
 /// A span as the file has it, with KiCad's names of the layers.
 #[derive(Serialize, Deserialize)]
@@ -30,6 +33,53 @@ struct Span {
     microvia: bool,
 }
 
+/// The checks of return paths and crosstalk as the file has them, in units people type.
+#[derive(Serialize, Deserialize)]
+#[serde(default)]
+struct Checks {
+    gaps: bool,
+    changes: bool,
+    crosstalk: bool,
+    classes: Vec<String>,
+    return_distance_mm: f64,
+    crosstalk_limit_percent: f64,
+    rise_time_ps: f64,
+}
+
+impl Default for Checks {
+    fn default() -> Self {
+        Self::from(&SignalChecks::default())
+    }
+}
+
+impl From<&SignalChecks> for Checks {
+    fn from(checks: &SignalChecks) -> Self {
+        Self {
+            gaps: checks.gaps,
+            changes: checks.changes,
+            crosstalk: checks.crosstalk,
+            classes: checks.classes.iter().map(|c| c.to_string()).collect(),
+            return_distance_mm: checks.return_distance as f64 / 1e6,
+            crosstalk_limit_percent: checks.crosstalk_limit * 100.0,
+            rise_time_ps: checks.rise_time * 1e12,
+        }
+    }
+}
+
+impl Checks {
+    fn to_model(&self) -> SignalChecks {
+        SignalChecks {
+            gaps: self.gaps,
+            changes: self.changes,
+            crosstalk: self.crosstalk,
+            classes: self.classes.iter().map(|c| c.as_str().into()).collect(),
+            return_distance: (self.return_distance_mm * 1e6).round() as Nm,
+            crosstalk_limit: self.crosstalk_limit_percent / 100.0,
+            rise_time: self.rise_time_ps * 1e-12,
+        }
+    }
+}
+
 /// Where the file belongs, for any file of a project.
 pub(crate) fn beside(path: &Path) -> PathBuf {
     path.with_extension(PROJECT_ENDING)
@@ -37,28 +87,53 @@ pub(crate) fn beside(path: &Path) -> PathBuf {
 
 /// Puts what the file says of a board into the board. `Err` has what to tell the user, and then what can be read is in.
 pub(super) fn read_into(board: &mut Board, file: &Path) -> Result<(), String> {
-    let (spans, is_whole) = spans_in(&read(file)?, board);
+    let all = read(file)?;
+    let (spans, is_whole) = spans_in(&all, board);
     board.spans = spans.into();
-    if is_whole {
-        return Ok(());
+    let checks = checks_in(&all);
+    board.signal_checks = checks.clone().unwrap_or_default().into();
+    if !is_whole {
+        return Err(
+            "Some via spans of the project are between layers that this board does not have. They are left out.".into(),
+        );
     }
-    Err("Some via spans of the project are between layers that this board does not have. They are left out.".into())
+    checks.map(|_| ())
 }
 
 /// What the file has to say for a board. `None` when it says that already.
 ///
 /// shortcut: what another program wrote there since the project was opened counts for less than the board that is open,
-/// ask as for the board's own file once more than via spans are kept in it.
+/// ask as for the board's own file once more than via spans and checks are kept in it.
 pub(crate) fn text(board: &Board, file: &Path) -> Result<Option<Vec<u8>>, String> {
+    let has_own = !board.spans.is_empty() || *board.signal_checks != SignalChecks::default();
     let mut all = match read(file) {
         Ok(all) => all,
         // Nothing was read from it, and there is nothing to put into it.
-        Err(_) if board.spans.is_empty() => return Ok(None),
+        Err(_) if !has_own => return Ok(None),
         Err(why) => return Err(why),
     };
-    if spans_in(&all, board).0 == **board.spans {
+    let same_spans = spans_in(&all, board).0 == **board.spans;
+    // Checks the file has wrong stay there until other ones are set.
+    let same_checks = checks_in(&all).unwrap_or_default() == *board.signal_checks;
+    if same_spans && same_checks {
         return Ok(None);
     }
+    all.insert("version".into(), VERSION.into());
+    if !same_spans {
+        put_spans(board, &mut all)?;
+    }
+    if *board.signal_checks == SignalChecks::default() {
+        all.remove(CHECKS);
+    } else {
+        let checks = serde_json::to_value(Checks::from(&*board.signal_checks)).map_err(|e| e.to_string())?;
+        all.insert(CHECKS.into(), checks);
+    }
+    let mut text = serde_json::to_vec_pretty(&all).map_err(|e| e.to_string())?;
+    text.push(b'\n');
+    Ok(Some(text))
+}
+
+fn put_spans(board: &Board, all: &mut Map<String, Value>) -> Result<(), String> {
     let name = |layer: LayerId| {
         board
             .layers
@@ -70,16 +145,27 @@ pub(crate) fn text(board: &Board, file: &Path) -> Result<Option<Vec<u8>>, String
         to: name(span.layers.1),
         microvia: span.is_micro,
     });
-    all.insert("version".into(), VERSION.into());
     if board.spans.is_empty() {
         all.remove(SPANS);
     } else {
         let spans = serde_json::to_value(spans.collect::<Vec<_>>()).map_err(|e| e.to_string())?;
         all.insert(SPANS.into(), spans);
     }
-    let mut text = serde_json::to_vec_pretty(&all).map_err(|e| e.to_string())?;
-    text.push(b'\n');
-    Ok(Some(text))
+    Ok(())
+}
+
+/// The checks the file asks for. Usual ones where it says nothing, and `Err` with what to tell the user when what it
+/// says cannot be.
+fn checks_in(all: &Map<String, Value>) -> Result<SignalChecks, String> {
+    let Some(value) = all.get(CHECKS) else {
+        return Ok(SignalChecks::default());
+    };
+    let wrong = |why: &str| format!("The signal checks of the project cannot be read, so they are off: {why}");
+    let checks = Checks::deserialize(value)
+        .map_err(|e| wrong(&e.to_string()))?
+        .to_model();
+    signal_checks_fit(&checks).map_err(wrong)?;
+    Ok(checks)
 }
 
 /// One part of the file, by its key. Nothing when the file or the part is not there.
@@ -226,6 +312,42 @@ mod tests {
             change_part(&newer.0, "sets", |_| {}).is_err(),
             "a newer file is never written over"
         );
+    }
+
+    #[test]
+    fn signal_checks_come_back_in_units_people_type_and_the_rest_stays() {
+        let file = File::new("checks").with(r#"{"version": 1, "review": {"by": "sam"}}"#);
+        let mut with = board(vec![]);
+        with.signal_checks = Arc::new(SignalChecks {
+            crosstalk: true,
+            classes: vec!["HighSpeed".into()],
+            return_distance: 2_540_000,
+            ..SignalChecks::default()
+        });
+        let written = text(&with, &file.0).unwrap().unwrap();
+        let words = String::from_utf8(written.clone()).unwrap();
+        assert!(
+            words.contains("\"return_distance_mm\": 2.54") && words.contains("sam"),
+            "{words}"
+        );
+        write_whole(&written, &file.0).unwrap();
+        let mut read = board(vec![]);
+        assert_eq!(read_into(&mut read, &file.0), Ok(()));
+        assert_eq!(read.signal_checks, with.signal_checks);
+        assert_eq!(text(&read, &file.0), Ok(None), "nothing is new");
+        read.signal_checks = Arc::default();
+        let without = String::from_utf8(text(&read, &file.0).unwrap().unwrap()).unwrap();
+        assert!(!without.contains(CHECKS) && without.contains("sam"), "{without}");
+    }
+
+    #[test]
+    fn signal_checks_that_cannot_be_are_told_of_left_off_and_kept_in_the_file() {
+        let wrong = r#"{"version": 1, "signal_checks": {"crosstalk": true, "crosstalk_limit_percent": 90}}"#;
+        let file = File::new("wrong checks").with(wrong);
+        let mut read = board(vec![]);
+        assert!(read_into(&mut read, &file.0).unwrap_err().contains("50 %"));
+        assert_eq!(*read.signal_checks, SignalChecks::default());
+        assert_eq!(text(&read, &file.0), Ok(None));
     }
 
     #[test]

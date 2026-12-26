@@ -47,6 +47,7 @@ pub(crate) struct Step {
     layers: Arc<Vec<Layer>>,
     stackup: Arc<Vec<StackLayer>>,
     spans: Arc<Vec<ViaSpan>>,
+    signal_checks: Arc<SignalChecks>,
 }
 
 /// The items of one list that a step touched, with the numbers they go back to.
@@ -116,14 +117,16 @@ impl Step {
             layers: before.layers.clone(),
             stackup: before.stackup.clone(),
             spans: before.spans.clone(),
+            signal_checks: before.signal_checks.clone(),
         }
     }
 
     /// Whether a change is more of the same. What the step holds is then what it takes to reverse both.
     pub fn goes_on(&self, more: &Change, name: &str) -> bool {
         let same = self.change.changed == more.changed && self.name == name;
-        let only_changes =
-            |c: &Change| c.removed.is_empty() && c.added.is_empty() && !c.regrouped && !c.restacked && !c.relayered;
+        let only_changes = |c: &Change| {
+            c.removed.is_empty() && c.added.is_empty() && !c.regrouped && !c.restacked && !c.rechecked && !c.relayered
+        };
         same && only_changes(&self.change) && only_changes(more) && !more.is_empty()
     }
 
@@ -150,6 +153,7 @@ impl Step {
         std::mem::swap(&mut self.layers, &mut board.layers);
         std::mem::swap(&mut self.stackup, &mut board.stackup);
         std::mem::swap(&mut self.spans, &mut board.spans);
+        std::mem::swap(&mut self.signal_checks, &mut board.signal_checks);
         self.change = self.change.reversed();
         self.change.clone()
     }

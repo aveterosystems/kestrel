@@ -279,3 +279,34 @@ fn a_design_counts_as_free_of_errors_only_when_all_was_checked(cx: &mut TestAppC
         );
     });
 }
+
+#[test]
+fn a_change_of_plane_with_no_return_near_says_how_far_none_was_found() {
+    let kind = drc::Kind::ReferenceChange;
+    let wanted = Some(drc::Limit::AtMost(mm(5.08)));
+    let found = super::board::found_amount(kind, None, wanted, Amount::Length);
+    assert_eq!(found, Some(Amount::NoneWithin(mm(5.08) * drc::RETURN_LOOK)));
+    let finding = super::finding::Finding {
+        kind: Kind::Board(kind),
+        severity: kind.usual_severity(),
+        text: kind.title().to_owned(),
+        between: vec![],
+        items: vec![],
+        symbols: vec![],
+        nets: vec![],
+        place: Place::Board {
+            at: ecad_model::Point::ZERO,
+            layer: None,
+        },
+        found,
+        wanted: wanted.map(|limit| super::finding::Wanted::new(limit, Amount::Length)),
+        rule: None,
+    };
+    assert_eq!(finding.figures(crate::settings::Unit::Mm), ["> 20.3 mm", "≤ 5.080 mm"]);
+    assert_eq!(
+        finding.figures(crate::settings::Unit::Mil),
+        ["> 800 mil", "≤ 200.0 mil"]
+    );
+    let near = super::board::found_amount(kind, Some(mm(3.)), wanted, Amount::Length);
+    assert_eq!(near, Some(Amount::Length(mm(3.))));
+}

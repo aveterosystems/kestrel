@@ -1,10 +1,11 @@
 //! The window for how the board is made: its layers, and the rules its copper keeps to.
 //!
-//! - `stack`: the page of the layer stack; `rules`: the pages of design rules
+//! - `stack`: the page of the layer stack; `rules`: the pages of design rules; `signals`: the page of signal checks
 //! - `grid`: the tables and notes on a page
 
 mod grid;
 mod rules;
+mod signals;
 mod stack;
 #[cfg(test)]
 mod tests;
@@ -19,6 +20,7 @@ use crate::{
     workspace::Workspace,
 };
 use grid::Page;
+pub(crate) use signals::SignalsPage;
 pub(crate) use stack::StackPage;
 
 /// The pages, in the order they are listed.
@@ -31,15 +33,17 @@ pub(crate) enum SetupPage {
     Areas,
     Pairs,
     Limits,
+    Signals,
 }
 
-const PAGES: [(SetupPage, &str); 6] = [
+const PAGES: [(SetupPage, &str); 7] = [
     (SetupPage::Stack, "Layer stack"),
     (SetupPage::Classes, "Net classes"),
     (SetupPage::BetweenClasses, "Between classes"),
     (SetupPage::Areas, "Rule areas"),
     (SetupPage::Pairs, "Length and pairs"),
     (SetupPage::Limits, "Board limits"),
+    (SetupPage::Signals, "Signal checks"),
 ];
 
 impl Workspace {
@@ -54,6 +58,7 @@ impl Workspace {
         let (wide, high) = (wide.min(1180.), high.min(700.));
         let page = match self.setup_page {
             SetupPage::Stack => self.stack_view(window, cx),
+            SetupPage::Signals => self.signals_view(window, cx),
             _ => self.rules_view(),
         };
         let whole = self
@@ -91,8 +96,8 @@ impl Workspace {
             unit: self.unit(),
         };
         match self.setup_page {
-            // It has a view of its own, as it can be changed.
-            SetupPage::Stack => vec![],
+            // They have views of their own, as they can be changed.
+            SetupPage::Stack | SetupPage::Signals => vec![],
             SetupPage::Classes => page.classes(design),
             SetupPage::BetweenClasses => page.between_classes(&design.board.classes),
             SetupPage::Areas => page.areas(&design.board),

@@ -1411,6 +1411,7 @@ dependencies = [
  "ecad-model",
  "ecad-nets",
  "ecad-rules",
+ "ecad-sim",
  "ecad-text",
  "rayon",
  "rstar",

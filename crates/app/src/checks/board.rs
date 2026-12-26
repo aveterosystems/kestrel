@@ -149,6 +149,7 @@ fn from_engine(found: &drc::Finding, design: &Design, rules: &Rules) -> Finding 
     let amount = |value: Nm| match found.kind {
         drc::Kind::TrackAngle => Amount::Degrees(value),
         drc::Kind::StarvedThermal | drc::Kind::ViaCount => Amount::Count(value),
+        drc::Kind::Crosstalk => Amount::Share(value),
         _ => Amount::Length(value),
     };
     let rule = rules.explain(found.reason);
@@ -169,15 +170,34 @@ fn from_engine(found: &drc::Finding, design: &Design, rules: &Rules) -> Finding 
             at: found.at,
             layer: found.layer,
         },
-        found: found.found.filter(|_| has_figures).map(amount),
+        found: found_amount(found.kind, found.found, found.wanted, amount).filter(|_| has_figures),
         wanted: found
             .wanted
             .filter(|_| has_figures)
             .map(|limit| Wanted::new(limit, amount)),
         rule: match found.kind {
             drc::Kind::ViaSpan => Some(("Layer stack".into(), SetupPage::Stack)),
+            drc::Kind::ReferenceGap | drc::Kind::ReferenceChange | drc::Kind::Crosstalk => {
+                Some(("Signal checks".into(), SetupPage::Signals))
+            }
             _ => (found.reason != Reason::Nothing).then(|| (capital(&rule), page_of(found.reason))),
         },
+    }
+}
+
+/// What was found, or how far was looked when nothing was, so that the figure is never left blank for a reason.
+pub(super) fn found_amount(
+    kind: drc::Kind,
+    found: Option<Nm>,
+    wanted: Option<drc::Limit>,
+    amount: impl Fn(Nm) -> Amount,
+) -> Option<Amount> {
+    match (found, kind, wanted) {
+        (Some(value), _, _) => Some(amount(value)),
+        (None, drc::Kind::ReferenceChange, Some(drc::Limit::AtMost(distance))) => {
+            Some(Amount::NoneWithin(distance * drc::RETURN_LOOK))
+        }
+        _ => None,
     }
 }
 
@@ -289,4 +309,5 @@ pub(super) fn is_same(a: &Board, b: &Board) -> bool {
         && Arc::ptr_eq(&a.layers, &b.layers)
         && Arc::ptr_eq(&a.stackup, &b.stackup)
         && Arc::ptr_eq(&a.spans, &b.spans)
+        && Arc::ptr_eq(&a.signal_checks, &b.signal_checks)
 }

@@ -47,7 +47,7 @@ GPL fits the parity goal and matches Seam (AGPL) and Porchlight (GPL). KiCad cod
 
 **A Kestrel project** is a folder with one file of our own, `<name>.kestrel`, beside KiCad's files of the same name.
 
-- **It holds what KiCad has no place for**: today the spans that vias may have, and later simulation setups, electrical rules, review notes and output settings. The schematic and the board stay in KiCad's files alone, so there is never a second copy of a design to keep in step.
+- **It holds what KiCad has no place for**: today the spans that vias may have and the signal checks, and later simulation setups, electrical rules, review notes and output settings. The schematic and the board stay in KiCad's files alone, so there is never a second copy of a design to keep in step.
 - **A KiCad project opens as it is.** The file is written once there is something to keep in it.
 - **It is text that works well with Git**: JSON with a version number, always in the same order. What a version does not know, it keeps. A file from a newer version is never written over.
 - **It names layers and nets by name**, and parts and tracks by KiCad's own ids.
