@@ -69,6 +69,11 @@ impl Board {
         Some((footprint, pad))
     }
 
+    /// The neck-down that a net may have.
+    pub fn neck_of(&self, net: crate::NetId) -> Option<&NeckDown> {
+        self.routing_of(net)?.neck.as_ref()
+    }
+
     /// What a net asks of its tracks, if it asks for anything.
     pub fn routing_of(&self, net: crate::NetId) -> Option<&NetRouting> {
         self.net_routing.get(&self.nets.get(net.0 as usize)?.name)

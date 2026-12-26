@@ -20,6 +20,7 @@ mod loose;
 mod machined;
 mod mask;
 mod microvia_stacks;
+mod neck_downs;
 mod necks;
 mod net_copper;
 mod net_tie;
@@ -92,6 +93,7 @@ pub(super) const ALL: &[Check] = &[
     hole_to_hole::HOLE_TO_HOLE,
     annular_width::ANNULAR_WIDTH,
     track_size::TRACK_WIDTH,
+    neck_downs::NECK_DOWNS,
     track_size::SEGMENT_LENGTH,
     track_size::VIA_DIAMETER,
     track_angle::TRACK_ANGLE,
