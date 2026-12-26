@@ -62,7 +62,11 @@ impl Workspace {
             }
         }
         facts.extend(from_copper.map(|watts| row("From copper", watts)));
-        self.section("Surroundings", "", vec![pairs(&self.theme, facts)], window, cx)
+        let note = self.when_shut("Surroundings", |_| match air.speed {
+            speed if speed > 0. => format!("{} °C, {speed} m/s", air.ambient_c),
+            _ => format!("{} °C, still air", air.ambient_c),
+        });
+        self.section("Surroundings", note, vec![pairs(&self.theme, facts)], window, cx)
     }
 
     /// Shows which of a few things is set, and opens a list to choose another.

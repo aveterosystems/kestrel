@@ -57,7 +57,13 @@ impl Workspace {
         if !self.simulation.picking {
             body.push(remark(about, &theme));
         }
-        self.section("Measured", "°C", body, window, cx)
+        let note = match self.simulation.setup.readings.len() {
+            _ if !self.settings.layout.is_section_shut("Measured") => "°C".to_owned(),
+            0 => "None".to_owned(),
+            1 => "1 reading".to_owned(),
+            count => format!("{count} readings"),
+        };
+        self.section("Measured", note, body, window, cx)
     }
 
     /// One place, and under it why its reading does not count, if so.

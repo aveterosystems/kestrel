@@ -293,6 +293,21 @@ fn a_small_window_keeps_room_for_the_drawings() {
 }
 
 #[test]
+fn folded_sections_are_kept() {
+    let mut l = Layout::default();
+    assert!(l.is_section_shut("Cables") && !l.is_section_shut("Surroundings"));
+    l.toggle_section("Cables");
+    l.toggle_section("Surroundings");
+    let l = Layout::read(&serde_json::to_value(&l).unwrap());
+    assert!(!l.is_section_shut("Cables") && l.is_section_shut("Surroundings"));
+    // Back where it began, there is nothing to keep.
+    let mut back = l;
+    back.toggle_section("Cables");
+    back.toggle_section("Surroundings");
+    assert_eq!(back, Layout::default());
+}
+
+#[test]
 fn what_is_left_out_of_one_place_stays_in_another() {
     let mut l = Layout::default();
     l.leave_out(Part::Tables, "Parts", true);

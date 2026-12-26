@@ -32,7 +32,7 @@ use crate::{
 };
 
 pub(crate) use colour_editor::ColourOf;
-pub(crate) use customise::{Page, customises};
+pub(crate) use customise::{Page, can_be_hidden, customises};
 
 /// The small windows that open under a button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

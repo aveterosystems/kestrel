@@ -7,7 +7,7 @@ use crate::{
     overlays::{OverlayContent, Popover},
     panels::tables::TABS,
     widgets::{heading, quiet, tabs, tick},
-    workspace::Workspace,
+    workspace::{View, Workspace},
 };
 
 /// The pages, in the order of their tabs.
@@ -30,7 +30,7 @@ const PAGES: [(Page, &str); 5] = [
 ];
 
 /// The titled parts of the properties, by what is selected. Those with one name go together.
-const SECTIONS: [(&str, &[&str]); 4] = [
+const SECTIONS: [(&str, &[&str]); 5] = [
     (
         "Board",
         &["Routing", "Copper by layer", "Rules of missing nets", "Parts"],
@@ -86,7 +86,24 @@ const SECTIONS: [(&str, &[&str]); 4] = [
             "Back drilling",
         ],
     ),
+    (
+        "Heat",
+        &[
+            "Measured",
+            "Chips",
+            "Heatsinks",
+            "Cables",
+            "Surroundings",
+            "Outer copper",
+            "Method",
+        ],
+    ),
 ];
+
+/// Whether a section can be hidden. One that asks for something or that all else hangs on stays.
+pub(crate) fn can_be_hidden(section: &str) -> bool {
+    SECTIONS.iter().any(|(_, all)| all.contains(&section))
+}
 
 /// The items at the foot of the window.
 pub(crate) const FOOT: [(&str, &str); 7] = [
@@ -147,7 +164,12 @@ impl Workspace {
                 self.part_ticks(Part::Tables, &tabs, cx)
             }
             Page::Properties => {
-                let sections = SECTIONS.iter().flat_map(|(name, all)| {
+                let mut groups = SECTIONS;
+                if self.view == View::Simulate {
+                    // What is in sight comes first.
+                    groups.rotate_right(1);
+                }
+                let sections = groups.iter().flat_map(|(name, all)| {
                     let mut list = vec![heading(*name).into_any_element()];
                     let all: Vec<_> = all.iter().map(|name| (*name, *name)).collect();
                     list.extend(self.part_ticks(Part::Properties, &all, cx));

@@ -21,13 +21,7 @@ mod start;
 pub(crate) mod tests;
 mod views;
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    path::PathBuf,
-    rc::Rc,
-    sync::Arc,
-    time::Instant,
-};
+use std::{collections::BTreeMap, path::PathBuf, rc::Rc, sync::Arc, time::Instant};
 
 use ecad_canvas::Canvas;
 use gpui::{Entity, FocusHandle, KeyBinding, ScrollHandle, Subscription, Task};
@@ -158,7 +152,6 @@ pub(crate) struct Workspace {
 
     pub browser: Browser,
     pub solo: Option<SoloLayer>,
-    pub closed_sections: BTreeSet<&'static str>,
     pub all_pins: bool,
     /// What a colour is being chosen for.
     pub colouring: Option<Coloured>,

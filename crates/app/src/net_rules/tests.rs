@@ -32,7 +32,11 @@ fn window<'a>(project: &Project, cx: &'a mut TestAppContext) -> (Entity<Workspac
     cx.simulate_resize(size(px(1480.), px(2600.)));
     // Only an active window tells its boxes that they are left.
     cx.update(|window, _| window.activate_window());
-    view.update(cx, |this, _| this.closed_sections.clear());
+    view.update(cx, |this, cx| {
+        for name in ["Length and vias", "Copper areas", "Routing options"] {
+            this.fold_section(name, cx);
+        }
+    });
     select(&view, cx, Selection::Net(VCC));
     (view, cx)
 }

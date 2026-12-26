@@ -9,7 +9,7 @@ use crate::{
         Figure,
         fields::figure_of,
         figures::wire_text,
-        panel::{remark, surroundings::in_a_row},
+        panel::{names_of, remark, surroundings::in_a_row},
     },
     widgets::{
         chooser, link, opens,
@@ -33,7 +33,11 @@ impl Workspace {
                     first.";
             body.push(remark(about, &self.theme));
         }
-        self.section("Cables", "", body, window, cx)
+        let note = self.when_shut("Cables", |this| {
+            let cables = this.simulation.setup.cables.iter();
+            names_of(&cables.map(|c| c.part.clone()).collect::<Vec<_>>())
+        });
+        self.section("Cables", note, body, window, cx)
     }
 
     /// One cable. Until it has a size there is nothing else to say about it.
