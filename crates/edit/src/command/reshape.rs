@@ -53,7 +53,7 @@ fn reshape_one(draft: &mut Draft, item: Item, kind: &ShapeKind) -> Result<(), Er
             check_shape(&shape)?;
             draft.shape(n).kind = kind.clone();
         }
-        _ => return Err(Error::Unfit("Only areas and drawings have corners to change.")),
+        _ => return Err(Error::Unfit("Only areas and drawings have editable corners.")),
     }
     Ok(())
 }

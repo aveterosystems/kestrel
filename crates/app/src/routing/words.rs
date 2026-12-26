@@ -22,9 +22,9 @@ impl Workspace {
             ClashKind::Edge => to("the edge of the board"),
             ClashKind::Outside => "Outside the board".to_owned(),
             ClashKind::Forbidden => "Not allowed here".to_owned(),
-            ClashKind::InPad => "The board allows no via in this pad".to_owned(),
-            ClashKind::TooNarrow => format!("{found} wide, needs at least {wanted}"),
-            ClashKind::TooWide => format!("{found} wide, needs at most {wanted}"),
+            ClashKind::InPad => "Via-in-pad isn't allowed here".to_owned(),
+            ClashKind::TooNarrow => format!("{found} wide, minimum {wanted}"),
+            ClashKind::TooWide => format!("{found} wide, maximum {wanted}"),
         }
     }
 

@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// What makes a trial the real thing.
-const GIVE_CURRENTS: &str = "Give the parts their own currents for the real figure.";
+const GIVE_CURRENTS: &str = "Enter the actual currents for a real result.";
 
 impl Workspace {
     pub(super) fn results_heading(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -29,11 +29,7 @@ impl Workspace {
         }
         let simulation = &self.simulation;
         if !simulation.problems.is_empty() {
-            return self.heading(
-                "Not solved",
-                "Put this right first, then it runs again by itself.",
-                vec![],
-            );
+            return self.heading("Not solved", "Fix this and it will run again.", vec![]);
         }
         // A trial is about one net only, and the next one may be on its way.
         let answer = simulation.answer(self.result_kind);
@@ -55,11 +51,11 @@ impl Workspace {
         let found = found.unwrap_or_else(|| {
             let full = self.full_net_name(net);
             let about = if is_ground(&full) && answer.is_trial {
-                format!("The way back to the sources. The colours show how far it rises with {EACH_IN_WORDS} into each part.")
+                format!("Return path. Colours show the voltage rise with {EACH_IN_WORDS} per part.")
             } else if is_ground(&full) {
-                "The way back to the sources. The colours show how far it rises.".to_owned()
+                "Return path. Colours show the voltage rise.".to_owned()
             } else {
-                "Nothing takes current from this net yet.".to_owned()
+                "No loads on this net yet.".to_owned()
             };
             self.heading(net_short(&full), about, vec![])
         });
@@ -70,7 +66,7 @@ impl Workspace {
     fn hottest_point(&self, answer: &Answer, cx: &mut Context<Self>) -> Option<AnyElement> {
         let hot = answer.results.heat.as_ref()?.hottest.first()?;
         let mut about = format!(
-            "Hottest point of the board,{}. Likely {}. Take it as a guide.",
+            "Hottest point,{}. Likely {}.",
             self.near_part(hot.at, Some(hot.layer)),
             likely(hot.celsius, hot.within)
         );
@@ -85,12 +81,12 @@ impl Workspace {
         let power = answer.results.power.as_ref()?;
         let worst = power.worst.iter().find(|w| w.net == net)?;
         let mut about = format!(
-            "Busiest place,{}. {}.",
+            "Highest current density,{}. {}.",
             self.near_part(worst.at, worst.layer),
             worst.cause
         );
         if answer.is_trial {
-            about += &format!(" This is with {EACH_IN_WORDS} into each part. {GIVE_CURRENTS}");
+            about += &format!(" Assumes {EACH_IN_WORDS} per part. {GIVE_CURRENTS}");
         }
         let buttons = self.place_buttons(worst.at, worst.layer, cx);
         Some(self.heading(show(ResultKind::Current, worst.density), about, buttons))
@@ -115,9 +111,9 @@ impl Workspace {
         });
         let limit = MOST_LOST * 100.;
         let about = if answer.is_trial {
-            format!("Lost on the way to {part}{way} with {EACH_IN_WORDS} into each part. {GIVE_CURRENTS}")
+            format!("Drop to {part}{way}, assuming {EACH_IN_WORDS} per part. {GIVE_CURRENTS}")
         } else {
-            format!("Lost on the way to {part}{way}. {within} the {limit:.0}% limit.")
+            format!("Drop to {part}{way}. {within} the {limit:.0}% limit.")
         };
         Some(self.heading(millivolts(lost), about, buttons.into_iter().collect()))
     }
@@ -138,15 +134,15 @@ fn before_solving(kind: ResultKind) -> (&'static str, &'static str) {
     match kind {
         ResultKind::Current => (
             "Current",
-            "Give at least one part a current to see how it spreads through the copper.",
+            "Enter a current for at least one part to see the current density.",
         ),
         ResultKind::Heat => (
             "Heat",
-            "Give at least one part a power, or a net a load, to see how warm the board gets.",
+            "Enter a power for at least one part, or a load on a net, to see temperatures.",
         ),
         ResultKind::Drop | ResultKind::Signals => (
             "Voltage drop",
-            "Give at least one part a current to see how much voltage is lost on the way.",
+            "Enter a current for at least one part to see the voltage drop.",
         ),
     }
 }

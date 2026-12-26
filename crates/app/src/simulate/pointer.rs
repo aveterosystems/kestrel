@@ -78,7 +78,7 @@ impl Workspace {
                     self.simulation.warm.insert(0, p);
                 }
                 let name = self.part_reference(p);
-                self.flash(format!("Give {name} a power in the list."), cx);
+                self.flash(format!("Enter a power for {name} in the list."), cx);
             }
             (ResultKind::Drop | ResultKind::Current, Some(p)) => {
                 let Some(net) = self.simulation.net else { return };
@@ -90,7 +90,7 @@ impl Workspace {
                 } else if rail.source != Some(p) && !rail.loads.contains(&p) {
                     rail.loads.insert(0, p);
                     self.ask_solver(cx);
-                    self.flash(format!("Give {name} a current in the list."), cx);
+                    self.flash(format!("Enter a current for {name} in the list."), cx);
                 }
             }
             (ResultKind::Drop | ResultKind::Current, None) => {

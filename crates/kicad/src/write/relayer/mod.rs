@@ -37,7 +37,7 @@ pub fn relayer(
     let mut tree = Tree::parse(text)?;
     if tree.version() < 20200922 {
         return Err(Error::Edit(
-            "the file is from before KiCad 6. Open it in a newer KiCad and save it there first",
+            "the file is from before KiCad 6. Save it in a newer KiCad first",
         ));
     }
     let old: Vec<&str> = edited

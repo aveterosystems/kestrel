@@ -11,7 +11,7 @@ use crate::write::{
 };
 use crate::{Error, Node, Tree, quote};
 
-const NO_TABLE: Error = Error::Edit("the file has no whole table of its layers");
+const NO_TABLE: Error = Error::Edit("the file's layer table is incomplete");
 
 /// `source` is the file as it is, and `tree` is the same one, which takes the changes.
 pub(super) fn change(
@@ -116,7 +116,7 @@ fn change_stack(stack: Node, tree: &mut Tree, sheets: &[(StackLayer, Option<usiz
         };
         let line = *old
             .get(*was)
-            .ok_or(Error::Edit("the layer stack is not that of the file"))?;
+            .ok_or(Error::Edit("the layer stack doesn't match the file"))?;
         // Insulation of several sheets is one list.
         if stays.last() == Some(&line.id()) {
             continue;

@@ -84,8 +84,7 @@ fn overmoded(shape: &Shape) -> f64 {
 }
 
 fn assumptions(stack: &Stackup, section: &Section) -> Vec<String> {
-    let mut out =
-        vec!["The line is straight and even along its length, and its planes have no holes near it.".to_string()];
+    let mut out = vec!["Assumes a straight, uniform line over solid planes.".to_string()];
     let on = |layer: LayerId| section.tracks.iter().any(|t: &Strip| t.layer == layer);
     let outer = [stack.copper.first(), stack.copper.last()];
     let masked = outer
@@ -94,7 +93,7 @@ fn assumptions(stack: &Stackup, section: &Section) -> Vec<String> {
         .find_map(|(copper, mask)| mask.filter(|_| copper.is_some_and(|c| on(c.id))));
     if let Some(mask) = masked.filter(|_| section.masked) {
         out.push(format!(
-            "Solder mask is {:.0} µm thick over copper and bare board alike. Real mask is thinner on the edges of a track.",
+            "Solder mask is {:.0} µm everywhere. Real mask is thinner at track edges.",
             mask.thickness * 1e6
         ));
     }
@@ -104,8 +103,8 @@ fn assumptions(stack: &Stackup, section: &Section) -> Vec<String> {
         .any(|c| on(c.id) && outer.iter().flatten().all(|o| o.id != c.id))
     {
         out.push(
-            "The space beside inner tracks is filled like the prepreg around it. Pure resin there raises the \
-             impedance of a pair by 1 to 2 %."
+            "Inner track gaps are filled with average prepreg. Pure resin there would raise pair impedance by 1 \
+                to 2 %."
                 .into(),
         );
     }
@@ -116,18 +115,16 @@ fn assumptions(stack: &Stackup, section: &Section) -> Vec<String> {
 /// What holds for any line on this board.
 pub(super) fn about_stackup(stack: &Stackup) -> Vec<String> {
     let mut out = vec![
-        "Thicknesses and dielectric constants are those of the stackup, the same at every frequency. \
-         The weave of the glass is not seen."
-            .to_string(),
-        "Copper is at 20 °C. Its loss grows by about 0.2 % for each kelvin above that.".into(),
+        "Uses stackup thicknesses and dielectric constants at all frequencies. Glass weave isn't modelled.".to_string(),
+        "Copper at 20 °C. Loss rises about 0.2 % per kelvin.".into(),
         if stack.taper > 0.0 {
             format!(
-                "Widths are at the foot of the track. Etching narrows each side by {:.0} % of the copper's thickness \
-                 towards the top.",
+                "Widths are at the base of the track. Etching narrows each side by {:.0} % of the copper \
+                    thickness at the top.",
                 stack.taper * 100.0
             )
         } else {
-            "Tracks have upright sides.".into()
+            "Assumes tracks with vertical sides.".into()
         },
     ];
     out.extend(stack.notes.iter().cloned());

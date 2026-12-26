@@ -86,7 +86,7 @@ impl Workspace {
         });
         let mut body: Vec<AnyElement> = rows.collect();
         body.extend(more);
-        let about = "What all nets of a class carry. One that is set on a net itself goes before it.";
+        let about = "A protocol set on a net overrides its class.";
         body.push(remark(about, &self.theme));
         self.section("Protocols", "", body, window, cx)
     }
@@ -117,10 +117,9 @@ impl Workspace {
             edge.into_any_element(),
             add.into_any_element(),
         ));
-        let about = "A name, and the quickest that its signals rise from 10 to 90 %, in picoseconds. The data sheet of \
-                     the part that sends them says that.";
+        let about = "Use the fastest 10–90 % rise time in the driver's data sheet, in ps.";
         body.push(remark(about, &self.theme));
-        self.section("Your own protocols", "", body, window, cx)
+        self.section("Custom protocols", "", body, window, cx)
     }
 
     fn protocol_row(&self, name: AnyElement, edge: AnyElement, act: AnyElement) -> AnyElement {

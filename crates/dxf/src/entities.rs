@@ -51,7 +51,7 @@ pub(crate) fn made(entity: &EntityType, tolerance: f64) -> Made<'_> {
         }
         E::Spline(s) => match splines::spline(s, tolerance) {
             Some(pieces) => pieces,
-            None => return Made::LeftOut("splines that could not be read"),
+            None => return Made::LeftOut("unreadable splines"),
         },
         E::Ellipse(e) => splines::ellipse(e, tolerance),
         E::Insert(insert) => return Made::Insert(insert),

@@ -82,7 +82,7 @@ impl Workspace {
             return self.why_not_copy();
         }
         if id == "export" && !self.design.has_board {
-            return Some("There is no board to make files of.".into());
+            return Some("No board to export.".into());
         }
         if !self.edits(id) {
             return None;
@@ -91,13 +91,13 @@ impl Workspace {
             return self.why_not_drafted(id);
         }
         if !self.design.has_board {
-            return Some("There is no board to change.".into());
+            return Some("No board open.".into());
         }
         if !self.can_edit() {
-            return Some("That works on the board. Go to it first.".into());
+            return Some("Switch to the board first.".into());
         }
         if matches!(id, "move" | "duplicate" | "paste" | "pastemany") && self.drawing_in_pane(1) != DrawingId::Board {
-            return Some("Show the board in 2D first, to place things there.".into());
+            return Some("Switch to the 2D board first.".into());
         }
         if on_selection {
             let least = match id {
@@ -106,10 +106,10 @@ impl Workspace {
                 _ if id.starts_with("al-") => 2,
                 _ => 1,
             };
-            let what = ["something", "two or more things", "three or more things"][least - 1];
+            let what = ["something", "at least two items", "at least three items"][least - 1];
             let too_few = self.selection.things().len() < least;
             return match id {
-                "group" if self.is_group() => Some("That is a group already.".into()),
+                "group" if self.is_group() => Some("Already a group.".into()),
                 "ungroup" if !self.has_groups() => Some("Select a group on the board first.".into()),
                 "dnp" | "nobom" | "nopos" if self.has_mark(Mark::DoNotPlace) == Marked::Nothing => {
                     Some("Select a part on the board first.".into())
@@ -118,10 +118,10 @@ impl Workspace {
             };
         }
         match id {
-            "undo" if self.editing.history.to_undo().is_none() => Some("There is nothing to undo.".into()),
-            "redo" if self.editing.history.to_redo().is_none() => Some("There is nothing to redo.".into()),
+            "undo" if self.editing.history.to_undo().is_none() => Some("Nothing to undo.".into()),
+            "redo" if self.editing.history.to_redo().is_none() => Some("Nothing to redo.".into()),
             "refill" | "refillchosen" => self.why_not_refill(id).map(Into::into),
-            "paste" if self.editing.clipboard.is_none() => Some("Nothing has been copied yet.".into()),
+            "paste" if self.editing.clipboard.is_none() => Some("Nothing copied yet.".into()),
             "fanout" => self.why_not_fan_out(),
             _ => None,
         }
@@ -342,7 +342,7 @@ pub(super) fn middle(area: Rect) -> Point {
 
 fn count(n: usize) -> String {
     if n == 1 {
-        "one thing".into()
+        "one item".into()
     } else {
         format!("{n} things")
     }

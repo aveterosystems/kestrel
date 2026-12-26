@@ -25,20 +25,17 @@ impl Workspace {
         let (count, found) = (reviewed.count(), reviewed.worst.len());
         let title = match (reviewed.is_done(), found) {
             (false, 0) if reviewed.left > 0 => "Reviewing…".to_owned(),
-            (_, 0) => "Nothing stands out".to_owned(),
-            (_, 1) => "1 place to look at".to_owned(),
-            (_, found) => format!("{found} places to look at"),
+            (_, 0) => "No issues".to_owned(),
+            (_, 1) => "1 issue".to_owned(),
+            (_, found) => format!("{found} issues"),
         };
         let about = match (count, reviewed.left) {
-            (0, 0) => "No signal on this board changes layer, unless it is a slow one.".to_owned(),
+            (0, 0) => "No fast signals change layer.".to_owned(),
             (count, 0) => match reviewed.count_unknown() {
-                0 => format!("All {count} layer changes were worked out. Slow signals are left out."),
-                unknown => format!(
-                    "Of {count} layer changes, {unknown} could not be worked out and need your own eye. Slow signals are \
-                     left out."
-                ),
+                0 => format!("{count} layer changes checked. Slow signals skipped."),
+                unknown => format!("{count} layer changes, {unknown} not calculated. Slow signals skipped."),
             },
-            (count, left) => format!("{count} layer changes so far, the fastest signals first. {left} signals to go."),
+            (count, left) => format!("{count} layer changes so far. {left} signals to go."),
         };
         self.heading(title, about, vec![])
     }
@@ -64,9 +61,8 @@ impl Workspace {
         let rows = rows.map(|(i, (signal, change))| self.layer_change_line(i, *signal, change, cx));
         let mut body = vec![Self::wide_rows(rows.collect())];
         body.extend(more);
-        let about = "The share of the signal's edge that is gone by the time it has passed. Its current comes back on \
-                     another plane, and with no ground via close by it has to spread between the two. A ground via \
-                     beside the signal's own mends it.";
+        let about = "Percentage of the edge lost at the layer change. A ground via next to the signal via \
+            reduces it.";
         body.push(remark(about, &self.theme));
         Some(self.section("Layer changes", "", body, window, cx))
     }
@@ -120,23 +116,23 @@ impl Workspace {
         });
         let mut body = vec![Self::wide_rows(rows.collect())];
         if supplies {
-            let about = "Between ground and a supply the current comes back through capacitors, which is not worked \
-                         out yet. Look at these yourself: a capacitor between the two nets belongs close by.";
+            let about = "Return current between ground and power planes flows through capacitors, which aren't \
+                modelled yet. Check there's one near each via.";
             body.push(remark(about, &self.theme));
         }
-        Some(self.section("Not worked out", count.to_string(), body, window, cx))
+        Some(self.section("Not calculated", count.to_string(), body, window, cx))
     }
 
     pub(super) fn say_unknown(&self, why: Unknown) -> String {
         let name = |net| net_short(&self.full_net_name(net));
         match why {
-            Unknown::NoPlane => "No plane beside the via".into(),
-            Unknown::Broken(layer) => format!("The plane on {} is broken there", self.design.layer_name(layer)),
+            Unknown::NoPlane => "No plane next to the via".into(),
+            Unknown::Broken(layer) => format!("Gap in the plane on {}", self.design.layer_name(layer)),
             // Ground comes first whichever way the signal goes.
-            Unknown::OtherNet(a, b) if is_ground(&self.full_net_name(b)) => format!("From {} to {}", name(b), name(a)),
-            Unknown::OtherNet(a, b) => format!("From {} to {}", name(a), name(b)),
-            Unknown::TooQuick => "The edge is quicker than 25 ps".into(),
-            Unknown::OutOfReach => "Beyond what can be worked out".into(),
+            Unknown::OtherNet(a, b) if is_ground(&self.full_net_name(b)) => format!("{} to {}", name(b), name(a)),
+            Unknown::OtherNet(a, b) => format!("{} to {}", name(a), name(b)),
+            Unknown::TooQuick => "Rise time under 25 ps".into(),
+            Unknown::OutOfReach => "Outside the model's range".into(),
         }
     }
 
@@ -147,11 +143,11 @@ impl Workspace {
         let known = || changes.iter().filter_map(|c| c.lost.ok());
         let words = match known().max_by(|a, b| a.most.total_cmp(&b.most)) {
             _ if count == 0 => "None".to_owned(),
-            None => format!("{count}, not worked out"),
-            Some(worst) if worst.stands_out() => format!("{count}, at worst {}", share(worst)),
-            Some(_) if known().count() < count => format!("{count}, some not worked out"),
+            None => format!("{count}, not calculated"),
+            Some(worst) if worst.stands_out() => format!("{count}, worst {}", share(worst)),
+            Some(_) if known().count() < count => format!("{count}, some not calculated"),
             Some(_) if count == 1 => "1, under 1 %".to_owned(),
-            Some(_) => format!("{count}, each under 1 %"),
+            Some(_) => format!("{count}, all under 1 %"),
         };
         Some(div().child(text(words)).into_any_element())
     }

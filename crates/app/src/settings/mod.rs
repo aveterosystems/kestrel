@@ -159,16 +159,16 @@ impl Settings {
         let text = match fs::read(path) {
             Ok(t) => t,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return (Self::default(), None),
-            Err(e) => return (Self::default(), Some(format!("Could not read your settings: {e}"))),
+            Err(e) => return (Self::default(), Some(format!("Couldn't read your settings: {e}"))),
         };
         match serde_json::from_slice::<Value>(&text) {
             Ok(v) if v.is_object() => (Self::read(&v), None),
             _ => {
                 let aside = path.with_extension("damaged.json");
                 let kept = fs::rename(path, &aside).is_ok();
-                let mut note = "Your settings file was damaged, so this is a fresh start.".to_owned();
+                let mut note = "Your settings file was damaged and has been reset.".to_owned();
                 if kept {
-                    note += " The old file was kept beside it.";
+                    note += " The old file was kept as a backup.";
                 }
                 (Self::default(), Some(note))
             }

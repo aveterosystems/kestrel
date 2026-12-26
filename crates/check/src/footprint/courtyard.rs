@@ -21,7 +21,7 @@ pub(super) fn check(f: &Footprint, layers: &[Layer]) -> Vec<Finding> {
     };
     let (top, bottom) = (on(Side::Top), on(Side::Bottom));
     if top.is_empty() && bottom.is_empty() {
-        let text = "There is no courtyard on F.CrtYd.".to_owned();
+        let text = "No courtyard on F.CrtYd.".to_owned();
         return vec![Finding {
             text,
             subjects: vec![],
@@ -36,8 +36,8 @@ fn faults(f: &Footprint, drawn: &[usize]) -> Vec<Finding> {
     let shapes: Vec<_> = drawn.iter().map(|&n| (&f.shapes[n], f.place)).collect();
     let rings = close(&shapes, GAP);
     let words = |kind| match kind {
-        RingFaultKind::Open => "The courtyard is not closed here.",
-        RingFaultKind::Crossing => "The courtyard crosses itself here.",
+        RingFaultKind::Open => "Courtyard isn't closed here.",
+        RingFaultKind::Crossing => "Courtyard intersects itself here.",
     };
     rings
         .faults

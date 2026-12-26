@@ -19,7 +19,7 @@ impl Tree {
     /// Puts `text`, which must be one word, string or list, in the place of a node.
     pub fn replace(&mut self, id: u32, text: &str) -> Result<(), Error> {
         let is_list = is_one_list(text)?;
-        let node = self.node(id).ok_or(Error::Edit("there is no such place in the file"))?;
+        let node = self.node(id).ok_or(Error::Edit("that position isn't in the file"))?;
         let range = node.span();
         let mut text = if is_list && self.has_tabs() {
             self.laid_out(text, self.depth(id))
@@ -38,7 +38,7 @@ impl Tree {
 
     /// Takes a node out, with the space in front of it.
     pub fn remove(&mut self, id: u32) -> Result<(), Error> {
-        let node = self.node(id).ok_or(Error::Edit("there is no such place in the file"))?;
+        let node = self.node(id).ok_or(Error::Edit("that position isn't in the file"))?;
         let Edit { range, text } = self.removal(node);
         self.edit(range, text)
     }
@@ -69,7 +69,7 @@ impl Tree {
         self.edits.sort_by_key(|e| (e.range.start, e.range.end));
         let overlap = |pair: &[Edit]| pair[1].range.start < pair[0].range.end;
         if self.edits.windows(2).any(overlap) {
-            return Err(Error::Edit("two changes were for the same place in the file"));
+            return Err(Error::Edit("two changes overlap in the file"));
         }
         Ok(())
     }
@@ -81,13 +81,13 @@ impl Tree {
         let list = self
             .node(parent)
             .filter(|n| n.is_list())
-            .ok_or(Error::Edit("there is no such list in the file"))?;
+            .ok_or(Error::Edit("that list isn't in the file"))?;
         let previous = match after {
             Some(id) => list.children().find(|c| c.id == id),
             None => list.children().last(),
         };
         let Some(previous) = previous else {
-            return Err(Error::Edit("there is no such place in the list"));
+            return Err(Error::Edit("that position isn't in the list"));
         };
         let at = previous.span().end;
         let text = if is_list {

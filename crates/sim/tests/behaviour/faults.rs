@@ -23,10 +23,10 @@ fn copper_needs_a_thickness() {
     let (b, s) = pair();
     let mut bare = b.clone();
     bare.stackup = Default::default();
-    told(&bare, &s, Study::Both, "no physical stackup");
+    told(&bare, &s, Study::Both, "No physical stackup");
     let mut flat = b.clone();
     std::sync::Arc::make_mut(&mut flat.stackup)[0].thickness = 0;
-    told(&flat, &s, Study::Power, "The copper on F.Cu has no thickness");
+    told(&flat, &s, Study::Power, "Copper on F.Cu has no thickness");
 }
 
 #[test]
@@ -34,14 +34,14 @@ fn a_load_needs_a_source_a_part_and_a_way_back() {
     let (b, s) = pair();
     let mut none = s.clone();
     none.sources.clear();
-    told(&b, &none, Study::Power, "There is no source");
+    told(&b, &none, Study::Power, "No source set");
     let mut other = s.clone();
     other.loads[0].from.part = "U9".into();
-    told(&b, &other, Study::Power, "no part called U9");
+    told(&b, &other, Study::Power, "U9 isn't on this board");
 
     let mut open = s.clone();
     open.loads[0].to = None;
-    told(&b, &open, Study::Power, "does not say where its current returns");
+    told(&b, &open, Study::Power, "has no return pins set");
 }
 
 #[test]
@@ -60,12 +60,7 @@ fn a_load_on_an_island_has_no_source() {
     );
     let mut lost = s.clone();
     lost.loads[0].from = pins("U5", "1", "A");
-    told(
-        &cut,
-        &lost,
-        Study::Power,
-        "Chip on A is not joined to any source by copper",
-    );
+    told(&cut, &lost, Study::Power, "Chip on A isn't connected to a source");
 }
 
 #[test]
@@ -73,7 +68,7 @@ fn a_hole_too_small_to_make_needs_a_size() {
     let (b, s) = pair();
     let mut tiny = b.clone();
     via(&mut tiny, A, Point::mm(20.0, 0.5), 0.6, 0.00001);
-    told(&tiny, &s, Study::Power, "cannot be made");
+    told(&tiny, &s, Study::Power, "invalid hole size");
     // With a size for it, it is the same as a board that has that size.
     let mut sized = s.clone();
     sized.copper.unset_hole_mm = Some(0.3);
@@ -107,16 +102,16 @@ fn a_zone_must_be_filled() {
         src: None,
     };
     std::sync::Arc::make_mut(&mut empty.zones).push(zone.into());
-    told(&empty, &s, Study::Power, "has never been filled");
+    told(&empty, &s, Study::Power, "hasn't been filled");
 }
 
 #[test]
 fn heat_needs_a_power_and_a_closed_outline() {
     let (b, s) = pair();
-    told(&b, &s, Study::Heat, "Nothing gives off heat");
+    told(&b, &s, Study::Heat, "No heat sources");
     let mut open = b.clone();
     std::sync::Arc::make_mut(&mut open.shapes).retain(|s| s.net != NetId::NONE);
-    told(&open, &s, Study::Both, "has no outline");
+    told(&open, &s, Study::Both, "No board outline");
     let mut gap = b.clone();
     let shapes = std::sync::Arc::make_mut(&mut gap.shapes);
     let first = shapes.iter().position(|s| s.net == NetId::NONE).unwrap();

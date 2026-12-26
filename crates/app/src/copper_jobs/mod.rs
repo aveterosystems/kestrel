@@ -64,7 +64,7 @@ impl Workspace {
             _ => return false,
         };
         if !self.design.has_board || !self.can_edit() {
-            self.flash("That works on the board. Go to it first.", cx);
+            self.flash("Switch to the board first.", cx);
             return true;
         }
         if popover == Popover::Tidy {
@@ -82,7 +82,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let Ok(settings) = self.design.demands.board.clone() else {
-            return self.flash("The rules of this board cannot be read.", cx);
+            return self.flash("Couldn't read this board's rules.", cx);
         };
         let revision = self.editing.revision;
         let board = self.editing.history().board().clone();
@@ -94,7 +94,7 @@ impl Workspace {
                 this.copper_jobs.working = None;
                 match done {
                     _ if this.editing.revision != revision => {
-                        this.flash("The board changed meanwhile. Nothing was done.", cx)
+                        this.flash("The board changed in the meantime. Try again.", cx)
                     }
                     Ok(Ok((command, said))) => {
                         if let Some(command) = command {
@@ -103,7 +103,7 @@ impl Workspace {
                         this.flash(said, cx);
                     }
                     Ok(Err(why)) => this.flash(why, cx),
-                    Err(_) => this.flash("There is a fault in this program. Nothing was done.", cx),
+                    Err(_) => this.flash("Internal error. Nothing was changed.", cx),
                 }
             });
         }));

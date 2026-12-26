@@ -77,7 +77,7 @@ impl Workspace {
         match fixed {
             Fixed::Arrived => self.lay_pair(cx),
             Fixed::GoesOn => {}
-            Fixed::Nothing => self.flash("There is no room for both tracks there.", cx),
+            Fixed::Nothing => self.flash("Not enough room for both tracks.", cx),
         }
     }
 

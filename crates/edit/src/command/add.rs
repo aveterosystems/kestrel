@@ -136,8 +136,8 @@ fn settle(board: &Board, new: &mut New) -> Result<(), Error> {
             check_layer(board, t.layer)?;
             check_angle(t.angle)?;
             match t.style.size {
-                _ if t.text.is_empty() => Err(Error::Unfit("A text needs at least one letter.")),
-                (w, h) if w <= 0 || h <= 0 => Err(Error::Unfit("A text needs a size above zero.")),
+                _ if t.text.is_empty() => Err(Error::Unfit("The text can't be empty.")),
+                (w, h) if w <= 0 || h <= 0 => Err(Error::Unfit("The text size must be greater than 0.")),
                 _ => Ok(()),
             }
         }
@@ -157,7 +157,7 @@ pub(super) fn settle_span(board: &Board, v: &mut Via) -> Result<(), Error> {
     check_copper(board, v.span.0)?;
     check_copper(board, v.span.1)?;
     if v.span.0 >= v.span.1 {
-        return Err(Error::Unfit("A via runs from a layer to one further down."));
+        return Err(Error::Unfit("The start layer must be above the end layer."));
     }
     v.pads = board.copper().filter(|l| (v.span.0..=v.span.1).contains(l)).collect();
     Ok(())
@@ -180,7 +180,7 @@ fn check_copper(board: &Board, layer: LayerId) -> Result<(), Error> {
     if is_copper(board, layer) {
         Ok(())
     } else {
-        Err(Error::Unfit("Tracks and vias belong on copper."))
+        Err(Error::Unfit("Tracks and vias must be on copper layers."))
     }
 }
 
@@ -196,7 +196,7 @@ pub(super) fn check_width(width: Nm) -> Result<(), Error> {
     if width > 0 {
         Ok(())
     } else {
-        Err(Error::Unfit("The width has to be above zero."))
+        Err(Error::Unfit("The width must be greater than 0."))
     }
 }
 
@@ -204,7 +204,7 @@ pub(super) fn check_hole(size: Nm, drill: Nm) -> Result<(), Error> {
     if 0 < drill && drill < size {
         Ok(())
     } else {
-        Err(Error::Unfit("The hole of a via has to be smaller than the via."))
+        Err(Error::Unfit("The hole must be smaller than the via."))
     }
 }
 
@@ -218,13 +218,13 @@ pub(super) fn check_outline(polygon: &Polygon) -> Result<(), Error> {
 
 pub(super) fn check_shape(s: &Shape) -> Result<(), Error> {
     if s.width < 0 || (s.width == 0 && s.fill == Fill::None) {
-        return Err(Error::Unfit("A drawing needs a line width or a filling."));
+        return Err(Error::Unfit("Set a line width or a fill."));
     }
     match &s.kind {
         // A file has one ring for each drawn outline.
-        ShapeKind::Polygon(polygon) if polygon.len() > 1 => Err(Error::Unfit("A drawn outline cannot have holes.")),
+        ShapeKind::Polygon(polygon) if polygon.len() > 1 => Err(Error::Unfit("A drawn outline can't have holes.")),
         ShapeKind::Polygon(polygon) => check_outline(polygon),
-        ShapeKind::Circle { radius, .. } if *radius <= 0 => Err(Error::Unfit("A circle needs a size above zero.")),
+        ShapeKind::Circle { radius, .. } if *radius <= 0 => Err(Error::Unfit("The radius must be greater than 0.")),
         _ => Ok(()),
     }
 }

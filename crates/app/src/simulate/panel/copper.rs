@@ -28,7 +28,7 @@ impl Workspace {
             .collect();
         let meant = self.one_of(
             "outer copper",
-            "What the stackup gives for the outer copper",
+            "Outer copper in the stackup",
             MEANT,
             self.simulation.setup.copper.outer,
             cx,
@@ -37,8 +37,8 @@ impl Workspace {
         facts.push(("Stackup gives".into(), meant));
         let mut body = vec![pairs(&self.theme, facts)];
         if layers.iter().any(|l| l.unsure) {
-            let about = "Counted as finished until you say. If it is the foil before plating, there is more copper \
-                         and the board stays cooler.";
+            let about = "Assumed finished. If the stackup gives the foil before plating, there's more copper and \
+                the board runs cooler.";
             body.push(remark(about, &self.theme));
         }
         Some(self.section("Outer copper", "", body, window, cx))

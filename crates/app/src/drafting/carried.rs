@@ -37,9 +37,9 @@ impl Carried {
     /// What can be done with it, in words for the user.
     pub(crate) fn note(&self) -> &'static str {
         match self.template {
-            Some(Template::Label(_)) => "Click a wire to name it. Tab changes the name, Space turns it, Esc stops.",
-            Some(Template::BusEntry(_)) => "Click to place. Space turns it, Esc stops.",
-            _ => "Click to place. Space turns it, X and Y mirror it, Esc stops.",
+            Some(Template::Label(_)) => "Click a wire to label it. Tab: rename. Space: rotate. Esc: stop.",
+            Some(Template::BusEntry(_)) => "Click to place. Space: rotate. Esc: stop.",
+            _ => "Click to place. Space: rotate. X/Y: mirror. Esc: stop.",
         }
     }
 

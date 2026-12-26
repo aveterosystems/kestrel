@@ -55,7 +55,7 @@ impl<'a> Walk<'a> {
                 for piece in pieces {
                     match piece.moved(place) {
                         Some(piece) => self.drawn.push(Drawn { piece, width }),
-                        None => self.leave_out("arcs stretched unevenly by a block"),
+                        None => self.leave_out("arcs with uneven block scaling"),
                     }
                 }
             }

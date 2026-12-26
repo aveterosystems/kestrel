@@ -19,7 +19,7 @@ use crate::{
     workspace::{Selection, View, Workspace},
 };
 
-const FAULT: &str = "The changes could not be worked out, because of a fault in this program. Nothing was changed.";
+const FAULT: &str = "Couldn't prepare the changes (internal error). Nothing was changed.";
 
 impl Workspace {
     /// Closes the window and makes what was accepted.
@@ -46,7 +46,7 @@ impl Workspace {
             let _ = this.update(cx, |this, cx| match made {
                 None => this.flash(FAULT, cx),
                 Some(_) if this.update_state() != state => {
-                    this.flash("The board was changed meanwhile, so it was not updated.", cx);
+                    this.flash("The board changed in the meantime. Try the update again.", cx);
                 }
                 Some((begun, update)) => this.take_update(begun, update, words, cx),
             });
@@ -72,9 +72,9 @@ impl Workspace {
             let _ = this.update(cx, |this, cx| match made {
                 None => this.flash(FAULT, cx),
                 Some(_) if this.update_state() != state => {
-                    this.flash("The schematic was changed meanwhile, so it was not updated.", cx);
+                    this.flash("The schematic changed in the meantime. Try the update again.", cx);
                 }
-                Some(Err(why)) => this.flash(format!("Nothing was changed: {why}"), cx),
+                Some(Err(why)) => this.flash(format!("Nothing changed: {why}"), cx),
                 Some(Ok(outcomes)) => {
                     this.draft_as_one(&outcomes, "Update schematic from board", cx);
                     if matches!(this.view, View::Board) {

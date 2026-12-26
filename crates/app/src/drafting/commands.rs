@@ -44,7 +44,7 @@ impl Workspace {
     /// Why a command cannot change the schematic now, in words for the user. `None` when it can.
     pub(crate) fn why_not_drafted(&self, id: &str) -> Option<String> {
         if !self.can_draft() {
-            return Some("There is no schematic to change.".into());
+            return Some("No schematic open.".into());
         }
         if ON_SELECTION.contains(&id) {
             let least = match id {
@@ -52,19 +52,17 @@ impl Workspace {
                 _ if id.starts_with("al-") => 2,
                 _ => 1,
             };
-            let what = ["something", "two or more things", "three or more things"][least - 1];
+            let what = ["something", "at least two items", "at least three items"][least - 1];
             let too_few = self.chosen_on_sheets().len() < least;
             return too_few.then(|| format!("Select {what} in the schematic first."));
         }
         let history = self.drafting.history();
         match id {
-            "undo" if history.to_undo().is_none() => Some("There is nothing to undo in the schematic.".into()),
-            "redo" if history.to_redo().is_none() => Some("There is nothing to redo in the schematic.".into()),
-            "paste" if self.drafting.clipboard.is_none() => {
-                Some("Nothing has been copied from a schematic yet.".into())
-            }
+            "undo" if history.to_undo().is_none() => Some("Nothing to undo in the schematic.".into()),
+            "redo" if history.to_redo().is_none() => Some("Nothing to redo in the schematic.".into()),
+            "paste" if self.drafting.clipboard.is_none() => Some("Nothing copied from a schematic yet.".into()),
             "side" | "lock" | "group" | "ungroup" | "refill" | "refillchosen" => {
-                Some("That works on the board. Go to it first.".into())
+                Some("Switch to the board first.".into())
             }
             _ => None,
         }
@@ -211,7 +209,7 @@ impl Workspace {
         }
         let update = self.keys.text("update");
         let still = if on_board {
-            format!(" Still on the board until you update it ({update}).")
+            format!(" Update the board to remove it there too ({update}).")
         } else {
             String::new()
         };

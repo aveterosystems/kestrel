@@ -51,7 +51,7 @@ impl Work {
             return Ok(at);
         }
         if def.written.is_none() {
-            return Err(Error::Unfit("The drawing of that symbol is not known."));
+            return Err(Error::Unfit("The symbol's drawing is missing."));
         }
         let bare = without_sources(def);
         let used: HashSet<usize> = self.symbols.iter().filter_map(|s| self.plain_drawing(s.def?)).collect();
@@ -76,7 +76,7 @@ impl Work {
                 }));
             }
         }
-        Err(Error::Unfit("The drawing of that symbol is not known."))
+        Err(Error::Unfit("The symbol's drawing is missing."))
     }
 
     /// The place of the drawing as the library has it.

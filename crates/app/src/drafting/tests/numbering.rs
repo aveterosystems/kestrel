@@ -15,7 +15,7 @@ fn parts_lose_and_get_their_numbers(cx: &mut TestAppContext) {
     press(cx, "t a");
     click_on(cx, "clear");
     assert_eq!(references(&view, cx), ["R?", "R?"]);
-    assert_eq!(said(&view, cx), "3 parts have another reference.");
+    assert_eq!(said(&view, cx), "Renumbered 3 parts.");
     press(cx, "t a");
     view.read_with(cx, |this, _| assert_eq!(this.count_unnumbered(), (3, 3)));
     click_on(cx, "number");

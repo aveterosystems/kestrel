@@ -15,7 +15,7 @@ use super::{
 };
 use crate::{background::in_background, workspace::Workspace};
 
-const FAULT: &str = "There is a fault in this program.";
+const FAULT: &str = "Internal error.";
 
 impl Workspace {
     /// Forgets the copper of the design that was open. What still runs stops.
@@ -202,7 +202,7 @@ impl Workspace {
             let note = if is_other {
                 "Copper areas refilled."
             } else {
-                "These areas are up to date."
+                "Copper areas are up to date."
             };
             self.flash(note, cx);
         }
@@ -215,7 +215,7 @@ impl Workspace {
     fn not_filled(&mut self, why: String, cx: &mut Context<Self>) {
         // Nobody has to know before there is something to fill.
         if self.will_refill() {
-            self.flash(format!("Copper areas are not filled. {why}"), cx);
+            self.flash(format!("Couldn't fill the copper areas. {why}"), cx);
         }
         self.refilling.failed = Some(why);
         self.nothing_to_refill(cx);

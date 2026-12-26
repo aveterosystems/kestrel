@@ -95,7 +95,7 @@ impl<'a> Reader<'a> {
                     last = *above;
                 }
                 _ => {
-                    self.notes.problem("a symbol that extends one that is not there", node);
+                    self.notes.problem("a symbol that extends a missing one", node);
                     break;
                 }
             }

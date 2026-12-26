@@ -51,8 +51,8 @@ impl Workspace {
             body.push(self.chip_figures(part, heat, stale, window, cx));
         }
         body.extend(more);
-        let about = "How warm the chip itself gets needs its thermal resistance to the board: θJB on the data sheet, or θJC(bottom) \
-                     for a part with a metal pad under it.";
+        let about = "Enter θJB from the data sheet, or θJC(bottom) for a part with a thermal pad, to get the \
+            chip temperature.";
         body.push(remark(about, &self.theme));
         Some(self.section("Chips", "", body, window, cx))
     }

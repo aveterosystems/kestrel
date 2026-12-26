@@ -9,7 +9,7 @@ use crate::rename::prefix;
 // shortcut: custom rules in a `.kicad_dru` that name nets do not follow the renamed nets; rename them too once a
 // board that needs it is panelled
 pub fn project(board: &str, copies: usize) -> Result<String, String> {
-    let mut all: Value = serde_json::from_str(board).map_err(|e| format!("The project file cannot be read: {e}."))?;
+    let mut all: Value = serde_json::from_str(board).map_err(|e| format!("Couldn't read the project file: {e}."))?;
     if let Some(nets) = all.get_mut("net_settings").and_then(Value::as_object_mut) {
         repeat_patterns(nets, copies);
         repeat_assignments(nets, copies);

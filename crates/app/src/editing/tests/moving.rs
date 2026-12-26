@@ -171,5 +171,5 @@ fn everything_or_the_copper_that_is_joined_is_selected(cx: &mut TestAppContext) 
     assert_eq!(things(cx), joined);
     view.update(cx, |this, cx| this.select(Selection::Parts(vec![0]), false, cx));
     cx.simulate_keystrokes("ctrl-h");
-    assert_eq!(said(&view, cx), "Select a net, a track or a via first.");
+    assert_eq!(said(&view, cx), "Select a net, track or via first.");
 }

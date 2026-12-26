@@ -79,7 +79,7 @@ impl Figure {
             Self::ViaHole => "Hole",
             Self::BackDrillTop | Self::BackDrillBottom => "Drill width",
             Self::Clearance => "Clearance",
-            Self::SmallestWidth => "Least width",
+            Self::SmallestWidth => "Min width",
             Self::SpokeGap => "Spoke gap",
             Self::SpokeWidth => "Spoke width",
             Self::Priority => "Priority",
@@ -105,9 +105,9 @@ impl Figure {
             Self::DxfX => "X",
             Self::DxfY => "Y",
             Self::TeardropLength => "Length (%)",
-            Self::TeardropLongest => "At most",
+            Self::TeardropLongest => "Max",
             Self::TeardropWidth => "Width (%)",
-            Self::TeardropWidest => "At most",
+            Self::TeardropWidest => "Max",
             Self::Pitch => "Pitch",
         }
     }
@@ -188,12 +188,14 @@ impl Figure {
         match self {
             Self::Angle => Ok(Setting::Angle(amount::angle(typed)?)),
             Self::Priority => {
-                let number = typed.parse().map_err(|_| "A priority is a whole number from 0.")?;
+                let number = typed
+                    .parse()
+                    .map_err(|_| "Priority must be a whole number, 0 or higher.")?;
                 Ok(Setting::Area(AreaSetting::Priority(number)))
             }
             _ => self
                 .of_length(amount::length(typed, unit)?)
-                .ok_or("That is chosen for the tool, not for what is selected."),
+                .ok_or("This applies to the tool, not the selection."),
         }
     }
 
@@ -255,7 +257,7 @@ impl Workspace {
         let value = self.figure_of_selection(figure);
         let placeholder = match (figure, value) {
             (Figure::BendHeight | Figure::BendSpacing, _) => "Auto",
-            (figure, _) if figure.is_for_laying() => "By rules",
+            (figure, _) if figure.is_for_laying() => "From rules",
             (_, Some(Some(_))) => "",
             (_, None) => "Not set",
             _ => "Mixed",
@@ -326,7 +328,7 @@ impl Workspace {
                 self.fill_figure_box(figure, now, window, cx);
             }
             Err(why) if leaving => {
-                self.flash(format!("{why} {} stays as it was.", figure.name()), cx);
+                self.flash(format!("{why} {} wasn't changed.", figure.name()), cx);
                 self.fill_figure_box(figure, shown, window, cx);
             }
             Err(why) => self.editing.boxes.refuse(&figure, why),

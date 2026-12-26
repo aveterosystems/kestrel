@@ -123,10 +123,10 @@ fn a_cable_that_cannot_be_is_told() {
         let text = complaint(&b, &s, Study::Both);
         assert!(text.contains(want), "“{text}” does not say “{want}”");
     };
-    tell(&|c| c.part = "J9".into(), "no part called J9");
+    tell(&|c| c.part = "J9".into(), "J9 isn't on this board");
     tell(&|c| c.pads = vec!["7".into()], "J1 has no pad 7");
-    tell(&|c| c.mm2 = 0.0, "The cable at J1 needs a size above zero");
-    tell(&|c| c.mm2 = f64::NAN, "needs a size above zero");
-    tell(&|c| c.amps = Some(-1.0), "needs a current of zero or more");
+    tell(&|c| c.mm2 = 0.0, "Cable at J1: size must be greater than 0");
+    tell(&|c| c.mm2 = f64::NAN, "size must be greater than 0");
+    tell(&|c| c.amps = Some(-1.0), "current can't be negative");
     tell(&|c| c.mm2 = 1e-4, "The cable at J1 is far too thin for 2.0 A");
 }

@@ -90,7 +90,7 @@ impl Workspace {
             .is_some_and(|said| said.as_deref() != Some(""))
             || matches!(name, "Reference" | "Value" | "Footprint")
         {
-            return Err(format!("There is a field {name} already."));
+            return Err(format!("A field called {name} already exists."));
         }
         self.open_field(name.into(), cx);
         self.drafting.opened.names_one = false;

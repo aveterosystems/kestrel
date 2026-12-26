@@ -70,15 +70,15 @@ impl Mark {
         }
     }
 
-    /// What a part is once it has the mark, or has it no more, as in "R1 is not to be placed."
+    /// What a part is once it has the mark, or has it no more, as in "R1 is set to do not place."
     fn in_words(self, on: bool) -> &'static str {
         match (self, on) {
-            (Self::DoNotPlace, true) => "not to be placed",
-            (Self::DoNotPlace, false) => "to be placed",
-            (Self::NotInPartsList, true) => "not in the parts list",
-            (Self::NotInPartsList, false) => "in the parts list",
-            (Self::NotInPositions, true) => "not in the position files",
-            (Self::NotInPositions, false) => "in the position files",
+            (Self::DoNotPlace, true) => "set to do not place",
+            (Self::DoNotPlace, false) => "set to be placed",
+            (Self::NotInPartsList, true) => "excluded from the BOM",
+            (Self::NotInPartsList, false) => "included in the BOM",
+            (Self::NotInPositions, true) => "excluded from position files",
+            (Self::NotInPositions, false) => "included in position files",
             (Self::NotOnBoard, true) => "not on the board",
             (Self::NotOnBoard, false) => "on the board",
         }
@@ -153,8 +153,8 @@ impl Workspace {
             on,
         ) {
             (Marked::Nothing, _) | (Marked::Yes, true) | (Marked::No, false) => "",
-            (Marked::Some, _) => " The schematic says otherwise for some, and the next update goes by it.",
-            _ => " The schematic says otherwise, and the next update goes by it.",
+            (Marked::Some, _) => " Some differ in the schematic and will change back on the next update.",
+            _ => " The schematic differs and will change it back on the next update.",
         };
         self.flash(format!("{who} {}.{but}", mark.in_words(on)), cx);
     }

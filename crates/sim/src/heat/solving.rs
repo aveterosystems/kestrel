@@ -83,7 +83,7 @@ impl Model {
             let cooling = self.cooling(setup, &state.rise, &over);
             if cooling.iter().all(|c| c.each <= 0.0) {
                 return Err(Failure::Problems(vec![Problem::new(
-                    "Nothing cools this board. Set some air flow, cooling or emissivity, then run again.",
+                    "The board has no cooling. Set air flow, cooling or emissivity, then run again.",
                 )]));
             }
             let (matrix, b) = self.with_cooling(setup, &cooling, &over, &state.rise, &b);
@@ -225,6 +225,6 @@ impl Model {
 
 pub(crate) fn too_hot() -> Failure {
     Failure::Problems(vec![Problem::new(
-        "The board cannot shed this much heat. Lower the powers or currents, or add cooling, then run again.",
+        "Too much heat for this cooling. Lower the power or current, or add cooling, then run again.",
     )])
 }

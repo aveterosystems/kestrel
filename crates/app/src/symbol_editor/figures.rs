@@ -126,7 +126,7 @@ impl Field {
                     .symbol()
                     .functions
                     .get(n)
-                    .ok_or("That function is gone.")?;
+                    .ok_or("That function no longer exists.")?;
                 let name = typed.trim();
                 if name.is_empty() {
                     return Err("A function needs a name.".into());
@@ -139,7 +139,7 @@ impl Field {
                     },
                 ))
             }
-            _ => Err("That cannot be typed here.".into()),
+            _ => Err("Not a valid value.".into()),
         }
     }
 }
@@ -148,7 +148,7 @@ fn positive(nm: i64) -> Result<i64, String> {
     if nm > 0 {
         Ok(nm)
     } else {
-        Err("It has to be more than nothing.".into())
+        Err("Must be greater than 0.".into())
     }
 }
 
@@ -186,13 +186,13 @@ impl SymbolEditor {
         match field {
             Field::RowCount => match typed.trim().parse::<u32>() {
                 Ok(n) if (2..=256).contains(&n) => rows.count = n,
-                _ => return Err("A whole number from 2 to 256.".into()),
+                _ => return Err("Enter a whole number from 2 to 256.".into()),
             },
             Field::RowStepX => rows.step.x = amount::length(typed, unit)?,
             Field::RowStepY => rows.step.y = amount::length(typed, unit)?,
             _ => match typed.trim().parse::<i64>() {
                 Ok(n) if n != 0 && n.abs() <= 100 => rows.numbers = n,
-                _ => return Err("A whole number from -100 to 100, not 0.".into()),
+                _ => return Err("Enter a whole number from -100 to 100, except 0.".into()),
             },
         }
         Ok(())
@@ -256,7 +256,7 @@ impl Workspace {
         match done {
             Ok(()) => self.fill_symbol_box(field, window, cx),
             Err(why) if leaving => {
-                self.flash(format!("{why} {} stays as it was.", field.name()), cx);
+                self.flash(format!("{why} {} wasn't changed.", field.name()), cx);
                 self.fill_symbol_box(field, window, cx);
             }
             Err(why) => {

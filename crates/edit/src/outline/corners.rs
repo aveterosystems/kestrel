@@ -27,9 +27,8 @@ impl Grip {
     }
 }
 
-const NONE: Error =
-    Error::Unfit("Only areas and drawn lines, arcs, circles, boxes and outlines have corners to change.");
-const TOO_FEW: Error = Error::Unfit("An outline keeps at least three corners.");
+const NONE: Error = Error::Unfit("Only areas and drawn shapes have editable corners.");
+const TOO_FEW: Error = Error::Unfit("An outline needs at least three corners.");
 
 /// The grips of an area or a drawing. None for anything else.
 pub fn grips(board: &Board, item: Item) -> Vec<Grip> {
@@ -116,7 +115,7 @@ pub fn drag_grip(board: &Board, item: Item, grip: Grip, to: Point) -> Result<Com
                 add: vec![New::Shape(second)],
             })
         }
-        (Grip::Middle(..), Form::Arc(_)) => Err(Error::Unfit("An arc has no corner to add.")),
+        (Grip::Middle(..), Form::Arc(_)) => Err(Error::Unfit("You can't add a corner to an arc.")),
         // The centre moves the circle, and the point on it makes it larger or smaller.
         (Grip::Corner(from), Form::Circle { centre, radius }) if from == centre => {
             Ok(reshape(item, ShapeKind::Circle { centre: to, radius }))
@@ -145,7 +144,7 @@ pub fn remove_corner(board: &Board, item: Item, at: Point) -> Result<Command, Er
             Ok(replace(board, item, ring))
         }
         Form::Line(..) | Form::Arc(_) => join_lines(board, item, at),
-        Form::Circle { .. } => Err(Error::Unfit("A circle has no corner to take away.")),
+        Form::Circle { .. } => Err(Error::Unfit("A circle has no corners.")),
     }
 }
 
@@ -312,8 +311,6 @@ fn join_lines(board: &Board, item: Item, at: Point) -> Result<Command, Error> {
             remove: vec![Item::Shape(other as u32)],
             add: vec![],
         }),
-        _ => Err(Error::Unfit(
-            "Only a corner where two straight lines meet can be taken away.",
-        )),
+        _ => Err(Error::Unfit("Only corners between straight lines can be removed.")),
     }
 }

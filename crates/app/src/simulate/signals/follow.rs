@@ -139,7 +139,7 @@ pub(super) fn follow(board: &Board, signal: Signal, bench: &Bench, control: &Con
             along.push((partner, other));
         }
         if let Some(tell) = control.progress {
-            tell("Working out delay and loss");
+            tell("Calculating delay and loss");
         }
         let stack = Stackup::new(board).map_err(Failure::Problems)?;
         let modes = modes(board, &stack, signal, &along, follower, control);

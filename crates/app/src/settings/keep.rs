@@ -35,7 +35,7 @@ impl Workspace {
     pub(crate) fn save_settings(&mut self) {
         let Some(path) = &self.settings_file.path else { return };
         if let Err(e) = self.settings.save(path) {
-            eprintln!("Could not save the settings: {e}");
+            eprintln!("Couldn't save the settings: {e}");
         }
     }
 }

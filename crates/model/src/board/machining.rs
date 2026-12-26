@@ -103,22 +103,22 @@ impl Board {
             let Some(back) = back else { continue };
             let end = back.span.1;
             let fault = match () {
-                _ if back.span.0 != outer[side] => "A back drill does not start at the outer copper of its side.",
-                _ if !copper.contains(&end) => "A back drill does not end on a copper layer.",
+                _ if back.span.0 != outer[side] => "The back drill must start at the outer layer.",
+                _ if !copper.contains(&end) => "The back drill must end at a copper layer.",
                 _ if !(top..=bottom).contains(&outer[side]) => {
-                    "The hole does not reach the side a back drill starts from."
+                    "The hole doesn't reach the side the back drill starts from."
                 }
-                _ if !(top..=bottom).contains(&end) => "A back drill ends beyond its hole.",
+                _ if !(top..=bottom).contains(&end) => "The back drill goes past the end of the hole.",
                 _ if (side == 0 && end >= bottom) || (side == 1 && end <= top) => {
-                    "A back drill leaves no copper of its hole."
+                    "The back drill removes the whole barrel."
                 }
-                _ if back.width <= drill => "A back drill is no wider than its hole.",
+                _ if back.width <= drill => "The back drill must be wider than the hole.",
                 _ => continue,
             };
             return Some(fault);
         }
         match machining.back_drills {
-            [Some(down), Some(up)] if down.span.1 >= up.span.1 => Some("The two back drills meet."),
+            [Some(down), Some(up)] if down.span.1 >= up.span.1 => Some("The two back drills overlap."),
             _ => None,
         }
     }

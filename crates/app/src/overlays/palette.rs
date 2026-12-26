@@ -55,8 +55,8 @@ impl Workspace {
         let ask = match kind {
             Some(FoundKind::Part) => "Jump to a part",
             Some(FoundKind::Net) => "Jump to a net",
-            Some(FoundKind::AreaNet) => "Choose the net of the copper area",
-            Some(FoundKind::ViaNet) => "Choose the net of the vias",
+            Some(FoundKind::AreaNet) => "Net for the copper area",
+            Some(FoundKind::ViaNet) => "Net for the vias",
             _ => "Search or run a command",
         };
         self.inputs.palette.clone().update(cx, |i, cx| {

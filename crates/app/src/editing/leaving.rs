@@ -42,13 +42,13 @@ impl Workspace {
             None => Question {
                 level: PromptLevel::Warning,
                 words: format!("Save the changes to {}?", self.file_names(&unsaved)),
-                detail: "They are lost if you do not save them.".into(),
+                detail: "Unsaved changes will be lost.".into(),
                 answers: &[PromptButton::ok("Save"), drop, cancel],
             },
             Some((which, why)) => Question {
                 level: PromptLevel::Warning,
                 words: format!(
-                    "The changes to {} cannot be saved, and will be lost.",
+                    "The changes to {} can't be saved and will be lost.",
                     self.file_name(which)
                 ),
                 detail: why.into(),

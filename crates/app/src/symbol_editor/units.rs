@@ -50,7 +50,7 @@ impl Workspace {
         let (alternate, interchangeable) = (has_alternate_body(s), is_interchangeable(s));
         let theme = self.theme.clone();
         let now = format!("Unit {}", unit_letters(unit));
-        let chooser = self.choice_box("sym-unit", "On show", now, cx, |this| this.unit_lines());
+        let chooser = self.choice_box("sym-unit", "Unit shown", now, cx, |this| this.unit_lines());
         let act = |id: &'static str, name: &'static str, command: Command| {
             button(id, name, &theme).on_click(cx.listener(move |this, _, _, cx| this.edit_symbol_with(&command, cx)))
         };
@@ -91,7 +91,7 @@ impl Workspace {
             let name = if body == 1 {
                 "Show the De Morgan body"
             } else {
-                "Show the usual body"
+                "Show the standard body"
             };
             let show = button("sym-body", name, &theme)
                 .mt(px(6.))

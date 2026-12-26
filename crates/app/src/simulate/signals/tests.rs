@@ -338,7 +338,7 @@ fn a_net_that_is_no_line_gets_a_plain_sentence(cx: &mut TestAppContext) {
     view.update(cx, |w, _| {
         let lines = &w.simulation.lines;
         assert!(
-            lines.problems[0].text.contains("GND is mostly filled copper"),
+            lines.problems[0].text.contains("GND is mostly copper area"),
             "{:?}",
             lines.problems
         );

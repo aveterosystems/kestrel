@@ -38,8 +38,7 @@ impl<'a> Reader<'a> {
         };
         let mut turned = place.map_or(0.0, angle).rem_euclid(360.0);
         if turned % 90.0 != 0.0 {
-            self.notes
-                .problem("the angle of a symbol that is not a quarter turn", node);
+            self.notes.problem("the angle of a symbol not in 90° steps", node);
             turned = 0.0;
         }
         symbol.place = Placement { at, angle: turned };
@@ -47,7 +46,7 @@ impl<'a> Reader<'a> {
         symbol.def = library.get(own_name.as_ref().unwrap_or(&symbol.id)).copied();
         if symbol.def.is_none() {
             self.notes
-                .problem("the drawing of a symbol, which the file does not hold", node);
+                .problem("the drawing of a symbol, missing from the file", node);
         }
         keep_texts_readable(&mut symbol);
         Some(symbol)

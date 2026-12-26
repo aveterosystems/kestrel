@@ -100,7 +100,7 @@ impl Units {
         let is_torn = |g: &Group| g.has_more && g.src.is_some_and(|n| units.groups.contains(&n));
         if board.groups.iter().any(is_torn) {
             return Err(Error::Unfit(
-                "This group has an image or something else in it that cannot be moved here yet, so it stays.",
+                "This group contains something that can't be moved here yet, such as an image.",
             ));
         }
         Ok(units)

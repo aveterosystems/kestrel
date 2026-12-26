@@ -69,13 +69,11 @@ impl Setup {
         struct Head {
             version: Option<u32>,
         }
-        let broken = |e: serde_json::Error| format!("The simulation setup cannot be read: {e}.");
+        let broken = |e: serde_json::Error| format!("Couldn't read the simulation setup: {e}.");
         let head: Head = serde_json::from_str(text).map_err(broken)?;
         match head.version {
-            None => Err("The simulation setup has no version number, so it cannot be read safely.".into()),
-            Some(v) if v > VERSION => {
-                Err("The simulation setup was saved by a newer version of this program. Update to open it.".into())
-            }
+            None => Err("The simulation setup has no version number.".into()),
+            Some(v) if v > VERSION => Err("The simulation setup is from a newer version. Update to open it.".into()),
             Some(_) => {
                 let mut saved = serde_json::from_str(text).map_err(broken)?;
                 targets::move_edges(&mut saved);

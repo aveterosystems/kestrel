@@ -112,7 +112,7 @@ pub fn write_schematic(loaded: &LoadedSchematic, edited: &Schematic) -> Result<V
 pub fn new_sheet_path(loaded: &LoadedSchematic, file: &str) -> Result<PathBuf, Error> {
     let path = beside_top(loaded, file)?;
     if path.exists() {
-        return Err(Error::Edit("there is a file with that name already"));
+        return Err(Error::Edit("a file with that name already exists"));
     }
     Ok(path)
 }
@@ -134,7 +134,7 @@ fn beside_top(loaded: &LoadedSchematic, file: &str) -> Result<PathBuf, Error> {
             .components()
             .all(|c| matches!(c, Component::Normal(_) | Component::ParentDir));
     if !is_plain {
-        return Err(Error::Edit("a sheet needs a plain file name that ends in .kicad_sch"));
+        return Err(Error::Edit("the sheet file name must end in .kicad_sch"));
     }
     Ok(top.parent().unwrap_or(Path::new("")).join(name))
 }

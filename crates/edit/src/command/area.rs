@@ -70,27 +70,25 @@ fn set_layers(board: &Board, zone: &mut Zone, layers: LayerSet) -> Result<(), Er
 fn check(zone: &Zone) -> Result<(), Error> {
     let fits = |length: Nm| (0..=FARTHEST).contains(&length);
     if !fits(zone.clearance) || !fits(zone.spoke_gap) {
-        return Err(Error::Unfit("A distance has to be between 0 and 500 mm."));
+        return Err(Error::Unfit("The distance must be 0 to 500 mm."));
     }
     if !(NARROWEST..=FARTHEST).contains(&zone.min_width) {
-        return Err(Error::Unfit("The smallest width has to be 0.025 mm or more."));
+        return Err(Error::Unfit("The minimum width must be at least 0.025 mm."));
     }
     let has_spokes = matches!(zone.join, PadJoin::Spokes | PadJoin::SpokesOnHoles);
     if has_spokes && !(zone.min_width..=FARTHEST).contains(&zone.spoke_width) {
-        return Err(Error::Unfit(
-            "Spokes cannot be narrower than the smallest width of the area.",
-        ));
+        return Err(Error::Unfit("Spokes can't be narrower than the area's minimum width."));
     }
     if let PourStyle::Hatched(hatch) = &zone.pour.style
         && (hatch.width < zone.min_width || hatch.gap < zone.min_width)
     {
         return Err(Error::Unfit(
-            "The lines and gaps of a hatch cannot be narrower than the smallest width of the area.",
+            "Hatch lines and gaps can't be narrower than the area's minimum width.",
         ));
     }
     match zone.pour.corners {
         Corners::Chamfer(size) | Corners::Fillet(size) if !fits(size) => {
-            Err(Error::Unfit("A distance has to be between 0 and 500 mm."))
+            Err(Error::Unfit("The distance must be 0 to 500 mm."))
         }
         _ => Ok(()),
     }

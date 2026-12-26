@@ -118,15 +118,7 @@ impl Field {
     /// The setting typed for what is selected.
     fn read(self, typed: &str, unit: Unit) -> Result<Setting, &'static str> {
         let length = || amount::length(typed, unit);
-        let size = || {
-            length().and_then(|nm| {
-                if nm > 0 {
-                    Ok(nm)
-                } else {
-                    Err("It has to be more than nothing.")
-                }
-            })
-        };
+        let size = || length().and_then(|nm| if nm > 0 { Ok(nm) } else { Err("Must be greater than 0.") });
         Ok(match self {
             Self::X => Setting::X(length()?),
             Self::Y => Setting::Y(length()?),
@@ -138,7 +130,7 @@ impl Field {
             Self::PadWidth => Setting::Pad(PadSetting::Width(size()?)),
             Self::PadHeight => Setting::Pad(PadSetting::Height(size()?)),
             Self::Drill => Setting::Pad(PadSetting::Drill(size()?)),
-            _ => return Err("That cannot be typed here."),
+            _ => return Err("Not a valid value."),
         })
     }
 }
@@ -237,7 +229,7 @@ impl Workspace {
         match done {
             Ok(()) => self.fill_footprint_box(field, window, cx),
             Err(why) if leaving => {
-                self.flash(format!("{why} {} stays as it was.", field.name()), cx);
+                self.flash(format!("{why} {} wasn't changed.", field.name()), cx);
                 self.fill_footprint_box(field, window, cx);
             }
             Err(why) => {
@@ -264,7 +256,7 @@ impl FootprintEditor {
     fn choose_rows(&mut self, field: Field, typed: &str, unit: Unit) -> Result<(), &'static str> {
         let count = || match typed.parse::<u32>() {
             Ok(n) if (1..=100).contains(&n) => Ok(n),
-            _ => Err("A whole number from 1 to 100."),
+            _ => Err("Enter a whole number from 1 to 100."),
         };
         let rows = &mut self.rows;
         match field {
@@ -272,7 +264,7 @@ impl FootprintEditor {
             Field::Rows => rows.rows = count()?,
             Field::PitchX => rows.pitch.x = amount::length(typed, unit)?,
             Field::PitchY => rows.pitch.y = amount::length(typed, unit)?,
-            _ if typed.trim().is_empty() => return Err("Pads need a number to start from."),
+            _ if typed.trim().is_empty() => return Err("Enter a starting number."),
             _ => rows.first = typed.trim().into(),
         }
         Ok(())

@@ -113,7 +113,7 @@ impl Workspace {
     /// The same for one that differs from what its library says, such as in its footprint.
     pub(crate) fn place_new_symbol(&mut self, new: NewSymbol, window: &mut Window, cx: &mut Context<Self>) {
         if self.design.schematic.instances.is_empty() {
-            return self.flash("There is no schematic to place it on.", cx);
+            return self.flash("No schematic open.", cx);
         }
         self.put_back(cx);
         if self.view != View::Split || self.settings.layout.twin {
@@ -147,7 +147,7 @@ impl Workspace {
         let Some(at) = at else { return self.show_draft(cx) };
         if template.needs_a_wire() && self.click_lands(at, cx).joins.is_none() {
             self.drafting.carried = Some(carried);
-            return self.flash("Click a wire or a pin to name it.", cx);
+            return self.flash("Click a wire or pin to label it.", cx);
         }
         let Some(change) = self.draft(&self.adding(template.at(at)), cx) else {
             self.drafting.carried = Some(carried);

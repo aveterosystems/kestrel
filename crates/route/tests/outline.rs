@@ -63,7 +63,7 @@ fn a_via_outside_is_refused_or_brought_back() {
         for mode in [Mode::Mark, Mode::Stop] {
             let refusal = place(&board, outside, mode).unwrap_err();
             assert!(matches!(refusal, NoVia::NoRoom(Some(clash)) if clash.kind == ClashKind::Outside));
-            assert_eq!(refusal.to_string(), "This is outside the board.");
+            assert_eq!(refusal.to_string(), "Outside the board.");
         }
         let placed = place(&board, outside, Mode::WalkAround).unwrap().via.at;
         // Half the via, and the 0.5 mm that is usual for the edge.
@@ -106,7 +106,7 @@ fn a_route_does_not_start_outside() {
             let refusal = Route::start(world(&two_boards()), at(outside), options.clone())
                 .err()
                 .unwrap();
-            assert_eq!(refusal.to_string(), "This is outside the board.");
+            assert_eq!(refusal.to_string(), "Outside the board.");
         }
     }
 }

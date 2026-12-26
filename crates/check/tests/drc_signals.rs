@@ -168,11 +168,11 @@ fn a_track_over_a_gap_or_beyond_the_edge_of_its_plane_is_found_with_how_far_it_r
     assert!((lengths[1].0 - 8.0).abs() < 0.002, "{lengths:?}");
     let notes: Vec<&str> = found.iter().map(|f| f.note.as_deref().unwrap()).collect();
     assert!(
-        notes.iter().any(|n| n.contains("over a gap in GND on In1.Cu")),
+        notes.iter().any(|n| n.contains("crosses a gap in GND on In1.Cu")),
         "{notes:?}"
     );
     assert!(
-        notes.iter().any(|n| n.contains("beyond the edge of GND on In1.Cu")),
+        notes.iter().any(|n| n.contains("past the edge of GND on In1.Cu")),
         "{notes:?}"
     );
 }
@@ -220,8 +220,7 @@ fn a_change_between_planes_of_two_nets_needs_a_capacitor_between_them_close_by()
     assert_eq!(found[0].found, None, "nothing within four times the distance");
     let note = found[0].note.as_deref().unwrap();
     assert!(
-        note.contains("from over GND on In1.Cu to over PWR on In2.Cu")
-            && note.contains("capacitor between GND and PWR"),
+        note.contains("from GND on In1.Cu to PWR on In2.Cu") && note.contains("capacitor between GND and PWR"),
         "{note}"
     );
     let (_files, board, settings) = layer_change(&capacitor((23.0, 30.0), [2, 3]), 3);
@@ -237,7 +236,7 @@ fn a_change_between_planes_of_one_net_needs_a_via_of_that_net_close_by() {
     let (_files, board, settings) = layer_change("", 2);
     let found = of_kind(&checked(&board, &settings), Kind::ReferenceChange);
     assert_eq!(found.len(), 1);
-    assert!(found[0].note.as_deref().unwrap().contains("Add a via of GND"));
+    assert!(found[0].note.as_deref().unwrap().contains("Add a GND via"));
     let (_files, board, settings) = layer_change(&via(2, (24.0, 30.0)), 2);
     assert_eq!(of_kind(&checked(&board, &settings), Kind::ReferenceChange), []);
     let (_files, board, settings) = layer_change(&via(2, (30.0, 30.0)), 2);

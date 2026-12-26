@@ -127,7 +127,7 @@ fn a_folder_that_cannot_be_written_is_named(cx: &mut TestAppContext) {
         let note = this.export.note.clone().unwrap_or_default();
         assert_eq!(
             note,
-            "Nothing was written, as you may not write to locked. Choose another place."
+            "You don't have permission to write to locked. Choose another folder."
         );
     });
     assert!(names(&locked).is_empty());

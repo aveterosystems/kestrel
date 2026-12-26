@@ -37,7 +37,7 @@ impl Workspace {
                 .mt(px(8.))
                 .child(self.figure_boxes(&[Figure::DxfScale, Figure::DxfWidth], window, cx))
                 .into_any_element(),
-            muted("Where the drawing’s origin goes".into())
+            muted("Position of the drawing’s origin".into())
                 .mt(px(8.))
                 .into_any_element(),
             self.figure_boxes(&[Figure::DxfX, Figure::DxfY], window, cx)
@@ -76,7 +76,7 @@ impl Workspace {
         let found = self.dxf.drawing.as_ref().and_then(|d| d.unit());
         let from_file = match found {
             Some(unit) => format!("From the file: {}", unit.name.to_lowercase()),
-            None => "From the file: none, so millimetres".to_owned(),
+            None => "Not in the file, using mm".to_owned(),
         };
         let chosen = self.dxf.unit;
         let shown = chosen.map_or(from_file.clone(), |u| u.name.to_owned());
@@ -123,7 +123,7 @@ impl Workspace {
 
     fn land_dxf(&mut self, imported: ecad_dxf::Imported, layer: LayerId, cx: &mut Context<Self>) {
         if imported.shapes.is_empty() {
-            return self.flash("The drawing has nothing a board can take.", cx);
+            return self.flash("Nothing in this drawing can be imported.", cx);
         }
         let first = self.design.board.shapes.len();
         let count = imported.shapes.len();
@@ -141,7 +141,7 @@ impl Workspace {
         if let Some(moved) = imported.moved {
             let unit = self.unit();
             let (x, y) = (unit.show(moved.x as f64, 3), unit.show(moved.y as f64, 3));
-            words += &format!(" Moved by {x}, {y} {} to fit on a board.", unit.name());
+            words += &format!(" Moved by {x}, {y} {} to fit.", unit.name());
         }
         if let Some(left) = imported.left_out.words() {
             words += &format!(" Left out: {left}.");

@@ -188,6 +188,6 @@ fn head(text: &str) -> &[u8] {
 }
 
 fn node_of(tree: &Tree, id: u32) -> Result<Node<'_>, Error> {
-    let missing = Error::Edit("the sheet was not loaded from this file");
+    let missing = Error::Edit("the sheet wasn't loaded from this file");
     tree.node(id).filter(|n| n.is_list()).ok_or(missing)
 }

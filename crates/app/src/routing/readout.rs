@@ -15,7 +15,7 @@ impl Workspace {
     pub(crate) fn routing_note(&self) -> Option<AnyElement> {
         let lines = match &self.routing.now {
             Some(UnderWay::Track(track)) => self.track_lines(track),
-            Some(UnderWay::Search(_)) => vec![div().child("Looking for a way. Esc to stop.")],
+            Some(UnderWay::Search(_)) => vec![div().child("Finding a route… Esc to stop.")],
             Some(UnderWay::Drag(dragging)) => self.drag_lines(dragging),
             Some(UnderWay::Pair(pair)) => self.pair_lines(pair),
             Some(UnderWay::Tune(tuning)) => self.tune_lines(tuning),
@@ -49,10 +49,10 @@ impl Workspace {
         let mut lines = vec![head, div().text_color(self.theme.ink2).child(self.track_so_far(track))];
         lines.extend(preview.head.vias.first().map(|via| self.via_line(via)));
         if route.next_layer().is_some() && preview.head.vias.is_empty() {
-            lines.push(self.wrong("No room for a via here. Move on a little."));
+            lines.push(self.wrong("No room for a via here."));
         }
         if !preview.arrives {
-            lines.push(self.wrong("No short way there. Change layer or go round."));
+            lines.push(self.wrong("No route found. Try another layer."));
         }
         lines.extend(self.clash_lines(&track.in_the_way));
         lines
@@ -111,10 +111,10 @@ impl Workspace {
         let mut lines = vec![head, div().text_color(self.theme.ink2).child(so_far)];
         lines.extend(preview.head.vias.first().map(|via| self.via_line(via)));
         if route.next_layer().is_some() && preview.head.vias.is_empty() {
-            lines.push(self.wrong("No room for two vias here. Move on a little."));
+            lines.push(self.wrong("No room for two vias here."));
         }
         if !preview.arrives {
-            lines.push(self.wrong("No room for both tracks. Change layer or go round."));
+            lines.push(self.wrong("No room for both tracks. Try another layer."));
         }
         lines.extend(self.clash_lines(&preview.clashes));
         lines
@@ -137,9 +137,7 @@ impl Workspace {
         }];
         let left = gauge.left().unwrap_or(0.0);
         lines.push(match gauge.target {
-            None => div()
-                .text_color(self.theme.ink2)
-                .child("No rule asks for a length here."),
+            None => div().text_color(self.theme.ink2).child("No length rule for this net."),
             _ if gauge.is_met() => div().text_color(self.theme.ok).child("On target"),
             _ if left < 0.0 => self.wrong(format!("{} too long", show(-left))),
             _ => self.wrong(format!("{} left", show(left))),
@@ -163,7 +161,7 @@ impl Workspace {
             _ => vec![],
         };
         if !dragging.now.arrives {
-            lines.push(self.wrong("It cannot go there."));
+            lines.push(self.wrong("Can't route there."));
         }
         lines.extend(self.clash_lines(&dragging.in_the_way));
         if lines.is_empty() {

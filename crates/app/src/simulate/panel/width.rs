@@ -37,18 +37,18 @@ impl Workspace {
             },
         );
         let start = plain(asked.ohms);
-        let label = "Impedance to find a width for, in ohms";
+        let label = "Target impedance in ohms";
         let ohms = self.figure_field(Figure::WidthOhms(signal.net), label, |_| start, window, cx);
         let mut rows = vec![
             (
                 "Layer".into(),
                 div().flex().child(self.width_layer(&asked, cx)).into_any_element(),
             ),
-            ("Wanted, Ω".into(), ohms.w(px(76.)).into_any_element()),
+            ("Target, Ω".into(), ohms.w(px(76.)).into_any_element()),
         ];
         if asked.paired {
             let unit = self.unit();
-            let label = format!("Gap to keep, in {}. Blank for the smallest", unit.name());
+            let label = format!("Gap in {}. Empty for the smallest", unit.name());
             let gap = self.figure_field(Figure::WidthGap(signal.net), label, |_| String::new(), window, cx);
             rows.push((
                 format!("Gap, {}", unit.name()).into(),
@@ -81,7 +81,7 @@ impl Workspace {
                 if let Arrangement::Pair { gap } = found.line.arrangement {
                     rows.push(row("Gap", unit.full(gap as f64, 3)));
                 }
-                rows.push(row("Gives", format!("{:.1} Ω", found.answer.main().impedance)));
+                rows.push(row("Result", format!("{:.1} Ω", found.answer.main().impedance)));
                 out.push(pairs(theme, rows));
             }
             Err(why) => out.push(div().text_color(theme.err).child(why.text.clone()).into_any_element()),
@@ -95,13 +95,13 @@ impl Workspace {
             .collect();
         let over = match planes.as_slice() {
             [] => "without a plane".to_owned(),
-            names => format!("with an unbroken plane on {}", names.join(" and ")),
+            names => format!("with a solid plane on {}", names.join(" and ")),
         };
         out.push(remark(
             format!(
-                "For an even line {over} and no copper beside it.{}",
+                "For an isolated track {over}.{}",
                 if asked.paired && asked.gap.is_none() {
-                    " The pair is as tight as the rules allow, unless you give a gap."
+                    " Uses the smallest gap allowed if none is entered."
                 } else {
                     ""
                 }

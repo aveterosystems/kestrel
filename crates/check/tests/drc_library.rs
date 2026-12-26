@@ -204,7 +204,11 @@ fn what_no_library_has_is_told_by_name_and_goes_with_the_footprint() {
     let (mut board, settings) = load(&project(&parts));
     let mut checked = full(&board, &settings);
     let own = (Kind::LibraryMissing, "the library own has no Q".to_owned(), 0);
-    let gone = (Kind::LibraryMissing, "no list of libraries has gone".to_owned(), 1);
+    let gone = (
+        Kind::LibraryMissing,
+        "library gone isn't in any library table".to_owned(),
+        1,
+    );
     assert_eq!(of_library(&checked), [own.clone(), gone]);
 
     let footprints = Arc::make_mut(&mut board.footprints);

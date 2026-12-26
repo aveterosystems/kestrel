@@ -39,7 +39,7 @@ fn figures_are_typed_in_the_panel(cx: &mut TestAppContext) {
     typed(&view, cx, Figure::Y, "12 apples", "enter");
     assert_eq!(part(&view, cx, "R1"), (33.02, 100., 0.));
     view.read_with(cx, |this, _| {
-        assert_eq!(this.editing.boxes.wrong(&Figure::Y), Some("That is not a length."))
+        assert_eq!(this.editing.boxes.wrong(&Figure::Y), Some("Not a valid length."))
     });
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();

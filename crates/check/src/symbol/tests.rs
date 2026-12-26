@@ -78,7 +78,7 @@ fn a_tidy_symbol_has_nothing_wrong() {
 fn pins_on_top_of_each_other_are_found_unless_they_are_one_supply_stacked() {
     let s = symbol(vec![unit(1, 1, vec![pin("1", "A", 0., 0.), pin("2", "B", 0., 0.)])]);
     let found = check(&s);
-    assert_eq!(found[0].text, "Pins 1 and 2 are on top of each other.");
+    assert_eq!(found[0].text, "Pins 1 and 2 overlap.");
     assert_eq!(found[0].subjects, [Subject::Pin(0, 0), Subject::Pin(0, 1)]);
     let mut stacked = symbol(vec![unit(1, 1, vec![pin("1", "GND", 0., 0.), pin("2", "GND", 0., 0.)])]);
     stacked.units[0].pins.iter_mut().for_each(|p| p.kind = PinKind::PowerIn);
@@ -129,8 +129,8 @@ fn a_supply_pin_that_is_no_power_pin_is_found() {
     assert_eq!(
         texts(&s),
         [
-            "Pin 8 (VDD) is a supply but is not a power pin.",
-            "Pin 4 (~{GND}) is a supply but is not a power pin."
+            "Pin 8 (VDD) looks like a supply but isn't a power pin.",
+            "Pin 4 (~{GND}) looks like a supply but isn't a power pin."
         ]
     );
     let mut hidden = s.clone();

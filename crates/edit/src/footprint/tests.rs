@@ -196,7 +196,7 @@ fn a_pad_takes_the_layers_and_hole_of_its_kind_and_refuses_what_cannot_be() {
     assert_eq!(names.join(" "), "F.Cu B.Cu F.Mask B.Mask");
     assert_eq!(
         set(PadSetting::Width(0)).unwrap_err(),
-        Error::Unfit("A pad has to be larger than nothing.")
+        Error::Unfit("The pad size must be greater than 0.")
     );
     let back = run(
         &f,

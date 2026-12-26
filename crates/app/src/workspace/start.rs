@@ -250,7 +250,7 @@ impl Workspace {
                 this.save_settings();
                 // There is no window left to say so in.
                 if let Err(e) = this.save_setup() {
-                    eprintln!("Could not save the simulation setup: {e}");
+                    eprintln!("Couldn't save the simulation setup: {e}");
                 }
                 async {}
             }),

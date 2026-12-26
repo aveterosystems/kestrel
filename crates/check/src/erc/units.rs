@@ -104,7 +104,7 @@ fn check_missing(c: &mut Checker, reference: &str, units: &[Unit]) {
             ("units", "are")
         };
         let text = format!(
-            "{reference} is not complete: {many} {}{pins} {are} not placed.",
+            "{reference} is incomplete: {many} {}{pins} {are} not placed.",
             listed(&names)
         );
         c.report(kind, vec![first.spot], text);

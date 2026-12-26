@@ -49,25 +49,23 @@ fn impossible(scene: &Scene, footprint: &Footprint, pad: &Pad) -> Option<&'stati
     let (w, h) = pad.size;
     let details = pad.src.and_then(|src| scene.rules.settings().pads.get(&src));
     if details.is_some_and(|details| details.has_no_size) {
-        return Some("the file gives it a size of nothing or less, and another one is shown");
+        return Some("its size in the file is zero or negative");
     }
     if !is_custom && (w <= 0 || (h <= 0 && pad.shape != PadShape::Circle)) {
-        return Some("a pad must have a size");
+        return Some("the pad has no size");
     }
     if hole_size(pad).is_some_and(|(w, h)| w.min(h) <= LEAST_HOLE) {
-        return Some("the hole is too small to be one");
+        return Some("the hole is too small");
     }
     if matches!(pad.kind, PadKind::Smd | PadKind::Edge) && pad.drill.is_some() {
         return Some("a surface pad has a hole");
     }
     match &pad.shape {
-        PadShape::RoundRect { ratio } if *ratio < 0.0 => Some("its corners have a negative radius"),
-        PadShape::Chamfered { ratio, .. } if *ratio < 0.0 => Some("its corners are cut by less than nothing"),
-        PadShape::Trapezoid { delta } if delta.x.abs() > h || delta.y.abs() > w => {
-            Some("one side is longer than its size allows")
-        }
+        PadShape::RoundRect { ratio } if *ratio < 0.0 => Some("negative corner radius"),
+        PadShape::Chamfered { ratio, .. } if *ratio < 0.0 => Some("negative chamfer"),
+        PadShape::Trapezoid { delta } if delta.x.abs() > h || delta.y.abs() > w => Some("trapezoid offset too large"),
         PadShape::Custom { .. } if !is_one_piece(shape::pad(pad, &footprint.place, 0)) => {
-            Some("its shapes do not make one piece")
+            Some("custom shapes aren't connected")
         }
         _ => None,
     }
@@ -91,8 +89,11 @@ fn odd_hole(footprint: &Footprint, pad: &Pad) -> Option<&'static str> {
     let hole = shape::hole(pad, &footprint.place).filter(|_| hole_size(pad).is_some())?;
     let copper = Outline::new(shape::pad(pad, &footprint.place, 0));
     match pad.kind {
-        PadKind::Through if copper.parts.iter().all(|part| is_within(part, &hole)) => Some("the hole leaves no copper"),
-        PadKind::Unplated if !copper.contains(footprint.place.apply(pad.at)) => Some("the hole is not in the pad"),
+        PadKind::Through if copper.parts.iter().all(|part| is_within(part, &hole)) => Some(
+            "the hole removes all \
+            the copper",
+        ),
+        PadKind::Unplated if !copper.contains(footprint.place.apply(pad.at)) => Some("the hole is outside the pad"),
         _ => None,
     }
 }
@@ -159,10 +160,10 @@ fn odd_layers(scene: &Scene, pad: &Pad) -> Option<&'static str> {
     }
     match (top, bottom) {
         (true, true) => Some("a surface pad has copper on both sides"),
-        (true, false) if mask(Side::Bottom) => Some("its copper and its solder mask are on different sides"),
-        (false, true) if mask(Side::Top) => Some("its copper and its solder mask are on different sides"),
-        (true, false) if paste(Side::Bottom) => Some("its copper and its solder paste are on different sides"),
-        (false, true) if paste(Side::Top) => Some("its copper and its solder paste are on different sides"),
+        (true, false) if mask(Side::Bottom) => Some("copper and solder mask are on different sides"),
+        (false, true) if mask(Side::Top) => Some("copper and solder mask are on different sides"),
+        (true, false) if paste(Side::Bottom) => Some("copper and solder paste are on different sides"),
+        (false, true) if paste(Side::Top) => Some("copper and solder paste are on different sides"),
         (false, false) if copper(Side::Inner) => Some("a surface pad is on no outer layer"),
         _ => None,
     }

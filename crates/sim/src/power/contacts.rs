@@ -45,11 +45,11 @@ pub(super) fn contacts(board: &Board, stack: &Stack, spot: &Spot) -> Result<Vec<
 
 fn probe(board: &Board, stack: &Stack, net: &str, layer: &str, at: Point, diameter: i64) -> Result<Contact, Problem> {
     let net = find_net(board, net)?;
-    let layer = stack.copper.iter().position(|c| c.name == layer).ok_or_else(|| {
-        Problem::new(format!(
-            "This board has no copper layer called {layer}. Pick another one."
-        ))
-    })?;
+    let layer = stack
+        .copper
+        .iter()
+        .position(|c| c.name == layer)
+        .ok_or_else(|| Problem::new(format!("No copper layer called {layer}. Choose another.")))?;
     Ok(Contact {
         at,
         node: 0,
@@ -67,7 +67,7 @@ fn pads(board: &Board, stack: &Stack, pins: &Pins) -> Result<Vec<Contact>, Vec<P
     let part = &pins.part;
     let fp = find_part(board, part).ok_or_else(|| {
         vec![Problem::new(format!(
-            "This board has no part called {part}. Pick another one in the setup."
+            "{part} isn't on this board. Choose another part."
         ))]
     })?;
     let mut problems = wrong_pads(fp, pins, net);
@@ -81,7 +81,7 @@ fn pads(board: &Board, stack: &Stack, pins: &Pins) -> Result<Vec<Contact>, Vec<P
         .collect();
     if found.is_empty() && problems.is_empty() {
         problems.push(Problem::new(format!(
-            "{part} has no pad on {}. Pick another part or net in the setup.",
+            "{part} has no pad on {}. Choose another part or net.",
             pins.net
         )));
     }
@@ -95,12 +95,10 @@ fn wrong_pads(fp: &Footprint, pins: &Pins, net: NetId) -> Vec<Problem> {
     for want in &pins.pads {
         let mut same = fp.pads.iter().filter(|p| *p.number == **want).peekable();
         if same.peek().is_none() {
-            problems.push(Problem::new(format!(
-                "{part} has no pad {want}. Pick another one in the setup."
-            )));
+            problems.push(Problem::new(format!("{part} has no pad {want}. Choose another pad.")));
         } else if !same.any(|p| p.net == net) {
             problems.push(Problem::new(format!(
-                "Pad {want} of {part} is not on {}. Pick another pad or net in the setup.",
+                "{part} pad {want} isn't on {}. Choose another pad or net.",
                 pins.net
             )));
         }
@@ -136,9 +134,5 @@ pub(crate) fn find_part<'a>(board: &'a Board, name: &str) -> Option<&'a Arc<Foot
 
 fn find_net(board: &Board, name: &str) -> Result<NetId, Problem> {
     let found = board.net(name).filter(|&n| n != NetId::NONE);
-    found.ok_or_else(|| {
-        Problem::new(format!(
-            "This board has no net called {name}. Pick another one in the setup."
-        ))
-    })
+    found.ok_or_else(|| Problem::new(format!("No net called {name}. Choose another net.")))
 }

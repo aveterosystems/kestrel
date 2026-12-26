@@ -16,10 +16,10 @@ pub(super) fn change(board: &mut Board, to: &TestPointChecks) -> Result<(), Erro
 /// Whether every distance is one a board can have, and if not, why.
 pub fn fits(to: &TestPointChecks) -> Result<(), &'static str> {
     if !(MM / 10..=50 * MM).contains(&to.spacing) {
-        return Err("Test points are spaced from 0.1 to 50 mm.");
+        return Err("Test point spacing must be 0.1 to 50 mm.");
     }
     if !(MM / 100..=50 * MM).contains(&to.part_distance) {
-        return Err("The distance to parts is from 0.01 to 50 mm.");
+        return Err("The distance to parts must be 0.01 to 50 mm.");
     }
     Ok(())
 }

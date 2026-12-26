@@ -52,7 +52,7 @@ pub fn check_pins(symbol: &SymbolDef, footprint: &Footprint) -> Vec<Check> {
 /// millimetres from there, with y down and z up from the board, or say why there are none.
 pub fn check_model(footprint: &Footprint, model: Result<&[Triangle], &str>) -> Option<Check> {
     if !footprint.models.iter().any(|model: &Model3d| model.visible) {
-        return Some(Check::new(Weight::Note, "There is no 3D model for this footprint."));
+        return Some(Check::new(Weight::Note, "No 3D model for this footprint."));
     }
     let model = match model {
         Ok(model) => model,
@@ -63,19 +63,19 @@ pub fn check_model(footprint: &Footprint, model: Result<&[Triangle], &str>) -> O
         return None;
     }
     if on == of {
-        return Some(Check::new(Weight::Good, "The 3D model’s legs sit on the pads."));
+        return Some(Check::new(Weight::Good, "The 3D model lines up with the pads."));
     }
     // Only another way round that fits in full proves that this one is wrong.
     let turn = (1..4).find(|turn| legs(footprint, model, *turn).on == of);
     let Some(turn) = turn else {
         return Some(Check::new(
             Weight::Note,
-            format!("The 3D model reaches {on} of {of} pads."),
+            format!("The 3D model lines up with {on} of {of} pads."),
         ));
     };
     let off = of - on;
     let missing = if off == 1 { "pad has" } else { "pads have" };
-    let text = format!("The 3D model is turned. {off} of {of} {missing} no leg on them.");
+    let text = format!("The 3D model looks rotated. {off} of {of} {missing} no lead on them.");
     Some(Check {
         turn: Some(turn),
         ..Check::new(Weight::Bad, text)

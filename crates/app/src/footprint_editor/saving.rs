@@ -117,7 +117,7 @@ impl Workspace {
                 let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
                 match written {
                     Ok(_) => this.footprint_saved(path, version, cx),
-                    Err(why) => return this.flash(format!("Could not save {name}: {why}"), cx),
+                    Err(why) => return this.flash(format!("Couldn't save {name}: {why}"), cx),
                 }
                 this.flash(format!("Saved {name}."), cx);
                 if let Some(then) = then {

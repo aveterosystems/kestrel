@@ -42,7 +42,7 @@ pub(super) fn add(draft: &mut Draft, new: &NewSheet) -> Result<(), Error> {
     let sheet = find(draft, &new.source)?;
     let work = draft.sheet(new.on)?;
     if new.name.trim().is_empty() || work.children.iter().any(|c| c.name == new.name) {
-        return Err(Error::Unfit("A sheet needs a name that no other sheet beside it has."));
+        return Err(Error::Unfit("Sheet names must be unique."));
     }
     let uuid = new_uuid();
     let src = work.new_source();
@@ -142,10 +142,7 @@ fn add_read(draft: &mut Draft, read: &Schematic) -> Result<u32, Error> {
             }
         }
     }
-    places
-        .first()
-        .copied()
-        .ok_or(Error::Unfit("There is no sheet in that file."))
+    places.first().copied().ok_or(Error::Unfit("That file has no sheet."))
 }
 
 /// Makes a child sheet stand for a sheet, and gives every new use of it the next free page.
@@ -168,7 +165,7 @@ fn stand_for(draft: &mut Draft, on: u32, child: &Arc<str>, sheet: u32) -> Result
 
 pub(super) fn rename_file(draft: &mut Draft, sheet: u32, file: &Arc<str>) -> Result<(), Error> {
     if sheet == 0 {
-        return Err(Error::Unfit("The top sheet has the name of the project."));
+        return Err(Error::Unfit("The top-level sheet uses the project name."));
     }
     if draft.sheet(sheet)?.file == *file {
         return Ok(());
@@ -183,10 +180,10 @@ fn check_file(draft: &Draft, file: &str) -> Result<(), Error> {
     let name = file.rsplit('/').next().unwrap_or(file);
     let is_plain = name.len() > ".kicad_sch".len() && name.ends_with(".kicad_sch") && !file.contains(['\\', '$']);
     if !is_plain || file.starts_with('/') {
-        return Err(Error::Unfit("A sheet needs a file name that ends in .kicad_sch."));
+        return Err(Error::Unfit("The file name must end in .kicad_sch."));
     }
     if draft.sheet_of_file(file).is_some() {
-        return Err(Error::Unfit("Another sheet has that file already."));
+        return Err(Error::Unfit("Another sheet already uses that file."));
     }
     Ok(())
 }
@@ -253,7 +250,7 @@ fn path_between(from: &str, to: &str) -> String {
 
 pub(super) fn set_page(draft: &mut Draft, instance: usize, page: &Arc<str>) -> Result<(), Error> {
     let one = draft.before().instances.get(instance);
-    let one = one.ok_or(Error::Unfit("The schematic has no such page."))?;
+    let one = one.ok_or(Error::Unfit("That page doesn't exist."))?;
     draft.pages.insert(one.path.clone(), page.clone());
     draft.uses_change();
     Ok(())

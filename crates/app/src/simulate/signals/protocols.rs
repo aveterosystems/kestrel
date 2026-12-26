@@ -61,15 +61,15 @@ impl Workspace {
         let own = self.simulation.setup.signals.protocols.iter().map(|p| &*p.name);
         let mut taken = own.chain(LINKS.iter().map(|link| link.name)).chain([Kind::SLOW]);
         if name.is_empty() {
-            return Err("Type a name for the protocol.".into());
+            return Err("Enter a name for the protocol.".into());
         }
         if name.chars().count() > LONGEST {
-            return Err(format!("The name can have up to {LONGEST} letters."));
+            return Err(format!("The name can have up to {LONGEST} characters."));
         }
         if taken.any(|other| other.to_lowercase() == name.to_lowercase()) {
-            return Err(format!("There is a protocol called “{name}” already."));
+            return Err(format!("A protocol called “{name}” already exists."));
         }
-        let seconds = picoseconds(edge).ok_or("Type how fast it rises, from 1 to 1,000,000 ps.")?;
+        let seconds = picoseconds(edge).ok_or("Enter a rise time from 1 to 1,000,000 ps.")?;
         Ok(Protocol { name, seconds })
     }
 

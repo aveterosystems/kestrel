@@ -36,7 +36,7 @@ impl Library {
             Found::File(file) => std::fs::read(file).map_err(|e| e.to_string())?.into(),
         };
         let shape = catch_unwind(AssertUnwindSafe(|| Shape::read(&data)))
-            .map_err(|_| "This model could not be read.".to_owned())?
+            .map_err(|_| "Couldn't read this model.".to_owned())?
             .map_err(|e| e.to_string())?;
         if let Some(kept) = kept {
             keep(&kept, &shape.to_bytes());

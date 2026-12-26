@@ -114,7 +114,7 @@ fn a_missing_part_comes_with_all_it_needs() {
     assert_eq!(part.fields[0], ("Maker".into(), "Acme".into()));
     let pins: Vec<_> = part.pins.iter().map(|p| (&*p.number, &*p.net)).collect();
     assert_eq!(pins, [("1", "/A"), ("2", "/B")]);
-    assert_eq!(text, "R1 (R) is not on the board.");
+    assert_eq!(text, "R1 (R) isn't on the board.");
 }
 
 #[test]

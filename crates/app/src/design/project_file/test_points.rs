@@ -42,7 +42,7 @@ pub(super) fn read(value: Option<&Value>) -> Result<TestPointChecks, String> {
     let Some(value) = value else {
         return Ok(TestPointChecks::default());
     };
-    let wrong = |why: &str| format!("The test point checks of the project cannot be read, so they are off: {why}");
+    let wrong = |why: &str| format!("Test point checks are off, their settings couldn't be read: {why}");
     let file = File::deserialize(value).map_err(|e| wrong(&e.to_string()))?;
     let checks = TestPointChecks {
         every_net: file.every_net,

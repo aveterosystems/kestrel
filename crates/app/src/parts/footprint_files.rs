@@ -18,7 +18,7 @@ impl Workspace {
         Some(
             found
                 .map(|(library, entry)| library.file(entry))
-                .ok_or_else(|| format!("None of your libraries has the footprint {name}.")),
+                .ok_or_else(|| format!("Footprint {name} isn't in your libraries.")),
         )
     }
 

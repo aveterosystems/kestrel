@@ -99,7 +99,7 @@ fn check_ground(c: &mut Checker, pins: &[Pin]) {
     }
     for pin in others.into_iter().filter(|p| is_ground(&p.pin.name)) {
         let text = format!(
-            "{} is a ground pin, but is not on ground.",
+            "{} is a ground pin but isn't on a ground net.",
             sentence(&c.name(pin.spot()))
         );
         c.report(Kind::GroundPinNotGround, vec![pin.spot()], text);
@@ -110,10 +110,7 @@ fn check_ground(c: &mut Checker, pins: &[Pin]) {
 fn check_stacked(c: &mut Checker, pin: &Pin) {
     let number = &pin.pin.number;
     if number.contains(['[', ']']) && stacked(number).is_none() {
-        let text = format!(
-            "{} has a number that is not a proper list of pads.",
-            sentence(&c.name(pin.spot()))
-        );
+        let text = format!("{} has an invalid stacked pin number.", sentence(&c.name(pin.spot())));
         c.report(Kind::StackedPinName, vec![pin.spot()], text);
     }
 }

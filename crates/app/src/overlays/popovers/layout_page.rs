@@ -58,7 +58,7 @@ impl Workspace {
         out.push(self.save_row(&self.inputs.layout, "Save", save, window, cx));
         let apart = self.settings.by_view.is_some();
         out.push(
-            tick("apart", "Separate layout for each view", apart, &theme)
+            tick("apart", "Separate layout per view", apart, &theme)
                 .mt(px(6.))
                 .on_click(cx.listener(move |this, _, _, cx| this.arrange_views_apart(!apart, cx)))
                 .into_any_element(),
@@ -110,8 +110,8 @@ impl Workspace {
                 .mt(px(12.))
                 .text_color(theme.ink3)
                 .child(
-                    "Drag a panel by its header to move it, or drop it on another header to make tabs. Click its name \
-                     to fold it. Drag the gaps to resize. Double-click a gap to put it back.",
+                    "Drag a header to move a panel. Drop it on another header to make tabs. Click the name to \
+                        fold it. Drag a gap to resize, double-click to reset.",
                 )
                 .into_any_element(),
         );

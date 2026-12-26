@@ -11,7 +11,7 @@ use crate::{
     workspace::Workspace,
 };
 
-const COLUMNS: [(&str, f32); 5] = [("Span", 0.), ("Kind", 96.), ("Depth", -96.), ("Vias", -72.), ("", -92.)];
+const COLUMNS: [(&str, f32); 5] = [("Span", 0.), ("Type", 96.), ("Depth", -96.), ("Vias", -72.), ("", -92.)];
 
 /// How deep a microvia may be: IPC-T-50, from the copper it starts on to that it ends on.
 const MICROVIA: Nm = 250_000;
@@ -33,7 +33,7 @@ impl Workspace {
         let is_deep = spans.iter().any(|span| is_too_deep(&self.design.board, *span));
         let rows: Vec<_> = (0..).zip(spans).map(|(i, span)| self.span_row(i, span, cx)).collect();
         let titles = COLUMNS.map(|(name, wide)| (wide, div().child(name).into_any_element()));
-        let deep = "A microvia is at most 0.25 mm deep, from the copper it starts on to that it ends on.";
+        let deep = "A microvia can be at most 0.25 mm deep, copper to copper.";
         let note = |text: String, ink: Hsla| div().px(px(9.)).pt(px(10.)).max_w(px(620.)).text_color(ink).child(text);
         let has_choice = self.design.facts.copper.len() > 2;
         div()
@@ -54,9 +54,9 @@ impl Workspace {
         let file = self.design.file.as_ref().map(|file| project_file::beside(&file.path));
         let name = file.as_ref().and_then(|file| file.file_name());
         let place = name.map_or(String::new(), |name| {
-            format!(" They are kept in {} beside the board.", name.to_string_lossy())
+            format!(" Saved in {} next to the board.", name.to_string_lossy())
         });
-        format!("KiCad has no list of via spans and does not check them.{place}")
+        format!("KiCad doesn't support via spans.{place}")
     }
 
     fn span_row(&self, i: usize, span: ViaSpan, cx: &mut Context<Self>) -> AnyElement {
@@ -116,16 +116,13 @@ impl Workspace {
     pub(super) fn say_of_spans(&self) -> (String, bool) {
         let board = &self.design.board;
         if board.spans.is_empty() {
-            let words = "Vias may run between any layers. Add a span to keep them to a list.";
+            let words = "Vias can join any layers. Add a span to restrict them.";
             return (words.into(), false);
         }
         match board.vias.iter().filter(|via| !board.has_span_for(via)).count() {
-            0 => ("New vias keep to these spans.".into(), false),
-            1 => ("1 via runs between other layers. The checks find it.".into(), true),
-            many => (
-                format!("{many} vias run between other layers. The checks find them."),
-                true,
-            ),
+            0 => ("New vias only use these spans.".into(), false),
+            1 => ("1 via uses another span. See the board checks.".into(), true),
+            many => (format!("{many} vias use other spans. See the board checks."), true),
         }
     }
 

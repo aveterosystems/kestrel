@@ -43,7 +43,7 @@ impl<'a> Reader<'a> {
         let kind = pad_kind(node, notes);
         let mut written = self.read_pad(node, notes);
         if written.look.size.0 <= 0 || written.look.size.1 <= 0 {
-            notes.problem("a pad without a size, which was made 1 µm wide", node);
+            notes.problem("a pad without a size, set to 1 µm", node);
             written.look.size = (1000, 1000);
         }
         if matches!(kind, PadKind::Smd | PadKind::Edge) {

@@ -95,7 +95,7 @@ impl Workspace {
                 let track = self.routing.track();
                 let is_outside = |clash: &Clash| clash.kind == ClashKind::Outside;
                 if track.is_some_and(|track| track.in_the_way.iter().any(is_outside)) {
-                    self.flash("This is outside the board.", cx);
+                    self.flash("Outside the board.", cx);
                 }
             }
         }

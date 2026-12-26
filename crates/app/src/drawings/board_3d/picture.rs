@@ -93,7 +93,7 @@ impl Workspace {
                 let name = format!("{}-3d.png", self.design.name.replace([' ', '/'], "-"));
                 self.save_as(name, make, window, cx);
             }
-            None => self.flash("The board in 3D is not ready yet.", cx),
+            None => self.flash("The 3D view isn't ready yet.", cx),
         }
     }
 }

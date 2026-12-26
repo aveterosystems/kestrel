@@ -91,7 +91,7 @@ fn densest_patches(map: &Map) -> impl Iterator<Item = Candidate> + use<> {
 
 fn cause_in_hole(h: &HoleResult) -> String {
     let what = if h.via { "via" } else { "plated pin" };
-    format!("A {what} with a {:.2} mm hole carries {:.3} A", h.drill_mm, h.amps)
+    format!("{:.3} A through a {what} with a {:.2} mm hole", h.amps, h.drill_mm)
 }
 
 fn cause_on_copper(board: &Board, net: NetId, layer: LayerId, at: Point) -> String {
@@ -111,7 +111,7 @@ fn cause_on_copper(board: &Board, net: NetId, layer: LayerId, at: Point) -> Stri
         {
             let size = p.on(layer).size;
             if copper::pad_centre(fp, p).distance(at) < size.0.max(size.1) as f64 / 2.0 + 2e5 {
-                return format!("Current crowds into pad {} of {} on {name}", p.number, fp.reference());
+                return format!("Current crowding at pad {} of {} on {name}", p.number, fp.reference());
             }
         }
     }
@@ -128,12 +128,12 @@ fn cause_on_copper(board: &Board, net: NetId, layer: LayerId, at: Point) -> Stri
         d < t.width as f64 / 2.0 + 2e4
     });
     if let Some(t) = under.min_by_key(|t| t.width) {
-        return format!("The track on {name} is only {:.2} mm wide", to_mm(t.width));
+        return format!("Track on {name} is only {:.2} mm wide", to_mm(t.width));
     }
     for v in board.vias.iter().filter(|v| v.net == net) {
         if v.at.distance(at) < v.size_on(layer) as f64 / 2.0 + 2e5 {
-            return format!("Current crowds into a via on {name}");
+            return format!("Current crowding at a via on {name}");
         }
     }
-    format!("The copper area on {name} narrows here")
+    format!("Narrow copper area on {name}")
 }

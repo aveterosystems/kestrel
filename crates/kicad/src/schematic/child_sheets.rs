@@ -38,7 +38,7 @@ impl<'a> Reader<'a> {
                 b"stroke" => {
                     let stroke = stroke(word, &mut self.notes);
                     if stroke.colour.is_some() || !matches!(stroke.style, None | Some(LineStyle::Solid)) {
-                        self.notes.approximate("the line round a sheet", word);
+                        self.notes.approximate("the border of a sheet", word);
                     }
                 }
                 b"fill" => {

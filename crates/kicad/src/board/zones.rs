@@ -35,11 +35,11 @@ impl<'a> Reader<'a> {
         }
         let has_old_strokes = self.version < 20250210 && node.all("filled_areas_thickness").all(Node::is_on);
         if has_old_strokes && !zone.fills.is_empty() && zone.keepout.is_none() {
-            notes.approximate("a zone's copper from before KiCad 6, without the line round it", node);
+            notes.approximate("a zone fill from before KiCad 6, missing its outline width", node);
         }
         // KiCad goes by the lines only when there is nothing else.
         if zone.fills.is_empty() && node.get("fill_segments").is_some() {
-            notes.approximate("a zone's copper from before KiCad 5, which was drawn with lines", node);
+            notes.approximate("a zone fill from before KiCad 5, drawn with lines", node);
         }
         items.zones.push(Arc::new(zone));
     }
@@ -81,7 +81,7 @@ impl<'a> Reader<'a> {
             None => zone.layers.iter().next(),
         };
         let Some(layer) = layer else {
-            notes.problem("a zone's copper on a layer the board does not have", node);
+            notes.problem("a zone fill on a layer the board doesn't have", node);
             return;
         };
         zone.fills.push(ZoneFill {

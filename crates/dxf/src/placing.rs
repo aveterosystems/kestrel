@@ -74,9 +74,9 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unreadable(why) => write!(f, "This is not a DXF drawing that can be read: {why}"),
-            Self::TooLarge => f.write_str("The drawing is larger than a board can be. Choose a smaller scale."),
-            Self::BadScale => f.write_str("The scale has to be above zero."),
+            Self::Unreadable(why) => write!(f, "Couldn't read this DXF file: {why}"),
+            Self::TooLarge => f.write_str("The drawing is too large. Choose a smaller scale."),
+            Self::BadScale => f.write_str("The scale must be greater than 0."),
         }
     }
 }
@@ -121,7 +121,7 @@ impl Dxf {
         let mut shapes = Vec::with_capacity(walk.drawn.len());
         for drawn in &walk.drawn {
             let Some(kind) = map.shape(&drawn.piece) else {
-                *left_out.0.entry("pieces too small for a board").or_default() += 1;
+                *left_out.0.entry("pieces that are too small").or_default() += 1;
                 continue;
             };
             shapes.push(Shape {

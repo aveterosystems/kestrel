@@ -150,7 +150,7 @@ impl<D: Draw> Canvas<D> {
             return;
         }
         if let Err(error) = self.update(width, height, window, cx) {
-            log::error!("Could not draw a canvas: {error:#}");
+            log::error!("Couldn't draw a canvas: {error:#}");
             if self.gpu.as_ref().is_some_and(|gpu| gpu.is_lost()) {
                 window.request_animation_frame();
             }

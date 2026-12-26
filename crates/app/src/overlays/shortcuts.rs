@@ -5,7 +5,6 @@ use std::collections::BTreeSet;
 use gpui::{Context, Div, FontWeight, Styled, Task, Window, div, prelude::*, px};
 
 use crate::{
-    NAME,
     commands::{
         COMMANDS, Command, Place, index,
         menus::{MENUS, menu_items},
@@ -104,22 +103,22 @@ impl Workspace {
                             .flex_1()
                             .min_w_0(),
                     )
-                    .child(div().text_color(theme.ink3).child("Keys from"))
+                    .child(div().text_color(theme.ink3).child("Shortcuts from"))
                     .child(self.key_sets(cx))
                     .when(own, |s| {
                         s.child(
                             button("resetkeys", "Reset all", &theme).on_click(cx.listener(|this, _, _, cx| {
                                 this.keys.reset_all();
                                 this.keys_changed(cx);
-                                this.flash("All shortcuts are back to the set you chose.", cx);
+                                this.flash("Shortcuts reset.", cx);
                             })),
                         )
                     }),
             )
-            .child(div().text_color(theme.ink2).child(format!(
-                "Click a shortcut to change it, and Backspace to clear it. Press the first key of a pair, such as P, \
-                 and {NAME} lists what can follow."
-            )))
+            .child(div().text_color(theme.ink2).child(
+                "Click a shortcut to change it. Backspace clears it. Press the first key of a sequence, such as \
+                    P, to see what can follow.",
+            ))
             .child(follows(
                 div().id("shortcuts").flex_1().min_h_0().overflow_y_scroll().ml(px(-7.)),
                 &self.scroll("shortcuts"),
@@ -182,7 +181,7 @@ impl Workspace {
                 this.keys_changed(cx);
             },
         )
-        .aria_label("Keys from")
+        .aria_label("Shortcuts from")
     }
 
     fn shortcut_row(&self, command: &'static Command, cx: &mut Context<Self>) -> Div {

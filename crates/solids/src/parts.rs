@@ -39,7 +39,7 @@ impl Parts<'_> {
                 Ok(parts) => {
                     if model.scale.iter().any(|s| (s - 1.0).abs() > 1e-6) {
                         self.notes.push(format!(
-                            "{name}: its model is scaled, which a STEP file cannot hold, so it is at its own size."
+                            "{name}: exported at original size, as STEP can't store scaled models."
                         ));
                     }
                     let to = self
@@ -54,10 +54,8 @@ impl Parts<'_> {
             return;
         }
         if !self.add_generic(writer, footprint) {
-            self.notes.push(format!(
-                "{name}: {} No generic model fits it either.",
-                missing.join(" ")
-            ));
+            self.notes
+                .push(format!("{name}: {} No generic model available.", missing.join(" ")));
         }
     }
 

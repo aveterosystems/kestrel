@@ -48,14 +48,14 @@ impl Workspace {
                     .or_else(|| self.symbol_checks_status())
                     .filter(|_| has("checks"))
                     .map(|(colour, words)| {
-                        status_item("checks", "Show what the checks found", false, &theme)
+                        status_item("checks", "Show check results", false, &theme)
                             .child(state_ring(colour).bg(colour))
                             .child(div().relative().child(words))
                             .on_click(cx.listener(|this, _, window, cx| this.run("none", window, cx)))
                     }),
             )
             .children((has("checks") && !self.in_library_editor()).then(|| {
-                status_item("checks", "List what the checks found", self.lists_findings(), &theme)
+                status_item("checks", "Show check results", self.lists_findings(), &theme)
                     .gap(px(10.))
                     .children(self.checks_status().into_iter().map(|(colour, filled, words)| {
                         let mark = state_ring(colour).when(filled, |s| s.bg(colour));
@@ -70,7 +70,7 @@ impl Workspace {
                 |s| {
                     let (colour, words) = self.routing_status();
                     s.child(
-                        status_item("toroute", "List the nets left to route", false, &theme)
+                        status_item("toroute", "Show unrouted nets", false, &theme)
                             .child(state_ring(colour))
                             .child(div().relative().child(words))
                             .on_click(cx.listener(|this, _, window, cx| this.run("toroute", window, cx))),
@@ -86,7 +86,7 @@ impl Workspace {
                     "Refill them"
                 };
                 let why = self.refilling.failed.as_ref().filter(|_| !is_filling);
-                let about = why.map_or(name.to_owned(), |why| format!("They could not be filled. {why}"));
+                let about = why.map_or(name.to_owned(), |why| format!("Couldn't fill them. {why}"));
                 let colour = if is_filling { theme.ink3 } else { theme.warn };
                 status_item("areas", name, false, &theme)
                     .child(state_ring(colour))
@@ -99,10 +99,10 @@ impl Workspace {
             }))
             .child(div().flex_1())
             .children(self.inside_in_words().map(|words| {
-                status_item("outside", "Go out of this group", true, &theme)
+                status_item("outside", "Leave group", true, &theme)
                     .mr(px(10.))
                     .child(div().relative().child(words))
-                    .tooltip(tip(&theme, "Go out of this group", "Esc".to_owned()))
+                    .tooltip(tip(&theme, "Leave group", "Esc".to_owned()))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.go_outside(cx);
                     }))

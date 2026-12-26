@@ -120,7 +120,7 @@ fn check_text(c: &mut Checker, written: &Written) {
     let shown = page.shown(written.owner, written.text);
     let unknown = variables(&shown).find(|name| !is_known(name));
     if let Some(name) = unknown {
-        let text = format!("Nothing is called {name}, so ${{{name}}} stays as it is.");
+        let text = format!("Unknown variable ${{{name}}}.");
         c.report_at(Kind::UnresolvedVariable, vec![written.spot], written.at, text);
     }
 }
@@ -155,7 +155,7 @@ fn is_known(name: &str) -> bool {
 
 fn check_field_name(c: &mut Checker, written: &Written, name: &str) {
     if name.trim() != name {
-        let text = format!("The field name \"{name}\" has spaces before or after it.");
+        let text = format!("Field name \"{name}\" has leading or trailing spaces.");
         c.report_at(Kind::FieldNameWhitespace, vec![written.spot], written.at, text);
     }
 }
@@ -169,7 +169,7 @@ fn check_net_class(c: &mut Checker, written: &Written, name: &str) {
     let class = c.pages[written.spot.0 as usize].shown(written.owner, written.text);
     let known = c.settings.net_classes.iter().any(|k| **k == *class);
     if !known && !class.is_empty() && class != "Default" {
-        let text = format!("The project has no net class {class}.");
+        let text = format!("Net class {class} doesn't exist.");
         c.report(Kind::UndefinedNetclass, vec![written.spot], text);
     }
 }

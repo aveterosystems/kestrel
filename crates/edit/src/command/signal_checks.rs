@@ -16,13 +16,13 @@ pub(super) fn change(board: &mut Board, to: &SignalChecks) -> Result<(), Error> 
 /// Whether every figure is one a board can have, and if not, why.
 pub fn fits(to: &SignalChecks) -> Result<(), &'static str> {
     if !(MM / 10..=100 * MM).contains(&to.return_distance) {
-        return Err("A return is looked for from 0.1 to 100 mm away.");
+        return Err("The return path distance must be 0.1 to 100 mm.");
     }
     if !(0.0001..=0.5).contains(&to.crosstalk_limit) {
-        return Err("The limit for crosstalk is from 0.01 to 50 %.");
+        return Err("The crosstalk limit must be 0.01 to 50 %.");
     }
     if !(1e-12..=100e-9).contains(&to.rise_time) {
-        return Err("A rise time is from 1 ps to 100 ns.");
+        return Err("The rise time must be 1 ps to 100 ns.");
     }
     Ok(())
 }

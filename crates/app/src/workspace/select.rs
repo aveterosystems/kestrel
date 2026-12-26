@@ -71,7 +71,7 @@ impl Workspace {
         };
         match pick {
             Some(p) => self.select(p, false, cx),
-            None => self.flash(format!("There is no net or part called {name}."), cx),
+            None => self.flash(format!("No net or part called {name}."), cx),
         }
     }
 
@@ -99,7 +99,7 @@ impl Workspace {
         }
         let all = self.board_box(everywhere(), false, cx);
         if all == Selection::Nothing {
-            self.flash("The filter lets nothing be selected.", cx);
+            self.flash("The selection filter is blocking everything.", cx);
         }
         self.select(all, false, cx);
     }
@@ -143,7 +143,7 @@ impl Workspace {
         } else {
             // While it is being worked out again, it goes by the numbers of an older board.
             let Some(connections) = self.connections.as_ref().filter(|_| self.connecting.is_none()) else {
-                self.flash("What is joined is still being worked out. Try again in a moment.", cx);
+                self.flash("Still finding connections. Try again in a moment.", cx);
                 return;
             };
             let pieces = self.selection.things().into_iter().flat_map(|i| copper_of(board, i));
@@ -161,7 +161,7 @@ impl Workspace {
             _ => None,
         });
         match Selection::of(things) {
-            Selection::Nothing => self.flash("There are no tracks or vias on it.", cx),
+            Selection::Nothing => self.flash("It has no tracks or vias.", cx),
             copper => self.select(copper, false, cx),
         }
     }
@@ -200,9 +200,9 @@ impl Workspace {
         let n = pick.len();
         self.select(pick, false, cx);
         let note = if n > 1 {
-            format!("{n} alike: {what}.")
+            format!("{n} similar: {what}.")
         } else {
-            "Nothing else like it.".into()
+            "Nothing similar found.".into()
         };
         self.flash(note, cx);
     }

@@ -181,9 +181,9 @@ impl Workspace {
         };
         let show = field.is_shown.map(|is_shown| {
             let (name, about) = if is_shown {
-                ("On sheet", "Hide it on the sheet")
+                ("On sheet", "Hide on the sheet")
             } else {
-                ("Hidden", "Show it on the sheet")
+                ("Hidden", "Show on the sheet")
             };
             let (over, to) = (theme.ink, set(FieldSetting::Visible(!is_shown)));
             press(id("show"), about, theme)

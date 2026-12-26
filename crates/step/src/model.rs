@@ -20,8 +20,8 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::WrongKind => "This is not a STEP file.",
-            Self::Empty => "This STEP file has no solids in it.",
+            Self::WrongKind => "Not a STEP file.",
+            Self::Empty => "This STEP file has no solids.",
         })
     }
 }

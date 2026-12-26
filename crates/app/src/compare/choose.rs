@@ -20,7 +20,7 @@ use crate::{
     workspace::Workspace,
 };
 
-const FAULT: &str = "The design could not be compared, because of a fault in this program.";
+const FAULT: &str = "Couldn't compare the design (internal error).";
 
 impl Workspace {
     /// Opens the popover, and looks for the versions git keeps.
@@ -32,7 +32,7 @@ impl Workspace {
             .clone()
             .or(self.design.demands.top_sheet.clone());
         let Some(mine) = mine else {
-            return self.flash("Save the design first, then compare it.", cx);
+            return self.flash("Save the design before comparing.", cx);
         };
         self.compare.revisions = None;
         self.open_popover(Popover::Compare, None, window, cx);
@@ -50,10 +50,10 @@ impl Workspace {
     pub(crate) fn compare_popover(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = self.theme.clone();
         let note = |words: &'static str| div().py(px(6.)).text_color(theme.ink3).child(words).into_any_element();
-        let mut out = vec![heading("Compare with an earlier version").into_any_element()];
+        let mut out = vec![heading("Compare with earlier version").into_any_element()];
         match &self.compare.revisions {
-            None => out.push(note("Looking for versions in git…")),
-            Some(found) if found.is_empty() => out.push(note("Git keeps no versions of this project.")),
+            None => out.push(note("Reading git history…")),
+            Some(found) if found.is_empty() => out.push(note("This project has no git history.")),
             Some(found) => out.extend(found.iter().enumerate().map(|(i, r)| self.revision_row(i, r, cx))),
         }
         let file = button("comparefile", "Choose a file…", &theme)

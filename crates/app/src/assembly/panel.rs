@@ -36,9 +36,9 @@ impl Workspace {
             return None;
         }
         let about = format!("{} on the {}", self.progress_in_words()?, side_name(side));
-        let done = self.head_commands(&[("assemble", "Stop building")], cx);
+        let done = self.head_commands(&[("assemble", "End hand assembly")], cx);
         let mut out = vec![
-            self.heading("Build by hand", about, done),
+            self.heading("Hand assembly", about, done),
             self.progress_bar(window, cx),
             self.side_choice(side, cx),
         ];
@@ -130,9 +130,9 @@ impl Workspace {
     /// Makes a button run a command. The mouse leaves the keyboard with the drawing, where the keys to go on work.
     fn step_button(&self, button: Stateful<Div>, id: &'static str, cx: &mut Context<Self>) -> Stateful<Div> {
         let about = match id {
-            "prevline" => "The line before",
-            "nextline" => "The line after",
-            _ => "Tick off what is selected and go on",
+            "prevline" => "Previous line",
+            "nextline" => "Next line",
+            _ => "Tick off the selection and go to the next line",
         };
         button
             .debug_selector(|| id.into())
@@ -184,7 +184,7 @@ impl Workspace {
         });
         let mut rows: Vec<AnyElement> = rows.collect();
         if line.parts.len() > MOST {
-            let more = format!("And {} more, lit on the board.", line.parts.len() - MOST);
+            let more = format!("And {} more, highlighted on the board.", line.parts.len() - MOST);
             rows.push(
                 div()
                     .mt(px(6.))

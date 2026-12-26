@@ -92,13 +92,13 @@ pub(super) fn check_pin(pin: &PinDef) -> Result<(), Error> {
         return Err(Error::Unfit("A pin needs a number."));
     }
     if pin.number.contains(char::is_whitespace) {
-        return Err(Error::Unfit("A pin's number cannot hold spaces."));
+        return Err(Error::Unfit("Pin numbers can't contain spaces."));
     }
     if pin.length < 0 {
-        return Err(Error::Unfit("A pin cannot be shorter than nothing."));
+        return Err(Error::Unfit("The pin length can't be negative."));
     }
     if pin.angle.rem_euclid(90.0) != 0.0 {
-        return Err(Error::Unfit("A pin points right, up, left or down."));
+        return Err(Error::Unfit("Pins can only point right, up, left or down."));
     }
     Ok(())
 }
@@ -128,7 +128,7 @@ fn set_shape(shape: &mut SchShape, to: &Setting) -> Result<(), Error> {
             let by = Point::new(x, y) - start;
             shape.kind.each_point(|p| *p = *p + by);
         }
-        Setting::Width(width) if *width < 0 => return Err(Error::Unfit("A line cannot be thinner than nothing.")),
+        Setting::Width(width) if *width < 0 => return Err(Error::Unfit("The line width can't be negative.")),
         Setting::Width(width) => shape.width = *width,
         Setting::Fill(fill) => shape.fill = *fill,
         _ => {}
@@ -142,10 +142,10 @@ fn set_text(text: &mut SchText, to: &Setting) -> Result<(), Error> {
         Setting::Y(y) => text.at.y = *y,
         Setting::Visible(on) => text.visible = *on,
         Setting::Text(words) => text.text = words.clone(),
-        Setting::TextSize(size) if *size <= 0 => return Err(Error::Unfit("Letters have to be more than nothing.")),
+        Setting::TextSize(size) if *size <= 0 => return Err(Error::Unfit("The text size must be greater than 0.")),
         Setting::TextSize(size) => text.style.size = (*size, *size),
         Setting::Angle(angle) if angle.rem_euclid(90.0) != 0.0 => {
-            return Err(Error::Unfit("A text in a symbol lies flat or stands up."));
+            return Err(Error::Unfit("Symbol text can only be horizontal or vertical."));
         }
         Setting::Angle(angle) => text.angle = angle.rem_euclid(180.0),
         _ => {}
@@ -163,7 +163,7 @@ fn renumber(s: &mut SymbolDef, items: &[Item], number: &Arc<str>) -> Result<(), 
     let [(u, k)] = pins[..] else {
         return match pins.is_empty() {
             true => Ok(()),
-            false => Err(Error::Unfit("Give each pin its number by itself.")),
+            false => Err(Error::Unfit("Select one pin to change its number.")),
         };
     };
     let pin = &mut s.units[u as usize].pins[k as usize];

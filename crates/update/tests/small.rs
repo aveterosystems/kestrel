@@ -203,26 +203,20 @@ fn what_cannot_be_done_says_why() {
             .as_deref()
     };
     assert_eq!(why(Kind::Add, "R2"), None);
-    assert_eq!(
-        why(Kind::Add, "R3"),
-        Some("No footprint is chosen for it in the schematic.")
-    );
+    assert_eq!(why(Kind::Add, "R3"), Some("No footprint set in the schematic."));
     assert_eq!(
         why(Kind::Add, "R4"),
-        Some("Its footprint was not found: the library L has no Gone.")
+        Some("Footprint not found: the library L has no Gone.")
     );
     assert_eq!(
         why(Kind::Add, "R5"),
-        Some("Its footprint was not found: no list of libraries has No.")
+        Some("Footprint not found: library No isn't in any library table.")
     );
     assert_eq!(
         why(Kind::Replace, "R1"),
         Some("R1 is locked. Unlock it to change its footprint.")
     );
-    assert_eq!(
-        why(Kind::Remove, "R9"),
-        Some("R9 is locked. Unlock it to take it away.")
-    );
+    assert_eq!(why(Kind::Remove, "R9"), Some("R9 is locked. Unlock it to remove it."));
     let usual: Vec<_> = all.iter().filter(|p| p.is_usual()).map(|p| &*p.subject).collect();
     assert_eq!(usual, ["R2"]);
 }
@@ -241,8 +235,8 @@ fn a_mark_that_only_the_board_has_goes_with_an_update_unless_it_is_refused() {
         said,
         [
             line("Do not place: off"),
-            line("Not in the parts list: off"),
-            line("Not in the position files: off")
+            line("Excluded from BOM: off"),
+            line("Excluded from position files: off")
         ]
     );
     assert!(all.iter().all(|p| p.is_usual()));

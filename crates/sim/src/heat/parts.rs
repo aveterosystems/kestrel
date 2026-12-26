@@ -32,7 +32,7 @@ impl Builder<'_> {
     fn add_part(&mut self, board: &Board, part: &PartHeat) -> Result<Heated, Failure> {
         let nowhere = || {
             Failure::Problems(vec![Problem::new(format!(
-                "The pads of {} hold no copper, so its heat has nowhere to go.",
+                "The pads of {} have no copper, so heat can't flow out.",
                 part.part
             ))])
         };

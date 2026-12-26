@@ -31,7 +31,7 @@ impl Workspace {
         );
         out.push(heading("Scheme").into_any_element());
         out.push(self.schemes(cx));
-        out.push(heading("Your own").into_any_element());
+        out.push(heading("Custom").into_any_element());
         out.extend(self.own_scheme(cx));
         out.extend(self.sheet_style_choices(cx));
         out.push(

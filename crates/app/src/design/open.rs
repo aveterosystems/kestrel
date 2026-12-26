@@ -33,11 +33,11 @@ use crate::{
 pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, sheet_style: SheetStyle) -> Result<Design, String> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     if !path.exists() {
-        return Err(format!("{name} is not there any more."));
+        return Err(format!("{name} no longer exists."));
     }
     let kind = path.extension().unwrap_or_default().to_string_lossy();
     if !["kicad_pro", "kicad_pcb", "kicad_sch"].contains(&&*kind) {
-        return Err(format!("{name} is not a KiCad project, board or schematic."));
+        return Err(format!("{name} isn't a KiCad project, board or schematic."));
     }
     // Taken before it is read, so that a change made meanwhile is noticed when it is saved.
     let board_path = path.with_extension("kicad_pcb");
@@ -50,7 +50,7 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, sheet_style: S
         None => Stamp::of(&board_path),
     };
     let (board, schematic) = read_both(path, board_copy.as_ref().map(|c| &*c.1), &sheet_copies)
-        .ok_or(format!("The schematic of {name} could not be read."))?;
+        .ok_or(format!("Couldn't read the schematic of {name}."))?;
     let mut notes = vec![];
     // The file that was asked for has to open. The one beside it may fail.
     let must_open = kind == "kicad_pcb" || schematic.is_none();
@@ -63,7 +63,7 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, sheet_style: S
     let must_open = kind == "kicad_sch" || board.is_none();
     let schematic = part("schematic", schematic, must_open, &mut notes)?;
     if board.is_none() && schematic.is_none() {
-        return Err(format!("There is no board or schematic beside {name}."));
+        return Err(format!("No board or schematic next to {name}."));
     }
     note_repairs(board.as_ref(), schematic.as_ref(), &mut notes);
 
@@ -140,7 +140,7 @@ fn part<T>(what: &str, read: Read<T>, must_open: bool, notes: &mut Vec<String>) 
     match read {
         Some(Err(e)) if must_open => Err(e.to_string()),
         Some(Err(e)) => {
-            notes.push(format!("The {what} could not be read. {e}"));
+            notes.push(format!("Couldn't read the {what}. {e}"));
             Ok(None)
         }
         read => Ok(read.and_then(Result::ok)),
@@ -160,11 +160,11 @@ fn note_repairs(board: Option<&LoadedBoard>, schematic: Option<&LoadedSchematic>
     if repairs > 0 {
         let places = if repairs == 1 { "place" } else { "places" };
         notes.push(format!(
-            "Damaged in {repairs} {places}, which were put right to show it. The file is as it was."
+            "Repaired {repairs} damaged {places} to open it. The file on disk wasn't changed."
         ));
     }
     if newer {
-        notes.push("Made by a newer KiCad, so some of it may be missing here.".into());
+        notes.push("Made by a newer version of KiCad. Some content may be missing.".into());
     }
 }
 
@@ -174,16 +174,14 @@ fn read_setup(path: &Path, design: &mut Design, notes: &mut Vec<String>) {
     let setup = match fs::read_to_string(&file) {
         Ok(text) => Setup::from_json(&text),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(Setup::default()),
-        Err(e) => Err(format!("The simulation setup cannot be read: {e}.")),
+        Err(e) => Err(format!("Couldn't read the simulation setup: {e}.")),
     };
     match setup {
         Ok(setup) => {
             design.setup = setup;
             design.setup_file = Some(file);
         }
-        Err(e) => notes.push(format!(
-            "{e} Its file is left as it is, and changes to the setup are not kept."
-        )),
+        Err(e) => notes.push(format!("{e} The file wasn't changed, and new changes won't be saved.")),
     }
 }
 

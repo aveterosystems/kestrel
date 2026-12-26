@@ -57,16 +57,13 @@ impl Workspace {
             }
             None => {
                 let why = match look.piece.path {
-                    Return::Inside => "Here the track runs inside a copper area of its own net, so it is no line.",
-                    _ => "No copper brings the current back here, so there is no impedance to give.",
+                    Return::Inside => "The track is inside a copper area of its own net here.",
+                    _ => "No return path here, so no impedance.",
                 };
                 body.push(remark(why, &theme));
             }
         }
-        body.push(remark(
-            "Cut at A on the board. Click the line to cut it somewhere else.",
-            &theme,
-        ));
+        body.push(remark("Section at A. Click the track to move it.", &theme));
         Some(self.section("Cross-section", "", body, window, cx))
     }
 
@@ -86,7 +83,7 @@ impl Workspace {
             rows.push(row("Gap", unit.full(gap as f64, 3)));
         }
         if piece.apart {
-            rows.push(row("Other track", "Not beside it here"));
+            rows.push(row("Other track", "Not next to it here"));
         }
         let planes = piece.planes.iter().zip(["above", "below"]);
         for (plane, way) in planes.filter_map(|(p, way)| Some(((*p)?, way))) {
@@ -96,9 +93,9 @@ impl Workspace {
         }
         let path = match piece.path {
             Return::Whole => return rows,
-            Return::Partial => "Covers a part of the width only",
-            Return::Beside => "Only copper beside it, on its own layer",
-            Return::AtHole => "Open around the line's own hole",
+            Return::Partial => "Partial width",
+            Return::Beside => "Same layer only (coplanar)",
+            Return::AtHole => "Clearance around the via",
             Return::Missing | Return::Inside => "None",
         };
         rows.push(row("Return path", path));

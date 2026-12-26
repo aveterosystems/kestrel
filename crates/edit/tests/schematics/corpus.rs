@@ -136,7 +136,7 @@ const KNOWN: &[(&str, usize, &str)] = &[
         1,
         "KiCad loses a supply that comes through a bus from a child sheet, by how many dots the sheet has",
     ),
-    ("issue23962", 6, "expressions in @{} are not worked out"),
+    ("issue23962", 6, "expressions in @{} are not calculated"),
     ("netlists/complex_hierarchy/", 2, SHORTED),
     ("demos/video/", 2, SHORTED_BUS),
     ("netlists/video/", 3, SHORTED_BUS),

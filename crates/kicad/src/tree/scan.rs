@@ -66,7 +66,7 @@ pub(super) fn scan(text: &[u8]) -> Result<(Vec<Slot>, Option<usize>), Fault> {
         match kind {
             Token::Open => {
                 if open.is_empty() && !many_roots && !slots.is_empty() {
-                    return Err((range.start, "there is more after the last closing bracket"));
+                    return Err((range.start, "content after the last closing bracket"));
                 }
                 open.push(slots.len() as u32);
                 slots.push(Slot {
@@ -76,21 +76,21 @@ pub(super) fn scan(text: &[u8]) -> Result<(Vec<Slot>, Option<usize>), Fault> {
             }
             Token::Close => {
                 let Some(list) = open.pop() else {
-                    return Err((range.start, "there is a closing bracket too many"));
+                    return Err((range.start, "extra closing bracket"));
                 };
                 slots[list as usize].end = LIST | slots.len() as u32;
             }
-            Token::Word if open.is_empty() => return Err((range.start, "there is text outside the brackets")),
+            Token::Word if open.is_empty() => return Err((range.start, "text outside the brackets")),
             Token::Word => slots.push(Slot {
                 start: range.start as u32,
                 end: range.end as u32,
             }),
-            Token::Unclosed => return Err((range.start, "a text has no closing quote")),
+            Token::Unclosed => return Err((range.start, "missing closing quote")),
             Token::End => break,
         }
     }
     match open.last() {
-        Some(&list) => Err((slots[list as usize].start as usize, "a closing bracket is missing")),
+        Some(&list) => Err((slots[list as usize].start as usize, "missing closing bracket")),
         None => Ok((slots, None)),
     }
 }

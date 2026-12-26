@@ -27,7 +27,7 @@ pub struct Clipboard {
 impl Clipboard {
     pub fn copy(board: &Board, items: &[Item]) -> Result<Self, Error> {
         if items.iter().any(|i| matches!(i, Item::Property(..))) {
-            return Err(Error::Unfit("A text that belongs to a part cannot be copied alone."));
+            return Err(Error::Unfit("Part text can't be copied on its own."));
         }
         // This says why when a group cannot be copied as a whole.
         Units::to_move(board, items)?;
@@ -132,21 +132,21 @@ impl Array {
     /// How far each copy is from the first, and how far it turns about the centre, or why it cannot be made.
     pub fn places(&self) -> Result<Vec<(Point, f64)>, Error> {
         if !(1..=MOST).contains(&self.count()) {
-            return Err(Error::Unfit("An array has from 1 to 1000 copies."));
+            return Err(Error::Unfit("An array can have 1 to 1000 copies."));
         }
         match *self {
             Self::Grid { pitch: Point::ZERO, .. } if self.count() > 1 => {
-                Err(Error::Unfit("The copies would lie on top of each other. Give a pitch."))
+                Err(Error::Unfit("The copies would overlap. Enter a pitch."))
             }
             Self::Grid { rows, columns, pitch } => Ok((0..rows)
                 .flat_map(|r| {
                     (0..columns).map(move |c| (Point::new(pitch.x * Nm::from(c), pitch.y * Nm::from(r)), 0.0))
                 })
                 .collect()),
-            Self::Circle { angle, .. } if !angle.is_finite() => Err(Error::Unfit("That is not an angle.")),
-            Self::Circle { count, angle, .. } if count > 1 && (angle.rem_euclid(360.0) == 0.0) => Err(Error::Unfit(
-                "The copies would lie on top of each other. Give an angle.",
-            )),
+            Self::Circle { angle, .. } if !angle.is_finite() => Err(Error::Unfit("Not a valid angle.")),
+            Self::Circle { count, angle, .. } if count > 1 && (angle.rem_euclid(360.0) == 0.0) => {
+                Err(Error::Unfit("The copies would overlap. Enter an angle."))
+            }
             Self::Circle { count, angle, .. } => Ok((0..count).map(|k| (Point::ZERO, angle * f64::from(k))).collect()),
         }
     }

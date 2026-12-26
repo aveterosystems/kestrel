@@ -18,19 +18,19 @@ pub(super) fn row(s: &mut SymbolDef, pin: Item, count: u32, step: Point, numbers
         return Err(Error::Unfit("Choose a pin to repeat."));
     };
     if count == 0 || count > MOST {
-        return Err(Error::Unfit("A row has from 1 to 1,000 pins."));
+        return Err(Error::Unfit("A row can have 1 to 1,000 pins."));
     }
     if count > 1 && step == Point::ZERO {
-        return Err(Error::Unfit("Pins in a row need a step between them."));
+        return Err(Error::Unfit("Enter a pitch for the row."));
     }
     if count > 1 && numbers == 0 {
-        return Err(Error::Unfit("Each pin of a row needs a number of its own."));
+        return Err(Error::Unfit("Each pin in the row needs a unique number."));
     }
     let unit = &s.units[u as usize];
     let first = unit.pins[k as usize].clone();
     let mut new = vec![];
     for n in 1..i64::from(count) {
-        let number = counted(&first.number, numbers * n).ok_or(Error::Unfit("The numbers would go below zero."))?;
+        let number = counted(&first.number, numbers * n).ok_or(Error::Unfit("Pin numbers can't be negative."))?;
         new.push(New::Pin(PinDef {
             at: first.at + Point::new(step.x * n, step.y * n),
             name: counted(&first.name, n).unwrap_or_else(|| first.name.clone()),

@@ -47,7 +47,7 @@ fn check_loose(c: &mut Checker, group: &Group) {
     c.report(
         Kind::WireDangling,
         wires,
-        "A wire does not join any pin or label.".to_owned(),
+        "Wire isn't connected to anything.".to_owned(),
     );
 }
 
@@ -62,16 +62,12 @@ fn check_ends(c: &mut Checker, group: &Group) {
                 (
                     [wire.start, wire.end],
                     ends.wires[i as usize],
-                    "The end of a wire joins nothing.",
+                    "Wire end isn't connected.",
                 )
             }
             Item::BusEntry(i) => {
                 let (start, end) = sheet.bus_entries[i as usize];
-                (
-                    [start, end],
-                    ends.entries[i as usize],
-                    "The end of a bus entry joins nothing.",
-                )
+                ([start, end], ends.entries[i as usize], "Bus entry end isn't connected.")
             }
             _ => continue,
         };
@@ -104,7 +100,7 @@ fn check_grid(c: &mut Checker, instance: usize) {
     }
     for (item, at) in found {
         let spot = (instance as u32, item);
-        let text = format!("{} is off the grid.", sentence(&c.name(spot)));
+        let text = format!("{} is off grid.", sentence(&c.name(spot)));
         c.report_at(Kind::EndpointOffGrid, vec![spot], at, text);
     }
 }
@@ -134,7 +130,7 @@ fn check_crowds(c: &mut Checker, instance: usize) {
     found.sort_by_key(|f| f.0);
     for (at, spots) in found {
         let names: Vec<String> = spots.iter().map(|&s| c.name(s)).collect();
-        let text = format!("{} all meet at one point.", sentence(&listed(&names)));
+        let text = format!("{} meet at one point.", sentence(&listed(&names)));
         c.report_at(Kind::FourWayJunction, spots, at, text);
     }
 }

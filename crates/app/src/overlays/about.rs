@@ -18,15 +18,14 @@ impl Workspace {
             .child(div().text_color(theme.act).child(icon(icons::MARK).size(px(72.))))
             .child(line(format!("Version {}, an early build.", env!("CARGO_PKG_VERSION"))))
             .child(line(
-                "It opens, checks, simulates, edits and exports KiCad projects. No board has been made from its files yet, \
-                 so run KiCad's own checks before you order anything."
+                "A PCB editor for KiCad projects with built-in simulation. Run KiCad's checks before you order boards."
                     .into(),
             ))
             .child(line(
                 "Free software under the GNU General Public Licence, version 3 or later.".into(),
             ))
             .child(line(
-                "Set in Geist and IBM Plex Sans Condensed, both under the SIL Open Font Licence.".into(),
+                "Fonts: Geist and IBM Plex Sans Condensed, SIL Open Font Licence.".into(),
             ))
             .child(
                 div().mt(px(12.)).flex().child(

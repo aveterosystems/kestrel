@@ -76,7 +76,7 @@ impl Workspace {
         let value = match amount::length(words, self.unit()) {
             _ if words.is_empty() => None,
             Ok(value) if value > 0 => Some(value),
-            Ok(_) => return Some(Err("It has to be more than nothing.")),
+            Ok(_) => return Some(Err("Must be greater than 0.")),
             Err(why) => return Some(Err(why)),
         };
         let pair = self.routing.chosen.pair;
@@ -92,11 +92,11 @@ impl Workspace {
                 let is_size = figure == Figure::NextVia;
                 let via = value.map(|value| if is_size { (value, hole) } else { (size, value) });
                 if via.is_some_and(|(size, hole)| hole >= size) {
-                    return Some(Err("The hole has to be smaller than the via."));
+                    return Some(Err("The hole must be smaller than the via."));
                 }
                 self.choose_via(via, cx);
             }
-            _ if value.is_some_and(|value| value < SMALLEST_BEND) => return Some(Err("Bends are larger than that.")),
+            _ if value.is_some_and(|value| value < SMALLEST_BEND) => return Some(Err("Too small for a bend.")),
             Figure::BendHeight => self.choose_routing(cx, |choices| choices.amplitude = value),
             _ => self.choose_routing(cx, |choices| choices.spacing = value),
         }
@@ -111,7 +111,7 @@ impl Workspace {
         let now = self.routing.pair().map(|pair| pair.route.sizes());
         if now.is_some_and(|(w, g)| width.is_some_and(|width| width != w) || gap.is_some_and(|gap| gap != g)) {
             self.flash(
-                "What is laid keeps its size. The next layer takes what the rules allow.",
+                "The size changes on the next layer. Tracks already laid keep theirs.",
                 cx,
             );
         }
@@ -210,7 +210,7 @@ impl Workspace {
         {
             let limit = self.unit().full(width as f64, 3);
             let words = if width > wanted { "at least" } else { "at most" };
-            self.flash(format!("The rules ask for {words} {limit} here."), cx);
+            self.flash(format!("The rules require {words} {limit} here."), cx);
         }
     }
 }

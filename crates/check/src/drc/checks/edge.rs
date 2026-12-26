@@ -50,7 +50,7 @@ fn off_the_board(scene: &Scene, id: ItemId, item: Item) -> Option<Finding> {
     };
     let is_off = |&at: &Point| scene.boundary.contains(at) == Some(false);
     let at = places[places.len() / 2];
-    let finding = || Finding::new(Kind::EdgeClearance, [id], at).noting("it is not on the board");
+    let finding = || Finding::new(Kind::EdgeClearance, [id], at).noting("it isn't on the board");
     places.iter().all(is_off).then(finding)
 }
 

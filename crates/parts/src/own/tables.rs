@@ -52,7 +52,7 @@ impl OwnLibrary {
             let mut tree = Tree::read(&file).map_err(|why| why.to_string())?;
             let root = tree.root();
             if !tree.repairs().is_empty() || !root.head().ends_with(b"_lib_table") {
-                return Err("KiCad’s list of libraries is damaged. Open it in KiCad first.".into());
+                return Err("KiCad’s library table is damaged. Open it in KiCad first.".into());
             }
             let has_name = |line: Node| {
                 let name = line.get("name").and_then(|name| name.arg(0));

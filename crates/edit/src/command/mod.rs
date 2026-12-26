@@ -315,7 +315,7 @@ impl Command {
                 locked = units.locked.concat();
                 let gone = units.free.concat();
                 if gone.iter().any(|i| matches!(i, Item::Property(..))) {
-                    return Err(Error::Unfit("A text that belongs to a part cannot be deleted alone."));
+                    return Err(Error::Unfit("Part text can't be deleted on its own."));
                 }
                 draft.remove(gone);
             }
@@ -399,7 +399,7 @@ impl Command {
         match self {
             Self::Move { .. } => "Move",
             Self::Rotate { .. } => "Rotate",
-            Self::TurnOver { .. } => "Turn over",
+            Self::TurnOver { .. } => "Flip",
             Self::Delete { .. } => "Delete",
             Self::Duplicate { .. } => "Duplicate",
             Self::Paste { .. } => "Paste",
@@ -430,7 +430,7 @@ fn check_place(p: Point) -> Result<(), Error> {
     if fits(p.x) && fits(p.y) {
         Ok(())
     } else {
-        Err(Error::Unfit("That is further away than a board can reach."))
+        Err(Error::Unfit("That's too far away."))
     }
 }
 
@@ -438,7 +438,7 @@ fn check_angle(angle: f64) -> Result<(), Error> {
     if angle.is_finite() {
         Ok(())
     } else {
-        Err(Error::Unfit("That is not an angle."))
+        Err(Error::Unfit("Not a valid angle."))
     }
 }
 

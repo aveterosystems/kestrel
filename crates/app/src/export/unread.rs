@@ -52,8 +52,8 @@ const HARMLESS: [&str; 39] = [
 /// Words of KiCad's files that a maker or an assembler has to do with, and what they stand for.
 const KNOWN: [(&str, &str); 3] = [
     ("barcode", "barcodes"),
-    ("variant", "variants of parts, as the files are of the main one"),
-    ("variants", "variants of the design, as the files are of the main one"),
+    ("variant", "part variants (the files use the main one)"),
+    ("variants", "design variants (the files use the main one)"),
 ];
 
 /// What will not be in the files of a design, or not as it was meant. Empty when all of it will be.
@@ -61,12 +61,12 @@ pub(super) fn of(design: &Design) -> Vec<String> {
     let Some(file) = &design.file else { return vec![] };
     let mut out = vec![];
     if file.refuses().is_some() {
-        out.push("whatever is new in the KiCad that made the board".to_owned());
+        out.push("features from a newer version of KiCad".to_owned());
     }
     match file.repairs {
         0 => {}
-        1 => out.push("what was damaged in one place of the board's file".to_owned()),
-        places => out.push(format!("what was damaged in {places} places of the board's file")),
+        1 => out.push("damaged content in one place in the board file".to_owned()),
+        places => out.push(format!("damaged content in {places} places in the board file")),
     }
     out.extend(file.notes().iter().filter_map(in_words));
     out
@@ -82,7 +82,7 @@ fn in_words(note: &Note) -> Option<String> {
         NoteKind::LeftOut | NoteKind::Unknown => {
             let known = KNOWN.iter().find(|(word, _)| *word == what);
             known.map_or_else(
-                || format!("“{what}”, which is not known here"),
+                || format!("“{what}” (not recognised)"),
                 |(_, words)| (*words).to_owned(),
             )
         }
@@ -93,7 +93,7 @@ fn in_words(note: &Note) -> Option<String> {
     };
     let line = match note.line {
         0 => String::new(),
-        line => format!(" (line {line} of the board's file)"),
+        line => format!(" (line {line} of the board file)"),
     };
     Some(words + &places + &line)
 }

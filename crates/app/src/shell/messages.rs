@@ -60,7 +60,7 @@ impl Workspace {
             .id("hint")
             .debug_selector(|| "keys that follow".into())
             .role(Role::Status)
-            .aria_label("Keys that can follow")
+            .aria_label("Next key")
             .occlude()
             .flex()
             .flex_wrap()

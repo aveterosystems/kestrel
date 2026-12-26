@@ -129,7 +129,7 @@ pub enum NoFanout {
 
 impl fmt::Display for NoFanout {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("The board has no such part.")
+        f.write_str("That part isn't on the board.")
     }
 }
 
@@ -140,10 +140,10 @@ impl fmt::Display for NotFanned {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::NoNet => "without a net",
-            Self::AloneOnNet => "alone on their net",
+            Self::AloneOnNet => "on single-pin nets",
             Self::HasHole => "through holes",
             Self::ViaMissesPad => "out of the via's reach",
-            Self::Joined => "joined already",
+            Self::Joined => "already connected",
             Self::NoRoom => "without room for a via",
         })
     }
@@ -152,10 +152,10 @@ impl fmt::Display for NotFanned {
 impl fmt::Display for NotEscaped {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::ToArea => "to an area",
+            Self::ToArea => "connected to an area",
             Self::SharedOnPart => "shared with other pads",
-            Self::Paired => "halves of pairs",
-            Self::NoWay => "without a way out",
+            Self::Paired => "in differential pairs",
+            Self::NoWay => "with no escape route",
         })
     }
 }

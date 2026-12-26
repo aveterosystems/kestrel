@@ -68,8 +68,12 @@ impl PanelFiles {
     /// The panel's board and project files, and what to know about them, or why there are none.
     pub(crate) fn make(&self) -> Result<(Vec<File>, Vec<Finding>), String> {
         let text = self.file.text(&self.board)?;
-        let made =
-            ecad_panel::panel(&text, &self.board, &self.layout).map_err(|why| format!("No panel was made. {why}"))?;
+        let made = ecad_panel::panel(&text, &self.board, &self.layout).map_err(|why| {
+            format!(
+                "Couldn't create the \
+                panel. {why}"
+            )
+        })?;
         let mut notes = made.notes;
         let name = format!("{}-panel", self.name);
         let mut files = vec![File {
@@ -83,7 +87,7 @@ impl PanelFiles {
                 about: "Project of the panel".to_owned(),
                 contents: ecad_panel::project(&own, made.copies)?.into_bytes(),
             }),
-            Err(_) => notes.push("The board has no project file, so the panel has KiCad's usual rules.".to_owned()),
+            Err(_) => notes.push("No project file, so the panel uses KiCad's default rules.".to_owned()),
         }
         let note = |what: String| Finding {
             kind: FindingKind::Note,
@@ -103,9 +107,7 @@ impl Workspace {
             return None;
         }
         let Some(file) = self.design.file.clone() else {
-            return Some(Err(
-                "A panel is made from the board's file, and this board has none. Save it first.".into(),
-            ));
+            return Some(Err("Save the board first.".into()));
         };
         Some(Ok(PanelFiles {
             project: file.path.with_extension("kicad_pro"),

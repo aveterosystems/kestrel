@@ -110,7 +110,7 @@ pub(super) fn on_card<'a>(
     }
     let library = library.clone();
     let card = loaded.get(frame.device, scene, move |device, scene| {
-        let flat = flat.ok_or("The flat board is missing.")?;
+        let flat = flat.ok_or("The 2D board is missing.")?;
         let mut solid = GpuScene::new(device, Arc::new(Scene3::build(scene)), flat);
         solid.load(device, library, || {});
         Ok(Made::new(solid))

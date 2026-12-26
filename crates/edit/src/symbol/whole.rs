@@ -33,7 +33,7 @@ impl SymbolSetting {
             Self::Name(_) => "Rename",
             Self::Power(_) => "Change power symbol",
             Self::PinNumbersShown(_) | Self::PinNamesShown(_) | Self::PinNameOffset(_) => "Change pin text",
-            Self::InBom(_) | Self::OnBoard(_) => "Change where the part goes",
+            Self::InBom(_) | Self::OnBoard(_) => "Change part inclusion",
             Self::Interchangeable(_) => "Change interchangeable units",
         }
     }
@@ -48,14 +48,14 @@ pub(super) fn set(s: &mut SymbolDef, to: &SymbolSetting) -> Result<(), Error> {
         SymbolSetting::Name(name) => rename(s, name)?,
         SymbolSetting::Power(on) if *on && s.units.iter().any(|u| u.body == 2) => {
             return Err(Error::Unfit(
-                "A power symbol has one body style. Take the alternate one away first.",
+                "Power symbols can't have an alternate body. Remove it first.",
             ));
         }
         SymbolSetting::Power(on) => s.power = *on,
         SymbolSetting::PinNumbersShown(on) => s.show_pin_numbers = *on,
         SymbolSetting::PinNamesShown(on) => s.show_pin_names = *on,
         SymbolSetting::PinNameOffset(offset) if *offset < 0 => {
-            return Err(Error::Unfit("Pin names cannot stand outside the body."));
+            return Err(Error::Unfit("Pin names can't be outside the body."));
         }
         SymbolSetting::PinNameOffset(offset) => s.pin_name_offset = *offset,
         SymbolSetting::InBom(on) => s.in_bom = *on,
@@ -81,7 +81,7 @@ fn interchangeable(s: &mut SymbolDef, on: bool) {
 fn rename(s: &mut SymbolDef, name: &str) -> Result<(), Error> {
     let name = name.trim();
     if name.is_empty() || name.contains([':', '/', '\\', '"']) {
-        return Err(Error::Unfit("A symbol's name cannot be empty or hold : / \\ or \"."));
+        return Err(Error::Unfit("A symbol name can't be empty or contain : / \\ or \"."));
     }
     let (library, old) = s.id.split_once(':').unwrap_or(("", &s.id));
     let old = old.to_owned();
@@ -172,7 +172,7 @@ pub(super) fn rename_fields(s: &mut SymbolDef, items: &[Item], name: &str) -> Re
     let [k] = fields[..] else {
         return match fields.is_empty() {
             true => Ok(()),
-            false => Err(Error::Unfit("Give each field its name by itself.")),
+            false => Err(Error::Unfit("Select one field to rename it.")),
         };
     };
     let name = name.trim();
@@ -181,7 +181,7 @@ pub(super) fn rename_fields(s: &mut SymbolDef, items: &[Item], name: &str) -> Re
         return Ok(());
     }
     if is_mandatory(old) {
-        return Err(Error::Unfit("The fields every symbol has keep their names."));
+        return Err(Error::Unfit("Standard fields can't be renamed."));
     }
     check_field_name(s, name)?;
     s.properties[k as usize].name = name.into();
@@ -190,10 +190,10 @@ pub(super) fn rename_fields(s: &mut SymbolDef, items: &[Item], name: &str) -> Re
 
 fn check_field_name(s: &SymbolDef, name: &str) -> Result<(), Error> {
     if name.is_empty() || name.contains('"') {
-        return Err(Error::Unfit("A field needs a name without quotes."));
+        return Err(Error::Unfit("Field names can't be empty or contain quotes."));
     }
     if s.properties.iter().any(|p| p.name.eq_ignore_ascii_case(name)) {
-        return Err(Error::Unfit("The symbol has a field of that name already."));
+        return Err(Error::Unfit("A field with that name already exists."));
     }
     Ok(())
 }
@@ -201,7 +201,7 @@ fn check_field_name(s: &SymbolDef, name: &str) -> Result<(), Error> {
 /// Another function for the pins with a number, named on from those it has, of the pin's own kind.
 pub(super) fn add_alternate(s: &mut SymbolDef, pin: &str) -> Result<(), Error> {
     let found = s.units.iter().flat_map(|u| &u.pins).find(|p| &*p.number == pin);
-    let pin = found.ok_or(Error::Unfit("The symbol has no pin with that number."))?;
+    let pin = found.ok_or(Error::Unfit("No pin with that number."))?;
     let taken = |name: &str| s.functions.iter().any(|f| f.pin == pin.number && &*f.name == name);
     let name = (1..)
         .map(|n| format!("ALT{n}"))
@@ -220,16 +220,16 @@ pub(super) fn set_alternate(s: &mut SymbolDef, at: usize, to: PinFunction) -> Re
     let old = s
         .functions
         .get(at)
-        .ok_or(Error::Unfit("That function is no longer there."))?;
+        .ok_or(Error::Unfit("That function no longer exists."))?;
     if to.pin != old.pin {
-        return Err(Error::Unfit("A function stays with its pin."));
+        return Err(Error::Unfit("Functions can't move to another pin."));
     }
     if to.name.trim().is_empty() {
         return Err(Error::Unfit("A function needs a name."));
     }
     let taken = (s.functions.iter().enumerate()).any(|(n, f)| n != at && f.pin == to.pin && f.name == to.name);
     if taken {
-        return Err(Error::Unfit("The pin has a function of that name already."));
+        return Err(Error::Unfit("The pin already has a function with that name."));
     }
     s.functions[at] = to;
     Ok(())
@@ -237,7 +237,7 @@ pub(super) fn set_alternate(s: &mut SymbolDef, at: usize, to: PinFunction) -> Re
 
 pub(super) fn remove_alternate(s: &mut SymbolDef, at: usize) -> Result<(), Error> {
     if at >= s.functions.len() {
-        return Err(Error::Unfit("That function is no longer there."));
+        return Err(Error::Unfit("That function no longer exists."));
     }
     s.functions.remove(at);
     Ok(())

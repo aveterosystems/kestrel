@@ -73,7 +73,7 @@ impl Workspace {
             "redo" if editor.history.to_redo().is_none() => Some("Nothing to redo.".into()),
             _ if OWN.contains(&id) || SYMBOL_TOOLS.contains(&id) || place == Some(Place::Symbol) => None,
             _ if self.edits(id) || matches!(place, Some(Place::Schematic | Place::Board)) => {
-                Some("That works on the schematic. Go back to it first.".into())
+                Some("Switch to the schematic first.".into())
             }
             _ => return None,
         })

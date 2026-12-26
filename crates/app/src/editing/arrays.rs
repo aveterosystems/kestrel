@@ -47,7 +47,7 @@ impl Workspace {
     /// Opens the popover that asks how to lay the copies out, once something has been copied.
     pub(crate) fn ask_for_array(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.editing.clipboard.is_none() {
-            return self.flash("Copy something first, then paste it as an array.", cx);
+            return self.flash("Copy something first.", cx);
         }
         self.open_popover(Popover::Array, None, window, cx);
     }
@@ -71,7 +71,7 @@ impl Workspace {
             (
                 [Figure::Count, Figure::Step],
                 [Figure::CentreX, Figure::CentreY],
-                "Centre from the middle of what was copied",
+                "Centre, from the middle of the copied items",
             )
         } else {
             (
@@ -80,12 +80,11 @@ impl Workspace {
                 "Pitch",
             )
         };
-        let renumber = tick("renumber", "Number the parts anew", chosen.renumber, &theme).on_click(cx.listener(
-            |this, _, _, cx| {
+        let renumber =
+            tick("renumber", "Renumber parts", chosen.renumber, &theme).on_click(cx.listener(|this, _, _, cx| {
                 this.editing.array.renumber = !this.editing.array.renumber;
                 cx.notify();
-            },
-        ));
+            }));
         let paste = main_button("pastearray", "Paste", &theme)
             .debug_selector(|| "pastearray".into())
             .w_full()

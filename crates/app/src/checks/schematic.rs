@@ -10,8 +10,7 @@ use super::{
 };
 use crate::design::Design;
 
-const NO_KICAD: &str = "KiCad was not found on this computer, so symbols and footprints were not compared with their \
-                        libraries.";
+const NO_KICAD: &str = "KiCad isn't installed, so symbols and footprints weren't compared with their libraries.";
 
 /// Reads the libraries the schematic uses, which can take seconds, and says what could not be compared with them.
 pub(super) fn libraries(design: &Design) -> (Option<Libraries>, Vec<String>) {
@@ -33,7 +32,7 @@ pub(super) fn libraries(design: &Design) -> (Option<Libraries>, Vec<String>) {
         .filter(|l| matches!(l.1, Library::Unknown))
         .map(|l| l.0);
     let unread = symbols.chain(footprints);
-    let notes = unread.map(|name| format!("The library {name} could not be read, so nothing was compared with it."));
+    let notes = unread.map(|name| format!("Couldn't read the library {name}. Items from it weren't compared."));
     let notes = notes.collect();
     (Some(libraries), notes)
 }
@@ -42,7 +41,7 @@ pub(super) fn libraries(design: &Design) -> (Option<Libraries>, Vec<String>) {
 pub(super) fn not_built(settings: &ErcSettings) -> Option<String> {
     let kind = erc::Kind::SimulationModelIssue;
     let severity = settings.severities.get(kind.key()).copied().unwrap_or(kind.usual());
-    (severity != Severity::Ignore).then(|| "The models of the circuit simulation are not checked yet.".to_owned())
+    (severity != Severity::Ignore).then(|| "Simulation models aren't checked yet.".to_owned())
 }
 
 pub(super) fn check(design: &Design, settings: &ErcSettings, libraries: Option<&Libraries>) -> Findings {

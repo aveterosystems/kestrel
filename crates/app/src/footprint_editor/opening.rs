@@ -43,7 +43,7 @@ impl Workspace {
             let read = read.await;
             let _ = this.update_in(cx, |this, window, cx| match read {
                 Ok(read) => this.start_footprint(Some(path), read.text, read.footprint, window, cx),
-                Err(why) => this.flash(format!("The footprint could not be opened: {why}"), cx),
+                Err(why) => this.flash(format!("Couldn't open the footprint: {why}"), cx),
             });
         })
         .detach();
@@ -55,7 +55,7 @@ impl Workspace {
         let read = parse_footprint(text.into_bytes(), NEW_NAME.as_ref(), &plain_layers());
         match read {
             Ok(read) => self.start_footprint(None, read.text, read.footprint, window, cx),
-            Err(why) => self.flash(format!("A new footprint could not be made: {why}"), cx),
+            Err(why) => self.flash(format!("Couldn't create a footprint: {why}"), cx),
         }
     }
 

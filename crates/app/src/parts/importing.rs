@@ -33,7 +33,7 @@ pub(super) struct Choice {
     turn: u8,
 }
 
-const FAULT: &str = "This zip could not be read.";
+const FAULT: &str = "Couldn't read this zip.";
 
 impl Workspace {
     /// Asks for a zip.
@@ -53,7 +53,7 @@ impl Workspace {
                         this.import_zip(path, window, cx);
                     }
                 }
-                Err(why) => this.flash(format!("Could not ask for a file: {why}"), cx),
+                Err(why) => this.flash(format!("Couldn't open the file dialogue: {why}"), cx),
             });
         })
         .detach();
@@ -160,7 +160,7 @@ impl Workspace {
     pub(super) fn keep_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(import) = &self.parts.import else { return };
         let Some(own) = self.parts.places.own.clone() else {
-            return self.flash("There is no folder for your parts on this computer.", cx);
+            return self.flash("No folder for your parts on this computer.", cx);
         };
         let (part, replaces) = (import.part.clone(), !import.taken.is_empty());
         let folders = self.parts.places.folders.clone();
@@ -170,7 +170,7 @@ impl Workspace {
             Ok::<_, NotAdded>(own.listing(&folders))
         });
         self.parts.loading = Some(cx.spawn_in(window, async move |this, cx| {
-            let failed = || Err(NotAdded::Failed("The part could not be added.".into()));
+            let failed = || Err(NotAdded::Failed("Couldn't add the part.".into()));
             let added = made.await.unwrap_or_else(failed);
             let _ = this.update_in(cx, |this, window, cx| match added {
                 Ok(listing) => this.import_kept(id, listing, window, cx),
@@ -188,7 +188,7 @@ impl Workspace {
     /// Shows the part where it is now.
     fn import_kept(&mut self, id: String, listing: Listing, window: &mut Window, cx: &mut Context<Self>) {
         let name = id.split_once(':').map_or(&*id, |(_, name)| name);
-        self.flash(format!("Added {name} to my parts."), cx);
+        self.flash(format!("Added {name} to My parts."), cx);
         self.parts.import = None;
         self.parts.asks_kicad = listing == Listing::Missing;
         self.parts.shelf = Shelf::Mine;
@@ -209,10 +209,10 @@ impl Workspace {
         let folders = self.parts.places.folders.clone();
         let made = in_background(cx, move || own.list_in_kicad(&folders));
         cx.spawn(async move |this, cx| {
-            let failed = || Err("KiCad’s list could not be changed.".into());
+            let failed = || Err("Couldn't update KiCad’s library list.".into());
             let done = made.await.unwrap_or_else(failed);
             let _ = this.update(cx, |this, cx| match done {
-                Ok(_) => this.flash("KiCad has your parts from its next start on.", cx),
+                Ok(_) => this.flash("Your parts will be available when KiCad restarts.", cx),
                 Err(why) => this.flash(why, cx),
             });
         })

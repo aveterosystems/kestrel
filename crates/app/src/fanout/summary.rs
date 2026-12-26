@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use ecad_route::fanout::{Fanned, Fanout};
 
-/// Such as "Fanned out 617 of 784 pads of IC14, 280 carried out. Not fanned out: 162 alone on their net."
+/// Such as "Fanned out 617 of 784 pads of IC14, 280 escaped. Not fanned out: 162 on single-pin nets."
 pub(super) fn of(fanout: &Fanout, reference: &str) -> String {
     let (fanned, asked) = (fanout.fanned(), fanout.pads.len());
     let escapes: Vec<_> = fanout
@@ -19,9 +19,9 @@ pub(super) fn of(fanout: &Fanout, reference: &str) -> String {
         .collect();
     let out = escapes.iter().filter(|escape| escape.is_ok()).count();
     let mut words = match fanned {
-        0 => format!("No pad of {reference} could be fanned out."),
+        0 => format!("Couldn't fan out any pads of {reference}."),
         _ if escapes.is_empty() => format!("Fanned out {fanned} of {asked} pads of {reference}."),
-        _ => format!("Fanned out {fanned} of {asked} pads of {reference}, {out} carried out."),
+        _ => format!("Fanned out {fanned} of {asked} pads of {reference}, {out} escaped."),
     };
     let not_fanned = counted(
         fanout
@@ -34,7 +34,7 @@ pub(super) fn of(fanout: &Fanout, reference: &str) -> String {
             .iter()
             .filter_map(|escape| escape.err().map(|why| why.to_string())),
     );
-    for (name, list) in [("Not fanned out", not_fanned), ("Not carried out", not_out)] {
+    for (name, list) in [("Not fanned out", not_fanned), ("Not escaped", not_out)] {
         if !list.is_empty() {
             words.push_str(&format!(" {name}: {list}."));
         }
@@ -42,7 +42,7 @@ pub(super) fn of(fanout: &Fanout, reference: &str) -> String {
     words
 }
 
-/// "162 alone on their net, 5 without room for a via", the most first.
+/// "162 on single-pin nets, 5 without room for a via", the most first.
 fn counted(reasons: impl Iterator<Item = String>) -> String {
     let mut count: BTreeMap<String, usize> = BTreeMap::new();
     for reason in reasons {
@@ -90,8 +90,8 @@ mod tests {
         };
         assert_eq!(
             of(&fanout, "U1"),
-            "Fanned out 2 of 5 pads of U1, 1 carried out. Not fanned out: 2 alone on their net, \
-             1 without room for a via. Not carried out: 1 without a way out."
+            "Fanned out 2 of 5 pads of U1, 1 escaped. Not fanned out: 2 on single-pin nets, \
+             1 without room for a via. Not escaped: 1 with no escape route."
         );
     }
 
@@ -103,7 +103,7 @@ mod tests {
         };
         assert_eq!(
             of(&fanout, "J1"),
-            "No pad of J1 could be fanned out. Not fanned out: 1 without a net."
+            "Couldn't fan out any pads of J1. Not fanned out: 1 without a net."
         );
     }
 }

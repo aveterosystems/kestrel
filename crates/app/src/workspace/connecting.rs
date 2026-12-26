@@ -89,7 +89,7 @@ impl Workspace {
                     }
                     Err(_) => {
                         this.connections = None;
-                        this.flash("What is still to route could not be worked out.", cx);
+                        this.flash("Couldn't find the unrouted connections.", cx);
                     }
                 }
                 if std::mem::take(&mut this.connect_again) {

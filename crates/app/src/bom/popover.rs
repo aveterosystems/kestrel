@@ -22,7 +22,7 @@ impl Workspace {
 
     /// The button over the table that says which preset is on show.
     pub(crate) fn columns_button(&self, cx: &mut Context<Self>) -> AnyElement {
-        let name = self.settings.bom.name().unwrap_or("Own columns").to_owned();
+        let name = self.settings.bom.name().unwrap_or("Custom columns").to_owned();
         let button = chooser("bomcolumns", "Columns and presets", name, &self.theme)
             .debug_selector(|| "columns".into())
             .max_w(px(150.))
@@ -50,8 +50,8 @@ impl Workspace {
                 .mt(px(12.))
                 .text_color(self.theme.ink3)
                 .child(
-                    "Parts that are the same in every column share a line. Drag a title to move its column, or its \
-                     edge to make it wider. The exported file has the same columns.",
+                    "Identical parts share a row. Drag a column title to move it, or its edge to resize it. \
+                        Exports use the same columns.",
                 )
                 .into_any_element(),
         );
@@ -109,8 +109,8 @@ impl Workspace {
 
     pub(crate) fn not_fitted_tick(&self, cx: &mut Context<Self>) -> AnyElement {
         let on = self.settings.bom.now.not_fitted;
-        tick("notfitted", "List parts that are not fitted", on, &self.theme)
-            .debug_selector(|| "List parts that are not fitted".into())
+        tick("notfitted", "Include parts not fitted", on, &self.theme)
+            .debug_selector(|| "Include parts not fitted".into())
             .on_click(cx.listener(move |this, _, _, cx| this.change_columns(cx, |set| set.not_fitted = !on)))
             .into_any_element()
     }

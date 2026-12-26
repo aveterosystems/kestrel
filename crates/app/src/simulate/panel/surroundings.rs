@@ -13,7 +13,7 @@ use crate::{
     workspace::Workspace,
 };
 
-const HELD: &[(&str, Standing)] = &[("Lies flat", Standing::Flat), ("Stands as drawn", Standing::Upright)];
+const HELD: &[(&str, Standing)] = &[("Lies flat", Standing::Flat), ("Upright, as drawn", Standing::Upright)];
 const SIDES: &[(&str, Option<WindFrom>)] = &[
     ("Not known", None),
     ("The left", Some(WindFrom::Left)),
@@ -52,7 +52,7 @@ impl Workspace {
             if air.speed > 0. {
                 let from = self.one_of(
                     "wind from",
-                    "Where the air comes from",
+                    "Wind direction",
                     SIDES,
                     air.wind_from,
                     cx,

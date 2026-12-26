@@ -25,7 +25,7 @@ impl Workspace {
         let question = Question {
             level: PromptLevel::Warning,
             words: format!("Save the changes to the {} {}?", keeping.what, keeping.name),
-            detail: "They are lost if you do not save them.".into(),
+            detail: "Unsaved changes will be lost.".into(),
             answers: &[
                 PromptButton::ok("Save"),
                 PromptButton::new("Don't save"),

@@ -57,15 +57,15 @@ impl Workspace {
         };
         let here = left(&self.bom.list);
         if here > 0 {
-            return format!("Nothing is left in the lines on show. The filter hides {here} still to place.");
+            return format!("Everything listed is placed. The filter hides {here} still to place.");
         }
         let side = other(assembly.side);
         let there = left(&PartsList::new(board, &self.list_choice(), Some(side)));
-        let done = format!("Every part on the {} is placed.", side_name(assembly.side));
+        let done = format!("All parts on the {} are placed.", side_name(assembly.side));
         match there {
             0 => done,
-            1 => format!("{done} One is left on the {}.", side_name(side)),
-            _ => format!("{done} {there} are left on the {}.", side_name(side)),
+            1 => format!("{done} 1 left on the {}.", side_name(side)),
+            _ => format!("{done} {there} left on the {}.", side_name(side)),
         }
     }
 }

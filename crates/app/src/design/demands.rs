@@ -61,7 +61,7 @@ impl Demands {
 }
 
 fn why(error: ecad_kicad::Error) -> String {
-    format!("What the project asks for could not be read. {error}")
+    format!("Couldn't read the project settings. {error}")
 }
 
 /// What was wrong in the files and is not in the design.

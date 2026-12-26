@@ -103,6 +103,6 @@ fn back_drills_that_do_not_fit_the_stack_are_found() {
     assert_eq!(found.len(), 1, "{all:?}");
     assert_eq!(
         found[0].note.as_deref(),
-        Some("A back drill leaves no copper of its hole.")
+        Some("The back drill removes the whole barrel.")
     );
 }

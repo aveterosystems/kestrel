@@ -103,7 +103,7 @@ impl Workspace {
                 }
             }
             Err(why) if leaving => {
-                self.flash(format!("{why} {} stays as it was.", figure.name()), cx);
+                self.flash(format!("{why} {} wasn't changed.", figure.name()), cx);
                 self.fill_figure_box(figure, shown.to_owned(), window, cx);
             }
             Err(why) => self.editing.boxes.refuse(&figure, why.into()),
@@ -116,7 +116,7 @@ impl Workspace {
         let length = || amount::length(words, unit);
         let count = || match amount::plain(words) {
             Ok(n) if n.fract() == 0.0 && (1.0..=1000.0).contains(&n) => Ok(n as u32),
-            _ => Err("A count is a whole number from 1 to 1000."),
+            _ => Err("The count must be 1 to 1000."),
         };
         if let Some(set) = self.set_copper_choice(figure, words)? {
             return Ok(set);
@@ -126,7 +126,7 @@ impl Workspace {
             Figure::HoleSize => {
                 let drill = length()?;
                 if !HOLES.contains(&drill) {
-                    return Err("A mounting hole has to be from 0.1 mm to 100 mm across.");
+                    return Err("The hole diameter must be 0.1 to 100 mm.");
                 }
                 self.settings.outlines.hole_drill = drill;
             }
@@ -140,11 +140,11 @@ impl Workspace {
             Figure::Step => array.step = amount::angle(words)?,
             Figure::DxfScale => match amount::plain(words) {
                 Ok(scale) if scale > 0. && scale.is_finite() => self.dxf.scale = scale,
-                _ => return Err("The scale has to be a number above zero."),
+                _ => return Err("The scale must be greater than 0."),
             },
             Figure::DxfWidth => match length()? {
                 width if width > 0 => self.dxf.width = width,
-                _ => return Err("A line has to be wider than nothing."),
+                _ => return Err("The line width must be greater than 0."),
             },
             Figure::DxfX => self.dxf.offset.x = length()?,
             Figure::DxfY => self.dxf.offset.y = length()?,

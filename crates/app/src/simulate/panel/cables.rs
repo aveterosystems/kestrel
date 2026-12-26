@@ -26,14 +26,11 @@ impl Workspace {
             body.push(self.cable(part, window, cx));
         }
         if self.can_have_cable().iter().all(Vec::is_empty) {
-            body.push(remark(
-                "To give a part a cable, click it on the board first.",
-                &self.theme,
-            ));
+            body.push(remark("Click a part on the board to add a cable to it.", &self.theme));
         } else {
             body.push(self.cable_adder(cx));
-            let about =
-                "A cable takes heat off the board. For a part that is not in the list, click it on the board first.";
+            let about = "Cables carry heat off the board. To add one to a part not listed, click the part on the board \
+                    first.";
             body.push(remark(about, &self.theme));
         }
         self.section("Cables", "", body, window, cx)
@@ -64,7 +61,7 @@ impl Workspace {
             rows.extend(self.cable_details(part, &name, window, cx));
         }
         let sure = guessed.map(|on| {
-            tick(("cable guessed", part), "The size is a guess", on, &self.theme)
+            tick(("cable guessed", part), "Size assumed", on, &self.theme)
                 .on_click(cx.listener(move |this, _, _, cx| this.change_cable(part, cx, |c| c.guessed = !on)))
         });
         div()
@@ -86,7 +83,7 @@ impl Workspace {
         let value = move |this: &Self| this.cable_at(part).map_or(String::new(), |c| c.pads.join(", "));
         let pins = self.figure_field(
             Figure::CablePins(part),
-            format!("Pins of {name} that have a wire"),
+            format!("Pins of {name} with a wire"),
             value,
             window,
             cx,
@@ -103,7 +100,7 @@ impl Workspace {
             };
             let label = format!("Current in each wire at {name}");
             let amps = self.figure_field(Figure::CableAmps(part), label, value, window, cx);
-            rows.push(("Amps in each".into(), in_a_row(amps)));
+            rows.push(("Current per wire, A".into(), in_a_row(amps)));
         }
         let answer = self.simulation.heat.as_ref();
         let stale = answer.is_some_and(|a| self.simulation.is_old(a, &self.design));
@@ -121,7 +118,7 @@ impl Workspace {
         let what = if does.watts < 0. { "Brings" } else { "Takes off" };
         say(what, format!("{} W", figure_of(does.watts.abs())));
         if does.amps > 0. {
-            say("Far away", format!("{:.0} °C by its own current", does.far));
+            say("Far away", format!("{:.0} °C from its own current", does.far));
         }
         rows
     }

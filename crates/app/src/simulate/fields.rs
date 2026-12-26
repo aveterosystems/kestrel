@@ -92,10 +92,7 @@ impl Workspace {
             Some(_) if leaving => {
                 // It is made again with the figure that still counts.
                 self.simulation.fields.remove(&what);
-                self.flash(
-                    format!("“{words}” cannot be used here. The figure stays as it was."),
-                    cx,
-                );
+                self.flash(format!("“{words}” isn't valid here. The value wasn't changed."), cx);
             }
             _ => {}
         }

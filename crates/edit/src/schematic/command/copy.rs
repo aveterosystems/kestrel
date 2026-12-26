@@ -52,9 +52,7 @@ impl Clipboard {
             .iter()
             .any(|i| matches!(i.item, Item::Field(..) | Item::SheetPin(..)))
         {
-            return Err(Error::Unfit(
-                "What is part of a symbol or sheet cannot be copied alone.",
-            ));
+            return Err(Error::Unfit("Parts of a symbol or sheet can't be copied on their own."));
         }
         let mut sheets = by_sheet(schematic, items)?.into_iter();
         let (Some((sheet, items)), None) = (sheets.next(), sheets.next()) else {
@@ -162,7 +160,7 @@ impl Clipboard {
                 Some(
                     draft
                         .sheet_of_file(&file)
-                        .ok_or(Error::Unfit("This project has no file for a sheet that was copied."))?,
+                        .ok_or(Error::Unfit("The file for a copied sheet isn't in this project."))?,
                 )
             };
             child.uuid = new_uuid();

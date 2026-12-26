@@ -211,7 +211,7 @@ impl Workspace {
             list.push(relay(name.into(), |l, p| l.nudge(p, true)));
         }
         if groups.get(i).is_some_and(|g| g.len() > 1) {
-            list.push(relay("Take out of the tabs".into(), Layout::take_out));
+            list.push(relay("Move out of tabs".into(), Layout::take_out));
         }
         for (k, to) in layout.fronts(side).into_iter().enumerate() {
             if k != i {

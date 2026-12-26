@@ -17,9 +17,7 @@ pub fn outline(board: &Board) -> Result<Outlines, Problem> {
     }
     let joined = copper::join(&closed, FillRule::EvenOdd);
     if joined.is_empty() {
-        return Err(Problem::new(
-            "This board has no outline. Draw one on the edge layer, then run again.",
-        ));
+        return Err(Problem::new("No board outline. Draw one on Edge.Cuts, then run again."));
     }
     Ok(joined)
 }
@@ -107,7 +105,7 @@ fn close(mut chain: Vec<Point>, open: &mut Vec<Vec<Point>>) -> Result<Vec<Point>
         let Some(next) = next.filter(|&i| near(&open[i]) <= JOIN) else {
             return Err(Problem {
                 text: format!(
-                    "The board outline is open at {:.2}, {:.2} mm. Join its ends, then run again.",
+                    "The board outline is open at {:.2}, {:.2} mm. Close it, then run again.",
                     end.x as f64 * 1e-6,
                     end.y as f64 * 1e-6
                 ),

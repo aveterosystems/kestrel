@@ -80,7 +80,7 @@ fn a_damaged_schematic_is_said_once_and_the_last_one_stays(cx: &mut TestAppConte
             .map(|toast| toast.text.to_string())
             .unwrap_or_default();
         assert!(
-            said.starts_with("The schematic was changed, but could not be read again."),
+            said.starts_with("The schematic changed on disk but couldn't be reloaded."),
             "{said}"
         );
     });

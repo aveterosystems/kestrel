@@ -122,6 +122,6 @@ impl Fragment {
     pub fn finish(self) -> Result<String, Error> {
         let text = self.tree.to_bytes();
         let text = text[self.before..text.len() - AFTER.len()].to_vec();
-        String::from_utf8(text).map_err(|_| Error::Edit("the item has text that is not Unicode"))
+        String::from_utf8(text).map_err(|_| Error::Edit("the item has text that isn't Unicode"))
     }
 }

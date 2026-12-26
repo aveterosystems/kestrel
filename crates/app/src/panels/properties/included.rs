@@ -12,13 +12,9 @@ use crate::{
 
 /// What is chosen for a part, with what the chip says when it is pointed at.
 const CHIPS: [(Mark, &str, &str); 3] = [
-    (Mark::NotOnBoard, "Board", "It gets a footprint on the board"),
-    (
-        Mark::NotInPartsList,
-        "Parts list",
-        "It is listed among the parts to buy",
-    ),
-    (Mark::DoNotPlace, "Assembly", "It is placed when the board is assembled"),
+    (Mark::NotOnBoard, "Board", "Has a footprint on the board"),
+    (Mark::NotInPartsList, "Parts list", "Listed in the bill of materials"),
+    (Mark::DoNotPlace, "Assembly", "Fitted during assembly"),
 ];
 
 impl Workspace {

@@ -67,14 +67,14 @@ impl<'a> NetTable<'a> {
         let quoted = first.raw().starts_with(b"\"");
         let by_number = first.integer().filter(|_| !quoted).and_then(|n| self.by_number.get(&n));
         let Some(id) = by_number.copied().or_else(|| self.named(first)) else {
-            notes.problem("a net that is not in the list of nets", node);
+            notes.problem("a net missing from the net list", node);
             return NetId::NONE;
         };
         // A pad gives the name as well. KiCad leaves it unconnected when the two do not agree.
         if let (Some(name), Some(_)) = (node.arg(1), by_number)
             && self.named(name) != Some(id)
         {
-            notes.problem("a net number and name that do not agree", node);
+            notes.problem("a net whose number and name don't match", node);
             return NetId::NONE;
         }
         id

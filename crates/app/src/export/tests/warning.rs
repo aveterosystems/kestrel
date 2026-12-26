@@ -31,16 +31,16 @@ fn a_board_with_faults_says_so_and_can_still_be_exported(cx: &mut TestAppContext
         let warnings = this.export_warnings();
         let words: Vec<_> = warnings.iter().map(|w| w.words.as_str()).collect();
         assert!(
-            words[0].ends_with("Files made now will include them."),
+            words[0].ends_with("You can still export."),
             "the gravest first: {words:?}"
         );
         assert_eq!(warnings[0].severity, Severity::Error);
         assert!(words.contains(&"1 connection to route."), "{words:?}");
         assert!(
-            words.contains(&"One copper area is not filled, and will be missing."),
+            words.contains(&"1 copper area isn't filled and will be missing."),
             "{words:?}"
         );
-        assert!(words.contains(&"1 thing will be missing or not exact."), "{words:?}");
+        assert!(words.contains(&"1 item can't be exported exactly."), "{words:?}");
     });
     click("Export files", cx);
     view.update(cx, |this, _| {
@@ -63,12 +63,9 @@ fn checks_that_find_errors_stop_the_files(cx: &mut TestAppContext) {
     view.update(cx, |this, _| {
         assert_eq!(written(this), None, "nothing is made");
         let note = this.export.note.clone().unwrap_or_default();
-        assert!(note.starts_with("Nothing was made, as the checks found"), "{note}");
+        assert!(note.starts_with("Nothing exported. The checks found"), "{note}");
         let words = this.export_warnings()[0].words.clone();
-        assert!(
-            words.ends_with("Nothing will be made until they are put right."),
-            "{words}"
-        );
+        assert!(words.ends_with("Fix these before exporting."), "{words}");
     });
     assert!(!here.at("fab").exists(), "no folder of files");
 }
@@ -77,10 +74,10 @@ fn checks_that_find_errors_stop_the_files(cx: &mut TestAppContext) {
 fn the_buttons_lead_to_what_is_wrong(cx: &mut TestAppContext) {
     let here = Folder::new("leads");
     let (view, cx) = shown(here.design(FAULTY), cx);
-    click("lead See what", cx);
+    click("lead Show", cx);
     view.update(cx, |this, _| {
         assert!(this.export.lists_unread);
-        assert_eq!(this.export.unread, ["barcodes (line 10 of the board's file)"]);
+        assert_eq!(this.export.unread, ["barcodes (line 10 of the board file)"]);
     });
     click("lead See checks", cx);
     assert!(cx.debug_bounds("export").is_none());
@@ -113,7 +110,7 @@ fn a_change_warns_until_it_is_saved(cx: &mut TestAppContext) {
     cx.run_until_parked();
     view.update(cx, |this, _| {
         let words: Vec<_> = this.export_warnings().into_iter().map(|w| w.words).collect();
-        let old = "Copper areas were not filled again since the board has changed.";
+        let old = "Copper areas are out of date.";
         assert!(words.iter().any(|w| w == old), "{words:?}");
     });
     click("lead Refill", cx);

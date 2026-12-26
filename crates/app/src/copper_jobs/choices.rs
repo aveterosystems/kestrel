@@ -23,13 +23,13 @@ impl Workspace {
         };
         let share = || match amount::plain(words) {
             Ok(n) if (1.0..=100.0).contains(&n) => Ok(n / 100.),
-            _ => Err("A share is a number from 1 to 100."),
+            _ => Err("Enter a percentage from 1 to 100."),
         };
         let sizes = "A teardrop can be at most 100 mm.";
         let mut setup = self.teardrop_setup();
         match figure {
             Figure::Pitch => {
-                self.copper_jobs.pitch = length(PITCHES, "The pitch has to be from 0.2 mm to 50 mm.")?;
+                self.copper_jobs.pitch = length(PITCHES, "The pitch must be 0.2 to 50 mm.")?;
                 return Ok(Some(()));
             }
             Figure::TeardropLength => setup.round.length_ratio = share()?,

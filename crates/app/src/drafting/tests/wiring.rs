@@ -34,7 +34,7 @@ fn a_wire_goes_from_pin_to_wire(cx: &mut TestAppContext) {
         assert_eq!(this.drafting.history().depth(), 1, "nothing is drawn yet");
     });
     click(&view, cx, (75.8, 58.2));
-    assert_eq!(said(&view, cx), "Joined to MID.");
+    assert_eq!(said(&view, cx), "Connected to MID.");
     assert_eq!(joined(&view, cx, "MID"), ["C1.1", "R1.2", "R2.1", "R3.1"]);
     let after = sheet(&view, cx);
     let dots: Vec<_> = after.junctions.iter().map(|j| millimetres(j.at)).collect();
@@ -56,7 +56,7 @@ fn space_turns_the_corner_and_backspace_takes_it_back(cx: &mut TestAppContext) {
     let before = sheet(&view, cx);
     press(cx, "p w");
     click(&view, cx, (63.5, 63.5));
-    assert!(said(&view, cx).starts_with("Started in open space."));
+    assert!(said(&view, cx).starts_with("Click a pin or wire to finish."));
     hover(&view, cx, (76.2, 68.58));
     press(cx, "space");
     click(&view, cx, (76.2, 68.58));
@@ -115,7 +115,7 @@ fn joining_two_nets_is_said(cx: &mut TestAppContext) {
     click(&view, cx, (50.8, 69.85));
     click(&view, cx, (76.2, 69.85));
     click(&view, cx, (76.2, 58.42));
-    assert_eq!(said(&view, cx), "This joins GND and MID.");
+    assert_eq!(said(&view, cx), "Connects GND and MID.");
 }
 
 #[gpui::test]
@@ -146,10 +146,10 @@ fn an_open_pin_gets_its_mark(cx: &mut TestAppContext) {
     place_r3(&view, cx);
     run(&view, cx, "nc");
     click(&view, cx, (88.9, 66.04));
-    assert_eq!(said(&view, cx), "Click the end of a pin that is left open on purpose.");
+    assert_eq!(said(&view, cx), "Click an unconnected pin to mark it as no-connect.");
     click(&view, cx, (76.2, 60.96));
     assert_eq!(sheet(&view, cx).no_connects.len(), 1);
-    assert_eq!(said(&view, cx), "R3 pin 1 is left open on purpose.");
+    assert_eq!(said(&view, cx), "R3 pin 1 marked as no-connect.");
     click(&view, cx, (76.2, 60.96));
     assert_eq!(sheet(&view, cx).no_connects.len(), 1);
     run(&view, cx, "undo");

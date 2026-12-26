@@ -42,7 +42,10 @@ pub(super) fn insert(
         let before = |n: &Node| n.is_list() && rank(n.head()) <= new[0].0;
         let last = file.root().args().filter(before).last();
         let at = last.or_else(|| file.root().children().next());
-        let at = at.ok_or(Error::Edit("the file has no list to add to"))?.span().end;
+        let at = at
+            .ok_or(Error::Edit("the file is missing the list to add to"))?
+            .span()
+            .end;
         let lines: String = new.iter().map(|(_, text)| layout.line(text)).collect();
         tree.edit(at..at, lines)?;
     }

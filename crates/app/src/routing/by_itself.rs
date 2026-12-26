@@ -27,7 +27,7 @@ pub(super) struct Search {
 impl Workspace {
     pub(super) fn finish_by_itself(&mut self, cx: &mut Context<Self>) {
         let Some(connections) = self.current_connections().cloned() else {
-            return self.flash("What is joined is still being worked out. Try again in a moment.", cx);
+            return self.flash("Still finding connections. Try again in a moment.", cx);
         };
         let mut track = match self.routing.now.take() {
             Some(UnderWay::Track(track)) => track,
@@ -63,7 +63,7 @@ impl Workspace {
             _ => return,
         };
         let Some((mut track, found)) = made else {
-            self.flash("There is a fault in this program. No way was found.", cx);
+            self.flash("Internal error. No route found.", cx);
             return self.lay_before_search(cx);
         };
         track.preview = track.route.preview();

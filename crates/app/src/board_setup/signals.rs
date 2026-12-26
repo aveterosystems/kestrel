@@ -31,9 +31,9 @@ pub(crate) struct SignalsPage {
 }
 
 const CHECKS: [(&str, &str); 3] = [
-    ("gaps", "Tracks over a gap in their plane"),
-    ("changes", "Layer changes with no return near"),
-    ("crosstalk", "Crosstalk from nets beside them"),
+    ("gaps", "Tracks crossing a gap in their plane"),
+    ("changes", "Layer changes without a nearby return path"),
+    ("crosstalk", "Crosstalk from neighbouring nets"),
 ];
 
 const FIGURES: [Figure; 3] = [Figure::Distance, Figure::Limit, Figure::Rise];
@@ -41,18 +41,18 @@ const FIGURES: [Figure; 3] = [Figure::Distance, Figure::Limit, Figure::Rise];
 impl Figure {
     fn name(self) -> &'static str {
         match self {
-            Self::Distance => "Return distance",
-            Self::Limit => "Most crosstalk",
-            Self::Rise => "Fastest edge",
+            Self::Distance => "Return path distance",
+            Self::Limit => "Max crosstalk",
+            Self::Rise => "Fastest rise time",
         }
     }
 
     /// Its line on the page, with the unit it is typed in.
     fn label(self, unit: Unit) -> String {
         match self {
-            Self::Distance => format!("Return via or capacitor within, in {}", unit.name()),
-            Self::Limit => "Most crosstalk, in %".into(),
-            Self::Rise => "Fastest edge, in ps".into(),
+            Self::Distance => format!("Max distance to return via or capacitor, {}", unit.name()),
+            Self::Limit => "Max crosstalk, in %".into(),
+            Self::Rise => "Fastest rise time, in ps".into(),
         }
     }
 
@@ -82,7 +82,7 @@ impl Workspace {
         let scroll = self.scroll("setup");
         let theme = self.theme.clone();
         let checks = self.design.board.signal_checks.clone();
-        let mut body: Vec<AnyElement> = vec![heading("What is checked").into_any_element()];
+        let mut body: Vec<AnyElement> = vec![heading("Checks").into_any_element()];
         body.extend(
             CHECKS
                 .iter()
@@ -173,7 +173,7 @@ impl Workspace {
                 .into_any_element()
         });
         let mut out: Vec<AnyElement> = rows.collect();
-        let mostly_copper = "Nets that are mostly copper area, such as GND, are not checked.";
+        let mostly_copper = "Plane nets such as GND aren't checked.";
         out.push(
             div()
                 .pt(px(4.))
@@ -227,7 +227,7 @@ impl Workspace {
                 fill(self, window, cx);
             }
             Err(why) if leaving => {
-                self.flash(format!("{why} {} stays as it was.", figure.name()), cx);
+                self.flash(format!("{why} {} wasn't changed.", figure.name()), cx);
                 fill(self, window, cx);
             }
             Err(why) => self.signals_page.boxes.refuse(&figure, why),
@@ -247,17 +247,14 @@ impl Workspace {
         let file = self.design.file.as_ref().map(|file| project_file::beside(&file.path));
         let name = file.as_ref().and_then(|file| file.file_name());
         let place = name.map_or(String::new(), |name| {
-            format!(
-                " These settings are kept in {} beside the board.",
-                name.to_string_lossy()
-            )
+            format!(" Saved in {} next to the board.", name.to_string_lossy())
         });
-        format!("KiCad has no such checks, so a board behaves as in KiCad until one is switched on.{place}")
+        format!("These checks are off by default. KiCad doesn't have them.{place}")
     }
 }
 
-const SOURCES: &str = "The usual figures are 200 mil, which Texas Instruments asks for between stitching and signal vias, \
-                       1 %, which Intel asks for on fast links, and 50 ps, the fastest edge of PCI Express at 2.5 GT/s.";
+const SOURCES: &str = "Defaults: 200 mil from signal via to return via (Texas Instruments), 1 % crosstalk \
+    (Intel), 50 ps rise time (PCI Express at 2.5 GT/s).";
 
 /// A figure as it is typed, without needless noughts.
 fn plain(v: f64) -> String {

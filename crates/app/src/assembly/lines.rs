@@ -30,7 +30,7 @@ impl Workspace {
             None => {
                 self.light_selected(None, cx);
                 let side = self.assembly.as_ref().map_or("", |assembly| side_name(assembly.side));
-                self.flash(format!("There is nothing to place on the {side}."), cx);
+                self.flash(format!("Nothing to place on the {side}."), cx);
             }
         }
     }

@@ -16,8 +16,8 @@ const LARGEST_SUM: u64 = 300 << 20;
 /// The most files in it.
 const MOST: usize = 2_000;
 
-const NO_ZIP: &str = "This is not a zip, or it is damaged.";
-const TOO_LARGE: &str = "This zip is too large for parts.";
+const NO_ZIP: &str = "Not a zip file, or it's damaged.";
+const TOO_LARGE: &str = "This zip is too large.";
 
 /// A zip, read into memory.
 pub(super) struct Archive {
@@ -38,11 +38,11 @@ pub(super) struct Entry {
 
 impl Archive {
     pub fn open(path: &Path) -> Result<Self, String> {
-        let file = File::open(path).map_err(|why| format!("The zip could not be read: {why}"))?;
+        let file = File::open(path).map_err(|why| format!("Couldn't read the zip: {why}"))?;
         let mut bytes = vec![];
         file.take(LARGEST_ZIP + 1)
             .read_to_end(&mut bytes)
-            .map_err(|why| format!("The zip could not be read: {why}"))?;
+            .map_err(|why| format!("Couldn't read the zip: {why}"))?;
         if bytes.len() as u64 > LARGEST_ZIP {
             return Err(TOO_LARGE.into());
         }
@@ -120,7 +120,7 @@ fn entry(bytes: &[u8], at: usize) -> Result<(Option<Entry>, usize), String> {
     let name = String::from_utf8_lossy(bytes.get(at + 46..end).ok_or(NO_ZIP)?).replace('\\', "/");
     let next = end + field(30, 2)? + field(32, 2)?;
     if leads_outside(&name) {
-        return Err("This zip has a path that leads out of it. It was not opened.".into());
+        return Err("This zip contains an unsafe path and wasn't opened.".into());
     }
     if name.ends_with('/') {
         return Ok((None, next));
@@ -129,7 +129,7 @@ fn entry(bytes: &[u8], at: usize) -> Result<(Option<Entry>, usize), String> {
         return Err("This zip needs a password.".into());
     }
     if !matches!(method, 0 | 8) {
-        return Err("This zip is packed in a way that cannot be read.".into());
+        return Err("This zip uses an unsupported compression method.".into());
     }
     // The name stands before the file again, with extras of another length.
     let local = |from: usize| number(bytes, start + from, 2).ok_or(NO_ZIP);

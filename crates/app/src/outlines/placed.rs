@@ -57,7 +57,7 @@ impl Workspace {
     fn put_drawings(&mut self, new: Option<Vec<New>>, cx: &mut Context<Self>) {
         match new {
             Some(new) => self.put_outline(new, cx),
-            None => self.flash("The board has no layer to draw on.", cx),
+            None => self.flash("No layer to draw on.", cx),
         }
     }
 
@@ -87,7 +87,7 @@ impl Workspace {
 
     fn ask_for_board_text(&mut self, at: Point, window: &mut Window, cx: &mut Context<Self>) {
         let Some(layer) = self.drawing_layer() else {
-            return self.flash("The board has no layer to write on.", cx);
+            return self.flash("No layer for text.", cx);
         };
         self.ask_name(at, "", Naming::BoardText(layer), window, cx);
     }

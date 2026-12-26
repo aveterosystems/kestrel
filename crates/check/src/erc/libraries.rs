@@ -51,7 +51,7 @@ fn check_symbols(c: &mut Checker, instance: u32, libraries: &BTreeMap<Arc<str>, 
             clear.then(|| difference(original, copy)).flatten()
         };
         if let Some(what) = differences.entry((&symbol.id, def)).or_insert_with(compare) {
-            let text = format!("{} is not as its library has it: {what} differs.", symbol.id);
+            let text = format!("{} differs from its library: {what}.", symbol.id);
             c.report(Kind::LibSymbolMismatch, vec![spot], text);
         }
     }
@@ -75,10 +75,10 @@ fn check_footprints(c: &mut Checker, instance: u32, libraries: &BTreeMap<Arc<str
 fn found<'l, T>(held: Option<&'l Library<T>>, id: &str, what: &str) -> Result<Option<&'l T>, String> {
     let (library, name) = id.split_once(':').unwrap_or(("", id));
     match held {
-        None if library.is_empty() => Err(format!("The {what} {name} is of no library.")),
-        None => Err(format!("The project has no {what} library {library}.")),
-        Some(Library::Off) => Err(format!("The {what} library {library} is switched off.")),
-        Some(Library::Missing(path)) => Err(format!("The {what} library {library} is not at {path}.")),
+        None if library.is_empty() => Err(format!("{what} {name} has no library.")),
+        None => Err(format!("No {what} library called {library} in the project.")),
+        Some(Library::Off) => Err(format!("The {what} library {library} is disabled.")),
+        Some(Library::Missing(path)) => Err(format!("The {what} library {library} wasn't found at {path}.")),
         Some(Library::Unknown) => Ok(None),
         Some(Library::Read(all)) => match all.get(name) {
             Some(held) => Ok(Some(held)),
@@ -108,7 +108,7 @@ fn check_filters(c: &mut Checker, instance: u32, symbol: usize) {
         return;
     }
     if !fits_filters(filters.split_whitespace(), &footprint) {
-        let text = format!("Footprint {footprint} does not fit the filters of the symbol: {filters}.");
+        let text = format!("Footprint {footprint} doesn't match the symbol's filters: {filters}.");
         let spot = (instance, Item::Symbol(symbol as u32));
         c.report(Kind::FootprintFilter, vec![spot], text);
     }

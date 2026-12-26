@@ -17,24 +17,24 @@ pub(super) fn sentence(change: &Change, part: Option<&Part>, footprint: Option<&
     match change {
         Change::Add => {
             let value = part.map_or("", |p| &p.value);
-            format!("{reference} ({value}) is not on the board.")
+            format!("{reference} ({value}) isn't on the board.")
         }
-        Change::Remove => format!("{reference} is not in the schematic."),
+        Change::Remove => format!("{reference} isn't in the schematic."),
         Change::RemoveRepeated(_) => format!("{reference} is on the board more than once."),
-        Change::Rename(to) => format!("{} is called {to} in the schematic.", own("Reference")),
-        Change::Link(_) => format!("{reference} was made for another symbol than the one it stands for."),
-        Change::SetValue(to) => format!("The value of {reference} is {}, not {to}.", own("Value")),
+        Change::Rename(to) => format!("{} is {to} in the schematic.", own("Reference")),
+        Change::Link(_) => format!("{reference} is linked to a different symbol."),
+        Change::SetValue(to) => format!("{reference} has value {}, schematic has {to}.", own("Value")),
         Change::Replace(to) if to.is_empty() => {
-            format!("The schematic has no footprint for {reference}, which has {library}.")
+            format!("{reference} has footprint {library} but none in the schematic.")
         }
-        Change::Replace(to) => format!("The footprint of {reference} is {library}, not {to}."),
+        Change::Replace(to) => format!("{reference} has footprint {library}, schematic has {to}."),
         Change::OddFootprint(filters) => format!(
-            "Footprint {library} of {reference} does not fit the filters of its symbol: {}.",
+            "Footprint {library} of {reference} doesn't match the symbol's filters: {}.",
             filters.join(" ")
         ),
         Change::SetField { name, value } => {
             format!(
-                "The field {name} of {reference} is {}, not {}.",
+                "{reference} has {name} {}, schematic has {}.",
                 own(name),
                 or_none(value)
             )
@@ -42,23 +42,26 @@ pub(super) fn sentence(change: &Change, part: Option<&Part>, footprint: Option<&
         Change::SetMark(mark, on) => {
             let mark = match mark {
                 Mark::DoNotFit => "do not place",
-                Mark::NotInBom => "not in the parts list",
-                Mark::NotInPositions => "not in the position files",
+                Mark::NotInBom => "excluded from BOM",
+                Mark::NotInPositions => "excluded from position files",
             };
             let (has, other) = if *on { ("lacks", "has") } else { ("has", "lacks") };
-            format!("{reference} {has} the mark \"{mark}\" that its symbol {other}.")
+            format!("{reference} {has} \"{mark}\", its symbol {other}.")
         }
         Change::MoveToNet { pad, net } => {
             let pad = footprint.and_then(|f| f.pads.get(*pad));
             let number = pad.map_or("", |p| &p.number);
             let own = or_none(pad.map_or("", |p| net_of(p, board)));
             match net {
-                Some(net) => format!("Pad {number} of {reference} is on net {own}, not {}.", unescape(net)),
-                None => format!("Pad {number} of {reference} is on net {own}, but no pin has that number."),
+                Some(net) => format!(
+                    "{reference} pad {number} is on net {own}, schematic has {}.",
+                    unescape(net)
+                ),
+                None => format!("{reference} pad {number} is on net {own}, but the symbol has no pin {number}."),
             }
         }
         Change::MissingPad { number, .. } => {
-            format!("{reference} has a pin {number}, but its footprint has no such pad.")
+            format!("{reference} pin {number} has no pad on the footprint.")
         }
     }
 }

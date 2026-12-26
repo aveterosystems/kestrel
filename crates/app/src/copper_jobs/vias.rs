@@ -26,20 +26,20 @@ impl Workspace {
         let (title, about, go) = if shielding {
             (
                 "Shield with vias",
-                "A row of vias either side of the selected tracks.",
+                "Adds a row of vias on both sides of the selected tracks.",
                 "Shield",
             )
         } else {
             (
                 "Stitch with vias",
-                "Vias on a grid over the selected copper area or closed shape.",
+                "Adds a grid of vias over the selected copper area or closed shape.",
                 "Stitch",
             )
         };
         let net = match self.copper_jobs.net {
             Some(net) => self.design.net_name(net).to_owned(),
             None if shielding => "Choose a net".to_owned(),
-            None => "The net of the area".to_owned(),
+            None => "Same net as the area".to_owned(),
         };
         let pop = if shielding { Popover::Shield } else { Popover::Stitch };
         let chooser = opens(
@@ -68,9 +68,7 @@ impl Workspace {
                 .mt(px(8.))
                 .child(self.figure_boxes(&[Figure::Pitch], window, cx))
                 .into_any_element(),
-            small("Vias take the size the rules ask for.")
-                .mt(px(8.))
-                .into_any_element(),
+            small("Via size comes from the rules.").mt(px(8.)).into_any_element(),
             place.into_any_element(),
         ]
     }
@@ -106,9 +104,7 @@ impl Workspace {
                 }
                 .map_err(|why| why.to_string())?;
                 if placed.vias.is_empty() {
-                    return Err(
-                        "No via fits: each needs room by the rules, and copper of its net on two layers.".into(),
-                    );
+                    return Err("No vias fit. Each needs clearance, and copper of its net on two layers.".into());
                 }
                 Ok((
                     placed.command,

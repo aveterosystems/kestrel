@@ -69,7 +69,7 @@ fn empty_areas(board: &Board) -> String {
         .filter_map(|z| Some(&*board.nets.get(z.net.0 as usize)?.name))
         .collect();
     format!(
-        "Some copper areas hold no copper, on {}. If that is wrong, fill all areas and run again.",
+        "Some copper areas are empty on {}. Refill all areas if that's wrong, then run again.",
         nets.into_iter().collect::<Vec<_>>().join(", ")
     )
 }
@@ -78,14 +78,14 @@ fn empty_areas(board: &Board) -> String {
 fn part_problem(board: &Board, stack: &Stack, part: &str) -> Option<Problem> {
     let Some(fp) = find_part(board, part) else {
         return Some(Problem::new(format!(
-            "This board has no part called {part}. Pick another one in the setup."
+            "{part} isn't on this board. Choose another part."
         )));
     };
     let mut pads = fp.pads.iter().filter(|p| p.kind != PadKind::Unplated);
     let on_copper = pads.any(|p| stack.copper.iter().any(|c| p.layers.contains(c.id)));
     (!on_copper).then(|| {
         Problem::new(format!(
-            "{part} has no pads on copper, so its heat has no way into the board."
+            "{part} has no pads on copper, so heat can't flow into the board."
         ))
     })
 }

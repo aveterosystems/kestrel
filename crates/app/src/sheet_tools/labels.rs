@@ -26,7 +26,7 @@ impl Workspace {
             _ => LabelKind::Local,
         };
         if kind == LabelKind::Local && landing.joins.is_none() {
-            return self.flash("Click a wire to name it.", cx);
+            return self.flash("Click a wire to label it.", cx);
         }
         let label = self.label_at(landing.at, kind);
         self.ask_name(landing.at, "", Naming::Label(label), window, cx);
@@ -67,7 +67,7 @@ impl Workspace {
             return false;
         }
         let board = if self.design.has_board {
-            " The board keeps its own nets until you update it."
+            " Update the board to apply it there."
         } else {
             ""
         };
@@ -152,7 +152,7 @@ impl Workspace {
         // The same name again is no change, and no reason to go on asking.
         if self.draft(&command, cx).is_some() {
             let many = if count > 1 {
-                format!(" It stands on {count} labels.")
+                format!(" {count} labels use it.")
             } else {
                 String::new()
             };

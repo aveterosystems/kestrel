@@ -48,7 +48,7 @@ fn constant_power_draws_more_as_the_voltage_falls() {
     close(p.loads[0].volts, (1.0 + (1.0 - 12.0 * ohms).sqrt()) / 2.0, 1e-4);
     // More than a quarter of V²/R can never arrive.
     s.loads[0].draws = Demand::Watts(0.3 / ohms);
-    assert!(crate::faults::complaint(&b, &s, Study::Power).contains("Chip asks for more power"));
+    assert!(crate::faults::complaint(&b, &s, Study::Power).contains("Chip draws more power"));
 }
 
 #[test]

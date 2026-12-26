@@ -195,7 +195,7 @@ fn what_is_left_is_said_at_the_end_of_a_side(cx: &mut TestAppContext) {
             .iter()
             .filter(|part| part.side == Side::Bottom)
             .count();
-        let words = format!("Every part on the top is placed. {left} are left on the bottom.");
+        let words = format!("All parts on the top are placed. {left} left on the bottom.");
         assert_eq!(this.what_is_left(), words);
     });
 }

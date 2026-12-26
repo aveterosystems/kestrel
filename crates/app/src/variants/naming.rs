@@ -14,7 +14,7 @@ use gpui::Context;
 use crate::workspace::Workspace;
 
 /// Why the list cannot change, if it cannot.
-pub(crate) const NEEDS_BOARD: &str = "Variants are made with the board of the project open.";
+pub(crate) const NEEDS_BOARD: &str = "Open the project's board to add variants.";
 
 impl Workspace {
     /// Adds a variant with the next free name, and chooses it.
@@ -47,7 +47,7 @@ impl Workspace {
             .any(|v| *v.name == *to && *v.name != *from);
         match () {
             _ if to.is_empty() => Some("A variant needs a name."),
-            _ if taken => Some("Another variant has that name."),
+            _ if taken => Some("A variant with that name already exists."),
             _ => None,
         }
     }
@@ -87,7 +87,7 @@ impl Workspace {
             };
             match rename.on(&self.design.schematic) {
                 Ok(outcome) => self.draft_as_one(&[outcome], step, cx),
-                Err(why) => self.flash(format!("Nothing was changed: {why}"), cx),
+                Err(why) => self.flash(format!("Nothing changed: {why}"), cx),
             }
         }
         if self.design.variant() == Some(&*from) {

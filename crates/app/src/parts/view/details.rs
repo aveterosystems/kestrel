@@ -83,7 +83,7 @@ impl Workspace {
         let theme = &self.theme;
         let is_on = self.is_starred(&part.id);
         let (name, body) = if is_on {
-            ("Take the star off", icons::STAR_FULL)
+            ("Unstar this part", icons::STAR_FULL)
         } else {
             ("Star this part", icons::STAR)
         };

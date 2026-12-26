@@ -29,7 +29,7 @@ pub(super) fn even(board: &Board) -> Result<Vec<StackLayer>, Error> {
     let covered = COPPER * copper.len() as Nm + finishes().map(|s| s.thickness).sum::<Nm>();
     let gap = (board.thickness - covered) / gaps;
     if gap <= 0 {
-        return Err(Error::Unfit("The board is too thin for its copper layers."));
+        return Err(Error::Unfit("The board is too thin for this many copper layers."));
     }
     let mut stack: Vec<StackLayer> = top.iter().flatten().cloned().collect();
     for (n, layer) in copper.iter().enumerate() {

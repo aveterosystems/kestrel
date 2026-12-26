@@ -31,8 +31,7 @@ impl Stack {
     pub(crate) fn new(board: &Board, setup: &Setup) -> Result<Self, Vec<Problem>> {
         if board.stackup.is_empty() {
             return Err(vec![Problem::new(
-                "This board has no physical stackup, so the copper thickness is not known. Set it in the board setup, \
-                 then run again.",
+                "No physical stackup, so copper thickness is unknown. Set it in Board setup.",
             )]);
         }
         let mut problems = Vec::new();
@@ -62,7 +61,7 @@ impl Stack {
                 StackKind::Core | StackKind::Prepreg => {
                     if thickness <= 0.0 {
                         problems.push(Problem::new(format!(
-                            "{} in the stackup has no thickness. Set it in the board setup.",
+                            "{} has no thickness in the stackup. Set it in Board setup.",
                             s.name
                         )));
                     }
@@ -82,7 +81,7 @@ impl Stack {
                     }
                     if thickness <= 0.0 {
                         problems.push(Problem::new(format!(
-                            "The copper on {name} has no thickness. Set it in the board setup."
+                            "Copper on {name} has no thickness. Set it in Board setup."
                         )));
                     }
                     match stack.copper.is_empty() {
@@ -110,7 +109,7 @@ impl Stack {
         let missing = board.copper().filter(|&id| !self.copper.iter().any(|c| c.id == id));
         let missing = missing.map(|id| {
             Problem::new(format!(
-                "{} is not in the stackup. Add it in the board setup.",
+                "{} isn't in the stackup. Add it in Board setup.",
                 board.layers[id.0 as usize].name
             ))
         });
@@ -118,7 +117,7 @@ impl Stack {
         let unknown = given.filter(|name| !self.copper.iter().any(|c| c.name == **name));
         let unknown = unknown.map(|name| {
             Problem::new(format!(
-                "The setup gives a copper thickness for {name}, which this board does not have."
+                "The setup has a copper thickness for {name}, which isn't on this board."
             ))
         });
         missing.chain(unknown).collect()
@@ -187,7 +186,7 @@ pub(crate) fn odd_holes(board: &Board, net: Option<NetId>) -> Option<Problem> {
     });
     Some(Problem {
         text: format!(
-            "{} via(s){on} have a hole of {:.3} mm, which cannot be made. Set the hole size, then run again.",
+            "{} via(s){on} have an invalid hole size of {:.3} mm. Set the hole size, then run again.",
             1 + odd.count(),
             to_mm(first.drill)
         ),
@@ -205,7 +204,7 @@ pub(crate) fn unfilled(board: &Board, net: Option<NetId>) -> Vec<Problem> {
             let name = board.nets.get(z.net.0 as usize).map_or("", |n| &n.name);
             let which = z.name.as_ref().map_or(String::new(), |n| format!(" “{n}”"));
             Problem {
-                text: format!("A copper area{which} on {name} has never been filled. Fill all areas, then run again."),
+                text: format!("A copper area{which} on {name} hasn't been filled. Fill all areas, then run again."),
                 at: z.outline.first().and_then(|o| o.first()).copied(),
             }
         })

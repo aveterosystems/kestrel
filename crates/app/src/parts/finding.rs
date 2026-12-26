@@ -29,7 +29,7 @@ impl Shelf {
         match self {
             Self::All => "All parts",
             Self::Project => "In this project",
-            Self::Recent => "Placed lately",
+            Self::Recent => "Recently placed",
             Self::Starred => "Starred",
             Self::Mine => "My parts",
             Self::Kind(kind) => kind.label(),

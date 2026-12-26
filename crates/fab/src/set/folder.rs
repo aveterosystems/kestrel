@@ -45,10 +45,7 @@ fn part_name() -> OsString {
 /// A place next to a path to prepare it in. The folder they are in is made if it is not there.
 pub(super) fn beside(path: &Path) -> io::Result<PathBuf> {
     let Some(name) = path.file_name() else {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "there is no name to write to",
-        ));
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "no file name"));
     };
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;

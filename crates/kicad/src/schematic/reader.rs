@@ -12,7 +12,7 @@ use crate::{Node, Tree};
 /// The size of text whose file does not say.
 pub(super) const DEFAULT_TEXT_SIZE: Nm = 1_270_000;
 
-pub(super) const NEWER: &str = "a format newer than this app knows";
+pub(super) const NEWER: &str = "a newer file format than this version supports";
 
 /// The names KiCad gives a meaning to.
 pub(crate) const STANDARD_PROPERTIES: [&str; 5] = ["Reference", "Value", "Footprint", "Datasheet", "Description"];

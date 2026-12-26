@@ -26,8 +26,8 @@ pub(crate) fn untold(board: &Board) -> Vec<String> {
         .chain([("hole", recess, "counterbored or countersunk")])
         .filter(|(_, count, _)| *count > 0)
         .map(|(hole, count, done)| match count {
-            1 => format!("1 {hole} is to be {done}"),
-            _ => format!("{count} {hole}s are to be {done}"),
+            1 => format!("1 {hole} needs to be {done}"),
+            _ => format!("{count} {hole}s need to be {done}"),
         })
         .collect()
 }
@@ -59,7 +59,7 @@ mod tests {
             vias: Arc::new(vec![via, Via::default()]),
             ..Board::default()
         };
-        assert_eq!(untold(&board), ["1 hole is to be counterbored or countersunk"]);
+        assert_eq!(untold(&board), ["1 hole needs to be counterbored or countersunk"]);
     }
 
     #[test]
@@ -84,7 +84,10 @@ mod tests {
             ]),
             ..Board::default()
         };
-        assert_eq!(untold(&board), ["2 vias are to be filled", "1 via is to be plugged"]);
+        assert_eq!(
+            untold(&board),
+            ["2 vias need to be filled", "1 via needs to be plugged"]
+        );
         assert!(untold(&Board::default()).is_empty());
     }
 }

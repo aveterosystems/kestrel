@@ -107,7 +107,7 @@ impl Workspace {
             SetupPage::Classes => page.classes(design),
             SetupPage::BetweenClasses => page.between_classes(&design.board.classes),
             SetupPage::Areas => page.areas(&design.board),
-            SetupPage::Pairs => vec![page.note("Length targets and pair matching are not read from the design yet.")],
+            SetupPage::Pairs => vec![page.note("Length targets and pair matching aren't read from the design yet.")],
             SetupPage::Limits => page.limits(&design.board),
         }
     }

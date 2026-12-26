@@ -21,7 +21,7 @@ pub enum NotAdded {
 impl OwnLibrary {
     /// Adds a part. What has the same name in the library is only replaced if `replaces` says so.
     pub fn add(&self, part: &NewPart, replaces: bool) -> Result<(), NotAdded> {
-        let failed = |why: Error| NotAdded::Failed(format!("The part could not be added: {why}"));
+        let failed = |why: Error| NotAdded::Failed(format!("Couldn't add the part: {why}"));
         let mut symbols = self.symbols_file().map_err(failed)?;
         let taken = self.taken(part, &symbols);
         if !taken.is_empty() && !replaces {
@@ -45,7 +45,7 @@ impl OwnLibrary {
         }
         let tree = Tree::read(&self.symbols)?;
         if tree.root().head() != b"kicad_symbol_lib" || !tree.repairs().is_empty() {
-            return Err(Error::Edit("the file of your own symbols is damaged"));
+            return Err(Error::Edit("your symbol library file is damaged"));
         }
         Ok(tree)
     }

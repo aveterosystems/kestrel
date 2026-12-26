@@ -227,10 +227,7 @@ fn another_design_never_gets_the_findings_of_the_last(cx: &mut TestAppContext) {
         assert!(!kinds(&found(this, Set::Board)).contains(&missing));
         assert!(this.checks.of(Set::Schematic).findings.is_none());
         assert!(!this.can_check(Set::Schematic) && !this.is_available("erc"));
-        assert_eq!(
-            this.checks_state(Set::Schematic).unwrap(),
-            "There is no schematic to check."
-        );
+        assert_eq!(this.checks_state(Set::Schematic).unwrap(), "No schematic to check.");
     });
 }
 
@@ -274,7 +271,7 @@ fn a_design_counts_as_free_of_errors_only_when_all_was_checked(cx: &mut TestAppC
     view.update(cx, |this, _| {
         let words: Vec<_> = this.checks_status().into_iter().map(|part| part.2).collect();
         assert_eq!(words, ["0 errors", "0 warnings", "Not all checked"]);
-        let not_built = "Not looked for yet: a track does not fit its tuning profile.";
+        let not_built = "Not checked yet: track doesn't match its tuning profile.";
         assert_eq!(
             this.not_checked(Set::Board),
             [not_built, "Board: something was not read."]

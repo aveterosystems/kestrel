@@ -68,8 +68,8 @@ impl Network {
             let circuit = circuits.find(a as u32);
             if *fed.entry(circuit).or_insert(b.is_some()) != b.is_some() {
                 problems.push(Problem::new(format!(
-                    "Source {} shares copper with another source, but only one of them says where its current \
-                     returns. Give both a return, or neither.",
+                    "Source {} shares copper with another source, but only one has return pins set. Set both or \
+                        neither.",
                     s.name
                 )));
             } else if let Some(b) = b
@@ -86,7 +86,7 @@ impl Network {
         let node = |pins: &[usize]| self.contacts[pins[0]].node as u32;
         let (a, b) = (node(&self.loads[0].from), node(&self.loads[0].to));
         if circuits.find(a) != circuits.find(b) {
-            problems.push(Problem::new("No copper joins these two points."));
+            problems.push(Problem::new("These two points aren't connected."));
         }
         self.inside.push((b, b, HOLD));
         Fed::from([(circuits.find(b), true)])
@@ -103,8 +103,7 @@ impl Network {
             let net = board.nets.get(contact.net.0 as usize).map_or("", |n| &n.name);
             return Some(Problem {
                 text: format!(
-                    "{what}{} on {net} is not joined to any source by copper. Finish its tracks and areas, or \
-                     take it out of the setup.",
+                    "{what}{} on {net} isn't connected to a source. Finish the routing or remove it from the setup.",
                     load.name
                 ),
                 at: Some(contact.at),
@@ -115,15 +114,13 @@ impl Network {
         let name = &load.name;
         match (fed.get(&from), returned) {
             (Some(true), None) => Some(Problem::new(format!(
-                "{name} does not say where its current returns, but its source does. Pick its ground pins in the \
-                 setup."
+                "{name} has no return pins set, but its source does. Choose its ground pins."
             ))),
             (Some(false), Some(_)) => Some(Problem::new(format!(
-                "{name} says where its current returns, but its source does not. Pick the source's ground pins \
-                 in the setup."
+                "{name} has return pins set, but its source doesn't. Choose the source's ground pins."
             ))),
             (_, Some(to)) if to != from => Some(Problem::new(format!(
-                "The two sides of {name} belong to different circuits. Check its ground pins in the setup."
+                "The two sides of {name} are on different circuits. Check its ground pins."
             ))),
             _ => None,
         }

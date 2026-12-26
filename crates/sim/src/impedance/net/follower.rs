@@ -57,7 +57,7 @@ impl Follower {
         }
         control.now("Reading the copper")?;
         let copper = BoardCopper::new(board);
-        control.now("Cutting across the tracks")?;
+        control.now("Finding cross-sections")?;
         let tracks: Vec<(usize, &Track)> = board.tracks.iter().enumerate().filter(|(_, t)| t.net == net).collect();
         let cut = |&(i, track): &(usize, &Track)| {
             control.check()?;
@@ -108,19 +108,17 @@ pub(super) fn ohms(stack: &Stackup, section: &Section, fineness: f64) -> Ohms {
 fn no_line(board: &Board, net: NetId) -> Problem {
     let name = board.nets.get(net.0 as usize).map_or("", |n| &n.name);
     Problem::new(format!(
-        "{name} is mostly filled copper, so its tracks are not lines and have no useful impedance. Choose a signal net."
+        "{name} is mostly copper area, so impedance doesn't apply. Choose a signal net."
     ))
 }
 
 fn assumptions(stack: &Stackup) -> Vec<String> {
     let mut out: Vec<String> = [
-        "Each cut is solved as if the line went on like that for ever. Bends, vias, pads and the ends of openings are \
-         not lines, and the figures close to them are only a hint.",
-        "Filled areas of every other net, and the tracks of those nets, carry the return current. Whether they are \
-         joined to each other is not looked at.",
-        "The nearest track on each side counts, if it runs within 30 degrees of the same way. Tracks on other layers \
-         are not looked at.",
-        "Solder mask covers all tracks on the outer layers.",
+        "Each section is solved as an infinitely long line. Values near bends, vias, pads and plane gaps are \
+            approximate.",
+        "All other nets' areas and tracks count as return paths, whether or not they're connected to each other.",
+        "Includes the nearest track on each side if it's within 30° of parallel. Other layers aren't included.",
+        "Assumes solder mask over all outer tracks.",
     ]
     .map(String::from)
     .to_vec();

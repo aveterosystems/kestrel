@@ -13,7 +13,7 @@ impl Workspace {
             return Err("No symbol is open.".into());
         };
         if !editor.draws() && !only_fields(command) {
-            return Err("This symbol takes its drawing from the one it extends. Edit that one instead.".into());
+            return Err("This symbol inherits its drawing. Edit the parent symbol instead.".into());
         }
         let selected = editor.history.apply(command).map_err(|e| e.to_string())?;
         // A pin's other functions are edited from its own panel, which must stay open.

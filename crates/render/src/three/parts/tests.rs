@@ -40,13 +40,13 @@ fn models_are_found_by_every_kind_of_path() {
     assert_eq!(file("kicad-embed://in.step"), Ok("inside".into()));
     assert_eq!(
         file("kicad-embed://x.step"),
-        Err("x.step is not in the board file.".into())
+        Err("x.step isn't in the board file.".into())
     );
     assert_eq!(
         file("${NOWHERE_AT_ALL}/a.step"),
-        Err("NOWHERE_AT_ALL is not set, so its folder is unknown.".into())
+        Err("The path variable NOWHERE_AT_ALL isn't set.".into())
     );
-    assert_eq!(file("${KIPRJMOD}/none.step"), Err("none.step was not found.".into()));
+    assert_eq!(file("${KIPRJMOD}/none.step"), Err("none.step wasn't found.".into()));
     assert_eq!(file("old.wrl"), Err("Only STEP models can be read.".into()));
     // A damaged file is a fault to report, wherever it is.
     assert!(library.read("own.step").is_err() && library.read("kicad-embed://in.step").is_err());

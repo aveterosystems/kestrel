@@ -60,7 +60,7 @@ impl fmt::Display for Error {
             Self::DamagedFile { path, line, why } => {
                 write!(f, "{} is damaged at line {line}: {why}.", path.display())
             }
-            Self::WrongKind { path, wanted } => write!(f, "{} is not a KiCad {wanted}.", path.display()),
+            Self::WrongKind { path, wanted } => write!(f, "{} isn't a KiCad {wanted}.", path.display()),
             Self::Newer { path, version } => write!(
                 f,
                 "{} is in a newer format ({version}) than this app knows, so it was not saved.",
@@ -68,7 +68,7 @@ impl fmt::Display for Error {
             ),
             Self::ReadOnly(path) => write!(f, "{} is read-only.", path.display()),
             Self::Outside(sheet) => write!(f, "The sheet {sheet} is outside the project's folder."),
-            Self::Edit(why) => write!(f, "The change could not be made: {why}."),
+            Self::Edit(why) => write!(f, "Couldn't make the change: {why}."),
         }
     }
 }

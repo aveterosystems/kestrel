@@ -13,10 +13,7 @@ fn a_part_follows_the_pointer_until_escape(cx: &mut TestAppContext) {
     assert_eq!(symbols(&view, cx).len(), 4, "it is not there before the click");
     click(&view, cx, (76.3, 64.9));
     assert_eq!(place_of(&view, cx, "R3"), (76.2, 64.77));
-    assert_eq!(
-        said(&view, cx),
-        "Placed R3. P W wires it up, D U sends it to the board."
-    );
+    assert_eq!(said(&view, cx), "Placed R3. P W: wire. D U: update the board.");
     // The next one follows, turned as this one was.
     press(cx, "space");
     click(&view, cx, (88.9, 64.77));

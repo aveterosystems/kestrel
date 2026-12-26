@@ -20,7 +20,7 @@ pub(crate) fn add_body(writer: &mut Writer, part: Part, board: &Board, stack: &S
     for area in &areas {
         any |= writer.prism(part, stack.mask[0], &rings(area, frame), [bottom, top]);
     }
-    (!any).then(|| "The board has no closed outline, so it has no body.".to_owned())
+    (!any).then(|| "The board outline isn't closed.".to_owned())
 }
 
 /// Adds the copper of the outer layers to the part.

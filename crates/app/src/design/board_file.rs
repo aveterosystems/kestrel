@@ -106,7 +106,7 @@ impl BoardFile {
     /// Why it can never be saved, if it cannot.
     pub(crate) fn refuses(&self) -> Option<&'static str> {
         (self.loaded.tree.version() > BOARD_VERSION)
-            .then_some("It was made by a newer KiCad, and saving it here could lose some of it.")
+            .then_some("It was made by a newer version of KiCad. Saving it here could lose data.")
     }
 
     /// The text of the file with the board as it is now. Takes a while for a large board.
@@ -140,12 +140,12 @@ impl BoardFile {
             text.map_or(Ok(()), write).map_err(|e| e.to_string())
         });
         if let Err(why) = written {
-            return Saving::Failed(format!("The via spans and via rules cannot be kept. {why}"));
+            return Saving::Failed(format!("Couldn't save the via spans and rules. {why}"));
         }
         if board.variants.list != self.loaded.board.variants.list {
             let project = self.path.with_extension("kicad_pro");
             if let Err(why) = ecad_kicad::write_project_variants(&project, &board.variants.list) {
-                return Saving::Failed(format!("The list of variants cannot be kept. {why}"));
+                return Saving::Failed(format!("Couldn't save the variants. {why}"));
             }
         }
         match ecad_kicad::save(&made, &self.path) {

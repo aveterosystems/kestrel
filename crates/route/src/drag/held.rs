@@ -28,10 +28,10 @@ pub enum NoDrag {
 impl fmt::Display for NoDrag {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::Nothing => "There is no track or via to drag here.",
+            Self::Nothing => "No track or via to drag here.",
             Self::Locked => "This is locked.",
-            Self::Arc => "Arcs cannot be dragged.",
-            Self::Held => "This joins copper that cannot follow it.",
+            Self::Arc => "Arcs can't be dragged.",
+            Self::Held => "This is connected to copper that can't move with it.",
         })
     }
 }

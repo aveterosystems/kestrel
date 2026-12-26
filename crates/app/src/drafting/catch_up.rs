@@ -31,10 +31,7 @@ impl Workspace {
                     }
                     // The next one is of the schematic as it is by then.
                     Ok(_) => this.catch_up_draft(cx),
-                    Err(_) => this.flash(
-                        "The changed schematic could not be worked out. Save it and open it again.",
-                        cx,
-                    ),
+                    Err(_) => this.flash("Couldn't refresh the schematic. Save it and reopen it.", cx),
                 }
             });
         }));

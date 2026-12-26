@@ -19,11 +19,11 @@ use crate::{
 
 /// The keys while an outline is drawn, with what each does. The second one is filled in by tool.
 const KEYS: [(&str, &str); 5] = [
-    ("Space", "Turn the corner"),
+    ("Space", "Flip corner"),
     (NEXT, ""),
-    ("Backspace", "Take back a corner"),
+    ("Backspace", "Undo last corner"),
     ("Enter", "Close the outline"),
-    ("Esc", "Give it up"),
+    ("Esc", "Cancel"),
 ];
 
 impl Workspace {
@@ -110,7 +110,7 @@ impl Workspace {
         let next = match self.tool {
             "outline" | "shape" => "Next shape",
             "hole" => "Next size",
-            _ => "Next kind of corner",
+            _ => "Next corner style",
         };
         let lines = self.tool == "shape" && self.draws_lines();
         let shown: &[usize] = match self.tool {

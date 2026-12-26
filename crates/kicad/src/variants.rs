@@ -149,13 +149,13 @@ pub fn write_project_variants(path: &std::path::Path, list: &[Variant]) -> Resul
     };
     let mut json: Value = serde_json::from_slice(&text).map_err(|e| crate::Error::file(path, e.into()))?;
     let Some(project) = json.as_object_mut() else {
-        return Err(crate::Error::Edit("the project file is not what KiCad writes"));
+        return Err(crate::Error::Edit("the project file isn't in KiCad's format"));
     };
     let schematic = project
         .entry("schematic")
         .or_insert_with(|| Value::Object(Default::default()));
     let Some(schematic) = schematic.as_object_mut() else {
-        return Err(crate::Error::Edit("the project file is not what KiCad writes"));
+        return Err(crate::Error::Edit("the project file isn't in KiCad's format"));
     };
     // KiCad leaves out a description that is empty.
     let one = |v: &Variant| match &*v.description {

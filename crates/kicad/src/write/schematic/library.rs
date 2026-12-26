@@ -34,7 +34,7 @@ pub(super) fn change(writer: &SheetWriter, tree: &mut Tree) -> Result<(), Error>
     for &added in is.iter().filter(|n| **n >= old.library.len()) {
         let def = &new.library.get(added).ok_or(UNSAVED)?;
         let written = def.written.as_ref();
-        let written = written.ok_or(Error::Edit("the drawing of a new symbol is not known"))?;
+        let written = written.ok_or(Error::Edit("the drawing of the new symbol is missing"))?;
         tree.insert(list.id(), None, &writer.words.adapted(written, &def.id)?)?;
     }
     Ok(())

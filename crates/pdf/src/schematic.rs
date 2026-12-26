@@ -77,7 +77,7 @@ pub fn schematic(
     Some(
         document
             .finish()
-            .map_err(|error| format!("The PDF could not be made: {error:?}.")),
+            .map_err(|error| format!("Couldn't create the PDF: {error:?}.")),
     )
 }
 

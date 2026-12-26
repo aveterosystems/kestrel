@@ -77,17 +77,14 @@ pub(super) fn check(symbol: &SymbolDef, footprint: &Footprint) -> Vec<Check> {
     }
     if !joined.is_empty() {
         let text = match joined.len() {
-            1 => format!("Pin {} has no pad, but is joined with one that has.", joined[0]),
-            _ => format!(
-                "Pins {} have no pad, but are joined with others that have.",
-                few(&joined)
-            ),
+            1 => format!("Pin {} has no pad, but is connected to a pin that does.", joined[0]),
+            _ => format!("Pins {} have no pad, but are connected to pins that do.", few(&joined)),
         };
         checks.push(Check::new(Weight::Note, text));
     }
     if checks.is_empty() && !pins.is_empty() {
         let text = match pins.len() {
-            _ if !pins.iter().all(|pin| has_pad(&pin)) => "Every pin that connects has a pad.".to_owned(),
+            _ if !pins.iter().all(|pin| has_pad(&pin)) => "Every connected pin has a pad.".to_owned(),
             1 => "The pin has a pad.".to_owned(),
             2 => "Both pins have a pad.".to_owned(),
             n => format!("All {n} pins have a pad."),
@@ -101,14 +98,8 @@ pub(super) fn check(symbol: &SymbolDef, footprint: &Footprint) -> Vec<Check> {
         .collect();
     if !alone.is_empty() {
         let text = match alone.len() {
-            1 => format!(
-                "Pad {} has no pin on the symbol, so nothing will connect there.",
-                alone[0]
-            ),
-            _ => format!(
-                "Pads {} have no pin on the symbol, so nothing will connect there.",
-                few(&alone)
-            ),
+            1 => format!("Pad {} has no pin on the symbol and won't be connected.", alone[0]),
+            _ => format!("Pads {} have no pin on the symbol and won't be connected.", few(&alone)),
         };
         checks.push(Check::new(Weight::Note, text));
     }

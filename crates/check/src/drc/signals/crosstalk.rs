@@ -234,8 +234,8 @@ fn section(stretch: &Stretch, planes: [Option<LayerId>; 2]) -> Section {
 fn note(scene: &Scene, victim: NetId, loud: NetId, near: f64, far: f64, rise: f64) -> String {
     let share = |v: f64| format!("{:.1} %", v * 100.0);
     format!(
-        "{} runs beside {}. A step of {:.0} ps on it puts {} on {} at the near end and {} at the far end, which can \
-         be read as a wrong bit. Move the tracks apart, shorten the run side by side, or put a plane closer under them.",
+        "{} runs next to {}. A {:.0} ps edge couples {} into {} at the near end and {} at the far end. Increase \
+            the spacing, shorten the parallel run, or use a closer reference plane.",
         net_name(scene, loud),
         net_name(scene, victim),
         rise * 1e12,

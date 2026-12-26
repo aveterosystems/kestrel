@@ -23,7 +23,7 @@ fn only_the_files_that_are_chosen_are_made(cx: &mut TestAppContext) {
     click("Bill of materials", cx);
     click("Export files", cx);
     view.update(cx, |this, _| {
-        assert_eq!(this.export.note.as_deref(), Some("Choose at least one kind of file."));
+        assert_eq!(this.export.note.as_deref(), Some("Choose at least one file type."));
     });
 }
 
@@ -85,9 +85,7 @@ fn what_was_not_read_is_told_in_plain_words() {
     let words = unread::of(&here.design(&format!("{end} {extra}")));
     assert!(words.iter().any(|w| w.starts_with("barcodes")), "{words:?}");
     assert!(
-        words
-            .iter()
-            .any(|w| w.starts_with("“from_kicad_12”, which is not known here")),
+        words.iter().any(|w| w.starts_with("“from_kicad_12” (not recognised)")),
         "{words:?}"
     );
     assert!(!words.iter().any(|w| w.contains("group")), "{words:?}");

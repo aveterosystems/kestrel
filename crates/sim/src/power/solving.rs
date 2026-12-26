@@ -22,7 +22,7 @@ pub(crate) struct Ready {
 
 impl Ready {
     pub(crate) fn new(network: Network, warm: &Warmth, old: Option<Ready>, control: &Control) -> Result<Self, Failure> {
-        control.now("Preparing the equations")?;
+        control.now("Building the equations")?;
         let matrix = network.matrix(warm);
         control.check()?;
         let grid = Multigrid::new(&matrix, control)?;
@@ -113,7 +113,7 @@ fn demand(setup: &Setup, volts: impl Fn(usize) -> f64) -> Vec<f64> {
 
 fn too_much(setup: &Setup, load: usize) -> Problem {
     Problem::new(format!(
-        "{} asks for more power than this copper can deliver. Lower its power, or widen its copper.",
+        "{} draws more power than this copper can deliver. Lower the power or widen the copper.",
         setup.loads[load].name
     ))
 }

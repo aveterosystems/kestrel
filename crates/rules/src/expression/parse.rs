@@ -32,7 +32,7 @@ pub(super) fn parse(source: &str) -> Result<Node, String> {
     let root = parser.level(0)?;
     match parser.tokens.get(parser.at) {
         None => Ok(root),
-        Some(extra) => Err(format!("{} is not expected here", describe(extra))),
+        Some(extra) => Err(format!("unexpected {}", describe(extra))),
     }
 }
 
@@ -96,7 +96,7 @@ fn tokens(source: &str) -> Result<Vec<Token>, String> {
             (Token::Name(rest[..end].to_owned()), &rest[end..])
         } else {
             let symbol = SYMBOLS.iter().find(|(symbol, _)| rest.starts_with(symbol));
-            let (symbol, token) = symbol.ok_or_else(|| format!("\"{first}\" is not expected here"))?;
+            let (symbol, token) = symbol.ok_or_else(|| format!("unexpected \"{first}\""))?;
             (token.clone(), &rest[symbol.len()..])
         };
         out.push(token);
@@ -129,7 +129,7 @@ fn number(source: &str) -> Result<(Token, &str), String> {
         .unwrap_or(source.len());
     let value: f64 = source[..end]
         .parse()
-        .map_err(|_| format!("\"{}\" is not a number", &source[..end]))?;
+        .map_err(|_| format!("\"{}\" isn't a number", &source[..end]))?;
     let after = source[end..].trim_start();
     let letters = after
         .find(|c: char| !c.is_alphabetic() && c != '°' && c != '"')
@@ -138,7 +138,7 @@ fn number(source: &str) -> Result<(Token, &str), String> {
         "" => Ok((Token::Number(value), &source[end..])),
         name => match unit(name) {
             Some(unit) => Ok((Token::Number(value * unit), &after[letters..])),
-            None => Err(format!("\"{name}\" is not a unit: use mm, in, mil, deg, fs or ps")),
+            None => Err(format!("unknown unit \"{name}\": use mm, in, mil, deg, fs or ps")),
         },
     }
 }
@@ -220,7 +220,7 @@ impl Parser<'_> {
                 inside
             }
             Some(Token::Name(name)) => self.named(&name)?,
-            Some(other) => return Err(format!("{} is not expected here", describe(&other))),
+            Some(other) => return Err(format!("unexpected {}", describe(&other))),
             None => return Err("the expression ends too early".to_owned()),
         };
         self.depth -= 1;
@@ -234,18 +234,18 @@ impl Parser<'_> {
             "B" => Subject::B,
             "L" => return Ok(Node::Property(Subject::Layer, Property::Layer)),
             _ if name.eq_ignore_ascii_case("null") => return Ok(Node::Value(Value::Null)),
-            _ => return Err(format!("\"{name}\" is not known: use A, B, AB or L")),
+            _ => return Err(format!("unknown name \"{name}\": use A, B, AB or L")),
         };
         self.expect(&Token::Dot)?;
         let Some(Token::Name(member)) = self.next() else {
-            return Err(format!("nothing follows \"{name}.\""));
+            return Err(format!("missing property after \"{name}.\""));
         };
         if !self.take(&Token::Open) {
             return Property::named(&member)
                 .map(|property| Node::Property(subject, property))
-                .ok_or_else(|| format!("\"{member}\" is not a property"));
+                .ok_or_else(|| format!("unknown property \"{member}\""));
         }
-        let function = Function::named(&member).ok_or_else(|| format!("\"{member}\" is not a function"))?;
+        let function = Function::named(&member).ok_or_else(|| format!("unknown function \"{member}\""))?;
         let mut arguments = Vec::new();
         while !self.take(&Token::Close) {
             if !arguments.is_empty() {

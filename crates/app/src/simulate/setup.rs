@@ -173,7 +173,7 @@ impl Workspace {
                 cx.background_executor().timer(ms(500)).await;
                 let _ = this.update(cx, |this, cx| {
                     if let Err(e) = this.save_setup() {
-                        this.flash(format!("The simulation setup could not be saved: {e}"), cx);
+                        this.flash(format!("Couldn't save the simulation setup: {e}"), cx);
                     }
                 });
             }));

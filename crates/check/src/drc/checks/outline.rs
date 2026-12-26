@@ -57,7 +57,7 @@ fn whole(scene: &Scene, out: &mut Vec<Finding>) {
         .any(|e| scene.item(e.id).is_some_and(|i| edge(scene, i).is_some()))
     {
         let at = scene.board.footprints.first().map_or(Point::ZERO, |f| f.place.at);
-        out.push(Finding::new(Kind::InvalidOutline, [], at).noting("the board has no edge"));
+        out.push(Finding::new(Kind::InvalidOutline, [], at).noting("no board outline"));
     }
     for fault in scene.boundary.faults() {
         let mut shapes = fault.shapes.to_vec();

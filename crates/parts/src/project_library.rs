@@ -27,7 +27,7 @@ pub fn list_in_project(project: &Path, library: &Path, folders: &KicadFolders) -
     .map_err(|why| why.to_string())?;
     let root = tree.root();
     if !tree.repairs().is_empty() || root.head() != b"sym_lib_table" {
-        return Err("The project’s list of symbol libraries is damaged. Open it in KiCad first.".into());
+        return Err("The project’s symbol library table is damaged. Open it in KiCad first.".into());
     }
     let stem = library.file_stem().unwrap_or_default().to_string_lossy();
     let name = free_name(&stem, |name| listed.iter().any(|known| &*known.name == name));

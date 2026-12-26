@@ -51,12 +51,12 @@ fn tool_note(id: &str) -> &'static str {
         "keepout" => "Click the corners of the keep-out.",
         "outline" => "Click the corners of the board's outline.",
         "wire" | "bus" => "Click a pin or wire to start.",
-        "label" => "Click a wire to name it.",
-        "global" => "Click a wire, or where the label goes.",
-        "port" => "Click a wire, or where the label goes. The sheet above gets a pin with that name.",
+        "label" => "Click a wire to label it.",
+        "global" => "Click a wire, or click to place the label.",
+        "port" => "Click a wire, or click to place the label. A matching pin is added to the parent sheet.",
         "nc" => "Click an open pin.",
-        "sheet" => "Click two corners, or the edge of a sheet to add a pin.",
-        "note" => "Click where the text goes.",
+        "sheet" => "Click two corners, or click a sheet edge to add a pin.",
+        "note" => "Click to place the text.",
         _ => "",
     }
 }
@@ -74,9 +74,9 @@ impl Workspace {
         let tools = self.drawing_tools(narrow, named, cx);
         let note = match (&self.drafting.carried, &self.editing.carried) {
             (Some(carried), _) if !carried.held => carried.note(),
-            (_, Some(carried)) if !carried.held => "Click to place it, or press Escape to give up.",
-            _ if self.draws_line() => "Space turns the corner, Backspace takes it back, Esc ends the wire.",
-            _ if self.drags_until_click() => "Click to place it, or press Escape to give up.",
+            (_, Some(carried)) if !carried.held => "Click to place. Esc to cancel.",
+            _ if self.draws_line() => "Space: flip corner. Backspace: undo. Esc: end wire.",
+            _ if self.drags_until_click() => "Click to place. Esc to cancel.",
             _ if self.is_held() => "",
             _ if self.routing.is_under_way() && self.tool == "tune" => "Move to add length, then click. Esc to stop.",
             _ if self.routing.is_under_way() => "Click corners, then a pad. Esc to stop.",
@@ -198,9 +198,9 @@ impl Workspace {
         let button = icon_button(
             id,
             match side {
-                Side::Bottom => "Show or hide the bottom",
-                Side::Left => "Show or hide the left side",
-                Side::Right => "Show or hide the right side",
+                Side::Bottom => "Show or hide bottom panels",
+                Side::Left => "Show or hide left panels",
+                Side::Right => "Show or hide right panels",
             },
             body,
             true,
@@ -275,14 +275,18 @@ impl Workspace {
                 picked.join(", ")
             }))
         })
-        .tooltip(tip(theme, "What clicks and boxes can select", self.keys.text("filter")))
+        .tooltip(tip(
+            theme,
+            "Choose which items can be selected",
+            self.keys.text("filter"),
+        ))
     }
 
     /// Checks the drawing that is worked on.
     fn checks_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let (id, name) = match self.sheet_active() {
-            _ if self.in_footprint() => ("none", "Show what the checks of the footprint found"),
-            _ if self.in_symbol() => ("none", "Show what the checks of the symbol found"),
+            _ if self.in_footprint() => ("none", "Show footprint check results"),
+            _ if self.in_symbol() => ("none", "Show symbol check results"),
             true => ("erc", "Check the schematic"),
             false => ("drc", "Check the board"),
         };

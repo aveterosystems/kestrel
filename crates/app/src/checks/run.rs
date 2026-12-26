@@ -12,7 +12,7 @@ use crate::{
     workspace::Workspace,
 };
 
-const FAULT: &str = "They came to no end, because of a fault in this program.";
+const FAULT: &str = "The checks stopped (internal error).";
 
 impl Workspace {
     /// Forgets the checks of the design that was open. Those still running stop.
@@ -161,7 +161,7 @@ impl Workspace {
                 return;
             };
             let (libraries, mut missed) = read.await.unwrap_or_else(|| {
-                let note = "The libraries could not be read, because of a fault in this program.";
+                let note = "Couldn't read the libraries (internal error).";
                 (None, vec![note.to_owned()])
             });
             missed.extend(schematic::not_built(&settings));

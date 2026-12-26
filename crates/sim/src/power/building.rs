@@ -46,7 +46,7 @@ impl Network {
             .collect();
         read_copper(board, &stack, &pairs, cache);
 
-        control.now("Fitting squares to the copper")?;
+        control.now("Meshing the copper")?;
         let holes = holes(board, &stack, |n| nets.binary_search(&n).is_ok());
         let (sheets, size) = lay_squares(&pairs, |net, layer| {
             let hints = hints(&holes, &pins.contacts, net, layer, sizes);
@@ -76,7 +76,7 @@ impl Network {
         network.tie_parts(setup, job);
         if network.size > u32::MAX as usize / 32 {
             return Err(Failure::Problems(vec![Problem::new(
-                "This is too much copper to solve at this accuracy. Ask for less accuracy.",
+                "Too much copper to solve at this accuracy. Lower the accuracy.",
             )]));
         }
         network.find_circuits(board, setup)?;

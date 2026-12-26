@@ -111,7 +111,7 @@ const SHAPES: [(ShapeTool, &str); 5] = [
 const HOLE_KINDS: [(HoleKind, &str); 3] = [
     (HoleKind::Unplated, "Not plated"),
     (HoleKind::Plated, "Plated"),
-    (HoleKind::PlatedWithRing, "Pad ring"),
+    (HoleKind::PlatedWithRing, "Annular ring"),
 ];
 
 /// The key that steps to the next choice, as it does for tracks.
@@ -205,7 +205,7 @@ impl Chooser {
             Self::Corners => "Corners",
             Self::Edge | Self::Shape => "Shape",
             Self::HoleSize => "Size",
-            Self::HoleKind => "Kind",
+            Self::HoleKind => "Type",
         }
     }
 

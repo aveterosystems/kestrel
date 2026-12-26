@@ -37,7 +37,7 @@ impl Builder<'_> {
             let part = &cable.part;
             let fp = find_part(board, part).ok_or_else(|| {
                 problem(format!(
-                    "This board has no part called {part}. Take its cable off, or give it to another part."
+                    "{part} isn't on this board. Remove its cable or move it to another part."
                 ))
             })?;
             let mut found = false;
@@ -69,7 +69,7 @@ impl Builder<'_> {
             }
             if !found {
                 return Err(problem(format!(
-                    "The pads of {part} hold no copper, so its cable has nothing to cool."
+                    "The pads of {part} have no copper, so its cable has no effect."
                 )));
             }
         }
@@ -87,7 +87,7 @@ fn pins(fp: &Footprint, cable: &Cable) -> Result<Vec<String>, Failure> {
     if let Some(pad) = cable.pads.iter().find(|p| !there.contains(p)) {
         let part = &cable.part;
         return Err(problem(format!(
-            "{part} has no pad {pad} for its cable. Give the pins again."
+            "{part} has no pad {pad} for its cable. Choose the pins again."
         )));
     }
     let wanted = |p: &String| cable.pads.contains(p) || (cable.pads.is_empty() && !p.is_empty() && p != MOUNT);
@@ -111,7 +111,7 @@ impl Model {
             lead.amps = known.or(cable.amps).unwrap_or(0.0).abs();
             lead.far = lead.wire.far(&setup.air, lead.amps).ok_or_else(|| {
                 problem(format!(
-                    "The cable at {} is far too thin for {:.1} A. Give it a larger size.",
+                    "The cable at {} is far too thin for {:.1} A. Choose a larger size.",
                     cable.part, lead.amps
                 ))
             })?;

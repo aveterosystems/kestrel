@@ -124,7 +124,7 @@ fn check_pairs(c: &mut Checker, pins: &[Pin]) {
         let [a_kind, b_kind] = [a, b].map(|p| kind_name(p.pin.kind));
         let names = [a, b].map(|p| c.name(p.spot()));
         let text = format!(
-            "{} ({a_kind}) and {} ({b_kind}) should not be joined.",
+            "{} ({a_kind}) shouldn't be connected to {} ({b_kind}).",
             sentence(&names[0]),
             names[1]
         );

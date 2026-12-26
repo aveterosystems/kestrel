@@ -28,13 +28,13 @@ impl Workspace {
     pub(crate) fn why_not_route(&self, id: &str) -> Option<String> {
         let is_tool = matches!(id, "route" | "via" | "drag" | "pair" | "tune");
         if is_tool && !self.design.has_board {
-            return Some("There is no board to route on.".into());
+            return Some("No board open.".into());
         }
         if is_tool && let Err(why) = &self.design.demands.board {
             return Some(why.clone());
         }
         if id == "drag" && (!self.can_edit() || self.thing_to_drag().is_none()) {
-            return Some("Point at a track or a via that is in no group, or select one.".into());
+            return Some("Point at or select a track or via that isn't in a group.".into());
         }
         let is_pair = self.routing.pair().is_some() && FOR_PAIRS.contains(&id);
         if ON_THE_WAY.contains(&id) && self.routing.track().is_none() && !is_pair {
@@ -48,7 +48,7 @@ impl Workspace {
 
     /// Why vias are of one kind only, whatever is chosen. `None` when there is a choice.
     pub(super) fn why_one_kind_of_via(&self) -> Option<&'static str> {
-        (self.design.facts.copper.len() <= 2).then_some("On two layers, every via goes through the board.")
+        (self.design.facts.copper.len() <= 2).then_some("Two-layer boards only have through vias.")
     }
 
     pub(crate) fn is_routing_choice(&self, id: &str) -> bool {

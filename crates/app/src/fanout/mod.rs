@@ -75,7 +75,7 @@ impl Workspace {
     /// Opens the choices for fanning out the selected part.
     pub(crate) fn ask_to_fan_out(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.fanning.work.is_some() {
-            return self.flash("A part is being fanned out already.", cx);
+            return self.flash("Already fanning out a part.", cx);
         }
         self.open_popover(Popover::Fanout, None, window, cx);
     }
@@ -96,7 +96,7 @@ impl Workspace {
         };
         let Some(&part) = parts.first() else { return };
         let Ok(settings) = self.design.demands.board.clone() else {
-            return self.flash("The rules of this board could not be read.", cx);
+            return self.flash("Couldn't read this board's rules.", cx);
         };
         let board = self.editing.history().board().clone();
         let options = self.fanout_options(&board, cx);
@@ -118,7 +118,7 @@ impl Workspace {
                 match made {
                     Ok(Ok(fanout)) => this.land_fanout(fanout, revision, &reference, cx),
                     Ok(Err(why)) => this.flash(why.to_string(), cx),
-                    Err(_) => this.flash("There is a fault in this program. Nothing was fanned out.", cx),
+                    Err(_) => this.flash("Internal error. Nothing was fanned out.", cx),
                 }
             });
         }));
@@ -126,7 +126,7 @@ impl Workspace {
 
     fn land_fanout(&mut self, fanout: Fanout, revision: u64, reference: &str, cx: &mut Context<Self>) {
         if self.editing.revision != revision {
-            return self.flash("The board changed while it was fanned out. Try again.", cx);
+            return self.flash("The board changed in the meantime. Try again.", cx);
         }
         if let Some(command) = fanout.command() {
             self.edit(&command, cx);

@@ -26,9 +26,9 @@ impl Workspace {
         let task = cx.spawn(async move |this, cx| {
             let pdf = match made.await {
                 Some(Some(Ok(mut files))) if !files.is_empty() => Ok(files.remove(0)),
-                Some(Some(Ok(_))) => Err("There is nothing to print.".to_owned()),
+                Some(Some(Ok(_))) => Err("Nothing to print.".to_owned()),
                 Some(Some(Err(why))) => Err(why),
-                _ => Err("The PDF could not be made, because of a fault in this program.".to_owned()),
+                _ => Err("Couldn't create the PDF (internal error).".to_owned()),
             };
             // Outside any update, as the dialogue runs the system's events until it closes.
             let shown = pdf.and_then(|file| show(file, cx));
@@ -60,7 +60,7 @@ fn show(file: ecad_fab::File, _: &mut gpui::AsyncApp) -> Result<Option<&'static 
     use objc2_foundation::NSData;
     use objc2_pdf_kit::{PDFDocument, PDFPrintScalingMode};
 
-    let fault = || "The print dialogue could not be opened.".to_owned();
+    let fault = || "Couldn't open the print dialogue.".to_owned();
     // Tasks of the window run on the main thread.
     let main = MainThreadMarker::new().ok_or_else(fault)?;
     let data = NSData::with_bytes(&file.contents);
@@ -80,7 +80,7 @@ fn show(file: ecad_fab::File, cx: &mut gpui::AsyncApp) -> Result<Option<&'static
     let folder = std::env::temp_dir().join(format!("{}-print", crate::NAME.to_lowercase()));
     let path = folder.join(&file.name);
     let written = std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&path, &file.contents));
-    written.map_err(|e| format!("The PDF to print could not be written: {e}."))?;
+    written.map_err(|e| format!("Couldn't write the PDF: {e}."))?;
     cx.update(|cx| cx.open_with_system(&path));
-    Ok(Some("The PDF is open in your PDF reader. Print it from there."))
+    Ok(Some("Opened in your PDF reader. Print it from there."))
 }

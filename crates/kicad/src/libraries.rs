@@ -215,7 +215,7 @@ impl Places<'_> {
     }
 }
 
-const NO_SYMBOL: Error = Error::Edit("no library in use has that symbol");
+const NO_SYMBOL: Error = Error::Edit("that symbol isn't in any enabled library");
 
 /// One symbol by its full name, such as `Device:R`, as [`crate::LoadedSymbols::with_text`] gives it.
 pub fn load_symbol(top: &Path, folders: &KicadFolders, id: &str) -> Result<SymbolDef, Error> {

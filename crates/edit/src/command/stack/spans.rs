@@ -25,17 +25,17 @@ pub(super) fn add(board: &mut Board, span: ViaSpan) -> Result<(), Error> {
     let (upper, lower) = span.layers;
     let is_copper = |layer| board.copper().any(|copper| copper == layer);
     if !is_copper(upper) || !is_copper(lower) {
-        return Err(Error::Unfit("The board has no such copper layer any more."));
+        return Err(Error::Unfit("That copper layer no longer exists."));
     }
     if upper == lower {
-        return Err(Error::Unfit("A via joins two different layers."));
+        return Err(Error::Unfit("Choose two different layers."));
     }
     let span = ViaSpan {
         layers: (upper.min(lower), upper.max(lower)),
         ..span
     };
     if board.spans.contains(&span) {
-        return Err(Error::Unfit("This via span is in the list already."));
+        return Err(Error::Unfit("This via span already exists."));
     }
     limit(board, true)?;
     let mut spans = board.spans.to_vec();
@@ -46,7 +46,7 @@ pub(super) fn add(board: &mut Board, span: ViaSpan) -> Result<(), Error> {
 
 pub(super) fn remove(board: &mut Board, span: ViaSpan) -> Result<(), Error> {
     if board.through_span() == Some(span) {
-        return Err(Error::Unfit("Vias through the whole board are always there."));
+        return Err(Error::Unfit("Through vias are always allowed."));
     }
     Arc::make_mut(&mut board.spans).retain(|one| *one != span);
     Ok(())

@@ -41,13 +41,13 @@ impl Workspace {
         let nothing = if all && (self.tables.task.is_some() || to_route && self.connections.is_none()) {
             "Working…"
         } else if all && to_route {
-            "Nothing is left to route."
+            "Everything is routed."
         } else if all && Set::of(tab).is_some() {
             "Nothing was found."
         } else if all && self.assembly.is_some() {
-            "There is nothing to place on this side."
+            "Nothing to place on this side."
         } else if all {
-            "There is nothing to list."
+            "Nothing to show."
         } else {
             "No rows match the filter."
         };

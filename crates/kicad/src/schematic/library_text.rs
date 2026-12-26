@@ -10,7 +10,7 @@ use super::library::LoadedSymbols;
 use super::reader::{STANDARD_PROPERTIES, words_of};
 use crate::{Error, Node, Tree};
 
-const NO_SYMBOL: Error = Error::Edit("the library has no such symbol");
+const NO_SYMBOL: Error = Error::Edit("that symbol isn't in the library");
 
 impl LoadedSymbols {
     /// The symbol at place `n` with its text, which is what a sheet takes in when the symbol is placed. One that

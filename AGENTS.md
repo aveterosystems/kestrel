@@ -61,7 +61,12 @@ Someone new should find any piece of code from the folder and file names alone.
 - No `unwrap` or `panic` on anything that comes from a file, the GPU or the system. A damaged file gives an error or a repair that is reported, never a crash.
 - `unsafe` needs a `SAFETY` comment.
 - Comments say why, in one plain sentence. No banners, no history.
-- Text the user sees is short and plain, in sentence case, with British spelling.
+- Text the user sees is short and plain, in sentence case, with British spelling. Write what a board designer would say to a colleague:
+  - Use a label and a value, not a sentence: "Rise time, ps: 30", "Source: USB-IF test EL_6".
+  - A message says what happened, then what to do: "No outline. Draw one on Edge.Cuts."
+  - Use the words of the trade: return path, annular ring, stackup, clearance. Do not describe a thing that has a name.
+  - Leave out how the program reached its answer, unless the user has to act on it. Assumptions and sources go in their own row or under Method.
+  - Use contractions: "couldn't", "isn't", "can't".
 - The product's name appears once, as a constant in `crates/app`.
 - Porting from KiCad is allowed (GPLv3 or later). Name the KiCad source file at the top and keep its copyright line. Never copy from Signex or from Altium material.
 - Mark a shortcut with a known limit as `// shortcut: <the limit>, <when to upgrade>`.

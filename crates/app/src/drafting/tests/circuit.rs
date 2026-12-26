@@ -163,5 +163,5 @@ fn a_new_project_is_made_and_opened(cx: &mut TestAppContext) {
     cx.simulate_new_path_selection(|_| Some(project.0.join("Fresh")));
     cx.run_until_parked();
     let said = said(&view, cx);
-    assert!(said.starts_with("The project could not be made."), "{said}");
+    assert!(said.starts_with("Couldn't create the project."), "{said}");
 }

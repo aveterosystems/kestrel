@@ -41,9 +41,9 @@ impl Workspace {
         let errors = self.checks.of(Set::Board).findings.as_ref().map_or(0, |f| f.errors);
         if errors > 0 {
             let then = if self.settings.export.check_first {
-                "Nothing will be made until they are put right."
+                "Fix these before exporting."
             } else {
-                "Files made now will include them."
+                "You can still export."
             };
             let words = format!("{}. {then}", counted(errors, "error"));
             warn(Severity::Error, words, Some(("See checks", Lead::Errors)));
@@ -56,7 +56,7 @@ impl Workspace {
             }
             None => warn(
                 Severity::Warning,
-                "What is left to route is not known yet.".to_owned(),
+                "Still finding unrouted connections.".to_owned(),
                 None,
             ),
         }
@@ -69,19 +69,19 @@ impl Workspace {
             warn(Severity::Warning, words, lead);
         }
         if self.editing.is_unsaved() {
-            let words = "The last changes are not saved, but will be in the files.".to_owned();
+            let words = "Unsaved changes will be included.".to_owned();
             let lead = self.is_available("save").then_some(("Save", Lead::Save));
             warn(Severity::Warning, words, lead);
         }
         let in_doubt = self.bom.in_doubt;
         if in_doubt > 0 && self.settings.export.parts {
-            let words = format!("{} of the bill of materials to check.", counted(in_doubt, "line"));
+            let words = format!("{} in the bill of materials to check.", counted(in_doubt, "line"));
             warn(Severity::Warning, words, Some(("See lines", Lead::Parts)));
         }
         let unread = self.export.unread.len();
         if unread > 0 {
-            let words = format!("{} will be missing or not exact.", counted(unread, "thing"));
-            let name = if self.export.lists_unread { "Hide" } else { "See what" };
+            let words = format!("{} can't be exported exactly.", counted(unread, "item"));
+            let name = if self.export.lists_unread { "Hide" } else { "Show" };
             warn(Severity::Warning, words, Some((name, Lead::Unread)));
         }
         out
@@ -91,25 +91,17 @@ impl Workspace {
     fn unchecked(&self) -> Option<(String, &'static str, Lead)> {
         let is_old = self.is_out_of_date(Set::Board);
         let (words, name, lead) = match &self.checks.of(Set::Board).state {
-            State::Never => ("The board has not been checked.".to_owned(), "Check", Lead::Check),
-            State::Running(_) => (
-                "The checks of the board are not done yet.".to_owned(),
-                "See checks",
-                Lead::Missed,
-            ),
-            State::Stopped => (
-                "The checks were stopped before their end.".to_owned(),
-                "Check",
-                Lead::Check,
-            ),
-            State::Failed(why) => (format!("The board was not checked. {why}"), "See checks", Lead::Missed),
+            State::Never => ("The board hasn't been checked.".to_owned(), "Check", Lead::Check),
+            State::Running(_) => ("Board checks are still running.".to_owned(), "See checks", Lead::Missed),
+            State::Stopped => ("The checks were stopped early.".to_owned(), "Check", Lead::Check),
+            State::Failed(why) => (format!("Couldn't check the board. {why}"), "See checks", Lead::Missed),
             State::Done if is_old => (
-                "The board has changed since it was checked.".to_owned(),
+                "The board has changed since the last check.".to_owned(),
                 "Check",
                 Lead::Check,
             ),
             State::Done if !self.not_checked(Set::Board).is_empty() => {
-                ("Not everything was checked.".to_owned(), "See what", Lead::Missed)
+                ("Not everything was checked.".to_owned(), "Show", Lead::Missed)
             }
             State::Done => return None,
         };
@@ -119,21 +111,18 @@ impl Workspace {
     /// What is wrong with the copper areas, if they are empty or older than what is around them.
     fn unfilled(&self) -> Option<String> {
         if self.will_refill() {
-            return Some(
-                "The copper areas are being filled. Files made before that is done have their old copper.".into(),
-            );
+            return Some("Copper areas are still filling. Files exported now will have the old copper.".into());
         }
         let areas = self.design.board.zones.iter().filter(|zone| zone.keepout.is_none());
         let empty = areas.filter(|zone| zone.fills.is_empty()).count();
         if empty > 0 {
             let words = match empty {
-                1 => "One copper area is not filled".to_owned(),
-                _ => format!("{empty} copper areas are not filled"),
+                1 => "1 copper area isn't filled".to_owned(),
+                _ => format!("{empty} copper areas aren't filled"),
             };
-            return Some(words + ", and will be missing.");
+            return Some(words + " and will be missing.");
         }
-        self.areas_are_old()
-            .then(|| "Copper areas were not filled again since the board has changed.".to_owned())
+        self.areas_are_old().then(|| "Copper areas are out of date.".to_owned())
     }
 
     pub(super) fn follow_lead(&mut self, lead: Lead, window: &mut Window, cx: &mut Context<Self>) {

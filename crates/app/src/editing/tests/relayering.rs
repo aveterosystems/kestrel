@@ -135,7 +135,7 @@ fn a_change_made_meanwhile_is_kept(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     assert_eq!(layers(&view, cx), before);
-    assert!(said(&view, cx).contains("changed meanwhile"));
+    assert!(said(&view, cx).contains("changed in the meantime"));
     view.read_with(cx, |this, _| assert_eq!(this.command_title("undo"), "Undo delete"));
 }
 
@@ -149,5 +149,5 @@ fn the_example_keeps_its_layers(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     assert_eq!(layers(&view, cx), before);
-    assert!(said(&view, cx).contains("has no file"));
+    assert!(said(&view, cx).contains("example project can't be changed"));
 }

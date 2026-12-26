@@ -54,11 +54,9 @@ impl Workspace {
             return Self::wide_rows(rows);
         }
         let note = if !self.design.has_board {
-            "There is no board to simulate.".to_owned()
+            "No board to simulate.".to_owned()
         } else if self.simulation.is_only_tried() {
-            format!(
-                "Only tried with {EACH_IN_WORDS} into each part. Give the parts their own currents to see whether it passes."
-            )
+            format!("Assumes {EACH_IN_WORDS} per part. Enter the actual currents to see if it passes.")
         } else {
             "Choose what to simulate.".to_owned()
         };
@@ -86,7 +84,7 @@ impl Workspace {
             .and_then(|a| a.results.heat.as_ref()?.hottest.first());
         match hot {
             Some(h) => show(ResultKind::Heat, h.celsius),
-            None if simulation.is_only_tried() => "Only tried".to_owned(),
+            None if simulation.is_only_tried() => "Assumed loads".to_owned(),
             None => "Not run".to_owned(),
         }
     }
@@ -96,8 +94,8 @@ impl Workspace {
         let review = &self.simulation.lines.review;
         let small = match review.worst.len() {
             _ if !review.is_done() => return None,
-            0 if review.count_unknown() > 0 => format!("{} not worked out", review.count_unknown()),
-            0 => "Nothing stands out".to_owned(),
+            0 if review.count_unknown() > 0 => format!("{} not calculated", review.count_unknown()),
+            0 => "No issues".to_owned(),
             count => format!("{count} to look at"),
         };
         let line = list_line(

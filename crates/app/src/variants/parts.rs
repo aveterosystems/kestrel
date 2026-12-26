@@ -91,7 +91,7 @@ impl Workspace {
             };
             match command.on(outcomes.last().map_or(&*design.schematic, |o| &o.schematic)) {
                 Ok(outcome) => outcomes.push(outcome),
-                Err(why) => return self.flash(format!("Nothing was changed: {why}"), cx),
+                Err(why) => return self.flash(format!("Nothing changed: {why}"), cx),
             }
         }
         if !outcomes.is_empty() {

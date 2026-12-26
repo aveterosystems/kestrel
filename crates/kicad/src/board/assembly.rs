@@ -21,7 +21,7 @@ pub(super) fn read_board(tree: &Tree, project: Option<Project>) -> (Board, Vec<N
     let version = tree.version();
     let mut notes = Notes::default();
     if version > BOARD_VERSION {
-        notes.problem("a format newer than this app knows", root);
+        notes.problem("a newer file format than this version supports", root);
     }
     let layers = LayerTable::read(root.get("layers"), version, &mut notes);
     let (header, mut project, item_nodes) = Header::read(root, project, &layers.list, &mut notes);

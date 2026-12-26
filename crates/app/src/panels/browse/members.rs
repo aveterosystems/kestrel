@@ -84,11 +84,11 @@ impl Workspace {
             }
             BrowseKind::Rules => match self.broken_by(name) {
                 Some(found) => (
-                    "What breaks it".to_owned(),
+                    "Violations".to_owned(),
                     found.into_iter().map(Member::Finding).collect(),
-                    "Nothing breaks it.",
+                    "No violations.",
                 ),
-                None => ("What breaks it".to_owned(), vec![], "The checks have not run yet."),
+                None => ("Violations".to_owned(), vec![], "Checks haven't been run."),
             },
             _ => return None,
         })

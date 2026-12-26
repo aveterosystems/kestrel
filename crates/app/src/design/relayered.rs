@@ -25,7 +25,7 @@ impl Design {
         let file = self
             .file
             .as_ref()
-            .ok_or("The example has no file, so its layers stay.")?;
+            .ok_or("The example project can't be changed this way.")?;
         let file = file.relayered(history.board(), plan)?;
         let mut classes = NetClasses::read(&file.path);
         let class_of = &mut |net: &str| classes.of(net);

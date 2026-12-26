@@ -30,14 +30,17 @@ pub(super) fn check(s: &SymbolDef) -> Vec<Finding> {
             && pin.visible
             && !matches!(pin.kind, PinKind::PowerIn | PinKind::PowerOut | PinKind::Passive)
         {
-            let text = format!("Pin {} ({}) is a supply but is not a power pin.", pin.number, pin.name);
+            let text = format!(
+                "Pin {} ({}) looks like a supply but isn't a power pin.",
+                pin.number, pin.name
+            );
             found.push(finding(text, vec![me], pin));
         }
         for &(v, j, other_unit, other) in &pins[i + 1..] {
             let both = vec![me, Subject::Pin(v, j)];
             let together = shown_together(unit, other_unit);
             if together && pin.at == other.at && pin.name != other.name {
-                let text = format!("Pins {} and {} are on top of each other.", pin.number, other.number);
+                let text = format!("Pins {} and {} overlap.", pin.number, other.number);
                 found.push(finding(text, both.clone(), pin));
             }
             let same_body = unit.body == other_unit.body || unit.body == 0 || other_unit.body == 0;

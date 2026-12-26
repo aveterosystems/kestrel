@@ -37,7 +37,7 @@ impl Workspace {
             .child(in_amps(amps));
         let needed = needs.map(|needs| match needs {
             Needs::Here(needed) => format!("needs {}", in_amps(needed)),
-            Needs::Net(needed) => format!("the net takes {}", in_amps(needed)),
+            Needs::Net(needed) => format!("net draws {}", in_amps(needed)),
         });
         let figures = div()
             .flex()
@@ -53,7 +53,7 @@ impl Workspace {
             .mt(px(6.))
             .text_size(px(12.))
             .text_color(theme.ink3)
-            .child(format!("{} a 10 °C rise, by {source}.", verdict.in_words()));
+            .child(format!("{} a 10 °C rise ({source}).", verdict.in_words()));
         let body = div()
             .debug_selector(|| "current".into())
             .child(figures)
@@ -85,11 +85,11 @@ impl Verdict {
 
     fn in_words(self) -> &'static str {
         match self {
-            Self::Unknown => "The most for",
-            Self::Enough => "Enough. For",
-            Self::Close => "Near its limit. For",
-            Self::TooLittle => "Too little. For",
-            Self::LessThanNet => "Not enough for all of it. Simulate the current to see how much flows here. For",
+            Self::Unknown => "Max for",
+            Self::Enough => "OK for",
+            Self::Close => "Near the limit for",
+            Self::TooLittle => "Over the limit for",
+            Self::LessThanNet => "Less than the whole net draws. Simulate it to see the current here. Rated for",
         }
     }
 }

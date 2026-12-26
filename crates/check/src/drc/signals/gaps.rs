@@ -150,13 +150,13 @@ fn finding(
             net_name(scene, a),
             net_name(scene, b)
         ),
-        [Some(a), Some(_)] => format!("runs over a gap in {} on {layers}", net_name(scene, a)),
-        [Some(a), None] | [None, Some(a)] => format!("runs beyond the edge of {} on {layers}", net_name(scene, a)),
-        [None, None] => format!("has no plane copper under it on {layers}"),
+        [Some(a), Some(_)] => format!("crosses a gap in {} on {layers}", net_name(scene, a)),
+        [Some(a), None] | [None, Some(a)] => format!("runs past the edge of {} on {layers}", net_name(scene, a)),
+        [None, None] => format!("has no reference plane on {layers}"),
     };
     let note = format!(
-        "{} {what}. Its return current has to go round, which adds noise and radiates. Move the track over solid \
-         copper, or close the gap.",
+        "{} {what}. The return current has to detour, which adds noise and emissions. Reroute over solid copper \
+            or close the gap.",
         net_name(scene, track.net)
     );
     let mut finding = Finding::new(Kind::ReferenceGap, vec![id], middle)

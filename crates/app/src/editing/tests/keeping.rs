@@ -114,7 +114,7 @@ fn a_file_of_a_newer_kicad_is_never_saved(cx: &mut TestAppContext) {
     run(&view, cx, "rotate");
     run(&view, cx, "save");
     assert!(
-        said(&view, cx).starts_with("small.kicad_pcb cannot be saved."),
+        said(&view, cx).starts_with("Can't save small.kicad_pcb."),
         "{}",
         said(&view, cx)
     );
@@ -135,7 +135,7 @@ fn the_example_says_that_it_has_no_file(cx: &mut TestAppContext) {
     run(&view, cx, "rotate");
     view.read_with(cx, |this, _| assert_eq!(this.command_title("undo"), "Undo rotate"));
     run(&view, cx, "save");
-    assert_eq!(said(&view, cx), "The example has no file, so it cannot be saved.");
+    assert_eq!(said(&view, cx), "The example project can't be saved.");
     assert!(cx.simulate_close());
 }
 
@@ -216,6 +216,6 @@ fn a_project_is_saved_under_another_name(cx: &mut TestAppContext) {
     run(&view, cx, "saveas");
     cx.simulate_new_path_selection(|_| Some(file.0.join("copy")));
     cx.run_until_parked();
-    assert!(said(&view, cx).starts_with("The project could not be copied."));
+    assert!(said(&view, cx).starts_with("Couldn't copy the project."));
     view.read_with(cx, |this, _| assert_eq!(this.file, Some(new)));
 }

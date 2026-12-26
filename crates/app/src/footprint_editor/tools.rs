@@ -26,19 +26,19 @@ pub(crate) const FOOTPRINT_TOOLS: [&str; 9] = [
 /// What to do next with a tool of the footprint editor.
 pub(crate) fn footprint_tool_note(id: &str, clicked: usize) -> &'static str {
     match (id, clicked) {
-        ("fp-pad", _) => "Click where each pad goes. It takes the size of the pad selected last.",
-        ("fp-line", 0) => "Click where the line starts.",
-        ("fp-line", _) => "Click where it ends. Esc to stop.",
-        ("fp-arc", 0) => "Click where the arc starts.",
-        ("fp-arc", 1) => "Click a point the arc goes through.",
-        ("fp-arc", _) => "Click where the arc ends.",
+        ("fp-pad", _) => "Click to place pads. Size is copied from the last selected pad.",
+        ("fp-line", 0) => "Click the start of the line.",
+        ("fp-line", _) => "Click the end point. Esc to stop.",
+        ("fp-arc", 0) => "Click the start of the arc.",
+        ("fp-arc", 1) => "Click a point on the arc.",
+        ("fp-arc", _) => "Click the end of the arc.",
         ("fp-circle", 0) => "Click the centre.",
         ("fp-circle", _) => "Click a point on the circle.",
         ("fp-rect", 0) => "Click a corner.",
         ("fp-rect", _) => "Click the opposite corner.",
         ("fp-poly", 0) => "Click the corners of the polygon.",
-        ("fp-poly", _) => "Click the first corner again, or double-click, to close it.",
-        ("fp-text", _) => "Click where the text goes.",
+        ("fp-poly", _) => "Click the first corner or double-click to close it.",
+        ("fp-text", _) => "Click to place the text.",
         ("measure", _) => "Click two points.",
         _ => "",
     }
@@ -68,7 +68,7 @@ impl Workspace {
                 };
                 if arc.sweep().is_none() {
                     editor.points.clear();
-                    return self.flash("An arc needs three points that are not in a line.", cx);
+                    return self.flash("The three points of an arc can't be in a line.", cx);
                 }
                 Some(New::Shape(editor.new_shape(ShapeKind::Arc(arc))))
             }

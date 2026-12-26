@@ -24,19 +24,18 @@ impl Workspace {
             None => {
                 let play = button("play edge", "Play the edge", &self.theme)
                     .on_click(cx.listener(|this, _, _, cx| this.play_or_pause(cx)));
-                let about =
-                    format!("Shows on the board what the edge does between the planes at the layer change of {place}.");
+                let about = format!("Animates the voltage between the planes at the layer change of {place}.");
                 vec![div().flex().child(play).into_any_element(), remark(about, &self.theme)]
             }
-            Some(None) => vec![remark("Working out the field…", &self.theme)],
+            Some(None) => vec![remark("Calculating…", &self.theme)],
             Some(Some(Err(why))) => vec![remark(format!("{}.", self.say_unknown(*why)), &self.theme)],
             Some(Some(Ok(all))) if all.is_empty() => vec![remark(
-                "The current that comes back can stay on one plane here, so there is nothing between two.",
+                "The return current stays on one plane here. Nothing to show.",
                 &self.theme,
             )],
             Some(Some(Ok(_))) => self.player(cx),
         };
-        Some(self.section("The edge between the planes", "", body, window, cx))
+        Some(self.section("Edge between planes", "", body, window, cx))
     }
 
     fn player(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -74,14 +73,13 @@ impl Workspace {
             .child(play)
             .child(time)
             .child(words);
-        let close = link("close edge", "Take it off the board", &self.theme)
-            .on_click(cx.listener(|this, _, _, cx| this.close_passing(cx)));
+        let close =
+            link("close edge", "Clear", &self.theme).on_click(cx.listener(|this, _, _, cx| this.close_passing(cx)));
         let [from, to] = space.course.span;
         let slower = (f64::from(SECONDS) / (to - from) / 1e9).round();
         let about = format!(
-            "How far the upper plane is above the lower one, as a share of the signal's own step. 0 ps is when the middle \
-             of the edge reaches the via. Slowed {slower} billion times. The planes are taken as whole, and the picture \
-             fades out towards its border."
+            "Voltage between the planes, as a percentage of the signal step. 0 ps is the middle of the edge at \
+                the via. Slowed {slower} billion times. Assumes solid planes."
         );
         vec![
             row.into_any_element(),

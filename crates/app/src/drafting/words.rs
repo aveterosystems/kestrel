@@ -103,7 +103,7 @@ impl Workspace {
     fn box_for(&mut self, word: Word, in_row: bool, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let shown = self.word_of_selection(&word);
         let placeholder = match (&word, &shown) {
-            (Word::NewField, _) => "Its name",
+            (Word::NewField, _) => "Name",
             (_, Some(None)) => "Mixed",
             _ => "",
         };
@@ -179,7 +179,7 @@ impl Workspace {
                 self.drafting.boxes.fill(word, now, about, window, cx);
             }
             Err(why) if leaving => {
-                self.flash(format!("{why} {} stays as it was.", word.name()), cx);
+                self.flash(format!("{why} {} wasn't changed.", word.name()), cx);
                 self.drafting.boxes.fill(word, shown, about, window, cx);
             }
             Err(why) => self.drafting.boxes.refuse(word, why),
@@ -191,7 +191,7 @@ impl Workspace {
         let items = self.things_of(about);
         let command = match (word, &items[..]) {
             (Word::File, [child]) => self.renaming(*child, words)?,
-            (Word::File, _) => return Err("Every file needs a name of its own.".into()),
+            (Word::File, _) => return Err("Each file needs a unique name.".into()),
             _ => word.set(items, words, self.sheet),
         };
         let outcome = self.drafting.history.apply(&command).map_err(|e| e.to_string())?;
@@ -212,7 +212,7 @@ impl Workspace {
         let is_free = self.design.schematic_file.as_ref().is_none_or(|f| f.has_room_for(file));
         // With another ending the engine says what is wrong.
         if !is_free && file.ends_with(".kicad_sch") {
-            return Err(format!("There is a file {file} already."));
+            return Err(format!("{file} already exists."));
         }
         Ok(Command::RenameFile {
             sheet: sheet.ok_or("The sheet has no file.")? as u32,

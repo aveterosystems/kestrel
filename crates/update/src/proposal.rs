@@ -74,13 +74,13 @@ impl Kind {
             Self::Link => "Link to symbol",
             Self::Value => "Change value",
             Self::Field => "Change field",
-            Self::Mark => "Change mark",
+            Self::Mark => "Change attribute",
             Self::Connect => "Connect",
             Self::MoveToNet => "Change net",
             Self::Disconnect => "Disconnect",
             Self::SwapUnits => "Swap units",
             Self::SwapPins => "Swap pins",
-            Self::ElseWhere => "To put right in the schematic",
+            Self::ElseWhere => "Fix in the schematic",
         }
     }
 

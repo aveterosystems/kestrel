@@ -59,9 +59,7 @@ impl PinSet {
                 set.sources.extend(setup.sources.iter().map(|s| ends(&s.from, &s.to)));
                 set.loads.extend(setup.loads.iter().map(|l| ends(&l.from, &l.to)));
                 if setup.sources.is_empty() {
-                    problems.push(Problem::new(
-                        "There is no source. Say which pins supply the net, then run again.",
-                    ));
+                    problems.push(Problem::new("No source set. Choose the pins that supply this net."));
                 }
             }
             Job::Between(a, b) => set.loads.push(Ends {

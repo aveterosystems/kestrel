@@ -50,7 +50,7 @@ pub fn panel(file: &[u8], board: &Board, layout: &Layout) -> Result<Panel, Strin
     }
     let outline = outline(board);
     if outline.is_empty() {
-        return Err("The board has no closed outline, so it cannot go in a panel.".into());
+        return Err("The board outline isn't closed. Panels need a closed outline.".into());
     }
     let grid = Grid::new(layout, Rect::around(outline.iter().flatten().flatten().copied()));
     let mut notes = vec![];
@@ -91,14 +91,11 @@ pub fn panel(file: &[u8], board: &Board, layout: &Layout) -> Result<Panel, Strin
             areas.extend(tabs.areas);
             out.extend(tabs.bites.iter().map(|row| holes("Mouse_bites", row, tabs.bite, false)));
             if tabs.missed > 0 {
-                notes.push(format!(
-                    "{} tabs found no edge of the board near them and were left out.",
-                    tabs.missed
-                ));
+                notes.push(format!("Skipped {} tabs with no board edge nearby.", tabs.missed));
             }
             if tabs.dropped > 0 {
                 notes.push(format!(
-                    "{} tabs were left out to keep mouse bites out of parts' courtyards.",
+                    "Skipped {} tabs to keep mouse bites out of courtyards.",
                     tabs.dropped
                 ));
             }
@@ -117,7 +114,7 @@ pub fn panel(file: &[u8], board: &Board, layout: &Layout) -> Result<Panel, Strin
                     .flat_map(|(a, b)| drawn_line(a, b, layer, "V-CUT")),
             );
             if !is_rectangle(&outline, grid.board) {
-                notes.push("V-score lines are straight, and this board's outline is not a rectangle.".into());
+                notes.push("V-scoring needs a rectangular board outline.".into());
             }
         }
     }

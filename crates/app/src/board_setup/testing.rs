@@ -34,13 +34,9 @@ enum Switch {
 }
 
 const CHECKS: [(Switch, &str, &str); 3] = [
-    (Switch::EveryNet, "everynet", "Every net has a test point"),
-    (Switch::Apart, "apart", "Test points are far enough apart"),
-    (
-        Switch::ClearOfParts,
-        "clearofparts",
-        "Test points are clear of other parts",
-    ),
+    (Switch::EveryNet, "everynet", "Every net needs a test point"),
+    (Switch::Apart, "apart", "Test point spacing"),
+    (Switch::ClearOfParts, "clearofparts", "Test point clearance to parts"),
 ];
 
 impl Switch {
@@ -74,7 +70,7 @@ impl Workspace {
         let scroll = self.scroll("setup");
         let theme = self.theme.clone();
         let checks = self.design.board.test_points.clone();
-        let mut body: Vec<AnyElement> = vec![heading("What is checked").into_any_element()];
+        let mut body: Vec<AnyElement> = vec![heading("Checks").into_any_element()];
         for (switch, key, name) in CHECKS {
             let on = *switch.slot(&mut (*checks).clone());
             let row = tick(key, name, on, &theme).debug_selector(move || key.into());
@@ -86,8 +82,8 @@ impl Workspace {
         body.push(heading("Distances").into_any_element());
         for distance in [Distance::Spacing, Distance::ToParts] {
             let name = match distance {
-                Distance::Spacing => format!("Between test points, middle to middle, in {}", self.unit().name()),
-                Distance::ToParts => format!("From a test point to another part, in {}", self.unit().name()),
+                Distance::Spacing => format!("Test point spacing, centre to centre, {}", self.unit().name()),
+                Distance::ToParts => format!("Test point to part, {}", self.unit().name()),
             };
             let field = self.testing_box(distance, window, cx).w(px(96.));
             let line = div().flex().items_center().justify_between().h(px(32.));
@@ -158,7 +154,7 @@ impl Workspace {
                 fill(self, window, cx);
             }
             Err(why) if leaving => {
-                self.flash(format!("{why} {} stays as it was.", distance.name()), cx);
+                self.flash(format!("{why} {} wasn't changed.", distance.name()), cx);
                 fill(self, window, cx);
             }
             Err(why) => self.testing_page.boxes.refuse(&distance, why),
@@ -174,5 +170,5 @@ impl Workspace {
     }
 }
 
-const USUAL: &str = "Mark test points on the parts that are probed, under Fabrication in their properties. The usual \
-                     spacing is 100 mil, the pitch of the common bed-of-nails probe.";
+const USUAL: &str = "Mark a part as a test point under Fabrication in its properties. The default spacing is 100 \
+    mil, for standard bed-of-nails probes.";

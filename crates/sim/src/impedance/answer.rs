@@ -53,7 +53,7 @@ pub fn solve(stack: &Stackup, section: &Section) -> Result<Answer, Problem> {
 }
 
 pub(super) fn on_grid(shape: &Shape, fineness: f64) -> Result<(Field, Matrices), Problem> {
-    let failed = || Problem::new("The field around this track could not be worked out. No figure is given.");
+    let failed = || Problem::new("Couldn't solve the field around this track.");
     let field = field::solve(shape, fineness).ok_or_else(failed)?;
     let matrices = Matrices::new(&field).ok_or_else(failed)?;
     Ok((field, matrices))

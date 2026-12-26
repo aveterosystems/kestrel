@@ -33,7 +33,7 @@ pub(super) struct Refilled {
 pub(super) fn first(board: Board, settings: &DesignSettings, along: &Along) -> Result<Option<Base>, String> {
     let rules = Rules::new(&board, settings, strokes_of);
     if !rules.problems().is_empty() {
-        return Err("The project's own rules cannot all be read.".to_owned());
+        return Err("The custom rules file has errors.".to_owned());
     }
     let made = along.follow(|control| {
         let filled = fill(rules, control)?;

@@ -61,13 +61,13 @@ impl Workspace {
         let lines: Vec<_> = nets.iter().map(|n| self.verdict_line(*n, cx)).collect();
         let mut list = vec![];
         if lines.is_empty() {
-            list.push(remark("No net here looks like a power net.", &theme));
+            list.push(remark("No power nets found.", &theme));
         } else {
             list.push(Self::wide_rows(lines));
         }
         list.extend(more);
         list.push(remark(
-            "Click a track or area on the board to look at another net.",
+            "Click a track or area on the board to pick another net.",
             &theme,
         ));
         self.section("Power nets", "", list, window, cx)
@@ -81,7 +81,7 @@ impl Workspace {
             let v = this.supply_of(net).map(|s| s.volts).or(volts);
             v.map_or(String::new(), |v| v.to_string())
         };
-        let volts = self.figure_field(Figure::Volts(net), format!("Volts on {full}"), value, window, cx);
+        let volts = self.figure_field(Figure::Volts(net), format!("Voltage on {full}"), value, window, cx);
         let mut facts = vec![
             (
                 "Source".into(),
@@ -103,11 +103,11 @@ impl Workspace {
                 lost.by_part = losses(answer, power, &full, source.volts).into_iter().collect();
             }
             if let Some(to) = self.supply_of(net).and_then(|s| s.to.as_ref()) {
-                facts.push(row("Goes back to", format!("{} at {}", net_short(&to.net), to.part)));
+                facts.push(row("Returns to", format!("{} at {}", net_short(&to.net), to.part)));
             }
             if !answer.is_trial {
                 let heat: f64 = power.layers.iter().filter(|l| l.net == net).map(|l| l.watts).sum();
-                facts.push(row("Lost as heat", format!("{} mW", figure_of(heat * 1e3))));
+                facts.push(row("Power loss", format!("{} mW", figure_of(heat * 1e3))));
             }
         }
         let facts = vec![pairs(&self.theme, facts)];
@@ -156,14 +156,14 @@ impl Workspace {
                     .on_click(cx.listener(move |this, _, _, cx| this.go_to_place(at, layer, cx)))
             })
             .collect();
-        (!rows.is_empty()).then(|| self.section("Busiest places", "", vec![Self::wide_rows(rows)], window, cx))
+        (!rows.is_empty()).then(|| self.section("Highest current density", "", vec![Self::wide_rows(rows)], window, cx))
     }
 
     fn loads(&mut self, rail: Rail, lost: &Lost, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let theme = self.theme.clone();
         let net = rail.net;
         let full = self.full_net_name(net);
-        let titles = [(0., "Part"), (-62., "mV lost"), (70., "Amps")];
+        let titles = [(0., "Part"), (-62., "mV drop"), (70., "Amps")];
         let titles = titles.map(|(wide, name)| (wide, grey(name, &theme)));
         let mut table = vec![cells(titles.into()).into_any_element()];
         let loads = self.simulation.setup.loads.iter();
@@ -178,7 +178,7 @@ impl Workspace {
                 let load = loads.find(|l| l.from.part == load && l.from.net == from);
                 load.map_or(String::new(), |l| written(l.draws))
             };
-            let label = format!("Current {name} takes");
+            let label = format!("Current of {name}");
             let typed = self.figure_field(Figure::Takes(net, part), label, value, window, cx);
             let drop = lost.by_part.get(&name);
             let drop = drop.map_or("–".to_owned(), |v| figure_of(v * 1e3));

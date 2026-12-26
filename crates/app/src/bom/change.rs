@@ -48,7 +48,7 @@ impl Workspace {
             };
             Some(MenuLine::new(name, turn).on(on))
         };
-        let mut lines = vec![sort("Sort upwards", false), sort("Sort downwards", true), None];
+        let mut lines = vec![sort("Sort ascending", false), sort("Sort descending", true), None];
         if at > 0 {
             lines.push(Some(MenuLine::new("Move left", move |this, _, cx| {
                 this.move_column(at, at - 1, cx)
@@ -83,22 +83,22 @@ impl Workspace {
             return;
         };
         if is_built_in(&name) {
-            self.flash(format!("{name} comes with the app. Choose another name."), cx);
+            self.flash(format!("{name} is a built-in preset. Choose another name."), cx);
             return;
         }
         let own = &mut self.settings.bom.own;
         if self.bom.renaming.as_ref().is_some_and(|was| *was != name) && own.contains_key(&name) {
-            self.flash(format!("There is another preset called {name}."), cx);
+            self.flash(format!("A preset called {name} already exists."), cx);
             return;
         }
         let note = match self.bom.renaming.take().and_then(|was| Some((own.remove(&was)?, was))) {
             Some((set, was)) => {
                 own.insert(name.clone(), set);
-                format!("{was} is now called {name}.")
+                format!("Renamed {was} to {name}.")
             }
             None => {
                 own.insert(name.clone(), self.settings.bom.now.clone());
-                format!("Saved the columns as {name}.")
+                format!("Saved columns as {name}.")
             }
         };
         self.save_settings_soon(cx);

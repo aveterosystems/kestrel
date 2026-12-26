@@ -23,7 +23,7 @@ impl Workspace {
         Some(
             found
                 .map(|(library, entry)| (library.path.clone(), entry.name.to_string()))
-                .ok_or_else(|| format!("None of your libraries has the symbol {id}.")),
+                .ok_or_else(|| format!("Symbol {id} isn't in your libraries.")),
         )
     }
 

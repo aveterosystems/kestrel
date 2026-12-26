@@ -143,7 +143,7 @@ impl Jobset {
         }
         let is_list = |key: &str| all.get(key).is_none_or(Value::is_array);
         if !is_list("jobs") || !is_list("outputs") {
-            return Err("its jobs are not a list".to_owned());
+            return Err("its job list is invalid".to_owned());
         }
         Ok(Self { all })
     }

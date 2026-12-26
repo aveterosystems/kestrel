@@ -151,7 +151,7 @@ fn what_goes(board: &Board, layers: [LayerId; 2]) -> String {
     match (tracks, areas) {
         (Some(tracks), Some(areas)) => format!("with {tracks} and {areas}"),
         (Some(one), None) | (None, Some(one)) => format!("with {one}"),
-        (None, None) => "which have no tracks or areas".to_owned(),
+        (None, None) => "with no tracks or areas".to_owned(),
     }
 }
 
@@ -185,7 +185,7 @@ mod tests {
             ..track
         };
         board.tracks = std::sync::Arc::new(vec![on(0)]);
-        assert_eq!(what_goes(&board, both), "which have no tracks or areas");
+        assert_eq!(what_goes(&board, both), "with no tracks or areas");
         board.tracks = std::sync::Arc::new(vec![on(0), on(1), on(6)]);
         assert_eq!(what_goes(&board, both), "with 2 tracks");
     }

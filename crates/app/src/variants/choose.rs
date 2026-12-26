@@ -87,10 +87,7 @@ impl Workspace {
                         this.board_replaced(cx);
                     }
                     Ok(_) => {}
-                    Err(_) => this.flash(
-                        "The board could not be drawn again, because of a fault in this program.",
-                        cx,
-                    ),
+                    Err(_) => this.flash("Couldn't redraw the board (internal error).", cx),
                 }
                 cx.notify();
             });

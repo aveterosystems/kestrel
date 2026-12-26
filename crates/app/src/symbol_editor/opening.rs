@@ -69,7 +69,7 @@ impl Workspace {
             let read = read.await;
             let _ = this.update_in(cx, |this, window, cx| match read {
                 Ok(opened) => this.start_symbol(opened, window, cx),
-                Err(why) => this.flash(format!("The symbol could not be opened: {why}"), cx),
+                Err(why) => this.flash(format!("Couldn't open the symbol: {why}"), cx),
             });
         })
         .detach();

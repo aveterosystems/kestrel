@@ -117,6 +117,6 @@ fn stitching_asks_for_an_area_and_places_nothing_that_would_join_one_layer(cx: &
     view.update(cx, |this, cx| this.select(Selection::of([Item::Zone(0)]), false, cx));
     run(&view, cx, "stitch");
     press(cx, "placerows");
-    assert!(said(&view, cx).starts_with("No via fits"), "{}", said(&view, cx));
+    assert!(said(&view, cx).starts_with("No vias fit"), "{}", said(&view, cx));
     assert_eq!(count(&view, cx), before);
 }

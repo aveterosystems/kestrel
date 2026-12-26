@@ -27,19 +27,19 @@ const LETTERS: Nm = 1_270_000;
 /// What to do next with a tool of the symbol editor.
 fn symbol_tool_note(id: &str, clicked: usize) -> &'static str {
     match (id, clicked) {
-        ("sym-pin", _) => "Click where each pin's end goes. Its type and way are in the panel.",
-        ("sym-line", 0) => "Click where the line starts.",
-        ("sym-line", _) => "Click where it ends. Esc to stop.",
-        ("sym-arc", 0) => "Click where the arc starts.",
-        ("sym-arc", 1) => "Click a point the arc goes through.",
-        ("sym-arc", _) => "Click where the arc ends.",
+        ("sym-pin", _) => "Click to place pins. Set type and direction in the panel.",
+        ("sym-line", 0) => "Click the start of the line.",
+        ("sym-line", _) => "Click the end point. Esc to stop.",
+        ("sym-arc", 0) => "Click the start of the arc.",
+        ("sym-arc", 1) => "Click a point on the arc.",
+        ("sym-arc", _) => "Click the end of the arc.",
         ("sym-circle", 0) => "Click the centre.",
         ("sym-circle", _) => "Click a point on the circle.",
         ("sym-rect", 0) => "Click a corner.",
         ("sym-rect", _) => "Click the opposite corner.",
         ("sym-poly", 0) => "Click the corners of the polygon.",
-        ("sym-poly", _) => "Click the first corner again, or double-click, to close it.",
-        ("sym-text", _) => "Click where the text goes.",
+        ("sym-poly", _) => "Click the first corner or double-click to close it.",
+        ("sym-text", _) => "Click to place the text.",
         ("measure", _) => "Click two points.",
         _ => "",
     }
@@ -70,7 +70,7 @@ impl Workspace {
                 };
                 if arc.sweep().is_none() {
                     editor.points.clear();
-                    return self.flash("An arc needs three points that are not in a line.", cx);
+                    return self.flash("The three points of an arc can't be in a line.", cx);
                 }
                 shape(ShapeKind::Arc(arc))
             }

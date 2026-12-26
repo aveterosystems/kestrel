@@ -29,11 +29,11 @@ impl fmt::Display for Refusal {
         f.write_str(match self {
             Self::NotCopper => "Choose a copper layer to route on.",
             Self::NoRoom(clash) => match clash.kind {
-                ClashKind::Forbidden => "Tracks are not allowed here.",
-                ClashKind::Outside => "This is outside the board.",
-                ClashKind::Edge => "This is too close to the edge of the board for a track.",
-                ClashKind::TooNarrow | ClashKind::TooWide => "Tracks of this width are not allowed here.",
-                _ => "There is no room for a track of this width here.",
+                ClashKind::Forbidden => "Tracks aren't allowed here.",
+                ClashKind::Outside => "Outside the board.",
+                ClashKind::Edge => "Too close to the board edge.",
+                ClashKind::TooNarrow | ClashKind::TooWide => "Tracks this wide aren't allowed here.",
+                _ => "No room for a track this wide here.",
             },
         })
     }

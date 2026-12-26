@@ -18,7 +18,7 @@ pub(crate) fn table_rules<'a>(node: Node<'a>, cells: &[CellBox], notes: &mut Not
     let columns = node.get("column_count").and_then(|c| c.arg(0)?.integer()).unwrap_or(0);
     let columns = usize::try_from(columns).unwrap_or(0);
     if columns == 0 || cells.is_empty() || !cells.len().is_multiple_of(columns) {
-        notes.problem("a table whose cells do not fill its columns", node);
+        notes.problem("a table with missing cells", node);
         return Vec::new();
     }
     let rows = cells.len() / columns;

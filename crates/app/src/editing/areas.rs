@@ -31,7 +31,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.flash("Saving once the copper areas are filled.", cx);
+        self.flash("Will save when the copper areas are filled.", cx);
         let edition = self.edition;
         cx.spawn_in(window, async move |this, cx| {
             // Nothing is ever sent. It fails when they are done.
@@ -53,14 +53,13 @@ impl Workspace {
             None => Question {
                 level: PromptLevel::Warning,
                 words: "The copper areas are out of date. Refill them before saving?".into(),
-                detail: "The board has changed since they were filled. Their copper may touch what it should not."
-                    .into(),
+                detail: "The board has changed since they were filled, so they may short to other nets.".into(),
                 answers: &[PromptButton::ok("Refill and save"), as_it_is, cancel],
             },
             Some(why) => Question {
                 level: PromptLevel::Warning,
-                words: "The copper areas are out of date and could not be filled. Save anyway?".into(),
-                detail: format!("{why} Refill them in KiCad before the board is made."),
+                words: "Couldn't refill the copper areas. Save anyway?".into(),
+                detail: format!("{why} Refill them in KiCad before ordering boards."),
                 answers: &[as_it_is, cancel],
             },
         };
