@@ -44,8 +44,8 @@ impl Widths {
     /// own, so each holds the other in.
     pub fn of_via(rules: &Rules, via: &Via) -> [Self; 2] {
         let ask = |constraint| rules.ask(constraint, Item::Via(via), None, None);
-        let mut size = Self::of(&ask(Constraint::ViaDiameter), USUAL_VIA);
-        let mut hole = Self::of(&ask(Constraint::HoleSize), USUAL_HOLE);
+        let mut size = Self::of(&ask(Constraint::ViaDiameter), USUAL_VIA.0);
+        let mut hole = Self::of(&ask(Constraint::HoleSize), USUAL_VIA.1);
         let rings = 2 * ask(Constraint::AnnularWidth).least();
         size.least = size.least.max(via.drill + rings);
         let narrowest = via.sizes().map(|(_, size)| size).min().unwrap_or(via.size);
