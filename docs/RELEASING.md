@@ -1,8 +1,9 @@
 # Making a release
 
 1. In a pull request, set the new version in `Cargo.toml` (`0.1.0-alpha.2` for an alpha), run `cargo update --workspace`, bring `packaging/release-notes.md` up to date, and merge it.
-2. Wait until the checks have passed on `main`. The Mac may be missing there: GitHub often has none free.
-3. Tag that commit:
+2. Read the titles of the pull requests merged since the last release: GitHub lists them under "What's Changed". Rename any that aren't clear on their own, as [AGENTS.md](../AGENTS.md#pull-request-titles) says.
+3. Wait until the checks have passed on `main`. The Mac may be missing there: GitHub often has none free.
+4. Tag that commit:
 
    ```sh
    git fetch origin
