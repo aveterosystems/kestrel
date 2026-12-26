@@ -54,18 +54,18 @@ fn line(words: &str, own: Option<Nm>, ways: [&str; 2], unit: Unit) -> Line {
     let full = |nm: Nm| unit.full(nm as f64, 3).replace(' ', "\u{a0}");
     let Ok(to) = amount::length(words, unit) else {
         return (
-            "Type a length, or a sum such as 42.5 + 1.27",
+            "Enter a length or a sum, e.g. 42.5 + 1.27",
             String::new(),
             String::new(),
         );
     };
     let Some(own) = own else {
-        return ("All go to\u{a0}", full(to), String::new());
+        return ("All move to\u{a0}", full(to), String::new());
     };
     let by = to - own;
     // Less than the figures can show is no move that anyone asked for.
     if unit.show(by as f64, 3) == unit.show(0., 3) {
-        return ("Where it is now", String::new(), String::new());
+        return ("No change", String::new(), String::new());
     }
     let far = unit.show(by.abs() as f64, 3);
     (
@@ -93,14 +93,14 @@ mod tests {
         let from = |words| said(words, Some(42.5), Unit::Mm);
         assert_eq!(from("42.5 + 1.27"), "Moves to 43.770 mm, 1.270 to the right");
         assert_eq!(from("40"), "Moves to 40.000 mm, 2.500 to the left");
-        assert_eq!(from("40 + 2.5"), "Where it is now");
-        assert_eq!(from("42.5 +"), "Type a length, or a sum such as 42.5 + 1.27");
+        assert_eq!(from("40 + 2.5"), "No change");
+        assert_eq!(from("42.5 +"), "Enter a length or a sum, e.g. 42.5 + 1.27");
         let in_mil = said("1100", Some(25.4), Unit::Mil);
         assert_eq!(in_mil, "Moves to 1100.0 mil, 100.0 to the right");
     }
 
     #[test]
     fn things_in_different_places_all_go_to_one() {
-        assert_eq!(said("10", None, Unit::Mm), "All go to 10.000 mm");
+        assert_eq!(said("10", None, Unit::Mm), "All move to 10.000 mm");
     }
 }

@@ -49,16 +49,14 @@ impl PartWarmth {
     fn in_words(&self) -> String {
         let verdict = match self.keeps_cool {
             Some(true) => "",
-            Some(false) => "Too hot. ",
-            None => "It may get too hot, as the limit is within its likely range. ",
+            Some(false) => "Over the limit. ",
+            None => "May go over the limit. ",
         };
-        let inside = self.inside.map_or(String::new(), |inside| {
-            format!(" Inside the part it is {}.", in_degrees(inside))
-        });
+        let inside = self
+            .inside
+            .map_or(String::new(), |inside| format!(" Junction {}.", in_degrees(inside)));
         let (watts, air) = (self.watts, in_degrees(self.air));
-        format!(
-            "{verdict}The hottest spot of the board beneath it.{inside} It gives off {watts:.2}\u{a0}W, in air at {air}."
-        )
+        format!("{verdict}Max board temperature under the part, at {watts:.2}\u{a0}W in {air} air.{inside}")
     }
 }
 
@@ -99,14 +97,14 @@ mod tests {
         let cool = at(50., Some(true));
         assert_eq!(
             words(cool),
-            "The hottest spot of the board beneath it. It gives off 0.42 W, in air at 25 °C."
+            "Max board temperature under the part, at 0.42 W in 25 °C air."
         );
-        assert!(words(at(99., Some(false))).starts_with("Too hot."));
-        assert!(words(at(80., None)).starts_with("It may get too hot"));
+        assert!(words(at(99., Some(false))).starts_with("Over the limit."));
+        assert!(words(at(80., None)).starts_with("May go over the limit."));
         let known = PartWarmth {
             inside: Some(61.4),
             ..cool
         };
-        assert!(words(known).contains("Inside the part it is 61 °C."));
+        assert!(words(known).ends_with("Junction 61 °C."));
     }
 }

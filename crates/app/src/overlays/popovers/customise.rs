@@ -66,7 +66,7 @@ const SECTIONS: [(&str, &[&str]); 4] = [
         &[
             "Arrange",
             "On nets",
-            "Alike parts",
+            "Matching parts",
             "Vias",
             "Protection",
             "Back drilling",
