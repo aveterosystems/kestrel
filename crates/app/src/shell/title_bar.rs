@@ -14,7 +14,8 @@ impl Workspace {
         let theme = self.theme.clone();
         let wide = f32::from(window.viewport_size().width);
         let mac = cfg!(target_os = "macos");
-        let start = if mac && !window.is_fullscreen() { 86. } else { 24. };
+        // As far right of the buttons of a Mac's window, which end at 76, as they are from its edge.
+        let start = if mac && !window.is_fullscreen() { 92. } else { 24. };
         let footprint = self.footprint.open.as_deref().filter(|_| self.in_footprint());
         let symbol = self.symbol.open.as_deref().filter(|_| self.in_symbol());
         let part = footprint.map(|f| f.has_changes()).or(symbol.map(|s| s.has_changes()));
