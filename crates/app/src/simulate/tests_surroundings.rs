@@ -52,3 +52,34 @@ fn moving_air_and_plating_cool_the_board(cx: &mut TestAppContext) {
     let plated = hottest(|w, cx| w.change_setup(cx, |s| s.setup.copper.outer = Some(OuterCopper::Foil)));
     assert!(plated < again, "{again} and {plated}");
 }
+
+#[gpui::test]
+fn the_limit_judges_the_answer_there_is(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    view.update(cx, |w, cx| w.simulate(ResultKind::Heat, cx));
+    solve(&view, cx);
+    view.update(cx, |w, cx| {
+        let design = w.design.clone();
+        let part = w.simulation.setup.parts[0].part.clone();
+        let verdict = |w: &Workspace| {
+            let warmth = w
+                .simulation
+                .part_warmth(&design, &part)
+                .expect("the answer still holds");
+            (warmth.limit, warmth.keeps_cool)
+        };
+        assert_eq!(verdict(w).0, 85.);
+        for wrong in ["-1", "warm", "301"] {
+            w.figure_typed(Figure::BoardLimit, wrong, cx);
+            assert_eq!(w.simulation.setup.board_limit_c, None);
+        }
+        let asked = w.simulation.asked;
+        w.figure_typed(Figure::BoardLimit, "0", cx);
+        assert_eq!(verdict(w), (0., Some(false)));
+        w.figure_typed(Figure::BoardLimit, "300", cx);
+        assert_eq!(verdict(w), (300., Some(true)));
+        assert_eq!(w.simulation.asked, asked, "nothing has to be worked out again");
+        w.figure_typed(Figure::BoardLimit, "", cx);
+        assert_eq!(verdict(w).0, 85.);
+    });
+}

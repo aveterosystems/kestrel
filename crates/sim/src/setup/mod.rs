@@ -54,6 +54,9 @@ pub struct Setup {
     /// How thick the finished board was ordered, in nanometres.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ordered_thickness: Option<Nm>,
+    /// What the board may reach, in °C. The solver does not look at it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub board_limit_c: Option<f64>,
 }
 
 impl Default for Setup {
@@ -72,6 +75,7 @@ impl Default for Setup {
             laminate: Laminate::default(),
             signals: Signals::default(),
             ordered_thickness: None,
+            board_limit_c: None,
         }
     }
 }
@@ -116,7 +120,7 @@ impl Setup {
         s.necks.clear();
         s.air = Air::default();
         s.signals = Signals::default();
-        s.ordered_thickness = None;
+        (s.ordered_thickness, s.board_limit_c) = (None, None);
         s
     }
 }

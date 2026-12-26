@@ -78,9 +78,10 @@ pub(crate) enum ResultKind {
     Signals,
 }
 
-/// A net passes while it loses no more than this share of its voltage, and a board while it stays below this.
+/// A net passes while it loses no more than this share of its voltage.
 const MOST_LOST: f64 = 0.03;
-const HOTTEST: f64 = 85.;
+/// What a board may reach, in °C, until the user says. No standard sets one, so this is our own choice.
+const USUAL_LIMIT: f64 = 85.;
 
 /// Something the user can type a figure for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -93,6 +94,8 @@ enum Figure {
     /// What the heatsink on a part is like.
     Sink(usize, SinkFigure),
     Air,
+    /// How warm the board may get.
+    BoardLimit,
     /// How fast the air moves.
     Wind,
     /// The copper of the wires at a part, in square millimetres or as a gauge, their pins and what each carries.
@@ -252,6 +255,11 @@ impl Simulation {
             picking: false,
             all: HashSet::new(),
         }
+    }
+
+    /// What the board may reach, in °C.
+    fn board_limit(&self) -> f64 {
+        self.setup.board_limit_c.unwrap_or(USUAL_LIMIT)
     }
 
     fn rail(&self) -> Option<&Rail> {

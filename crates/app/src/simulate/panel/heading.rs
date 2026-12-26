@@ -7,7 +7,7 @@ use crate::{
     design::names::net_short,
     simulate::{
         Answer, MOST_LOST, ResultKind,
-        figures::{likely, millivolts, show},
+        figures::{keeps_cool, likely, millivolts, show},
         is_ground,
         signals::Scope,
         trial::EACH_IN_WORDS,
@@ -71,8 +71,14 @@ impl Workspace {
             1 => ", by your reading",
             _ => ", by your readings",
         };
+        let limit = self.simulation.board_limit();
+        let verdict = match keeps_cool(hot.celsius, hot.within, limit) {
+            Some(true) => "Within",
+            Some(false) => "Over",
+            None => "May go over",
+        };
         let mut about = format!(
-            "Hottest point,{}. Likely {}{by}.",
+            "Hottest point,{}. Likely {}{by}. {verdict} the {limit}\u{a0}°C limit.",
             self.near_part(hot.at, Some(hot.layer)),
             likely(hot.celsius, hot.within)
         );

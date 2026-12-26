@@ -46,7 +46,7 @@ use ecad_render::Item as Drawn;
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    simulate::{Figure, ResultKind, fields::figure_of, trial::smallest_hole},
+    simulate::{Figure, ResultKind, USUAL_LIMIT, fields::figure_of, trial::smallest_hole},
     theme::Theme,
     widgets::link,
     widgets::rows::{cells, pairs, row, text},
@@ -207,14 +207,15 @@ impl Workspace {
         } else {
             format!("{:.1} s", r.seconds)
         };
-        let mut body = vec![pairs(
-            &self.theme,
-            vec![
-                row("Squares", r.squares.to_string()),
-                row("Time", time),
-                row("Error", format!("About {}%, mesh only", figure_of(error * 100.))),
-            ],
-        )];
+        let mut facts = vec![
+            row("Squares", r.squares.to_string()),
+            row("Time", time),
+            row("Error", format!("About {}%, mesh only", figure_of(error * 100.))),
+        ];
+        if self.result_kind == ResultKind::Heat && self.simulation.setup.board_limit_c.is_none() {
+            facts.push(row("Board limit", format!("{USUAL_LIMIT} °C, our default")));
+        }
+        let mut body = vec![pairs(&self.theme, facts)];
         let words = r.assumptions.iter().chain(&r.left_out);
         body.extend(words.map(|w| {
             div()

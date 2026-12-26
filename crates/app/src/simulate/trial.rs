@@ -29,9 +29,11 @@ impl Simulation {
         Some((self.trial(design).filter(|_| is_power)?, Study::Power))
     }
 
-    /// The user's setup with a size for holes that have none, if the board setup suggests one.
+    /// The user's setup as the solver is asked about it: with a size for holes that have none, if the board setup
+    /// suggests one, and without what changes no answer.
     pub(super) fn completed(&self, design: &Design) -> Setup {
         let mut setup = self.setup.clone();
+        (setup.ordered_thickness, setup.board_limit_c) = (None, None);
         let hole = &mut setup.copper.unset_hole_mm;
         *hole = hole.or_else(|| smallest_hole(design));
         setup

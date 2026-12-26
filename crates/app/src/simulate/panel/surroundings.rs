@@ -61,6 +61,12 @@ impl Workspace {
                 facts.push(("Comes from".into(), from));
             }
         }
+        let value = |this: &Self| {
+            let limit = this.simulation.setup.board_limit_c;
+            limit.map_or(String::new(), |celsius| celsius.to_string())
+        };
+        let limit = self.figure_field(Figure::BoardLimit, "Board temperature limit", value, window, cx);
+        facts.push(("Board limit, °C".into(), in_a_row(limit)));
         facts.extend(from_copper.map(|watts| row("From copper", watts)));
         let note = self.when_shut("Surroundings", |_| match air.speed {
             speed if speed > 0. => format!("{} °C, {speed} m/s", air.ambient_c),
