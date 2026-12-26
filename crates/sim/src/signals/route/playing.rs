@@ -43,7 +43,9 @@ impl Route {
         let reached = self.reached(self.pins[wiring.driver].place);
         let joined: Vec<usize> = (0..self.pins.len()).filter(|&p| reached[self.pins[p].place]).collect();
         let (network, lines) = self.network(wiring, &reached);
-        if network.lines.is_empty() {
+        // Where there are only vias between pads, no track gives them an impedance.
+        let mut parts = network.lines.iter().flat_map(|line| &line.parts);
+        if !parts.any(|part| part.ohms > 0.0) {
             return Err(NoRoute::NoTrack);
         }
         let places: Vec<usize> = joined.iter().map(|&p| self.pins[p].place).collect();

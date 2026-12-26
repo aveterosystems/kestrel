@@ -252,6 +252,15 @@ fn nothing_is_said_without_a_plane_a_track_or_a_slow_enough_edge() {
 }
 
 #[test]
+fn two_pads_with_only_a_via_between_them_have_no_track() {
+    let mut b = with_pads(&[[0.0, 0.0]]);
+    let below = smd("1", Point::ZERO, PadShape::Rect, 0.4, 0.4, A, LayerId(1));
+    add(&mut b, part("U1", Point::ZERO, vec![below]));
+    via(&mut b, A, Point::ZERO, 0.4, 0.2);
+    assert_eq!(play(&route(&b).unwrap()).err(), Some(NoRoute::NoTrack));
+}
+
+#[test]
 fn the_same_voltage_is_read_on_the_copper_and_at_the_pin() {
     let mut b = with_pads(&[[0.0, 0.0], [40.0, 0.0]]);
     line(&mut b, F, &[[0.0, 0.0], [40.0, 0.0]]);
