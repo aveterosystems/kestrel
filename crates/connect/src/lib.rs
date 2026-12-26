@@ -15,7 +15,7 @@
 //! - `loose`: tracks and vias that lead nowhere
 //! - `shorts`: nets that touch
 //! - `length`: how long the copper of a net, or between two pads, is
-//! - `pad_gap`: how far it is from one pad to another
+//! - `pad_gap`: how far it is from one pad to another, and from a part to the edge
 //! - `signals`: nets joined by parts in series, as Altium's xSignals
 
 mod carried;
@@ -37,6 +37,6 @@ mod solid;
 pub use connectivity::{Connectivity, End, Line};
 pub use item::ItemId;
 pub use length::Length;
-pub use pad_gap::pad_gap;
+pub use pad_gap::{edge_gap, pad_gap};
 pub use shorts::Short;
 pub use signals::{Signal, signals};
