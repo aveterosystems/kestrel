@@ -32,7 +32,10 @@ fn choice(copper: bool, silk: bool) -> Choice {
 }
 
 fn made(choice: &Choice) -> ecad_solids::Made {
-    let path = std::env::temp_dir().join(format!("ecad-solids-small-{}.kicad_pcb", std::process::id()));
+    // Tests run side by side, so each needs a file of its own.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!("ecad-solids-small-{}-{n}.kicad_pcb", std::process::id()));
     std::fs::write(&path, BOARD).unwrap();
     let board = ecad_kicad::load_board(&path).unwrap().board;
     let _ = std::fs::remove_file(&path);
