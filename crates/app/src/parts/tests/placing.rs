@@ -119,5 +119,49 @@ fn in_the_schematic_a_part_has_the_footprint_that_was_chosen(cx: &mut TestAppCon
     assert_eq!(placed(cx), []);
 }
 
+/// A symbol saved into a library the project did not list is listed by it, and can be placed at once.
+#[gpui::test]
+fn a_symbol_saved_into_a_new_library_can_be_placed(cx: &mut TestAppContext) {
+    use ecad_edit::symbol::{Command, SymbolSetting};
+    let project = Project::new();
+    project.write("t.kicad_sch", SHEET);
+    let (view, cx) = project.window(cx);
+    let library = project.0.join("Mine.kicad_sym");
+    view.update_in(cx, |this, window, cx| {
+        this.run("newsym", window, cx);
+        let name = Command::Symbol(SymbolSetting::Name("Buffer".into()));
+        this.apply_to_symbol(&name, cx).unwrap();
+        this.write_symbol_file(
+            library.clone(),
+            Some(ecad_kicad::new_symbol_library()),
+            None,
+            window,
+            cx,
+        );
+    });
+    cx.run_until_parked();
+    let table = std::fs::read_to_string(project.0.join("sym-lib-table")).unwrap();
+    assert!(table.contains(r#"(name "Small")"#), "{table}");
+    assert!(
+        table.contains(r#"(lib (name "Mine")(type "KiCad")(uri "${KIPRJMOD}/Mine.kicad_sym")"#),
+        "{table}"
+    );
+    view.update_in(cx, |this, window, cx| {
+        this.run("sym-close", window, cx);
+        this.set_view(View::Schematic, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("p p");
+    cx.run_until_parked();
+    cx.simulate_input("Buffer");
+    cx.run_until_parked();
+    click("place part", cx);
+    in_the_middle(&view, 0., cx);
+    view.read_with(cx, |this, _| {
+        let symbols = &this.design.schematic.sheets[0].symbols;
+        assert_eq!(symbols.iter().map(|s| &*s.id).collect::<Vec<_>>(), ["Mine:Buffer"]);
+    });
+}
+
 const SHEET: &str = r#"(kicad_sch (version 20260306) (generator "eeschema") (uuid "00000000-0000-4000-8000-000000000001")
     (paper "A4") (lib_symbols) (sheet_instances (path "/" (page "1"))))"#;

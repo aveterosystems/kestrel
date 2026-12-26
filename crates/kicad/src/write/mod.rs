@@ -62,7 +62,7 @@ pub use footprint::{new_footprint, write_footprint};
 pub(crate) use marks::read_marks;
 pub use new_project::new_project;
 pub use relayer::relayer;
-pub use schematic::{library_symbol_text, new_sheet_path, write_schematic};
+pub use schematic::{library_symbol_text, new_sheet_path, new_symbol_library, write_library_symbol, write_schematic};
 
 /// An edit of something the model holds, but that no command makes yet.
 const UNSAVED: Error = Error::Edit("this kind of change cannot be saved yet");

@@ -36,7 +36,7 @@ fn corners(shapes: &[&SchShape]) -> Option<Vec<Point>> {
 }
 
 /// The word for a shape, and the lists that say where it is.
-fn outline(shapes: &[&SchShape]) -> Option<(&'static str, Vec<(&'static str, String)>)> {
+pub(super) fn outline(shapes: &[&SchShape]) -> Option<(&'static str, Vec<(&'static str, String)>)> {
     let own = |name, p| (name, at(name, p));
     Some(match &shapes.first()?.kind {
         ShapeKind::Line { .. } | ShapeKind::Polygon(_) => ("polyline", vec![("pts", pts(&corners(shapes)?))]),

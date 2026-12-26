@@ -9,6 +9,7 @@
 //! - `finding`: the shelves, the search and the list
 //! - `chosen`: reading the part that is chosen, and checking it
 //! - `footprint_files`: the file of a footprint, for the footprint editor
+//! - `symbol_files`: the library of a symbol, for the symbol editor
 //! - `stage`: the three drawings of it, with the pins that are pointed at lit in all of them
 //! - `thumbs`: the small footprints in the list
 //! - `importing`: parts out of the zips of part sites
@@ -25,6 +26,7 @@ pub(crate) mod places;
 mod placing;
 mod reading;
 mod stage;
+mod symbol_files;
 #[cfg(test)]
 mod tests;
 mod thumbs;

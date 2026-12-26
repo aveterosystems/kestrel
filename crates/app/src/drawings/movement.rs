@@ -232,6 +232,9 @@ impl Workspace {
         if self.in_footprint() {
             return self.footprint_key(chord, cx);
         }
+        if self.in_symbol() {
+            return self.symbol_key(chord, cx);
+        }
         let nudged = match drawing {
             DrawingId::Sheet => self.nudge_on_sheet(chord, cx),
             DrawingId::Board => self.nudge_key(chord, cx),

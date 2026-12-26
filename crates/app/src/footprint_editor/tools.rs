@@ -107,7 +107,9 @@ impl Workspace {
 
     /// The marks of what a tool will make, from the places clicked to the pointer.
     pub(super) fn drawing_marks(&self, editor: &FootprintEditor) -> Vec<Mark> {
-        let Some(pointer) = editor.pointer else { return vec![] };
+        let Some(pointer) = editor.pointing.pointer else {
+            return vec![];
+        };
         let mut points = editor.points.clone();
         points.push(pointer);
         let line = |a: Point, b: Point| Mark::Line(a, b, Tone::Gold);

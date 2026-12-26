@@ -4,7 +4,7 @@
 //!
 //! - `opening`: opening a footprint's file, a new footprint, or that of a placed part, and closing it again
 //! - `picture`: the footprint as a small board on the board's own canvas, and what the pointer is over there
-//! - `pointer`: clicks, boxes, drags and the wheel on it
+//! - `pointer`: the canvas, and what the shared pointer of `library_editor` needs to know of it
 //! - `tools`: drawing pads, lines, arcs, circles, rectangles, polygons and texts
 //! - `steps`: making a change, undoing it, and checking the footprint again in the background
 //! - `properties`: the selection in the properties panel; `figures`: the boxes its figures are typed in; `pads`:
@@ -32,12 +32,13 @@ use std::{path::PathBuf, sync::Arc};
 use ecad_canvas::Canvas;
 use ecad_check::footprint::Finding;
 use ecad_edit::footprint::{History, Item};
-use ecad_model::{LayerId, PadKind, Point, Rect};
+use ecad_model::{LayerId, PadKind, Point};
 use gpui::{Entity, Task};
 
 use crate::{
     drawings::board::{BoardDraw, SharedBoardOnCard},
     editing::typed::TypedBoxes,
+    library_editor::Pointing,
 };
 
 pub(crate) use figures::Field;
@@ -62,7 +63,7 @@ pub(crate) struct FootprintEditor {
     /// The version of the history that is in the file.
     saved: u64,
     pub selection: Vec<Item>,
-    hovered: Option<Item>,
+    pointing: Pointing<Item>,
     canvas: Entity<Canvas<BoardDraw>>,
     on_card: SharedBoardOnCard,
     /// The version whose picture is on its way to the canvas, and the work that makes it.
@@ -75,16 +76,8 @@ pub(crate) struct FootprintEditor {
     /// The layer that lines, arcs and the rest are drawn on, and the kind of the next pad.
     pub layer: LayerId,
     pub pad_kind: PadKind,
-    /// The places clicked so far with a drawing tool, and where the pointer is.
+    /// The places clicked so far with a drawing tool.
     points: Vec<Point>,
-    pointer: Option<Point>,
-    /// The start of a measurement, and its end once that is placed.
-    measured: Option<(Point, Option<Point>)>,
-    /// Where the left button went down with the select tool, and the box drawn from there.
-    pressed_at: Option<Point>,
-    boxed: Option<(Rect, bool)>,
-    /// What is being dragged, moved by this much, drawn before it is a step.
-    carried: Option<(Vec<Item>, Point)>,
     boxes: TypedBoxes<Field>,
     /// What the next rows of pads are to be.
     rows: RowChoices,

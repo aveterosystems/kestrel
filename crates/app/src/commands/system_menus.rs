@@ -26,7 +26,11 @@ impl Workspace {
             return;
         }
         let place = self.menu_place();
-        let mut stamp = vec![place == Place::Schematic, place == Place::Footprint];
+        let mut stamp = vec![
+            place == Place::Schematic,
+            place == Place::Footprint,
+            place == Place::Symbol,
+        ];
         let mut names = String::new();
         for (m, _) in MENUS.iter().enumerate() {
             for id in menu_items(m, place) {

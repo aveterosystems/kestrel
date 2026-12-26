@@ -24,11 +24,14 @@ impl Workspace {
     pub(crate) fn applies_here(&self, command: &Command) -> bool {
         match command.place {
             Place::Anywhere => true,
-            Place::Board => self.view != View::Schematic && (!self.in_footprint() || command.id == "measure"),
+            Place::Board => self.view != View::Schematic && (!self.in_library_editor() || command.id == "measure"),
             Place::Footprint => self.in_footprint(),
+            Place::Symbol => self.in_symbol(),
             Place::Schematic => self.sheet_active(),
             Place::Assembly => self.assembly.is_some() && self.view != View::Schematic,
-            Place::ThreeD => self.board_3d.shown && !matches!(self.view, View::Schematic | View::Footprint),
+            Place::ThreeD => {
+                self.board_3d.shown && !matches!(self.view, View::Schematic | View::Footprint | View::Symbol)
+            }
             Place::Routing => self.has_routing_keys() && self.why_not_route(command.id).is_none(),
         }
     }
@@ -115,7 +118,7 @@ impl Workspace {
             return;
         };
         self.held = None;
-        if self.run_on_footprint(id, window, cx) {
+        if self.run_on_footprint(id, window, cx) || self.run_on_symbol(id, window, cx) {
             return;
         }
         if matches!(id, "undo" | "redo") && self.step_in_stack(id, window, cx) {

@@ -16,7 +16,8 @@
 //!
 //! In reading order: `item`, `groups`, `command`, `motion`, `bounds`, `change`, `copper`, `label`, `step`,
 //! `history`, then `outline` and `schematic`. `footprint` does the same for a footprint of a library by itself, in
-//! the footprint editor.
+//! the footprint editor, and `symbol` for a symbol of a library, in the symbol editor. `steps` is the history those
+//! two share.
 
 mod bounds;
 mod change;
@@ -31,6 +32,8 @@ mod motion;
 pub mod outline;
 pub mod schematic;
 mod step;
+mod steps;
+pub mod symbol;
 
 pub use bounds::{around, body, grip};
 pub use change::{Change, Touched};

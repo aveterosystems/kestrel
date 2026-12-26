@@ -196,10 +196,27 @@ impl Workspace {
             .when_some(why, |s, why| s.opacity(0.5).tooltip(tip(theme, why, String::new())))
             .on_click(cx.listener(|this, _, window, cx| this.place_part(window, cx)));
         let edit = part.footprint.clone().map(|name| {
-            shaped(button("edit-footprint", "Edit footprint", theme))
-                .on_click(cx.listener(move |this, _, window, cx| this.edit_footprint(name.clone(), window, cx)))
+            shaped(button("edit-footprint", "Edit footprint", theme)).on_click(cx.listener(
+                move |this, _, window, cx| {
+                    this.close_overlay(window, cx);
+                    this.edit_footprint(name.clone(), window, cx);
+                },
+            ))
         });
-        Some(row_of_buttons().children(sheet).children(edit).child(place))
+        let id = part.id.clone();
+        let symbol =
+            shaped(button("edit-symbol", "Edit symbol", theme)).on_click(cx.listener(move |this, _, window, cx| {
+                // The editor takes the window's middle, which the parts library would hide.
+                this.close_overlay(window, cx);
+                this.edit_symbol(id.clone(), window, cx);
+            }));
+        Some(
+            row_of_buttons()
+                .children(sheet)
+                .child(symbol)
+                .children(edit)
+                .child(place),
+        )
     }
 }
 

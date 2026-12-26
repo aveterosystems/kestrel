@@ -53,7 +53,7 @@ impl FootprintEditor {
     /// The footprint as it is on show: with what is dragged where it is now.
     pub(super) fn on_show(&self) -> Arc<Footprint> {
         let now = self.history.footprint();
-        let Some((items, by)) = &self.carried else {
+        let Some((items, by)) = &self.pointing.carried else {
             return now.clone();
         };
         let command = Command::Move {
@@ -67,7 +67,7 @@ impl FootprintEditor {
 
     /// A number for what is on show, which changes whenever it does.
     fn version_on_show(&self) -> u64 {
-        let moved = self.carried.as_ref().map_or(Point::ZERO, |c| c.1);
+        let moved = self.pointing.carried.as_ref().map_or(Point::ZERO, |c| c.1);
         let moved = (moved.x as u64).wrapping_mul(31).wrapping_add(moved.y as u64);
         self.history.version().wrapping_mul(1_000_003).wrapping_add(moved)
     }
@@ -138,7 +138,7 @@ impl Workspace {
                 lines: false,
             }),
             selected: Arc::new(editor.selection.iter().copied().map(drawn_as).collect()),
-            hovered: editor.hovered.map(drawn_as),
+            hovered: editor.pointing.hovered.map(drawn_as),
             marks: self.footprint_marks(editor),
             still: cx.reduce_motion(),
         }
@@ -152,10 +152,14 @@ impl Workspace {
     /// The marks over the footprint: what is being drawn, a measurement, the box and the places of findings.
     fn footprint_marks(&self, editor: &FootprintEditor) -> Vec<Mark> {
         let mut marks = self.drawing_marks(editor);
-        if let Some((a, b)) = editor.measured.and_then(|(a, b)| Some((a, b.or(editor.pointer)?))) {
+        if let Some((a, b)) = editor
+            .pointing
+            .measured
+            .and_then(|(a, b)| Some((a, b.or(editor.pointing.pointer)?)))
+        {
             marks.push(Mark::Measure(a, b));
         }
-        if let Some((area, touching)) = editor.boxed {
+        if let Some((area, touching)) = editor.pointing.boxed {
             marks.push(Mark::Box { area, touching });
         }
         // The origin, which everything in a footprint is placed from.

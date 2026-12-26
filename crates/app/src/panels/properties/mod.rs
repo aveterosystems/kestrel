@@ -7,6 +7,7 @@
 //! - `model_3d`: a part's 3D model, its own or Kestrel's, and how it fits
 //! - `fields`: what symbols and child sheets say, to be changed there; `labels`: the same for labels and texts
 //! - `lettering`: texts on the board, and whether drawings are filled
+//! - `head_buttons`: the buttons under the heading, those that do not fit under "…"
 
 mod area;
 mod board;
@@ -14,6 +15,7 @@ mod copper;
 mod cover;
 mod drawn;
 mod fields;
+mod head_buttons;
 mod labels;
 mod lettering;
 mod many;
@@ -22,6 +24,8 @@ mod net;
 mod part;
 mod rule_area;
 mod sheet;
+
+pub(crate) use head_buttons::SharedHeadingFit;
 
 use ecad_model::{NetId, Side};
 use ecad_nets::Item as Drawn;
@@ -46,6 +50,7 @@ impl Workspace {
         let drawing = self.outline_properties(window, cx);
         let list = match (&self.selection, self.view) {
             _ if self.in_footprint() => self.footprint_properties(window, cx),
+            _ if self.in_symbol() => self.symbol_properties(window, cx),
             _ if built.is_some() => built.unwrap_or_default(),
             _ if routing.is_some() => routing.unwrap_or_default(),
             _ if drawing.is_some() => drawing.unwrap_or_default(),
@@ -106,7 +111,11 @@ impl Workspace {
 
     /// The same with a line in a colour of its own.
     fn heading_about(&self, title: impl Into<SharedString>, about: Div, buttons: Vec<Stateful<Div>>) -> AnyElement {
+        let title = title.into();
+        let has_buttons = !buttons.is_empty();
+        let (buttons, measure) = self.head_buttons(&title, buttons);
         div()
+            .when(has_buttons, |s| s.on_children_prepainted(measure))
             .px(px(14.))
             .pt(px(2.))
             .pb(px(10.))
@@ -118,9 +127,7 @@ impl Workspace {
                     .child(marked(title)),
             )
             .child(about)
-            .when(!buttons.is_empty(), |s| {
-                s.child(div().mt(px(10.)).flex().flex_wrap().gap(px(5.)).children(buttons))
-            })
+            .when(has_buttons, |s| s.child(buttons))
             .into_any_element()
     }
 

@@ -140,7 +140,7 @@ impl Workspace {
         let menus = menus.map(|(i, m)| {
             (
                 m.0,
-                [Place::Board, Place::Schematic, Place::Footprint]
+                [Place::Board, Place::Schematic, Place::Footprint, Place::Symbol]
                     .map(|place| menu_items(i, place))
                     .concat(),
             )

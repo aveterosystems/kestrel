@@ -67,6 +67,7 @@ impl View {
             Self::Board => "board",
             Self::Simulate => "simulate",
             Self::Footprint => "footprint",
+            Self::Symbol => "symbol",
         }
     }
 }
