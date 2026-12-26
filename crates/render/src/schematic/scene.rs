@@ -7,7 +7,7 @@ use ecad_nets::{Item, Net, Nets, Page};
 
 use super::{
     draw,
-    painter::Painter,
+    painter::{Painter, Shade},
     steps::{Drawing, Hidden},
     style::SheetStyle,
 };
@@ -173,6 +173,16 @@ impl SheetScene {
         let from = self.hits.partition_point(|h| h.0 < item);
         let to = self.hits.partition_point(|h| h.0 <= item);
         &self.hits[from..to]
+    }
+
+    /// The colour that a wire or the slanted line to a bus is drawn in. `None` for anything else.
+    pub(super) fn wire_colour(&self, item: Item) -> Option<u32> {
+        let of_net = self.colours.get(&item).copied();
+        match item {
+            Item::Wire(n) => Some(draw::wire_colour(self.sheet().wires.get(n as usize)?, of_net)),
+            Item::BusEntry(_) => Some(of_net.unwrap_or(Shade::Wire as u32)),
+            _ => None,
+        }
     }
 
     /// The box around an item. That of a symbol has its pins in it, but not its texts.

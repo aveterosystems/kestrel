@@ -27,7 +27,7 @@ pub use paper::paper;
 pub use pins::pin_ends;
 pub use shapes::shape;
 pub use symbols::symbol;
-pub use wires::{dot, wire_width};
+pub use wires::{dot, wire_colour, wire_width};
 
 /// Everything on one use of a sheet but its frame.
 pub fn sheet(p: &mut Painter, page: &Page) {

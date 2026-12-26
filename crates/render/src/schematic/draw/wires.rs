@@ -31,16 +31,19 @@ pub fn band(p: &mut Painter, item: Item, (a, b): (Point, Point), width: Nm) {
     }
 }
 
-/// A wire or a bus.
-pub fn wire(p: &mut Painter, w: &Wire, i: u32) {
+/// The colour of a wire or a bus: its own from the file, or else that of its net.
+pub fn wire_colour(w: &Wire, of_net: Option<u32>) -> u32 {
     let usual = if w.kind == WireKind::Bus {
         Shade::Bus
     } else {
         Shade::Wire
     };
-    let colour = w
-        .colour
-        .map_or_else(|| p.wire_colour(Item::Wire(i), usual), |c| own(c, false));
+    w.colour.map(|c| own(c, false)).or(of_net).unwrap_or(usual as u32)
+}
+
+/// A wire or a bus.
+pub fn wire(p: &mut Painter, w: &Wire, i: u32) {
+    let colour = wire_colour(w, p.colours.get(&Item::Wire(i)).copied());
     let width = wire_width(w);
     band(p, Item::Wire(i), (w.start, w.end), width);
     let line = Shape {

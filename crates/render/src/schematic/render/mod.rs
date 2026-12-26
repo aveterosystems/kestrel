@@ -18,11 +18,11 @@ use super::{
 };
 use crate::{
     flat::{Flat, composite::Composite, flags::Flagged, globals::Globals, marks, seen::Seen},
-    gpu::{begin_clear, bind, numbers},
+    gpu::{Stream, begin_clear, bind, numbers},
     settle::{self, Settle},
 };
 use globals::globals;
-use outlines::outlines;
+use outlines::{outlines, wires};
 pub use upload::GpuSheet;
 use upload::{GpuDrawing, GpuSheetLight};
 
@@ -36,6 +36,8 @@ pub struct SheetRenderer {
     /// How strongly the light shows, so it can fade away.
     lit_by: f32,
     flagged: Flagged,
+    /// The selected wires, in the colours of the sheet.
+    selected: Stream,
     last: Option<f64>,
 }
 
@@ -52,6 +54,7 @@ impl SheetRenderer {
             lit: None,
             lit_by: 0.0,
             flagged: Flagged::default(),
+            selected: Stream::new(device),
             last: None,
         }
     }
@@ -94,6 +97,7 @@ impl SheetRenderer {
         }
         pass.set_bind_group(0, &self.flat.bind, &[]);
         self.flagged.draw(&mut pass, &self.flat);
+        self.draw_selected(&mut pass);
         self.flat.draw_inks(&mut pass, &self.flat.moving);
         busy
     }
@@ -131,6 +135,7 @@ impl SheetRenderer {
     ) {
         let mut inks = vec![];
         outlines(scene, view, &mut inks);
+        self.selected.write(device, queue, &wires(scene, view));
         marks::draw(&view.marks, &view.camera, view.pixel_ratio, scene.origin, &mut inks);
         let drawing = std::ptr::from_ref(scene) as usize;
         self.flagged
@@ -167,6 +172,15 @@ impl SheetRenderer {
         let [r, g, b, _] = view.theme.ground;
         let veil = [r, g, b, 0.45 * (front * 3.0).min(1.0) * self.lit_by];
         self.flat.write_composites(queue, &[ground, Composite::over(veil, &[])]);
+    }
+
+    fn draw_selected(&self, pass: &mut wgpu::RenderPass) {
+        if self.selected.len > 0 {
+            pass.set_bind_group(1, &self.outlines, &[]);
+            pass.set_pipeline(&self.flat.pipelines.page);
+            pass.set_vertex_buffer(0, self.selected.buffer.slice(..));
+            pass.draw(0..4, 0..self.selected.len);
+        }
     }
 
     /// Everything of a drawing that is in view, in order. Runs of solids that follow each other go in one draw.

@@ -1,5 +1,5 @@
-//! What is selected or under the pointer. A wire has a dashed line along it with a square at each end, and everything
-//! else a dashed box round it with a square at each corner. The colour of a net stays in view under both.
+//! What is selected or under the pointer. A selected wire stays the line it is, with fine dashes in the middle of it and
+//! a square at each end. Everything else gets a dashed box with a square at each corner.
 
 use ecad_model::*;
 use ecad_nets::Item;
@@ -17,9 +17,35 @@ use crate::{
 /// How far a box stays off what is in it.
 const OFF: Nm = 600_000;
 /// Half a square, in pixels, and the most of it in the shortest line that has one. Squares stay apart from far away.
-const SQUARE: f64 = 2.5;
-const SQUARE_IN_LINE: f64 = 1.0 / 7.0;
-const DASH: f32 = 3.5;
+const SQUARE: f64 = 3.0;
+const SQUARE_IN_LINE: f64 = 1.0 / 5.0;
+/// The least a selected wire is wide, in pixels, which leaves some of it on both sides of the dashes.
+const WIRE: f64 = 3.0;
+/// How long the dashes in a wire and round a box are, in pixels.
+const IN_WIRE: f32 = 3.0;
+const ROUND_BOX: f32 = 2.0;
+
+/// The selected wires in their own colours, to go under the marks.
+pub(super) fn wires(scene: &SheetScene, view: &SheetView) -> Vec<Ink> {
+    let least = WIRE / 2.0 * f64::from(view.pixel_ratio) / view.camera.scale;
+    let ink = |colour: u32, solid: &Solid| {
+        let &Solid::Line { a, b, r } = solid else { return None };
+        let solid = Solid::Line { a, b, r: r.max(least) };
+        let prim = Prim::new(&solid, Class::Graphic, 0, scene.origin)?;
+        Some(Ink {
+            prim,
+            colour,
+            ..Default::default()
+        })
+    };
+    let coloured = view
+        .selected
+        .iter()
+        .filter_map(|&item| Some((item, scene.wire_colour(item)?)));
+    coloured
+        .flat_map(|(item, colour)| scene.hits_of(item).iter().filter_map(move |hit| ink(colour, &hit.1)))
+        .collect()
+}
 
 pub(super) fn outlines(scene: &SheetScene, view: &SheetView, out: &mut Vec<Ink>) {
     let ratio = view.pixel_ratio;
@@ -30,15 +56,13 @@ pub(super) fn outlines(scene: &SheetScene, view: &SheetView, out: &mut Vec<Ink>)
     }
     let mut squares = vec![];
     for &item in view.selected.iter() {
-        let on_line = along(scene, item);
-        // Ground under the dashes on a wire, so they show on one of any colour.
-        let (ground, gold) = if on_line.is_some() { (2.5, 1.5) } else { (0.0, 1.0) };
-        let lines = on_line.unwrap_or_else(|| around(scene, item));
+        let lines = along(scene, item).unwrap_or_else(|| around(scene, item));
+        let (colour, dash) = match scene.wire_colour(item) {
+            Some(_) => (Palette::Ground, IN_WIRE),
+            None => (Palette::Gold, ROUND_BOX),
+        };
         for &(a, b) in &lines {
-            if ground > 0.0 {
-                line(a, b, scene.origin, Palette::Ground, ground * ratio, 0.0, out);
-            }
-            line(a, b, scene.origin, Palette::Gold, gold * ratio, DASH * ratio, out);
+            line(a, b, scene.origin, colour, ratio, dash * ratio, out);
         }
         let shortest = lines.iter().map(|(a, b)| a.distance(*b)).filter(|long| *long > 0.0);
         let most = SQUARE_IN_LINE * shortest.fold(f64::INFINITY, f64::min);
@@ -54,7 +78,7 @@ pub(super) fn outlines(scene: &SheetScene, view: &SheetView, out: &mut Vec<Ink>)
 }
 
 fn square(c: Point, half: f64, origin: Point, out: &mut Vec<Ink>) {
-    for (colour, half) in [(Palette::Ground, half * 1.4), (Palette::Gold, half)] {
+    for (colour, half) in [(Palette::Ink, half), (Palette::Gold, half * 0.72)] {
         let solid = Solid::Box {
             c,
             half: (half, half),
