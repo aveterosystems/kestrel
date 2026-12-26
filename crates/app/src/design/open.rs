@@ -81,6 +81,9 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, sheet_style: S
         sheet_style,
         &mut |net| classes.of(net),
     );
+    if let Some(loaded) = schematic.as_ref().filter(|_| design.board.variants.list.is_empty()) {
+        design.board.variants.list = Arc::new(loaded.variants.clone());
+    }
     design.demands = Arc::new(demands);
     design.sheet_files = Arc::new(sheet_files.unwrap_or_default());
     let repairs = copy.map_or(0, |copy| copy.about.repairs);

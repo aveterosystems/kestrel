@@ -5,16 +5,20 @@ use std::sync::Arc;
 use ecad_model::*;
 
 use super::super::fragment::Fragment;
+use super::super::variants::rewrite;
 use super::UNSAVED;
 use super::looks::put;
 use super::sheet::SheetWriter;
 use crate::values::first_text;
+use crate::variants::{In, part_variant_text};
 use crate::{Error, Node, quote};
 
 /// What an item is in one use of its sheet: the path of the use, and the lists that go with it.
 pub(super) struct Use {
     pub path: Arc<str>,
     pub says: Vec<(&'static str, String)>,
+    /// How a symbol differs in each design variant.
+    pub variants: Vec<PartVariant>,
 }
 
 impl Use {
@@ -23,6 +27,7 @@ impl Use {
         Self {
             path: one.path.clone(),
             says: vec![("reference", reference), ("unit", format!("(unit {})", one.unit))],
+            variants: one.variants.clone(),
         }
     }
 
@@ -30,11 +35,16 @@ impl Use {
         Self {
             path: path.clone(),
             says: vec![("page", format!("(page {})", quote(page)))],
+            variants: Vec::new(),
         }
     }
 
     fn text(&self) -> String {
-        let says: String = self.says.iter().map(|(_, text)| format!(" {text}")).collect();
+        let says = self.says.iter().map(|(_, text)| format!(" {text}"));
+        let varied = self.variants.iter().filter(|v| !v.is_empty());
+        let says: String = says
+            .chain(varied.map(|v| format!(" {}", part_variant_text(v, In::Schematic))))
+            .collect();
         format!("(path {}{says})", quote(&self.path))
     }
 }
@@ -55,7 +65,11 @@ impl SheetWriter<'_> {
         (old, new): (&[Use], &[Use]),
         is_copy: bool,
     ) -> Result<(), Error> {
-        let same = old.len() == new.len() && old.iter().zip(new).all(|(o, n)| o.path == n.path && o.says == n.says);
+        let same = old.len() == new.len()
+            && old
+                .iter()
+                .zip(new)
+                .all(|(o, n)| o.path == n.path && o.says == n.says && o.variants == n.variants);
         if same && !is_copy {
             return Ok(());
         }
@@ -86,6 +100,13 @@ impl SheetWriter<'_> {
             };
             for (name, text) in &one.says {
                 put(f, *path, name, &["reference"], Some(text))?;
+            }
+            if old
+                .iter()
+                .find(|o| o.path == one.path)
+                .is_none_or(|o| o.variants != one.variants)
+            {
+                rewrite(f, *path, &one.variants, In::Schematic, &[])?;
             }
         }
         match own {

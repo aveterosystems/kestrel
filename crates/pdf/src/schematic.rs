@@ -43,7 +43,7 @@ pub fn schematic(
     progress: &Progress,
 ) -> Option<Result<Vec<u8>, String>> {
     let made = page_order(schematic).into_par_iter().map(|instance| {
-        let print = (!progress.is_stopped()).then(|| SheetPrint::new(schematic, instance, nets, look.style));
+        let print = (!progress.is_stopped()).then(|| SheetPrint::new(schematic, instance, nets, look.style.clone()));
         progress.step();
         (instance, print.flatten())
     });

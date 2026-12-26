@@ -25,6 +25,17 @@ impl Workspace {
         self.edited(outcome, cx)
     }
 
+    /// Carries out a command as one step called `name`, so that it can be told apart in the history.
+    pub(crate) fn edit_named(&mut self, command: &Command, name: &'static str, cx: &mut Context<Self>) {
+        match command.on(self.editing.history.board()) {
+            Ok(outcome) => {
+                let change = self.editing.history.apply_as_one(&[outcome], name);
+                self.changed(&change, cx);
+            }
+            Err(why) => self.flash(why.to_string(), cx),
+        }
+    }
+
     /// The same for one press of an arrow key. Several, one soon after the other, are one step.
     pub(super) fn edit_by_key(&mut self, command: &Command, cx: &mut Context<Self>) {
         let now = cx.background_executor().now();
@@ -59,7 +70,7 @@ impl Workspace {
         if back { self.undo(cx) } else { self.redo(cx) }
     }
 
-    pub(super) fn undo(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn undo(&mut self, cx: &mut Context<Self>) {
         self.drop_asked_refill();
         if self.goes_to_other_layers(self.editing.history.depth().saturating_sub(1), cx) {
             return;
@@ -69,7 +80,7 @@ impl Workspace {
         }
     }
 
-    pub(super) fn redo(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn redo(&mut self, cx: &mut Context<Self>) {
         self.drop_asked_refill();
         if self.goes_to_other_layers(self.editing.history.depth() + 1, cx) {
             return;

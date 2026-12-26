@@ -120,7 +120,7 @@ impl Workspace {
         let drawings = self.drawings(choices.schematic_pdf, choices.board_pdf, &options);
         let before = choices.check_first.then(|| self.before());
         let checking = before.as_ref().map(|before| before.progress.clone());
-        let board = self.design.board.clone();
+        let board = self.design.fitted(&self.design.board);
         let progress = Arc::new(Progress::default());
         let (watched, to) = (progress.clone(), target.clone());
         let work = move || {

@@ -17,7 +17,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use ecad_model::{BusAlias, Limits, NetClass, Nm};
+use ecad_model::{BusAlias, Limits, NetClass, Nm, Variant};
 use serde_json::Value;
 
 use crate::Error;
@@ -38,6 +38,7 @@ pub(crate) struct Project {
     pub bus_aliases: Vec<BusAlias>,
     /// What `${NAME}` stands for, with the names of the files.
     pub variables: HashMap<Arc<str>, Arc<str>>,
+    pub variants: Vec<Variant>,
 }
 
 fn length(of: &Value, key: &str) -> Option<Nm> {
@@ -88,6 +89,7 @@ impl Project {
                 edge_clearance: length(rules, "min_copper_edge_clearance"),
                 ..Default::default()
             },
+            variants: crate::variants::project_variants(json),
             ..Default::default()
         };
         project.add_class(NetClass {

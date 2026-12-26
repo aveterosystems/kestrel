@@ -56,12 +56,13 @@ impl Workspace {
         let has_sheets = !design.schematic.instances.is_empty();
         let sheets = (schematic && has_sheets).then(|| {
             let look = SheetLook {
-                style: design.sheet_style,
+                style: design.sheet_style.clone(),
                 theme: choices.pdf_in_colour.then(|| self.sheet_theme()),
             };
             (design.schematic.clone(), design.nets.clone(), look)
         });
-        let board = (board && design.has_board).then(|| (design.board.clone(), board_look(design, choices, options)));
+        let board =
+            (board && design.has_board).then(|| (design.fitted(&design.board), board_look(design, choices, options)));
         Drawings {
             schematic: sheets,
             board,

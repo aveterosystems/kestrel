@@ -188,3 +188,42 @@ fn a_text_box_and_its_outline_have_one_size() {
     h.apply(&aside).unwrap();
     assert_eq!(h.schematic().sheets[0].texts[1].at, at(2, 1));
 }
+
+#[test]
+fn a_symbol_differs_in_a_variant_until_it_says_nothing() {
+    let mut h = Small::default().part(resistor(), "R1", 0, 0).open();
+    let variants = |h: &History| h.schematic().sheets[0].symbols[0].instances[0].variants.clone();
+    let cheap = |do_not_fit| PartVariant {
+        name: "Cheap".into(),
+        do_not_fit,
+        ..Default::default()
+    };
+    h.apply(&set(
+        &[Item::Symbol(0)],
+        Setting::Variant {
+            to: cheap(Some(true)),
+            on: Some(0),
+        },
+    ))
+    .unwrap();
+    assert_eq!(variants(&h), [cheap(Some(true))]);
+    let renamed = Setting::RenameVariant {
+        from: "Cheap".into(),
+        to: Some("Low cost".into()),
+    };
+    h.apply(&set(&[Item::Symbol(0)], renamed)).unwrap();
+    assert_eq!(&*variants(&h)[0].name, "Low cost");
+    h.undo().unwrap();
+    // Settings that change nothing take the variant away.
+    h.apply(&set(
+        &[Item::Symbol(0)],
+        Setting::Variant {
+            to: cheap(None),
+            on: None,
+        },
+    ))
+    .unwrap();
+    assert!(variants(&h).is_empty());
+    h.undo().unwrap();
+    assert_eq!(variants(&h), [cheap(Some(true))]);
+}

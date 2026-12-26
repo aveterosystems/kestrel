@@ -1,6 +1,8 @@
-//! Updating the board from its schematic: what differs is listed, and what the user accepts is done as one step.
+//! Updating the board from its schematic, or the schematic from its board: what differs is listed, and what the user
+//! accepts is done as one step.
 //!
-//! What differs is up to `ecad_check`, and what an accepted change does to the board up to `ecad_update`.
+//! What differs is up to `ecad_check`, and what an accepted change does to the board or the schematic up to
+//! `ecad_update`. Both directions share the window and its list.
 //!
 //! - `look`: finding what differs, in the background, and opening the window
 //! - `review`: the list, and what of it is accepted
@@ -30,6 +32,8 @@ use review::Review;
 /// An update of the board, from looking for what differs to making the changes.
 #[derive(Default)]
 pub(crate) struct BoardUpdate {
+    /// The schematic is updated from the board, and not the other way.
+    toward_schematic: bool,
     /// Parts go by their references, and not by the symbols that they are linked to.
     by_reference: bool,
     /// What the window lists. It stays until the next look.
@@ -51,6 +55,14 @@ pub(crate) struct BoardUpdate {
 }
 
 impl BoardUpdate {
+    /// What the window says when nothing differs.
+    fn matches(&self) -> &'static str {
+        match self.toward_schematic {
+            true => "The schematic already matches the board.",
+            false => "The board already matches the schematic.",
+        }
+    }
+
     pub(crate) fn matching(&self) -> Match {
         if self.by_reference {
             Match::References

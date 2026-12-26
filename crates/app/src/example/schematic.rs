@@ -167,6 +167,7 @@ fn symbol(part: &Part, (x, y): (f64, f64), pins: usize, (def, drawn): (usize, &S
             path: path.into(),
             reference: reference.into(),
             unit: 1,
+            variants: Vec::new(),
         }],
         src: None,
     }

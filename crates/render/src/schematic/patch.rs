@@ -46,7 +46,7 @@ impl SheetScene {
         Some(Self {
             schematic: schematic.clone(),
             instance,
-            style: whole.style,
+            style: whole.style.clone(),
             nets: Arc::default(),
             page: whole.page,
             bounds: over_all(&hits).unwrap_or(whole.page),

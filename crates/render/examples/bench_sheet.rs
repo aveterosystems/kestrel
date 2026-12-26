@@ -50,8 +50,10 @@ fn main() {
             ..Default::default()
         };
 
-        let scene = several(name, || SheetScene::styled(&schematic, instance, &nets, style).unwrap());
-        let all = || (0..schematic.instances.len()).map(|i| SheetScene::styled(&schematic, i, &nets, style));
+        let scene = several(name, || {
+            SheetScene::styled(&schematic, instance, &nets, style.clone()).unwrap()
+        });
+        let all = || (0..schematic.instances.len()).map(|i| SheetScene::styled(&schematic, i, &nets, style.clone()));
         several("all sheets", || all().collect::<Vec<_>>());
         (name, scene)
     });

@@ -28,6 +28,7 @@ mod project_copy;
 mod schematic;
 mod settings;
 mod values;
+mod variants;
 
 // From an edited board or schematic back to the text.
 mod write;
@@ -48,6 +49,7 @@ pub use schematic::{
 };
 pub use settings::{load_erc_settings, load_settings};
 pub use tree::{Children, Node, Repair, RepairKind, Tree};
+pub use variants::write_project_variants;
 pub use versions::{
     BOARD_VERSION, RULES_VERSION, SCHEMATIC_VERSION, SYMBOLS_VERSION, TABLE_VERSION, WORKSHEET_VERSION,
 };

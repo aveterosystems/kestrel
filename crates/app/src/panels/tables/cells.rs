@@ -147,10 +147,19 @@ impl Table<'_> {
     fn part_cell(&self, row: usize, column: usize) -> Option<Cell> {
         let design = self.design;
         let footprint = design.board.footprints.get(*design.facts.part_list.get(row)?)?;
-        Some(match column {
+        let settings = design.variant_of(footprint);
+        let fitted = !settings
+            .and_then(|s| s.do_not_fit)
+            .unwrap_or(footprint.flags.do_not_fit);
+        // The whole row greyed as KiCad greys them, with the word where there is room for it.
+        let tone = if fitted { Tone::Plain } else { Tone::Muted };
+        let cell = match column {
             0 => text(footprint.reference()),
-            1 => text(footprint.value()),
-            2 => text(footprint_name(&footprint.library)),
+            1 => text(settings.and_then(|s| s.field("Value")).unwrap_or(footprint.value())),
+            2 => Cell {
+                tag: (!fitted).then_some("Not fitted"),
+                ..text(footprint_name(&footprint.library))
+            },
             3 => text(
                 design
                     .sheet_of(footprint.reference())
@@ -167,7 +176,8 @@ impl Table<'_> {
                 names.dedup();
                 number(names.len() as f64, names.len().to_string())
             }
-        })
+        };
+        Some(Cell { tone, ..cell })
     }
 
     fn track_cell(&self, row: usize, column: usize) -> Option<Cell> {

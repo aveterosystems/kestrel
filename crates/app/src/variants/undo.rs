@@ -1,0 +1,37 @@
+//! A change of how parts differ in variants is one step on the board and one on the schematic, so that the two halves
+//! never disagree. A step back or forward in either view takes the other with it.
+
+use gpui::Context;
+
+use crate::workspace::Workspace;
+
+/// A part made to differ in another way.
+pub(crate) const CHANGE: &str = "Change variant";
+/// A variant given another name.
+pub(crate) const RENAME: &str = "Rename variant";
+/// A variant taken away.
+pub(crate) const DELETE: &str = "Delete variant";
+
+impl Workspace {
+    /// Whether the next step back, or forward, is the same change of variants in both histories.
+    pub(crate) fn variants_in_both(&self, back: bool) -> bool {
+        let (board, sheets) = if back {
+            (self.editing.history().to_undo(), self.drafting.history().to_undo())
+        } else {
+            (self.editing.history().to_redo(), self.drafting.history().to_redo())
+        };
+        self.design.has_board && board == sheets && board.is_some_and(|step| [CHANGE, RENAME, DELETE].contains(&step))
+    }
+
+    /// Takes a step back, or forward, in the view on show, and in the other one too when it is the same change of
+    /// variants. `on_sheets` is whether the schematic is on show.
+    pub(crate) fn step_both(&mut self, back: bool, on_sheets: bool, cx: &mut Context<Self>) {
+        let both = self.variants_in_both(back);
+        if !on_sheets || both {
+            if back { self.undo(cx) } else { self.redo(cx) }
+        }
+        if on_sheets || both {
+            if back { self.undo_draft(cx) } else { self.redo_draft(cx) }
+        }
+    }
+}

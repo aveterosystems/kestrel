@@ -137,6 +137,12 @@ impl BoardFile {
         if let Err(why) = written {
             return Saving::Failed(format!("The via spans and via rules cannot be kept. {why}"));
         }
+        if board.variants.list != self.loaded.board.variants.list {
+            let project = self.path.with_extension("kicad_pro");
+            if let Err(why) = ecad_kicad::write_project_variants(&project, &board.variants.list) {
+                return Saving::Failed(format!("The list of variants cannot be kept. {why}"));
+            }
+        }
         match ecad_kicad::save(&made, &self.path) {
             Ok(saved) => Saving::Done {
                 stamp: Stamp::of(&self.path),

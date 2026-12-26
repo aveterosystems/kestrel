@@ -3,6 +3,7 @@
 use ecad_check::parity::{Change, Difference};
 use ecad_model::{Board, LibraryFootprints};
 
+use crate::back::Back;
 use crate::nets::{is_loose, net_of};
 use crate::{obstacle::obstacle, sentences};
 
@@ -20,7 +21,11 @@ pub enum Kind {
     Connect,
     MoveToNet,
     Disconnect,
-    /// Nothing on the board puts it right.
+    /// Units of a part change places, in the schematic.
+    SwapUnits,
+    /// Pins of a symbol change places, in the schematic.
+    SwapPins,
+    /// Nothing on the board puts it right, or nothing in the schematic when it is updated from the board.
     ElseWhere,
 }
 
@@ -37,10 +42,12 @@ pub struct Proposal {
     pub meaning: String,
     /// Why it cannot be done, in a sentence. Such a change must not be accepted.
     pub obstacle: Option<String>,
+    /// What it does to the schematic, when the schematic is updated from the board. `None` for the board.
+    pub back: Option<Back>,
 }
 
 impl Kind {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 14] = [
         Self::Add,
         Self::Remove,
         Self::Replace,
@@ -52,6 +59,8 @@ impl Kind {
         Self::Connect,
         Self::MoveToNet,
         Self::Disconnect,
+        Self::SwapUnits,
+        Self::SwapPins,
         Self::ElseWhere,
     ];
 
@@ -69,6 +78,8 @@ impl Kind {
             Self::Connect => "Connect",
             Self::MoveToNet => "Change net",
             Self::Disconnect => "Disconnect",
+            Self::SwapUnits => "Swap units",
+            Self::SwapPins => "Swap pins",
             Self::ElseWhere => "To put right in the schematic",
         }
     }
@@ -115,6 +126,7 @@ impl Proposal {
                     },
                     obstacle,
                     difference,
+                    back: None,
                 }
             })
             .collect();
