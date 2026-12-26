@@ -35,7 +35,7 @@ use ecad_render::Item as Drawn;
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    simulate::{Figure, ResultKind, fields::figure_of},
+    simulate::{Figure, ResultKind, fields::figure_of, trial::smallest_hole},
     theme::Theme,
     widgets::link,
     widgets::rows::{cells, pairs, row, text},
@@ -162,7 +162,11 @@ impl Workspace {
         };
         let size = self.figure_field(Figure::Hole, "Size for unset holes", value, window, cx);
         let facts = vec![("Take as, mm".into(), size.w(px(76.)).into_any_element())];
-        let about = format!("{odd} vias have no real hole size in the file.");
+        let mut about = format!("{odd} vias have no real hole size in the file.");
+        let is_unset = self.simulation.setup.copper.unset_hole_mm.is_none();
+        if let Some(size) = smallest_hole(&self.design).filter(|_| is_unset) {
+            about += &format!(" They are taken as {size} mm, the smallest the board setup allows.");
+        }
         let about = div()
             .mb(px(6.))
             .text_color(self.theme.ink2)

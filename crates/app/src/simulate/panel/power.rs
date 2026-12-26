@@ -92,18 +92,22 @@ impl Workspace {
         let answer = answer.and_then(|a| Some((a, a.results.power.as_ref()?)));
         let mut lost = Lost::default();
         if let Some((answer, power)) = answer {
-            lost.stale = answer.setup != self.simulation.setup;
+            lost.stale = !answer.is_trial && answer.setup != self.simulation.completed(&self.design);
             if let Some(i) = answer.setup.sources.iter().position(|s| s.from.net == full)
                 && let Some(source) = power.sources.get(i)
             {
-                facts.push(row("Current", format!("{:.3} A", source.amps)));
+                if !answer.is_trial {
+                    facts.push(row("Current", format!("{:.3} A", source.amps)));
+                }
                 lost.by_part = losses(answer, power, &full, source.volts).into_iter().collect();
             }
             if let Some(to) = self.supply_of(net).and_then(|s| s.to.as_ref()) {
                 facts.push(row("Goes back to", format!("{} at {}", net_short(&to.net), to.part)));
             }
-            let heat: f64 = power.layers.iter().filter(|l| l.net == net).map(|l| l.watts).sum();
-            facts.push(row("Lost as heat", format!("{} mW", figure_of(heat * 1e3))));
+            if !answer.is_trial {
+                let heat: f64 = power.layers.iter().filter(|l| l.net == net).map(|l| l.watts).sum();
+                facts.push(row("Lost as heat", format!("{} mW", figure_of(heat * 1e3))));
+            }
         }
         let facts = vec![pairs(&self.theme, facts)];
         (self.section("Supply", net_short(&full), facts, window, cx), lost)

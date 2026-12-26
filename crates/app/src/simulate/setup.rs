@@ -211,7 +211,10 @@ impl Workspace {
         let volts = self.supply_of(net).map(|s| s.volts).or(volts);
         match volts {
             Some(v) => self.change_setup(cx, |s| s.feed(net, part, v)),
-            None => cx.notify(),
+            None => {
+                self.ask_solver(cx);
+                cx.notify();
+            }
         }
     }
 }

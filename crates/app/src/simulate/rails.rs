@@ -76,6 +76,8 @@ fn kinds(design: &Design) -> HashMap<(usize, String), PinKind> {
 /// passes current on from another net.
 const FEEDS: [&[&str]; 3] = [&["L"], &["J", "P", "CN", "X", "BT", "B", "USB", "CON"], PASSERS];
 
+const CHIPS: &[&str] = &["U", "IC"];
+
 /// Parts that pass current on from one net to another.
 const PASSERS: &[&str] = &["FB", "F", "D", "Q", "JP", "SJ"];
 
@@ -170,7 +172,14 @@ pub(crate) fn rails(design: &Design) -> Vec<Rail> {
         let gives = gives.first().map(|&g| switches(g).unwrap_or(g));
         let source = gives.or_else(coil);
         let source = source.or_else(|| FEEDS.iter().find_map(feed));
-        let loads = takes.into_iter().filter(|p| Some(*p) != source).collect();
+        let mut loads: Vec<usize> = takes.into_iter().filter(|p| Some(*p) != source).collect();
+        if loads.is_empty() {
+            // The pins do not say, so it is most likely the chips.
+            let chips = on.iter().map(|p| p.0);
+            loads.extend(chips.filter(|p| Some(*p) != source && CHIPS.contains(&letters(*p))));
+            loads.sort_unstable();
+            loads.dedup();
+        }
         Some(Rail {
             net,
             volts,

@@ -2,6 +2,7 @@
 //!
 //! - `rails`: which nets carry supply, and what feeds and loads them, judged from names and pins
 //! - `setup`: writing what the user says into the solver's setup, and saving it
+//! - `trial`: what is worked out before the user has said what any part takes
 //! - `figures`: reading and writing figures with units; `fields`: the boxes they are typed in
 //! - `solver`: asking the solver, and taking in its answers
 //! - `stale`: dropping them when the board is edited
@@ -24,6 +25,7 @@ mod solver;
 mod stale;
 #[cfg(test)]
 mod tests;
+mod trial;
 
 use std::collections::{HashMap, HashSet};
 
@@ -113,6 +115,8 @@ pub(crate) struct Simulation {
 struct Answer {
     results: Results,
     setup: Setup,
+    /// The setup is not the user's, but has the same current into every part of one net.
+    is_trial: bool,
 }
 
 impl Simulation {
@@ -201,12 +205,18 @@ impl Simulation {
         }
     }
 
-    /// The most voltage any part on a net loses, and which part, with the voltage of the net itself.
+    /// The most voltage any part on a net loses, and which part, with the voltage of the net itself. A trial says
+    /// nothing about whether a net is good enough.
     fn worst(&self, net: &str) -> Option<(f64, String, f64)> {
-        let a = self.power.as_ref()?;
-        let p = a.results.power.as_ref()?;
-        let volts = volts_of(a, p, net)?;
-        let lost = losses(a, p, net, volts);
+        self.power.as_ref().filter(|a| !a.is_trial)?.worst(net)
+    }
+}
+
+impl Answer {
+    fn worst(&self, net: &str) -> Option<(f64, String, f64)> {
+        let p = self.results.power.as_ref()?;
+        let volts = volts_of(self, p, net)?;
+        let lost = losses(self, p, net, volts);
         let (part, most) = lost.into_iter().max_by(|a, b| a.1.total_cmp(&b.1))?;
         Some((most, part, volts))
     }
