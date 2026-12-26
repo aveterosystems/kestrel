@@ -162,7 +162,13 @@ impl Workspace {
             };
             line(self.design.layer_name(layer).to_owned(), Some(drill))
         });
-        [line("None".into(), None), None].into_iter().chain(layers).collect()
+        let mut lines = vec![line("None".into(), None)];
+        // Boards of two layers have none in between.
+        if copper.len() > 2 {
+            lines.push(None);
+        }
+        lines.extend(layers);
+        lines
     }
 
     /// The vias, or the plated holes of parts, among what is selected that `wanted` accepts. A part counts once, by its

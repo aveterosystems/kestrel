@@ -91,7 +91,9 @@ impl Workspace {
         if !parts.is_empty() {
             out.push(self.selected_part_groups(&parts, window, cx));
         }
-        if kinds.tracks + kinds.drawings + kinds.areas + kinds.texts > 0 {
+        // The texts of a part stay on their layers, so there is nothing to say or change for them alone.
+        let has_layers = things.iter().any(|i| !matches!(i, Item::Property(..)));
+        if has_layers && kinds.tracks + kinds.drawings + kinds.areas + kinds.texts > 0 {
             out.push(self.lines_together(&things, &kinds, window, cx));
         }
         out.extend(self.lettering_section(window, cx));
