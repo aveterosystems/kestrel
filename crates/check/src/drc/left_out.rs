@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use ecad_model::{Board, Severity, Zone};
-use ecad_rules::{Constraint, Rules};
+use ecad_rules::Rules;
 
 use super::Kind;
 use super::severities::Severities;
@@ -27,22 +27,6 @@ fn is_asked_for(kind: Kind, rules: &Rules) -> bool {
             .any(|profile| profile.has_widths),
         _ => true,
     }
-}
-
-/// The project's own rules with a limit in time, by name. Nobody looks at these yet.
-pub fn rules_in_time(rules: &Rules) -> Vec<&str> {
-    let severities = Severities::new(rules);
-    let is_wanted = |constraint: &Constraint| match constraint {
-        Constraint::Skew => severities.of(Kind::Skew) != Severity::Ignore,
-        _ => severities.of(Kind::Length) != Severity::Ignore,
-    };
-    let mut names: Vec<&str> = rules
-        .in_time()
-        .filter(|(_, constraint)| is_wanted(constraint))
-        .map(|(name, _)| name)
-        .collect();
-    names.dedup();
-    names
 }
 
 /// How many copper areas have a copper layer with nothing filled on it, so that nothing could be checked against

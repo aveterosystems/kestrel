@@ -60,7 +60,6 @@ pub(super) fn check(
         let mut missed = unread_rules(checked.rules());
         missed.extend(libraries::unread(design, checked.rules().settings()));
         missed.extend(not_built(checked.rules()));
-        missed.extend(in_time(checked.rules()));
         missed.extend(unmet(checked.rules()));
         missed.extend(empty_areas(&design.board));
         (Findings::new(all), missed)
@@ -85,12 +84,6 @@ fn unread_rules(rules: &Rules) -> Vec<String> {
 fn not_built(rules: &Rules) -> Option<String> {
     let titles: Vec<&str> = drc::left_out(rules).iter().map(|kind| kind.title()).collect();
     (!titles.is_empty()).then(|| format!("Not looked for yet: {}.", titles.join("; ").to_lowercase()))
-}
-
-/// Names the project's own rules that limit a length by the time a signal takes.
-fn in_time(rules: &Rules) -> Option<String> {
-    let names = drc::rules_in_time(rules);
-    (!names.is_empty()).then(|| format!("Not checked, as the limit is a time: {}.", names.join(", ")))
 }
 
 /// Names the project's own rules that ask about something this board does not have.
@@ -151,6 +144,7 @@ fn from_engine(found: &drc::Finding, design: &Design, rules: &Rules) -> Finding 
         drc::Kind::StarvedThermal | drc::Kind::ViaCount | drc::Kind::StackedMicrovias => Amount::Count(value),
         drc::Kind::Crosstalk => Amount::Share(value),
         drc::Kind::AspectRatio => Amount::Ratio(value),
+        _ if found.in_time => Amount::Time(value),
         _ => Amount::Length(value),
     };
     let rule = rules.explain(found.reason);

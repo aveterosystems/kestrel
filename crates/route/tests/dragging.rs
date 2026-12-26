@@ -304,3 +304,63 @@ fn a_via_without_tracks_stays_on_the_board() {
     let mut drag = take(&board, (8.0, 0.0), Mode::WalkAround);
     assert!(drag.move_to(at((9.0, 0.0))).arrives && drag.move_to(at((0.0, 0.0))).arrives);
 }
+
+/// The two halves of a pair, "D_P" over "D_N", 0.4 mm apart from middle to middle, up, across and down.
+fn pair_of_bridges(apart: f64) -> Board {
+    let outer = [(0.0, 0.0), (0.0, 2.0 + apart), (10.0, 2.0 + apart), (10.0, 0.0)];
+    let inner = [(apart, 0.0), (apart, 2.0), (10.0 - apart, 2.0), (10.0 - apart, 0.0)];
+    let mut tracks: Vec<Track> = outer.windows(2).map(|w| track(1, 0, w[0], w[1])).collect();
+    tracks.extend(inner.windows(2).map(|w| track(2, 0, w[0], w[1])));
+    let mut board = with_tracks(tracks);
+    let nets = std::sync::Arc::make_mut(&mut board.nets);
+    (nets[1].name, nets[2].name) = ("D_P".into(), "D_N".into());
+    board
+}
+
+#[test]
+fn a_leg_of_a_pair_takes_the_other_half_along() {
+    let board = pair_of_bridges(0.4);
+    let mut drag = take(&board, (5.0, 2.4), Mode::WalkAround);
+    let new = drag.move_to(at((5.0, 3.4)));
+    assert!(new.arrives, "{new:?}");
+    let of = |net| {
+        new.laid
+            .tracks
+            .iter()
+            .filter(|t| t.net == NetId(net))
+            .copied()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        through(&of(1)),
+        places(&[(0.0, 0.0), (0.0, 3.4), (10.0, 3.4), (10.0, 0.0)])
+    );
+    assert_eq!(
+        through(&of(2)),
+        places(&[(0.4, 0.0), (0.4, 3.0), (9.6, 3.0), (9.6, 0.0)])
+    );
+    assert_eq!(new.replaced.len(), 6);
+    // Towards the other half as well: it moves out of the way first.
+    let down = take(&board, (5.0, 2.4), Mode::WalkAround).move_to(at((5.0, 1.4)));
+    assert!(down.arrives, "{down:?}");
+    let inner = down
+        .laid
+        .tracks
+        .iter()
+        .filter(|t| t.net == NetId(2))
+        .copied()
+        .collect::<Vec<_>>();
+    assert_eq!(
+        through(&inner),
+        places(&[(0.4, 0.0), (0.4, 1.0), (9.6, 1.0), (9.6, 0.0)])
+    );
+    let after = drag.command().unwrap().on(&board).unwrap().board;
+    assert_eq!(after.tracks.len(), 6);
+}
+
+#[test]
+fn halves_far_apart_are_dragged_alone() {
+    let new = take(&pair_of_bridges(2.0), (5.0, 4.0), Mode::WalkAround).move_to(at((5.0, 5.0)));
+    assert!(new.laid.tracks.iter().all(|t| t.net == NetId(1)));
+    assert_eq!(new.replaced.len(), 3);
+}

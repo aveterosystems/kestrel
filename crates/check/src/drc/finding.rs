@@ -16,6 +16,8 @@ pub struct Finding {
     /// What is asked for and what there is: nanometres, or whatever the kind is measured in.
     pub wanted: Option<Limit>,
     pub found: Option<Nm>,
+    /// The figures are attoseconds that a signal takes.
+    pub in_time: bool,
     /// Who asks for it. [`Rules::explain`](ecad_rules::Rules::explain) puts it into words.
     pub reason: Reason,
     /// More in words, where numbers do not tell it.
@@ -41,6 +43,7 @@ impl Finding {
             layer: None,
             wanted: None,
             found: None,
+            in_time: false,
             reason: Reason::Nothing,
             note: None,
             from_rule: None,
@@ -66,6 +69,7 @@ impl Finding {
     pub(super) fn because(mut self, answer: &Answer) -> Self {
         self.reason = answer.reason;
         self.from_rule = answer.severity;
+        self.in_time = answer.in_time;
         self
     }
 

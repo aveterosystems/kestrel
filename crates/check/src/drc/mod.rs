@@ -29,7 +29,7 @@ mod stale;
 
 pub use finding::{Finding, Limit};
 pub use kind::Kind;
-pub use left_out::{empty_areas, left_out, rules_in_time};
+pub use left_out::{empty_areas, left_out};
 pub use run::{Checked, Progress};
 pub use signals::RETURN_LOOK;
 

@@ -32,7 +32,7 @@ impl Workspace {
             Place::ThreeD => {
                 self.board_3d.shown && !matches!(self.view, View::Schematic | View::Footprint | View::Symbol)
             }
-            Place::Routing => self.has_routing_keys() && self.why_not_route(command.id).is_none(),
+            Place::Routing | Place::Tuning => self.has_routing_keys() && self.why_not_route(command.id).is_none(),
         }
     }
 

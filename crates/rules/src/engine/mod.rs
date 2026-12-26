@@ -192,14 +192,6 @@ impl Rules {
         !self.by_constraint[constraint as usize].is_empty()
     }
 
-    /// The custom rules with a limit in time, and what each limits.
-    pub fn in_time(&self) -> impl Iterator<Item = (&str, Constraint)> {
-        self.custom.iter().flat_map(|rule| {
-            let demands = rule.demands.iter().filter(|demand| demand.in_time);
-            demands.map(|demand| (&*rule.name, demand.constraint))
-        })
-    }
-
     /// Whether a custom rule looks at what is in the courtyard of this footprint or in this zone, so
     /// that moving it can change what is asked of other things.
     pub fn look_into(&self, place: Item) -> bool {
@@ -282,6 +274,23 @@ impl Rules {
 
     pub fn pair(&self, net: NetId) -> Option<&Pair> {
         self.facts.pair(net)
+    }
+
+    /// Attoseconds for each nanometre of a track of a net on a layer, which the router and the checks both ask.
+    pub fn track_delay(&self, net: NetId, layer: LayerId, width: Nm) -> f64 {
+        self.facts.track_delay(net, layer, width)
+    }
+
+    /// The width of tracks of a net on a layer, and the gap between the two of a pair, that its tuning profile
+    /// gives from the impedance it was worked out for. `None` where it gives none.
+    pub fn profile_sizes(&self, net: NetId, layer: LayerId) -> Option<(Nm, Option<Nm>)> {
+        let layer = self.facts.profile_layer(net, layer).filter(|layer| layer.width > 0)?;
+        Some((layer.width, Some(layer.gap).filter(|&gap| gap > 0)))
+    }
+
+    /// Attoseconds for each nanometre that a via of a net goes down.
+    pub fn via_delay(&self, net: NetId) -> f64 {
+        self.facts.via_delay(net)
     }
 
     /// Whether the item is copper of a net tie that may touch `net`.

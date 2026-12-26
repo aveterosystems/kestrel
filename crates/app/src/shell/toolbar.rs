@@ -74,6 +74,7 @@ impl Workspace {
             _ if self.draws_line() => "Space turns the corner, Backspace takes it back, Esc ends the wire.",
             _ if self.drags_until_click() => "Click to place it, or press Escape to give up.",
             _ if self.is_held() => "",
+            _ if self.routing.is_under_way() && self.tool == "tune" => "Move to add length, then click. Esc to stop.",
             _ if self.routing.is_under_way() => "Click corners, then a pad. Esc to stop.",
             _ if self.in_footprint() => self.footprint_note(),
             _ if self.in_symbol() => self.symbol_note(),

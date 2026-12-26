@@ -12,6 +12,7 @@
 //! - `laying`: tracks and vias; `router_drags`: dragging them with the router
 //! - `outlining`: areas and outlines drawn by clicks, and their corners
 //! - `changing_layer`: vias on the way, and every way of asking for one
+//! - `pairs_and_tuning`: both tracks of a pair, and bends that add length
 
 mod changing;
 mod changing_layer;
@@ -23,6 +24,7 @@ mod laying;
 mod marking;
 mod moving;
 mod outlining;
+mod pairs_and_tuning;
 mod recovery;
 mod refilling;
 mod relayering;

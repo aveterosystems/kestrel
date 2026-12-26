@@ -4,7 +4,7 @@ use ecad_model::{LayerId, Nm, Via, ViaKind};
 use ecad_route::Clash;
 use gpui::{AnyElement, Div, FontWeight, IntoElement, ParentElement, Styled, anchored, div, point, px};
 
-use super::{UnderWay, drag::Dragging, way::Track};
+use super::{UnderWay, drag::Dragging, pair::PairTrack, tune::Tuning, way::Track};
 use crate::{widgets::swatch, workspace::Workspace};
 
 /// The most things in the way that are written down.
@@ -17,6 +17,8 @@ impl Workspace {
             Some(UnderWay::Track(track)) => self.track_lines(track),
             Some(UnderWay::Search(_)) => vec![div().child("Looking for a way. Esc to stop.")],
             Some(UnderWay::Drag(dragging)) => self.drag_lines(dragging),
+            Some(UnderWay::Pair(pair)) => self.pair_lines(pair),
+            Some(UnderWay::Tune(tuning)) => self.tune_lines(tuning),
             None => self.via_lines()?,
         };
         let theme = &self.theme;
@@ -73,6 +75,84 @@ impl Workspace {
         let left = self.connections.as_ref().map(|c| c.missing_on(track.route.net()));
         words.extend(left.filter(|&left| left > 0).map(|left| format!("{left} to route")));
         words.join(", ")
+    }
+
+    fn pair_lines(&self, pair: &PairTrack) -> Vec<Div> {
+        let (route, preview) = (&pair.route, &pair.preview);
+        let (width, gap) = route.sizes();
+        let unit = self.unit();
+        let mut head = self.width_on(width, route.layer()).child(
+            div()
+                .text_color(self.theme.ink3)
+                .child(format!("gap {}", unit.full(gap as f64, 3))),
+        );
+        if let Some(next) = route.next_layer() {
+            head = head
+                .child(div().text_color(self.theme.ink3).child("to"))
+                .child(self.layer_named(next));
+        }
+        let net = route.nets()[0];
+        let half = ecad_route::Laid {
+            tracks: preview
+                .fixed
+                .tracks
+                .iter()
+                .chain(&preview.head.tracks)
+                .filter(|t| t.net == net)
+                .copied()
+                .collect(),
+            vias: Vec::new(),
+        };
+        let long = half.length();
+        let mut so_far = unit.full(long, 2);
+        if route.arrives_on_pads() {
+            so_far.push_str(", arrives");
+        }
+        let mut lines = vec![head, div().text_color(self.theme.ink2).child(so_far)];
+        lines.extend(preview.head.vias.first().map(|via| self.via_line(via)));
+        if route.next_layer().is_some() && preview.head.vias.is_empty() {
+            lines.push(self.wrong("No room for two vias here. Move on a little."));
+        }
+        if !preview.arrives {
+            lines.push(self.wrong("No room for both tracks. Change layer or go round."));
+        }
+        lines.extend(self.clash_lines(&preview.clashes));
+        lines
+    }
+
+    fn tune_lines(&self, tuning: &Tuning) -> Vec<Div> {
+        let (now, gauge) = (&tuning.now, &tuning.now.gauge);
+        let unit = self.unit();
+        let show = |value: f64| match gauge.in_time {
+            true => format!("{:.2} ps", value / 1e6),
+            false => unit.full(value, 2),
+        };
+        let mut lines = vec![match gauge.target {
+            Some(target) => {
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(format!("{} of {}", show(gauge.now), show(target.aim)))
+            }
+            None => div().font_weight(FontWeight::SEMIBOLD).child(show(gauge.now)),
+        }];
+        let left = gauge.left().unwrap_or(0.0);
+        lines.push(match gauge.target {
+            None => div()
+                .text_color(self.theme.ink2)
+                .child("No rule asks for a length here."),
+            _ if gauge.is_met() => div().text_color(self.theme.ok).child("On target"),
+            _ if left < 0.0 => self.wrong(format!("{} too long", show(-left))),
+            _ => self.wrong(format!("{} left", show(left))),
+        });
+        let shape = format!(
+            "{}, {} high, {} apart",
+            bends(now.count),
+            unit.full(now.amplitude as f64, 2),
+            unit.full(now.spacing as f64, 2)
+        );
+        lines.push(div().text_color(self.theme.ink2).child(shape));
+        lines.extend(self.clash_lines(&now.clashes));
+        lines
     }
 
     fn drag_lines(&self, dragging: &Dragging) -> Vec<Div> {
@@ -169,5 +249,23 @@ impl Workspace {
 
     fn wrong(&self, words: impl Into<gpui::SharedString>) -> Div {
         div().text_color(self.theme.err).child(words.into())
+    }
+}
+
+/// How many bends there are, in words.
+fn bends(count: usize) -> String {
+    match count {
+        1 => "1 bend".to_owned(),
+        _ => format!("{count} bends"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn one_bend_is_said_in_the_singular() {
+        assert_eq!(super::bends(0), "0 bends");
+        assert_eq!(super::bends(1), "1 bend");
+        assert_eq!(super::bends(2), "2 bends");
     }
 }

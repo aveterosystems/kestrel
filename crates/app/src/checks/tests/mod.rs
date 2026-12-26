@@ -264,6 +264,8 @@ fn a_design_counts_as_free_of_errors_only_when_all_was_checked(cx: &mut TestAppC
             name: "Thin".into(),
             is_known: true,
             has_widths: true,
+            layers: Vec::new(),
+            via_delay: 0,
         });
         design.demands = Arc::new(demands);
         this.set_design(design, None, cx);

@@ -200,7 +200,11 @@ impl Keys {
         // The system shows the last one it was given, and the first is the one we want shown.
         let mut all = vec![];
         // Those for a track on its way mean something else at any other time.
-        for (c, of) in COMMANDS.iter().zip(&self.of).filter(|(c, _)| c.place != Place::Routing) {
+        for (c, of) in COMMANDS
+            .iter()
+            .zip(&self.of)
+            .filter(|(c, _)| !matches!(c.place, Place::Routing | Place::Tuning))
+        {
             all.extend(of.iter().filter(safe).rev().map(|k| (c.id, stroke(k))));
         }
         all

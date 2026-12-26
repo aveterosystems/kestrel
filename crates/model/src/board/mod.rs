@@ -188,6 +188,9 @@ pub struct Group {
     /// Locked as a whole, whatever its members say.
     pub locked: bool,
     pub src: Source,
+    /// For tracks made by a generator, such as those that give a net its length, what it keeps of its own, as
+    /// KiCad writes it. Only for groups made here: one that was read keeps its text in the file.
+    pub generated: Option<Arc<str>>,
 }
 
 #[cfg(test)]

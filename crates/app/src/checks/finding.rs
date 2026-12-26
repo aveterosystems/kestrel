@@ -67,6 +67,8 @@ pub(crate) enum Amount {
     NoneWithin(Nm),
     /// How many times deeper than wide, in hundredths.
     Ratio(i64),
+    /// Attoseconds.
+    Time(i64),
 }
 
 /// Something that is wrong. It holds all that is shown of it, so that it can be read after the design has changed.
@@ -103,7 +105,8 @@ impl Amount {
         | Self::Degrees(n)
         | Self::Share(n)
         | Self::NoneWithin(n)
-        | Self::Ratio(n)) = self;
+        | Self::Ratio(n)
+        | Self::Time(n)) = self;
         n as f64
     }
 
@@ -118,6 +121,7 @@ impl Amount {
             // How far was looked needs no more than one decimal, so that it fits beside the figures.
             Self::NoneWithin(nm) => format!("> {}", unit.full(nm as f64, 1)),
             Self::Ratio(n) => crate::board_setup::ratio_in_words(n as f64 / 100.),
+            Self::Time(attoseconds) => format!("{:.*} ps", digits, attoseconds as f64 / 1e6),
         }
     }
 }

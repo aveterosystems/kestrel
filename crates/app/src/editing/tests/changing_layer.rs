@@ -1,10 +1,10 @@
-//! Changing layer while a track is on its way, by every way there is: the route goes on from a via at the
+//! Changing layer while a track or a pair is on its way, by every way there is: the route goes on from a via at the
 //! head, and Backspace takes the via and the layer change back together.
 
 use ecad_model::LayerId;
 use gpui::{ScrollDelta, ScrollEvent, point};
 
-use super::{refilling::with_area, *};
+use super::{pairs_and_tuning::with_pair, refilling::with_area, *};
 
 const TOP: LayerId = LayerId(0);
 const INNER: LayerId = LayerId(1);
@@ -91,4 +91,23 @@ fn every_way_of_changing_layer_keeps_the_track_on_its_way(cx: &mut TestAppContex
     assert_eq!(state(&view, cx), (BOTTOM, true));
     click(&view, cx, 127., 104.);
     assert_eq!((state(&view, cx), vias_shown(&view, cx)), ((BOTTOM, true), 1));
+}
+
+#[gpui::test]
+fn a_pair_goes_on_through_two_vias_and_takes_them_back(cx: &mut TestAppContext) {
+    let file = with_pair();
+    let (view, cx) = window(&file, cx);
+    all_has_caught_up(&view, cx);
+    press(cx, "p i");
+    click(&view, cx, 109.175, 100.);
+    click(&view, cx, 110., 104.);
+    press(cx, "pagedown");
+    assert_eq!(state(&view, cx), (BOTTOM, true));
+    click(&view, cx, 110., 104.);
+    assert_eq!((state(&view, cx), vias_shown(&view, cx)), ((BOTTOM, true), 2));
+    press(cx, "backspace");
+    assert_eq!((state(&view, cx), vias_shown(&view, cx)), ((TOP, true), 0));
+    press(cx, "<");
+    press(cx, "1");
+    assert_eq!(state(&view, cx), (INNER, true));
 }

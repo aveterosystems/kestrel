@@ -1,4 +1,5 @@
-//! Nets that are too short, too long, too unlike the others they go with, or have too many vias.
+//! Nets that are too short, too long, too unlike the others they go with, or have too many vias. A limit in time
+//! is held against how long a signal takes, by the delays that the router uses too.
 //!
 //! Ported from KiCad's `pcbnew/drc/drc_test_provider_matched_length.cpp`.
 //! Copyright (C) CERN. Copyright The KiCad Developers, see AUTHORS.txt for contributors.
@@ -56,6 +57,7 @@ const CONSTRAINTS: [(Constraint, Kind); 3] = [
 struct Route {
     net: NetId,
     items: Vec<ItemId>,
+    /// In attoseconds when the rule is in time.
     length: Nm,
     vias: usize,
 }
@@ -66,9 +68,7 @@ fn routes(scene: &Scene, net: NetId, constraint: Constraint) -> Vec<(u32, Answer
     for (id, item) in scene.net(net) {
         let layer = item.layers(scene.board).iter().next();
         let asked = scene.rules.ask(constraint, item, None, layer);
-        // shortcut: lengths in time are not checked but named by `rules_in_time`, as the board has no tuning
-        // profiles yet. Check them once the impedance solver gives the delay of a track.
-        if let (Reason::Rule(rule), false) = (asked.reason, asked.in_time) {
+        if let Reason::Rule(rule) = asked.reason {
             by_rule.entry(rule).or_insert((asked, HashSet::new())).1.insert(id);
         }
     }
@@ -78,9 +78,14 @@ fn routes(scene: &Scene, net: NetId, constraint: Constraint) -> Vec<(u32, Answer
             own.contains(&id) || scene.rules.is_on_way_of(rule, item, layer)
         });
         let items: Vec<ItemId> = items.map(|(id, _)| id).collect();
+        let length = length(scene, net, &items);
         let route = Route {
             net,
-            length: length(scene, net, &items),
+            length: if asked.in_time {
+                delay(scene, net, length)
+            } else {
+                length
+            },
             vias: items.iter().filter(|id| matches!(id, ItemId::Via(_))).count(),
             items,
         };
@@ -109,6 +114,17 @@ fn length(scene: &Scene, net: NetId, items: &[ItemId]) -> Nm {
         return length.total();
     }
     scene.length_of(items).total()
+}
+
+/// How long a signal takes along part of a net that is this long, in attoseconds.
+// shortcut: part of a net is given the mean delay of the whole net, which is exact while the net keeps to one layer
+// and one width; measure the part itself once a rule in time on part of a net is met
+fn delay(scene: &Scene, net: NetId, length: Nm) -> Nm {
+    let rules = scene.rules;
+    let whole = scene.connected.length_of(net).total();
+    let track = |track: &ecad_model::Track| rules.track_delay(net, track.layer, track.width);
+    let delay = scene.connected.delay_of(net, track, rules.via_delay(net));
+    (delay * length as f64 / whole.max(1) as f64).round() as Nm
 }
 
 impl Route {

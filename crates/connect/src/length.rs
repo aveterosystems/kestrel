@@ -58,11 +58,7 @@ impl Connectivity {
             match self.items[slot].id {
                 ItemId::Track(i) => tracks += self.outside_pads(i, slot, members),
                 ItemId::Via(_) => {
-                    let used = self.items.connected(slot).filter(|(other, item)| {
-                        only_layer(item).is_some() && (item.is_pad() || members.contains(other))
-                    });
-                    let depths: Vec<Nm> = used.filter_map(|(_, o)| depth(&depths, o.first_layer()?)).collect();
-                    length.vias += depths.iter().max().zip(depths.iter().min()).map_or(0, |(a, b)| a - b);
+                    length.vias += self.via_height(slot, members, &depths);
                     length.via_count += 1;
                 }
                 _ => {}
@@ -70,6 +66,29 @@ impl Connectivity {
         }
         length.tracks = whole_number(tracks);
         length
+    }
+
+    /// How long a signal takes along the copper of a net, in attoseconds, measured as [`Self::length_of`] is.
+    /// `track` gives the attoseconds for each nanometre of a track, and `via` those of a nanometre of via.
+    pub fn delay_of(&self, net: NetId, track: impl Fn(&Track) -> f64, via: f64) -> f64 {
+        let members: BTreeSet<Slot> = self.members(net).collect();
+        let depths = depths(&self.board);
+        let each = members.iter().map(|&slot| match self.items[slot].id {
+            ItemId::Track(i) => self.outside_pads(i, slot, &members) * track(&self.board.tracks[i]),
+            ItemId::Via(_) => self.via_height(slot, &members, &depths) as f64 * via,
+            _ => 0.0,
+        });
+        each.sum()
+    }
+
+    /// Between the layers that are used, not the whole hole.
+    fn via_height(&self, slot: Slot, members: &BTreeSet<Slot>, depths: &[Nm]) -> Nm {
+        let used = self
+            .items
+            .connected(slot)
+            .filter(|(other, item)| only_layer(item).is_some() && (item.is_pad() || members.contains(other)));
+        let depths: Vec<Nm> = used.filter_map(|(_, o)| depth(depths, o.first_layer()?)).collect();
+        depths.iter().max().zip(depths.iter().min()).map_or(0, |(a, b)| a - b)
     }
 
     /// The shortest way between two items through tracks, vias and pads. `None` when there is none,

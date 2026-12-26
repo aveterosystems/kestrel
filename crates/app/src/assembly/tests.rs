@@ -145,6 +145,7 @@ fn a_part_of_a_group_is_picked_by_itself(cx: &mut TestAppContext) {
             Arc::make_mut(&mut Arc::make_mut(&mut board.footprints)[at]).src = Some(source);
         }
         Arc::make_mut(&mut board.groups).push(Group {
+            generated: None,
             name: "Pair".into(),
             members: vec![900_000, 900_001],
             has_more: false,

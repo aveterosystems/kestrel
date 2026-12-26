@@ -85,6 +85,7 @@ impl Writer<'_> {
                     f.replace(word, &alike(word, &self.uuids.make(src, 0)))?;
                     (rank(node.head()), f.finish()?)
                 }
+                None if group.generated.is_some() => (rank(b"generated"), self.fresh_group(group, src, named)?),
                 None => (rank(b"group"), self.fresh_group(group, src, named)?),
             });
         }
@@ -172,6 +173,14 @@ impl Writer<'_> {
         };
         let id = if self.names.has_quoted_uuids() { "uuid" } else { "id" };
         let id = format!("({id} {})", self.group_name(&self.uuids.make(src, 0)));
+        // KiCad reads the name of a generator first, and then what it keeps, in any order.
+        if let Some(kept) = &group.generated {
+            let name = quote(&group.name);
+            return Ok(format!(
+                "(generated {id} (name {name}) {kept} (members {}))",
+                names.join(" ")
+            ));
+        }
         // A single word can only stand before the lists.
         let head = if lock.starts_with('(') {
             format!("{id} {lock}")
