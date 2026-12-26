@@ -43,7 +43,7 @@ impl Workspace {
     /// The shelves as a list to open, where there is no room for all of them.
     fn shelf_chooser(&mut self, high: f32, cx: &mut Context<Self>) -> AnyElement {
         let theme = &self.theme;
-        let button = chooser("shelf", "Which parts", self.parts.shelf.label(), theme)
+        let button = chooser("shelf", "Part lists", self.parts.shelf.label(), theme)
             .debug_selector(|| "part shelf".into())
             .w_full()
             .h(px(high))

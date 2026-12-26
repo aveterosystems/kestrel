@@ -83,7 +83,8 @@ impl Workspace {
         // What was changed here is worth more than what another program did. Saving asks which of them is to stay.
         if self.drafting.is_unsaved() {
             if self.board_update.told.replace(files.clone()) != Some(files) {
-                let note = "Another program has changed the schematic too. Your changes stay, and saving asks first.";
+                let note = "The schematic was also changed by another program. Your changes are kept, and you'll \
+                    be asked before saving.";
                 self.flash(note, cx);
             }
             return self.watch_schematic(cx);
@@ -102,9 +103,7 @@ impl Workspace {
         };
         let read = cx.background_spawn(async move { catch_unwind(AssertUnwindSafe(work)) });
         self.board_update.watching = Some(cx.spawn(async move |this, cx| {
-            let read = read
-                .await
-                .unwrap_or_else(|_| Err("There is a fault in this program.".into()));
+            let read = read.await.unwrap_or_else(|_| Err("Internal error.".into()));
             let _ = this.update(cx, |this, cx| {
                 // The next look finds the files changed again, and by then the board may be left alone.
                 let is_busy = this.update_state() != state || this.in_hand() || this.shows_update();
@@ -146,7 +145,7 @@ impl Workspace {
 
     fn schematic_unread(&mut self, why: &str, sheet_files: Arc<SheetFiles>, cx: &mut Context<Self>) {
         self.flash(
-            format!("The schematic was changed, but could not be read again. {why}"),
+            format!("The schematic changed on disk but couldn't be reloaded. {why}"),
             cx,
         );
         self.board_update.unread = Some(sheet_files);
@@ -164,7 +163,7 @@ impl Workspace {
         let theme = &self.theme;
         let over = theme.ink;
         self.board_update.is_offered.then(|| {
-            press("offer", "The schematic has changed. Update the board", theme)
+            press("offer", "Schematic changed. Update the board", theme)
                 .debug_selector(|| "update offer".into())
                 .h(px(23.))
                 .px(px(9.))

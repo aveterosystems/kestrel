@@ -81,7 +81,7 @@ impl Workspace {
         match self.why_not(id) {
             _ if self.is_available(id) => name.to_owned(),
             Some(why) => format!("{name}. {why}"),
-            None => format!("{name}, not built yet"),
+            None => format!("{name}, not available yet"),
         }
     }
 
@@ -138,7 +138,7 @@ impl Workspace {
         }
         self.close_overlays(window, cx);
         if !c.ready {
-            self.flash(format!("{} is not built yet.", c.title), cx);
+            self.flash(format!("{} isn't available yet.", c.title), cx);
             return;
         }
         // A step back while something is drawn takes back that, and nothing that is on the sheet already.
@@ -239,7 +239,7 @@ impl Workspace {
             "onlayer" => self.select_on_layer(cx),
             "none" => self.select(Selection::Nothing, true, cx),
             "copper" if self.has_copper() => self.select_copper(cx),
-            "copper" => self.flash("Select a net, a track or a via first.", cx),
+            "copper" => self.flash("Select a net, track or via first.", cx),
             "wholenet" => match self.selected_net().filter(|net| *net != NetId::NONE) {
                 Some(net) => self.select(Selection::Net(net), false, cx),
                 None => self.flash("Select something on one net first.", cx),

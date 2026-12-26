@@ -56,7 +56,7 @@ fn check_mixed(c: &mut Checker, group: &Group) {
     };
     let spots: Vec<Spot> = vec![(group.instance, net), (group.instance, bus)];
     let text = format!(
-        "{} is joined to {}, which is a bus.",
+        "{} is connected to bus {}.",
         sentence(&c.name(spots[0])),
         c.name(spots[1])
     );
@@ -95,7 +95,7 @@ fn check_entry(c: &mut Checker, group: &Group) {
     }
     let spots = vec![(group.instance, entry), (group.instance, bus)];
     let [name, bus] = [&group.local, &carrier.local].map(|n| unescape(n));
-    let text = format!("Net {name} is on bus {bus}, which does not carry it.");
+    let text = format!("Net {name} isn't part of bus {bus}.");
     c.report(Kind::NetNotBusMember, spots, text);
 }
 
@@ -134,7 +134,7 @@ fn check_shared(c: &mut Checker, group: &Group) {
     };
     if !ours.iter().any(|n| theirs.contains(n)) {
         let text = format!(
-            "{} and {} are joined but share no nets.",
+            "{} and {} are connected but have no nets in common.",
             sentence(&c.name(global)),
             c.name(port)
         );

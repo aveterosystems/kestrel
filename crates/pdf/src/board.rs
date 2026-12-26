@@ -85,7 +85,7 @@ pub fn board(board: &Board, look: &BoardLook, about: &About, progress: &Progress
     Some(
         document
             .finish()
-            .map_err(|error| format!("The PDF could not be made: {error:?}.")),
+            .map_err(|error| format!("Couldn't create the PDF: {error:?}.")),
     )
 }
 

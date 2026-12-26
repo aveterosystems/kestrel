@@ -73,7 +73,7 @@ fn a_sheet_changed_by_another_program_is_not_written_over_unasked(cx: &mut TestA
     project.write("t.kicad_sch", &theirs);
     // The change made here stays, and the user hears of the other.
     wait(cx, 5);
-    assert!(said(&view, cx).starts_with("Another program has changed the schematic too."));
+    assert!(said(&view, cx).starts_with("The schematic was also changed by another program."));
     assert_eq!(place_of(&view, cx, "R2"), (52.07, 66.04));
     run(&view, cx, "save");
     cx.simulate_prompt_answer("Cancel");
@@ -126,7 +126,7 @@ fn changes_come_back_after_the_program_stopped(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     let (words, _) = cx.pending_prompt().unwrap();
-    assert_eq!(words, "Restore the changes to t.kicad_sch that were not saved?");
+    assert_eq!(words, "Restore unsaved changes to t.kicad_sch?");
     cx.simulate_prompt_answer("Restore");
     cx.run_until_parked();
     assert_eq!(place_of(&view, cx, "R2"), (52.07, 66.04));

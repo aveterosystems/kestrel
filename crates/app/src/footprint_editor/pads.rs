@@ -53,9 +53,7 @@ impl Workspace {
         let choice = match self.tool {
             "fp-pad" => {
                 let now = kind_name(editor.pad_kind).to_owned();
-                open_list(short("pad-kind", "Kind of pad", now), cx, |this| {
-                    this.pad_kind_lines(true)
-                })
+                open_list(short("pad-kind", "Pad type", now), cx, |this| this.pad_kind_lines(true))
             }
             "fp-line" | "fp-arc" | "fp-circle" | "fp-rect" | "fp-poly" | "fp-text" => {
                 let now = self.footprint_layer_name(editor.layer);

@@ -26,17 +26,16 @@ impl Workspace {
         let theme = &self.theme;
         let chosen = self.drafting.numbering;
         let about = match self.count_unnumbered() {
-            (0, all) => format!("All {all} parts have a number."),
-            (without, all) => format!("{without} of {all} parts have no number."),
+            (0, all) => format!("All {all} parts are numbered."),
+            (without, all) => format!("{without} of {all} parts aren't numbered."),
         };
         let reach = REACHES.iter().position(|(reach, _)| *reach == chosen.reach);
         let order = ORDERS.iter().position(|(order, _)| *order == chosen.order);
         let count = COUNTS.iter().position(|(count, _)| *count == chosen.count);
-        let again =
-            tick("again", "Number all of them anew", chosen.again, theme).on_click(cx.listener(|this, _, _, cx| {
-                this.drafting.numbering.again = !this.drafting.numbering.again;
-                cx.notify();
-            }));
+        let again = tick("again", "Renumber all", chosen.again, theme).on_click(cx.listener(|this, _, _, cx| {
+            this.drafting.numbering.again = !this.drafting.numbering.again;
+            cx.notify();
+        }));
         let number = main_button("number", "Number", theme)
             .debug_selector(|| "number".into())
             .flex_1()
@@ -44,7 +43,7 @@ impl Workspace {
                 this.close_overlay(window, cx);
                 this.number_parts(cx);
             }));
-        let clear = button("clear", "Take numbers away", theme)
+        let clear = button("clear", "Clear numbers", theme)
             .debug_selector(|| "clear".into())
             .on_click(cx.listener(|this, _, window, cx| {
                 this.close_overlay(window, cx);

@@ -45,7 +45,7 @@ fn metres(length: Nm) -> f64 {
 
 fn place<'a>(stack: &'a Stackup, strips: &[Strip]) -> Result<Vec<(Strip, &'a Copper)>, Problem> {
     let find = |s: &Strip| {
-        let missing = || Problem::new("A layer of this line is not in the stackup. Add it in the board setup.");
+        let missing = || Problem::new("This track's layer isn't in the stackup. Add it in Board setup.");
         Ok((*s, &stack.copper[stack.place(s.layer).ok_or_else(missing)?]))
     };
     strips.iter().map(find).collect()
@@ -53,20 +53,20 @@ fn place<'a>(stack: &'a Stackup, strips: &[Strip]) -> Result<Vec<(Strip, &'a Cop
 
 fn check(section: &Section) -> Result<(), Problem> {
     if section.tracks.is_empty() {
-        return Err(Problem::new("There is no track here."));
+        return Err(Problem::new("No track here."));
     }
     if section.returns.is_empty() {
         return Err(Problem::new(
-            "This track has no copper for its return current. Choose a plane, or ground copper beside it.",
+            "This track has no return path. Add a plane or ground copper next to it.",
         ));
     }
     let all: Vec<&Strip> = section.tracks.iter().chain(&section.returns).collect();
     if all.iter().any(|s| s.right <= s.left) {
-        return Err(Problem::new("Widths and gaps have to be above zero."));
+        return Err(Problem::new("Widths and gaps must be greater than 0."));
     }
     let meet = |a: &Strip, b: &Strip| a.layer == b.layer && a.left <= b.right && b.left <= a.right;
     if (0..all.len()).any(|i| (0..i).any(|j| meet(all[i], all[j]))) {
-        return Err(Problem::new("Two pieces of copper touch in this cross-section."));
+        return Err(Problem::new("Copper overlaps in this cross-section."));
     }
     Ok(())
 }
@@ -122,7 +122,7 @@ impl<'a> Room<'a> {
         let high = tracks.iter().map(|t| t.1.top()).fold(f64::NEG_INFINITY, f64::max);
         if planes.iter().any(|p| p.bottom() > low && p.top() < high) {
             return Err(Problem::new(
-                "A plane lies between these tracks. Look at each side of it on its own.",
+                "There's a plane between these tracks. Check each side separately.",
             ));
         }
         self.bottom = planes.iter().map(|p| p.top()).filter(|&y| y <= low).reduce(f64::max);

@@ -40,19 +40,17 @@ impl ShapeTool {
             (Self::Circle, &[centre, edge]) => {
                 let radius = centre.distance(edge).round() as i64;
                 if radius == 0 {
-                    return Err("A circle needs a size above zero.");
+                    return Err("The radius must be greater than 0.");
                 }
                 Ok(ShapeKind::Circle { centre, radius })
             }
-            (Self::Rectangle, &[a, b]) if a.x == b.x || a.y == b.y => {
-                Err("A rectangle needs two corners that are apart both ways.")
-            }
+            (Self::Rectangle, &[a, b]) if a.x == b.x || a.y == b.y => Err("The rectangle needs a width and a height."),
             (Self::Rectangle, &[a, b]) => Ok(ShapeKind::Rect { a, b, radius: 0 }),
             (Self::Arc, &[start, mid, end]) => {
                 let arc = Arc3 { start, mid, end };
                 match arc.sweep() {
                     Some(_) if start != end => Ok(ShapeKind::Arc(arc)),
-                    _ => Err("An arc needs three points that are not on one line."),
+                    _ => Err("The three points of an arc can't be in a line."),
                 }
             }
             _ => Err("Click more points."),

@@ -33,7 +33,7 @@ fn check_names(c: &mut Checker, instance: u32) {
         for (m, b) in children.iter().enumerate().skip(n + 1) {
             if a.name.to_lowercase() == b.name.to_lowercase() {
                 let spots = [n, m].map(|i| (instance, Item::Sheet(i as u32)));
-                let text = format!("Two sheets are called {}.", a.name);
+                let text = format!("Two sheets are named {}.", a.name);
                 c.report(Kind::DuplicateSheetNames, spots.to_vec(), text);
             }
         }
@@ -61,7 +61,7 @@ fn check_top(c: &mut Checker) {
         let spot = (0, Item::Label(i as u32));
         if matches!(c.sheet(0).labels[i].kind, LabelKind::Hierarchical(_)) {
             let text = format!(
-                "{} is on the top sheet, where it joins nothing.",
+                "{} is on the top-level sheet, so it has no parent to connect to.",
                 sentence(&c.name(spot))
             );
             c.report(Kind::PinNotConnected, vec![spot], text);
@@ -83,7 +83,7 @@ fn check_pins(c: &mut Checker, instance: u32, child: usize) {
         }
     }
     for spot in loose {
-        let text = format!("{} is not connected.", sentence(&c.name(spot)));
+        let text = format!("{} isn't connected.", sentence(&c.name(spot)));
         c.report(Kind::PinNotConnected, vec![spot], text);
     }
     let path = format!("{}/{}", c.schematic.instances[instance as usize].path, sheet.uuid);
@@ -94,13 +94,13 @@ fn check_pins(c: &mut Checker, instance: u32, child: usize) {
     let labels = labels(c, below as u32);
     for (name, &pin) in pins.iter().filter(|p| !labels.contains_key(p.0)) {
         let text = format!(
-            "Sheet {} has a pin {name}, but no hierarchical label of that name inside.",
+            "Sheet {} has pin {name} but no matching hierarchical label.",
             sheet.name
         );
         c.report(Kind::HierLabelMismatch, vec![pin], text);
     }
     for (name, &label) in labels.iter().filter(|l| !pins.contains_key(l.0)) {
-        let text = format!("Hierarchical label {name} has no pin on sheet {} above.", sheet.name);
+        let text = format!("Hierarchical label {name} has no matching pin on sheet {}.", sheet.name);
         c.report(Kind::HierLabelMismatch, vec![label], text);
     }
 }

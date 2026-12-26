@@ -20,23 +20,23 @@ pub(crate) fn thickness(typed: &str, unit: Unit) -> Result<Nm, &'static str> {
 /// Reads a number that has no unit.
 pub(crate) fn plain(typed: &str) -> Result<f64, &'static str> {
     let found = read(typed, 1., false).filter(|found| !found.is_length);
-    Ok(found.ok_or("That is not a number.")?.value)
+    Ok(found.ok_or("Not a valid number.")?.value)
 }
 
 /// Figures without a unit have `of` nanometres each.
 fn length_in(typed: &str, of: f64) -> Result<Nm, &'static str> {
-    let found = read(typed, of, false).ok_or("That is not a length.")?;
+    let found = read(typed, of, false).ok_or("Not a valid length.")?;
     let nm = if found.is_length { found.value } else { found.value * of };
     // Far beyond any board, and well within what fits in a whole number.
     if nm.abs() > 1e12 {
-        return Err("That is too far for a board.");
+        return Err("That's too far for a board.");
     }
     Ok(nm.round() as Nm)
 }
 
 /// Reads an angle in degrees, and brings it within one turn.
 pub(crate) fn angle(typed: &str) -> Result<f64, &'static str> {
-    let found = read(typed, 1., true).ok_or("That is not an angle.")?;
+    let found = read(typed, 1., true).ok_or("Not a valid angle.")?;
     Ok(found.value.rem_euclid(360.))
 }
 

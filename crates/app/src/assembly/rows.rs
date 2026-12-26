@@ -16,9 +16,9 @@ impl Workspace {
             _ => None,
         };
         let name = if left == 0 {
-            "Not placed after all"
+            "Mark as not placed"
         } else {
-            "Tick this line off"
+            "Mark this line as placed"
         };
         let button = tick_box(("placed", line), name, on, &self.theme)
             .debug_selector(|| format!("placed {line}"))

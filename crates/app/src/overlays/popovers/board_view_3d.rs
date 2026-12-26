@@ -47,7 +47,7 @@ impl Workspace {
             move |this, v, _, cx| this.cut_board_3d(v, along, cx),
         );
         let way = quiet("way", if along { "Along" } else { "Across" }, false, theme)
-            .tooltip(tip(theme, "Cut across the board, or along it", String::new()))
+            .tooltip(tip(theme, "Cut direction", String::new()))
             .on_click(cx.listener(move |this, _, _, cx| this.cut_board_3d(this.board_3d.options.cut, !along, cx)));
         [
             slide_row("Separate", spread).into_any_element(),
@@ -61,15 +61,15 @@ impl Workspace {
         let drawer = self.board_3d.canvas.read(cx).drawer();
         let found = match drawer.missing() {
             0 => String::new(),
-            1 => "One 3D model could not be found, so Kestrel built its own from the package's sizes.".to_owned(),
-            n => format!("{n} 3D models could not be found, so Kestrel built its own from the packages' sizes."),
+            1 => "1 3D model is missing. Kestrel generated one from the package size.".to_owned(),
+            n => format!("{n} 3D models are missing. Kestrel generated them from the package sizes."),
         };
         let blocks = drawer.blocks();
         let about = match &blocks[..] {
             [] => found,
-            [one] => format!("{found} No family fits {one}, so a see-through block stands for it."),
+            [one] => format!("{found} {one} has no matching package and is shown as a block."),
             [first @ .., last] => format!(
-                "{found} No family fits {} or {last}, so see-through blocks stand for them.",
+                "{found} {} and {last} have no matching package and are shown as blocks.",
                 first.join(", ")
             ),
         };

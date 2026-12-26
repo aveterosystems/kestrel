@@ -37,7 +37,7 @@ impl Workspace {
                     }
                 }
                 Ok(None) => {}
-                Err(e) => this.flash(format!("Could not ask for a file: {e}"), cx),
+                Err(e) => this.flash(format!("Couldn't open the file dialogue: {e}"), cx),
             });
         })
         .detach();
@@ -72,7 +72,7 @@ impl Workspace {
                     this.run_when_open = vec!["vsch"];
                     this.read_file(project, None, window, cx);
                 }
-                Err(e) => this.flash(format!("The project could not be made. {e}"), cx),
+                Err(e) => this.flash(format!("Couldn't create the project. {e}"), cx),
             });
         })
         .detach();
@@ -102,7 +102,7 @@ impl Workspace {
         self.flash(format!("Opening {name}."), cx);
         let read = {
             let path = path.clone();
-            let failed = format!("{name} could not be opened, because of a fault in this program.");
+            let failed = format!("Couldn't open {name} (internal error).");
             // A fault while reading must not take down what is already open.
             cx.background_spawn(async move {
                 let read = AssertUnwindSafe(|| open_with(&path, copy.as_ref(), style));
@@ -140,7 +140,7 @@ impl Workspace {
         self.solo = None;
         self.assembly = None;
         if let Err(e) = self.save_setup() {
-            self.flash(format!("The last simulation setup could not be saved: {e}"), cx);
+            self.flash(format!("Couldn't save the previous simulation setup: {e}"), cx);
         }
         self.forget_checks(cx);
         self.forget_refilling(cx);
@@ -198,7 +198,7 @@ impl Workspace {
             let done = cx.background_spawn(async move { write() }).await;
             let _ = this.update(cx, |this, cx| match done {
                 Ok(()) => this.flash(format!("Saved {name}."), cx),
-                Err(e) => this.flash(format!("Could not save {name}: {e}"), cx),
+                Err(e) => this.flash(format!("Couldn't save {name}: {e}"), cx),
             });
         })
         .detach();

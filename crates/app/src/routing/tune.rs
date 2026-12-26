@@ -38,7 +38,7 @@ impl Workspace {
             return;
         };
         let Some(connections) = self.current_connections().cloned() else {
-            return self.flash("Lengths are still being worked out. Try again in a moment.", cx);
+            return self.flash("Still measuring lengths. Try again in a moment.", cx);
         };
         let measure = |net| measure(&world, &connections, net);
         let options = self.tune_options(cx);

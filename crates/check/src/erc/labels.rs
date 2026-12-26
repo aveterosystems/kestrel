@@ -30,7 +30,7 @@ pub(super) fn check(c: &mut Checker) {
 const NEAR: Nm = 500;
 
 fn report_dangling(c: &mut Checker, spot: Spot) {
-    let text = format!("{} is not connected to anything.", sentence(&c.name(spot)));
+    let text = format!("{} isn't connected to anything.", sentence(&c.name(spot)));
     c.report(Kind::LabelDangling, vec![spot], text);
 }
 
@@ -78,7 +78,7 @@ fn check_group(c: &mut Checker, group: &Group) {
     for label in labels {
         let local = kind(c, label) == Some(LabelKind::Local);
         if reach.pins == 1 && !reach.marked {
-            let text = format!("{} reaches only one pin.", sentence(&c.name(label)));
+            let text = format!("{} is connected to only one pin.", sentence(&c.name(label)));
             c.report(Kind::IsolatedPinLabel, vec![label], text);
         }
         let elsewhere = local && reach.pins_here == 0 && reach.pins > 1 && !reach.marked && !reach.leads_on;
@@ -200,7 +200,7 @@ fn check_several_wires(c: &mut Checker, instance: usize) {
             .collect();
         if wires.len() > 1 {
             let spot = (instance as u32, Item::Label(i as u32));
-            let text = format!("{} joins several wires where they cross.", sentence(&c.name(spot)));
+            let text = format!("{} connects several crossing wires.", sentence(&c.name(spot)));
             c.report(Kind::LabelMultipleWires, [vec![spot], wires].concat(), text);
         }
     }

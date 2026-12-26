@@ -46,7 +46,7 @@ impl Workspace {
             return self.stop_building(cx);
         }
         if !self.design.has_board {
-            return self.flash("There is no board to build.", cx);
+            return self.flash("No board to build.", cx);
         }
         let file = self.design.file.as_ref();
         let key = file.map_or(self.design.name.clone(), |file| {

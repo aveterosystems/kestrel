@@ -18,7 +18,7 @@ use crate::{
 /// The columns and how wide they are. Figures stand to the right.
 const COLUMNS: [(&str, f32); 7] = [
     ("Layer", 0.),
-    ("Kind", 104.),
+    ("Type", 104.),
     ("Material", 168.),
     ("µm", -84.),
     ("Weight", -62.),
@@ -51,7 +51,7 @@ impl Workspace {
         let mil = self.unit() == crate::settings::Unit::Mil;
         let titles = self.layer_columns().map(|(name, wide)| {
             let name = if name == "µm" && mil { "mil" } else { name };
-            let beside = if matches!(name, "Kind" | "Material") {
+            let beside = if matches!(name, "Type" | "Material") {
                 BESIDE
             } else {
                 0.
@@ -164,7 +164,7 @@ impl Workspace {
         };
         // The one kind that KiCad has beside these.
         let now = choices.iter().find(|c| c.2).map_or("Jumper", |c| c.0);
-        let button = chooser(("kind", i), format!("Kind of {}", name_of(sheet)), now, &self.theme);
+        let button = chooser(("kind", i), format!("Type of {}", name_of(sheet)), now, &self.theme);
         let button = opens(button, cx, move |this, at, window, cx| {
             let line = |(name, to, on): &(&'static str, SheetSetting, bool)| {
                 let to = to.clone();

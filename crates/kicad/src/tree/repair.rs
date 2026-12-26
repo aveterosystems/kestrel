@@ -28,8 +28,8 @@ impl fmt::Display for Repair {
             RepairKind::AddedOpening => "added a missing opening bracket",
             RepairKind::AddedClosing => "added a missing closing bracket",
             RepairKind::RemovedClosing => "removed a stray closing bracket",
-            RepairKind::IgnoredEnd => "ignored what follows the last closing bracket",
-            RepairKind::ClosedText => "closed a text that ran past the end of its line",
+            RepairKind::IgnoredEnd => "ignored content after the last closing bracket",
+            RepairKind::ClosedText => "closed an unterminated text",
         };
         write!(f, "Line {}: {what}", self.line)
     }

@@ -113,7 +113,7 @@ pub(super) fn set(draft: &mut Draft, items: &[SheetItem], to: &Setting) -> Resul
                 name,
                 to: FieldSetting::Value(_),
             } if &**name == "Sheetfile" => {
-                return Err(Error::Unfit("The file of a sheet is changed with the sheet."));
+                return Err(Error::Unfit("Change the file in the sheet's own properties."));
             }
             Setting::Field { name, to } => {
                 if matches!(to, FieldSetting::Value(_)) {
@@ -183,7 +183,7 @@ fn set_unit(work: &mut Work, picked: &Picked, to: u32, path: Option<Arc<str>>) -
     for symbol in work.symbols.iter_mut().filter(|s| picked.has(s.src)) {
         let def = symbol.def.and_then(|d| library.get(d));
         if to == 0 || !def.is_some_and(|d| d.units.iter().any(|u| u.unit == to)) {
-            return Err(Error::Unfit("The symbol has no such unit."));
+            return Err(Error::Unfit("The symbol doesn't have that unit."));
         }
         let here = |i: &&mut SymbolInstance| path.as_ref().is_none_or(|path| *path == i.path);
         symbol.instances.iter_mut().filter(here).for_each(|i| i.unit = to);
@@ -202,7 +202,7 @@ fn set_function(work: &mut Work, picked: &Picked, pin: &Arc<str>, name: Option<&
         };
         let offers = |f: &PinFunction| f.pin == *pin && Some(&f.name) == name;
         if name.is_some() && !work.library[plain].functions.iter().any(offers) {
-            return Err(Error::Unfit("The pin has no such function."));
+            return Err(Error::Unfit("The pin doesn't have that function."));
         }
         let mut functions = work.library[def].chosen_functions(&work.library[plain]);
         functions.retain(|(number, _)| number != pin);
@@ -271,7 +271,11 @@ fn set_labels(work: &mut Work, picked: &Picked, to: &Setting) -> Result<(), Erro
             Setting::Label(kind) if (*kind == LabelKind::Directive) == (label.kind == LabelKind::Directive) => {
                 label.kind = *kind;
             }
-            Setting::Label(_) => return Err(Error::Unfit("A name and a rule flag cannot become each other.")),
+            Setting::Label(_) => {
+                return Err(Error::Unfit(
+                    "Labels and directives can't be converted into each other.",
+                ));
+            }
             _ => {}
         }
     }
@@ -337,7 +341,7 @@ fn check_shapes(work: &Work, picked: &Picked, to: &Setting) -> Result<(), Error>
     let is_same = |s: &SchShape| std::mem::discriminant(&s.kind) == std::mem::discriminant(kind);
     let is_box = |s: &SchShape| work.texts.iter().any(|t| t.src == s.src);
     if chosen.any(|s| !is_same(s) || is_box(s)) {
-        return Err(Error::Unfit("A shape cannot become one of another kind."));
+        return Err(Error::Unfit("Shapes can't change type."));
     }
     Ok(())
 }
@@ -355,7 +359,7 @@ fn check_tables(work: &Work, picked: &Picked, to: &Setting) -> Result<(), Error>
             | Setting::Shape(_)
     );
     if changes_cells && picked.whole.iter().any(|&src| work.is_table(src)) {
-        return Err(Error::Unfit("The cells of a table cannot be changed yet."));
+        return Err(Error::Unfit("Table cells can't be edited yet."));
     }
     Ok(())
 }

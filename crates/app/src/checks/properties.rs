@@ -31,7 +31,7 @@ impl Workspace {
         let about = format!("{severity}, {place} of {count}");
         let mut out = vec![self.heading(finding.kind.title(), about, steps)];
         if self.is_out_of_date(set) {
-            let note = "The board has changed since. This may no longer be so.";
+            let note = "The board has changed since. This may be out of date.";
             let note = div().px(px(14.)).pb(px(8.)).text_color(self.theme.warn).child(note);
             out.push(note.into_any_element());
         }

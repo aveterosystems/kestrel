@@ -102,7 +102,7 @@ fn a_new_field_needs_a_name_of_its_own(cx: &mut TestAppContext) {
     let why = view.read_with(cx, |this, _| {
         this.drafting.boxes.wrong(&Word::NewField).map(str::to_owned)
     });
-    assert_eq!(why.as_deref(), Some("There is a field Value already."));
+    assert_eq!(why.as_deref(), Some("A field called Value already exists."));
     assert_eq!(steps(&view, cx), 0);
 }
 

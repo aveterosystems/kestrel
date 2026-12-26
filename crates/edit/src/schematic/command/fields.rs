@@ -39,7 +39,7 @@ const KEPT: [&str; 7] = [
 /// Changes one field of everything chosen that has it.
 pub(super) fn change(work: &mut Work, picked: &Picked, name: &str, setting: &FieldSetting) -> Result<(), Error> {
     if KEPT.contains(&name) && matches!(setting, FieldSetting::Name(_) | FieldSetting::Remove) {
-        return Err(Error::Unfit("Every symbol and sheet needs that field."));
+        return Err(Error::Unfit("This field is required."));
     }
     for symbol in work.symbols.iter_mut().filter(|s| picked.has(s.src)) {
         let at = symbol.place.at;
@@ -70,7 +70,7 @@ fn change_in(
     if let FieldSetting::Name(new) = setting
         && (new.trim().is_empty() || fields.iter().any(|p| p.name == *new && *p.name != *name))
     {
-        return Err(Error::Unfit("A field needs a name that no other field has."));
+        return Err(Error::Unfit("Field names must be unique."));
     }
     let Some(n) = fields.iter().position(|p| *p.name == *name) else {
         if let (FieldSetting::Value(value), Some(at)) = (setting, new_at) {
@@ -85,7 +85,7 @@ fn change_in(
         FieldSetting::Visible(visible) => text.visible = *visible,
         FieldSetting::Look { angle, style } => {
             if ![0.0, 90.0].contains(angle) {
-                return Err(Error::Unfit("A field is level or upright."));
+                return Err(Error::Unfit("Fields can only be horizontal or vertical."));
             }
             (text.angle, text.style) = (*angle, style.clone());
         }

@@ -24,7 +24,7 @@ impl Builder<'_> {
         let pads = part_pads(board, &self.shape.stack, &part.part);
         let under = self.under(&pads).ok_or_else(|| {
             Failure::Problems(vec![Problem::new(format!(
-                "The pads of {} hold no copper, so its heat has nowhere to go.",
+                "The pads of {} have no copper, so heat can't flow out.",
                 part.part
             ))])
         })?;

@@ -11,7 +11,7 @@ use crate::{
 impl Workspace {
     pub(super) fn selection_filter_popover(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = &self.theme;
-        let mut out = vec![heading("Clicks and boxes select").into_any_element()];
+        let mut out = vec![heading("Selectable items").into_any_element()];
         for (i, name) in SELECTABLE.into_iter().enumerate() {
             out.push(
                 div()

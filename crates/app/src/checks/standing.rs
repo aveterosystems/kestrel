@@ -13,21 +13,21 @@ impl Workspace {
         let (subject, has_older) = (set.subject(), checking.findings.is_some());
         let is_old = self.is_out_of_date(set);
         let state = match &checking.state {
-            _ if !self.can_check(set) => format!("There is no {subject} to check."),
-            _ if set == Set::Board && self.will_refill() => "Waiting until the copper areas are filled.".to_owned(),
-            State::Never => "No checks have been run.".to_owned(),
+            _ if !self.can_check(set) => format!("No {subject} to check."),
+            _ if set == Set::Board && self.will_refill() => "Waiting for the copper areas to fill…".to_owned(),
+            State::Never => "Checks haven't been run.".to_owned(),
             State::Running(running) => match running.percent {
                 0 => "Checking…".to_owned(),
                 percent => format!("Checking, {percent}%."),
             },
-            State::Stopped if has_older => "Stopped. These are the findings of the run before.".to_owned(),
-            State::Stopped => "Stopped before the end, so nothing is known yet.".to_owned(),
-            State::Failed(why) => format!("The {subject} was not checked. {why}"),
+            State::Stopped if has_older => "Stopped. Showing the previous results.".to_owned(),
+            State::Stopped => "Stopped. No results yet.".to_owned(),
+            State::Failed(why) => format!("Couldn't check the {subject}. {why}"),
             State::Done if is_old => String::new(),
             State::Done => return None,
         };
         let old = if is_old {
-            format!("The {subject} has changed since these were found. ")
+            format!("The {subject} has changed since the last check. ")
         } else {
             String::new()
         };
@@ -50,7 +50,7 @@ impl Workspace {
             .unread
             .iter()
             .filter(|note| !note.starts_with(others));
-        let old = "Copper areas are out of date, so what was found about them may be wrong.";
+        let old = "Copper areas are out of date, so results for them may be wrong.";
         let old = (set == Set::Board && self.areas_are_old() && !self.will_refill()).then_some(old);
         let known = checking.missed.iter().chain(unread).map(String::as_str);
         old.into_iter().chain(known).collect()

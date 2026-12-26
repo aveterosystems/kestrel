@@ -92,7 +92,7 @@ impl<'a> Work<'a> {
         let left = self.rename(list)?;
         // Which layers a hole joins cannot be guessed.
         if matches!(item.head(), b"via" | b"backdrill" | b"tertiary_drill") && left < before {
-            return Err(Error::Edit("a hole starts or ends on a layer that is to go"));
+            return Err(Error::Edit("a hole starts or ends on a layer being removed"));
         }
         Ok(if left > 0 || before == 0 {
             Fate::Stays
@@ -144,9 +144,7 @@ impl<'a> Work<'a> {
             _ => false,
         };
         if needs_it {
-            return Err(Error::Edit(
-                "a part has a pad or text that is only on a layer that is to go",
-            ));
+            return Err(Error::Edit("a part has a pad or text only on a layer being removed"));
         }
         // Its layers may have been changed already.
         let start = item.span().start;

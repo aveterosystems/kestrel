@@ -67,7 +67,7 @@ pub use relayer::relayer;
 pub use schematic::{library_symbol_text, new_sheet_path, new_symbol_library, write_library_symbol, write_schematic};
 
 /// An edit of something the model holds, but that no command makes yet.
-const UNSAVED: Error = Error::Edit("this kind of change cannot be saved yet");
+const UNSAVED: Error = Error::Edit("this kind of change can't be saved yet");
 
 /// The file of a board with the edits that lead from what was loaded to `edited`.
 ///
@@ -212,7 +212,7 @@ impl<'a> Writer<'a> {
     }
 
     fn node(&self, id: u32) -> Result<Node<'a>, Error> {
-        let missing = Error::Edit("the board was not loaded from this file");
+        let missing = Error::Edit("the board wasn't loaded from this file");
         self.tree.node(id).filter(|n| n.is_list()).ok_or(missing)
     }
 

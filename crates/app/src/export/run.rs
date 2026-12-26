@@ -15,7 +15,7 @@ use crate::{
     workspace::Workspace,
 };
 
-const FAULT: &str = "The files could not be made, because of a fault in this program.";
+const FAULT: &str = "Couldn't create the files (internal error).";
 const STOPPED: &str = "Stopped. Nothing was written.";
 
 /// How many files a question names.
@@ -93,7 +93,7 @@ impl Workspace {
                     cx.notify();
                 }
                 Ok(None) => {}
-                Err(e) => this.flash(format!("Could not ask for a place: {e}"), cx),
+                Err(e) => this.flash(format!("Couldn't open the save dialogue: {e}"), cx),
             });
         })
         .detach();
@@ -103,7 +103,7 @@ impl Workspace {
     fn export_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let choices = &self.settings.export;
         if !choices.has_any() {
-            self.export.note = Some("Choose at least one kind of file.".to_owned());
+            self.export.note = Some("Choose at least one file type.".to_owned());
             return cx.notify();
         }
         let Some(target) = self.export_target() else {
@@ -260,10 +260,10 @@ impl Workspace {
 /// Why no file is made after the checks, if none is.
 fn refusal(found: &Found) -> Option<String> {
     match found.errors() {
-        Err(why) => Some(format!("Nothing was made, as the checks could not run. {why}")),
+        Err(why) => Some(format!("Nothing exported. The checks couldn't run. {why}")),
         Ok(0) => None,
         Ok(errors) => Some(format!(
-            "Nothing was made, as the checks found {}. They are in the tables of checks.",
+            "Nothing exported. The checks found {}. See the Checks table.",
             counted(errors, "error")
         )),
     }
@@ -302,7 +302,7 @@ async fn put(
 fn question(others: &[String], target: &Target) -> (String, String) {
     let place = name_of(target);
     if matches!(target, Target::Zip(_)) {
-        let detail = "It is not as an export from here has left it.".to_owned();
+        let detail = "It has changed since it was exported.".to_owned();
         return (format!("Replace {place}?"), detail);
     }
     let named = others.iter().take(NAMED).cloned().collect::<Vec<_>>().join(", ");
@@ -310,7 +310,7 @@ fn question(others: &[String], target: &Target) -> (String, String) {
         0 => String::new(),
         more => format!(" and {more} more"),
     };
-    let detail = format!("They are not as an export from here has left them: {named}{more}.");
+    let detail = format!("They have changed since they were exported: {named}{more}.");
     (format!("Replace {} in {place}?", counted(others.len(), "file")), detail)
 }
 
@@ -321,11 +321,11 @@ fn why(error: &io::Error, target: &Target) -> String {
     match error.kind() {
         Interrupted => STOPPED.to_owned(),
         PermissionDenied | ReadOnlyFilesystem => {
-            format!("Nothing was written, as you may not write to {place}. Choose another place.")
+            format!("You don't have permission to write to {place}. Choose another folder.")
         }
-        StorageFull => "Nothing was written, as the disk is full.".to_owned(),
-        NotADirectory => format!("Nothing was written, as {place} is not in a folder. Choose another place."),
-        _ => format!("Nothing was written to {place}. {error}."),
+        StorageFull => "The disk is full. Nothing was written.".to_owned(),
+        NotADirectory => format!("{place} isn't in a folder. Choose another location."),
+        _ => format!("Couldn't write to {place}. {error}."),
     }
 }
 

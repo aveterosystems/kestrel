@@ -94,7 +94,7 @@ fn severity(name: &str) -> Result<Severity, String> {
         "exclusion" => Severity::Excluded,
         _ => {
             return Err(format!(
-                "\"{name}\" is not a severity: use ignore, warning, error or exclusion"
+                "unknown severity \"{name}\": use ignore, warning, error or exclusion"
             ));
         }
     })
@@ -108,7 +108,7 @@ fn demand(part: &Item) -> Result<Demand, String> {
     else {
         return Err("the constraint has no kind".to_owned());
     };
-    let constraint = Constraint::named(name).ok_or_else(|| format!("\"{name}\" is not a constraint"))?;
+    let constraint = Constraint::named(name).ok_or_else(|| format!("unknown constraint \"{name}\""))?;
     let mut demand = Demand {
         constraint,
         min: None,
@@ -130,11 +130,7 @@ fn demand(part: &Item) -> Result<Demand, String> {
         Constraint::ZoneConnection => demand.join = join(&word(values.first()))?,
         Constraint::MinimumSpokes => {
             let count = word(values.first());
-            demand.min = Some(
-                count
-                    .parse()
-                    .map_err(|_| format!("\"{count}\" is not a whole number"))?,
-            );
+            demand.min = Some(count.parse().map_err(|_| format!("\"{count}\" isn't a whole number"))?);
         }
         Constraint::Assertion => demand.test = Some(Expression::parse(&word(values.first()))?),
         _ => values.iter().try_for_each(|item| limit(item, &mut demand))?,
@@ -156,7 +152,7 @@ fn kinds(name: &str) -> Result<Kinds, String> {
         "graphic" => Kinds::GRAPHICS,
         "hole" => Kinds::HOLES,
         "footprint" => Kinds::FOOTPRINTS,
-        _ => return Err(format!("\"{name}\" is not something a rule can forbid")),
+        _ => return Err(format!("a rule can't forbid \"{name}\"")),
     })
 }
 
@@ -167,7 +163,7 @@ fn join(name: &str) -> Result<PadJoin, String> {
         "none" => PadJoin::None,
         _ => {
             return Err(format!(
-                "\"{name}\" is not a connection: use solid, thermal_reliefs or none"
+                "unknown connection \"{name}\": use solid, thermal_reliefs or none"
             ));
         }
     })
@@ -182,7 +178,7 @@ fn limit(item: &Item, demand: &mut Demand) -> Result<(), String> {
     let (value, in_time) = value(&item.text_after_head(), demand.constraint)?;
     let is_first = demand.min.or(demand.opt).or(demand.max).is_none();
     if !is_first && in_time != demand.in_time {
-        return Err("a constraint cannot have both lengths and times".to_owned());
+        return Err("a constraint can't mix lengths and times".to_owned());
     }
     demand.in_time = in_time;
     match item.head() {

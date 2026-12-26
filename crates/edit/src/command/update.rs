@@ -222,7 +222,7 @@ fn change_part(draft: &mut Draft, n: u32, to: &PartUpdate) -> Result<(), Error> 
         *mark = new.unwrap_or(*mark);
     }
     for change in &to.pads {
-        let missing = Error::Unfit("The part has no such pad.");
+        let missing = Error::Unfit("The part doesn't have that pad.");
         let pad = part.pads.get_mut(change.pad).ok_or(missing)?;
         pad.net = change.net;
         pad.function = change.function.clone();

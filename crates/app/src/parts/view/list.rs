@@ -160,11 +160,11 @@ impl Workspace {
             format!("Nothing here matches “{words}”.")
         } else {
             let text = match shelf {
-                Shelf::Recent => "Parts you place are listed here.",
+                Shelf::Recent => "Parts you've placed appear here.",
                 Shelf::Starred => "Star a part to keep it here.",
-                Shelf::Project => "The schematic of this project has no parts from your libraries.",
-                Shelf::Mine => "Parts you import are kept here. Drop a zip from a part site anywhere on this window.",
-                Shelf::All => "No libraries were found. They come with KiCad.",
+                Shelf::Project => "No library parts in this schematic.",
+                Shelf::Mine => "Imported parts appear here. Drop a zip from a parts site on this window.",
+                Shelf::All => "No libraries found. Install KiCad to get them.",
                 Shelf::Kind(_) => "Nothing here.",
             };
             text.to_owned()
@@ -195,8 +195,8 @@ impl Workspace {
         let text = match (self.parts.shows_notes, notes.len()) {
             (_, 0) => return None,
             (true, _) => "Back to the parts".to_owned(),
-            (false, 1) => "Something could not be read".to_owned(),
-            (false, n) => format!("{n} things could not be read"),
+            (false, 1) => "1 item couldn't be read".to_owned(),
+            (false, n) => format!("{n} items couldn't be read"),
         };
         let line = link("library notes", text, &self.theme)
             .debug_selector(|| "library notes".into())

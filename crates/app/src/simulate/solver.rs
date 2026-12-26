@@ -83,7 +83,7 @@ impl Workspace {
                 Err(e) => {
                     (simulation.step, simulation.question) = (None, None);
                     simulation.asked -= 1;
-                    self.flash(format!("The solver could not be started: {e}"), cx);
+                    self.flash(format!("Couldn't start the solver: {e}"), cx);
                     return;
                 }
             };
@@ -138,7 +138,7 @@ impl Workspace {
                     Failure::Problems(p) => p,
                     Failure::Stopped => vec![],
                     Failure::NotSolved => vec![Problem {
-                        text: "The equations did not settle, so there are no figures. Please report this board.".into(),
+                        text: "The solver didn't converge. Please report this board.".into(),
                         at: None,
                     }],
                 };

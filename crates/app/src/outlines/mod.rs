@@ -80,7 +80,7 @@ impl Workspace {
             return None;
         }
         if !self.design.has_board {
-            return Some("There is no board to draw on.".into());
+            return Some("No board open.".into());
         }
         let has_copper = !self.design.facts.copper.is_empty();
         (ON_COPPER.contains(&id) && !has_copper).then(|| "The board has no copper layers.".into())
@@ -114,9 +114,9 @@ impl Workspace {
         }
         let open = self.tool == "shape" && self.settings.outlines.shape.clicks().is_none() && self.draws_lines();
         match (self.outlines.is_busy(), open) {
-            (true, true) => Some("Click the next corner. Double-click or Enter ends the lines."),
-            (true, false) => Some("Click the start to close it. Backspace takes back a corner."),
-            (false, true) => Some("Click where the lines start."),
+            (true, true) => Some("Click the next corner. Double-click or Enter to finish."),
+            (true, false) => Some("Click the start to close it. Backspace undoes a corner."),
+            (false, true) => Some("Click the first point."),
             (false, false) if self.tool == "shape" => Some("Click the corners."),
             (false, false) => None,
         }
@@ -131,13 +131,13 @@ impl Workspace {
     fn click_note(&self, clicks: usize) -> &'static str {
         use ecad_edit::outline::ShapeTool;
         match (self.tool, self.settings.outlines.shape, clicks) {
-            ("text", ..) => "Click where the text goes.",
+            ("text", ..) => "Click to place the text.",
             ("hole", ..) => "Click where it goes.",
             ("shape", ShapeTool::Circle, 0) => "Click the centre of the circle.",
             ("shape", ShapeTool::Circle, _) => "Click a point on the circle.",
-            ("shape", ShapeTool::Arc, 0) => "Click where the arc starts.",
-            ("shape", ShapeTool::Arc, 1) => "Click a point the arc goes through.",
-            ("shape", ShapeTool::Arc, _) => "Click where the arc ends.",
+            ("shape", ShapeTool::Arc, 0) => "Click the start of the arc.",
+            ("shape", ShapeTool::Arc, 1) => "Click a point on the arc.",
+            ("shape", ShapeTool::Arc, _) => "Click the end of the arc.",
             (_, _, 0) => "Click two opposite corners.",
             _ => "Click the opposite corner.",
         }

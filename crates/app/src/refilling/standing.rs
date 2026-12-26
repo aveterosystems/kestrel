@@ -30,7 +30,7 @@ impl Workspace {
         }
         // Copper could run into what is missing.
         let is_damaged = demands.unread.iter().any(|note| note.starts_with("Board: "));
-        is_damaged.then(|| "Some of what is on the board could not be read.".to_owned())
+        is_damaged.then(|| "Parts of the board couldn't be read.".to_owned())
     }
 
     /// What the status bar says about the areas. Nothing when all is well.
@@ -45,7 +45,7 @@ impl Workspace {
     /// Why a command about filling cannot run now.
     pub(crate) fn why_not_refill(&self, id: &str) -> Option<&'static str> {
         match id {
-            _ if !self.has_areas() => Some("There are no copper areas on this board."),
+            _ if !self.has_areas() => Some("No copper areas on this board."),
             "refillchosen" => self.chosen_areas().is_none().then_some("Select a copper area first."),
             _ => None,
         }

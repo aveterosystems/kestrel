@@ -32,9 +32,7 @@ pub(super) fn read(design: &Design, from: &From) -> Result<Earlier, String> {
         design.demands.board_file.as_deref(),
         design.demands.top_sheet.as_deref(),
     );
-    let mine = board_file
-        .or(top_sheet)
-        .ok_or("Save the design first, then compare it.")?;
+    let mine = board_file.or(top_sheet).ok_or("Save the design before comparing.")?;
     let folder = std::env::temp_dir().join(format!("kestrel-compare-{}", std::process::id()));
     let (copy, name) = match from {
         From::File(path) => (None, file_name(path)),
@@ -66,7 +64,7 @@ pub(super) fn read(design: &Design, from: &From) -> Result<Earlier, String> {
         let _ = std::fs::remove_dir_all(&folder);
     }
     if earlier.board.is_none() && earlier.schematic.is_none() {
-        return Err("There is no board or schematic there to compare with.".to_owned());
+        return Err("No board or schematic there to compare with.".to_owned());
     }
     Ok(earlier)
 }

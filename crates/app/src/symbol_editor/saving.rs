@@ -128,7 +128,7 @@ impl Workspace {
                 let file = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
                 let (written, listed) = match written {
                     Ok(done) => done,
-                    Err(why) => return this.flash(format!("Could not save {file}: {why}"), cx),
+                    Err(why) => return this.flash(format!("Couldn't save {file}: {why}"), cx),
                 };
                 this.flash(saved_note(&name, &file, listed), cx);
                 // So the parts library finds the symbol as it is now, to place it.
@@ -169,7 +169,7 @@ impl Workspace {
 fn saved_note(name: &str, file: &str, listed: Result<Option<String>, String>) -> String {
     match listed {
         Ok(None) => format!("Saved {name} in {file}."),
-        Ok(Some(library)) => format!("Saved {name} in {file}, which the project now lists as {library}."),
-        Err(why) => format!("Saved {name} in {file}, but the project could not list it: {why}"),
+        Ok(Some(library)) => format!("Saved {name} in {file}, added to the project as {library}."),
+        Err(why) => format!("Saved {name} in {file}, but couldn't add it to the project: {why}"),
     }
 }

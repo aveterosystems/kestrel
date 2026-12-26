@@ -69,9 +69,8 @@ impl Part {
 
 /// Reads a part from its libraries, with the footprint that is `wanted` or else the likeliest one.
 fn read(index: &Index, at: SymbolPlace, wanted: Option<String>, used: &[String]) -> Result<Part, String> {
-    let (library, entry) = index.symbol(at).ok_or("The part is gone.")?;
-    let symbol =
-        read_symbol(library, entry).map_err(|why| format!("{} could not be read: {why}", library.id(entry)))?;
+    let (library, entry) = index.symbol(at).ok_or("That part no longer exists.")?;
+    let symbol = read_symbol(library, entry).map_err(|why| format!("Couldn't read {}: {why}", library.id(entry)))?;
     let used: Vec<_> = used.iter().map(|id| &**id).collect();
     // What names a supply is no part, and has no footprint.
     let footprints = if entry.is_power {
@@ -83,7 +82,7 @@ fn read(index: &Index, at: SymbolPlace, wanted: Option<String>, used: &[String])
     let (body, problem) = match &name {
         Some(name) => read_footprint(index, name).map_or_else(|why| (None, Some(why)), |read| (Some(read), None)),
         None if entry.is_power => (None, None),
-        None => (None, Some("No footprint in your libraries has its pins.".into())),
+        None => (None, Some("No footprint in your libraries matches its pins.".into())),
     };
     let mut part = Part::new(library.id(entry), symbol, body);
     part.description = entry.description.clone();
@@ -101,9 +100,9 @@ fn read(index: &Index, at: SymbolPlace, wanted: Option<String>, used: &[String])
 pub(super) fn read_footprint(index: &Index, id: &str) -> Result<Arc<Footprint>, String> {
     let (library, entry) = index
         .find_footprint(id)
-        .ok_or_else(|| format!("None of your libraries has the footprint {id}."))?;
+        .ok_or_else(|| format!("Footprint {id} isn't in your libraries."))?;
     let read = load_footprint(&library.file(entry), &plain_layers());
-    let read = read.map_err(|why| format!("The footprint {id} could not be read: {why}"))?;
+    let read = read.map_err(|why| format!("Couldn't read footprint {id}: {why}"))?;
     Ok(Arc::new(read.footprint))
 }
 
@@ -149,7 +148,7 @@ impl Workspace {
         let used = parts.used.footprints(&id);
         let made = in_background(cx, move || read(&search.index, at, wanted, &used));
         parts.loading = Some(cx.spawn(async move |this, cx| {
-            let read = made.await.unwrap_or_else(|| Err("This part could not be read.".into()));
+            let read = made.await.unwrap_or_else(|| Err("Couldn't read this part.".into()));
             // The window may be gone by now.
             let _ = this.update(cx, |this, cx| match read {
                 Ok(part) => this.put_on_show(part, cx),

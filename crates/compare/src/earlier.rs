@@ -39,7 +39,7 @@ pub fn revisions(file: &Path) -> Vec<Revision> {
 /// The folder of a project file as it was in a revision, written into `into`. Gives where the same file is in the
 /// copy, or what git said when it could not.
 pub fn copy_at(file: &Path, revision: &str, into: &Path) -> Result<PathBuf, String> {
-    let folder = file.parent().ok_or("The file is in no folder.")?;
+    let folder = file.parent().ok_or("The file isn't in a folder.")?;
     let name = file.file_name().ok_or("The file has no name.")?;
     let top = git(folder, &["rev-parse", "--show-toplevel"])?;
     let top = PathBuf::from(top.trim());
@@ -61,7 +61,7 @@ pub fn copy_at(file: &Path, revision: &str, into: &Path) -> Result<PathBuf, Stri
         .stderr(Stdio::null())
         .spawn()
         .map_err(|e| e.to_string())?;
-    let tar_input = archive.stdout.take().ok_or("git gave nothing.")?;
+    let tar_input = archive.stdout.take().ok_or("git returned nothing.")?;
     let unpacked = Command::new("tar")
         .arg("-x")
         .arg("-C")
@@ -71,13 +71,13 @@ pub fn copy_at(file: &Path, revision: &str, into: &Path) -> Result<PathBuf, Stri
         .map_err(|e| e.to_string())?;
     let archived = archive.wait().map_err(|e| e.to_string())?;
     if !archived.success() || !unpacked.status.success() {
-        return Err("That version could not be taken out of git.".to_owned());
+        return Err("Couldn't read that version from git.".to_owned());
     }
     let copy = into.join(inside).join(name);
     if copy.exists() {
         Ok(copy)
     } else {
-        Err("The file was not in the project then.".to_owned())
+        Err("The file didn't exist in that version.".to_owned())
     }
 }
 

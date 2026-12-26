@@ -41,8 +41,8 @@ impl Workspace {
             .and_then(|known| known.as_ref().err());
         let missing = missing.map(|why| div().px(px(9.)).pt(px(10.)).text_color(theme.err).child(why.clone()));
         let note = format!(
-            "Widths in {}, of tracks with nothing beside them, over planes without a break. A pair is given as width \
-             and gap. The gap is the smallest that the board's rules allow, unless you type one.",
+            "Widths in {}, for isolated tracks over solid planes. Pairs show width and gap. Leave the gap empty \
+                to use the smallest the rules allow.",
             self.unit().name()
         );
         div()
@@ -72,7 +72,7 @@ impl Workspace {
     /// The names of the columns, with the boxes of every profile under its own.
     fn impedance_titles(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let profiles = self.simulation.setup.signals.profiles.clone();
-        let mut row: Vec<(f32, AnyElement)> = [("Layer", 0.), ("Kind", KIND), ("Reference", PLANES)]
+        let mut row: Vec<(f32, AnyElement)> = [("Layer", 0.), ("Type", KIND), ("Reference", PLANES)]
             .map(|(name, wide)| (wide, div().child(name).into_any_element()))
             .into();
         for (i, profile) in profiles.iter().enumerate() {

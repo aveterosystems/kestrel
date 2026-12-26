@@ -241,7 +241,7 @@ fn a_mostly_filled_net_is_turned_down() {
     assert!(!is_line(&board, SIGNAL));
     let mut follower = Follower::new(Stackup::new(&board).unwrap());
     let said = follower.along_net(&board, SIGNAL, None, &Control::default());
-    assert!(matches!(said, Err(Failure::Problems(p)) if p[0].text.starts_with("D+ is mostly filled copper")));
+    assert!(matches!(said, Err(Failure::Problems(p)) if p[0].text.starts_with("D+ is mostly copper area")));
 }
 
 #[test]
@@ -282,7 +282,7 @@ fn it_can_be_followed_and_stopped() {
     assert_eq!(said.unwrap_err(), Failure::Stopped);
     assert_eq!(
         *steps.lock().unwrap(),
-        ["Reading the copper", "Cutting across the tracks", last]
+        ["Reading the copper", "Finding cross-sections", last]
     );
     assert_eq!(follower.solved(), 0);
 }

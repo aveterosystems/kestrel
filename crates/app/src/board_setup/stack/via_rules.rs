@@ -15,7 +15,12 @@ use crate::{
     workspace::Workspace,
 };
 
-const COLUMNS: [(&str, f32); 4] = [("Kind", 96.), ("New vias get", 0.), ("Deepest", -84.), ("Most", -84.)];
+const COLUMNS: [(&str, f32); 4] = [
+    ("Type", 96.),
+    ("Protection", 0.),
+    ("Worst ratio", -84.),
+    ("Max ratio", -84.),
+];
 
 const KINDS: [ViaKind; 4] = [ViaKind::Through, ViaKind::Blind, ViaKind::Buried, ViaKind::Micro];
 
@@ -50,8 +55,8 @@ impl Workspace {
             .min_w_0()
             .child(cells(titles.into()).h(px(TITLES)).px(px(9.)).text_color(theme.ink3))
             .children(rows)
-            .child(self.rule_line("A via in a pad", self.in_pad_choice(cx).into_any_element()))
-            .child(self.rule_line("Microvias on each other", stacks.into_any_element()))
+            .child(self.rule_line("Via-in-pad", self.in_pad_choice(cx).into_any_element()))
+            .child(self.rule_line("Max stacked microvias", stacks.into_any_element()))
             .child(note(self.where_rules_are_kept()))
             .into_any_element()
     }
@@ -62,12 +67,12 @@ impl Workspace {
         let deep = board.vias.iter().filter(|via| is_too_deep(board, via)).count();
         match deep {
             0 => (
-                "New vias get what is set for their kind. The checks find vias that break these rules.".into(),
+                "New vias use the settings for their type. Board checks report any that don't comply.".into(),
                 false,
             ),
-            1 => ("1 via is too deep for its width. The checks find it.".into(), true),
+            1 => ("1 via exceeds the aspect ratio. See the board checks.".into(), true),
             many => (
-                format!("{many} vias are too deep for their width. The checks find them."),
+                format!("{many} vias exceed the aspect ratio. See the board checks."),
                 true,
             ),
         }
@@ -86,7 +91,13 @@ impl Workspace {
             .child(name_of_kind(kind));
         let cover = board.via_rules.of(kind).cover;
         let lines = [kind_lines::<0>, kind_lines::<1>, kind_lines::<2>, kind_lines::<3>][i];
-        let chooser = self.span_chooser(CHOOSERS[i], "New vias get", cover_name(&cover).into(), cx, lines);
+        let chooser = self.span_chooser(
+            CHOOSERS[i],
+            "Protection for new vias",
+            cover_name(&cover).into(),
+            cx,
+            lines,
+        );
         let deepest = div().when(is_deep, |s| s.text_color(self.theme.warn)).child(deepest);
         let most = self.stack_box(Figure::AspectRatio(i), window, cx);
         let row = [
@@ -131,11 +142,9 @@ impl Workspace {
         let file = self.design.file.as_ref().map(|file| project_file::beside(&file.path));
         let name = file.as_ref().and_then(|file| file.file_name());
         let place = name.map_or(String::new(), |name| {
-            format!(" They are kept in {} beside the board.", name.to_string_lossy())
+            format!(" Saved in {} next to the board.", name.to_string_lossy())
         });
-        format!(
-            "KiCad has none of these rules and does not check them. A via in a pad is one on the copper of a pad that is soldered on its face.{place}"
-        )
+        format!("KiCad doesn't support these rules. Via-in-pad means a via in a surface-mount pad.{place}")
     }
 }
 
@@ -149,7 +158,8 @@ pub(super) fn typed_rules(rules: &ViaRules, figure: Figure, typed: &str) -> Resu
         }
         Figure::StackedMicrovias => {
             let most = (!number.is_empty()).then(|| number.parse::<u8>()).transpose();
-            rules.stacked_microvias = most.map_err(|_| "Type a whole number, or nothing for any number.".to_owned())?;
+            rules.stacked_microvias =
+                most.map_err(|_| "Enter a whole number, or leave empty for no limit.".to_owned())?;
         }
         _ => return Ok(None),
     }
@@ -182,7 +192,7 @@ fn kind_lines<const KIND: usize>(this: &Workspace) -> Vec<Option<MenuLine>> {
         Some(MenuLine::new(name, act).on(now == cover))
     };
     let types = IPC_4761.iter().map(|kind| line(kind.name, kind.cover));
-    [line("As the board has it", Cover::default()), None]
+    [line("Board default", Cover::default()), None]
         .into_iter()
         .chain(types)
         .collect()
@@ -190,7 +200,7 @@ fn kind_lines<const KIND: usize>(this: &Workspace) -> Vec<Option<MenuLine>> {
 
 fn cover_name(cover: &Cover) -> &'static str {
     match Ipc4761::name_of(cover) {
-        "From board setup" => "As the board has it",
+        "From board setup" => "Board default",
         name => name,
     }
 }

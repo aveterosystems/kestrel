@@ -34,7 +34,7 @@ impl<'a> Reader<'a> {
         let arc = mid.and_then(|mid| arc_as_kicad_draws_it(Arc3 { start, mid, end }));
         let shape = arc.map_or(TrackShape::Line { start, end }, TrackShape::Arc);
         let Some(layer) = layer.filter(|&l| self.layers.is_copper(l)) else {
-            notes.problem("a track that is not on copper", node);
+            notes.problem("a track that isn't on a copper layer", node);
             return;
         };
         let track = Track {

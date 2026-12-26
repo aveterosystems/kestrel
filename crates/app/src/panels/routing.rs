@@ -37,7 +37,7 @@ impl Workspace {
         if self.to_route().is_none_or(|missing| missing == 0) {
             return self.routing_figure().into_any_element();
         }
-        press("toroute", "List the nets left to route", &self.theme)
+        press("toroute", "Show unrouted nets", &self.theme)
             .rounded(px(4.))
             .hover(|s| s.underline())
             .child(self.routing_figure())

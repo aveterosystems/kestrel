@@ -18,13 +18,13 @@ use crate::{
 type Kind = (&'static str, &'static str, fn(&mut Choices) -> &mut bool);
 const KINDS: [(&str, &[Kind]); 5] = [
     (
-        "Before the files",
-        &[("Check the board and schematic", "stop on errors", |c| {
+        "Checks",
+        &[("Check board and schematic first", "stop on errors", |c| {
             &mut c.check_first
         })],
     ),
     (
-        "Make the board",
+        "Fabrication",
         &[
             ("Gerber X2 and drill files", "gbr, drl", |c| &mut c.board),
             ("IPC-2581", "xml", |c| &mut c.ipc2581),
@@ -34,15 +34,15 @@ const KINDS: [(&str, &[Kind]); 5] = [
         ],
     ),
     (
-        "Fit the parts",
+        "Assembly",
         &[
             ("Bill of materials", "csv", |c| &mut c.parts),
             ("Pick and place", "csv, pos", |c| &mut c.positions),
         ],
     ),
-    ("Fit the enclosure", &[("3D model", "step", |c| &mut c.step)]),
+    ("Mechanical", &[("3D model", "step", |c| &mut c.step)]),
     (
-        "Read and print",
+        "Documentation",
         &[
             ("Schematic", "pdf", |c| &mut c.schematic_pdf),
             ("Board drawing", "pdf", |c| &mut c.board_pdf),
@@ -195,7 +195,7 @@ impl Workspace {
         let is_zip = self.settings.export.zip;
         let place = match self.export_target() {
             Some(target) => from_home(path_of(&target)),
-            None => "Choose where they go".to_owned(),
+            None => "Choose a folder".to_owned(),
         };
         let kinds = seg(
             "exportAs",
@@ -276,9 +276,9 @@ impl Workspace {
             .filter(|&f| f < 1.0 && working.percent == 0);
         let words = match working.percent {
             _ if working.progress.is_stopped() => "Stopping…".to_owned(),
-            _ if checks.is_some() => "Checking the design first…".to_owned(),
+            _ if checks.is_some() => "Checking the design…".to_owned(),
             100 => "Writing the files…".to_owned(),
-            percent => format!("Making the files, {percent}%"),
+            percent => format!("Writing the files, {percent}%"),
         };
         let done = div()
             .h_full()

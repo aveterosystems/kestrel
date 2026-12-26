@@ -41,7 +41,7 @@ fn a_tidy_footprint_has_nothing_wrong() {
 fn a_missing_or_open_courtyard_is_found() {
     let (mut f, layers) = read();
     let rect = f.shapes.remove(1);
-    assert_eq!(texts(&f, &layers), ["There is no courtyard on F.CrtYd."]);
+    assert_eq!(texts(&f, &layers), ["No courtyard on F.CrtYd."]);
     let ShapeKind::Rect { a, b, .. } = rect.kind else {
         panic!()
     };
@@ -58,7 +58,7 @@ fn a_missing_or_open_courtyard_is_found() {
     }
     let found = check(&f, &layers);
     assert!(
-        !found.is_empty() && found.iter().all(|f| f.text == "The courtyard is not closed here."),
+        !found.is_empty() && found.iter().all(|f| f.text == "Courtyard isn't closed here."),
         "{found:?}"
     );
 }

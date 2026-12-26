@@ -143,9 +143,9 @@ fn damaged_missing_and_foreign_libraries_are_named_and_the_others_read() {
     );
     index.notes.sort();
     assert_eq!(index.notes.len(), 4, "{:?}", index.notes);
-    assert!(index.notes[0].starts_with("bad: ") && index.notes[0].ends_with("is not a KiCad symbol library."));
-    assert_eq!(index.notes[1], "db is in a format that cannot be read.");
-    assert_eq!(index.notes[2], "gone was not found at /nowhere.");
+    assert!(index.notes[0].starts_with("bad: ") && index.notes[0].ends_with("isn't a KiCad symbol library."));
+    assert_eq!(index.notes[1], "db is in an unsupported format.");
+    assert_eq!(index.notes[2], "gone wasn't found at /nowhere.");
     assert!(index.notes[3].starts_with("own: "));
 }
 

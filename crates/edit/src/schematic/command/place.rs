@@ -54,17 +54,17 @@ impl NewSymbol {
         check_place(self.at)?;
         if self.id.matches(':').count() > 1 {
             // KiCad would not open the file.
-            return Err(Error::Unfit("The name of a symbol has one colon at most."));
+            return Err(Error::Unfit("A symbol name can have at most one colon."));
         }
         if ![0.0, 90.0, 180.0, 270.0].contains(&self.angle) {
-            return Err(Error::Unfit("A symbol can only be turned in quarters."));
+            return Err(Error::Unfit("Symbols rotate in 90° steps."));
         }
         let has = |unit: u32, body: u32| {
             let mut units = self.def.units.iter();
             units.any(|u| [0, unit].contains(&u.unit) && [0, body].contains(&u.body))
         };
         if self.unit == 0 || !has(self.unit, self.body) {
-            return Err(Error::Unfit("The symbol has no such unit."));
+            return Err(Error::Unfit("The symbol doesn't have that unit."));
         }
         Ok(())
     }
@@ -113,7 +113,7 @@ pub(super) fn place(work: &mut Work, new: &NewSymbol, paths: &[Arc<str>]) -> Res
     symbol.instances = paths.iter().map(instance).collect();
     follow_first_use(&mut symbol);
     work.symbols.push(symbol);
-    src.ok_or(Error::Unfit("There is no room for more symbols."))
+    src.ok_or(Error::Unfit("Too many symbols on this sheet."))
 }
 
 /// A field of a library symbol, where it is on the sheet.

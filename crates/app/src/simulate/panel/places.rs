@@ -23,8 +23,7 @@ impl Workspace {
         let rows = listed.into_iter().enumerate().map(|(i, p)| self.place_line(i, p, cx));
         let mut body = vec![Self::wide_rows(rows.collect())];
         body.extend(more);
-        let about = "The numbers are on the board as well, where there is room. The worst come first: no way back, then what is furthest off \
-                     over the longest way.";
+        let about = "Numbered on the board, worst first.";
         body.push(remark(about, &self.theme));
         Some(self.section("Worst places", "", body, window, cx))
     }
@@ -74,11 +73,7 @@ impl Workspace {
         let rows = few.into_iter().map(|s| self.signal_line(s, is_on(s), cx));
         let mut body = vec![Self::wide_rows(rows.collect())];
         body.extend(more);
-        body.push(remark(
-            "The fastest first. A question mark is a guess by the names on the board. Choose a signal, or click its track, \
-             to say what it is, or set that for a whole net class below.",
-            &self.theme,
-        ));
+        body.push(remark("Fastest first. ? means the protocol was guessed.", &self.theme));
         self.section("Signals", "", body, window, cx)
     }
 
@@ -88,14 +83,14 @@ impl Workspace {
         let speed = || {
             self.speed_of(signal).map_or(String::new(), |s| {
                 if s.typed.is_some() {
-                    "As you typed".to_owned()
+                    "Custom".to_owned()
                 } else {
                     self.kind_and_guess(s)
                 }
             })
         };
         let small = known.map_or_else(speed, |(usual, target, _)| {
-            usual.map_or("No figure".to_owned(), |z| format!("{z:.1} of {target} Ω"))
+            usual.map_or("Not calculated".to_owned(), |z| format!("{z:.1} of {target} Ω"))
         });
         let name = signal_name(&self.design, signal);
         list_line(

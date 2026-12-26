@@ -48,7 +48,7 @@ impl Workspace {
             ..SheetTools::default()
         };
         if on.is_none() && kind == WireKind::Wire {
-            self.flash("Started in open space. Click a pin or wire to finish, Esc to stop.", cx);
+            self.flash("Click a pin or wire to finish. Esc to stop.", cx);
         }
     }
 
@@ -68,15 +68,15 @@ impl Workspace {
         let named = to.and_then(|item| self.net_named(item));
         match (from, named) {
             (Some(a), Some(b)) if a != b => {
-                let board = "The board keeps its own nets until you update it.";
+                let board = "Update the board to apply it there.";
                 let board = if self.design.has_board { board } else { "" };
-                format!("This joins {a} and {b}. {board}").trim_end().to_owned()
+                format!("Connects {a} and {b}. {board}").trim_end().to_owned()
             }
-            (_, Some(name)) => format!("Joined to {name}."),
+            (_, Some(name)) => format!("Connected to {name}."),
             _ => match to.filter(|item| matches!(item, Item::Pin(..))) {
                 Some(pin) => {
                     let pin = self.describe_on_sheet(pin).map_or(String::new(), |pin| pin.name);
-                    format!("Joined to {pin}.")
+                    format!("Connected to {pin}.")
                 }
                 None if kind == WireKind::Bus => "Bus placed.".into(),
                 None => "Wire placed.".into(),
@@ -136,18 +136,18 @@ impl Workspace {
     pub(super) fn left_open(&mut self, at: Point, cx: &mut Context<Self>) {
         let landing = self.click_lands(at, cx);
         let Some(pin @ (Item::Pin(..) | Item::SheetPin(..))) = landing.joins else {
-            return self.flash("Click the end of a pin that is left open on purpose.", cx);
+            return self.flash("Click an unconnected pin to mark it as no-connect.", cx);
         };
         let sheet = &self.design.schematic.sheets[self.design.schematic.instances[self.sheet].sheet];
         if sheet.no_connects.contains(&landing.at) {
-            return self.flash("That pin is marked already.", cx);
+            return self.flash("Already marked as no-connect.", cx);
         }
         if sheet.wires.iter().any(|w| [w.start, w.end].contains(&landing.at)) {
-            return self.flash("There is a wire on that pin.", cx);
+            return self.flash("That pin is connected.", cx);
         }
         let name = self.describe_on_sheet(pin).map_or(String::new(), |pin| pin.name);
         if self.draft(&self.adding(New::NoConnect(landing.at)), cx).is_some() {
-            self.flash(format!("{name} is left open on purpose."), cx);
+            self.flash(format!("{name} marked as no-connect."), cx);
         }
     }
 }

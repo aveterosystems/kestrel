@@ -153,10 +153,10 @@ fn hostile_and_broken_zips_are_refused() {
     let good = || Written::packed("a.kicad_sym", own.as_bytes());
     for name in ["../a.kicad_sym", "/etc/a", "a/../../b", "..\\a", "C:\\a", "C:a", "a\0b"] {
         let bad = Written::plain(name, b"");
-        assert!(refused(zip(&[good(), bad])).contains("leads out"), "{name}");
+        assert!(refused(zip(&[good(), bad])).contains("unsafe path"), "{name}");
     }
     assert!(refused(zip(&[Written { flags: 1, ..good() }])).contains("password"));
-    assert!(refused(zip(&[Written { method: 14, ..good() }])).contains("packed in a way"));
+    assert!(refused(zip(&[Written { method: 14, ..good() }])).contains("compression method"));
     assert!(refused(zip(&[Written { sum: 1, ..good() }])).contains("damaged"));
     assert!(refused(vec![]).contains("not a zip"));
     assert!(refused(b"PK".repeat(50)).contains("not a zip"));

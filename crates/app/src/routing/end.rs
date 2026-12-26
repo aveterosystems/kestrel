@@ -110,9 +110,9 @@ impl Workspace {
             return;
         };
         let note = match connections.missing_on(net) {
-            0 => "Joined. This net is complete.".to_owned(),
-            1 => "Joined. 1 connection is still to route on this net.".to_owned(),
-            left => format!("Joined. {left} connections are still to route on this net."),
+            0 => "Net complete.".to_owned(),
+            1 => "Connected. 1 left on this net.".to_owned(),
+            left => format!("Connected. {left} left on this net."),
         };
         self.flash(note, cx);
     }

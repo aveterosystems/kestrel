@@ -29,7 +29,7 @@ pub(super) fn sorted(mut zip: Archive) -> Result<Supplied, String> {
                     let whole = few.filter_map(|n| read.with_text(n).ok());
                     symbols.extend(whole);
                 }
-                Err(why) => problem = Some(format!("The symbol could not be read: {why}")),
+                Err(why) => problem = Some(format!("Couldn't read the symbol: {why}")),
             },
             "kicad_mod" => {
                 let text = zip.read(n)?;
@@ -44,7 +44,7 @@ pub(super) fn sorted(mut zip: Archive) -> Result<Supplied, String> {
                 data: zip.read(n)?.into(),
             }),
             "lib" | "dcm" => {
-                let old = "It only has a symbol for KiCad 5 or older. Ask the site for one for KiCad 6 or later.";
+                let old = "This symbol is for KiCad 5 or older. Download the KiCad 6 (or later) version.";
                 problem.get_or_insert(old.into());
             }
             _ => {}
@@ -58,7 +58,7 @@ pub(super) fn sorted(mut zip: Archive) -> Result<Supplied, String> {
     );
     newest(&mut models, |model| &model.name, |_| 0);
     if symbols.is_empty() {
-        return Err(problem.unwrap_or_else(|| "There is no part for KiCad in this zip.".into()));
+        return Err(problem.unwrap_or_else(|| "No KiCad part in this zip.".into()));
     }
     Ok(Supplied {
         symbols,

@@ -131,7 +131,7 @@ impl Writer<'_> {
 }
 
 fn text_of(tree: &Tree) -> Result<String, Error> {
-    String::from_utf8(tree.to_bytes().into_owned()).map_err(|_| Error::Edit("the item has text that is not Unicode"))
+    String::from_utf8(tree.to_bytes().into_owned()).map_err(|_| Error::Edit("the item has text that isn't Unicode"))
 }
 
 /// What is said about the copper of a pad in one place: in the pad itself for the front, or in one of the

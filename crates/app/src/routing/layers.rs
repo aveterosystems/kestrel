@@ -89,7 +89,7 @@ impl Workspace {
         if to_come != layer && on != layer {
             let design = &self.design;
             let (from, to) = (design.layer_name(on), design.layer_name(layer));
-            self.flash(format!("No via can go from {from} to {to} here."), cx);
+            self.flash(format!("A via from {from} to {to} won't fit here."), cx);
         }
     }
 
@@ -100,7 +100,7 @@ impl Workspace {
         };
         if reachable.is_empty() {
             let name = self.design.layer_name(on).to_owned();
-            return self.flash(format!("No via can go anywhere from {name} here."), cx);
+            return self.flash(format!("No via from {name} fits here."), cx);
         }
         let mut list = vec![Some(MenuLine::head("Go on to"))];
         for (n, layer) in reachable.into_iter().enumerate() {

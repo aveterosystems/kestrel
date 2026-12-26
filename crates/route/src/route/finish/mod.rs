@@ -29,9 +29,9 @@ pub enum Unfinished {
 impl fmt::Display for Unfinished {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::NoNet => "This track has no net to connect to.",
-            Self::NothingLeft => "Everything on this net is connected already.",
-            Self::NoWay => "No way to the nearest connection was found.",
+            Self::NoNet => "This track has no net.",
+            Self::NothingLeft => "This net is already fully connected.",
+            Self::NoWay => "No route found to the nearest connection.",
         })
     }
 }

@@ -27,8 +27,8 @@ impl fmt::Display for NoTune {
         f.write_str(match self {
             Self::NotATrack => "Click a track to tune its length.",
             Self::NotStraight => "Click a straight part of the track.",
-            Self::NoPair => "This net is not one half of a differential pair.",
-            Self::NoMate => "The other half of the pair does not run beside this track here.",
+            Self::NoPair => "This net isn't part of a differential pair.",
+            Self::NoMate => "The other half of the pair isn't next to this track here.",
         })
     }
 }

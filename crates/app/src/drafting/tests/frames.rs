@@ -10,7 +10,7 @@ fn a_new_sheet_gets_a_file_and_pins(cx: &mut TestAppContext) {
     click(&view, cx, (63.5, 60.96));
     click(&view, cx, (88.9, 69.85));
     enter(cx, "Power supply");
-    assert_eq!(said(&view, cx), "Added the sheet Power supply. Double-click opens it.");
+    assert_eq!(said(&view, cx), "Added sheet Power supply. Double-click to open it.");
     let made = sheet(&view, cx).children[1].clone();
     assert_eq!((&*made.name, &*made.file), ("Power supply", "power_supply.kicad_sch"));
     assert_eq!(view.read_with(cx, |this, _| this.design.sheets.len()), 3);
@@ -62,7 +62,7 @@ fn a_file_name_uses_a_sheet_once_more(cx: &mut TestAppContext) {
     click(&view, cx, (63.5, 60.96));
     click(&view, cx, (88.9, 69.85));
     enter(cx, "gone.kicad_sch");
-    assert_eq!(said(&view, cx), "There is no gone.kicad_sch in this project.");
+    assert_eq!(said(&view, cx), "gone.kicad_sch isn't in this project.");
     press(cx, ALL);
     enter(cx, "below.kicad_sch");
     view.read_with(cx, |this, _| {

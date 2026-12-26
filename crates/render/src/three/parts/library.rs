@@ -39,7 +39,7 @@ impl Library {
         for start in ["kicad-embed://", "kicad_embed://"] {
             if let Some(name) = path.strip_prefix(start) {
                 let data = self.inside.get(name).cloned();
-                let missing = || format!("{name} is not in the board file.");
+                let missing = || format!("{name} isn't in the board file.");
                 return data.map(Found::Inside).ok_or_else(missing);
             }
         }
@@ -52,7 +52,7 @@ impl Library {
             return Err("Only STEP models can be read.".into());
         }
         let name = path.rsplit(['/', ':', '}']).next().unwrap_or_default();
-        Err(format!("{name} was not found."))
+        Err(format!("{name} wasn't found."))
     }
 
     /// Where a file may be, the likeliest place first.
@@ -81,7 +81,7 @@ impl Library {
             tries.extend(self.kicads(Path::new(rest)));
         }
         if tries.is_empty() {
-            return Err(format!("{name} is not set, so its folder is unknown."));
+            return Err(format!("The path variable {name} isn't set."));
         }
         Ok(tries)
     }

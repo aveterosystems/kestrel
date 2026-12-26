@@ -70,7 +70,7 @@ impl Setting {
     }
 }
 
-const WHOLE: Error = Error::Unfit("A dimension, text box or table can be moved, but not changed here.");
+const WHOLE: Error = Error::Unfit("Dimensions, text boxes and tables can only be moved here.");
 
 /// Changes every unit that has the setting. Fails when none has it.
 pub(super) fn set(draft: &mut Draft, units: &[Vec<Item>], to: &Setting) -> Result<(), Error> {
@@ -89,7 +89,7 @@ pub(super) fn set(draft: &mut Draft, units: &[Vec<Item>], to: &Setting) -> Resul
     if any {
         Ok(())
     } else {
-        Err(Error::Unfit("Nothing that is selected has this property."))
+        Err(Error::Unfit("Nothing selected has this property."))
     }
 }
 
@@ -98,7 +98,7 @@ fn check(board: &Board, to: &Setting) -> Result<(), Error> {
         Setting::At(p) => check_place(p),
         Setting::X(v) | Setting::Y(v) => check_place(Point::new(v, v)),
         Setting::Angle(angle) => check_angle(angle),
-        Setting::Side(Side::Inner) => Err(Error::Unfit("A part is on the top or the bottom.")),
+        Setting::Side(Side::Inner) => Err(Error::Unfit("A part must be on the top or bottom.")),
         Setting::Width(width) => check_width(width),
         Setting::Layer(layer) => check_layer(board, layer),
         Setting::Net(net) => check_net(board, net),
@@ -220,7 +220,7 @@ fn set_layer(draft: &mut Draft, item: Item, layer: LayerId) -> Result<bool, Erro
     let copper = is_copper(&draft.board, layer);
     match item {
         Item::Track(n) if copper => draft.track(n).layer = layer,
-        Item::Track(_) => return Err(Error::Unfit("A track belongs on copper.")),
+        Item::Track(_) => return Err(Error::Unfit("Tracks must be on a copper layer.")),
         Item::Shape(n) => {
             let shape = draft.shape(n);
             shape.layer = layer;
@@ -313,7 +313,7 @@ fn set_with_mask(draft: &mut Draft, item: Item, mask: u32, to: &Setting) -> Resu
         return Ok(true);
     }
     if layer != draft.sides.opposite(old_layer) {
-        return Err(Error::Unfit("Only an outer copper layer has a mask to open."));
+        return Err(Error::Unfit("Only outer copper layers have solder mask."));
     }
     let other = draft.sides.opposite(draft.board.shapes[mask as usize].layer);
     draft.shape(mask).layer = other;

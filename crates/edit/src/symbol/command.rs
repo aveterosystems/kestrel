@@ -79,7 +79,7 @@ pub struct Outcome {
 }
 
 /// Said of an item that is not in the symbol, which only a selection of an older symbol can name.
-pub(super) const GONE: Error = Error::Unfit("Something selected is no longer there.");
+pub(super) const GONE: Error = Error::Unfit("Part of the selection no longer exists.");
 
 impl Command {
     /// What the step is called in the history.
@@ -252,7 +252,7 @@ pub(super) fn add(s: &mut SymbolDef, unit: u32, body: u32, new: Vec<New>) -> Res
             }
             New::Text(mut text) => {
                 if text.text.trim().is_empty() {
-                    return Err(Error::Unfit("A text needs something to say."));
+                    return Err(Error::Unfit("The text can't be empty."));
                 }
                 text.src = None;
                 place.texts.push(text);

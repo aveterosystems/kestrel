@@ -45,12 +45,10 @@ pub(super) fn array(
         return Err(Error::Unfit("Choose a pad to repeat."));
     };
     if columns == 0 || rows == 0 || columns.saturating_mul(rows) > MOST {
-        return Err(Error::Unfit("An array has from 1 to 10,000 pads."));
+        return Err(Error::Unfit("An array can have 1 to 10,000 pads."));
     }
     if (columns > 1 && pitch.x == 0) || (rows > 1 && pitch.y == 0) {
-        return Err(Error::Unfit(
-            "Pads side by side need a pitch, or they would be on top of each other.",
-        ));
+        return Err(Error::Unfit("The pads would overlap. Enter a pitch."));
     }
     let first = f.pads[n as usize].clone();
     let places = (0..rows).flat_map(|r| (0..columns).map(move |c| (c, r))).skip(1);

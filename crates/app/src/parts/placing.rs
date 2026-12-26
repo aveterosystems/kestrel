@@ -25,14 +25,12 @@ impl Workspace {
         let part = self.parts.part.as_ref()?;
         if self.places_in_sheet() {
             let is_missing = self.design.schematic.instances.is_empty();
-            return is_missing.then(|| "There is no schematic to place it on.".into());
+            return is_missing.then(|| "No schematic open.".into());
         }
         if !self.design.has_board {
-            return Some("There is no board to place it on.".into());
+            return Some("No board open.".into());
         }
-        part.body
-            .is_none()
-            .then(|| "It has no footprint to place on a board.".into())
+        part.body.is_none().then(|| "This part has no footprint.".into())
     }
 
     /// Takes the part on show in hand.
@@ -69,8 +67,8 @@ impl Workspace {
                 }
                 let read = match read {
                     Some(Ok(read)) => read,
-                    Some(Err(why)) => return this.flash(format!("{footprint} could not be read: {why}"), cx),
-                    None => return this.flash(format!("{footprint} could not be read."), cx),
+                    Some(Err(why)) => return this.flash(format!("Couldn't read {footprint}: {why}"), cx),
+                    None => return this.flash(format!("Couldn't read {footprint}."), cx),
                 };
                 let part = PartUpdate {
                     footprint: Some((footprint.as_str().into(), Arc::new(read))),

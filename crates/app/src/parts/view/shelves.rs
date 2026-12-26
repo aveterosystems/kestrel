@@ -31,7 +31,7 @@ impl Workspace {
                     .text_size(px(12.))
                     .font_weight(gpui::FontWeight::MEDIUM)
                     .text_color(self.theme.ink3)
-                    .child("Kind");
+                    .child("Type");
                 rows.push(heading.into_any_element());
             }
             rows.push(self.shelf_row(n, shelf, count, cx));
@@ -40,7 +40,7 @@ impl Workspace {
             div()
                 .id("shelves")
                 .role(Role::Navigation)
-                .aria_label("Which parts")
+                .aria_label("Part lists")
                 .h_full()
                 .flex_none()
                 .overflow_y_scroll()

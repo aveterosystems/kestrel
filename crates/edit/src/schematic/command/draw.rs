@@ -126,7 +126,7 @@ fn add_one(work: &mut Work, new: &New) -> Result<Option<u32>, Error> {
         }
         New::SheetPin { child, pin } => {
             let child = work.children.get_mut(*child as usize);
-            let child = child.ok_or(Error::Unfit("The sheet has no such child sheet."))?;
+            let child = child.ok_or(Error::Unfit("That child sheet no longer exists."))?;
             let mut pin = Label {
                 text: label_text(pin)?,
                 src: None,

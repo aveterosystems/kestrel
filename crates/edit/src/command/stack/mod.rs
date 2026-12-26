@@ -65,13 +65,13 @@ const THICKNESS: RangeInclusive<Nm> = 1_000..=10_000_000;
 const PERMITTIVITY: RangeInclusive<f64> = 1.0..=100.0;
 const LOSS: RangeInclusive<f64> = 0.0..=1.0;
 
-const NOT_FOR_IT: Error = Error::Unfit("This layer has no such setting.");
+const NOT_FOR_IT: Error = Error::Unfit("This layer doesn't have that setting.");
 
 pub(super) fn change(board: &mut Board, edit: &StackEdit) -> Result<(), Error> {
     match edit {
         StackEdit::Start => {
             if !board.stackup.is_empty() {
-                return Err(Error::Unfit("This board has a layer stack already."));
+                return Err(Error::Unfit("This board already has a layer stack."));
             }
             board.stackup = Arc::new(start::even(board)?);
         }
@@ -97,14 +97,14 @@ fn check(to: &SheetSetting) -> Result<(), Error> {
     let permittivity = |v: &f64| PERMITTIVITY.contains(v);
     let loss = |v: &f64| LOSS.contains(v);
     let why = match to {
-        SheetSetting::Thickness(v) if !THICKNESS.contains(v) => "A layer is from 1 to 10,000 µm thick.",
-        SheetSetting::Permittivity(v) if !permittivity(v) => "A dielectric constant is from 1 to 100.",
-        SheetSetting::LossTangent(v) if !loss(v) => "A loss tangent is from 0 to 1.",
+        SheetSetting::Thickness(v) if !THICKNESS.contains(v) => "Layer thickness must be 1 to 10,000 µm.",
+        SheetSetting::Permittivity(v) if !permittivity(v) => "The dielectric constant must be 1 to 100.",
+        SheetSetting::LossTangent(v) if !loss(v) => "The loss tangent must be 0 to 1.",
         SheetSetting::Material {
             permittivity: e,
             loss_tangent: t,
             ..
-        } if !permittivity(e) || !loss(t) => "This material has figures that cannot be real.",
+        } if !permittivity(e) || !loss(t) => "This material has invalid values.",
         _ => return Ok(()),
     };
     Err(Error::Unfit(why))
@@ -112,7 +112,7 @@ fn check(to: &SheetSetting) -> Result<(), Error> {
 
 fn set(board: &mut Board, sheet: usize, to: &SheetSetting) -> Result<(), Error> {
     let stack = Arc::make_mut(&mut board.stackup);
-    let gone = Error::Unfit("The board has no such layer any more.");
+    let gone = Error::Unfit("That layer no longer exists.");
     let ply = stack.get_mut(sheet).ok_or(gone)?;
     let insulation = matches!(ply.kind, StackKind::Core | StackKind::Prepreg);
     let copper = match ply.kind {

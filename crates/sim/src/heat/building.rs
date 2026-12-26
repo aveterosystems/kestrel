@@ -37,7 +37,7 @@ impl Model {
         half: f64,
         control: &Control,
     ) -> Result<Self, Failure> {
-        control.now("Fitting squares to the board")?;
+        control.now("Meshing the board")?;
         let sheets = sheets(board, setup, shape, split, half);
         control.check()?;
         let mut builder = Builder::new(setup, shape, sheets, half);

@@ -44,7 +44,7 @@ impl<'a> Reader<'a> {
             return;
         };
         let Some(measured) = Measured::read(node) else {
-            items.notes.problem("a dimension without its two points", node);
+            items.notes.problem("a dimension without two points", node);
             return;
         };
         let text = self.dimension_text(node, &measured, frame, items);

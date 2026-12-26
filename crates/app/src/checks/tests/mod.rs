@@ -227,10 +227,7 @@ fn another_design_never_gets_the_findings_of_the_last(cx: &mut TestAppContext) {
         assert!(!kinds(&found(this, Set::Board)).contains(&missing));
         assert!(this.checks.of(Set::Schematic).findings.is_none());
         assert!(!this.can_check(Set::Schematic) && !this.is_available("erc"));
-        assert_eq!(
-            this.checks_state(Set::Schematic).unwrap(),
-            "There is no schematic to check."
-        );
+        assert_eq!(this.checks_state(Set::Schematic).unwrap(), "No schematic to check.");
     });
 }
 

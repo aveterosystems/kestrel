@@ -163,7 +163,7 @@ fn scene_of(design: &Design, schematic: &Schematic, at: usize, nets: &Arc<Nets>)
 /// Reads the sheets of a design, but not ones that are damaged: that is most likely a file that is still being
 /// written, and what is missing at its end would look as if someone had taken it out.
 pub(crate) fn read_whole(demands: &Demands) -> Result<LoadedSchematic, String> {
-    let top = demands.top_sheet.as_ref().ok_or("There is no schematic.")?;
+    let top = demands.top_sheet.as_ref().ok_or("No schematic open.")?;
     let loaded = ecad_kicad::load_schematic(top).map_err(|e| e.to_string())?;
     let damaged = loaded.files.iter().find(|file| !file.tree.repairs().is_empty());
     let name = damaged.map(|file| file.path.file_name().unwrap_or_default().to_string_lossy());

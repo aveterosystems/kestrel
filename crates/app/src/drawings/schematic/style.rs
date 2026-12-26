@@ -75,10 +75,7 @@ impl Workspace {
             let drawn = drawn.await;
             let _ = this.update(cx, |this, cx| {
                 let Ok(sheets) = drawn else {
-                    this.flash(
-                        "The sheets could not be drawn again, because of a fault in this program.",
-                        cx,
-                    );
+                    this.flash("Couldn't redraw the sheets (internal error).", cx);
                     return;
                 };
                 let now = &this.design;
@@ -102,8 +99,7 @@ impl Workspace {
         let (theme, settings) = (&self.theme, &self.settings);
         let on = STYLES.iter().position(|(_, style)| *style == settings.symbol_style);
         let names = STYLES.iter().map(|(name, _)| choice(*name)).collect();
-        let about = "How resistors, capacitors and breakers are drawn. Logic gates stay as they are, and your files \
-                     never change.";
+        let about = "Changes how resistors, capacitors and breakers are drawn. Your files aren't changed.";
         [
             heading("Schematics").into_any_element(),
             seg("symbols", Seg::Wide, names, on, theme, cx, |this, i, _, cx| {

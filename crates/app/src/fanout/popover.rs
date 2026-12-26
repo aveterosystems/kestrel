@@ -28,7 +28,7 @@ impl Workspace {
             _ => None,
         };
         let pads = self.fanning.pads.get_or_insert_with(|| {
-            cx.new(|cx| InputState::new(window, cx).placeholder("All with a net, or such as A1 B2"))
+            cx.new(|cx| InputState::new(window, cx).placeholder("All connected pads, or e.g. A1 B2"))
         });
         let pads = field(&pads.clone(), &theme, window, cx);
         let direction = DIRECTIONS.iter().position(|(d, _)| *d == chosen.direction);
@@ -104,7 +104,7 @@ impl Workspace {
         }
         rows.push(heading("Pads").into_any_element());
         rows.push(pads.into_any_element());
-        rows.push(heading("Carry out on").into_any_element());
+        rows.push(heading("Escape on").into_any_element());
         rows.extend(self.escape_ticks(&board, cx));
         rows.push(fan.into_any_element());
         rows

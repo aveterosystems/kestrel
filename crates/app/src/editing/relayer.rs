@@ -110,7 +110,7 @@ impl Workspace {
         };
         // A fault in this must not take down a board with changes that are not saved.
         let made = cx.background_spawn(async move {
-            let fault = Err("There is a fault in this program.".to_owned());
+            let fault = Err("Internal error.".to_owned());
             catch_unwind(AssertUnwindSafe(work)).unwrap_or(fault)
         });
         self.editing.relayering = Some(cx.spawn(async move |this, cx| {
@@ -123,13 +123,10 @@ impl Workspace {
                     Ok((made, has_rules)) if is_same => {
                         this.take_other_layers(made, names, cx);
                         if has_rules {
-                            this.flash(
-                                "The project has rules that name inner layers. Check that they still fit.",
-                                cx,
-                            );
+                            this.flash("Some custom rules refer to inner layers. Check they still apply.", cx);
                         }
                     }
-                    Ok(_) => this.flash("The design was changed meanwhile, so the layers are as they were.", cx),
+                    Ok(_) => this.flash("The design changed in the meantime. The layers weren't changed.", cx),
                     Err(why) => this.flash(why, cx),
                 }
                 this.refill_changes(&[], cx);

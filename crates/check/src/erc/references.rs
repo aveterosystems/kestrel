@@ -48,12 +48,15 @@ pub(super) fn check(c: &mut Checker) {
         }
     }
     for (spot, reference) in unnumbered {
-        c.report(Kind::Unannotated, vec![spot], format!("{reference} has no number yet."));
+        c.report(Kind::Unannotated, vec![spot], format!("{reference} isn't numbered."));
     }
     for (reference, mut parts) in parts {
         parts.sort_by_key(|p| p.unit);
         for part in parts.iter().filter(|p| p.unit > p.units) {
-            let text = format!("{reference} is unit {} of a symbol with {}.", part.unit, part.units);
+            let text = format!(
+                "{reference} uses unit {}, but the symbol only has {}.",
+                part.unit, part.units
+            );
             c.report(Kind::ExtraUnits, vec![part.spot], text);
         }
         for pair in parts.windows(2) {
@@ -66,10 +69,14 @@ fn check_pair(c: &mut Checker, reference: &str, a: &Part, b: &Part) {
     let spots = vec![a.spot, b.spot];
     if a.unit == b.unit {
         let name = c.name(a.spot);
-        c.report(Kind::DuplicateReference, spots, format!("Two parts are called {name}."));
+        c.report(
+            Kind::DuplicateReference,
+            spots,
+            format!("Two parts use reference {name}."),
+        );
     } else if a.units != b.units {
         let text = format!(
-            "Two different parts are called {reference}: one has {} units and one {}.",
+            "Two different parts use reference {reference}: one has {} units, the other {}.",
             a.units, b.units
         );
         c.report(Kind::DuplicateReference, spots, text);

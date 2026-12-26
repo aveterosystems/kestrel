@@ -144,7 +144,7 @@ impl LayerTable {
     pub fn of_item<'a>(&self, node: Option<Node<'a>>, item: Node<'a>, notes: &mut Notes<'a>) -> Option<LayerId> {
         let layer = node.and_then(|n| self.only_in(n));
         if layer.is_none() {
-            notes.add(NoteKind::LeftOut, b"an item on a layer the board does not use", item);
+            notes.add(NoteKind::LeftOut, b"an item on a layer the board doesn't use", item);
         }
         layer
     }

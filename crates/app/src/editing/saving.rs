@@ -36,20 +36,20 @@ impl Workspace {
         if design.file.is_none() && design.schematic_file.is_none() {
             let has_something = design.has_board || !design.schematic.instances.is_empty();
             let why = if has_something {
-                "The example has no file, so it cannot be saved."
+                "The example project can't be saved."
             } else {
-                "There is nothing to save."
+                "Nothing to save."
             };
             return Some(why.into());
         }
         let unsaved = self.unsaved();
         if unsaved.is_empty() {
-            return Some("There is nothing new to save.".into());
+            return Some("No changes to save.".into());
         }
         let refused = |which: &Document| Some((self.file_name(*which), self.refuses(*which)?));
         let refused: Vec<_> = unsaved.iter().filter_map(refused).collect();
         let (name, why) = refused.first().filter(|_| refused.len() == unsaved.len())?;
-        Some(format!("{name} cannot be saved. {why}"))
+        Some(format!("Can't save {name}. {why}"))
     }
 
     /// Saves what has changed to its files, and then does the next thing.
@@ -71,11 +71,8 @@ impl Workspace {
         };
         let question = Question {
             level: PromptLevel::Warning,
-            words: format!(
-                "{} was damaged. Save it as it is shown here?",
-                self.file_names(&damaged)
-            ),
-            detail: format!("{places} had to be put right to read it. The file as it was is kept beside it."),
+            words: format!("{} was damaged. Save the repaired version?", self.file_names(&damaged)),
+            detail: format!("Repaired {places} to open it. The original will be kept as a backup."),
             answers: &[PromptButton::ok("Save"), PromptButton::cancel("Cancel")],
         };
         self.ask(question, window, cx, move |this, answer, window, cx| {
@@ -121,7 +118,7 @@ impl Workspace {
 
     /// What to do away from the interface to save a document as it is now, and which state of it that is.
     fn to_write(&self, which: Document, over: bool) -> Option<(u64, Box<dyn FnOnce() -> Saved + Send>)> {
-        let fault = || Saving::Failed("There is a fault in this program.".into());
+        let fault = || Saving::Failed("Internal error.".into());
         Some(match which {
             Document::Board => {
                 let (file, editing) = (self.design.file.clone()?, &self.editing);
@@ -171,8 +168,8 @@ impl Workspace {
             Saving::ChangedOnDisk(name) => {
                 let question = Question {
                     level: PromptLevel::Warning,
-                    words: format!("Another program has changed {name} since it was opened."),
-                    detail: "Saving writes over what it did. The file as it is now is kept beside it.".into(),
+                    words: format!("{name} was changed by another program."),
+                    detail: "Saving will overwrite those changes. A backup of the current file will be kept.".into(),
                     answers: &[PromptButton::new("Save anyway"), PromptButton::cancel("Cancel")],
                 };
                 self.ask(question, window, cx, move |this, answer, window, cx| {
@@ -184,8 +181,8 @@ impl Workspace {
             Saving::Failed(why) => {
                 let question = Question {
                     level: PromptLevel::Critical,
-                    words: format!("{name} could not be saved."),
-                    detail: format!("{why} Your changes are still here."),
+                    words: format!("Couldn't save {name}."),
+                    detail: format!("{why} Your changes are still open here."),
                     answers: &[PromptButton::ok("OK")],
                 };
                 self.ask(question, window, cx, |_, _, _, _| {});
@@ -200,7 +197,7 @@ impl Workspace {
         self.editing.recovery.forget();
         self.keep_recovery(cx);
         let open = if job.is_elsewhere {
-            " KiCad has it open as well, and would write over it."
+            " It's also open in KiCad, which could overwrite it."
         } else {
             ""
         };

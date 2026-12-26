@@ -24,15 +24,15 @@ pub(super) const VIA_IN_PAD: Check = Check {
                 continue;
             };
             let why = match found.rule {
-                ViaInPad::Refused => "the board allows no via in a pad",
-                _ => "it is not filled and capped, IPC-4761 type VII",
+                ViaInPad::Refused => "via-in-pad isn't allowed",
+                _ => "not filled and capped (IPC-4761 type VII)",
             };
             let kind = match via.kind {
                 ViaKind::Micro => "microvia",
                 _ => "via",
             };
             let note = format!(
-                "a {kind} in pad {} of {}, and {why}",
+                "{kind} in pad {} of {}: {why}",
                 found.pad.number,
                 found.footprint.reference()
             );

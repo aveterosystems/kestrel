@@ -15,7 +15,7 @@ use crate::item::Item;
 /// in a group with others leaves that, unless all of them are from the same one.
 pub(super) fn group(draft: &mut Draft, items: &[Item]) -> Result<(), Error> {
     if items.iter().any(|i| matches!(i, Item::Property(..))) {
-        return Err(Error::Unfit("A text that belongs to a part goes with its part."));
+        return Err(Error::Unfit("Part text is grouped with its part."));
     }
     let mut numbers = Vec::new();
     for unit in Units::each(&draft.board, items)?.all() {
@@ -26,9 +26,9 @@ pub(super) fn group(draft: &mut Draft, items: &[Item]) -> Result<(), Error> {
     let tops = tops(&groups, &numbers);
     if tops.len() < 2 {
         return Err(Error::Unfit(if groups.get(*tops.first().unwrap_or(&0)).is_some() {
-            "That is a group already."
+            "Already a group."
         } else {
-            "Select two or more things to group them."
+            "Select at least two items to group."
         }));
     }
     let around: HashSet<Option<u32>> = tops.iter().map(|&n| groups.above(n).first().copied()).collect();

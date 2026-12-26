@@ -34,11 +34,11 @@ impl Workspace {
         }
         let text = match what {
             PaneContent::Board if self.design.has_board => return self.board_view(cx),
-            PaneContent::Board => "There is no board in this design.",
+            PaneContent::Board => "No board in this design.",
             PaneContent::Schematic if !self.design.sheets.is_empty() => return self.sheet_view(cx),
-            PaneContent::Schematic => "There is no schematic in this design.",
+            PaneContent::Schematic => "No schematic in this design.",
             PaneContent::Board3d if self.design.has_board => return self.board_3d_pane(cx),
-            PaneContent::Board3d => "There is no board in this design.",
+            PaneContent::Board3d => "No board in this design.",
         };
         div()
             .size_full()

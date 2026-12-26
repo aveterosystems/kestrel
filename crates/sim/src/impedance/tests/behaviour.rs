@@ -217,18 +217,18 @@ fn unreal_sections_are_refused() {
     };
     let track = strip(TOP, 0.0, 100.0);
     let plane = Strip::plane(SECOND);
-    assert!(ask(vec![], vec![plane]).contains("no track"));
-    assert!(ask(vec![track], vec![]).contains("no copper for its return"));
-    assert!(ask(vec![strip(TOP, 5.0, 5.0)], vec![plane]).contains("above zero"));
-    assert!(ask(vec![track], vec![plane, strip(TOP, 90.0, 200.0)]).contains("touch"));
+    assert!(ask(vec![], vec![plane]).contains("No track"));
+    assert!(ask(vec![track], vec![]).contains("no return path"));
+    assert!(ask(vec![strip(TOP, 5.0, 5.0)], vec![plane]).contains("greater than 0"));
+    assert!(ask(vec![track], vec![plane, strip(TOP, 90.0, 200.0)]).contains("overlaps"));
     assert!(ask(vec![track, strip(THIRD, 0.0, 100.0)], vec![plane]).contains("between"));
-    assert!(ask(vec![strip(LayerId(9), 0.0, 1.0)], vec![plane]).contains("not in the stackup"));
+    assert!(ask(vec![strip(LayerId(9), 0.0, 1.0)], vec![plane]).contains("isn't in the stackup"));
 }
 
 #[test]
 fn a_stackup_says_what_it_lacks() {
     let none = Stackup::new(&ecad_model::Board::default()).unwrap_err();
-    assert!(none[0].text.contains("no physical stackup"));
+    assert!(none[0].text.contains("No physical stackup"));
     let bad = board(&[Copper(0.0, 0.0), Core(100.0, 0.5, 0.0), Copper(35.0, 0.0)]);
     assert_eq!(Stackup::new(&bad).unwrap_err().len(), 2);
 }

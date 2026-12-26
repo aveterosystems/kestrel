@@ -87,7 +87,7 @@ pub(crate) fn thing_name(design: &Design, at: usize, item: Item) -> Option<(Stri
             let c = sheet.children.get(i as usize)?;
             (c.name.to_string(), c.file.to_string())
         }
-        Item::NoConnect(_) => ("Not connected".into(), "On purpose".into()),
+        Item::NoConnect(_) => ("Not connected".into(), "Marked no-connect".into()),
         _ => {
             let carries = design.nets.net(at, item).map_or(0, |n| design.nets.members(n).len());
             let about = if carries > 0 {

@@ -33,8 +33,8 @@ impl fmt::Display for NoPair {
         f.write_str(match self {
             Self::NotCopper => "Choose a copper layer to route on.",
             Self::NothingThere => "Start on a pad of a pair, such as D+ or D−.",
-            Self::NoPartner => "This net has no partner. Pairs end in + and −, or P and N.",
-            Self::PartnerFar => "Its partner is not near here. Start where both halves are side by side.",
+            Self::NoPartner => "Not a differential pair. Pair names end in + and −, or P and N.",
+            Self::PartnerFar => "The other half of the pair isn't nearby. Start where both are side by side.",
         })
     }
 }

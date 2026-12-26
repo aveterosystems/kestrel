@@ -222,9 +222,7 @@ pub(super) fn mark(splits: &mut Splits, more: Splits) {
 fn check(setup: &Setup, study: Study) -> Result<(), Failure> {
     let mut problems: Vec<Problem> = setup.mistakes().into_iter().map(Problem::new).collect();
     if study == Study::Heat && setup.parts.iter().all(|p| p.watts == 0.0) {
-        problems.push(Problem::new(
-            "Nothing gives off heat. Give at least one part a power, then run again.",
-        ));
+        problems.push(Problem::new("No heat sources. Enter a power for at least one part."));
     }
     if problems.is_empty() {
         Ok(())

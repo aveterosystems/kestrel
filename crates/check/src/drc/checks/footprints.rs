@@ -56,7 +56,7 @@ fn bad_groups(f: &Footprint) -> Vec<String> {
     let mut notes = Vec::new();
     for number in f.net_ties.iter().flatten() {
         if !f.pads.iter().any(|p| p.number == *number) {
-            notes.push(format!("a net tie names pad {number}, which is not there"));
+            notes.push(format!("a net tie refers to missing pad {number}"));
         } else if seen.contains(&number) {
             notes.push(format!("pad {number} is in more than one net tie"));
         }

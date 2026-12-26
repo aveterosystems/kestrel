@@ -81,9 +81,7 @@ impl Workspace {
             "undo" if editor.history.to_undo().is_none() => Some("Nothing to undo.".into()),
             "redo" if editor.history.to_redo().is_none() => Some("Nothing to redo.".into()),
             _ if OWN.contains(&id) || FOOTPRINT_TOOLS.contains(&id) || place == Some(Place::Footprint) => None,
-            _ if self.edits(id) || place == Some(Place::Board) => {
-                Some("That works on the board. Go back to it first.".into())
-            }
+            _ if self.edits(id) || place == Some(Place::Board) => Some("Switch to the board first.".into()),
             _ => return None,
         })
     }

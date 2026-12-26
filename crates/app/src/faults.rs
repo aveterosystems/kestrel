@@ -27,7 +27,7 @@ pub(crate) fn watch(folder: PathBuf) {
     panic::set_hook(Box::new(move |fault| {
         before(fault);
         if let Err(e) = keep(&folder, &report(fault, &Backtrace::force_capture())) {
-            eprintln!("Could not write a report of it: {e}");
+            eprintln!("Couldn't write a crash report: {e}");
         }
     }));
 }
@@ -40,7 +40,7 @@ pub(crate) fn note(folder: &Path) -> Option<String> {
     let told = untold.map(|path| fs::rename(&path, path.with_extension("").with_extension("txt")));
     // All of them have to be renamed, so this cannot stop at the first.
     (told.filter(Result::is_ok).count() > 0)
-        .then(|| format!("{NAME} hit a fault last time. To tell us, choose Report a problem in the Help menu."))
+        .then(|| format!("{NAME} crashed last time. You can report it from Help > Report a problem."))
 }
 
 /// The newest report, if there is one.
@@ -63,7 +63,7 @@ fn report(fault: &PanicHookInfo, way: &Backtrace) -> String {
         env!("CARGO_PKG_VERSION"),
         std::env::consts::OS,
         std::env::consts::ARCH,
-        words.unwrap_or("no words were given"),
+        words.unwrap_or("no message"),
         thread.name().unwrap_or("without a name"),
     )
 }

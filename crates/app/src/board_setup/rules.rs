@@ -35,14 +35,14 @@ impl Page<'_> {
             "Clearance",
             "Track",
             "Via",
-            "Via hole",
+            "Via drill",
             "Pair track",
             "Pair gap",
         ];
         vec![
             self.grid(&titles, 1, rows.collect()),
-            self.note("When rules disagree, an area wins, then a value between two classes, then the class."),
-            self.note("These come from the design. Changing them here is not built yet."),
+            self.note("Priority: rule area, then class-to-class value, then net class."),
+            self.note("Read from the design. They can't be edited here yet."),
         ]
     }
 
@@ -62,14 +62,14 @@ impl Page<'_> {
         });
         vec![
             self.grid(&titles, 1, rows.collect()),
-            self.note("Each number is the larger clearance of the two classes. Setting your own is not built yet."),
+            self.note("Each value is the larger clearance of the two classes. They can't be edited here yet."),
         ]
     }
 
     pub(super) fn areas(&self, board: &Board) -> Vec<AnyElement> {
         let areas: Vec<_> = board.zones.iter().filter(|zone| zone.keepout.is_some()).collect();
         if areas.is_empty() {
-            return vec![self.note("This design has no rule areas.")];
+            return vec![self.note("No rule areas.")];
         }
         let rows = areas.iter().map(|area| {
             let keepout = area.keepout.unwrap_or_default();
@@ -90,7 +90,7 @@ impl Page<'_> {
         let rows = limits(board).map(|(name, limit)| vec![name.to_owned(), self.show(limit)]);
         vec![
             self.grid(&["Limit", "Value"], 1, rows.into()),
-            self.note("What your board maker can produce. A dash means the design does not say."),
+            self.note("Your board maker's limits. A dash means not set."),
         ]
     }
 }
@@ -101,7 +101,7 @@ fn limits(board: &Board) -> [(&'static str, Option<Nm>); 8] {
         ("Clearance", limits.clearance),
         ("Track width", limits.track_width),
         ("Via size", limits.via_size),
-        ("Copper ring", limits.annular_ring),
+        ("Annular ring", limits.annular_ring),
         ("Hole", limits.hole),
         ("Hole to hole", limits.hole_to_hole),
         ("Hole to copper", limits.hole_clearance),

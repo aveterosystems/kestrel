@@ -13,9 +13,9 @@ impl Workspace {
         let count = self.bom.review.doubts.len();
         let on = self.bom.only_doubts;
         let about = if on {
-            "List every line again"
+            "Show all lines"
         } else {
-            "Only the lines to check"
+            "Only lines with warnings"
         };
         let button = quiet("doubts", format!("{count} to check"), on, &self.theme)
             .debug_selector(|| "doubts".into())
@@ -35,14 +35,14 @@ impl Workspace {
         self.list_parts();
         self.bom.only_doubts = true;
         if self.bom.review.doubts.is_empty() {
-            self.flash("Nothing in the bill of materials is in doubt.", cx);
+            self.flash("No warnings in the bill of materials.", cx);
         }
         self.run("bom", window, cx);
     }
 
     /// The table, under one line when no part has a part number. Then it is not said of every line.
     pub(crate) fn with_note(&self, table: AnyElement) -> AnyElement {
-        let words = "No part in this design has a part number, so lines without one are not marked.";
+        let words = "No part has a part number, so missing ones aren't flagged.";
         let note = div()
             .flex_none()
             .px(px(18.))

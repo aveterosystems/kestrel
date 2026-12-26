@@ -34,7 +34,7 @@ pub(super) fn set_text(draft: &mut Draft, text: u32, to: &TextSetting) -> Result
     let style = &mut changed.style;
     match to {
         TextSetting::Words(words) if words.trim().is_empty() => {
-            return Err(Error::Unfit("A text needs at least one letter."));
+            return Err(Error::Unfit("The text can't be empty."));
         }
         TextSetting::Words(words) => changed.text = words.clone(),
         TextSetting::Height(height) => {
@@ -44,7 +44,7 @@ pub(super) fn set_text(draft: &mut Draft, text: u32, to: &TextSetting) -> Result
         TextSetting::Thickness(thickness) => {
             if *thickness <= 0 || *thickness > style.size.0.min(style.size.1) / 2 {
                 return Err(Error::Unfit(
-                    "The thickness has to be above zero and no more than half the height.",
+                    "The thickness must be greater than 0 and at most half the height.",
                 ));
             }
             style.thickness = Some(*thickness);
@@ -65,7 +65,7 @@ pub(super) fn check_size(height: Nm) -> Result<(), Error> {
     if (SMALLEST..=LARGEST).contains(&height) {
         Ok(())
     } else {
-        Err(Error::Unfit("A text has to be from 0.001 mm to 250 mm high."))
+        Err(Error::Unfit("The text height must be 0.001 to 250 mm."))
     }
 }
 

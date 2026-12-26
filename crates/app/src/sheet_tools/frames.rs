@@ -32,7 +32,7 @@ impl Workspace {
         let area = Rect::around([first, corner]);
         let size = area.max - area.min;
         if size.x < 2 * GRID || size.y < 2 * GRID {
-            return self.flash("Click the opposite corner, a little further away.", cx);
+            return self.flash("Too small. Click further away.", cx);
         }
         self.sheet_tools.corner = None;
         self.ask_name(area.min, "", Naming::Sheet(area), window, cx);
@@ -52,7 +52,7 @@ impl Workspace {
         let sheet = &schematic.sheets[schematic.instances[self.sheet].sheet];
         let frame = &sheet.children[child as usize];
         if frame.pins.iter().any(|pin| pin.at == at) {
-            return self.flash("There is a pin already. Click beside it.", cx);
+            return self.flash("There's already a pin there.", cx);
         }
         let below = self.design.child(self.sheet, child);
         let below = below.map(|at| &schematic.sheets[schematic.instances[at].sheet]);
@@ -107,7 +107,7 @@ impl Workspace {
                 let sheets = &self.design.schematic.sheets;
                 let known = sheets.iter().position(|sheet| &*sheet.file == name);
                 let Some(known) = known else {
-                    self.flash(format!("There is no {name} in this project."), cx);
+                    self.flash(format!("{name} isn't in this project."), cx);
                     return false;
                 };
                 (stem, SheetSource::Known(known as u32))
@@ -125,7 +125,7 @@ impl Workspace {
         if self.draft(&Command::AddSheet(Box::new(new)), cx).is_none() {
             return false;
         }
-        self.flash(format!("Added the sheet {name}. Double-click opens it."), cx);
+        self.flash(format!("Added sheet {name}. Double-click to open it."), cx);
         true
     }
 

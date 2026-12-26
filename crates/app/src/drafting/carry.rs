@@ -188,7 +188,7 @@ impl Workspace {
             self.keys.text("update"),
         ) {
             (true, wire, update) if !wire.is_empty() && !update.is_empty() => {
-                format!(" {wire} wires it up, {update} sends it to the board.")
+                format!(" {wire}: wire. {update}: update the board.")
             }
             _ => String::new(),
         };

@@ -95,7 +95,7 @@ impl Workspace {
         });
         let mut list: Vec<_> = list.collect();
         if list.is_empty() {
-            list.push(Some(MenuLine::head("Nothing opened yet")));
+            list.push(Some(MenuLine::head("No recent projects")));
         }
         self.open_overlay(
             OverlayContent::Menu(list, None),

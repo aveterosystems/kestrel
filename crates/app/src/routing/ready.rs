@@ -85,10 +85,7 @@ impl Workspace {
                 let Ok(world) = made else {
                     this.routing.wish = None;
                     this.routing.fault = Some(revision);
-                    return this.flash(
-                        "There is a fault in this program. Nothing can be routed on this board.",
-                        cx,
-                    );
+                    return this.flash("Internal error. Routing isn't available on this board.", cx);
                 };
                 let old = this.routing.world.replace((revision, world));
                 cx.background_spawn(async move { drop(old) }).detach();

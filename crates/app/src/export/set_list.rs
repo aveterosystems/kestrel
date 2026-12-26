@@ -11,7 +11,7 @@ impl Workspace {
     pub(super) fn output_sets(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut out = vec![heading("Output sets").into_any_element()];
         if self.design.file.is_none() {
-            out.push(self.small_print("Sets are saved in a project. Open one to make them.".to_owned()));
+            out.push(self.small_print("Open a project to save output sets.".to_owned()));
             return out;
         }
         for (i, name) in self.export.sets.iter().enumerate() {
@@ -29,7 +29,7 @@ impl Workspace {
         }
         let save = cx.listener(|this, _, window, cx| this.save_set(window, cx));
         out.push(self.save_row(&self.inputs.output_set, "Save", save, window, cx));
-        let about = "A set keeps the files and choices below. KiCad's job sets read it, for the files KiCad makes too.";
+        let about = "Saves the files and options below as a KiCad job set.";
         out.push(
             div()
                 .mt(px(2.))

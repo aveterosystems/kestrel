@@ -123,7 +123,7 @@ impl Workspace {
         let has_old_areas = self.areas_are_old();
         let write = move || copy.write(texts()?, has_old_areas).map_err(|e| e.to_string());
         // A fault in this must not take down what it is a copy of.
-        let write = || catch_unwind(AssertUnwindSafe(write)).unwrap_or(Err("There is a fault in this program.".into()));
+        let write = || catch_unwind(AssertUnwindSafe(write)).unwrap_or(Err("Internal error.".into()));
         Some((self.revisions(), Box::new(write)))
     }
 
@@ -174,7 +174,7 @@ impl Workspace {
         if let Err(why) = done
             && !std::mem::replace(&mut recovery.told, true)
         {
-            self.flash(format!("Save soon: no recovery copy can be kept. {why}"), cx);
+            self.flash(format!("Couldn't write a recovery copy. Save soon. {why}"), cx);
         }
         if !again {
             self.editing.recovery.writing = None;
@@ -186,7 +186,7 @@ impl Workspace {
     pub(crate) fn recovery_opened(&mut self, copy: Option<RecoveryCopy>, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(copy) = copy {
             self.editing.recovery.copy = Some(Arc::new(copy));
-            self.flash("Restored. Save it to keep the changes.", cx);
+            self.flash("Restored. Save to keep the changes.", cx);
             self.refill_changes(&[], cx);
             return;
         }
@@ -217,13 +217,13 @@ impl Workspace {
         let names = copy.about.files.iter().filter_map(|file| file.path.file_name());
         let names: Vec<_> = names.map(|name| name.to_string_lossy()).collect();
         let since = copy.written().and_then(|t| SystemTime::now().duration_since(t).ok());
-        let mut detail = format!("They were made {} and are still here.", ago(since.unwrap_or_default()));
+        let mut detail = format!("Last changed {}.", ago(since.unwrap_or_default()));
         if changed {
-            detail += " The file has been written since then, and what is restored would not have what is new in it.";
+            detail += " The file has been saved since then. Restoring would lose those newer changes.";
         }
         let question = Question {
             level: PromptLevel::Info,
-            words: format!("Restore the changes to {} that were not saved?", names.join(" and ")),
+            words: format!("Restore unsaved changes to {}?", names.join(" and ")),
             detail,
             answers: &[
                 PromptButton::ok("Restore"),

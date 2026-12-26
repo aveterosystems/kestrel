@@ -31,13 +31,13 @@ impl Link {
         }
     }
 
-    /// The quickest edge in words, such as "30 ps from 20 to 80 %".
+    /// The quickest edge in words, such as "30 ps (20–80 %)".
     pub fn quickest(&self) -> String {
         let (seconds, levels) = match self.stated {
-            Stated::From10(seconds) => (seconds, "10 to 90"),
-            Stated::From20(seconds) => (seconds, "20 to 80"),
+            Stated::From10(seconds) => (seconds, "10–90"),
+            Stated::From20(seconds) => (seconds, "20–80"),
         };
-        format!("{} ps from {levels} %", (seconds * 1e13).round() / 10.0)
+        format!("{} ps ({levels} %)", (seconds * 1e13).round() / 10.0)
     }
 }
 
@@ -92,24 +92,24 @@ macro_rules! links {
 // 80 % takes no less. docs/RETURN_PATHS.md quotes each source and says how it was read.
 links! {
     ORDINARY: "Ordinary logic", From10(800e-12),
-        "the quickest pin of a Microchip SAM9X60, into 10 pF. Many makers state only how slow a pin may be";
-    PAIR: "LVDS", From20(200e-12), "the quickest output of a TI DS90LV049Q-Q1";
-    PCIE: "PCI Express at 5 GT/s", From20(30e-12), "0.15 of a bit in a draft of PCI Express 2.0, as Tektronix quotes it";
+        "fastest Microchip SAM9X60 pin, 10 pF load";
+    PAIR: "LVDS", From20(200e-12), "fastest TI DS90LV049Q-Q1 output";
+    PCIE: "PCI Express at 5 GT/s", From20(30e-12), "PCI Express 2.0 draft, 0.15 UI (via Tektronix)";
     PCIE_CLOCK: "PCI Express clock", From20(75e-12),
-        "4 V/ns over 300 mV in the PCI Express card specification, as TI SNAA386 quotes it";
-    USB3: "USB 3", From20(40e-12), "a TI TUSB546-DCI, as the standard has no limit";
-    USB2: "USB 2.0 High Speed", From10(300e-12), "test EL_6 of the USB-IF";
-    HDMI: "HDMI 2.0", From20(42.5e-12), "HDMI test HF1-2, as Diodes quotes it";
-    HDMI_CLOCK: "HDMI clock", From20(75e-12), "HDMI test HF1-2, as Diodes quotes it";
-    DISPLAY_PORT: "DisplayPort", From20(40e-12), "the USB 3 side of a TI TUSB546-DCI, which carries DisplayPort too";
-    MIPI: "MIPI D-PHY 1.2", From20(50e-12), "Synopsys at the MIPI Alliance, 2017";
+        "PCI Express CEM, 4 V/ns over 300 mV (via TI SNAA386)";
+    USB3: "USB 3", From20(40e-12), "TI TUSB546-DCI (no limit in the standard)";
+    USB2: "USB 2.0 High Speed", From10(300e-12), "USB-IF test EL_6";
+    HDMI: "HDMI 2.0", From20(42.5e-12), "HDMI test HF1-2 (via Diodes)";
+    HDMI_CLOCK: "HDMI clock", From20(75e-12), "HDMI test HF1-2 (via Diodes)";
+    DISPLAY_PORT: "DisplayPort", From20(40e-12), "TI TUSB546-DCI, USB 3 side";
+    MIPI: "MIPI D-PHY 1.2", From20(50e-12), "Synopsys, MIPI Alliance 2017";
     SFI: "SFI at 10 Gb/s", From20(34e-12), "SFF-8431 4.1, table 12";
-    SGMII: "SGMII", From20(100e-12), "a TI DP83869HM";
+    SGMII: "SGMII", From20(100e-12), "TI DP83869HM";
     SATA: "SATA at 6 Gb/s", From20(33e-12), "Serial ATA 3.5a, table 54";
-    LPDDR4: "LPDDR4", From20(24.4e-12), "9 V/ns over 0.2 V in Micron's data sheet, for the memory's own outputs";
-    DDR4: "DDR4", From20(40e-12), "9 V/ns over 0.36 V in JESD79-4, for the memory's own outputs";
-    DDR3: "DDR3", From20(48.6e-12), "5 V/ns over 0.24 V in Micron's data sheet, for the memory's own outputs";
-    ETHERNET: "Ethernet to 1 Gb/s", From10(3e-9), "ANSI X3.263 9.1.6, as the UNH InterOperability Lab quotes it";
+    LPDDR4: "LPDDR4", From20(24.4e-12), "Micron data sheet, 9 V/ns over 0.2 V, memory outputs";
+    DDR4: "DDR4", From20(40e-12), "JESD79-4, 9 V/ns over 0.36 V, memory outputs";
+    DDR3: "DDR3", From20(48.6e-12), "Micron data sheet, 5 V/ns over 0.24 V, memory outputs";
+    ETHERNET: "Ethernet to 1 Gb/s", From10(3e-9), "ANSI X3.263 9.1.6 (via UNH IOL)";
 }
 
 /// Words that give a link away.
@@ -284,8 +284,8 @@ mod tests {
 
     #[test]
     fn edges_are_quoted_as_their_source_states_them() {
-        assert_eq!(HDMI.quickest(), "42.5 ps from 20 to 80 %");
-        assert_eq!(USB2.quickest(), "300 ps from 10 to 90 %");
+        assert_eq!(HDMI.quickest(), "42.5 ps (20–80 %)");
+        assert_eq!(USB2.quickest(), "300 ps (10–90 %)");
         assert!((USB2.edge().rise - 197.0e-12).abs() < 0.1e-12 && HDMI.edge().rise == 42.5e-12);
     }
 }

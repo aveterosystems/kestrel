@@ -51,12 +51,13 @@ pub(super) const FEW: usize = 8;
 impl Workspace {
     pub(crate) fn results_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         if !self.design.has_board {
-            return vec![self.heading("No board", "This design has only a schematic.", vec![])];
+            return vec![self.heading("No board", "No board in this design.", vec![])];
         }
         let mut out = vec![self.results_heading(cx)];
         let theme = self.theme.clone();
         if self.file.is_some() && self.design.setup_file.is_none() {
-            let why = "The simulation setup beside this project could not be read. It is left as it is, and nothing you change here is kept.";
+            let why = "Couldn't read this project's simulation setup. The file wasn't changed, and changes here \
+                won't be saved.";
             out.push(div().mb(px(12.)).text_color(theme.err).child(why).into_any_element());
         }
         let problems = self.simulation.problems.iter().take(SOME).enumerate();
@@ -71,7 +72,7 @@ impl Workspace {
             })
             .collect();
         if !problems.is_empty() {
-            out.push(self.section("To put right", "", problems, window, cx));
+            out.push(self.section("To fix", "", problems, window, cx));
         }
         if self.result_kind == ResultKind::Signals {
             out.extend(self.signal_sections(window, cx));
@@ -161,11 +162,11 @@ impl Workspace {
             size.map_or(String::new(), |v| v.to_string())
         };
         let size = self.figure_field(Figure::Hole, "Size for unset holes", value, window, cx);
-        let facts = vec![("Take as, mm".into(), size.w(px(76.)).into_any_element())];
-        let mut about = format!("{odd} vias have no real hole size in the file.");
+        let facts = vec![("Use, mm".into(), size.w(px(76.)).into_any_element())];
+        let mut about = format!("{odd} vias have no hole size in the file.");
         let is_unset = self.simulation.setup.copper.unset_hole_mm.is_none();
         if let Some(size) = smallest_hole(&self.design).filter(|_| is_unset) {
-            about += &format!(" They are taken as {size} mm, the smallest the board setup allows.");
+            about += &format!(" Using {size} mm, the board's minimum.");
         }
         let about = div()
             .mb(px(6.))
@@ -194,7 +195,7 @@ impl Workspace {
             vec![
                 row("Squares", r.squares.to_string()),
                 row("Time", time),
-                row("Error", format!("About {}% from the squares", figure_of(error * 100.))),
+                row("Error", format!("About {}%, mesh only", figure_of(error * 100.))),
             ],
         )];
         let words = r.assumptions.iter().chain(&r.left_out);

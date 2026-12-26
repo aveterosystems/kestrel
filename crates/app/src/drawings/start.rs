@@ -54,7 +54,7 @@ impl Workspace {
             )
             .child(buttons)
             .when(!lately.is_empty(), |s| {
-                s.child(div().mt(px(10.)).child(heading("Opened lately")))
+                s.child(div().mt(px(10.)).child(heading("Recent")))
                     .child(div().mx(px(-10.)).children(lately))
             });
         div()

@@ -20,7 +20,7 @@ pub(super) fn find(parts: &[Part], top: &Path, notes: &mut Vec<Note>) -> Vec<She
             let Some(file) = below.file else { continue };
             let mut above = std::iter::successors(Some(at), |&n| uses[n].parent);
             if above.any(|n| uses[n].sheet == file) {
-                notes.push(problem("a sheet that holds itself", uses[at].sheet));
+                notes.push(problem("a sheet that contains itself", uses[at].sheet));
                 continue;
             }
             if uses.len() == MOST_SHEETS {

@@ -74,13 +74,10 @@ fn check_mark(c: &mut Checker, group: &Group, mark: Spot) {
     if pins.len() > 1 {
         let here = c.pins_on(group).first().map(Pin::spot);
         let what = here.unwrap_or(mark);
-        let text = format!(
-            "{} has a no-connect mark, but joins other pins.",
-            sentence(&c.name(what))
-        );
+        let text = format!("{} is marked no-connect but is connected.", sentence(&c.name(what)));
         c.report(Kind::NoConnectConnected, here.into_iter().chain([mark]).collect(), text);
     } else if pins.is_empty() && !labelled {
-        let text = "A no-connect mark is on nothing.".to_owned();
+        let text = "No-connect mark isn't on a pin.".to_owned();
         c.report(Kind::NoConnectDangling, vec![mark], text);
     }
 }
@@ -110,7 +107,7 @@ fn check_pins(c: &mut Checker, group: &Group) {
         loose.extend(alone.map(Pin::spot));
     }
     for spot in loose {
-        let text = format!("{} is not connected.", sentence(&c.name(spot)));
+        let text = format!("{} isn't connected.", sentence(&c.name(spot)));
         c.report(Kind::PinNotConnected, vec![spot], text);
     }
 }
@@ -132,7 +129,7 @@ fn check_kinds(c: &mut Checker, instance: usize) {
         }
         let names: Vec<String> = others.iter().take(3).map(|&s| c.name(s)).collect();
         let text = format!(
-            "{} must not be connected, but touches {}.",
+            "{} is a no-connect pin but is connected to {}.",
             sentence(&c.name(spots[0])),
             listed(&names)
         );

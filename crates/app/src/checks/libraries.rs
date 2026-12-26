@@ -8,7 +8,7 @@ use ecad_model::{DesignSettings, LibraryFootprints, Severity};
 
 use crate::design::Design;
 
-const NO_KICAD: &str = "KiCad was not found on this computer, so footprints were not compared with their libraries.";
+const NO_KICAD: &str = "KiCad isn't installed, so footprints weren't compared with their libraries.";
 
 /// Reads the footprints of the board in their libraries, but for those in `files`, which are read already. `None`
 /// when the project does not want them compared, when there is no KiCad, and when it was stopped.
@@ -37,7 +37,7 @@ pub(super) fn unread(design: &Design, settings: &DesignSettings) -> Vec<String> 
     let Some(found) = &settings.library_footprints else {
         return vec![NO_KICAD.to_owned()];
     };
-    let note = |name| format!("The library {name} could not be read, so nothing was compared with it.");
+    let note = |name| format!("Couldn't read the library {name}. Items from it weren't compared.");
     found.unread.iter().map(note).collect()
 }
 

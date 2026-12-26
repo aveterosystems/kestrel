@@ -97,7 +97,7 @@ fn without_a_project_there_is_only_the_start(cx: &mut TestAppContext) {
     cx.run_until_parked();
     view.update(cx, |this, cx| {
         let said = this.toast.as_ref().map(|toast| toast.text.to_string());
-        assert_eq!(said.as_deref(), Some("5.kicad_pro is not there any more."));
+        assert_eq!(said.as_deref(), Some("5.kicad_pro no longer exists."));
         assert!(this.has_nothing_open());
         this.set_design(crate::example::design(), None, cx);
     });

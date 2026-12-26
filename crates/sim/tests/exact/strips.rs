@@ -118,7 +118,7 @@ fn strip_that_warms_itself() {
     let limit = (sheds / (0.00393 * per_metre / 64.0)).sqrt();
     let (b, s) = warm_strip(limit * 1.1);
     match Solver::new(&b).solve(&s, Study::Both, &aim, &Control::default(), |_| ()) {
-        Err(Failure::Problems(p)) => assert!(p[0].text.contains("cannot shed"), "{p:?}"),
+        Err(Failure::Problems(p)) => assert!(p[0].text.contains("Too much heat"), "{p:?}"),
         other => panic!("{other:?}"),
     }
 }

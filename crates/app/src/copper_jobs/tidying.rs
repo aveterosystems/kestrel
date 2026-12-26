@@ -12,11 +12,11 @@ use crate::{
 
 /// Each kind of change, in the order shown, with what it is called.
 const KINDS: [(TidyKind, &str); 6] = [
-    (TidyKind::TwiceTrack, "Tracks laid twice"),
-    (TidyKind::NoLength, "Tracks of no length"),
-    (TidyKind::Joined, "Tracks joined in a line"),
-    (TidyKind::Dangling, "Tracks that lead nowhere"),
-    (TidyKind::TwiceVia, "Vias placed twice"),
+    (TidyKind::TwiceTrack, "Duplicate tracks"),
+    (TidyKind::NoLength, "Zero-length tracks"),
+    (TidyKind::Joined, "Merged collinear tracks"),
+    (TidyKind::Dangling, "Dangling tracks"),
+    (TidyKind::TwiceVia, "Duplicate vias"),
     (TidyKind::ViaInPad, "Vias in through-hole pads"),
 ];
 
@@ -53,7 +53,7 @@ impl Workspace {
         let ticks = [
             choice("tidyvias", "Vias", what.vias, |t| t.vias = !t.vias),
             choice("tidytracks", "Tracks", what.tracks, |t| t.tracks = !t.tracks),
-            choice("tidydangling", "Tracks that lead nowhere", what.dangling, |t| {
+            choice("tidydangling", "Dangling tracks", what.dangling, |t| {
                 t.dangling = !t.dangling
             }),
         ];
@@ -64,8 +64,8 @@ impl Workspace {
             .as_ref()
             .filter(|(at, _)| *at == self.editing.revision);
         let found: Vec<AnyElement> = match tidy.map(|(_, tidy)| &tidy.done) {
-            None => vec![small().child("Looking at the tracks…").into_any_element()],
-            Some(done) if done.is_empty() => vec![small().child("There is nothing to tidy.").into_any_element()],
+            None => vec![small().child("Checking the tracks…").into_any_element()],
+            Some(done) if done.is_empty() => vec![small().child("Nothing to tidy.").into_any_element()],
             Some(done) => KINDS
                 .iter()
                 .filter_map(|&(kind, name)| {
@@ -92,11 +92,7 @@ impl Workspace {
         vec![
             heading("Tidy tracks").into_any_element(),
             div().children(ticks).into_any_element(),
-            small()
-                .mt(px(8.))
-                .mb(px(2.))
-                .child("What will change")
-                .into_any_element(),
+            small().mt(px(8.)).mb(px(2.)).child("Changes").into_any_element(),
             div().flex().flex_col().gap(px(2.)).children(found).into_any_element(),
             button.into_any_element(),
         ]

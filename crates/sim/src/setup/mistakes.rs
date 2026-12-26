@@ -39,33 +39,30 @@ impl Mistakes {
 
     fn in_source(&mut self, s: &Supply) {
         let n = &s.name;
-        self.need(s.volts.is_finite(), format!("Source {n} needs a voltage."));
+        self.need(s.volts.is_finite(), format!("Source {n}: enter a voltage."));
         self.need(
             zero_up(s.ohms) && zero_up(s.pin_ohms),
-            format!("Source {n} needs a resistance of zero or more."),
+            format!("Source {n}: resistance can't be negative."),
         );
     }
 
     fn in_load(&mut self, l: &Load) {
         let n = &l.name;
         let (Demand::Amps(v) | Demand::Watts(v)) = l.draws;
-        self.need(
-            zero_up(v),
-            format!("Load {n} needs a current or power of zero or more."),
-        );
+        self.need(zero_up(v), format!("Load {n}: current or power can't be negative."));
         let pins = l.pin_ohms.is_none_or(above_zero);
         self.need(
             pins,
-            format!("Load {n} needs a pin resistance above zero, or none at all."),
+            format!("Load {n}: pin resistance must be greater than 0, or empty."),
         );
     }
 
     fn in_part(&mut self, p: &PartHeat) {
         let n = &p.part;
-        self.need(zero_up(p.watts), format!("Part {n} needs a power of zero or more."));
+        self.need(zero_up(p.watts), format!("Part {n}: power can't be negative."));
         self.need(
             p.junction_to_case.is_none() || p.junction_to_board.is_some(),
-            format!("Part {n} has a junction-to-case figure but no junction-to-board one. Give both, or neither."),
+            format!("Part {n}: set both junction-to-case and junction-to-board, or neither."),
         );
         for v in [p.junction_to_board, p.junction_to_case, p.case_mm2]
             .into_iter()
@@ -73,7 +70,7 @@ impl Mistakes {
         {
             self.need(
                 above_zero(v),
-                format!("Part {n} has a thermal figure that is not above zero."),
+                format!("Part {n}: thermal resistance must be greater than 0."),
             );
         }
     }
@@ -88,37 +85,40 @@ impl Mistakes {
     fn in_air(&mut self, air: &Air) {
         self.need(
             (-273.15..1000.0).contains(&air.ambient_c),
-            "The ambient temperature is outside any real range.",
+            "The ambient temperature isn't realistic.",
         );
-        self.need(zero_up(air.speed), "The air speed must be zero or more.");
+        self.need(zero_up(air.speed), "The air speed can't be negative.");
         self.need(
             (0.0..=1.0).contains(&air.emissivity),
             "The emissivity must be between 0 and 1.",
         );
         self.need(
             air.film.is_none_or(|f| f.iter().all(|&v| zero_up(v))),
-            "The cooling of each face must be zero or more.",
+            "Cooling can't be negative.",
         );
     }
 
     fn in_copper(&mut self, c: &Copper) {
-        self.need(above_zero(c.resistivity), "The copper resistivity must be above zero.");
+        self.need(above_zero(c.resistivity), "Copper resistivity must be greater than 0.");
         self.need(
             zero_up(c.per_kelvin),
-            "The copper temperature coefficient must be zero or more.",
+            "The copper temperature coefficient can't be negative.",
         );
-        self.need(above_zero(c.joint), "The solder joint resistance must be above zero.");
-        self.need(above_zero(c.plating_um), "The hole plating must be thicker than zero.");
+        self.need(above_zero(c.joint), "Solder joint resistance must be greater than 0.");
+        self.need(
+            above_zero(c.plating_um),
+            "Hole plating thickness must be greater than 0.",
+        );
         self.need(
             c.unset_hole_mm.is_none_or(|v| (0.05..=10.0).contains(&v)),
-            "The size for unset holes must be from 0.05 to 10 mm.",
+            "The size for unset holes must be 0.05 to 10 mm.",
         );
     }
 
     fn in_laminate(&mut self, l: &Laminate) {
         self.need(
             above_zero(l.through) && above_zero(l.along),
-            "The laminate must conduct some heat: use figures above zero.",
+            "Laminate conductivity must be greater than 0.",
         );
     }
 
@@ -126,7 +126,7 @@ impl Mistakes {
         for (layer, t) in &c.thickness_um {
             self.need(
                 above_zero(*t),
-                format!("The copper on {layer} must be thicker than zero."),
+                format!("Copper thickness on {layer} must be greater than 0."),
             );
         }
     }

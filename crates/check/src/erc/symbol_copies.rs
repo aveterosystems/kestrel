@@ -39,7 +39,7 @@ pub(super) fn difference(library: &SymbolDef, copy: &SymbolDef) -> Option<String
     if !same(KEYWORDS) {
         return Some("the keywords".into());
     }
-    (library.pin_name_offset != copy.pin_name_offset).then(|| "the place of the pin names".into())
+    (library.pin_name_offset != copy.pin_name_offset).then(|| "the pin name position".into())
 }
 
 pub(crate) const FILTERS: &str = "ki_fp_filters";

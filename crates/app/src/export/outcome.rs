@@ -73,7 +73,7 @@ impl Workspace {
             FEW
         };
         let is_open = outcome.design == self.design.name;
-        let mut out = vec![heading("Good to know").into_any_element()];
+        let mut out = vec![heading("Notes").into_any_element()];
         out.extend(findings.iter().take(shown).enumerate().map(|(i, finding)| {
             let place = finding.at.filter(|_| is_open).map(|at| self.place_link(i, at, cx));
             div()

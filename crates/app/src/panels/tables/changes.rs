@@ -9,7 +9,7 @@ use crate::panels::tables::{
 
 pub(super) const OF_CHANGES: &[Column] = &[
     col("Change", 11.),
-    col("Kind", 10.),
+    col("Type", 10.),
     col("Name", 24.),
     col("What changed", 0.),
     col("In", 10.),

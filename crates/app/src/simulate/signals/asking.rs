@@ -140,7 +140,7 @@ impl Workspace {
             (_, Return::Missing) => "No return path".to_owned(),
             (_, Return::Inside) => "Inside its own copper".to_owned(),
             (Some(z), _) => show(ResultKind::Signals, z),
-            (None, _) => "Not beside its partner".to_owned(),
+            (None, _) => "Pair not coupled here".to_owned(),
         };
         Some(UnderPointer {
             name,
@@ -217,7 +217,7 @@ impl Workspace {
             Err(Failure::Problems(problems)) => lines.problems = problems,
             Err(Failure::NotSolved) => {
                 lines.problems = vec![Problem {
-                    text: "This line could not be worked out. Please report this board.".into(),
+                    text: "Couldn't calculate this track. Please report this board.".into(),
                     at: None,
                 }];
             }

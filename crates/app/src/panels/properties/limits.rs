@@ -83,11 +83,11 @@ fn has_least(allowed: &Widths) -> bool {
 fn in_words(allowed: &Widths, now: Nm, unit: Unit) -> String {
     let show = |length: Nm| unit.short(length as f64);
     match allowed.most {
-        _ if now < allowed.least => format!("Least is {}", show(allowed.least)),
-        Some(most) if now > most => format!("Most is {}", show(most)),
+        _ if now < allowed.least => format!("Min {}", show(allowed.least)),
+        Some(most) if now > most => format!("Max {}", show(most)),
         Some(most) if has_least(allowed) => format!("{} to {}", show(allowed.least), show(most)),
-        Some(most) => format!("At most {}", show(most)),
-        None if has_least(allowed) => format!("At least {}", show(allowed.least)),
+        Some(most) => format!("Max {}", show(most)),
+        None if has_least(allowed) => format!("Min {}", show(allowed.least)),
         None => "No limit set".to_owned(),
     }
 }
@@ -122,9 +122,9 @@ mod tests {
         let both = allowed(mm(0.25), mm(0.5), Some(mm(2.)));
         assert_eq!(say(both, 0.35), "0.25 to 2.0");
         assert_eq!(say(both, 0.25), "0.25 to 2.0");
-        assert_eq!(say(both, 0.2), "Least is 0.25");
+        assert_eq!(say(both, 0.2), "Min 0.25");
         assert_eq!(say(both, 2.001), "Most is 2.0");
-        assert_eq!(say(allowed(mm(0.2), mm(0.2), None), 9.), "At least 0.2");
+        assert_eq!(say(allowed(mm(0.2), mm(0.2), None), 9.), "Min 0.2");
         assert_eq!(say(allowed(1, mm(0.2), Some(mm(1.))), 0.1), "At most 1.0");
         assert_eq!(say(allowed(1, mm(0.2), None), 0.1), "No limit set");
         assert_eq!(in_words(&both, mm(3.), Unit::Mil), "Most is 78.7");

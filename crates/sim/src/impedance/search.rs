@@ -39,7 +39,7 @@ pub fn find_width(stack: &Stackup, line: &Line, ohms: f64, width: RangeInclusive
 /// The gap between tracks that gives `ohms`, with their width kept.
 pub fn find_gap(stack: &Stackup, line: &Line, ohms: f64, gap: RangeInclusive<Nm>) -> Result<Found, Problem> {
     if !has_gap(line) {
-        return Err(Problem::new("This line has no gap between tracks to change."));
+        return Err(Problem::new("This line has no gap to change."));
     }
     find(stack, ohms, gap, "gaps", |gap| with_gap(line, gap))
 }
@@ -96,12 +96,10 @@ fn find(
 ) -> Result<Found, Problem> {
     let (low, high) = (*range.start(), *range.end());
     if low <= 0 || high < low {
-        return Err(Problem::new(
-            "The limits have to be above zero, and the smallest first.",
-        ));
+        return Err(Problem::new("Limits must be greater than 0, smallest first."));
     }
     if !ohms.is_finite() || ohms <= 0.0 {
-        return Err(Problem::new("The impedance asked for has to be above zero."));
+        return Err(Problem::new("The target impedance must be greater than 0."));
     }
     // Impedance runs almost straight against the logarithm of a length.
     let miss = |length: f64| Ok::<_, Problem>(impedance(stack, &with(length.exp().round() as Nm))? - ohms);
@@ -139,8 +137,8 @@ fn find(
 fn out_of_reach(ohms: f64, low: Nm, high: Nm, what: &str, at_low: f64, at_high: f64) -> Problem {
     let (least, most) = (ohms + at_low.min(at_high), ohms + at_low.max(at_high));
     Problem::new(format!(
-        "{ohms} Ω is out of reach. With {what} from {:.3} to {:.3} mm this line gives {least:.1} to {most:.1} Ω. Choose \
-         another layer, other limits, or another distance to the plane.",
+        "Can't reach {ohms} Ω. With {what} from {:.3} to {:.3} mm, the range is {least:.1} to {most:.1} Ω. Try \
+            another layer, other limits or a different plane distance.",
         to_mm(low),
         to_mm(high)
     ))

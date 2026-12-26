@@ -18,7 +18,7 @@ pub(super) fn version(text: &[u8]) -> u32 {
 /// The footprint as it would be in the user's own library, with its models still in the zip.
 pub(super) fn made(from: &SuppliedFootprint, models: &[SuppliedModel], turn: u8) -> Result<NewFootprint, String> {
     let read = |text| parse_footprint(text, Path::new(&from.name), &plain_layers());
-    let wrong = |why: Error| format!("The footprint {} could not be read: {why}", from.name);
+    let wrong = |why: Error| format!("Couldn't read footprint {}: {why}", from.name);
     let first = read(from.text.clone()).map_err(wrong)?.footprint;
     let mut used = vec![];
     let mut own: Vec<Model3d> = first.models.clone();

@@ -63,8 +63,8 @@ fn changes_come_back_after_the_program_stopped(cx: &mut TestAppContext) {
 
     let (view, cx) = opened(&file, file.path(), cx);
     let (words, detail) = cx.pending_prompt().unwrap();
-    assert_eq!(words, "Restore the changes to small.kicad_pcb that were not saved?");
-    assert_eq!(detail, "They were made less than a minute ago and are still here.");
+    assert_eq!(words, "Restore unsaved changes to small.kicad_pcb?");
+    assert_eq!(detail, "Last changed less than a minute ago.");
     assert_eq!(part(&view, cx, "R1").2, 0.);
     cx.simulate_prompt_answer("Restore");
     cx.run_until_parked();
@@ -170,12 +170,12 @@ fn a_restored_board_is_not_written_over_what_another_program_did(cx: &mut TestAp
     fs::write(file.path(), &theirs).unwrap();
     let (view, cx) = opened(&file, file.path(), cx);
     let (_, detail) = cx.pending_prompt().unwrap();
-    assert!(detail.contains("The file has been written since then"), "{detail}");
+    assert!(detail.contains("The file has been saved since then"), "{detail}");
     cx.simulate_prompt_answer("Restore");
     cx.run_until_parked();
     run(&view, cx, "save");
     let (words, _) = cx.pending_prompt().unwrap();
-    assert!(words.starts_with("Another program has changed"), "{words}");
+    assert!(words.contains("was changed by another program"), "{words}");
     cx.simulate_prompt_answer("Cancel");
     cx.run_until_parked();
     assert_eq!(file.text(), theirs);
@@ -297,7 +297,7 @@ fn a_disk_that_takes_no_copy_is_told_about_once(cx: &mut TestAppContext) {
     view.update(cx, |this, cx| this.select(Selection::Parts(vec![0]), false, cx));
     run(&view, cx, "rotate");
     wait(cx);
-    assert!(said(&view, cx).starts_with("Save soon: no recovery copy can be kept."));
+    assert!(said(&view, cx).starts_with("Couldn't write a recovery copy. Save soon."));
     view.update(cx, |this, _| this.toast = None);
     run(&view, cx, "rotate");
     wait(cx);

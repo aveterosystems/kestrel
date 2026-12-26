@@ -108,10 +108,7 @@ impl Workspace {
                     }
                     // The next one is of the board as it is by then.
                     Ok(_) => this.catch_up(cx),
-                    Err(_) => this.flash(
-                        "The changed board could not be worked out. Save it and open it again.",
-                        cx,
-                    ),
+                    Err(_) => this.flash("Couldn't refresh the board. Save it and reopen it.", cx),
                 }
             });
         }));

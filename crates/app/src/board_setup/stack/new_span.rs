@@ -29,7 +29,7 @@ impl Workspace {
                 this.change_stack(StackEdit::AddSpan(span), cx);
                 (this.stack_page.span, this.stack_page.new_span) = (Some(in_order(span)), None);
             }));
-        let made = self.span_chooser("span made", "How it is made", made.to_owned(), cx, |this| {
+        let made = self.span_chooser("span made", "Drilling", made.to_owned(), cx, |this| {
             let now = this.span_to_add();
             let line = |(name, is_micro)| {
                 let act = move |this: &mut Self, _: &mut _, cx: &mut Context<Self>| {

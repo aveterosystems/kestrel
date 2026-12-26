@@ -41,7 +41,7 @@ impl Workspace {
                 this.parts.reading = None;
                 match found {
                     Some(search) => this.libraries_read(search, cx),
-                    None => this.flash("The libraries could not be read.", cx),
+                    None => this.flash("Couldn't read the libraries.", cx),
                 }
             });
         }));

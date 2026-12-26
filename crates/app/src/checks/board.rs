@@ -69,12 +69,12 @@ pub(super) fn check(
 
 /// Says so when the project's own rules did not count.
 fn unread_rules(rules: &Rules) -> Vec<String> {
-    let line = |p: &ecad_rules::Problem| format!("Line {} of the project's rule file: {}", p.line, p.text);
+    let line = |p: &ecad_rules::Problem| format!("Custom rules, line {}: {}", p.line, p.text);
     let mut out: Vec<String> = rules.problems().iter().map(line).collect();
     if !out.is_empty() {
         out.insert(
             0,
-            "None of the project's own rules were checked, as they cannot all be read.".to_owned(),
+            "Custom rules weren't checked because the rule file has errors.".to_owned(),
         );
     }
     out
@@ -93,7 +93,7 @@ fn unmet(rules: &Rules) -> Vec<String> {
     if !names.is_empty() {
         let names: Vec<String> = names.iter().map(|(rule, name)| format!("{rule} ({name})")).collect();
         let names = names.join(", ");
-        out.push(format!("Rules that name something this board does not have: {names}."));
+        out.push(format!("Rules that refer to things not on this board: {names}."));
     }
     let nets = rules.nets_without_a_way();
     if !nets.is_empty() {
@@ -110,7 +110,7 @@ fn unmet(rules: &Rules) -> Vec<String> {
             .map(|(rule, net)| format!("{} ({rule})", name(net)))
             .collect();
         let nets = nets.join(", ");
-        out.push(format!("Not checked, as no single way joins the two ends: {nets}."));
+        out.push(format!("Not checked, no single path between the ends: {nets}."));
     }
     out
 }
@@ -118,11 +118,9 @@ fn unmet(rules: &Rules) -> Vec<String> {
 fn empty_areas(board: &Board) -> Option<String> {
     Some(match drc::empty_areas(board) {
         0 => return None,
-        1 => "1 copper area is not filled on all its layers, so nothing was checked against it there.".to_owned(),
+        1 => "1 copper area isn't filled on every layer. Unfilled layers weren't checked.".to_owned(),
         count => {
-            format!(
-                "{count} copper areas are not filled on all their layers, so nothing was checked against them there."
-            )
+            format!("{count} copper areas aren't filled on every layer. Unfilled layers weren't checked.")
         }
     })
 }

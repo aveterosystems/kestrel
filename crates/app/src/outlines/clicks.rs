@@ -67,7 +67,7 @@ impl Workspace {
                 self.outlines.drawing = None;
                 self.put_outline(new, cx);
             }
-            Ok(None) => self.flash("The board has no Edge.Cuts layer to draw its outline on.", cx),
+            Ok(None) => self.flash("This board has no Edge.Cuts layer.", cx),
             Err(why) => self.flash(why, cx),
         }
     }
@@ -77,11 +77,11 @@ impl Workspace {
         if a.x == b.x || a.y == b.y {
             // The first corner stays, so the next click can do better.
             self.outlines.points = vec![a];
-            return self.flash("A rectangle needs two corners that are apart both ways.", cx);
+            return self.flash("The rectangle needs a width and a height.", cx);
         }
         let rect = ShapeKind::Rect { a, b, radius: 0 };
         let Ok(new) = New::outline(&self.design.board, rect) else {
-            return self.flash("The board has no Edge.Cuts layer to draw its outline on.", cx);
+            return self.flash("This board has no Edge.Cuts layer.", cx);
         };
         self.outlines.points.clear();
         self.put_outline(vec![new], cx);
@@ -147,11 +147,11 @@ impl Workspace {
             .to_owned();
         let said = match self.tool {
             "zone" => match self.area_net() {
-                NetId::NONE => format!("Copper area on {layer}, of no net. Choose its net in Properties."),
-                net => format!("Copper area on {layer} for {}.", self.design.net_name(net)),
+                NetId::NONE => format!("Copper area added on {layer}. Choose its net in Properties."),
+                net => format!("Copper area added on {layer} for {}.", self.design.net_name(net)),
             },
             "rulearea" => format!("Rule area on {layer}."),
-            "keepout" => "Keep-out on every copper layer.".into(),
+            "keepout" => "Keep-out added on all copper layers.".into(),
             "shape" => format!(
                 "Drawn on {}.",
                 self.drawing_layer().map_or("", |l| self.design.layer_name(l))

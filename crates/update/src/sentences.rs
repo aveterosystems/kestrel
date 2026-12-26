@@ -27,9 +27,9 @@ pub(crate) fn note(difference: &Difference, board: &Board) -> String {
     match &difference.change {
         Change::Add => part.map_or(String::new(), |p| p.value.clone()),
         Change::Remove => footprint.map_or("", |f| f.value()).to_owned(),
-        Change::RemoveRepeated(_) => "On the board more than once".to_owned(),
+        Change::RemoveRepeated(_) => "Duplicate on the board".to_owned(),
         Change::Rename(to) => format!("to {to}"),
-        Change::Link(_) => "Another symbol".to_owned(),
+        Change::Link(_) => "Different symbol".to_owned(),
         Change::SetValue(to) => from_to(footprint.map_or("", |f| f.value()), to),
         // Two of these names never fit beside each other, and the sentence has both.
         Change::Replace(to) => format!("to {}", short_name(to)),
@@ -37,35 +37,35 @@ pub(crate) fn note(difference: &Difference, board: &Board) -> String {
         Change::SetMark(mark, on) => {
             let mark = match mark {
                 Mark::DoNotFit => "Do not place",
-                Mark::NotInBom => "Not in the parts list",
-                Mark::NotInPositions => "Not in the position files",
+                Mark::NotInBom => "Excluded from BOM",
+                Mark::NotInPositions => "Excluded from position files",
             };
             format!("{mark}: {}", if *on { "on" } else { "off" })
         }
         Change::MoveToNet { pad, net } => {
             let (own, net) = (net_of(difference, *pad, board), net.as_deref().unwrap_or(""));
             match (is_loose(own), is_loose(net)) {
-                (true, true) => "Another name for its loose end".to_owned(),
+                (true, true) => "Unconnected net renamed".to_owned(),
                 (true, false) => short_net(net).into_owned(),
                 (false, true) => short_net(own).into_owned(),
                 (false, false) => from_to(&short_net(own), &short_net(net)),
             }
         }
         Change::MissingPad { .. } => "No such pad".to_owned(),
-        Change::OddFootprint(_) => "Footprint does not fit the symbol".to_owned(),
+        Change::OddFootprint(_) => "Footprint doesn't match the symbol".to_owned(),
     }
 }
 
 /// What the change means for the board.
 pub(crate) fn meaning(difference: &Difference) -> String {
     let more = match &difference.change {
-        Change::Add => "It is put beside the board, to be placed.",
-        Change::Remove | Change::RemoveRepeated(_) => "It is taken off the board. Its tracks stay.",
-        Change::Replace(_) => "The new one takes its place, and keeps its side, angle and texts.",
-        Change::Rename(_) => "It keeps its place.",
+        Change::Add => "Will be added next to the board.",
+        Change::Remove | Change::RemoveRepeated(_) => "Will be removed. Its tracks stay.",
+        Change::Replace(_) => "Replaced in place, keeping side, angle and text.",
+        Change::Rename(_) => "It wasn't moved.",
         Change::Link(_) => "Only the link changes.",
-        Change::MoveToNet { net: Some(_), .. } => "Tracks that only lead to pads with the same change go with it.",
-        Change::MoveToNet { net: None, .. } => "The pad is on no net then. Its tracks stay.",
+        Change::MoveToNet { net: Some(_), .. } => "Tracks that only connect these pads will change too.",
+        Change::MoveToNet { net: None, .. } => "The pad will have no net. Its tracks stay.",
         _ => "",
     };
     [&*difference.text, more].join(" ").trim_end().to_owned()

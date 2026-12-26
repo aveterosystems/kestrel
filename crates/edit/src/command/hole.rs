@@ -59,7 +59,7 @@ impl New {
     /// A mounting hole at a place on the top, with the next free reference that starts with H.
     pub fn mounting_hole(board: &Board, hole: MountingHole, at: Point) -> Result<Self, Error> {
         if !(MM / 10..=LARGEST).contains(&hole.drill) {
-            return Err(Error::Unfit("A mounting hole has to be from 0.1 mm to 100 mm across."));
+            return Err(Error::Unfit("The hole diameter must be 0.1 to 100 mm."));
         }
         let layer = |name: &str| board.layer(name);
         let drill = hole.drill;

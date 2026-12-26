@@ -108,7 +108,7 @@ fn main() {
     app.run(move |cx: &mut App| {
         gpui_base::init(cx);
         if let Err(e) = cx.text_system().add_fonts(FONTS.map(Cow::Borrowed).to_vec()) {
-            eprintln!("Could not load the fonts: {e}");
+            eprintln!("Couldn't load the fonts: {e}");
         }
         open_window(arguments, start, cx);
     });
@@ -145,7 +145,7 @@ fn open_window(arguments: Arguments, start: Instant, cx: &mut App) {
         cx.update(|cx| match opened {
             Ok(_) => cx.activate(true),
             Err(e) => {
-                eprintln!("Could not open a window: {e}");
+                eprintln!("Couldn't open a window: {e}");
                 cx.quit();
             }
         });

@@ -44,10 +44,10 @@ pub fn add_layers(board: &Board, beside: LayerId, is_below: bool) -> Result<Rela
     let count = known_copper(board)?;
     let at = place(beside, count)?;
     if at == 0 && !is_below || at + 1 == count && is_below {
-        return Err(Error::Unfit("Copper cannot be added on the outside of the board."));
+        return Err(Error::Unfit("Copper layers can only be added inside the board."));
     }
     if count + 2 > MOST {
-        return Err(Error::Unfit("A board has 32 copper layers at most."));
+        return Err(Error::Unfit("A board can have at most 32 copper layers."));
     }
     let (copper, prepreg) = (new_copper(board), new_prepreg(board));
     let mut sheets = numbered(board);
@@ -72,7 +72,7 @@ pub fn remove_layers(board: &Board, layer: LayerId) -> Result<Relayered, Error> 
     let count = known_copper(board)?;
     let at = place(layer, count)?;
     if at == 0 || at + 1 == count {
-        return Err(Error::Unfit("The outer copper layers cannot be removed."));
+        return Err(Error::Unfit("The outer copper layers can't be removed."));
     }
     let gone = [layer, board.opposite(layer)];
     if board
@@ -81,13 +81,13 @@ pub fn remove_layers(board: &Board, layer: LayerId) -> Result<Relayered, Error> 
         .any(|v| gone.contains(&v.span.0) || gone.contains(&v.span.1))
     {
         return Err(Error::Unfit(
-            "Vias start or end on this layer or the opposite one. Change or delete them first.",
+            "Some vias start or end on this layer or the opposite one. Change or delete them first.",
         ));
     }
     let ends = |span: &ViaSpan| gone.contains(&span.layers.0) || gone.contains(&span.layers.1);
     if board.spans.iter().any(ends) {
         return Err(Error::Unfit(
-            "A via span ends on this layer or the opposite one. Remove it first.",
+            "A via span uses this layer or the opposite one. Remove it first.",
         ));
     }
     let mut sheets = numbered(board);
@@ -115,16 +115,14 @@ fn known_copper(board: &Board) -> Result<usize, Error> {
     let on_board: Vec<LayerId> = board.copper().collect();
     let in_stack = board.stackup.iter().filter_map(copper_of);
     if !in_stack.eq(on_board.iter().copied()) || !on_board.len().is_multiple_of(2) || on_board.is_empty() {
-        return Err(Error::Unfit(
-            "The layer stack does not have the copper layers of the board.",
-        ));
+        return Err(Error::Unfit("The layer stack doesn't match the board's copper layers."));
     }
     Ok(on_board.len())
 }
 
 fn place(layer: LayerId, count: usize) -> Result<usize, Error> {
     let at = usize::from(layer.0);
-    let gone = Error::Unfit("The board has no such copper layer any more.");
+    let gone = Error::Unfit("That copper layer no longer exists.");
     (at < count).then_some(at).ok_or(gone)
 }
 

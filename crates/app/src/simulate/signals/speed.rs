@@ -67,23 +67,23 @@ impl Workspace {
         speed.kind.name(&self.simulation.setup.signals)
     }
 
-    /// What says so, such as "Set on net class PCIe."
+    /// What says so, such as "Net class PCIe"
     pub(in crate::simulate) fn told_by(&self, signal: Signal, speed: &Speed) -> String {
         let board = &self.design.board;
         let net = |net: &NetId| net_short(&self.full_net_name(*net));
         let class = |class: &u32| board.classes.get(*class as usize).map_or("", |c| &c.name).to_owned();
         match &speed.told {
-            Some(Told::Set(on)) if *on == signal.net => "Set on this net.".into(),
-            Some(Told::Set(on)) => format!("Set on {}, behind a part in series.", net(on)),
-            Some(Told::SetOnClass(on)) => format!("Set on the net class {}.", class(on)),
-            None => "A guess, as nothing says what it is.".into(),
-            Some(Told::Name) => "A guess, by its name.".into(),
-            Some(Told::Joined(by)) => format!("A guess, by {}, behind a part in series.", net(by)),
-            Some(Told::Class(by)) => format!("A guess, by the name of its net class {}.", class(by)),
+            Some(Told::Set(on)) if *on == signal.net => "This net".into(),
+            Some(Told::Set(on)) => format!("{}, through a series part", net(on)),
+            Some(Told::SetOnClass(on)) => format!("Net class {}", class(on)),
+            None => "Guess, default".into(),
+            Some(Told::Name) => "Guess from net name".into(),
+            Some(Told::Joined(by)) => format!("Guess from {}, through a series part", net(by)),
+            Some(Told::Class(by)) => format!("Guess from net class {}", class(by)),
             Some(Told::Pin(part, pad)) => {
                 let part = &board.footprints[*part];
                 let function = part.pads[*pad].function.as_deref().unwrap_or("");
-                format!("A guess, by pin {} of {}.", net_short(function), part.reference())
+                format!("Guess from pin {} of {}", net_short(function), part.reference())
             }
         }
     }

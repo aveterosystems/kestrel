@@ -63,12 +63,10 @@ pub enum NoVia {
 impl fmt::Display for NoVia {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::NoNet => "Choose a net for the via, or place it on something that has one.",
-            Self::NoRoom(Some(clash)) if clash.kind == ClashKind::Outside => "This is outside the board.",
-            Self::NoRoom(Some(clash)) if clash.kind == ClashKind::InPad => {
-                "The via rules of the board keep vias out of this pad."
-            }
-            Self::NoRoom(_) => "There is no room for a via here.",
+            Self::NoNet => "Choose a net for the via, or place it on a net.",
+            Self::NoRoom(Some(clash)) if clash.kind == ClashKind::Outside => "Outside the board.",
+            Self::NoRoom(Some(clash)) if clash.kind == ClashKind::InPad => "Via-in-pad isn't allowed here.",
+            Self::NoRoom(_) => "No room for a via here.",
         })
     }
 }

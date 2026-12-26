@@ -50,7 +50,7 @@ pub(super) fn add(s: &mut SymbolDef, copy: Option<u32>) -> Result<Vec<Item>, Err
         return Ok(vec![]);
     };
     if copy == 0 || copy >= unit {
-        return Err(Error::Unfit("There is no such unit to copy."));
+        return Err(Error::Unfit("That unit doesn't exist."));
     }
     let start = s.units.len();
     let copies: Vec<UnitDef> = s.units.iter().filter(|u| u.unit == copy).cloned().collect();
@@ -84,10 +84,10 @@ pub(super) fn add(s: &mut SymbolDef, copy: Option<u32>) -> Result<Vec<Item>, Err
 /// Takes a unit away. The last one stays, as a symbol has at least one.
 pub(super) fn remove(s: &mut SymbolDef, unit: u32) -> Result<(), Error> {
     if unit == 0 || unit > unit_count(s) {
-        return Err(Error::Unfit("There is no such unit."));
+        return Err(Error::Unfit("That unit doesn't exist."));
     }
     if unit_count(s) == 1 {
-        return Err(Error::Unfit("A symbol keeps at least one unit."));
+        return Err(Error::Unfit("A symbol needs at least one unit."));
     }
     s.units.retain(|u| u.unit != unit);
     s.units.iter_mut().filter(|u| u.unit > unit).for_each(|u| u.unit -= 1);
@@ -105,7 +105,7 @@ pub(super) fn body_styles(s: &mut SymbolDef, on: bool) -> Result<(), Error> {
         return Ok(());
     }
     if s.power {
-        return Err(Error::Unfit("A power symbol has one body style."));
+        return Err(Error::Unfit("Power symbols can't have an alternate body."));
     }
     let usual: Vec<UnitDef> = s.units.iter().filter(|u| u.body == 1).cloned().collect();
     for mut drawn in usual {

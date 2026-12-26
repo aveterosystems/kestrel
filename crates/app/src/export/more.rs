@@ -57,7 +57,7 @@ impl Workspace {
             vias.into_any_element(),
             self.small_print(vias_words(board, choices.vias)),
             silk.mt(px(8.)).into_any_element(),
-            heading("Columns of the bill of materials").into_any_element(),
+            heading("Bill of materials columns").into_any_element(),
             self.built_in_presets(cx),
         ];
         out.extend(self.own_presets_chips(cx).map(IntoElement::into_any_element));
@@ -70,7 +70,7 @@ impl Workspace {
                 .into_any_element(),
         );
         out.push(self.small_print(
-            "The table on screen has the same columns. Pick and place never has parts that are not fitted.".to_owned(),
+            "Uses the same columns as the table. Pick and place never includes parts that aren't fitted.".to_owned(),
         ));
         out.extend(self.pdf_choices(cx));
         out.extend(self.step_choices(cx));
@@ -81,21 +81,30 @@ impl Workspace {
     /// How the schematic and the board look in their PDFs, which are printed the same way.
     fn pdf_choices(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let choices = &self.settings.export;
-        let colours = ["Black and white", "Colours of the theme"];
-        let pages = ["A page for each layer", "All on one page"];
-        let scale = ["Full size", "Fit to the paper"];
+        let colours = ["Black and white", "Theme colours"];
+        let pages = ["One page per layer", "All on one page"];
+        let scale = ["Actual size", "Fit to page"];
         let frame = self.export_tick("Frame and title block", "", choices.pdf_frame, true, cx, |c, on| {
             c.pdf_frame = on;
         });
         vec![
             heading("PDF and printing").into_any_element(),
-            self.two_ways("pdfColours", colours, choices.pdf_in_colour, |c, on| c.pdf_in_colour = on, cx),
+            self.two_ways(
+                "pdfColours",
+                colours,
+                choices.pdf_in_colour,
+                |c, on| c.pdf_in_colour = on,
+                cx,
+            ),
             heading("Board drawing").into_any_element(),
             self.two_ways("pdfPages", pages, choices.pdf_together, |c, on| c.pdf_together = on, cx),
-            div().mt(px(6.)).child(self.two_ways("pdfScale", scale, choices.pdf_fit, |c, on| c.pdf_fit = on, cx)).into_any_element(),
+            div()
+                .mt(px(6.))
+                .child(self.two_ways("pdfScale", scale, choices.pdf_fit, |c, on| c.pdf_fit = on, cx))
+                .into_any_element(),
             frame.mt(px(8.)).into_any_element(),
             self.small_print(
-                "It has the layers chosen above, with the outline of the board on each page. The bottom is seen from below."
+                "Uses the layers chosen above, with the board outline on every page. The bottom is mirrored."
                     .to_owned(),
             ),
         ]
@@ -200,8 +209,8 @@ fn switch(set: &mut std::collections::BTreeSet<String>, name: String, on: bool) 
 fn origin_words(board: &Board, chosen: Origin) -> String {
     match (board.drill_origin, chosen) {
         (Some(at), Origin::OfBoard) => format!("At {:.2}, {:.2} mm on this board.", to_mm(at.x), to_mm(at.y)),
-        (None, Origin::OfBoard) => "This board has none, so it is 0, 0.".to_owned(),
-        (_, Origin::Zero) => "The top left corner of the sheet the board is drawn on.".to_owned(),
+        (None, Origin::OfBoard) => "Not set on this board, using 0, 0.".to_owned(),
+        (_, Origin::Zero) => "Top left corner of the drawing sheet.".to_owned(),
     }
 }
 
@@ -212,10 +221,10 @@ fn vias_words(board: &Board, chosen: Vias) -> String {
         Vias::Open => [false; 2],
     };
     match covers {
-        [true, true] => "The mask covers vias on both sides.",
-        [true, false] => "The mask covers vias on the top alone.",
-        [false, true] => "The mask covers vias on the bottom alone.",
-        [false, false] => "Vias are bare on both sides.",
+        [true, true] => "Vias tented on both sides.",
+        [true, false] => "Vias tented on the top only.",
+        [false, true] => "Vias tented on the bottom only.",
+        [false, false] => "Vias not tented.",
     }
     .to_owned()
 }

@@ -23,10 +23,15 @@ impl Workspace {
         vec![
             heading("3D model").into_any_element(),
             tick("Parts' 3D models", choices.step_parts, |c, on| c.step_parts = on, cx),
-            tick("Copper of the outer layers", choices.step_copper, |c, on| c.step_copper = on, cx),
+            tick(
+                "Outer copper layers",
+                choices.step_copper,
+                |c, on| c.step_copper = on,
+                cx,
+            ),
             tick("Silkscreen", choices.step_silk, |c, on| c.step_silk = on, cx),
             self.small_print(format!(
-                "A part whose model cannot be found gets {NAME}'s own model of its package. It is measured from the same origin as the other files."
+                "Parts with a missing 3D model use {NAME}'s own package model. Same origin as the other files."
             )),
         ]
     }
@@ -79,9 +84,15 @@ impl Workspace {
             self.small_print("Rails above and below".to_owned()),
             lengths("panelRails", RAILS, panel.rail, |p, v| p.rail = v, cx),
             tick("Fiducials on the rails", panel.fiducials, |p, on| p.fiducials = on, cx),
-            tick("Tooling holes in the corners", panel.tooling_holes, |p, on| p.tooling_holes = on, cx),
+            tick(
+                "Tooling holes in the corners",
+                panel.tooling_holes,
+                |p, on| p.tooling_holes = on,
+                cx,
+            ),
             self.small_print(
-                "V-scored boards touch, with no space between them. The panel is a new KiCad board beside the other files, and this board is not changed."
+                "V-scored boards have no gap between them. The panel is saved as a new KiCad board. This board \
+                    isn't changed."
                     .to_owned(),
             ),
         ]

@@ -77,12 +77,12 @@ impl Workspace {
         match tab {
             Some(TableTab::Nets) if self.design.has_board => {
                 let on = self.tables.to_route;
-                let about = "Only nets with connections left to route";
+                let about = "Unrouted nets only";
                 out.push(self.row_switch("toroute", "To route", about, on, |t| t.to_route = !t.to_route, cx));
             }
             Some(TableTab::Parts) => {
                 let on = self.tables.grouped;
-                let about = "One row for each kind of part";
+                let about = "Group identical parts";
                 out.push(self.row_switch("group", "Group", about, on, |t| t.grouped = !t.grouped, cx));
                 if on {
                     out.extend(self.progress_note());
@@ -91,9 +91,9 @@ impl Workspace {
                 }
                 if self.design.has_board {
                     let build = if self.assembly.is_some() {
-                        "Stop building"
+                        "End hand assembly"
                     } else {
-                        "Build by hand"
+                        "Hand assembly"
                     };
                     out.push(
                         self.command_button("assemble", build, cx)
@@ -105,7 +105,7 @@ impl Workspace {
             Some(TableTab::Changes) => out.extend(self.comparison_head(cx)),
             Some(TableTab::Drc | TableTab::Erc) => {
                 let on = self.tables.by_kind;
-                let about = "Findings of one kind under one heading";
+                let about = "Group by rule";
                 out.push(self.row_switch("bykind", "Group", about, on, |t| t.by_kind = !t.by_kind, cx));
             }
             _ => {}
@@ -137,7 +137,7 @@ impl Workspace {
             cx,
             pick,
         );
-        Some(switch.aria_label("What was checked").into_any_element())
+        Some(switch.aria_label("Check summary").into_any_element())
     }
 
     /// What kind of thing the list holds.
@@ -148,7 +148,7 @@ impl Workspace {
         };
         let on = LISTED.iter().position(|l| l.0 == listed);
         seg("listed", Seg::Plain, names.into(), on, &self.theme, cx, pick)
-            .aria_label("What is listed")
+            .aria_label("Filter list")
             .into_any_element()
     }
 

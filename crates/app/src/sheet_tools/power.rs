@@ -75,7 +75,7 @@ impl Workspace {
             let _ = this.update_in(cx, |this, window, cx| match found {
                 Some(def) if this.edition == edition => this.place_symbol(Arc::new(def), window, cx),
                 Some(_) => {}
-                None => this.flash(format!("The symbol {name} could not be read."), cx),
+                None => this.flash(format!("Couldn't read the symbol {name}."), cx),
             });
         })
         .detach();

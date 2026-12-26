@@ -68,7 +68,7 @@ pub struct Outcome {
 }
 
 /// Said of an item that is not in the footprint, which only a selection of an older footprint can name.
-pub(super) const GONE: Error = Error::Unfit("Something selected is no longer there.");
+pub(super) const GONE: Error = Error::Unfit("Part of the selection no longer exists.");
 
 impl Command {
     /// What the step is called in the history.
@@ -220,7 +220,7 @@ pub(super) fn add(f: &mut Footprint, new: Vec<New>) -> Result<Vec<Item>, Error> 
             }
             New::Text(mut text) => {
                 if text.text.trim().is_empty() {
-                    return Err(Error::Unfit("A text needs something to say."));
+                    return Err(Error::Unfit("The text can't be empty."));
                 }
                 text.src = None;
                 f.texts.push(text);
@@ -235,7 +235,7 @@ pub(super) fn add(f: &mut Footprint, new: Vec<New>) -> Result<Vec<Item>, Error> 
 /// A footprint's name is that of its file, so it cannot be empty or hold what a file name cannot.
 fn rename(f: &mut Footprint, name: &Arc<str>) -> Result<(), Error> {
     if name.trim().is_empty() || name.contains(['/', '\\', ':']) {
-        return Err(Error::Unfit("A footprint's name cannot be empty or hold / \\ or :."));
+        return Err(Error::Unfit("A footprint name can't be empty or contain / \\ or :."));
     }
     let old = std::mem::replace(&mut f.library, name.clone());
     let value = f.properties.iter_mut().find(|p| &*p.name == "Value");

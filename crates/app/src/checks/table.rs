@@ -20,7 +20,7 @@ impl Workspace {
         let mut out = vec![];
         if checking.findings.is_some() {
             let shown = self.show_name(set, self.tables.show[set as usize]);
-            let pick = chooser("shown", "Which findings are listed", shown, theme)
+            let pick = chooser("shown", "Filter findings", shown, theme)
                 .max_w(px(190.))
                 .h(px(25.));
             let pick = opens(pick, cx, move |this, at, window, cx| {
@@ -39,7 +39,7 @@ impl Workspace {
         let (name, icon, keys) = if checking.is_running() {
             ("Stop checking", icons::STOP, self.keys.text("stopchecks"))
         } else {
-            ("Run these checks again", icons::RUN, self.keys.text(id))
+            ("Rerun checks", icons::RUN, self.keys.text(id))
         };
         let run = icon_button("runchecks", name, icon, true, theme)
             .tooltip(tip(theme, name, keys))

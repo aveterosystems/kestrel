@@ -74,7 +74,7 @@ impl Gpu {
                         lost,
                     })),
                     Err(error) => {
-                        log::error!("Could not open the GPU for canvases: {error:#}");
+                        log::error!("Couldn't open the GPU for canvases: {error:#}");
                         State::Failed
                     }
                 };

@@ -48,15 +48,15 @@ impl fmt::Display for Finding {
         match self.kind {
             FindingKind::NotRead => write!(f, "Left out: {what}")?,
             FindingKind::OutlineFont => {
-                write!(f, "Font “{what}” is not stored in the board. The built-in font is used")?
+                write!(f, "Font “{what}” isn't embedded in the board, using the built-in font")?
             }
-            FindingKind::UnknownVariable => write!(f, "Unknown variable {what} is drawn as written")?,
-            FindingKind::MissingLetter => write!(f, "The font has no “{what}”. A question mark is drawn")?,
-            FindingKind::UnfilledZone => write!(f, "Copper area {what} is not filled")?,
+            FindingKind::UnknownVariable => write!(f, "Unknown variable {what}, drawn as text")?,
+            FindingKind::MissingLetter => write!(f, "No “{what}” in the font, drawn as a question mark")?,
+            FindingKind::UnfilledZone => write!(f, "Copper area {what} isn't filled")?,
             FindingKind::NoOutline => write!(f, "The board has no outline")?,
-            FindingKind::HolesToFinish => write!(f, "{what}, which makers may not see in the files. Tell yours")?,
-            FindingKind::TooFar => write!(f, "{what} is too far out to be in the files")?,
-            FindingKind::OtherFile => write!(f, "{what} was already in the folder and is not part of this set")?,
+            FindingKind::HolesToFinish => write!(f, "{what}. The files may not show it, so tell your board maker")?,
+            FindingKind::TooFar => write!(f, "{what} is too far out to export")?,
+            FindingKind::OtherFile => write!(f, "{what} was already in the folder and isn't part of this set")?,
             FindingKind::Note => f.write_str(what.trim_end_matches('.'))?,
         }
         if let Some(layer) = &self.layer {

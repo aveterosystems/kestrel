@@ -17,11 +17,7 @@ impl Workspace {
     pub(super) fn signal_heading(&self, cx: &mut Context<Self>) -> AnyElement {
         let lines = &self.simulation.lines;
         let Some(signal) = lines.chosen else {
-            return self.heading(
-                "Signals",
-                "No net on this board has tracks that could be a line.",
-                vec![],
-            );
+            return self.heading("Signals", "No signal tracks on this board.", vec![]);
         };
         let name = signal_name(&self.design, signal);
         if let Some(problem) = lines.problems.first() {
@@ -42,7 +38,7 @@ impl Workspace {
         if !self.board_3d.shown {
             buttons.extend(self.head_commands(&[("d3", "See in 3D")], cx));
         } else if self.line_hides_inside() {
-            about.push_str(" Its tracks are inside the board.");
+            about.push_str(" On inner layers.");
             let only = self.head_button("only", "Show only its layer", icons::action("only", false));
             buttons.push(only.on_click(cx.listener(|this, _, _, cx| {
                 this.show_only_its_layer();
@@ -84,17 +80,17 @@ impl Workspace {
     fn signal_verdict(&self, signal: Signal, judged: &Judged) -> String {
         if judged.missing > 0. {
             let length = self.unit().full(judged.missing, 2);
-            return format!("{length} of its tracks have no copper that brings the current back.");
+            return format!("{length} of track has no return path.");
         }
         let Some(target) = self.target_of(signal) else {
-            return "Half of its length is above this and half below.".into();
+            return "Median along its length.".into();
         };
         let wanted = format!("{} Ω ± {} %", target.ohms, plain(target.tolerance * 100.));
         match judged.met.filter(|_| judged.usual.is_some()) {
-            None => "None of it could be worked out.".into(),
+            None => "Couldn't be calculated.".into(),
             Some([low, high]) => {
                 let edge = plain((self.rise_of(signal) * 1e12).round());
-                format!("An edge of {edge} ps meets {low:.1} to {high:.1} Ω. The target is {wanted}.")
+                format!("A {edge} ps edge sees {low:.1} to {high:.1} Ω. Target {wanted}.")
             }
         }
     }

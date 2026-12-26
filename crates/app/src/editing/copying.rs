@@ -18,7 +18,7 @@ impl Workspace {
     pub(crate) fn save_project_as(&mut self, go_over: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(file) = self.file.clone() else { return };
         if let Err(e) = self.save_setup() {
-            self.flash(format!("The simulation setup could not be saved: {e}"), cx);
+            self.flash(format!("Couldn't save the simulation setup: {e}"), cx);
         }
         let project = file.parent().unwrap_or(&file);
         let around = project.parent().unwrap_or(project);
@@ -34,7 +34,7 @@ impl Workspace {
             let from = file.clone();
             let found = cx.background_spawn(async move { ProjectFiles::beside(&from) }).await;
             let _ = this.update_in(cx, |this, window, cx| match found {
-                Err(e) => this.flash(format!("The project could not be copied. {e}"), cx),
+                Err(e) => this.flash(format!("Couldn't copy the project. {e}"), cx),
                 Ok(files) if files.count() > MANY_FILES || files.bytes > MANY_BYTES => {
                     this.ask_about_size(files, to, go_over, window, cx);
                 }
@@ -54,12 +54,8 @@ impl Workspace {
     ) {
         let question = Question {
             level: PromptLevel::Info,
-            words: "Copy everything in the project's folder?".into(),
-            detail: format!(
-                "It holds {} files, {} MB together.",
-                files.count(),
-                files.bytes / 1_000_000
-            ),
+            words: "Copy the whole project folder?".into(),
+            detail: format!("{} files, {} MB.", files.count(), files.bytes / 1_000_000),
             answers: &[PromptButton::ok("Copy"), PromptButton::cancel("Cancel")],
         };
         self.ask(question, window, cx, move |this, answer, window, cx| {
@@ -91,18 +87,18 @@ impl Workspace {
         let revisions = self.revisions();
         let unsaved = self.unsaved();
         if let Some(why) = unsaved.iter().find_map(|which| self.refuses(*which)) {
-            return self.flash(format!("The project could not be copied. {why}"), cx);
+            return self.flash(format!("Couldn't copy the project. {why}"), cx);
         }
         let texts = self.unsaved_texts(&unsaved);
         let copied = cx.background_spawn(async move {
             let edited = texts()?.into_iter().map(|file| (file.path, file.text));
             files.copy_to(&to, edited.collect()).map_err(|e| e.to_string())
         });
-        self.flash(format!("Copying the project to {name}."), cx);
+        self.flash(format!("Copying the project to {name}…"), cx);
         cx.spawn_in(window, async move |this, cx| {
             let copied = copied.await;
             let _ = this.update_in(cx, |this, window, cx| match copied {
-                Err(why) => this.flash(format!("The project could not be copied. {why}"), cx),
+                Err(why) => this.flash(format!("Couldn't copy the project. {why}"), cx),
                 Ok(()) if !go_over => this.flash(format!("Saved a copy as {name}."), cx),
                 // Another design was opened meanwhile.
                 Ok(()) if this.file.as_ref() != Some(&open) => {}
@@ -118,6 +114,6 @@ impl Workspace {
     pub(super) fn why_not_copy(&self) -> Option<String> {
         self.file
             .is_none()
-            .then(|| "The example has no files, so it cannot be copied.".into())
+            .then(|| "The example project can't be copied.".into())
     }
 }

@@ -88,7 +88,7 @@ impl Files<'_> {
             });
             if below.file.is_none() {
                 let node = child.src.and_then(|id| file.tree.node(id));
-                let what = "a sheet whose file is missing or cannot be read";
+                let what = "a sheet whose file is missing or unreadable";
                 reader.notes.problem(what, node.unwrap_or(file.tree.root()));
             }
         }

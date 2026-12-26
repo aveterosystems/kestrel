@@ -14,22 +14,22 @@ pub(super) fn proposal(difference: Difference, back: Back) -> Proposal {
         Back::Reference(to) => (
             Kind::Rename,
             format!("to {to}"),
-            format!("{reference} is called {to} on the board. Every unit of it takes that reference."),
-            (to.is_empty() || to.ends_with('?')).then(|| "It has no number on the board.".to_owned()),
+            format!("{reference} is {to} on the board. All its units will be renamed."),
+            (to.is_empty() || to.ends_with('?')).then(|| "Not numbered on the board.".to_owned()),
         ),
         Back::Value(to) => {
             let own = difference.part.as_ref().map_or("", |p| &p.value);
             (
                 Kind::Value,
                 format!("{} to {}", or_nothing(own), or_nothing(to)),
-                format!("The value of {reference} is {} on the board.", or_nothing(to)),
+                format!("{reference} has value {} on the board.", or_nothing(to)),
                 None,
             )
         }
         Back::Footprint(to) => (
             Kind::Replace,
             format!("to {}", to.split_once(':').map_or(&**to, |(_, name)| name)),
-            format!("The footprint of {reference} is {to} on the board. Its symbol takes that footprint."),
+            format!("{reference} has footprint {to} on the board. The symbol will be updated."),
             None,
         ),
         // Swaps are worded by `units`, with the units they swap.
@@ -55,7 +55,7 @@ pub(super) fn units(difference: Difference, (a, b): (u32, u32)) -> Proposal {
         subject: reference.clone(),
         note: format!("Units {a} and {b}"),
         meaning: format!(
-            "Units {a} and {b} of {reference} were swapped on the board. The two symbols swap units, and their wires stay."
+            "Units {a} and {b} of {reference} were swapped on the board. The symbols will swap units, wires stay."
         ),
         obstacle: None,
         difference,
@@ -88,7 +88,7 @@ pub(super) fn net(difference: Difference, board: &Board) -> Proposal {
     let number = footprint.and_then(|f| f.pads.get(pad)).map_or("", |p| &p.number);
     let net = net_of(&difference, pad, board);
     let subject = format!("{} pin {number}", difference.reference);
-    let meaning = format!("{} Nets are not changed from the board.", difference.text);
+    let meaning = format!("{} Nets aren't updated from the board.", difference.text);
     let net = net.rsplit('/').next().unwrap_or(net).to_owned();
     let mut proposal = elsewhere(difference, subject, meaning);
     proposal.obstacle = Some(format!("Wire it to {} by hand.", or_nothing(&net)));

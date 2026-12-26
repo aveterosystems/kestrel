@@ -27,7 +27,7 @@ fn circles_lines_and_outlines_are_drawn_on_the_silkscreen(cx: &mut TestAppContex
     choose_shape(&view, cx, ShapeTool::Circle);
     click(&view, cx, 120., 90.);
     click(&view, cx, 120., 90.);
-    assert_eq!(said(&view, cx), "A circle needs a size above zero.");
+    assert_eq!(said(&view, cx), "The radius must be greater than 0.");
     click(&view, cx, 122., 90.);
     let drawn = shapes(&view, cx);
     assert_eq!(drawn.len(), before + 1);
@@ -170,7 +170,7 @@ fn an_array_is_pasted_with_new_references(cx: &mut TestAppContext) {
     let (view, cx) = window(&file, cx);
     let before = view.read_with(cx, |this, _| this.design.board.footprints.len());
     run(&view, cx, "pastemany");
-    assert_eq!(said(&view, cx), "Copy something first, then paste it as an array.");
+    assert_eq!(said(&view, cx), "Copy something first.");
     view.update(cx, |this, cx| {
         this.select(Selection::of([Item::Footprint(0)]), false, cx)
     });

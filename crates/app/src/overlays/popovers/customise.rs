@@ -61,7 +61,7 @@ const SECTIONS: [(&str, &[&str]); 4] = [
         ],
     ),
     (
-        "Several things",
+        "Multiple selection",
         &["Arrange", "On nets", "Parts", "Vias", "Protection", "Back drilling"],
     ),
 ];
@@ -166,8 +166,8 @@ impl Workspace {
             .gap(px(10.))
             .text_color(self.theme.ink3)
             .child(match page {
-                Page::Properties | Page::Foot => "Left out until you switch it on again.",
-                _ => "Everything stays in the menus and search.",
+                Page::Properties | Page::Foot => "Hidden until you switch it on.",
+                _ => "Hidden tools are still in the menus and search.",
             })
             .child(
                 quiet("all", "Show all", false, &self.theme).on_click(cx.listener(move |this, _, _, cx| {

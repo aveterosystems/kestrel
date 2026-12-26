@@ -83,7 +83,7 @@ impl Supplied {
 
     /// Puts together a symbol and a footprint, by their places, with the 3D model turned by so many quarters.
     pub fn part(&self, symbol: usize, footprint: Option<usize>, turn: u8) -> Result<NewPart, String> {
-        let symbol = self.symbols.get(symbol).ok_or("The symbol is gone.")?;
+        let symbol = self.symbols.get(symbol).ok_or("That symbol no longer exists.")?;
         let footprint = footprint.and_then(|n| self.footprints.get(n));
         let footprint = footprint.map(|footprint| footprint::made(footprint, &self.models, turn));
         let name = symbol.id.split_once(':').map_or(&*symbol.id, |(_, name)| name);

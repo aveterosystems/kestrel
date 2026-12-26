@@ -28,7 +28,7 @@ fn doubled(r: &Rect, to: Edge) -> i64 {
 
 pub(super) fn align(draft: &mut Draft, units: &Units, to: Edge) -> Result<(), Error> {
     if units.free.len() + units.locked.len() < 2 {
-        return Err(Error::Unfit("Lining up needs at least two things."));
+        return Err(Error::Unfit("Select at least two items to align."));
     }
     let models = if units.locked.is_empty() {
         &units.free
@@ -49,9 +49,7 @@ pub(super) fn align(draft: &mut Draft, units: &Units, to: Edge) -> Result<(), Er
 
 pub(super) fn space(draft: &mut Draft, units: Vec<Vec<Item>>, along: Axis) -> Result<(), Error> {
     if units.len() < 3 {
-        return Err(Error::Unfit(
-            "Spacing evenly needs at least three things that are not locked.",
-        ));
+        return Err(Error::Unfit("Select at least three unlocked items to space evenly."));
     }
     let boxes = boxes(&draft.board, &units);
     let mut row: Vec<_> = units.into_iter().zip(boxes).collect();

@@ -147,7 +147,7 @@ impl Workspace {
             Changed::Set => "Shortcut changed.".to_owned(),
             Changed::Cleared => "Shortcut cleared.".to_owned(),
             Changed::Blocked => format!(
-                "{} already does something on its own, so {} cannot be typed.",
+                "{} is already a shortcut on its own, so {} won't work.",
                 show(keys.split(' ').next().unwrap_or_default()),
                 show(keys)
             ),
@@ -160,7 +160,7 @@ impl Workspace {
                     String::new()
                 };
                 let keys = if l.len() > 1 { "their keys" } else { "its key" };
-                format!("Set. {names}{more} lost {keys}.")
+                format!("Shortcut set. Removed {keys} from {names}{more}.")
             }
         };
         self.keys_changed(cx);

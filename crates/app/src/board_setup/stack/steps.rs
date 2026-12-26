@@ -39,7 +39,7 @@ impl Workspace {
         };
         let own = [Command::Stack(StackEdit::Start).name(), ADD_LAYERS, REMOVE_LAYERS];
         if !next.is_some_and(|next| own.contains(&next)) {
-            self.flash(format!("There is no change to the layer stack to {id}."), cx);
+            self.flash(format!("No layer stack change to {id}."), cx);
         } else {
             self.run_step(id == "undo", cx);
         }

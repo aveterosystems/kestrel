@@ -14,16 +14,16 @@ use crate::{
 
 /// The keys worth knowing, with what each does. Those for the choices stand beside them.
 const KEYS: [(&str, &str); 10] = [
-    ("turn", "Turn the corner"),
-    ("vianext", "Via to the next layer"),
-    ("layerlist", "Via to a layer from a list"),
+    ("turn", "Flip corner"),
+    ("vianext", "Add via to next layer"),
+    ("layerlist", "Add via to a chosen layer"),
     ("topcopper", "Via to the top"),
     ("bottomcopper", "Via to the bottom"),
     ("width", "Next width"),
-    ("takeback", "Take back a click"),
-    ("endhere", "End it here"),
-    ("finish", "Finish by itself"),
-    ("routeoptions", "Type a size"),
+    ("takeback", "Undo last corner"),
+    ("endhere", "End here"),
+    ("finish", "Finish automatically"),
+    ("routeoptions", "Custom size"),
 ];
 
 /// The keys worth knowing while tuning.
@@ -32,7 +32,7 @@ const TUNING_KEYS: [(&str, &str); 5] = [
     ("spacingmore", "Bends further apart"),
     ("amplitudeless", "Lower bends"),
     ("amplitudemore", "Higher bends"),
-    ("corners", "Next style of bends"),
+    ("corners", "Next bend style"),
 ];
 
 impl Workspace {
@@ -74,7 +74,7 @@ impl Workspace {
                 this.step_out(cx);
             })));
         } else if net.is_some() {
-            buttons.extend(self.head_commands(&[("finish", "Finish by itself")], cx));
+            buttons.extend(self.head_commands(&[("finish", "Finish automatically")], cx));
         }
         let mut out = vec![self.heading(title, about, buttons)];
         if !self.is_searching() {
@@ -119,8 +119,8 @@ impl Workspace {
                 let nets = tuning.tune.nets();
                 // The heading names one net, so say when both halves of its pair bend together.
                 let about = match (tuning.tune.options().what, nets.len()) {
-                    (ecad_route::Tuned::Skew, _) => "Tuning the skew of the pair",
-                    (_, 2) => "Tuning both halves of the pair",
+                    (ecad_route::Tuned::Skew, _) => "Tuning pair skew",
+                    (_, 2) => "Tuning pair length",
                     _ => "Tuning",
                 };
                 (nets.first().copied()?, about, self.tuning_figures(tuning))

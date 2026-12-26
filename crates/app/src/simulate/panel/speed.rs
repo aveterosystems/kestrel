@@ -9,10 +9,10 @@ use gpui::{AnyElement, Context, IntoElement, Styled, Window, px};
 use crate::{
     simulate::{
         Figure,
-        panel::{protocols::in_picoseconds, remark},
+        panel::protocols::in_picoseconds,
         signals::{Signal, signal_name},
     },
-    widgets::rows::pairs,
+    widgets::rows::{pairs, text},
     workspace::Workspace,
 };
 
@@ -34,38 +34,22 @@ impl Workspace {
         let protocol = self.protocol_chooser(on, self.kind_and_guess(&speed), cx);
         let mut rows = vec![
             ("Protocol".into(), protocol),
-            ("Edge, ps".into(), edge.w(px(76.)).into_any_element()),
+            ("Set by".into(), text(self.told_by(signal, &speed))),
+            ("Rise time, ps".into(), edge.w(px(76.)).into_any_element()),
+            ("Source".into(), text(rise_source(&speed))),
         ];
-        rows.extend(self.own_changes(signal).map(|words| ("Layer changes".into(), words)));
-        let body = vec![
-            pairs(&self.theme, rows),
-            remark(self.about_speed(signal, &speed), &self.theme),
-        ];
+        rows.extend(self.own_changes(signal).map(|words| ("Vias".into(), words)));
+        let body = vec![pairs(&self.theme, rows)];
         Some(self.section("Speed", "", body, window, cx))
     }
+}
 
-    fn about_speed(&self, signal: Signal, speed: &Speed) -> String {
-        if speed.typed.is_some() {
-            return "The edge is as you typed it, from 10 to 90 %. Clear the box to go by the protocol.".into();
-        }
-        let told = self.told_by(signal, speed);
-        let choose = if speed.is_guess() {
-            " Choose the right protocol, here or for its whole net class under Whole board."
-        } else {
-            ""
-        };
-        let edge = match speed.kind {
-            Kind::Link(link) => format!(
-                "It rises as quickly as it may: {}. Source: {}. If you know the figure of your own part, type it, from \
-                 10 to 90 %.",
-                link.quickest(),
-                link.source
-            ),
-            Kind::Own(..) => "It rises as your own protocol says, from 10 to 90 %.".into(),
-            Kind::Slow => {
-                "Slow signals, and those that seldom switch, do no harm with their edges, so it is not reviewed.".into()
-            }
-        };
-        format!("{told}{choose} {edge}")
+/// Where the rise time in the box comes from.
+fn rise_source(speed: &Speed) -> String {
+    match speed.kind {
+        _ if speed.typed.is_some() => "Custom, 10–90 %".into(),
+        Kind::Link(link) => format!("{}, {}", link.quickest(), link.source),
+        Kind::Own(..) => "Custom protocol, 10–90 %".into(),
+        Kind::Slow => "Slow signal, not reviewed".into(),
     }
 }

@@ -37,7 +37,7 @@ pub(super) const MICROVIA_STACKS: Check = Check {
             reason: Reason::Board,
             ..Answer::default()
         };
-        let note = format!("{high} stand on each other, and at most {most} may");
+        let note = format!("{high} stacked, maximum {most}");
         let finding = Finding::new(
             Kind::StackedMicrovias,
             items.into_iter().map(|(id, _)| id).collect::<Vec<_>>(),

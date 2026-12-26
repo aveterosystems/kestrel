@@ -28,13 +28,13 @@ pub fn write_library_symbol(
 ) -> Result<String, Error> {
     let tree = Tree::parse(library.as_bytes().to_vec())?;
     if tree.root().head() != b"kicad_symbol_lib" {
-        return Err(Error::Edit("the file is not a symbol library"));
+        return Err(Error::Edit("the file isn't a symbol library"));
     }
     let words = Words::of_library(&tree);
     let name = short_name(&edited.id);
     let taken = symbol_node(&tree, name).filter(|_| old != Some(name));
     if taken.is_some() {
-        return Err(Error::Edit("the library has a symbol of that name already"));
+        return Err(Error::Edit("the library already has a symbol with that name"));
     }
     let mut out = tree.clone();
     let Some(old) = old else {
@@ -48,7 +48,7 @@ pub fn write_library_symbol(
         out.insert(root.id(), place.map(|n| n.id()), &text)?;
         return finished(out);
     };
-    let node = symbol_node(&tree, old).ok_or(Error::Edit("the library has no such symbol"))?;
+    let node = symbol_node(&tree, old).ok_or(Error::Edit("that symbol isn't in the library"))?;
     let was = old_symbol(library, old)?;
     if was == *edited {
         return Ok(library.to_owned());
@@ -93,7 +93,7 @@ fn symbol_node<'a>(tree: &'a Tree, name: &str) -> Option<Node<'a>> {
 fn old_symbol(library: &str, name: &str) -> Result<SymbolDef, Error> {
     let read = parse_symbols(library.as_bytes().to_vec(), Path::new("library.kicad_sym"))?;
     let found = read.symbols.into_iter().find(|s| short_name(&s.id) == name);
-    let mut was = found.ok_or(Error::Edit("the library has no such symbol"))?;
+    let mut was = found.ok_or(Error::Edit("that symbol isn't in the library"))?;
     was.id = format!("library:{name}").into();
     Ok(was)
 }

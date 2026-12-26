@@ -32,7 +32,7 @@ impl<G: Send + 'static> Card<G> {
         *self = match r.try_recv() {
             Ok(Ok(g)) => Self::Here(g),
             Ok(Err(e)) => Self::Failed(e),
-            Err(TryRecvError::Disconnected) => Self::Failed("This could not be drawn.".into()),
+            Err(TryRecvError::Disconnected) => Self::Failed("Couldn't draw this.".into()),
             Err(TryRecvError::Empty) => return,
         };
     }

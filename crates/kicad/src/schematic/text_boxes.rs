@@ -60,7 +60,7 @@ impl<'a> Reader<'a> {
         if let Some(margins) = written.margins {
             let line_width = written.border.map_or(0, |b| b.width);
             if !are_usual_margins(margins, looks.style.size.1, line_width) {
-                self.notes.approximate("the space round the text of a box", margins);
+                self.notes.approximate("the margins of a text box", margins);
             }
         }
         texts.push(SchText {

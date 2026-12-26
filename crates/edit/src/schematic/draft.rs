@@ -184,7 +184,7 @@ pub(super) fn check_place(p: Point) -> Result<(), Error> {
     if fits(p.x) && fits(p.y) {
         Ok(())
     } else {
-        Err(Error::Unfit("That is further away than a sheet can reach."))
+        Err(Error::Unfit("That's too far away."))
     }
 }
 

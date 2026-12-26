@@ -88,7 +88,7 @@ impl Workspace {
             Popover::Fanout => self.fanout_popover(window, cx),
         };
         let name = match pop {
-            Popover::View => "What the board shows",
+            Popover::View => "Board display options",
             Popover::Filter => "Selection filter",
             Popover::Looks => "Appearance",
             Popover::Customise(_) => "Customise",
@@ -96,7 +96,7 @@ impl Workspace {
             Popover::Columns => "Columns and presets",
             Popover::Array => "Paste as an array",
             Popover::Dxf => "Import a DXF drawing",
-            Popover::Compare => "Compare with an earlier version",
+            Popover::Compare => "Compare with earlier version",
             Popover::Teardrops => "Teardrops",
             Popover::Stitch => "Stitch with vias",
             Popover::Shield => "Shield with vias",

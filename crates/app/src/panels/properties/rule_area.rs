@@ -45,7 +45,7 @@ impl Workspace {
             .name
             .as_deref()
             .unwrap_or(if everywhere { "Keep-out" } else { "Rule area" });
-        let heading = self.heading(title.to_owned(), "Keeps things out", buttons);
+        let heading = self.heading(title.to_owned(), "Keep-out", buttons);
         let place = self.rule_area_place(&zone, copper, cx);
         let forbids = self.rule_area_ticks(zone.keepout.unwrap_or_default(), cx);
         vec![

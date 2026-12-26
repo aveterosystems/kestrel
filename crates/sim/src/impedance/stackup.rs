@@ -138,13 +138,13 @@ pub(super) fn skin_resistance(hertz: f64) -> f64 {
 fn missing(board: &Board) -> Vec<Problem> {
     if board.stackup.is_empty() {
         return vec![Problem::new(
-            "This board has no physical stackup, so impedance is not known. Set it in the board setup, then run again.",
+            "No physical stackup, so impedance can't be calculated. Set it in Board setup.",
         )];
     }
     let mut problems = Vec::new();
     let mut ask = |sheet: &StackLayer, what: &str| {
         problems.push(Problem::new(format!(
-            "{} in the stackup has no {what}. Set it in the board setup.",
+            "{} has no {what} in the stackup. Set it in Board setup.",
             sheet.name
         )));
     };
@@ -163,7 +163,7 @@ fn missing(board: &Board) -> Vec<Problem> {
         }
     }
     if !board.stackup.iter().any(|s| matches!(s.kind, StackKind::Copper(_))) {
-        problems.push(Problem::new("The stackup has no copper. Add it in the board setup."));
+        problems.push(Problem::new("The stackup has no copper. Add it in Board setup."));
     }
     problems
 }
@@ -234,7 +234,7 @@ fn mask(stack: &[StackLayer], top: bool, notes: &mut Vec<String>) -> Option<Mask
     }?;
     if sheet.permittivity.is_none() {
         notes.push(format!(
-            "{} has no dielectric constant in the stackup, so it is taken as {MASK_PERMITTIVITY}.",
+            "{} has no dielectric constant in the stackup, using {MASK_PERMITTIVITY}.",
             sheet.name
         ));
     }
@@ -255,11 +255,11 @@ fn assumed(stack: &[StackLayer]) -> Vec<String> {
         .filter(insulation)
         .any(|s| s.loss_tangent.unwrap_or(0.0) <= 0.0)
     {
-        notes.push("Some insulation has no loss tangent in the stackup and is taken as lossless.".into());
+        notes.push("Some dielectrics have no loss tangent in the stackup and are treated as lossless.".into());
     }
     let copper = |s: &&StackLayer| matches!(s.kind, StackKind::Copper(_));
     if stack.iter().filter(copper).any(|s| s.roughness.is_none()) {
-        notes.push("Some copper has no roughness in the stackup and is taken as smooth, so its loss reads low.".into());
+        notes.push("Copper roughness isn't set in the stackup. Assumed smooth, so loss reads low.".into());
     }
     notes
 }

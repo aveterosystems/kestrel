@@ -24,7 +24,7 @@ impl Workspace {
         let why_empty = match (&self.parts.search, &picking.suited) {
             (None, _) | (_, None) => "Reading your libraries…",
             _ if self.inputs.part_footprint.read(cx).value().trim().is_empty() => "Type to search all footprints.",
-            _ => "No footprint has these words.",
+            _ => "No matching footprints.",
         };
         let top = field(&self.inputs.part_footprint, &self.theme, window, cx).mb(px(6.));
         self.choice_list(rows, Some(top), why_empty, cx, |this, n, window, cx| {

@@ -72,10 +72,7 @@ fn a_via_has_limits_for_its_ring_and_its_hole(cx: &mut TestAppContext) {
     cx.run_until_parked();
     view.read_with(cx, |this, cx| {
         assert_eq!(this.length_typed(Figure::ViaHole, cx), Some(mm(0.3)));
-        assert_eq!(
-            this.editing.boxes.wrong(&Figure::ViaHole),
-            Some("That is not a length.")
-        );
+        assert_eq!(this.editing.boxes.wrong(&Figure::ViaHole), Some("Not a valid length."));
         assert_eq!(this.design.board.vias[0].drill, mm(0.3));
     });
     // Round a hole that is wider than the usual via there is no usual diameter to take, only a usual hole.

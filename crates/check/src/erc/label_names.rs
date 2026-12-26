@@ -90,7 +90,7 @@ fn check_several(c: &mut Checker, group: &Group) {
         .find(|(item, name)| names_it(*item) && name != chosen);
     if let Some((item, name)) = other {
         let [chosen, name] = [chosen, name].map(|n| unescape(n));
-        let text = format!("One net is called both {chosen} and {name}. It gets the name {chosen}.");
+        let text = format!("This net has two names, {chosen} and {name}. Using {chosen}.");
         let spots = vec![(group.instance, driver), (group.instance, *item)];
         let at = c.at(spots[1]);
         c.report_at(Kind::MultipleNetNames, spots, at, text);
@@ -119,7 +119,7 @@ fn check_alike(c: &mut Checker, names: &[Name]) {
                     _ => Kind::SimilarLabelAndPower,
                 };
                 let (first, second) = (c.name(a.spot), c.name(b.spot));
-                let text = format!("{} and {second} differ only in capitals.", sentence(&first));
+                let text = format!("{} and {second} differ only in case.", sentence(&first));
                 c.report(kind, vec![a.spot, b.spot], text);
             }
         }
@@ -140,7 +140,7 @@ fn check_local_and_global(c: &mut Checker, names: &[Name]) {
         } else {
             Kind::SameLocalGlobalLabel
         };
-        let text = format!("{text} names a net on one sheet and another net everywhere.");
+        let text = format!("{text} is used as both a local and a global name.");
         c.report(kind, vec![global.spot, local.spot], text);
     }
 }

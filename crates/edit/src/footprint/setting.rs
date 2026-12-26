@@ -88,7 +88,7 @@ pub(super) fn set(f: &mut Footprint, items: &[Item], to: &Setting, layers: &[Lay
     if let Setting::Width(w) | Setting::TextSize(w) = to
         && *w < 0
     {
-        return Err(Error::Unfit("A size cannot be below zero."));
+        return Err(Error::Unfit("The size can't be negative."));
     }
     for &item in items {
         match item {
@@ -111,12 +111,12 @@ pub(super) fn set(f: &mut Footprint, items: &[Item], to: &Setting, layers: &[Lay
 pub(super) fn check_pad(pad: &Pad) -> Result<(), Error> {
     let (w, h) = pad.size;
     if w <= 0 || h <= 0 {
-        return Err(Error::Unfit("A pad has to be larger than nothing."));
+        return Err(Error::Unfit("The pad size must be greater than 0."));
     }
     let needs_hole = matches!(pad.kind, PadKind::Through | PadKind::Unplated);
     match pad.drill {
-        None if needs_hole => Err(Error::Unfit("A pad through the board needs a hole.")),
-        Some((dw, dh)) if dw <= 0 || dh <= 0 => Err(Error::Unfit("A hole has to be larger than nothing.")),
+        None if needs_hole => Err(Error::Unfit("A through-hole pad needs a hole.")),
+        Some((dw, dh)) if dw <= 0 || dh <= 0 => Err(Error::Unfit("The hole size must be greater than 0.")),
         Some((dw, dh)) if pad.kind == PadKind::Through && (dw > w || dh > h) => {
             Err(Error::Unfit("The hole is larger than the pad."))
         }
@@ -200,7 +200,7 @@ fn set_text(text: &mut Text, to: &Setting) -> Result<(), Error> {
         Setting::Y(y) => text.at.y = *y,
         Setting::Angle(a) => text.angle = *a,
         Setting::Layer(l) => text.layer = *l,
-        Setting::Text(words) if words.trim().is_empty() => return Err(Error::Unfit("A text needs something to say.")),
+        Setting::Text(words) if words.trim().is_empty() => return Err(Error::Unfit("The text can't be empty.")),
         Setting::Text(words) => text.text = words.clone(),
         Setting::TextSize(size) => {
             text.style.size = (*size, *size);

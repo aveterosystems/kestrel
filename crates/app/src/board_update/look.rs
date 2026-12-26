@@ -15,24 +15,24 @@ use gpui::{AppContext, Context, Window};
 use super::review::Review;
 use crate::{design::Design, layout::Rect, overlays::OverlayContent, workspace::Workspace};
 
-const FAULT: &str = "The board could not be compared with its schematic, because of a fault in this program.";
+const FAULT: &str = "Couldn't compare the board with the schematic (internal error).";
 
 impl Workspace {
     /// Why the board cannot be updated, in words for the user.
     pub(crate) fn why_no_update(&self) -> Option<String> {
         if self.design.schematic.instances.is_empty() {
-            return Some("There is no schematic to update the board from.".into());
+            return Some("No schematic to update from.".into());
         }
         let has_board = self.design.has_board || self.design.file.is_some();
-        (!has_board).then(|| "There is no board file beside this schematic.".into())
+        (!has_board).then(|| "No board file next to this schematic.".into())
     }
 
     /// Why the schematic cannot be updated from the board, in words for the user.
     pub(crate) fn why_no_back(&self) -> Option<String> {
         if self.design.schematic.instances.is_empty() {
-            return Some("There is no schematic to update.".into());
+            return Some("No schematic to update.".into());
         }
-        (!self.design.has_board).then(|| "There is no board to update the schematic from.".into())
+        (!self.design.has_board).then(|| "No board to update from.".into())
     }
 
     /// Looks for what differs and lists it as changes to the board. Without anything to list no window opens.

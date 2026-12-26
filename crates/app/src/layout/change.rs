@@ -41,7 +41,7 @@ impl Workspace {
                 self.open_tables(window, cx);
                 return;
             }
-            self.flash("No panels there. Drag one over, or pick one from the Window menu.", cx);
+            self.flash("No panels there. Drag one over or choose one from the Window menu.", cx);
             return;
         }
         self.change_layout(cx, |l| l.off[side as usize] = !l.off[side as usize]);

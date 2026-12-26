@@ -37,9 +37,9 @@ impl Workspace {
             }),
         ];
         let scope = if self.selected_on_board().is_empty() {
-            "On the whole board"
+            "Whole board"
         } else {
-            "On what is selected"
+            "Selection only"
         };
         let add = main_button("addtears", "Add teardrops", &theme)
             .debug_selector(|| "addtears".into())
@@ -86,9 +86,9 @@ impl Workspace {
                 };
                 if done.added == 0 && done.removed == 0 {
                     return Err(if adding {
-                        "No pad or via here needs a teardrop."
+                        "No pads or vias here need teardrops."
                     } else {
-                        "There are no teardrops here."
+                        "No teardrops here."
                     }
                     .into());
                 }

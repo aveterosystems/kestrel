@@ -60,15 +60,15 @@ fn pins_and_pads_are_matched_by_number() {
         (Weight::Bad, "Pin 5 has no pad on this footprint."),
         (
             Weight::Note,
-            "Pads 3, 4 have no pin on the symbol, so nothing will connect there.",
+            "Pads 3, 4 have no pin on the symbol and won't be connected.",
         ),
     ];
     assert_eq!(texts(&one), wanted);
     let free = check(&[("1", Input), ("2", Input), ("3", Input), ("4", Input), ("9", NoConnect)]);
-    assert_eq!(texts(&free), [(Weight::Good, "Every pin that connects has a pad.")]);
+    assert_eq!(texts(&free), [(Weight::Good, "Every connected pin has a pad.")]);
     let mut tab = symbol(&[("1", Input), ("2", Input), ("3", Input), ("4", Input), ("5", Input)]);
     tab.units[0].pins[4].at = Point::new(3, 0);
-    let joined = [(Weight::Note, "Pin 5 has no pad, but is joined with one that has.")];
+    let joined = [(Weight::Note, "Pin 5 has no pad, but is connected to a pin that does.")];
     assert_eq!(texts(&pins::check(&tab, &footprint)), joined);
     let pins: Vec<_> = ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8"]
         .map(|n| (n, Input))
@@ -103,12 +103,18 @@ fn only_a_model_that_fits_another_way_round_is_called_wrong() {
     let turned = right.map(|[x, y]| [y, -x]);
     let found = check(&feet(turned));
     assert_eq!((found.weight, found.turn), (Weight::Bad, Some(1)));
-    assert_eq!(found.text, "The 3D model is turned. 4 of 4 pads have no leg on them.");
+    assert_eq!(
+        found.text,
+        "The 3D model looks rotated. 4 of 4 pads have no lead on them."
+    );
     let short = [[-2.0, -1.0], [-2.0, 1.0], [2.0, 1.0], [9.0, 9.0]];
     let found = check(&feet(short));
-    assert_eq!(texts(&[found]), [(Weight::Note, "The 3D model reaches 3 of 4 pads.")]);
-    let missing = check_model(&footprint, Err("a.step was not found."));
-    assert_eq!(missing.unwrap().text, "The 3D model is missing: a.step was not found.");
+    assert_eq!(
+        texts(&[found]),
+        [(Weight::Note, "The 3D model lines up with 3 of 4 pads.")]
+    );
+    let missing = check_model(&footprint, Err("a.step wasn't found."));
+    assert_eq!(missing.unwrap().text, "The 3D model is missing: a.step wasn't found.");
 }
 
 #[test]

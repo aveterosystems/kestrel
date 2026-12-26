@@ -83,7 +83,7 @@ impl<'a> Reader<'a> {
             (ViaKind::Through, ..) => self.layers.outer_copper(),
             (_, Some(upper), Some(lower)) => (upper, lower),
             _ => {
-                notes.problem("a via that does not say which layers it joins", node);
+                notes.problem("a via without its layers", node);
                 self.layers.outer_copper()
             }
         }

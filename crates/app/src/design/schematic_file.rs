@@ -45,7 +45,7 @@ impl SchematicFile {
     pub(crate) fn refuses(&self) -> Option<&'static str> {
         let is_newer = |file: &SheetFile| file.tree.version() > SCHEMATIC_VERSION;
         let any = self.loaded.files.iter().any(is_newer);
-        any.then_some("It was made by a newer KiCad, and saving it here could lose some of it.")
+        any.then_some("It was made by a newer version of KiCad. Saving it here could lose data.")
     }
 
     /// The texts of the files that are not on disk as the schematic has them now. `written` are those that are not

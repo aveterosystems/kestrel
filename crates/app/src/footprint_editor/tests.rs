@@ -54,7 +54,7 @@ fn a_new_footprint_is_drawn_checked_and_saved(cx: &mut TestAppContext) {
     view.update_in(cx, |this, window, cx| {
         let editor = this.footprint.open.as_ref().unwrap();
         let found: Vec<_> = editor.findings.iter().map(|f| f.text.as_str()).collect();
-        assert!(found.contains(&"There is no courtyard on F.CrtYd."), "{found:?}");
+        assert!(found.contains(&"No courtyard on F.CrtYd."), "{found:?}");
         this.save_footprint_to(path.clone(), None, window, cx);
     });
     cx.run_until_parked();

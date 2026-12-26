@@ -24,12 +24,12 @@ impl Workspace {
                 .child(import_text(import))
                 .children(symbols)
         } else if self.parts.asks_kicad {
-            let text = "KiCad does not know the library of your own parts yet. It can go on KiCad’s list of libraries. \
-                 A copy of the list as it is now stays beside it.";
+            let text = "Your parts library isn't in KiCad’s library list yet. Add it to use your parts in KiCad. \
+                The current list is backed up.";
             let no = button("not in kicad", "Not now", theme)
                 .debug_selector(|| "not in kicad".into())
                 .on_click(cx.listener(|this, _, _, cx| this.answer_for_kicad(false, cx)));
-            let yes = main_button("in kicad", "Add it to the list", theme)
+            let yes = main_button("in kicad", "Add to KiCad", theme)
                 .debug_selector(|| "in kicad".into())
                 .on_click(cx.listener(|this, _, _, cx| this.answer_for_kicad(true, cx)));
             let buttons = div().flex().justify_end().gap(px(6.)).child(no).child(yes);
@@ -105,9 +105,9 @@ fn import_text(import: &Import) -> StyledText {
         ];
         let kinds = kinds.iter().filter(|(count, _)| *count > 0);
         let kinds: Vec<_> = kinds.map(|(count, what)| counted(*count, what)).collect();
-        format!("{file} holds {}. Look at it, then add the part.", listed(&kinds))
+        format!("{file} contains {}. Check it, then add the part.", listed(&kinds))
     } else {
-        format!("{file}: my parts already have {}. Replace that?", listed(&import.taken))
+        format!("{file}: {} is already in My parts. Replace it?", listed(&import.taken))
     };
     let bold = HighlightStyle {
         font_weight: Some(FontWeight::SEMIBOLD),

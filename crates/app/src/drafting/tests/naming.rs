@@ -25,7 +25,7 @@ fn the_number_of_a_label_counts_up(cx: &mut TestAppContext) {
     }
     press(cx, "p n");
     click(&view, cx, (95., 66.04));
-    assert_eq!(said(&view, cx), "Click a wire to name it.");
+    assert_eq!(said(&view, cx), "Click a wire to label it.");
     click(&view, cx, (76.2, 62.23));
     enter(cx, "D0");
     click(&view, cx, (76.2, 64.77));

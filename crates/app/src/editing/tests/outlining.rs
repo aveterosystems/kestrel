@@ -117,10 +117,7 @@ fn a_box_for_the_outline_and_a_corner_dragged_on_it(cx: &mut TestAppContext) {
     click(&view, cx, 120., 85.);
     assert_eq!(help(&view, cx), (Some("Click the opposite corner."), 2));
     click(&view, cx, 120., 95.);
-    assert_eq!(
-        said(&view, cx),
-        "A rectangle needs two corners that are apart both ways."
-    );
+    assert_eq!(said(&view, cx), "The rectangle needs a width and a height.");
     click(&view, cx, 140., 95.);
     let added = view.read_with(cx, |this, _| {
         let board = &this.design.board;

@@ -146,17 +146,16 @@ fn note(scene: &Scene, net: NetId, from: Reference, to: Reference) -> String {
     };
     let plane = |r: Reference| format!("{} on {}", net_name(scene, r.net), layer(r));
     let mend = if from.net == to.net {
-        format!("Add a via of {} beside it.", net_name(scene, from.net))
+        format!("Add a {} via next to it.", net_name(scene, from.net))
     } else {
         format!(
-            "Add a capacitor between {} and {} beside it.",
+            "Add a capacitor between {} and {} next to it.",
             net_name(scene, from.net),
             net_name(scene, to.net)
         )
     };
     format!(
-        "{} goes from over {} to over {}. Its return current has no near way between the two and spreads as noise. \
-         {mend}",
+        "{} changes reference from {} to {} with no nearby return path. {mend}",
         net_name(scene, net),
         plane(from),
         plane(to)

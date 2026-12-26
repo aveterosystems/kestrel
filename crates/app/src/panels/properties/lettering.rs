@@ -166,7 +166,7 @@ impl Workspace {
                 self.editing.words.fill(&WORDS, words, about, window, cx);
             }
             Err(why) if leaving => {
-                self.flash(format!("{why} The text stays as it was."), cx);
+                self.flash(format!("{why} The text wasn't changed."), cx);
                 self.editing.words.fill(&WORDS, shown, about, window, cx);
             }
             Err(why) => self.editing.words.refuse(&WORDS, why.to_string()),

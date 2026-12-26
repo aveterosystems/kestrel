@@ -59,10 +59,10 @@ pub(super) fn find(
             };
             let mut above = std::iter::successors(Some(at), |&n| uses[n].parent);
             if above.any(|n| uses[n].sheet == sheet as usize) {
-                return Err(Error::Unfit("A sheet cannot hold itself."));
+                return Err(Error::Unfit("A sheet can't contain itself."));
             }
             if uses.len() == MOST_USES {
-                return Err(Error::Unfit("That would make more than 10,000 sheets."));
+                return Err(Error::Unfit("That would create more than 10,000 sheets."));
             }
             let path: Arc<str> = format!("{}/{}", uses[at].path, child.uuid).into();
             uses.push(SheetInstance {

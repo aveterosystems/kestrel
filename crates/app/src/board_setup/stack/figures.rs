@@ -48,11 +48,11 @@ impl Figure {
             Self::Thickness(_) => "Thickness",
             Self::Permittivity(_) => "Dielectric constant",
             Self::LossTangent(_) => "Loss tangent",
-            Self::Ordered => "Thickness ordered",
+            Self::Ordered => "Target thickness",
             Self::Ohms(_) => "Impedance",
             Self::Gap(_) => "Gap",
             Self::AspectRatio(_) => "Aspect ratio",
-            Self::StackedMicrovias => "Microvias on each other",
+            Self::StackedMicrovias => "Max stacked microvias",
         }
     }
 
@@ -83,7 +83,7 @@ fn read_ordered(typed: &str, unit: Unit) -> Result<Option<Nm>, String> {
     }
     let length = amount::length(typed, unit)?;
     if !(MM / 10..=10 * MM).contains(&length) {
-        return Err("A board is from 0.1 to 10 mm thick.".into());
+        return Err("Board thickness must be 0.1 to 10 mm.".into());
     }
     Ok(Some(length))
 }
@@ -94,7 +94,7 @@ fn read_ohms(typed: &str) -> Result<f64, String> {
     if (10. ..=300.).contains(&ohms) {
         Ok(ohms)
     } else {
-        Err("An impedance is from 10 to 300 Ω.".into())
+        Err("Impedance must be 10 to 300 Ω.".into())
     }
 }
 
@@ -107,7 +107,7 @@ fn read_gap(typed: &str, unit: Unit) -> Result<Option<Nm>, String> {
     if (20_000..=MM).contains(&gap) {
         Ok(Some(gap))
     } else {
-        Err("A gap is from 0.02 to 1 mm.".into())
+        Err("The gap must be 0.02 to 1 mm.".into())
     }
 }
 
@@ -164,7 +164,7 @@ impl Workspace {
         match self.enter_stack_figure(figure, &words, cx) {
             Ok(()) => self.fill_stack_box(figure, window, cx),
             Err(why) if leaving => {
-                self.flash(format!("{why} {} stays as it was.", figure.name()), cx);
+                self.flash(format!("{why} {} wasn't changed.", figure.name()), cx);
                 self.fill_stack_box(figure, window, cx);
             }
             Err(why) => self.stack_page.boxes.refuse(&figure, why),

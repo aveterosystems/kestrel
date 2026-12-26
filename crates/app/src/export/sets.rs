@@ -43,14 +43,14 @@ pub(super) fn names(folder: &Path) -> Vec<String> {
 /// Why a name cannot be that of a set, in words for the user.
 pub(super) fn refusal(name: &str) -> Option<String> {
     let is_bad = name.starts_with('.') || name.chars().any(|c| "/\\:*?\"<>|".contains(c) || c.is_control());
-    is_bad.then(|| format!("A set cannot be called {name}, as that is not a name for a file."))
+    is_bad.then(|| format!("{name} isn't a valid file name."))
 }
 
 /// Reads a set. What the project's own file does not say comes from `usual`.
 pub(super) fn read(board: &Path, name: &str, usual: &Choices) -> Result<OutputSet, String> {
     let path = jobset_path(board, name);
-    let text = fs::read_to_string(&path).map_err(|e| format!("The set {name} cannot be read: {e}."))?;
-    let jobset = Jobset::parse(&text).map_err(|why| format!("The set {name} cannot be read, as {why}."))?;
+    let text = fs::read_to_string(&path).map_err(|e| format!("Couldn't read the set {name}: {e}."))?;
+    let jobset = Jobset::parse(&text).map_err(|why| format!("Couldn't read the set {name}: {why}."))?;
     let own = project_file::part(&project_file::beside(board), KEY)?;
     let kept = own.as_ref().and_then(|all| all.get(name)).cloned();
     let mut choices: Choices = kept
@@ -67,9 +67,9 @@ pub(super) fn read(board: &Path, name: &str, usual: &Choices) -> Result<OutputSe
 pub(super) fn write(board_file: &Path, board: &Board, name: &str, set: &OutputSet) -> Result<(), String> {
     let path = jobset_path(board_file, name);
     let mut jobset = match fs::read_to_string(&path) {
-        Ok(text) => Jobset::parse(&text).map_err(|why| format!("The set {name} is left as it is, as {why}."))?,
+        Ok(text) => Jobset::parse(&text).map_err(|why| format!("The set {name} wasn't changed: {why}."))?,
         Err(e) if e.kind() == ErrorKind::NotFound => Jobset::default(),
-        Err(e) => return Err(format!("The set {name} cannot be read: {e}.")),
+        Err(e) => return Err(format!("Couldn't read the set {name}: {e}.")),
     };
     jobset.set_jobs(&jobs_of(&set.choices), |job| settings(job, &set.choices, board));
     jobset.set_destination(&set.destination);
@@ -81,7 +81,7 @@ pub(super) fn write(board_file: &Path, board: &Board, name: &str, set: &OutputSe
     project_file::change_part(&own, KEY, |all| {
         all.insert(name.to_owned(), kept);
     })?;
-    write_whole(jobset.text().as_bytes(), &path).map_err(|e| format!("The set {name} could not be saved: {e}."))
+    write_whole(jobset.text().as_bytes(), &path).map_err(|e| format!("Couldn't save the set {name}: {e}."))
 }
 
 /// Deletes a set and what the project's own file keeps of it.
@@ -90,7 +90,7 @@ pub(super) fn delete(board: &Path, name: &str) -> Result<(), String> {
         all.remove(name);
     })?;
     match fs::remove_file(jobset_path(board, name)) {
-        Err(e) if e.kind() != ErrorKind::NotFound => Err(format!("The set {name} could not be deleted: {e}.")),
+        Err(e) if e.kind() != ErrorKind::NotFound => Err(format!("Couldn't delete the set {name}: {e}.")),
         _ => Ok(()),
     }
 }

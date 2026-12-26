@@ -74,7 +74,7 @@ impl Workspace {
         let copper = design.facts.copper.iter().enumerate().map(|(i, l)| {
             let name = design.layer_name(*l).to_owned();
             let on = i == self.board_shows.layer;
-            let about = format!("{}. Right-click to hide, hold to see it alone.", design.facts.role[i]);
+            let about = format!("{}. Right-click to hide. Hold to isolate.", design.facts.role[i]);
             let width = tab_width(&name, true, window);
             let tab = strip_tab(
                 ("layer", i),
@@ -107,7 +107,7 @@ impl Workspace {
             let tab = strip_tab(id, name, Some(self.printed_colour(id)), false, seen, theme)
                 .when(first, |s| s.ml(px(PART)))
                 .aria_toggled(if seen { Toggled::True } else { Toggled::False })
-                .tooltip(tip(theme, "Click to show or hide", String::new()))
+                .tooltip(tip(theme, "Show or hide", String::new()))
                 .on_click(cx.listener(move |this, _, _, cx| this.show_extra(id, cx)))
                 .on_mouse_down(
                     MouseButton::Right,
@@ -186,7 +186,7 @@ impl Workspace {
         let theme = &self.theme;
         let view = quiet("view", "View", false, theme).flex_none().tooltip(tip(
             theme,
-            "What the board shows",
+            "Board display options",
             self.keys.text("viewopts"),
         ));
         opens(view, cx, |this, at, window, cx| {

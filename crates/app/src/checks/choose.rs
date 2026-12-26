@@ -84,7 +84,7 @@ impl Workspace {
     /// Goes to the next finding in the order of its table, or to the one before, and round at the end.
     pub(crate) fn step_finding(&mut self, forward: bool, cx: &mut Context<Self>) {
         let Some(set) = self.set_to_step() else {
-            self.flash("There are no findings to go through.", cx);
+            self.flash("No findings.", cx);
             return;
         };
         let list = self.findings_in_order(set);

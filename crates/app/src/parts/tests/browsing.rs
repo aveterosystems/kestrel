@@ -24,7 +24,7 @@ fn typing_finds_a_part_and_shows_it_checked(cx: &mut TestAppContext) {
         let said: Vec<_> = part.checks.iter().map(|check| (check.weight, &*check.text)).collect();
         let wanted = [
             (Weight::Bad, "Pin 5 has no pad on this footprint."),
-            (Weight::Note, "There is no 3D model for this footprint."),
+            (Weight::Note, "No 3D model for this footprint."),
         ];
         assert_eq!(said, wanted);
     });

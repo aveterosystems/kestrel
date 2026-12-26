@@ -111,7 +111,7 @@ impl Workspace {
         let islands = [
             ("Removed", Islands::Remove),
             ("Kept", Islands::Keep),
-            ("Large ones kept", Islands::RemoveBelow(least)),
+            ("Keep large only", Islands::RemoveBelow(least)),
         ];
         let islands = self.area_chooser("Islands", &islands, pour.islands, AreaSetting::Islands, cx);
         let has_spokes = matches!(zone.join, PadJoin::Spokes | PadJoin::SpokesOnHoles);

@@ -101,9 +101,7 @@ pub(super) fn read_into(board: &mut Board, file: &Path) -> Result<(), String> {
     let test_points = test_points::read(all.get(test_points::KEY));
     board.test_points = test_points.clone().unwrap_or_default().into();
     if !is_whole {
-        return Err(
-            "Some via spans of the project are between layers that this board does not have. They are left out.".into(),
-        );
+        return Err("Skipped via spans that use layers this board doesn't have.".into());
     }
     checks.and(test_points).map(|_| ())
 }
@@ -181,7 +179,7 @@ fn checks_in(all: &Map<String, Value>) -> Result<SignalChecks, String> {
     let Some(value) = all.get(CHECKS) else {
         return Ok(SignalChecks::default());
     };
-    let wrong = |why: &str| format!("The signal checks of the project cannot be read, so they are off: {why}");
+    let wrong = |why: &str| format!("Signal checks are off, their settings couldn't be read: {why}");
     let checks = Checks::deserialize(value)
         .map_err(|e| wrong(&e.to_string()))?
         .to_model();
@@ -209,7 +207,7 @@ pub(crate) fn change_part(file: &Path, key: &str, change: impl FnOnce(&mut Map<S
     all.insert("version".into(), VERSION.into());
     let mut text = serde_json::to_vec_pretty(&all).map_err(|e| e.to_string())?;
     text.push(b'\n');
-    write_whole(&text, file).map_err(|e| format!("The project's own file could not be written: {e}."))
+    write_whole(&text, file).map_err(|e| format!("Couldn't write the project file: {e}."))
 }
 
 /// Writes a file beside the old one first, so that a crash cannot leave half of it.
@@ -225,14 +223,14 @@ fn read(file: &Path) -> Result<Map<String, Value>, String> {
     let text = match fs::read(file) {
         Ok(text) => text,
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Map::new()),
-        Err(e) => return Err(format!("{name} cannot be read: {e}.")),
+        Err(e) => return Err(format!("Couldn't read {name}: {e}.")),
     };
     let all: Map<String, Value> =
-        serde_json::from_slice(&text).map_err(|e| format!("{name} is damaged and is left as it is: {e}."))?;
+        serde_json::from_slice(&text).map_err(|e| format!("{name} is damaged and wasn't changed: {e}."))?;
     match all.get("version").and_then(Value::as_u64) {
         Some(1..=VERSION) => Ok(all),
-        Some(_) => Err(format!("{name} is from a newer version and is left as it is.")),
-        None => Err(format!("{name} does not say its version, so it is left as it is.")),
+        Some(_) => Err(format!("{name} is from a newer version and wasn't changed.")),
+        None => Err(format!("{name} has no version number and wasn't changed.")),
     }
 }
 

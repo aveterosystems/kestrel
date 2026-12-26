@@ -174,7 +174,7 @@ impl Workspace {
         let kind = same(|p| kind_name(p.kind));
         let shape = same(|p| shape_name(&p.shape));
         // A row each, as "Rounded rectangle" does not fit in half the panel.
-        let kind = self.choice_box("pad-kind-of", "Kind", kind, cx, |this| this.pad_kind_lines(false));
+        let kind = self.choice_box("pad-kind-of", "Type", kind, cx, |this| this.pad_kind_lines(false));
         let shape = self.choice_box("pad-shape-of", "Shape", shape, cx, |this| this.pad_shape_lines());
         let mut body = vec![kind.mb(px(6.)).into_any_element(), shape.mb(px(6.)).into_any_element()];
         if count == 1 {

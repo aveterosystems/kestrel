@@ -103,7 +103,7 @@ impl Workspace {
         let chosen = review.and_then(|review| review.proposal(review.chosen?));
         let (words, why) = match chosen {
             Some(proposal) => (proposal.meaning.clone(), proposal.obstacle.clone()),
-            None if review.is_some() => ("Choose a change to see it on the board and on its sheet.".into(), None),
+            None if review.is_some() => ("Select a change to see it on the board and schematic.".into(), None),
             None => (String::new(), None),
         };
         div()

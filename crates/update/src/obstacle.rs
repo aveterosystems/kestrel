@@ -11,7 +11,7 @@ pub(crate) fn obstacle(difference: &Difference, board: &Board, footprints: &Libr
     let part = difference.part.as_deref();
     match &difference.change {
         Change::Remove | Change::RemoveRepeated(_) if is_locked => {
-            Some(format!("{reference} is locked. Unlock it to take it away."))
+            Some(format!("{reference} is locked. Unlock it to remove it."))
         }
         Change::Replace(_) if is_locked => Some(format!("{reference} is locked. Unlock it to change its footprint.")),
         Change::Add => not_found(&part?.footprint, footprints).or_else(|| part.and_then(sums)),
@@ -25,7 +25,7 @@ pub(crate) fn obstacle(difference: &Difference, board: &Board, footprints: &Libr
     }
 }
 
-const SUMS: &str = "The name of its net has a sum in it, such as @{1+1}, which cannot be worked out.";
+const SUMS: &str = "Its net name contains an unsupported expression, such as @{1+1}.";
 
 fn sums(part: &Part) -> Option<String> {
     part.pins.iter().any(|pin| has_sum(&pin.net)).then(|| SUMS.to_owned())
@@ -37,12 +37,12 @@ fn has_sum(net: &str) -> bool {
 
 fn not_found(name: &str, footprints: &LibraryFootprints) -> Option<String> {
     if name.is_empty() {
-        return Some("No footprint is chosen for it in the schematic.".to_owned());
+        return Some("No footprint set in the schematic.".to_owned());
     }
     match footprints.by_name.get(name) {
         Some(Ok(_)) => None,
-        Some(Err(why)) => Some(format!("Its footprint was not found: {why}.")),
-        None if !name.contains(':') => Some(format!("Its footprint {name} does not say which library it is from.")),
-        None => Some(format!("The library of its footprint {name} cannot be read.")),
+        Some(Err(why)) => Some(format!("Footprint not found: {why}.")),
+        None if !name.contains(':') => Some(format!("Footprint {name} has no library name.")),
+        None => Some(format!("Couldn't read the library of footprint {name}.")),
     }
 }

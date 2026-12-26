@@ -64,15 +64,15 @@ impl Workspace {
             rows.push(row("Range", format!("{low:.1} to {high:.1} Ω")));
         }
         if let Some([low, high]) = judged.met {
-            rows.push(row("Edge meets", format!("{low:.1} to {high:.1} Ω")));
+            rows.push(row("Seen by the edge", format!("{low:.1} to {high:.1} Ω")));
         }
         let known = self.simulation.lines.found.is_some();
         if let Some(target) = self.target_of(signal).filter(|_| known) {
             let why = match judged.usual {
                 _ if judged.missing > 0. => "no return path",
-                None => "no figure",
-                Some(usual) if is_off(usual, target) => "most of it is off",
-                Some(_) if !judged.passes(target) => "too far off in places",
+                None => "not calculated",
+                Some(usual) if is_off(usual, target) => "off target",
+                Some(_) if !judged.passes(target) => "out of range in places",
                 Some(_) => "",
             };
             let verdict = div()
@@ -83,15 +83,9 @@ impl Workspace {
             rows.push(("Result".into(), verdict.into_any_element()));
         }
         let about = match self.target_of(signal) {
-            None => {
-                "Most single lines are made for 50 Ω, USB pairs for 90 Ω, and Ethernet, HDMI and PCI Express pairs \
-                     for 100 or 85 Ω. The data sheet says."
-                    .to_owned()
-            }
-            Some(_) => {
-                "An edge takes in half of its own time at once, so a short stretch at a pin or via counts for little."
-                    .to_owned()
-            }
+            None => "Typical targets: 50 Ω single-ended, 90 Ω USB, 85 or 100 Ω PCI Express, 100 Ω Ethernet and HDMI."
+                .to_owned(),
+            Some(_) => "Short mismatches at pins and vias are averaged over the edge.".to_owned(),
         };
         let mut body = vec![pairs(&self.theme, rows)];
         body.extend(self.unfilled_areas());
@@ -106,8 +100,8 @@ impl Workspace {
             [] => return None,
             [one] => one.text.clone(),
             many => format!(
-                "{} copper areas have never been filled, so a way back can look missing. Fill all areas, then open the \
-                 board again.",
+                "{} copper areas haven't been filled, so return paths may look missing. Fill all areas, then \
+                    reopen the board.",
                 many.len()
             ),
         };
@@ -140,23 +134,20 @@ impl Workspace {
                 ]
             }
         };
-        rows.push(("At, GHz".into(), typed.w(px(76.)).into_any_element()));
+        rows.push(("Freq., GHz".into(), typed.w(px(76.)).into_any_element()));
         let loss = own.known_loss().map_or("Not known".to_owned(), |[all, each]| {
-            format!("{} dB, {} dB in 100 mm", figure_of(all), figure_of(each))
+            format!("{} dB, {} dB per 100 mm", figure_of(all), figure_of(each))
         });
         rows.push(row("Loss", loss));
         let mut body = vec![pairs(&self.theme, rows)];
         if unknown > 0. {
             let length = unit.full(unknown, 2);
             body.push(remark(
-                format!("{length} has no impedance, so its delay and loss are not in here."),
+                format!("{length} has no impedance and isn't included."),
                 &self.theme,
             ));
         }
-        body.push(remark(
-            "All tracks of the net count, with their branches. Vias and pads do not.",
-            &self.theme,
-        ));
+        body.push(remark("Includes branches, but not vias or pads.", &self.theme));
         self.section("Length, delay and loss", "", body, window, cx)
     }
 
@@ -177,10 +168,10 @@ impl Workspace {
                     row("Neighbour", net_short(&self.full_net_name(net))),
                     row("Gap", self.unit().full(gap as f64, 3)),
                     row("Near end", share(noise.near)),
-                    row("Far end", format!("{} each 10 mm", share(noise.far * 0.01 / rise))),
+                    row("Far end", format!("{} per 10 mm", share(noise.far * 0.01 / rise))),
                 ];
                 if signal.partner.is_some() && cross.has_partner {
-                    rows.push(row("On both alike", share(noise.alike)));
+                    rows.push(row("Common mode", share(noise.alike)));
                 }
                 let edge = seconds(rise);
                 let of = if signal.partner.is_some() && cross.has_partner {
@@ -189,15 +180,12 @@ impl Workspace {
                     "on this line"
                 };
                 let about = format!(
-                    "Of a step on the neighbour, {of}, where the line is cut. For the far end the step takes {edge}, \
-                     which goes with the frequency above."
+                    "Percentage of a step on the neighbour, {of}, at the section. Far end assumes a {edge} rise \
+                        time."
                 );
                 vec![pairs(theme, rows), remark(about, theme)]
             }
-            _ => vec![remark(
-                "No other track runs close beside it on the same layer where the line is cut.",
-                theme,
-            )],
+            _ => vec![remark("No parallel track on this layer at the section.", theme)],
         };
         Some(self.section("Crosstalk", "", body, window, cx))
     }
@@ -214,15 +202,14 @@ impl Workspace {
                 vec![
                     row(
                         "Error",
-                        format!("About {} % from the grid", figure_of(trust.grid_error * 100.)),
+                        format!("About {} %, mesh only", figure_of(trust.grid_error * 100.)),
                     ),
-                    row("Holds from", from(trust.hertz.start)),
+                    row("Valid from", from(trust.hertz.start)),
                     row("Up to", from(trust.hertz.end)),
                 ],
             ));
         }
-        let smooth = "Copper is taken as smooth, as the board does not say how rough it is. Real copper loses more \
-                      above a few GHz.";
+        let smooth = "Assumes smooth copper. Real copper loses more above a few GHz.";
         let mut words = vec![smooth.to_owned()];
         words.extend(along.assumptions.iter().cloned());
         for more in answer.iter().flat_map(|a| &a.trust.assumptions) {

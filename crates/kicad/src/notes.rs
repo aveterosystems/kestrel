@@ -34,7 +34,7 @@ impl Note {
     pub(crate) fn of_project() -> Self {
         Self {
             kind: NoteKind::Problem,
-            what: "the project file, which cannot be read".into(),
+            what: "the project file (unreadable)".into(),
             count: 1,
             line: 0,
             file: 0,
@@ -45,7 +45,7 @@ impl Note {
 impl fmt::Display for Note {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let kind = match self.kind {
-            NoteKind::Problem => "Left out as wrong",
+            NoteKind::Problem => "Skipped, invalid",
             NoteKind::Unknown => "Not understood",
             NoteKind::LeftOut => "Not used",
             NoteKind::Approximate => "Not shown exactly",

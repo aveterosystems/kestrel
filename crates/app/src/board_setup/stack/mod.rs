@@ -156,16 +156,15 @@ impl Workspace {
             .items_start()
             .gap(px(10.));
         if !self.design.has_board {
-            return page.child("There is no board to stack layers for.");
+            return page.child("No board open.");
         }
         let start = button("start stack", "Start a layer stack", &self.theme)
             .debug_selector(|| "start stack".into())
             .on_click(cx.listener(|this, _, _, cx| this.change_stack(StackEdit::Start, cx)));
-        page.child(
-            div().max_w(px(460.)).text_color(self.theme.ink2).child(
-                "This board's file has no layer stack. Start one with even layers, as thick as the board is now.",
-            ),
-        )
+        page.child(div().max_w(px(460.)).text_color(self.theme.ink2).child(
+            "This board has no layer stack. Create one with evenly spaced layers at the current board \
+                    thickness.",
+        ))
         .child(start)
     }
 
@@ -214,7 +213,7 @@ impl Workspace {
         let wrong = self.stack_page.boxes.first_wrong().map(str::to_owned);
         let (said, ink) = match wrong {
             Some(why) => (why, theme.err),
-            None if self.editing.is_relayering() => ("Giving the board its other layers.".to_owned(), theme.ink3),
+            None if self.editing.is_relayering() => ("Updating the board's layers…".to_owned(), theme.ink3),
             None if matches!(self.stack_page.tab, Tab::Spans | Tab::ViaRules) => {
                 let (words, is_warning) = match self.stack_page.tab {
                     Tab::Spans => self.say_of_spans(),
@@ -223,13 +222,10 @@ impl Workspace {
                 (words, if is_warning { theme.warn } else { theme.ink3 })
             }
             None if !is_symmetric(stack) => (
-                "The two halves of the board differ, so it may bow when it is soldered.".to_owned(),
+                "The stack isn't symmetric, so the board may warp during soldering.".to_owned(),
                 theme.warn,
             ),
-            None => (
-                "Changes go into the board at once, and can be undone.".to_owned(),
-                theme.ink3,
-            ),
+            None => ("Changes apply immediately and can be undone.".to_owned(), theme.ink3),
         };
         let verdict = self.simulation.setup.ordered_thickness.map(|ordered| {
             let (text, fits) = against_order(total(stack), ordered, |v| self.unit().full(v as f64, 2));
@@ -250,7 +246,7 @@ impl Workspace {
             .child(
                 div()
                     .text_color(theme.ink3)
-                    .child(format!("Thickness ordered, {}", self.unit().name())),
+                    .child(format!("Target thickness, {}", self.unit().name())),
             )
             .child(ordered.w(px(72.)))
     }

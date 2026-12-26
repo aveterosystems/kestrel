@@ -102,7 +102,7 @@ fn work(board: &Board, question: &Question) -> Known {
 
 fn fit(stack: &Stackup, (layer, planes): (LayerId, &[LayerId]), profile: &Profile, limits: &Limits) -> Fit {
     if planes.is_empty() {
-        return Err("There is no other layer for the current to come back on.".into());
+        return Err("No other layer for the return current.".into());
     }
     let thin = *limits.width.start();
     let line = match profile.pair {

@@ -201,7 +201,7 @@ fn a_refill_that_was_asked_for_is_a_step(cx: &mut TestAppContext) {
     run(&view, cx, "redo");
     assert_eq!(copper(&view, cx), ours);
     run(&view, cx, "refill");
-    assert_eq!(said(&view, cx), "These areas are up to date.");
+    assert_eq!(said(&view, cx), "Copper areas are up to date.");
 
     // Going back a step takes back the asking as well.
     run(&view, cx, "undo");

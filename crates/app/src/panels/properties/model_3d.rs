@@ -39,10 +39,7 @@ impl Workspace {
             }
             ModelShown::Generic(generic, failed) => ("Generic", self.generic_rows(&generic, &failed)),
             ModelShown::Block(failed) => {
-                let why = format!(
-                    "No family fits this part, so a see-through block stands for it. {}",
-                    missing(&failed)
-                );
+                let why = format!("No matching package, shown as a block. {}", missing(&failed));
                 ("Block", vec![self.why(why)])
             }
         };
@@ -77,7 +74,7 @@ impl Workspace {
         fits.push(match fit.inside_courtyard {
             Some(inside) => (
                 "Courtyard".into(),
-                judged(inside, if inside { "Inside" } else { "Reaches out" }.into()),
+                judged(inside, if inside { "Inside" } else { "Outside" }.into()),
             ),
             None => row("Courtyard", "The footprint has none"),
         });
@@ -99,26 +96,22 @@ impl Workspace {
 /// Why the board's own model is not shown.
 fn missing(failed: &[Failed]) -> String {
     let Some(first) = failed.first() else {
-        return "The board's own model could not be shown.".into();
+        return "Couldn't show the board's 3D model.".into();
     };
     if first.why.ends_with("was not found.") {
-        format!("The board's own is missing: {}.", short(&first.path))
+        format!("Missing from the board: {}.", short(&first.path))
     } else {
-        format!(
-            "The board's own could not be read: {}. {}",
-            short(&first.path),
-            first.why
-        )
+        format!("Couldn't read {}. {}", short(&first.path), first.why)
     }
 }
 
 /// Where the sizes came from.
 fn source(source: &Source, failed: &[Failed]) -> String {
     match source {
-        Source::Name(name) if failed.iter().any(|f| f.path == *name) => "Sizes read from that name.".into(),
-        Source::Name(name) => format!("Sizes read from {}.", short(name)),
-        Source::Standard(_) => "Sizes are the standard ones for the package its name gives.".into(),
-        Source::Pads => "Sizes read from the pads.".into(),
+        Source::Name(name) if failed.iter().any(|f| f.path == *name) => "Size from the name.".into(),
+        Source::Name(name) => format!("Size from {}.", short(name)),
+        Source::Standard(_) => "Standard size for this package.".into(),
+        Source::Pads => "Size from the pads.".into(),
     }
 }
 

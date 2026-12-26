@@ -156,7 +156,7 @@ impl Expression {
 pub(crate) fn number(source: &str) -> Result<f64, String> {
     match parse::parse(source)?.constant() {
         Some(Value::Number(n)) if n.is_finite() => Ok(n),
-        _ => Err(format!("\"{source}\" is not a number")),
+        _ => Err(format!("\"{source}\" isn't a number")),
     }
 }
 

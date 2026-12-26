@@ -8,7 +8,7 @@ use crate::{editing::boxes::Figure, fanout::span_name, overlays::MenuLine, widge
 
 /// How many sizes that are in use a list offers.
 const OFFERED: usize = 6;
-const BY_RULES: &str = "By the rules";
+const BY_RULES: &str = "From rules";
 
 impl Workspace {
     /// The width and layer of a track, or the width, gap and layer of a pair, with `figures` under them.
@@ -68,7 +68,7 @@ impl Workspace {
             && chosen != (placed.via.size, placed.via.drill)
         {
             let is = self.via_in_words((placed.via.size, placed.via.drill));
-            let note = format!("The rules make it {is} here.");
+            let note = format!("The rules set it to {is} here.");
             body.push(
                 div()
                     .mt(px(6.))

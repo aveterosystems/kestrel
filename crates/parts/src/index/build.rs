@@ -32,7 +32,7 @@ pub fn read_index(project: &Path, folders: &KicadFolders, own: &[(LibraryKind, L
         notes.extend(
             others
                 .iter()
-                .map(|l| format!("{} is in a format that cannot be read.", l.name)),
+                .map(|l| format!("{} is in an unsupported format.", l.name)),
         );
         known
     };
@@ -70,7 +70,7 @@ pub fn read_index(project: &Path, folders: &KicadFolders, own: &[(LibraryKind, L
     index
 }
 
-const DAMAGED: &str = "The file is damaged, so parts may be missing.";
+const DAMAGED: &str = "The file is damaged. Some parts may be missing.";
 
 type Read<T> = io::Result<Kept<T>>;
 
@@ -92,9 +92,9 @@ fn read_all<'a, T: Send + Sync + Clone>(
                 found.push((library, kept));
             }
             Err(e) if e.kind() == io::ErrorKind::NotFound => {
-                notes.push(format!("{} was not found at {}.", library.name, library.path.display()));
+                notes.push(format!("{} wasn't found at {}.", library.name, library.path.display()));
             }
-            Err(e) => notes.push(format!("{} could not be read: {e}", library.name)),
+            Err(e) => notes.push(format!("Couldn't read {}: {e}", library.name)),
         }
     }
     (found, is_new)
@@ -105,7 +105,7 @@ fn symbol_library(path: &Path, old: Option<&Kept<SymbolEntry>>) -> Read<SymbolEn
     if about.is_dir() {
         // shortcut: a library that is a folder with one file for each symbol is only named, read it once KiCad's
         // own libraries come in that shape.
-        return Err(io::Error::other("it is a folder, which is not supported yet"));
+        return Err(io::Error::other("folders aren't supported yet"));
     }
     let mut sum = DefaultHasher::new();
     about.modified().ok().hash(&mut sum);

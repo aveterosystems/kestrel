@@ -52,7 +52,7 @@ impl FootprintFiles {
         self.read_changed(files.values(), is_stopped)?;
         for (id, file) in files {
             let read = self.read.get(&file).and_then(|file| file.footprint.clone());
-            let unreadable = || format!("the file {} cannot be read", file.display()).into();
+            let unreadable = || format!("couldn't read the file {}", file.display()).into();
             found.by_name.insert(id, read.ok_or_else(unreadable));
         }
         Some(found)
@@ -114,9 +114,9 @@ fn look_up<'a>(
     for (library, footprints) in used {
         let row = table.get(library);
         let why = match row.map(|row| places.footprints(row)) {
-            None => format!("no list of libraries has {library}"),
-            Some(Library::Off) => format!("the library {library} is switched off"),
-            Some(Library::Missing(path)) => format!("the library {library} was not found at {path}"),
+            None => format!("library {library} isn't in any library table"),
+            Some(Library::Off) => format!("the library {library} is disabled"),
+            Some(Library::Missing(path)) => format!("the library {library} wasn't found at {path}"),
             Some(Library::Unknown) => {
                 found.unread.push(library.into());
                 continue;
@@ -217,13 +217,13 @@ mod tests {
         assert_eq!(read.pads[&pads[0].src.unwrap()].die_length, 500_000);
         assert_eq!(why("own:C"), "the library own has no C");
         assert!(
-            why("own:bad").ends_with("bad.kicad_mod cannot be read"),
+            why("own:bad").starts_with("couldn't read the file "),
             "{}",
             why("own:bad")
         );
-        assert_eq!(why("gone:R"), "the library gone was not found at /nowhere");
-        assert_eq!(why("off:R"), "the library off is switched off");
-        assert_eq!(why("nobody:R"), "no list of libraries has nobody");
+        assert_eq!(why("gone:R"), "the library gone wasn't found at /nowhere");
+        assert_eq!(why("off:R"), "the library off is disabled");
+        assert_eq!(why("nobody:R"), "library nobody isn't in any library table");
         assert_eq!((found.unread.len(), found.by_name.len()), (1, 6));
         let again = find(&mut files);
         assert!(Arc::ptr_eq(read, again.by_name["own:R"].as_ref().unwrap()));

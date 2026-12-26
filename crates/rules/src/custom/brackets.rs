@@ -82,7 +82,7 @@ pub(super) fn read(source: &str) -> Result<Vec<Item<'_>>, Problem> {
             ')' => {
                 at += 1;
                 let Some(list) = open.pop().filter(|_| !open.is_empty()) else {
-                    return Err(Problem::new(line, "a bracket is closed that was never opened"));
+                    return Err(Problem::new(line, "unmatched closing bracket"));
                 };
                 Item {
                     line: list.line,
@@ -91,7 +91,7 @@ pub(super) fn read(source: &str) -> Result<Vec<Item<'_>>, Problem> {
                 }
             }
             _ => {
-                let (word, length) = word(&source[at..]).ok_or_else(|| Problem::new(line, "a quote is not closed"))?;
+                let (word, length) = word(&source[at..]).ok_or_else(|| Problem::new(line, "missing closing quote"))?;
                 at += length;
                 line += source[from..at].matches('\n').count();
                 Item {
@@ -107,7 +107,7 @@ pub(super) fn read(source: &str) -> Result<Vec<Item<'_>>, Problem> {
     }
     match open.pop() {
         Some(list) if open.is_empty() => Ok(list.items),
-        Some(list) => Err(Problem::new(list.line, "a bracket is not closed")),
+        Some(list) => Err(Problem::new(list.line, "missing closing bracket")),
         None => Ok(Vec::new()),
     }
 }

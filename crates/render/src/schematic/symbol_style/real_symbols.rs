@@ -52,7 +52,7 @@ fn every_pair_of_kicads_becomes_the_other_with_its_pins_in_place() {
         if pins[0] != pins[1] {
             assert_eq!(american, &"Thermistor_US");
             assert_eq!((style(one), style(other)), (None, None));
-            println!("{european}: its pins are in other places, so it stays");
+            println!("{european}: pins don't match, kept as is");
             continue;
         }
         known += 1;

@@ -175,7 +175,7 @@ pub fn make_watched(board: &Board, options: &Options, progress: &Progress) -> Op
             }),
             Err(why) => set
                 .findings
-                .push(note(FindingKind::NotRead, &format!("the ODB++ file, as {why}"))),
+                .push(note(FindingKind::NotRead, &format!("the ODB++ file ({why})"))),
         }
     }
     if contents.test_netlist {

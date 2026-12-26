@@ -17,7 +17,7 @@ impl Workspace {
         let design = self.design.clone();
         let count = design.schematic.instances.len();
         if count == 0 {
-            return vec![self.heading("No schematic", "This design has only a board.", vec![])];
+            return vec![self.heading("No schematic", "No schematic in this design.", vec![])];
         }
         let mut out = vec![self.heading(
             design.sheet_name(self.sheet).to_owned(),

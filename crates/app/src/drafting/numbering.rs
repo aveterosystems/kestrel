@@ -45,7 +45,7 @@ impl Workspace {
             split_repeated: true,
             regroup_units: false,
         };
-        self.renumber(&Command::Number(numbering), "Every part has its number already.", cx);
+        self.renumber(&Command::Number(numbering), "All parts are already numbered.", cx);
     }
 
     /// Takes the numbers away, so that R1 is R? again.
@@ -64,7 +64,7 @@ impl Workspace {
             match changed {
                 0 => nothing.to_owned(),
                 1 => "1 part has another reference.".into(),
-                many => format!("{many} parts have another reference."),
+                many => format!("Renumbered {many} parts."),
             },
             cx,
         );

@@ -29,7 +29,7 @@ impl Workspace {
                 let l = this.simulation.setup.parts.iter().find(|l| l.part == part);
                 l.map_or(String::new(), |l| l.watts.to_string())
             };
-            let typed = self.figure_field(Figure::Watts(p), format!("Power {name} gives off"), value, window, cx);
+            let typed = self.figure_field(Figure::Watts(p), format!("Power of {name}"), value, window, cx);
             let known = heat.as_ref().and_then(|h| h.parts.iter().find(|r| r.part == name));
             let warm = known.map_or("–".to_owned(), |r| format!("{:.1}", r.hottest));
             let warm = div().when(stale, |s| s.opacity(0.5)).child(warm);

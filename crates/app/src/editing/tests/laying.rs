@@ -95,7 +95,7 @@ fn a_track_on_two_layers_is_one_step(cx: &mut TestAppContext) {
     click(&view, cx, 130., 100.);
 
     assert!(!is_under_way(&view, cx));
-    assert_eq!(said(&view, cx), "Joined. This net is complete.");
+    assert_eq!(said(&view, cx), "Net complete.");
     all_has_caught_up(&view, cx);
     view.read_with(cx, |this, _| {
         let board = &this.design.board;
@@ -317,12 +317,12 @@ fn a_track_starts_from_a_connection_and_finds_its_way(cx: &mut TestAppContext) {
     view.read_with(cx, |this, _| assert_eq!(this.selection, Selection::Net(net)));
     press(cx, "ctrl-enter");
     assert!(!is_under_way(&view, cx));
-    assert_eq!(said(&view, cx), "Joined. This net is complete.");
+    assert_eq!(said(&view, cx), "Net complete.");
     all_has_caught_up(&view, cx);
     // There is nothing left to go to.
     click(&view, cx, 130., 100.);
     press(cx, "ctrl-enter");
-    assert_eq!(said(&view, cx), "Everything on this net is connected already.");
+    assert_eq!(said(&view, cx), "This net is already fully connected.");
     assert!(is_under_way(&view, cx));
 }
 
@@ -347,9 +347,9 @@ fn a_track_starts_on_copper_and_stays_on_the_board(cx: &mut TestAppContext) {
     // What the project asks for cannot be read, so nobody knows what is allowed.
     view.update(cx, |this, _| {
         let mut design = (*this.design).clone();
-        std::sync::Arc::make_mut(&mut design.demands).board = Err("The rules could not be read.".into());
+        std::sync::Arc::make_mut(&mut design.demands).board = Err("Couldn't read the rules.".into());
         this.design = design.into();
-        assert_eq!(this.why_not("route").as_deref(), Some("The rules could not be read."));
+        assert_eq!(this.why_not("route").as_deref(), Some("Couldn't read the rules."));
     });
 }
 
