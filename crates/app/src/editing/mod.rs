@@ -14,7 +14,8 @@
 //!   `copying`: the whole project under another name
 //! - `amount`: reading lengths and angles with units and sums; `boxes`: the boxes they are typed in; `typed`: how any
 //!   box shows what the design says, and keeps what is typed; `choice_figures`: boxes for what a tool makes next;
-//!   `figure_rows`: the same boxes as rows of the panel; `moving_to`: where a place that is being typed leads
+//!   `entered`: undo straight after Enter in one; `figure_rows`: the same boxes as rows of the panel;
+//!   `moving_to`: where a place that is being typed leads
 //! - `arrays`: pasting what was copied as a grid or round a circle
 
 pub(crate) mod amount;
@@ -28,6 +29,7 @@ mod choice_figures;
 mod commands;
 mod copying;
 mod documents;
+mod entered;
 mod figure_rows;
 mod groups;
 mod leaving;
@@ -51,6 +53,7 @@ use crate::design::{Design, board_file::Stamp};
 use boxes::Boxes;
 use carried::Carried;
 pub(crate) use commands::arrow;
+pub(crate) use entered::Entered;
 use groups::Grouped;
 pub(crate) use leaving::{Question, Then};
 use recovery::Recovery;

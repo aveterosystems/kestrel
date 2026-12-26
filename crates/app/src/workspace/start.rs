@@ -123,6 +123,7 @@ impl Workspace {
             overlay: None,
             toast: None,
             inputs,
+            entered: None,
             focus: cx.focus_handle(),
             panes_focus: [cx.focus_handle(), cx.focus_handle()],
             tables_focus: cx.focus_handle(),

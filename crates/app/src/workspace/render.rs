@@ -6,6 +6,7 @@ use gpui::{
     App, Context, ExternalPaths, FocusHandle, Focusable, FontFeatures, IntoElement, ParentElement, Render, Styled,
     Window, canvas, div, prelude::*, px,
 };
+use gpui_base::input::{Redo, Undo};
 
 use crate::{
     commands::{OpenRecent, Run},
@@ -75,6 +76,8 @@ impl Render for Workspace {
             .key_context("Workspace")
             .track_focus(&self.focus)
             .capture_any_mouse_down(|e, _, cx| cx.set_global(Pressed(e.position)))
+            .capture_action(cx.listener(|this, _: &Undo, window, cx| this.step_after_enter("undo", window, cx)))
+            .capture_action(cx.listener(|this, _: &Redo, window, cx| this.step_after_enter("redo", window, cx)))
             .on_action(cx.listener(|this, a: &Run, window, cx| this.run_or_edit_text(a.id, window, cx)))
             .on_action(cx.listener(|this, a: &OpenRecent, window, cx| this.open_file(a.path.clone(), window, cx)))
             .size_full()
