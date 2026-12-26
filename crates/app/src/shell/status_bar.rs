@@ -108,6 +108,13 @@ impl Workspace {
                     }))
             }))
             .when(wide > 900. && has("pointer"), |s| s.children(self.pointer_place(on)))
+            .when(
+                has("variant") && !self.has_nothing_open() && !self.in_footprint(),
+                |s| {
+                    s.child(div().mr(px(6.)).child("Variant"))
+                        .child(self.variant_chooser(cx).mr(px(10.)))
+                },
+            )
             .when(grid && on == DrawingId::Sheet, |s| {
                 let step = unit.show(schematic::GRID as f64, 3);
                 s.child(div().mr(px(10.)).child(format!("Grid {step}")))

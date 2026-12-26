@@ -74,6 +74,9 @@ impl Workspace {
         if id == "update" {
             return self.why_no_update();
         }
+        if id == "back" {
+            return self.why_no_back();
+        }
         if matches!(id, "saveas" | "savecopy") {
             return self.why_not_copy();
         }
@@ -150,8 +153,7 @@ impl Workspace {
         }
         let items = self.selection.things();
         match id {
-            "undo" => self.undo(cx),
-            "redo" => self.redo(cx),
+            "undo" | "redo" => self.step_both(id == "undo", false, cx),
             "copy" => self.copy_things(cx),
             "cut" => {
                 self.copy_things(cx);

@@ -86,8 +86,7 @@ impl Workspace {
     pub(crate) fn run_draft(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
         let items = self.chosen_on_sheets();
         match id {
-            "undo" => self.undo_draft(cx),
-            "redo" => self.redo_draft(cx),
+            "undo" | "redo" => self.step_both(id == "undo", true, cx),
             "copy" => drop(self.copy_from_sheet(&items, cx)),
             "cut" => {
                 if self.copy_from_sheet(&items, cx) {

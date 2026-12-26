@@ -115,7 +115,9 @@ impl<'a> Reader<'a> {
             b"at" | b"layer" | b"tags" | b"placed" | b"autoplace_cost90" | b"autoplace_cost180" | b"embedded_fonts" => {
             }
             b"stackup" | b"units" | b"thermal_width" | b"thermal_gap" | b"group" | b"embedded_files"
-            | b"component_classes" | b"variant" => notes.left_out(word),
+            | b"component_classes" => notes.left_out(word),
+            // `variants::footprints` reads these, as the board keeps them.
+            b"variant" => {}
             _ => return false,
         }
         true

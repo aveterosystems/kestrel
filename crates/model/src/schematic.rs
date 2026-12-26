@@ -340,4 +340,6 @@ pub struct SymbolInstance {
     pub path: Arc<str>,
     pub reference: Arc<str>,
     pub unit: u32,
+    /// How it differs in each design variant that changes it.
+    pub variants: Vec<crate::PartVariant>,
 }

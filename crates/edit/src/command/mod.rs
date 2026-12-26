@@ -141,6 +141,8 @@ pub enum Command {
         remove: Vec<Item>,
         add: Vec<New>,
     },
+    /// Other design variants, or other ways for parts to differ in them.
+    Variants(Variants),
 }
 
 /// What was done to lay tracks and vias, which is what the step is called.
@@ -309,6 +311,7 @@ impl Command {
             Self::Stack(edit) => stack::change(&mut draft.board, edit)?,
             Self::SignalChecks(to) => signal_checks::change(&mut draft.board, to)?,
             Self::Reshape { change, remove, add } => locked = reshape::reshape(&mut draft, change, remove, add)?,
+            Self::Variants(to) => draft.board.variants = to.clone(),
         }
         let outcome = draft.finish(board, locked);
         let after = outcome.change.after;
@@ -342,6 +345,7 @@ impl Command {
             Self::Stack(_) => "Change layer stack",
             Self::SignalChecks(_) => "Change signal checks",
             Self::Reshape { .. } => "Change shape",
+            Self::Variants(_) => "Change variants",
         }
     }
 }

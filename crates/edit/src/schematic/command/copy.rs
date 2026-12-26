@@ -226,6 +226,7 @@ fn settle_symbol(
         path: path.clone(),
         reference: reference.clone(),
         unit,
+        variants: Vec::new(),
     };
     s.instances = paths.iter().map(instance).collect();
     follow_first_use(s);

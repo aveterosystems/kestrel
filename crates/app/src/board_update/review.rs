@@ -125,7 +125,7 @@ impl Workspace {
     pub(super) fn match_parts(&mut self, by_reference: bool, window: &mut Window, cx: &mut Context<Self>) {
         if self.board_update.by_reference != by_reference {
             self.board_update.by_reference = by_reference;
-            self.review_update(window, cx);
+            self.review(false, window, cx);
         }
     }
 

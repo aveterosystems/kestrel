@@ -25,8 +25,13 @@ pub(in crate::schematic) fn follow(
     fresh: &HashSet<Item>,
     now: impl Fn(Item) -> Option<Item>,
 ) -> Schematic {
+    let style = &whole.style;
+    let fitted = style
+        .variant
+        .as_ref()
+        .map(|variant| schematic.fitted(variant, instance));
+    let schematic = fitted.as_ref().unwrap_or(schematic);
     let mut out = schematic.clone();
-    let style = whole.style;
     let own = Page::new(schematic, instance).filter(|_| style.symbols != SymbolStyle::AsDrawn);
     let (Some(own), Some(was)) = (own, Page::new(&whole.schematic, whole.instance)) else {
         return out;

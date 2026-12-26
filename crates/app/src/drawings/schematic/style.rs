@@ -31,6 +31,7 @@ impl Workspace {
                 Lettering::Plex
             },
             symbols: self.settings.symbol_style,
+            variant: self.design.sheet_style.variant.clone(),
         }
     }
 

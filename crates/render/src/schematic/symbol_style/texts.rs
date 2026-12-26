@@ -32,7 +32,7 @@ pub(super) type Shifts = Vec<((usize, usize), Point)>;
 
 /// How far to move the texts on one use of a sheet, whose symbols are in this style already, so that they keep off
 /// everything on it. `found` tells of each symbol in its library that got another body.
-pub(super) fn make_room(page: &Page, style: SheetStyle, found: &[Option<Found>]) -> Shifts {
+pub(super) fn make_room(page: &Page, style: &SheetStyle, found: &[Option<Found>]) -> Shifts {
     let redrawn = page.sheet().symbols.iter().enumerate().filter_map(|(i, symbol)| {
         let found = found.get(symbol.def?)?.as_ref()?;
         Some(Drawn::new(page, i, found, style))
@@ -51,7 +51,7 @@ pub(super) fn make_room(page: &Page, style: SheetStyle, found: &[Option<Found>])
 }
 
 /// The same for one symbol, which only keeps its texts off itself.
-pub(super) fn make_own_room(page: &Page, i: usize, style: SheetStyle, found: &Found) -> Shifts {
+pub(super) fn make_own_room(page: &Page, i: usize, style: &SheetStyle, found: &Found) -> Shifts {
     let drawn = Drawn::new(page, i, found, style);
     if drawn.covered.is_empty() {
         return vec![];
@@ -93,7 +93,7 @@ pub(super) struct Drawn {
 }
 
 impl Drawn {
-    pub(super) fn new(page: &Page, i: usize, found: &Found, style: SheetStyle) -> Self {
+    pub(super) fn new(page: &Page, i: usize, found: &Found, style: &SheetStyle) -> Self {
         let symbol = &page.sheet().symbols[i];
         let mut painter = Painter::new(symbol.place.at, style.lettering);
         draw::symbol(&mut painter, page, i);

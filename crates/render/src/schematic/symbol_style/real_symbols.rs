@@ -192,11 +192,13 @@ fn no_text_of_real_schematics_lies_on_a_new_body() {
             let sheet_style = SheetStyle {
                 lettering,
                 symbols: style,
+                variant: None,
             };
-            let scene = SheetScene::styled(&loaded.schematic, 0, &nets, sheet_style).unwrap();
+            let scene = SheetScene::styled(&loaded.schematic, 0, &nets, sheet_style.clone()).unwrap();
             let plain = SheetStyle {
                 lettering,
                 symbols: AsDrawn,
+                variant: None,
             };
             let own = SheetScene::styled(&loaded.schematic, 0, &nets, plain).unwrap();
             let sheet = own.sheet();
@@ -214,7 +216,7 @@ fn no_text_of_real_schematics_lies_on_a_new_body() {
                     continue;
                 };
                 let covered = |page: &Page| {
-                    let drawn = Drawn::new(page, i, &found, sheet_style);
+                    let drawn = Drawn::new(page, i, &found, &sheet_style);
                     drawn.covered.iter().map(|text| text.0).collect::<Vec<_>>()
                 };
                 let (before, after) = (covered(&crowded), covered(&scene.page()));

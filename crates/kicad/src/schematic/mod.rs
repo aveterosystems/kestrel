@@ -66,6 +66,8 @@ pub struct LoadedSchematic {
     pub files: Vec<SheetFile>,
     /// What the files hold that the model does not, or not exactly.
     pub notes: Vec<Note>,
+    /// The design variants the project file lists.
+    pub variants: Vec<ecad_model::Variant>,
 }
 
 /// Reads a sheet and every sheet below it, with bus aliases from the project file next to it.
@@ -114,5 +116,6 @@ fn with_sheets_below(
         schematic,
         files,
         notes,
+        variants: project.map(|p| p.variants.clone()).unwrap_or_default(),
     })
 }

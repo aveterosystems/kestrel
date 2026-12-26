@@ -177,7 +177,7 @@ fn what_is_carried_keeps_the_style_and_its_texts(cx: &mut TestAppContext) {
     });
     let last = shown(&view, cx);
     assert!(Arc::ptr_eq(last.whole(), &last));
-    let anew = SheetScene::styled(&last.schematic, 0, &last.nets, last.style);
+    let anew = SheetScene::styled(&last.schematic, 0, &last.nets, last.style.clone());
     assert_eq!(last.counts(), anew.unwrap().counts());
 }
 

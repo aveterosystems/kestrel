@@ -289,3 +289,34 @@ fn the_version_tells_whether_there_is_anything_to_save() {
     h.apply(&nudge(1.0)).unwrap();
     assert_ne!(h.version(), saved);
 }
+
+#[test]
+fn a_change_of_variants_is_one_step_and_comes_back() {
+    let mut h = history();
+    let uuid = part(h.board(), "R1").uuid.clone();
+    let cheap: Arc<str> = "Cheap".into();
+    let left_out = PartVariant {
+        name: cheap.clone(),
+        do_not_fit: Some(true),
+        ..Default::default()
+    };
+    let variants = Variants {
+        list: Arc::new(vec![Variant {
+            name: cheap,
+            description: "".into(),
+        }]),
+        parts: Arc::new([(uuid, vec![left_out])].into_iter().collect()),
+    };
+    // Nothing on the board moves, and still it is a step.
+    let change = h.apply(&Command::Variants(variants.clone())).unwrap().change;
+    assert!(change.revaried && !change.is_empty());
+    assert_eq!(h.to_undo(), Some("Change variants"));
+    assert!(h.board().fitted("Cheap").footprints.iter().any(|f| f.flags.do_not_fit));
+    h.undo().unwrap();
+    assert!(h.board().variants.list.is_empty() && h.board().variants.parts.is_empty());
+    h.redo().unwrap();
+    assert_eq!(
+        (&h.board().variants.list, &h.board().variants.parts),
+        (&variants.list, &variants.parts)
+    );
+}

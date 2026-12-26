@@ -126,7 +126,7 @@ impl SheetsAgain {
             scene: if is_same {
                 design.scene.clone()
             } else {
-                Arc::new(Scene::build(&board))
+                Arc::new(Scene::build(&design.fitted(&board)))
             },
             differences: if design.has_board {
                 compare(&schematic, &nets, &board, by)
@@ -156,7 +156,7 @@ fn scene_of(design: &Design, schematic: &Schematic, at: usize, nets: &Arc<Nets>)
     });
     known
         .map(|scene| scene.with_nets(schematic, nets))
-        .or_else(|| SheetScene::styled(schematic, at, nets, design.sheet_style))
+        .or_else(|| SheetScene::styled(schematic, at, nets, design.sheet_style.clone()))
         .map(Arc::new)
 }
 

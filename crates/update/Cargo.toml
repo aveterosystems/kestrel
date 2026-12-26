@@ -10,10 +10,10 @@ ecad-check = { path = "../check" }
 ecad-connect = { path = "../connect" }
 ecad-edit = { path = "../edit" }
 ecad-model = { path = "../model" }
+ecad-nets = { path = "../nets" }
 
 [dev-dependencies]
 ecad-kicad = { path = "../kicad" }
-ecad-nets = { path = "../nets" }
 serde_json = "1"
 
 [lints]

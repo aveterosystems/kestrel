@@ -32,6 +32,9 @@ impl Workspace {
         else {
             return;
         };
+        if self.board_update.toward_schematic {
+            return self.make_back(window, cx);
+        }
         let (accepted, footprints, state) = (review.differences(), review.footprints.clone(), review.state);
         let words = words(review);
         self.close_overlay(window, cx);
@@ -46,6 +49,39 @@ impl Workspace {
                     this.flash("The board was changed meanwhile, so it was not updated.", cx);
                 }
                 Some((begun, update)) => this.take_update(begun, update, words, cx),
+            });
+        }));
+    }
+
+    /// Makes what was accepted on the way back, as one step on the schematic.
+    fn make_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(review) = &self.board_update.review else {
+            return;
+        };
+        let (accepted, state, words) = (
+            review.accepted().cloned().collect::<Vec<_>>(),
+            review.state,
+            words(review),
+        );
+        self.close_overlay(window, cx);
+        let schematic = self.design.schematic.clone();
+        let work = move || ecad_update::back::plan(&schematic, &accepted);
+        let made = cx.background_spawn(async move { catch_unwind(AssertUnwindSafe(work)).ok() });
+        self.board_update.working = Some(cx.spawn(async move |this, cx| {
+            let made = made.await;
+            let _ = this.update(cx, |this, cx| match made {
+                None => this.flash(FAULT, cx),
+                Some(_) if this.update_state() != state => {
+                    this.flash("The schematic was changed meanwhile, so it was not updated.", cx);
+                }
+                Some(Err(why)) => this.flash(format!("Nothing was changed: {why}"), cx),
+                Some(Ok(outcomes)) => {
+                    this.draft_as_one(&outcomes, "Update schematic from board", cx);
+                    if matches!(this.view, View::Board) {
+                        this.set_view(View::Schematic, cx);
+                    }
+                    this.flash(words, cx);
+                }
             });
         }));
     }

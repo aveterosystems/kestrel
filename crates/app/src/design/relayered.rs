@@ -40,7 +40,7 @@ impl Design {
         let board = history.board().clone();
         let design = Self {
             facts: Arc::new(Facts::new(&board, &self.schematic, &self.nets)),
-            scene: Arc::new(Scene::build(&board)),
+            scene: Arc::new(Scene::build(&self.fitted(&board))),
             demands: Arc::new(file.demands(&self.demands)),
             board,
             file: Some(file),

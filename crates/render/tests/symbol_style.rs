@@ -38,7 +38,11 @@ fn scene(schematic: &Schematic, symbols: SymbolStyle) -> SheetScene {
 
 fn lettered(schematic: &Schematic, symbols: SymbolStyle, lettering: Lettering) -> SheetScene {
     let nets = Arc::new(Nets::build(schematic));
-    let style = SheetStyle { lettering, symbols };
+    let style = SheetStyle {
+        lettering,
+        symbols,
+        variant: None,
+    };
     SheetScene::styled(schematic, 0, &nets, style).unwrap()
 }
 

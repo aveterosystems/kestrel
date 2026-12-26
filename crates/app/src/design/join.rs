@@ -65,7 +65,13 @@ pub(crate) fn joined(
             .collect();
         let mut parts: Vec<Footprint> = vec![];
         let mut at: HashMap<&str, usize> = HashMap::new();
-        for page in (0..schematic.instances.len()).filter_map(|i| Page::new(schematic, i)) {
+        let mut varied = HashMap::new();
+        for (path, page) in schematic
+            .instances
+            .iter()
+            .zip(0..)
+            .filter_map(|(u, i)| Some((&u.path, Page::new(schematic, i)?)))
+        {
             for (i, y) in (0..).zip(page.sheet().symbols.iter()) {
                 let name = page.reference(y);
                 if name.starts_with('#') {
@@ -75,12 +81,22 @@ pub(crate) fn joined(
                     parts.push(part(name, y));
                     parts.len() - 1
                 });
+                // The made up part goes by the uuid of its symbol, so a sheet used twice gives the variants of its first use.
+                let own = y
+                    .instances
+                    .iter()
+                    .find(|u| u.path == *path)
+                    .filter(|u| !u.variants.is_empty());
+                if let Some(own) = own {
+                    varied.entry(y.uuid.clone()).or_insert_with(|| own.variants.clone());
+                }
                 parts[k]
                     .pads
                     .extend(symbol_pads(&page, i, nets, |net| known.get(nets.name(net)).copied()));
             }
         }
         board.footprints = Arc::new(parts.into_iter().map(Arc::new).collect());
+        board.variants.parts = Arc::new(varied);
     }
     board
 }

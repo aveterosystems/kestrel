@@ -5,7 +5,7 @@
 //!
 //! `geometry` holds points, boxes and arcs. `board` and `schematic` hold the two halves of a design,
 //! `symbol_place` how a symbol lies on its sheet, `pin_functions` what its pins do, `settings` and `erc_settings` what a project asks of
-//! each, and `libraries` what a schematic can take its parts from.
+//! each, `libraries` what a schematic can take its parts from, and `variant` the ways one design is built.
 
 mod board;
 mod erc_settings;
@@ -15,6 +15,7 @@ mod pin_functions;
 mod schematic;
 mod settings;
 mod symbol_place;
+mod variant;
 
 pub use board::*;
 pub use erc_settings::*;
@@ -23,6 +24,7 @@ pub use libraries::*;
 pub use schematic::*;
 pub use settings::*;
 pub use symbol_place::*;
+pub use variant::*;
 
 /// Where an item came from in its file, so a save can change that place and leave the rest alone.
 /// `None` or a number from [`MADE`] up for things made in the app. The rest means something only to the
