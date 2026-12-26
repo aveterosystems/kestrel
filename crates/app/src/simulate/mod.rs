@@ -13,12 +13,11 @@
 //! - `stale`: dropping them when the board is edited
 //! - `picture`: turning an answer into colours over the board; `scale`: the bar that says what the colours mean
 //! - `pointer`: what the pointer finds on the painted board, and clicks on it
-//! - `panel`: the figures, in the properties panel; `drawn_text`: words in its drawings
+//! - `panel`: the figures, in the properties panel
 //! - `signals`: impedance along lines, which has a solver, colours and marks of its own
 
 mod cables;
 mod chips;
-mod drawn_text;
 mod fields;
 mod figures;
 mod flow;

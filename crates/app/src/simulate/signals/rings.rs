@@ -4,11 +4,7 @@ use ecad_model::{LayerId, Point};
 use ecad_sim::signals::{LayerChange, Signal};
 use gpui::{App, Bounds, Corners, Pixels, Window, fill, point, px, size};
 
-use crate::{
-    simulate::{drawn_text::write, signals::Scope},
-    theme::Theme,
-    workspace::Workspace,
-};
+use crate::{simulate::signals::Scope, theme::Theme, widgets::write, workspace::Workspace};
 
 /// Interface pixels across a ring, and of a letter in its label.
 const RING: f32 = 15.;

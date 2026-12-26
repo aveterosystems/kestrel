@@ -12,11 +12,11 @@ use crate::{
     drawings::{DrawingId, shows::OtherLayers},
     simulate::{
         ResultKind,
-        drawn_text::write,
         panel::FEW,
         signals::{Place, Scope, judge::middle, pins, rings},
     },
     theme::Theme,
+    widgets::write,
     workspace::{View, Workspace},
 };
 

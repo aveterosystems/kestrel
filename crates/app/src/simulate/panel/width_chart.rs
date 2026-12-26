@@ -4,17 +4,15 @@ use std::{cell::Cell, rc::Rc};
 
 use ecad_model::to_mm;
 use gpui::{
-    AnyElement, App, Bounds, Context, Hsla, InteractiveElement, IntoElement, MouseMoveEvent, ParentElement,
-    PathBuilder, Pixels, Styled, Window, canvas, div, fill, point, prelude::*, px, size,
+    AnyElement, App, Bounds, Context, InteractiveElement, IntoElement, MouseMoveEvent, ParentElement, PathBuilder,
+    Pixels, Styled, Window, canvas, div, point, prelude::*, px,
 };
 
 use crate::{
     settings::Unit,
-    simulate::{
-        drawn_text::{write, write_from},
-        signals::Worked,
-    },
+    simulate::signals::Worked,
     theme::Theme,
+    widgets::{dot, line, write, write_from},
     workspace::Workspace,
 };
 
@@ -186,21 +184,5 @@ impl Chart {
         let aside = if back { px(-6.) } else { px(6.) };
         let label = point(at((wide, z)).x + aside, at((wide, high)).y - px(8.));
         write_from(&text, label, back, 11.5, theme.ink, window, cx);
-    }
-}
-
-fn line(points: &[gpui::Point<Pixels>], wide: f32, ink: Hsla, window: &mut Window) {
-    let mut path = PathBuilder::stroke(px(wide));
-    path.add_polygon(points, false);
-    if let Ok(path) = path.build() {
-        window.paint_path(path, ink);
-    }
-}
-
-/// A dot with a ring of the ground round it, so that it stands off the line.
-fn dot(at: gpui::Point<Pixels>, ink: Hsla, ground: Hsla, window: &mut Window) {
-    for (wide, ink) in [(12., ground), (8., ink)] {
-        let dot = Bounds::centered_at(at, size(px(wide), px(wide)));
-        window.paint_quad(fill(dot, ink).corner_radii(px(wide / 2.)));
     }
 }
