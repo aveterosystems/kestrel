@@ -23,12 +23,13 @@ impl Workspace {
                     1 => "1 version".to_owned(),
                     count => format!("{count} versions"),
                 }),
+            Panel::Assistant => self.assistant_in_short(),
             Panel::History | Panel::Tables => String::new(),
         }
     }
 
     /// The thing the properties are of.
-    fn selection_in_short(&self) -> String {
+    pub(crate) fn selection_in_short(&self) -> String {
         if let Some(group) = self.group_name() {
             return group;
         }

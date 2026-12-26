@@ -1,11 +1,12 @@
 use serde_json::json;
 
 use crate::layout::{
-    DropMove, FOOT, Frame, Gap, Layout,
+    BUILT_IN, DropMove, FOOT, Frame, Gap, Layout,
     Panel::{self, *},
     Panes, Part, Rect, Side, TableTab,
     arrange::STATUS,
     built_in,
+    saved::before_assistant,
 };
 
 const WIN: (f32, f32) = (1480., 872.);
@@ -224,7 +225,7 @@ fn an_older_standard_becomes_the_new_one_and_an_own_arrangement_stays() {
     let old = |change: fn(&mut Layout)| {
         let mut l = Layout {
             tool_names: false,
-            ..built_in("Two sides")
+            ..before_assistant("Two sides")
         };
         l.size[1] = 300.;
         l.bring_up(Simulation);
@@ -238,7 +239,8 @@ fn an_older_standard_becomes_the_new_one_and_an_own_arrangement_stays() {
     };
     let (_, v) = old(|_| {});
     let l = Layout::read_last(&v);
-    assert_eq!((&l.zones, &l.fold), (&Layout::default().zones, &Layout::default().fold));
+    let new = Layout::default();
+    assert_eq!((&l.zones, &l.fold, &l.hidden), (&new.zones, &new.fold, &new.hidden));
     assert!(l.tool_names && l.size[1] == 300.);
     // Whoever had closed the left side finds its panel folded.
     let (_, v) = old(|l| l.off[0] = true);
@@ -250,6 +252,26 @@ fn an_older_standard_becomes_the_new_one_and_an_own_arrangement_stays() {
     // Two sides chosen since then stay two.
     let v = serde_json::to_value(built_in("Two sides")).expect("plain data");
     assert_eq!(Layout::read_last(&v), built_in("Two sides"));
+}
+
+#[test]
+fn the_assistant_joins_the_layouts_nobody_changed() {
+    let read = |mut layout: Layout, change: fn(&mut Layout)| {
+        change(&mut layout);
+        let mut v = serde_json::to_value(&layout).expect("plain data");
+        v["version"] = json!(2);
+        Layout::read_last(&v)
+    };
+    for name in BUILT_IN {
+        assert_eq!(read(before_assistant(name), |_| ()), built_in(name));
+    }
+    // It isn't put into an arrangement of the user's own, but is there to be asked for.
+    let mut own = read(before_assistant("Standard"), |l| l.move_to(Browse, Side::Left, 0));
+    assert!(!own.is_on(Assistant));
+    own.show(Assistant, true);
+    assert!(!own.is_on(Assistant), "not while it is switched off");
+    own.assistant = true;
+    assert!(own.is_seen(Assistant));
 }
 
 #[test]

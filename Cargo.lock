@@ -1392,6 +1392,7 @@ version = "0.1.0-alpha.1"
 dependencies = [
  "async-channel",
  "crc32fast",
+ "ecad-assist",
  "ecad-canvas",
  "ecad-check",
  "ecad-compare",
@@ -1429,6 +1430,13 @@ dependencies = [
  "serde",
  "serde_json",
  "ttf-parser",
+]
+
+[[package]]
+name = "ecad-assist"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]

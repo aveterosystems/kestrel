@@ -1,0 +1,123 @@
+//! Asks real questions about a real board, and holds every figure of the answers against what the tools said. It runs
+//! on the Claude account of whoever starts it.
+//!
+//! `TRY_FILE=<board> TRY_QUESTIONS=<file with a question on each line> cargo test --release -p ecad-app
+//! assistant::trial -- --ignored --nocapture`
+
+use std::{
+    path::Path,
+    sync::{Arc, Mutex, mpsc},
+    time::Duration,
+};
+
+use ecad_assist::{Agent, Event, Start, Tool, Tools, find};
+use gpui::TestAppContext;
+use serde_json::Value;
+
+use super::{asking::instructions, tools::Reader};
+use crate::{design::open::open_design, workspace::tests::open};
+
+/// Longer than any answer should take.
+const PATIENCE: Duration = Duration::from_secs(300);
+
+/// Keeps all that the tools say.
+struct Overheard {
+    reader: Reader,
+    said: Mutex<String>,
+}
+
+impl Tools for Overheard {
+    fn list(&self) -> Vec<Tool> {
+        self.reader.list()
+    }
+
+    fn call(&self, name: &str, given: &Value) -> Result<String, String> {
+        let answer = self.reader.call(name, given);
+        let text = answer.as_ref().unwrap_or_else(|why| why);
+        *self.said.lock().unwrap() += &format!("\n\n{name} {given}\n{text}");
+        answer
+    }
+}
+
+#[gpui::test]
+#[ignore = "asks Claude, on the account of whoever runs it"]
+fn real_questions(cx: &mut TestAppContext) {
+    let given = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set"));
+    let questions = std::fs::read_to_string(given("TRY_QUESTIONS")).unwrap();
+    let (view, cx) = open(open_design(Path::new(&given("TRY_FILE"))).unwrap(), cx);
+    for question in questions.lines().filter(|line| !line.is_empty()) {
+        let known = view.update(cx, |this, _| this.known());
+        let overheard = Arc::new(Overheard {
+            reader: Reader {
+                known: Arc::new(Mutex::new(Some(Arc::new(known)))),
+                tell: Box::new(|_| ()),
+            },
+            said: Mutex::default(),
+        });
+        let answer = answer(question, overheard.clone());
+        let said = overheard.said.lock().unwrap();
+        println!("\n=== {question}\n{answer}");
+        println!(
+            "--- figures no tool gave: {:?}",
+            unfounded(&answer, &format!("{question}\n{said}"))
+        );
+        if std::env::var("TRY_ALL").is_ok() {
+            println!("--- the tools said:{said}");
+        }
+    }
+}
+
+fn answer(question: &str, tools: Arc<dyn Tools>) -> String {
+    let (tell, heard) = mpsc::channel();
+    let start = Start {
+        program: find().expect("Claude Code is installed"),
+        instructions: instructions(),
+        tools,
+    };
+    let agent = Agent::start(start, move |event| drop(tell.send(event))).unwrap();
+    agent.say(question).unwrap();
+    let mut answer = String::new();
+    loop {
+        match heard.recv_timeout(PATIENCE).expect("an answer in time") {
+            Event::Words(words) => answer += &words,
+            Event::Paragraph => answer += "\n\n",
+            Event::Done => return answer,
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+/// The figures of an answer that are in nothing it was told, however it rounded them or whichever prefix it gave them.
+fn unfounded(answer: &str, told: &str) -> Vec<String> {
+    let told: Vec<f64> = figures(told).iter().filter_map(|figure| figure.parse().ok()).collect();
+    let is_told = |figure: &String| {
+        let decimals = figure.split_once('.').map_or(0, |(_, after)| after.len());
+        let half = 0.501 * 10f64.powi(-(decimals as i32));
+        let value: f64 = figure.parse().unwrap_or_default();
+        let is_it = |told: &f64| {
+            [1., 1e3, 1e-3]
+                .iter()
+                .any(|prefix| (told * prefix - value).abs() <= half)
+        };
+        told.iter().any(is_it)
+    };
+    figures(answer).into_iter().filter(|figure| !is_told(figure)).collect()
+}
+
+/// Every number that isn't part of a name.
+fn figures(text: &str) -> Vec<String> {
+    let words = text.split(|c: char| !(c.is_alphanumeric() || "._+".contains(c)));
+    let figure = |word: &str| {
+        let word = word.trim_matches(|c: char| !c.is_ascii_digit());
+        (!word.is_empty() && word.parse::<f64>().is_ok()).then(|| word.to_owned())
+    };
+    let starts = |word: &&str| word.starts_with(|c: char| c.is_ascii_digit());
+    words.filter(starts).filter_map(figure).collect()
+}
+
+#[test]
+fn a_figure_that_nobody_gave_is_found() {
+    let told = "U3 is 1.236 mm from C8, 0.0678 V lost";
+    assert!(unfounded("**U3**: 1.24 mm from `C8`, 67.8 mV.", told).is_empty());
+    assert_eq!(unfounded("1.25 mm, and U99.", told), ["1.25"]);
+}

@@ -25,7 +25,7 @@ use std::{collections::BTreeMap, path::PathBuf, rc::Rc, sync::Arc, time::Instant
 
 use ecad_canvas::Canvas;
 use gpui::{Entity, FocusHandle, KeyBinding, ScrollHandle, Subscription, Task};
-use gpui_base::input::InputState;
+use gpui_base::input::{InputState, TextareaState};
 
 use crate::{
     assembly::Assembly,
@@ -106,6 +106,8 @@ pub(crate) struct Workspace {
     pub compare: crate::compare::Compare,
     /// The versions of the project that git keeps.
     pub versions: crate::versions::Versions,
+    /// The conversation with the assistant.
+    pub assistant: crate::assistant::Assistant,
     /// The DXF drawing to import, and how.
     pub dxf: crate::dxf_import::DxfImport,
     pub export: Export,
@@ -209,6 +211,8 @@ pub(crate) struct Inputs {
     pub preset: Entity<InputState>,
     pub output_set: Entity<InputState>,
     pub version: Entity<InputState>,
+    /// The question to the assistant.
+    pub ask: Entity<TextareaState>,
 }
 
 impl Workspace {

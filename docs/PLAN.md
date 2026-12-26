@@ -174,8 +174,8 @@ Rules for every screen:
 An optional helper that runs on the user's own AI account. The app is complete without it.
 
 - **Off until switched on**, by one switch in settings. While it is off, nothing starts, nothing is sent, and no trace of it is on screen.
-- **The user's own agent.** Kestrel starts the Claude Code, Codex or other agent installed on the computer, through the Agent Client Protocol. Signing in happens in that agent. Kestrel never asks for, sees or stores its login. Check each provider's terms again before a release.
-- **It works through the command catalogue**, like a menu or a shortcut does. It reads the design, runs the real checks and simulations, and proposes edits. It has no way of its own to change a board.
+- **The user's own agent.** Kestrel starts the Claude Code installed on the computer. Codex and others can follow. Signing in happens in that agent. Kestrel never asks for, sees or stores its login. Check each provider's terms again before a release.
+- **It works through our tools only.** It reads the design and runs the real checks and simulations (built). Next it proposes edits, through the command catalogue as a menu or a shortcut does. It has no way of its own to change a board.
 - **Nothing changes unseen.** A proposed edit is drawn on the board to accept or reject, is one undo step, and is checked again afterwards.
 - **It says what it shares** before the first message in each project, and a project can be kept private for good.
 - **It can arrange the window too**: "give me a layout for routing" uses the same layout, toolbar and colour commands as the user, and is undone the same way.
@@ -324,7 +324,7 @@ This lists areas. [PARITY.md](PARITY.md) goes through 167 capabilities one by on
 | Import | Altium, Eagle, Allegro, PADS, CADSTAR, P-CAD, EasyEDA, gEDA, Fabmaster, OrCAD (v11), DipTrace (v11) | 6; use `kicad-cli pcb import` until then |
 | Calculators | Track width, via, impedance, spacing, regulators, attenuators | 6 |
 | Automation | CLI, API, plugins, package manager | CLI from 0, API 6 |
-| Assistant | Optional, on the user's own AI account | end of 2 |
+| Assistant | Optional, on the user's own AI account | questions built, edits end of 2 |
 | Projects | Templates, archive, local history (built), git (saving is built), translations | 6 |
 
 ## How we know it is right

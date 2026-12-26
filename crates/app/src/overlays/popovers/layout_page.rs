@@ -64,7 +64,8 @@ impl Workspace {
                 .into_any_element(),
         );
         out.push(heading("Panels").into_any_element());
-        for p in Panel::ALL {
+        let is_there = |p: &Panel| *p != Panel::Assistant || self.settings.assistant;
+        for p in Panel::ALL.into_iter().filter(is_there) {
             let on = self.settings.layout.is_on(p);
             out.push(
                 tick(panel_id(p), p.title(), on, &theme)
@@ -77,6 +78,13 @@ impl Workspace {
             tick("room", "Fold panels to make room", makes_room, &theme)
                 .mt(px(6.))
                 .on_click(cx.listener(move |this, _, _, cx| this.change_layout(cx, |l| l.crowded = makes_room)))
+                .into_any_element(),
+        );
+        let assistant = self.settings.assistant;
+        out.push(heading("Assistant").into_any_element());
+        out.push(
+            tick("useassistant", "Use the assistant", assistant, &theme)
+                .on_click(cx.listener(|this, _, _, cx| this.switch_assistant(cx)))
                 .into_any_element(),
         );
         out.push(heading("Two drawings").into_any_element());
