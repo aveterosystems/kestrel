@@ -1,10 +1,11 @@
 //! What the user says about a board that its files cannot hold.
 //!
 //! `cables` holds what leaves the board by wire, `readings` what was measured on it, `surroundings` the air and the
-//! materials, and `targets` what is asked of lines. `protocols` says what each net carries, and `mistakes` finds what
-//! makes no sense.
+//! materials, and `targets` what is asked of lines. `protocols` says what each net carries, `drives` what is at the ends
+//! of one, and `mistakes` finds what makes no sense.
 
 mod cables;
+mod drives;
 mod mistakes;
 mod protocols;
 mod readings;
@@ -17,6 +18,7 @@ use ecad_model::{Nm, Point};
 use serde::{Deserialize, Serialize};
 
 pub use cables::{Cable, gauge_mm2, mm2_gauge};
+pub use drives::{Drive, End, Pin};
 pub use protocols::{Carried, Carrier, Protocol};
 pub use readings::{Expected, Measured, Reading};
 pub use surroundings::{Air, Copper, Laminate, OuterCopper, Standing, WindFrom};
