@@ -62,6 +62,8 @@ pub struct Piece {
     /// Ohms of the track by itself, within about 0.3 % of a far closer look. `None` where no copper
     /// brings the current back.
     pub impedance: Option<f64>,
+    /// Seconds per metre of the track by itself, for a fast edge. `None` where the impedance is.
+    pub delay: Option<f64>,
     /// Ohms between the track and its partner. At a bend the two are taken to be as close as on both sides of it,
     /// and where they are apart it is twice the track's own.
     pub differential: Option<f64>,

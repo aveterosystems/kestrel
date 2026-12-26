@@ -7,8 +7,8 @@ use ecad_model::{Board, NetId, Point, Track};
 
 use super::copper::BoardCopper;
 use super::cut::{Cut, USUAL};
-use super::follower::ohms;
-use super::pieces::Ohms;
+use super::follower::solved;
+use super::pieces::Solved;
 use crate::impedance::section::Section;
 use crate::impedance::stackup::Stackup;
 
@@ -16,7 +16,7 @@ use crate::impedance::stackup::Stackup;
 pub(crate) struct Probe {
     stack: Stackup,
     copper: BoardCopper,
-    solved: Mutex<HashMap<Section, Ohms>>,
+    solved: Mutex<HashMap<Section, Solved>>,
 }
 
 impl Probe {
@@ -42,13 +42,14 @@ impl Probe {
         }
         let meeting = Cut::new(&USUAL, track, at, along).meeting(&self.stack, &self.copper, partner);
         let section = meeting.section?;
-        let solved = || self.solved.lock().unwrap_or_else(PoisonError::into_inner);
-        let known = solved().get(&section).copied();
-        let [own, pair] = known.unwrap_or_else(|| {
-            let found = ohms(&self.stack, &section, USUAL.fineness);
-            solved().insert(section, found);
+        let all = || self.solved.lock().unwrap_or_else(PoisonError::into_inner);
+        let known = all().get(&section).copied();
+        let found = known.unwrap_or_else(|| {
+            let found = solved(&self.stack, &section, USUAL.fineness);
+            all().insert(section, found);
             found
         });
+        let [own, pair] = found.ohms;
         // The second track is the partner only where that runs beside the first.
         pair.filter(|_| meeting.has_partner).map(|p| p / 2.0).or(own)
     }

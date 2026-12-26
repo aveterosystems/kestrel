@@ -94,6 +94,7 @@ mod tests {
             to: Point::mm(from + 0.2, 0.0),
             width: mm(0.15),
             impedance: Some(impedance),
+            delay: None,
             differential,
             apart: false,
             path: Return::Whole,

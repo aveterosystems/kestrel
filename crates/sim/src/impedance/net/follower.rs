@@ -9,7 +9,7 @@ use super::AlongNet;
 use super::apart::fill_in;
 use super::copper::{BoardCopper, is_line};
 use super::cut::{Care, USUAL};
-use super::pieces::{Ohms, Sample, join, samples};
+use super::pieces::{Sample, Solved, join, samples};
 use crate::impedance::answer::on_grid;
 use crate::impedance::section::Section;
 use crate::impedance::shape::shape;
@@ -22,7 +22,7 @@ use crate::{Control, Failure, Problem};
 pub struct Follower {
     pub(super) stack: Stackup,
     pub(super) care: Care,
-    solved: HashMap<Section, Ohms>,
+    solved: HashMap<Section, Solved>,
 }
 
 impl Follower {
@@ -86,23 +86,27 @@ impl Follower {
         let new: HashSet<&Section> = sections.filter(|s| !self.solved.contains_key(*s)).collect();
         let one = |section: &Section| {
             control.check().ok()?;
-            Some((section.clone(), ohms(&self.stack, section, self.care.fineness)))
+            Some((section.clone(), solved(&self.stack, section, self.care.fineness)))
         };
-        let found: Vec<(Section, Ohms)> = new.into_par_iter().filter_map(one).collect();
+        let found: Vec<(Section, Solved)> = new.into_par_iter().filter_map(one).collect();
         self.solved.extend(found);
         control.check()
     }
 }
 
 /// Of the first track by itself, and against the second.
-pub(super) fn ohms(stack: &Stackup, section: &Section, fineness: f64) -> Ohms {
+pub(super) fn solved(stack: &Stackup, section: &Section, fineness: f64) -> Solved {
     let Ok((_, matrices)) = shape(stack, section).and_then(|s| on_grid(&s, fineness)) else {
-        return [None; 2];
+        return Solved::default();
     };
     let count = section.tracks.len();
     let against: Vec<f64> = (0..count).map(|i| [1.0, -1.0].get(i).copied().unwrap_or(0.0)).collect();
     let pair = (count > 1).then(|| matrices.impedance.between(&against, &against));
-    [Some(matrices.impedance.at(0, 0)), pair]
+    let own = matrices.impedance.at(0, 0);
+    Solved {
+        ohms: [Some(own), pair],
+        delay: Some(matrices.inductance.at(0, 0) / own),
+    }
 }
 
 fn no_line(board: &Board, net: NetId) -> Problem {
