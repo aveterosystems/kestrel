@@ -165,16 +165,16 @@ fn only_what_differs_is_called_mixed(cx: &mut TestAppContext) {
         view.read_with(cx, |this, cx| {
             let (boxes, value) = (&this.drafting.boxes, Word::Field("Value".into()));
             let words = boxes.state(&value).read(cx).value().to_string();
-            (words, boxes.placeholder(&value))
+            (words, boxes.placeholder(&value).to_owned())
         })
     };
     click(&view, cx, (50.8, 50.8));
     fill(cx, "box Value", "");
-    assert_eq!(empty(cx), (String::new(), ""));
+    assert_eq!(empty(cx), (String::new(), String::new()));
     click_with(&view, cx, (50.8, 66.04), SHIFT);
     click_on(cx, "box Value");
     click_on(cx, "another value");
-    assert_eq!(empty(cx), (String::new(), "Mixed"));
+    assert_eq!(empty(cx), (String::new(), "Mixed".to_owned()));
 }
 
 #[gpui::test]

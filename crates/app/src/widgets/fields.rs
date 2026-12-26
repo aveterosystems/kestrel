@@ -40,7 +40,7 @@ pub(crate) fn field(state: &Entity<InputState>, theme: &Theme, window: &Window, 
 /// it is empty, and a unit that stands after a figure.
 pub(crate) fn row_field(
     state: &Entity<InputState>,
-    (placeholder, unit): (&'static str, &'static str),
+    (placeholder, unit): (SharedString, &'static str),
     theme: &Theme,
     window: &Window,
     cx: &App,
