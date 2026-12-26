@@ -3,7 +3,7 @@
 //! `mod` holds the commands and carries out the plain ones. `draft` keeps track of what a command touches,
 //! `units` finds what belongs together and what is locked, `group` makes and breaks up groups, `arrange` aligns
 //! and spaces, `setting` changes one property, `area` one of a copper area, `cover` how the hole of a via is closed and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes,
-//! `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
+//! `places` puts many parts where they were found a place, `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
 //! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
 //! made of, `nets` the net classes and the colours of nets, `signal_checks` what the checks of return paths and crosstalk ask for, `test_point_checks` what those of test
 //! points ask for, and `drilling` the back drills of holes and which pads are test points. `teardrops` changes
@@ -22,6 +22,7 @@ mod group;
 mod hole;
 mod lettering;
 mod nets;
+mod places;
 mod references;
 mod reshape;
 mod setting;
@@ -53,6 +54,7 @@ pub use hole::{HoleKind, MountingHole};
 pub use lettering::{TextSetting, is_read_from_below};
 pub(crate) use nets::has_same_classes;
 pub use nets::{NetEdit, class_fits};
+pub use places::PartPlace;
 pub use setting::Setting;
 pub use signal_checks::fits as signal_checks_fit;
 pub use stack::{Relayered, SheetSetting, StackEdit, add_layers, is_symmetric, opposite, remove_layers, spans_in_use};
@@ -87,6 +89,8 @@ pub enum Command {
         items: Vec<Item>,
         about: Pivot,
     },
+    /// Parts at places of their own, each with the group it is in.
+    Place(Vec<PartPlace>),
     Delete {
         items: Vec<Item>,
     },
@@ -317,6 +321,7 @@ impl Command {
                 })?;
             }
             Self::TurnOver { items, about } => turn(&mut draft, &units(items)?, *about, Motion::Over)?,
+            Self::Place(places) => locked = places::put(&mut draft, places)?,
             Self::Delete { items } => {
                 let units = Units::of(board, items)?;
                 locked = units.locked.concat();
@@ -412,6 +417,7 @@ impl Command {
             Self::Move { .. } => "Move",
             Self::Rotate { .. } => "Rotate",
             Self::TurnOver { .. } => "Flip",
+            Self::Place(_) => "Place",
             Self::Delete { .. } => "Delete",
             Self::Duplicate { .. } => "Duplicate",
             Self::Paste { .. } => "Paste",
