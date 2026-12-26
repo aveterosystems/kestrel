@@ -17,10 +17,10 @@ impl Default for Layout {
     fn default() -> Self {
         use Panel::*;
         Self {
-            zones: [vec![], vec![Browse, Props, Simulation, History], vec![Tables]],
+            zones: [vec![], vec![Browse, Props, Simulation, History, Versions], vec![Tables]],
             tabs: BTreeSet::new(),
             front: vec![],
-            hidden: [History].into(),
+            hidden: [History, Versions].into(),
             fold: [Simulation].into(),
             fold_simulating: [Browse, Props].into(),
             simulating: false,
@@ -50,14 +50,14 @@ pub(crate) fn built_in(name: &str) -> Layout {
     let base = Layout::default();
     match name {
         "Two sides" => Layout {
-            zones: [vec![Browse], vec![Props, Simulation, History], vec![Tables]],
+            zones: [vec![Browse], vec![Props, Simulation, History, Versions], vec![Tables]],
             tabs: [Simulation].into(),
             fold: BTreeSet::new(),
             fold_simulating: BTreeSet::new(),
             ..base
         },
         "Routing" => Layout {
-            hidden: [Browse, History].into(),
+            hidden: [Browse, History, Versions].into(),
             ..base
         },
         "Review" => Layout {

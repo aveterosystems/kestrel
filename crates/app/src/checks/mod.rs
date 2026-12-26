@@ -29,7 +29,7 @@ mod table;
 mod tests;
 
 pub(crate) use before::Found;
-pub(crate) use board::strokes_of;
+pub(crate) use board::{count_on_board, strokes_of};
 
 use std::sync::{Arc, Mutex};
 

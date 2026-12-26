@@ -6,7 +6,7 @@ use std::{
     sync::Arc,
 };
 
-use ecad_compare::earlier::{self, Revision};
+use ecad_compare::versions::Revision;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, PathPromptOptions, Styled, Window, div, prelude::*, px};
 
 use super::{
@@ -16,7 +16,8 @@ use super::{
 use crate::{
     layout::TableTab,
     overlays::Popover,
-    widgets::{button, heading, press, wash},
+    versions::version_line,
+    widgets::{button, heading},
     workspace::Workspace,
 };
 
@@ -25,33 +26,18 @@ const FAULT: &str = "Couldn't compare the design (internal error).";
 impl Workspace {
     /// Opens the popover, and looks for the versions git keeps.
     pub(crate) fn ask_what_to_compare(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let mine = self
-            .design
-            .demands
-            .board_file
-            .clone()
-            .or(self.design.demands.top_sheet.clone());
-        let Some(mine) = mine else {
+        if self.file.is_none() {
             return self.flash("Save the design before comparing.", cx);
-        };
-        self.compare.revisions = None;
+        }
         self.open_popover(Popover::Compare, None, window, cx);
-        let found = cx.background_spawn(async move { earlier::revisions(&mine) });
-        cx.spawn(async move |this, cx| {
-            let found = found.await;
-            let _ = this.update(cx, |this, cx| {
-                this.compare.revisions = Some(found);
-                cx.notify();
-            });
-        })
-        .detach();
+        self.list_versions(cx);
     }
 
     pub(crate) fn compare_popover(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = self.theme.clone();
         let note = |words: &'static str| div().py(px(6.)).text_color(theme.ink3).child(words).into_any_element();
         let mut out = vec![heading("Compare with earlier version").into_any_element()];
-        match &self.compare.revisions {
+        match self.versions.list.as_deref() {
             None => out.push(note("Reading git history…")),
             Some(found) if found.is_empty() => out.push(note("This project has no git history.")),
             Some(found) => out.extend(found.iter().enumerate().map(|(i, r)| self.revision_row(i, r, cx))),
@@ -72,29 +58,13 @@ impl Workspace {
         out
     }
 
-    /// One version git keeps: its date and what it says.
+    /// One version git keeps.
     fn revision_row(&self, i: usize, revision: &Revision, cx: &mut Context<Self>) -> AnyElement {
-        let theme = &self.theme;
         let picked = revision.clone();
-        press(("revision", i), format!("Compare with {}", revision.subject), theme)
-            .h(px(36.))
-            .px(px(9.))
-            .rounded(px(8.))
-            .flex_col()
-            .items_start()
-            .justify_center()
-            .child(wash(theme.raised, 8.))
-            .child(div().relative().w_full().truncate().child(revision.subject.clone()))
-            .child(
-                div()
-                    .relative()
-                    .text_size(px(12.))
-                    .text_color(theme.ink3)
-                    .child(revision.date.clone()),
-            )
+        version_line(i, revision, false, &self.theme)
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.close_overlay(window, cx);
-                this.compare_with(From::Git(picked.clone()), window, cx);
+                this.compare_with_version(picked.clone(), window, cx);
             }))
             .into_any_element()
     }
@@ -118,6 +88,11 @@ impl Workspace {
     /// Compares with a board, schematic or project file, as the file dialogue gives it.
     pub(crate) fn compare_with_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         self.compare_with(From::File(path), window, cx);
+    }
+
+    /// Compares with a version git keeps.
+    pub(crate) fn compare_with_version(&mut self, version: Revision, window: &mut Window, cx: &mut Context<Self>) {
+        self.compare_with(From::Git(version), window, cx);
     }
 
     fn compare_with(&mut self, from: From, window: &mut Window, cx: &mut Context<Self>) {

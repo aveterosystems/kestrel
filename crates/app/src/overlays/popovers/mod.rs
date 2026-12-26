@@ -6,7 +6,7 @@
 //! - `appearance`: dark or light, schemes and colours; `colour_editor`: changing one colour
 //!
 //! The one for the columns of the bill of materials is in `bom`, the one for pasting as an array in `editing`, the one
-//! for importing a DXF drawing in `dxf_import`, the one for comparing with an earlier version in `compare`, those for
+//! for importing a DXF drawing in `dxf_import`, the one for comparing with an earlier version in `compare`, the one for saving a version in `versions`, those for
 //! teardrops, stitching, shielding and tidying in `copper_jobs`, and the one for fanning out a part in `fanout`.
 
 mod appearance;
@@ -49,6 +49,8 @@ pub(crate) enum Popover {
     Dxf,
     /// What to compare the design with, which `compare` holds.
     Compare,
+    /// What to call the next version, which `versions` holds.
+    Version,
     /// The jobs over much copper, which `copper_jobs` holds.
     Teardrops,
     Stitch,
@@ -81,6 +83,7 @@ impl Workspace {
             Popover::Array => self.array_popover(window, cx),
             Popover::Dxf => self.dxf_popover(window, cx),
             Popover::Compare => self.compare_popover(cx),
+            Popover::Version => self.version_popover(window, cx),
             Popover::Teardrops => self.teardrops_popover(window, cx),
             Popover::Stitch => self.via_rows_popover(false, window, cx),
             Popover::Shield => self.via_rows_popover(true, window, cx),
@@ -97,6 +100,7 @@ impl Workspace {
             Popover::Array => "Paste as an array",
             Popover::Dxf => "Import a DXF drawing",
             Popover::Compare => "Compare with earlier version",
+            Popover::Version => "Save a version",
             Popover::Teardrops => "Teardrops",
             Popover::Stitch => "Stitch with vias",
             Popover::Shield => "Shield with vias",
@@ -109,8 +113,8 @@ impl Workspace {
                 .id("pop")
                 .role(Role::Dialog)
                 .aria_label(name)
-                // Wide enough for the five pages of Customise as tabs.
-                .w(px(if matches!(pop, Popover::Customise(_)) {
+                // Wide enough for the five pages of Customise as tabs, and for the words of a version.
+                .w(px(if matches!(pop, Popover::Customise(_) | Popover::Version) {
                     368.
                 } else {
                     252.

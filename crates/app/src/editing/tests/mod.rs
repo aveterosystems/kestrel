@@ -14,6 +14,7 @@
 //! - `outlining`: areas and outlines drawn by clicks, and their corners
 //! - `changing_layer`: vias on the way, and every way of asking for one
 //! - `pairs_and_tuning`: both tracks of a pair, and bends that add length
+//! - `versions`: saving versions in git, what each did, and bringing one back
 //! - `copper_jobs`: teardrops, stitching, shielding and tidying
 
 mod changing;
@@ -39,6 +40,7 @@ mod signal_checks;
 mod sizes;
 mod typing;
 mod undoing;
+mod versions;
 mod via_spans;
 
 use std::{

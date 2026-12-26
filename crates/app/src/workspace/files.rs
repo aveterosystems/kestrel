@@ -159,6 +159,7 @@ impl Workspace {
         self.board_shows = BoardShows::new(&design);
         self.design = Arc::new(design);
         self.edition += 1;
+        self.forget_versions(self.file == file);
         self.file = file;
         self.browse_opened();
         self.selection = Selection::Nothing;

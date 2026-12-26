@@ -110,7 +110,10 @@ impl Layout {
         let least = (room / count.max(1.)).min(132.);
 
         let grow: Vec<usize> = (0..fronts.len()).filter(|&i| open(&fronts[i])).collect();
-        let weights: Vec<f32> = grow.iter().map(|&i| self.weight(fronts[i], 1.)).collect();
+        let weights: Vec<f32> = grow
+            .iter()
+            .map(|&i| self.weight(fronts[i], usual_height(fronts[i])))
+            .collect();
         let mut heights = vec![HEAD; fronts.len()];
         for (i, v) in grow.iter().zip(shares(room, &weights, least)) {
             heights[*i] = v;
@@ -164,6 +167,12 @@ impl Layout {
             x += w;
         }
     }
+}
+
+/// How much of a column a panel takes against the others until its edge is dragged. Versions has a chart, a list and
+/// figures below each other.
+fn usual_height(panel: Panel) -> f32 {
+    if panel == Panel::Versions { 2. } else { 1. }
 }
 
 /// Splits a length by weight, with nothing under `least`.

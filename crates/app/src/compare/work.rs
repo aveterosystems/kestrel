@@ -1,8 +1,9 @@
 //! Reading the earlier version and finding what differs, away from the window.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 
-use ecad_compare::{Difference, board::Version, boards, earlier, schematics};
+use ecad_compare::{Difference, board::Version, boards, schematics, versions};
 use ecad_kicad::LoadedBoard;
 use ecad_model::Schematic;
 
@@ -10,35 +11,52 @@ use crate::design::Design;
 
 /// Where the earlier version is.
 #[derive(Clone, Debug)]
-pub(super) enum From {
+pub(crate) enum From {
     /// A board, schematic or project file, with the others of the same name beside it.
     File(PathBuf),
     /// A version git keeps, with the words to call it by.
-    Git(earlier::Revision),
+    Git(versions::Revision),
 }
 
 /// The earlier version, as it was read.
-pub(super) struct Earlier {
+pub(crate) struct Earlier {
     /// For the user, such as `the version of 2026-12-24` or a file name.
     pub name: String,
     pub board: Option<LoadedBoard>,
     pub schematic: Option<Schematic>,
 }
 
+/// A folder for a copy of an earlier version, which goes away with this.
+pub(crate) struct Scratch(pub PathBuf);
+
+impl Scratch {
+    pub(crate) fn new() -> Self {
+        // Several versions may be read at once.
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let number = NEXT.fetch_add(1, Ordering::Relaxed);
+        Self(std::env::temp_dir().join(format!("kestrel-version-{}-{number}", std::process::id())))
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 /// Reads the earlier version of the board and schematic of the design. Says why, in words for the user, when there
 /// is nothing to compare with.
-pub(super) fn read(design: &Design, from: &From) -> Result<Earlier, String> {
+pub(crate) fn read(design: &Design, from: &From) -> Result<Earlier, String> {
     let (board_file, top_sheet) = (
         design.demands.board_file.as_deref(),
         design.demands.top_sheet.as_deref(),
     );
     let mine = board_file.or(top_sheet).ok_or("Save the design before comparing.")?;
-    let folder = std::env::temp_dir().join(format!("kestrel-compare-{}", std::process::id()));
+    let folder = Scratch::new();
     let (copy, name) = match from {
         From::File(path) => (None, file_name(path)),
         From::Git(revision) => {
-            let _ = std::fs::remove_dir_all(&folder);
-            let copy = earlier::copy_at(mine, &revision.id, &folder)?;
+            let copy = versions::copy_at(mine, &revision.id, &folder.0)?;
             (Some(copy), format!("the version of {}", revision.date))
         }
     };
@@ -60,9 +78,6 @@ pub(super) fn read(design: &Design, from: &From) -> Result<Earlier, String> {
             .map(|l| l.schematic),
         name,
     };
-    if copy.is_some() {
-        let _ = std::fs::remove_dir_all(&folder);
-    }
     if earlier.board.is_none() && earlier.schematic.is_none() {
         return Err("No board or schematic there to compare with.".to_owned());
     }
@@ -70,7 +85,7 @@ pub(super) fn read(design: &Design, from: &From) -> Result<Earlier, String> {
 }
 
 /// Everything that differs between the earlier version and the design as it is now.
-pub(super) fn differences(design: &Design, earlier: &Earlier) -> Vec<Difference> {
+pub(crate) fn differences(design: &Design, earlier: &Earlier) -> Vec<Difference> {
     let mut all = Vec::new();
     if let (Some(before), true) = (&earlier.board, design.has_board) {
         let now = Version {

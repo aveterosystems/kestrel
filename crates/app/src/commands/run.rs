@@ -266,6 +266,7 @@ impl Workspace {
             "pastemany" => self.ask_for_array(window, cx),
             "dxf" => self.ask_for_dxf(window, cx),
             "compare" => self.ask_what_to_compare(window, cx),
+            "version" => self.ask_for_version(None, window, cx),
             "fanout" => self.ask_to_fan_out(window, cx),
             "power" => self.open_power_menu(None, window, cx),
             "dnp" | "nobom" | "nopos" | "noboard" => {

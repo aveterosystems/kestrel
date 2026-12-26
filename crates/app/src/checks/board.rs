@@ -67,6 +67,14 @@ pub(super) fn check(
     Outcome { checked, found }
 }
 
+/// Errors and warnings on the board of a design that is not the one on show. `None` without a board, or without
+/// settings to check it by. This can take seconds.
+pub(crate) fn count_on_board(design: &Design) -> Option<(usize, usize)> {
+    let settings = design.demands.board.as_ref().ok().filter(|_| design.has_board)?;
+    let (found, _) = check(design, settings, None, &Mutex::default(), &Progress::default()).found?;
+    Some((found.errors, found.warnings))
+}
+
 /// Says so when the project's own rules did not count.
 fn unread_rules(rules: &Rules) -> Vec<String> {
     let line = |p: &ecad_rules::Problem| format!("Custom rules, line {}: {}", p.line, p.text);
