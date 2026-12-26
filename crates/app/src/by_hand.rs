@@ -27,6 +27,8 @@ struct Trial {
     cx: HeadlessAppContext,
     window: AnyWindowHandle,
     view: Entity<Workspace>,
+    /// The button that is down, as a move with one is a drag.
+    held: Option<MouseButton>,
 }
 
 #[test]
@@ -64,7 +66,12 @@ impl Trial {
         let window = window.unwrap().into();
         cx.simulate_window_scale_factor_change(window, 2.);
         let view = view.unwrap();
-        Self { cx, window, view }
+        Self {
+            cx,
+            window,
+            view,
+            held: None,
+        }
     }
 
     fn update(&mut self, change: impl FnOnce(&mut Workspace, &mut gpui::Window, &mut gpui::Context<Workspace>)) {
@@ -131,6 +138,7 @@ impl Trial {
     fn move_to(&mut self, position: Point<Pixels>) {
         self.send(MouseMoveEvent {
             position,
+            pressed_button: self.held,
             ..Default::default()
         });
     }
@@ -142,6 +150,7 @@ impl Trial {
     }
 
     fn press(&mut self, position: Point<Pixels>, button: MouseButton, click_count: usize) {
+        self.held = Some(button);
         self.send(MouseDownEvent {
             position,
             button,
@@ -152,6 +161,7 @@ impl Trial {
     }
 
     fn let_go(&mut self, position: Point<Pixels>, button: MouseButton, click_count: usize) {
+        self.held = None;
         self.send(MouseUpEvent {
             position,
             button,
