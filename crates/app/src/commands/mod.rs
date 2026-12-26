@@ -45,6 +45,8 @@ pub(crate) enum Place {
     Assembly,
     /// Only in the footprint editor.
     Footprint,
+    /// Only in the symbol editor.
+    Symbol,
 }
 
 /// Something the user can ask for.

@@ -8,26 +8,13 @@ pub fn part(name: &str, at: Point, pads: Vec<Pad>) -> Footprint {
         library: "Test:Part".into(),
         uuid: name.into(),
         place: Placement { at, angle: 0.0 },
-        side: Side::Top,
-        locked: false,
         properties: vec![Property {
             name: "Reference".into(),
             value: name.into(),
             text: None,
         }],
-        description: None,
-        path: None,
-        flags: FootprintFlags::default(),
         pads,
-        shapes: vec![],
-        texts: vec![],
-        zones: vec![],
-        models: vec![],
-        net_ties: vec![],
-        clearance: None,
-        pad_join: None,
-        template: None,
-        src: None,
+        ..Footprint::default()
     }
 }
 
@@ -136,17 +123,9 @@ pub fn smd(number: &str, at: Point, shape: PadShape, w: f64, h: f64, net: NetId,
         at,
         angle: 0.0,
         size: (mm(w), mm(h)),
-        offset: Point::ZERO,
-        drill: None,
         layers: [layer].into_iter().collect(),
         net,
-        function: None,
-        mask_margin: None,
-        paste_margin: None,
-        paste_ratio: None,
-        clearance: None,
-        joining: Default::default(),
-        src: None,
+        ..Pad::default()
     }
 }
 
@@ -176,8 +155,7 @@ pub fn via(b: &mut Board, net: NetId, at: Point, size: f64, drill: f64) {
         span: (F, last),
         pads: copper,
         net,
-        locked: false,
-        src: None,
+        ..Via::default()
     });
 }
 

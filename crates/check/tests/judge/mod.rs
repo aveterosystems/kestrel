@@ -31,27 +31,36 @@ pub struct Piece {
     pub walls: LayerSet,
     /// Through which layers its hole goes.
     pub drilled: LayerSet,
+    /// Where machining left only a wider hole of it.
+    pub cut: LayerSet,
     is_plated: bool,
-    copper: Vec<Blob>,
+    /// Layers where it looks the same, with what it is there.
+    copper: Vec<(LayerSet, Vec<Blob>)>,
     hole: Option<Blob>,
     bounds: [f64; 4],
 }
 
 impl Piece {
     fn new(id: ItemId, net: NetId, layers: LayerSet, copper: Vec<Blob>) -> Self {
+        Self::with_looks(id, net, vec![(layers, copper)])
+    }
+
+    fn with_looks(id: ItemId, net: NetId, copper: Vec<(LayerSet, Vec<Blob>)>) -> Self {
         let mut piece = Self {
             id,
             part: 0,
             net,
-            layers,
+            layers: LayerSet(copper.iter().fold(0, |all, (on, _)| all | on.0)),
             walls: LayerSet::default(),
             drilled: LayerSet::default(),
+            cut: LayerSet::default(),
             is_plated: false,
             copper: Vec::new(),
             hole: None,
             bounds: [f64::MAX, f64::MAX, f64::MIN, f64::MIN],
         };
-        copper.iter().for_each(|blob| piece.reach(blob.bounds()));
+        let blobs = copper.iter().flat_map(|(_, blobs)| blobs);
+        blobs.for_each(|blob| piece.reach(blob.bounds()));
         Self { copper, ..piece }
     }
 
@@ -65,9 +74,29 @@ impl Piece {
     }
 
     fn on(&self, layer: LayerId) -> &[Blob] {
-        match self.layers.contains(layer) {
-            true => &self.copper,
-            false => self.hole.as_slice(),
+        match self.copper.iter().find(|(on, _)| on.contains(layer)) {
+            Some((_, copper)) => copper,
+            None => self.hole.as_slice(),
+        }
+    }
+
+    fn blobs(&self) -> impl Iterator<Item = &Blob> {
+        self.copper.iter().flat_map(|(_, blobs)| blobs)
+    }
+
+    /// Puts what machining leaves in place of what was there.
+    fn cut(&mut self, board: &Board, machining: &Option<Box<Machining>>, at: Spot) {
+        for layer in self.all_layers().iter() {
+            let Some(width) = board.milled(machining.as_deref(), layer) else {
+                continue;
+            };
+            let hole = Blob::disc(at, width as f64 / 2.0);
+            self.reach(hole.bounds());
+            self.copper.iter_mut().for_each(|(on, _)| on.0 &= !(1 << layer.0));
+            self.copper.push((one(layer), vec![hole]));
+            self.walls.0 &= !(1 << layer.0);
+            self.layers.insert(layer);
+            self.cut.insert(layer);
         }
     }
 
@@ -86,16 +115,13 @@ impl Piece {
 
     /// The same whatever the layers.
     pub fn gap_anywhere(&self, other: &Self, limit: f64) -> Option<f64> {
-        let pairs = self
-            .copper
-            .iter()
-            .flat_map(|a| other.copper.iter().map(move |b| a.gap(b, limit)));
+        let pairs = self.blobs().flat_map(|a| other.blobs().map(move |b| a.gap(b, limit)));
         pairs.min_by(f64::total_cmp).filter(|&gap| gap < limit)
     }
 
     /// Some place on its rim, or in the middle of a line.
     pub fn middle(&self, dice: &mut Dice) -> Point {
-        let paths: Vec<&Spot> = self.copper.iter().flat_map(|blob| &blob.path).collect();
+        let paths: Vec<&Spot> = self.blobs().flat_map(|blob| &blob.path).collect();
         let [a, b] = [0, 1].map(|_| paths[dice.below(paths.len())]);
         Point::new(((a.0 + b.0) / 2.0) as Nm, ((a.1 + b.1) / 2.0) as Nm)
     }
@@ -106,18 +132,23 @@ impl Piece {
             .hole
             .as_ref()
             .filter(|_| self.drilled.contains(layer) && other.layers.contains(layer))?;
-        let gaps = other.copper.iter().map(|copper| hole.gap(copper, limit));
+        let gaps = other.on(layer).iter().map(|copper| hole.gap(copper, limit));
         gaps.min_by(f64::total_cmp).filter(|&gap| gap < limit)
     }
 
     /// The least gap where touching would join the two. A pad without a plated hole counts on its first layer
-    /// alone.
+    /// alone, and no area joins what is cut away.
     pub fn joint(&self, other: &Self) -> Option<f64> {
         let layers = |piece: &Self| match piece.id {
             ItemId::Pad(..) if !piece.is_plated => piece.layers.iter().take(1).collect(),
             _ => piece.all_layers(),
         };
-        let gaps = LayerSet(layers(self).0 & layers(other).0).iter();
+        let cut = |piece: &Self, by: &Self| match by.id {
+            ItemId::Zone(_) => piece.cut.0,
+            _ => 0,
+        };
+        let on = layers(self).0 & layers(other).0 & !cut(self, other) & !cut(other, self);
+        let gaps = LayerSet(on).iter();
         gaps.filter_map(|layer| self.gap(other, layer, 1000.0))
             .min_by(f64::total_cmp)
     }
@@ -152,7 +183,7 @@ pub fn pieces(board: &Board) -> Vec<Piece> {
         all.push(self::track(ItemId::Track(n as u32), track));
     }
     for (n, via) in board.vias.iter().enumerate() {
-        all.push(self::via(ItemId::Via(n as u32), via));
+        all.push(self::via(ItemId::Via(n as u32), board, via));
     }
     let shapes = board.shapes.iter().enumerate();
     let shapes = shapes.filter(|(_, shape)| copper.contains(shape.layer));
@@ -160,7 +191,7 @@ pub fn pieces(board: &Board) -> Vec<Piece> {
     all.extend((0..board.zones.len()).flat_map(|n| fills(board, n)));
     for (f, footprint) in board.footprints.iter().enumerate() {
         let pads = footprint.pads.iter().enumerate();
-        all.extend(pads.filter_map(|(n, pad)| self::pad(ItemId::Pad(f as u32, n as u32), footprint, pad, copper)));
+        all.extend(pads.filter_map(|(n, pad)| self::pad(ItemId::Pad(f as u32, n as u32), board, footprint, pad)));
     }
     all
 }
@@ -195,22 +226,24 @@ pub fn track(id: ItemId, track: &Track) -> Piece {
     Piece::new(id, track.net, one(track.layer), vec![copper])
 }
 
-pub fn via(id: ItemId, via: &Via) -> Piece {
-    let mut piece = Piece::new(
-        id,
-        via.net,
-        via.pads,
-        vec![Blob::disc(spot(via.at), via.size as f64 / 2.0)],
-    );
+pub fn via(id: ItemId, board: &Board, via: &Via) -> Piece {
+    let ring = |size: Nm| vec![Blob::disc(spot(via.at), size as f64 / 2.0)];
+    let special = via.others.iter().fold(0, |all, (layers, _)| all | layers.0);
+    let others = via.others.iter();
+    let others = others.map(|&(layers, size)| (LayerSet(layers.0 & via.pads.0), ring(size)));
+    let usual = (LayerSet(via.pads.0 & !special), ring(via.size));
+    let mut piece = Piece::with_looks(id, via.net, std::iter::once(usual).chain(others).collect());
     let span: LayerSet = (via.span.0.0..=via.span.1.0).map(LayerId).collect();
     piece.walls = LayerSet(span.0 & !via.pads.0);
     piece.drilled = span;
     piece.hole = Some(Blob::disc(spot(via.at), via.drill as f64 / 2.0));
+    piece.cut(board, &via.machining, spot(via.at));
     piece
 }
 
 /// `None` without copper.
-pub fn pad(id: ItemId, footprint: &Footprint, pad: &Pad, copper: LayerSet) -> Option<Piece> {
+pub fn pad(id: ItemId, board: &Board, footprint: &Footprint, pad: &Pad) -> Option<Piece> {
+    let copper: LayerSet = board.copper().collect();
     let turned = |degrees: f64, (x, y): Spot| {
         // Anticlockwise on a screen where y points down.
         let (sin, cos) = degrees.to_radians().sin_cos();
@@ -218,15 +251,21 @@ pub fn pad(id: ItemId, footprint: &Footprint, pad: &Pad, copper: LayerSet) -> Op
     };
     let (x, y) = turned(footprint.place.angle, spot(pad.at));
     let hole = (x + footprint.place.at.x as f64, y + footprint.place.at.y as f64);
-    let (x, y) = turned(pad.angle, spot(pad.offset));
-    let middle = (hole.0 + x, hole.1 + y);
     let put = |at: Spot, p: Spot| {
         let (x, y) = turned(pad.angle, p);
         (at.0 + x, at.1 + y)
     };
-    let size = (pad.size.0 as f64, pad.size.1 as f64);
-    let blobs = shape_of(&pad.shape, size, &|p| put(middle, p));
-    let mut piece = Piece::new(id, pad.net, LayerSet(pad.layers.0 & copper.0), blobs);
+    let look = |shape: &PadShape, size: (Nm, Nm), offset: Point| {
+        let middle = put(hole, spot(offset));
+        shape_of(shape, (size.0 as f64, size.1 as f64), &|p| put(middle, p))
+    };
+    let on = pad.layers.0 & copper.0;
+    let special = pad.others.iter().fold(0, |all, other| all | other.layers.0);
+    let others = pad.others.iter();
+    let others = others.map(|o| (LayerSet(o.layers.0 & on), look(&o.shape, o.size, o.offset)));
+    let usual = (LayerSet(on & !special), look(&pad.shape, pad.size, pad.offset));
+    let mut piece = Piece::with_looks(id, pad.net, std::iter::once(usual).chain(others).collect());
+    let middle_of_hole = hole;
     if let Some((w, h)) = pad.drill {
         piece.drilled = copper;
         let hole = oval((w as f64, h as f64), &|p| put(hole, p));
@@ -238,6 +277,7 @@ pub fn pad(id: ItemId, footprint: &Footprint, pad: &Pad, copper: LayerSet) -> Op
     if piece.is_plated && pad.drill.is_some() {
         piece.walls = LayerSet(copper.0 & !pad.layers.0);
     }
+    piece.cut(board, &pad.machining, middle_of_hole);
     (piece.layers.0 | piece.drilled.0 != 0).then_some(piece)
 }
 

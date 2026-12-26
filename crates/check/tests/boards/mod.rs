@@ -11,7 +11,7 @@ use ecad_model::{Board, Footprint, Text};
 use ecad_rules::shape::Strokes;
 
 pub fn draw(board: &Board, text: &Text, footprint: Option<&Footprint>) -> Strokes {
-    let words = ecad_text::fill_in(&text.text, text.layer, footprint, board).text;
+    let words = ecad_text::says(text, footprint, board).text;
     let lines = ecad_text::strokes(&words, &text.style);
     let place = |line: &Vec<[f64; 2]>| line.iter().map(|&at| ecad_text::place(text, at)).collect();
     Strokes {

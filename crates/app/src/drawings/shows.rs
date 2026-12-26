@@ -17,7 +17,7 @@ pub(crate) enum OtherLayers {
 }
 
 /// Things the board can show besides copper, with whether each starts on.
-pub(crate) const EXTRAS: [(&str, &str, bool); 9] = [
+pub(crate) const EXTRAS: [(&str, &str, bool); 10] = [
     ("silk", "Silkscreen", true),
     ("refs", "Part names", true),
     ("names", "Net names on copper", true),
@@ -25,6 +25,7 @@ pub(crate) const EXTRAS: [(&str, &str, bool); 9] = [
     ("fab", "Part outlines", false),
     ("mask", "Mask openings", false),
     ("paste", "Paste stencil", false),
+    ("notes", "Drawings and notes", false),
     ("marks", "Errors", true),
     ("ratsnest", "Connections to route", true),
 ];
@@ -108,6 +109,9 @@ impl BoardShows {
 
 impl Workspace {
     pub(crate) fn step_layer(&mut self, by: isize, cx: &mut Context<Self>) {
+        if self.step_routing_layer(by, cx) {
+            return;
+        }
         let n = self.board_shows.seen.len();
         if n == 0 {
             return;

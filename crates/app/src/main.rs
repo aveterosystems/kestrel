@@ -12,6 +12,8 @@
 //! - `routing`: laying tracks and vias by hand, and dragging them
 //! - `board_update`: making the board as its schematic has it
 //! - `footprint_editor`: one footprint of a library by itself, in a view of its own
+//! - `symbol_editor`: one symbol of a library by itself, in a view of its own
+//! - `library_editor`: what those two editors share
 //! - `bom`: the bill of materials: its columns and presets
 //! - `export`: the files for the board maker and the assembler
 //! - `commands`, `keys`: everything the user can ask for, and the shortcuts for it
@@ -52,6 +54,7 @@ mod fonts;
 mod footprint_editor;
 mod keys;
 mod layout;
+mod library_editor;
 mod measure;
 mod outlines;
 mod overlays;
@@ -63,6 +66,7 @@ mod settings;
 mod sheet_tools;
 mod shell;
 mod simulate;
+mod symbol_editor;
 mod theme;
 mod widgets;
 mod workspace;

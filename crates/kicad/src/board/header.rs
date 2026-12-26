@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Layer, Limits, NetClass, Nm, StackLayer, Title};
+use ecad_model::{Cover, Layer, Limits, NetClass, Nm, Point, SpecialWork, StackLayer, Title};
 
+use super::covers::read_usual_cover;
 use super::stackup::read_stackup;
-use super::vias::says_for_a_side;
 use crate::Node;
 use crate::notes::Notes;
 use crate::project::Project;
-use crate::values::{first_length, first_number, first_text, new_overbars, paper, read_title};
+use crate::values::{first_length, first_number, first_text, new_overbars, paper, point, read_title, shared_text};
 
 #[derive(Default)]
 pub(super) struct Header {
@@ -18,6 +18,9 @@ pub(super) struct Header {
     pub limits: Limits,
     pub stackup: Vec<StackLayer>,
     pub finish: Option<Arc<str>>,
+    pub special: SpecialWork,
+    pub cover: Cover,
+    pub drill_origin: Option<Point>,
 }
 
 impl Header {
@@ -53,7 +56,14 @@ impl Header {
                         add_old_class(node, &mut project);
                     }
                 }
-                b"property" | b"embedded_files" | b"variants" | b"component_classes" => notes.left_out(node),
+                // A copy of what the project says, for a board without one.
+                b"property" => {
+                    if let (Some(name), Some(value)) = (node.arg(0), node.arg(1)) {
+                        let slot = project.variables.entry(shared_text(name));
+                        slot.or_insert_with(|| shared_text(value));
+                    }
+                }
+                b"embedded_files" | b"variants" | b"component_classes" => notes.left_out(node),
                 _ => items.push(node),
             }
         }
@@ -73,22 +83,25 @@ impl Header {
             }
             let limits = &mut self.limits;
             match word.head() {
-                b"stackup" => self.stackup = read_stackup(word, layers, &mut self.finish, notes),
+                b"stackup" => {
+                    let board = (&mut self.finish, &mut self.special);
+                    self.stackup = read_stackup(word, layers, board, notes);
+                }
                 b"pad_to_mask_clearance" => limits.mask_margin = first_length(word).unwrap_or(0),
                 b"solder_mask_min_width" => limits.mask_min_width = first_length(word).unwrap_or(0),
                 b"pad_to_paste_clearance" => limits.paste_margin = first_length(word).unwrap_or(0),
                 b"pad_to_paste_clearance_ratio" => limits.paste_ratio = first_number(word).unwrap_or(0.0),
-                // The settings that go with a board have the last one.
-                // Those that matter for files to make are read by [`crate::plotting`].
-                b"pcbplotparams" | b"tenting" | b"aux_axis_origin" | b"zone_defaults" => {}
-                b"covering" | b"plugging" | b"filling" | b"capping" if !says_for_a_side(word, b"yes") => {}
-                b"allow_soldermask_bridges_in_footprints"
-                | b"covering"
-                | b"plugging"
-                | b"capping"
-                | b"filling"
-                | b"grid_origin" => notes.left_out(word),
-                name if is_for_new_items(name) => {}
+                b"aux_axis_origin" => self.drill_origin = point(word).filter(|at| *at != Point::ZERO),
+                // Until KiCad 8 it was a choice for the plot, about vias that are open.
+                b"pcbplotparams" => {
+                    if let Some(open) = word.get("viasonmask") {
+                        self.cover.tented = [Some(!open.is_on()); 2];
+                    }
+                }
+                // The settings that go with a board have it.
+                b"zone_defaults" => {}
+                b"allow_soldermask_bridges_in_footprints" | b"grid_origin" => notes.left_out(word),
+                name if is_for_new_items(name) || read_usual_cover(word, &mut self.cover) => {}
                 _ => notes.unknown(word),
             }
         }

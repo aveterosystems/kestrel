@@ -4,6 +4,7 @@
 //! In reading order:
 //! - `variables`: filling in `${REFERENCE}` and the like on a board. Those of a sheet need its nets, so
 //!   `ecad-nets` does that.
+//! - `evaluate`: working out the sums in `@{...}`.
 //! - `escapes`: `{slash}` and the like, which stand for one character.
 //! - `layout`: a text of one or more lines, with its pen and its place.
 //! - `wrap`: breaking lines that are too long for a box.
@@ -13,6 +14,7 @@
 //! - `plex`: the letters of IBM Plex Sans Condensed as outlines, for whoever puts them where KiCad's would go.
 
 mod escapes;
+mod evaluate;
 mod glyphs;
 mod layout;
 mod line;
@@ -22,9 +24,10 @@ mod variables;
 mod wrap;
 
 pub use escapes::unescape;
+pub use evaluate::evaluate;
 pub use glyphs::{Glyph, glyph, missing};
-pub use layout::{Stroke, TILT, extent, letter_strokes, marks, pen, place, segments, strokes, width};
+pub use layout::{Stroke, TILT, bounds, extent, letter_strokes, marks, pen, place, segments, strokes, width};
 pub use line::Mark;
 pub use markup::{Piece, Script, pieces, plain};
-pub use variables::{Filled, fill_in};
+pub use variables::{Filled, fill_in, says};
 pub use wrap::wrap;

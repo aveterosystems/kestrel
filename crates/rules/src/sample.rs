@@ -88,8 +88,7 @@ pub fn via(net: NetId, kind: ViaKind, at: (f64, f64)) -> Via {
         span: (TOP, to),
         pads: [TOP, to].into_iter().collect(),
         net,
-        locked: false,
-        src: None,
+        ..Via::default()
     }
 }
 
@@ -102,17 +101,9 @@ pub fn pad(number: &str, net: NetId, at: (f64, f64)) -> Pad {
         at: Point::mm(at.0, at.1),
         angle: 0.0,
         size: (mm(1.0), mm(1.0)),
-        offset: Point::ZERO,
-        drill: None,
         layers: std::iter::once(TOP).collect(),
         net,
-        function: None,
-        mask_margin: None,
-        paste_margin: None,
-        paste_ratio: None,
-        clearance: None,
-        joining: Default::default(),
-        src: None,
+        ..Pad::default()
     }
 }
 
@@ -129,12 +120,7 @@ pub fn footprint(reference: &str, at: (f64, f64), pads: Vec<Pad>) -> Footprint {
             at: Point::mm(at.0, at.1),
             angle: 0.0,
         },
-        side: Side::Top,
-        locked: false,
         properties: vec![property("Reference", reference), property("Sheetname", "/Power/Input/")],
-        description: None,
-        path: None,
-        flags: FootprintFlags::default(),
         pads,
         shapes: vec![Shape {
             kind: ShapeKind::Rect {
@@ -149,14 +135,7 @@ pub fn footprint(reference: &str, at: (f64, f64), pads: Vec<Pad>) -> Footprint {
             net: NetId::NONE,
             src: None,
         }],
-        texts: Vec::new(),
-        zones: Vec::new(),
-        models: Vec::new(),
-        net_ties: Vec::new(),
-        clearance: None,
-        pad_join: None,
-        template: None,
-        src: None,
+        ..Footprint::default()
     }
 }
 

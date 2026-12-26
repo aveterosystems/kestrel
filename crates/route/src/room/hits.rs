@@ -103,6 +103,7 @@ impl Room {
         }
         let body = world.thing(thing).body(world.board());
         let near = leg.outline.nearest(&body.copper, need.copper - ROUNDING);
+        let near = near.filter(|near| !self.enters_tie(&leg.outline, thing, near));
         let near = near.or_else(|| leg.outline.nearest(body.hole.as_ref()?, need.hole - ROUNDING));
         Some(near?.from)
     }
@@ -165,6 +166,9 @@ impl Room {
             };
             let asked = demand.own + demand.wanted.max(1);
             let near = leg.nearest(other, asked as f64 - ROUNDING)?;
+            if !demand.of_hole && self.enters_tie(&leg, thing, &near) {
+                return None;
+            }
             // Whatever crosses the edge leaves the board.
             let leaves = demand.kind == ClashKind::Edge && near.distance <= 0.0;
             Some(Clash {

@@ -7,14 +7,14 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | Crate | Holds | May depend on |
 |---|---|---|
 | `crates/model` | Board, sheets, geometry. The shape every other crate agrees on. | nothing here |
-| `crates/kicad` | Reading and writing KiCad files without losing anything | model |
+| `crates/kicad` | Reading and writing KiCad files without losing anything | model, text |
 | `crates/nets` | What joins what in a schematic, and what its texts say | model, text |
 | `crates/text` | What the texts of a board say, breaking them into lines, and the strokes and outlines of their letters | model |
 | `crates/step` | Turning the solids in STEP files into coloured triangles | nothing here |
 | `crates/render` | Drawing on the GPU with wgpu, 2D and 3D | model, nets, text, step |
 | `crates/connect` | Which copper is joined, and the ratsnest of what is not | model |
 | `crates/rules` | What the design rules ask for between two things. The one place that answers it. | model |
-| `crates/check` | Design rule checks (`drc`) and electrical rule checks (`erc`) | model, nets, connect, rules |
+| `crates/check` | Design rule checks (`drc`) and electrical rule checks (`erc`) | model, nets, connect, rules, sim |
 | `crates/fill` | Filling copper areas | model, rules |
 | `crates/edit` | Every change to a board or a schematic as a command, with undo | model, rules, nets |
 | `crates/update` | Turning accepted differences from the schematic into one step on the board | model, check, connect, edit |

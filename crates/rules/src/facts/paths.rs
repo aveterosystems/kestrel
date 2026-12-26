@@ -88,7 +88,10 @@ impl<'a> Piece<'a> {
                 (ends, shape::track(t))
             }
             Item::Via(v) => (vec![v.at], shape::via(v, first)),
-            Item::Pad(f, p) => (vec![f.place.apply(p.at)], Outline::new(shape::pad(p, &f.place, 0))),
+            Item::Pad(f, p) => (
+                vec![f.place.apply(p.at)],
+                Outline::new(shape::pad(&p.on(first), &f.place, 0)),
+            ),
             _ => return None,
         };
         Some(Self {

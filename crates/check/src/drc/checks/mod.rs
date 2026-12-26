@@ -1,9 +1,10 @@
 //! The checks, one idea in each file.
 
 mod annular_width;
+mod aspect_ratio;
 mod assertions;
 mod copper;
-mod coupling;
+pub(super) mod coupling;
 mod courtyards;
 mod disabled_layers;
 mod edge;
@@ -15,7 +16,9 @@ mod hole_to_hole;
 mod isolated_copper;
 mod lengths;
 mod loose;
+mod machined;
 mod mask;
+mod microvia_stacks;
 mod necks;
 mod net_copper;
 mod net_tie;
@@ -32,6 +35,7 @@ mod track_angle;
 mod track_size;
 mod tuning_profiles;
 mod variables;
+mod via_in_pad;
 mod via_spans;
 mod zones;
 
@@ -43,6 +47,7 @@ pub(super) use copper::is_free;
 use super::creepage::CREEPAGE;
 use super::library::LIBRARY;
 use super::scene::Tile;
+use super::signals::{CHANGES, CROSSTALK, GAPS};
 use super::{Finding, Kind, Limit, Scene};
 
 /// What a check looks at in one go.
@@ -90,6 +95,7 @@ pub(super) const ALL: &[Check] = &[
     track_angle::TRACK_ANGLE,
     off_centre::OFF_CENTRE,
     loose::LOOSE,
+    machined::MACHINED,
     isolated_copper::ISOLATED,
     spokes::STARVED,
     net_copper::NET_COPPER,
@@ -114,7 +120,13 @@ pub(super) const ALL: &[Check] = &[
     LIBRARY,
     variables::VARIABLES,
     via_spans::VIA_SPANS,
+    via_in_pad::VIA_IN_PAD,
+    microvia_stacks::MICROVIA_STACKS,
+    aspect_ratio::ASPECT_RATIO,
     assertions::ASSERTIONS,
+    GAPS,
+    CHANGES,
+    CROSSTALK,
 ];
 
 /// The items to look at that `wanted` accepts, as subjects.

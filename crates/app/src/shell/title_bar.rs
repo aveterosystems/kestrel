@@ -9,13 +9,14 @@ use crate::{
     workspace::{View, Workspace},
 };
 
-/// The views, of which the footprint editor's is only there while a footprint is open in it.
-const VIEWS: [(View, &str); 5] = [
+/// The views, of which the editors' are only there while something is open in them.
+const VIEWS: [(View, &str); 6] = [
     (View::Schematic, "Schematic"),
     (View::Split, "Split"),
     (View::Board, "Board"),
     (View::Simulate, "Simulate"),
     (View::Footprint, "Footprint"),
+    (View::Symbol, "Symbol"),
 ];
 
 impl Workspace {
@@ -25,9 +26,11 @@ impl Workspace {
         let mac = cfg!(target_os = "macos");
         let start = if mac && !window.is_fullscreen() { 86. } else { 24. };
         let footprint = self.footprint.open.as_deref().filter(|_| self.in_footprint());
+        let symbol = self.symbol.open.as_deref().filter(|_| self.in_symbol());
+        let part = footprint.map(|f| f.has_changes()).or(symbol.map(|s| s.has_changes()));
         let state = match (&self.file, self.has_changes()) {
-            _ if footprint.is_some_and(|f| f.has_changes()) => "Edited",
-            _ if footprint.is_some() => "Saved",
+            _ if part == Some(true) => "Edited",
+            _ if part.is_some() => "Saved",
             _ if self.has_nothing_open() => "",
             (None, _) => "Example",
             (_, true) => "Edited",
@@ -92,21 +95,19 @@ impl Workspace {
     }
 
     fn view_choice(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let count = if self.footprint.open.is_some() {
-            VIEWS.len()
-        } else {
-            VIEWS.len() - 1
+        let open = |v: &&(View, &str)| match v.0 {
+            View::Footprint => self.footprint.open.is_some(),
+            View::Symbol => self.symbol.open.is_some(),
+            _ => true,
         };
-        let on = VIEWS[..count].iter().position(|v| v.0 == self.view);
-        seg(
-            "views",
-            Seg::Big,
-            VIEWS[..count].iter().map(|v| choice(v.1)).collect(),
-            on,
-            &self.theme,
-            cx,
-            |this, i, _, cx| this.set_view(VIEWS[i].0, cx),
-        )
+        let views: Vec<View> = VIEWS.iter().filter(open).map(|v| v.0).collect();
+        let names = VIEWS.iter().filter(open).map(|v| choice(v.1)).collect();
+        let on = views.iter().position(|v| *v == self.view);
+        seg("views", Seg::Big, names, on, &self.theme, cx, move |this, i, _, cx| {
+            if let Some(view) = views.get(i) {
+                this.set_view(*view, cx);
+            }
+        })
         .debug_selector(|| "views".into())
         .aria_label("Views")
         // Or the press would start moving the window.

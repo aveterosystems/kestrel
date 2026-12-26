@@ -306,7 +306,7 @@ fn a_new_track_takes_the_place_of_an_old_one_in_one_step() {
         Command::Route {
             what: ecad_edit::Laying::Route,
             remove: vec![Item::Track(0), Item::Track(2)],
-            add: vec![New::Track(new), New::Via(old.vias[0])],
+            add: vec![New::Track(new), New::Via(old.vias[0].clone())],
         },
     );
     // The third track is locked, so it stays.

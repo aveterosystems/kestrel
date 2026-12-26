@@ -25,7 +25,7 @@ pub(crate) fn obstacle(difference: &Difference, board: &Board, footprints: &Libr
     }
 }
 
-const SUMS: &str = "The name of its net has a sum in it, such as @{1+1}, which cannot be worked out yet.";
+const SUMS: &str = "The name of its net has a sum in it, such as @{1+1}, which cannot be worked out.";
 
 fn sums(part: &Part) -> Option<String> {
     part.pins.iter().any(|pin| has_sum(&pin.net)).then(|| SUMS.to_owned())

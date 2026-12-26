@@ -137,6 +137,33 @@ pub(crate) fn list_line(
         })
 }
 
+/// A line of a list whose words may take a second line, for a finding that says more than one row holds.
+pub(crate) fn wrapped_line(
+    id: impl Into<ElementId>,
+    name: impl Into<SharedString>,
+    high: f32,
+    theme: &Theme,
+) -> Stateful<Div> {
+    let name = name.into();
+    press(id, plain(&name), theme)
+        .w_full()
+        .min_h(px(high))
+        .py(px(3.))
+        .px(px(9.))
+        .rounded(px(8.))
+        .hover(|s| s)
+        .child(wash(theme.raised, 8.))
+        .child(
+            div()
+                .relative()
+                .flex_1()
+                .min_w_0()
+                .whitespace_normal()
+                .line_clamp(2)
+                .child(marked(name)),
+        )
+}
+
 /// Something that scrolls down, filling what is left of its panel.
 pub(crate) fn scroller(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement) -> Div {
     div()

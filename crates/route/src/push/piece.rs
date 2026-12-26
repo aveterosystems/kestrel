@@ -12,28 +12,33 @@ use crate::world::World;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Piece {
     Leg(Pen, Point, Point),
-    Via(Via),
+    Via(Drill, Point),
 }
 
 /// What decides how far a piece keeps from others, so that the answer of the rules can be kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Kind {
     Track(NetId, Nm, LayerId),
-    Via(NetId, Nm, Nm, LayerId, LayerId, bool),
+    Via(NetId, Nm, Nm, LayerSet, bool),
 }
 
 impl Piece {
+    /// A via that is the same on all of its layers.
+    pub fn via(via: &Via) -> Self {
+        Self::Via(drill_of(via), via.at)
+    }
+
     pub fn net(&self) -> NetId {
         match self {
             Self::Leg(pen, ..) => pen.net,
-            Self::Via(via) => via.net,
+            Self::Via(drill, _) => drill.net,
         }
     }
 
     pub fn tool(&self) -> Tool {
         match *self {
             Self::Leg(pen, ..) => Tool::Track(pen),
-            Self::Via(via) => Tool::Via(drill_of(&via)),
+            Self::Via(drill, _) => Tool::Via(drill),
         }
     }
 
@@ -45,7 +50,7 @@ impl Piece {
     pub fn ends(&self) -> (Point, Point) {
         match *self {
             Self::Leg(_, a, b) => (a, b),
-            Self::Via(via) => (via.at, via.at),
+            Self::Via(_, at) => (at, at),
         }
     }
 
@@ -76,7 +81,7 @@ impl Piece {
     pub(super) fn kind(&self) -> Kind {
         match *self {
             Self::Leg(pen, ..) => Kind::Track(pen.net, pen.width, pen.layer),
-            Self::Via(v) => Kind::Via(v.net, v.size, v.drill, v.span.0, v.span.1, v.kind == ViaKind::Micro),
+            Self::Via(v, _) => Kind::Via(v.net, v.size, v.hole, v.on, v.kind == ViaKind::Micro),
         }
     }
 
@@ -93,6 +98,9 @@ fn drill_of(via: &Via) -> Drill {
         hole: via.drill,
         kind: via.kind,
         span: via.span,
+        on: (via.span.0.0..=via.span.1.0).map(LayerId).collect(),
+        is_cut: false,
+        cover: via.cover,
     }
 }
 
@@ -109,21 +117,21 @@ pub(super) fn apart(world: &World, a: &Piece, b: &Piece) -> f64 {
     // Touching is never allowed, even where no distance is asked for.
     let gap = |constraint, x, y| asked(rules, constraint, x, y, common).max(1);
     let mut need = 0;
-    if let (Piece::Via(x), Piece::Via(y)) = (a, b)
+    if let (Piece::Via(x, _), Piece::Via(y, _)) = (a, b)
         && !(x.kind == ViaKind::Micro && y.kind == ViaKind::Micro)
     {
-        let holes = half_up(x.drill) + half_up(y.drill);
+        let holes = half_up(x.hole) + half_up(y.hole);
         need = holes + gap(Constraint::HoleToHole, item_a, item_b);
     }
     if a.net() == b.net() {
         return need as f64;
     }
     need = need.max(a.half() + b.half() + gap(Constraint::Clearance, item_a, item_b));
-    if let Piece::Via(via) = a {
-        need = need.max(half_up(via.drill) + b.half() + gap(Constraint::HoleClearance, item_a, item_b));
+    if let Piece::Via(via, _) = a {
+        need = need.max(half_up(via.hole) + b.half() + gap(Constraint::HoleClearance, item_a, item_b));
     }
-    if let Piece::Via(via) = b {
-        need = need.max(half_up(via.drill) + a.half() + gap(Constraint::HoleClearance, item_b, item_a));
+    if let Piece::Via(via, _) = b {
+        need = need.max(half_up(via.hole) + a.half() + gap(Constraint::HoleClearance, item_b, item_a));
     }
     need as f64
 }
@@ -163,6 +171,6 @@ impl Laid {
 fn laid(piece: &Piece) -> Laid {
     match *piece {
         Piece::Leg(pen, a, b) => Laid::Track(pen.leg(a, b)),
-        Piece::Via(via) => Laid::Via(via),
+        Piece::Via(drill, at) => Laid::Via(drill.via(at)),
     }
 }

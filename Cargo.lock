@@ -1422,6 +1422,7 @@ dependencies = [
  "ecad-model",
  "ecad-nets",
  "ecad-rules",
+ "ecad-sim",
  "ecad-text",
  "rayon",
  "rstar",
@@ -1486,6 +1487,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "ecad-model",
+ "ecad-text",
  "regex",
  "ruzstd",
  "serde_json",

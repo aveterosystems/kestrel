@@ -101,7 +101,7 @@ impl Route {
                 run.clear();
             }
             run.push(stage);
-            laid.vias.extend(stage.via);
+            laid.vias.extend(stage.via.clone());
         }
         laid.tracks.extend(joined(&run));
         laid

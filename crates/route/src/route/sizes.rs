@@ -1,8 +1,9 @@
 //! How wide a track and how large a via have to be, by the rules.
 
-use ecad_model::{LayerId, NetId, Nm, Point, ViaKind};
+use ecad_model::{LayerId, NetId, Nm, Point, ViaKind, ViaSpan};
 use ecad_rules::{Answer, Constraint, Item};
 
+use super::Through;
 use crate::tool::{Drill, Pen};
 use crate::world::World;
 
@@ -76,6 +77,13 @@ pub(crate) fn drill(
         hole: USUAL_HOLE,
         kind,
         span,
+        on: world
+            .copper()
+            .iter()
+            .filter(|l| (span.0..=span.1).contains(l))
+            .collect(),
+        is_cut: false,
+        cover: world.board().via_rules.of(kind).cover,
     };
     let via = drill.via(at);
     let ask = |constraint| world.rules().ask(constraint, Item::Via(&via), None, None);
@@ -86,4 +94,26 @@ pub(crate) fn drill(
     let ring = ask(Constraint::AnnularWidth).least();
     drill.size = drill.size.max(drill.hole + 2 * ring.max(1));
     drill
+}
+
+/// The span of a via from one layer to another. From the stack's own list there is always one that does, as plain
+/// vias are in it.
+pub(crate) fn span_to(world: &World, from: LayerId, to: LayerId, through: Through) -> Option<ViaSpan> {
+    let board = world.board();
+    let wants_micro = through == Through::Micro;
+    if through == Through::All {
+        return board.through_span();
+    }
+    if board.spans.is_empty() {
+        return Some(ViaSpan {
+            layers: (to.min(from), to.max(from)),
+            is_micro: wants_micro,
+        });
+    }
+    let fits = board.spans.iter().filter(|span| span.joins(to, from));
+    let shortest = fits.min_by_key(|span| {
+        let length = span.layers.1.0 - span.layers.0.0;
+        (wants_micro && !span.is_micro, length, span.is_micro)
+    });
+    shortest.copied().or(board.through_span())
 }

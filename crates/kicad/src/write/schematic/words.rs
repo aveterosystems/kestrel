@@ -18,6 +18,19 @@ impl Words {
         }
     }
 
+    /// The words of a symbol library, whose versions are dated apart from those of sheets. The last library version
+    /// of KiCad 10 came a few days before that of its sheets, with the same words.
+    pub fn of_library(tree: &Tree) -> Self {
+        let version = tree.version();
+        Self {
+            version: if version >= 20251024 {
+                version.max(20251028)
+            } else {
+                version
+            },
+        }
+    }
+
     /// Whether what a symbol is called in each place stands with the symbol, and not in the top sheet.
     pub fn has_instances(self) -> bool {
         self.version >= 20221002

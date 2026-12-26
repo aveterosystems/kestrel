@@ -252,6 +252,7 @@ All paths are below `crates/app/src`.
 | What a change to the stack does | `command/stack/` in `crates/edit/src`, `write/stackup.rs` in `crates/kicad/src` |
 | The spans vias may have: the table, a new one, and the bars beside the drawing | `board_setup/stack/spans.rs`, `board_setup/stack/new_span.rs`, `board_setup/stack/bars.rs`; `board/spans.rs` in `crates/model/src`, `drc/checks/via_spans.rs` in `crates/check/src` |
 | What KiCad has no place for, in `<name>.kestrel` | `design/project_file.rs` |
+| Signal checks: return paths and crosstalk, which nets and the limits | `board_setup/signals.rs`; `drc/signals/` in `crates/check/src`, `command/signal_checks.rs` in `crates/edit/src` |
 | Adding and removing copper layers | `board_setup/stack/pairs.rs`, then `editing/relayer.rs` and `design/relayered.rs`; `command/stack/layers.rs` in `crates/edit/src`, `write/relayer/` in `crates/kicad/src` |
 | **Over the window** | |
 | Palette, list of shortcuts, About | `overlays/palette.rs`, `overlays/shortcuts.rs`, `overlays/about.rs` |

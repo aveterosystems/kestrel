@@ -55,7 +55,7 @@ pub enum Command {
 /// Something new for a footprint.
 #[derive(Clone, Debug)]
 pub enum New {
-    Pad(Pad),
+    Pad(Box<Pad>),
     Shape(Shape),
     Text(Text),
 }
@@ -196,7 +196,7 @@ fn copy(f: &Footprint, item: Item, by: Point) -> Result<Option<New>, Error> {
     let mut copy = f.clone();
     moved(&mut copy, &[item], Motion::Shift(by))?;
     Ok(match item {
-        Item::Pad(n) => Some(New::Pad(copy.pads.swap_remove(n as usize))),
+        Item::Pad(n) => Some(New::Pad(Box::new(copy.pads.swap_remove(n as usize)))),
         Item::Shape(n) => Some(New::Shape(copy.shapes.swap_remove(n as usize))),
         Item::Text(n) => Some(New::Text(copy.texts.swap_remove(n as usize))),
         Item::Property(_) => None,
@@ -210,7 +210,7 @@ pub(super) fn add(f: &mut Footprint, new: Vec<New>) -> Result<Vec<Item>, Error> 
             New::Pad(mut pad) => {
                 setting::check_pad(&pad)?;
                 pad.src = None;
-                f.pads.push(pad);
+                f.pads.push(*pad);
                 Item::Pad(f.pads.len() as u32 - 1)
             }
             New::Shape(mut shape) => {

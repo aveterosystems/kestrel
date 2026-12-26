@@ -31,11 +31,21 @@ impl Route {
         self.again()
     }
 
+    /// The other layers it may go on to from the head: through a via of a span the board allows, or without one
+    /// while the head is still on copper that is there as well.
+    pub fn reachable_layers(&self, through: Through) -> Vec<LayerId> {
+        let here = self.layers_of_start();
+        let is_on_start = self.head.path.is_empty();
+        let can = |layer: LayerId| (is_on_start && here.contains(layer)) || self.span_to(layer, through).is_some();
+        let others = self.world.copper().iter().filter(|&layer| layer != self.pen.layer);
+        others.filter(|&layer| can(layer)).collect()
+    }
+
     /// Where the copper at the start of the head is.
     pub(super) fn layers_of_start(&self) -> LayerSet {
         match self.stages.last() {
             None => self.origin.layers,
-            Some(stage) => match (stage.via, stage.on) {
+            Some(stage) => match (&stage.via, stage.on) {
                 (Some(via), _) => via.pads,
                 (None, Some(spot)) => spot.layers,
                 (None, None) => only(stage.leads_to),
@@ -43,25 +53,8 @@ impl Route {
         }
     }
 
-    /// The span of the via to a layer. From the stack's own list there is always one that does, as plain vias are in it.
     fn span_to(&self, layer: LayerId, through: Through) -> Option<ViaSpan> {
-        let board = self.world.board();
-        let wants_micro = through == Through::Micro;
-        if through == Through::All {
-            return board.through_span();
-        }
-        if board.spans.is_empty() {
-            return Some(ViaSpan {
-                layers: (layer.min(self.pen.layer), layer.max(self.pen.layer)),
-                is_micro: wants_micro,
-            });
-        }
-        let fits = board.spans.iter().filter(|span| span.joins(layer, self.pen.layer));
-        let shortest = fits.min_by_key(|span| {
-            let length = span.layers.1.0 - span.layers.0.0;
-            (wants_micro && !span.is_micro, length, span.is_micro)
-        });
-        shortest.copied().or(board.through_span())
+        sizes::span_to(&self.world, self.pen.layer, layer, through)
     }
 
     /// The via that leads to the next layer.

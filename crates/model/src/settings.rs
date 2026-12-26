@@ -51,27 +51,8 @@ pub struct MicroViaClass {
     pub drill: Option<Nm>,
 }
 
-/// What a pad is for, when that changes how it is checked.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum PadUse {
-    #[default]
-    Plain,
-    Bga,
-    GlobalFiducial,
-    LocalFiducial,
-    TestPoint,
-    Heatsink,
-    /// Cut through by the board's edge.
-    Castellated,
-    Mechanical,
-    PressFit,
-}
-
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PadDetails {
-    pub used_as: PadUse,
-    /// The kind of pin in the schematic, in KiCad's words.
-    pub pin_type: Arc<str>,
     /// From the pad to the chip inside the part.
     pub die_length: Nm,
     pub unused_rings: UnusedRings,
@@ -98,20 +79,12 @@ pub struct FootprintDetails {
     pub has_own_layers: bool,
 }
 
-/// Whether solder mask covers a via, on top and on the bottom.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Tented {
-    pub top: bool,
-    pub bottom: bool,
-}
-
-impl Default for Tented {
-    fn default() -> Self {
-        Self {
-            top: true,
-            bottom: true,
-        }
-    }
+/// Gives a component class to every part that fits.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClassRule {
+    pub class: Arc<str>,
+    /// In the language of custom rules, where `A` is the part. All parts fit an empty one.
+    pub condition: Arc<str>,
 }
 
 /// Something in the board's file on a copper layer that the board does not have. Of these only vias are
@@ -150,27 +123,21 @@ pub struct DesignSettings {
     pub limits: MoreLimits,
     /// By the name of the net class.
     pub micro_vias: HashMap<Arc<str>, MicroViaClass>,
-    /// What `${NAME}` stands for.
-    pub variables: HashMap<Arc<str>, Arc<str>>,
     /// One opening in the solder mask may join pads of one footprint.
     pub mask_bridges_in_footprints: bool,
-    pub tented: Tented,
+    pub class_rules: Vec<ClassRule>,
     /// Fillets may add copper in the inner corners of an area, a little outside its outline.
     pub fillets_go_outside: bool,
     /// Moves the grid of every hatched area on a layer that does not say so itself.
     pub hatch_offsets: BTreeMap<LayerId, Point>,
     pub pads: HashMap<u32, PadDetails>,
     pub footprints: HashMap<u32, FootprintDetails>,
-    /// Only vias that differ from `tented`.
-    pub vias: HashMap<u32, Tented>,
     /// The names of the groups an item is in, the closest first.
     pub groups: HashMap<u32, Vec<Arc<str>>>,
     /// Tracks that are bent to give their net its length.
     pub tuned: HashSet<u32>,
     pub strays: Vec<Stray>,
     pub tuning_profiles: Vec<TuningProfile>,
-    /// Some hole of the board is drilled out again or sunk, which takes copper away.
-    pub has_machined_holes: bool,
     /// `None` until the libraries are read, which is not part of reading the settings.
     pub library_footprints: Option<Arc<LibraryFootprints>>,
 }

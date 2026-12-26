@@ -210,7 +210,7 @@ fn pads(board: &Board) -> HashMap<LayerId, Vec<Ring>> {
     let mut out = HashMap::new();
     for layer in board.copper() {
         for via in board.vias.iter().filter(|v| v.pads.contains(layer)) {
-            add(&mut out, layer, via.net, via_pad(via));
+            add(&mut out, layer, via.net, via_pad(via, layer));
         }
         for part in board.footprints.iter() {
             let plated = |p: &&ecad_model::Pad| p.layers.contains(layer) && p.kind != PadKind::Unplated;

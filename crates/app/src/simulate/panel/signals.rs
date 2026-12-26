@@ -220,8 +220,8 @@ impl Workspace {
                 ],
             ));
         }
-        let smooth = "Copper is taken as smooth, as its roughness is not read from the board yet. Real copper loses \
-                      more above a few GHz.";
+        let smooth = "Copper is taken as smooth, as the board does not say how rough it is. Real copper loses more \
+                      above a few GHz.";
         let mut words = vec![smooth.to_owned()];
         words.extend(along.assumptions.iter().cloned());
         for more in answer.iter().flat_map(|a| &a.trust.assumptions) {

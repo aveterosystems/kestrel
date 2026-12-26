@@ -51,6 +51,7 @@ impl Workspace {
         let mut buttons = vec![self.command_button("rotate", "Rotate", cx)];
         if self.view == View::Schematic {
             buttons.push(self.command_button("mirror", "Mirror", cx));
+            buttons.push(self.command_button("editsym", "Edit symbol", cx));
             if design.has_board {
                 buttons.push(self.command_button("vboard", "On board", cx));
             }

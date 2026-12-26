@@ -4,7 +4,7 @@ mod common;
 
 use std::sync::Arc;
 
-use common::sketch::{At, at, line, pad, part, track, via};
+use common::sketch::{At, at, line, on, pad, part, track, via};
 use common::*;
 use ecad_check::drc::{Checked, Finding, Kind, Progress};
 use ecad_connect::Connectivity;
@@ -153,6 +153,30 @@ fn a_via_in_the_way_moves_and_its_tracks_follow() {
 }
 
 #[test]
+fn a_pushed_via_keeps_how_its_hole_is_closed() {
+    let plugged = Cover {
+        plugged: [Some(true), None],
+        filled: Some(true),
+        ..Cover::default()
+    };
+    let board = board_of(
+        vec![pad(1, (0.0, 0.0)), pad(2, (-5.0, 2.0)), pad(1, (0.0, 5.0))],
+        vec![
+            track(2, 0, (-5.0, 2.0), (0.0, 2.0)),
+            track(2, 3, (0.0, 2.0), (5.0, 2.0)),
+        ],
+        vec![Via {
+            cover: plugged,
+            ..via(2, (0, 3), (0.0, 2.0))
+        }],
+    );
+    let (_, after) = laid(&board, (0.0, 0.0), (0.0, 5.0));
+    let moved = after.vias.iter().find(|v| v.net == NetId(2)).unwrap();
+    assert_ne!(moved.at, at((0.0, 2.0)));
+    assert_eq!(moved.cover, plugged);
+}
+
+#[test]
 fn a_dragged_leg_pushes_a_track_beside_it() {
     let board = board_of(
         vec![
@@ -216,4 +240,54 @@ fn a_via_pushed_onto_another_of_its_net_pushes_that_one_too() {
     let (_, after) = laid(&board, (0.0, 0.0), (0.0, 5.0));
     assert!(too_close(&after).is_empty(), "{:?}", too_close(&after));
     assert!(after.vias.iter().all(|v| v.at != at((-1.0, 2.0))), "{:?}", after.vias);
+}
+
+#[test]
+fn a_dragged_via_pushes_by_the_width_it_has_on_each_layer() {
+    let below = |place| Pad {
+        layers: on(&[3]),
+        ..pad(2, place)
+    };
+    let wide_below = Via {
+        others: vec![(on(&[3]), mm(1.6))],
+        ..via(1, (0, 3), (0.0, 0.0))
+    };
+    let board = board_of(
+        vec![below((-6.0, 3.0)), below((6.0, 3.0))],
+        vec![track(2, 3, (-6.0, 3.0), (6.0, 3.0))],
+        vec![wide_below.clone()],
+    );
+    let options = DragOptions {
+        layer: TOP,
+        mode: Mode::Push,
+        reach: 0,
+    };
+    let mut drag = Drag::start(world(&board), at((0.0, 0.0)), options).unwrap();
+    let dragged = drag.move_to(at((0.0, 2.5)));
+    assert!(dragged.arrives, "{dragged:?}");
+    let after = drag.command().unwrap().on(&board).unwrap().board;
+    assert_eq!(
+        (after.vias[0].at, &after.vias[0].others),
+        (at((0.0, 2.5)), &wide_below.others)
+    );
+    assert!(too_close(&after).is_empty(), "{:?}", too_close(&after));
+    assert_eq!(Connectivity::new(&after).missing_on(NetId(2)), 0);
+}
+
+#[test]
+fn a_via_that_differs_from_layer_to_layer_is_not_pushed() {
+    let special = Via {
+        others: vec![(on(&[0]), mm(1.6))],
+        ..via(2, (0, 3), (0.0, 3.0))
+    };
+    let board = board_of(vec![pad(1, (0.0, 0.0))], vec![], vec![special.clone()]);
+    let mut route = start_with(&board, (0.0, 0.0), pushing());
+    let preview = route.move_to(at((0.0, 3.0)));
+    assert!(!preview.arrives && preview.replaced.is_empty(), "{preview:?}");
+    route.fix();
+    let after = route
+        .command()
+        .map_or(board.clone(), |command| command.on(&board).unwrap().board);
+    assert_eq!(after.vias.to_vec(), [special]);
+    assert!(too_close(&after).is_empty(), "{:?}", too_close(&after));
 }

@@ -250,8 +250,7 @@ fn blind(from: u8, to: u8) -> Via {
         kind: ViaKind::Blind,
         pads: LayerSet::default(),
         net: NetId::NONE,
-        locked: false,
-        src: None,
+        ..Default::default()
     }
 }
 
@@ -304,4 +303,82 @@ fn via_spans_follow_their_layers() {
     board.spans = Arc::new(vec![span(0, 3, false)]);
     let fewer = remove_layers(&board, LayerId(1)).unwrap();
     assert_eq!(fewer.spans(&board), [span(0, 1, false)]);
+}
+
+#[test]
+fn via_rules_are_one_step_and_refuse_what_cannot_be() {
+    let mut history = History::new(board());
+    let mut rules = ViaRules {
+        in_pad: ViaInPad::FilledAndCapped,
+        stacked_microvias: Some(2),
+        ..ViaRules::default()
+    };
+    rules.of_mut(ViaKind::Micro).aspect_ratio = Some(0.8);
+    rules.of_mut(ViaKind::Micro).cover.filled = Some(true);
+    assert!(
+        history
+            .apply(&Command::Stack(StackEdit::ViaRules(rules.clone())))
+            .is_ok()
+    );
+    assert_eq!(*history.board().via_rules, rules);
+    for wrong in [Some(0.0), Some(-1.0), Some(101.0), Some(f64::NAN)] {
+        let mut bad = rules.clone();
+        bad.of_mut(ViaKind::Through).aspect_ratio = wrong;
+        assert!(
+            history.apply(&Command::Stack(StackEdit::ViaRules(bad))).is_err(),
+            "{wrong:?}"
+        );
+    }
+    let none_stacked = ViaRules {
+        stacked_microvias: Some(0),
+        ..rules.clone()
+    };
+    assert!(
+        history
+            .apply(&Command::Stack(StackEdit::ViaRules(none_stacked)))
+            .is_err()
+    );
+    assert!(history.undo().unwrap().restacked);
+    assert_eq!(*history.board().via_rules, ViaRules::default());
+    history.redo();
+    assert_eq!(*history.board().via_rules, rules);
+}
+
+#[test]
+fn what_closes_a_via_changes_for_all_selected_at_once() {
+    let mut board = board();
+    board.vias = Arc::new(vec![blind(0, 1), blind(0, 1)]);
+    let mut history = History::new(board);
+    let items = vec![crate::Item::Via(0), crate::Item::Via(1)];
+    let vii = Cover {
+        filled: Some(true),
+        capped: Some(true),
+        ..Cover::default()
+    };
+    let to = crate::Setting::Cover(vii);
+    history
+        .apply(&Command::Set {
+            items: items.clone(),
+            to,
+        })
+        .unwrap();
+    let part = crate::Setting::CoverPart(crate::CoverPart::Tented(1), Some(false));
+    history
+        .apply(&Command::Set {
+            items: vec![crate::Item::Via(1)],
+            to: part,
+        })
+        .unwrap();
+    let covers: Vec<Cover> = history.board().vias.iter().map(|v| v.cover).collect();
+    assert_eq!(covers[0], vii);
+    assert_eq!(
+        covers[1],
+        Cover {
+            tented: [None, Some(false)],
+            ..vii
+        }
+    );
+    history.undo();
+    history.undo();
+    assert!(history.board().vias.iter().all(|v| v.cover == Cover::default()));
 }

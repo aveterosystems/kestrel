@@ -81,10 +81,9 @@ impl Workspace {
     pub(crate) fn eye_of<'a>(&self, drawing: DrawingId, cx: &'a App) -> Option<&'a Eye> {
         match drawing {
             DrawingId::Sheet => Some(&self.sheet_canvas.read(cx).drawer().eye),
-            DrawingId::Board => match self.footprint.open.as_deref().filter(|_| self.in_footprint()) {
-                Some(editor) => Some(editor.canvas_eye(cx)),
-                None => Some(&self.board_canvas.read(cx).drawer().eye),
-            },
+            DrawingId::Board if self.in_footprint() => self.footprint.open.as_deref().map(|e| e.canvas_eye(cx)),
+            DrawingId::Board if self.in_symbol() => self.symbol.open.as_deref().map(|e| e.canvas_eye(cx)),
+            DrawingId::Board => Some(&self.board_canvas.read(cx).drawer().eye),
             DrawingId::Solid => None,
         }
     }

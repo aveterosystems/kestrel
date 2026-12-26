@@ -145,7 +145,7 @@ impl Pipelines {
             recipe(["mask_vertex", "mask_fragment"], PRIM, None, mask),
             recipe(["area_vertex", "area_fragment"], CORNER, None, mask),
             recipe(["lit_vertex", "lit_fragment"], PRIM, None, mask),
-            recipe(["area_vertex", "lit_area_fragment"], CORNER, None, mask),
+            recipe(["lit_area_vertex", "lit_area_fragment"], CORNER, None, mask),
             recipe(["glow_vertex", "lit_fragment"], PRIM, None, mask),
             recipe(["ink_vertex", "ink_fragment"], INK, None, screen),
             recipe(

@@ -3,6 +3,7 @@
 //! - `section`: the drawing of the board cut through; `layers`: the table beside it, a row for every sheet
 //! - `impedance`: the table of the widths that give an impedance on every layer; `widths`: working them out
 //! - `spans`: the table of the layers that vias may run between; `new_span`: adding one; `bars`: the same beside the drawing
+//! - `via_rules`: what vias of each kind get and may be, and whether vias may be in pads
 //! - `pairs`: adding and removing copper layers, two at a time
 //! - `figures`: the boxes that figures are typed in; `materials`: what insulation can be made of
 //! - `steps`: making a change to the stack, and taking it back while the page is open
@@ -19,6 +20,7 @@ mod spans;
 mod steps;
 #[cfg(test)]
 mod tests;
+mod via_rules;
 mod widths;
 
 use ecad_edit::{StackEdit, is_symmetric};
@@ -32,6 +34,7 @@ use crate::{
     workspace::Workspace,
 };
 use figures::Figure;
+pub(crate) use via_rules::ratio_in_words;
 use widths::Widths;
 
 /// How far a finished board may be from the thickness ordered, as a share of it: IPC-6012, where the drawing says
@@ -48,12 +51,14 @@ enum Tab {
     Layers,
     Impedance,
     Spans,
+    ViaRules,
 }
 
-const TABS: [(Tab, &str); 3] = [
+const TABS: [(Tab, &str); 4] = [
     (Tab::Layers, "Layers"),
     (Tab::Impedance, "Impedance"),
     (Tab::Spans, "Via spans"),
+    (Tab::ViaRules, "Via rules"),
 ];
 
 /// What the page shows and how, which is not part of the design.
@@ -103,6 +108,11 @@ impl StackPage {
     pub(crate) fn show_spans(&mut self) {
         self.tab = Tab::Spans;
     }
+
+    /// The via rules are what a finding of the checks is about.
+    pub(crate) fn show_via_rules(&mut self) {
+        self.tab = Tab::ViaRules;
+    }
 }
 
 impl Workspace {
@@ -116,6 +126,7 @@ impl Workspace {
             Tab::Layers => (self.layers_table(window, cx).into_any_element(), layers::TITLES),
             Tab::Impedance => (self.impedance_table(window, cx), impedance::TITLES),
             Tab::Spans => (self.spans_table(cx), layers::TITLES),
+            Tab::ViaRules => (self.via_rules_table(window, cx), layers::TITLES),
         };
         let drawing = (!self.stack_page.narrow).then(|| self.cut_through(cx));
         let body = div()
@@ -204,8 +215,11 @@ impl Workspace {
         let (said, ink) = match wrong {
             Some(why) => (why, theme.err),
             None if self.editing.is_relayering() => ("Giving the board its other layers.".to_owned(), theme.ink3),
-            None if self.stack_page.tab == Tab::Spans => {
-                let (words, is_warning) = self.say_of_spans();
+            None if matches!(self.stack_page.tab, Tab::Spans | Tab::ViaRules) => {
+                let (words, is_warning) = match self.stack_page.tab {
+                    Tab::Spans => self.say_of_spans(),
+                    _ => self.say_of_via_rules(),
+                };
                 (words, if is_warning { theme.warn } else { theme.ink3 })
             }
             None if !is_symmetric(stack) => (

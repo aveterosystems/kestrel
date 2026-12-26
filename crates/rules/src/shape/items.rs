@@ -17,11 +17,14 @@ const CURVE_STEPS: usize = 64;
 
 /// What `item` looks like on `layer`. Empty when it is not there.
 pub fn outline(item: Item, layer: LayerId, board: &Board, draw_text: DrawText) -> Outline {
+    if let Some(hole) = milled(item, layer, board) {
+        return hole;
+    }
     match item {
         Item::Track(t) if t.layer == layer => track(t),
         Item::Via(v) => via(v, layer),
         Item::ViaHole(v) => Outline::new(vec![Part::new(Core::Point(v.at), v.drill as f64 / 2.0)]),
-        Item::Pad(f, p) if p.layers.contains(layer) => Outline::new(pad(p, &f.place, 0)),
+        Item::Pad(f, p) if p.layers.contains(layer) => Outline::new(pad(&p.on(layer), &f.place, 0)),
         // Without copper on this layer there is still a hole.
         Item::Pad(f, p) | Item::PadHole(f, p) => Outline::new(hole(p, &f.place).into_iter().collect()),
         Item::Zone(z, _) => of_zone_layer(z, layer),
@@ -29,6 +32,17 @@ pub fn outline(item: Item, layer: LayerId, board: &Board, draw_text: DrawText) -
         Item::Text(t, _) if t.layer == layer => text::outline(t, item.footprint(), board, draw_text),
         Item::Track(_) | Item::Shape(..) | Item::Text(..) | Item::Footprint(_) => Outline::default(),
     }
+}
+
+/// The hole that machining leaves of a pad or via on a layer where it takes the ring away.
+pub fn milled(item: Item, layer: LayerId, board: &Board) -> Option<Outline> {
+    let (at, machining) = match item {
+        Item::Via(v) => (v.at, &v.machining),
+        Item::Pad(f, p) => (f.place.apply(p.at), &p.machining),
+        _ => return None,
+    };
+    let width = board.milled(machining.as_deref(), layer)?;
+    Some(Outline::new(vec![Part::new(Core::Point(at), width as f64 / 2.0)]))
 }
 
 pub fn track(t: &Track) -> Outline {
@@ -41,7 +55,11 @@ pub fn track(t: &Track) -> Outline {
 
 /// The ring of a via, or its hole on a layer where it has no ring.
 pub fn via(v: &Via, layer: LayerId) -> Outline {
-    let size = if v.pads.contains(layer) { v.size } else { v.drill };
+    let size = if v.pads.contains(layer) {
+        v.size_on(layer)
+    } else {
+        v.drill
+    };
     let passes = (v.span.0..=v.span.1).contains(&layer);
     let part = Part::new(Core::Point(v.at), size as f64 / 2.0);
     Outline::new(if passes { vec![part] } else { Vec::new() })

@@ -250,3 +250,30 @@ fn a_small_window_shows_the_whole_table(cx: &mut TestAppContext) {
         );
     }
 }
+
+#[gpui::test]
+fn via_rules_are_chosen_typed_and_undone_on_their_tab(cx: &mut TestAppContext) {
+    let (view, cx) = page(cx);
+    let rules = |view: &Entity<Workspace>, cx: &mut VisualTestContext| {
+        view.update(cx, |this, _| (*this.design.board.via_rules).clone())
+    };
+    click(cx, "Via rules");
+    click(cx, "Refused");
+    type_in(cx, "AspectRatio(3)", "0.8:1");
+    type_in(cx, "StackedMicrovias", "0");
+    view.update(cx, |this, _| {
+        assert!(this.stack_page.boxes.first_wrong().is_some(), "none at all is refused")
+    });
+    type_in(cx, "StackedMicrovias", "2");
+    let after = rules(&view, cx);
+    assert_eq!(after.in_pad, ecad_model::ViaInPad::Refused);
+    assert_eq!(
+        (after.kinds[3].aspect_ratio, after.stacked_microvias),
+        (Some(0.8), Some(2))
+    );
+    for _ in 0..3 {
+        view.update_in(cx, |this, window, cx| this.run("undo", window, cx));
+    }
+    cx.run_until_parked();
+    assert_eq!(rules(&view, cx), ecad_model::ViaRules::default());
+}

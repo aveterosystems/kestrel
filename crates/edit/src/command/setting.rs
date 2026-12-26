@@ -6,6 +6,7 @@ use ecad_model::*;
 
 use super::add::{check_hole, check_layer, check_net, check_shape, check_width, is_copper};
 use super::area::{AreaSetting, set_area};
+use super::cover::CoverPart;
 use super::draft::Draft;
 use super::lettering::{TextSetting, is_read_from_below, set_text};
 use super::{Error, check_angle, check_place};
@@ -32,6 +33,10 @@ pub enum Setting {
     Width(Nm),
     ViaSize(Nm),
     ViaDrill(Nm),
+    /// Of a via: what closes its hole, all of it at once.
+    Cover(Cover),
+    /// Of a via: one way of closing its hole, with the rest as it is. `None` leaves it to the board.
+    CoverPart(CoverPart, Option<bool>),
     /// Of a track, zone, drawing or text.
     Layer(LayerId),
     /// Of a track, via, zone or drawing on copper.
@@ -134,6 +139,8 @@ fn set_one(draft: &mut Draft, item: Item, to: &Setting) -> Result<bool, Error> {
             check_hole(via.size, *drill)?;
             via.drill = *drill;
         }
+        (Setting::Cover(cover), Item::Via(n)) => draft.via(n).cover = *cover,
+        (Setting::CoverPart(part, to), Item::Via(n)) => part.set(&mut draft.via(n).cover, *to),
         (Setting::Layer(layer), _) => return set_layer(draft, item, *layer),
         (Setting::Area(to), Item::Zone(n)) => return set_area(draft, n, to),
         (Setting::Text(to), Item::Text(n)) => return set_text(draft, n, to),
@@ -247,7 +254,11 @@ fn set_fill(draft: &mut Draft, n: u32, fill: Fill) -> Result<bool, Error> {
 fn set_net(draft: &mut Draft, item: Item, net: NetId) -> bool {
     match item {
         Item::Track(n) => draft.track(n).net = net,
-        Item::Via(n) => draft.via(n).net = net,
+        Item::Via(n) => {
+            let via = draft.via(n);
+            // A net that somebody chose is not to be taken back by what the via touches.
+            (via.net, via.free) = (net, net != NetId::NONE);
+        }
         Item::Zone(n) => {
             let zone = &draft.board.zones[n as usize];
             if zone.keepout.is_some() || !zone.layers.iter().any(|l| is_copper(&draft.board, l)) {

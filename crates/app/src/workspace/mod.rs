@@ -35,7 +35,7 @@ use gpui_base::input::InputState;
 
 use crate::{
     assembly::Assembly,
-    board_setup::{SetupPage, StackPage},
+    board_setup::{SetupPage, SignalsPage, StackPage},
     board_update::BoardUpdate,
     bom::Bom,
     checks::Checks,
@@ -64,6 +64,7 @@ use crate::{
     sheet_tools::SheetTools,
     shell::messages::Toast,
     simulate::{ResultKind, Simulation},
+    symbol_editor::SymbolEditing,
     theme::Theme,
     workspace::motion::Sliding,
 };
@@ -102,6 +103,8 @@ pub(crate) struct Workspace {
     pub parts: PartBrowser,
     /// The footprint editor, and the footprint open in it.
     pub footprint: FootprintEditing,
+    /// The symbol editor, and the symbol open in it.
+    pub symbol: SymbolEditing,
     pub bom: Bom,
     /// The board that is being built by hand, if one is.
     pub assembly: Option<Assembly>,
@@ -135,6 +138,8 @@ pub(crate) struct Workspace {
     pub on_sheet: bool,
     /// The last key was Tab, so whoever uses the keyboard to get about wants to see where it is.
     pub by_tab: bool,
+    /// How the buttons of the panel's heading fitted when last laid out.
+    pub heading_fit: crate::panels::properties::SharedHeadingFit,
     pub pointer: Pointer,
     pub drag: Option<Drag>,
 
@@ -147,6 +152,7 @@ pub(crate) struct Workspace {
     pub all_pins: bool,
     pub setup_page: SetupPage,
     pub stack_page: StackPage,
+    pub signals_page: SignalsPage,
     pub tables: TablesPanel,
     pub scrolls: BTreeMap<&'static str, ScrollHandle>,
 

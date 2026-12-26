@@ -27,8 +27,8 @@ pub(super) const STARVED: Check = Check {
         let Some((id, Item::Pad(footprint, pad))) = item_of(scene, subject) else {
             return;
         };
-        let bounds = Outline::new(shape::pad(pad, &footprint.place, 0)).bounds;
         for layer in scene.copper().iter().filter(|&l| is_flashed(pad, l, scene.copper())) {
+            let bounds = Outline::new(shape::pad(&pad.on(layer), &footprint.place, 0)).bounds;
             for (n, zone) in scene.board.zones.iter().enumerate() {
                 let is_filled = zone.layers.contains(layer) && zone.keepout.is_none() && !zone.teardrop;
                 let around = Rect::around(zone.outline.iter().flatten().copied());
@@ -76,7 +76,7 @@ impl Place<'_> {
         }
         let gap = scene.rules.ask(Constraint::SpokeGap, a, b, Some(self.layer)).least();
         // Halfway across the gap there is nothing but spokes.
-        let halfway = Outline::new(shape::pad(pad, &footprint.place, gap / 2));
+        let halfway = Outline::new(shape::pad(&pad.on(self.layer), &footprint.place, gap / 2));
         let around = Area::new(polygon::union([&halfway]).into_iter().take(1).collect());
         let spokes = self.spokes(scene, &around);
         let least = asked.least() as usize;

@@ -61,7 +61,7 @@ impl Workspace {
     /// Why a command that edits the board, saves it or makes files of it cannot run now, in words for the user. `None`
     /// when it can, and for every other command.
     pub(crate) fn why_not(&self, id: &str) -> Option<String> {
-        if let Some(why) = self.why_not_on_footprint(id) {
+        if let Some(why) = self.why_not_on_footprint(id).or_else(|| self.why_not_on_symbol(id)) {
             return why;
         }
         if let Some(why) = self.why_not_route(id).or_else(|| self.why_not_outline(id)) {

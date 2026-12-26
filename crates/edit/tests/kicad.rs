@@ -88,6 +88,8 @@ fn strays(a: &[Point], b: &[Point]) -> Vec<Point> {
 /// Boards with parts on both sides, inner layers, zones, custom pads and odd angles.
 fn chosen() -> Vec<PathBuf> {
     let names = [
+        "padstacks_complex.kicad_pcb",
+        "issue24758.kicad_pcb",
         "pic_programmer.kicad_pcb",
         "video.kicad_pcb",
         "ecc83-pp.kicad_pcb",

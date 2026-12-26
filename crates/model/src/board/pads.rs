@@ -1,12 +1,14 @@
 //! The pads of a footprint.
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
-use crate::{LayerSet, NetId, Nm, PadJoin, Point, Shape, Source};
+use crate::{LayerId, LayerSet, Machining, NetId, Nm, PadJoin, Point, Shape, Source};
 
 /// How a pad is made.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PadKind {
+    #[default]
     Smd,
     Through,
     /// A hole without copper.
@@ -15,10 +17,27 @@ pub enum PadKind {
     Edge,
 }
 
+/// What a pad is for, when that changes how it is checked or made.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PadUse {
+    #[default]
+    Plain,
+    Bga,
+    GlobalFiducial,
+    LocalFiducial,
+    TestPoint,
+    Heatsink,
+    /// Cut through by the board's edge.
+    Castellated,
+    Mechanical,
+    PressFit,
+}
+
 /// The outline of a pad.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub enum PadShape {
     Circle,
+    #[default]
     Rect,
     Oval,
     /// Corner radius as a share of the shorter side.
@@ -35,7 +54,8 @@ pub enum PadShape {
         round: f64,
         corners: [bool; 4],
     },
-    /// An anchor (a circle, or a box when `rect`) joined with drawn shapes, all relative to the pad.
+    /// An anchor (a circle, or a box when `rect`) joined with drawn shapes, all relative to the pad. They are
+    /// on every layer the look is for, whatever they say themselves.
     Custom {
         rect: bool,
         parts: Vec<Shape>,
@@ -43,10 +63,11 @@ pub enum PadShape {
 }
 
 /// Where a pin meets the board.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Pad {
     pub number: Arc<str>,
     pub kind: PadKind,
+    pub used_as: PadUse,
     pub shape: PadShape,
     /// Relative to the footprint.
     pub at: Point,
@@ -55,12 +76,17 @@ pub struct Pad {
     pub size: (Nm, Nm),
     /// From the hole to the middle of the copper, turned with the pad.
     pub offset: Point,
+    /// Layers where its copper looks different. Usually none.
+    pub others: Vec<PadLook>,
     /// Width and height of the hole. They differ for a slot.
     pub drill: Option<(Nm, Nm)>,
+    pub machining: Option<Box<Machining>>,
     pub layers: LayerSet,
     pub net: NetId,
     /// The pin's name in the schematic.
     pub function: Option<Arc<str>>,
+    /// The kind of pin in the schematic, in KiCad's words. Usually empty when it has none.
+    pub pin_type: Arc<str>,
     pub mask_margin: Option<Nm>,
     pub paste_margin: Option<Nm>,
     pub paste_ratio: Option<f64>,
@@ -80,4 +106,42 @@ pub struct PadJoining {
     pub spoke_angle: Option<f64>,
     /// Copper keeps clear of a custom pad's hull instead of its real shape.
     pub hull: bool,
+}
+
+/// What a pad looks like on some layers, instead of what the pad itself says.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PadLook {
+    /// Copper, and the mask and paste over it.
+    pub layers: LayerSet,
+    pub shape: PadShape,
+    pub size: (Nm, Nm),
+    pub offset: Point,
+}
+
+impl Pad {
+    /// The pad as it is on one layer, with the shape, size and offset it has there.
+    pub fn on(&self, layer: LayerId) -> Cow<'_, Self> {
+        match self.others.iter().find(|look| look.layers.contains(layer)) {
+            None => Cow::Borrowed(self),
+            Some(look) => Cow::Owned(Self {
+                shape: look.shape.clone(),
+                size: look.size,
+                offset: look.offset,
+                ..self.clone()
+            }),
+        }
+    }
+
+    /// Some layers in groups where it looks the same, each with the pad as it is there.
+    pub fn looks(&self, among: LayerSet) -> impl Iterator<Item = (LayerSet, Cow<'_, Self>)> {
+        let special = self.others.iter().fold(0, |all, look| all | look.layers.0);
+        let usual = LayerSet(among.0 & !special);
+        let others = self.others.iter().filter_map(move |look| {
+            let layers = LayerSet(among.0 & look.layers.0);
+            Some((layers, self.on(layers.iter().next()?)))
+        });
+        std::iter::once((usual, Cow::Borrowed(self)))
+            .filter(|(layers, _)| layers.0 != 0)
+            .chain(others)
+    }
 }

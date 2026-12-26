@@ -255,7 +255,16 @@ fn a_design_counts_as_free_of_errors_only_when_all_was_checked(cx: &mut TestAppC
         );
         let mut design = Design::new(this.design.board.clone(), ecad_model::Schematic::default());
         demands.unread.push("Board: something was not read.".to_owned());
-        demands.board.as_mut().unwrap().has_machined_holes = true;
+        let asked = demands.board.as_mut().unwrap();
+        asked
+            .severities
+            .insert(drc::Kind::TuningProfileTracks.key().into(), Severity::Error);
+        asked.tuning_profiles.push(ecad_model::TuningProfile {
+            class: "Fast".into(),
+            name: "Thin".into(),
+            is_known: true,
+            has_widths: true,
+        });
         design.demands = Arc::new(demands);
         this.set_design(design, None, cx);
     });
@@ -263,10 +272,41 @@ fn a_design_counts_as_free_of_errors_only_when_all_was_checked(cx: &mut TestAppC
     view.update(cx, |this, _| {
         let words: Vec<_> = this.checks_status().into_iter().map(|part| part.2).collect();
         assert_eq!(words, ["0 errors", "0 warnings", "Not all checked"]);
-        let not_built = "Not looked for yet: a track joins a via where its ring is machined away.";
+        let not_built = "Not looked for yet: a track does not fit its tuning profile.";
         assert_eq!(
             this.not_checked(Set::Board),
             [not_built, "Board: something was not read."]
         );
     });
+}
+
+#[test]
+fn a_change_of_plane_with_no_return_near_says_how_far_none_was_found() {
+    let kind = drc::Kind::ReferenceChange;
+    let wanted = Some(drc::Limit::AtMost(mm(5.08)));
+    let found = super::board::found_amount(kind, None, wanted, Amount::Length);
+    assert_eq!(found, Some(Amount::NoneWithin(mm(5.08) * drc::RETURN_LOOK)));
+    let finding = super::finding::Finding {
+        kind: Kind::Board(kind),
+        severity: kind.usual_severity(),
+        text: kind.title().to_owned(),
+        between: vec![],
+        items: vec![],
+        symbols: vec![],
+        nets: vec![],
+        place: Place::Board {
+            at: ecad_model::Point::ZERO,
+            layer: None,
+        },
+        found,
+        wanted: wanted.map(|limit| super::finding::Wanted::new(limit, Amount::Length)),
+        rule: None,
+    };
+    assert_eq!(finding.figures(crate::settings::Unit::Mm), ["> 20.3 mm", "≤ 5.080 mm"]);
+    assert_eq!(
+        finding.figures(crate::settings::Unit::Mil),
+        ["> 800 mil", "≤ 200.0 mil"]
+    );
+    let near = super::board::found_amount(kind, Some(mm(3.)), wanted, Amount::Length);
+    assert_eq!(near, Some(Amount::Length(mm(3.))));
 }

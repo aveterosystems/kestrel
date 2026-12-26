@@ -11,6 +11,7 @@ ecad-connect = { path = "../connect" }
 ecad-model = { path = "../model" }
 ecad-nets = { path = "../nets" }
 ecad-rules = { path = "../rules" }
+ecad-sim = { path = "../sim" }
 rayon = "1.12"
 rstar = "0.14"
 

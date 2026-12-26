@@ -1,7 +1,7 @@
 //! Finding the items in a place.
 
-use ecad_model::{Footprint, LayerId, LayerKind, LayerSet, Nm, PadKind, PadShape, Placement, Point, Rect};
-use ecad_model::{Shape, ShapeKind, Text, Track, TrackShape};
+use ecad_model::{Footprint, LayerId, LayerKind, LayerSet, Machining, Nm, PadKind, PadShape, Placement, Point, Rect};
+use ecad_model::{Pad, Shape, ShapeKind, Text, Track, TrackShape};
 use ecad_rules::shape::Strokes;
 use ecad_rules::{Constraint, Item, ItemId, Rules};
 use rstar::primitives::{GeomWithData, Rectangle};
@@ -112,7 +112,7 @@ fn shape_bounds(shape: &Shape, place: &Placement) -> Rect {
 }
 
 /// How far a pad and its hole reach from the pad's middle.
-fn pad_reach(pad: &ecad_model::Pad) -> f64 {
+fn pad_reach(pad: &Pad) -> f64 {
     let copper = match pad.shape {
         PadShape::Custom { .. } | PadShape::Trapezoid { .. } => {
             let corners = upright_outline(pad, 0).into_iter().flatten();
@@ -123,6 +123,19 @@ fn pad_reach(pad: &ecad_model::Pad) -> f64 {
     };
     let (w, h) = pad.drill.unwrap_or_default();
     copper.max(w.max(h) as f64 / 2.0 + pad.offset.distance(Point::ZERO))
+}
+
+fn widest_cut(machining: &Option<Box<Machining>>) -> Nm {
+    machining.as_ref().map_or(0, |machining| machining.widest())
+}
+
+/// Where a pad is on any layer, with its hole and what is drilled out of it again.
+fn pad_bounds(footprint: &Footprint, pad: &Pad) -> Rect {
+    let looks = pad
+        .looks(LayerSet(u128::MAX))
+        .map(|(_, pad)| round(pad_middle(footprint, &pad), pad_reach(&pad).ceil() as Nm));
+    let hole = round(footprint.place.apply(pad.at), widest_cut(&pad.machining) / 2);
+    looks.fold(hole, |all, look| all.union(look))
 }
 
 /// `None` for what no area has to mind: other areas, which are seen to apart, and what cannot be seen.
@@ -139,9 +152,12 @@ fn entry(rules: &Rules, id: ItemId, copper: LayerSet) -> Option<Entry<'_>> {
     };
     match item {
         Item::Track(track) => entry.bounds = track_bounds(track),
-        Item::Via(via) => entry.bounds = round(via.at, via.size.max(via.drill) / 2),
+        Item::Via(via) => {
+            let widest = via.widest().max(via.drill).max(widest_cut(&via.machining));
+            entry.bounds = round(via.at, widest / 2);
+        }
         Item::Pad(footprint, pad) => {
-            entry.bounds = round(pad_middle(footprint, pad), pad_reach(pad).ceil() as Nm);
+            entry.bounds = pad_bounds(footprint, pad);
             entry.layers = match pad.kind {
                 PadKind::Through | PadKind::Unplated if pad.drill.is_some() => copper,
                 _ => LayerSet(pad.layers.0 & copper.0),

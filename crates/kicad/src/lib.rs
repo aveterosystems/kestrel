@@ -23,7 +23,6 @@ mod installed;
 mod jobset;
 mod libraries;
 mod notes;
-mod plotting;
 mod project;
 mod project_copy;
 mod schematic;
@@ -40,7 +39,6 @@ pub use format::{length, number, quote};
 pub use jobset::{Destination, JOBSET_ENDING, Job, Jobset};
 pub use libraries::{KicadFolders, LibraryKind, ListedLibrary, listed_libraries, load_libraries, load_symbol};
 pub use notes::{Note, NoteKind};
-pub use plotting::Plotting;
 pub use project::NetClasses;
 pub use project_copy::ProjectFiles;
 pub use save::{Lock, Saved, lock_on, save};
@@ -54,6 +52,6 @@ pub use versions::{
     BOARD_VERSION, RULES_VERSION, SCHEMATIC_VERSION, SYMBOLS_VERSION, TABLE_VERSION, WORKSHEET_VERSION,
 };
 pub use write::{
-    library_symbol_text, new_footprint, new_project, new_sheet_path, relayer, write_board, write_footprint,
-    write_schematic,
+    library_symbol_text, new_footprint, new_project, new_sheet_path, new_symbol_library, relayer, write_board,
+    write_footprint, write_library_symbol, write_schematic,
 };

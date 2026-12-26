@@ -71,7 +71,7 @@ fn lists(board: &Board) -> [BTreeSet<String>; 2] {
             parts: false,
             ..Contents::NONE
         },
-        ..exports::options("")
+        ..exports::options()
     };
     let set = ecad_fab::make(board, &options);
     let file = set.files.iter().find(|f| f.name.ends_with("positions.csv")).unwrap();

@@ -5,18 +5,15 @@ use std::collections::BTreeMap;
 use crate::exports::{self, Export};
 use crate::reader::excellon::{self, Drills, Hole};
 
-/// KiCad 10.0.0 makes a file of its own for these, which the board does not hold.
-const BACKDRILL: &str = "backdrill";
-
 #[test]
 #[ignore = "needs KiCad and its demo boards"]
 fn holes_are_the_same() {
     let (mut boards, mut holes, mut slots, mut wrong) = (0, 0, 0, vec![]);
-    for export in exports::all().iter().filter(|e| !e.name.contains(BACKDRILL)) {
+    for export in exports::all().iter() {
         let Ok(loaded) = ecad_kicad::load_board(&export.board()) else {
             continue;
         };
-        let set = exports::ours(export, &loaded.board, &exports::options(""));
+        let set = exports::ours(export, &loaded.board, &exports::options());
         let ours = set.files.iter().filter(|f| f.name.ends_with(".drl"));
         let mut ours = by_function(ours.map(|f| f.text().to_owned()));
         let theirs = by_function(their_files(export));
@@ -41,6 +38,10 @@ fn holes_are_the_same() {
             }
         }
         let left = ours.into_iter().filter(|(_, d)| !d.holes.is_empty());
+        // Of the two back-drills that a via can have, KiCad 10.0.0 leaves out the second, and later ones do not.
+        let is_second =
+            |f: &str| export.name.ends_with("_backdrill") && f.starts_with("NonPlated") && f.ends_with("Blind");
+        let left = left.filter(|(f, _)| !is_second(f));
         wrong.extend(left.map(|(f, _)| format!("{}: {f} is only ours", export.name)));
     }
     println!("{boards} boards, {holes} holes, {slots} of them slots");

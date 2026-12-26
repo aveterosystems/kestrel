@@ -1,6 +1,6 @@
 //! What is being laid: a track of some width, or a via.
 
-use ecad_model::{LayerId, LayerSet, NetId, Nm, Point, Track, TrackShape, Via, ViaKind};
+use ecad_model::{Cover, LayerId, LayerSet, NetId, Nm, Point, Track, TrackShape, Via, ViaKind};
 
 use crate::world::World;
 
@@ -33,10 +33,17 @@ impl Pen {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Drill {
     pub net: NetId,
+    /// How wide its rings are, or the hole that machining leaves of them.
     pub size: Nm,
     pub hole: Nm,
     pub kind: ViaKind,
     pub span: (LayerId, LayerId),
+    /// The layers that this is about. One that is not the same on all of them takes a drill for each look.
+    pub on: LayerSet,
+    /// Whether machining takes its rings away there, so that no track of its net may lead to it either.
+    pub is_cut: bool,
+    /// What closes its hole: what the board gives a new via of its kind, or what a moved one had.
+    pub cover: Cover,
 }
 
 impl Drill {
@@ -47,10 +54,10 @@ impl Drill {
             drill: self.hole,
             kind: self.kind,
             span: self.span,
-            pads: (self.span.0.0..=self.span.1.0).map(LayerId).collect(),
+            pads: self.on,
             net: self.net,
-            locked: false,
-            src: None,
+            cover: self.cover,
+            ..Via::default()
         }
     }
 }
@@ -80,7 +87,7 @@ impl Tool {
     pub fn layers(&self, world: &World) -> LayerSet {
         let all: LayerSet = match self {
             Self::Track(pen) => std::iter::once(pen.layer).collect(),
-            Self::Via(drill) => (drill.span.0.0..=drill.span.1.0).map(LayerId).collect(),
+            Self::Via(drill) => drill.on,
         };
         LayerSet(all.0 & world.copper().0)
     }

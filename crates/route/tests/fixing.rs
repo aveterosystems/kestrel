@@ -99,14 +99,14 @@ fn a_through_via_leads_to_another_layer() {
     let mut route = start(&board(), (0.0, 0.0));
     route.change_layer(BOTTOM, Through::All);
     let preview = route.move_to(at((5.0, 0.0)));
-    let [new] = preview.head.vias[..] else { panic!() };
+    let [new] = &preview.head.vias[..] else { panic!() };
     assert_eq!((new.at, new.size, new.drill), (at((5.0, 0.0)), mm(0.6), mm(0.3)));
     assert_eq!((new.kind, new.span), (ViaKind::Through, (TOP, BOTTOM)));
     assert_eq!(route.fix(), Fixed::GoesOn);
     assert_eq!(route.layer(), BOTTOM);
-    let preview = route.move_to(at((9.0, 0.0)));
-    assert_eq!(preview.head.tracks[0].layer, BOTTOM);
-    assert_eq!(preview.fixed.vias, [new]);
+    let after = route.move_to(at((9.0, 0.0)));
+    assert_eq!(after.head.tracks[0].layer, BOTTOM);
+    assert_eq!(after.fixed.vias, std::slice::from_ref(new));
     // Taking it back returns to the first layer.
     route.take_back();
     assert_eq!(route.layer(), TOP);
@@ -125,7 +125,7 @@ fn vias_between_layers_go_no_further_than_asked() {
         let mut route = start_with(&board(), (0.0, 0.0), Options::on(from));
         route.move_to(at((5.0, 0.0)));
         let preview = route.change_layer(to, through);
-        let [new] = preview.head.vias[..] else { panic!() };
+        let [new] = &preview.head.vias[..] else { panic!() };
         assert_eq!((new.kind, new.span), (kind, (from.min(to), from.max(to))));
         assert_eq!(new.pads, (from.min(to).0..=from.max(to).0).map(LayerId).collect());
     }
@@ -154,9 +154,9 @@ fn vias_keep_to_the_spans_of_the_stack() {
         let mut route = start_with(&board, (0.0, 0.0), Options::on(LayerId(from)));
         route.move_to(at((5.0, 0.0)));
         let preview = route.change_layer(LayerId(to), how);
-        let [new] = preview.head.vias[..] else { panic!() };
+        let [new] = &preview.head.vias[..] else { panic!() };
         assert_eq!((new.kind, new.span), (kind, wanted.layers), "{from} to {to}, {how:?}");
-        assert!(board.has_span_for(&new));
+        assert!(board.has_span_for(new));
     }
 }
 

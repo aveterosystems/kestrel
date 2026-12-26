@@ -81,12 +81,12 @@ impl<'a> Things<'a> {
     pub fn inside(part: &'a Footprint, board: &Board, origin: impl Fn(Source) -> Source) -> Self {
         let mut things = Self::default();
         let properties = part.properties.iter().filter_map(|p| p.text.as_ref());
-        for t in properties.chain(&part.texts) {
+        for t in properties.chain(&part.texts).chain(&part.private.texts) {
             let thing = things.at(origin(t.src));
             thing.texts.push(t);
             thing.locked = t.src.is_some_and(|n| board.locked.contains(&n));
         }
-        for s in &part.shapes {
+        for s in part.shapes.iter().chain(&part.private.shapes) {
             let thing = things.at(origin(s.src));
             thing.shapes.push(s);
             thing.locked = s.src.is_some_and(|n| board.locked.contains(&n));

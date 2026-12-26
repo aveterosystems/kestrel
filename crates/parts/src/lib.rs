@@ -11,6 +11,7 @@
 //! - [`bench`]: a part by itself on a sheet and a small board of its own, to look at
 //! - [`layers`]: the layers that a footprint is looked at on
 //! - [`own`]: the library for the user's own parts, and KiCad's list of libraries
+//! - [`project_library`]: adding a symbol library to a project's own list
 //! - [`import`]: parts out of the zips of part sites
 
 mod bench;
@@ -21,6 +22,7 @@ mod index;
 mod kinds;
 mod layers;
 mod own;
+mod project_library;
 mod search;
 mod symbol;
 
@@ -32,5 +34,6 @@ pub use index::{FootprintEntry, FootprintLibrary, Index, SymbolEntry, SymbolLibr
 pub use kinds::{Kind, kind_of};
 pub use layers::{OUTLINE, TOP_COPPER, plain_layers};
 pub use own::{Listing, NotAdded, OwnLibrary};
+pub use project_library::list_in_project;
 pub use search::{Found, Search};
 pub use symbol::read_symbol;

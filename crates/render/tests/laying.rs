@@ -36,8 +36,7 @@ fn copper_that_is_being_laid_goes_over_the_rest() {
         span: (LayerId(0), LayerId(3)),
         pads: LayerSet(15),
         net: NetId(1),
-        locked: false,
-        src: None,
+        ..Default::default()
     };
     let laying = Laying {
         tracks: vec![

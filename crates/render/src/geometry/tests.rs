@@ -116,3 +116,44 @@ fn dashes_leave_gaps() {
     shape(&s, &Placement::default(), &mut out);
     assert_eq!(out.len(), 1);
 }
+
+#[test]
+fn a_margin_below_zero_makes_pads_of_any_shape_smaller() {
+    let square = Shape {
+        kind: ShapeKind::Rect {
+            a: Point::mm(-1.0, -0.5),
+            b: Point::mm(1.0, 0.5),
+            radius: 0,
+        },
+        width: 0,
+        style: LineStyle::Solid,
+        fill: Fill::Solid,
+        layer: LayerId(0),
+        net: NetId::NONE,
+        src: None,
+    };
+    for shape in [
+        PadShape::Rect,
+        PadShape::Trapezoid { delta: Point::ZERO },
+        PadShape::Chamfered {
+            ratio: 0.0,
+            round: 0.2,
+            corners: [false; 4],
+        },
+        PadShape::Custom {
+            rect: true,
+            parts: vec![square],
+        },
+    ] {
+        let one = Pad {
+            size: (2 * MM, MM),
+            shape,
+            ..Default::default()
+        };
+        let solids = pad(&one, &Placement::default(), (-MM / 10, -MM / 10));
+        let size = solids.iter().fold(Rect::EMPTY, |r, s| r.union(s.bounds()));
+        let off = (size.max - Point::mm(0.9, 0.4), size.min - Point::mm(-0.9, -0.4));
+        let far = Point::ZERO.distance(off.0).max(Point::ZERO.distance(off.1));
+        assert!(far < 3000.0, "{:?} {size:?}", one.shape);
+    }
+}

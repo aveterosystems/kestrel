@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use ecad_connect::{Connectivity, ItemId as Copper};
 use ecad_model::Point;
-use ecad_rules::ItemId;
+use ecad_rules::{ItemId, shape};
 
 use crate::route::Route;
 use crate::route::spot::{Look, Spot, find, on_track, only};
@@ -50,28 +50,30 @@ impl Route {
     /// Where a thing is met when coming from `from`.
     fn spot_on(&self, id: Copper, from: Point) -> Option<Spot> {
         let board = self.world.board();
-        let (at, layers) = match id {
-            Copper::Track(n) => {
-                let track = board.tracks.get(n)?;
-                (on_track(track, from), only(track.layer))
-            }
-            Copper::Via(n) => (board.vias.get(n)?.at, board.vias[n].pads),
-            Copper::Pad { footprint, pad } => {
-                let f = board.footprints.get(footprint)?;
-                let p = f.pads.get(pad)?;
-                (f.place.apply(p.at) + p.offset.rotated(p.angle), p.layers)
-            }
-            _ => return None,
-        };
-        find(
-            &self.world,
-            Look {
+        let find = |at, layers| {
+            let net = Some(self.pen.net);
+            let look = Look {
                 at,
                 reach: 0,
                 layers,
-                net: Some(self.pen.net),
-            },
-        )
+                net,
+            };
+            find(&self.world, look)
+        };
+        match id {
+            Copper::Track(n) => {
+                let track = board.tracks.get(n)?;
+                find(on_track(track, from), only(track.layer))
+            }
+            Copper::Via(n) => find(board.vias.get(n)?.at, board.vias[n].pads),
+            Copper::Pad { footprint, pad } => {
+                let f = board.footprints.get(footprint)?;
+                let p = f.pads.get(pad)?;
+                p.looks(p.layers)
+                    .find_map(|(layers, look)| find(shape::pad_centre(&look, &f.place), layers))
+            }
+            _ => None,
+        }
     }
 }
 

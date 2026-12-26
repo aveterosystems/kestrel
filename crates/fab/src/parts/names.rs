@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use ecad_model::Board;
 
-use super::column::Column;
+use super::column::{Column, filled};
 
 /// What a property is for, where the name tells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -215,7 +215,8 @@ fn agree(board: &Board, names: &[String], name: &str) -> bool {
             return true;
         };
         let mut others = names.iter().filter_map(|name| part.property(name));
-        others.all(|other| other.is_empty() || other == text)
+        let is_same = |other: &str| other == text || filled(other, part, board) == filled(text, part, board);
+        others.all(|other| other.is_empty() || is_same(other))
     })
 }
 

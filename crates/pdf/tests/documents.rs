@@ -47,6 +47,7 @@ fn two_sheets() -> Schematic {
             use_of(0, None, "top", "/a", "1"),
             use_of(1, Some(0), "Power", "/a/b", "2"),
         ]),
+        ..Schematic::default()
     }
 }
 

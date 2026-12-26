@@ -13,7 +13,7 @@ use crate::{
     },
     flat::{
         palette::BOARD,
-        prims::{Class, Ink, Prim},
+        prims::{Class, Ink, Prim, runs},
     },
     geometry::{self, Solid},
     mesh::{self, Local, local},
@@ -44,6 +44,7 @@ pub(super) struct Poly {
     pub layer: usize,
     /// A zone's net, place and fill.
     pub fill: Option<(NetId, (u32, u32))>,
+    /// Copper layers it is on, all in a row, for things on several.
     pub mask: u32,
     pub owner: Owner,
 }
@@ -109,11 +110,7 @@ impl Collected {
         f.pads.iter().for_each(|p| self.pad(p, &f.place, board));
         let fields = f.properties.iter().filter_map(|p| p.text.as_ref());
         for t in fields.chain(&f.texts).filter(|t| t.visible) {
-            let placed = Text {
-                at: f.place.apply(t.at),
-                ..t.clone()
-            };
-            self.text(&placed, Some(f), board);
+            self.text(&t.on_board(&f.place), Some(f), board);
         }
         f.zones.iter().for_each(|z| self.zone(z, None, &f.place, board));
         self.edge(&f.shapes, &f.place, board);
@@ -142,15 +139,18 @@ impl Collected {
     }
 
     pub(super) fn poly(&mut self, rings: &[Vec<Point>], class: Class, layer: usize, mask: u32) {
-        self.polys.push(Poly {
-            rings: self.local(rings),
-            cut: vec![],
-            class,
-            layer,
-            fill: None,
-            mask,
-            owner: self.owner,
-        });
+        // The corners of its triangles have room for layers that follow each other alone.
+        for mask in runs(mask) {
+            self.polys.push(Poly {
+                rings: self.local(rings),
+                cut: vec![],
+                class,
+                layer,
+                fill: None,
+                mask,
+                owner: self.owner,
+            });
+        }
     }
 
     pub(super) fn local(&self, rings: &[Vec<Point>]) -> Vec<Vec<Local>> {

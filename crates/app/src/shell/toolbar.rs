@@ -11,6 +11,7 @@ use crate::{
     footprint_editor::FOOTPRINT_TOOLS,
     layout::{Rect, Side},
     overlays::{Page, Popover, customises},
+    symbol_editor::SYMBOL_TOOLS,
     widgets::{follows, glide, icon, icon_button, icons, opens, place, plate, press, tip, wash},
     workspace::Workspace,
 };
@@ -75,6 +76,7 @@ impl Workspace {
             _ if self.is_held() => "",
             _ if self.routing.is_under_way() => "Click corners, then a pad. Esc to stop.",
             _ if self.in_footprint() => self.footprint_note(),
+            _ if self.in_symbol() => self.symbol_note(),
             _ => self.outline_note().unwrap_or(tool_note(self.tool)),
         };
         place(rect)
@@ -87,7 +89,7 @@ impl Workspace {
             .border_color(theme.line)
             .whitespace_nowrap()
             .child(self.side_button("sideleft", Side::Left, icons::LEFT, cx))
-            .when(!self.has_nothing_open() || self.in_footprint(), |s| {
+            .when(!self.has_nothing_open() || self.in_library_editor(), |s| {
                 s.child(
                     // In a narrow window the tools scroll, so what is right of them stays in reach.
                     follows(
@@ -130,6 +132,7 @@ impl Workspace {
             .children(self.routing_choices_in_short(cx))
             .children(self.outline_choices_in_short(cx))
             .children(self.footprint_choices_in_short(cx).filter(|_| self.in_footprint()))
+            .children(self.symbol_choices_in_short(cx).filter(|_| self.in_symbol()))
     }
 
     /// The hint in whole sentences. One that does not fit goes, with those after it, to a line that is cut off, so no
@@ -190,6 +193,7 @@ impl Workspace {
         let theme = &self.theme;
         let set: &[&'static str] = match () {
             _ if self.in_footprint() => &FOOTPRINT_TOOLS,
+            _ if self.in_symbol() => &SYMBOL_TOOLS,
             _ if self.sheet_active() => &SHEET_TOOLS,
             _ => &BOARD_TOOLS,
         };
@@ -204,6 +208,7 @@ impl Workspace {
             .iter()
             .chain(&SHEET_TOOLS)
             .chain(&FOOTPRINT_TOOLS)
+            .chain(&SYMBOL_TOOLS)
             .any(|id| *id == self.tool)
         {
             list.push(self.tool);
@@ -211,7 +216,7 @@ impl Workspace {
         let on = list.iter().position(|id| *id == self.tool);
         glide("tools", on, plate(theme, theme.thumb, 6., true))
             .children(list.into_iter().map(|id| self.tool_button(id, narrow, cx)))
-            .when(!self.sheet_active() && !self.in_footprint(), |s| {
+            .when(!self.sheet_active() && !self.in_library_editor(), |s| {
                 s.child(self.filter_button(narrow, cx))
             })
     }
@@ -252,6 +257,7 @@ impl Workspace {
     fn checks_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let (id, name) = match self.sheet_active() {
             _ if self.in_footprint() => ("none", "Show what the checks of the footprint found"),
+            _ if self.in_symbol() => ("none", "Show what the checks of the symbol found"),
             true => ("erc", "Check the schematic"),
             false => ("drc", "Check the board"),
         };

@@ -1,6 +1,6 @@
 //! The copper of tracks, vias, drawn shapes and pads.
 
-use ecad_model::{Fill, Footprint, Pad, PadShape, Point, Shape, ShapeKind, Track, TrackShape, Via};
+use ecad_model::{Fill, Footprint, LayerId, Pad, PadShape, Point, Shape, ShapeKind, Track, TrackShape, Via};
 use i_overlay::core::fill_rule::FillRule;
 
 use super::Outlines;
@@ -15,8 +15,8 @@ pub(super) fn track(t: &Track, out: &mut Outlines) {
     }
 }
 
-pub(crate) fn via_pad(v: &Via) -> Vec<Point> {
-    circle(v.at, v.size as f64 / 2.0)
+pub(crate) fn via_pad(v: &Via, layer: LayerId) -> Vec<Point> {
+    circle(v.at, v.size_on(layer) as f64 / 2.0)
 }
 
 /// The copper of a drawn shape. Hatched fills count as their outline only.

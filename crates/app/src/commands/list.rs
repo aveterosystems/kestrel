@@ -18,6 +18,8 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("endhere", "End the track here", "Enter").routing(),
     cmd("finish", "Finish the track by itself", "Ctrl+Enter").routing(),
     cmd("routeoptions", "Choices for the track", "Tab").routing(),
+    // As KiCad's key for choosing the layer of a via.
+    cmd("layerlist", "Via to a layer from a list", "<").routing(),
     cmd("drag", "Drag a track or via", "M D").board(),
     cmd("pair", "Route a differential pair", "P I").board().later(),
     cmd("via", "Place a via", "P V").board(),
@@ -64,6 +66,8 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("grid", "Choose the grid", "G|Ctrl+G|Ctrl+Shift+G").board(),
     cmd("down", "Next layer", "+|*").board(),
     cmd("up", "Previous layer", "-").board(),
+    cmd("topcopper", "Top copper layer", "PageUp").board(),
+    cmd("bottomcopper", "Bottom copper layer", "PageDown").board(),
     cmd("move", "Move the selection", "M M|M S"),
     cmd("rotate", "Rotate the selection", "Space"),
     cmd("rotateback", "Rotate the other way", "Shift+Space"),
@@ -191,7 +195,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("annotate", "Number the parts", "T A").sch(),
     cmd("library", "Parts library", ""),
     cmd("circuit", "Circuit simulation", "").later(),
-    cmd("crosstalk", "Crosstalk", "").later(),
+    cmd("crosstalk", "Signal checks", "")
+        .board()
+        .also("crosstalk return path reference plane gap stitching via"),
     cmd("emc", "Emissions", "").later(),
     cmd("enclosure", "Add an enclosure", "").board().later(),
     cmd("window2", "Move view to a new window", "").later(),
@@ -210,6 +216,17 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("fp-rect", "Rectangle", "P F").footprint(),
     cmd("fp-poly", "Polygon", "P R").footprint(),
     cmd("fp-text", "Text", "P S").footprint(),
+    cmd("newsym", "New symbol", "").also("library part make"),
+    cmd("opensym", "Open a symbol library", "").also("kicad_sym library"),
+    cmd("editsym", "Edit symbol", "").also("library"),
+    cmd("sym-close", "Close the symbol", "").symbol(),
+    cmd("sym-pin", "Pin", "P P").symbol(),
+    cmd("sym-line", "Line", "P L").symbol(),
+    cmd("sym-arc", "Arc", "P A").symbol(),
+    cmd("sym-circle", "Circle", "P U").symbol(),
+    cmd("sym-rect", "Rectangle", "P F").symbol(),
+    cmd("sym-poly", "Polygon", "P R").symbol(),
+    cmd("sym-text", "Text", "P S").symbol(),
 ];
 
 const fn cmd(id: &'static str, title: &'static str, keys: &'static str) -> Command {
@@ -242,6 +259,13 @@ impl Command {
     const fn footprint(self) -> Self {
         Self {
             place: Place::Footprint,
+            ..self
+        }
+    }
+
+    const fn symbol(self) -> Self {
+        Self {
+            place: Place::Symbol,
             ..self
         }
     }

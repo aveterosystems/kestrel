@@ -10,7 +10,8 @@
 //! drawn, and `words` what depends on the version. `uses` keeps what a sheet says about every place it is used
 //! in, `tables` the lists that older top sheets have instead, `library` the drawings of the
 //! symbols, `groups` takes things out of the sheet and of their groups, and `old_power` is what older files need
-//! for the names of power symbols.
+//! for the names of power symbols. `symbol_file` writes a symbol back into its library, with `symbol_parts` for
+//! the new text of its units, pins, drawings and texts.
 
 mod children;
 mod drawings;
@@ -22,6 +23,8 @@ mod looks;
 mod marks;
 mod old_power;
 mod sheet;
+mod symbol_file;
+mod symbol_parts;
 mod symbols;
 mod tables;
 mod thing;
@@ -36,6 +39,7 @@ use ecad_model::{Schematic, Sheet, SymbolDef};
 use super::uuid::Uuids;
 use crate::{Error, LoadedSchematic, SheetFile, Tree};
 use sheet::SheetWriter;
+pub use symbol_file::{new_symbol_library, write_library_symbol};
 use words::Words;
 
 const UNSAVED: Error = super::UNSAVED;

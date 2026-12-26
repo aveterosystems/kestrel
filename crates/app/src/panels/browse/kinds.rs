@@ -21,10 +21,12 @@ pub(crate) enum BrowseKind {
     Rules,
     /// What the footprint open in the footprint editor holds.
     Footprint,
+    /// What the symbol open in the symbol editor holds.
+    Symbol,
 }
 
 impl BrowseKind {
-    pub(crate) const ALL: [Self; 8] = [
+    pub(crate) const ALL: [Self; 9] = [
         Self::Parts,
         Self::Classes,
         Self::Pairs,
@@ -33,6 +35,7 @@ impl BrowseKind {
         Self::Holes,
         Self::Rules,
         Self::Footprint,
+        Self::Symbol,
     ];
 
     pub(crate) fn name(self) -> &'static str {
@@ -45,6 +48,7 @@ impl BrowseKind {
             Self::Holes => "Holes",
             Self::Rules => "Rules",
             Self::Footprint => "Footprint",
+            Self::Symbol => "Symbol",
         }
     }
 
@@ -59,6 +63,7 @@ impl BrowseKind {
             Self::Holes => "Filter sizes",
             Self::Rules => "Filter rules",
             Self::Footprint => "Filter the footprint",
+            Self::Symbol => "Filter the symbol",
         }
     }
 }
@@ -69,7 +74,10 @@ impl Workspace {
         match kind {
             BrowseKind::Footprint if !self.in_footprint() => Some("in the footprint editor only"),
             BrowseKind::Footprint => None,
+            BrowseKind::Symbol if !self.in_symbol() => Some("in the symbol editor only"),
+            BrowseKind::Symbol => None,
             _ if self.in_footprint() => Some("not in a footprint"),
+            _ if self.in_symbol() => Some("not in a symbol"),
             BrowseKind::Parts => None,
             _ if !self.design.has_board => Some("needs a board"),
             BrowseKind::Areas | BrowseKind::Holes | BrowseKind::Rules if self.view == View::Schematic => {
@@ -86,14 +94,14 @@ impl Workspace {
         self.fill_browser(cx);
     }
 
-    /// Goes back to parts, or to what the footprint holds in the footprint editor, when the kind listed makes no
-    /// sense in the view.
+    /// Goes back to parts, or to what the part in a library editor holds, when the kind listed makes no sense in the
+    /// view.
     pub(crate) fn keep_browse_kind_sensible(&mut self, cx: &mut Context<Self>) {
         if self.browse_kind_why_not(self.browser.kind).is_some() {
-            let kind = if self.in_footprint() {
-                BrowseKind::Footprint
-            } else {
-                BrowseKind::Parts
+            let kind = match () {
+                _ if self.in_footprint() => BrowseKind::Footprint,
+                _ if self.in_symbol() => BrowseKind::Symbol,
+                _ => BrowseKind::Parts,
             };
             self.set_browse_kind(kind, cx);
         }

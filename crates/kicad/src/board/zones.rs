@@ -37,6 +37,10 @@ impl<'a> Reader<'a> {
         if has_old_strokes && !zone.fills.is_empty() && zone.keepout.is_none() {
             notes.approximate("a zone's copper from before KiCad 6, without the line round it", node);
         }
+        // KiCad goes by the lines only when there is nothing else.
+        if zone.fills.is_empty() && node.get("fill_segments").is_some() {
+            notes.approximate("a zone's copper from before KiCad 5, which was drawn with lines", node);
+        }
         items.zones.push(Arc::new(zone));
     }
 
@@ -62,11 +66,10 @@ impl<'a> Reader<'a> {
                 }
             }
             b"filled_polygon" => self.zone_copper(word, zone, notes),
-            b"fill_segments" => notes.left_out(word),
             b"uuid" | b"tstamp" => zone.uuid = uuid_number(&first_text(word)),
             b"attr" => zone.teardrop = word.get("teardrop").is_some(),
             // How the outline is hatched on screen, and words that are read together later.
-            b"hatch" | b"property" | b"net_name" | b"filled_areas_thickness" => {}
+            b"hatch" | b"property" | b"net_name" | b"filled_areas_thickness" | b"fill_segments" => {}
             _ => notes.unknown(word),
         }
     }

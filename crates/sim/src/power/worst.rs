@@ -109,7 +109,8 @@ fn cause_on_copper(board: &Board, net: NetId, layer: LayerId, at: Point) -> Stri
             .iter()
             .filter(|p| p.net == net && p.kind != PadKind::Unplated && p.layers.contains(layer))
         {
-            if copper::pad_centre(fp, p).distance(at) < p.size.0.max(p.size.1) as f64 / 2.0 + 2e5 {
+            let size = p.on(layer).size;
+            if copper::pad_centre(fp, p).distance(at) < size.0.max(size.1) as f64 / 2.0 + 2e5 {
                 return format!("Current crowds into pad {} of {} on {name}", p.number, fp.reference());
             }
         }
@@ -130,7 +131,7 @@ fn cause_on_copper(board: &Board, net: NetId, layer: LayerId, at: Point) -> Stri
         return format!("The track on {name} is only {:.2} mm wide", to_mm(t.width));
     }
     for v in board.vias.iter().filter(|v| v.net == net) {
-        if v.at.distance(at) < v.size as f64 / 2.0 + 2e5 {
+        if v.at.distance(at) < v.size_on(layer) as f64 / 2.0 + 2e5 {
             return format!("Current crowds into a via on {name}");
         }
     }

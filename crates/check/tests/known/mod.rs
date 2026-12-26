@@ -4,6 +4,7 @@
 
 const SPLIT: &str = "10.0.0 takes a net inside a bus for another net than the one outside, mended after it";
 const SUMS: &str = "10.0.0 does not work out sums in names, mended after it";
+const FIRST_SHEET: &str = "10.0.0 tells it of the first of several sheets of one file only";
 const UNNUMBERED: &str = "in 10.0.0 pins of parts without a number name no net, mended after it (issue 25086)";
 const NOT_RUN: &str = "the command line does not look at the numbers of parts";
 const BRIDGE: &str = "10.0.0 calls a label dangling when it joins several pins of sheets, mended after it";
@@ -256,7 +257,7 @@ const KNOWN: &[(char, &str, &str, usize, &str)] = &[
         20,
         SPLIT,
     ),
-    ('-', "undefined_netclass", "issue23962/issue23962", 8, SUMS),
+    ('+', "undefined_netclass", "issue23962/issue23962", 24, FIRST_SHEET),
     ('-', "wire_dangling", "jetson-agx-thor-baseboard/usb", 56, UNNUMBERED),
     ('-', "wire_dangling", "vme-wren/front-panel-io", 32, UNNUMBERED),
     ('-', "wire_dangling", "issue25086_unannotated_pins", 2, UNNUMBERED),

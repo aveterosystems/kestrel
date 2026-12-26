@@ -119,7 +119,7 @@ impl Stack {
 
 /// The hole cannot be real. Some files hold a stand-in for a missing size.
 pub fn odd_hole(v: &Via) -> bool {
-    v.drill < 50_000 || v.drill > v.size
+    v.drill < 50_000 || v.drill > v.widest()
 }
 
 /// The board with holes that cannot be real made the size the setup says.

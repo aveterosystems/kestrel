@@ -147,17 +147,9 @@ fn pad_with(shape: PadShape, size: (f64, f64), angle: f64) -> Pad {
         at: p(1.0, 0.0),
         angle,
         size: (mm(size.0), mm(size.1)),
-        offset: Point::ZERO,
-        drill: None,
         layers: LayerSet(1),
         net: NetId::NONE,
-        function: None,
-        mask_margin: None,
-        paste_margin: None,
-        paste_ratio: None,
-        clearance: None,
-        joining: Default::default(),
-        src: None,
+        ..Pad::default()
     }
 }
 

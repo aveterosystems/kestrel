@@ -22,11 +22,19 @@ impl Collected {
             let through = pad.drill.is_some() || mask.count_ones() > 1;
             let own = pad.layers.iter().find(|&l| is_copper(board, l) && !through);
             let layer = own.map_or(THROUGH, |l| l.0 as usize);
-            self.solids(&geometry::pad(pad, place, (0, 0)), Class::Pad, layer, mask);
+            for (layers, pad) in pad.looks(pad.layers) {
+                let mask = copper_mask(board, layers);
+                if mask != 0 {
+                    // One on a single layer is dimmed with that, and once is enough.
+                    let mask = if own.is_some() { u32::MAX } else { mask };
+                    self.solids(&geometry::pad(&pad, place, (0, 0)), Class::Pad, layer, mask);
+                }
+            }
         }
         for l in pad.layers.iter() {
-            if let Some(grow) = margin(pad, l, board) {
-                let solids = geometry::pad(pad, place, grow);
+            let pad = pad.on(l);
+            if let Some(grow) = margin(&pad, l, board) {
+                let solids = geometry::pad(&pad, place, grow);
                 self.solids(&solids, drawn(board, l), l.0 as usize, u32::MAX);
             }
         }
@@ -58,7 +66,24 @@ impl Collected {
     pub(super) fn via(&mut self, v: &Via, board: &Board) {
         let mask = copper_mask(board, v.pads);
         let r = v.size as f64 / 2.0;
-        self.solids(&[Solid::disc(v.at, r)], Class::Via, VIAS, mask);
+        for (layers, size) in v.sizes() {
+            let mask = copper_mask(board, LayerSet(layers.0 & v.pads.0));
+            if mask != 0 {
+                self.solids(&[Solid::disc(v.at, size as f64 / 2.0)], Class::Via, VIAS, mask);
+            }
+        }
+        for l in (0..board.layers.len().min(128) as u8).map(LayerId) {
+            let layer = &board.layers[l.0 as usize];
+            if layer.kind == LayerKind::Mask && board.is_bare(v, layer.side) {
+                let size = v.size_on(l) + 2 * board.limits.mask_margin;
+                self.solids(
+                    &[Solid::disc(v.at, size.max(0) as f64 / 2.0)],
+                    Class::Graphic,
+                    l.0 as usize,
+                    u32::MAX,
+                );
+            }
+        }
         let hole = v.drill as f64 / 2.0;
         let mut ink = |solid: Solid, colour| {
             let prim = Prim::new(&solid, Class::Via, VIAS, self.origin).map(|p| Prim { mask, ..p });

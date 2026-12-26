@@ -155,7 +155,7 @@ impl Array {
 fn taken(board: &Board, item: Item) -> New {
     match item {
         Item::Track(n) => New::Track(board.tracks[n as usize]),
-        Item::Via(n) => New::Via(board.vias[n as usize]),
+        Item::Via(n) => New::Via(board.vias[n as usize].clone()),
         Item::Zone(n) => New::Zone(board.zones[n as usize].clone()),
         Item::Footprint(n) | Item::Property(n, _) => New::Footprint(board.footprints[n as usize].clone()),
         Item::Shape(n) => New::Shape(board.shapes[n as usize].clone()),

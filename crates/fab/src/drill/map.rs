@@ -111,7 +111,7 @@ fn entry(pass: &Pass, tool: &Tool) -> String {
         .flatten()
         .collect();
     let width = to_mm(tool.width);
-    let bare = if pass.kind == PassKind::Unplated {
+    let bare = if matches!(pass.kind, PassKind::Unplated | PassKind::Back) {
         ", not plated"
     } else {
         ""
@@ -134,6 +134,7 @@ fn words(text: &str, at: Point) -> Vec<Ink> {
             v: VAlign::Middle,
             face: None,
         },
+        room: None,
         layer: LayerId(0),
         knockout: false,
         outlines: None,

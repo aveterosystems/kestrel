@@ -3,14 +3,14 @@
 use std::borrow::Cow;
 
 use ecad_model::*;
-use ecad_text::unescape;
+use ecad_text::{evaluate, unescape};
 
 use super::{Owner, Page};
 use crate::Item;
 use crate::symbol::{pins, property, unit_letters};
 
 impl<'a> Page<'a> {
-    /// The text as it is drawn: variables filled in, and escaped characters as themselves.
+    /// The text as it is drawn: variables filled in, sums worked out, and escaped characters as themselves.
     /// Names nobody knows stay as written.
     pub fn shown(&self, owner: Owner, text: &'a str) -> Cow<'a, str> {
         if !text.contains('{') {
@@ -35,6 +35,7 @@ impl<'a> Page<'a> {
                 rest = &rest[end + 1..];
             }
             next.push_str(rest);
+            let next = evaluate(&next);
             if next == out {
                 break;
             }
@@ -43,8 +44,7 @@ impl<'a> Page<'a> {
         out.into()
     }
 
-    // shortcut: simulation results, net classes, expressions in @{} and the project's own
-    // variables stay as written, fill them in once the model carries them.
+    // shortcut: simulation results and net classes stay as written, fill them in once the model carries them.
     fn variable(&self, owner: Owner, name: &str, depth: u32) -> Option<String> {
         if depth > 4 {
             return None;
@@ -113,7 +113,10 @@ impl<'a> Page<'a> {
             "REVISION" => t.revision.to_string(),
             "COMPANY" => t.company.to_string(),
             "PAPER" => t.paper.to_string(),
-            _ => t.comments.get(comment?.checked_sub(1)?)?.to_string(),
+            _ => {
+                let comment = comment.and_then(|n| t.comments.get(n.checked_sub(1)?));
+                comment.or_else(|| self.schematic.variables.get(name))?.to_string()
+            }
         })
     }
 

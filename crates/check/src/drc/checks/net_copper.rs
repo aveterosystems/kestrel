@@ -49,6 +49,14 @@ fn nets<'s>(scene: &'s Scene, tile: &Tile) -> BTreeMap<NetId, Vec<(ItemId, &'s O
 
 /// Whether a pad or via has copper on a layer that its hole goes through.
 pub(super) fn has_ring(scene: &Scene, item: Item, tile: &Tile) -> bool {
+    let machining = match item {
+        Item::Pad(_, pad) => pad.machining.as_deref(),
+        Item::Via(via) => via.machining.as_deref(),
+        _ => None,
+    };
+    if scene.board.milled(machining, tile.layer).is_some() {
+        return false;
+    }
     match item {
         Item::Pad(_, pad) => is_flashed(pad, tile.layer, scene.copper()),
         Item::Via(via) => via.pads.contains(tile.layer),

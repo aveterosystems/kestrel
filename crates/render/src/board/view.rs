@@ -139,9 +139,10 @@ impl View {
             return (1.0, 1.0);
         }
         let copper = matches!(this.kind, LayerKind::Copper(_));
-        // Printing and mask go with the outer copper they lie on.
-        let partner = !copper
-            && layer(self.active).is_some_and(|a| a.side == this.side && matches!(a.kind, LayerKind::Copper(_)));
+        // Printing and mask go with the outer copper they lie on, and notes are about the whole board.
+        let partner = this.kind == LayerKind::User
+            || !copper
+                && layer(self.active).is_some_and(|a| a.side == this.side && matches!(a.kind, LayerKind::Copper(_)));
         match self.mode {
             LayerMode::Only if l == self.active => (1.0, (self.strengths.areas * 1.6).min(1.0)),
             LayerMode::Only => (0.0, 0.0),

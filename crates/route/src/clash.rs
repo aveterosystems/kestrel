@@ -34,6 +34,8 @@ pub enum ClashKind {
     Outside,
     /// A rule area or a rule forbids it there.
     Forbidden,
+    /// The board does not allow a via in this pad, or not as the via's hole is closed.
+    InPad,
     /// The track is narrower than is allowed there.
     TooNarrow,
     /// The track is wider than is allowed there.

@@ -81,6 +81,13 @@ impl Workspace {
                             .collect();
                         // The layer being worked on has to be one that shows.
                         if let Some(first) = seen.iter().position(|s| *s) {
+                            // A track on its way keeps its layer in sight rather than leaving it.
+                            if this.routing.is_under_way() {
+                                let mut seen = seen;
+                                seen[this.board_shows.layer] = true;
+                                this.board_shows.seen = seen;
+                                return cx.notify();
+                            }
                             if !seen[this.board_shows.layer] {
                                 this.board_shows.layer = first;
                             }

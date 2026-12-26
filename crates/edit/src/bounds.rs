@@ -18,7 +18,7 @@ pub fn body(board: &Board, item: Item) -> Rect {
         Item::Track(n) => track(&board.tracks[n as usize]),
         Item::Via(n) => {
             let via = &board.vias[n as usize];
-            Rect::around([via.at]).grown(via.size / 2)
+            Rect::around([via.at]).grown(via.widest() / 2)
         }
         Item::Zone(n) => zone(&board.zones[n as usize]),
         Item::Footprint(n) => part(&board.footprints[n as usize]),
@@ -84,7 +84,8 @@ fn zone(z: &Zone) -> Rect {
 }
 
 fn part(f: &Footprint) -> Rect {
-    let pads = f.pads.iter().map(|p| pad(p, &f.place));
+    let looks = f.pads.iter().flat_map(|p| p.looks(p.layers));
+    let pads = looks.map(|(_, p)| pad(&p, &f.place));
     let shapes = f.shapes.iter().map(|s| shape(s, &f.place));
     let zones = f.zones.iter().map(|z| zone(z));
     let all = around(pads.chain(shapes).chain(zones));

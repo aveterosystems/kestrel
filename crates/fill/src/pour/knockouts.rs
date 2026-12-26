@@ -6,7 +6,7 @@
 
 use std::collections::HashSet;
 
-use ecad_model::{Footprint, LayerId, NetId, Nm, Pad, PadKind, Shape, Side, Text, Track, Via};
+use ecad_model::{Footprint, LayerId, Machining, NetId, Nm, Pad, PadKind, Point, Shape, Side, Text, Track, Via};
 use ecad_rules::shape::Core;
 use ecad_rules::{Item, ItemId};
 
@@ -16,8 +16,8 @@ use crate::items::{
     EdgeLine, Entry, drawing_outline, hole_outline, letters, pad_outline, place_of, text_box, track_outline,
     via_hole_outline, via_outline,
 };
-use crate::outline::{Ring, TOLERANCE};
-use crate::region::{Corner, Region};
+use crate::outline::{Ring, TOLERANCE, circle};
+use crate::region::{Corner, Region, turned_out};
 
 /// Everything cut out round other nets, holes and the board's edge.
 pub(super) fn knockouts(site: &Site, items: &[&Entry], joins: &Joins) -> Region {
@@ -65,7 +65,10 @@ impl Cutter<'_> {
             false => self.site.gap_to_any(entry.item),
         };
         if ring {
-            self.cut(gap, |gap| shape_in_area(pad_outline(footprint, pad, gap), &pad.joining));
+            let pad = pad.on(self.site.layer);
+            self.cut(gap, |gap| {
+                shape_in_area(pad_outline(footprint, &pad, gap), &pad.joining)
+            });
         }
         if pad.drill.is_some() {
             // A hole without copper in it is only as far away as a hole has to be.
@@ -75,6 +78,7 @@ impl Cutter<'_> {
             };
             let gap = gap.max(self.site.gap_to_hole_of_other_net(entry.item));
             self.cut(gap, |gap| hole_outline(footprint, pad, gap));
+            self.milled(footprint.place.apply(pad.at), &pad.machining, gap);
         }
     }
 
@@ -94,9 +98,20 @@ impl Cutter<'_> {
         };
         let wanted = |gap: Option<Nm>| gap.filter(|&gap| gap > 0);
         if via.pads.contains(site.layer) {
-            self.cut(wanted(copper), |gap| via_outline(via, gap));
+            self.cut(wanted(copper), |gap| via_outline(via, site.layer, gap));
         }
-        self.cut(wanted(copper.max(hole)), |gap| via_hole_outline(via, gap));
+        let gap = wanted(copper.max(hole));
+        self.cut(gap, |gap| via_hole_outline(via, gap));
+        self.milled(via.at, &via.machining, gap);
+    }
+
+    /// The wider hole that machining makes keeps the distance of the one under it.
+    fn milled(&mut self, at: Point, machining: &Option<Box<Machining>>, gap: Option<Nm>) {
+        let board = self.site.scene.rules.board();
+        if let Some(width) = board.milled(machining.as_deref(), self.site.layer) {
+            let gap = Some(gap.unwrap_or(0).max(0));
+            self.cut(gap, |gap| turned_out([circle(at, (width / 2 + gap) as f64, 0)]));
+        }
     }
 
     fn shape(&mut self, entry: &Entry, shape: &Shape, footprint: Option<&Footprint>) {

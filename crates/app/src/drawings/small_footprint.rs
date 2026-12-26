@@ -2,7 +2,9 @@
 
 use std::sync::{Arc, LazyLock};
 
-use ecad_model::{Footprint, Layer, LayerKind, Nm, Pad, PadKind, PadShape, Point, Rect as Area, ShapeKind, Side};
+use ecad_model::{
+    Footprint, Layer, LayerId, LayerKind, Nm, Pad, PadKind, PadShape, Point, Rect as Area, ShapeKind, Side,
+};
 use gpui::{
     AnyElement, App, Bounds, Canvas, Div, Font, FontWeight, Hsla, IntoElement, ParentElement, Path, PathBuilder,
     Pixels, Styled, TextAlign, TextRun, Window, canvas, div, fill, font, point, px, size,
@@ -105,8 +107,7 @@ impl Picture {
         [beside, above]: [f32; 2],
     ) -> Option<Self> {
         let (footprint, b, inks) = &made_for;
-        let shown = footprint.pads.iter().filter(|p| p.kind != PadKind::Unplated);
-        let pads: Vec<_> = shown.map(|p| (p, pad_outline(footprint, p))).collect();
+        let pads = pads(footprint, layers);
         let lines = lines(footprint, layers, inks);
         let all = pads.iter().flat_map(|p| &p.1).chain(lines.iter().flat_map(|l| &l.0));
         let area = Area::around(all.copied());
@@ -166,6 +167,18 @@ impl Picture {
             pad_number(number, *middle, *room, ground, window, cx);
         }
     }
+}
+
+/// The plated pads with their corners. They can differ from layer to layer, and the part is seen from its own side.
+fn pads<'a>(footprint: &'a Footprint, layers: &[Layer]) -> Vec<(&'a Pad, Vec<Point>)> {
+    let is_copper = |layer: &Layer| matches!(layer.kind, LayerKind::Copper(_));
+    let near = match footprint.side {
+        Side::Bottom => layers.iter().rposition(is_copper),
+        _ => layers.iter().position(is_copper),
+    };
+    let near = LayerId(near.unwrap_or_default() as u8);
+    let shown = footprint.pads.iter().filter(|p| p.kind != PadKind::Unplated);
+    shown.map(|p| (p, pad_outline(footprint, &p.on(near)))).collect()
 }
 
 /// The corners of a pad on the board.
@@ -260,4 +273,33 @@ fn pad_number(
     let at = middle - point(line.width / 2., px(size / 2.));
     // A number that cannot be drawn is only left out.
     let _ = line.paint(at, px(size), TextAlign::Left, None, window, cx);
+}
+
+#[cfg(test)]
+mod tests {
+    use ecad_model::{PadLook, mm};
+
+    use super::*;
+
+    #[test]
+    fn a_part_shows_the_pads_of_its_own_side() {
+        let board = crate::example::design().board;
+        let bottom = board.copper().last().unwrap();
+        let mut part = Footprint::clone(&board.footprints[0]);
+        part.pads.truncate(1);
+        part.pads[0].kind = PadKind::Through;
+        part.pads[0].size = (mm(1.0), mm(1.0));
+        part.pads[0].others = vec![PadLook {
+            layers: [bottom].into_iter().collect(),
+            shape: PadShape::Rect,
+            size: (mm(3.0), mm(3.0)),
+            offset: Point::ZERO,
+        }];
+        let mut wide = |side| {
+            part.side = side;
+            let area = Area::around(pads(&part, &board.layers)[0].1.iter().copied());
+            (area.max.x - area.min.x) as f64 / 1e6
+        };
+        assert!((wide(Side::Top) - 1.0).abs() < 1e-3 && (wide(Side::Bottom) - 3.0).abs() < 1e-3);
+    }
 }

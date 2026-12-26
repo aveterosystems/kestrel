@@ -203,6 +203,7 @@ impl Small {
         History::new(Schematic {
             sheets: Arc::new(vec![Arc::new(self.0)]),
             instances: Arc::new(vec![top]),
+            ..Default::default()
         })
     }
 }

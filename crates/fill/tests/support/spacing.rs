@@ -166,7 +166,7 @@ fn of_via(via: &Via, layer: LayerId) -> Vec<Solid<'_>> {
     let (top, bottom) = via.span;
     let mut solids = Vec::new();
     if via.pads.contains(layer) {
-        solids.push(disc(Part::Copper, via.size));
+        solids.push(disc(Part::Copper, via.size_on(layer)));
     }
     if (top.min(bottom)..=top.max(bottom)).contains(&layer) {
         solids.push(disc(Part::Hole, via.drill));
@@ -205,8 +205,9 @@ fn of_pad<'a>(footprint: &'a Footprint, pad: &'a Pad, layer: LayerId) -> Vec<Sol
         }
     };
     let hole = footprint.place.apply(pad.at);
-    let short = pad.size.0.min(pad.size.1) as f64;
-    let round = match pad.shape {
+    let look = pad.on(layer);
+    let short = look.size.0.min(look.size.1) as f64;
+    let round = match look.shape {
         PadShape::Circle | PadShape::Oval => Some(short / 2.0),
         PadShape::Rect => Some(0.0),
         PadShape::RoundRect { ratio } => Some(short * ratio),
@@ -216,8 +217,8 @@ fn of_pad<'a>(footprint: &'a Footprint, pad: &'a Pad, layer: LayerId) -> Vec<Sol
     if let Some(round) = round.filter(|_| pad.layers.contains(layer) && pad.kind != PadKind::Unplated) {
         solids.push(solid(
             Part::Copper,
-            hole + pad.offset.rotated(pad.angle),
-            pad.size,
+            hole + look.offset.rotated(pad.angle),
+            look.size,
             round,
         ));
     }

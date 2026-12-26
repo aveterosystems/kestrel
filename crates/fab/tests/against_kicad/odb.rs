@@ -40,7 +40,7 @@ fn odb_products_hold_what_kicads_do() {
                 ..Contents::NONE
             },
             origin: exports::drill_origin(&file),
-            ..exports::options(&file)
+            ..exports::options()
         };
         let set = ecad_fab::make(&loaded.board, &options);
         let Some(ours) = set.files.iter().find(|f| f.name.ends_with("odb.tgz")) else {

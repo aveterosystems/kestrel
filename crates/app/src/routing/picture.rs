@@ -34,7 +34,7 @@ pub(super) fn picture(laid: &[&Laid], gap: Nm, in_the_way: &[Clash]) -> Laying {
         .filter_map(|clash| Some((drawn(clash.item?), clash.wanted)));
     Laying {
         tracks: laid.iter().flat_map(|laid| laid.tracks.iter().copied()).collect(),
-        vias: laid.iter().flat_map(|laid| laid.vias.iter().copied()).collect(),
+        vias: laid.iter().flat_map(|laid| laid.vias.iter().cloned()).collect(),
         gap,
         in_the_way: things.collect(),
     }
@@ -68,7 +68,7 @@ impl Workspace {
         let is_there = self.tool == "via" && self.pointer.spot.is_some_and(|spot| spot.0 == DrawingId::Board);
         let placed = self.routing.via.as_ref().filter(|_| is_there)?.as_ref().ok()?;
         let laid = Laid {
-            vias: vec![placed.via],
+            vias: vec![placed.via.clone()],
             ..Laid::default()
         };
         Some(picture(&[&laid], 0, &placed.clashes))

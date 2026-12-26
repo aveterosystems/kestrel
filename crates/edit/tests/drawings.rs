@@ -53,6 +53,7 @@ fn text(board: &Board, words: &str, at: Point) -> New {
         knockout: false,
         outlines: None,
         visible: true,
+        room: None,
         src: None,
     })
 }

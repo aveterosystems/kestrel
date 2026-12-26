@@ -60,6 +60,7 @@ pub(crate) fn sheets(title: Title) -> Schematic {
     Schematic {
         sheets: Arc::new(sheets.into_iter().map(Arc::new).collect()),
         instances: instances.into(),
+        ..Schematic::default()
     }
 }
 

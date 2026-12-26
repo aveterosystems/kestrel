@@ -122,7 +122,7 @@ impl Case {
 
 /// The strokes of a text, with what it stands for filled in.
 fn draw(board: &Board, text: &Text, footprint: Option<&Footprint>) -> Strokes {
-    let words = ecad_text::fill_in(&text.text, text.layer, footprint, board).text;
+    let words = ecad_text::says(text, footprint, board).text;
     let place = |line: &Vec<[f64; 2]>| line.iter().map(|&at| ecad_text::place(text, at)).collect();
     Strokes {
         lines: ecad_text::strokes(&words, &text.style).iter().map(place).collect(),

@@ -19,6 +19,11 @@ const ROUNDS: usize = 4;
 ///
 /// It is on the ring round whatever is in the way at `p`, or on that of the next thing.
 pub(crate) fn nearest(rooms: &mut [&mut Room], p: Point) -> Option<Point> {
+    nearest_where(rooms, p, |_| true)
+}
+
+/// The same among the places that `is_right` agrees to.
+pub(crate) fn nearest_where(rooms: &mut [&mut Room], p: Point, is_right: impl Fn(Point) -> bool) -> Option<Point> {
     let mut known: Vec<(usize, Obstacle)> = Vec::new();
     let mut rings: Vec<Arc<[Point]>> = Vec::new();
     let (mut places, mut tried) = (vec![p], 0);
@@ -28,16 +33,17 @@ pub(crate) fn nearest(rooms: &mut [&mut Room], p: Point) -> Option<Point> {
         places.dedup();
         let mut next = Vec::new();
         for place in std::mem::take(&mut places) {
-            let Some(by) = first(rooms, place) else {
+            let by = first(rooms, place);
+            if by.is_none() && is_right(place) {
                 return Some(place);
-            };
+            }
             tried += 1;
             if tried > MOST_TRIES || work(rooms) > most {
                 return None;
             }
-            if known.contains(&by) {
+            let Some(by) = by.filter(|by| !known.contains(by)) else {
                 continue;
-            }
+            };
             known.push(by);
             let ring = rooms[by.0].ring(by.1, place);
             next.extend(nearest_on_ring(p, &ring));

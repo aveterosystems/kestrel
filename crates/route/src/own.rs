@@ -5,7 +5,7 @@ use ecad_rules::ItemId;
 use ecad_rules::shape::{Core, Outline, Part};
 
 use crate::route::ends;
-use crate::world::{Kind, World};
+use crate::world::World;
 
 /// The copper of one net.
 #[derive(Clone, Copy)]
@@ -30,10 +30,14 @@ impl OwnCopper<'_> {
         let near = self.world.near(at, at, across / 2 + 1, layers);
         let own = near.filter_map(|n| {
             let thing = self.world.thing(n);
-            let is_own = thing.kind == Kind::Copper && thing.net == self.net && thing.id != but;
+            let is_own = thing.is_copper_of(self.net) && thing.id != but;
             (is_own && thing.body(self.world.board()).copper.touches(&disc)).then_some(thing.id)
         });
-        own.collect()
+        let mut own: Vec<ItemId> = own.collect();
+        // What looks different on some of its layers is there once for each look.
+        let mut known = std::collections::HashSet::new();
+        own.retain(|id| known.insert(*id));
+        own
     }
 
     pub fn leading_from(&self, at: Point, items: &[ItemId]) -> Vec<(u32, Point)> {

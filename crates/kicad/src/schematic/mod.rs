@@ -95,7 +95,9 @@ fn with_sheets_below(
     } = sheet_files::read_all(path, copies)?;
     let instances = sheet_uses::find(&parts, path, &mut notes);
     let old = references::Old::of(&mut parts[0], files[0].tree.version());
+    let mut variables = Arc::default();
     if let Some(project) = project {
+        variables = Arc::new(project.variables.clone());
         let aliases = Arc::make_mut(&mut parts[0].sheet.bus_aliases);
         aliases.extend(project.bus_aliases.iter().cloned());
     }
@@ -106,6 +108,7 @@ fn with_sheets_below(
     let schematic = Schematic {
         sheets: Arc::new(sheets.collect()),
         instances: Arc::new(instances),
+        variables,
     };
     Ok(LoadedSchematic {
         schematic,

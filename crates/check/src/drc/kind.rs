@@ -1,7 +1,8 @@
 //! Every kind of finding, with KiCad's key for it, which project files use, and KiCad's usual severity.
 //!
 //! The keys are from `pcbnew/drc/drc_item.cpp` and the severities from
-//! `pcbnew/board_design_settings.cpp`. KiCad knows no via spans, so that one is our own.
+//! `pcbnew/board_design_settings.cpp`. KiCad knows no via spans, vias in pads, stacks of microvias, aspect ratios,
+//! return paths or crosstalk, so those are our own.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
 use ecad_model::Severity;
@@ -21,7 +22,6 @@ macro_rules! kinds {
             /// project.
             pub const NOT_BUILT: &'static [Self] = &[
                 Self::TuningProfileTracks,
-                Self::PostMachinedLayer,
             ];
 
             /// KiCad's name for it, as in project files.
@@ -116,5 +116,11 @@ kinds! {
     TuningProfileTracks "tuning_profile_track_geometries" Ignore "A track does not fit its tuning profile",
     PostMachinedLayer "track_on_post_machined_layer" Error "A track joins a via where its ring is machined away",
     ViaSpan "via_span" Error "A via spans the wrong layers",
+    ViaInPad "via_in_pad" Error "A via is in a pad where the board does not allow it",
+    StackedMicrovias "microvia_stack" Error "Too many microvias stand on each other",
+    AspectRatio "via_aspect_ratio" Error "A via's hole is too deep for its width",
     OffCentreTrack "track_not_centered_on_via" Ignore "A track does not end in the middle of a via",
+    ReferenceGap "reference_plane_gap" Warning "A track runs over a gap in its plane",
+    ReferenceChange "reference_plane_change" Warning "A signal changes plane with no way back near",
+    Crosstalk "crosstalk" Warning "Crosstalk from a net beside it is over the limit",
 }

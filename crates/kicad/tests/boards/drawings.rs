@@ -48,7 +48,7 @@ fn compare_drawings(loaded: &LoadedBoard, folder: &Path, checked: &AtomicUsize) 
         checked.fetch_add(on.len(), Relaxed);
         let plotted = Plotted::read(&file);
         for (place, shape) in on {
-            let off = plotted.differences(loaded, place, shape).into_iter();
+            let off = plotted.differences(place, shape).into_iter();
             wrong.extend(off.map(|what| format!("{}: {what}", layer.name)));
         }
     }
@@ -78,7 +78,7 @@ impl Plotted {
     }
 
     /// What of a shape was not plotted. `place` is that of its footprint.
-    fn differences(&self, loaded: &LoadedBoard, place: Option<Placement>, s: &Shape) -> Vec<String> {
+    fn differences(&self, place: Option<Placement>, s: &Shape) -> Vec<String> {
         let put = |p: Point| place.map_or(p, |place| place.apply(p));
         let mut wrong = Vec::new();
         if s.fill != Fill::None
@@ -93,7 +93,7 @@ impl Plotted {
                 wrong.push(format!("area at {:?} {size}", put(p[0][0])));
             }
         }
-        if !has_plain_lines(loaded, s) {
+        if !has_plain_lines(s) {
             return wrong;
         }
         for (a, b, middle) in shape_lines(&s.kind) {
@@ -121,9 +121,8 @@ impl Plotted {
 }
 
 /// Whether KiCad plots each side of a shape as one line. It joins the sides of a filled outline anew, so only its
-/// area is compared, and the lines of a dimension stop at its text.
-fn has_plain_lines(loaded: &LoadedBoard, s: &Shape) -> bool {
+/// area is compared.
+fn has_plain_lines(s: &Shape) -> bool {
     let whole = matches!(s.kind, ShapeKind::Circle { .. } | ShapeKind::Polygon(_));
-    let measure = |src| loaded.tree.node(src).is_some_and(|n| n.head() == b"dimension");
-    !(whole && s.fill != Fill::None) && !s.src.is_some_and(measure) && s.width != 0 && s.style == LineStyle::Solid
+    !(whole && s.fill != Fill::None) && s.width != 0 && s.style == LineStyle::Solid
 }

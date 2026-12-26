@@ -10,7 +10,7 @@ use crate::{
     board::{
         Item,
         index::Index,
-        items::{bounds, solids},
+        items::{bounds, pad_solids, solids},
         scene::Owner,
     },
     geometry,
@@ -105,9 +105,7 @@ fn part_name(i: u32, f: &Footprint, board: &Board, origin: Point, names: &mut Na
 /// The box around a part's pads and its body.
 fn part_area(f: &Footprint, board: &Board) -> Rect {
     let mut out = vec![];
-    f.pads
-        .iter()
-        .for_each(|p| out.extend(geometry::pad(p, &f.place, (0, 0))));
+    f.pads.iter().for_each(|p| out.extend(pad_solids(p, &f.place)));
     let fab = |l: LayerId| board.layers.get(l.0 as usize).is_some_and(|l| l.kind == LayerKind::Fab);
     f.shapes
         .iter()
@@ -212,7 +210,7 @@ fn free(board: &Board, index: &Index, t: &Track, a: Point, b: Point) -> Vec<(f32
         );
         // Only the part of it that comes within reach of the letters counts.
         let size = match e.item {
-            Item::Via(i) => board.vias[i as usize].size as f64 / 2.0,
+            Item::Via(i) => board.vias[i as usize].size_on(t.layer) as f64 / 2.0,
             _ => c.distance(e.bounds.max),
         };
         let near = size + r - geometry::line_distance(c, a, b);

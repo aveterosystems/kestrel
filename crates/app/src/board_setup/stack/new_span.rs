@@ -60,7 +60,8 @@ impl Workspace {
             .child(add)
     }
 
-    fn span_chooser(
+    /// A button that shows a choice and opens the list of the others.
+    pub(super) fn span_chooser(
         &self,
         id: &'static str,
         name: &'static str,

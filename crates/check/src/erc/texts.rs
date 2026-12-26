@@ -118,7 +118,7 @@ fn check_text(c: &mut Checker, written: &Written) {
     }
     let page = &c.pages[written.spot.0 as usize];
     let shown = page.shown(written.owner, written.text);
-    let unknown = variables(&shown).find(|name| !is_known(c.settings, name));
+    let unknown = variables(&shown).find(|name| !is_known(name));
     if let Some(name) = unknown {
         let text = format!("Nothing is called {name}, so ${{{name}}} stays as it is.");
         c.report_at(Kind::UnresolvedVariable, vec![written.spot], written.at, text);
@@ -146,11 +146,11 @@ fn variables(text: &str) -> impl Iterator<Item = &str> {
 }
 
 /// Whether a variable that [`ecad_nets::Page::shown`] leaves alone means something all the same: to
-/// the project, to labels, to the simulator or as a folder.
-fn is_known(settings: &ErcSettings, name: &str) -> bool {
+/// labels, to the simulator or as a folder.
+fn is_known(name: &str) -> bool {
     const ELSEWHERE: [&str; 4] = ["INTERSHEET_REFS", "NET_CLASS", "KIPRJMOD", "OP"];
     let first = name.split([':', '.', '(']).next().unwrap_or(name);
-    settings.variables.contains_key(name) || ELSEWHERE.contains(&first) || name.starts_with("KICAD")
+    ELSEWHERE.contains(&first) || name.starts_with("KICAD")
 }
 
 fn check_field_name(c: &mut Checker, written: &Written, name: &str) {
@@ -168,8 +168,7 @@ fn check_net_class(c: &mut Checker, written: &Written, name: &str) {
     }
     let class = c.pages[written.spot.0 as usize].shown(written.owner, written.text);
     let known = c.settings.net_classes.iter().any(|k| **k == *class);
-    // A name with a sum that was not worked out may well be there.
-    if !known && !class.is_empty() && class != "Default" && !class.contains("@{") {
+    if !known && !class.is_empty() && class != "Default" {
         let text = format!("The project has no net class {class}.");
         c.report(Kind::UndefinedNetclass, vec![written.spot], text);
     }

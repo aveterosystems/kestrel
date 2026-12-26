@@ -1,7 +1,8 @@
 //! Old tracks that new ones make needless.
 //!
 //! The new tracks join two places. When an old way between the same two places leads to nothing else, it goes:
-//! its tracks have no side branches, its vias join no other copper, and nothing on it is locked. Of a track
+//! its tracks have no side branches, its vias join no other copper and are not there to stitch, and nothing on it is
+//! locked. Of a track
 //! that the new one starts or ends in the middle of, the rest stays.
 
 use ecad_edit::Item as Edited;
@@ -13,7 +14,6 @@ use super::Route;
 use super::result::Laid;
 use super::spot::{ends, only};
 use crate::own::{OwnCopper, is_between, other_end, part};
-use crate::world::Kind;
 
 #[derive(Default)]
 pub(super) struct Replaced {
@@ -122,7 +122,7 @@ impl OwnCopper<'_> {
                 let mut others = self.at(via.at, via.pads, id);
                 others.retain(|&other| other != ItemId::Track(came));
                 match others[..] {
-                    [ItemId::Track(n)] if !via.locked && !is_poured => Some((n, Some(Edited::Via(v)))),
+                    [ItemId::Track(n)] if !via.locked && !via.free && !is_poured => Some((n, Some(Edited::Via(v)))),
                     _ => None,
                 }
             }
@@ -143,7 +143,7 @@ impl OwnCopper<'_> {
             .collect();
         let mut others = near.filter(|&m| {
             let thing = self.world.thing(m);
-            thing.kind == Kind::Copper && thing.net == self.net && thing.id != id && !joints.contains(&thing.id)
+            thing.is_copper_of(self.net) && thing.id != id && !joints.contains(&thing.id)
         });
         others.any(|m| {
             let thing = self.world.thing(m);

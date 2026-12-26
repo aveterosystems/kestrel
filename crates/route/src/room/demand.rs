@@ -148,14 +148,16 @@ impl Room {
         // Pads without a net are joined to nothing, and an unplated hole is always in the way.
         let is_bare = matches!(item, Item::Pad(_, p) if p.kind == PadKind::Unplated);
         if thing.net == self.tool.net() && !(is_bare && thing.net == NetId::NONE) {
+            let is_cut = thing.is_cut || matches!(self.tool, Tool::Via(drill) if drill.is_cut);
+            demands[0] = is_cut.then(|| self.demand(ClashKind::Hole, false, half, &Answer::default()));
+            demands[1] = self.of_pad_refusing(laid, item);
             return demands;
         }
         let common = LayerSet(thing.layers.0 & self.layers.0);
         let rings = LayerSet(thing.rings.0 & common.0);
+        // The plated wall of a hole is copper too on the layers where it has no ring.
+        let walls = LayerSet(if is_bare { 0 } else { common.0 & !rings.0 });
         if let Some(asked) = self.ask(Constraint::Clearance, laid, item, rings) {
-            if asked.reason == Reason::NetTie {
-                return demands;
-            }
             demands[0] = Some(self.demand(ClashKind::Copper, false, half, &asked));
         }
         if let Tool::Via(drill) = self.tool
@@ -163,13 +165,27 @@ impl Room {
         {
             demands[1] = Some(self.demand(ClashKind::Hole, false, half_up(drill.hole), &asked));
         }
-        if let Some(asked) = self
-            .ask(Constraint::HoleClearance, item, laid, common)
-            .filter(|_| has_hole)
-        {
-            demands[2] = Some(self.demand(ClashKind::Hole, true, half, &asked));
+        if has_hole {
+            let hole = self.ask(Constraint::HoleClearance, item, laid, common);
+            let wall = self.ask(Constraint::Clearance, laid, item, walls);
+            let both = [(ClashKind::Copper, wall), (ClashKind::Hole, hole)].into_iter();
+            let both = both.filter_map(|(kind, asked)| Some(self.demand(kind, true, half, &asked?)));
+            demands[2] = both.max_by_key(|demand| demand.wanted);
         }
         demands
+    }
+
+    /// Keeps the hole of a via out of a pad of its own net where the board does not allow it there.
+    fn of_pad_refusing(&self, laid: Item, item: Item) -> Option<Demand> {
+        let (Tool::Via(drill), Item::Via(via)) = (self.tool, laid) else {
+            return None;
+        };
+        let asked = Answer {
+            reason: Reason::Board,
+            ..Answer::default()
+        };
+        let refused = self.world.rules().refuses_in(via, item);
+        refused.then(|| self.demand(ClashKind::InPad, false, half_up(drill.hole), &asked))
     }
 
     /// The most that is asked for on any of the layers. What holds between any two things counts too.

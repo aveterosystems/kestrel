@@ -9,7 +9,7 @@ use std::{
 use ecad_edit::History;
 use ecad_model::{
     Board, Footprint, FootprintFlags, LayerSet, Net, NetClass, NetId, Pad, PadKind, PadShape, Placement, Point,
-    Property, Schematic, Side, Symbol, WireKind,
+    Property, Schematic, Symbol, WireKind,
 };
 use ecad_nets::{Item, Nets, Page, pins, property, stacked};
 
@@ -138,26 +138,14 @@ fn part(reference: &str, symbol: &Symbol) -> Footprint {
             at: Point::ZERO,
             angle: 0.,
         },
-        side: Side::Top,
-        locked: false,
         properties: vec![property("Reference", reference), property("Value", text("Value"))],
         description: Some(text("Description").into()),
-        path: None,
         flags: FootprintFlags {
             not_in_bom: !symbol.in_bom,
             do_not_fit: symbol.do_not_fit,
             ..Default::default()
         },
-        pads: vec![],
-        shapes: vec![],
-        texts: vec![],
-        zones: vec![],
-        models: vec![],
-        net_ties: vec![],
-        clearance: None,
-        pad_join: None,
-        template: None,
-        src: None,
+        ..Footprint::default()
     }
 }
 
@@ -169,16 +157,9 @@ fn pad(number: &str, name: &Arc<str>, net: NetId) -> Pad {
         at: Point::ZERO,
         angle: 0.,
         size: (0, 0),
-        offset: Point::ZERO,
-        drill: None,
         layers: LayerSet::default(),
         net,
         function: Some(name.clone()),
-        mask_margin: None,
-        paste_margin: None,
-        paste_ratio: None,
-        clearance: None,
-        joining: Default::default(),
-        src: None,
+        ..Pad::default()
     }
 }

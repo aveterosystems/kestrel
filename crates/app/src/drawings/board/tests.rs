@@ -1,6 +1,6 @@
-use std::time::Instant;
+use std::{sync::Arc, time::Instant};
 
-use ecad_model::{LayerId, Point};
+use ecad_model::{Layer, LayerId, LayerKind, Point, Side};
 use gpui::{Context, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px, size};
 
 use crate::{
@@ -50,6 +50,27 @@ fn a_board_turning_over_changes_sides_half_way() {
         ..look
     });
     assert_eq!((b.view().width, b.view().camera.flipped), (1., false));
+}
+
+/// Dimensions and notes are on layers of the user, which are of no side.
+#[gpui::test]
+fn drawings_and_notes_show_when_asked_for(cx: &mut TestAppContext) {
+    let mut design = crate::example::design();
+    let notes = LayerId(design.board.layers.len() as u8);
+    Arc::make_mut(&mut design.board.layers).push(Layer {
+        name: "Dwgs.User".into(),
+        title: None,
+        kind: LayerKind::User,
+        side: Side::Top,
+    });
+    let (view, cx) = crate::workspace::tests::open(design, cx);
+    view.update(cx, |this, cx| {
+        assert!(!this.board_look(cx).visible.contains(notes));
+        this.board_shows.extras.insert("notes");
+        assert!(this.board_look(cx).visible.contains(notes));
+        this.board_shows.flipped = true;
+        assert!(this.board_look(cx).visible.contains(notes));
+    });
 }
 
 #[gpui::test]

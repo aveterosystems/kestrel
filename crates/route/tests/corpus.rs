@@ -16,6 +16,7 @@ use ecad_check::drc::{Finding, Kind};
 use ecad_connect::Line;
 use ecad_model::*;
 use ecad_route::{Corners, *};
+use ecad_rules::BoardEdge;
 use replay::pointer::{Places, Went, follow};
 use replay::report::Report;
 use replay::*;
@@ -37,8 +38,10 @@ fn lay_on_all_boards(pushes: bool) {
     let (mut all, mut wrong) = (Report::default(), 0);
     for path in demos() {
         let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+        let bench = Bench::load(&path);
         let mut trial = Trial {
-            bench: Bench::load(&path),
+            area: BoardEdge::new(&bench.board),
+            bench,
             dice: Dice(nets as u64 + name.len() as u64),
             report: Report::default(),
             name,
@@ -64,6 +67,7 @@ fn lay_on_all_boards(pushes: bool) {
 /// One board, and one net of it at a time.
 struct Trial {
     bench: Bench,
+    area: BoardEdge,
     dice: Dice,
     report: Report,
     name: String,
@@ -80,11 +84,12 @@ impl Trial {
         let pads = self.bench.pads_of(self.net);
         let way = way_from(&self.bench, pads[self.dice.below(pads.len())]);
         self.bench.go_to(self.bench.without(self.net));
-        if let Some(way) = way {
+        if let Some(way) = way.filter(|way| self.is_on_board(way[0].0)) {
             self.lay("along the old way", &way, &sizes);
         }
         for _ in 0..3 {
-            let lines: Vec<_> = self.bench.joined.lines_of(self.net).collect();
+            let lines = self.bench.joined.lines_of(self.net);
+            let lines: Vec<_> = lines.filter(|line| self.is_on_board(line.from.at)).collect();
             let Some(&line) = lines.get(self.dice.below(lines.len())) else {
                 break;
             };
@@ -92,6 +97,11 @@ impl Trial {
             self.lay(what, &places, &sizes);
         }
         self.bench.go_to(whole);
+    }
+
+    /// Nothing right can be laid from a part that still lies beside the board.
+    fn is_on_board(&self, at: Point) -> bool {
+        self.area.contains(at) != Some(false)
     }
 
     /// As the board has them, which may be less than the class asks for but never less than is allowed.

@@ -119,6 +119,47 @@ fn other_nets_and_holes_are_kept_away_from() {
 }
 
 #[test]
+fn copper_is_kept_away_from_as_it_is_on_the_layer_of_the_area() {
+    let mut small = SmallBoard::new();
+    let ids = [TOP, BOTTOM].map(|layer| {
+        let mut zone = area(1, 0, square((2.0, 2.0), (12.0, 12.0)));
+        zone.layers = LayerSet::from_iter([layer]);
+        small.add_area(zone)
+    });
+    let mut other = pad(2, Point::mm(7.0, 7.0), 2.0);
+    other.kind = PadKind::Through;
+    other.drill = Some((MM / 2, MM / 2));
+    other.layers = LayerSet::from_iter([TOP, BOTTOM]);
+    other.others = vec![PadLook {
+        layers: LayerSet::from_iter([BOTTOM]),
+        shape: PadShape::Rect,
+        size: (4 * MM, MM),
+        offset: Point::mm(1.0, 0.0),
+    }];
+    small.add_pads(vec![other]);
+    let filled = small.fill();
+    // Round on the top, and on the bottom a box from 6 to 10 mm that is 1 mm high.
+    assert!(!has(&filled, ids[0], 7.0, 8.19) && has(&filled, ids[0], 7.0, 8.21));
+    assert!(has(&filled, ids[0], 9.0, 7.0) && !has_on(BOTTOM, &filled, ids[1], 10.19, 7.0));
+    assert!(!has_on(BOTTOM, &filled, ids[1], 7.0, 7.69) && has_on(BOTTOM, &filled, ids[1], 7.0, 7.71));
+}
+
+#[test]
+fn a_hole_that_is_drilled_out_again_is_kept_away_from() {
+    let mut pad = middle();
+    (pad.kind, pad.drill) = (PadKind::Through, Some((MM, MM)));
+    pad.machining = drilled_out(3 * MM);
+    let joining = PadJoining {
+        join: Some(PadJoin::Solid),
+        ..Default::default()
+    };
+    let (filled, id) = plane_with(pad, joining, |_| ());
+    let reach = (0..500).find(|&n| has(&filled, id, 7.0 + n as f64 / 100.0, 7.0));
+    // It is 1.5 mm to its wall, and then comes the distance to a hole.
+    assert!(reach.is_some_and(|reach| (165..180).contains(&reach)), "{reach:?}");
+}
+
+#[test]
 fn a_hatch_has_its_grid_its_border_and_rings() {
     let mut small = SmallBoard::new();
     let mut zone = area(1, 0, square((2.0, 2.0), (12.0, 12.0)));

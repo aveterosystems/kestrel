@@ -41,6 +41,7 @@ fn text(angle: f64, h: HAlign, layer: u8) -> Text {
         },
         layer: LayerId(layer),
         knockout: false,
+        room: None,
         outlines: None,
         visible: true,
         src: Some(7),
@@ -50,17 +51,10 @@ fn text(angle: f64, h: HAlign, layer: u8) -> Text {
 fn part(text: Text, shape: PadShape) -> Footprint {
     Footprint {
         library: "a:b".into(),
-        uuid: "".into(),
         place: Placement {
             at: Point::new(1000, 1000),
             angle: 30.0,
         },
-        side: Side::Top,
-        locked: false,
-        properties: vec![],
-        description: None,
-        path: None,
-        flags: FootprintFlags::default(),
         pads: vec![Pad {
             number: "1".into(),
             kind: PadKind::Smd,
@@ -69,26 +63,12 @@ fn part(text: Text, shape: PadShape) -> Footprint {
             angle: 30.0,
             size: (100, 50),
             offset: Point::new(5, 7),
-            drill: None,
             layers: LayerSet(1),
             net: NetId::NONE,
-            function: None,
-            mask_margin: None,
-            paste_margin: None,
-            paste_ratio: None,
-            clearance: None,
-            joining: Default::default(),
-            src: None,
+            ..Pad::default()
         }],
-        shapes: vec![],
         texts: vec![text],
-        zones: vec![],
-        models: vec![],
-        net_ties: vec![],
-        clearance: None,
-        pad_join: None,
-        template: None,
-        src: None,
+        ..Footprint::default()
     }
 }
 
@@ -162,11 +142,46 @@ fn a_blind_via_joins_the_opposite_layers() {
         span: (LayerId(0), LayerId(1)),
         pads: LayerSet(0b11),
         net: NetId::NONE,
-        locked: false,
-        src: None,
+        ..Via::default()
     };
     move_via(&mut via, Motion::Over(Point::ZERO), &sides());
     assert_eq!((via.span, via.pads), ((LayerId(2), LayerId(3)), LayerSet(0b1100)));
+}
+
+#[test]
+fn what_differs_between_the_sides_changes_places() {
+    let set = |layer: u8| [LayerId(layer)].into_iter().collect::<LayerSet>();
+    let mut via = Via {
+        size: 10,
+        others: vec![(set(1), 20), (set(3), 30)],
+        span: (LayerId(0), LayerId(3)),
+        pads: LayerSet(0b1111),
+        ..Via::default()
+    };
+    let sizes = |via: &Via| [0, 1, 2, 3].map(|l| via.size_on(LayerId(l)));
+    assert_eq!(sizes(&via), [10, 20, 10, 30]);
+    move_via(&mut via, Motion::Over(Point::ZERO), &sides());
+    assert_eq!(sizes(&via), [30, 10, 20, 10]);
+
+    let mut f = part(text(0.0, HAlign::Left, 4), PadShape::Rect);
+    f.pads[0].layers = LayerSet(0b1111);
+    f.pads[0].others = vec![PadLook {
+        layers: set(3),
+        shape: PadShape::Circle,
+        size: (70, 70),
+        offset: Point::new(3, 4),
+    }];
+    move_part(&mut f, &HashSet::new(), Motion::Over(Point::ZERO), &sides());
+    let (front, back) = (f.pads[0].on(LayerId(0)), f.pads[0].on(LayerId(3)));
+    assert_eq!(
+        (&front.shape, front.size, front.offset),
+        (&PadShape::Circle, (70, 70), Point::new(3, -4))
+    );
+    assert_eq!(
+        (&back.shape, back.size, back.offset),
+        (&PadShape::Rect, (100, 50), Point::new(5, -7))
+    );
+    assert_eq!(f.pads[0].on(LayerId(1)).size, (100, 50));
 }
 
 #[test]

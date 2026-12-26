@@ -11,7 +11,8 @@ use crate::{
         Field,
         pads::{kind_name, shape_name},
     },
-    panels::section::list_line,
+    library_editor::shape_kind_name,
+    panels::section::wrapped_line,
     workspace::Workspace,
 };
 
@@ -95,7 +96,7 @@ impl Workspace {
                         Subject::Shape(k) => Item::Shape(*k as u32),
                     })
                     .collect();
-                list_line(("finding", n), finding.text.clone(), "", false, row, &self.theme).on_click(cx.listener(
+                wrapped_line(("finding", n), finding.text.clone(), row, &self.theme).on_click(cx.listener(
                     move |this, _, _, cx| {
                         if let Some(editor) = this.footprint.open.as_deref_mut() {
                             editor.selection = items.clone();
@@ -219,18 +220,6 @@ impl Workspace {
             body.push(self.footprint_boxes(&[Field::TextSize], window, cx).into_any_element());
         }
         self.section("Drawing", "", body, window, cx)
-    }
-}
-
-pub(super) fn shape_kind_name(kind: &ecad_model::ShapeKind) -> &'static str {
-    use ecad_model::ShapeKind;
-    match kind {
-        ShapeKind::Line { .. } => "Line",
-        ShapeKind::Arc(_) => "Arc",
-        ShapeKind::Circle { .. } => "Circle",
-        ShapeKind::Rect { .. } => "Rectangle",
-        ShapeKind::Polygon(_) => "Polygon",
-        ShapeKind::Bezier(_) => "Curve",
     }
 }
 

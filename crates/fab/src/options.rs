@@ -23,10 +23,8 @@ pub struct Options {
     pub origin: Point,
     /// How many decimals of a millimetre Gerber files have: 5, or 6, which is exact.
     pub decimals: u32,
-    /// Vias are covered by the top mask.
-    pub tent_top: bool,
-    /// Vias are covered by the bottom mask.
-    pub tent_bottom: bool,
+    /// Mask covers every via, or none. `None` leaves it to the board and to each via.
+    pub tented: Option<bool>,
     /// Silkscreen stays off the mask's openings.
     pub cut_silk: bool,
     /// The columns of the parts list and their order.
@@ -87,8 +85,7 @@ impl Options {
             layers: LayerSet(u128::MAX),
             origin: Point::ZERO,
             decimals: 6,
-            tent_top: true,
-            tent_bottom: true,
+            tented: None,
             cut_silk: false,
             list: ListChoice::default(),
             not_read: vec![],

@@ -21,9 +21,13 @@ impl Change {
     pub fn between(old: &Board, new: &Board) -> Option<Self> {
         let is_other_board = old.thickness != new.thickness
             || old.title != new.title
+            || old.variables != new.variables
+            || old.cover != new.cover
             || old.layers != new.layers
             || old.stackup != new.stackup
             || old.spans != new.spans
+            || old.signal_checks != new.signal_checks
+            || old.via_rules != new.via_rules
             || old.limits != new.limits
             || old.classes != new.classes
             || old.nets != new.nets;

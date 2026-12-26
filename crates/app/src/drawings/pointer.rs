@@ -95,8 +95,8 @@ impl Workspace {
     /// Follows a press on a drawing. The left button moves what is under it or draws a box, and the others drag the
     /// view. In 3D the left one turns the board, and so does the right one with Shift.
     pub(crate) fn drawing_dragged(&mut self, at: gpui::Point<Pixels>, modifiers: Modifiers, cx: &mut Context<Self>) {
-        if self.in_footprint() {
-            return self.footprint_dragged(at, cx);
+        if self.library_dragged(at, cx) {
+            return;
         }
         let Some(Drag::Drawing {
             drawing,
@@ -181,9 +181,9 @@ impl Workspace {
 
     /// The end of a press on a drawing: a click, a menu, a box, or nothing after the view was dragged.
     pub(crate) fn drawing_released(&mut self, drag: Drag, window: &mut Window, cx: &mut Context<Self>) {
-        if self.in_footprint() {
-            return self.footprint_released(drag, window, cx);
-        }
+        let Some(drag) = self.library_released(drag, window, cx) else {
+            return;
+        };
         let Drag::Drawing {
             drawing,
             button,

@@ -48,9 +48,13 @@ pub(super) fn read_board(tree: &Tree, project: Option<Project>) -> (Board, Vec<N
     let board = Board {
         thickness: header.thickness,
         title: header.title,
+        variables: Arc::new(project.variables),
         layers: Arc::new(reader.layers.list),
         stackup: Arc::new(header.stackup),
         finish: header.finish,
+        special: header.special,
+        cover: header.cover,
+        drill_origin: header.drill_origin,
         limits: Arc::new(header.limits),
         classes: Arc::new(project.classes),
         nets: Arc::new(nets),

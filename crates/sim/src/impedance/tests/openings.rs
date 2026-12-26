@@ -53,8 +53,7 @@ fn over_the_opening(pad: f64) -> Board {
         span: (TOP, THIRD),
         pads: [TOP].into_iter().collect(),
         net: SIGNAL,
-        locked: false,
-        src: None,
+        ..Default::default()
     }]);
     board
 }

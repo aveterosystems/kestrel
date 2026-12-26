@@ -3,7 +3,7 @@
 //! Ported from `BuildBoardPolygonOutlines` in KiCad's `pcbnew/convert_shape_list_to_polygon.cpp`.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
-use ecad_model::{Board, Footprint, LayerId, LayerKind, Nm, Point, Shape};
+use ecad_model::{Board, Footprint, LayerId, LayerKind, Nm, Pad, Point, Shape};
 
 use crate::shape::{self, Area, Core, Outline, Part, RingFaultKind, Rings, Side};
 use crate::{Item, ItemId};
@@ -138,6 +138,9 @@ fn cut_out(f: &Footprint, drawn: &[Drawn]) -> Option<Rings> {
         return None;
     }
     let inside = Outline::new(vec![Part::area(rings.rings.clone(), 0.0)]);
-    let is_outside = |p| !inside.touches(&Outline::new(shape::pad(p, &f.place, 0)));
+    let is_outside = |p: &Pad| {
+        let mut looks = p.looks(p.layers);
+        !looks.any(|(_, pad)| inside.touches(&Outline::new(shape::pad(&pad, &f.place, 0))))
+    };
     (rings.rings.len() > 1 || f.pads.iter().any(is_outside)).then_some(rings)
 }

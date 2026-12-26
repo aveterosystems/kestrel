@@ -29,6 +29,46 @@ fn tracks_that_are_too_near_say_how_near_and_who_minds() {
 }
 
 #[test]
+fn a_via_that_is_wider_at_the_back_is_too_near_only_there() {
+    let back = |size: f64| format!("(padstack (mode front_inner_back) (layer \"B.Cu\" (size {size}))) (net");
+    let pair = |size| via(1, (0.0, 0.0), 0.6, 0.3).replace("(net", &back(size)) + &via(2, (1.0, 0.0), 0.6, 0.3);
+    assert_eq!(kinds(&check("back", &pair(0.8), "")), []);
+    let found = check("wide-back", &pair(1.1), "");
+    assert_eq!(kinds(&found), [Kind::Clearance]);
+    assert_eq!(found[0].found, Some(mm(0.15)));
+    assert_eq!(
+        kinds(&check("small-back", &pair(0.35), "")),
+        [Kind::AnnularWidth, Kind::ViaDiameter]
+    );
+}
+
+#[test]
+fn a_back_drill_needs_room_of_its_own() {
+    let drilled = |size: f64| {
+        let drill = format!("(backdrill (size {size}) (layers \"B.Cu\" \"B.Cu\")) (layers");
+        via(1, (0.0, 0.0), 0.6, 0.3).replacen("(layers", &drill, 1) + &via(2, (1.0, 0.0), 0.6, 0.3)
+    };
+    assert_eq!(kinds(&check("back-drill", &drilled(0.8), "")), []);
+    let found = check("wide-back-drill", &drilled(1.1), "");
+    assert_eq!((kinds(&found), found[0].found), (vec![Kind::Clearance], Some(mm(0.15))));
+}
+
+#[test]
+fn a_track_must_not_lead_to_a_ring_that_is_drilled_away() {
+    let hole = via(1, (0.0, 0.0), 0.6, 0.3).replacen(
+        "(layers",
+        "(backdrill (size 0.5) (layers \"B.Cu\" \"B.Cu\")) (layers",
+        1,
+    );
+    let front = track(1, (9.0, 0.0), (0.0, 0.0));
+    assert_eq!(kinds(&check("on-ring", &(hole.clone() + &front), "")), []);
+    let back = front.replace("F.Cu", "B.Cu");
+    let found = check("on-no-ring", &(hole + &back), "");
+    assert_eq!(kinds(&found), [Kind::PostMachinedLayer]);
+    assert_eq!((found[0].at, found[0].items.len()), (Point::ZERO, 2));
+}
+
+#[test]
 fn copper_of_two_nets_that_touches_is_a_short() {
     let crossing = track(1, (0.0, 0.0), (10.0, 0.0)) + &track(2, (5.0, -5.0), (5.0, 5.0));
     assert_eq!(kinds(&check("crossing", &crossing, "")), [Kind::TracksCrossing]);
@@ -57,6 +97,14 @@ fn the_edge_must_close_and_keep_its_distance() {
     let edge = drawn("Edge.Cuts", "gr_rect (start -5 -5) (end 15 5)");
     let near = edge.clone() + &track(1, (0.0, 4.6), (10.0, 4.6));
     assert_eq!(kinds(&check("edge", &near, "")), [Kind::EdgeClearance]);
+    // The wider ring at the back counts too.
+    let back = "(padstack (mode front_inner_back) (layer \"B.Cu\" (size 1.1))) (net";
+    let wide = edge + &via(1, (0.0, 4.0), 0.6, 0.3).replace("(net", back);
+    let found = check("wide-at-edge", &wide, "");
+    assert_eq!(
+        (kinds(&found), found[0].found),
+        (vec![Kind::EdgeClearance], Some(mm(0.45)))
+    );
     let open =
         drawn("Edge.Cuts", "gr_line (start 0 0) (end 10 0)") + &drawn("Edge.Cuts", "gr_line (start 10 0) (end 10 9)");
     assert!(kinds(&check("open", &open, "")).contains(&Kind::InvalidOutline));

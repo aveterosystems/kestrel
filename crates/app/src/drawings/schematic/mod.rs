@@ -6,9 +6,11 @@
 //! - `pointer`: what a click, a box or the pointer means here
 //! - `describe`: what is said of a thing on a sheet
 //! - `alone`: a symbol by itself, for the part browser
+//! - `edited`: a symbol in the symbol editor, changed step by step
 
 mod alone;
 mod describe;
+mod edited;
 mod look;
 mod pointer;
 mod sheets;
@@ -25,6 +27,7 @@ use ecad_render::{Flags, GpuSheet, Grid, Mark, SheetLight, SheetRenderer, SheetS
 use gpui::{App, AppContext, Entity};
 
 pub(crate) use describe::thing_name;
+pub(crate) use edited::EditedSheetLook;
 
 use crate::drawings::{
     card::{Card, Loaded, clear},
@@ -53,6 +56,8 @@ pub(crate) struct SheetDraw {
     look: SheetLook,
     light: Option<Arc<SheetLight>>,
     pub eye: Eye,
+    /// The step of the dots behind it, which the symbol editor may change.
+    grid: Nm,
     renderer: Option<SheetRenderer>,
     /// The sheet as it was last drawn as a whole.
     loaded: Loaded<SheetScene, GpuSheet>,
@@ -73,7 +78,7 @@ impl SheetDraw {
             pixel_ratio: self.eye.ratio() as f32,
             theme: look.theme.clone(),
             grid: Some(Grid {
-                step: GRID,
+                step: self.grid,
                 origin: Point::ZERO,
                 lines: false,
             }),
@@ -157,6 +162,7 @@ pub(crate) fn canvas(scene: Option<Arc<SheetScene>>, cx: &mut App) -> Entity<Can
                 marks: vec![],
             },
             light: None,
+            grid: GRID,
             renderer: None,
             loaded: Loaded::default(),
             on_card: None,

@@ -13,9 +13,12 @@ use crate::{
 };
 
 /// The keys worth knowing, with what each does. Those for the choices stand beside them.
-const KEYS: [(&str, &str); 7] = [
+const KEYS: [(&str, &str); 10] = [
     ("turn", "Turn the corner"),
     ("vianext", "Via to the next layer"),
+    ("layerlist", "Via to a layer from a list"),
+    ("topcopper", "Via to the top"),
+    ("bottomcopper", "Via to the bottom"),
     ("width", "Next width"),
     ("takeback", "Take back a click"),
     ("endhere", "End it here"),

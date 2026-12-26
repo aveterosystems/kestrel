@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
+use super::looks::{swap_looks, turn_machining_over};
 use super::text::{move_outlines, turn_over, turn_reading};
 use super::{Motion, Sides, half_turn, move_shape, move_zone, tidy};
 
@@ -25,7 +26,8 @@ pub(crate) fn move_part(f: &mut Footprint, free: &HashSet<u32>, motion: Motion, 
         .properties
         .iter_mut()
         .filter_map(|p| p.text.as_mut())
-        .chain(&mut f.texts);
+        .chain(&mut f.texts)
+        .chain(&mut f.private.texts);
     for t in texts {
         let free = t.src.is_some_and(|n| free.contains(&n));
         turn_reading(t, free, motion);
@@ -50,7 +52,9 @@ pub(crate) fn move_part(f: &mut Footprint, free: &HashSet<u32>, motion: Motion, 
         Side::Inner => Side::Inner,
     };
     f.pads.iter_mut().for_each(|p| turn_pad_over(p, sides));
-    f.shapes.iter_mut().for_each(|s| turn_shape_over(s, sides));
+    let shapes = f.shapes.iter_mut().chain(&mut f.private.shapes);
+    shapes.for_each(|s| turn_shape_over(s, sides));
+    f.private.layers = motion.layers(f.private.layers, sides);
 }
 
 /// A place in a part, once the part is on the other side.
@@ -73,12 +77,25 @@ fn turn_shape_over(s: &mut Shape, sides: &Sides) {
 fn turn_pad_over(p: &mut Pad, sides: &Sides) {
     p.at = turned_over(p.at);
     p.angle = tidy(180.0 - p.angle).rem_euclid(360.0);
-    p.offset = turned_over(p.offset);
     p.layers = p.layers.iter().map(|l| sides.opposite(l)).collect();
-    match &mut p.shape {
+    let others = p.others.iter_mut().map(|look| (&mut look.shape, &mut look.offset));
+    for (shape, offset) in others.chain([(&mut p.shape, &mut p.offset)]) {
+        *offset = turned_over(*offset);
+        turn_pad_shape_over(shape, sides);
+    }
+    swap_looks(p, sides);
+    turn_machining_over(&mut p.machining, sides);
+}
+
+fn turn_pad_shape_over(shape: &mut PadShape, sides: &Sides) {
+    match shape {
         PadShape::Trapezoid { delta } => *delta = turned_over(*delta),
         PadShape::Chamfered { corners, .. } => corners.reverse(),
-        PadShape::Custom { parts, .. } => parts.iter_mut().for_each(|s| turn_shape_over(s, sides)),
+        PadShape::Custom { parts, .. } => parts.iter_mut().for_each(|s| {
+            let layer = s.layer;
+            turn_shape_over(s, sides);
+            s.layer = layer;
+        }),
         PadShape::Circle | PadShape::Rect | PadShape::Oval | PadShape::RoundRect { .. } => {}
     }
 }

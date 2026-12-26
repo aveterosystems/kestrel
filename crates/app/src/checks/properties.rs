@@ -1,9 +1,10 @@
 //! The finding that is looked at, in the properties panel.
 
+use ecad_check::drc;
 use ecad_model::Severity;
 use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
-use super::finding::{Finding, Place};
+use super::finding::{Finding, Kind, Place};
 use crate::{
     board_setup::SetupPage,
     widgets::rows::{pairs, row},
@@ -70,9 +71,15 @@ impl Workspace {
         }
         if let Some((rule, page)) = &finding.rule {
             let page = *page;
+            let is_via_rule = matches!(
+                finding.kind,
+                Kind::Board(drc::Kind::ViaInPad | drc::Kind::StackedMicrovias | drc::Kind::AspectRatio)
+            );
             let open = move |this: &mut Self, _: &gpui::ClickEvent, window: &mut Window, cx: &mut Context<Self>| {
-                if page == SetupPage::Stack {
-                    this.stack_page.show_spans();
+                match page {
+                    SetupPage::Stack if is_via_rule => this.stack_page.show_via_rules(),
+                    SetupPage::Stack => this.stack_page.show_spans(),
+                    _ => {}
                 }
                 this.open_setup(Some(page), window, cx);
             };

@@ -11,8 +11,10 @@
 //! - `refilling`: the copper of areas, which follows every edit
 //! - `laying`: tracks and vias; `router_drags`: dragging them with the router
 //! - `outlining`: areas and outlines drawn by clicks, and their corners
+//! - `changing_layer`: vias on the way, and every way of asking for one
 
 mod changing;
+mod changing_layer;
 mod drawing;
 mod grouping;
 mod hints;
@@ -26,6 +28,7 @@ mod refilling;
 mod relayering;
 mod router_drags;
 mod routing_choices;
+mod signal_checks;
 mod typing;
 mod undoing;
 mod via_spans;

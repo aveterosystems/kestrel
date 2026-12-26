@@ -34,10 +34,18 @@ const SECTIONS: [(&str, &[&str]); 4] = [
     ("Board", &["Routing", "Copper by layer", "Simulation"]),
     (
         "Net",
-        &["This track", "This via", "Sheets", "Connects", "Rules", "Carries"],
+        &[
+            "This track",
+            "This via",
+            "Protection",
+            "Sheets",
+            "Connects",
+            "Rules",
+            "Carries",
+        ],
     ),
     ("Part", &["Position", "Pins", "3D model", "Library"]),
-    ("Several things", &["Arrange", "On nets", "Parts", "Vias"]),
+    ("Several things", &["Arrange", "On nets", "Parts", "Vias", "Protection"]),
 ];
 
 /// The items at the foot of the window.

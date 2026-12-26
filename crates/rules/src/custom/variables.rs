@@ -1,10 +1,10 @@
 //! `${NAME}` in a rule file, which stands for a text variable of the project or for a part of the
 //! board's title block.
 
-use ecad_model::{Board, DesignSettings};
+use ecad_model::Board;
 
 /// Fills in the variables that are known. `${Class:name}` is not one: it names a component class.
-pub(super) fn expand(source: &str, board: &Board, settings: &DesignSettings) -> String {
+pub(super) fn expand(source: &str, board: &Board) -> String {
     let mut out = String::with_capacity(source.len());
     let mut rest = source;
     while let Some(start) = rest.find("${") {
@@ -13,7 +13,7 @@ pub(super) fn expand(source: &str, board: &Board, settings: &DesignSettings) -> 
         };
         let (name, whole) = (&rest[start + 2..start + length], &rest[start..=start + length]);
         out.push_str(&rest[..start]);
-        match value(name, board, settings) {
+        match value(name, board) {
             Some(value) => out.push_str(value),
             None => out.push_str(whole),
         }
@@ -23,8 +23,8 @@ pub(super) fn expand(source: &str, board: &Board, settings: &DesignSettings) -> 
     out
 }
 
-fn value<'a>(name: &str, board: &'a Board, settings: &'a DesignSettings) -> Option<&'a str> {
-    if let Some(value) = settings.variables.get(name) {
+fn value<'a>(name: &str, board: &'a Board) -> Option<&'a str> {
+    if let Some(value) = board.variables.get(name) {
         return Some(value);
     }
     let title = &board.title;

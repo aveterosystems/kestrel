@@ -41,17 +41,19 @@ fn is_met_in_own_pad(net: NetId, pair: &Pair, copper: usize, tie: usize) -> bool
     !own.is_empty() && polygon::without(&met, &own).is_empty()
 }
 
-/// The pads of `net` in the net tie that `item` is a part of.
+/// The pads of `net` in the net tie that `item` is a part of. KiCad also takes a pad that is only in the same part
+/// for one of the tie, and so misses what is too near to it.
 fn tie_pads(net: NetId, layer: LayerId, item: Item) -> impl Iterator<Item = Outline> {
     let footprint = item.footprint();
     let is_tied = move |p: &&Pad| {
-        let mut groups = footprint.iter().flat_map(|f| &f.net_ties);
+        let groups = footprint.iter().flat_map(|f| &f.net_ties);
+        let mut groups = groups.filter(|group| !matches!(item, Item::Pad(_, own) if !group.contains(&own.number)));
         p.net == net && p.layers.contains(layer) && groups.any(|group| group.contains(&p.number))
     };
     let pads = footprint
         .into_iter()
         .flat_map(move |f| f.pads.iter().filter(is_tied).map(move |p| (f, p)));
-    pads.map(|(f, p)| Outline::new(shape::pad(p, &f.place, super::TOLERANCE)))
+    pads.map(move |(f, p)| Outline::new(shape::pad(&p.on(layer), &f.place, super::TOLERANCE)))
 }
 
 /// Whether copper of `net` enters a pad of a net tie at `at`, on its way to the pad of its own net.
@@ -73,6 +75,6 @@ pub(super) fn leads_to(net: NetId, layer: LayerId, item: Item, own: &Outline) ->
             .pads
             .iter()
             .filter(|p| p.number == *number && p.layers.contains(layer));
-        pads.any(|p| Outline::new(shape::pad(p, &footprint.place, 0)).touches(own))
+        pads.any(|p| Outline::new(shape::pad(&p.on(layer), &footprint.place, 0)).touches(own))
     })
 }

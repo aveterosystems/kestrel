@@ -59,8 +59,7 @@ pub fn via(net: u32, (top, bottom): (u8, u8), place: At) -> Via {
         span: (LayerId(top), LayerId(bottom)),
         pads: (top..=bottom).map(LayerId).collect(),
         net: NetId(net),
-        locked: false,
-        src: None,
+        ..Via::default()
     }
 }
 
@@ -73,44 +72,20 @@ pub fn pad(net: u32, place: At) -> Pad {
         at: at(place),
         angle: 0.0,
         size: (mm(1.0), mm(1.0)),
-        offset: Point::ZERO,
-        drill: None,
         layers: on(&[0]),
         net: NetId(net),
-        function: None,
-        mask_margin: None,
-        paste_margin: None,
-        paste_ratio: None,
-        clearance: None,
-        joining: Default::default(),
-        src: None,
+        ..Pad::default()
     }
 }
 
 pub fn part(place: At, pads: Vec<Pad>) -> Footprint {
     Footprint {
-        library: "".into(),
-        uuid: "".into(),
         place: Placement {
             at: at(place),
             angle: 0.0,
         },
-        side: Side::Top,
-        locked: false,
-        properties: Vec::new(),
-        description: None,
-        path: None,
-        flags: FootprintFlags::default(),
         pads,
-        shapes: Vec::new(),
-        texts: Vec::new(),
-        zones: Vec::new(),
-        models: Vec::new(),
-        net_ties: Vec::new(),
-        clearance: None,
-        pad_join: None,
-        template: None,
-        src: None,
+        ..Footprint::default()
     }
 }
 

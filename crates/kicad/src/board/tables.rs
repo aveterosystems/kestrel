@@ -24,7 +24,6 @@ impl<'a> Reader<'a> {
                 None => return,
             }
         }
-        notes.approximate("a table, whose text is not broken to its cells", node);
         let boxes: Vec<_> = cells.iter().map(|cell| (cell.corners, cell.span)).collect();
         for (start, end, stroke) in table_rules(node, &boxes, notes) {
             let width = if stroke.width > 0 { stroke.width } else { MM / 10 };
