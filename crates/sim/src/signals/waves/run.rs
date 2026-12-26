@@ -19,6 +19,8 @@ const BEFORE: f64 = 1.57;
 const QUIET: f64 = 0.01;
 /// The most pictures. Beyond that every other one is let go.
 const PICTURES: usize = 2000;
+/// The pictures end after so many times the rise and the way down all lines. The figures go on until all is quiet.
+const CROSSINGS: f64 = 8.0;
 /// The most work, in cells times steps. It takes about a second.
 const WORK: f64 = 1.5e9;
 
@@ -91,7 +93,9 @@ pub(in crate::signals) fn run_with(network: &Network, places: &[usize], step: f6
         quiet: false,
     };
     // An echo may be out of sight of every spot for no longer than this.
-    let patience = 2.0 * edge.long_rise() + 2.0 * longest(&network.lines);
+    let way = longest(&network.lines);
+    let patience = 2.0 * edge.long_rise() + 2.0 * way;
+    let last_picture = CROSSINGS * (edge.long_rise() + way);
     let most = (WORK / steps.cells.ohms.len().max(1) as f64) as usize;
     let (mut every, mut loud) = (EVERY, first);
     for number in 0..most.max(EVERY) {
@@ -113,10 +117,12 @@ pub(in crate::signals) fn run_with(network: &Network, places: &[usize], step: f6
         if picture.iter().any(|volts| (volts - level).abs() > QUIET * level) {
             loud = seconds;
         }
-        out.pictures
-            .push(picture.iter().map(|volts| (volts / level) as f32).collect());
-        for (trace, &place) in out.traces.iter_mut().zip(&watched) {
-            trace.push((steps.at_place(place) / level) as f32);
+        if seconds <= last_picture {
+            let picture = picture.iter().map(|volts| (volts / level) as f32);
+            out.pictures.push(picture.collect());
+            for (trace, &place) in out.traces.iter_mut().zip(&watched) {
+                trace.push((steps.at_place(place) / level) as f32);
+            }
         }
         if seconds > loud + patience {
             out.quiet = true;

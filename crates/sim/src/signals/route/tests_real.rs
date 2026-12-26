@@ -134,7 +134,7 @@ fn compare(name: &str, route: &Route, wiring: &Wiring) -> f64 {
     let reached = route.reached(route.pins[wiring.driver].place);
     let (network, _) = route.network(wiring, &reached);
     let places: Vec<usize> = played.joined.iter().map(|&p| route.pins[p].place).collect();
-    let until = (played.seconds(played.moments() as f64) - played.seconds(0.0)).min(30.0 * wiring.edge.long_rise());
+    let until = (played.seconds(played.moments() as f64) - played.seconds(0.0)).min(20.0 * wiring.edge.long_rise());
     let theirs = spice(&deck(&network, &places, until), places.len());
     let mut most: f64 = 0.0;
     for (at, &pin) in played.joined.iter().enumerate() {

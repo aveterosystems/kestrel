@@ -97,7 +97,7 @@ impl Workspace {
             .flex_none()
             .w(px(58.))
             .text_right()
-            .child(format!("{:.2} ns", running.seconds * 1e9));
+            .child(format!("{:.2} ns", running.seconds * 1e9).replace('-', "−"));
         let close =
             link("close edge", "Clear", &self.theme).on_click(cx.listener(|this, _, _, cx| this.close_edge(cx)));
         div()
@@ -157,6 +157,12 @@ impl Workspace {
         )];
         if !course.played.is_quiet() {
             words.push("Still ringing when the calculation stopped.".into());
+        }
+        if course.played.is_quiet() && course.settled() > course.span()[1] {
+            let settled = seconds(course.settled());
+            words.push(format!(
+                "Rings on after the end of the chart. The last pin settles at {settled}."
+            ));
         }
         if course.played.level() < 0.995 {
             let level = course.played.level() * 100.;

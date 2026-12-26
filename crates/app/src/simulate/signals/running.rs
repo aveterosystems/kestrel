@@ -20,6 +20,9 @@ use crate::{
 /// How long it takes to play from the first moment to the last.
 pub(in crate::simulate) const SECONDS: f32 = 8.;
 
+/// How many times the longest way to a pin is on show, with the rise time.
+const CROSSINGS: f64 = 8.;
+
 /// An edge that was worked out to its end.
 pub(in crate::simulate) struct Course {
     pub wiring: Wiring,
@@ -30,20 +33,24 @@ pub(in crate::simulate) struct Course {
 
 impl Course {
     /// The first moment and the last one on show, in seconds after the middle of the driver's edge. A line without loss
-    /// rings on faintly for a long time, so it ends soon after every pin has settled.
+    /// rings on for a long time, so it ends soon after every pin has settled, and at the latest after a few crossings.
+    /// The way there would be over in a blink otherwise.
     pub(in crate::simulate) fn span(&self) -> [f64; 2] {
         let moments = [0, self.played.moments().saturating_sub(1)];
         let [first, last] = moments.map(|moment| self.played.seconds(moment as f64));
-        if !self.played.is_quiet() {
-            return [first, last];
-        }
-        let settled = self
-            .played
-            .joined
-            .iter()
-            .filter_map(|&pin| Some(self.played.at_pin(pin)?.1.settled));
-        let settled = settled.fold(0., f64::max);
-        [first, last.min(settled * 1.5 + 2. * self.wiring.edge.long_rise())]
+        let rise = self.wiring.edge.long_rise();
+        let longest = |of: fn(Reading) -> f64| self.receivers().map(|(_, reading)| of(reading)).fold(0., f64::max);
+        let crossing = longest(|reading| reading.delay.unwrap_or(0.)) + rise;
+        let end = match self.played.is_quiet() {
+            true => self.settled() * 1.5 + 2. * rise,
+            false => last,
+        };
+        [first, last.min(end).min(CROSSINGS * crossing)]
+    }
+
+    /// When the last receiver has settled.
+    pub(in crate::simulate) fn settled(&self) -> f64 {
+        self.receivers().map(|(_, reading)| reading.settled).fold(0., f64::max)
     }
 
     /// The picture before a moment, and how far it is from there to the next one.

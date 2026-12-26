@@ -16,8 +16,8 @@ use crate::{
     workspace::Workspace,
 };
 
-/// How wide a box for a figure in the table is.
-const BOX: f32 = 66.;
+/// How wide the columns for ohms and for picofarads are. The first has the gap between the boxes in it.
+const BOXES: [f32; 2] = [78., 66.];
 
 impl Workspace {
     /// The pin that drives, its resistance and the resistor in series with it.
@@ -40,7 +40,7 @@ impl Workspace {
             let value = drive.series.map_or(String::new(), plain);
             let series = Figure::SeriesOhms(signal.net);
             let series = self.figure_field(series, "Series resistor in ohms", |_| value, window, cx);
-            rows.push(("Series R, Ω".into(), series.w(px(76.)).into_any_element()));
+            rows.push(("Series R, Ω".into(), self.with_word(series, false)));
         }
         // Any other rise time is in the box above.
         let is_unknown = |signal| self.speed_of(signal).and_then(|speed| speed.edge()).is_none();
@@ -56,7 +56,7 @@ impl Workspace {
     /// A box, and beside it whether its figure is only assumed.
     fn with_word(&self, field: gpui::Div, is_assumed: bool) -> AnyElement {
         let word = is_assumed.then(|| div().text_color(self.theme.ink3).child("Assumed"));
-        let row = div().flex().items_center().gap(px(8.));
+        let row = div().flex().items_center().gap(px(8.)).my(px(1.5));
         row.child(field.w(px(76.))).children(word).into_any_element()
     }
 
@@ -84,9 +84,9 @@ impl Workspace {
         let driver = self.driver().map(|driver| driver.0);
         let theme = self.theme.clone();
         let mut lines = vec![cells(vec![
-            (0., grey("Load to ground", &theme)),
-            (BOX, grey("Ω", &theme)),
-            (BOX, grey("pF", &theme)),
+            (0., grey("Load", &theme)),
+            (BOXES[0], grey("Ω", &theme)),
+            (BOXES[1], grey("pF", &theme)),
         ])];
         for (number, pin) in route
             .pins
@@ -111,9 +111,10 @@ impl Workspace {
                 farads.map(|farads| farads * 1e12),
             );
             let name = div().truncate().child(name).into_any_element();
-            lines.push(cells(vec![(0., name), (BOX, ohms), (BOX, farads)]).h(px(27.)));
+            lines.push(cells(vec![(0., name), (BOXES[0], ohms), (BOXES[1], farads)]).h(px(27.)));
         }
-        let about = "Pins without a load are assumed open. Take figures from the data sheet or the IBIS model.";
+        let about =
+            "To ground. Pins without a load are assumed open. Take figures from the data sheet or the IBIS model.";
         div()
             .mt(px(10.))
             .children(lines)
