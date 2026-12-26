@@ -75,7 +75,6 @@ pub(super) struct GpuSheetLight {
     pub from: Option<f64>,
     pub around: GpuDrawing,
     pub gold: GpuDrawing,
-    pub glow: wgpu::Buffer,
 }
 
 impl GpuSheetLight {
@@ -85,7 +84,6 @@ impl GpuSheetLight {
             from,
             around: GpuDrawing::new(device, &light.around),
             gold: GpuDrawing::new(device, &light.gold),
-            glow: buffer(device, &light.glow, VERTEX),
             light: light.clone(),
             scene: scene.clone(),
         }

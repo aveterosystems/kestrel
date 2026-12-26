@@ -1,5 +1,5 @@
-//! Draws a schematic sheet. Nothing on it is see-through, so it goes straight onto the picture in order.
-//! Only the glow of lit wires is made in a mask first, where overlaps do not add up.
+//! Draws a schematic sheet. Nothing on it is see-through, so it goes straight onto the picture in order. What is lit
+//! goes over it once the rest is dimmed.
 //!
 //! - `upload`: copies sheets and their lights to the graphics card
 //! - `globals`: the numbers the programs read
@@ -80,7 +80,6 @@ impl SheetRenderer {
         let scene = &*gpu.scene;
         let seen = Seen::new(&view.camera, 1.0, view.pixel_ratio, scene.origin, size);
         self.write(device, queue, scene, view, size, front);
-        self.draw_glow(encoder);
 
         let all = Hidden::default();
         let mut pass = begin_clear(encoder, target);
@@ -137,7 +136,7 @@ impl SheetRenderer {
         self.flagged
             .write(device, &view.flags, drawing, scene.origin, view.pixel_ratio);
         self.flat.moving.write(device, queue, &inks);
-        self.flat.make_room(device, size, [usize::from(self.lit.is_some()), 0]);
+        self.flat.make_room(device, size, [0, 0]);
 
         let mut globals = globals(scene, view, size);
         let t = &view.theme;
@@ -162,26 +161,12 @@ impl SheetRenderer {
         let lit = Globals {
             front,
             fade: self.lit_by,
-            halo: 3.5 * view.pixel_ratio,
             ..globals
         };
         self.flat.write_globals(queue, &self.flat.lit_globals, &lit);
         let [r, g, b, _] = view.theme.ground;
         let veil = [r, g, b, 0.45 * (front * 3.0).min(1.0) * self.lit_by];
-        let [r, g, b, _] = view.theme.gold;
-        let glow = Composite::over(veil, &[[r, g, b, 0.25 * self.lit_by]]);
-        self.flat.write_composites(queue, &[ground, glow]);
-    }
-
-    fn draw_glow(&self, encoder: &mut wgpu::CommandEncoder) {
-        let (Some(lit), Some(mask)) = (&self.lit, self.flat.masks.views.first()) else {
-            return;
-        };
-        let mut pass = begin_clear(encoder, mask);
-        pass.set_bind_group(0, &self.lit_bind, &[]);
-        pass.set_pipeline(&self.flat.pipelines.glow);
-        pass.set_vertex_buffer(0, lit.glow.slice(..));
-        pass.draw(0..4, 0..lit.light.glow.len() as u32);
+        self.flat.write_composites(queue, &[ground, Composite::over(veil, &[])]);
     }
 
     /// Everything of a drawing that is in view, in order. Runs of solids that follow each other go in one draw.

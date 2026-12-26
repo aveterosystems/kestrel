@@ -106,6 +106,14 @@ fn light_on_its_way_and_arrived() {
 }
 
 #[test]
+fn a_selected_wire_is_dashed_and_a_part_is_in_a_box() {
+    check("selected", &sheets::net(), [440, 300], |scene, v| {
+        let wires = 0..scene.sheet().wires.len() as u32;
+        v.selected = Arc::new(wires.map(Item::Wire).chain([Item::Symbol(1)]).collect());
+    });
+}
+
+#[test]
 fn light_stays_on_its_own_sheet() {
     with_gpu(|gpu| {
         let (lit, other) = (
