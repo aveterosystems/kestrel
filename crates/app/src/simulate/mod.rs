@@ -44,6 +44,8 @@ mod tests_chips;
 #[cfg(test)]
 mod tests_heatsinks;
 #[cfg(test)]
+mod tests_net_properties;
+#[cfg(test)]
 mod tests_readings;
 #[cfg(test)]
 mod tests_surroundings;

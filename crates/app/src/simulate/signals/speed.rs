@@ -7,7 +7,11 @@ use ecad_sim::{
 };
 use gpui::Context;
 
-use crate::{design::names::net_short, simulate::Figure, workspace::Workspace};
+use crate::{
+    design::names::net_short,
+    simulate::Figure,
+    workspace::{View, Workspace},
+};
 
 impl Workspace {
     /// Works out how fast these signals are.
@@ -49,15 +53,24 @@ impl Workspace {
         self.all_signals();
         self.know_speed_of_chosen();
         self.judge_signal();
-        self.ask_for_review(cx);
+        // Elsewhere nobody sees the review, and Simulate asks for it when it is opened.
+        if self.view == View::Simulate {
+            self.ask_for_review(cx);
+        }
         self.ask_for_edge(cx);
         self.paint_results(cx);
     }
 
     /// One that was clicked on the board may not be in the list of signals.
     pub(super) fn know_speed_of_chosen(&mut self) {
-        let unknown = |s: &Signal| self.speed_of(*s).is_none();
-        if let Some(signal) = self.simulation.lines.chosen.filter(unknown) {
+        if let Some(signal) = self.simulation.lines.chosen {
+            self.know_speed_of(signal);
+        }
+    }
+
+    /// Works out how fast one signal is, unless that is known.
+    pub(in crate::simulate) fn know_speed_of(&mut self, signal: Signal) {
+        if self.speed_of(signal).is_none() {
             let speed = self.speeds_of(&[signal]).pop();
             self.simulation.lines.speeds.extend(speed.map(|speed| (signal, speed)));
         }
