@@ -7,12 +7,12 @@ use ecad_kicad::{new_footprint, parse_footprint};
 use ecad_model::{Board, LayerId, PadKind};
 use ecad_parts::plain_layers;
 use ecad_render::Scene;
-use gpui::{AppContext, Context, PathPromptOptions, Window};
+use gpui::{AppContext, Context, Window};
 
 use crate::{
     drawings::board,
     footprint_editor::{FootprintEditor, picture::extent},
-    widgets::ms,
+    library_editor::Pointing,
     workspace::{View, Workspace},
 };
 
@@ -23,45 +23,13 @@ impl Workspace {
     /// Opens a footprint of the libraries by its name, such as `Package_SO:SOIC-8_3.9x4.9mm_P1.27mm`, once the
     /// libraries are read.
     pub(crate) fn edit_footprint(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
-        match self.footprint_file(&name, cx) {
-            Some(Ok(path)) => return self.open_footprint_file(path, window, cx),
-            Some(Err(why)) => return self.flash(why, cx),
-            None => {}
-        }
-        self.flash("Reading the libraries first…", cx);
-        self.footprint.waiting = Some(cx.spawn_in(window, async move |this, cx| {
-            loop {
-                cx.background_executor().timer(ms(250)).await;
-                let opened = this.update_in(cx, |this, window, cx| {
-                    let found = this.footprint_file(&name, cx)?;
-                    match found {
-                        Ok(path) => this.open_footprint_file(path, window, cx),
-                        Err(why) => this.flash(why, cx),
-                    }
-                    Some(())
-                });
-                // The window is gone, or the footprint was found or not.
-                if !matches!(opened, Ok(None)) {
-                    break;
-                }
-            }
-        }));
+        let waiting = self.open_from_libraries(name, Self::footprint_file, Self::open_footprint_file, window, cx);
+        self.footprint.waiting = waiting;
     }
 
     /// Asks for a footprint's file and opens it.
     pub(crate) fn ask_for_footprint_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let asked = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: Some("Edit footprint".into()),
-        });
-        cx.spawn_in(window, async move |this, cx| {
-            let Ok(Ok(Some(paths))) = asked.await else { return };
-            let Some(path) = paths.into_iter().next() else { return };
-            let _ = this.update_in(cx, |this, window, cx| this.open_footprint_file(path, window, cx));
-        })
-        .detach();
+        self.ask_for_library_file("Edit footprint", Self::open_footprint_file, window, cx);
     }
 
     /// Reads a footprint's file in the background and opens it.
@@ -120,7 +88,7 @@ impl Workspace {
             text,
             history,
             selection: vec![],
-            hovered: None,
+            pointing: Pointing::default(),
             canvas,
             on_card,
             drawn: u64::MAX,
@@ -131,20 +99,12 @@ impl Workspace {
             layer: silk_layer(),
             pad_kind: PadKind::Smd,
             points: vec![],
-            pointer: None,
-            measured: None,
-            pressed_at: None,
-            boxed: None,
-            carried: None,
             boxes: Default::default(),
             rows: Default::default(),
             next_number,
         }));
         self.footprint_changed(cx);
-        self.set_view(View::Footprint, cx);
-        self.tool = "select";
-        self.panes_focus[1].focus(window, cx);
-        cx.notify();
+        self.show_editor(View::Footprint, window, cx);
     }
 
     /// Closes the footprint editor, once its changes are safe, and goes back to the board.

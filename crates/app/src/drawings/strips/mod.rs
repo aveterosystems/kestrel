@@ -101,6 +101,8 @@ impl Workspace {
                 self.sheet_strip(rect, window, cx)
             } else if self.in_footprint() {
                 self.footprint_strip(rect)
+            } else if self.in_symbol() {
+                self.symbol_strip(rect)
             } else {
                 self.layer_strip(i, rect, window, cx)
             });

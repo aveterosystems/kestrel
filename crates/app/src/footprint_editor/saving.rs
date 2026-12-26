@@ -7,12 +7,13 @@ use std::path::{Path, PathBuf};
 
 use ecad_edit::footprint::Command;
 use ecad_kicad::write_footprint;
-use gpui::{AppContext, Context, PromptButton, PromptLevel, Window};
+use gpui::{AppContext, Context, Window};
 
-use crate::{editing::Question, settings::home::home, workspace::Workspace};
-
-/// What to do once the footprint is safe.
-type Then = Box<dyn FnOnce(&mut Workspace, &mut Window, &mut Context<Workspace>)>;
+use crate::{
+    library_editor::{Keeping, Then, is_kicads_own},
+    settings::home::home,
+    workspace::Workspace,
+};
 
 impl Workspace {
     /// Saves the footprint to its file, or asks for one if it has none that may be written.
@@ -36,28 +37,16 @@ impl Workspace {
         let Some(editor) = self.footprint.open.as_deref().filter(|e| e.has_changes()) else {
             return then(self, window, cx);
         };
-        let question = Question {
-            level: PromptLevel::Warning,
-            words: format!("Save the changes to the footprint {}?", editor.name()),
-            detail: "They are lost if you do not save them.".into(),
-            answers: &[
-                PromptButton::ok("Save"),
-                PromptButton::new("Don't save"),
-                PromptButton::cancel("Cancel"),
-            ],
+        let keeping = Keeping {
+            what: "footprint",
+            name: editor.name(),
+            save: Self::save_footprint_then,
+            forget: |this| this.footprint.open = None,
         };
-        let then: Then = Box::new(then);
-        self.ask(question, window, cx, move |this, answer, window, cx| match answer {
-            0 => this.save_footprint_then(Some(then), window, cx),
-            1 => {
-                this.footprint.open = None;
-                then(this, window, cx);
-            }
-            _ => {}
-        });
+        self.ask_to_save(keeping, Box::new(then), window, cx);
     }
 
-    fn save_footprint_then(&mut self, then: Option<Then>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn save_footprint_then(&mut self, then: Option<Then>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(editor) = self.footprint.open.as_deref() else {
             return;
         };
@@ -148,9 +137,4 @@ impl Workspace {
         }
         cx.notify();
     }
-}
-
-/// Whether a file is in the libraries KiCad comes with.
-fn is_kicads_own(file: &Path, kicad: &Path) -> bool {
-    file.starts_with(kicad)
 }

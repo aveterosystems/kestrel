@@ -167,7 +167,7 @@ fn the_browser_lists_what_the_footprint_holds(cx: &mut TestAppContext) {
         let rows = this.footprint_rows();
         assert_eq!(this.browser.rows.len(), rows.len());
         assert_eq!(this.footprint_row_text(rows[0]), Some(("Pad 1".into(), "SMD".into())));
-        this.choose_footprint_row(rows[1], false, cx);
+        this.choose_library_row(1, false, cx);
         assert_eq!(this.footprint.open.as_ref().unwrap().selection, [rows[1]]);
         this.footprint.open.as_mut().unwrap().saved = this.footprint.open.as_ref().unwrap().history.version();
         this.run("fp-close", window, cx);

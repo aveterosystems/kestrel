@@ -17,6 +17,10 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "openfp",
             "editfp",
             "fp-close",
+            "newsym",
+            "opensym",
+            "editsym",
+            "sym-close",
             "",
             "save",
             "saveas",
@@ -220,6 +224,19 @@ const PLACE_SCHEMATIC: &[&str] = &[
     "symbol", "power", "", "wire", "bus", "entry", "", "label", "global", "port", "nc", "", "sheet", "note",
 ];
 
+/// The Place menu in the symbol editor.
+const PLACE_SYMBOL: &[&str] = &[
+    "sym-pin",
+    "",
+    "sym-line",
+    "sym-arc",
+    "sym-circle",
+    "sym-rect",
+    "sym-poly",
+    "",
+    "sym-text",
+];
+
 const PLACE_FOOTPRINT: &[&str] = &[
     "fp-pad",
     "",
@@ -237,6 +254,7 @@ pub(crate) fn menu_items(menu: usize, place: Place) -> &'static [&'static str] {
     match place {
         Place::Schematic if MENUS[menu].0 == "Place" => PLACE_SCHEMATIC,
         Place::Footprint if MENUS[menu].0 == "Place" => PLACE_FOOTPRINT,
+        Place::Symbol if MENUS[menu].0 == "Place" => PLACE_SYMBOL,
         _ => MENUS[menu].1,
     }
 }

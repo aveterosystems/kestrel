@@ -77,7 +77,7 @@ impl Workspace {
                 };
                 (size, hole.count.to_string())
             }
-            BrowseKind::Footprint => return self.footprint_row_text(*self.footprint_rows().get(i)?),
+            BrowseKind::Footprint | BrowseKind::Symbol => return self.library_row_text(i),
         })
     }
 
@@ -143,11 +143,7 @@ impl Workspace {
                 let items = self.browser.holes[i as usize].items.clone();
                 self.select(Selection::Things(items), true, cx);
             }
-            BrowseKind::Footprint => {
-                if let Some(&item) = self.footprint_rows().get(i as usize) {
-                    self.choose_footprint_row(item, add, cx);
-                }
-            }
+            BrowseKind::Footprint | BrowseKind::Symbol => self.choose_library_row(i as usize, add, cx),
         }
         cx.notify();
     }
@@ -169,10 +165,7 @@ impl Workspace {
                 .holes
                 .get(i as usize)
                 .is_some_and(|h| self.selection == Selection::Things(h.items.clone())),
-            BrowseKind::Footprint => self
-                .footprint_rows()
-                .get(i as usize)
-                .is_some_and(|&t| self.footprint_row_on(t).0),
+            BrowseKind::Footprint | BrowseKind::Symbol => self.library_row_on(i as usize).0,
         }
     }
 
@@ -180,10 +173,7 @@ impl Workspace {
     fn is_first_on(&self, kind: BrowseKind, i: u32) -> bool {
         match kind {
             BrowseKind::Parts => self.selected_parts().first() == self.design.facts.part_list.get(i as usize),
-            BrowseKind::Footprint => self
-                .footprint_rows()
-                .get(i as usize)
-                .is_some_and(|&t| self.footprint_row_on(t).1),
+            BrowseKind::Footprint | BrowseKind::Symbol => self.library_row_on(i as usize).1,
             _ => true,
         }
     }

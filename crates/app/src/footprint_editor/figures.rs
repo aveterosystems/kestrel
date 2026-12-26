@@ -8,11 +8,12 @@ use std::{
 
 use ecad_edit::footprint::{Command, Item, PadSetting, Setting, first_point};
 use ecad_model::{Footprint, Point};
-use gpui::{Context, Div, ParentElement, Styled, Window, div, px};
+use gpui::{Context, Div, Window, div};
 
 use crate::{
     editing::{amount, typed::new_box},
     footprint_editor::FootprintEditor,
+    library_editor::labelled_boxes,
     settings::Unit,
     workspace::{Selection, Workspace},
 };
@@ -181,19 +182,8 @@ impl Workspace {
             .as_deref()
             .and_then(|e| fields.iter().find_map(|f| e.boxes.wrong(f)));
         let wrong = wrong.map(str::to_owned);
-        let theme = &self.theme;
-        let named = fields.iter().zip(boxes).map(|(field, body)| {
-            let name = div()
-                .text_size(px(12.))
-                .text_color(theme.ink3)
-                .mb(px(1.))
-                .child(field.name());
-            div().flex_1().min_w_0().child(name).child(body)
-        });
-        div()
-            .mb(px(6.))
-            .child(div().flex().gap(px(6.)).children(named))
-            .children(wrong.map(|why| div().mt(px(4.)).text_color(theme.err).child(why)))
+        let named = fields.iter().map(|f| f.name()).zip(boxes).collect();
+        labelled_boxes(named, wrong, &self.theme)
     }
 
     fn footprint_box(&mut self, field: Field, window: &mut Window, cx: &mut Context<Self>) -> Div {

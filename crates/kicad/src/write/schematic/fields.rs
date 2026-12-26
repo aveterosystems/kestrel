@@ -45,7 +45,7 @@ impl Words {
         let usual = self.flag("show_name", false) + &self.flag("do_not_autoplace", false);
         let effects = self.effects(&text.style, hidden && !self.hides_in_field());
         let (name, value) = (quote(&field.name), quote(&self.value(&text.text)));
-        format!("(property {name} {value}{id} {place}{hide}{usual} {effects})")
+        format!("(property {name} {value}{id} {place}{usual}{hide} {effects})")
     }
 
     fn change_field(

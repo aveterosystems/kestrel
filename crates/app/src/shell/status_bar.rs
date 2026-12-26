@@ -1,5 +1,6 @@
 //! The line at the foot of the window: how the design stands, where the pointer is, the grid and the zoom.
 
+use ecad_model::Nm;
 use gpui::{
     App, Context, Div, Hsla, IntoElement, MouseButton, ParentElement, Stateful, Styled, Window, div, prelude::*, px,
 };
@@ -11,6 +12,7 @@ use crate::{
     overlays::{MenuLine, OverlayContent, Page, customises},
     refilling::Wanted,
     settings::Unit,
+    symbol_editor::SYMBOL_GRIDS,
     theme::Theme,
     widgets::{chooser, opens, press, tip, wash},
     workspace::Workspace,
@@ -25,7 +27,7 @@ impl Workspace {
         let on = self.status_drawing();
         let layout = self.settings.layout.clone();
         let has = |name: &str| layout.has(Part::Foot, name);
-        let grid = wide > 760. && has("grid") && (!self.has_nothing_open() || self.in_footprint());
+        let grid = wide > 760. && has("grid") && (!self.has_nothing_open() || self.in_library_editor());
         div()
             .id("status")
             .absolute()
@@ -43,15 +45,16 @@ impl Workspace {
             .on_mouse_down(MouseButton::Right, customises(Page::Foot, cx))
             .children(
                 self.footprint_checks_status()
+                    .or_else(|| self.symbol_checks_status())
                     .filter(|_| has("checks"))
                     .map(|(colour, words)| {
-                        status_item("checks", "Show what the checks of the footprint found", false, &theme)
+                        status_item("checks", "Show what the checks found", false, &theme)
                             .child(state_ring(colour).bg(colour))
                             .child(div().relative().child(words))
                             .on_click(cx.listener(|this, _, window, cx| this.run("none", window, cx)))
                     }),
             )
-            .children((has("checks") && !self.in_footprint()).then(|| {
+            .children((has("checks") && !self.in_library_editor()).then(|| {
                 status_item("checks", "List what the checks found", self.lists_findings(), &theme)
                     .gap(px(10.))
                     .children(self.checks_status().into_iter().map(|(colour, filled, words)| {
@@ -62,15 +65,18 @@ impl Workspace {
                         this.toggle_checks(window, cx);
                     }))
             }))
-            .when(self.design.has_board && has("toroute") && !self.in_footprint(), |s| {
-                let (colour, words) = self.routing_status();
-                s.child(
-                    status_item("toroute", "List the nets left to route", false, &theme)
-                        .child(state_ring(colour))
-                        .child(div().relative().child(words))
-                        .on_click(cx.listener(|this, _, window, cx| this.run("toroute", window, cx))),
-                )
-            })
+            .when(
+                self.design.has_board && has("toroute") && !self.in_library_editor(),
+                |s| {
+                    let (colour, words) = self.routing_status();
+                    s.child(
+                        status_item("toroute", "List the nets left to route", false, &theme)
+                            .child(state_ring(colour))
+                            .child(div().relative().child(words))
+                            .on_click(cx.listener(|this, _, window, cx| this.run("toroute", window, cx))),
+                    )
+                },
+            )
             .children(self.update_offer(cx))
             .children(self.areas_status().map(|words| {
                 let is_filling = self.will_refill();
@@ -141,7 +147,7 @@ impl Workspace {
     fn has_figures(&self, drawing: DrawingId) -> bool {
         match drawing {
             DrawingId::Sheet => !self.design.sheets.is_empty(),
-            DrawingId::Board | DrawingId::Solid => self.design.has_board || self.in_footprint(),
+            DrawingId::Board | DrawingId::Solid => self.design.has_board || self.in_library_editor(),
         }
     }
 
@@ -159,7 +165,7 @@ impl Workspace {
             div().flex().gap(px(10.)).mr(px(14.)).child(pair(p)).children(
                 self.pointer
                     .last_click
-                    .filter(|_| !self.in_footprint())
+                    .filter(|_| !self.in_library_editor())
                     .filter(|m| (m.0 == DrawingId::Sheet) == (drawing == DrawingId::Sheet))
                     .map(|(_, m)| div().text_color(theme.ink3).child(format!("Δ {}", pair(p - m)))),
             )
@@ -168,7 +174,10 @@ impl Workspace {
 
     fn grid_chooser(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let unit = self.unit();
-        let shown = unit.show(f64::from(self.board_shows.grid) * 1e6, 3);
+        let shown = match self.symbol_grid() {
+            Some(grid) => unit.show(grid as f64, 3),
+            None => unit.show(f64::from(self.board_shows.grid) * 1e6, 3),
+        };
         opens(
             chooser("grid", "Grid", shown, &self.theme).h(px(24.)),
             cx,
@@ -181,6 +190,15 @@ impl Workspace {
     /// A line of a menu for each grid.
     pub(crate) fn grid_lines(&self) -> Vec<Option<MenuLine>> {
         let unit = self.unit();
+        if let Some(now) = self.symbol_grid() {
+            let line = |&grid: &Nm| {
+                let line = MenuLine::new(unit.show(grid as f64, 3), move |this, _, cx| {
+                    this.set_symbol_grid(grid, cx)
+                });
+                Some(line.on(grid == now))
+            };
+            return SYMBOL_GRIDS.iter().map(line).collect();
+        }
         let line = |&grid: &f32| {
             let shown = unit.show(f64::from(grid) * 1e6, 3);
             let line = MenuLine::new(shown, move |this, _, _| this.board_shows.grid = grid);

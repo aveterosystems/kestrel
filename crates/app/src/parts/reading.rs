@@ -24,7 +24,7 @@ impl Workspace {
     }
 
     /// Reads the libraries, also when they are known already. What has not changed takes no time.
-    pub(super) fn read_libraries(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn read_libraries(&mut self, cx: &mut Context<Self>) {
         let project = self.design.library.project.clone();
         self.parts.read_for = Some(project.clone());
         let places = self.parts.places.clone();

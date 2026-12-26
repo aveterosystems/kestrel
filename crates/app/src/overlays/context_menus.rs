@@ -50,6 +50,7 @@ impl Workspace {
             self.command_item("delete"),
             None,
             self.command_item("editfp"),
+            self.command_item("editsym"),
             Some(MenuLine::new("Show in both views", move |this, _, cx| {
                 this.set_view(View::Split, cx);
             })),
@@ -120,6 +121,15 @@ impl Workspace {
             let ids: &[&str] = match any {
                 true => &["rotate", "duplicate", "delete", "", "fit"],
                 false => &["fp-pad", "fp-line", "fp-text", "measure", "", "fit", "all"],
+            };
+            let list = ids.iter().map(|id| self.command_item(id)).collect();
+            return self.open_menu_at(list, x, y, window, cx);
+        }
+        if self.in_symbol() {
+            let any = self.symbol.open.as_deref().is_some_and(|e| !e.selection.is_empty());
+            let ids: &[&str] = match any {
+                true => &["rotate", "duplicate", "delete", "", "fit"],
+                false => &["sym-pin", "sym-rect", "sym-text", "measure", "", "fit", "all"],
             };
             let list = ids.iter().map(|id| self.command_item(id)).collect();
             return self.open_menu_at(list, x, y, window, cx);

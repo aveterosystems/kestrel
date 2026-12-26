@@ -35,6 +35,7 @@ impl Workspace {
     pub(crate) fn menu_place(&self) -> Place {
         match () {
             _ if self.in_footprint() => Place::Footprint,
+            _ if self.in_symbol() => Place::Symbol,
             _ if self.sheet_active() => Place::Schematic,
             _ => Place::Board,
         }
@@ -57,7 +58,7 @@ impl Workspace {
             _ if FOOTPRINT_TOOLS.contains(&id) => {
                 self.take_tool(id, window, cx);
                 if let Some(editor) = self.footprint.open.as_deref_mut() {
-                    (editor.points, editor.measured) = (vec![], None);
+                    (editor.points, editor.pointing.measured) = (vec![], None);
                 }
             }
             _ if own => self.run_own(id, window, cx),
@@ -178,8 +179,8 @@ impl Workspace {
         let Some(editor) = self.footprint.open.as_deref_mut() else {
             return;
         };
-        if !editor.points.is_empty() || editor.measured.is_some() {
-            (editor.points, editor.measured) = (vec![], None);
+        if !editor.points.is_empty() || editor.pointing.measured.is_some() {
+            (editor.points, editor.pointing.measured) = (vec![], None);
         } else if tool != "select" {
             self.put_tool_away(cx);
         } else {
@@ -200,7 +201,7 @@ impl Workspace {
                 let by = if chord == "PageUp" { 1.25 } else { 0.8 };
                 let middle = self.sliding.drawn.panes[1];
                 let at = [f64::from(middle.w) / 2., f64::from(middle.h) / 2.];
-                self.move_footprint_view(cx, |eye| eye.notch(at, by));
+                self.move_part_view::<super::FootprintEditor>(cx, |eye| eye.notch(at, by));
                 return true;
             }
             _ => return false,
@@ -214,7 +215,7 @@ impl Workspace {
             .unwrap_or_default();
         if items.is_empty() {
             let by = [-way.x as f64 * 40., -way.y as f64 * 40.];
-            self.move_footprint_view(cx, |eye| eye.pan(by));
+            self.move_part_view::<super::FootprintEditor>(cx, |eye| eye.pan(by));
         } else {
             let by = Point::new(way.x * step * far, way.y * step * far);
             self.edit_footprint_with(&Command::Move { items, by }, cx);

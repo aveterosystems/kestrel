@@ -19,6 +19,8 @@ pub(crate) enum View {
     Simulate,
     /// The footprint editor, while a footprint is open in it.
     Footprint,
+    /// The symbol editor, while a symbol is open in it.
+    Symbol,
 }
 
 impl Workspace {
@@ -26,7 +28,7 @@ impl Workspace {
         match self.view {
             View::Schematic => Panes::First,
             View::Split => Panes::Both,
-            View::Board | View::Simulate | View::Footprint => Panes::Second,
+            View::Board | View::Simulate | View::Footprint | View::Symbol => Panes::Second,
         }
     }
 
@@ -61,7 +63,7 @@ impl Workspace {
         } else {
             self.leave_results(cx);
         }
-        if matches!(v, View::Schematic | View::Footprint) && self.browser.list == BrowseList::Sheets {
+        if matches!(v, View::Schematic | View::Footprint | View::Symbol) && self.browser.list == BrowseList::Sheets {
             self.browser.list = BrowseList::Design;
             self.fill_browser(cx);
         }
@@ -80,6 +82,9 @@ impl Workspace {
         }
         if place == Some(Place::Footprint) && self.footprint.open.is_some() {
             self.set_view(View::Footprint, cx);
+        }
+        if place == Some(Place::Symbol) && self.symbol.open.is_some() {
+            self.set_view(View::Symbol, cx);
         }
         self.put_back(cx);
         self.end_outline(cx);

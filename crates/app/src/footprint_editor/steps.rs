@@ -4,7 +4,7 @@ use ecad_check::footprint::check;
 use ecad_edit::footprint::Command;
 use gpui::{AppContext, Context, Hsla, SharedString};
 
-use crate::{footprint_editor::tools::next_free_number, workspace::Workspace};
+use crate::{footprint_editor::tools::next_free_number, library_editor::step_note, workspace::Workspace};
 
 impl Workspace {
     /// Makes a step of a command, and selects what it gives. Says why when it cannot be done.
@@ -46,16 +46,13 @@ impl Workspace {
         // Numbers of things hold only for the footprint they were taken from.
         editor.selection.clear();
         self.footprint_changed(cx);
-        self.flash(
-            format!("{} {}.", if back { "Undid" } else { "Redid" }, name.to_lowercase()),
-            cx,
-        );
+        self.flash(step_note(back, name), cx);
     }
 
     /// Draws the footprint as it is now, and checks it again.
     pub(super) fn footprint_changed(&mut self, cx: &mut Context<Self>) {
         if let Some(editor) = self.footprint.open.as_deref_mut() {
-            editor.hovered = None;
+            editor.pointing.hovered = None;
             editor.next_number = next_free_number(editor.history.footprint());
         }
         self.draw_footprint(cx);

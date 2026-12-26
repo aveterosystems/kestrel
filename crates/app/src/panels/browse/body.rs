@@ -97,9 +97,9 @@ impl Workspace {
 
     /// What the design holds, and its sheets.
     pub(in crate::panels) fn browse_tabs(&mut self, cx: &mut Context<Self>) -> Stateful<Div> {
-        // A footprint has no sheets.
+        // A footprint or a symbol has no sheets.
         let all = [(BrowseList::Design, "Design"), (BrowseList::Sheets, "Sheets")];
-        let lists = &all[..if self.in_footprint() { 1 } else { 2 }];
+        let lists = &all[..if self.in_library_editor() { 1 } else { 2 }];
         let on = lists.iter().position(|l| l.0 == self.browser.list);
         let names: Vec<_> = lists.iter().map(|list| list.1).collect();
         let pick = move |this: &mut Self, i: usize, _: &mut Window, cx: &mut Context<Self>| {

@@ -2,10 +2,10 @@
 
 use ecad_edit::footprint::Item;
 use ecad_model::Board;
-use gpui::Context;
 
 use crate::{
-    footprint_editor::{commands::every_item, pads::kind_name, properties::shape_kind_name},
+    footprint_editor::{commands::every_item, pads::kind_name},
+    library_editor::shape_kind_name,
     workspace::Workspace,
 };
 
@@ -44,24 +44,5 @@ impl Workspace {
                 (property.name.to_string(), property.value.to_string())
             }
         })
-    }
-
-    /// Selects a thing from its row, or with `add` puts it in or takes it out of the selection.
-    pub(crate) fn choose_footprint_row(&mut self, item: Item, add: bool, cx: &mut Context<Self>) {
-        let Some(editor) = self.footprint.open.as_deref_mut() else {
-            return;
-        };
-        match editor.selection.iter().position(|i| *i == item) {
-            Some(at) if add => drop(editor.selection.remove(at)),
-            None if add => editor.selection.push(item),
-            _ => editor.selection = vec![item],
-        }
-        cx.notify();
-    }
-
-    /// Whether a thing of the footprint is selected, and whether it is the first of those.
-    pub(crate) fn footprint_row_on(&self, item: Item) -> (bool, bool) {
-        let selection = self.footprint.open.as_deref().map_or(&[][..], |e| &e.selection[..]);
-        (selection.contains(&item), selection.first() == Some(&item))
     }
 }

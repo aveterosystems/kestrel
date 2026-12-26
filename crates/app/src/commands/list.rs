@@ -216,6 +216,17 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("fp-rect", "Rectangle", "P F").footprint(),
     cmd("fp-poly", "Polygon", "P R").footprint(),
     cmd("fp-text", "Text", "P S").footprint(),
+    cmd("newsym", "New symbol", "").also("library part make"),
+    cmd("opensym", "Open a symbol library", "").also("kicad_sym library"),
+    cmd("editsym", "Edit symbol", "").also("library"),
+    cmd("sym-close", "Close the symbol", "").symbol(),
+    cmd("sym-pin", "Pin", "P P").symbol(),
+    cmd("sym-line", "Line", "P L").symbol(),
+    cmd("sym-arc", "Arc", "P A").symbol(),
+    cmd("sym-circle", "Circle", "P U").symbol(),
+    cmd("sym-rect", "Rectangle", "P F").symbol(),
+    cmd("sym-poly", "Polygon", "P R").symbol(),
+    cmd("sym-text", "Text", "P S").symbol(),
 ];
 
 const fn cmd(id: &'static str, title: &'static str, keys: &'static str) -> Command {
@@ -248,6 +259,13 @@ impl Command {
     const fn footprint(self) -> Self {
         Self {
             place: Place::Footprint,
+            ..self
+        }
+    }
+
+    const fn symbol(self) -> Self {
+        Self {
+            place: Place::Symbol,
             ..self
         }
     }
