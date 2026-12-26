@@ -2,8 +2,11 @@
 
 use gpui::{AnyElement, Context, Window, prelude::*};
 
-use super::current::CLOSE;
-use crate::{simulate::PartWarmth, widgets::measured, workspace::Workspace};
+use crate::{
+    simulate::{PartWarmth, give_or_take},
+    widgets::measured,
+    workspace::Workspace,
+};
 
 impl Workspace {
     /// `None` while there is no answer for this part and the board as it is.
@@ -15,15 +18,18 @@ impl Workspace {
     ) -> Option<AnyElement> {
         let warmth = self.simulation.part_warmth(&self.design, reference)?;
         let theme = &self.theme;
-        let share = warmth.share();
-        let colour = match share {
-            share if share > 1. => theme.err,
-            share if share > CLOSE => theme.gold_text,
-            _ => theme.ok,
+        let colour = match warmth.keeps_cool {
+            Some(true) => theme.ok,
+            Some(false) => theme.err,
+            None => theme.gold_text,
         };
         let limit = Some(format!("limit {}", in_degrees(warmth.limit)));
-        let bar = Some((share as f32, colour));
-        let body = measured(in_degrees(warmth.hottest), limit, bar, warmth.in_words(), theme);
+        let bar = Some((warmth.share() as f32, colour));
+        let hottest = format!(
+            "{}\u{a0}°C",
+            give_or_take(warmth.hottest, warmth.within).replace(' ', "\u{a0}")
+        );
+        let body = measured(hottest, limit, bar, warmth.in_words(), theme);
         let body = body.debug_selector(|| "heat".into()).into_any_element();
         Some(self.section("Heat", "", vec![body], window, cx))
     }
@@ -41,10 +47,10 @@ impl PartWarmth {
     }
 
     fn in_words(&self) -> String {
-        let verdict = match self.share() {
-            share if share > 1. => "Too hot. ",
-            share if share > CLOSE => "Near its limit. ",
-            _ => "",
+        let verdict = match self.keeps_cool {
+            Some(true) => "",
+            Some(false) => "Too hot. ",
+            None => "It may get too hot, as the limit is within its likely range. ",
         };
         let inside = self.inside.map_or(String::new(), |inside| {
             format!(" Inside the part it is {}.", in_degrees(inside))
@@ -65,10 +71,12 @@ fn in_degrees(celsius: f64) -> String {
 mod tests {
     use super::*;
 
-    fn at(hottest: f64) -> PartWarmth {
+    fn at(hottest: f64, keeps_cool: Option<bool>) -> PartWarmth {
         PartWarmth {
             hottest,
+            within: 10.,
             limit: 85.,
+            keeps_cool,
             inside: None,
             watts: 0.42,
             air: 25.,
@@ -76,25 +84,28 @@ mod tests {
     }
 
     #[test]
-    fn what_counts_is_the_rise_above_the_air() {
-        assert!((at(55.).share() - 0.5).abs() < 1e-9);
-        assert!(at(73.).in_words().starts_with("The hottest spot"));
-        assert!(at(74.).in_words().starts_with("Near its limit."));
-        assert!(at(86.).in_words().starts_with("Too hot."));
-        let in_hot_air = PartWarmth { air: 90., ..at(95.) };
-        assert!(in_hot_air.in_words().starts_with("Too hot."));
+    fn the_bar_shows_the_rise_above_the_air() {
+        assert!((at(55., Some(true)).share() - 0.5).abs() < 1e-9);
+        let in_hot_air = PartWarmth {
+            air: 90.,
+            ..at(95., Some(false))
+        };
+        assert!(in_hot_air.share() > 1.);
     }
 
     #[test]
-    fn the_inside_is_named_only_where_it_is_known() {
+    fn it_says_no_more_than_is_known() {
         let words = |warmth: PartWarmth| warmth.in_words().replace('\u{a0}', " ");
+        let cool = at(50., Some(true));
         assert_eq!(
-            words(at(50.)),
+            words(cool),
             "The hottest spot of the board beneath it. It gives off 0.42 W, in air at 25 °C."
         );
+        assert!(words(at(99., Some(false))).starts_with("Too hot."));
+        assert!(words(at(80., None)).starts_with("It may get too hot"));
         let known = PartWarmth {
             inside: Some(61.4),
-            ..at(50.)
+            ..cool
         };
         assert!(words(known).contains("Inside the part it is 61 °C."));
     }

@@ -4,8 +4,8 @@ use gpui::{AnyElement, Context, Hsla, Window, prelude::*};
 
 use crate::{simulate::Needs, theme::Theme, widgets::measured, workspace::Workspace};
 
-/// From which share of what is allowed something is said to be close to its limit.
-pub(super) const CLOSE: f64 = 0.8;
+/// From which share of what it can carry on a track is said to be close to its limit.
+const CLOSE: f64 = 0.8;
 
 /// What there is to say about a current.
 #[derive(Clone, Copy, Debug, PartialEq)]

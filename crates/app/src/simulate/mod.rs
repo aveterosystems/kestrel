@@ -59,6 +59,7 @@ use crate::{
     },
 };
 
+pub(crate) use figures::give_or_take;
 pub(crate) use flow::Needs;
 pub(crate) use part_heat::PartWarmth;
 pub(crate) use rails::is_ground;

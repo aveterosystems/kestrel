@@ -130,7 +130,7 @@ pub(super) fn likely(celsius: f64, within: f64) -> String {
 }
 
 /// A temperature with how far it may be off.
-pub(super) fn give_or_take(celsius: f64, within: f64) -> String {
+pub(crate) fn give_or_take(celsius: f64, within: f64) -> String {
     let (within, digits) = told(within);
     format!("{celsius:.digits$} ± {within:.digits$}")
 }

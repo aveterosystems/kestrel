@@ -1,6 +1,6 @@
 //! How warm the board gets under one part, by the answer for the setup as it is now.
 
-use super::{HOTTEST, Simulation};
+use super::{HOTTEST, Simulation, figures::keeps_cool};
 use crate::design::Design;
 
 /// What is known of the heat of one part. Temperatures are in °C.
@@ -8,8 +8,12 @@ use crate::design::Design;
 pub(crate) struct PartWarmth {
     /// The hottest spot of the board under its pads.
     pub hottest: f64,
+    /// Kelvin by which that may well be off either way.
+    pub within: f64,
     /// What the Simulate view lets a board reach.
     pub limit: f64,
+    /// Whether it keeps to that. `None` when it cannot be told, as the limit lies inside the likely range.
+    pub keeps_cool: Option<bool>,
     /// Inside the part, where its thermal figures are known.
     pub inside: Option<f64>,
     pub watts: f64,
@@ -25,7 +29,9 @@ impl Simulation {
         let given = answer.setup.parts.iter().find(|given| given.part == reference)?;
         Some(PartWarmth {
             hottest: found.hottest,
+            within: found.within,
             limit: HOTTEST,
+            keeps_cool: keeps_cool(found.hottest, found.within),
             inside: found.junction,
             watts: given.watts,
             air: answer.setup.air.ambient_c,
