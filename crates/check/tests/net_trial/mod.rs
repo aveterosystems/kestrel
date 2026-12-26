@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use ecad_check::drc::{Checked, Finding, Kind, Progress};
 use ecad_kicad::{LoadedBoard, load_board, load_settings};
@@ -34,7 +35,10 @@ impl Trial {
     pub fn new(path: &Path) -> Self {
         let loaded = load_board(path).unwrap();
         let settings = load_settings(path, &loaded).unwrap();
-        let folder = std::env::temp_dir().join(format!("ecad-net-rules-{}", std::process::id()));
+        // Tests of one file run side by side.
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let number = NEXT.fetch_add(1, Ordering::Relaxed);
+        let folder = std::env::temp_dir().join(format!("ecad-net-rules-{}-{number}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let copy = folder.join("board.kicad_pcb");
         std::fs::copy(path, &copy).unwrap();
