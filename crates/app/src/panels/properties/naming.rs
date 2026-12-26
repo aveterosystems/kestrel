@@ -47,7 +47,7 @@ impl Workspace {
         div()
             .debug_selector(move || format!("box {key}"))
             .child(body)
-            .children(wrong.map(|why| div().my(px(4.)).text_color(theme.err).child(why)))
+            .children(wrong.map(|why| div().px(px(7.)).my(px(4.)).text_color(theme.err).child(why)))
     }
 
     fn naming_entered(&mut self, key: &'static str, leaving: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -58,14 +58,13 @@ impl Workspace {
         if words == shown.trim() || !holds {
             return self.editing.words.fill(&key, shown, about, window, cx);
         }
-        if words.trim().is_empty() && key == "Reference" {
+        if words.is_empty() && key == "Reference" {
             return self.editing.words.refuse(&key, "A part needs a reference.".into());
         }
-        let words = words.trim().into();
         let to = if key == "Value" {
-            Setting::Value(words)
+            Setting::Value(words.as_str().into())
         } else {
-            Setting::Reference(words)
+            Setting::Reference(words.as_str().into())
         };
         let command = Command::Set {
             items: about.1.things(),
@@ -74,6 +73,8 @@ impl Workspace {
         match command.on(&self.design.board) {
             Ok(_) => {
                 self.edit(&command, cx);
+                let about = (self.editing.revision, self.selection.clone());
+                self.editing.words.fill(&key, words, about, window, cx);
             }
             Err(why) if leaving => {
                 self.flash(format!("{why} It stays as it was."), cx);

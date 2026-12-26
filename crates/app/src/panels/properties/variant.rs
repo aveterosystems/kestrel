@@ -71,14 +71,14 @@ impl Workspace {
         let body = self
             .editing
             .words
-            .show_in_row(&key, (shown, "", about), make, &theme, window, cx);
+            .show_in_row(&key, (shown, "None", about), make, &theme, window, cx);
         let wrong = self.editing.words.wrong(&key).map(str::to_owned);
         div()
             .flex_1()
             .min_w_0()
             .debug_selector(move || format!("box {key}"))
             .child(body)
-            .children(wrong.map(|why| div().my(px(4.)).text_color(theme.err).child(why)))
+            .children(wrong.map(|why| div().px(px(7.)).my(px(4.)).text_color(theme.err).child(why)))
     }
 
     fn variant_entered(&mut self, key: &'static str, window: &mut Window, cx: &mut Context<Self>) {
@@ -98,7 +98,7 @@ impl Workspace {
         match key {
             NAME => match self.why_not_named(&variant, &words) {
                 Some(why) => self.editing.words.refuse(&key, why.into()),
-                None => self.rename_variant(variant.into(), Some(words.into()), cx),
+                None => self.rename_variant(variant.into(), Some(words.as_str().into()), cx),
             },
             DESCRIPTION => self.describe_variant(&variant, &words, cx),
             _ => {
@@ -106,6 +106,10 @@ impl Workspace {
                     self.value_in_variant(part, &words, cx);
                 }
             }
+        }
+        if self.editing.words.wrong(&key).is_none() {
+            let about = (self.editing.revision, self.selection.clone());
+            self.editing.words.fill(&key, words, about, window, cx);
         }
         cx.notify();
     }

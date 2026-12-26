@@ -65,6 +65,32 @@ fn shortcuts_in_a_box_leave_the_board_alone(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_part_on_the_board_takes_one_reference_after_another(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    click(&view, cx, 110., 100.);
+    view.update_in(cx, |this, window, cx| {
+        let state = this.editing.words.state(&"Reference");
+        state.update(cx, |s, cx| s.focus(window, cx));
+    });
+    cx.run_until_parked();
+    let reference =
+        |cx: &VisualTestContext| view.read_with(cx, |this, _| this.design.board.footprints[0].reference().to_owned());
+    for name in ["R77", "R78"] {
+        cx.simulate_keystrokes(&stroke("Ctrl+A"));
+        cx.simulate_input(name);
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert_eq!(reference(cx), name);
+    }
+    // What is given up is not entered on leaving the box.
+    cx.simulate_input("9");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(reference(cx), "R78");
+}
+
+#[gpui::test]
 fn altiums_keys_do_what_they_do_there(cx: &mut TestAppContext) {
     let file = Copy::new();
     let (view, cx) = window(&file, cx);
