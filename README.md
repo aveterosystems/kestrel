@@ -6,8 +6,8 @@
 </h1>
 
 <p align="center">
-  <b>Circuit board design that shows voltage, current and heat on the copper itself.</b><br>
-  Free, and opens your KiCad projects as they are.
+  <b>Watch your board work before it exists.</b><br>
+  PCB design with voltage, current and heat painted on the copper itself. Free, and at home in your KiCad projects.
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="#what-it-does-today">What it does</a> &nbsp;&nbsp;
+  <a href="#everything-it-does-today">What it does</a> &nbsp;&nbsp;
   <a href="#try-it">Try it</a> &nbsp;&nbsp;
   <a href="docs/PLAN.md">Plan</a> &nbsp;&nbsp;
   <a href="#how-it-is-built">How it is built</a>
@@ -27,68 +27,76 @@
 ![A circuit board turning slowly, its parts fading away to show how warm each spot of it gets](docs/images/turning.webp)
 
 > [!WARNING]
-> Kestrel is in early development. You can open, check, simulate, export and rearrange real KiCad boards with it today, lay tracks by hand and draw schematics. No board has been made from its files. Keep your project in version control, and run KiCad's own checks before you order anything.
+> **It is early.** Kestrel draws, routes, checks, simulates and exports real KiCad projects today, but nobody has had a board made from its files yet. Keep your project in version control, and run KiCad's own checks before you spend money.
 
 ## Why another one?
 
-- **Nobody has to migrate.** Kestrel reads and writes KiCad's own files. What it does not understand, it keeps as it was written. A colleague on KiCad can carry on where you stopped.
-- **Simulation is part of the editor.** Voltage drop, current density, heat and track impedance are worked out from the real copper of the open board. There is nothing to export and no second project to keep in step.
-- **Made for people who do this all day.** Use the shortcuts you know from Altium Designer, OrCAD or KiCad. Every command is in one search box, and panels go where you drag them.
-- **It stays out of your way.** Long work never holds up the window.
+Most tools tell you a track is legal. Kestrel tells you what it costs you: the millivolts, the amps and the degrees.
 
-![A KiCad board open in Kestrel, seen in 3D, with its layers on the left and what the checks found on the right](docs/images/board-3d.webp)
+- **No migration. None.** Kestrel reads and writes KiCad's own files, and keeps what it does not understand exactly as it was written. Try it on Monday, go back on Tuesday. The colleague on KiCad never has to know.
+- **Physics built in, not bolted on.** Voltage drop, current, heat, impedance and crosstalk come from the real copper of the board in front of you. Nothing to export, no second project to keep in step.
+- **Your fingers already know it.** Pick the shortcuts of Altium Designer, OrCAD or KiCad. Everything else is one search box away.
+- **It stays out of your way.** Checks, fills and simulations run behind you. You keep drawing.
 
-## See where the heat goes
+![A KiCad board open in Kestrel, seen in 3D, with its parts, properties and simulation on the right](docs/images/board-3d.webp)
 
-Give a part its power, and Kestrel solves how the heat spreads through every layer, the laminate and the air around the board.
+## Find the hot spot while it is still free to move
+
+Give a part its power, and watch the heat spread through every layer, the laminate and the air around the board. Then move the part, not the deadline.
 
 ![The heat on a board, painted on its copper, with the hottest point and the parts that cause it](docs/images/heat.webp)
 
-## See what the copper costs you
+## Know where your volts went
 
-Say which part draws what, and see how much voltage is lost on the way there and back, through every track, copper area and via.
+Say which part draws what. Kestrel shows what is lost on the way there and back, through every track, copper area and via. No figures yet? It tries 100 mA for each part, and says so.
 
 ![Voltage drop on the 3.3 V net of a ten-layer board with 1,120 parts](docs/images/voltage-drop.webp)
 
-Every result says what it takes for granted. Treat temperatures as a guide for now: some come out well off what has been measured, and mending that is under way. [How the solvers work, and where they fall short](docs/SIMULATION.md).
+We show our working: every result says what it takes for granted. Treat temperatures as a guide for now, as some come out well off what has been measured. [How the solvers work, and where they fall short](docs/SIMULATION.md).
 
-## Follow a net anywhere
+## Route like you mean it
 
-Click a net, and it lights up from where you clicked, on the board and in the schematic together. The panel says how long it is, on which layers, through how many vias, and what it joins.
+Tracks go round what is in the way, or shove it aside. Pairs stay paired, lengths get tuned to the target, and a whole part fans out in one go. The width, the gap, the via and its layers are there to change while you draw, with the clearance and the current they carry beside them.
+
+![A track being laid, with its width, layer, length, clearance and current in the panel on the right](docs/images/routing.webp)
+
+## See what your fast signals pay
+
+Every time a signal changes layer, it pays a little. Kestrel goes through the board, lists the changes that cost most, and plays the edge as it spreads between the planes. It also finds tracks that cross a gap in their plane, and neighbours that talk to each other. [What it works out, and how we checked it](docs/RETURN_PATHS.md).
+
+## Pull on any thread
+
+Click a net, and it lights up on the board and in the schematic together. How long is it, on which layers, through how many vias, and what does it join? It is all there before you have asked.
 
 ![A 5 V net lit up across a ten-layer board, with its length, layers, sheets and parts beside it](docs/images/net.webp)
 
-## Know before the factory does
+## Hear it from us, not from the factory
 
-More than 100 kinds of check run in the background: clearance, creepage, holes, solder mask, silkscreen, lengths, pairs, courtyards, your own KiCad rules, and whether the board still matches its schematic. After an edit, only what is near it is checked again.
+More than 100 kinds of check run in the background: clearance, creepage, holes, solder mask, silkscreen, lengths, pairs, courtyards, your own KiCad rules, and whether the board still matches its schematic. Edit something, and only what is near it is checked again.
 
 ![A board and its schematic side by side, with one part selected in both](docs/images/checks.webp)
 
-When the schematic changes, Kestrel lists what differs. You choose what to take over, and all of it is one undo step.
+When the schematic changes, Kestrel lists what differs. You choose what to take over, and one undo takes all of it back. It works the other way round too.
 
-![The window that lists what differs between schematic and board, with a switch for each change](docs/images/update-board.webp)
-
-## What it does today
+## Everything it does today
 
 | Area | What you can do |
 |---|---|
-| **Files** | Opens KiCad projects, boards, schematics, libraries and custom rules · saves back to the same files · recovers your work after a crash |
-| **Views** | 2D and 3D, alone or beside the schematic · real part models · all layers, one, or the others dimmed · European or US symbols, whatever the files hold · dark, light and your own colours |
-| **Finding things** | Nets that light up on board and schematic together · one search box for parts, nets and commands · tables you can save as CSV · measuring |
-| **Editing the board** | Move, rotate, flip, align, space, group, copy, lock and delete · copper areas refilled after every edit · the board updated from its schematic · undo for all of it, with a history |
-| **Drawing schematics** | Wires, buses, labels, power symbols, child sheets and texts · drag with the wires following · numbering |
-| **Layer stack** | Copper layers added and removed, with everything on the board following · thickness, material and use of every layer, both halves kept alike · the track width and gap for each impedance on every layer · the spans that blind, buried and micro vias may have, kept to while routing and checked |
-| **Routing** | Tracks laid by hand that go round what is in the way, with vias, widths and corners by the rules · tracks and vias dragged with everything joined to them · a started track finished by itself |
-| **Checks** | Board, schematic, and what differs between them · custom KiCad rules |
-| **Simulation** | Voltage drop · current density · heat · track and pair impedance · crosstalk |
-| **Finding parts** | Every symbol and footprint of your libraries, searched as you type · symbol, footprint and 3D model side by side, checked against each other · parts from supplier zips, added to a library of your own |
-| **Factory files** | Gerber X2 · drill files and maps · positions · a parts list with your own columns, which warns about doubtful lines · in a folder or a zip file |
-| **Building by hand** | Goes through the parts list line by line, lights up where each part goes and which pad is first, and remembers what you have placed |
-| **The window** | Panels you can drag, fold and stack · saved layouts · shortcuts of Altium Designer, OrCAD or KiCad, and your own |
+| **Files** | Opens KiCad projects, boards, schematics, libraries and custom rules, and saves back to the same files · compares with an earlier version · imports DXF drawings · recovers your work after a crash |
+| **Schematics** | Wires, buses, labels, power symbols, child sheets and texts · dragging with the wires following · numbering · variants · European or US symbols, whatever the files hold |
+| **Boards** | Parts moved, turned, flipped, aligned, spaced, grouped and locked · copper areas, keep-outs and outlines drawn and edited, and refilled after every edit · lines, shapes, text and mounting holes · schematic and board kept in step, both ways · undo for all of it, with a history |
+| **Routing** | Walk around or push aside · differential pairs · length tuning · fan-out and escape to inner layers · teardrops · stitching and shielding vias · blind, buried, stacked and micro vias · back drilling · tidying · a started track finished by itself |
+| **Layer stack** | Copper layers added and removed, with everything on the board following · thickness and material of every layer · the track width and gap for each impedance on every layer |
+| **Checks** | Board, schematic, and what differs between them · custom KiCad rules · return paths and crosstalk · test points |
+| **Simulation** | Voltage drop · current density · heat · track and pair impedance · crosstalk · what signals lose where they change layer |
+| **Parts** | Every symbol and footprint of your libraries, searched as you type and checked against each other · symbol and footprint editors · parts from supplier zips · 3D models of our own where yours are missing |
+| **For the factory** | Gerber X2, drill files, positions, IPC-2581, ODB++ and IPC-D-356 · manufacturing panels · a parts list with your own columns, which warns about doubtful lines · output sets that check first, saved as KiCad job sets |
+| **For everyone else** | PDFs and printing · STEP files for the mechanical team · tables as CSV · a guide for building by hand, part by part |
+| **The window** | 2D, 3D and schematic, alone or side by side · panels you can drag, fold and stack · layouts you can save · dark, light and your own colours · shortcuts of three programs, or your own |
 
-**Planned:** results that follow the pointer while you draw, push and shove, differential pairs and length tuning, footprint, symbol and 3D model editors, eye diagrams and power network analysis, STEP, IPC-2581 and ODB++, import from Altium and Eagle, and plug-ins.
+**Not there yet:** routing several nets at once and routing by itself, repeating a layout for repeated channels, circuit simulation, power network analysis, eye diagrams, import from Altium and Eagle, plug-ins, and an assistant that answers questions about your design.
 
-The [plan](docs/PLAN.md) has the phases and what each must prove. The [comparison](docs/PARITY.md) goes through 167 abilities of Altium Designer and KiCad, one by one.
+The [plan](docs/PLAN.md) has the order and what each step must prove. The [comparison](docs/PARITY.md) goes through 167 abilities of Altium Designer and KiCad, one by one.
 
 ## Try it
 
@@ -120,11 +128,11 @@ No board at hand? `scripts/corpus.sh` fetches KiCad's own demo projects, about 1
 | <kbd>Ctrl</kbd> <kbd>K</kbd>, or <kbd>⌘</kbd> <kbd>K</kbd> on a Mac | Find any command, net or part |
 | <kbd>?</kbd> | See all shortcuts, choose another set or change them |
 
-Kestrel is developed on a Mac. On Windows and Linux it is only built and tried by machine, so if you use it there, [tell us what you see](https://github.com/aveterosystems/kestrel/issues).
+Kestrel is developed on a Mac. On Windows and Linux only machines have tried it so far. Be the first human, and [tell us what you see](https://github.com/aveterosystems/kestrel/issues).
 
 ## How it is built
 
-Each part of the engine is a small crate that knows nothing of the window, so it can be used without one.
+Each part of the engine is a small crate that knows nothing of the window, so you can use it without one.
 
 ```
 KiCad files → kicad → model → nets, connect, rules → check, fill, edit, update, fab
@@ -137,7 +145,7 @@ KiCad files → kicad → model → nets, connect, rules → check, fill, edit, 
 - **Every edit is a command** with undo, and changes only its own bytes in the file.
 - **Two GPU worlds, one window.** Boards are drawn with [wgpu](https://wgpu.rs) inside a [GPUI](https://github.com/zed-industries/gpui) window without a copy through the processor, thanks to [a small patch](vendor/README.md) that we keep here.
 
-[ARCHITECTURE.md](docs/ARCHITECTURE.md) says where to find everything, and the [rules for the code](AGENTS.md) are short. The most useful thing you can send is a board that Kestrel shows, checks or saves wrongly: open an [issue](https://github.com/aveterosystems/kestrel/issues) with the file, if you may share it, and what KiCad says.
+[ARCHITECTURE.md](docs/ARCHITECTURE.md) says where to find everything, and the [rules for the code](AGENTS.md) are short. **Break it for us.** The best thing you can send is a board that Kestrel shows, checks or saves wrongly: open an [issue](https://github.com/aveterosystems/kestrel/issues) with the file, if you may share it, and what KiCad says.
 
 ## Thanks and licence
 
