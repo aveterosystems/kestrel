@@ -14,7 +14,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0--or--later-f0b93a" alt="Licence: GPL-3.0-or-later"></a>
 </p>
 
-![A circuit board turning in 3D with its parts faded, coloured by temperature](docs/images/turning.webp)
+![A board coloured by temperature, in 2D and then in 3D. One chip goes from 0.5 W to 1.5 W and the hottest point rises from 53 °C to 86 °C](docs/images/heat.webp)
 
 Kestrel opens your KiCad project, lets you edit the schematic and the board, and saves back to the same files. You can also give a part a power or a current and see what that does to the copper, without exporting anything to another program.
 
