@@ -74,6 +74,8 @@ pub(crate) fn row_field(
             div()
                 .flex_1()
                 .min_w_0()
+                // The input keeps 10 free after the caret, which a narrow box needs for its figure.
+                .when(at_end.is_none(), |s| s.mr(px(-8.)))
                 .when(!focused, |s| s.opacity(0.))
                 .child(Input::new(state)),
         )

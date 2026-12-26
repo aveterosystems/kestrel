@@ -44,7 +44,7 @@ impl Workspace {
                     }
                     _ => div()
                         .child(body)
-                        .children(origin.map(|origin| div().pl(px(INSET)).mt(px(-4.)).mb(px(2.)).child(origin))),
+                        .children(origin.map(|origin| div().pl(px(INSET)).mt(px(-3.)).mb(px(1.)).child(origin))),
                 }
             })
             .collect();
