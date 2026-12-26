@@ -120,9 +120,10 @@ The copper of areas follows from the rest of the board, so it is not part of wha
 - **What KiCad knows** (widths, vias, clearance, layers, length, count of vias, how pads join areas) stands in the project's `.kicad_dru` as rules. A rule there that names one net and asks for nothing else is that net's setting, whoever wrote it. All other text stays as it is. A file with mistakes isn't written.
 - **The last rule that fits decides**, figure by figure, so a net's own rules go after the others. A rule for a place, such as inside a courtyard, stays behind them, as it is meant to be the exception.
 - **The rest** is in `<name>.kestrel` under `net_routing`, by the net's name: whether loops stay, the order of the pads, the priority and the neck-down.
-- **Priority only sorts** the nets that are left to route (`Connectivity::nets_to_route`). There is no autorouter yet, so it does nothing else.
+- **Priority only sorts** the nets that are left to route (`Connectivity::nets_to_route`), which is their order under "To route" in the Nets tab. There is no autorouter yet, so it does nothing else.
 - **A daisy chain or a star** changes the lines still to route, and which pad a route finishes at. Copper that is there counts as joined, whatever the order.
 - **A neck-down** is a narrower start or end of a track, laid only where the full width doesn't fit. Its length counts from the pad's edge, and the check complains when it is longer than the net allows.
+- **Loops are only removed by single tracks**. A pair can't cross its own old copper while it is routed, so it leaves that alone.
 
 A net with a new name takes its settings along. Those of a net that is gone stay, and `nets_gone` lists them.
 
@@ -224,6 +225,7 @@ All paths are below `crates/app/src`.
 | Finding a part or a net, with both in groups; the sheets by name | `panels/browse/`, with the buses told by their names in `ecad_nets::bundles` |
 | How much is left to route, in the panels and the status bar | `panels/routing.rs` |
 | Properties of what is selected | `panels/properties/`, with copper areas in `area.rs` |
+| What nets ask for themselves, in their properties: the boxes, who decides what is left open, and the rules of nets that are gone | `net_rules/` |
 | Tables, saving one as CSV, the rules page | `panels/tables/` |
 | **The part browser** | |
 | Where the libraries are, and reading them | `parts/places.rs`, `parts/reading.rs`, with the index in `index/` in `crates/parts/src` |

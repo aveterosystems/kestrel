@@ -106,7 +106,7 @@ Phases come from [PLAN.md](PLAN.md). "Stated" means the plan promises it without
 | Full autorouter | Situs, or ActiveRoute for chosen nets | External, through DSN and SES | No | 3 |
 | Tidy existing tracks | Gloss selected | Cleanup; optimise selected v11 | No | 2 and 3 |
 | Follow an outline | Follow mode | Unconfirmed | No | 6 to decide |
-| Neck down between pads | Automatic, in open beta | By custom rule; automatic unconfirmed | Key 3 changes width | 6 to decide |
+| Neck down between pads | Automatic, in open beta | By custom rule; automatic unconfirmed | At pads, set per net; key 3 changes width | 6 to decide |
 | Drag tracks | Yes, with the obstacle modes | Yes, with the router modes | Slides and stops at other copper; vias too | 3 |
 | Drag parts with tracks attached | Yes, as a preference | Yes, highlight mode only | Yes | 3 |
 | Via stitching and shielding | Both | v11, with exclusions; free vias before | No | 3 |
@@ -149,6 +149,7 @@ Phases come from [PLAN.md](PLAN.md). "Stated" means the plan promises it without
 | Capability | Altium | KiCad | In the mockup | Planned phase |
 |---|---|---|---|---|
 | Net classes | Yes | Yes, several per net | Yes, several per net, added and edited in the app | 2 |
+| Rules of a single net | Yes, by a rule that names it | By custom rule, typed as text | In the net's properties, for one net or many at once | 2 |
 | Clearance table, class against class | Constraint Manager, spreadsheet style | Custom rules or form editor; table unconfirmed | Yes | 2 |
 | Rules set from the schematic | Yes, shared with the board | Net classes and directives | No | 4 |
 | Rules by query or expression | Yes | Yes | Name patterns when filling a class or group | 2 |
