@@ -29,6 +29,7 @@ use ecad_model::{LayerSet, NetId, NetRouting, Nm, PadJoin};
 use crate::custom::CustomRule;
 use crate::facts::Facts;
 use crate::{Constraint, Rules};
+pub(crate) use blocks::Block;
 use blocks::{Asks, Value, What};
 pub use change::NetChange;
 pub use follow::rename_nets;
@@ -126,12 +127,17 @@ impl NetRules {
 impl Rules {
     /// What a net asks for itself.
     pub fn net_rules(&self, net: NetId) -> NetRules {
-        let mut settings = match self.problems().is_empty() {
-            true => from_text(self.source(), self.facts.net_name(net), &self.facts),
-            false => NetRules::default(),
-        };
+        let mut settings = in_blocks(self.blocks(), self.facts.net_name(net));
         settings.routing = self.board().routing_of(net).cloned().unwrap_or_default();
         settings
+    }
+
+    /// The rules of the file as pieces of its text. None when it has a mistake.
+    fn blocks(&self) -> &[Block] {
+        self.blocks.get_or_init(|| match self.problems().is_empty() {
+            true => blocks::read(self.source(), &self.facts),
+            false => vec![],
+        })
     }
 
     /// The text of the project's own rules.
@@ -164,13 +170,9 @@ pub(crate) fn without_necks(mut rules: Vec<CustomRule>, facts: &Facts) -> Vec<Cu
 }
 
 /// The settings that the rules of the file are for a net. Of two that give the same figure the later one counts.
-fn from_text(source: &str, net: &str, facts: &Facts) -> NetRules {
+fn in_blocks(blocks: &[Block], net: &str) -> NetRules {
     let mut settings = NetRules::default();
-    for block in blocks::read(source, facts)
-        .iter()
-        .rev()
-        .filter_map(|block| block.of(net))
-    {
+    for block in blocks.iter().rev().filter_map(|block| block.of(net)) {
         match &block.asks {
             Asks::LayerOff(layer) => settings.layers_off.insert(*layer),
             Asks::Neck(_) => {}

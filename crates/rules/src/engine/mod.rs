@@ -50,6 +50,8 @@ pub struct Rules {
     problems: Vec<Problem>,
     /// By constraint, as every search for neighbours asks for it.
     largest: Vec<OnceLock<Nm>>,
+    /// The custom rules as pieces of their file, to tell which of them are settings of a net.
+    pub(crate) blocks: OnceLock<Vec<net::Block>>,
 }
 
 impl Rules {
@@ -85,6 +87,7 @@ impl Rules {
             by_constraint,
             problems,
             largest: vec![OnceLock::new(); Constraint::COUNT],
+            blocks: OnceLock::new(),
         }
     }
 

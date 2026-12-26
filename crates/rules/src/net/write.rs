@@ -10,7 +10,7 @@ use std::ops::Range;
 use ecad_model::{LayerId, Nm, PadJoin, to_mm};
 
 use super::blocks::{self, Asks, Block, Value, What};
-use super::{NetRange, NetRules, RANGES, from_text, name, text};
+use super::{NetRange, NetRules, RANGES, in_blocks, name, text};
 use crate::Constraint;
 use crate::facts::Facts;
 
@@ -23,7 +23,7 @@ const JOIN: (&str, Constraint) = ("zone_connection", Constraint::ZoneConnection)
 /// The text with other settings for one net.
 pub(super) fn with(source: &str, net: &str, to: &NetRules, facts: &Facts) -> String {
     let mut file = File::new(source, net, facts);
-    let was = from_text(source, net, facts);
+    let was = in_blocks(&file.blocks(), net);
     for ((word, was), to) in RANGES.into_iter().zip(was.ranges()).zip(to.ranges()) {
         if was != to {
             file.set(word, (!to.is_empty()).then_some(Value::Range(*to)));

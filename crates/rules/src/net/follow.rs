@@ -83,11 +83,11 @@ impl Rules {
     /// Nets with settings of their own that the board does not have, such as those the schematic lost.
     pub fn nets_gone(&self) -> Vec<Arc<str>> {
         let known: BTreeSet<&str> = self.board().nets.iter().map(|net| &*net.name).collect();
-        let blocks = match self.problems().is_empty() {
-            true => blocks::read(self.source(), &self.facts),
-            false => vec![],
-        };
-        let ruled = blocks.iter().filter_map(of_a_net).map(|own| Arc::from(&*own.net));
+        let ruled = self
+            .blocks()
+            .iter()
+            .filter_map(of_a_net)
+            .map(|own| Arc::from(&*own.net));
         let all: BTreeSet<Arc<str>> = ruled.chain(self.board().net_routing.keys().cloned()).collect();
         all.into_iter().filter(|name| !known.contains(&**name)).collect()
     }

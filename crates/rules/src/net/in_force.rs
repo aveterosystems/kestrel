@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
-use super::blocks::{self, What};
+use super::blocks::What;
 use super::{NetRange, NetRules};
 use crate::{Constraint, Item, Reason, Rules};
 
@@ -189,8 +189,10 @@ impl Rules {
     /// Which rules of the file are settings of a net, by their number.
     fn own_rules(&self, net: NetId) -> Vec<bool> {
         let name = self.facts.net_name(net);
-        let blocks = blocks::read(self.source(), &self.facts);
-        let rules = blocks.iter().filter(|block| !matches!(block.what, What::Version));
+        let rules = self
+            .blocks()
+            .iter()
+            .filter(|block| !matches!(block.what, What::Version));
         rules.map(|block| block.of(name).is_some()).collect()
     }
 
@@ -198,7 +200,11 @@ impl Rules {
         match reason {
             Reason::Rule(n) if own.get(n as usize) == Some(&true) => Origin::Net,
             Reason::Rule(n) => Origin::Rule(self.custom.get(n as usize).map_or("".into(), |rule| rule.name.clone())),
-            Reason::Class(class, _) => Origin::Class(self.facts.class_name(class).into()),
+            // The first part is the class itself, and after it comes the default one where it leaves something open.
+            Reason::Class(class, _) => {
+                let parts = self.facts.class_parts(class).first();
+                Origin::Class(parts.cloned().unwrap_or_else(|| "Default".into()))
+            }
             Reason::Zone | Reason::Keepout(_) => Origin::Area,
             Reason::Nothing | Reason::Board | Reason::Pad | Reason::Footprint | Reason::NetTie => Origin::Board,
         }

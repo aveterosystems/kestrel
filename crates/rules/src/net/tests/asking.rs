@@ -17,6 +17,23 @@ fn another_rule_that_decides_is_named() {
 }
 
 #[test]
+fn a_class_is_named_alone_although_it_leaves_values_to_the_default_one() {
+    let rules = rules_on("", |board| {
+        let power = NetClass {
+            name: "Power".into(),
+            track_width: Some(mm(0.6)),
+            ..NetClass::default()
+        };
+        let place = board.classes.len() as u32;
+        Arc::make_mut(&mut board.classes).push(power);
+        Arc::make_mut(&mut board.nets)[GND.0 as usize].class = place;
+    });
+    let usual = |constraint| rules.in_force(GND, constraint, None).usual.map(|(_, origin)| origin);
+    assert_eq!(usual(Constraint::TrackWidth), Some(Origin::Class("Power".into())));
+    assert_eq!(usual(Constraint::ViaDiameter), Some(Origin::Class("Default".into())));
+}
+
+#[test]
 fn a_rule_about_a_place_is_named_where_it_has_copper() {
     let source = "(version 1)\n(rule bga (condition \"A.insideArea('BGA')\") (constraint track_width (min 0.1mm)))";
     let on = |change: fn(&mut Board)| {

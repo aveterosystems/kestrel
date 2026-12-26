@@ -11,13 +11,13 @@ use crate::custom::{CustomRule, Kinds, brackets, rule};
 use crate::facts::Facts;
 
 /// One rule of the file, or its version.
-pub(super) struct Block {
+pub(crate) struct Block {
     /// Where it stands in the text, with its brackets.
     pub at: Range<usize>,
     pub what: What,
 }
 
-pub(super) enum What {
+pub(crate) enum What {
     Version,
     /// The user's own. `is_exception` says that it is about places rather than about whole nets.
     Other {
@@ -27,7 +27,7 @@ pub(super) enum What {
 }
 
 /// A rule that is about one net by its name and asks for nothing but what a net can be given here.
-pub(super) struct NetBlock {
+pub(crate) struct NetBlock {
     pub net: String,
     pub asks: Asks,
     /// Where the name of the rule and its condition are, with their quotes.
@@ -35,7 +35,7 @@ pub(super) struct NetBlock {
     pub condition: Range<usize>,
 }
 
-pub(super) enum Asks {
+pub(crate) enum Asks {
     /// Each with where it is written.
     Values(Vec<(Constraint, Value, Range<usize>)>),
     /// No tracks on this layer.
@@ -45,7 +45,7 @@ pub(super) enum Asks {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum Value {
+pub(crate) enum Value {
     Range(NetRange),
     Join(PadJoin),
 }

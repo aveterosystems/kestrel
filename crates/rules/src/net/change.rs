@@ -5,12 +5,12 @@ use std::sync::Arc;
 
 use ecad_model::{Board, LayerId, NetId, NetRouting, Nm};
 
-use super::blocks::{self, What};
+use super::blocks::What;
 use super::in_force::Sample;
 use super::{NetRules, Origin, RANGES, fits, name, write};
 use crate::{Constraint, Item, Rules};
 
-/// What a project has once nets have other settings, for `ecad_edit`'s `Command::Nets`.
+/// What a project has once nets have other settings, for `ecad_edit`'s `Command::NetRules`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct NetChange {
     /// The text of the rule file.
@@ -162,8 +162,8 @@ impl Rules {
     /// Of two nets with clearances of their own, the one whose rule comes later in the file decides.
     fn pair_note(&self, net: NetId) -> Option<String> {
         let own = self.net_rules(net).clearance.min?;
-        let blocks = blocks::read(self.source(), &self.facts);
-        let mut ruled = blocks
+        let mut ruled = self
+            .blocks()
             .iter()
             .filter_map(|block| match (&block.what, block.clearance()) {
                 (What::Net(of), Some(theirs)) => Some((self.board().net(&of.net)?, theirs)),
