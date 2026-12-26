@@ -63,7 +63,7 @@ fn move_to(nets: &[&str], class: &str) -> Command {
 fn changed(history: &History, name: &str, change: impl FnOnce(&mut ClassSettings)) -> Command {
     let mut class = history.board().net_settings.class(name).unwrap().clone();
     change(&mut class);
-    Command::Nets(NetEdit::Class(class))
+    Command::Nets(NetEdit::Class(Box::new(class)))
 }
 
 #[test]

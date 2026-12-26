@@ -1,19 +1,21 @@
-//! Copper and connections in the colours of their nets.
+//! Copper, connections still to route and wires in the colours of their nets.
 //!
 //! `PICTURES=write cargo test -p ecad-render --test net_colours` stores new pictures. Look at them before committing.
 
 use std::sync::Arc;
 
 use ecad_model::*;
+use ecad_nets::{Item, Nets};
 use ecad_render::*;
 use small::{board, view};
 
 #[path = "support/gpu.rs"]
-#[allow(dead_code)]
 mod gpu;
 #[path = "support/reader.rs"]
 #[allow(dead_code)]
 mod reader;
+#[path = "support/sheets.rs"]
+mod sheets;
 #[path = "support/small.rs"]
 mod small;
 
@@ -111,4 +113,67 @@ fn connections_take_the_colours_of_their_nets() {
         v.ratsnest = Arc::new(Ratsnest::new(lines));
         v.net_colours = colours([None, Some(ORANGE), None], false);
     });
+}
+
+/// The wires of a net with a colour of its own and those of one whose class has one.
+fn coloured_nets() -> SheetStyle {
+    let mut settings = NetSettings {
+        colours: [("/IN".into(), ORANGE)].into(),
+        ..Default::default()
+    };
+    let values = NetClass {
+        name: "Bus".into(),
+        ..Default::default()
+    };
+    settings.classes.push(ClassSettings {
+        sheet_colour: Some(0x46c8f0),
+        ..ClassSettings::new(values, 0)
+    });
+    settings.patterns.push(ClassPattern {
+        pattern: "FA*".into(),
+        class: "Bus".into(),
+    });
+    SheetStyle {
+        net_colours: Some(Arc::new(settings)),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn wires_take_the_colours_of_their_nets() {
+    let schematic = sheets::load(&sheets::net());
+    let nets = Arc::new(Nets::build(&schematic));
+    let size = [440, 300];
+    let bounds = SheetScene::build(&schematic, 0, &nets).unwrap().bounds;
+    gpu::with_gpu(|gpu| {
+        let mut draw = |scene: SheetScene| {
+            let sheet = gpu.upload_sheet(scene);
+            let view = SheetView::new(Camera::fit(bounds, size, 8.0, false));
+            gpu.draw_sheet(&sheet, &view, size)
+        };
+        let styled = |style| SheetScene::styled(&schematic, 0, &nets, style).unwrap();
+        let coloured = draw(styled(coloured_nets()));
+        gpu::compare("sheet-net-colours", &coloured);
+        // While something is moved its net is not known, and it keeps its colour.
+        let fresh = [Item::Wire(0), Item::Junction(0)].into();
+        let whole = Arc::new(styled(coloured_nets()));
+        let moved = whole.patched(&schematic, 0, &fresh, Some).unwrap();
+        gpu::compare("sheet-net-colours", &draw(moved));
+        let plain = draw(styled(SheetStyle::default()));
+        let none = SheetStyle {
+            net_colours: Some(Arc::default()),
+            ..Default::default()
+        };
+        assert!(draw(styled(none)).data == plain.data && plain.data != coloured.data);
+    });
+}
+
+/// A sheet that nobody touched is drawn again when a change elsewhere gives a net another name, and with it a colour.
+#[test]
+fn a_sheet_with_other_colours_is_drawn_again() {
+    let schematic = sheets::load(&sheets::net());
+    let nets = Arc::new(Nets::build(&schematic));
+    let sheet = SheetScene::styled(&schematic, 0, &nets, coloured_nets()).unwrap();
+    assert!(sheet.with_nets(&schematic, &nets).is_some());
+    assert!(sheet.with_nets(&schematic, &Arc::default()).is_none());
 }

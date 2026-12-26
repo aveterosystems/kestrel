@@ -162,6 +162,7 @@ fn all_are(this: &Workspace, lettering: Lettering, symbols: SymbolStyle) -> bool
             lettering,
             symbols,
             variant: None,
+            net_colours: Some(Arc::default()),
         }
         && this.design.is_in_style()
 }

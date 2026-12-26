@@ -218,6 +218,7 @@ impl Workspace {
             "lall" => self.board_shows.others = OtherLayers::Show,
             "ldim" => self.board_shows.others = OtherLayers::Dim,
             "lonly" => self.board_shows.others = OtherLayers::Hide,
+            "netcolours" => self.cycle_net_colours(cx),
             "dimmore" => self.board_shows.dim_by(-0.1),
             "dimless" => self.board_shows.dim_by(0.1),
             "grid" => {

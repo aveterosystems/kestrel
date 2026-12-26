@@ -156,7 +156,7 @@ fn scene_of(design: &Design, schematic: &Schematic, at: usize, nets: &Arc<Nets>)
         same_uses && same_style && scene.instance == at && Arc::ptr_eq(&was, &now) && Arc::ptr_eq(scene.whole(), scene)
     });
     known
-        .map(|scene| scene.with_nets(schematic, nets))
+        .and_then(|scene| scene.with_nets(schematic, nets))
         .or_else(|| SheetScene::styled(schematic, at, nets, design.sheet_style.clone()))
         .map(Arc::new)
 }

@@ -8,6 +8,7 @@
 //! - `movement`: moving a drawing with the wheel, a pinch, a drag or the keys
 //! - `pointer`: following the pointer over a drawing, clicks and boxes
 //! - `shows`: what the user asked the drawings to show
+//! - `net_colours`: the colours of nets, and what takes them
 //! - `small_footprint`: small pictures of footprints in panels and lists
 //! - `small_symbol`: the same of a symbol, as it stands on its sheet
 //! - `card`: getting a scene onto the graphics card
@@ -19,6 +20,7 @@ pub(crate) mod board_3d;
 mod card;
 pub(crate) mod eye;
 mod movement;
+pub(crate) mod net_colours;
 mod panes;
 pub(crate) mod pointer;
 pub(crate) mod schematic;

@@ -31,7 +31,7 @@ impl Renderer {
             self.tinted = None;
             return;
         };
-        let is_known = |known: &Tinted| known.made_for.0 == scene.serial && Arc::ptr_eq(&known.made_for.1, &colours.of);
+        let is_known = |known: &Tinted| known.made_for.0 == scene.serial && known.made_for.1 == colours.of;
         if !self.tinted.as_ref().is_some_and(is_known) {
             self.tinted = Some(Tinted {
                 made_for: (scene.serial, colours.of.clone()),

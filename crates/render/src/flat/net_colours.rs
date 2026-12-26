@@ -10,7 +10,7 @@ use crate::colour::{Colour, rgb};
 const SIDE: u32 = 256;
 
 /// The colours that nets are shown in, by their number. Nets without one are shown as ever.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct NetColours {
     /// As `0xRRGGBB`.
     // shortcut: nets from 65,536 on keep the colour of their layer, as the upper half of a prim's bits is full. Give
@@ -63,12 +63,14 @@ impl NetTable {
     /// Copies the colours if they are not those it has. A new texture has none.
     pub fn write(&mut self, queue: &wgpu::Queue, colours: Option<&NetColours>) {
         let wanted = colours.map(|colours| &colours.of);
-        if self.written.as_ref().map(Arc::as_ptr) == wanted.map(Arc::as_ptr) {
+        if self.written.as_ref() == wanted {
             return;
         }
         let mut pixels = vec![0u8; (SIDE * SIDE * 4) as usize];
         for (pixel, colour) in pixels
-            .chunks_exact_mut(4)
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
             .zip(wanted.into_iter().flat_map(|of| of.iter()))
         {
             if let Some(colour) = colour {

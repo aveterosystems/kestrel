@@ -25,7 +25,9 @@ pub fn wire(p: &mut Painter, w: &Wire, i: u32) {
     } else {
         Shade::Wire
     };
-    let colour = w.colour.map_or(usual as u32, |c| own(c, false));
+    let colour = w
+        .colour
+        .map_or_else(|| p.wire_colour(Item::Wire(i), usual), |c| own(c, false));
     let width = wire_width(w);
     let line = Shape {
         kind: ShapeKind::Line {
@@ -52,7 +54,8 @@ pub fn wire(p: &mut Painter, w: &Wire, i: u32) {
 
 /// The short slanted line from a bus to a wire.
 pub fn bus_entry(p: &mut Painter, (a, b): (Point, Point), i: u32) {
-    p.strokes(WIRE, Shade::Wire as u32, PEN, &[a, b]);
+    let colour = p.wire_colour(Item::BusEntry(i), Shade::Wire);
+    p.strokes(WIRE, colour, PEN, &[a, b]);
     p.hit(Item::BusEntry(i), Solid::Line { a, b, r: 0.0 });
 }
 
@@ -66,8 +69,9 @@ pub fn dot(j: &Junction) -> Solid {
 pub fn junction(p: &mut Painter, page: &Page, j: &Junction, i: u32) {
     let dot = dot(j);
     let on_bus = is_bus(page, Item::Junction(i));
-    let colour = if on_bus { Shade::Bus } else { Shade::Wire };
-    p.add(Level::Dot, WIRE, colour as u32, 0, std::slice::from_ref(&dot));
+    let usual = if on_bus { Shade::Bus } else { Shade::Wire };
+    let colour = p.wire_colour(Item::Junction(i), usual);
+    p.add(Level::Dot, WIRE, colour, 0, std::slice::from_ref(&dot));
     p.hit(Item::Junction(i), dot);
 }
 

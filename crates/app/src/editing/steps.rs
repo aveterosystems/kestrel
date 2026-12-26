@@ -176,6 +176,9 @@ impl Workspace {
         let depth = self.editing.history.depth();
         self.editing.steps_scroll.scroll_to_item(depth, ScrollStrategy::Nearest);
         self.results_are_old(cx);
+        if changes.iter().any(|change| change.reclassed || change.recoloured) {
+            self.follow_sheet_style(cx);
+        }
         self.connect_changed(cx);
         self.patch_board(cx);
         self.catch_up(cx);

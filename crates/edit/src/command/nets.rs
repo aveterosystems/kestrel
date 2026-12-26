@@ -18,7 +18,7 @@ pub enum NetEdit {
     /// Removes a class. Its nets go to the default class, unless something else gives them another.
     RemoveClass(Arc<str>),
     /// Gives a class, known by its number, another name, other values or other colours.
-    Class(ClassSettings),
+    Class(Box<ClassSettings>),
     /// Puts nets in a class by name. A pattern or a label may put them in others as well, and stays.
     Move { nets: Vec<Arc<str>>, class: Arc<str> },
     /// Gives nets a colour of their own, as `0xRRGGBB`, or takes it away.

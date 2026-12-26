@@ -1,6 +1,6 @@
 //! Everything on one use of a sheet, and where it can be clicked.
 
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use ecad_model::*;
 use ecad_nets::{Item, Net, Nets, Page};
@@ -37,6 +37,8 @@ pub struct SheetScene {
     pub(super) over: Drawing,
     /// Where each item can be clicked, by item.
     pub(super) hits: Vec<(Item, Solid)>,
+    /// What on it has the colour of its net.
+    pub(super) colours: HashMap<Item, u32>,
     /// The scene that was drawn as a whole, when this is a patch of it.
     pub(super) whole: Option<Arc<SheetScene>>,
 }
@@ -66,12 +68,14 @@ impl SheetScene {
         let (w, h) = draw::paper(&page.sheet().title.paper);
         let paper = Rect::around([Point::ZERO, Point::new(w, h)]);
         let mut p = Painter::new(Point::new(w / 2, h / 2), style.lettering);
+        p.colours = style.wire_colours(&page);
         draw::sheet(&mut p, &page);
         let bounds = p.hits.iter().fold(Rect::EMPTY, |r, h| r.union(h.1.bounds()));
         if framed {
             draw::frame(&mut p, &page);
         }
         let origin = p.origin;
+        let colours = std::mem::take(&mut p.colours);
         let (drawing, mut hits) = p.finish();
         hits.sort_by_key(|h| h.0);
         Some(Self {
@@ -86,6 +90,7 @@ impl SheetScene {
             hidden: Hidden::default(),
             over: Drawing::default(),
             hits,
+            colours,
             whole: None,
             drawn,
         })
@@ -119,15 +124,23 @@ impl SheetScene {
             .map_or(Point::ZERO, |(drawn, own)| drawn - own)
     }
 
-    /// The same after a change to other sheets alone.
-    pub fn with_nets(&self, schematic: &Schematic, nets: &Arc<Nets>) -> Self {
+    /// The same after a change to other sheets alone. `None` if that gives wires here other colours.
+    pub fn with_nets(&self, schematic: &Schematic, nets: &Arc<Nets>) -> Option<Self> {
         let mut drawn = schematic.clone();
         let sheet = schematic.instances[self.instance].sheet;
         Arc::make_mut(&mut drawn.sheets)[sheet] = self.drawn.sheets[sheet].clone();
-        Self {
+        let page = Page {
+            nets: Some(nets),
+            ..Page::new(&drawn, self.instance)?
+        };
+        if self.style.wire_colours(&page) != self.colours {
+            return None;
+        }
+        Some(Self {
             style: self.style.clone(),
             schematic: schematic.clone(),
             nets: nets.clone(),
+            colours: self.colours.clone(),
             drawing: self.drawing.clone(),
             hidden: Hidden::default(),
             over: Drawing::default(),
@@ -135,7 +148,7 @@ impl SheetScene {
             whole: None,
             drawn,
             ..*self
-        }
+        })
     }
 
     /// How many solids and triangles there are.

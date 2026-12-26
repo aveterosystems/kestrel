@@ -69,6 +69,8 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("lonly", "Only this layer", "").board().quiet(),
     cmd("dimmore", "Dim other layers more", "[").board(),
     cmd("dimless", "Dim other layers less", "]").board(),
+    // As Altium's key for them.
+    cmd("netcolours", "Cycle net colours: all copper, ratsnest, off", "F5"),
     cmd("grid", "Choose the grid", "G|Ctrl+G|Ctrl+Shift+G").board(),
     cmd("down", "Next layer", "+|*").board(),
     cmd("up", "Previous layer", "-").board(),

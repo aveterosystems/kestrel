@@ -42,6 +42,7 @@ fn main() {
         lettering,
         symbols,
         variant: None,
+        net_colours: None,
     };
     let scene = SheetScene::styled(&schematic, instance, &nets, style).expect("no such sheet");
     println!(

@@ -64,6 +64,7 @@ impl BoardDraw {
             active: look.active,
             mode: LayerMode::All,
             theme: look.theme.clone(),
+            net_colours: None,
             grid: look.grid,
             names: true,
             part_names: true,
