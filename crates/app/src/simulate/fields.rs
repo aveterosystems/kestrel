@@ -38,6 +38,7 @@ impl Workspace {
             let empty = match what {
                 Figure::NewProtocol => "Name",
                 Figure::NewProtocolEdge => "ps",
+                Figure::CablePins(_) => "All",
                 _ => "–",
             };
             let made = cx.new(|cx| {
@@ -135,12 +136,34 @@ impl Workspace {
                 }
                 v.is_some() || blank
             }
+            Figure::Body(part, which) => {
+                let v = figure(typed).filter(|v| (0.001..=10_000.).contains(v));
+                if v.is_some() || blank {
+                    self.change_body(part, which, v, cx);
+                }
+                v.is_some() || blank
+            }
             Figure::Air => {
                 let v = figure(typed).filter(|v| (-60. ..=150.).contains(v));
                 if let Some(v) = v {
                     self.change_setup(cx, |s| s.setup.air.ambient_c = v);
                 }
                 v.is_some()
+            }
+            Figure::Wind => {
+                // Faster than this no fan blows over a board.
+                let v = if blank {
+                    Some(0.)
+                } else {
+                    figure(typed.trim_end_matches("m/s")).filter(|v| (0. ..=30.).contains(v))
+                };
+                if let Some(v) = v {
+                    self.change_setup(cx, |s| s.setup.air.speed = v);
+                }
+                v.is_some()
+            }
+            Figure::CableSize(..) | Figure::CablePins(_) | Figure::CableAmps(_) => {
+                self.cable_figure_typed(what, typed, cx)
             }
             Figure::Hole => {
                 let v = figure(typed.trim_end_matches("mm")).filter(|v| (0.05..=10.).contains(v));

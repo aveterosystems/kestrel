@@ -1,9 +1,10 @@
 use std::{
     fs,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
-use ecad_model::{LayerId, Point};
+use ecad_model::{LayerId, Point, Side};
 use ecad_sim::{Aim, Failure, News};
 use gpui::{Entity, TestAppContext, VisualTestContext, px, size};
 
@@ -163,6 +164,8 @@ fn the_example_is_solved_again_when_a_figure_changes(cx: &mut TestAppContext) {
             );
             w.figure_typed(Figure::Takes(net, part), &(a * 5.).to_string(), cx);
         }
+        // Until the new answer comes, the old one is shown as old.
+        assert!(w.simulation.is_old(w.simulation.power.as_ref().unwrap(), &w.design));
         lost
     });
     // An answer to a question that has been replaced since is not shown.
@@ -176,6 +179,7 @@ fn the_example_is_solved_again_when_a_figure_changes(cx: &mut TestAppContext) {
         let (lost, part, _) = w.simulation.worst("VDD").unwrap();
         assert_eq!(part, first.1);
         assert!((lost / first.0 - 5.).abs() < 0.01, "{lost} {}", first.0);
+        assert!(!w.simulation.is_old(w.simulation.power.as_ref().unwrap(), &w.design));
         // Without any figures every part takes the same, which is not kept.
         let u1 = load(w);
         assert!(w.simulation.rail().unwrap().loads.contains(&u1));
@@ -326,6 +330,23 @@ fn the_board_answers_the_pointer(cx: &mut TestAppContext) {
         w.simulate(ResultKind::Heat, cx);
         w.results_click(w.board_thing_at(at, cx), cx);
         assert_eq!(w.warm_parts()[0], w.design.facts.part_of["J3"]);
+    });
+}
+
+#[gpui::test]
+fn a_place_is_named_after_the_part_on_its_side(cx: &mut TestAppContext) {
+    let mut d = example::design();
+    let [top, below] = ["U1", "U2"].map(|p| d.facts.part_of[p]);
+    let parts = Arc::make_mut(&mut d.board.footprints);
+    let mut turned = (*parts[top]).clone();
+    turned.side = Side::Bottom;
+    let at = turned.place.at;
+    parts[below] = turned.into();
+    let layers = ["F.Cu", "B.Cu"].map(|l| d.board.layer(l));
+    let (view, cx) = open(d, cx);
+    view.read_with(cx, |w, _| {
+        let near = layers.map(|l| w.near_part(at, l));
+        assert_eq!(near, [top, below].map(|p| format!(" near {}", w.part_reference(p))));
     });
 }
 

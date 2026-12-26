@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use ecad_model::NetId;
-use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Stateful, Styled, div, prelude::*};
+use gpui::{AnyElement, Context, Div, FontWeight, Hsla, IntoElement, ParentElement, Stateful, Styled, div, prelude::*};
 
 use crate::{
     design::names::net_short,
@@ -11,7 +11,7 @@ use crate::{
     simulate::{
         HOTTEST, MOST_LOST, ResultKind,
         fields::figure_of,
-        figures::{millivolts, show},
+        figures::{give_or_take, keeps_cool, millivolts, show},
         rails::Rail,
         signals::Scope,
         trial::EACH_IN_WORDS,
@@ -30,14 +30,20 @@ impl Workspace {
             .filter(solved)
             .map(|r| self.verdict_line(r.net, cx))
             .collect();
-        let heat = simulation
-            .heat
-            .as_ref()
-            .and_then(|a| a.results.heat.as_ref()?.hottest.first().cloned());
-        rows.extend(heat.map(|h| {
-            let small = format!("{:.1} of {HOTTEST:.0} °C", h.celsius);
+        let heat = simulation.heat.as_ref().and_then(|a| {
+            Some((
+                a.results.heat.as_ref()?.hottest.first()?.clone(),
+                simulation.is_old(a, &self.design),
+            ))
+        });
+        rows.extend(heat.map(|(h, old)| {
+            let small = format!("{} of {HOTTEST:.0} °C", give_or_take(h.celsius, h.within));
             list_line("hottest", "Hottest point", small, false, self.row_height(), &self.theme)
-                .child(self.verdict(h.celsius <= HOTTEST))
+                .child(match keeps_cool(h.celsius, h.within) {
+                    Some(good) => self.verdict(good),
+                    None => verdict_word("Unsure", self.theme.warn),
+                })
+                .when(old, |s| s.opacity(0.5))
                 .on_click(cx.listener(|this, _, _, cx| this.simulate(ResultKind::Heat, cx)))
         }));
         let held = self.simulation.lines.all.iter().flatten();
@@ -109,12 +115,11 @@ impl Workspace {
     }
 
     pub(super) fn verdict(&self, good: bool) -> Div {
-        div()
-            .relative()
-            .flex_none()
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(if good { self.theme.ok } else { self.theme.err })
-            .child(if good { "Pass" } else { "Fail" })
+        if good {
+            verdict_word("Pass", self.theme.ok)
+        } else {
+            verdict_word("Fail", self.theme.err)
+        }
     }
 
     pub(super) fn verdict_line(&self, net: NetId, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -125,6 +130,10 @@ impl Workspace {
         let small = worst.as_ref().map_or(String::new(), |(lost, _, volts)| {
             format!("{} of {:.0} mV", figure_of(lost * 1e3), MOST_LOST * volts.abs() * 1e3)
         });
+        let old = simulation
+            .power
+            .as_ref()
+            .is_some_and(|a| simulation.is_old(a, &self.design));
         let verdict = worst.map(|(lost, _, volts)| self.verdict(lost <= MOST_LOST * volts.abs()));
         list_line(
             ("rail", net.0 as usize),
@@ -135,6 +144,7 @@ impl Workspace {
             &self.theme,
         )
         .when(on, |s| s.bg(self.theme.pick))
+        .when(old, |s| s.opacity(0.5))
         .children(verdict)
         .on_click(cx.listener(move |this, _, _, cx| {
             if this.view != View::Simulate || this.result_kind == ResultKind::Heat {
@@ -156,4 +166,13 @@ impl Workspace {
         out.retain(|p| seen.insert(*p));
         out
     }
+}
+
+fn verdict_word(word: &'static str, colour: Hsla) -> Div {
+    div()
+        .relative()
+        .flex_none()
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(colour)
+        .child(word)
 }

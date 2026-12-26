@@ -4,7 +4,8 @@
 //! - `heading`: the result in one figure, at the top
 //! - `verdict`: whether the board passes, for a board with nothing selected
 //! - `power`: voltage drop and current density
-//! - `heat`: temperatures
+//! - `heat`: temperatures; `chips`: what data sheets say of the parts; `cables`: what leaves the board by wire; `surroundings`: the air
+//! - `copper`: how thick the outer copper counts
 //! - `board_signals`: what signals lose where they change layer, and the list of them all
 //! - `speed`: how fast one signal is; `protocols`: what each net class carries, and the user's own protocols
 //! - `signal_heading`: the impedance of a line in one figure
@@ -16,6 +17,9 @@
 
 mod analysis;
 mod board_signals;
+mod cables;
+mod chips;
+mod copper;
 mod cross_section;
 mod heading;
 mod heat;
@@ -26,11 +30,12 @@ mod protocols;
 mod signal_heading;
 mod signals;
 mod speed;
+mod surroundings;
 mod verdict;
 mod width;
 mod width_chart;
 
-use ecad_model::{NetId, Point};
+use ecad_model::{LayerId, NetId, Point, Side};
 use ecad_render::Item as Drawn;
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, px};
 
@@ -137,14 +142,20 @@ impl Workspace {
         (few, more)
     }
 
-    fn near_part(&self, at: Point) -> String {
+    /// The part at a place, on its own side of the board if it is on an outer layer.
+    pub(super) fn near_part(&self, at: Point, layer: Option<LayerId>) -> String {
         let design = &self.design;
+        let side = layer
+            .and_then(|l| design.board.layers.get(l.0 as usize))
+            .map(|l| l.side);
+        let side = side.filter(|s| *s != Side::Inner);
         let away = |p: &&usize| {
             let r = Drawn::Footprint(**p as u32).bounds(&design.board);
-            // Inside a part comes first, and there the one whose middle is nearest.
+            // Inside a part comes first, and there one on this side whose middle is nearest.
             let edge = Point::new(at.x.clamp(r.min.x, r.max.x), at.y.clamp(r.min.y, r.max.y));
             let middle = Point::new(r.min.x.midpoint(r.max.x), r.min.y.midpoint(r.max.y));
-            (edge.distance(at) as i64, middle.distance(at) as i64)
+            let behind = side.is_some_and(|s| s != design.board.footprints[**p].side);
+            (edge.distance(at) as i64, behind, middle.distance(at) as i64)
         };
         let near = design.facts.part_list.iter().min_by_key(away);
         near.map_or(String::new(), |p| format!(" near {}", self.part_reference(*p)))
