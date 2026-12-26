@@ -57,6 +57,7 @@ use crate::{
     panels::{browse::Browser, tables::TablesPanel},
     parts::PartBrowser,
     refilling::Refilling,
+    releases::Release,
     routing::Routing,
     settings::{Settings, Unit, keep::SettingsFile},
     sheet_tools::SheetTools,
@@ -125,6 +126,8 @@ pub(crate) struct Workspace {
     pub settings: Settings,
     pub settings_file: SettingsFile,
     pub theme: Theme,
+    /// Whether a newer release of the program is out.
+    pub release: Release,
 
     pub view: View,
     pub split_in_3d: bool,

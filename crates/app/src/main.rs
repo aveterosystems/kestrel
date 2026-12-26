@@ -35,7 +35,7 @@
 //! - `overlays`: menus, the palette, shortcuts and small windows
 //! - `widgets`: the small pieces all of these are made of
 //!
-//! `by_hand` tries the window without a screen. `background` is for work that takes many seconds, and `faults` keeps a report when the program hits a fault. `arguments`, `fonts` and `measure` are for starting the app and timing it.
+//! `by_hand` tries the window without a screen. `background` is for work that takes many seconds, and `faults` keeps a report when the program hits a fault. `releases` looks for a newer release of the program. `arguments`, `fonts` and `measure` are for starting the app and timing it.
 
 // Without it, Windows opens a console beside the window. Kept in debug builds, for their messages.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
@@ -74,6 +74,7 @@ mod overlays;
 mod panels;
 mod parts;
 mod refilling;
+mod releases;
 mod routing;
 mod settings;
 mod sheet_tools;
@@ -143,7 +144,12 @@ fn open_window(arguments: Arguments, start: Instant, cx: &mut App) {
             measure::run(view.clone(), arguments.file.is_some(), window, cx);
         }
         quit_from_the_menus(&view, window, cx);
-        view.update(cx, |workspace, cx| follow(workspace, arguments, window, cx));
+        view.update(cx, |workspace, cx| {
+            if workspace.settings.look_for_releases && !arguments.measure {
+                workspace.look_for_release(cx);
+            }
+            follow(workspace, arguments, window, cx);
+        });
         cx.new(|cx| gpui_base::Root::new(view, window, cx))
     });
     cx.spawn(async move |cx| {

@@ -54,6 +54,8 @@ pub(crate) struct Settings {
     pub net_colours: NetColourMode,
     /// Copper areas are filled again after each edit.
     pub refill: bool,
+    /// Asks at the start whether a newer release of the program is out.
+    pub look_for_releases: bool,
     /// How tracks and vias are laid.
     pub routing: RoutingChoices,
     /// How copper areas, rule areas and the board's outline are drawn.
@@ -99,6 +101,7 @@ impl Default for Settings {
             symbol_style: SymbolStyle::default(),
             net_colours: NetColourMode::default(),
             refill: true,
+            look_for_releases: true,
             routing: RoutingChoices::default(),
             outlines: OutlineChoices::default(),
             recent: vec![],
@@ -138,6 +141,7 @@ impl Settings {
         take(value, "symbol_style", &mut s.symbol_style);
         take(value, "net_colours", &mut s.net_colours);
         take(value, "refill", &mut s.refill);
+        take(value, "look_for_releases", &mut s.look_for_releases);
         take(value, "routing", &mut s.routing);
         take(value, "outlines", &mut s.outlines);
         take(value, "export", &mut s.export);
