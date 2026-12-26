@@ -171,3 +171,44 @@ impl Step {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use ecad_model::Point;
+    use gpui::{TestAppContext, VisualTestContext, px, size};
+
+    use super::*;
+    use crate::{layout::Side, workspace::tests::open};
+
+    #[gpui::test]
+    fn a_panel_that_opens_leaves_the_board_where_it_is(cx: &mut TestAppContext) {
+        let (view, cx) = open(crate::example::design(), cx);
+        cx.simulate_resize(size(px(1480.), px(872.)));
+        view.update_in(cx, |this, window, cx| this.run("vboard", window, cx));
+        cx.run_until_parked();
+        // The test draws no pictures, so the canvas is told its size here.
+        let in_window = |cx: &mut VisualTestContext| {
+            view.update(cx, |this, cx| {
+                let pane = this.sliding.drawn.panes[1];
+                let mut at = [0.; 2];
+                this.move_view(DrawingId::Board, cx, |eye| {
+                    eye.next([pane.w as u32, pane.h as u32], 1.);
+                    at = eye.on_canvas(Point::mm(20., 20.));
+                });
+                [at[0] + f64::from(pane.x), at[1] + f64::from(pane.y)]
+            })
+        };
+        let before = in_window(cx);
+        for side in [Side::Bottom, Side::Left, Side::Right, Side::Bottom] {
+            let pane = view.read_with(cx, |this, _| this.sliding.drawn.panes[1]);
+            view.update_in(cx, |this, window, cx| this.toggle_side(side, window, cx));
+            cx.run_until_parked();
+            assert_ne!(view.read_with(cx, |this, _| this.sliding.drawn.panes[1]), pane);
+            let now = in_window(cx);
+            assert!(
+                (now[0] - before[0]).hypot(now[1] - before[1]) < 1.,
+                "{side:?}: {before:?} {now:?}"
+            );
+        }
+    }
+}
