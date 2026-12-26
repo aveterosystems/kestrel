@@ -21,7 +21,7 @@ impl Workspace {
         let as_set = self.measured_as_set();
         let mut body: Vec<AnyElement> = vec![];
         if !places.is_empty() {
-            let titles = [(0., "Place"), (-78., "Worked out"), (62., "Measured"), (18., "")];
+            let titles = [(0., "Place"), (-82., "Worked out"), (60., "Reading"), (18., "")];
             body.push(cells(titles.map(|(wide, name)| (wide, grey(name, &theme))).into()).into_any_element());
         }
         for (row, of) in places.iter().enumerate() {
@@ -53,7 +53,9 @@ impl Workspace {
         } else {
             "Turn this off before you try another power, other air or another layout."
         };
-        body.push(remark(about, &theme));
+        if !self.simulation.picking {
+            body.push(remark(about, &theme));
+        }
         self.section("Measured", "°C", body, window, cx)
     }
 
@@ -109,8 +111,8 @@ impl Workspace {
         .on_click(cx.listener(move |this, _, _, cx| this.remove_measured(row, cx)));
         let line = cells(vec![
             (0., title.into_any_element()),
-            (-78., expected.into_any_element()),
-            (62., typed.into_any_element()),
+            (-82., expected.into_any_element()),
+            (60., typed.into_any_element()),
             (18., remove.into_any_element()),
         ]);
         let line = line.h(px(26.)).into_any_element();
@@ -127,7 +129,7 @@ impl Workspace {
             Measured::Board(part) => format!("Under {part}"),
             Measured::Spot { layer, at } => {
                 let layer = self.design.board.layer(layer);
-                format!("Spot{}", self.near_part(*at, layer))
+                self.near_part(*at, layer).replacen(" n", "N", 1)
             }
         }
     }

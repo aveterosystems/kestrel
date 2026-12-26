@@ -34,14 +34,14 @@ BOARD = {  # which board a case is on, for the sources that measured one more th
 
 
 def part(source, case):
-    """The part whose inside was measured, or for a place on the board that place."""
+    """The part whose inside was measured. For the only source with places round a part, that."""
     if source == "Eveloy, large board":
         return (re.match(r"only (\w)", case) or re.match(r"(\w)", case))[1]
     if source in ("Nokia", "Eveloy, small board"):
         return "the part"
     if source == "Utah State" and "resistor" not in case:
         return None
-    return case.split(",")[0] if source == "Utah State" else case
+    return case.split(",")[0] if source == "Utah State" else "the board round it"
 
 
 def boards(lines):
@@ -70,8 +70,10 @@ def corrected(reading, row):
     off = math.log(measured / ours)
     if abs(off) > 2 * math.sqrt(total):
         return None
-    known = 6 if place is not None and place == row[0] else 5
-    both = sum(a * b for a, b in zip(given[:known], row[4]))
+    alike = float(place is not None and place == row[0])
+    if place == "the board round it":
+        alike = min(ours, row[2]) / max(ours, row[2])
+    both = sum(a * b for a, b in zip(given[:5], row[4])) + alike * given[5] * row[4][5]
     left = sum(s * s for s in row[4]) - both * both / total
     return row[2] * math.exp(both / total * off), 2 * math.sqrt(max(left, 0.0))
 

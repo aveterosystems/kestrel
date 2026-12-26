@@ -15,7 +15,7 @@
 //!   the `warm_air` that lies over the rest of it, and the `wind` that blows along it from a known side,
 //!   stirred by the `bumps` in its way.
 //! - `results` turns them into answers, with the `doubt` that comes from what is not known about the board and what
-//!   `readings` of the real one tell of it.
+//!   `readings` of the real one tell of each `place` on it.
 
 mod air;
 mod body;
@@ -32,6 +32,7 @@ mod network;
 mod package;
 mod parts;
 mod patch;
+mod place;
 mod planes;
 mod plated;
 mod readings;

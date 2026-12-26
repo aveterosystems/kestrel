@@ -64,10 +64,9 @@ fn one_reading_brings_the_other_places_closer() {
     s.readings = vec![board_at("X", real.parts[0].board)];
     let told = hot(&b, &s);
     assert!(told.readings[0].used);
-    assert_eq!(
-        told.readings[0].expected.as_ref().unwrap().celsius,
-        alone.parts[0].board
-    );
+    // A surer answer is given a finer mesh, so the two differ a little.
+    let expected = told.readings[0].expected.as_ref().unwrap();
+    close(expected.celsius, alone.parts[0].board, 0.01);
 
     let off = |h: &Heat, of: fn(&Heat) -> f64| (of(h) - of(&real)).abs();
     for of in [|h: &Heat| h.parts[1].board, |h: &Heat| h.hottest[0].celsius] {
@@ -178,4 +177,22 @@ fn a_reading_of_a_place_that_is_not_there_is_not_used() {
         );
     }
     same_parts(&told, &alone);
+}
+
+/// The heat of a chip goes through the board, so a warmer board is under a warmer chip.
+#[test]
+fn a_chip_stays_above_the_board_that_was_measured() {
+    let (b, mut s) = two_parts();
+    s.parts[0].junction_to_board = Some(15.0);
+    let inside = |h: &Heat| h.parts[0].junction.unwrap() - h.parts[0].board;
+    let alone = hot(&b, &s);
+    s.readings = vec![board_at("X", alone.parts[0].board + 10.0)];
+    let told = hot(&b, &s);
+    assert!(told.parts[0].body_within < alone.parts[0].body_within);
+    assert!(
+        inside(&told) > 0.9 * inside(&alone),
+        "{} {}",
+        inside(&told),
+        inside(&alone)
+    );
 }
