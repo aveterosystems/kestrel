@@ -45,11 +45,12 @@ impl Workspace {
             command.place,
             Place::Routing | Place::Tuning | Place::Assembly | Place::Footprint | Place::Symbol
         );
-        !is_step || self.applies_here(command)
+        self.has_command(command.id) && (!is_step || self.applies_here(command))
     }
 
     pub(crate) fn is_available(&self, id: &str) -> bool {
-        index(id).is_some_and(|i| COMMANDS[i].ready)
+        self.has_command(id)
+            && index(id).is_some_and(|i| COMMANDS[i].ready)
             && self.why_not(id).is_none()
             && match id {
                 "csv" => self.settings.layout.dock.is_some(),
@@ -130,6 +131,9 @@ impl Workspace {
         let Some(c) = index(id).map(|i| &COMMANDS[i]) else {
             return;
         };
+        if !self.has_command(id) {
+            return;
+        }
         self.held = None;
         if self.run_on_footprint(id, window, cx) || self.run_on_symbol(id, window, cx) {
             return;
@@ -267,6 +271,7 @@ impl Workspace {
             "dxf" => self.ask_for_dxf(window, cx),
             "compare" => self.ask_what_to_compare(window, cx),
             "version" => self.ask_for_version(None, window, cx),
+            "ask" => self.open_assistant(window, cx),
             "fanout" => self.ask_to_fan_out(window, cx),
             "power" => self.open_power_menu(None, window, cx),
             "dnp" | "nobom" | "nopos" | "noboard" => {

@@ -104,11 +104,11 @@ mod tests {
     #[test]
     fn nothing_folds_with_room_for_all_or_when_not_wanted() {
         let mut tall = Layout::default();
-        // Three of 300 with two gaps between them, to the pixel.
-        unfold(&mut tall, Simulation, 912.);
+        // Three of 300 with gaps between them and the header of the fourth, to the pixel.
+        unfold(&mut tall, Simulation, 954.);
         assert_eq!(open(&tall), [Browse, Props, Simulation]);
         let mut short = Layout::default();
-        unfold(&mut short, Simulation, 911.);
+        unfold(&mut short, Simulation, 953.);
         assert_eq!(open(&short), [Props, Simulation]);
         let mut crowded = Layout {
             crowded: true,

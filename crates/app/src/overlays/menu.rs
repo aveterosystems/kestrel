@@ -80,6 +80,7 @@ impl Workspace {
     pub(crate) fn open_menu_bar(&mut self, menu: usize, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
         let list = menu_items(menu, self.menu_place())
             .iter()
+            .filter(|id| self.has_command(id))
             .map(|id| self.command_item(id));
         let list = list.collect();
         self.open_overlay(OverlayContent::Menu(list, Some(menu)), at, window, cx);

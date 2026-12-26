@@ -149,7 +149,7 @@ impl Workspace {
             let list: Vec<_> = ids
                 .into_iter()
                 .filter_map(|id| index(id).map(|i| &COMMANDS[i]))
-                .filter(|c| c.ready && seen.insert(c.id))
+                .filter(|c| c.ready && self.has_command(c.id) && seen.insert(c.id))
                 .filter(|c| self.shortcut_matches(c, ask))
                 .collect();
             (name, list)

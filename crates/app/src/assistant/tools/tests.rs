@@ -1,0 +1,225 @@
+//! What each tool answers, held against the engine it asks and the design itself.
+
+use std::sync::{Arc, Mutex};
+
+use ecad_assist::Tools;
+use gpui::TestAppContext;
+use serde_json::{Value, json};
+
+use super::{ALL, Known, Reader, Step, shortened};
+use crate::{
+    checks::count_on_board,
+    example,
+    simulate::{Simulation, lost},
+    workspace::tests::open,
+};
+
+/// The tools for the example design, and the steps they tell of.
+fn tools(cx: &mut TestAppContext) -> (Reader, Arc<Known>, Arc<Mutex<Vec<Step>>>) {
+    let (view, cx) = open(example::design(), cx);
+    let known = Arc::new(view.update(cx, |this, _| this.known()));
+    let steps = Arc::new(Mutex::new(vec![]));
+    let told = steps.clone();
+    let reader = Reader {
+        known: Arc::new(Mutex::new(Some(known.clone()))),
+        tell: Box::new(move |step| told.lock().unwrap().push(step)),
+    };
+    (reader, known, steps)
+}
+
+/// The figure before some words, such as " mm" or " mV lost".
+fn figure_before(text: &str, words: &str) -> f64 {
+    let before = &text[..text.find(words).unwrap_or_else(|| panic!("no{words} in {text}"))];
+    let start = before
+        .rfind(|c: char| !c.is_ascii_digit() && c != '.')
+        .map_or(0, |at| at + 1);
+    before[start..].parse().unwrap()
+}
+
+#[gpui::test]
+fn each_tool_says_what_it_needs_and_takes_nonsense(cx: &mut TestAppContext) {
+    let (reader, ..) = tools(cx);
+    for (tool, _) in ALL {
+        let tool = tool();
+        for need in tool.needs {
+            assert!(tool.takes.get(need).is_some(), "{}: {need}", tool.name);
+        }
+        // Given nothing or nonsense, it answers with words and doesn't fall over.
+        for given in [
+            json!({}),
+            json!(null),
+            json!({ "parts": 3, "of": [], "from": {}, "loads": "x" }),
+        ] {
+            if tool.name != "run_checks" {
+                let answer = reader.call(tool.name, &given);
+                assert!(answer.is_ok_and(|text| !text.is_empty()) || !tool.needs.is_empty());
+            }
+        }
+    }
+    assert!(reader.call("write", &json!({})).unwrap_err().contains("write"));
+}
+
+#[gpui::test]
+fn the_overview_counts_what_the_design_holds(cx: &mut TestAppContext) {
+    let (reader, known, _) = tools(cx);
+    let text = reader.call("overview", &json!({})).unwrap();
+    let facts = &known.design.facts;
+    assert_eq!(figure_before(&text, " parts") as usize, facts.part_list.len(), "{text}");
+    assert_eq!(figure_before(&text, " nets") as usize, facts.net_list.len(), "{text}");
+}
+
+#[gpui::test]
+fn a_distance_is_the_one_between_the_pads(cx: &mut TestAppContext) {
+    let (reader, known, steps) = tools(cx);
+    let pins = &known.design.net(known.net("VDD").unwrap()).pins;
+    let pad = |(part, pad): (usize, usize)| {
+        let part = &known.design.board.footprints[part];
+        let pad = &part.pads[pad];
+        (format!("{}.{}", part.reference(), pad.number), part.place.apply(pad.at))
+    };
+    let (from, a) = pad(pins[0]);
+    let (to, b) = pins
+        .iter()
+        .map(|pin| pad(*pin))
+        .find(|(name, _)| *name != from)
+        .unwrap();
+    let text = reader.call("measure", &json!({ "from": [from], "to": to })).unwrap();
+    assert!(
+        (figure_before(&text, " mm") - a.distance(b) / 1e6).abs() < 0.006,
+        "{text}"
+    );
+    assert!(text.contains("on VDD"), "{text}");
+    let told = steps.lock().unwrap();
+    assert_eq!(told.iter().map(|step| step.is_done).collect::<Vec<_>>(), [false, true]);
+    assert_eq!(told[0].id, told[1].id);
+    assert_eq!(told[1].words, format!("Measured {from} to {to}"));
+}
+
+#[gpui::test]
+fn the_pins_of_a_part_are_those_on_the_board(cx: &mut TestAppContext) {
+    let (reader, known, _) = tools(cx);
+    let part = &known.design.board.footprints[known.part("U1").unwrap()];
+    let all = reader.call("read_parts", &json!({ "parts": ["U1"] })).unwrap();
+    for pad in part.pads.iter().filter(|pad| !pad.number.is_empty()) {
+        let start = format!("- U1.{} ", pad.number);
+        let line = all
+            .lines()
+            .find(|line| line.starts_with(&start))
+            .unwrap_or_else(|| panic!("{start}"));
+        assert!(line.ends_with(&format!("net {}", known.net_name(pad.net))), "{line}");
+    }
+    let one = &part.pads[0].number;
+    let some = reader
+        .call("read_parts", &json!({ "parts": "U1", "pins": [&**one] }))
+        .unwrap();
+    assert_eq!(some.lines().filter(|line| line.starts_with("- ")).count(), 1, "{some}");
+}
+
+#[gpui::test]
+fn a_net_has_the_pins_and_the_length_the_tables_give(cx: &mut TestAppContext) {
+    let (reader, known, _) = tools(cx);
+    let net = known.net("USB.D+").unwrap();
+    let text = reader.call("read_nets", &json!({ "nets": ["USB.D+"] })).unwrap();
+    assert_eq!(
+        figure_before(&text, " pin") as usize,
+        known.design.net(net).pins.len(),
+        "{text}"
+    );
+    let long = known.connections.as_ref().unwrap().length_of(net).total() as f64 / 1e6;
+    assert!((figure_before(&text, " mm, of which") - long).abs() < 0.006, "{text}");
+}
+
+#[gpui::test]
+fn the_checks_find_what_the_table_finds(cx: &mut TestAppContext) {
+    let (reader, known, steps) = tools(cx);
+    let text = reader.call("run_checks", &json!({ "of": "board" })).unwrap();
+    let (errors, warnings) = count_on_board(&known.design).unwrap();
+    assert_eq!(figure_before(&text, " error") as usize, errors, "{text}");
+    assert_eq!(figure_before(&text, " warning") as usize, warnings, "{text}");
+    let kinds = text
+        .lines()
+        .filter(|line| line.starts_with("- ") && line.contains("): "));
+    let sum: usize = kinds
+        .map(|line| line.rsplit(' ').next().unwrap().parse::<usize>().unwrap())
+        .sum();
+    assert_eq!(sum, errors + warnings, "{text}");
+    assert!(steps.lock().unwrap()[1].checked.is_some());
+}
+
+#[gpui::test]
+fn the_voltage_lost_is_the_solvers(cx: &mut TestAppContext) {
+    let (reader, known, steps) = tools(cx);
+    let text = reader.call("simulate", &json!({ "what": "drop" })).unwrap();
+    let setup = Simulation::new(&known.design).loaded(&known.design).unwrap();
+    let most = lost(&known.design.board, setup)
+        .into_iter()
+        .map(|(_, volts)| volts)
+        .fold(0., f64::max);
+    let first = text.lines().find(|line| line.contains("mV lost")).unwrap();
+    assert!(
+        (figure_before(first, " mV lost") - most * 1e3).abs() < 0.06,
+        "{most} V, {text}"
+    );
+    assert_eq!(
+        format!("{} mV", figure_before(first, " mV lost")),
+        steps.lock().unwrap()[1].figure
+    );
+    assert!(!text.contains("given for this question"), "{text}");
+}
+
+#[gpui::test]
+fn a_load_given_with_a_question_is_not_kept(cx: &mut TestAppContext) {
+    let (reader, known, _) = tools(cx);
+    let before = known.setup.clone();
+    let load = |amps: Value| {
+        let load = json!({ "part": "U1", "net": "VDD", "amps": amps });
+        reader.call("simulate", &json!({ "what": "drop", "loads": [load] }))
+    };
+    let took = |text: &str| {
+        let line = text
+            .lines()
+            .find(|line| line.starts_with("- U1 on VDD"))
+            .unwrap()
+            .to_owned();
+        (figure_before(&line, " A,"), figure_before(&line, " mV lost"))
+    };
+    let (once, twice) = (load(json!(0.5)).unwrap(), load(json!(1)).unwrap());
+    assert!(once.contains("given for this question"), "{once}");
+    assert_eq!((took(&once).0, took(&twice).0), (0.5, 1.));
+    assert!(took(&twice).1 > took(&once).1);
+    assert!(known.setup == before);
+    for wrong in [json!(0), json!(-1), json!("lots")] {
+        assert!(load(wrong).unwrap_err().contains("above zero"));
+    }
+}
+
+#[gpui::test]
+fn what_is_not_there_is_said_with_what_to_do(cx: &mut TestAppContext) {
+    let (reader, _, steps) = tools(cx);
+    let part = reader.call("read_parts", &json!({ "parts": ["U99"] })).unwrap_err();
+    assert!(part.contains("no part U99") && part.contains("U1"), "{part}");
+    let net = reader.call("read_nets", &json!({ "nets": ["NOPE"] })).unwrap_err();
+    assert!(net.contains("no net NOPE") && net.contains("find"), "{net}");
+    assert_eq!(steps.lock().unwrap().last().unwrap().figure, "–");
+}
+
+#[gpui::test]
+fn only_what_the_design_holds_is_a_name(cx: &mut TestAppContext) {
+    let (_, known, _) = tools(cx);
+    let pin = format!(
+        "U1.{}",
+        known.design.board.footprints[known.part("U1").unwrap()].pads[0].number
+    );
+    assert!(known.is_name("U1", false) && known.is_name(&pin, false));
+    assert!(!known.is_name("U99", true) && !known.is_name("U1.no", true));
+    assert!(known.is_name("VDD", true) && !known.is_name("VDD", false));
+}
+
+#[test]
+fn a_long_answer_ends_at_a_line_and_says_so() {
+    let long = "°C and more\n".repeat(4000);
+    let cut = shortened(long);
+    assert!(cut.len() < super::MOST + 100);
+    assert!(cut.ends_with("Ask for less at a time to see the rest."));
+    assert!(cut.lines().rev().skip(1).all(|line| line == "°C and more"));
+}

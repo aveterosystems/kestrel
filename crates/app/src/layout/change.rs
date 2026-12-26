@@ -52,6 +52,7 @@ impl Workspace {
         let l = &mut self.settings.layout;
         let old = std::mem::replace(l, to);
         l.simulating = old.simulating;
+        l.no_assistant = old.no_assistant;
         l.compact = old.compact;
         l.crowded = old.crowded;
         l.tool_names = old.tool_names;

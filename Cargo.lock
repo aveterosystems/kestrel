@@ -1392,6 +1392,7 @@ version = "0.1.0-alpha.1"
 dependencies = [
  "async-channel",
  "crc32fast",
+ "ecad-assist",
  "ecad-canvas",
  "ecad-check",
  "ecad-compare",
