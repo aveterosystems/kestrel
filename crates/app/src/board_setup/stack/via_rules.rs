@@ -4,6 +4,7 @@
 use ecad_edit::StackEdit;
 use ecad_model::{Board, Cover, ViaInPad, ViaKind, ViaRules, ViaSpan};
 use ecad_rules::{IPC_4761, Ipc4761};
+use ecad_sim::odd_hole;
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Role, Styled, Window, div, prelude::*, px};
 
 use super::{figures::Figure, layers::TITLES, section::ROW, spans::name_of_kind};
@@ -205,9 +206,9 @@ fn cover_name(cover: &Cover) -> &'static str {
     }
 }
 
-/// The highest aspect ratio among the vias of a kind.
+/// The highest aspect ratio among the vias of a kind. A hole no drill can make says nothing about the board.
 fn deepest(board: &Board, kind: ViaKind) -> Option<f64> {
-    let ratios = board.vias.iter().filter(|via| via.kind == kind && via.drill > 0);
+    let ratios = board.vias.iter().filter(|via| via.kind == kind && !odd_hole(via));
     ratios
         .map(|via| board.depth_of(ViaSpan::of(via)) as f64 / via.drill as f64)
         .max_by(f64::total_cmp)
@@ -222,6 +223,31 @@ fn is_too_deep(board: &Board, via: &ecad_model::Via) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_hole_without_a_real_size_is_not_the_worst_ratio() {
+        let copper = |name: &str| ecad_model::Layer {
+            name: name.into(),
+            title: None,
+            kind: ecad_model::LayerKind::Copper(ecad_model::CopperUse::Signal),
+            side: ecad_model::Side::Inner,
+        };
+        let mut board = Board {
+            thickness: 1_600_000,
+            layers: std::sync::Arc::new(vec![copper("F.Cu"), copper("B.Cu")]),
+            ..Default::default()
+        };
+        let via = |drill| ecad_model::Via {
+            size: 600_000,
+            drill,
+            span: (ecad_model::LayerId(0), ecad_model::LayerId(1)),
+            ..Default::default()
+        };
+        board.vias = std::sync::Arc::new(vec![via(200_000), via(400_000), via(10), via(0)]);
+        assert_eq!(deepest(&board, ViaKind::Through), Some(8.0));
+        board.vias = std::sync::Arc::new(vec![via(10)]);
+        assert_eq!(deepest(&board, ViaKind::Through), None);
+    }
 
     #[test]
     fn rules_are_typed_as_fabricators_write_them_and_nothing_is_no_limit() {
