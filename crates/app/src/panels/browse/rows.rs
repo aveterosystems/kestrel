@@ -1,5 +1,6 @@
 //! One row of the panel: a heading with its count, or a part or net with what it is.
 
+use ecad_model::NetId;
 use gpui::{
     AnyElement, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, MouseDownEvent, ParentElement, Role,
     Stateful, Styled, Window, div, prelude::*, px, relative,
@@ -7,9 +8,13 @@ use gpui::{
 
 use crate::{
     panels::{
-        browse::groups::{Entry, Of, Row},
+        browse::{
+            BrowseTab,
+            groups::{Entry, Of, Row},
+        },
         section::{list_line, list_row},
     },
+    theme::hex,
     widgets::{icon, icons, marked, press, tip},
     workspace::{View, Workspace},
 };
@@ -75,9 +80,15 @@ impl Workspace {
             false => about.flex_none().max_w(relative(0.6)),
         };
         let value = div().relative().flex_1().min_w_0().truncate().text_right();
+        let is_net = self.browser.tab == BrowseTab::Nets;
+        let colour = is_net.then(|| self.colour_of_net(NetId(entry.id))).flatten();
         list_row(("browse", row), &entry.name, on, self.row_height(), theme)
             .pl(px(8. + STEP * deep as f32))
             .pr(px(8.))
+            .children(colour.map(|colour| {
+                let dot = div().absolute().left(px(STEP * deep as f32 - 7.)).size(px(8.));
+                dot.rounded_full().bg(hex(colour))
+            }))
             .child(
                 div()
                     .relative()
@@ -94,6 +105,14 @@ impl Workspace {
             .when(!entry.value.is_empty(), |s| {
                 s.child(value.text_color(faint).child(marked(entry.value.clone())))
             })
+    }
+
+    /// The colour of a net on the board: its own, or else that of its class.
+    pub(crate) fn colour_of_net(&self, net: NetId) -> Option<u32> {
+        let board = &self.design.board;
+        let net = board.nets.get(net.0 as usize)?;
+        let class = board.classes.get(net.class as usize).map_or("", |class| &*class.name);
+        board.net_settings.board_colour(&net.name, class)
     }
 
     fn heading_line(&self, row: usize, heading: Row, on: bool, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
