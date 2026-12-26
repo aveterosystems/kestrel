@@ -84,7 +84,7 @@ impl Builder<'_> {
             .filter(|p| p.0 == self.face_layer(body))
             .flat_map(|p| p.1.clone())
             .collect();
-        let (gap, case) = self.add_gap(body, &own, node);
+        let (gap, mut case) = self.add_gap(body, &own, node);
         let top = body.top_m2();
         let warmth = part.metal_mm2.map_or(USUAL, |metal| warmth(metal * 1e-6, top));
         let known = part.junction_to_board.map(|ohms| on_the_way(ohms, gap, warmth));
@@ -106,10 +106,14 @@ impl Builder<'_> {
             self.join(node, &leads, sides);
         }
 
-        let m2 = part.case_mm2.map_or(top + body.sides_m2(), |a| a * 1e-6);
         let to_chip = known.map(|k| k[0]);
         let inner = part.junction_to_case.zip(to_chip);
         let inner = inner.map_or(0.0, |(to_top, to_chip)| (to_top - to_chip).max(0.0));
+        let mut m2 = part.case_mm2.map_or(top + body.sides_m2(), |a| a * 1e-6);
+        if let Some(covered) = self.add_sink(&part.part, body, node, inner * top) {
+            case.open(top - covered, body.sides_m2());
+            m2 = (m2 - covered).max(0.0);
+        }
         self.add_face(node, m2, inner * top);
         Inside {
             value: node as usize,

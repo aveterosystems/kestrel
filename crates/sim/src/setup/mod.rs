@@ -1,11 +1,12 @@
 //! What the user says about a board that its files cannot hold.
 //!
-//! `cables` holds what leaves the board by wire, `readings` what was measured on it, `surroundings` the air and the
-//! materials, and `targets` what is asked of lines. `protocols` says what each net carries, `drives` what is at the ends
-//! of one, and `mistakes` finds what makes no sense.
+//! `cables` holds what leaves the board by wire, `heatsinks` what stands on its parts, `readings` what was measured on it,
+//! `surroundings` the air and the materials, and `targets` what is asked of lines. `protocols` says what each net
+//! carries, `drives` what is at the ends of one, and `mistakes` finds what makes no sense.
 
 mod cables;
 mod drives;
+mod heatsinks;
 mod mistakes;
 mod protocols;
 mod readings;
@@ -19,6 +20,7 @@ use serde::{Deserialize, Serialize};
 
 pub use cables::{Cable, gauge_mm2, mm2_gauge};
 pub use drives::{Drive, End, Pin};
+pub use heatsinks::{FinRun, Heatsink, PlateFins, RatedSink, SinkKind};
 pub use protocols::{Carried, Carrier, Protocol};
 pub use readings::{Expected, Measured, Reading};
 pub use surroundings::{Air, Copper, Laminate, OuterCopper, Standing, WindFrom};
@@ -37,6 +39,8 @@ pub struct Setup {
     pub parts: Vec<PartHeat>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub cables: Vec<Cable>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub heatsinks: Vec<Heatsink>,
     /// What was measured on the real board, which makes the other temperatures surer.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<Reading>,
@@ -60,6 +64,7 @@ impl Default for Setup {
             loads: vec![],
             parts: vec![],
             cables: vec![],
+            heatsinks: vec![],
             readings: vec![],
             necks: vec![],
             air: Air::default(),

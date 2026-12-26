@@ -15,6 +15,7 @@ use super::parts::part_pads;
 use super::planes::{Planes, SLICE};
 use super::shape::Shape;
 use super::shares::{areas, merge, spread_at};
+use super::sinks::{Mounted, base, waiting};
 use super::warm_air::WarmAir;
 use super::{COPPER, FINEST};
 use crate::Failure;
@@ -87,7 +88,10 @@ fn hints(board: &Board, setup: &Setup, stack: &Stack, half: f64) -> Vec<Vec<Hint
     let mut hints: Vec<Vec<Hint>> = vec![vec![]; layers + 1];
     for p in &setup.parts {
         if let Some(body) = find_part(board, &p.part).and_then(|fp| Body::of(board, fp, p)) {
-            hints[layers].extend(body.outline.into_iter().map(|r| under(Rect::around(r), half)));
+            let sinks = setup.heatsinks.iter().filter(|s| s.part == p.part);
+            let bases = sinks.flat_map(|s| base(s, &body)).collect::<Vec<_>>();
+            let covers = body.outline.into_iter().chain(bases);
+            hints[layers].extend(covers.map(|r| under(Rect::around(r), half)));
         }
     }
     let parts = setup.parts.iter().map(|p| &p.part);
@@ -136,6 +140,7 @@ pub(super) struct Builder<'a> {
     pub entries: Vec<Entry>,
     pub loose: Vec<Entry>,
     pub faces: Vec<Face>,
+    pub sinks: Vec<Mounted>,
     /// Square metres of laminate that belong to each value of a plane.
     pub everywhere: Vec<f64>,
 }
@@ -165,6 +170,7 @@ impl<'a> Builder<'a> {
             entries: vec![],
             loose: vec![],
             faces: vec![],
+            sinks: setup.heatsinks.iter().map(waiting).collect(),
         }
     }
 
@@ -283,6 +289,7 @@ impl<'a> Builder<'a> {
             extras,
             base,
             faces: self.faces,
+            sinks: self.sinks,
             parts,
             leads,
             face_m2,

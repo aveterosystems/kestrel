@@ -69,9 +69,13 @@ pub(super) fn mean(air: &Air, rise: f64) -> Mean {
 /// Solve some in three dimensions when a measured board asks for it.
 fn upright(air: &Air, patch: Patch) -> f64 {
     const NEAR: f64 = 1.505;
-    let (m, height) = (mean(air, patch.rise), patch.height);
+    NEAR * plate(&mean(air, patch.rise), patch.height)
+}
+
+/// The film of still air on an upright plate, counted from the air of the room: Incropera and DeWitt, 9.27.
+pub(super) fn plate(m: &Mean, height: f64) -> f64 {
     let spread = (1.0f64 + (0.492 / PRANDTL).powf(9.0 / 16.0)).powf(4.0 / 9.0);
-    NEAR * (0.68 + 0.670 * (m.lift * height.powi(3)).powf(0.25) / spread) * m.conduct / height
+    (0.68 + 0.670 * (m.lift * height.powi(3)).powf(0.25) / spread) * m.conduct / height
 }
 
 /// Nusselt's number over the fifth root of Rayleigh's, for a warm part that fades out inside the board and for one
@@ -113,8 +117,13 @@ pub(super) fn blend(a: f64, b: f64) -> f64 {
 }
 
 pub(super) fn radiated(air: &Air, celsius: f64) -> f64 {
+    air.emissivity * black(air, celsius)
+}
+
+/// W/m²K that a black face radiates to surroundings as warm as the air.
+pub(super) fn black(air: &Air, celsius: f64) -> f64 {
     let (t, a) = (celsius + ZERO_C, air.ambient_c + ZERO_C);
-    air.emissivity * RADIATION * (t * t + a * a) * (t + a)
+    RADIATION * (t * t + a * a) * (t + a)
 }
 
 #[cfg(test)]

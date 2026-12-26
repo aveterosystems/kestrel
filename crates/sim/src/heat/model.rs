@@ -6,6 +6,7 @@ use ecad_model::Point;
 
 use super::cables::Lead;
 use super::planes::Planes;
+use super::sinks::Mounted;
 use super::solving::State;
 use super::warm_air::WarmAir;
 use crate::equations::Csr;
@@ -30,6 +31,8 @@ pub(super) const EDGE: usize = 2;
 pub(super) const CASE: usize = 3;
 
 pub(super) const CABLE: usize = 4;
+
+pub(super) const SINK: usize = 5;
 
 pub(super) struct Heated {
     pub name: String,
@@ -60,6 +63,16 @@ pub(super) struct Case {
     pub around: Vec<(u32, f64)>,
 }
 
+impl Case {
+    /// So many square metres of its top and its sides are in the air.
+    pub fn open(&mut self, top: f64, sides: f64) {
+        let shed = top + sides;
+        self.size = (2.0 * shed).sqrt();
+        // Of what a side sees, half is the board.
+        self.seen = (top + sides / 2.0) / shed;
+    }
+}
+
 pub(crate) struct Model {
     pub(super) planes: Planes,
     /// The copper of each layer, and where its values start.
@@ -73,6 +86,8 @@ pub(crate) struct Model {
     pub(super) base: Csr<f64>,
     pub(super) faces: Vec<Face>,
     pub(super) parts: Vec<Heated>,
+    /// One for each heatsink of the setup, in the same order.
+    pub(super) sinks: Vec<Mounted>,
     /// The ends of cables. Their values come last of all.
     pub(super) leads: Vec<Lead>,
     /// Square metres of one face, and metres along the board, for the cooling.

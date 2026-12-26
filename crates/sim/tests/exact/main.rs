@@ -5,12 +5,14 @@
 //! - `plates` and `strips` warm up copper by a part on it, and `strips` also by its own current.
 //! - `still_air` warms boards that lie or stand in still air.
 //! - `vias` takes heat through a board, and `bodies` across the gap under a part.
+//! - `sinks` lets it out through heatsinks.
 //! - `cables` lets heat out, or in, by a wire at the end of a strip.
 
 mod bodies;
 mod cables;
 mod plates;
 mod resistance;
+mod sinks;
 #[path = "../small_boards/mod.rs"]
 mod small_boards;
 mod still_air;
