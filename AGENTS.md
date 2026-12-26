@@ -51,8 +51,24 @@ Someone new should find any piece of code from the folder and file names alone.
 
 ## Commits
 
-- Commit after each working step, with one change in each. The message says what changed for the user or the reader of the code.
+- Commit after each working step, with one change in each. The first line says what was done, and the text below it why.
 - No attribution lines of any kind.
+
+## Pull request titles
+
+GitHub lists the titles in the changelog of each release, so write each one as a line of it. Commits are named the same way.
+
+- Start with a plain verb: Add, Fix, Improve, Change, Remove, Update. Then name the feature or part of the app, as the app itself calls it.
+- State the change. Don't describe its effect, tell a story or make a slogan.
+- For a fix, name what was wrong.
+- It has to make sense to someone who sees only that line. Aim for under 70 characters, with no `feat:` in front. Details go in the description.
+
+| Not | But |
+|---|---|
+| Let typing replace what is in a box | Change text boxes to select the whole value on click |
+| Give the same board the same temperatures every time | Fix heat results differing slightly between runs |
+| Say when a newer release is out | Add a notice when a new version is available |
+| Judge a line by what an edge of its signal meets | Change the impedance check to account for rise time |
 
 ## Rules
 
