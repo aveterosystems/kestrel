@@ -24,6 +24,8 @@ pub(crate) enum FoundKind {
     Sheet,
     /// A net for the copper area that is selected or about to be drawn.
     AreaNet,
+    /// A net for stitching or shielding vias.
+    ViaNet,
 }
 
 /// Where a line of the palette leads.
@@ -34,6 +36,7 @@ enum Destination {
     Net(NetId),
     Sheet(usize),
     AreaNet(NetId),
+    ViaNet(NetId),
 }
 
 /// One line of the palette.
@@ -53,6 +56,7 @@ impl Workspace {
             Some(FoundKind::Part) => "Jump to a part",
             Some(FoundKind::Net) => "Jump to a net",
             Some(FoundKind::AreaNet) => "Choose the net of the copper area",
+            Some(FoundKind::ViaNet) => "Choose the net of the vias",
             _ => "Search or run a command",
         };
         self.inputs.palette.clone().update(cx, |i, cx| {
@@ -122,15 +126,21 @@ impl Workspace {
                 }
             }));
         }
-        if only == Some(FoundKind::AreaNet) {
+        if let Some(kind @ (FoundKind::AreaNet | FoundKind::ViaNet)) = only {
             let found = |name: String, net: NetId| Found {
                 name,
                 sub: String::new(),
                 keys: String::new(),
-                kind: FoundKind::AreaNet,
-                go: Destination::AreaNet(net),
+                kind,
+                go: if kind == FoundKind::AreaNet {
+                    Destination::AreaNet(net)
+                } else {
+                    Destination::ViaNet(net)
+                },
             };
-            all.push(found("No net".into(), NetId::NONE));
+            if kind == FoundKind::AreaNet {
+                all.push(found("No net".into(), NetId::NONE));
+            }
             all.extend(design.facts.net_list.iter().map(|&n| found(design.net_marked(n), n)));
         }
         if want(FoundKind::Sheet) {
@@ -169,6 +179,7 @@ impl Workspace {
                 self.show_sheet(i, cx);
             }
             Destination::AreaNet(n) => self.give_area_net(n, cx),
+            Destination::ViaNet(n) => self.give_via_net(n, window, cx),
         }
         cx.notify();
     }
@@ -238,7 +249,12 @@ impl Workspace {
         let found = over.found.get(i)?;
         let on = over.at_row == Some(i);
         let small = |s: String| div().flex_none().text_size(px(12.)).text_color(theme.ink3).child(s);
-        let kind = ["Command", "Part", "Net", "Sheet", "Net"][found.kind as usize];
+        let kind = match found.kind {
+            FoundKind::Command => "Command",
+            FoundKind::Part => "Part",
+            FoundKind::Sheet => "Sheet",
+            FoundKind::Net | FoundKind::AreaNet | FoundKind::ViaNet => "Net",
+        };
         Some(
             div()
                 .id(i)

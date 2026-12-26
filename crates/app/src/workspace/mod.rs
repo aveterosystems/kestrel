@@ -39,6 +39,7 @@ use crate::{
     board_update::BoardUpdate,
     bom::Bom,
     checks::Checks,
+    copper_jobs::CopperJobs,
     design::{Design, connections::Connections},
     drafting::Drafting,
     drawings::SoloLayer,
@@ -98,6 +99,8 @@ pub(crate) struct Workspace {
     pub refilling: Refilling,
     /// Lays tracks and vias, and drags them.
     pub routing: Routing,
+    /// Teardrops, stitching, shielding and tidying.
+    pub copper_jobs: CopperJobs,
     pub board_update: BoardUpdate,
     /// The comparison with an earlier version.
     pub compare: crate::compare::Compare,

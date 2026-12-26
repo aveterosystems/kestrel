@@ -33,10 +33,14 @@ impl Pours {
     }
 
     pub fn at(&self, board: &Board, at: Point, layers: LayerSet, net: Option<NetId>) -> Option<Hit> {
-        let fits = |hit: &Hit| layers.contains(hit.layer) && net.is_none_or(|net| net == hit.net);
-        let near = self.0.iter().filter(|(bounds, hit)| fits(hit) && bounds.contains(at));
-        let mut near = near.map(|(_, hit)| *hit);
-        near.find(|hit| {
+        let fits = move |hit: &Hit| layers.contains(hit.layer) && net.is_none_or(|net| net == hit.net);
+        self.all_at(board, at).find(fits)
+    }
+
+    /// Every filled piece that a place is in.
+    pub fn all_at<'a>(&'a self, board: &'a Board, at: Point) -> impl Iterator<Item = Hit> + 'a {
+        let near = self.0.iter().filter(move |(bounds, _)| bounds.contains(at));
+        near.map(|(_, hit)| *hit).filter(move |hit| {
             let fill = &board.zones[hit.zone as usize].fills[hit.fill as usize];
             is_inside(&fill.outline, at)
         })

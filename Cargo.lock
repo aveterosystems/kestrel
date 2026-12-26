@@ -1632,6 +1632,7 @@ dependencies = [
  "ecad-check",
  "ecad-connect",
  "ecad-edit",
+ "ecad-fill",
  "ecad-kicad",
  "ecad-model",
  "ecad-rules",

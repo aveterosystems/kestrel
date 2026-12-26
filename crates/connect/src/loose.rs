@@ -14,7 +14,7 @@ use crate::items::Items;
 pub(crate) fn loose_end(items: &Items, slot: Slot) -> Option<Point> {
     let item = &items[slot];
     match (item.id, &item.anchors[..]) {
-        (ItemId::Track(_), &[start, end]) => loose_track(items, slot, item, [start, end]),
+        (ItemId::Track(_), &[start, end]) => loose_track(items, slot, item, [start, end], true),
         (ItemId::Via(_), &[at]) => {
             let mut layers = items.joined(slot).map(|(_, other)| other.first_layer());
             let Some(first) = layers.next() else {
@@ -26,7 +26,17 @@ pub(crate) fn loose_end(items: &Items, slot: Slot) -> Option<Point> {
     }
 }
 
-fn loose_track(items: &Items, slot: Slot, track: &Item, ends: [Point; 2]) -> Option<Point> {
+/// Where a track has an end that nothing meets, where a short track wholly within a pad or via counts as loose too, as
+/// KiCad's cleaner asks with `aIgnoreTracksInPads` off.
+pub(crate) fn dangling_end(items: &Items, slot: Slot) -> Option<Point> {
+    let item = &items[slot];
+    match (item.id, &item.anchors[..]) {
+        (ItemId::Track(_), &[start, end]) => loose_track(items, slot, item, [start, end], false),
+        _ => None,
+    }
+}
+
+fn loose_track(items: &Items, slot: Slot, track: &Item, ends: [Point; 2], in_pads: bool) -> Option<Point> {
     let mut met = [false; 2];
     for (_, other) in items.joined(slot) {
         let hits = ends.map(|end| other.covers(end, track.half_width(), track.layers));
@@ -34,8 +44,8 @@ fn loose_track(items: &Items, slot: Slot, track: &Item, ends: [Point; 2]) -> Opt
             met = [met[0] || hits[0], met[1] || hits[1]];
             continue;
         }
-        // A short track within a zone, pad or via is spare, but not loose.
-        if other.is_fill() || other.is_pad() || matches!(other.id, ItemId::Via(_)) {
+        // A short track within a zone is spare, but not loose, and so is one within a pad or via unless asked.
+        if other.is_fill() || (in_pads && (other.is_pad() || matches!(other.id, ItemId::Via(_)))) {
             return None;
         }
         // Another track that covers both ends only counts for the nearer one.

@@ -105,7 +105,7 @@ impl PairRoute {
     /// Ends the run on two vias and goes on from them on the next layer.
     pub(super) fn through(&mut self, vias: [Via; 2]) {
         let Some((layer, _)) = self.next.take() else { return };
-        self.run.to = Some(End::Vias(vias.clone()));
+        self.run.to = Some(End::Vias(Box::new(vias.clone())));
         let pushed = self.run.pushed.clone();
         let done = std::mem::replace(&mut self.run, Run::on(layer, vias.map(|via| via.at), pushed));
         self.runs.push(done);

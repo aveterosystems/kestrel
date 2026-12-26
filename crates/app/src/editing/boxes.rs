@@ -48,6 +48,14 @@ pub(crate) enum Figure {
     DxfWidth,
     DxfX,
     DxfY,
+    /// How far teardrops reach along a track, as a share of the pad or via, and at most.
+    TeardropLength,
+    TeardropLongest,
+    /// How wide they are where they meet the pad or via, as a share of it, and at most.
+    TeardropWidth,
+    TeardropWidest,
+    /// From one stitching or shielding via to the next.
+    Pitch,
 }
 
 /// The boxes that have been on show, each with what is in it.
@@ -83,6 +91,11 @@ impl Figure {
             Self::DxfWidth => "Line width",
             Self::DxfX => "X",
             Self::DxfY => "Y",
+            Self::TeardropLength => "Length (%)",
+            Self::TeardropLongest => "At most",
+            Self::TeardropWidth => "Width (%)",
+            Self::TeardropWidest => "At most",
+            Self::Pitch => "Pitch",
         }
     }
 
@@ -135,6 +148,7 @@ impl Figure {
     pub(super) fn show(self, value: f64, unit: Unit) -> String {
         match self {
             Self::Priority | Self::Rows | Self::Columns | Self::Count | Self::DxfScale => format!("{value}"),
+            Self::TeardropLength | Self::TeardropWidth => format!("{}", (value * 1000.).round() / 10.),
             Self::Angle | Self::Step => format!("{}", (value * 100.).round() / 100.),
             _ => unit.show(value, 3),
         }

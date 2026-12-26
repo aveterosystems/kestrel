@@ -30,6 +30,9 @@
 //! - [`pair`]: lays both tracks of a differential pair at once
 //! - `drag`: drags a corner, a leg or a via of what is laid
 //! - [`tune`]: makes tracks longer with bends, to a length or a delay
+//! - `teardrops`: teardrops where tracks run out of pads and vias
+//! - `stitching`: vias on a grid over an area, or in rows beside tracks
+//! - `cleanup`: tidying tracks: what is spare goes, and what goes on in a line is joined
 //! - `push`: pushes tracks and vias of other nets aside
 //! - `search`: finds a way through what is on the board
 //! - `tidy`: makes it one that a designer would lay
@@ -41,6 +44,7 @@
 //! - `clash`: what is too close, for the user
 
 mod clash;
+mod cleanup;
 mod drag;
 mod own;
 pub mod pair;
@@ -50,16 +54,21 @@ mod room;
 pub mod route;
 mod search;
 mod shape;
+mod stitching;
+mod teardrops;
 mod tidy;
 mod tool;
 pub mod tune;
 mod world;
 
 pub use clash::{Clash, ClashKind};
+pub use cleanup::{Tidied, Tidy, TidyKind, Tidying, tidy_tracks};
 pub use drag::{Drag, DragOptions, Dragged, NoDrag};
 pub use pair::{NoPair, PairRoute};
 pub use place::{NoVia, PlacedVia, ViaOptions, place_via};
 pub use route::{Fixed, Laid, Mode, Options, Preview, Refusal, Route, Through, Unfinished, Widths};
 pub use shape::Corners;
+pub use stitching::{NoStitch, Stitched, ViaRows, shield_tracks, stitch_vias};
+pub use teardrops::{Teardrops, add_teardrops, remove_teardrops};
 pub use tune::{Gauge, Measure, NoTune, Style, Target, Tune, TuneOptions, Tuned, Tuning};
 pub use world::World;

@@ -14,6 +14,7 @@ use super::fresh::On;
 use super::part::flag_words;
 use super::points::at;
 use super::pour::{joining, zone_connect};
+use super::teardrops::fresh_teardrop;
 use crate::board::PAD_USES;
 use crate::{Error, length, number, quote};
 
@@ -163,6 +164,7 @@ impl Writer<'_> {
         out.push_str(&joining(&p.joining));
         let clearance = if p.joining.hull { "convexhull" } else { "outline" };
         out.push_str(&self.primitives(&p.shape, &format!(" (clearance {clearance})"), name)?);
+        out.push_str(&fresh_teardrop(&p.teardrop));
         let _ = write!(out, " {} ", name());
         out.push_str(&self.pad_padstack(p, |look| self.fresh_look(look, name))?);
         Ok(out + ")")

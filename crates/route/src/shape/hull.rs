@@ -32,7 +32,7 @@ fn corners_of((centre, radius): Round, corners: Corners) -> Vec<Point> {
 }
 
 /// The corners of the smallest convex outline round all points.
-fn convex(points: &mut Vec<Point>) -> Vec<Point> {
+pub(crate) fn convex(points: &mut Vec<Point>) -> Vec<Point> {
     points.sort_unstable();
     points.dedup();
     if points.len() < 3 {

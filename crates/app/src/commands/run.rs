@@ -165,6 +165,9 @@ impl Workspace {
         let sim = |this: &mut Self, s, cx: &mut Context<Self>| {
             this.simulate(s, cx);
         };
+        if self.run_copper_job(id, window, cx) {
+            return cx.notify();
+        }
         match id {
             "vsch" => self.set_view(View::Schematic, cx),
             "vsplit" | "vtwin" => {

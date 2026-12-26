@@ -1,0 +1,122 @@
+//! Teardrops, stitching, shielding and tidying, chosen in their popovers and done as one step to undo.
+
+use super::*;
+
+fn press(cx: &mut VisualTestContext, name: &'static str) {
+    let at = cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} is on show"));
+    cx.simulate_click(at.center(), Modifiers::default());
+    cx.run_until_parked();
+}
+
+fn teardrops(view: &Entity<Workspace>, cx: &VisualTestContext) -> usize {
+    view.read_with(cx, |this, _| {
+        this.design.board.zones.iter().filter(|z| z.teardrop).count()
+    })
+}
+
+fn count(view: &Entity<Workspace>, cx: &VisualTestContext) -> (usize, usize) {
+    view.read_with(cx, |this, _| {
+        (this.design.board.tracks.len(), this.design.board.vias.len())
+    })
+}
+
+/// The small board with its ground area on the top as well as the bottom, so that vias can join the two.
+fn with_ground_both_sides() -> Copy {
+    let file = Copy::new();
+    let text = file.text();
+    let fill = "\t\t(filled_polygon\n\t\t\t(layer \"B.Cu\")";
+    let text = text
+        .replacen("(net \"GND\")\n\t\t(layer \"B.Cu\")", "(net \"GND\")\n\t\t(layers \"F.Cu\" \"B.Cu\")", 1)
+        .replacen(fill, &format!("{}\n{fill}", fill.replace("B.Cu", "F.Cu") + "\n\t\t\t(pts\n\t\t\t\t(xy 102.125 82.125) (xy 147.875 82.125) (xy 147.875 117.875) (xy 102.125 117.875)\n\t\t\t)\n\t\t)"), 1);
+    fs::write(file.path(), text).unwrap();
+    file
+}
+
+#[gpui::test]
+fn teardrops_are_added_where_tracks_leave_pads_and_vias_and_undone(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    run(&view, cx, "tear");
+    press(cx, "addtears");
+    let added = teardrops(&view, cx);
+    assert!(added >= 2, "on the pad and on the via: {added}");
+    assert_eq!(said(&view, cx), format!("Added {added} teardrops."));
+    run(&view, cx, "undo");
+    assert_eq!(teardrops(&view, cx), 0);
+    run(&view, cx, "redo");
+    run(&view, cx, "tear");
+    press(cx, "removetears");
+    assert_eq!(teardrops(&view, cx), 0);
+}
+
+#[gpui::test]
+fn tidying_shows_what_it_will_do_and_does_it_as_one_step(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let first = "\t(segment\n\t\t(start 110.825 100)";
+    let text = file.text();
+    let segment = &text[text.find(first).unwrap()..];
+    let segment = &segment[..segment.find("\n\t)\n").unwrap() + 4];
+    let twice = segment.replace(
+        "40000000-0000-4000-8000-000000000001",
+        "40000000-0000-4000-8000-0000000000ff",
+    );
+    fs::write(file.path(), text.replacen(first, &format!("{twice}{first}"), 1)).unwrap();
+    let (view, cx) = window(&file, cx);
+    let before = count(&view, cx);
+    run(&view, cx, "tidy");
+    let shown = view.read_with(cx, |this, _| this.copper_jobs.tidy.as_ref().map(|(_, t)| t.done.len()));
+    assert!(shown.is_some_and(|n| n >= 1), "{shown:?}");
+    press(cx, "tidynow");
+    assert!(count(&view, cx).0 < before.0);
+    assert!(said(&view, cx).starts_with("Tidied: "));
+    run(&view, cx, "undo");
+    assert_eq!(count(&view, cx), before);
+}
+
+#[gpui::test]
+fn an_area_on_both_sides_is_stitched_and_a_track_shielded(cx: &mut TestAppContext) {
+    let file = with_ground_both_sides();
+    let (view, cx) = window(&file, cx);
+    let before = count(&view, cx);
+    view.update(cx, |this, cx| this.select(Selection::of([Item::Zone(0)]), false, cx));
+    run(&view, cx, "stitch");
+    press(cx, "placerows");
+    let stitched = count(&view, cx).1 - before.1;
+    assert!(stitched > 20, "{stitched} vias, {}", said(&view, cx));
+    view.read_with(cx, |this, _| {
+        let ground = this.design.board.zones[0].net;
+        assert!(this.design.board.vias[before.1..].iter().all(|via| via.net == ground));
+    });
+    run(&view, cx, "undo");
+    assert_eq!(count(&view, cx), before);
+    view.update(cx, |this, cx| this.select(Selection::of([Item::Track(0)]), false, cx));
+    run(&view, cx, "shield");
+    // The net is chosen in the palette, which then opens the popover again.
+    view.update_in(cx, |this, window, cx| {
+        this.copper_jobs.choosing_net = Some(crate::overlays::Popover::Shield);
+        this.open_palette(Some(crate::overlays::FoundKind::ViaNet), window, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_input("GND");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let ground = view.read_with(cx, |this, _| this.design.board.zones[0].net);
+    assert_eq!(view.read_with(cx, |this, _| this.copper_jobs.net), Some(ground));
+    press(cx, "placerows");
+    assert!(count(&view, cx).1 > before.1, "{}", said(&view, cx));
+}
+
+#[gpui::test]
+fn stitching_asks_for_an_area_and_places_nothing_that_would_join_one_layer(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    let before = count(&view, cx);
+    run(&view, cx, "stitch");
+    press(cx, "placerows");
+    assert_eq!(said(&view, cx), "Select one copper area or closed shape first.");
+    view.update(cx, |this, cx| this.select(Selection::of([Item::Zone(0)]), false, cx));
+    run(&view, cx, "stitch");
+    press(cx, "placerows");
+    assert!(said(&view, cx).starts_with("No via fits"), "{}", said(&view, cx));
+    assert_eq!(count(&view, cx), before);
+}

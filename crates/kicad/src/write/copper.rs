@@ -7,6 +7,7 @@ use super::fresh::cover_words;
 use super::motion::Motion;
 use super::names::alike;
 use super::pad::swap_sides;
+use super::teardrops::{BEFORE_IN_VIA, write_teardrop};
 use super::{UNSAVED, Writer};
 use crate::values::point;
 use crate::{Error, Node};
@@ -87,6 +88,9 @@ impl Writer<'_> {
             }
         }
         self.via_sizes(f, node, old, new)?;
+        if old.teardrop != new.teardrop {
+            write_teardrop(f, node, BEFORE_IN_VIA, &new.teardrop)?;
+        }
         self.net_and_lock(f, node, (old.net, old.locked), (new.net, new.locked))
     }
 

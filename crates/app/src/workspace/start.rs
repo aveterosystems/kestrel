@@ -71,6 +71,7 @@ impl Workspace {
             drafting: Drafting::new(&design),
             refilling: Refilling::default(),
             routing: Routing::default(),
+            copper_jobs: Default::default(),
             board_update: BoardUpdate::default(),
             compare: Default::default(),
             dxf: Default::default(),
