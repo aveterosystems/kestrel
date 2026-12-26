@@ -18,8 +18,7 @@ impl Workspace {
             .child(div().text_color(theme.act).child(icon(icons::MARK).size(px(72.))))
             .child(line(format!("Version {}, an early build.", env!("CARGO_PKG_VERSION"))))
             .child(line(
-                "A PCB editor for KiCad projects with built-in simulation. No board has been manufactured from \
-                    its files yet, so run KiCad's checks before ordering."
+                "A PCB editor for KiCad projects with built-in simulation. Run KiCad's checks before you order boards."
                     .into(),
             ))
             .child(line(
