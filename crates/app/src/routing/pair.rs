@@ -42,6 +42,9 @@ impl Workspace {
         let options = Options {
             mode: choices.mode,
             corners: choices.corners,
+            width: self.routing.chosen.pair.0,
+            gap: self.routing.chosen.pair.1,
+            via: self.routing.chosen.via,
             reach,
             grid,
             ..Options::on(self.active_layer())

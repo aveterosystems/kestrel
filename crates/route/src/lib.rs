@@ -69,7 +69,9 @@ pub use drag::{Drag, DragOptions, Dragged, NoDrag};
 pub use fanout::{Direction, Fanout, FanoutOptions, NoFanout, Pattern, fan_out};
 pub use pair::{NoPair, PairRoute};
 pub use place::{NoVia, PlacedVia, ViaOptions, place_via};
-pub use route::{Fixed, Laid, Mode, Options, Preview, Refusal, Route, Through, Unfinished, Widths};
+pub use route::{
+    Fixed, Laid, Mode, Options, Preview, Refusal, Route, Through, USUAL_VIA, USUAL_WIDTH, Unfinished, Widths,
+};
 pub use shape::Corners;
 pub use stitching::{NoStitch, Stitched, ViaRows, shield_tracks, stitch_vias};
 pub use teardrops::{Teardrops, add_teardrops, remove_teardrops};

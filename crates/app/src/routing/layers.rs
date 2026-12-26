@@ -70,7 +70,7 @@ impl Workspace {
     }
 
     /// Takes the route to a layer, or works on that layer when nothing is on its way, and says which it is.
-    fn go_to_layer(&mut self, layer: LayerId, cx: &mut Context<Self>) {
+    pub(super) fn go_to_layer(&mut self, layer: LayerId, cx: &mut Context<Self>) {
         let Some(l) = self.design.copper_at(layer) else { return };
         self.set_layer(l, cx);
         let shown = self.routing_layers().map_or(layer, |(_, to_come, _)| to_come);

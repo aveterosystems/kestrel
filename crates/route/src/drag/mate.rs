@@ -6,7 +6,7 @@ use ecad_rules::ItemId;
 
 use super::{Drag, DragOptions};
 use crate::pair::{halves_nearest, sizes};
-use crate::route::{Mode, ends};
+use crate::route::{Mode, Options, ends};
 use crate::shape::{Path, on_leg};
 use crate::tool::Pen;
 use crate::tune::beside;
@@ -28,7 +28,13 @@ impl Drag {
         let Some(pair) = self.world.rules().pair(track.net) else {
             return;
         };
-        let (width, gap) = sizes(&self.world, [track.net, pair.other], track.layer, self.held.at);
+        let (width, gap) = sizes(
+            &self.world,
+            [track.net, pair.other],
+            track.layer,
+            self.held.at,
+            &Options::on(track.layer),
+        );
         // Halves further apart than half as much again as the pair asks for are not coupled.
         let farthest = (width + gap) as f64 * 1.5;
         let Some(line) = beside(&self.world, &track, pair.other, farthest) else {

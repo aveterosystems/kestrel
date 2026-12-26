@@ -155,3 +155,20 @@ fn a_pair_of_vias_with_no_room_leaves_the_pair_as_it_was() {
             .all(|via| via.at.x < mm(4.0))
     );
 }
+
+#[test]
+fn a_chosen_via_goes_in_from_there_on_and_the_rules_take_over_again() {
+    let board = with_pads(vec![pad(1, (0.0, 0.0)), pad(1, (20.0, 0.0))]);
+    let mut route = start(&board, (0.0, 0.0));
+    let next = |route: &Route| {
+        let via = route.preview().head.vias[0].clone();
+        (via.size, via.drill)
+    };
+    route.move_to(at((5.0, 0.0)));
+    route.change_layer(BOTTOM, Through::All);
+    let usual = next(&route);
+    route.set_via(Some((mm(1.0), mm(0.5))));
+    assert_eq!(next(&route), (mm(1.0), mm(0.5)));
+    route.set_via(None);
+    assert_eq!(next(&route), usual);
+}

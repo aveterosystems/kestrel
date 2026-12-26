@@ -34,6 +34,13 @@ pub(crate) enum Figure {
     TextThickness,
     /// Of the next mounting hole, which is a choice of the tool and not of the selection, as are those below.
     HoleSize,
+    /// Of the next track, via, pair and bends.
+    NextWidth,
+    NextGap,
+    NextVia,
+    NextHole,
+    BendHeight,
+    BendSpacing,
     Rows,
     Columns,
     PitchX,
@@ -79,6 +86,12 @@ impl Figure {
             Self::TextHeight => "Height",
             Self::TextThickness => "Thickness",
             Self::HoleSize => "Drill",
+            Self::NextWidth => "Width",
+            Self::NextGap => "Gap",
+            Self::NextVia => "Diameter",
+            Self::NextHole => "Hole",
+            Self::BendHeight => "Amplitude",
+            Self::BendSpacing => "Spacing",
             Self::Rows => "Rows",
             Self::Columns => "Columns",
             Self::PitchX => "Across",
@@ -199,6 +212,11 @@ impl Workspace {
             .children(wrong.map(|why| div().mt(px(4.)).text_color(theme.err).child(why.to_owned())))
     }
 
+    /// Puts the keyboard in a box that is on show.
+    pub(crate) fn focus_figure(&self, figure: Figure, window: &mut Window, cx: &mut Context<Self>) {
+        self.editing.boxes.focus(&figure, window, cx);
+    }
+
     /// The box for one figure of the selection.
     fn figure_box(&mut self, figure: Figure, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let value = self.figure_of_selection(figure);
@@ -209,9 +227,14 @@ impl Workspace {
         };
         let make = |window: &mut Window, cx: &mut Context<Self>| new_box(figure.name().into(), entered, window, cx);
         let theme = self.theme.clone();
+        let empty = match figure {
+            Figure::BendHeight | Figure::BendSpacing => "Auto",
+            _ if figure.is_for_laying() => "By rules",
+            _ => "Mixed",
+        };
         self.editing
             .boxes
-            .show(&figure, (shown, "Mixed", about), make, &theme, window, cx)
+            .show(&figure, (shown, empty, about), make, &theme, window, cx)
             // Three of them stand beside each other, with room for a place such as -110.490.
             .px(px(6.))
     }

@@ -7,10 +7,10 @@ use super::Through;
 use crate::tool::{Drill, Pen};
 use crate::world::World;
 
-/// What the rules want when nothing at all is said.
-const USUAL_WIDTH: Nm = 200_000;
-const USUAL_VIA: Nm = 600_000;
-const USUAL_HOLE: Nm = 300_000;
+/// How wide a track is when no rule says so.
+pub const USUAL_WIDTH: Nm = 200_000;
+/// The size of a via when no rule says so, and of its hole.
+pub const USUAL_VIA: (Nm, Nm) = (600_000, 300_000);
 
 /// What a track may measure somewhere.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,7 +23,7 @@ pub struct Widths {
 }
 
 impl Widths {
-    fn of(answer: &Answer, usual: Nm) -> Self {
+    pub(crate) fn of(answer: &Answer, usual: Nm) -> Self {
         let least = answer.min.unwrap_or(1).max(1);
         let most = answer.max.map(|most| most.max(least));
         let usual = answer.opt.or(answer.min.filter(|&min| min > 1)).unwrap_or(usual);
@@ -73,8 +73,8 @@ pub(crate) fn drill(
 ) -> Drill {
     let mut drill = Drill {
         net,
-        size: USUAL_VIA,
-        hole: USUAL_HOLE,
+        size: USUAL_VIA.0,
+        hole: USUAL_VIA.1,
         kind,
         span,
         on: world
@@ -87,8 +87,8 @@ pub(crate) fn drill(
     };
     let via = drill.via(at);
     let ask = |constraint| world.rules().ask(constraint, Item::Via(&via), None, None);
-    let sizes = Widths::of(&ask(Constraint::ViaDiameter), USUAL_VIA);
-    let holes = Widths::of(&ask(Constraint::HoleSize), USUAL_HOLE);
+    let sizes = Widths::of(&ask(Constraint::ViaDiameter), USUAL_VIA.0);
+    let holes = Widths::of(&ask(Constraint::HoleSize), USUAL_VIA.1);
     drill.size = chosen.map_or(sizes.usual, |(size, _)| sizes.nearest(size));
     drill.hole = chosen.map_or(holes.usual, |(_, hole)| holes.nearest(hole));
     let ring = ask(Constraint::AnnularWidth).least();

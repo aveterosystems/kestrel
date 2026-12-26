@@ -11,7 +11,7 @@ use ecad_rules::{Constraint, Item};
 use super::{End, Head, PairRoute, Run};
 use crate::push::Pushed;
 use crate::room::Room;
-use crate::route::{Look, Options, Spot, find, only, widths};
+use crate::route::{Look, Mode, Options, Spot, Widths, find, only, widths};
 use crate::shape::{Corners, Path};
 use crate::tool::{Pen, Tool};
 use crate::world::World;
@@ -72,7 +72,6 @@ impl PairRoute {
         let layer = layer.unwrap_or(options.layer);
         let other = find(&world, look(spot.at, only(layer), Some(mate), PARTNER_REACH)).ok_or(NoPair::PartnerFar)?;
         let nets = [spot.net, mate];
-        let (width, gap) = sizes(&world, nets, layer, spot.at);
         let options = Options {
             corners: match options.corners {
                 Corners::Rounded => Corners::FortyFive,
@@ -80,12 +79,13 @@ impl PairRoute {
             },
             ..options
         };
+        let (width, gap) = sizes(&world, nets, layer, spot.at, &options);
         let from = [spot.at, other.at];
         let mut pair = Self {
             wide: wide_room(&world, nets, width, gap, layer, options.corners),
             rooms: half_rooms(&world, nets, width, layer, options.corners),
             via_rooms: Vec::new(),
-            run: Run::on(layer, from, Pushed::default()),
+            run: Run::on(layer, from, (width, gap), Pushed::default()),
             world,
             options,
             nets,
@@ -107,26 +107,35 @@ impl PairRoute {
         let Some((layer, _)) = self.next.take() else { return };
         self.run.to = Some(End::Vias(Box::new(vias.clone())));
         let pushed = self.run.pushed.clone();
-        let done = std::mem::replace(&mut self.run, Run::on(layer, vias.map(|via| via.at), pushed));
+        let done_sizes = self.run.sizes;
+        let done = std::mem::replace(
+            &mut self.run,
+            Run::on(layer, vias.map(|via| via.at), done_sizes, pushed),
+        );
         self.runs.push(done);
-        self.make_rooms();
+        self.make_rooms(self.sizes_to_come());
     }
 
-    /// The rooms for the layer that the run is on.
-    pub(super) fn make_rooms(&mut self) {
+    /// The width and gap for the layer that the run is on.
+    pub(super) fn sizes_to_come(&self) -> (Nm, Nm) {
+        sizes(&self.world, self.nets, self.run.layer, self.run.from[0], &self.options)
+    }
+
+    /// The rooms for the layer that the run is on, at a width and gap.
+    pub(super) fn make_rooms(&mut self, (width, gap): (Nm, Nm)) {
         let layer = self.run.layer;
-        let (width, gap) = sizes(&self.world, self.nets, layer, self.run.from[0]);
-        (self.width, self.gap) = (width, gap);
+        (self.width, self.gap, self.run.sizes) = (width, gap, (width, gap));
         self.wide = wide_room(&self.world, self.nets, width, gap, layer, self.options.corners);
         self.rooms = half_rooms(&self.world, self.nets, width, layer, self.options.corners);
     }
 }
 
 impl Run {
-    fn on(layer: LayerId, from: [Point; 2], pushed: Pushed) -> Self {
+    fn on(layer: LayerId, from: [Point; 2], sizes: (Nm, Nm), pushed: Pushed) -> Self {
         let middle = Point::new((from[0].x + from[1].x) / 2, (from[0].y + from[1].y) / 2);
         Self {
             layer,
+            sizes,
             from,
             middle: Path::at(middle),
             hold: 0.0,
@@ -155,10 +164,16 @@ fn paired_near(world: &World, at: Point, reach: Nm) -> Option<Spot> {
     near.min_by(|a, b| a.at.distance(at).total_cmp(&b.at.distance(at)))
 }
 
-/// The width of each track and the gap between them on a layer, never less than the clearance between them.
-pub(crate) fn sizes(world: &World, nets: [NetId; 2], layer: LayerId, at: Point) -> (Nm, Nm) {
+/// The width of each track and the gap between them on a layer: those chosen as far as the rules allow them, or those
+/// the rules prefer. The gap is never less than the clearance between them.
+pub(crate) fn sizes(world: &World, nets: [NetId; 2], layer: LayerId, at: Point, options: &Options) -> (Nm, Nm) {
     let profiled = world.rules().profile_sizes(nets[0], layer);
-    let width = profiled.map_or_else(|| widths(world, nets[0], layer, at).usual, |(width, _)| width);
+    let allowed = widths(world, nets[0], layer, at);
+    let width = match (options.width, options.mode) {
+        (None, _) => profiled.map_or(allowed.usual, |(width, _)| width),
+        (Some(width), Mode::Mark) => width.max(1),
+        (Some(width), _) => allowed.nearest(width),
+    };
     let track = |net| Track {
         shape: TrackShape::Line { start: at, end: at },
         width,
@@ -174,7 +189,10 @@ pub(crate) fn sizes(world: &World, nets: [NetId; 2], layer: LayerId, at: Point) 
         Some(Item::Track(&second)),
         Some(layer),
     );
-    let gap = profiled.and_then(|(_, gap)| gap).or(asked.opt).unwrap_or(asked.least());
+    let gap = match options.gap {
+        None => profiled.and_then(|(_, gap)| gap).or(asked.opt).unwrap_or(asked.least()),
+        Some(gap) => Widths::of(&asked, asked.least()).nearest(gap),
+    };
     // The halves are copper of two nets, so the clearance between them holds as well, as KiCad's router keeps it.
     let apart = world.rules().ask(
         Constraint::Clearance,

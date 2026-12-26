@@ -2,8 +2,6 @@
 
 use gpui::{Context, Div, ParentElement, SharedString, Styled, div, px};
 
-use ecad_model::{Nm, mm};
-
 use super::choices::{CORNERS, MODES, RoutingChoices, STYLES, THROUGH, TUNED, name};
 use crate::{
     overlays::{MenuLine, OverlayContent},
@@ -18,11 +16,6 @@ struct Choice {
     now: SharedString,
     lines: fn(&Workspace) -> Vec<MenuLine>,
 }
-
-/// The heights of bends to choose from, in millimetres. None follows the pointer.
-const AMPLITUDES: [f64; 7] = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0];
-/// The spacings of bends to choose from, in millimetres. None takes what the width and the rules suggest.
-const SPACINGS: [f64; 6] = [0.2, 0.3, 0.4, 0.6, 0.8, 1.0];
 
 impl Workspace {
     /// Everything there is to choose for the tool in hand.
@@ -49,7 +42,17 @@ impl Workspace {
                 },
             });
         }
-        if self.why_one_kind_of_via().is_none() {
+        if self.why_one_kind_of_via().is_some() {
+            return all;
+        }
+        if self.tool == "via" {
+            all.push(Choice {
+                command: "viakind",
+                title: "Joins",
+                now: self.name_of_next_span().into(),
+                lines: Self::span_lines,
+            });
+        } else {
             all.push(Choice {
                 command: "viakind",
                 title: "Vias",
@@ -63,10 +66,10 @@ impl Workspace {
         all
     }
 
-    /// What there is to choose for tuning: the style of the bends, what is tuned on a pair, and their size.
+    /// What there is to choose for tuning: the style of the bends, and what is tuned on a pair. Their size is in the
+    /// panel.
     fn tuning_choices(&self) -> Vec<Choice> {
         let now = self.settings.routing;
-        let size = |value: Option<Nm>| value.map_or("Auto".to_owned(), |v| self.unit().full(v as f64, 2));
         vec![
             Choice {
                 command: "corners",
@@ -83,22 +86,6 @@ impl Workspace {
                 title: "On a pair",
                 now: name(&TUNED, now.skew).into(),
                 lines: |this| lines(TUNED, this.settings.routing.skew, |choices, skew| choices.skew = skew),
-            },
-            Choice {
-                command: "amplitudemore",
-                title: "Amplitude",
-                now: size(now.amplitude).into(),
-                lines: |this| {
-                    sizes(this, &AMPLITUDES, this.settings.routing.amplitude, |c, v| {
-                        c.amplitude = v
-                    })
-                },
-            },
-            Choice {
-                command: "spacingmore",
-                title: "Spacing",
-                now: size(now.spacing).into(),
-                lines: |this| sizes(this, &SPACINGS, this.settings.routing.spacing, |c, v| c.spacing = v),
             },
         ]
     }
@@ -149,22 +136,6 @@ impl Workspace {
             .child(title)
             .child(open_list(button, cx, lines))
     }
-}
-
-/// Sizes to choose from in the unit that is shown, after one that is worked out by itself.
-fn sizes(this: &Workspace, all: &[f64], now: Option<Nm>, set: fn(&mut RoutingChoices, Option<Nm>)) -> Vec<MenuLine> {
-    let unit = this.unit();
-    let auto = MenuLine::new("Auto", move |this: &mut Workspace, _, cx| {
-        this.choose_routing(cx, |c| set(c, None))
-    });
-    let each = all.iter().map(|&size| {
-        let value = Some(mm(size));
-        MenuLine::new(unit.full(mm(size) as f64, 2), move |this: &mut Workspace, _, cx| {
-            this.choose_routing(cx, |c| set(c, value))
-        })
-        .on(now == value)
-    });
-    std::iter::once(auto.on(now.is_none())).chain(each).collect()
 }
 
 /// The list to choose from, with what is chosen ticked.

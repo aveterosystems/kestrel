@@ -46,7 +46,7 @@ use head::Head;
 pub use options::{Mode, Options, Through};
 pub(crate) use pushing::part_of;
 pub use result::{Laid, Preview};
-pub use sizes::Widths;
+pub use sizes::{USUAL_VIA, USUAL_WIDTH, Widths};
 pub(crate) use sizes::{clearance, drill, span_to, widths};
 pub(crate) use spot::{Look, Spot, ends, find, look_for, only};
 pub use stage::Fixed;

@@ -6,6 +6,8 @@
 //! - `summary`: what became of the pads, in words
 
 mod popover;
+
+pub(crate) use popover::span_name;
 mod summary;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};

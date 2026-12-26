@@ -10,11 +10,12 @@
 //! - `choices`: what is chosen for tracks; `choosers`: where that is shown and changed
 //! - `commands`: the commands of the tools, and their keys
 //! - `picture`: what is drawn; `readout`: the note at the pointer; `words`: what is in the way, in words
-//! - `properties`: the panel; `width_box`: the box for the width in it
+//! - `properties`: the panel; `size_boxes`: the sizes and layers in it; `chosen`: those chosen for what is laid next
 
 mod by_itself;
 mod choices;
 pub(crate) mod choosers;
+mod chosen;
 mod commands;
 mod drag;
 mod end;
@@ -24,17 +25,17 @@ mod picture;
 mod properties;
 mod readout;
 mod ready;
+mod size_boxes;
 mod start;
 mod tune;
 mod vias;
 mod way;
-mod width_box;
 mod words;
 
 use std::sync::Arc;
 
 use ecad_edit::Outcome;
-use ecad_model::{NetId, Nm};
+use ecad_model::NetId;
 use ecad_render::Laying;
 use ecad_route::{NoVia, PlacedVia, World};
 use gpui::{AppContext, Context, Task};
@@ -42,13 +43,13 @@ use gpui::{AppContext, Context, Task};
 use crate::{drawings::DrawingId, workspace::Workspace};
 use by_itself::Search;
 pub(crate) use choices::{RoutingChoices, after, name};
+use chosen::Chosen;
 use drag::Dragging;
 pub(crate) use layers::PIXELS_FOR_A_LAYER;
 use pair::PairTrack;
 use ready::Wish;
 use tune::Tuning;
 use way::Track;
-use width_box::WidthBox;
 
 /// The tools that lay copper, and what they are doing.
 #[derive(Default)]
@@ -65,9 +66,7 @@ pub(crate) struct Routing {
     landed: Option<(u64, Arc<Laying>)>,
     /// A net to say how much is left of, once that is known.
     tell: Option<NetId>,
-    /// The width that was chosen last, and the net it was chosen for.
-    width: Option<(NetId, Nm)>,
-    width_box: Option<WidthBox>,
+    chosen: Chosen,
     /// How far the wheel has turned towards the next layer, as a trackpad turns it a little at a time.
     wheel: f32,
 }

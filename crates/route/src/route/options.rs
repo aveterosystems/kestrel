@@ -46,6 +46,8 @@ pub struct Options {
     pub corners: Corners,
     /// `None` takes what the rules prefer.
     pub width: Option<Nm>,
+    /// Between the halves of a pair, edge to edge. `None` takes what the rules prefer.
+    pub gap: Option<Nm>,
     /// Size and hole. `None` takes what the rules prefer.
     pub via: Option<(Nm, Nm)>,
     /// How far from a thing the pointer may be and still mean it, which depends on the zoom.
@@ -64,6 +66,7 @@ impl Options {
             mode: Mode::default(),
             corners: Corners::default(),
             width: None,
+            gap: None,
             via: None,
             reach: 0,
             grid: 0,

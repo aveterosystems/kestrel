@@ -45,7 +45,7 @@ fn each_choice_has_a_key_before_and_during_a_track(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_kind_of_via_steps_with_kicad_keys_and_says_when_it_is_fixed(cx: &mut TestAppContext) {
+fn the_kind_of_via_steps_with_kicad_keys_for_routes_and_for_one_placed_alone(cx: &mut TestAppContext) {
     let file = with_area();
     let (view, cx) = window(&file, cx);
     view.update(cx, |this, _| {
@@ -54,7 +54,8 @@ fn the_kind_of_via_steps_with_kicad_keys_and_says_when_it_is_fixed(cx: &mut Test
     press(cx, "x alt-shift-v");
     assert_eq!(choices(&view, cx).2, Through::Between);
     run(&view, cx, "via");
+    // A via placed alone has the layers it joins to choose instead.
     press(cx, "alt-shift-v");
     assert_eq!(choices(&view, cx).2, Through::Between);
-    assert_eq!(said(&view, cx), "A via placed by itself goes through the board.");
+    assert_eq!(said(&view, cx), "Joins: F.Cu to In1.Cu.");
 }

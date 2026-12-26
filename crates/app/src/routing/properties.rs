@@ -23,7 +23,7 @@ const KEYS: [(&str, &str); 10] = [
     ("takeback", "Take back a click"),
     ("endhere", "End it here"),
     ("finish", "Finish by itself"),
-    ("routeoptions", "Type a width"),
+    ("routeoptions", "Type a size"),
 ];
 
 /// The keys worth knowing while tuning.
@@ -48,7 +48,8 @@ impl Workspace {
         let net = match &self.routing.now {
             Some(UnderWay::Track(track)) => Some(track.route.net()),
             Some(UnderWay::Search(search)) => Some(search.net),
-            None if self.lays_copper() && self.selection == Selection::Nothing => None,
+            // The via tool selects what it has placed, and goes on.
+            None if self.lays_copper() && (self.selection == Selection::Nothing || self.tool == "via") => None,
             _ => return None,
         };
         let title = match net {
@@ -62,11 +63,9 @@ impl Workspace {
             }
             .to_owned(),
         };
-        let about = net.filter(|net| *net != NetId::NONE);
-        let about = match about {
+        let about = match net.filter(|net| *net != NetId::NONE) {
             Some(net) => format!("Routing, {} class", self.design.class_name(net)),
-            None if self.tool == "tune" => "Click a track or one half of a pair.".to_owned(),
-            None => String::new(),
+            None => self.about_tool(),
         };
         let mut buttons = vec![];
         if self.is_searching() {
@@ -78,11 +77,16 @@ impl Workspace {
             buttons.extend(self.head_commands(&[("finish", "Finish by itself")], cx));
         }
         let mut out = vec![self.heading(title, about, buttons)];
-        if let Some(track) = self.routing.track() {
-            let figures = self.track_figures(track);
-            let width = self.width_boxes(window, cx);
-            let unit = self.unit().name();
-            out.push(self.section("This track", unit, vec![width, figures], window, cx));
+        if !self.is_searching() {
+            let figures = self.routing.track().map(|track| self.track_figures(track));
+            match self.tool {
+                "via" => out.push(self.via_section(window, cx)),
+                "tune" => out.push(self.bend_section(window, cx)),
+                _ => {
+                    out.push(self.track_section(figures, window, cx));
+                    out.push(self.via_section(window, cx));
+                }
+            }
         }
         if self.tool == "route" {
             let keys = KEYS.map(|(id, what)| row(self.keys.text(id), what));
@@ -91,6 +95,20 @@ impl Workspace {
             out.push(self.section("While routing", "", vec![list], window, cx));
         }
         Some(out)
+    }
+
+    /// What the tool in hand waits for, or the net that the next via would join.
+    fn about_tool(&self) -> String {
+        match (self.tool, &self.routing.via) {
+            ("via", Some(Ok(placed))) if placed.via.net != NetId::NONE => {
+                let (net, class) = (placed.via.net, self.design.class_name(placed.via.net));
+                format!("{}, {class} class", self.design.net_name(net))
+            }
+            ("via", _) => "Click a track, pad or copper area.".to_owned(),
+            ("tune", _) => "Click a track or one half of a pair.".to_owned(),
+            ("pair", _) => "Click a pad of a pair.".to_owned(),
+            _ => "Click a pad, via or track.".to_owned(),
+        }
     }
 
     /// The panel while a pair or bends are on their way.
@@ -111,9 +129,9 @@ impl Workspace {
         };
         let title = self.design.net_marked(net);
         let mut out = vec![self.heading(title, about.to_owned(), vec![])];
-        let unit = self.unit().name();
-        out.push(self.section("Now", unit, vec![figures], window, cx));
         if self.tool == "pair" {
+            out.push(self.track_section(Some(figures), window, cx));
+            out.push(self.via_section(window, cx));
             let for_pairs = [
                 "vianext",
                 "layerlist",
@@ -126,8 +144,10 @@ impl Workspace {
             let keys = keys.map(|(id, what)| row(self.keys.text(id), *what));
             let list = pairs(&self.theme, keys.filter(|(keys, _)| !keys.is_empty()).collect());
             out.push(self.section("While routing", "", vec![list], window, cx));
-        }
-        if self.tool == "tune" {
+        } else {
+            let unit = self.unit().name();
+            out.push(self.section("Now", unit, vec![figures], window, cx));
+            out.push(self.bend_section(window, cx));
             let keys = TUNING_KEYS.map(|(id, what)| row(self.keys.text(id), what));
             let list = pairs(
                 &self.theme,
@@ -139,17 +159,7 @@ impl Workspace {
     }
 
     fn pair_figures(&self, pair: &PairTrack) -> AnyElement {
-        let unit = self.unit();
-        let (width, gap) = pair.route.sizes();
-        let rows = vec![
-            (
-                "Layer".into(),
-                self.layer_named(pair.layer_to_come()).into_any_element(),
-            ),
-            row("Width", unit.full(width as f64, 3)),
-            row("Gap", unit.full(gap as f64, 3)),
-            row("Other half", self.design.net_marked(pair.route.nets()[1])),
-        ];
+        let rows = vec![row("Other half", self.design.net_marked(pair.route.nets()[1]))];
         div().mt(px(7.)).child(pairs(&self.theme, rows)).into_any_element()
     }
 
@@ -179,13 +189,7 @@ impl Workspace {
             .connections
             .as_ref()
             .map(|c| c.length_of(route.net()).total() as f64);
-        let mut rows = vec![
-            (
-                "Layer".into(),
-                self.layer_named(track.layer_to_come()).into_any_element(),
-            ),
-            row("Length", unit.full(long, 2)),
-        ];
+        let mut rows = vec![row("Length", unit.full(long, 2))];
         rows.extend(before.map(|before| row("Net total", unit.full(before + long, 2))));
         rows.push(row("Clearance", unit.full(route.clearance() as f64, 3)));
         let any = preview.head.tracks.first().or(preview.fixed.tracks.last());

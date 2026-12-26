@@ -130,7 +130,7 @@ impl Workspace {
 }
 
 /// Such as "Through", "F.Cu to In1.Cu" or "F.Cu to In1.Cu, micro".
-fn span_name(board: &Board, span: &ViaSpan) -> String {
+pub(crate) fn span_name(board: &Board, span: &ViaSpan) -> String {
     if Some(*span) == board.through_span() {
         return "Through".into();
     }

@@ -35,6 +35,7 @@ impl Workspace {
         let options = Options {
             mode: choices.mode,
             corners: choices.corners,
+            via: self.routing.chosen.via,
             reach,
             grid,
             ..Options::on(start.layer)
@@ -47,7 +48,7 @@ impl Workspace {
         if start.net.is_some_and(|wanted| wanted != net) {
             return self.flash("Start on a pad, via or track.", cx);
         }
-        if let Some((_, width)) = self.routing.width.filter(|chosen| chosen.0 == net) {
+        if let Some(width) = self.routing.chosen.width_for(net) {
             route.set_width(Some(width));
         }
         // Its net lights up from there.
