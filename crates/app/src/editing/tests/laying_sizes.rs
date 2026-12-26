@@ -145,3 +145,24 @@ fn what_was_typed_counts_when_the_box_is_left(cx: &mut TestAppContext) {
     press(cx, "enter");
     assert_eq!(shown(&view, cx, Figure::NextHole), Some(0.5));
 }
+
+#[gpui::test]
+fn what_a_net_asks_for_itself_shows_while_it_is_routed_and_a_layer_it_is_kept_off_is_named(cx: &mut TestAppContext) {
+    let file = with_area();
+    let rules = r#"(version 1)
+(rule own (condition "A.NetName == 'OUT'")
+    (constraint track_width (opt 0.35mm)) (constraint via_diameter (opt 0.9mm)) (constraint hole_size (opt 0.4mm)))
+(rule off (layer "B.Cu") (condition "A.NetName == 'OUT'") (constraint disallow track))
+(rule off (layer inner) (condition "A.NetName == 'OUT'") (constraint disallow track))
+"#;
+    fs::write(file.0.join("small.kicad_dru"), rules).unwrap();
+    let (view, cx) = window(&file, cx);
+    press(cx, "p t");
+    click(&view, cx, 121., 110.);
+    let sizes = [Figure::NextWidth, Figure::NextVia, Figure::NextHole].map(|figure| shown(&view, cx, figure));
+    assert_eq!(sizes, [Some(0.35), Some(0.9), Some(0.4)]);
+    press(cx, "pagedown");
+    assert_eq!(said(&view, cx), "The rules keep this net off B.Cu.");
+    press(cx, "*");
+    assert_eq!(said(&view, cx), "The rules keep this net on F.Cu.");
+}
