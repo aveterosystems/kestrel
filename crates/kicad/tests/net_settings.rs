@@ -131,7 +131,7 @@ fn a_new_class_stands_before_the_others_and_a_missing_file_is_made() {
     let (_, _, text) = changed(&folder, FILE, |nets| nets.classes.push(class()));
     let new = "      {\n        \"name\": \"New\",\n        \"pcb_color\": \"rgba(0, 0, 0, 0.000)\",\n        \
                \"priority\": -1,\n        \"schematic_color\": \"rgba(0, 0, 0, 0.000)\",\n        \"track_width\": \
-               0.5\n      },\n      {\n        \"bus_width\"";
+               0.5,\n        \"tuning_profile\": \"\"\n      },\n      {\n        \"bus_width\"";
     assert_eq!(text, FILE.replace("      {\n        \"bus_width\"", new));
 
     let path = folder.0.join("other.kicad_pro");

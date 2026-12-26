@@ -173,6 +173,8 @@ impl NetFile {
             ("name", Value::from(&*class.values.name)),
             ("pcb_color", text_of_colour(class.board_colour).into()),
             ("schematic_color", text_of_colour(class.sheet_colour).into()),
+            // KiCad 10 leaves out every class of a file in which one is without it.
+            ("tuning_profile", "".into()),
         ];
         if self.version >= PRIORITIES {
             all.push(("priority", class.priority.into()));
