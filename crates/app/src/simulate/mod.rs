@@ -3,7 +3,8 @@
 //! - `rails`: which nets carry supply, and what feeds and loads them, judged from names and pins
 //! - `setup`: writing what the user says into the solver's setup, and saving it
 //! - `trial`: what is worked out before the user has said what any part takes
-//! - `cables`: the cables of connectors, and `chips`: what data sheets say of parts, in the setup
+//! - `cables`: the cables of connectors, `chips`: what data sheets say of parts, and `heatsinks`: what stands on them, in
+//!   the setup
 //! - `readings`: temperatures measured on the real board, in the setup
 //! - `figures`: reading and writing figures with units; `fields`: the boxes they are typed in
 //! - `flow`: what one track or via has to carry, by the answer or by what the setup draws
@@ -21,6 +22,7 @@ mod drawn_text;
 mod fields;
 mod figures;
 mod flow;
+mod heatsinks;
 mod panel;
 mod part_heat;
 mod picture;
@@ -38,6 +40,8 @@ mod tests;
 mod tests_cables;
 #[cfg(test)]
 mod tests_chips;
+#[cfg(test)]
+mod tests_heatsinks;
 #[cfg(test)]
 mod tests_readings;
 #[cfg(test)]
@@ -86,6 +90,8 @@ enum Figure {
     Watts(usize),
     /// What a part's data sheet says of its body.
     Body(usize, BodyFigure),
+    /// What the heatsink on a part is like.
+    Sink(usize, SinkFigure),
     Air,
     /// How fast the air moves.
     Wind,
@@ -127,6 +133,21 @@ enum BodyFigure {
     ToTop,
     Metal,
     Height,
+}
+
+/// Figures of a heatsink: its sizes in mm, its number of fins, its maker's K/W to the air and the rise in K at which that
+/// holds, and the K·cm²/W of the pad under it.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum SinkFigure {
+    Length,
+    Width,
+    Height,
+    Base,
+    Fins,
+    FinWidth,
+    ToAir,
+    AtRise,
+    Pad,
 }
 
 /// The state of the Simulate view.

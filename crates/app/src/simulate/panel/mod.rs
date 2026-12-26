@@ -4,7 +4,8 @@
 //! - `heading`: the result in one figure, at the top
 //! - `verdict`: whether the board passes, for a board with nothing selected
 //! - `power`: voltage drop and current density
-//! - `heat`: temperatures; `chips`: what data sheets say of the parts; `cables`: what leaves the board by wire; `surroundings`: the air
+//! - `heat`: temperatures; `chips`: what data sheets say of the parts; `surroundings`: the air
+//! - `heatsinks`: what stands on the parts; `cables`: what leaves the board by wire
 //! - `readings`: what was measured on the real board
 //! - `copper`: how thick the outer copper counts
 //! - `board_signals`: what signals lose where they change layer, and the list of them all
@@ -27,6 +28,7 @@ mod edge_chart;
 mod edge_ends;
 mod heading;
 mod heat;
+mod heatsinks;
 mod places;
 mod power;
 mod protocols;

@@ -96,6 +96,18 @@ pub(super) fn assumptions(setup: &Setup, outer: &[OuterLayer], study: Study) -> 
         if !setup.readings.is_empty() {
             out.push("Temperatures corrected by the measured ones.".into());
         }
+        if !sinks(setup).is_empty() {
+            out.push("Heatsinks: aluminium, in the middle of the part, in room air.".into());
+            if air.speed > 0.0 && air.film.is_none() {
+                out.push(
+                    match air.wind_from {
+                        None => "Wind blows along the heatsink fins.",
+                        Some(_) => "Wind across heatsink fins isn't counted.",
+                    }
+                    .into(),
+                );
+            }
+        }
         if !setup.cables.is_empty() {
             out.push(
                 "Cables: one long, straight, level wire per pin in still air. The connector isn't modelled.".into(),
@@ -103,6 +115,12 @@ pub(super) fn assumptions(setup: &Setup, outer: &[OuterLayer], study: Study) -> 
         }
     }
     out
+}
+
+/// The parts whose heatsink counts.
+fn sinks(setup: &Setup) -> Vec<&str> {
+    let whole = setup.heatsinks.iter().filter(|s| s.is_complete());
+    whole.map(|s| &*s.part).collect()
 }
 
 fn side(from: WindFrom) -> &'static str {
@@ -134,6 +152,7 @@ pub(super) fn unmeasured(setup: &Setup, face_m2: f64, layers: usize, hottest: f6
         (layers > MEASURED_LAYERS, "a board with this many layers"),
         (rise > MEASURED_RISE, "a board this hot"),
         (!setup.cables.is_empty(), "a cable of a known size"),
+        (!sinks(setup).is_empty(), "a heatsink on a board"),
     ]
     .into_iter()
     .filter(|w| w.0)
@@ -150,14 +169,17 @@ pub(super) fn left_out(setup: &Setup, study: Study) -> Vec<String> {
     }
     if study != Study::Power {
         let cabled: Vec<&str> = setup.cables.iter().map(|c| &*c.part).collect();
-        out.push(if cabled.is_empty() {
-            "Enclosures, heatsinks, nearby boards and heat through cables aren't included.".into()
-        } else {
-            format!(
-                "Enclosures, heatsinks, nearby boards and cables other than at {} aren't included.",
-                cabled.join(", ")
-            )
-        });
+        let cables = match cabled.as_slice() {
+            [] => "heat through cables".into(),
+            names => format!("cables other than at {}", names.join(", ")),
+        };
+        let sinks = match sinks(setup).as_slice() {
+            [] => "heatsinks".into(),
+            names => format!("heatsinks other than on {}", names.join(", ")),
+        };
+        out.push(format!(
+            "Enclosures, nearby boards, {sinks} and {cables} aren't included."
+        ));
         out.push("Parts don't block air or radiate unless they have a junction-to-case value.".into());
         if setup.air.film.is_none() {
             out.push("Still-air cooling is based on the size of the warm area.".into());

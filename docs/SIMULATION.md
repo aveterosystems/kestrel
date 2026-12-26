@@ -90,6 +90,32 @@ A pad at least twice as large as any with another number is a tab, on which the 
 
 **What this gets wrong.** The body has one temperature. A large thin package is much cooler at its edges than in its middle, so it sends more across the gap here than it does. The chip's place on a tab is not known.
 
+### Heatsinks
+
+A sink sits on the middle of a part's top, across the pad you name. It is described by its fins, or by the K/W of its data sheet. It counts once every figure is there, the pad included, as no pad is usual enough to stand for the others.
+
+**One more value.** The hottest spot of the sink's base, over the part, gets a temperature of its own. The heat comes from the body through the resistance to its top and the pad, spreads in the base and leaves by the fins. Where a base reaches past its part, the board under it loses its open air and is joined to the sink across the still gap between them.
+
+| What | Figure | From |
+|---|---|---|
+| Fins upright, still air | parallel plates at one temperature | Bar-Cohen and Rohsenow, as in [Kirinčić, Fadiga and Delač, 2025](https://www.mdpi.com/2673-7264/5/4/57), equation 12 |
+| Fins up or down on a level board | fits for each | [Tari and Mehrtash, 2013](https://users.metu.edu.tr/itari/TariMehrtashATE2013.pdf), section 3.4 |
+| Wind between the fins | developing flow | Teertstra, Yovanovich and Culham, 1999, as in [Simons, 2003](https://www.electronics-cooling.com/?p=256) |
+| Wind that goes round the sink instead | what the fins hold back against the speed of the open wind | [Simons and Schmidt](https://www.electronics-cooling.com/?p=20692) with a duct without end; pressure drop by [Culham and Muzychka](https://www.electronics-cooling.com/?p=264) |
+| Radiation between the fins | what gets out of the gap | [Shabany, 2008](https://www.electronics-cooling.com/?p=393) |
+| Spreading in the base | from a round spot to a round plate | Lee, Song, Au and Moran, 1995, as in [Simons, 2004](https://www.electronics-cooling.com/?p=289) |
+| Aluminium | 150 W/mK; radiates 0.03 bare and 0.89 black anodised | [measured by Zhang](https://summit.sfu.ca/_flysystem/fedora/sfu_migrate/19732/etd20527.pdf), page 54 |
+
+**What this gets wrong.**
+
+- **No measured case has a sink on a part on a board.** The formulas were held against sinks heated alone.
+- The sink stands in the air of the room, not in what the board has warmed.
+- The fits for level boards were made on sinks 250 to 340 mm long and hold down to 127 mm against measurements. For shorter ones, which is most sinks on boards, they are carried on past that.
+- Nothing covers fins that run level on an upright board. In still air only the outer faces and the radiation count there, which is too warm, and the panel says so.
+- Wind counts only along the fins. From a side that is not known it is taken to blow along them, which is the best case.
+- Fins 2 mm apart in slow wind come out much too warm, as the air that leaves by their open tops is not known of.
+- A data sheet value is used as it is. In still air it is worse when the sink is cooler than it was at the maker's, and the panel says so when you give that rise.
+
 ### Cables
 
 A cable you give to a connector takes heat off its pins, or brings some when its own current makes it warmer than the board. It is one wire at each pin, and pads with the same number are one pin.
@@ -553,6 +579,7 @@ A stop took at most 36 ms on the three smaller boards, 0.25 s on Video and 2.1 s
 - Under Measured you type what you measured: the top of a part, its chip, the board under it, or any place you click. Turn off "Measured with these settings" and the readings still count while you try another power, other air or another layout.
 - Beside each temperature stands its likely range. The panel says so when the board is smaller, larger, hotter or has more layers than any that was measured, and when the air is faster or comes from a side that is not known.
 - Under Chips, each part that gives off heat takes what its data sheet says: the resistance to the board and to the top, the metal under the chip, and its height. It then shows the chip and the top as well.
+- Under Heatsinks, any part with a power can be given one. It shows how warm the sink gets and the watts it takes off.
 - A connector gets its cable under Heat: its size in mm² or AWG, the pins that have a wire, insulated or bare, and whether the size is a guess. Pads that only hold a part to the board, which KiCad calls MP, have none unless you name them.
 - Vias whose hole in the file cannot be real (under 0.05 mm, or wider than the via) stop the solve until you say what size to take for them.
 
@@ -571,7 +598,7 @@ A stop took at most 36 ms on the three smaller boards, 0.25 s on Video and 2.1 s
 
 - Steady current only: no switching, ripple, start-up or short overloads.
 - Etching, which makes tracks narrower at the top, copper roughness and solder mask are left out.
-- Enclosures, heatsinks and parts that block the air are left out. So are cables, unless you give a connector its own, and then short cables, bundles and the metal of the connector are. Tall parts stir the air behind them but do not shade their neighbours.
+- Enclosures and parts that block the air are left out. Heatsinks are plate fins of aluminium or a data sheet value: no pins, no fans on them, no sink across several parts. Cables are left out, unless you give a connector its own, and then short cables, bundles and the metal of the connector are. Tall parts stir the air behind them but do not shade their neighbours.
 - Filled and capped vias are treated as plain ones.
 - Heat meshes stop at about 3 million squares and laminate squares at 0.1 mm, so the estimate for a large board can stay at 2 to 6 %.
 
