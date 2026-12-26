@@ -42,7 +42,7 @@ Tracks walk around obstacles or push them aside. While you route, the panel show
 
 There's nothing to import. Kestrel only rewrites the parts of a file you changed, so your diffs stay small, and anything it doesn't recognise is left as it was. Someone else on the project can carry on using KiCad.
 
-It also has the things you'd expect from a PCB editor: differential pairs, length tuning, design rule checks (including KiCad custom rules), symbol and footprint editors, a 3D view, a parts list, and Gerber, ODB++, IPC-2581, STEP and PDF output. [PARITY.md](docs/PARITY.md) compares it with Altium Designer and KiCad feature by feature.
+It also has the things you'd expect from a PCB editor: differential pairs, length tuning, design rule checks (including KiCad custom rules), symbol and footprint editors, a 3D view, a parts list, and Gerber, ODB++, IPC-2581, STEP and PDF output. [PARITY.md](docs/PARITY.md) goes through what Altium Designer and KiCad have and when each thing is planned here.
 
 ## When not to use it
 
