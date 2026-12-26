@@ -5,7 +5,7 @@ use std::{
 
 use ecad_model::{LayerId, Point};
 use ecad_sim::{Aim, Failure, News};
-use gpui::{Entity, TestAppContext, VisualTestContext, px, size};
+use gpui::{Context, Entity, TestAppContext, VisualTestContext, px, size};
 
 use crate::{
     design::open::open_design,
@@ -33,16 +33,19 @@ pub(super) fn copy_of(folder: &str, project: &str, what: &str) -> (PathBuf, Path
     (dir, project)
 }
 
-/// Answers the question that was asked, if there is one.
+/// Answers the question that was asked.
 pub(super) fn solve(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
-    view.update(cx, |w, cx| {
-        let (setup, study) = w.simulation.question.clone().unwrap();
-        let mut solver = ecad_sim::Solver::new(&w.design.board);
-        let made = solver.solve(&setup, study, &Aim::default(), &ecad_sim::Control::default(), |_| ());
-        let news = made.map_or_else(News::Failed, News::Answer);
-        w.hear_from_solver(w.simulation.asked, news, cx);
-    });
+    view.update(cx, answer);
     cx.run_until_parked();
+}
+
+/// The same from within the window.
+pub(crate) fn answer(w: &mut Workspace, cx: &mut Context<Workspace>) {
+    let (setup, study) = w.simulation.question.clone().unwrap();
+    let mut solver = ecad_sim::Solver::new(&w.design.board);
+    let made = solver.solve(&setup, study, &Aim::default(), &ecad_sim::Control::default(), |_| ());
+    let news = made.map_or_else(News::Failed, News::Answer);
+    w.hear_from_solver(w.simulation.asked, news, cx);
 }
 
 #[test]

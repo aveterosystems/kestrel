@@ -26,7 +26,7 @@ mod signals;
 mod solver;
 mod stale;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod trial;
 
 use std::collections::{HashMap, HashSet};
