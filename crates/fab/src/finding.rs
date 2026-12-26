@@ -38,6 +38,8 @@ pub enum FindingKind {
     TooFar,
     /// The folder already held this file. It is not part of the set and was left alone.
     OtherFile,
+    /// Something to know about one of the files, in words of its own.
+    Note,
 }
 
 impl fmt::Display for Finding {
@@ -55,6 +57,7 @@ impl fmt::Display for Finding {
             FindingKind::HolesToFinish => write!(f, "{what}, which makers may not see in the files. Tell yours")?,
             FindingKind::TooFar => write!(f, "{what} is too far out to be in the files")?,
             FindingKind::OtherFile => write!(f, "{what} was already in the folder and is not part of this set")?,
+            FindingKind::Note => f.write_str(what.trim_end_matches('.'))?,
         }
         if let Some(layer) = &self.layer {
             write!(f, ", on {layer}")?;

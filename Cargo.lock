@@ -1370,12 +1370,14 @@ dependencies = [
  "ecad-kicad",
  "ecad-model",
  "ecad-nets",
+ "ecad-panel",
  "ecad-parts",
  "ecad-pdf",
  "ecad-render",
  "ecad-route",
  "ecad-rules",
  "ecad-sim",
+ "ecad-solids",
  "ecad-text",
  "ecad-update",
  "embed-resource",
@@ -1508,6 +1510,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-panel"
+version = "0.1.0"
+dependencies = [
+ "ecad-fab",
+ "ecad-kicad",
+ "ecad-model",
+ "serde_json",
+]
+
+[[package]]
 name = "ecad-parts"
 version = "0.1.0"
 dependencies = [
@@ -1595,6 +1607,18 @@ dependencies = [
  "rayon",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "ecad-solids"
+version = "0.1.0"
+dependencies = [
+ "ecad-fab",
+ "ecad-kicad",
+ "ecad-model",
+ "ecad-render",
+ "ecad-step",
+ "glam",
 ]
 
 [[package]]

@@ -34,6 +34,7 @@ pub enum Job {
     Ipc2581,
     Odb,
     TestNetlist,
+    Step,
 }
 
 /// Where the files of a job set go: a folder, or a zip file. The path is relative to the project's folder and may hold
@@ -45,7 +46,7 @@ pub struct Destination {
 }
 
 impl Job {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::BoardCheck,
         Self::SchematicCheck,
         Self::Gerbers,
@@ -57,6 +58,7 @@ impl Job {
         Self::Ipc2581,
         Self::Odb,
         Self::TestNetlist,
+        Self::Step,
     ];
 
     /// The kind as the file names it.
@@ -73,11 +75,19 @@ impl Job {
             Self::Ipc2581 => "pcb_export_ipc2581",
             Self::Odb => "pcb_export_odb",
             Self::TestNetlist => "pcb_export_ipcd356",
+            Self::Step => "pcb_export_3d",
         }
     }
 
-    fn of(kind: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|job| job.kind() == kind)
+    /// The known job an entry of the file is. KiCad's 3D job also makes GLB, VRML and others, which are not known here.
+    fn of(entry: &Value) -> Option<Self> {
+        let kind = entry.get("type")?.as_str()?;
+        let job = Self::ALL.into_iter().find(|job| job.kind() == kind)?;
+        let format = entry
+            .get("settings")
+            .and_then(|s| s.get("format"))
+            .and_then(Value::as_str);
+        (job != Self::Step || format == Some("step")).then_some(job)
     }
 
     /// What KiCad is told for a new job of this kind, where its own defaults differ from what is made here.
@@ -102,6 +112,7 @@ impl Job {
             // KiCad otherwise names this file without an ending.
             Self::Ipc2581 => json!({ "units": "mm", "version": "C", "output_filename": "${PROJECTNAME}-ipc2581.xml" }),
             Self::Odb => json!({ "units": "mm", "compression": "tgz", "output_filename": "${PROJECTNAME}-odb.tgz" }),
+            Self::Step => json!({ "format": "step", "overwrite": true, "output_filename": "${PROJECTNAME}.step" }),
             Self::SchematicPdf | Self::BoardPdf | Self::TestNetlist => json!({}),
         }
     }
@@ -147,11 +158,7 @@ impl Jobset {
     /// The known jobs, each once, in the order of the file.
     pub fn jobs(&self) -> Vec<Job> {
         let mut out = vec![];
-        for job in self
-            .list("jobs")
-            .iter()
-            .filter_map(|j| Job::of(j.get("type")?.as_str()?))
-        {
+        for job in self.list("jobs").iter().filter_map(Job::of) {
             if !out.contains(&job) {
                 out.push(job);
             }
@@ -161,10 +168,7 @@ impl Jobset {
 
     /// The settings of a job, if the set has it.
     pub fn settings(&self, job: Job) -> Option<&Map<String, Value>> {
-        let found = self
-            .list("jobs")
-            .iter()
-            .find(|j| j.get("type").and_then(Value::as_str) == Some(job.kind()));
+        let found = self.list("jobs").iter().find(|j| Job::of(j) == Some(job));
         found?.get("settings")?.as_object()
     }
 
@@ -172,10 +176,7 @@ impl Jobset {
     /// Jobs of other kinds stay where they are, after the known ones.
     pub fn set_jobs(&mut self, wanted: &[Job], more: impl Fn(Job) -> Map<String, Value>) {
         let old = self.list("jobs").to_vec();
-        let find = |job: Job| {
-            old.iter()
-                .find(|j| j.get("type").and_then(Value::as_str) == Some(job.kind()))
-        };
+        let find = |job: Job| old.iter().find(|j| Job::of(j) == Some(job));
         let mut jobs: Vec<Value> = vec![];
         for job in Job::ALL.into_iter().filter(|j| wanted.contains(j)) {
             let mut entry = find(job).cloned().unwrap_or_else(
@@ -186,7 +187,7 @@ impl Jobset {
             }
             jobs.push(entry);
         }
-        let is_unknown = |j: &&Value| j.get("type").and_then(Value::as_str).and_then(Job::of).is_none();
+        let is_unknown = |j: &&Value| Job::of(j).is_none();
         jobs.extend(old.iter().filter(is_unknown).cloned());
         // An output that names only jobs that are gone would make nothing, so it makes all of them instead.
         let ids: Vec<Value> = jobs.iter().filter_map(|j| j.get("id").cloned()).collect();
@@ -246,7 +247,7 @@ mod tests {
   "jobs": [
     { "description": "Perform DRC (Errors)", "id": "b0a9bc60", "type": "pcb_drc",
       "settings": { "fail_on_error": true, "severity": 32, "output_filename": "drc_err.txt" } },
-    { "description": "", "id": "38795b0e", "type": "pcb_export_3d", "settings": { "format": "step" } },
+    { "description": "", "id": "38795b0e", "type": "pcb_export_3d", "settings": { "format": "vrml" } },
     { "description": "", "id": "ce3a402b", "type": "pcb_export_drill", "settings": { "units": "in" } }
   ],
   "meta": { "version": 1 },
@@ -263,6 +264,8 @@ mod tests {
         let to = set.destination().unwrap();
         assert!(to.is_zip && to.path == "output/${PROJECTNAME}-gerber.zip");
         assert_eq!(set.settings(Job::Drill).unwrap()["units"], "in");
+        let step = Jobset::parse(&KICAD.replace("vrml", "step")).unwrap();
+        assert_eq!(step.jobs(), [Job::BoardCheck, Job::Step, Job::Drill]);
     }
 
     #[test]

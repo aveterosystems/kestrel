@@ -16,7 +16,7 @@ use crate::{
 
 /// What the user can have made, by what it is for. The endings are those of the files.
 type Kind = (&'static str, &'static str, fn(&mut Choices) -> &mut bool);
-const KINDS: [(&str, &[Kind]); 4] = [
+const KINDS: [(&str, &[Kind]); 5] = [
     (
         "Before the files",
         &[("Check the board and schematic", "stop on errors", |c| {
@@ -30,6 +30,7 @@ const KINDS: [(&str, &[Kind]); 4] = [
             ("IPC-2581", "xml", |c| &mut c.ipc2581),
             ("ODB++", "tgz", |c| &mut c.odb),
             ("Netlist for testing", "d356", |c| &mut c.test_netlist),
+            ("Panel of several boards", "kicad_pcb", |c| &mut c.panel),
         ],
     ),
     (
@@ -39,6 +40,7 @@ const KINDS: [(&str, &[Kind]); 4] = [
             ("Pick and place", "csv, pos", |c| &mut c.positions),
         ],
     ),
+    ("Fit the enclosure", &[("3D model", "step", |c| &mut c.step)]),
     (
         "Read and print",
         &[

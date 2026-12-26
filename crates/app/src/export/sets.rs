@@ -138,6 +138,7 @@ fn jobs_of(choices: &Choices) -> Vec<Job> {
         (choices.ipc2581, Job::Ipc2581),
         (choices.odb, Job::Odb),
         (choices.test_netlist, Job::TestNetlist),
+        (choices.step, Job::Step),
     ];
     asked.into_iter().filter(|(on, _)| *on).map(|(_, job)| job).collect()
 }
@@ -154,6 +155,7 @@ fn with_jobs(choices: &mut Choices, jobs: &[Job]) {
     choices.ipc2581 = has(Job::Ipc2581);
     choices.odb = has(Job::Odb);
     choices.test_netlist = has(Job::TestNetlist);
+    choices.step = has(Job::Step);
 }
 
 /// What KiCad needs to be told of the choices for one job.
@@ -180,6 +182,14 @@ fn settings(job: Job, choices: &Choices, board: &Board) -> Map<String, Value> {
         Job::Positions => json!({ "use_drill_place_file_origin": of_board }),
         Job::BoardPdf => json!({ "layers": layers(), "black_and_white": !choices.pdf_in_colour }),
         Job::SchematicPdf => json!({ "black_and_white": !choices.pdf_in_colour, "plot_all": true }),
+        Job::Step => json!({
+            "use_drill_origin": of_board,
+            "export_components": choices.step_parts,
+            "export_tracks": choices.step_copper,
+            "export_pads": choices.step_copper,
+            "export_zones": choices.step_copper,
+            "export_silkscreen": choices.step_silk,
+        }),
         _ => json!({}),
     };
     settings.as_object().cloned().unwrap_or_default()
@@ -198,6 +208,7 @@ mod tests {
             parts: false,
             ipc2581: true,
             test_netlist: true,
+            step: true,
             ..Choices::default()
         };
         let mut read = Choices {

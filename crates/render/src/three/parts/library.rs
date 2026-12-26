@@ -26,6 +26,14 @@ pub(super) enum Found {
 }
 
 impl Library {
+    /// The bytes of the STEP file that a path as written in a footprint stands for.
+    pub fn data(&self, path: &str) -> Result<Arc<[u8]>, String> {
+        match self.find(path)? {
+            Found::Inside(data) => Ok(data),
+            Found::File(file) => Ok(std::fs::read(file).map_err(|e| e.to_string())?.into()),
+        }
+    }
+
     /// Finds what a path as written in a footprint stands for.
     pub(super) fn find(&self, path: &str) -> Result<Found, String> {
         for start in ["kicad-embed://", "kicad_embed://"] {

@@ -8,19 +8,24 @@
 //! - `warnings`: what to know before files are made, and the way to each
 //! - `sets`: output sets, saved in the project as KiCad job sets; `set_list`: using, saving and deleting them
 //! - `drawings`: PDFs of the schematic and the board, which printing uses as well
+//! - `step`: the board and its parts as a STEP model; `panel`: a manufacturing panel as a KiCad board of its own
 //! - `run`: making and writing them in the background, stopping that, and asking before files of others are replaced
 //! - `print`: printing the drawing in use through the system
-//! - `view`: the window; `more`: the choices that are folded away; `outcome`: what was written
+//! - `view`: the window; `more`: the choices that are folded away, and `solid_choices` those of the 3D model and the
+//!   panel; `outcome`: what was written
 
 mod choices;
 mod drawings;
 mod more;
 mod outcome;
+mod panel;
 mod places;
 mod print;
 mod run;
 mod set_list;
 mod sets;
+mod solid_choices;
+mod step;
 #[cfg(test)]
 mod tests;
 mod unread;

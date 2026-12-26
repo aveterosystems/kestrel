@@ -19,7 +19,7 @@ pub(crate) const TOLERANCE: Nm = 1000;
 type Ring = Vec<IntPoint<i64>>;
 
 /// Everything covered by at least one of the areas.
-pub(crate) fn union(areas: &[Polygon]) -> Vec<Polygon> {
+pub fn union(areas: &[Polygon]) -> Vec<Polygon> {
     combine(areas, &[], OverlayRule::Subject)
 }
 
