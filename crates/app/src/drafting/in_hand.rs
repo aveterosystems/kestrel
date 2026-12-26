@@ -60,7 +60,10 @@ impl Workspace {
         cx: &mut Context<Self>,
         command: impl FnOnce(Vec<SheetItem>, Pivot, Wires) -> Command,
     ) {
-        let Some(carried) = &self.drafting.carried else { return };
+        // A corner has nothing to turn.
+        let Some(carried) = self.drafting.carried.as_ref().filter(|c| c.corner.is_none()) else {
+            return;
+        };
         let base = self.drafting.history.schematic();
         let about = match carried.grab.filter(|_| carried.is_new) {
             Some(place) => Pivot::Point(place),

@@ -91,6 +91,46 @@ fn a_wire_is_taken_whole_and_then_by_the_piece(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_corner_of_the_selected_wire_is_dragged_by_its_square(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    let [across, down] = draw_a_corner(&view, cx, "p w");
+    let ends = |view: &Entity<Workspace>, cx: &VisualTestContext| {
+        let wires = sheet(view, cx).wires.clone();
+        let ends = |w: &ecad_model::Wire| [millimetres(w.start), millimetres(w.end)];
+        wires[3..].iter().map(ends).collect::<Vec<_>>()
+    };
+    let before = ends(&view, cx);
+    let corner = (76.2, 71.12);
+    // Where nothing is selected there is no square.
+    press(cx, "escape");
+    view.read_with(cx, |this, cx| {
+        assert_eq!(this.wire_corner_at(Point::mm(corner.0, corner.1), cx), None);
+    });
+    click(&view, cx, (69.85, 71.12));
+    drag(&view, cx, &[corner, (77., 72.), (78.74, 73.66)], NONE);
+    let_go(cx);
+    // The other ends stay, and the pieces lean.
+    let after = [[(63.5, 71.12), (78.74, 73.66)], [(78.74, 73.66), (76.2, 81.28)]];
+    assert_eq!(ends(&view, cx), after);
+    assert_eq!(selected(&view, cx), [across, down]);
+    run(&view, cx, "undo");
+    assert_eq!(ends(&view, cx), before);
+    // The squares of a piece that is selected by itself can be dragged too, and it stays selected.
+    click(&view, cx, (69.85, 71.12));
+    assert_eq!(selected(&view, cx), [across]);
+    drag(&view, cx, &[corner, (77., 72.), (78.74, 73.66)], NONE);
+    let_go(cx);
+    assert_eq!(ends(&view, cx), after);
+    assert_eq!(selected(&view, cx), [across]);
+    run(&view, cx, "undo");
+    // Away from the squares it is still the piece that is dragged.
+    drag(&view, cx, &[(69.85, 71.12), (69.85, 69.), (69.85, 66.04)], NONE);
+    let_go(cx);
+    assert_eq!(ends(&view, cx)[0], [(63.5, 66.04), (76.2, 66.04)]);
+}
+
+#[gpui::test]
 fn only_a_click_with_alt_lights_the_net(cx: &mut TestAppContext) {
     let project = Project::new();
     let (view, cx) = window(&project, cx);

@@ -1,6 +1,6 @@
 //! What is drawn over the sheet while a tool is in hand: the wire so far, and where a click would land.
 
-use ecad_model::{Point, Rect};
+use ecad_model::{Nm, Point, Rect};
 use ecad_render::{Mark, Tone};
 
 use gpui::App;
@@ -49,9 +49,13 @@ impl Workspace {
     /// The ring that says that a click joins what is in it. It is as large on screen whatever the zoom.
     fn ring(&self, at: Point, cx: &App) -> Mark {
         const RADIUS: f64 = 7.;
+        Mark::Ring(at, self.on_sheet(RADIUS, cx) as Nm, Tone::Gold)
+    }
+
+    /// How long something is on the sheet that is so long on screen, in points.
+    pub(crate) fn on_sheet(&self, points: f64, cx: &App) -> f64 {
         let eye = &self.sheet_canvas.read(cx).drawer().eye;
-        let across = eye.place([RADIUS, 0.]) - eye.place([0., 0.]);
-        Mark::Ring(at, across.x.abs(), Tone::Gold)
+        (eye.place([points, 0.]) - eye.place([0., 0.])).x.abs() as f64
     }
 }
 
