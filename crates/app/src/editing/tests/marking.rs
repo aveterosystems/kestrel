@@ -70,7 +70,7 @@ fn some_marked_become_all_marked_and_only_parts_can_be(cx: &mut TestAppContext) 
     cx.run_until_parked();
     pick(cx, Selection::Parts(vec![0, 1]));
     run(&view, cx, "dnp");
-    let some = "2 parts are not to be placed. The schematic says otherwise for some, and the next update goes by it.";
+    let some = "2 parts are set to do not place. Some differ in the schematic and will change back on the next update.";
     assert_eq!(said(&view, cx), some);
     pick(cx, Selection::Tracks(vec![0]));
     run(&view, cx, "dnp");

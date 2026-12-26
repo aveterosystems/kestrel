@@ -83,7 +83,7 @@ fn unread_rules(rules: &Rules) -> Vec<String> {
 /// Names the checks that the project asks for and this program does not have.
 fn not_built(rules: &Rules) -> Option<String> {
     let titles: Vec<&str> = drc::left_out(rules).iter().map(|kind| kind.title()).collect();
-    (!titles.is_empty()).then(|| format!("Not looked for yet: {}.", titles.join("; ").to_lowercase()))
+    (!titles.is_empty()).then(|| format!("Not checked yet: {}.", titles.join("; ").to_lowercase()))
 }
 
 /// Names the project's own rules that ask about something this board does not have.

@@ -56,7 +56,7 @@ fn space_turns_the_corner_and_backspace_takes_it_back(cx: &mut TestAppContext) {
     let before = sheet(&view, cx);
     press(cx, "p w");
     click(&view, cx, (63.5, 63.5));
-    assert!(said(&view, cx).starts_with("Started in open space."));
+    assert!(said(&view, cx).starts_with("Click a pin or wire to finish."));
     hover(&view, cx, (76.2, 68.58));
     press(cx, "space");
     click(&view, cx, (76.2, 68.58));

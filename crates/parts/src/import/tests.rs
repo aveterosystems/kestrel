@@ -158,11 +158,11 @@ fn hostile_and_broken_zips_are_refused() {
     assert!(refused(zip(&[Written { flags: 1, ..good() }])).contains("password"));
     assert!(refused(zip(&[Written { method: 14, ..good() }])).contains("compression method"));
     assert!(refused(zip(&[Written { sum: 1, ..good() }])).contains("damaged"));
-    assert!(refused(vec![]).contains("not a zip"));
-    assert!(refused(b"PK".repeat(50)).contains("not a zip"));
-    assert!(refused(zip(&[])).contains("no part"));
+    assert!(refused(vec![]).contains("Not a zip"));
+    assert!(refused(b"PK".repeat(50)).contains("Not a zip"));
+    assert!(refused(zip(&[])).contains("No KiCad part"));
     assert!(refused(zip(&[Written::plain("a.lib", b"")])).contains("KiCad 5"));
-    assert!(refused(zip(&[Written::plain("a.kicad_sym", b"nothing")])).contains("could not be read"));
+    assert!(refused(zip(&[Written::plain("a.kicad_sym", b"nothing")])).contains("Couldn't read the symbol"));
     let many: Vec<_> = (0..2_001).map(|n| Written::plain(&n.to_string(), b"")).collect();
     assert!(refused(zip(&many)).contains("too large"));
     // Every end it can be cut off at, and every byte that can be wrong, gives an answer.

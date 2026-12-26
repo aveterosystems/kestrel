@@ -30,7 +30,7 @@ fn the_board_is_checked_again_after_an_edit_and_after_undoing_it(cx: &mut TestAp
         assert!(this.is_out_of_date(Set::Board));
         assert!(this.flags_on(DrawingId::Board).is_empty() && this.chosen_marks(DrawingId::Board).is_empty());
         let words = this.checks_state(Set::Board).unwrap();
-        assert_eq!(words, "The board has changed since these were found.");
+        assert_eq!(words, "The board has changed since the last check.");
         assert!(this.checks_status().iter().any(|part| part.2 == "Out of date"));
         assert!(
             this.selected_items().is_empty(),

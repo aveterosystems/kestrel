@@ -123,11 +123,11 @@ mod tests {
         assert_eq!(say(both, 0.35), "0.25 to 2.0");
         assert_eq!(say(both, 0.25), "0.25 to 2.0");
         assert_eq!(say(both, 0.2), "Min 0.25");
-        assert_eq!(say(both, 2.001), "Most is 2.0");
+        assert_eq!(say(both, 2.001), "Max 2.0");
         assert_eq!(say(allowed(mm(0.2), mm(0.2), None), 9.), "Min 0.2");
-        assert_eq!(say(allowed(1, mm(0.2), Some(mm(1.))), 0.1), "At most 1.0");
+        assert_eq!(say(allowed(1, mm(0.2), Some(mm(1.))), 0.1), "Max 1.0");
         assert_eq!(say(allowed(1, mm(0.2), None), 0.1), "No limit set");
-        assert_eq!(in_words(&both, mm(3.), Unit::Mil), "Most is 78.7");
+        assert_eq!(in_words(&both, mm(3.), Unit::Mil), "Max 78.7");
     }
 
     #[test]

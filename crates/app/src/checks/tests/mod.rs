@@ -271,7 +271,7 @@ fn a_design_counts_as_free_of_errors_only_when_all_was_checked(cx: &mut TestAppC
     view.update(cx, |this, _| {
         let words: Vec<_> = this.checks_status().into_iter().map(|part| part.2).collect();
         assert_eq!(words, ["0 errors", "0 warnings", "Not all checked"]);
-        let not_built = "Not looked for yet: a track does not fit its tuning profile.";
+        let not_built = "Not checked yet: track doesn't match its tuning profile.";
         assert_eq!(
             this.not_checked(Set::Board),
             [not_built, "Board: something was not read."]

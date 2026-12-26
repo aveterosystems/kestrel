@@ -114,7 +114,7 @@ fn a_file_of_a_newer_kicad_is_never_saved(cx: &mut TestAppContext) {
     run(&view, cx, "rotate");
     run(&view, cx, "save");
     assert!(
-        said(&view, cx).starts_with("small.kicad_pcb cannot be saved."),
+        said(&view, cx).starts_with("Can't save small.kicad_pcb."),
         "{}",
         said(&view, cx)
     );

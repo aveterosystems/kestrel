@@ -210,7 +210,7 @@ fn what_cannot_be_done_says_why() {
     );
     assert_eq!(
         why(Kind::Add, "R5"),
-        Some("Footprint not found: no list of libraries has No.")
+        Some("Footprint not found: library No isn't in any library table.")
     );
     assert_eq!(
         why(Kind::Replace, "R1"),
@@ -235,8 +235,8 @@ fn a_mark_that_only_the_board_has_goes_with_an_update_unless_it_is_refused() {
         said,
         [
             line("Do not place: off"),
-            line("Not in the parts list: off"),
-            line("Not in the position files: off")
+            line("Excluded from BOM: off"),
+            line("Excluded from position files: off")
         ]
     );
     assert!(all.iter().all(|p| p.is_usual()));

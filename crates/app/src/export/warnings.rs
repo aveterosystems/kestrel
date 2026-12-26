@@ -43,7 +43,7 @@ impl Workspace {
             let then = if self.settings.export.check_first {
                 "Fix these before exporting."
             } else {
-                "The exported files will include them."
+                "You can still export."
             };
             let words = format!("{}. {then}", counted(errors, "error"));
             warn(Severity::Error, words, Some(("See checks", Lead::Errors)));
@@ -80,7 +80,7 @@ impl Workspace {
         }
         let unread = self.export.unread.len();
         if unread > 0 {
-            let words = format!("{} won't export exactly.", counted(unread, "item"));
+            let words = format!("{} can't be exported exactly.", counted(unread, "item"));
             let name = if self.export.lists_unread { "Hide" } else { "Show" };
             warn(Severity::Warning, words, Some((name, Lead::Unread)));
         }
@@ -120,7 +120,7 @@ impl Workspace {
                 1 => "1 copper area isn't filled".to_owned(),
                 _ => format!("{empty} copper areas aren't filled"),
             };
-            return Some(words + ", and will be missing.");
+            return Some(words + " and will be missing.");
         }
         self.areas_are_old().then(|| "Copper areas are out of date.".to_owned())
     }

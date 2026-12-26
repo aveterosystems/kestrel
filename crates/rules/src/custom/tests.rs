@@ -57,8 +57,8 @@ fn mistakes_have_their_line() {
         ("(version 1)\n(rule x (constraint clearance (min 0.2)))", 2, "unit"),
         ("(version 1)\n(rule x (constraint clearance (min 3ps)))", 2, "times"),
         ("(version 1)\n(rule x (layer \"F.Copper\"))", 2, "F.Copper"),
-        ("(version 1)\n(rule x", 2, "not closed"),
-        ("(version 1))", 1, "never opened"),
+        ("(version 1)\n(rule x", 2, "missing closing bracket"),
+        ("(version 1))", 1, "unmatched closing bracket"),
         ("(version 1)\n(rule \"x)", 2, "quote"),
     ] {
         let problems = read(source, &facts()).unwrap_err();

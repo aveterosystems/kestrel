@@ -31,16 +31,16 @@ fn a_board_with_faults_says_so_and_can_still_be_exported(cx: &mut TestAppContext
         let warnings = this.export_warnings();
         let words: Vec<_> = warnings.iter().map(|w| w.words.as_str()).collect();
         assert!(
-            words[0].ends_with("The exported files will include them."),
+            words[0].ends_with("You can still export."),
             "the gravest first: {words:?}"
         );
         assert_eq!(warnings[0].severity, Severity::Error);
         assert!(words.contains(&"1 connection to route."), "{words:?}");
         assert!(
-            words.contains(&"One copper area is not filled, and will be missing."),
+            words.contains(&"1 copper area isn't filled and will be missing."),
             "{words:?}"
         );
-        assert!(words.contains(&"1 item won't export exactly."), "{words:?}");
+        assert!(words.contains(&"1 item can't be exported exactly."), "{words:?}");
     });
     click("Export files", cx);
     view.update(cx, |this, _| {
@@ -77,7 +77,7 @@ fn the_buttons_lead_to_what_is_wrong(cx: &mut TestAppContext) {
     click("lead Show", cx);
     view.update(cx, |this, _| {
         assert!(this.export.lists_unread);
-        assert_eq!(this.export.unread, ["barcodes (line 10 of the board's file)"]);
+        assert_eq!(this.export.unread, ["barcodes (line 10 of the board file)"]);
     });
     click("lead See checks", cx);
     assert!(cx.debug_bounds("export").is_none());
