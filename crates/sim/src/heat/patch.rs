@@ -80,7 +80,9 @@ impl Model {
             let share = c.moments[0] * side;
             [side * v.iter().sum::<f64>() / 4.0, x.hypot(y), y.abs()].map(|v| share * v)
         });
-        let [area, around, across] = inside.reduce(|| [0.0; 3], |a, b| [0, 1, 2].map(|i| a[i] + b[i]));
+        // Added up in their order, so that the same board gives the same answer every time.
+        let inside: Vec<_> = inside.collect();
+        let [area, around, across] = [0, 1, 2].map(|i| inside.iter().map(|v| v[i]).sum::<f64>());
         let edge = |i: usize| self.rim[i].iter().map(|&(i, m)| m * values[i as usize]).sum::<f64>();
         Outlines([area, around + edge(0), across + edge(1), edge(0)])
     }
