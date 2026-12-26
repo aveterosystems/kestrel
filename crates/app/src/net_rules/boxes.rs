@@ -91,6 +91,7 @@ impl Workspace {
         let boxes = &mut self.net_rules.boxes;
         boxes
             .show_in_row(&figure, what, make, &theme, window, cx)
+            .pr(px(2.))
             .when(is_own, |s| s.font_weight(FontWeight::SEMIBOLD))
             .debug_selector(move || format!("net {figure:?}"))
     }

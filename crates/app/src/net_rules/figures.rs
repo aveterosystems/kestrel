@@ -174,7 +174,14 @@ impl NetFigure {
     pub(super) fn in_force(self, found: &InForce) -> Option<(Nm, Origin)> {
         match self.asked()?.1 {
             Limit::Min => found.min.clone(),
-            Limit::Usual => found.usual.clone(),
+            Limit::Usual => {
+                let (usual, by) = found.usual.clone()?;
+                let counts = found.new_copper()?;
+                // A limit on the other side of the usual figure decides instead.
+                let limits = [&found.min, &found.max].into_iter().flatten();
+                let limit = limits.filter(|_| counts != usual).find(|(limit, _)| *limit == counts);
+                Some(limit.cloned().unwrap_or((usual, by)))
+            }
             Limit::Max => found.max.clone(),
         }
     }

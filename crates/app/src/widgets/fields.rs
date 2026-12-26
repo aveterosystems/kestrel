@@ -61,7 +61,9 @@ pub(crate) fn row_field(
     let shown = div()
         .absolute()
         .inset_0()
-        .px(px(INSET - 1.))
+        .pl(px(INSET - 1.))
+        // Words that are cut off end at the edge of the box, so that a narrow one shows as much as it can.
+        .pr(px(2.))
         .flex()
         .items_center()
         .gap(px(4.))

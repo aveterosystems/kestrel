@@ -99,6 +99,10 @@ fn a_width_is_set_undone_done_again_and_cleared(cx: &mut TestAppContext) {
     assert_eq!(read(&view, cx, TrackUsual).0, "0.400");
 
     press(cx, "clear Track");
+    // A minimum above what the class has as usual is what new tracks get.
+    enter(cx, "net TrackMin", "0.35");
+    assert_eq!(read(&view, cx, TrackUsual), (String::new(), "0.350".into()));
+    press(cx, "clear Track");
     assert_eq!(own(&view, cx, VCC), NetRules::default());
     assert_eq!(read(&view, cx, TrackUsual), (String::new(), "0.250".into()));
 }

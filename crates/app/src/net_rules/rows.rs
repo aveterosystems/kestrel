@@ -152,6 +152,8 @@ impl Workspace {
             .flex()
             .gap(px(2.))
             .pl(px(NAME))
+            // A long one may reach over the room for the button.
+            .whitespace_nowrap()
             .pr(px(CLEAR + 2. - INSET + 2.))
             .text_size(px(12.))
             .text_color(self.theme.ink3)

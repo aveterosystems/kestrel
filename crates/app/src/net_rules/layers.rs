@@ -13,6 +13,9 @@ use crate::{
     workspace::Workspace,
 };
 
+/// How wide the chip of a layer with a name such as In10 is. Two of them stand beside each other.
+const SHORT: f32 = 64.;
+
 impl Workspace {
     pub(super) fn net_layers_row(&self, nets: &[NetId], shown: &Shown, cx: &mut Context<Self>) -> AnyElement {
         let chips = shown.layers.iter().map(|layer| self.layer_chip(nets, layer, cx));
@@ -41,12 +44,22 @@ impl Workspace {
     fn layer_chip(&self, nets: &[NetId], shown: &ShownLayer, cx: &mut Context<Self>) -> AnyElement {
         let (layer, on) = (shown.layer, shown.on);
         let name = self.short_layer(shown);
+        let is_short = name.chars().count() <= 4;
         let refused = shown.by.as_ref().filter(|_| on != Some(true));
         let refused = refused.map(|by| format!("{} keeps tracks off {name}.", in_full(by)));
         let (nets, selector) = (nets.to_vec(), format!("layer {name}"));
         chip(SharedString::from(selector.clone()), name, on, &self.theme)
             .debug_selector(move || selector)
-            .child(swatch(self.colour_of(layer)))
+            // As wide on as off, so that nothing moves under the pointer.
+            .flex_none()
+            .w(px(if is_short { SHORT } else { 2. * SHORT }))
+            // The colour comes first, and the tick last.
+            .flex_row_reverse()
+            .child(swatch(if on == Some(false) {
+                self.theme.line
+            } else {
+                self.colour_of(layer)
+            }))
             .on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(why) = &refused {
                     return this.flash(why.clone(), cx);
