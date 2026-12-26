@@ -50,8 +50,8 @@ fn every_command_draws_with_any_design(cx: &mut TestAppContext) {
             cx.simulate_resize(size(px(wide), px(560.)));
             for start in ["vsch", "vsplit", "vboard", "simdrop"] {
                 // With everything selected, deleting would leave the rest nothing to draw. The test's system cannot show
-                // a file, such as a report that whoever runs it has.
-                let left_out = ["quit", "open", "csv", "all", "onlayer", "report"];
+                // a file, such as a report that whoever runs it has, and no test asks GitHub anything.
+                let left_out = ["quit", "open", "csv", "all", "onlayer", "report", "newrelease"];
                 for c in COMMANDS.iter().filter(|c| !left_out.contains(&c.id)) {
                     view.update_in(cx, |this, window, cx| {
                         this.run(start, window, cx);

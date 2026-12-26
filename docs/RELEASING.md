@@ -35,5 +35,5 @@ Make a new version. Never move a tag or replace a file that people may have.
 ## What is not there yet
 
 - **Signing.** Neither macOS nor Windows knows who made the program, so both warn when it is opened the first time. It needs an Apple developer account and a certificate for Windows.
-- **Updates.** The program does not look for new versions.
+- **Installing updates.** The program says when a newer release is out and opens its page. It doesn't download or install it, which needs signed packages first.
 - **Macs with an Intel processor, and Windows and Linux on Arm.** They have to build it themselves.

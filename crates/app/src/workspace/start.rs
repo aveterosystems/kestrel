@@ -100,6 +100,7 @@ impl Workspace {
             theme: Theme::new(&settings.looks),
             settings,
             settings_file: SettingsFile::new(),
+            release: Default::default(),
             view,
             split_in_3d: false,
             tool: "select",
