@@ -133,7 +133,7 @@ impl Workspace {
         if self.run_on_footprint(id, window, cx) || self.run_on_symbol(id, window, cx) {
             return;
         }
-        if matches!(id, "undo" | "redo") && self.step_in_stack(id, window, cx) {
+        if matches!(id, "undo" | "redo") && self.step_on_page(id, window, cx) {
             return;
         }
         self.close_overlays(window, cx);

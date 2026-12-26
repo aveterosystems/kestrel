@@ -1,13 +1,15 @@
 //! The window for how the board is made: its layers, and the rules its copper keeps to.
 //!
-//! - `stack`: the page of the layer stack; `rules`: the pages of design rules; `signals`: the page of signal checks;
+//! - `stack`: the page of the layer stack; `classes`: that of net classes; `rules`: the pages of the other design rules; `signals`: the page of signal checks;
 //!   `testing`: the page of test point checks
-//! - `grid`: the tables and notes on a page
+//! - `grid`: the tables and notes on a page; `steps`: undo and redo while one is open
 
+mod classes;
 mod grid;
 mod rules;
 mod signals;
 mod stack;
+mod steps;
 mod testing;
 #[cfg(test)]
 mod tests;
@@ -21,6 +23,7 @@ use crate::{
     widgets::{glide, plate},
     workspace::Workspace,
 };
+pub(crate) use classes::ClassesPage;
 use grid::Page;
 pub(crate) use signals::SignalsPage;
 pub(crate) use stack::{StackPage, ratio_in_words};
@@ -63,6 +66,7 @@ impl Workspace {
         let (wide, high) = (wide.min(1180.), high.min(700.));
         let page = match self.setup_page {
             SetupPage::Stack => self.stack_view(window, cx),
+            SetupPage::Classes => self.classes_view(window, cx),
             SetupPage::Signals => self.signals_view(window, cx),
             SetupPage::Testing => self.testing_view(window, cx),
             _ => self.rules_view(),
@@ -103,8 +107,7 @@ impl Workspace {
         };
         match self.setup_page {
             // They have views of their own, as they can be changed.
-            SetupPage::Stack | SetupPage::Signals | SetupPage::Testing => vec![],
-            SetupPage::Classes => page.classes(design),
+            SetupPage::Stack | SetupPage::Classes | SetupPage::Signals | SetupPage::Testing => vec![],
             SetupPage::BetweenClasses => page.between_classes(&design.board.classes),
             SetupPage::Areas => page.areas(&design.board),
             SetupPage::Pairs => vec![page.note("Length targets and pair matching aren't read from the design yet.")],

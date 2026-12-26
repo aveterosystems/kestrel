@@ -6,7 +6,7 @@
 //! - `via_rules`: what vias of each kind get and may be, and whether vias may be in pads
 //! - `pairs`: adding and removing copper layers, two at a time
 //! - `figures`: the boxes that figures are typed in; `materials`: what insulation can be made of
-//! - `steps`: making a change to the stack, and taking it back while the page is open
+//! - `steps`: making a change to the stack
 
 mod bars;
 mod figures;

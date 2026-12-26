@@ -38,6 +38,7 @@ const SECTIONS: [(&str, &[&str]); 4] = [
             "This track",
             "This via",
             "Current",
+            "Class and colour",
             "Whole net",
             "Protection",
             "Back drilling",
@@ -65,6 +66,7 @@ const SECTIONS: [(&str, &[&str]); 4] = [
         "Multiple selection",
         &[
             "Arrange",
+            "Class and colour",
             "On nets",
             "Matching parts",
             "Vias",

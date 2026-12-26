@@ -1,0 +1,127 @@
+//! The boxes for the names and values of net classes, and what is typed there.
+
+use ecad_edit::{Command, NetEdit};
+use ecad_model::ClassSettings;
+use gpui::{Context, Div, Styled, TextAlign, Window, prelude::*, px};
+
+use super::ClassBox;
+use crate::{
+    editing::{amount, typed::new_box},
+    workspace::{Selection, Workspace},
+};
+
+impl Workspace {
+    pub(super) fn class_box(
+        &mut self,
+        class: &ClassSettings,
+        what: ClassBox,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let shown = self.class_words(class, what);
+        let key = (class.id, what);
+        let make = |window: &mut Window, cx: &mut Context<Self>| {
+            let entered = move |this: &mut Self, leaving, window: &mut Window, cx: &mut Context<Self>| {
+                this.class_entered(key, leaving, window, cx)
+            };
+            let name = format!("{}, {}", class.values.name, what.title());
+            let state = new_box(name.into(), entered, window, cx);
+            if what != ClassBox::Name {
+                state.update(cx, |state, cx| state.set_text_align(TextAlign::Right, cx));
+            }
+            state
+        };
+        let theme = self.theme.clone();
+        let about = (0, Selection::Nothing);
+        self.classes_page
+            .boxes
+            .show(&key, (shown, "–", about), make, &theme, window, cx)
+            .h(px(23.))
+            .px(px(7.))
+            .rounded(px(6.))
+            .debug_selector(move || format!("{what:?} {}", key.0))
+    }
+
+    /// What a box says when nobody types in it.
+    fn class_words(&self, class: &ClassSettings, what: ClassBox) -> String {
+        let mut values = class.values.clone();
+        match what.slot(&mut values) {
+            None => values.name.to_string(),
+            Some(length) => length.map_or(String::new(), |length| self.unit().show(length as f64, 3)),
+        }
+    }
+
+    /// Makes the change that was typed, or says why it cannot be done.
+    fn class_entered(&mut self, key: (u32, ClassBox), leaving: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let (id, what) = key;
+        let known = |this: &Self| {
+            let classes = &this.design.board.net_settings.classes;
+            classes.iter().find(|class| class.id == id).cloned()
+        };
+        let Some((words, shown, _)) = self.classes_page.boxes.typed(&key, cx) else {
+            return;
+        };
+        let Some(mut to) = known(self) else { return };
+        let old = to.values.name.clone();
+        let read = match what.slot(&mut to.values) {
+            _ if words == shown => Ok(()),
+            Some(length) if words.is_empty() || words == "–" => {
+                *length = None;
+                Ok(())
+            }
+            Some(length) => amount::length(&words, self.unit()).map(|typed| *length = Some(typed)),
+            None => {
+                to.values.name = words.as_str().into();
+                Ok(())
+            }
+        };
+        let edit = NetEdit::Class(Box::new(to));
+        let fits = read.map_err(str::to_owned).and_then(|()| {
+            let tried = Command::Nets(edit.clone()).on(self.editing.history().board());
+            tried.map(|_| ()).map_err(|why| why.to_string())
+        });
+        match fits {
+            Err(why) if !leaving => self.classes_page.boxes.refuse(&key, why),
+            fits => {
+                match fits {
+                    Err(why) => self.flash(format!("{why} {} wasn't changed.", what.title()), cx),
+                    Ok(()) if self.change_classes(edit, cx).is_some() && what == ClassBox::Name => {
+                        self.say_labels(&old, cx)
+                    }
+                    Ok(()) => {}
+                }
+                let now = known(self).map_or(String::new(), |class| self.class_words(&class, what));
+                let about = (0, Selection::Nothing);
+                self.classes_page.boxes.fill(&key, now, about, window, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Adds a class with the next free name, which is ready to be typed over.
+    pub(super) fn add_class(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let taken = |name: &str| self.design.board.net_settings.class(name).is_some();
+        let Some(name) = (1..).map(|n| format!("Class {n}")).find(|name| !taken(name)) else {
+            return;
+        };
+        self.change_classes(NetEdit::AddClass(name.as_str().into()), cx);
+        let Some(class) = self.design.board.net_settings.class(&name).cloned() else {
+            return;
+        };
+        // Its box has to be there before the keyboard can go to it.
+        self.class_box(&class, ClassBox::Name, window, cx);
+        self.classes_page.boxes.focus(&(class.id, ClassBox::Name), window, cx);
+        cx.notify();
+    }
+
+    /// Says so when labels on the schematic go on naming a class that has gone or is called something else now.
+    pub(super) fn say_labels(&mut self, old: &str, cx: &mut Context<Self>) {
+        let assigned = &self.design.board.net_settings.assigned;
+        if assigned.values().flatten().any(|class| **class == *old) {
+            self.flash(
+                format!("Labels on the schematic still say {old}. Change them there."),
+                cx,
+            );
+        }
+    }
+}

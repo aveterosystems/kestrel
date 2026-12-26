@@ -58,7 +58,7 @@ impl Workspace {
     pub(super) fn whole_net(&mut self, id: NetId, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let design = self.design.clone();
         let net = design.net(id);
-        let mut out = vec![];
+        let mut out: Vec<_> = self.class_and_colour(&[id], window, cx).into_iter().collect();
         if design.has_board {
             out.push(self.net_totals(id, net, window, cx));
             out.extend(self.net_layers(id, net, window, cx));
