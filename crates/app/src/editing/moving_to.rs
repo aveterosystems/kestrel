@@ -1,7 +1,7 @@
 //! Where the selection goes once what is being typed for its place is entered, said beneath the boxes.
 
 use ecad_model::Nm;
-use gpui::{AnyElement, App, IntoElement, ParentElement, Styled, div, px};
+use gpui::{AnyElement, App, InteractiveElement, IntoElement, ParentElement, Styled, div, px};
 
 use super::{amount, boxes::Figure};
 use crate::{settings::Unit, workspace::Workspace};
@@ -36,6 +36,7 @@ impl Workspace {
             .mt(px(6.))
             .flex()
             .flex_wrap()
+            .debug_selector(|| "moving to".into())
             .text_size(px(12.))
             .text_color(theme.ink3)
             .child(before)

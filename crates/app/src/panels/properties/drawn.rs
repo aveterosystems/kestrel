@@ -2,9 +2,12 @@
 
 use ecad_edit::schematic::SheetItem;
 use ecad_nets::Item;
+use ecad_parts::what_it_is;
 use gpui::{AnyElement, Context, Window, prelude::*};
 
+use super::several::Called;
 use crate::{
+    drafting::Word,
     panels::{properties::SOME, section::list_line},
     widgets::icons,
     workspace::{Selection, Workspace},
@@ -57,12 +60,31 @@ impl Workspace {
         let items = self.chosen_on_sheets();
         let commands = [("rotate", "Rotate"), ("mirror", "Mirror"), ("delete", "Delete")];
         let buttons = self.head_commands(&commands, cx);
-        let mut out = vec![
-            self.heading(format!("{} selected", items.len()), in_words(&items), buttons),
-            self.arrange_things(window, cx),
-        ];
+        let heading = match self.symbols_called(&items) {
+            Some(parts) => self.parts_heading(parts, buttons),
+            None => self.heading(format!("{} selected", items.len()), in_words(&items), buttons),
+        };
+        let mut out = vec![heading];
+        out.extend(self.arrange_things(cx));
         out.extend(self.drawn_sections(window, cx));
         out
+    }
+
+    /// The parts that symbols stand for. `None` unless there are several, and nothing else with them.
+    fn symbols_called(&self, items: &[SheetItem]) -> Option<Vec<Called>> {
+        let sheets = &self.design.schematic.sheets;
+        let called = |&item: &SheetItem| {
+            let Item::Symbol(n) = item.item else { return None };
+            let symbol = sheets.get(item.sheet as usize)?.symbols.get(n as usize)?;
+            // Power symbols are no parts.
+            let reference = self
+                .words_of(&Word::Reference, item)
+                .filter(|name| !name.starts_with('#'))?;
+            let what = what_it_is(&symbol.id, &reference);
+            Some((reference, what))
+        };
+        let parts: Vec<_> = items.iter().map(called).collect::<Option<_>>()?;
+        parts.iter().any(|part| part.0 != parts[0].0).then_some(parts)
     }
 
     /// What can be changed about what is selected, kind by kind.

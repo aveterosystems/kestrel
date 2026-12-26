@@ -4,9 +4,10 @@ use std::sync::Arc;
 
 use ecad_edit::{Command, Setting};
 use ecad_model::Footprint;
-use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Window, div, prelude::*};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, Window, div, prelude::*};
 
 use crate::{
+    drafting::Word,
     editing::typed::new_box,
     widgets::{refusal, rows::named},
     workspace::Workspace,
@@ -19,23 +20,31 @@ impl Workspace {
     /// A row for each, and which footprint it has.
     pub(super) fn part_naming(
         &mut self,
-        part: usize,
         footprint: &Arc<Footprint>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let mut rows = vec![];
         for key in NAMES {
-            let body = self.naming_box(part, key, window, cx);
-            rows.push(named(&self.theme, key, body).into_any_element());
+            let shown = if key == "Value" {
+                footprint.value()
+            } else {
+                footprint.reference()
+            };
+            rows.push(self.naming_row(key, shown.to_owned(), window, cx));
         }
-        rows.push(self.own_footprint_row(footprint));
+        rows.push(self.own_footprint_row(footprint, 1));
         self.section("Part", "", rows, window, cx)
     }
 
-    fn naming_box(&mut self, part: usize, key: &'static str, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let footprint = self.design.board.footprints.get(part);
-        let shown = footprint.map_or("", |f| if key == "Value" { f.value() } else { f.reference() });
+    /// The box for one of them, of one part or of several.
+    pub(super) fn naming_row(
+        &mut self,
+        key: &'static str,
+        shown: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let about = (self.editing.revision, self.selection.clone());
         // The box is made once and kept, so it acts on what it was last filled for, never on the part it began with.
         let entered = move |this: &mut Self, leaving, window: &mut Window, cx: &mut Context<Self>| {
@@ -46,12 +55,16 @@ impl Workspace {
         let body = self
             .editing
             .words
-            .show_in_row(&key, (shown.to_owned(), ("", ""), about), make, &theme, window, cx);
+            .show_in_row(&key, (shown, ("", ""), about), make, &theme, window, cx);
+        if self.is_opened_now(&Word::Field(key.into())) {
+            self.editing.words.focus(&key, window, cx);
+        }
         let refusal = refusal(self.editing.words.wrong(&key), &theme);
-        div()
+        let body = div()
             .debug_selector(move || format!("box {key}"))
             .child(body)
-            .children(refusal)
+            .children(refusal);
+        named(&theme, key, body).into_any_element()
     }
 
     fn naming_entered(&mut self, key: &'static str, leaving: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -59,6 +72,10 @@ impl Workspace {
             return;
         };
         let holds = about.0 == self.editing.revision && self.editing.carried.is_none();
+        if leaving {
+            // Where several differ, the list of what they say takes its place again.
+            self.shut_field(key, cx);
+        }
         if words == shown.trim() || !holds {
             return self.editing.words.fill(&key, shown, about, window, cx);
         }

@@ -4,6 +4,7 @@
 //!
 //! - `moving`: dragging, and giving it up; `changing`: figures in the panel, copying and deleting
 //! - `grouping`: groups that go as one, and going inside them
+//! - `several`: values of several parts at once, and where a typed place leads
 //! - `typing`: shortcuts pressed in a box
 //! - `relayering`: more and fewer copper layers
 //! - `undoing`: quick nudges, and the list of steps
@@ -33,6 +34,7 @@ mod refilling;
 mod relayering;
 mod router_drags;
 mod routing_choices;
+mod several;
 mod signal_checks;
 mod sizes;
 mod typing;

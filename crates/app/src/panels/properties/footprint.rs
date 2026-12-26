@@ -1,7 +1,7 @@
 //! The row that says which footprint a part has: a small picture of it, its package in plain words and its library. On a
 //! sheet it opens the list to choose another from.
 
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use ecad_edit::schematic::SheetItem;
 use ecad_model::Footprint;
@@ -34,9 +34,13 @@ impl Workspace {
             .and_then(|id| self.picture_called(id, cx));
         let theme = self.theme.clone();
         let (name, about) = match id.as_deref() {
-            None => ("Mixed".to_owned(), String::new()),
+            None => {
+                let word = Word::Field("Footprint".into());
+                let all: HashSet<_> = symbols.iter().filter_map(|&s| self.words_of(&word, s)).collect();
+                (format!("{} different footprints", all.len()), String::new())
+            }
             Some("") => ("None yet".to_owned(), String::new()),
-            Some(id) => in_words(id),
+            Some(id) => in_words(id, symbols.len()),
         };
         let is_known = !about.is_empty();
         let full = id
@@ -64,10 +68,10 @@ impl Workspace {
         named(&theme, "Footprint", div().relative().child(button).children(end)).into_any_element()
     }
 
-    /// The same for a part of the board, whose footprint is what is seen there.
-    pub(super) fn own_footprint_row(&self, footprint: &Arc<Footprint>) -> AnyElement {
+    /// The same for a part of the board, whose footprint is what is seen there, or for so many parts that all have it.
+    pub(super) fn own_footprint_row(&self, footprint: &Arc<Footprint>, of: usize) -> AnyElement {
         let theme = &self.theme;
-        let (name, about) = in_words(&footprint.library);
+        let (name, about) = in_words(&footprint.library, of);
         let body = div()
             .id("footprint")
             .flex()
@@ -96,13 +100,18 @@ impl Workspace {
     }
 }
 
-/// The package with its pitch, and the library below it.
-fn in_words(id: &str) -> (String, String) {
+/// The package with its pitch, and below it the library, or that so many parts all have it.
+fn in_words(id: &str, of: usize) -> (String, String) {
     let (name, long) = package(id);
     let library = id.split_once(':').map_or("In no library", |(library, _)| library);
+    let about = if of > 1 {
+        format!("Same for all {of}")
+    } else {
+        library.to_owned()
+    };
     // A figure stays on one line with its unit.
     let name = long.map_or(name.clone(), |long| format!("{name}, {long}"));
-    (name.replace(" mm", "\u{a0}mm"), library.to_owned())
+    (name.replace(" mm", "\u{a0}mm"), about)
 }
 
 fn texts(name: String, about: String, theme: &crate::theme::Theme) -> Div {
