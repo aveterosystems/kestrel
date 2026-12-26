@@ -1,17 +1,16 @@
 //! What the user says about supplies, loads and warm parts, written into the solver's setup and saved with the project.
 
-use std::{collections::HashSet, io};
+use std::{cell::LazyCell, collections::HashSet, io};
 
 use ecad_model::{NetId, PadKind};
+use ecad_needs::{Circuit, Rail};
+use ecad_nets::is_ground;
 use ecad_sim::{Demand, Load, PartHeat, Pins, Setup, Supply};
 use gpui::Context;
 
 use crate::{
     design::{Design, names::net_short, project_file::write_whole},
-    simulate::{
-        is_ground, rail,
-        rails::{Rail, regulator},
-    },
+    simulate::rail,
     widgets::ms,
     workspace::Workspace,
 };
@@ -123,13 +122,14 @@ impl Supplies<'_> {
             });
             nets.collect()
         };
+        let circuit = LazyCell::new(|| Circuit::read(&design.board, &design.schematic));
         let s = &mut *self.setup;
         let mut ends: Vec<(String, &mut Option<Pins>)> = vec![];
         let sources = s.sources.iter_mut().filter(|s| s.from.net == name);
         ends.extend(sources.map(|s| {
             let part = design.facts.part_of.get(&*s.from.part);
             let part = part
-                .and_then(|&p| regulator(design, p, net))
+                .and_then(|&p| circuit.regulator(p, net))
                 .and_then(|p| design.board.footprints.get(p));
             let part = part.map_or(s.from.part.clone(), |f| f.reference().to_owned());
             (part, &mut s.to)

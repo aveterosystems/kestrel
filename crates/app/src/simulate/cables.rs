@@ -1,6 +1,7 @@
 //! The cables of connectors: which parts can have one, and what the user says about them.
 
 use ecad_model::PadKind;
+use ecad_needs::is_connector;
 use ecad_sim::{Cable, Study};
 use gpui::Context;
 
@@ -8,7 +9,6 @@ use crate::{
     simulate::{
         Figure, ResultKind,
         figures::{demand, wire_size},
-        rails::is_connector,
     },
     workspace::Workspace,
 };
@@ -26,7 +26,7 @@ impl Workspace {
         let simulation = &self.simulation;
         let parts = self.design.facts.part_list.iter().copied();
         let parts = parts.filter(|p| !simulation.cabled.contains(p));
-        let (connectors, others): (Vec<_>, Vec<_>) = parts.partition(|p| is_connector(&self.design, *p));
+        let (connectors, others): (Vec<_>, Vec<_>) = parts.partition(|p| is_connector(&self.part_reference(*p)));
         let picked = others.into_iter().filter(|p| simulation.warm.contains(p));
         [connectors, picked.collect()]
     }

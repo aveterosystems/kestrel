@@ -1,6 +1,7 @@
 //! The result in one figure, or why there is none yet.
 
 use ecad_model::{LayerId, NetId, Point};
+use ecad_nets::is_ground;
 use gpui::{AnyElement, Context, Div, Stateful, div, prelude::*};
 
 use crate::{
@@ -8,7 +9,6 @@ use crate::{
     simulate::{
         Answer, MOST_LOST, ResultKind,
         figures::{keeps_cool, likely, millivolts, show},
-        is_ground,
         signals::Scope,
         trial::EACH_IN_WORDS,
     },

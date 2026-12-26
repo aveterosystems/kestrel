@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use ecad_model::NetId;
+use ecad_needs::Rail;
 use gpui::{AnyElement, Context, Div, FontWeight, Hsla, IntoElement, ParentElement, Stateful, Styled, div, prelude::*};
 
 use crate::{
@@ -12,7 +13,6 @@ use crate::{
         MOST_LOST, ResultKind,
         fields::figure_of,
         figures::{give_or_take, keeps_cool, millivolts, show},
-        rails::Rail,
         signals::Scope,
         trial::EACH_IN_WORDS,
     },

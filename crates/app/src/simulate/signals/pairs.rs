@@ -3,12 +3,10 @@
 use std::collections::{HashMap, HashSet};
 
 use ecad_model::{NetId, TrackShape};
+use ecad_nets::is_ground;
 use ecad_sim::{impedance::is_line, signals::Signal};
 
-use crate::{
-    design::{Design, names::net_short},
-    simulate::is_ground,
-};
+use crate::design::{Design, names::net_short};
 
 /// Every line on the board, pairs first and then the longest. `supplies` are left out.
 pub(in crate::simulate) fn signals(design: &Design, supplies: &HashSet<NetId>) -> Vec<Signal> {

@@ -3,6 +3,7 @@
 use std::{path::PathBuf, time::Instant};
 
 use ecad_model::{NetId, Schematic};
+use ecad_needs::Circuit;
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, point, px, size};
 
 use crate::{
@@ -14,7 +15,6 @@ use crate::{
         groups::{Group, Row, TO_ROUTE, matches},
         nets::{Known, net_groups},
         parts::part_groups,
-        supplies::supplies,
     },
     workspace::{Selection, Workspace, tests::open},
 };
@@ -68,7 +68,7 @@ fn grouped_nets(design: &Design) -> Vec<Group> {
     let pairs = ecad_rules::pairs(&design.board);
     let signals = ecad_connect::signals(&design.board, |_| false);
     let known = Known {
-        supplies: supplies(design, design.facts.net_list.iter().copied()),
+        supplies: Circuit::read(&design.board, &design.schematic).supply_nets(design.facts.net_list.iter().copied()),
         pairs: &pairs,
         signals: &signals,
     };
@@ -108,7 +108,7 @@ fn a_voltage_in_its_name_does_not_make_a_net_a_supply() {
     let vdd = design.board.net("VDD").unwrap();
     let sense = design.board.net("I2C.SDA").unwrap();
     std::sync::Arc::make_mut(&mut design.board.nets)[sense.0 as usize].name = "SDA_1V8".into();
-    let found = supplies(&design, [vdd, sense].into_iter());
+    let found = Circuit::read(&design.board, &design.schematic).supply_nets([vdd, sense]);
     assert!(found.contains(&vdd) && found.contains(&design.board.net("GND").unwrap()));
     assert!(!found.contains(&sense));
 }

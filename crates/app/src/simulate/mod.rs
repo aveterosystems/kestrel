@@ -1,6 +1,5 @@
 //! The Simulate view: asks the solver about the board, paints its answers over the copper and shows their figures.
 //!
-//! - `rails`: which nets carry supply, and what feeds and loads them, judged from names and pins
 //! - `setup`: writing what the user says into the solver's setup, and saving it
 //! - `trial`: what is worked out before the user has said what any part takes
 //! - `cables`: the cables of connectors, `chips`: what data sheets say of parts, and `heatsinks`: what stands on them, in
@@ -28,7 +27,6 @@ mod panel;
 mod part_heat;
 mod picture;
 mod pointer;
-pub(crate) mod rails;
 mod readings;
 mod scale;
 pub(crate) mod setup;
@@ -54,23 +52,16 @@ mod trial;
 use std::collections::{HashMap, HashSet};
 
 use ecad_model::NetId;
+use ecad_needs::{Circuit, Rail};
 use ecad_sim::{Background, Measured, Power, Problem, Results, Setup, Study};
 use gpui::Task;
 
-use crate::{
-    design::Design,
-    settings::Unit,
-    simulate::{
-        picture::ShownResult,
-        rails::{Rail, rails},
-    },
-};
+use crate::{design::Design, settings::Unit, simulate::picture::ShownResult};
 
 pub(crate) use figures::give_or_take;
 pub(crate) use flow::Needs;
 pub(crate) use lost::lost;
 pub(crate) use part_heat::PartWarmth;
-pub(crate) use rails::is_ground;
 pub(crate) use signals::{fitting, limits, planes};
 
 /// The results that can be on show.
@@ -198,6 +189,12 @@ struct Answer {
     setup: Setup,
     /// The setup is not the user's, but has the same current into every part of one net.
     is_trial: bool,
+}
+
+/// What the design itself says of its supplies.
+fn rails(design: &Design) -> Vec<Rail> {
+    let circuit = Circuit::read(&design.board, &design.schematic);
+    circuit.rails(design.facts.net_list.iter().copied())
 }
 
 impl Simulation {

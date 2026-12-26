@@ -1,6 +1,7 @@
 //! What the pointer finds on the painted board, and what a click there does.
 
 use ecad_model::{LayerId, NetId, Point, Rect as Area, mm};
+use ecad_nets::is_ground;
 use ecad_render::Item as Drawn;
 use gpui::Context;
 
@@ -9,7 +10,7 @@ use crate::{
     simulate::{
         ResultKind,
         figures::{millivolts, show},
-        is_ground, rail, volts_of,
+        rail, volts_of,
     },
     workspace::Workspace,
 };

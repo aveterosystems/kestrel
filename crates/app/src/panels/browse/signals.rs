@@ -5,8 +5,9 @@ use std::collections::HashSet;
 
 use ecad_connect::Signal;
 use ecad_model::NetId;
+use ecad_nets::is_ground;
 
-use crate::{design::names::by_name, simulate::is_ground, workspace::Workspace};
+use crate::{design::names::by_name, workspace::Workspace};
 
 impl Workspace {
     /// The signals of the board in name order. Parts tied to a supply, a ground or a chassis join nothing, so that

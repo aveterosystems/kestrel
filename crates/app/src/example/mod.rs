@@ -15,12 +15,13 @@ mod schematic;
 use std::sync::Arc;
 
 use ecad_model::*;
+use ecad_needs::Rail;
 use ecad_sim::{Demand, Setup};
 
 use crate::{
     design::Design,
     example::{board::build, copper::line},
-    simulate::{rails::Rail, setup::Supplies},
+    simulate::setup::Supplies,
 };
 
 pub(crate) fn design() -> Design {

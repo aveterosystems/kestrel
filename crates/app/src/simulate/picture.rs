@@ -3,13 +3,14 @@
 use std::sync::Arc;
 
 use ecad_model::{LayerId, NetId};
+use ecad_nets::is_ground;
 use ecad_render::{Colour, Painting, RAMP, Square, Through};
 use ecad_sim::{Heat, Map, Power};
 use gpui::{Context, prelude::*};
 
 use crate::{
     drawings::board::Of,
-    simulate::{ResultKind, is_ground},
+    simulate::ResultKind,
     workspace::{View, Workspace},
 };
 
