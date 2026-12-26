@@ -1,0 +1,110 @@
+//! What the circuit needs of a layout, as plain data.
+
+use ecad_model::Nm;
+
+/// A pad, by the place of its part in the board's list and its own in the part's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct PadRef {
+    pub part: u32,
+    pub pad: u32,
+}
+
+/// What is to be near something.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Thing {
+    Pad(PadRef),
+    /// The closest edge of a part.
+    Part(u32),
+}
+
+/// Which way the parts of a line run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Run {
+    /// Whichever suits.
+    Any,
+    Across,
+    Down,
+}
+
+/// One thing the circuit asks for. Parts are places in the board's list of parts.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Need {
+    /// Not further than this from a pad, from middle to middle.
+    Near {
+        thing: Thing,
+        to: PadRef,
+        distance: Nm,
+    },
+    /// A loop of current through these pads in order and back to the first, with as small an area as can be.
+    Loop(Vec<PadRef>),
+    /// In this order along a straight line, from either end.
+    Line {
+        parts: Vec<u32>,
+        run: Run,
+    },
+    /// Close to each other, with nothing in between that need not be.
+    Together(Vec<u32>),
+    /// At the edge of the board. `faces` is the direction out of the board in the part's own drawing, in degrees
+    /// anticlockwise from its right, and `overhang` how far its body sticks out.
+    Edge {
+        part: u32,
+        faces: f64,
+        overhang: Nm,
+    },
+    /// At least so far apart, from body to body.
+    Apart {
+        a: u32,
+        b: u32,
+        distance: Nm,
+    },
+    /// All on the side of the first of them that stays, or of the first.
+    SameSide(Vec<u32>),
+    OnSide {
+        part: u32,
+        side: ecad_model::Side,
+    },
+    /// Turned by exactly this angle, in degrees.
+    Turned {
+        part: u32,
+        angle: f64,
+    },
+    /// Channels of a circuit that is there several times, each with its parts in the same order. All are laid out like
+    /// the first.
+    Alike(Vec<Vec<u32>>),
+}
+
+/// A need and how much it counts: 1 is as much as a millimetre of wire for each millimetre it is off.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Wish {
+    pub need: Need,
+    pub weight: f64,
+}
+
+impl Need {
+    /// The parts it is about.
+    pub fn parts(&self) -> Vec<u32> {
+        let thing = |thing: &Thing| match thing {
+            Thing::Pad(pad) => pad.part,
+            Thing::Part(part) => *part,
+        };
+        match self {
+            Self::Near { thing: t, to, .. } => vec![thing(t), to.part],
+            Self::Loop(pads) => pads.iter().map(|p| p.part).collect(),
+            Self::Line { parts, .. } | Self::Together(parts) | Self::SameSide(parts) => parts.clone(),
+            Self::Edge { part, .. } | Self::OnSide { part, .. } | Self::Turned { part, .. } => vec![*part],
+            Self::Apart { a, b, .. } => vec![*a, *b],
+            Self::Alike(channels) => channels.concat(),
+        }
+    }
+
+    pub(crate) fn pads(&self) -> Vec<PadRef> {
+        match self {
+            Self::Near { thing, to, .. } => match thing {
+                Thing::Pad(pad) => vec![*pad, *to],
+                Thing::Part(_) => vec![*to],
+            },
+            Self::Loop(pads) => pads.clone(),
+            _ => Vec::new(),
+        }
+    }
+}

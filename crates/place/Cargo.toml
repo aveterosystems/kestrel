@@ -1,0 +1,21 @@
+[package]
+name = "ecad-place"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ecad-connect = { path = "../connect" }
+ecad-edit = { path = "../edit" }
+ecad-model = { path = "../model" }
+ecad-rules = { path = "../rules" }
+rayon = "1.12"
+
+[dev-dependencies]
+ecad-kicad = { path = "../kicad" }
+ecad-text = { path = "../text" }
+serde_json = "1"
+
+[lints]
+workspace = true

@@ -1629,6 +1629,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-place"
+version = "0.1.0"
+dependencies = [
+ "ecad-connect",
+ "ecad-edit",
+ "ecad-kicad",
+ "ecad-model",
+ "ecad-rules",
+ "ecad-text",
+ "rayon",
+ "serde_json",
+]
+
+[[package]]
 name = "ecad-render"
 version = "0.1.0-alpha.1"
 dependencies = [

@@ -1,0 +1,275 @@
+//! Wishes about the bodies of a scene, and how far off each is.
+
+use std::collections::HashMap;
+
+use ecad_model::{Nm, Point, Rect, to_mm};
+
+use super::body::moved;
+use super::wires::{PinAt, half_round};
+use super::{Body, Scene, Spot};
+use crate::wish::{Need, PadRef, Run, Thing, Wish};
+
+pub(crate) struct Want {
+    /// Its place in the list of wishes.
+    pub wish: usize,
+    pub kind: Kind,
+    pub weight: f64,
+}
+
+pub(crate) enum Kind {
+    /// Two pins, or the closest edge of a body where the first is `None`.
+    Near {
+        from: (u32, Option<u32>),
+        to: PinAt,
+        distance: Nm,
+    },
+    Loop(Vec<PinAt>),
+    Line {
+        bodies: Vec<u32>,
+        run: Run,
+    },
+    Together(Vec<u32>),
+    /// The direction out of the board before any turn.
+    Edge {
+        body: u32,
+        faces: f64,
+        overhang: Nm,
+    },
+    Apart {
+        a: u32,
+        b: u32,
+        distance: Nm,
+    },
+}
+
+/// Where parts and pads are among the bodies.
+pub(super) struct Places {
+    parts: HashMap<u32, u32>,
+    pads: HashMap<PadRef, PinAt>,
+}
+
+impl Places {
+    pub fn of(bodies: &[Body]) -> Self {
+        let bodies = || (0..).zip(bodies);
+        let pins = |(b, body): (u32, &Body)| {
+            (0..)
+                .zip(&body.pins)
+                .map(|(p, pin)| (pin.pad, (b, p)))
+                .collect::<Vec<_>>()
+        };
+        Self {
+            parts: bodies()
+                .flat_map(|(b, body)| body.parts.iter().map(move |part| (part.0, b)))
+                .collect(),
+            pads: bodies().flat_map(pins).collect(),
+        }
+    }
+
+    /// The wish about these bodies. `None` for one that decides nothing here, or is about a part beside the board.
+    pub fn want(&self, wish: usize, Wish { need, weight }: &Wish, bodies: &[Body]) -> Option<Want> {
+        let body = |part: &u32| self.parts.get(part).copied();
+        let pin = |pad: &PadRef| self.pads.get(pad).copied();
+        let all = |parts: &[u32]| {
+            let mut found: Vec<u32> = parts.iter().filter_map(body).collect();
+            found.dedup();
+            (found.len() > 1).then_some(found)
+        };
+        let kind = match need {
+            Need::Near { thing, to, distance } => Kind::Near {
+                from: match thing {
+                    Thing::Pad(pad) => pin(pad).map(|(b, p)| (b, Some(p)))?,
+                    Thing::Part(part) => (body(part)?, None),
+                },
+                to: pin(to)?,
+                distance: *distance,
+            },
+            Need::Loop(pads) => Kind::Loop(pads.iter().map(pin).collect::<Option<Vec<PinAt>>>()?),
+            Need::Line { parts, run } => Kind::Line {
+                bodies: all(parts)?,
+                run: *run,
+            },
+            Need::Together(parts) => Kind::Together(all(parts)?),
+            Need::Edge { part, faces, overhang } => {
+                let b = body(part)?;
+                let own = bodies[b as usize].parts.iter().find(|(n, _)| n == part)?;
+                Kind::Edge {
+                    body: b,
+                    faces: faces + own.1.angle,
+                    overhang: *overhang,
+                }
+            }
+            Need::Apart { a, b, distance } => Kind::Apart {
+                a: body(a)?,
+                b: body(b)?,
+                distance: *distance,
+            },
+            Need::SameSide(_) | Need::OnSide { .. } | Need::Turned { .. } | Need::Alike(_) => return None,
+        };
+        Some(Want {
+            wish,
+            kind,
+            weight: weight.max(0.0),
+        })
+    }
+}
+
+/// The way an angle points, with y pointing down.
+pub(crate) fn way(degrees: f64) -> (f64, f64) {
+    let far = Point::new(1_000_000_000, 0).rotated(degrees);
+    (far.x as f64 / 1e9, far.y as f64 / 1e9)
+}
+
+/// How far a box reaches from its middle along a way.
+pub(crate) fn reach(r: &Rect, way: (f64, f64)) -> f64 {
+    let size = r.max - r.min;
+    (size.x as f64 * way.0.abs() + size.y as f64 * way.1.abs()) / 2.0
+}
+
+pub(crate) fn middle(r: &Rect) -> Point {
+    Point::new((r.min.x + r.max.x) / 2, (r.min.y + r.max.y) / 2)
+}
+
+impl Want {
+    /// The bodies it is about.
+    pub fn bodies(&self) -> Vec<u32> {
+        let mut bodies = match &self.kind {
+            Kind::Near { from, to, .. } => vec![from.0, to.0],
+            Kind::Loop(pins) => pins.iter().map(|pin| pin.0).collect(),
+            Kind::Line { bodies, .. } | Kind::Together(bodies) => bodies.clone(),
+            Kind::Edge { body, .. } => vec![*body],
+            Kind::Apart { a, b, .. } => vec![*a, *b],
+        };
+        bodies.sort_unstable();
+        bodies.dedup();
+        bodies
+    }
+
+    /// How far it is from what was asked, in millimetres. 0 is as asked.
+    pub fn off(&self, scene: &Scene, spots: &[Spot]) -> f64 {
+        let body = |b: u32| scene.around(b as usize, spots[b as usize]);
+        let nm = 1e-6;
+        match &self.kind {
+            Kind::Near { from, to, distance } => {
+                let to = scene.pin(*to, spots);
+                let gap = match from.1 {
+                    Some(pin) => scene.pin((from.0, pin), spots).distance(to),
+                    None => apart(&body(from.0), &Rect::around([to])),
+                };
+                (gap - *distance as f64).max(0.0) * nm
+            }
+            Kind::Loop(pins) => {
+                let places: Vec<Point> = pins.iter().map(|&pin| scene.pin(pin, spots)).collect();
+                loop_size(&places)
+            }
+            Kind::Line { bodies, run } => {
+                let places: Vec<Point> = bodies.iter().map(|&b| middle(&body(b))).collect();
+                let across = || out_of_line(&places, |p| (p.x, p.y));
+                let down = || out_of_line(&places, |p| (p.y, p.x));
+                nm * match run {
+                    Run::Across => across(),
+                    Run::Down => down(),
+                    Run::Any => across().min(down()),
+                }
+            }
+            Kind::Together(bodies) => {
+                let boxes = || bodies.iter().map(|&b| body(b));
+                let area: f64 = boxes().map(|r| super::body::area(&r)).sum();
+                let round = half_round(boxes().flat_map(|r| [r.min, r.max]));
+                // A square with a third of its area left for tracks.
+                (round - 2.0 * (area * 1.5).sqrt()).max(0.0) * nm
+            }
+            Kind::Edge {
+                body: b,
+                faces,
+                overhang,
+            } => {
+                let way = way(faces + 90.0 * f64::from(spots[*b as usize].turn));
+                let body = body(*b);
+                let front = reach(&body, way) - *overhang as f64;
+                let edge = scene.ground.edge_along(middle(&body), way);
+                edge.map_or(1000.0, |edge| (edge - front).abs() * nm)
+            }
+            Kind::Apart { a, b, distance } => (*distance as f64 - apart(&body(*a), &body(*b))).max(0.0) * nm,
+        }
+    }
+}
+
+/// From one box to another, or 0 when they touch.
+pub(crate) fn apart(a: &Rect, b: &Rect) -> f64 {
+    let x = (b.min.x - a.max.x).max(a.min.x - b.max.x).max(0) as f64;
+    let y = (b.min.y - a.max.y).max(a.min.y - b.max.y).max(0) as f64;
+    x.hypot(y)
+}
+
+/// The side of a square as large as a loop, in millimetres. The inductance of a loop grows with its area (Maxwell),
+/// and the mean with a quarter of the way round keeps a loop that crosses itself from looking small.
+fn loop_size(places: &[Point]) -> f64 {
+    let Some(&first) = places.first() else { return 0.0 };
+    let sides = || places.iter().zip(places.iter().cycle().skip(1));
+    let round: f64 = sides().map(|(a, b)| a.distance(*b)).sum::<f64>() * 1e-6;
+    let twice: f64 = sides()
+        .map(|(&a, &b)| (a - first, b - first))
+        .map(|(a, b)| to_mm(a.x) * to_mm(b.y) - to_mm(a.y) * to_mm(b.x))
+        .sum();
+    ((twice.abs() / 2.0).sqrt() + round / 4.0) / 2.0
+}
+
+/// How far places are from a line in their order, whichever end it starts from. `along` gives how far one is along the
+/// line and beside it.
+fn out_of_line(places: &[Point], along: impl Fn(&Point) -> (Nm, Nm)) -> f64 {
+    let steps = || places.windows(2).map(|two| (along(&two[0]), along(&two[1])));
+    let beside: f64 = steps().map(|(a, b)| (a.1 - b.1).abs() as f64).sum();
+    let forwards: f64 = steps().map(|(a, b)| (a.0 - b.0).max(0) as f64).sum();
+    let backwards: f64 = steps().map(|(a, b)| (b.0 - a.0).max(0) as f64).sum();
+    beside + forwards.min(backwards)
+}
+
+/// A box without what is further along a way than `front` from the middle of `whole`.
+pub(super) fn cut_front(r: &Rect, whole: &Rect, way: (f64, f64), overhang: Nm) -> Rect {
+    let by = Point::new(
+        (way.0 * overhang as f64).round() as Nm,
+        (way.1 * overhang as f64).round() as Nm,
+    );
+    let limit = moved(whole, -by);
+    let cut = Rect {
+        min: Point::new(
+            r.min.x.max(limit.min.x.min(whole.max.x)),
+            r.min.y.max(limit.min.y.min(whole.max.y)),
+        ),
+        max: Point::new(
+            r.max.x.min(limit.max.x.max(whole.min.x)),
+            r.max.y.min(limit.max.y.max(whole.min.y)),
+        ),
+    };
+    let kept = |cut: Nm, own: Nm, away: bool| if away { cut } else { own };
+    Rect {
+        min: Point::new(kept(cut.min.x, r.min.x, by.x < 0), kept(cut.min.y, r.min.y, by.y < 0)),
+        max: Point::new(kept(cut.max.x, r.max.x, by.x > 0), kept(cut.max.y, r.max.y, by.y > 0)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn loops_and_lines_measure_what_they_say() {
+        let square = [(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)].map(|(x, y)| Point::mm(x, y));
+        assert!((loop_size(&square) - 2.0).abs() < 1e-9);
+        // Crossing itself it has no area, but is as long.
+        let crossed = [square[0], square[2], square[1], square[3]];
+        assert!(loop_size(&crossed) > 1.0);
+        let row = [(0, 0), (5, 1), (3, 0)].map(|(x, y)| Point::new(x, y));
+        assert_eq!(out_of_line(&row, |p| (p.x, p.y)), 2.0 + 2.0);
+        assert_eq!(out_of_line(&row[..1], |p| (p.x, p.y)), 0.0);
+    }
+
+    #[test]
+    fn only_the_front_of_a_connector_may_stick_out() {
+        let whole = Rect::around([Point::ZERO, Point::new(10, 6)]);
+        let cut = |degrees| cut_front(&whole, &whole, way(degrees), 2);
+        assert_eq!((cut(0.0).min, cut(0.0).max), (whole.min, Point::new(8, 6)));
+        // Up is where y is less.
+        assert_eq!((cut(90.0).min, cut(90.0).max), (Point::new(0, 2), whole.max));
+    }
+}
