@@ -61,6 +61,8 @@ pub fn own([r, g, b, a]: [u8; 4], fill: bool) -> u32 {
 pub enum Level {
     Frame,
     Fill,
+    /// The colours of nets, behind their wires.
+    Band,
     Line,
     Dot,
     Letters,
