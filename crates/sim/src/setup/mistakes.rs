@@ -104,7 +104,7 @@ impl Mistakes {
         let numbers = kept.flat_map(|a| a.shares.into_iter().chain([a.ambient_c, a.celsius]));
         self.need(
             REAL.contains(&r.celsius) && numbers.into_iter().all(f64::is_finite),
-            "A measured temperature is outside any real range.",
+            "A measured temperature isn't realistic.",
         );
     }
 

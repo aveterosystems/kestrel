@@ -94,7 +94,7 @@ pub(super) fn assumptions(setup: &Setup, outer: &[OuterLayer], study: Study) -> 
         ));
         out.push("Each part's heat is spread evenly over its pads.".into());
         if !setup.readings.is_empty() {
-            out.push("Temperatures follow what was measured on the board, wherever a reading can be right.".into());
+            out.push("Temperatures corrected by the measured ones.".into());
         }
         if !setup.cables.is_empty() {
             out.push(

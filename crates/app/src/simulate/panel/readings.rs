@@ -21,7 +21,7 @@ impl Workspace {
         let as_set = self.measured_as_set();
         let mut body: Vec<AnyElement> = vec![];
         if !places.is_empty() {
-            let titles = [(0., "Place"), (-82., "Worked out"), (60., "Reading"), (18., "")];
+            let titles = [(0., "Place"), (-82., "Calculated"), (60., "Reading"), (18., "")];
             body.push(cells(titles.map(|(wide, name)| (wide, grey(name, &theme))).into()).into_any_element());
         }
         for (row, of) in places.iter().enumerate() {
@@ -38,7 +38,9 @@ impl Workspace {
                 this.simulation.picking = false;
                 cx.notify();
             }));
-            let words = remark("Click the place on the board that you measured.", &theme);
+            let words = remark("Click the point you measured.", &theme);
+            // Only the word itself cancels, not the empty room beside it.
+            let stop = div().flex().child(stop);
             div().child(words).child(stop).into_any_element()
         } else if as_set {
             self.place_adder(cx)
@@ -46,12 +48,11 @@ impl Workspace {
             div().into_any_element()
         });
         let about = if !as_set {
-            "Your readings count as they were taken. Change the power, the air or the board and see what comes of it. Turn \
-             this on again to add a reading."
+            "Readings are kept as taken, so you can change the power, air or layout. Turn this on to add another."
         } else if self.simulation.setup.readings.is_empty() {
-            "Measure one place on the real board and type it here. The other temperatures get closer."
+            "Enter a temperature measured on the real board to correct the others."
         } else {
-            "Turn this off before you try another power, other air or another layout."
+            "Turn this off before changing the power, air or layout."
         };
         if !self.simulation.picking {
             body.push(remark(about, &theme));
@@ -86,15 +87,13 @@ impl Workspace {
         let expected = expected.map_or("–".to_owned(), |v| format!("{v:.0}"));
         let expected = div().when(stale, |s| s.opacity(0.5)).child(expected);
         let unused = result.filter(|r| !r.used && !stale).map(|r| match (&r.expected, of) {
-            (None, _) => "Nothing is worked out for this place, so it is not used.".to_owned(),
+            (None, _) => "Not used. No result for this place.".to_owned(),
             (_, Measured::Spot { .. }) => {
-                "Further off than anything we know of explains, so it is not used. Check the watts, the air and where you \
-                 measured."
+                "Not used, too far from the calculated value. Check the power, the air and where you measured."
                     .to_owned()
             }
             (_, Measured::Chip(part) | Measured::Top(part) | Measured::Board(part)) => format!(
-                "Further off than anything we know of explains, so it is not used. Check the watts of {part}, the air and \
-                 where you measured."
+                "Not used, too far from the calculated value. Check the power of {part}, the air and where you measured."
             ),
         });
         let place = of.clone();
@@ -177,7 +176,7 @@ impl Workspace {
                 list.push(None);
             }
             list.push(Some(MenuLine::new(
-                "A place on the board…",
+                "Point on the board…",
                 |this: &mut Self, _, cx| {
                     this.simulation.picking = true;
                     cx.notify();
