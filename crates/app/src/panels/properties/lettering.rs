@@ -165,6 +165,8 @@ impl Workspace {
         match command.on(&self.design.board) {
             Ok(_) => {
                 self.edit(&command, cx);
+                let about = (self.editing.revision, self.selection.clone());
+                self.editing.words.fill(&WORDS, words, about, window, cx);
             }
             Err(why) if leaving => {
                 self.flash(format!("{why} The text stays as it was."), cx);

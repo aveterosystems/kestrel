@@ -3,7 +3,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use ecad_model::Footprint;
-use ecad_parts::{Index, SymbolPlace, footprints_for};
+use ecad_parts::{Index, SymbolPlace, footprints_for, package};
 use gpui::{Context, SharedString, Task};
 
 use crate::{
@@ -17,6 +17,8 @@ const MOST: usize = 400;
 #[derive(Default)]
 pub(super) struct Thumbs {
     known: HashMap<SymbolPlace, Thumb>,
+    /// Footprints that were asked for by library and name. `None` while one is read, or when it cannot be.
+    named: HashMap<String, Option<Arc<Footprint>>>,
     reading: Option<Task<()>>,
 }
 
@@ -77,6 +79,30 @@ impl Workspace {
     }
 }
 
+impl Workspace {
+    /// A footprint of the libraries, which is read in the background the first time it is asked for.
+    pub(crate) fn library_footprint(&mut self, id: &str, cx: &mut Context<Self>) -> Option<Arc<Footprint>> {
+        self.need_libraries(cx);
+        if let Some(known) = self.parts.thumbs.named.get(id) {
+            return known.clone();
+        }
+        let search = self.parts.search.clone()?;
+        let id = id.to_owned();
+        self.parts.thumbs.named.insert(id.clone(), None);
+        let wanted = id.clone();
+        let read = in_background(cx, move || read_footprint(&search.index, &wanted).ok());
+        cx.spawn(async move |this, cx| {
+            let read = read.await.flatten();
+            let _ = this.update(cx, |this, cx| {
+                this.parts.thumbs.named.insert(id, read);
+                cx.notify();
+            });
+        })
+        .detach();
+        None
+    }
+}
+
 fn thumb(index: &Index, at: SymbolPlace, wanted: Option<String>, used: &[String]) -> Thumb {
     let usual = || {
         let (_, entry) = index.symbol(at).filter(|(_, entry)| !entry.is_power)?;
@@ -87,50 +113,7 @@ fn thumb(index: &Index, at: SymbolPlace, wanted: Option<String>, used: &[String]
         return Thumb::default();
     };
     Thumb {
-        name: short_name(&id).into(),
+        name: package(&id).0.into(),
         footprint: read_footprint(index, &id).ok(),
-    }
-}
-
-/// The name of a footprint without its library and most of its measures, as it is only there to tell a few apart.
-fn short_name(id: &str) -> String {
-    const LEFT_OUT: [&str; 8] = [
-        "1EP",
-        "ThermalVias",
-        "Vertical",
-        "Horizontal",
-        "ClockwisePinNumbering",
-        "LayoutBorder3x4y",
-        "TopMnt",
-        "",
-    ];
-    let is_measure =
-        |text: &str| !text.is_empty() && text.bytes().all(|c| c.is_ascii_digit() || matches!(c, b'.' | b'x'));
-    let is_left_out = |word: &str| {
-        let measure = word.strip_prefix("EP").or(word.strip_prefix('P')).unwrap_or(word);
-        LEFT_OUT.contains(&word)
-            || measure.strip_suffix("mm").is_some_and(is_measure)
-            || word.strip_suffix("Metric").is_some_and(is_measure)
-    };
-    let name = id.split_once(':').map_or(id, |(_, name)| name);
-    let words = name.split('_').filter(|word| !is_left_out(word));
-    words.collect::<Vec<_>>().join(" ").replace("-1EP", "")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::short_name;
-
-    #[test]
-    fn short_names_leave_out_measures() {
-        for (id, short) in [
-            ("Resistor_SMD:R_0603_1608Metric", "R 0603"),
-            ("Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", "SOIC-8"),
-            ("Package_DFN_QFN:QFN-56-1EP_7x7mm_P0.4mm_EP3.2x3.2mm", "QFN-56"),
-            ("Package_TO_SOT_SMD:SOT-23-5", "SOT-23-5"),
-            ("Connector:USB_C_Receptacle", "USB C Receptacle"),
-        ] {
-            assert_eq!(short_name(id), short);
-        }
     }
 }

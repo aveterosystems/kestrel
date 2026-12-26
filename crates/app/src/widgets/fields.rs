@@ -15,6 +15,7 @@ use crate::{
         buttons::press,
         icons::{self, icon},
         place::rect,
+        rows::{INSET, ROW},
     },
 };
 
@@ -33,6 +34,90 @@ pub(crate) fn field(state: &Entity<InputState>, theme: &Theme, window: &Window, 
         .bg(theme.field)
         .when(!focused, |s| s.hover(move |s| s.bg(over)))
         .child(Input::new(state))
+}
+
+/// The same in a row of the panel: plain words, and a box only when it is pointed at or typed in.
+pub(crate) fn row_field(
+    state: &Entity<InputState>,
+    placeholder: &'static str,
+    theme: &Theme,
+    window: &Window,
+    cx: &App,
+) -> Div {
+    let input = state.read(cx);
+    let focused = gpui::Focusable::focus_handle(input, cx).is_focused(window);
+    let words = input.value();
+    let shown = if words.is_empty() {
+        div().text_color(theme.ink3).child(placeholder)
+    } else {
+        div().child(words)
+    };
+    let shown = shown.min_w_0().truncate();
+    // The box itself cuts long words off without saying so, so what is read while nobody types is drawn over it.
+    let shown = div()
+        .absolute()
+        .inset_0()
+        .px(px(INSET - 1.))
+        .flex()
+        .items_center()
+        .child(shown);
+    row_look(div(), focused, theme)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .when(!focused, |s| s.opacity(0.))
+                .child(Input::new(state)),
+        )
+        .when(!focused, |s| s.child(shown))
+}
+
+/// A button in a row of the panel, plain until it is pointed at.
+pub(crate) fn row_button(id: impl Into<ElementId>, name: impl Into<SharedString>, theme: &Theme) -> Stateful<Div> {
+    row_look(press(id, name, theme), false, theme).w_full().gap(px(6.))
+}
+
+/// The box round a value in a row, 27 high unless there is more in it.
+fn row_look<E: Styled + InteractiveElement + FluentBuilder>(body: E, focused: bool, theme: &Theme) -> E {
+    let (field, line) = (theme.field, theme.line);
+    body.relative()
+        .flex()
+        .items_center()
+        .min_h(px(27.))
+        .px(px(INSET - 1.))
+        .rounded(px(7.))
+        .border_1()
+        .border_color(if focused { theme.act } else { gpui::transparent_black() })
+        .when(focused, |s| s.bg(field))
+        .when(!focused, |s| {
+            s.group_hover(ROW, move |s| s.bg(field).border_color(line))
+        })
+}
+
+/// A button in a row that shows a value and opens the list to choose it from.
+pub(crate) fn row_chooser(
+    id: impl Into<ElementId>,
+    name: impl Into<SharedString>,
+    value: impl Into<SharedString>,
+    theme: &Theme,
+) -> Stateful<Div> {
+    row_button(id, name, theme)
+        .role(Role::ComboBox)
+        .child(div().flex_1().min_w_0().truncate().child(value.into()))
+        .child(row_caret(theme))
+}
+
+/// The caret of a button in a row, there while the row is pointed at.
+pub(crate) fn row_caret(theme: &Theme) -> Div {
+    div()
+        .absolute()
+        .right(px(5.))
+        .rounded(px(4.))
+        .bg(theme.field)
+        .text_color(theme.ink3)
+        .opacity(0.)
+        .group_hover(ROW, |s| s.opacity(1.))
+        .child(icon(icons::CARET).size(px(14.)))
 }
 
 /// Opens something from a button, which is told where the button is.

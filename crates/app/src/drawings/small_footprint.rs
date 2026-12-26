@@ -1,16 +1,21 @@
-//! Small pictures of footprints, painted with the interface: in the properties of a part and in lists.
+//! Small pictures of footprints, painted with the interface: beside the name of a part and in lists.
 
 use std::sync::{Arc, LazyLock};
 
 use ecad_model::{
-    Footprint, Layer, LayerId, LayerKind, Nm, Pad, PadKind, PadShape, Point, Rect as Area, ShapeKind, Side,
+    Footprint, Layer, LayerId, LayerKind, Nm, Pad, PadKind, PadShape, Point, Rect as Area, Shape, ShapeKind, Side,
 };
 use gpui::{
-    AnyElement, App, Bounds, Canvas, Div, Font, FontWeight, Hsla, IntoElement, ParentElement, Path, PathBuilder,
-    Pixels, Styled, TextAlign, TextRun, Window, canvas, div, fill, font, point, px, size,
+    App, Bounds, Canvas, Div, Font, FontWeight, Hsla, ParentElement, Path, PathBuilder, Pixels, Styled, TextAlign,
+    TextRun, Window, canvas, div, fill, font, point, px, size,
 };
 
 use crate::workspace::Workspace;
+
+/// How far a picture stays from the edges of its place.
+const MARGIN: f32 = 2.;
+/// How wide the lines of its body are.
+const LINE: f32 = 0.9;
 
 /// A part ready to paint. Making its paths takes much of a frame for a part with many pads, so they are kept while the
 /// panel stays as it is.
@@ -26,46 +31,29 @@ struct Picture {
 pub(crate) struct Inks {
     copper: Hsla,
     through: Hsla,
-    /// `None` leaves the silkscreen out.
-    silk: Option<Hsla>,
-    courtyard: Hsla,
+    body: Hsla,
     ground: Hsla,
 }
 
 impl Workspace {
-    /// A part of the board, for the panel of its properties.
-    pub(crate) fn footprint_picture(&self, i: usize) -> AnyElement {
-        let board = &self.design.board;
-        let theme = &self.theme;
-        let copper = self.layer_colour(if board.footprints[i].side == Side::Bottom {
-            self.design.facts.copper.len().saturating_sub(1)
-        } else {
-            0
-        });
+    /// A part of the board as it lies there, in the colours of its side.
+    pub(crate) fn part_picture(&self, footprint: Arc<Footprint>) -> Div {
+        let bottom = self.design.facts.copper.len().saturating_sub(1);
+        let near = if footprint.side == Side::Bottom { bottom } else { 0 };
         let inks = Inks {
-            copper,
-            silk: Some(self.colour_of_kind(LayerKind::Silk)),
-            courtyard: theme.ink3.opacity(0.5),
+            copper: self.layer_colour(near),
             ..self.small_inks()
         };
-        div()
-            .mx(px(10.))
-            .mb(px(4.))
-            .h(px(136.))
-            .rounded(px(10.))
-            .bg(theme.ground)
-            .child(painted(board.footprints[i].clone(), board.layers.clone(), inks, [10., 8.]).size_full())
-            .into_any_element()
+        framed(Some(painted(footprint, self.design.board.layers.clone(), inks)))
     }
 
-    /// The colours of a picture that is too small for silkscreen.
+    /// The colours of a small picture.
     pub(crate) fn small_inks(&self) -> Inks {
         let theme = &self.theme;
         Inks {
             copper: self.layer_colour(0),
             through: self.ring_colour(),
-            silk: None,
-            courtyard: theme.ink3,
+            body: theme.ink3,
             ground: theme.ground,
         }
     }
@@ -74,18 +62,22 @@ impl Workspace {
 /// A footprint of a library as small as a line of a list. Without one there is only its place.
 pub(crate) fn picture(footprint: Option<Arc<Footprint>>, inks: Inks) -> Div {
     static LAYERS: LazyLock<Arc<Vec<Layer>>> = LazyLock::new(|| Arc::new(ecad_parts::plain_layers()));
-    let picture = footprint.map(|footprint| painted(footprint, LAYERS.clone(), inks, [2., 2.]).size_full());
+    framed(footprint.map(|footprint| painted(footprint, LAYERS.clone(), inks)))
+}
+
+fn framed(picture: Option<Canvas<()>>) -> Div {
+    let picture = picture.map(|picture| picture.size_full());
     div().relative().flex_none().size(px(34.)).children(picture)
 }
 
-/// Fills its place with a footprint, but for a margin at the sides and at the top and bottom.
-fn painted(footprint: Arc<Footprint>, layers: Arc<Vec<Layer>>, inks: Inks, margin: [f32; 2]) -> Canvas<()> {
+/// Fills its place with a footprint, but for a margin.
+fn painted(footprint: Arc<Footprint>, layers: Arc<Vec<Layer>>, inks: Inks) -> Canvas<()> {
     let paint = move |bounds, (), window: &mut Window, cx: &mut App| {
         let kept = window.use_keyed_state("footprint", cx, |_, _| None::<Picture>);
         let made_for = (footprint.clone(), bounds, inks);
         kept.update(cx, |kept, cx| {
             if kept.as_ref().is_none_or(|k| !k.is_for(&made_for)) {
-                *kept = Picture::new(made_for, &layers, margin);
+                *kept = Picture::new(made_for, &layers);
             }
             if let Some(picture) = kept {
                 picture.paint(window, cx);
@@ -100,16 +92,12 @@ impl Picture {
         Arc::ptr_eq(&self.made_for.0, footprint) && (self.made_for.1, self.made_for.2) == (*bounds, *inks)
     }
 
-    /// Pads and silkscreen of one part, as it sits on the board. `None` when there is nothing to see.
-    fn new(
-        made_for: (Arc<Footprint>, Bounds<Pixels>, Inks),
-        layers: &[Layer],
-        [beside, above]: [f32; 2],
-    ) -> Option<Self> {
+    /// Pads and body of one part, as it sits on the board. `None` when there is nothing to see.
+    fn new(made_for: (Arc<Footprint>, Bounds<Pixels>, Inks), layers: &[Layer]) -> Option<Self> {
         let (footprint, b, inks) = &made_for;
         let pads = pads(footprint, layers);
-        let lines = lines(footprint, layers, inks);
-        let all = pads.iter().flat_map(|p| &p.1).chain(lines.iter().flat_map(|l| &l.0));
+        let lines = lines(footprint, layers);
+        let all = pads.iter().flat_map(|p| &p.1).chain(lines.iter().flatten());
         let area = Area::around(all.copied());
         if area.is_empty() {
             return None;
@@ -118,7 +106,7 @@ impl Picture {
         if w <= 0. || h <= 0. {
             return None;
         }
-        let scale = ((f32::from(b.size.width) - 2. * beside) / w).min((f32::from(b.size.height) - 2. * above) / h);
+        let scale = ((f32::from(b.size.width) - 2. * MARGIN) / w).min((f32::from(b.size.height) - 2. * MARGIN) / h);
         let (mx, my) = ((area.min.x + area.max.x) / 2, (area.min.y + area.max.y) / 2);
         let flip = if footprint.side == Side::Bottom { -1. } else { 1. };
         let to = |p: &Point| b.center() + point(px((p.x - mx) as f32 * scale * flip), px((p.y - my) as f32 * scale));
@@ -143,9 +131,8 @@ impl Picture {
                 numbers.push((pad.number.clone(), at, room));
             }
         }
-        for (points, ink, wide) in &lines {
-            let wide = (*wide as f32 * scale).max(0.8);
-            draw(PathBuilder::stroke(px(wide)), points, false, ink.opacity(0.85 * ink.a));
+        for points in &lines {
+            draw(PathBuilder::stroke(px(LINE)), points, false, inks.body);
         }
         Some(Self {
             made_for,
@@ -214,35 +201,46 @@ fn pad_outline(footprint: &Footprint, pad: &Pad) -> Vec<Point> {
     out
 }
 
-/// Silkscreen and courtyard as points to join, each with its colour and width.
-fn lines(footprint: &Footprint, layers: &[Layer], inks: &Inks) -> Vec<(Vec<Point>, Hsla, Nm)> {
-    let mut lines = vec![];
-    for shape in &footprint.shapes {
-        let kind = layers.get(shape.layer.0 as usize).map(|l| l.kind);
-        let ink = match kind {
-            Some(LayerKind::Silk) => inks.silk,
-            Some(LayerKind::Courtyard) => Some(inks.courtyard),
-            _ => None,
+/// The body of the part as points to join, or the room it takes when the footprint does not draw its body.
+fn lines(footprint: &Footprint, layers: &[Layer]) -> Vec<Vec<Point>> {
+    let on = |wanted: LayerKind| {
+        let kind = move |layer: LayerId| layers.get(layer.0 as usize).map(|layer| layer.kind);
+        let shapes = footprint
+            .shapes
+            .iter()
+            .filter(move |shape| kind(shape.layer) == Some(wanted));
+        let line = |shape: &Shape| {
+            along(&shape.kind)
+                .into_iter()
+                .map(|p| footprint.place.apply(p))
+                .collect()
         };
-        let Some(ink) = ink else { continue };
-        let points = match &shape.kind {
-            ShapeKind::Line { start, end } => vec![*start, *end],
-            ShapeKind::Arc(a) => a.flatten(20_000),
-            ShapeKind::Rect { a, b, .. } => vec![*a, Point::new(b.x, a.y), *b, Point::new(a.x, b.y), *a],
-            ShapeKind::Circle { centre, radius } => (0..=32)
-                .map(|i| {
-                    let (y, x) = (f64::from(i) * std::f64::consts::PI / 16.).sin_cos();
-                    let r = *radius as f64;
-                    Point::new(centre.x + (r * x) as Nm, centre.y + (r * y) as Nm)
-                })
-                .collect(),
-            ShapeKind::Polygon(p) => p.iter().flatten().copied().collect(),
-            ShapeKind::Bezier(p) => p.to_vec(),
-        };
-        let points: Vec<_> = points.into_iter().map(|p| footprint.place.apply(p)).collect();
-        lines.push((points, ink, if kind == Some(LayerKind::Silk) { shape.width } else { 0 }));
+        shapes.map(line).collect::<Vec<Vec<_>>>()
+    };
+    let body = on(LayerKind::Fab);
+    if body.is_empty() {
+        on(LayerKind::Courtyard)
+    } else {
+        body
     }
-    lines
+}
+
+/// Points to join that follow a shape, close enough for a small picture.
+pub(super) fn along(shape: &ShapeKind) -> Vec<Point> {
+    match shape {
+        ShapeKind::Line { start, end } => vec![*start, *end],
+        ShapeKind::Arc(a) => a.flatten(20_000),
+        ShapeKind::Rect { a, b, .. } => vec![*a, Point::new(b.x, a.y), *b, Point::new(a.x, b.y), *a],
+        ShapeKind::Circle { centre, radius } => (0..=32)
+            .map(|i| {
+                let (y, x) = (f64::from(i) * std::f64::consts::PI / 16.).sin_cos();
+                let r = *radius as f64;
+                Point::new(centre.x + (r * x) as Nm, centre.y + (r * y) as Nm)
+            })
+            .collect(),
+        ShapeKind::Polygon(p) => p.iter().flatten().copied().collect(),
+        ShapeKind::Bezier(p) => p.to_vec(),
+    }
 }
 
 /// Writes the number of a pad in its middle, if there is room for it to be read.

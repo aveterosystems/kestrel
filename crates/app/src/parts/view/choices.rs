@@ -3,8 +3,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    Anchor, AnyElement, Context, Div, IntoElement, ParentElement, Role, SharedString, Styled, anchored, deferred, div,
-    prelude::*, px, uniform_list,
+    Anchor, AnyElement, Context, Div, IntoElement, ParentElement, Role, SharedString, Styled, Window, anchored,
+    deferred, div, prelude::*, px, uniform_list,
 };
 use gpui_base::Scrollbar;
 
@@ -29,7 +29,7 @@ const LETTER: f32 = 7.3;
 const MOST: usize = 12;
 
 impl Workspace {
-    /// The list, below the button it is put beside or above it, with an optional field on top.
+    /// The list below the button it is put beside, or above it, with an optional field on top.
     pub(super) fn choices(
         &self,
         rows: Vec<Choice>,
@@ -38,56 +38,7 @@ impl Workspace {
         cx: &mut Context<Self>,
         choose: impl Fn(&mut Self, usize, &mut Context<Self>) + 'static,
     ) -> AnyElement {
-        let theme = self.theme.clone();
-        let (count, choose) = (rows.len(), Rc::new(choose));
-        let high = count.clamp(1, MOST) as f32 * LINE;
-        let letters = rows
-            .iter()
-            .map(|row| row.name.chars().count() + row.small.chars().count());
-        let wide = (letters.max().unwrap_or(0) as f32 * LETTER + 44.).clamp(WIDE.0, WIDE.1);
-        let scroll = self.parts.choices.clone();
-        let list = uniform_list(
-            "choices",
-            count,
-            cx.processor(move |this, range: std::ops::Range<usize>, _, cx| {
-                let line = |n: usize| {
-                    let row = &rows[n];
-                    let choose = choose.clone();
-                    let label = format!("choice {}", row.name);
-                    list_line(n, row.name.clone(), row.small.clone(), row.is_on, LINE, &this.theme)
-                        .role(Role::ListBoxOption)
-                        .debug_selector(move || label)
-                        .when(row.is_on, |s| s.bg(this.theme.pick))
-                        .on_click(cx.listener(move |this, _, _, cx| choose(this, n, cx)))
-                };
-                range.map(line).collect::<Vec<_>>()
-            }),
-        )
-        .track_scroll(&scroll)
-        .size_full();
-        let body = floating(&theme, MENU)
-            .relative()
-            .occlude()
-            .w(px(wide))
-            .p(px(6.))
-            .text_size(px(12.5))
-            .line_height(px(17.5))
-            .children(top)
-            .when(count == 0, |s| {
-                s.child(div().h(px(LINE)).px(px(9.)).text_color(theme.ink2).child("No match."))
-            })
-            .when(count > 0, |s| {
-                let bar = div().absolute().inset_0().child(Scrollbar::vertical(&scroll));
-                s.child(
-                    div()
-                        .id("choice list")
-                        .role(Role::ListBox)
-                        .relative()
-                        .h(px(high))
-                        .child(list)
-                        .child(bar),
-                )
-            });
+        let body = self.choice_list(rows, top, "No match.", cx, move |this, n, _, cx| choose(this, n, cx));
         // A press anywhere else only shuts the list, as with a menu.
         let around = div()
             .id("around choices")
@@ -114,5 +65,66 @@ impl Workspace {
                     .child(shown),
             ))
             .into_any_element()
+    }
+
+    /// The list itself. Without rows it says why.
+    pub(super) fn choice_list(
+        &self,
+        rows: Vec<Choice>,
+        top: Option<Div>,
+        why_empty: &'static str,
+        cx: &mut Context<Self>,
+        choose: impl Fn(&mut Self, usize, &mut Window, &mut Context<Self>) + 'static,
+    ) -> Div {
+        let theme = self.theme.clone();
+        let (count, choose) = (rows.len(), Rc::new(choose));
+        let high = count.clamp(1, MOST) as f32 * LINE;
+        let letters = rows
+            .iter()
+            .map(|row| row.name.chars().count() + row.small.chars().count());
+        let wide = (letters.max().unwrap_or(0) as f32 * LETTER + 44.).clamp(WIDE.0, WIDE.1);
+        let scroll = self.parts.choices.clone();
+        let list = uniform_list(
+            "choices",
+            count,
+            cx.processor(move |this, range: std::ops::Range<usize>, _, cx| {
+                let line = |n: usize| {
+                    let row = &rows[n];
+                    let choose = choose.clone();
+                    let label = format!("choice {}", row.name);
+                    list_line(n, row.name.clone(), row.small.clone(), row.is_on, LINE, &this.theme)
+                        .role(Role::ListBoxOption)
+                        .debug_selector(move || label)
+                        .when(row.is_on, |s| s.bg(this.theme.pick))
+                        .on_click(cx.listener(move |this, _, window, cx| choose(this, n, window, cx)))
+                };
+                range.map(line).collect::<Vec<_>>()
+            }),
+        )
+        .track_scroll(&scroll)
+        .size_full();
+        floating(&theme, MENU)
+            .relative()
+            .occlude()
+            .w(px(wide))
+            .p(px(6.))
+            .text_size(px(12.5))
+            .line_height(px(17.5))
+            .children(top)
+            .when(count == 0, |s| {
+                s.child(div().h(px(LINE)).px(px(9.)).text_color(theme.ink2).child(why_empty))
+            })
+            .when(count > 0, |s| {
+                let bar = div().absolute().inset_0().child(Scrollbar::vertical(&scroll));
+                s.child(
+                    div()
+                        .id("choice list")
+                        .role(Role::ListBox)
+                        .relative()
+                        .h(px(high))
+                        .child(list)
+                        .child(bar),
+                )
+            })
     }
 }

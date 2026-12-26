@@ -30,11 +30,10 @@ impl Workspace {
         let pins = count(|i| matches!(i, Item::Pin(..)));
         let shapes = count(|i| matches!(i, Item::Shape(..)));
         let texts = count(|i| matches!(i, Item::Text(..) | Item::Field(_)));
-        let buttons = vec![
-            self.command_button("rotate", "Rotate", cx),
-            self.command_button("duplicate", "Duplicate", cx),
-            self.command_button("delete", "Delete", cx),
-        ];
+        let buttons = self.head_commands(
+            &[("rotate", "Rotate"), ("duplicate", "Duplicate"), ("delete", "Delete")],
+            cx,
+        );
         let mut out = vec![self.heading(self.symbol_selection_title(&selection), "", buttons)];
         out.push(self.symbol_place_section(window, cx));
         if pins == selection.len() {
@@ -68,11 +67,7 @@ impl Workspace {
         if let Some(base) = &editor.base {
             about = format!("Extends {base} · {about}");
         }
-        let buttons = vec![
-            self.command_button("save", "Save", cx),
-            self.command_button("saveas", "Save as", cx),
-            self.command_button("sym-close", "Close", cx),
-        ];
+        let buttons = self.head_commands(&[("save", "Save"), ("saveas", "Save as"), ("sym-close", "Close")], cx);
         let draws = editor.draws();
         let mut out = vec![self.heading(editor.name(), about, buttons)];
         out.push(self.symbol_section(window, cx));

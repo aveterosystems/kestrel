@@ -9,6 +9,7 @@
 //! - `pointer`: following the pointer over a drawing, clicks and boxes
 //! - `shows`: what the user asked the drawings to show
 //! - `small_footprint`: small pictures of footprints in panels and lists
+//! - `small_symbol`: the same of a symbol, as it stands on its sheet
 //! - `card`: getting a scene onto the graphics card
 //! - `board`, `schematic`, `board_3d`: the three drawings
 
@@ -23,6 +24,7 @@ pub(crate) mod pointer;
 pub(crate) mod schematic;
 pub(crate) mod shows;
 pub(crate) mod small_footprint;
+mod small_symbol;
 mod start;
 mod strips;
 

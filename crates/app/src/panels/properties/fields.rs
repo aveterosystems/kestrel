@@ -1,101 +1,91 @@
-//! What symbols and child sheets say about themselves: their fields, and what is made of them. All of it is changed
-//! right here, for everything that is selected at once.
+//! What symbols and child sheets say about themselves: their fields and the unit. All of it is changed right here, for
+//! everything that is selected at once.
 
 use std::sync::Arc;
 
 use ecad_edit::schematic::{Command, FieldSetting, Setting, SheetItem};
 use ecad_model::{SchProperty, Symbol};
 use ecad_nets::Item;
-use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, Context, Div, IntoElement, MouseButton, ParentElement, SharedString, Styled, Window, div, prelude::*,
+    px,
+};
 
 use crate::{
-    commands::{COMMANDS, index},
-    drafting::{Mark, Marked, Word},
+    drafting::Word,
     overlays::{MenuLine, OverlayContent},
-    widgets::{chooser, icon_button, icons, mixed_tick, opens},
+    widgets::{
+        icon_button, icons, opens, press, row_chooser,
+        rows::{ROW, named},
+        tip,
+    },
     workspace::Workspace,
 };
 
 /// Fields that belong to every part, so they cannot be taken away.
 const KEPT: [&str; 5] = ["Reference", "Value", "Footprint", "Datasheet", "Description"];
 
+/// Those that always have a row, in this order, empty or not.
+const FIRST: [&str; 3] = ["Reference", "Value", "Footprint"];
+
 /// A field of everything that is selected.
-struct FieldRow {
-    name: Arc<str>,
-    /// Whether it is drawn with every one of them.
-    is_shown: bool,
+#[derive(Clone)]
+pub(super) struct FieldRow {
+    pub name: Arc<str>,
+    /// Whether it is drawn with every one of them. `None` of one that they do not have yet.
+    is_shown: Option<bool>,
+    is_empty: bool,
 }
 
 impl Workspace {
-    /// The fields and switches of the symbols that are selected.
-    pub(super) fn symbol_sections(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let items = self.chosen_on_sheets();
-        let symbols: Vec<SheetItem> = items
-            .into_iter()
-            .filter(|i| matches!(i.item, Item::Symbol(_)))
-            .collect();
+    /// The fields of the symbols that are selected.
+    pub(super) fn fields_section(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let mut symbols = self.chosen_on_sheets();
+        symbols.retain(|i| matches!(i.item, Item::Symbol(_)));
         if symbols.is_empty() {
-            return vec![];
+            return None;
         }
-        let fields = self.fields_of(&symbols);
+        let opened = self.opened();
+        let (rows, empty): (Vec<_>, Vec<_>) = self
+            .fields_of(&symbols)
+            .into_iter()
+            .partition(|field| !field.is_empty || FIRST.contains(&&*field.name) || opened.fields.contains(&field.name));
         let is_power = self
             .symbols_at(&symbols)
             .any(|s| s.properties[..].iter().any(is_power_name));
-        let mut rows: Vec<AnyElement> = vec![];
-        for field in fields
-            .iter()
-            .filter(|field| symbols.len() == 1 || &*field.name != "Reference")
-        {
-            rows.push(self.field_row(field, &symbols, window, cx));
+        let mut out: Vec<AnyElement> = vec![];
+        for field in &rows {
+            match &*field.name {
+                "Reference" if symbols.len() > 1 => {}
+                "Footprint" => out.push(self.footprint_row(field, &symbols, cx)),
+                _ => out.push(self.field_row(field, &symbols, window, cx)),
+            }
         }
         if !is_power {
-            rows.extend(self.unit_row(&symbols, cx));
-            rows.push(self.word_box(Word::NewField, window, cx).mt(px(6.)).into_any_element());
+            out.extend(self.unit_row(&symbols, cx));
+            out.push(self.add_fields(&empty, opened.names_one, window, cx));
         }
-        let mut out = vec![self.section("Fields", "", rows, window, cx)];
-        if !is_power {
-            let switches = self.mark_switches(cx);
-            out.push(self.section("Assembly", "", switches, window, cx));
-        }
-        out
+        Some(self.section("Part", "", out, window, cx))
     }
 
-    /// The name, file and switches of the child sheets that are selected.
+    /// The name and file of the child sheet that is selected.
     pub(super) fn frame_section(
         &mut self,
-        frames: Vec<SheetItem>,
+        frames: &[SheetItem],
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
-        let mut words = vec![];
-        if frames.len() == 1 {
-            words = vec![Word::Field("Sheetname".into()), Word::File];
+    ) -> Option<AnyElement> {
+        if frames.len() > 1 {
+            return None;
         }
+        let words = [Word::Field("Sheetname".into()), Word::File];
         let mut rows: Vec<AnyElement> = vec![];
         for word in words {
             let name = word.name();
-            let body = self.word_box(word, window, cx);
-            rows.push(self.named(name, body).into_any_element());
+            let body = self.word_row(word, window, cx);
+            rows.push(named(&self.theme, name, body).into_any_element());
         }
-        rows.extend(self.mark_switches(cx));
-        vec![self.section("Sheet", "", rows, window, cx)]
-    }
-
-    /// A name with a box beside it.
-    pub(super) fn named(&self, name: impl Into<SharedString>, body: Div) -> Div {
-        let name = div()
-            .flex_none()
-            .w(px(84.))
-            .truncate()
-            .text_color(self.theme.ink3)
-            .child(name.into());
-        div()
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .mb(px(4.))
-            .child(name)
-            .child(body)
+        Some(self.section("Sheet", "", rows, window, cx))
     }
 
     fn symbols_at<'a>(&'a self, items: &'a [SheetItem]) -> impl Iterator<Item = &'a Symbol> {
@@ -106,23 +96,53 @@ impl Workspace {
         })
     }
 
-    /// The fields that all of them have, in the order of the first one.
+    /// The fields that all of them have, those that every part has first, and then the new ones that are open.
     fn fields_of(&self, symbols: &[SheetItem]) -> Vec<FieldRow> {
         let Some(first) = self.symbols_at(symbols).next() else {
             return vec![];
         };
         let row = |field: &SchProperty| {
-            let same = |s: &Symbol| {
-                let found = s.properties.iter().find(|other| other.name == field.name);
-                found.map(|field| field.text.visible)
+            let of = |s: &Symbol| {
+                let found = s.properties.iter().find(|other| other.name == field.name)?;
+                Some((found.text.visible, matches!(&*found.text.text, "" | "~")))
             };
-            let shown: Option<Vec<bool>> = self.symbols_at(symbols).map(same).collect();
+            let all: Vec<_> = self.symbols_at(symbols).map(of).collect::<Option<_>>()?;
             Some(FieldRow {
                 name: field.name.clone(),
-                is_shown: shown?.into_iter().all(|shown| shown),
+                is_shown: Some(all.iter().all(|field| field.0)),
+                is_empty: all.iter().all(|field| field.1),
             })
         };
-        first.properties.iter().filter_map(row).collect()
+        let mut fields: Vec<_> = first.properties.iter().filter_map(row).collect();
+        fields.sort_by_key(|field| {
+            FIRST
+                .iter()
+                .position(|first| *first == &*field.name)
+                .unwrap_or(FIRST.len())
+        });
+        let known: Vec<_> = fields.iter().map(|field| field.name.clone()).collect();
+        let says_nothing = |name: &Arc<str>| {
+            self.word_of_selection(&Word::Field(name.clone()))
+                .flatten()
+                .is_some_and(|said| said.is_empty())
+        };
+        // Files may leave these out where they are empty.
+        let usual = ["Datasheet", "Description"]
+            .map(Arc::<str>::from)
+            .into_iter()
+            .filter(says_nothing);
+        let mut new: Vec<_> = usual
+            .chain(self.opened().fields)
+            .filter(|name| !known.contains(name))
+            .collect();
+        new.sort_unstable();
+        new.dedup();
+        fields.extend(new.into_iter().map(|name| FieldRow {
+            name,
+            is_shown: None,
+            is_empty: true,
+        }));
+        fields
     }
 
     fn field_row(
@@ -137,37 +157,76 @@ impl Workspace {
         } else {
             Word::Field(field.name.clone())
         };
-        let body = self.word_box(word, window, cx);
+        let body = self.word_row(word, window, cx);
+        let end = self.field_end(field, symbols, cx);
+        named(
+            &self.theme,
+            field.name.to_string(),
+            div().relative().child(body).child(end),
+        )
+        .into_any_element()
+    }
+
+    /// What can be done with a field besides typing: showing it on the sheet, and taking it away. It is there while the
+    /// row is pointed at, or while the keyboard goes from one thing to the next.
+    pub(super) fn field_end(&self, field: &FieldRow, symbols: &[SheetItem], cx: &mut Context<Self>) -> Div {
+        let theme = &self.theme;
         let id = |what: &str| SharedString::from(format!("{what} {}", field.name));
-        let (about, picture) = if field.is_shown {
-            ("Hide it on the sheet", icons::EYE)
-        } else {
-            ("Show it on the sheet", icons::EYE_OFF)
-        };
         let set = |to: FieldSetting| {
-            let to = Setting::Field {
-                name: field.name.clone(),
-                to,
-            };
+            let name = field.name.clone();
             Command::Set {
                 items: symbols.to_vec(),
-                to,
+                to: Setting::Field { name, to },
             }
         };
-        let show = set(FieldSetting::Visible(!field.is_shown));
-        let eye = icon_button(id("show"), about, picture, true, &self.theme)
-            .debug_selector(|| format!("show {}", field.name))
-            .when(!field.is_shown, |s| s.opacity(0.55))
-            .on_click(cx.listener(move |this, _, _, cx| drop(this.draft(&show, cx))));
-        let remove = set(FieldSetting::Remove);
-        let remove = (!KEPT.contains(&&*field.name)).then(|| {
-            icon_button(id("remove"), "Remove this field", icons::CLOSE, true, &self.theme)
-                .debug_selector(|| format!("remove {}", field.name))
-                .on_click(cx.listener(move |this, _, _, cx| drop(this.draft(&remove, cx))))
+        let show = field.is_shown.map(|is_shown| {
+            let (name, about) = if is_shown {
+                ("On sheet", "Hide it on the sheet")
+            } else {
+                ("Hidden", "Show it on the sheet")
+            };
+            let (over, to) = (theme.ink, set(FieldSetting::Visible(!is_shown)));
+            press(id("show"), about, theme)
+                .debug_selector(|| format!("show {}", field.name))
+                .px(px(5.))
+                .rounded(px(5.))
+                .text_size(px(12.))
+                .text_color(theme.ink3)
+                .hover(move |s| s.text_color(over))
+                .tooltip(tip(theme, about, String::new()))
+                .child(name)
+                .on_click(cx.listener(move |this, _, _, cx| drop(this.draft(&to, cx))))
         });
-        let row = self.named(field.name.to_string(), body);
-        row.child(div().flex().flex_none().mx(px(-6.)).child(eye).children(remove))
-            .into_any_element()
+        let remove = (!KEPT.contains(&&*field.name)).then(|| {
+            let to = field.is_shown.map(|_| set(FieldSetting::Remove));
+            let name = field.name.clone();
+            icon_button(id("remove"), "Remove this field", icons::CLOSE, true, theme)
+                .debug_selector(|| format!("remove {}", field.name))
+                .size(px(20.))
+                .tooltip(tip(theme, "Remove this field", String::new()))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.shut_field(&name, cx);
+                    if let Some(to) = &to {
+                        this.draft(to, cx);
+                    }
+                }))
+        });
+        div()
+            .absolute()
+            .top(px(1.))
+            .right(px(1.))
+            .h(px(25.))
+            .pl(px(4.))
+            .pr(px(3.))
+            .flex()
+            .items_center()
+            .rounded(px(6.))
+            .bg(theme.field)
+            // It must not hide the row from the pointer, which would take it away again, but a press is not for the box.
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .when(!self.by_tab, |s| s.opacity(0.).group_hover(ROW, |s| s.opacity(1.)))
+            .children(show)
+            .children(remove)
     }
 
     /// Which unit of its part it is, for parts that have several.
@@ -187,15 +246,7 @@ impl Workspace {
         let first = now.next()?;
         let on = now.all(|unit| unit == first).then_some(first);
         let name = on.map_or("Mixed".into(), |unit| format!("{} of {count}", letter(unit)));
-        let theme = &self.theme;
-        let button = chooser("unit", "Unit", name, theme)
-            .w_full()
-            .h(px(27.))
-            .px(px(9.))
-            .rounded(px(7.))
-            .border_1()
-            .border_color(theme.line)
-            .bg(theme.field);
+        let button = row_chooser("unit", "Unit", name, &self.theme);
         let symbols = symbols.to_vec();
         let button = opens(button, cx, move |this, at, window, cx| {
             let line = |unit: u32| {
@@ -215,28 +266,7 @@ impl Workspace {
             let list = (1..=count).map(line).collect();
             this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
         });
-        Some(
-            self.named("Unit", div().flex_1().min_w_0().child(button))
-                .into_any_element(),
-        )
-    }
-
-    /// What they are kept out of. A mark that only some of them have stands half way.
-    fn mark_switches(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let switch = |mark: Mark| {
-            let on = match self.has_mark(mark) {
-                Marked::Nothing => return None,
-                Marked::Some => None,
-                all => Some(all == Marked::Yes),
-            };
-            let (id, name) = (mark.command(), index(mark.command()).map_or("", |i| COMMANDS[i].title));
-            let press = cx.listener(move |this, _, window, cx| this.run(id, window, cx));
-            let switch = mixed_tick(id, name, on, &self.theme)
-                .debug_selector(|| name.into())
-                .on_click(press);
-            Some(switch.into_any_element())
-        };
-        Mark::ALL.into_iter().filter_map(switch).collect()
+        Some(named(&self.theme, "Unit", div().child(button)).into_any_element())
     }
 }
 

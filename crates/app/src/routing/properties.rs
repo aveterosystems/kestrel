@@ -6,7 +6,7 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div,
 use super::{UnderWay, pair::PairTrack, tune::Tuning, way::Track};
 use crate::{
     widgets::{
-        button,
+        icons,
         rows::{pairs, row},
     },
     workspace::{Selection, Workspace},
@@ -70,12 +70,12 @@ impl Workspace {
         };
         let mut buttons = vec![];
         if self.is_searching() {
-            let stop = button("stopsearch", "Stop", &self.theme);
+            let stop = self.head_button("stopsearch", "Stop", icons::STOP);
             buttons.push(stop.on_click(cx.listener(|this, _, _, cx| {
                 this.step_out(cx);
             })));
         } else if net.is_some() {
-            buttons.push(self.command_button("finish", "Finish by itself", cx));
+            buttons.extend(self.head_commands(&[("finish", "Finish by itself")], cx));
         }
         let mut out = vec![self.heading(title, about, buttons)];
         if let Some(track) = self.routing.track() {

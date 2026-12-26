@@ -11,7 +11,7 @@ use crate::{
         is_ground,
         signals::Scope,
     },
-    widgets::button,
+    widgets::icons,
     workspace::Workspace,
 };
 
@@ -84,7 +84,8 @@ impl Workspace {
         };
         let at = self.design.facts.part_of.get(&*part).copied();
         let buttons = at.map(|p| {
-            button("go", "Go to", &self.theme).on_click(cx.listener(move |this, _, _, cx| this.show_part(p, cx)))
+            self.head_button("go", "Go to it", icons::action("go", false))
+                .on_click(cx.listener(move |this, _, _, cx| this.show_part(p, cx)))
         });
         let limit = MOST_LOST * 100.;
         let about = format!("Lost on the way to {part}{way}. {within} the {limit:.0}% limit.");
@@ -93,10 +94,10 @@ impl Workspace {
 
     /// Ways to look at a place on the board.
     fn place_buttons(&self, at: Point, layer: Option<LayerId>, cx: &mut Context<Self>) -> Vec<Stateful<Div>> {
-        let go = button("go", "Go to", &self.theme);
+        let go = self.head_button("go", "Go to it", icons::action("go", false));
         let mut buttons = vec![go.on_click(cx.listener(move |this, _, _, cx| this.go_to_place(at, layer, cx)))];
         if !self.board_3d.shown {
-            buttons.push(self.command_button("d3", "See in 3D", cx));
+            buttons.extend(self.head_commands(&[("d3", "See in 3D")], cx));
         }
         buttons
     }

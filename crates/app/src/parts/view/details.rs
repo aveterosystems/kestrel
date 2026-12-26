@@ -225,7 +225,7 @@ fn row_of_buttons() -> Div {
 }
 
 /// The lines of the list of footprints. The library is only named where more than one has a footprint of that name.
-fn footprint_lines(ids: &[String], chosen: Option<&str>) -> Vec<Choice> {
+pub(super) fn footprint_lines(ids: &[String], chosen: Option<&str>) -> Vec<Choice> {
     let mut uses = HashMap::new();
     for id in ids {
         *uses.entry(without_library(id)).or_insert(0) += 1;

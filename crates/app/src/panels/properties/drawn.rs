@@ -6,7 +6,7 @@ use gpui::{AnyElement, Context, Window, prelude::*};
 
 use crate::{
     panels::{properties::SOME, section::list_line},
-    widgets::button,
+    widgets::icons,
     workspace::{Selection, Workspace},
 };
 
@@ -18,14 +18,18 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
+        if let (at, Item::Symbol(n)) = it
+            && let Some(list) = self.new_part_properties((at as usize, n), window, cx)
+        {
+            return list;
+        }
         let (name, about, opens, nets) = self.sheet_thing_about(it);
         let open = opens.map(|i| {
-            button("enter", "Open sheet", &self.theme)
+            self.head_button("enter", "Open sheet", icons::action("enter", false))
                 .on_click(cx.listener(move |this, _, _, cx| this.show_sheet(i, cx)))
         });
         let mut buttons: Vec<_> = open.into_iter().collect();
-        buttons.push(self.command_button("rotate", "Rotate", cx));
-        buttons.push(self.command_button("delete", "Delete", cx));
+        buttons.extend(self.head_commands(&[("rotate", "Rotate"), ("delete", "Delete")], cx));
         let mut out = vec![self.heading(name, about, buttons)];
         out.extend(self.drawn_sections(window, cx));
         if !nets.is_empty() {
@@ -51,10 +55,8 @@ impl Workspace {
     /// Several things, of which each kind can be changed together.
     pub(super) fn many_drawn_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let items = self.chosen_on_sheets();
-        let mut buttons = vec![];
-        for (id, name) in [("rotate", "Rotate"), ("mirror", "Mirror"), ("delete", "Delete")] {
-            buttons.push(self.command_button(id, name, cx));
-        }
+        let commands = [("rotate", "Rotate"), ("mirror", "Mirror"), ("delete", "Delete")];
+        let buttons = self.head_commands(&commands, cx);
         let mut out = vec![
             self.heading(format!("{} selected", items.len()), in_words(&items), buttons),
             self.arrange_things(window, cx),
@@ -70,7 +72,7 @@ impl Workspace {
         let labels = of(|item| matches!(item, Item::Label(_) | Item::SheetPin(..)));
         let frames = of(|item| matches!(item, Item::Sheet(_)));
         let texts = of(|item| matches!(item, Item::Text(_)));
-        let mut out = self.symbol_sections(window, cx);
+        let mut out: Vec<_> = self.fields_section(window, cx).into_iter().collect();
         // The one box for words is for labels if there are any, as it would change the texts with them.
         if !labels.is_empty() && texts.is_empty() {
             out.push(self.label_section(labels, window, cx));
@@ -78,8 +80,10 @@ impl Workspace {
             out.push(self.text_section(window, cx));
         }
         if !frames.is_empty() {
-            out.extend(self.frame_section(frames, window, cx));
+            out.extend(self.frame_section(&frames, window, cx));
         }
+        out.extend(self.include_section(window, cx));
+        out.extend(self.part_fabrication(None, window, cx));
         out
     }
 }

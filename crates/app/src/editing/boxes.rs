@@ -212,6 +212,8 @@ impl Workspace {
         self.editing
             .boxes
             .show(&figure, (shown, "Mixed", about), make, &theme, window, cx)
+            // Three of them stand beside each other, with room for a place such as -110.490.
+            .px(px(6.))
     }
 
     /// What a figure is of all that is selected and has it. `Some(None)` when they differ. What is carried is where it
@@ -286,6 +288,7 @@ impl Workspace {
     /// Puts back what was typed and not entered.
     pub(crate) fn forget_typed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.editing.boxes.forget(window, cx);
+        self.editing.words.forget(window, cx);
         self.drafting.boxes.forget(window, cx);
     }
 }

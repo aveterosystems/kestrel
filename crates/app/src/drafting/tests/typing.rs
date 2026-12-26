@@ -41,11 +41,13 @@ fn fields_can_be_added_shown_and_taken_away(cx: &mut TestAppContext) {
     let project = Project::new();
     let (view, cx) = window(&project, cx);
     click(&view, cx, (50.8, 50.8));
-    fill(cx, "box New field", "Supplier");
-    assert_eq!(field(&view, cx, 0, "Supplier").map(|f| f.0), Some(String::new()));
-    fill(cx, "box Supplier", "Any");
+    click_on(cx, "add other");
+    enter(cx, "Supplier");
+    // A name alone is no change yet, and the keyboard is where its words go.
+    assert_eq!((field(&view, cx, 0, "Supplier"), steps(&view, cx)), (None, 0));
+    enter(cx, "Any");
     let was = field(&view, cx, 0, "Supplier").unwrap();
-    assert_eq!(was.0, "Any");
+    assert_eq!((was.0.as_str(), steps(&view, cx)), ("Any", 1));
     click_on(cx, "show Supplier");
     assert_eq!(field(&view, cx, 0, "Supplier").unwrap().1, !was.1);
     click_on(cx, "remove Supplier");
@@ -60,6 +62,51 @@ fn fields_can_be_added_shown_and_taken_away(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_part_under_another_reference_stays_selected(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    // As it is when it was selected in a list, and not on the sheet.
+    view.update(cx, |this, cx| {
+        let part = this.design.facts.part_of["R1"];
+        this.select(Selection::Parts(vec![part]), false, cx);
+    });
+    fill(cx, "box Reference", "R70");
+    assert_eq!(selected(&view, cx), [Item::Symbol(0)]);
+    fill(cx, "box Value", "1k");
+    assert_eq!(field(&view, cx, 0, "Value").unwrap().0, "1k");
+}
+
+#[gpui::test]
+fn an_empty_field_is_offered_and_not_listed(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    click(&view, cx, (50.8, 50.8));
+    click_on(cx, "add Datasheet");
+    enter(cx, "https://example.com");
+    assert_eq!(field(&view, cx, 0, "Datasheet").unwrap().0, "https://example.com");
+    // Emptied it stays where it is, until something else is selected.
+    fill(cx, "box Datasheet", "");
+    assert!(cx.debug_bounds("box Datasheet").is_some() && cx.debug_bounds("add Datasheet").is_none());
+    click(&view, cx, (50.8, 66.04));
+    click(&view, cx, (50.8, 50.8));
+    assert!(cx.debug_bounds("box Datasheet").is_none() && cx.debug_bounds("add Datasheet").is_some());
+}
+
+#[gpui::test]
+fn a_new_field_needs_a_name_of_its_own(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    click(&view, cx, (50.8, 50.8));
+    click_on(cx, "add other");
+    enter(cx, "Value");
+    let why = view.read_with(cx, |this, _| {
+        this.drafting.boxes.wrong(&Word::NewField).map(str::to_owned)
+    });
+    assert_eq!(why.as_deref(), Some("There is a field Value already."));
+    assert_eq!(steps(&view, cx), 0);
+}
+
+#[gpui::test]
 fn several_parts_change_together(cx: &mut TestAppContext) {
     let project = Project::new();
     let (view, cx) = window(&project, cx);
@@ -68,7 +115,7 @@ fn several_parts_change_together(cx: &mut TestAppContext) {
     fill(cx, "box Value", "1k");
     let values = [0, 1].map(|n| field(&view, cx, n, "Value").unwrap().0);
     assert_eq!(values, ["1k", "1k"]);
-    click_on(cx, "Do not place");
+    click_on(cx, "include Assembly");
     let parts = |cx: &VisualTestContext| {
         sheet(&view, cx)
             .symbols
@@ -179,7 +226,7 @@ fn the_lines_of_a_text_stay_lines(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn marks_that_differ_become_the_same(cx: &mut TestAppContext) {
+fn a_chip_that_differs_takes_all_in_first(cx: &mut TestAppContext) {
     let project = Project::new();
     let (view, cx) = window(&project, cx);
     let listed = |cx: &VisualTestContext| [0, 1].map(|n| sheet(&view, cx).symbols[n].in_bom);
@@ -189,11 +236,11 @@ fn marks_that_differ_become_the_same(cx: &mut TestAppContext) {
     assert_eq!((listed(cx), state(cx)), ([false, true], Marked::Yes));
     click_with(&view, cx, (50.8, 66.04), SHIFT);
     assert_eq!(state(cx), Marked::Some);
-    click_on(cx, "Not in the parts list");
-    assert_eq!((listed(cx), state(cx)), ([false, false], Marked::Yes));
+    click_on(cx, "include Parts list");
+    assert_eq!((listed(cx), state(cx)), ([true, true], Marked::No));
     assert_eq!(steps(&view, cx), 2);
-    click_on(cx, "Not in the parts list");
-    assert_eq!(listed(cx), [true, true]);
+    click_on(cx, "include Parts list");
+    assert_eq!(listed(cx), [false, false]);
     run(&view, cx, "undo");
     run(&view, cx, "undo");
     assert_eq!(listed(cx), [false, true]);

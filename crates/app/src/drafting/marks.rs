@@ -88,18 +88,25 @@ impl Mark {
 impl Workspace {
     /// Whether what is selected has a mark.
     pub(crate) fn has_mark(&self, mark: Mark) -> Marked {
+        Marked::all(self.marked(mark).into_iter())
+    }
+
+    /// The same for each thing that can have it.
+    pub(crate) fn marked(&self, mark: Mark) -> Vec<bool> {
         if self.sheet_active() {
             return self.marked_on_sheets(&self.selection, mark);
         }
         let footprints = &self.design.board.footprints;
         let parts = self.chosen_footprints();
         let chosen = parts.iter().filter_map(|&part| footprints.get(part));
-        Marked::all(chosen.filter_map(|footprint| mark.of_footprint(footprint.flags)))
+        chosen
+            .filter_map(|footprint| mark.of_footprint(footprint.flags))
+            .collect()
     }
 
-    fn marked_on_sheets(&self, selection: &Selection, mark: Mark) -> Marked {
+    fn marked_on_sheets(&self, selection: &Selection, mark: Mark) -> Vec<bool> {
         let items = self.things_of(selection).into_iter();
-        Marked::all(items.filter_map(|item| self.mark_of(item, mark)))
+        items.filter_map(|item| self.mark_of(item, mark)).collect()
     }
 
     /// The parts among what is selected on the board.
@@ -114,19 +121,23 @@ impl Workspace {
 
     /// Marks all that is selected, or takes the mark away if all of it has it.
     pub(crate) fn toggle_mark(&mut self, mark: Mark, cx: &mut Context<Self>) {
+        self.set_mark(mark, self.has_mark(mark) != Marked::Yes, cx);
+    }
+
+    /// Marks all that is selected, or takes the mark away from all of it.
+    pub(crate) fn set_mark(&mut self, mark: Mark, on: bool, cx: &mut Context<Self>) {
         if !self.sheet_active() {
-            return self.toggle_on_board(mark, cx);
+            return self.mark_on_board(mark, on, cx);
         }
         let can = |item: &SheetItem| self.mark_of(*item, mark).is_some();
         let set = Command::Set {
             items: self.chosen_on_sheets().into_iter().filter(can).collect(),
-            to: mark.set(self.has_mark(mark) != Marked::Yes),
+            to: mark.set(on),
         };
         self.draft(&set, cx);
     }
 
-    fn toggle_on_board(&mut self, mark: Mark, cx: &mut Context<Self>) {
-        let on = self.has_mark(mark) != Marked::Yes;
+    fn mark_on_board(&mut self, mark: Mark, on: bool, cx: &mut Context<Self>) {
         let Some(to) = mark.set_on_board(on) else { return };
         let parts = self.chosen_footprints();
         let items = parts.iter().map(|&part| board::Item::Footprint(part as u32)).collect();
@@ -137,7 +148,10 @@ impl Workspace {
             [part] => format!("{} is", self.design.board.footprints[part].reference()),
             _ => format!("{} parts are", parts.len()),
         };
-        let but = match (self.marked_on_sheets(&Selection::Parts(parts), mark), on) {
+        let but = match (
+            Marked::all(self.marked_on_sheets(&Selection::Parts(parts), mark).into_iter()),
+            on,
+        ) {
             (Marked::Nothing, _) | (Marked::Yes, true) | (Marked::No, false) => "",
             (Marked::Some, _) => " The schematic says otherwise for some, and the next update goes by it.",
             _ => " The schematic says otherwise, and the next update goes by it.",

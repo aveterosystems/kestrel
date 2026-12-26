@@ -45,7 +45,11 @@ impl Word {
         let sheet = schematic.sheets.get(thing.sheet as usize)?;
         let field = |fields: &[SchProperty], name: &str| {
             let found = fields.iter().find(|field| &*field.name == name);
-            Some(found.map_or(String::new(), |field| field.text.text.to_string()))
+            // Files write a lone tilde for a field that says nothing.
+            let says = found
+                .map(|field| field.text.text.to_string())
+                .filter(|text| text != "~");
+            Some(says.unwrap_or_default())
         };
         match (self, thing.item) {
             (Self::Reference, Item::Symbol(n)) => {
@@ -76,10 +80,9 @@ impl Word {
                 on: Some(on),
             },
             Self::Field(name) => field(name, FieldSetting::Value(words.into())),
-            Self::NewField => field(words, FieldSetting::Value("".into())),
             // shortcut: a box holds one line, so the breaks in a text stand as \n, until boxes can have several lines.
             Self::Text => Setting::Text(words.replace("\\n", "\n").into()),
-            Self::File => Setting::Text(words.into()),
+            Self::File | Self::NewField => Setting::Text(words.into()),
         };
         Command::Set { items, to }
     }
@@ -88,9 +91,18 @@ impl Word {
 impl Workspace {
     /// A box for words of the selection, and under it why they cannot be what was typed.
     pub(crate) fn word_box(&mut self, word: Word, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        self.box_for(word, false, window, cx)
+    }
+
+    /// The same for a row of the panel.
+    pub(crate) fn word_row(&mut self, word: Word, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        self.box_for(word, true, window, cx)
+    }
+
+    fn box_for(&mut self, word: Word, in_row: bool, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let shown = self.word_of_selection(&word);
         let placeholder = match (&word, &shown) {
-            (Word::NewField, _) => "Name of a new field",
+            (Word::NewField, _) => "Its name",
             (_, Some(None)) => "Mixed",
             _ => "",
         };
@@ -106,18 +118,24 @@ impl Workspace {
         let make = |window: &mut Window, cx: &mut Context<Self>| new_box(name, entered, window, cx);
         let theme = self.theme.clone();
         let boxes = &mut self.drafting.boxes;
-        let body = boxes.show(&word, (shown, placeholder, about), make, &theme, window, cx);
+        let what = (shown, placeholder, about);
+        let body = if in_row {
+            boxes.show_in_row(&word, what, make, &theme, window, cx)
+        } else {
+            boxes.show(&word, what, make, &theme, window, cx)
+        };
         let wrong = boxes.wrong(&word).map(str::to_owned);
+        self.go_to_opened(&word, window, cx);
         div()
             .debug_selector(|| format!("box {}", word.name()))
             .flex_1()
             .min_w_0()
             .child(body)
-            .children(wrong.map(|why| div().mt(px(4.)).text_color(theme.err).child(why)))
+            .children(wrong.map(|why| div().px(px(7.)).my(px(4.)).text_color(theme.err).child(why)))
     }
 
     /// What the selection says. `Some(None)` when not all of it says the same.
-    fn word_of_selection(&self, word: &Word) -> Option<Option<String>> {
+    pub(crate) fn word_of_selection(&self, word: &Word) -> Option<Option<String>> {
         let schematic = &self.design.schematic;
         let things = self.chosen_on_sheets().into_iter();
         let mut all = things.filter_map(|thing| word.of(schematic, self.sheet, thing));
@@ -135,8 +153,25 @@ impl Workspace {
         if words == shown.trim() || !holds {
             return self.drafting.boxes.fill(word, shown, about, window, cx);
         }
+        if *word == Word::NewField {
+            return match self.field_named(&words, cx) {
+                Ok(()) => self.drafting.boxes.fill(word, String::new(), about, window, cx),
+                Err(why) if leaving => {
+                    self.flash(why, cx);
+                    self.drafting.boxes.fill(word, String::new(), about, window, cx);
+                }
+                Err(why) => self.drafting.boxes.refuse(word, why),
+            };
+        }
+        if let (Word::Field(name), "") = (word, &*words) {
+            self.keep_open(name);
+        }
         match self.make_it_say(word, &words, &about.1) {
             Ok(change) => {
+                // Under another reference a symbol is no longer that part of the board, and it is the symbol that stays.
+                if *word == Word::Reference && matches!(about.1, Selection::Parts(_)) && about.1 == self.selection {
+                    self.selection = self.selection_of(&self.things_of(&about.1));
+                }
                 self.schematic_edited(&change, cx);
                 let now = self.word_of_selection(word).flatten().unwrap_or_default();
                 let about = (self.drafting.revision, self.selection.clone());
@@ -152,23 +187,10 @@ impl Workspace {
     }
 
     fn make_it_say(&mut self, word: &Word, words: &str, about: &Selection) -> Result<Change, String> {
-        let schematic = &self.design.schematic;
         let items = self.things_of(about);
         let command = match (word, &items[..]) {
             (Word::File, [child]) => self.renaming(*child, words)?,
             (Word::File, _) => return Err("Every file needs a name of its own.".into()),
-            (Word::NewField, _) => {
-                let word = Word::Field(words.into());
-                let has = |thing: &SheetItem| {
-                    let Item::Symbol(n) = thing.item else { return false };
-                    let symbol = &schematic.sheets[thing.sheet as usize].symbols[n as usize];
-                    symbol.properties.iter().any(|field| &*field.name == words)
-                };
-                if items.iter().all(has) {
-                    return Err(format!("There is a field {} already.", word.name()));
-                }
-                Word::NewField.set(items, words, self.sheet)
-            }
             _ => word.set(items, words, self.sheet),
         };
         let outcome = self.drafting.history.apply(&command).map_err(|e| e.to_string())?;

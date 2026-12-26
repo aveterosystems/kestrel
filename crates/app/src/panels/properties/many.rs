@@ -115,22 +115,20 @@ impl Workspace {
 
     fn many_heading(&self, things: &[Item], kinds: &Kinds, cx: &mut Context<Self>) -> AnyElement {
         let lock = if self.all_locked() { "Unlock" } else { "Lock" };
-        let mut buttons = vec![];
-        if !kinds.all_copper() {
-            buttons.push(self.command_button("rotate", "Rotate", cx));
-        }
-        buttons.push(self.command_button("lock", lock, cx));
-        if kinds.parts > 0 {
-            buttons.push(self.command_button("side", "Other side", cx));
-        }
+        let group = self.group_name();
         let delete = if kinds.all_copper() { "Delete copper" } else { "Delete" };
-        buttons.push(self.command_button("delete", delete, cx));
-        if let Some(name) = self.group_name() {
-            buttons.push(self.command_button("ungroup", "Ungroup", cx));
+        let commands = [
+            (!kinds.all_copper()).then_some(("rotate", "Rotate")),
+            Some(("lock", lock)),
+            (kinds.parts > 0).then_some(("side", "Other side")),
+            group.is_some().then_some(("ungroup", "Ungroup")),
+            (group.is_none() && things.len() > 1).then_some(("group", "Group")),
+            Some(("delete", delete)),
+        ];
+        let commands: Vec<_> = commands.into_iter().flatten().collect();
+        let buttons = self.head_commands(&commands, cx);
+        if let Some(name) = group {
             return self.heading(name, kinds.in_words(), buttons);
-        }
-        if things.len() > 1 {
-            buttons.push(self.command_button("group", "Group", cx));
         }
         match things {
             [Item::Text(n)] => {

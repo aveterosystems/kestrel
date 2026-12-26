@@ -29,11 +29,10 @@ impl Workspace {
         let (pads, others) = selection.iter().partition::<Vec<_>, _>(|i| matches!(i, Item::Pad(_)));
         let shapes = others.iter().filter(|i| matches!(i, Item::Shape(_))).count();
         let texts = others.len() - shapes;
-        let buttons = vec![
-            self.command_button("rotate", "Rotate", cx),
-            self.command_button("duplicate", "Duplicate", cx),
-            self.command_button("delete", "Delete", cx),
-        ];
+        let buttons = self.head_commands(
+            &[("rotate", "Rotate"), ("duplicate", "Duplicate"), ("delete", "Delete")],
+            cx,
+        );
         let mut out = vec![self.heading(self.selection_title(&selection), "", buttons)];
         out.push(self.place_section(&selection, window, cx));
         if !pads.is_empty() && others.is_empty() {
@@ -58,11 +57,7 @@ impl Workspace {
             Some(file) if file.file_stem().is_some_and(|stem| *stem == *editor.name()) => state.to_owned(),
             Some(file) => format!("{} · {state}", file.file_name().unwrap_or_default().to_string_lossy()),
         };
-        let buttons = vec![
-            self.command_button("save", "Save", cx),
-            self.command_button("saveas", "Save as", cx),
-            self.command_button("fp-close", "Close", cx),
-        ];
+        let buttons = self.head_commands(&[("save", "Save"), ("saveas", "Save as"), ("fp-close", "Close")], cx);
         let name = editor.name();
         let mut out = vec![self.heading(name, about, buttons)];
         let boxes = vec![

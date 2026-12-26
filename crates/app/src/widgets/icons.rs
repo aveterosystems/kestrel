@@ -21,10 +21,6 @@ pub(crate) const FILTER: &str = r#"<path d="M2.5 3h11L9.5 8v5l-3-1.5V8z"/>"#;
 
 /// The kestrel of the logo, from `design/logo/mark.svg`.
 pub(crate) const MARK: &str = r##"<path fill="#000" stroke="none" transform="translate(8.4 7.7) scale(.03125) rotate(40)" d="M-4 -136C9 -143 22 -139 28 -130C36 -129 42 -123 42 -113C37 -117 32 -116 29 -112C27 -99 28 -84 38 -86C52 -90 58 -114 82 -117C138 -122 203 -72 246 8C205 -26 169 -38 131 -36C92 -33 50 -20 32 8C24 22 21 44 20 70L40 168Q0 184 -40 168L-20 70C-21 44 -25 22 -35 8C-54 -18 -100 -34 -152 -36C-196 -38 -238 -26 -286 8C-236 -72 -160 -122 -90 -118C-58 -115 -48 -89 -35 -86C-24 -84 -26 -124 -4 -136ZM-42.4 180Q0 197 42.4 180L46.5 200Q0 220 -46.5 200Z"/>"##;
-pub(crate) const EYE: &str =
-    r#"<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="1.9"/>"#;
-pub(crate) const EYE_OFF: &str =
-    r#"<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><path d="M3 13 13 3"/>"#;
 /// Drawn pointing down, and turned for a closed section.
 pub(crate) const CARET: &str = r#"<path d="M5.2 6.6 8 9.4l2.8-2.8" stroke-width="1.5"/>"#;
 pub(crate) const TICK: &str = r#"<path d="M4 8.2l2.8 2.8L12 5.4" stroke-width="1.6"/>"#;
@@ -66,6 +62,34 @@ pub(crate) fn tool(id: &str) -> &'static str {
         "fp-poly" | "sym-poly" => r#"<path d="M3 5.5 8 2.5l5 3.5-2 7H4.5z"/>"#,
         "fp-text" | "sym-text" => r#"<path d="M4 4h8M8 4v8.5M6.5 12.5h3"/>"#,
         _ => r#"<path d="M2.5 3h11v10h-11zM2.5 6h11"/>"#,
+    }
+}
+
+/// What can be done with the thing that is selected. The lock is closed when `on`.
+pub(crate) fn action(id: &str, on: bool) -> &'static str {
+    match id {
+        "rotate" => r#"<path d="M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3"/>"#,
+        "mirror" => r#"<path d="M8 2v12M6 5 2 12h4zM10 5l4 7h-4z"/>"#,
+        "side" => r#"<path d="M5 13V3.5M2.6 5.9 5 3.5l2.4 2.4M11 3v9.5M8.6 10.1l2.4 2.4 2.4-2.4"/>"#,
+        "lock" if on => r#"<path d="M4 7h8v6.5H4zM5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>"#,
+        "lock" => r#"<path d="M4 7h8v6.5H4zM5.5 7V4.6a2.5 2.5 0 0 1 4.8-1"/>"#,
+        "delete" => r#"<path d="M3 4.5h10M6.2 4.5V3h3.6v1.5M4.3 4.5l.6 8.5h6.2l.6-8.5M6.8 7v3.6M9.2 7v3.6"/>"#,
+        "duplicate" => r#"<path d="M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3"/>"#,
+        "route" => tool("route"),
+        "vboard" | "vsch" => r#"<path d="M6 3H3v10h10v-3M9 3h4v4M13 3 7 9"/>"#,
+        "enter" => r#"<path d="M9 2.5h4.5v11H9M2.5 8h7M7 5.5 9.5 8 7 10.5"/>"#,
+        "d3" => r#"<path d="M8 2 13.5 5v6L8 14l-5.5-3V5zM2.5 5 8 8l5.5-3M8 8v6"/>"#,
+        "go" => r#"<circle cx="8" cy="8" r="4"/><path d="M8 1.8v3M8 11.2v3M1.8 8h3M11.2 8h3"/>"#,
+        "only" => r#"<path d="M8 2.5 14 5.8 8 9 2 5.8zM2 10l6 3.2L14 10"/>"#,
+        "refillchosen" => tool("zone"),
+        "save" => r#"<path d="M3 3h8l2.5 2.5V13H3zM5.5 3v3.5h4.5V3M5.5 13V9.5h5V13"/>"#,
+        "saveas" => r#"<path d="M7 13H3V3h8l2 2v2.5M5.5 3v3h4V3M9 13l.5-2 3.5-3.5 1.5 1.5L11 12.5z"/>"#,
+        "sym-close" | "fp-close" => CLOSE,
+        "finish" => r#"<path d="M3 13.5c0-5 9-2 9-7.5V3M9.5 5.5 12 3l2.5 2.5"/>"#,
+        "assemble" => STOP,
+        "prevfound" => r#"<path d="M9.5 4 5.5 8l4 4"/>"#,
+        "nextfound" => r#"<path d="M6.5 4l4 4-4 4"/>"#,
+        _ => DOTS,
     }
 }
 

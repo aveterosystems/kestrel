@@ -8,7 +8,7 @@ use gpui_base::input::{InputAccessibility, InputEvent, InputState};
 
 use crate::{
     theme::Theme,
-    widgets::{field, progress},
+    widgets::{field, progress, row_field},
     workspace::{Selection, Workspace},
 };
 
@@ -45,12 +45,40 @@ impl<K: Ord + Clone + 'static> TypedBoxes<K> {
     pub(crate) fn show(
         &mut self,
         key: &K,
-        (shown, placeholder, about): (String, &'static str, About),
+        what: (String, &'static str, About),
         make: impl FnOnce(&mut Window, &mut Context<Workspace>) -> Entity<InputState>,
         theme: &Theme,
         window: &mut Window,
         cx: &mut Context<Workspace>,
     ) -> Div {
+        let (state, shaken) = self.keep_up(key, what, make, window, cx);
+        shaking(field(&state, theme, window, cx), shaken, theme)
+    }
+
+    /// The same for a row of the panel, where it reads as plain words until it is used.
+    pub(crate) fn show_in_row(
+        &mut self,
+        key: &K,
+        what: (String, &'static str, About),
+        make: impl FnOnce(&mut Window, &mut Context<Workspace>) -> Entity<InputState>,
+        theme: &Theme,
+        window: &mut Window,
+        cx: &mut Context<Workspace>,
+    ) -> Div {
+        let placeholder = what.1;
+        let (state, shaken) = self.keep_up(key, what, make, window, cx);
+        shaking(row_field(&state, placeholder, theme, window, cx), shaken, theme)
+    }
+
+    /// Brings a box up to date, and says how far it is through shaking when what is in it was refused.
+    fn keep_up(
+        &mut self,
+        key: &K,
+        (shown, placeholder, about): (String, &'static str, About),
+        make: impl FnOnce(&mut Window, &mut Context<Workspace>) -> Entity<InputState>,
+        window: &mut Window,
+        cx: &mut Context<Workspace>,
+    ) -> (Entity<InputState>, Option<f32>) {
         let typed = self.0.entry(key.clone()).or_insert_with(|| Typed {
             state: make(window, cx),
             shown: String::new(),
@@ -82,12 +110,18 @@ impl<K: Ord + Clone + 'static> TypedBoxes<K> {
             (typed.shown, typed.about, typed.wrong) = (shown, about, None);
         }
         let shaken = typed.wrong.as_ref().map(|(at, _)| progress(*at, 300, window, cx));
-        field(&typed.state, theme, window, cx)
-            .relative()
-            .when_some(shaken, |s, p| {
-                let off = 4. * (1. - p) * (p * std::f32::consts::TAU * 3.).sin();
-                s.border_color(theme.err).left(px(off))
-            })
+        (typed.state.clone(), shaken)
+    }
+
+    /// Puts the keyboard in a box that is on show.
+    pub(crate) fn focus(&self, key: &K, window: &mut Window, cx: &mut Context<Workspace>) {
+        if let Some(typed) = self.0.get(key) {
+            let state = typed.state.clone();
+            // It may be drawn for the first time just now, and can only be gone to after that.
+            window.defer(cx, move |window, cx| {
+                state.update(cx, |state, cx| state.focus(window, cx))
+            });
+        }
     }
 
     /// What has been typed, what was shown before that, and what about.
@@ -149,6 +183,13 @@ impl<K: Ord + Clone + 'static> TypedBoxes<K> {
     pub(crate) fn placeholder(&self, key: &K) -> &'static str {
         self.0[key].placeholder
     }
+}
+
+fn shaking(body: Div, shaken: Option<f32>, theme: &Theme) -> Div {
+    body.relative().when_some(shaken, |s, p| {
+        let off = 4. * (1. - p) * (p * std::f32::consts::TAU * 3.).sin();
+        s.border_color(theme.err).left(px(off))
+    })
 }
 
 /// A new box. `entered` is told of Enter, and of leaving the box with `true`.

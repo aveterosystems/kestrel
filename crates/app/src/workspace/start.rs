@@ -64,7 +64,6 @@ impl Workspace {
             sheet: 0,
             on_sheet: false,
             by_tab: false,
-            heading_fit: Default::default(),
             pointer: Pointer::default(),
             drag: None,
             editing: Editing::new(&design),
@@ -112,7 +111,16 @@ impl Workspace {
             sliding: Sliding::default(),
             browser: Browser::new(cx),
             solo: None,
-            closed_sections: ["Copper by layer", "Library", "Rules", "Method", "More choices"].into(),
+            closed_sections: [
+                "3D model",
+                "Copper by layer",
+                "Fabrication",
+                "Library",
+                "Method",
+                "More choices",
+                "Rules",
+            ]
+            .into(),
             all_pins: false,
             setup_page: SetupPage::default(),
             stack_page: StackPage::default(),
@@ -189,9 +197,14 @@ impl Workspace {
                     this.search_parts(cx);
                 }
             }),
-            cx.subscribe_in(&inputs.part_footprint, window, |_, _, _: &InputEvent, _, cx| {
-                cx.notify()
-            }),
+            cx.subscribe_in(
+                &inputs.part_footprint,
+                window,
+                |this, _, e: &InputEvent, window, cx| match e {
+                    InputEvent::PressEnter { .. } => this.enter_footprint(window, cx),
+                    _ => this.footprints_asked(cx),
+                },
+            ),
             cx.subscribe_in(&inputs.preset, window, |this, _, e: &InputEvent, window, cx| {
                 if matches!(e, InputEvent::PressEnter { .. }) {
                     this.save_preset(window, cx);
