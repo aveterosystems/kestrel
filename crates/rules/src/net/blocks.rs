@@ -118,8 +118,7 @@ fn net_block(list: &Item, source: &str, facts: &Facts) -> Option<NetBlock> {
     // What a variable stands for can change, so that is for the user alone.
     let rule = parsed(list, facts).filter(|rule| rule.severity.is_none() && !list.source.contains("${"))?;
     let (net, at_a_part) = name::read(&rule.condition.as_ref()?.source)?;
-    let nets: Vec<&str> = name::taken_for(&net, facts).collect();
-    let net = match nets[..] {
+    let net = match name::taken_for(&net, facts)[..] {
         // The net is gone. A pattern is not the name of one.
         [] if !net.contains(['*', '?']) => net,
         [only] if only.eq_ignore_ascii_case(&net) => only.to_owned(),

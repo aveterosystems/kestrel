@@ -94,12 +94,13 @@ impl Rules {
 
     /// The project without the settings of a net that is gone.
     pub fn without_net(&self, net: &str) -> Result<NetChange, String> {
-        let text = write::with(self.source(), net, &Default::default(), &self.facts);
-        let text = write::with_neck(&text, net, None, &self.facts);
+        let mut file = write::File::new(self.source(), &self.facts);
+        file.give(net, &Default::default());
+        file.give_neck(net, None);
         let mut routing = self.board().net_routing.clone();
         if routing.contains_key(net) {
             Arc::make_mut(&mut routing).remove(net);
         }
-        self.changed_to(text, routing, vec![])
+        self.changed_to(file.text, routing, vec![])
     }
 }

@@ -7,7 +7,7 @@ use ecad_model::{Board, LayerId, NetId, NetRouting, Nm};
 
 use super::blocks::What;
 use super::in_force::Sample;
-use super::{NetRules, Origin, RANGES, fits, name, write};
+use super::{NetRules, Origin, RANGES, fits, name, write::File};
 use crate::{Constraint, Item, Rules};
 
 /// What a project has once nets have other settings, for `ecad_edit`'s `Command::NetRules`.
@@ -27,23 +27,24 @@ impl Rules {
     pub fn change_nets(&self, to: &[(NetId, NetRules)]) -> Result<NetChange, String> {
         let was: Vec<NetRules> = to.iter().map(|(net, _)| self.net_rules(*net)).collect();
         let mut routing = (*self.board().net_routing).clone();
-        let mut text = self.source().to_owned();
+        let mut file = File::new(self.source(), &self.facts);
         for ((net, to), was) in to.iter().zip(&was) {
             fits::alone(self, *net, was, to)?;
             let net_name = self.facts.net_name(*net);
-            text = write::with(&text, net_name, to, &self.facts);
+            file.give(net_name, to);
             match to.routing == NetRouting::default() {
                 true => routing.remove(net_name),
                 false => routing.insert(net_name.into(), to.routing.clone()),
             };
         }
         let routing = Arc::new(routing);
-        let mut after = self.with(&text, &routing);
+        let mut after = self.with(&file.text, &routing);
         for (net, settings) in to {
             let neck = settings.routing.neck.map(|neck| neck.width);
             let neck = neck.filter(|width| *width < after.least_width(*net));
-            text = write::with_neck(&text, self.facts.net_name(*net), neck, &self.facts);
+            file.give_neck(self.facts.net_name(*net), neck);
         }
+        let text = file.text;
         if text != self.source() {
             let mut names = to.iter().map(|(net, _)| self.facts.net_name(*net));
             names.try_for_each(|net| name::refusal(net, &self.facts).map_or(Ok(()), Err))?;

@@ -20,62 +20,60 @@ pub(super) const NECK: &str = ", neck-down";
 
 const JOIN: (&str, Constraint) = ("zone_connection", Constraint::ZoneConnection);
 
-/// The text with other settings for one net.
-pub(super) fn with(source: &str, net: &str, to: &NetRules, facts: &Facts) -> String {
-    let mut file = File::new(source, net, facts);
-    let was = in_blocks(&file.blocks(), net);
-    for ((word, was), to) in RANGES.into_iter().zip(was.ranges()).zip(to.ranges()) {
-        if was != to {
-            file.set(word, (!to.is_empty()).then_some(Value::Range(*to)));
-        }
-    }
-    if was.join != to.join {
-        file.set(JOIN, to.join.map(Value::Join));
-    }
-    if was.clearance != to.clearance {
-        file.order();
-    }
-    for layer in facts.board.copper() {
-        match (was.layers_off.contains(layer), to.layers_off.contains(layer)) {
-            (false, true) => file.add_ban(layer),
-            (true, false) => file.remove(|asks| matches!(asks, Asks::LayerOff(off) if *off == layer)),
-            _ => {}
-        }
-    }
-    file.text
-}
-
-/// The text with how narrow the tracks of a net may be at a part, or without that.
-pub(super) fn with_neck(source: &str, net: &str, neck: Option<Nm>, facts: &Facts) -> String {
-    let mut file = File::new(source, net, facts);
-    file.set_neck(neck);
-    file.text
-}
-
-struct File<'a> {
-    text: String,
+/// The rule file while the settings of nets in it are changed.
+pub(super) struct File<'a> {
+    pub text: String,
+    /// The rules in the text, read again after each change.
+    blocks: Vec<Block>,
+    /// The net whose settings are being changed.
     net: &'a str,
     facts: &'a Facts,
 }
 
 impl<'a> File<'a> {
-    fn new(source: &str, net: &'a str, facts: &'a Facts) -> Self {
+    pub fn new(source: &str, facts: &'a Facts) -> Self {
         Self {
             text: source.to_owned(),
-            net,
+            blocks: blocks::read(source, facts),
+            net: "",
             facts,
         }
     }
 
-    fn blocks(&self) -> Vec<Block> {
-        blocks::read(&self.text, self.facts)
+    /// Gives one net other settings.
+    pub fn give(&mut self, net: &'a str, to: &NetRules) {
+        self.net = net;
+        let was = in_blocks(&self.blocks, net);
+        for ((word, was), to) in RANGES.into_iter().zip(was.ranges()).zip(to.ranges()) {
+            if was != to {
+                self.set(word, (!to.is_empty()).then_some(Value::Range(*to)));
+            }
+        }
+        if was.join != to.join {
+            self.set(JOIN, to.join.map(Value::Join));
+        }
+        if was.clearance != to.clearance {
+            self.order();
+        }
+        for layer in self.facts.board.copper() {
+            match (was.layers_off.contains(layer), to.layers_off.contains(layer)) {
+                (false, true) => self.add_ban(layer),
+                (true, false) => self.remove(|asks| matches!(asks, Asks::LayerOff(off) if *off == layer)),
+                _ => {}
+            }
+        }
+    }
+
+    // shortcut: every change reads the whole file again, which takes seconds for a thousand nets at once. Read only the
+    // rule that changed when that is asked for.
+    fn read_again(&mut self) {
+        self.blocks = blocks::read(&self.text, self.facts);
     }
 
     /// Writes one figure where the last rule has it that counts, and takes it out of the others.
     fn set(&mut self, (word, constraint): (&str, Constraint), to: Option<Value>) {
         let written = to.map(|value| in_words(word, value));
-        let blocks = self.blocks();
-        let own = || blocks.iter().filter_map(|block| block.of(self.net));
+        let own = || self.blocks.iter().filter_map(|block| block.of(self.net));
         let mut places: Vec<Range<usize>> = own()
             .flat_map(|block| block.values())
             .filter(|(asked, ..)| *asked == constraint)
@@ -96,6 +94,7 @@ impl<'a> File<'a> {
             text::cut(&mut self.text, at);
         }
         self.remove_empty();
+        self.read_again();
     }
 
     /// Takes out the rules of this net that ask for nothing any more. What was one of them has only its name and
@@ -121,11 +120,12 @@ impl<'a> File<'a> {
     }
 
     fn remove(&mut self, wanted: impl Fn(&Asks) -> bool) {
-        for block in self.blocks().iter().rev() {
+        for block in self.blocks.iter().rev() {
             if block.of(self.net).is_some_and(|own| wanted(&own.asks)) {
                 text::cut_rule(&mut self.text, block.at.clone());
             }
         }
+        self.read_again();
     }
 
     fn add_ban(&mut self, layer: LayerId) {
@@ -139,15 +139,16 @@ impl<'a> File<'a> {
         self.insert(&rule, None);
     }
 
-    /// A narrower track is allowed after all that says how wide one has to be.
-    fn set_neck(&mut self, to: Option<Nm>) {
-        let blocks = self.blocks();
+    /// Says how narrow the tracks of a net may be at a part, or not any more. A narrower track is allowed after all
+    /// that says how wide one has to be.
+    pub fn give_neck(&mut self, net: &'a str, to: Option<Nm>) {
+        self.net = net;
         let is_neck = |block: &Block| match block.of(self.net).map(|own| &own.asks) {
             Some(Asks::Neck(width)) => Some(*width),
             _ => None,
         };
-        let widths: Vec<Nm> = blocks.iter().filter_map(is_neck).collect();
-        let is_after = |place: usize| blocks.iter().rposition(|block| is_neck(block).is_some()) >= Some(place);
+        let widths: Vec<Nm> = self.blocks.iter().filter_map(is_neck).collect();
+        let is_after = |place: usize| self.blocks.iter().rposition(|block| is_neck(block).is_some()) >= Some(place);
         if widths == to.into_iter().collect::<Vec<_>>() && (to.is_none() || is_after(self.place(None))) {
             return;
         }
@@ -173,24 +174,25 @@ impl<'a> File<'a> {
     }
 
     fn insert(&mut self, rule: &str, clearance: Option<Nm>) {
-        if self.blocks().is_empty() {
+        if self.blocks.is_empty() {
             let end = text::line_end(&self.text);
             if !self.text.is_empty() && !self.text.ends_with('\n') {
                 self.text.push_str(end);
             }
             self.text.push_str("(version 1)");
+            self.read_again();
         }
-        let blocks = self.blocks();
-        let after = blocks
+        let after = self
+            .blocks
             .get(self.place(clearance).saturating_sub(1))
             .map_or(0, |block| block.at.end);
         text::add_rule(&mut self.text, after, rule);
+        self.read_again();
     }
 
     /// Before which rule a new one of this net goes.
     fn place(&self, clearance: Option<Nm>) -> usize {
-        let blocks = self.blocks();
-        let after_last = |wanted: &dyn Fn(&Block) -> bool| blocks.iter().rposition(wanted).map_or(0, |at| at + 1);
+        let after_last = |wanted: &dyn Fn(&Block) -> bool| self.blocks.iter().rposition(wanted).map_or(0, |at| at + 1);
         let after_others =
             after_last(&|block| matches!(block.what, What::Version | What::Other { is_exception: false }));
         let after_own = after_last(&|block| block.of(self.net).is_some_and(|own| !matches!(own.asks, Asks::Neck(_))));
@@ -200,7 +202,7 @@ impl<'a> File<'a> {
 
     /// Moves the rule with the clearance of this net to where the larger of two clearances counts.
     fn order(&mut self) {
-        let blocks = self.blocks();
+        let blocks = &self.blocks;
         let Some(at) = blocks
             .iter()
             .rposition(|b| b.of(self.net).is_some() && b.clearance().is_some())
@@ -215,6 +217,7 @@ impl<'a> File<'a> {
         }
         let rule = self.text[blocks[at].at.clone()].replace("\r\n", "\n");
         text::cut_rule(&mut self.text, blocks[at].at.clone());
+        self.read_again();
         self.insert(&rule, clearance);
     }
 }

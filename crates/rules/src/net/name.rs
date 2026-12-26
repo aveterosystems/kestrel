@@ -2,6 +2,8 @@
 //!
 //! It is quoted twice: with `'` for the condition, and with `"` for the file around that.
 
+use ecad_model::NetId;
+
 use crate::expression::matches_wildcard;
 use crate::facts::Facts;
 
@@ -76,15 +78,17 @@ pub(super) fn in_quotes(text: &str) -> String {
 
 /// The names on the board that KiCad takes for this one: it does not tell small letters from capital ones, and `*` and
 /// `?` stand for others.
-pub(super) fn taken_for<'a>(net: &str, facts: &'a Facts) -> impl Iterator<Item = &'a str> {
+pub(super) fn taken_for<'a>(net: &str, facts: &'a Facts) -> Vec<&'a str> {
     let pattern = net.to_lowercase();
-    let names = facts
-        .board
-        .nets
-        .iter()
-        .map(|net| &*net.name)
-        .filter(|name| !name.is_empty());
-    names.filter(move |name| matches_wildcard(&pattern, &name.to_lowercase()))
+    let names = facts.nets_in_lower_case();
+    let nets: Vec<u32> = match pattern.contains(['*', '?']) {
+        true => {
+            let fitting = names.iter().filter(|(name, _)| matches_wildcard(&pattern, name));
+            fitting.flat_map(|(_, nets)| nets).copied().collect()
+        }
+        false => names.get(&pattern).cloned().unwrap_or_default(),
+    };
+    nets.into_iter().map(|net| facts.net_name(NetId(net))).collect()
 }
 
 /// Whether KiCad's rules have a way to write it.
@@ -100,7 +104,7 @@ pub(super) fn refusal(net: &str, facts: &Facts) -> Option<String> {
     if !can_be_written(net) {
         return Some(format!("KiCad's rules can't name the net {net}. Rename it first."));
     }
-    let other = taken_for(net, facts).find(|name| *name != net)?;
+    let other = taken_for(net, facts).into_iter().find(|name| *name != net)?;
     Some(format!(
         "KiCad's rules can't tell {net} from {other}. Rename one of them first."
     ))
