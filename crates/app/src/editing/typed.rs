@@ -106,7 +106,7 @@ impl<K: Ord + Clone + 'static, A: Clone + PartialEq> TypedBoxes<K, A> {
                 typed.left = Some((words, typed.shown.clone(), typed.about.clone()));
             }
             if typed.shown != shown || typed.state.read(cx).value().as_ref() != shown {
-                typed.state.update(cx, |s, cx| s.set_value(shown.clone(), window, cx));
+                put_in(&typed.state, &shown, window, cx);
             }
             (typed.shown, typed.about, typed.wrong) = (shown, about, None);
         }
@@ -147,7 +147,7 @@ impl<K: Ord + Clone + 'static, A: Clone + PartialEq> TypedBoxes<K, A> {
 
     pub(crate) fn fill(&mut self, key: &K, words: String, about: A, window: &mut Window, cx: &mut Context<Workspace>) {
         if let Some(typed) = self.0.get_mut(key) {
-            typed.state.update(cx, |s, cx| s.set_value(words.clone(), window, cx));
+            put_in(&typed.state, &words, window, cx);
             (typed.shown, typed.about, typed.wrong, typed.left) = (words, about, None, None);
         }
     }
@@ -188,6 +188,16 @@ impl<K: Ord + Clone + 'static, A: Clone + PartialEq> TypedBoxes<K, A> {
     }
 }
 
+/// Fills a box in. Where the keyboard is in it, what is typed next takes the place of that.
+fn put_in(state: &Entity<InputState>, words: &str, window: &mut Window, cx: &mut Context<Workspace>) {
+    state.update(cx, |state, cx| {
+        state.set_value(words.to_owned(), window, cx);
+        if state.focus_handle(cx).is_focused(window) {
+            state.select_all(window, cx);
+        }
+    });
+}
+
 fn shaking(body: Div, shaken: Option<f32>, theme: &Theme) -> Div {
     body.relative().when_some(shaken, |s, p| {
         let off = 4. * (1. - p) * (p * std::f32::consts::TAU * 3.).sin();
@@ -212,6 +222,7 @@ pub(crate) fn new_box(
             let before = this.versions();
             entered(this, false, window, cx);
             this.entered_in(state, before, cx);
+            state.update(cx, |state, cx| state.select_all(window, cx));
         }
         InputEvent::Change => this.typed_in(state, cx),
         InputEvent::Blur => entered(this, true, window, cx),

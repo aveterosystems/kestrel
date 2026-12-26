@@ -3,8 +3,8 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
-    App, Context, Div, ElementId, Entity, InteractiveElement, ParentElement, Role, SharedString, Stateful,
-    StatefulInteractiveElement, Styled, Window, canvas, div, prelude::*, px,
+    App, Context, Div, ElementId, Entity, InteractiveElement, MouseButton, MouseDownEvent, ParentElement, Role,
+    SharedString, Stateful, StatefulInteractiveElement, Styled, Window, canvas, div, prelude::*, px,
 };
 use gpui_base::input::{Input, InputState};
 
@@ -32,8 +32,27 @@ pub(crate) fn field(state: &Entity<InputState>, theme: &Theme, window: &Window, 
         .border_1()
         .border_color(if focused { theme.act } else { theme.line })
         .bg(theme.field)
-        .when(!focused, |s| s.hover(move |s| s.bg(over)))
+        .when(!focused, |s| {
+            s.hover(move |s| s.bg(over)).capture_any_mouse_down(gone_to(state))
+        })
         .child(Input::new(state))
+}
+
+/// The first press in a box selects all that is in it, so that what is typed takes its place. The next one puts the
+/// caret where it is.
+fn gone_to(state: &Entity<InputState>) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
+    let state = state.clone();
+    move |press, window, cx| {
+        if press.button != MouseButton::Left {
+            return;
+        }
+        // The input would put its caret there, and take the smallest movement for a selection.
+        window.prevent_default();
+        state.update(cx, |state, cx| {
+            state.focus(window, cx);
+            state.select_all(window, cx);
+        });
+    }
 }
 
 /// The same in a row of the panel: plain words, and a box only when it is pointed at or typed in. It has words for when
@@ -80,7 +99,7 @@ pub(crate) fn row_field(
                 .child(Input::new(state)),
         )
         .children(at_end.filter(|_| focused))
-        .when(!focused, |s| s.child(shown))
+        .when(!focused, |s| s.child(shown).capture_any_mouse_down(gone_to(state)))
 }
 
 /// Why what was typed in a row cannot be done, for beneath its box.

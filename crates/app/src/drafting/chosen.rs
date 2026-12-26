@@ -31,13 +31,15 @@ impl Workspace {
         };
         let mut chosen: Vec<SheetItem> = match selection {
             Selection::Drawn(list) => list.iter().filter_map(on).collect(),
-            Selection::Parts(parts) if !self.drafting.is_behind() => {
+            Selection::Parts(parts) => {
                 let facts = &self.design.facts;
                 let references = parts.iter().filter_map(|&p| self.design.board.footprints.get(p));
-                let symbols = references.filter_map(|f| facts.symbols.get(f.reference())).flatten();
-                symbols
-                    .filter_map(|&(at, n)| on(&(at as u32, Item::Symbol(n))))
-                    .collect()
+                let symbols = references.flat_map(|f| {
+                    let uses = facts.symbols.get(f.reference()).into_iter().flatten();
+                    uses.filter(|&&at| self.is_still(f.reference(), at))
+                        .filter_map(|&(at, n)| on(&(at as u32, Item::Symbol(n))))
+                });
+                symbols.collect()
             }
             _ => vec![],
         };
@@ -86,6 +88,14 @@ impl Workspace {
             Some((at.into_iter().find(|&at| is_on(at, item.sheet))? as u32, item.item))
         };
         Selection::on_sheets(items.iter().filter_map(place).collect())
+    }
+
+    /// Whether a symbol goes by a reference. After an edit another may be in its place until the rest has caught up.
+    fn is_still(&self, reference: &str, (at, n): (usize, u32)) -> bool {
+        Page::new(&self.design.schematic, at).is_some_and(|page| {
+            let symbol = page.sheet().symbols.get(n as usize);
+            symbol.is_some_and(|symbol| page.reference(symbol) == reference)
+        })
     }
 
     /// The part of the design that a symbol stands for.

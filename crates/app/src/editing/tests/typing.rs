@@ -110,11 +110,17 @@ fn undo_straight_after_enter_is_about_the_board(cx: &mut TestAppContext) {
     // Once something is typed, undo is about that.
     enter(cx, "125");
     cx.simulate_input("9");
-    assert_eq!(now(cx), (125., "125.0009".into()));
+    assert_eq!(now(cx), (125., "9".into()));
     step(cx, "undo");
     assert_eq!(now(cx), (125., "125.000".into()));
     step(cx, "undo");
     assert_eq!(now(cx).0, 125.);
+
+    // What is typed after an undo takes the place of what that brought back.
+    enter(cx, "140");
+    step(cx, "undo");
+    cx.simulate_input("7");
+    assert_eq!(now(cx), (125., "7".into()));
 }
 
 #[gpui::test]
