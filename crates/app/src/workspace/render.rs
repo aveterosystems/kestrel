@@ -86,11 +86,12 @@ impl Render for Workspace {
             .font_features(FontFeatures(Arc::new(vec![("tnum".into(), 1)])))
             .text_size(px(12.5))
             .line_height(px(17.5))
-            .child(self.title_bar(window, cx))
             .child(self.middle_back())
             .children(self.panes_view(step.now.panes, cx))
             .children(self.strips(step.now.feet, !twin, window, cx))
             .child(self.middle_edge())
+            // Over the edge of the middle panel, which the open view runs into.
+            .child(self.title_bar(window, cx))
             .children(self.name_box_view(window, cx))
             .child(bar)
             .children(panels)
