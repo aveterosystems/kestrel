@@ -2,7 +2,7 @@
 //!
 //! `mod` holds the changes and what each may be, `mirror` which sheets lie opposite each other, `start` makes a stack
 //! for a board whose file has none, `layers` works out one with more or fewer copper layers, and `spans` says which
-//! layers vias may run between.
+//! layers vias may run between, and `via_rules` what vias of each kind get and may be.
 
 mod layers;
 mod mirror;
@@ -10,6 +10,7 @@ mod spans;
 mod start;
 #[cfg(test)]
 mod tests;
+mod via_rules;
 
 use std::{ops::RangeInclusive, sync::Arc};
 
@@ -37,6 +38,8 @@ pub enum StackEdit {
     /// Lets vias run between two more layers, and no others than those of the list.
     AddSpan(ViaSpan),
     RemoveSpan(ViaSpan),
+    /// What vias of each kind get and may be, all of it at once.
+    ViaRules(ViaRules),
 }
 
 /// One property of a sheet, and its new value.
@@ -83,6 +86,7 @@ pub(super) fn change(board: &mut Board, edit: &StackEdit) -> Result<(), Error> {
         StackEdit::LimitVias(on) => return spans::limit(board, *on),
         StackEdit::AddSpan(span) => return spans::add(board, *span),
         StackEdit::RemoveSpan(span) => return spans::remove(board, *span),
+        StackEdit::ViaRules(rules) => return via_rules::set(board, rules),
     }
     // KiCad keeps the thickness of the whole board beside the stack, and has it as the sum.
     board.thickness = board.stackup.iter().map(|sheet| sheet.thickness).sum();

@@ -2,7 +2,7 @@
 //!
 //! `mod` holds the commands and carries out the plain ones. `draft` keeps track of what a command touches,
 //! `units` finds what belongs together and what is locked, `group` makes and breaks up groups, `arrange` aligns
-//! and spaces, `setting` changes one property, `area` one of a copper area and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes,
+//! and spaces, `setting` changes one property, `area` one of a copper area, `cover` how the hole of a via is closed and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes,
 //! `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
 //! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
 //! made of, and `signal_checks` what the checks of return paths and crosstalk ask for.
@@ -11,6 +11,7 @@ mod add;
 mod area;
 mod arrange;
 mod copy;
+mod cover;
 mod draft;
 mod drawn;
 mod foreign;
@@ -40,6 +41,7 @@ use units::Units;
 pub use add::New;
 pub use area::AreaSetting;
 pub use copy::{Array, Clipboard};
+pub use cover::CoverPart;
 pub use hole::{HoleKind, MountingHole};
 pub use lettering::{TextSetting, is_read_from_below};
 pub use setting::Setting;

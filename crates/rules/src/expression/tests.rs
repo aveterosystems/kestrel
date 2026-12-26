@@ -98,6 +98,28 @@ fn properties_of_tracks_and_vias() {
 }
 
 #[test]
+fn how_a_via_closes_its_hole_is_in_kicads_words() {
+    let facts = facts(|_| {});
+    let mut via = via(GND, ViaKind::Micro, (5.0, 0.0));
+    via.cover.filled = Some(true);
+    via.cover.capped = Some(false);
+    via.cover.tented[0] = Some(true);
+    check(
+        &facts,
+        Item::Via(&via),
+        None,
+        &[
+            ("A.Filling == 'Filled'", true),
+            ("A.Capping == 'Not capped'", true),
+            ("A.Front_Tenting == 'Tented'", true),
+            ("A.Back_Tenting == 'From board stackup'", true),
+            ("A.Front_Plugging == 'Plugged'", false),
+            ("A.Back_Covering == 'From board stackup'", true),
+        ],
+    );
+}
+
+#[test]
 fn pairs_are_known_by_their_names() {
     let facts = facts(|_| {});
     let (p, n) = (

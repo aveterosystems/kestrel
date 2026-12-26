@@ -1,6 +1,7 @@
 //! The properties panel: what is selected, or the board itself when nothing is.
 //!
 //! - `copper`: the boxes for the width, layer and size of tracks, vias and drawings
+//! - `cover`: what closes the holes of the selected vias
 //! - `area`: a copper area and how it is filled; `rule_area`: a rule area and what it keeps out
 //! - `board`, `sheet`: a design with nothing selected; `part`, `net`, `drawn`, `many`: what is selected
 //! - `model_3d`: a part's 3D model, its own or Kestrel's, and how it fits
@@ -10,6 +11,7 @@
 mod area;
 mod board;
 mod copper;
+mod cover;
 mod drawn;
 mod fields;
 mod labels;

@@ -65,6 +65,9 @@ impl fmt::Display for NoVia {
         f.write_str(match self {
             Self::NoNet => "Choose a net for the via, or place it on something that has one.",
             Self::NoRoom(Some(clash)) if clash.kind == ClashKind::Outside => "This is outside the board.",
+            Self::NoRoom(Some(clash)) if clash.kind == ClashKind::InPad => {
+                "The via rules of the board keep vias out of this pad."
+            }
             Self::NoRoom(_) => "There is no room for a via here.",
         })
     }

@@ -3,6 +3,7 @@
 use ecad_model::*;
 
 use super::fragment::Fragment;
+use super::fresh::cover_words;
 use super::motion::Motion;
 use super::names::alike;
 use super::pad::swap_sides;
@@ -67,17 +68,15 @@ impl Writer<'_> {
                 f.insert(node, &before, self.names.free())?;
             }
         }
-        if old.cover != new.cover {
-            // Nothing but turning a via over changes it so far.
-            if old.cover.turned_over() != new.cover {
-                return Err(UNSAVED);
-            }
+        if old.cover.turned_over() == new.cover && old.cover != new.cover {
             for word in ["tenting", "covering", "plugging"]
                 .into_iter()
                 .filter_map(|word| node.get(word))
             {
                 swap_sides(f, word)?;
             }
+        } else if old.cover != new.cover {
+            write_cover(f, node, &new.cover)?;
         }
         if old.machining != new.machining {
             let turned = |m: &Machining| m.turned_over(|l| self.new.opposite(l));
@@ -107,3 +106,30 @@ impl Writer<'_> {
         Ok(())
     }
 }
+
+/// The words that say what closes the hole of a via, in place of those it had.
+fn write_cover(f: &mut Fragment, node: Node, cover: &Cover) -> Result<(), Error> {
+    let said = |n: &Node| COVER_WORDS.iter().any(|word| n.word() == word.as_bytes());
+    node.args().filter(said).try_for_each(|word| f.remove(word))?;
+    let before = |n: &Node| BEFORE_COVER.iter().any(|word| n.word() == word.as_bytes());
+    let place = node.args().filter(before).last();
+    // Each goes in right after the same place, so the last is put in first.
+    for word in cover_words(cover).iter().rev() {
+        f.insert_after(node, place, word)?;
+    }
+    Ok(())
+}
+
+/// What KiCad writes about the hole of a via, and what it writes before that.
+const COVER_WORDS: [&str; 5] = ["tenting", "capping", "covering", "plugging", "filling"];
+const BEFORE_COVER: [&str; 9] = [
+    "at",
+    "size",
+    "drill",
+    "layers",
+    "remove_unused_layers",
+    "keep_end_layers",
+    "start_end_only",
+    "locked",
+    "free",
+];

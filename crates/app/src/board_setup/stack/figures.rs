@@ -5,6 +5,7 @@ use ecad_model::{MM, Nm};
 use ecad_sim::Profile;
 use gpui::{Context, Div, InteractiveElement, Styled, TextAlign, Window, px};
 
+use super::via_rules;
 use crate::{
     editing::{amount, typed::new_box},
     settings::Unit,
@@ -22,6 +23,9 @@ pub(super) enum Figure {
     /// Of an impedance profile, by its place among them.
     Ohms(usize),
     Gap(usize),
+    /// The most for a kind of via, by its place among them.
+    AspectRatio(usize),
+    StackedMicrovias,
 }
 
 /// A thickness as it is ordered, with its unit.
@@ -47,13 +51,15 @@ impl Figure {
             Self::Ordered => "Thickness ordered",
             Self::Ohms(_) => "Impedance",
             Self::Gap(_) => "Gap",
+            Self::AspectRatio(_) => "Aspect ratio",
+            Self::StackedMicrovias => "Microvias on each other",
         }
     }
 
     /// What can be said to be empty.
     fn placeholder(self) -> &'static str {
         match self {
-            Self::Ordered => "Any",
+            Self::Ordered | Self::AspectRatio(_) | Self::StackedMicrovias => "Any",
             Self::Gap(_) => "Least",
             _ => "–",
         }
@@ -65,7 +71,7 @@ impl Figure {
             Self::Thickness(i) => (i, SheetSetting::Thickness(amount::thickness(typed, unit)?)),
             Self::Permittivity(i) => (i, SheetSetting::Permittivity(amount::plain(typed)?)),
             Self::LossTangent(i) => (i, SheetSetting::LossTangent(amount::plain(typed)?)),
-            Self::Ordered | Self::Ohms(_) | Self::Gap(_) => return Ok(None),
+            _ => return Ok(None),
         }))
     }
 }
@@ -143,6 +149,7 @@ impl Workspace {
                 let gap = self.profile(i).and_then(|p| p.gap);
                 gap.map_or(String::new(), |v| self.unit().show(v as f64, 3))
             }
+            Figure::AspectRatio(_) | Figure::StackedMicrovias => via_rules::shown(&self.design.board.via_rules, figure),
         }
     }
 
@@ -167,11 +174,18 @@ impl Workspace {
 
     fn enter_stack_figure(&mut self, figure: Figure, words: &str, cx: &mut Context<Self>) -> Result<(), String> {
         let unit = self.unit();
+        if let Some(rules) = via_rules::typed_rules(&self.design.board.via_rules, figure, words)? {
+            return self.try_stack(StackEdit::ViaRules(rules), cx);
+        }
         let Some((sheet, to)) = figure.read(words, unit)? else {
             return self.enter_wish(figure, words, cx);
         };
         let mirrored = self.stack_page.keep_symmetric;
-        let edit = StackEdit::Sheet { sheet, to, mirrored };
+        self.try_stack(StackEdit::Sheet { sheet, to, mirrored }, cx)
+    }
+
+    /// Makes a change to the stack, or says why the board cannot have it.
+    fn try_stack(&mut self, edit: StackEdit, cx: &mut Context<Self>) -> Result<(), String> {
         Command::Stack(edit.clone())
             .on(&self.design.board)
             .map_err(|why| why.to_string())?;
@@ -195,7 +209,7 @@ impl Workspace {
                 let gap = read_gap(words, unit)?;
                 self.change_profile(i, |profile| profile.gap = gap, cx);
             }
-            Figure::Thickness(_) | Figure::Permittivity(_) | Figure::LossTangent(_) => {}
+            _ => {}
         }
         Ok(())
     }

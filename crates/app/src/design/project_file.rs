@@ -1,6 +1,6 @@
 //! The project's own file, which stands beside KiCad's and has what they have no place for: which layers vias may run
-//! between, the choices of output sets that a KiCad job set cannot hold, and what the checks of return paths and
-//! crosstalk look at.
+//! between, the via rules, the choices of output sets that a KiCad job set cannot hold, and what the checks of return
+//! paths and crosstalk look at.
 //!
 //! It is JSON with a version number. What this version does not know in it is kept, and a file that it cannot read, or
 //! that is from a newer version, is never written over.
@@ -12,10 +12,11 @@ use std::{
 };
 
 use ecad_edit::signal_checks_fit;
-use ecad_model::{Board, LayerId, Nm, SignalChecks, ViaSpan};
+use ecad_model::{Board, LayerId, Nm, SignalChecks, ViaRules, ViaSpan};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use super::via_rules_file;
 use crate::PROJECT_ENDING;
 
 /// The newest version that is known here.
@@ -88,6 +89,7 @@ pub(crate) fn beside(path: &Path) -> PathBuf {
 /// Puts what the file says of a board into the board. `Err` has what to tell the user, and then what can be read is in.
 pub(super) fn read_into(board: &mut Board, file: &Path) -> Result<(), String> {
     let all = read(file)?;
+    board.via_rules = via_rules_file::read(all.get(via_rules_file::KEY)).into();
     let (spans, is_whole) = spans_in(&all, board);
     board.spans = spans.into();
     let checks = checks_in(&all);
@@ -103,9 +105,11 @@ pub(super) fn read_into(board: &mut Board, file: &Path) -> Result<(), String> {
 /// What the file has to say for a board. `None` when it says that already.
 ///
 /// shortcut: what another program wrote there since the project was opened counts for less than the board that is open,
-/// ask as for the board's own file once more than via spans and checks are kept in it.
+/// ask as for the board's own file once more than via spans, via rules and checks are kept in it.
 pub(crate) fn text(board: &Board, file: &Path) -> Result<Option<Vec<u8>>, String> {
-    let has_own = !board.spans.is_empty() || *board.signal_checks != SignalChecks::default();
+    let has_own = !board.spans.is_empty()
+        || *board.signal_checks != SignalChecks::default()
+        || *board.via_rules != ViaRules::default();
     let mut all = match read(file) {
         Ok(all) => all,
         // Nothing was read from it, and there is nothing to put into it.
@@ -115,7 +119,8 @@ pub(crate) fn text(board: &Board, file: &Path) -> Result<Option<Vec<u8>>, String
     let same_spans = spans_in(&all, board).0 == **board.spans;
     // Checks the file has wrong stay there until other ones are set.
     let same_checks = checks_in(&all).unwrap_or_default() == *board.signal_checks;
-    if same_spans && same_checks {
+    let same_rules = via_rules_file::read(all.get(via_rules_file::KEY)) == *board.via_rules;
+    if same_spans && same_checks && same_rules {
         return Ok(None);
     }
     all.insert("version".into(), VERSION.into());
@@ -128,6 +133,10 @@ pub(crate) fn text(board: &Board, file: &Path) -> Result<Option<Vec<u8>>, String
         let checks = serde_json::to_value(Checks::from(&*board.signal_checks)).map_err(|e| e.to_string())?;
         all.insert(CHECKS.into(), checks);
     }
+    match via_rules_file::value(&board.via_rules)? {
+        Some(rules) => all.insert(via_rules_file::KEY.into(), rules),
+        None => all.remove(via_rules_file::KEY),
+    };
     let mut text = serde_json::to_vec_pretty(&all).map_err(|e| e.to_string())?;
     text.push(b'\n');
     Ok(Some(text))
@@ -348,6 +357,19 @@ mod tests {
         assert!(read_into(&mut read, &file.0).unwrap_err().contains("50 %"));
         assert_eq!(*read.signal_checks, SignalChecks::default());
         assert_eq!(text(&read, &file.0), Ok(None));
+    }
+
+    #[test]
+    fn via_rules_come_back_and_go_when_they_are_kicads() {
+        let file = File::new("rules");
+        let mut with = board(vec![]);
+        Arc::make_mut(&mut with.via_rules).in_pad = ecad_model::ViaInPad::Refused;
+        write_whole(&text(&with, &file.0).unwrap().unwrap(), &file.0).unwrap();
+        let mut read = board(vec![]);
+        assert_eq!(read_into(&mut read, &file.0), Ok(()));
+        assert_eq!(read.via_rules, with.via_rules);
+        let without = String::from_utf8(text(&board(vec![]), &file.0).unwrap().unwrap()).unwrap();
+        assert!(!without.contains(via_rules_file::KEY), "{without}");
     }
 
     #[test]
