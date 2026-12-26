@@ -38,6 +38,7 @@ pub(crate) struct Step {
     shapes: Held<Shape>,
     texts: Held<Text>,
     nets: Arc<Vec<Net>>,
+    net_settings: Arc<NetSettings>,
     classes: Arc<Vec<NetClass>>,
     groups: Arc<Vec<Group>>,
     made: Arc<Vec<Source>>,
@@ -111,6 +112,7 @@ impl Step {
             shapes: held!(Shape, shapes),
             texts: held!(Text, texts),
             nets: before.nets.clone(),
+            net_settings: before.net_settings.clone(),
             classes: before.classes.clone(),
             groups: before.groups.clone(),
             made: before.made.clone(),
@@ -131,7 +133,8 @@ impl Step {
     pub fn goes_on(&self, more: &Change, name: &str) -> bool {
         let same = self.change.changed == more.changed && self.name == name;
         let only_changes = |c: &Change| {
-            c.removed.is_empty() && c.added.is_empty() && !c.regrouped && !c.restacked && !c.rechecked && !c.relayered
+            let is_board_same = !c.regrouped && !c.restacked && !c.reclassed && !c.rechecked && !c.relayered;
+            c.removed.is_empty() && c.added.is_empty() && is_board_same
         };
         same && only_changes(&self.change) && only_changes(more) && !more.is_empty()
     }
@@ -150,6 +153,7 @@ impl Step {
         }
         each_list!(reverse);
         std::mem::swap(&mut self.nets, &mut board.nets);
+        std::mem::swap(&mut self.net_settings, &mut board.net_settings);
         std::mem::swap(&mut self.classes, &mut board.classes);
         std::mem::swap(&mut self.groups, &mut board.groups);
         std::mem::swap(&mut self.made, &mut board.made);

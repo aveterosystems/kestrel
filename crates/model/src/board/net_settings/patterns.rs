@@ -16,7 +16,7 @@ impl Pattern {
     pub fn new(text: String) -> Self {
         let wildcard = regex::escape(&text).replace(r"\*", ".*").replace(r"\?", ".");
         // Text with nothing special in it only matches itself.
-        let special = |c: char| ".*+?^${}()|[]/\\".contains(c);
+        let special = |c: char| ".*+?^${}()|[]\\".contains(c);
         let rules = match text.contains(special) {
             true => [text.as_str(), wildcard.as_str()]
                 .iter()

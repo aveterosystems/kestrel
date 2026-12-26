@@ -1,39 +1,30 @@
-//! The settings a board takes from the `.kicad_pro` file next to it: net classes and limits.
+//! The settings a board takes from the `.kicad_pro` file next to it: what it says about nets, and limits.
 //!
-//! - this file: what is in the project file, and which class a net has
-//! - [`patterns`]: the names a class can be given to
-//! - [`net_classes`]: the class of any net, for those who have only its name
-//!
-//! How nets find their classes is ported from KiCad's `common/project/net_settings.cpp`.
-//! Copyright (C) 2020 CERN. Copyright The KiCad Developers, see AUTHORS.txt for contributors.
-//! GPL-3.0-or-later.
+//! - this file: what is in the project file
+//! - [`net_settings`]: the classes, what is in them, and the colours of nets, and [`write`]: writing them back
 
-mod net_classes;
-mod patterns;
+mod net_settings;
 #[cfg(test)]
 mod tests;
+mod write;
 
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use ecad_model::{BusAlias, Limits, NetClass, Nm, Variant};
+use ecad_model::{BusAlias, Limits, NetSettings, Nm, Variant};
 use serde_json::Value;
 
 use crate::Error;
 use crate::format::clamp_mm;
+use crate::json_text::JsonText;
 
-pub use net_classes::NetClasses;
-use patterns::{Pattern, bus_members};
+pub use net_settings::read_net_settings;
+pub use write::{net_settings_text, write_net_settings};
 
 #[derive(Debug, Default)]
 pub(crate) struct Project {
-    /// The default class is first.
-    pub classes: Vec<NetClass>,
-    /// The lower of two numbers wins.
-    priorities: Vec<i64>,
-    patterns: Vec<(Pattern, Arc<str>)>,
-    assigned: HashMap<String, Vec<Arc<str>>>,
+    pub nets: NetSettings,
     pub limits: Limits,
     pub bus_aliases: Vec<BusAlias>,
     /// What `${NAME}` stands for, with the names of the files.
@@ -75,9 +66,9 @@ impl Project {
     }
 
     fn new(json: &Value) -> Self {
-        let nets = &json["net_settings"];
         let rules = &json["board"]["design_settings"]["rules"];
         let mut project = Self {
+            nets: net_settings::read(&json["net_settings"]),
             limits: Limits {
                 clearance: length(rules, "min_clearance"),
                 track_width: length(rules, "min_track_width"),
@@ -92,38 +83,6 @@ impl Project {
             variants: crate::variants::project_variants(json),
             ..Default::default()
         };
-        project.add_class(NetClass {
-            name: "Default".into(),
-            ..Default::default()
-        });
-        for (n, class) in list(nets, "classes").iter().enumerate() {
-            let Some(name) = class.get("name").and_then(Value::as_str) else {
-                continue;
-            };
-            let class_values = NetClass {
-                name: name.into(),
-                clearance: length(class, "clearance"),
-                track_width: length(class, "track_width"),
-                via_size: length(class, "via_diameter"),
-                via_drill: length(class, "via_drill"),
-                pair_width: length(class, "diff_pair_width"),
-                pair_gap: length(class, "diff_pair_gap"),
-            };
-            let at = project.add_class(class_values);
-            // Before classes had a priority, the order in the file was it.
-            project.priorities[at] = class.get("priority").and_then(Value::as_i64).unwrap_or(n as i64);
-            for net in words(&class["nets"]) {
-                project.add_pattern(&net, name);
-            }
-        }
-        for entry in list(nets, "netclass_patterns") {
-            if let (Some(pattern), Some(class)) = (entry["pattern"].as_str(), entry["netclass"].as_str()) {
-                project.add_pattern(pattern, class);
-            }
-        }
-        for (net, classes) in nets["netclass_assignments"].as_object().into_iter().flatten() {
-            project.assigned.insert(net.clone(), words(classes));
-        }
         for (name, members) in json["schematic"]["bus_aliases"].as_object().into_iter().flatten() {
             project.bus_aliases.push(BusAlias {
                 name: name.as_str().into(),
@@ -137,77 +96,19 @@ impl Project {
         }
         project
     }
+}
 
-    /// Adds a class, or gives new values to the one with its name.
-    pub fn add_class(&mut self, class: NetClass) -> usize {
-        let at = self.classes.iter().position(|c| c.name == class.name);
-        let at = at.unwrap_or_else(|| {
-            self.classes.push(NetClass::default());
-            self.priorities.push(i64::MAX - 1);
-            self.classes.len() - 1
-        });
-        self.classes[at] = class;
-        at
-    }
-
-    pub fn assign(&mut self, net: &str, class: &str) {
-        self.assigned.entry(net.to_owned()).or_default().push(class.into());
-    }
-
-    fn add_pattern(&mut self, pattern: &str, class: &str) {
-        let mut members = Vec::new();
-        bus_members(pattern, 0, &mut members);
-        let class: Arc<str> = class.into();
-        self.patterns
-            .extend(members.into_iter().map(|m| (Pattern::new(m), class.clone())));
-    }
-
-    /// The class of a net, as a place in `classes`. A net in several gets a class made of them,
-    /// where the first in order of priority to give a value wins.
-    pub fn class_of(&mut self, net: &str) -> u32 {
-        if net.is_empty() {
-            return 0;
-        }
-        let assigned = self.assigned.get(net).into_iter().flatten();
-        let matched = self
-            .patterns
-            .iter()
-            .filter(|(p, _)| p.matches(net))
-            .map(|(_, class)| class);
-        let names: Vec<Arc<str>> = assigned.chain(matched).cloned().collect();
-        let mut found: Vec<usize> = Vec::new();
-        for name in names {
-            let known = self.classes.iter().position(|c| c.name == name);
-            let at = known.unwrap_or_else(|| {
-                let class = NetClass {
-                    name,
-                    ..Default::default()
-                };
-                self.add_class(class)
-            });
-            if !found.contains(&at) {
-                found.push(at);
-            }
-        }
-        // The default class comes last whatever its number says.
-        found.sort_by_key(|&c| (c == 0, self.priorities[c], self.classes[c].name.clone()));
-        match found[..] {
-            [] => 0,
-            [one] => one as u32,
-            _ => {
-                let parts: Vec<&NetClass> = found.iter().map(|&c| &self.classes[c]).collect();
-                let first = |value: fn(&NetClass) -> Option<Nm>| parts.iter().find_map(|c| value(c));
-                let class = NetClass {
-                    name: parts.iter().map(|c| &*c.name).collect::<Vec<_>>().join(", ").into(),
-                    clearance: first(|c| c.clearance),
-                    track_width: first(|c| c.track_width),
-                    via_size: first(|c| c.via_size),
-                    via_drill: first(|c| c.via_drill),
-                    pair_width: first(|c| c.pair_width),
-                    pair_gap: first(|c| c.pair_gap),
-                };
-                self.add_class(class) as u32
-            }
-        }
+/// The text of a project file, to be changed in place. `None` when there is no such file.
+pub(crate) fn open_project(path: &Path) -> Result<Option<JsonText>, Error> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(Error::file(path, e)),
+    };
+    let text = JsonText::new(text).map_err(|e| Error::file(path, e.into()))?;
+    if text.is_object() {
+        Ok(Some(text))
+    } else {
+        Err(Error::Edit("the project file isn't in KiCad's format"))
     }
 }

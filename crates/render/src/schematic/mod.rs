@@ -4,6 +4,7 @@
 //! - `patch`: the same after an edit, with only what changed drawn anew
 //! - `view` and `theme`: how it is looked at, and its colours
 //! - `style`: what the user chooses about how it is drawn
+//! - `net_colours`: wires in the colours of their nets
 //! - `symbol_style`: symbols the European or the American way
 //! - `draw`: what each thing looks like
 //! - `letters`: the font texts are drawn with
@@ -16,6 +17,7 @@
 mod draw;
 mod letters;
 mod light;
+mod net_colours;
 mod painter;
 mod patch;
 mod pick;

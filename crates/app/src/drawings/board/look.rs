@@ -100,6 +100,7 @@ impl Workspace {
                 outlines: usual.outlines,
             },
             theme: Arc::new(self.board_theme()),
+            net_colours: self.net_colours(),
             grid: Some(Grid {
                 step: mm(f64::from(shows.grid)),
                 origin: Point::ZERO,

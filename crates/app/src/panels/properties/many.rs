@@ -112,7 +112,7 @@ impl Workspace {
             .filter(|n| *n != NetId::NONE)
             .collect();
         if !nets.is_empty() {
-            out.push(self.nets_of_selection(&nets, window, cx));
+            out.extend(self.nets_of_selection(&nets, window, cx));
         }
         out
     }
@@ -236,7 +236,7 @@ impl Workspace {
     }
 
     /// The nets of what is selected, with how much is on each.
-    fn nets_of_selection(&mut self, nets: &[NetId], window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn nets_of_selection(&mut self, nets: &[NetId], window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = self.theme.clone();
         let design = self.design.clone();
         let mut on_nets: Vec<(NetId, usize)> = vec![];
@@ -261,7 +261,10 @@ impl Workspace {
         });
         let mut rows = vec![Self::wide_rows(rows.collect())];
         rows.extend(self.cut_short_note(on_nets.len()));
-        self.section("On nets", on_nets.len().to_string(), rows, window, cx)
+        let ids: Vec<NetId> = on_nets.iter().map(|on| on.0).collect();
+        let mut out: Vec<_> = self.class_and_colour(&ids, window, cx).into_iter().collect();
+        out.push(self.section("On nets", on_nets.len().to_string(), rows, window, cx));
+        out
     }
 }
 

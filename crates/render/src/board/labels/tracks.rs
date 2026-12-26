@@ -31,7 +31,8 @@ impl Labels {
                     break;
                 }
                 if lit.is_none_or(|l| l.nets.contains(&NetId(t.net))) && shown(t.of) {
-                    self.write_track(t, high, colour, writer);
+                    let own = view.copper_of(t.net).map(|own| view.theme.letters_on(own));
+                    self.write_track(t, high, own.unwrap_or(colour), writer);
                 }
             }
         }

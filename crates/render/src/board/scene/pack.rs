@@ -12,6 +12,7 @@ use super::{
 };
 use crate::{
     flat::{
+        net_colours::net_bits,
         palette::{LAYERS, Palette},
         prims::{Class, Ink, Prim, bits, span},
     },
@@ -65,7 +66,11 @@ pub(super) fn pack(all: Vec<Collected>) -> Lists {
 
 fn fill(p: Poly) -> Filled {
     let bits = bits(0, p.class, p.layer) | span(p.mask) << 16;
-    let mesh = mesh::fill(&p.rings, &p.cut, bits, &DETAIL);
+    let mut mesh = mesh::fill(&p.rings, &p.cut, bits, &DETAIL);
+    let net = net_bits(p.net) >> 16;
+    mesh.iter_mut()
+        .flat_map(|m| &mut m.vertices)
+        .for_each(|corner| corner.net = net);
     (p, mesh)
 }
 
@@ -143,9 +148,13 @@ impl Lists {
         let first_prim = self.prims.len() as u32;
         let first_index = self.indices.len() as u32;
         let first_vertex = self.vertices.len() as u32;
-        self.prims.extend(mesh.edges.iter().map(|e| Prim {
-            mask: poly.mask,
-            ..Prim::edge(e, poly.class, poly.layer)
+        self.prims.extend(mesh.edges.iter().map(|e| {
+            let edge = Prim::edge(e, poly.class, poly.layer);
+            Prim {
+                bits: edge.bits | net_bits(poly.net),
+                mask: poly.mask,
+                ..edge
+            }
         }));
         self.owners.prims.resize(self.prims.len(), poly.owner);
         self.indices.extend(mesh.indices.iter().map(|i| i + first_vertex));

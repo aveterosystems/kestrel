@@ -1,6 +1,7 @@
 //! What is selected on a sheet and is neither one part nor one net: a label, a child sheet, or several things.
 
 use ecad_edit::schematic::SheetItem;
+use ecad_model::NetId;
 use ecad_nets::Item;
 use ecad_parts::what_it_is;
 use gpui::{AnyElement, Context, Window, prelude::*};
@@ -67,6 +68,8 @@ impl Workspace {
         let mut out = vec![heading];
         out.extend(self.arrange_things(cx));
         out.extend(self.drawn_sections(window, cx));
+        let nets = self.nets_drawn();
+        out.extend(self.class_and_colour(&nets, window, cx));
         out
     }
 
@@ -85,6 +88,20 @@ impl Workspace {
         };
         let parts: Vec<_> = items.iter().map(called).collect::<Option<_>>()?;
         parts.iter().any(|part| part.0 != parts[0].0).then_some(parts)
+    }
+
+    /// The nets of the wires and labels that are selected, each of them once.
+    fn nets_drawn(&self) -> Vec<NetId> {
+        let Selection::Drawn(items) = &self.selection else {
+            return vec![];
+        };
+        let wires = items
+            .iter()
+            .filter(|(_, item)| !matches!(item, Item::Symbol(_) | Item::Sheet(_)));
+        let mut nets: Vec<NetId> = wires.flat_map(|it| self.sheet_thing_about(*it).3).collect();
+        nets.sort_unstable();
+        nets.dedup();
+        nets
     }
 
     /// What can be changed about what is selected, kind by kind.

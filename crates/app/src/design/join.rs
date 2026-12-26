@@ -8,37 +8,28 @@ use std::{
 
 use ecad_edit::History;
 use ecad_model::{
-    Board, Footprint, FootprintFlags, LayerSet, Net, NetClass, NetId, Pad, PadKind, PadShape, Placement, Point,
-    Property, Schematic, Symbol, WireKind,
+    Board, Footprint, FootprintFlags, LayerSet, Net, NetClass, NetClasses, NetId, Pad, PadKind, PadShape, Placement,
+    Point, Property, Schematic, Symbol, WireKind,
 };
 use ecad_nets::{Item, Nets, Page, pins, property, stacked};
 
 use crate::design::Design;
 
 /// The nets of the schematic that the board does not have yet, with their classes.
-pub(crate) fn missing_nets(
-    board: &Board,
-    schematic: &Schematic,
-    nets: &Nets,
-    class_of: &mut dyn FnMut(&str) -> NetClass,
-) -> Vec<(Arc<str>, NetClass)> {
+pub(crate) fn missing_nets(board: &Board, schematic: &Schematic, nets: &Nets) -> Vec<(Arc<str>, NetClass)> {
+    let mut classes = NetClasses::new(board.net_settings.clone());
     let mut known: HashSet<Arc<str>> = board.nets.iter().map(|net| net.name.clone()).collect();
     let drawn = nets.all().filter(|n| !is_bus(schematic, nets, *n));
     let names = drawn.map(|n| Arc::<str>::from(nets.name(n))).filter(|n| !n.is_empty());
     names
         .filter(|name| known.insert(name.clone()))
-        .map(|name| (name.clone(), class_of(&name)))
+        .map(|name| (name.clone(), classes.of(&name)))
         .collect()
 }
 
 /// The board with the nets of the schematic that it does not have yet.
-pub(crate) fn with_nets(
-    board: Board,
-    schematic: &Schematic,
-    nets: &Nets,
-    class_of: &mut dyn FnMut(&str) -> NetClass,
-) -> Board {
-    let missing = missing_nets(&board, schematic, nets, class_of);
+pub(crate) fn with_nets(board: Board, schematic: &Schematic, nets: &Nets) -> Board {
+    let missing = missing_nets(&board, schematic, nets);
     let mut board = board;
     if board.nets.is_empty() {
         // The one that stands for none.
@@ -50,13 +41,8 @@ pub(crate) fn with_nets(
 }
 
 /// The same, with the parts as well if there is no board.
-pub(crate) fn joined(
-    board: Board,
-    schematic: &Schematic,
-    nets: &Nets,
-    class_of: &mut dyn FnMut(&str) -> NetClass,
-) -> Board {
-    let mut board = with_nets(board, schematic, nets, class_of);
+pub(crate) fn joined(board: Board, schematic: &Schematic, nets: &Nets) -> Board {
+    let mut board = with_nets(board, schematic, nets);
     if !board.is_drawn() {
         let known: HashMap<Arc<str>, NetId> = (0..)
             .map(NetId)

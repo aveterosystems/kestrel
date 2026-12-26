@@ -11,6 +11,7 @@ use gpui::{AnyElement, Context, IntoElement, Styled, div, prelude::*, px};
 
 use crate::{
     design::Design,
+    drawings::net_colours::{self, NetColourMode},
     widgets::{Seg, choice, heading, seg, tick},
     workspace::Workspace,
 };
@@ -22,7 +23,7 @@ const STYLES: [(&str, SymbolStyle); 3] = [
 ];
 
 impl Workspace {
-    /// What the user chose. No design and none of its files know of it.
+    /// What the user chose, with the colours of nets that the project gives. No file of the design knows of the choice.
     pub(crate) fn sheet_style(&self) -> SheetStyle {
         SheetStyle {
             lettering: if self.settings.kicad_letters {
@@ -32,6 +33,8 @@ impl Workspace {
             },
             symbols: self.settings.symbol_style,
             variant: self.design.sheet_style.variant.clone(),
+            net_colours: (self.settings.net_colours != NetColourMode::Off)
+                .then(|| net_colours::of_sheets(&self.design.board.net_settings)),
         }
     }
 
@@ -45,7 +48,7 @@ impl Workspace {
         self.sheet_style_changed(cx);
     }
 
-    fn sheet_style_changed(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn sheet_style_changed(&mut self, cx: &mut Context<Self>) {
         self.save_settings_soon(cx);
         self.follow_sheet_style(cx);
         cx.notify();

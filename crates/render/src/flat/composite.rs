@@ -10,6 +10,10 @@ use crate::{
 
 /// Layers put together in one pass: four mask pictures of four channels.
 pub(crate) const BATCH: usize = 16;
+/// How many of them may have copper in the colours of its nets.
+pub(crate) const TINTS: usize = 4;
+/// Stands for a picture of coloured copper that is not there.
+const NO_LAYER: u32 = u32::MAX;
 
 /// As `Sheet` in `layers.wgsl`, which says what each is for.
 #[repr(C)]
@@ -24,6 +28,8 @@ pub(crate) struct Composite {
     pub behind: Colour,
     pub hides: [[f32; 4]; BATCH / 4],
     pub colours: [Colour; BATCH],
+    pub tints: [u32; TINTS],
+    pub kept: [f32; 4],
 }
 
 impl Composite {
@@ -33,10 +39,21 @@ impl Composite {
             under,
             counts: [colours.len() as u32, 0, 0, 0],
             hides: [[1.0; 4]; BATCH / 4],
+            tints: [NO_LAYER; TINTS],
             ..Default::default()
         };
         out.colours[..colours.len()].copy_from_slice(colours);
         out
+    }
+
+    /// Says which of the layers have coloured copper, in the order of its pictures, and how much is left of its colours
+    /// where the rest steps back.
+    pub(crate) fn set_tints(&mut self, layers: &[usize], kept: f32) {
+        for (to, &layer) in self.tints.iter_mut().zip(layers) {
+            *to = layer as u32;
+        }
+        self.counts[2] = layers.len() as u32;
+        self.kept[0] = kept;
     }
 
     /// Makes some of the layers hide more of what is below them than their strength says. Where they are not at full

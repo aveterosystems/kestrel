@@ -5,7 +5,7 @@
 //!
 //! - `prims`: solids as the graphics card takes them
 //! - `palette`: which place each layer and colour has
-//! - `globals`: the numbers every program reads
+//! - `globals`: the numbers every program reads; `net_colours`: the colours of nets, which they look up
 //! - `seen`: the part of a drawing that is in view
 //! - `composite`: how layers are put together, and the grid
 //! - `masks`: the pictures layers are drawn into first
@@ -18,6 +18,7 @@ pub(crate) mod flags;
 pub(crate) mod globals;
 pub(crate) mod marks;
 mod masks;
+pub(crate) mod net_colours;
 pub(crate) mod palette;
 mod pipelines;
 pub(crate) mod prims;
@@ -29,12 +30,14 @@ use crate::gpu::{Stream, array_view, picture, uniform};
 use composite::Composite;
 use globals::Globals;
 use masks::Masks;
+use net_colours::NetTable;
 #[cfg(test)]
 pub(crate) use pipelines::SHADER;
+pub(crate) use pipelines::Solids;
 use pipelines::{Layouts, Pipelines};
 
 /// Enough for every layer there can be, and every copper layer lit as well.
-pub(crate) const COMPOSITES: usize = 16;
+pub(crate) const COMPOSITES: usize = 32;
 const STRIDE: u64 = 512;
 
 /// A letter to draw, from the picture of all letters.
@@ -66,6 +69,7 @@ pub(crate) struct Flat {
     pub no_field: wgpu::TextureView,
     pub bind: wgpu::BindGroup,
     pub masks: Masks,
+    pub net_table: NetTable,
     /// Marks that change with each frame.
     pub moving: Stream,
 }
@@ -80,6 +84,7 @@ impl Flat {
             ..Default::default()
         });
         let globals = uniform(device, size_of::<Globals>() as u64);
+        let net_table = NetTable::new(device);
         let composites = uniform(device, COMPOSITES as u64 * STRIDE);
         let texture = picture(device, queue, [1, 1, 1], &[0]);
         let (blank, no_field) = (texture.create_view(&Default::default()), array_view(&texture));
@@ -87,9 +92,17 @@ impl Flat {
             linear: format.remove_srgb_suffix() != format,
             pipelines: Pipelines::new(device, &layouts, format),
             lit_globals: uniform(device, size_of::<Globals>() as u64),
-            bind: bind_globals(device, &layouts.globals, &globals, &no_field, &sampler),
-            masks: Masks::new(device, &layouts.composite, &composites, &blank, [0, 0], vec![]),
+            bind: bind_globals(device, &layouts.globals, &globals, &no_field, &sampler, &net_table.view),
+            masks: Masks::new(
+                device,
+                &layouts.composite,
+                &composites,
+                &blank,
+                [0, 0],
+                [vec![], vec![]],
+            ),
             moving: Stream::new(device),
+            net_table,
             layouts,
             sampler,
             globals,
@@ -106,7 +119,14 @@ impl Flat {
         globals: &wgpu::Buffer,
         field: &wgpu::TextureView,
     ) -> wgpu::BindGroup {
-        bind_globals(device, &self.layouts.globals, globals, field, &self.sampler)
+        bind_globals(
+            device,
+            &self.layouts.globals,
+            globals,
+            field,
+            &self.sampler,
+            &self.net_table.view,
+        )
     }
 
     /// Globals of its own for something drawn elsewhere or in another way, with their bindings.
@@ -171,6 +191,7 @@ fn bind_globals(
     globals: &wgpu::Buffer,
     field: &wgpu::TextureView,
     sampler: &wgpu::Sampler,
+    nets: &wgpu::TextureView,
 ) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: None,
@@ -187,6 +208,10 @@ fn bind_globals(
             wgpu::BindGroupEntry {
                 binding: 2,
                 resource: wgpu::BindingResource::Sampler(sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::TextureView(nets),
             },
         ],
     })

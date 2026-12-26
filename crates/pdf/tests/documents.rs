@@ -3,10 +3,13 @@
 use std::sync::Arc;
 
 use ecad_fab::{Options, Program, Progress};
-use ecad_model::{Board, ChildSheet, Point, Schematic, Sheet, SheetInstance};
+use ecad_model::{
+    Board, ChildSheet, HAlign, Label, LabelKind, LineStyle, NetSettings, Point, Schematic, Sheet, SheetInstance,
+    TextStyle, VAlign, Wire, WireKind,
+};
 use ecad_nets::Nets;
 use ecad_pdf::{About, BoardLook, SheetLook, board, schematic};
-use ecad_render::SheetStyle;
+use ecad_render::{SheetStyle, SheetTheme};
 
 fn about() -> About {
     About {
@@ -72,6 +75,54 @@ fn a_schematic_has_a_page_for_each_sheet_and_a_link_to_the_child() {
     assert_eq!(pages, 2);
     assert_eq!(text.matches("/Subtype/Link").count(), 1);
     assert_eq!(progress.fraction(), 1.0);
+}
+
+#[test]
+fn net_colours_are_only_in_a_pdf_in_colour() {
+    let mut sheets = two_sheets();
+    let sheet = Arc::make_mut(&mut Arc::make_mut(&mut sheets.sheets)[0]);
+    sheet.wires = Arc::new(vec![Wire {
+        kind: WireKind::Wire,
+        start: Point::mm(20.0, 20.0),
+        end: Point::mm(40.0, 20.0),
+        width: 0,
+        style: LineStyle::Solid,
+        colour: None,
+        src: Default::default(),
+    }]);
+    sheet.labels = Arc::new(vec![Label {
+        kind: LabelKind::Local,
+        text: "CLK".into(),
+        at: Point::mm(20.0, 20.0),
+        angle: 0.0,
+        style: TextStyle {
+            size: (1_270_000, 1_270_000),
+            thickness: None,
+            bold: false,
+            italic: false,
+            mirrored: false,
+            h: HAlign::Left,
+            v: VAlign::Bottom,
+            face: None,
+        },
+        properties: vec![],
+        src: Default::default(),
+    }]);
+    let nets = Arc::new(Nets::build(&sheets));
+    let colours = NetSettings {
+        colours: [("/CLK".into(), 0xf07a26)].into(),
+        ..Default::default()
+    };
+    let pdf = |colours: Option<&NetSettings>, theme: Option<SheetTheme>| {
+        let mut look = look();
+        look.style.net_colours = colours.cloned().map(Arc::new);
+        look.theme = theme;
+        let made = schematic(&sheets, &nets, &look, &about(), &Progress::default());
+        made.expect("not stopped").expect("a PDF")
+    };
+    let light = Some(SheetTheme::light());
+    assert!(pdf(Some(&colours), light.clone()) != pdf(None, light));
+    assert!(pdf(Some(&colours), None) == pdf(None, None));
 }
 
 #[test]

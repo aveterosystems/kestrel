@@ -43,6 +43,15 @@ impl Workspace {
         self.get_ready_to_route(cx);
     }
 
+    /// The next edit after `revision` is none to the router, so what was made ready holds for it as well.
+    pub(crate) fn routing_keeps_up(&mut self, revision: u64) {
+        if let Some((ready, _)) = &mut self.routing.world
+            && *ready == revision
+        {
+            *ready += 1;
+        }
+    }
+
     /// The board as it is now, for the router. `None` while that is being made.
     pub(crate) fn ready_world(&mut self, cx: &mut Context<Self>) -> Option<Arc<World>> {
         let now = self.editing.revision;

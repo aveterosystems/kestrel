@@ -4,48 +4,8 @@ use ecad_model::{Board, NetClass, Nm};
 use gpui::AnyElement;
 
 use super::grid::Page;
-use crate::design::Design;
 
 impl Page<'_> {
-    pub(super) fn classes(&self, design: &Design) -> Vec<AnyElement> {
-        let board = &design.board;
-        let mut sizes = vec![0usize; board.classes.len()];
-        for id in &design.facts.net_list {
-            let class = board.nets.get(id.0 as usize).map(|net| net.class as usize);
-            if let Some(size) = class.and_then(|c| sizes.get_mut(c)) {
-                *size += 1;
-            }
-        }
-        let rows = board.classes.iter().zip(sizes).map(|(class, nets)| {
-            let mut row = vec![class.name.to_string(), nets.to_string()];
-            let own = [
-                class.clearance,
-                class.track_width,
-                class.via_size,
-                class.via_drill,
-                class.pair_width,
-                class.pair_gap,
-            ];
-            row.extend(own.map(|v| self.show(v)));
-            row
-        });
-        let titles = [
-            "Name",
-            "Nets",
-            "Clearance",
-            "Track",
-            "Via",
-            "Via drill",
-            "Pair track",
-            "Pair gap",
-        ];
-        vec![
-            self.grid(&titles, 1, rows.collect()),
-            self.note("Priority: rule area, then class-to-class value, then net class."),
-            self.note("Read from the design. They can't be edited here yet."),
-        ]
-    }
-
     pub(super) fn between_classes(&self, classes: &[NetClass]) -> Vec<AnyElement> {
         let mut titles = vec![""];
         titles.extend(classes.iter().map(|c| &*c.name));
@@ -62,7 +22,7 @@ impl Page<'_> {
         });
         vec![
             self.grid(&titles, 1, rows.collect()),
-            self.note("Each value is the larger clearance of the two classes. They can't be edited here yet."),
+            self.note("Each value is the larger clearance of the two classes. They follow from the net classes."),
         ]
     }
 

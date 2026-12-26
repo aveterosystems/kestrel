@@ -153,6 +153,10 @@ impl Workspace {
             if let Some(file) = board {
                 let (path, text) = (file.path.clone(), file.text(&on_board)?);
                 let beside = project_file::beside(&path);
+                if let Some((path, text)) = file.project_text(&on_board)? {
+                    let (stamp, text) = (Stamp::of(&path), text.into_bytes());
+                    all.push(Unsaved { path, stamp, text });
+                }
                 all.push(Unsaved { path, stamp, text });
                 if let Some(text) = project_file::text(&on_board, &beside)? {
                     let stamp = Stamp::of(&beside);

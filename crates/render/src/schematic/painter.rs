@@ -1,5 +1,7 @@
 //! Collects what is drawn as lists for the graphics card, and where each item can be clicked.
 
+use std::collections::HashMap;
+
 use ecad_model::*;
 use ecad_nets::Item;
 
@@ -59,6 +61,8 @@ pub fn own([r, g, b, a]: [u8; 4], fill: bool) -> u32 {
 pub enum Level {
     Frame,
     Fill,
+    /// The colours of nets, behind their wires.
+    Band,
     Line,
     Dot,
     Letters,
@@ -76,6 +80,8 @@ pub struct Painter {
     /// What is being drawn, if it is something on the sheet.
     pub owner: Option<Item>,
     pub hits: Vec<(Item, Solid)>,
+    /// What has the colour of its net, and not that of all wires.
+    pub colours: HashMap<Item, u32>,
     /// How far the light has to come to what is drawn next.
     pub far: u32,
     /// Draws everything but the inside of bodies in gold.
@@ -95,10 +101,16 @@ impl Painter {
             owners: vec![],
             owner: None,
             hits: vec![],
+            colours: HashMap::new(),
             far: 0,
             lit: false,
             printed: None,
         }
+    }
+
+    /// The colour of a wire or of what stands on one.
+    pub fn wire_colour(&self, item: Item, usual: Shade) -> u32 {
+        self.colours.get(&item).copied().unwrap_or(usual as u32)
     }
 
     /// `size` is that of the text a line is part of, or zero for what never fades.

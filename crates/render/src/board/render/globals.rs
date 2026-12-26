@@ -30,7 +30,11 @@ impl Renderer {
         let s = &view.strengths;
         let seen = Globals::seen(&view.camera, scene.origin, size, view.pixel_ratio);
         let mut layers = [[0.0; 4]; LAYERS];
-        for (i, (l, _)) in frame.base.iter().enumerate() {
+        let shares = frame
+            .base_shares
+            .iter()
+            .map(|s| frame.base[s.places.clone()].iter().enumerate());
+        for (i, (l, _)) in shares.flatten() {
             let least = if is_edge(&scene.board, LayerId((*l).min(255) as u8)) {
                 0.75 * view.pixel_ratio
             } else {
@@ -123,9 +127,14 @@ impl Renderer {
         let others = field.map_or(0, |f| f.layers.iter().filter(|l| l.0 as usize != active).count());
         // Planes of one net lie over each other, and together they would bury its tracks.
         let beside = LIT_AREAS / (others.max(1) as f32).sqrt();
-        for (i, &l) in frame.lit.iter().enumerate() {
+        let places = frame
+            .lit_shares
+            .iter()
+            .flat_map(|s| s.places.clone().map(|i| i - s.places.start));
+        // The first place is that of the glow.
+        for (i, &l) in places.skip(1).zip(&frame.lit) {
             let area = if l == active { 0.42 } else { beside };
-            g.layers[l] = [((i + 1) % 4) as f32, 1.0, area, place(l).unwrap_or(0) as f32];
+            g.layers[l] = [(i % 4) as f32, 1.0, area, place(l).unwrap_or(0) as f32];
         }
         if let Some(f) = field {
             let square = f.square as f64;

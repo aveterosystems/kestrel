@@ -6,9 +6,9 @@ use gpui::{
 };
 
 use crate::{
-    overlays::popovers::{ColourOf, slide_row},
+    overlays::popovers::ColourOf,
     theme::{Mode, SCHEMES, Scheme, hex, oklch},
-    widgets::{Seg, choice, heading, press, quiet, seg, slider, tip},
+    widgets::{Seg, choice, heading, press, quiet, seg, slide_row, slider, tip},
     workspace::Workspace,
 };
 

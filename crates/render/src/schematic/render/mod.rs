@@ -137,7 +137,7 @@ impl SheetRenderer {
         self.flagged
             .write(device, &view.flags, drawing, scene.origin, view.pixel_ratio);
         self.flat.moving.write(device, queue, &inks);
-        self.flat.make_room(device, size, usize::from(self.lit.is_some()));
+        self.flat.make_room(device, size, [usize::from(self.lit.is_some()), 0]);
 
         let mut globals = globals(scene, view, size);
         let t = &view.theme;

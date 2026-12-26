@@ -39,7 +39,8 @@ impl Page<'_> {
     }
 }
 
-fn line<Cell: IntoElement>(row: Vec<Cell>, words: usize) -> Div {
+/// One line of a table. The first `words` cells hold names.
+pub(super) fn line<Cell: IntoElement>(row: Vec<Cell>, words: usize) -> Div {
     let wide = |i| if i < words { 150. } else { -74. };
     let row = row
         .into_iter()

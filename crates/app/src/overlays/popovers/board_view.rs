@@ -3,9 +3,9 @@
 use gpui::{AnyElement, Context, IntoElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
+    drawings::net_colours::NetColourMode,
     drawings::shows::{EXTRAS, PRINTED_LAYERS, STRENGTHS},
-    overlays::popovers::slide_row,
-    widgets::{button, heading, slider, tick},
+    widgets::{Seg, button, choice, heading, seg, slide_row, slider, tick},
     workspace::Workspace,
 };
 
@@ -50,6 +50,13 @@ impl Workspace {
                 .on_click(cx.listener(move |this, _, _, cx| this.show_extra(id, cx)))
                 .into_any_element()
         }));
+        out.push(heading("Net colours").into_any_element());
+        let names = NetColourMode::ALL.map(|(_, name)| choice(name)).into();
+        let on = Some(self.settings.net_colours.place());
+        let modes = seg("netcolours", Seg::Wide, names, on, theme, cx, |this, i, _, cx| {
+            this.set_net_colours(NetColourMode::ALL[i].0, cx);
+        });
+        out.push(modes.into_any_element());
         if self.board_3d.shown {
             out.extend(self.board_3d_options(cx));
         }

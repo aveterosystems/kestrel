@@ -9,6 +9,7 @@ use super::{
 use crate::{
     board::{Item, Scene},
     flat::{
+        net_colours::net_bits,
         palette::LIT,
         prims::{Class, Prim, bits},
     },
@@ -43,8 +44,13 @@ impl Light {
                 Item::Via(_) => (Class::Via, 0),
                 _ => (Class::Pad, 0),
             };
-            let first = [self.prims.len(), self.indices.len()];
+            let first = [self.prims.len(), self.indices.len(), self.vertices.len()];
             self.add_solids(scene, &p.solids, class, layer(p), (share(0), share(last)));
+            let net = net_bits(p.item.net(&scene.board));
+            self.prims[first[0]..].iter_mut().for_each(|prim| prim.bits |= net);
+            self.vertices[first[2]..]
+                .iter_mut()
+                .for_each(|corner| corner.net = net >> 16);
             let end = [self.prims.len(), self.indices.len()];
             for (runs, (first, end)) in [&mut self.runs, &mut self.odd]
                 .into_iter()

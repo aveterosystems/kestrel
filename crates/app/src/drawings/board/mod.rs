@@ -22,8 +22,8 @@ use ecad_canvas::{Canvas, Draw, FORMAT, Fade, Frame, wgpu};
 use ecad_edit::Change;
 use ecad_model::{LayerId, LayerSet, Point, Rect};
 use ecad_render::{
-    Camera, Flags, GpuScene, Grid, Item, LayerMode, Laying, Light, Mark, Painting, Ratsnest, Renderer, Scene,
-    Strengths, Theme, View, three,
+    Camera, Flags, GpuScene, Grid, Item, LayerMode, Laying, Light, Mark, NetColours, Painting, Ratsnest, Renderer,
+    Scene, Strengths, Theme, View, three,
 };
 use gpui::{App, AppContext, Entity};
 
@@ -46,6 +46,7 @@ struct BoardLook {
     pub mode: LayerMode,
     pub strengths: Strengths,
     pub theme: Arc<Theme>,
+    pub net_colours: Option<NetColours>,
     pub grid: Option<Grid>,
     pub names: bool,
     pub part_names: bool,
@@ -147,6 +148,7 @@ impl BoardDraw {
             mode: LayerMode::All,
             strengths: Strengths::default(),
             theme: Arc::new(Theme::dark(&scene.board)),
+            net_colours: None,
             grid: None,
             names: true,
             part_names: true,
@@ -225,6 +227,7 @@ impl BoardDraw {
             mode: look.mode,
             strengths: look.strengths,
             theme: look.theme.clone(),
+            net_colours: look.net_colours.clone(),
             grid: look.grid,
             names: look.names,
             part_names: look.part_names,

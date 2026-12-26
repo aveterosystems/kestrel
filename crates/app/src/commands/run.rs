@@ -133,7 +133,7 @@ impl Workspace {
         if self.run_on_footprint(id, window, cx) || self.run_on_symbol(id, window, cx) {
             return;
         }
-        if matches!(id, "undo" | "redo") && self.step_in_stack(id, window, cx) {
+        if matches!(id, "undo" | "redo") && self.step_on_page(id, window, cx) {
             return;
         }
         self.close_overlays(window, cx);
@@ -218,6 +218,7 @@ impl Workspace {
             "lall" => self.board_shows.others = OtherLayers::Show,
             "ldim" => self.board_shows.others = OtherLayers::Dim,
             "lonly" => self.board_shows.others = OtherLayers::Hide,
+            "netcolours" => self.cycle_net_colours(cx),
             "dimmore" => self.board_shows.dim_by(-0.1),
             "dimless" => self.board_shows.dim_by(0.1),
             "grid" => {

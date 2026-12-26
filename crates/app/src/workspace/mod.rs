@@ -35,7 +35,7 @@ use gpui_base::input::InputState;
 
 use crate::{
     assembly::Assembly,
-    board_setup::{SetupPage, SignalsPage, StackPage, TestingPage},
+    board_setup::{ClassesPage, SetupPage, SignalsPage, StackPage, TestingPage},
     board_update::BoardUpdate,
     bom::Bom,
     checks::Checks,
@@ -56,6 +56,7 @@ use crate::{
     footprint_editor::FootprintEditing,
     keys::{Keys, press::HeldKeys},
     layout::Frame,
+    net_classes::Coloured,
     outlines::Outlines,
     overlays::{Overlay, ShortcutCapture},
     panels::{browse::Browser, tables::TablesPanel},
@@ -158,8 +159,11 @@ pub(crate) struct Workspace {
     pub solo: Option<SoloLayer>,
     pub closed_sections: BTreeSet<&'static str>,
     pub all_pins: bool,
+    /// What a colour is being chosen for.
+    pub colouring: Option<Coloured>,
     pub setup_page: SetupPage,
     pub stack_page: StackPage,
+    pub classes_page: ClassesPage,
     pub signals_page: SignalsPage,
     pub testing_page: TestingPage,
     pub tables: TablesPanel,

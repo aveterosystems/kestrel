@@ -4,8 +4,7 @@ use gpui::{AnyElement, Context, IntoElement, Styled, div, prelude::*, px, rgb};
 
 use crate::{
     drawings::board_3d::{MASKS, Options3d},
-    overlays::popovers::slide_row,
-    widgets::{heading, press, quiet, slider, tick, tip},
+    widgets::{heading, press, quiet, slide_row, slider, tick, tip},
     workspace::Workspace,
 };
 

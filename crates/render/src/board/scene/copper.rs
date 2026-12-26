@@ -22,6 +22,7 @@ impl Collected {
             let through = pad.drill.is_some() || mask.count_ones() > 1;
             let own = pad.layers.iter().find(|&l| is_copper(board, l) && !through);
             let layer = own.map_or(THROUGH, |l| l.0 as usize);
+            self.net = pad.net;
             for (layers, pad) in pad.looks(pad.layers) {
                 let mask = copper_mask(board, layers);
                 if mask != 0 {
@@ -30,6 +31,7 @@ impl Collected {
                     self.solids(&geometry::pad(&pad, place, (0, 0)), Class::Pad, layer, mask);
                 }
             }
+            self.net = NetId::NONE;
         }
         for l in pad.layers.iter() {
             let pad = pad.on(l);
@@ -99,12 +101,14 @@ impl Collected {
     pub(super) fn via(&mut self, v: &Via, board: &Board) {
         let mask = copper_mask(board, v.pads);
         let r = v.size as f64 / 2.0;
+        self.net = v.net;
         for (layers, size) in v.sizes() {
             let mask = copper_mask(board, LayerSet(layers.0 & v.pads.0));
             if mask != 0 {
                 self.solids(&[Solid::disc(v.at, size as f64 / 2.0)], Class::Via, VIAS, mask);
             }
         }
+        self.net = NetId::NONE;
         for l in (0..board.layers.len().min(128) as u8).map(LayerId) {
             let layer = &board.layers[l.0 as usize];
             if layer.kind == LayerKind::Mask && board.is_bare(v, layer.side) {
@@ -168,6 +172,7 @@ impl Collected {
                 fill: own.map(|zone| (z.net, (zone, i))),
                 mask: u32::MAX,
                 owner: self.owner,
+                net: z.net,
             });
         }
         if !z.teardrop {

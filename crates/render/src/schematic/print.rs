@@ -57,6 +57,7 @@ impl SheetPrint {
         };
         let (w, h) = draw::paper(&page.sheet().title.paper);
         let mut p = Painter::new(Point::new(w / 2, h / 2), style.lettering);
+        p.colours = style.wire_colours(&page);
         p.printed = Some(vec![]);
         draw::frame(&mut p, &page);
         draw::sheet(&mut p, &page);

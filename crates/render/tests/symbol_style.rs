@@ -42,6 +42,7 @@ fn lettered(schematic: &Schematic, symbols: SymbolStyle, lettering: Lettering) -
         lettering,
         symbols,
         variant: None,
+        net_colours: None,
     };
     SheetScene::styled(schematic, 0, &nets, style).unwrap()
 }

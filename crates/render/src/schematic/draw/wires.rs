@@ -6,8 +6,12 @@ use ecad_nets::{Item, Page};
 use super::is_bus;
 use crate::{
     geometry::{self, Solid},
-    schematic::painter::{LINE, Level, MIL, PEN, Painter, Shade, WIRE, own},
+    schematic::painter::{FADED, LINE, Level, MIL, PEN, Painter, Shade, WIRE, own},
 };
+
+/// How much wider than a wire the colour of its net is behind it. With the usual wires that leaves gaps between those a
+/// tenth of an inch apart.
+const BAND: Nm = 34 * MIL;
 
 /// How wide a wire or bus is drawn.
 pub fn wire_width(w: &Wire) -> Nm {
@@ -18,6 +22,15 @@ pub fn wire_width(w: &Wire) -> Nm {
     }
 }
 
+/// The colour of a net as a band behind a wire or a pin, so that it is seen from afar and the line stays clear.
+pub fn band(p: &mut Painter, item: Item, (a, b): (Point, Point), width: Nm) {
+    // The pin of a power symbol mostly has no length.
+    if let Some(&colour) = p.colours.get(&item).filter(|_| a != b) {
+        let r = (width + BAND) as f64 / 2.0;
+        p.add(Level::Band, WIRE, colour | FADED, 0, &[Solid::Line { a, b, r }]);
+    }
+}
+
 /// A wire or a bus.
 pub fn wire(p: &mut Painter, w: &Wire, i: u32) {
     let usual = if w.kind == WireKind::Bus {
@@ -25,8 +38,11 @@ pub fn wire(p: &mut Painter, w: &Wire, i: u32) {
     } else {
         Shade::Wire
     };
-    let colour = w.colour.map_or(usual as u32, |c| own(c, false));
+    let colour = w
+        .colour
+        .map_or_else(|| p.wire_colour(Item::Wire(i), usual), |c| own(c, false));
     let width = wire_width(w);
+    band(p, Item::Wire(i), (w.start, w.end), width);
     let line = Shape {
         kind: ShapeKind::Line {
             start: w.start,
@@ -52,7 +68,9 @@ pub fn wire(p: &mut Painter, w: &Wire, i: u32) {
 
 /// The short slanted line from a bus to a wire.
 pub fn bus_entry(p: &mut Painter, (a, b): (Point, Point), i: u32) {
-    p.strokes(WIRE, Shade::Wire as u32, PEN, &[a, b]);
+    let colour = p.wire_colour(Item::BusEntry(i), Shade::Wire);
+    band(p, Item::BusEntry(i), (a, b), PEN);
+    p.strokes(WIRE, colour, PEN, &[a, b]);
     p.hit(Item::BusEntry(i), Solid::Line { a, b, r: 0.0 });
 }
 
@@ -66,8 +84,9 @@ pub fn dot(j: &Junction) -> Solid {
 pub fn junction(p: &mut Painter, page: &Page, j: &Junction, i: u32) {
     let dot = dot(j);
     let on_bus = is_bus(page, Item::Junction(i));
-    let colour = if on_bus { Shade::Bus } else { Shade::Wire };
-    p.add(Level::Dot, WIRE, colour as u32, 0, std::slice::from_ref(&dot));
+    let usual = if on_bus { Shade::Bus } else { Shade::Wire };
+    let colour = p.wire_colour(Item::Junction(i), usual);
+    p.add(Level::Dot, WIRE, colour, 0, std::slice::from_ref(&dot));
     p.hit(Item::Junction(i), dot);
 }
 

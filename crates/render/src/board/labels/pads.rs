@@ -74,11 +74,12 @@ impl Labels {
             let on = p.layers.0 & copper.0;
             // On several copper layers a pad has the colour of rings.
             let ring = p.hole > 0.0 || on & on.wrapping_sub(1) != 0;
+            let own = view.copper_of(p.net).map(|own| theme.letters_on(own));
             let colour = match &view.light {
                 Some(l) if !l.nets.contains(&NetId(p.net)) && !l.parts.contains(&p.of) => Palette::Aside,
-                Some(_) if ring => letters_on_lit,
-                _ if ring => letters_on_ring,
-                _ => letters_on_layer,
+                Some(_) if ring => own.unwrap_or(letters_on_lit),
+                _ if ring => own.unwrap_or(letters_on_ring),
+                _ => own.unwrap_or(letters_on_layer),
             };
             if p.hole > 0.0 {
                 self.write_drilled(p, &room, colour, writer);

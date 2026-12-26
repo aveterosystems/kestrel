@@ -32,9 +32,13 @@ impl SheetScene {
         let drawn = follow(whole, schematic, instance, fresh, &now);
         let page = Page::new(&drawn, instance)?;
         let mut painter = Painter::new(whole.origin, whole.style.lettering);
+        // Until the nets are known, what was moved keeps its colour.
+        let moved = |(item, colour): (&Item, &u32)| Some((now(*item)?, *colour));
+        painter.colours = whole.colours.iter().filter_map(moved).collect();
         let mut ordered: Vec<Item> = fresh.iter().copied().collect();
         ordered.sort_unstable();
         ordered.iter().for_each(|item| draw::one(&mut painter, &page, *item));
+        let colours = std::mem::take(&mut painter.colours);
         let (over, new) = painter.finish();
         let still = |item: Item| now(item).filter(|now| !fresh.contains(&owner(*now)));
         let kept = whole
@@ -55,6 +59,7 @@ impl SheetScene {
             hidden: whole.drawing.without(|item| still(item).is_none()),
             over,
             hits,
+            colours,
             whole: Some(whole.clone()),
             drawn,
         })

@@ -10,6 +10,9 @@ use std::sync::Arc;
 use ecad_model::{PartVariant, Variant, Variants};
 use serde_json::Value;
 
+use crate::json_text::Step;
+use crate::project::open_project;
+use crate::save::write_over;
 use crate::values::first_text;
 use crate::{Node, quote};
 
@@ -142,29 +145,15 @@ pub(crate) fn of_board(tree: &crate::Tree, listed: Vec<Variant>) -> Variants {
 /// Writes the list of variants into a project file, under `schematic.variants` as KiCad has it. The rest of the file
 /// stays as it is. A file that is not there is left so, and one that is not JSON is never written over.
 pub fn write_project_variants(path: &std::path::Path, list: &[Variant]) -> Result<(), crate::Error> {
-    let text = match std::fs::read(path) {
-        Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(e) => return Err(crate::Error::file(path, e)),
-    };
-    let mut json: Value = serde_json::from_slice(&text).map_err(|e| crate::Error::file(path, e.into()))?;
-    let Some(project) = json.as_object_mut() else {
-        return Err(crate::Error::Edit("the project file isn't in KiCad's format"));
-    };
-    let schematic = project
-        .entry("schematic")
-        .or_insert_with(|| Value::Object(Default::default()));
-    let Some(schematic) = schematic.as_object_mut() else {
-        return Err(crate::Error::Edit("the project file isn't in KiCad's format"));
+    let Some(mut project) = open_project(path)? else {
+        return Ok(());
     };
     // KiCad leaves out a description that is empty.
     let one = |v: &Variant| match &*v.description {
         "" => serde_json::json!({ "name": &*v.name }),
         description => serde_json::json!({ "description": description, "name": &*v.name }),
     };
-    schematic.insert("variants".into(), Value::Array(list.iter().map(one).collect()));
-    // Two spaces and keys in order, as KiCad writes it.
-    let mut out = serde_json::to_vec_pretty(&json).map_err(|e| crate::Error::file(path, e.into()))?;
-    out.push(b'\n');
-    std::fs::write(path, out).map_err(|e| crate::Error::file(path, e))
+    let list = Value::Array(list.iter().map(one).collect());
+    project.set(&[Step::Key("schematic"), Step::Key("variants")], &list);
+    write_over(path, project.into_text().as_bytes())
 }

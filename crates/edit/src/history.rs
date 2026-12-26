@@ -64,9 +64,10 @@ impl History {
         match self.done.last_mut() {
             Some(step) if step.goes_on(&outcome.change, command.name()) => {
                 self.states += 1;
+                let copper = outcome.change.keeps_copper().then(|| step.state.copper.clone());
                 step.state = State {
                     number: self.states,
-                    copper: None,
+                    copper: copper.flatten(),
                     ..step.state
                 };
                 step.change.after = outcome.change.after;
@@ -113,6 +114,16 @@ impl History {
         }
     }
 
+    /// Gives the nets that are only on the schematic so far the classes they have after a change.
+    fn known_follow(&mut self, change: &Change) {
+        if change.reclassed && !self.known.is_empty() {
+            let mut classes = NetClasses::new(self.board.net_settings.clone());
+            for (name, class) in &mut self.known {
+                *class = classes.of(name);
+            }
+        }
+    }
+
     fn keep(&mut self, outcome: &Outcome, name: &'static str) {
         if outcome.change.is_empty() {
             return;
@@ -121,13 +132,13 @@ impl History {
         let label = label(name, &outcome.change, &self.board, &outcome.board);
         let mut step = Step::new(&self.board, &outcome.change, (name, label), self.states);
         step.state.file = self.state().file;
-        // Groups and the layer stack have no say in where copper runs, so areas that were filled still are.
-        if outcome.change.touches_nothing() {
+        if outcome.change.keeps_copper() {
             step.state.copper.clone_from(&self.state().copper);
         }
         self.done.push(step);
         self.undone.clear();
         self.board = outcome.board.clone();
+        self.known_follow(&outcome.change);
         if self.is_filled() {
             self.filled_for = self.board.clone();
         }
@@ -176,6 +187,7 @@ impl History {
     pub fn undo(&mut self) -> Option<Change> {
         let mut step = self.done.pop()?;
         let change = step.reverse(&mut self.board);
+        self.known_follow(&change);
         self.add_known();
         self.undone.push(step);
         Some(self.arrived(change))
@@ -185,6 +197,7 @@ impl History {
     pub fn redo(&mut self) -> Option<Change> {
         let mut step = self.undone.pop()?;
         let change = step.reverse(&mut self.board);
+        self.known_follow(&change);
         self.add_known();
         self.done.push(step);
         Some(self.arrived(change))

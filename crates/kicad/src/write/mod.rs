@@ -63,6 +63,7 @@ use uuid::Uuids;
 pub use footprint::{new_footprint, write_footprint};
 pub(crate) use marks::read_marks;
 pub use new_project::new_project;
+pub(crate) use new_project::settings as project_settings;
 pub use relayer::relayer;
 pub use schematic::{library_symbol_text, new_sheet_path, new_symbol_library, write_library_symbol, write_schematic};
 
@@ -111,9 +112,9 @@ impl<'a> Writer<'a> {
             && old.limits == new.limits
             && (old.cover, old.drill_origin) == (new.cover, new.drill_origin)
             && old.variables == new.variables
-            // Those of new nets are in the project's file and not in this one.
-            && new.classes.starts_with(&old.classes)
-            && new.nets.starts_with(&old.nets);
+            // Which classes they are in is in the project's file and not in this one.
+            && old.nets.len() <= new.nets.len()
+            && old.nets.iter().zip(&*new.nets).all(|(old, new)| old.name == new.name);
         if same { Ok(()) } else { Err(UNSAVED) }
     }
 

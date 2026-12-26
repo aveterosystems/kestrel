@@ -42,8 +42,13 @@ pub fn schematic(
     about: &About,
     progress: &Progress,
 ) -> Option<Result<Vec<u8>, String>> {
+    let mut style = look.style.clone();
+    if look.theme.is_none() {
+        // In black and white they would only be grey bars.
+        style.net_colours = None;
+    }
     let made = page_order(schematic).into_par_iter().map(|instance| {
-        let print = (!progress.is_stopped()).then(|| SheetPrint::new(schematic, instance, nets, look.style.clone()));
+        let print = (!progress.is_stopped()).then(|| SheetPrint::new(schematic, instance, nets, style.clone()));
         progress.step();
         (instance, print.flatten())
     });

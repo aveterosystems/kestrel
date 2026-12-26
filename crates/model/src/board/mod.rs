@@ -1,6 +1,6 @@
 //! A printed circuit board.
 //!
-//! `layers` and `nets` are what the rest refers to. `tracks`, `zones`, `footprints` with their
+//! `layers` and `nets` are what the rest refers to, and `net_settings` what the project says about nets. `tracks`, `zones`, `footprints` with their
 //! `pads`, and `drawings` are what is on it.
 
 mod covers;
@@ -8,6 +8,7 @@ mod drawings;
 mod footprints;
 mod layers;
 mod machining;
+mod net_settings;
 mod nets;
 mod opposites;
 mod pads;
@@ -30,6 +31,7 @@ pub use drawings::*;
 pub use footprints::*;
 pub use layers::*;
 pub use machining::*;
+pub use net_settings::*;
 pub use nets::*;
 pub use pads::*;
 pub use pours::*;
@@ -68,6 +70,9 @@ pub struct Board {
     pub cover: Cover,
     /// The place that files for making the board are measured from, if one was chosen.
     pub drill_origin: Option<Point>,
+    /// What the project says about nets. The two lists below follow from it.
+    pub net_settings: Arc<NetSettings>,
+    /// The classes of the project, then those made of several for nets that are in more than one.
     pub classes: Arc<Vec<NetClass>>,
     pub nets: Arc<Vec<Net>>,
     pub tracks: Arc<Vec<Track>>,

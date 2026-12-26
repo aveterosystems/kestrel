@@ -5,7 +5,7 @@
 //! and spaces, `setting` changes one property, `area` one of a copper area, `cover` how the hole of a via is closed and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes,
 //! `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
 //! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
-//! made of, `signal_checks` what the checks of return paths and crosstalk ask for, `test_point_checks` what those of test
+//! made of, `nets` the net classes and the colours of nets, `signal_checks` what the checks of return paths and crosstalk ask for, `test_point_checks` what those of test
 //! points ask for, and `drilling` the back drills of holes and which pads are test points. `teardrops` changes
 //! teardrops and what pads and vias ask of them.
 
@@ -21,6 +21,7 @@ mod foreign;
 mod group;
 mod hole;
 mod lettering;
+mod nets;
 mod references;
 mod reshape;
 mod setting;
@@ -50,6 +51,8 @@ pub use cover::CoverPart;
 pub use drilling::is_plated_hole;
 pub use hole::{HoleKind, MountingHole};
 pub use lettering::{TextSetting, is_read_from_below};
+pub(crate) use nets::has_same_classes;
+pub use nets::{NetEdit, class_fits};
 pub use setting::Setting;
 pub use signal_checks::fits as signal_checks_fit;
 pub use stack::{Relayered, SheetSetting, StackEdit, add_layers, is_symmetric, opposite, remove_layers, spans_in_use};
@@ -150,6 +153,8 @@ pub enum Command {
     Update(Arc<Update>),
     /// Changes what the board itself is made of.
     Stack(StackEdit),
+    /// Changes net classes, who is in them, or the colours of nets.
+    Nets(NetEdit),
     /// What the checks of return paths and crosstalk look at, and their limits.
     SignalChecks(SignalChecks),
     /// What the checks of test points ask for.
@@ -379,6 +384,7 @@ impl Command {
             }
             Self::Update(to) => update::update(&mut draft, to)?,
             Self::Stack(edit) => stack::change(&mut draft.board, edit)?,
+            Self::Nets(edit) => nets::change(&mut draft.board, edit)?,
             Self::SignalChecks(to) => signal_checks::change(&mut draft.board, to)?,
             Self::TestPoints(to) => test_point_checks::change(&mut draft.board, to)?,
             Self::Reshape { change, remove, add } => locked = reshape::reshape(&mut draft, change, remove, add)?,
@@ -416,6 +422,7 @@ impl Command {
             Self::Tune { .. } => "Tune length",
             Self::Update(_) => UPDATE,
             Self::Stack(_) => "Change layer stack",
+            Self::Nets(edit) => edit.name(),
             Self::SignalChecks(_) => "Change signal checks",
             Self::TestPoints(_) => "Change test point checks",
             Self::Reshape { .. } => "Change shape",
