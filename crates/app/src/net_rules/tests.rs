@@ -8,7 +8,7 @@ use super::figures::NetFigure::{self, *};
 use crate::{
     design::open::open_design,
     net_classes::tests::{GND, Project, VCC, press, run, said, select},
-    workspace::{Selection, Workspace},
+    workspace::{Selection, Workspace, tests::ALL},
 };
 
 /// VCC and GND each go from one part to the other, and neither is routed.
@@ -46,7 +46,7 @@ fn own(view: &Entity<Workspace>, cx: &mut VisualTestContext, net: NetId) -> NetR
 /// Types in a box as a user does, and enters it.
 fn enter(cx: &mut VisualTestContext, name: &'static str, words: &str) {
     press(cx, name);
-    cx.simulate_keystrokes("cmd-a backspace");
+    cx.simulate_keystrokes(&format!("{ALL} backspace"));
     cx.simulate_input(words);
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
