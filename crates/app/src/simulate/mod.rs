@@ -4,6 +4,7 @@
 //! - `setup`: writing what the user says into the solver's setup, and saving it
 //! - `trial`: what is worked out before the user has said what any part takes
 //! - `figures`: reading and writing figures with units; `fields`: the boxes they are typed in
+//! - `flow`: what one track or via has to carry, by the answer or by what the setup draws
 //! - `solver`: asking the solver, and taking in its answers
 //! - `stale`: dropping them when the board is edited
 //! - `picture`: turning an answer into colours over the board; `scale`: the bar that says what the colours mean
@@ -14,6 +15,7 @@
 mod drawn_text;
 mod fields;
 mod figures;
+mod flow;
 mod panel;
 mod picture;
 mod pointer;
@@ -41,6 +43,7 @@ use crate::{
     },
 };
 
+pub(crate) use flow::Needs;
 pub(crate) use rails::is_ground;
 pub(crate) use signals::{fitting, limits, planes};
 

@@ -6,7 +6,7 @@ use ecad_model::{Board, LayerId, NetId, Schematic, mm};
 use crate::design::{
     Design,
     connections::Connections,
-    electrical::{ampacity, ohms},
+    electrical::{ampacity, ohms, via_ampacity},
     names::{by_name, length, net_short},
     open::open_design,
 };
@@ -18,6 +18,16 @@ fn current_matches_the_ipc_2221_chart() {
     assert!((ampacity(254_000, 35_000, false) - 0.4425).abs() < 0.005);
     // A square of one ounce copper is about half a milliohm.
     assert!((ohms(1e6, 1_000_000, 35_000) - 0.000491).abs() < 1e-5);
+}
+
+#[test]
+fn a_via_carries_as_much_as_kicads_calculator_says() {
+    // Its first figures: a hole of 0.4 mm with 35 µm of plating, for a rise of 10 °C.
+    let via = ecad_model::Via {
+        drill: 400_000,
+        ..Default::default()
+    };
+    assert!((via_ampacity(&via, 35_000.) - 2.9993).abs() < 1e-4);
 }
 
 #[test]
