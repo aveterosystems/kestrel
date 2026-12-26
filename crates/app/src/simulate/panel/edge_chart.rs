@@ -3,13 +3,14 @@
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Bounds, Hsla, IntoElement, ParentElement, PathBuilder, Pixels, Styled, Window, canvas, div, fill,
-    point, px, size,
+    AnyElement, App, Bounds, Hsla, IntoElement, ParentElement, Pixels, Styled, Window, canvas, div, fill, point, px,
+    size,
 };
 
 use crate::{
-    simulate::{drawn_text::write_from, signals::Course},
+    simulate::signals::Course,
     theme::Theme,
+    widgets::{line, write_from},
     workspace::Workspace,
 };
 
@@ -150,14 +151,6 @@ fn round_step(last: f64) -> f64 {
 fn plain_time(seconds: f64, step: f64) -> String {
     let places = (-(step * 1e9).log10() - 1e-9).ceil().max(0.) as usize;
     format!("{:.places$}", seconds * 1e9)
-}
-
-fn line(points: &[gpui::Point<Pixels>], wide: f32, ink: Hsla, window: &mut Window) {
-    let mut path = PathBuilder::stroke(px(wide));
-    path.add_polygon(points, false);
-    if let Ok(path) = path.build() {
-        window.paint_path(path, ink);
-    }
 }
 
 #[cfg(test)]
