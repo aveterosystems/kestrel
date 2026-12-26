@@ -36,6 +36,7 @@ pub use answer::{Answer, solve};
 pub use edge::{Stretch, met_by_edge};
 pub use loss::Wave;
 pub use modes::{Crosstalk, Mode, Pair};
+pub(crate) use net::Probe;
 pub use net::{AlongNet, Cross, Follower, Piece, Return, is_line};
 pub use search::{Found, Limits, find_gap, find_width, find_width_and_gap, impedance_by_width};
 pub use section::{Arrangement, Line, Section, Strip};
@@ -43,10 +44,10 @@ pub use stackup::Stackup;
 pub use trust::Trust;
 
 /// Metres per second.
-const LIGHT: f64 = 299_792_458.0;
+pub(crate) const LIGHT: f64 = 299_792_458.0;
 /// Farads per metre.
-const ELECTRIC: f64 = 8.854_187_812_8e-12;
+pub(crate) const ELECTRIC: f64 = 8.854_187_812_8e-12;
 /// Henries per metre.
-const MAGNETIC: f64 = 1.256_637_062_12e-6;
+pub(crate) const MAGNETIC: f64 = 1.256_637_062_12e-6;
 /// Of copper at 20 °C, in ohm metres.
 const RESISTIVITY: f64 = 1.7241e-8;

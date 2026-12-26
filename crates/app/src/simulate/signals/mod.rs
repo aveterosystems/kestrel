@@ -1,21 +1,34 @@
 //! Signals: the impedance of a line, or of a pair, along its tracks.
 //!
-//! - `pairs`: which nets are lines, and which two make a differential pair
+//! - `pairs`: which nets are lines, and what they are called
+//! - `speed`: how fast each signal is; `protocols`: what the user set on nets and net classes, and their own protocols
+//! - `review`: what every signal on the board loses where it changes layer
 //! - `follow`: working out a line away from the interface thread
 //! - `judge`: holding the figures against the target, and finding the worst places
 //! - `asking`: choosing a line, starting the work and taking in the answers
+//! - `typing`: what the user types about a line
 //! - `width`: the width, and the gap of a pair, that give an impedance
 //! - `squares`: the colours over the tracks
-//! - `marks`: what is drawn over those: places without a way back, and where the cut is
+//! - `marks`: what is drawn over those: places without a way back, and where the cut is; `rings`: round the vias where
+//!   a signal loses a part of its edge
 
 mod asking;
 mod follow;
 mod judge;
 mod marks;
 mod pairs;
+mod protocols;
+mod review;
+mod rings;
+mod speed;
 mod squares;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_protocols;
+#[cfg(test)]
+mod tests_review;
+mod typing;
 mod width;
 
 use std::{
@@ -28,19 +41,31 @@ use std::{
 
 use ecad_model::{Board, Point};
 use ecad_sim::Problem;
+pub(super) use ecad_sim::signals::Signal;
+use ecad_sim::signals::Speed;
 use gpui::Task;
 
-pub(super) use asking::USUAL_TOLERANCE;
 pub(super) use follow::{Followed, Look};
 pub(super) use judge::{Fault, Judged, Place, is_off, ohms};
-pub(super) use pairs::{Signal, signal_name, signal_of, signals};
+pub(super) use pairs::{signal_name, signals};
+pub(super) use typing::USUAL_TOLERANCE;
 pub(super) use width::{Calculator, Question, Worked};
 pub(crate) use width::{fitting, limits, planes};
 
+/// What the panel is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Scope {
+    Board,
+    Line,
+}
+
 /// The state of the signals in the Simulate view.
 pub(crate) struct Lines {
+    pub(super) scope: Scope,
     /// Every line on the board. `None` until the view is opened.
     pub(super) all: Option<Vec<Signal>>,
+    pub(super) speeds: HashMap<Signal, Speed>,
+    pub(super) review: review::Reviewed,
     pub(super) chosen: Option<Signal>,
     bench: follow::Bench,
     following: Option<Work>,
@@ -61,7 +86,10 @@ pub(crate) struct Lines {
 impl Lines {
     pub(super) fn new() -> Self {
         Self {
+            scope: Scope::Board,
             all: None,
+            speeds: HashMap::new(),
+            review: review::Reviewed::default(),
             chosen: None,
             bench: follow::Bench::default(),
             following: None,
@@ -81,6 +109,7 @@ impl Lines {
     pub(super) fn are_old(&mut self, board: &Board) {
         let is_there = |s: &Signal| s.nets().all(|n| (n.0 as usize) < board.nets.len());
         *self = Self {
+            scope: self.scope,
             chosen: self.chosen.filter(is_there),
             ..Self::new()
         };

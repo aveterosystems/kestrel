@@ -95,7 +95,7 @@ impl Follower {
 }
 
 /// Of the first track by itself, and against the second.
-fn ohms(stack: &Stackup, section: &Section, fineness: f64) -> Ohms {
+pub(super) fn ohms(stack: &Stackup, section: &Section, fineness: f64) -> Ohms {
     let Ok((_, matrices)) = shape(stack, section).and_then(|s| on_grid(&s, fineness)) else {
         return [None; 2];
     };

@@ -57,7 +57,7 @@ pub(in crate::simulate) struct Judged {
     pub usual: Option<f64>,
     /// The lowest and the highest.
     pub range: Option<[f64; 2]>,
-    /// The lowest and the highest that an edge of its signal meets. Only with a target, which says how fast that is.
+    /// The lowest and the highest that an edge of its signal meets. Only with a target.
     pub met: Option<[f64; 2]>,
     /// Nanometres without a way back, and with only a part of one.
     pub missing: f64,
@@ -92,10 +92,12 @@ pub(super) fn middle(piece: &Piece) -> Point {
     Point::new(piece.from.x.midpoint(piece.to.x), piece.from.y.midpoint(piece.to.y))
 }
 
-/// `along` holds the line's net, and then its partner for a pair. `delay` says how many seconds a piece takes.
+/// `along` holds the line's net, and then its partner for a pair. Its signal rises from 10 to 90 % in `edge` seconds,
+/// and `delay` says how many seconds a piece takes.
 pub(in crate::simulate) fn judge(
     along: &[(NetId, AlongNet)],
     target: Option<&Target>,
+    edge: f64,
     delay: impl Fn(&Piece) -> f64,
 ) -> Judged {
     let pair = along.len() > 1;
@@ -113,7 +115,7 @@ pub(in crate::simulate) fn judge(
     Judged {
         usual,
         range: figures.first().zip(figures.last()).map(|(a, b)| [a.0, b.0]),
-        met: target.and_then(|t| met(along, t, delay)),
+        met: target.and_then(|t| met(along, t, edge, delay)),
         missing: of(Return::Missing),
         partial: of(Return::Partial),
         places: places(along, target, usual),
@@ -121,7 +123,7 @@ pub(in crate::simulate) fn judge(
 }
 
 /// What an edge of the signal meets on either track.
-fn met(along: &[(NetId, AlongNet)], target: &Target, delay: impl Fn(&Piece) -> f64) -> Option<[f64; 2]> {
+fn met(along: &[(NetId, AlongNet)], target: &Target, edge: f64, delay: impl Fn(&Piece) -> f64) -> Option<[f64; 2]> {
     let pair = along.len() > 1;
     let met = along.iter().filter_map(|(_, along)| {
         let stretch = |p: &Piece| {
@@ -134,7 +136,7 @@ fn met(along: &[(NetId, AlongNet)], target: &Target, delay: impl Fn(&Piece) -> f
             }
         };
         let line: Vec<Stretch> = along.pieces.iter().map(stretch).collect();
-        met_by_edge(&line, target.ohms, target.edge)
+        met_by_edge(&line, target.ohms, edge)
     });
     met.reduce(|a, b| [a[0].min(b[0]), a[1].max(b[1])])
 }

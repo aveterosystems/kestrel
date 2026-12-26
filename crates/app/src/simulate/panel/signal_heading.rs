@@ -93,7 +93,7 @@ impl Workspace {
         match judged.met.filter(|_| judged.usual.is_some()) {
             None => "None of it could be worked out.".into(),
             Some([low, high]) => {
-                let edge = plain(target.edge * 1e12);
+                let edge = plain((self.rise_of(signal) * 1e12).round());
                 format!("An edge of {edge} ps meets {low:.1} to {high:.1} Ω. The target is {wanted}.")
             }
         }

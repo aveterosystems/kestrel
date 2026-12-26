@@ -7,10 +7,11 @@
 //! In reading order:
 //!
 //! - `setup` is the user's side of a question, and `problem` what may be wrong with it.
-//! - `stack`, `copper` and `holes` read the board.
+//! - `stack`, `copper`, `holes` and `outline` read the board.
 //! - `mesh` lays squares over the copper, and `equations` solves large sets of equations.
 //! - `power` finds the currents and `heat` the temperatures, painted as a `map`.
 //! - [`impedance`] works out what signals meet along a track, apart from all this.
+//! - [`signals`] looks for what harms signals on their way.
 //! - `session` ties them together, watched through a `control`.
 //! - `sets` is a small tool for finding what belongs together.
 
@@ -22,11 +23,13 @@ mod holes;
 pub mod impedance;
 mod map;
 mod mesh;
+mod outline;
 mod power;
 mod problem;
 mod session;
 mod sets;
 mod setup;
+pub mod signals;
 #[cfg(test)]
 #[path = "../tests/small_boards/mod.rs"]
 mod small_boards;

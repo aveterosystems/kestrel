@@ -1,9 +1,10 @@
 //! What the user says about a board that its files cannot hold.
 //!
-//! `surroundings` holds the air and the materials, and `targets` what is asked of lines. `mistakes` finds
-//! what makes no sense.
+//! `surroundings` holds the air and the materials, and `targets` what is asked of lines. `protocols`
+//! says what each net carries, and `mistakes` finds what makes no sense.
 
 mod mistakes;
+mod protocols;
 mod surroundings;
 mod targets;
 #[cfg(test)]
@@ -12,8 +13,9 @@ mod tests;
 use ecad_model::{Nm, Point};
 use serde::{Deserialize, Serialize};
 
+pub use protocols::{Carried, Carrier, Protocol};
 pub use surroundings::{Air, Copper, Laminate, Standing};
-pub use targets::{Profile, Signals, Target, USUAL_EDGE};
+pub use targets::{Profile, Rise, Signals, Target};
 
 /// The newest version this code can read. Raise it when an older reader would misunderstand a file.
 pub const VERSION: u32 = 1;
@@ -69,7 +71,11 @@ impl Setup {
             Some(v) if v > VERSION => {
                 Err("The simulation setup was saved by a newer version of this program. Update to open it.".into())
             }
-            Some(_) => serde_json::from_str(text).map_err(broken),
+            Some(_) => {
+                let mut saved = serde_json::from_str(text).map_err(broken)?;
+                targets::move_edges(&mut saved);
+                serde_json::from_value(saved).map_err(broken)
+            }
         }
     }
 

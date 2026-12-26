@@ -19,7 +19,6 @@ mod contact;
 mod fringe;
 mod layers;
 mod model;
-mod outline;
 mod parts;
 mod planes;
 mod plated;

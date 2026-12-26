@@ -11,7 +11,7 @@ use crate::{
     design::open::open_design,
     drawings::DrawingId,
     example,
-    simulate::{Figure, ResultKind, fields::figure_of, figures::millivolts},
+    simulate::{Figure, ResultKind, fields::figure_of, figures::millivolts, signals::Scope},
     workspace::{Selection, View, Workspace, tests::open},
 };
 
@@ -310,7 +310,10 @@ fn no_result_outlives_an_edit(cx: &mut TestAppContext) {
     let (view, cx) = open(example::design(), cx);
     view.update(cx, |w, cx| w.simulate(ResultKind::Drop, cx));
     solve(&view, cx);
-    view.update(cx, |w, cx| w.simulate(ResultKind::Signals, cx));
+    view.update(cx, |w, cx| {
+        w.simulate(ResultKind::Signals, cx);
+        w.set_scope(Scope::Line, cx);
+    });
     cx.run_until_parked();
     let chosen = view.update_in(cx, |w, window, cx| {
         assert!(w.simulation.power.is_some() && w.simulation.lines.found.is_some());

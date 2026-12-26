@@ -111,6 +111,19 @@ impl Stackup {
         [i.checked_sub(1).and_then(id), id(i + 1)]
     }
 
+    /// The clear height between two copper layers in metres, and the dielectric constant that a field
+    /// straight across it sees. `None` if they are not one above the other.
+    pub(crate) fn between(&self, upper: LayerId, lower: LayerId) -> Option<(f64, f64)> {
+        let top = self.copper[self.place(upper)?].bottom();
+        let bottom = self.copper[self.place(lower)?].top();
+        let shares = self.slabs.iter().map(|slab| {
+            let within = slab.top.min(top) - slab.bottom.max(bottom);
+            within.max(0.0) / slab.medium.permittivity
+        });
+        let height = top - bottom;
+        (height > 0.0).then(|| (height, height / shares.sum::<f64>()))
+    }
+
     /// Where a layer is in `copper`.
     pub(super) fn place(&self, layer: LayerId) -> Option<usize> {
         self.copper.iter().position(|c| c.id == layer)

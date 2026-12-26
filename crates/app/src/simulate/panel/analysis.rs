@@ -5,7 +5,7 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div,
 
 use crate::{
     panels::section::scroller,
-    simulate::ResultKind,
+    simulate::{ResultKind, signals::Scope},
     widgets::{Seg, choice, seg},
     workspace::{View, Workspace},
 };
@@ -33,6 +33,7 @@ impl Workspace {
         });
         let mut list = vec![div().px(px(10.)).pb(px(10.)).child(pick).into_any_element()];
         if simulating {
+            list.extend(self.signal_scope(cx));
             list.extend(self.results_properties(window, cx));
         } else {
             let about = div().px(px(14.)).text_color(self.theme.ink3);
@@ -41,5 +42,27 @@ impl Workspace {
         let scroll = self.scroll("simulation");
         let body = div().flex().flex_col().pb(px(10.)).children(list);
         scroller("simulation", &scroll, body).into_any_element()
+    }
+
+    /// Signals are looked at all together or one by one.
+    fn signal_scope(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let lines = &self.simulation.lines;
+        if self.result_kind != ResultKind::Signals || !self.design.has_board {
+            return None;
+        }
+        let on = Some(usize::from(lines.scope == Scope::Line));
+        let names = vec![choice("Whole board"), choice("One signal")];
+        let pick = seg(
+            "signal scope",
+            Seg::Wide,
+            names,
+            on,
+            &self.theme,
+            cx,
+            |this, i, _, cx| {
+                this.set_scope(if i == 0 { Scope::Board } else { Scope::Line }, cx);
+            },
+        );
+        Some(div().px(px(10.)).pb(px(10.)).child(pick).into_any_element())
     }
 }

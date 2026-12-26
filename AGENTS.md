@@ -70,6 +70,7 @@ Someone new should find any piece of code from the folder and file names alone.
   - Build the app from the exact state you hand over and use the feature as a designer would, with real clicks and keys on a copy of a real board. Setting its state from code or a saved setting does not count.
   - Try what it is for, both sides of every limit, input that should be refused, undo, and closing and opening the project again.
   - Take a picture of each state and look at it: nothing cut off, wrapped, cramped or out of line, at the usual panel width, in dark and in light.
+  - Do it without the screen, which belongs to whoever uses the Mac: `crates/app/src/by_hand.rs` runs the real window unseen, with clicks, keys and pictures from a script. It says what it cannot try. Open a window on the screen only when asked to.
   - Send input only to the app you started, with your own settings file (`ECAD_SETTINGS`), and quit it afterwards.
   - Fix what you find, add the test that would have caught it, and try again.
   - The report and the pull request say what was tried and what was seen, with the pictures in the report. What was not tried is named. A feature nobody has tried is not merged.

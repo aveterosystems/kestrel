@@ -7,7 +7,7 @@ use crate::{
     simulate::{
         ResultKind,
         panel::remark,
-        signals::{Fault, Place, Signal, signal_name},
+        signals::{Fault, Place, Scope, Signal, signal_name},
     },
     workspace::{Selection, View, Workspace},
 };
@@ -63,25 +63,38 @@ impl Workspace {
     /// Every line, to choose one from.
     pub(super) fn signal_list(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let mut all: Vec<Signal> = self.all_signals().to_vec();
-        // One that was clicked on the board may not look like a line.
-        all.extend(self.simulation.lines.chosen.filter(|s| !all.contains(s)));
         let chosen = self.simulation.lines.chosen;
+        // One that was clicked on the board may not look like a line.
+        all.extend(chosen.filter(|s| !all.contains(s)));
         let keep = |s: Signal| chosen == Some(s) || self.target_of(s).is_some();
         let (few, more) = self.first_few("signals", all, keep, cx);
-        let rows = few.into_iter().map(|s| self.signal_line(s, chosen == Some(s), cx));
+        // The one that would come up first is not lit before anybody has picked it.
+        let picked = self.selected_net();
+        let is_on = |s: Signal| chosen == Some(s) && s.nets().any(|n| Some(n) == picked);
+        let rows = few.into_iter().map(|s| self.signal_line(s, is_on(s), cx));
         let mut body = vec![Self::wide_rows(rows.collect())];
         body.extend(more);
         body.push(remark(
-            "Click a track on the board to look at another net, or at another place of this one.",
+            "The fastest first. A question mark is a guess by the names on the board. Choose a signal, or click its track, \
+             to say what it is, or set that for a whole net class below.",
             &self.theme,
         ));
-        self.section("Lines", "", body, window, cx)
+        self.section("Signals", "", body, window, cx)
     }
 
     /// A line with its impedance, and whether it is good if it has a target.
     pub(super) fn signal_line(&self, signal: Signal, on: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let known = self.simulation.lines.verdicts.get(&signal);
-        let small = known.map_or(String::new(), |(usual, target, _)| {
+        let speed = || {
+            self.speed_of(signal).map_or(String::new(), |s| {
+                if s.typed.is_some() {
+                    "As you typed".to_owned()
+                } else {
+                    self.kind_and_guess(s)
+                }
+            })
+        };
+        let small = known.map_or_else(speed, |(usual, target, _)| {
             usual.map_or("No figure".to_owned(), |z| format!("{z:.1} of {target} Ω"))
         });
         let name = signal_name(&self.design, signal);
@@ -98,10 +111,13 @@ impl Workspace {
         .on_click(cx.listener(move |this, _, _, cx| this.show_signal(signal, cx)))
     }
 
-    fn show_signal(&mut self, signal: Signal, cx: &mut Context<Self>) {
+    pub(in crate::simulate) fn show_signal(&mut self, signal: Signal, cx: &mut Context<Self>) {
         self.select(Selection::Net(signal.net), true, cx);
         if self.view != View::Simulate || self.result_kind != ResultKind::Signals {
+            self.simulation.lines.scope = Scope::Line;
             self.simulate(ResultKind::Signals, cx);
+        } else {
+            self.set_scope(Scope::Line, cx);
         }
     }
 }

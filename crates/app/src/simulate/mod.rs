@@ -66,6 +66,11 @@ enum Figure {
     Target(NetId),
     Tolerance(NetId),
     Edge(NetId),
+    /// How fast one of the user's own protocols is, by its place in the list.
+    ProtocolEdge(usize),
+    /// The name and the picoseconds of one that is not in the list yet.
+    NewProtocol,
+    NewProtocolEdge,
     /// The frequency for the loss.
     Hertz,
     /// What the calculator works with while this line is on show.

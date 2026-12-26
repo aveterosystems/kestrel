@@ -920,6 +920,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d7b894f5411737b7867f4827955924d7c254fc9f4d91a6aad6b097804b1018b"
 
 [[package]]
+name = "complex-bessel"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "644ead803fc1e72761c55b19b62278dbb21e17ebab4fd8be5ed6df17446304ea"
+dependencies = [
+ "num-complex",
+ "num-traits",
+]
+
+[[package]]
 name = "concurrent-queue"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1373,6 +1383,7 @@ dependencies = [
  "gpui",
  "gpui-base",
  "gpui_platform",
+ "gpui_platform_apple",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
@@ -1576,6 +1587,8 @@ dependencies = [
 name = "ecad-sim"
 version = "0.1.0"
 dependencies = [
+ "complex-bessel",
+ "ecad-connect",
  "ecad-kicad",
  "ecad-model",
  "i_overlay",

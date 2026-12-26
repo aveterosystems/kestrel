@@ -12,7 +12,7 @@ use crate::{
     simulate::{
         ResultKind,
         picture::{Scale, ShownResult},
-        signals::{Followed, Judged, asking::from_line, judge::length, ohms},
+        signals::{Followed, Judged, Scope, asking::from_line, judge::length, ohms},
     },
     workspace::{View, Workspace},
 };
@@ -41,10 +41,11 @@ const ACROSS: f64 = 16.;
 const MOST: f64 = 200_000.;
 
 impl Workspace {
-    /// Paints the line by its impedance, away from the interface thread.
+    /// Paints the one line that is looked at by its impedance, away from the interface thread.
     pub(in crate::simulate) fn paint_signal(&mut self, cx: &mut Context<Self>) {
         let lines = &self.simulation.lines;
-        let (Some(found), View::Simulate) = (lines.found.clone(), self.view) else {
+        let found = lines.found.clone().filter(|_| lines.scope == Scope::Line);
+        let (Some(found), View::Simulate) = (found, self.view) else {
             self.leave_results(cx);
             return;
         };

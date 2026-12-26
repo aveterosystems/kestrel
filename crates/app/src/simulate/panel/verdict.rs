@@ -8,7 +8,7 @@ use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Sta
 use crate::{
     design::names::net_short,
     panels::section::list_line,
-    simulate::{HOTTEST, MOST_LOST, ResultKind, fields::figure_of, rails::Rail},
+    simulate::{HOTTEST, MOST_LOST, ResultKind, fields::figure_of, rails::Rail, signals::Scope},
     widgets::link,
     workspace::{View, Workspace},
 };
@@ -37,6 +37,7 @@ impl Workspace {
         let held = self.simulation.lines.all.iter().flatten();
         let held = held.filter(|s| self.simulation.lines.verdicts.contains_key(s));
         rows.extend(held.map(|s| self.signal_line(*s, false, cx)));
+        rows.extend(self.review_line(cx));
         if !rows.is_empty() {
             return vec![Self::wide_rows(rows)];
         }
@@ -50,6 +51,29 @@ impl Workspace {
             say("Nothing has been solved."),
             div().flex().child(start).into_any_element(),
         ]
+    }
+
+    /// What the review of the signals found. No standard says how much may be lost, so it neither passes nor fails.
+    fn review_line(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        let review = &self.simulation.lines.review;
+        let small = match review.worst.len() {
+            _ if !review.is_done() => return None,
+            0 if review.count_unknown() > 0 => format!("{} not worked out", review.count_unknown()),
+            0 => "Nothing stands out".to_owned(),
+            count => format!("{count} to look at"),
+        };
+        let line = list_line(
+            "layer changes",
+            "Layer changes",
+            small,
+            false,
+            self.row_height(),
+            &self.theme,
+        );
+        Some(line.on_click(cx.listener(|this, _, _, cx| {
+            this.simulation.lines.scope = Scope::Board;
+            this.simulate(ResultKind::Signals, cx);
+        })))
     }
 
     pub(super) fn verdict(&self, good: bool) -> Div {
