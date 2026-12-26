@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use super::{ALL, Known, Reader, Step, shortened};
 use crate::{
     checks::count_on_board,
+    design::Design,
     example,
     simulate::{Simulation, lost},
     workspace::tests::open,
@@ -16,7 +17,11 @@ use crate::{
 
 /// The tools for the example design, and the steps they tell of.
 fn tools(cx: &mut TestAppContext) -> (Reader, Arc<Known>, Arc<Mutex<Vec<Step>>>) {
-    let (view, cx) = open(example::design(), cx);
+    tools_for(example::design(), cx)
+}
+
+fn tools_for(design: Design, cx: &mut TestAppContext) -> (Reader, Arc<Known>, Arc<Mutex<Vec<Step>>>) {
+    let (view, cx) = open(design, cx);
     let known = Arc::new(view.update(cx, |this, _| this.known()));
     let steps = Arc::new(Mutex::new(vec![]));
     let told = steps.clone();
@@ -127,6 +132,24 @@ fn a_net_has_the_pins_and_the_length_the_tables_give(cx: &mut TestAppContext) {
     );
     let long = known.connections.as_ref().unwrap().length_of(net).total() as f64 / 1e6;
     assert!((figure_before(&text, " mm, of which") - long).abs() < 0.006, "{text}");
+}
+
+#[gpui::test]
+fn a_rule_of_the_net_itself_counts_before_its_class(cx: &mut TestAppContext) {
+    let mut design = example::design();
+    let rule = r#"(version 1) (rule "x" (condition "A.NetName == 'VDD'") (constraint track_width (min 1.23mm)))"#;
+    let mut settings = design.demands.board.clone().unwrap();
+    settings.custom_rules = Some(rule.into());
+    Arc::make_mut(&mut design.demands).board = Ok(settings);
+    let (reader, ..) = tools_for(design, cx);
+    let of = |net: &str| reader.call("read_nets", &json!({ "nets": [net] })).unwrap();
+    assert!(
+        of("VDD").contains("track width min 1.23 mm (this net)"),
+        "{}",
+        of("VDD")
+    );
+    let other = of("USB.D+");
+    assert!(!other.contains("this net") && other.contains("(net class "), "{other}");
 }
 
 #[gpui::test]

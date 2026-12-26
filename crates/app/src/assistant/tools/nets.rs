@@ -2,17 +2,19 @@
 
 use ecad_assist::Tool;
 use ecad_model::{NetId, to_mm};
+use ecad_rules::{Constraint, Rules};
 use serde_json::{Value, json};
 
 use super::{
     Answer, Known, given,
     writing::{counted, listed, mm, trimmed},
 };
+use crate::{checks::strokes_of, net_rules::in_sentence};
 
 pub(super) fn tool() -> Tool {
     Tool {
         name: "read_nets",
-        about: "Everything known of the nets named: the pins on them, their class and its rules, tracks, vias, length, \
+        about: "Everything known of the nets named: the pins on them, their class, the rules that count for them, tracks, vias, length, \
                 what is still to route, and how much current the tracks carry by IPC-2221.",
         takes: json!({
             "nets": { "type": "array", "items": { "type": "string" }, "description": "Names, such as +3V3 or SDA." },
@@ -26,16 +28,24 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     if names.is_empty() {
         return Err("Give the names of the nets, such as +3V3.".to_owned());
     }
+    let board = &known.design.board;
+    let settings = known.design.demands.board.as_ref().ok();
+    let rules = settings.map(|settings| Rules::new(board, settings, strokes_of));
     let mut out = vec![];
     for name in &names {
-        out.extend(known.nets(name)?.into_iter().map(|net| about(known, net)));
+        out.extend(
+            known
+                .nets(name)?
+                .into_iter()
+                .map(|net| about(known, rules.as_ref(), net)),
+        );
     }
     Ok(Answer::new(out.join("\n\n")))
 }
 
-fn about(known: &Known, net: NetId) -> String {
+fn about(known: &Known, rules: Option<&Rules>, net: NetId) -> String {
     let (design, facts) = (&known.design, known.design.net(net));
-    let mut out = vec![format!("{}: class {}", known.net_name(net), class(known, net))];
+    let mut out = vec![format!("{}: class {}", known.net_name(net), design.class_name(net))];
     let pins = facts.pins.iter().filter_map(|&(part, pad)| {
         let part = design.board.footprints.get(part)?;
         let pad = part.pads.get(pad)?;
@@ -51,30 +61,38 @@ fn about(known: &Known, net: NetId) -> String {
         let sheets = sheets.iter().map(|sheet| design.sheet_name(*sheet));
         out.push(format!("Sheets: {}", listed(sheets, 20)));
     }
+    out.extend(rules.map(|rules| asked(rules, net)));
     if design.has_board {
         out.extend(copper(known, net));
     }
     out.join("\n")
 }
 
-fn class(known: &Known, net: NetId) -> String {
-    let board = &known.design.board;
-    let class = board
-        .nets
-        .get(net.0 as usize)
-        .and_then(|net| board.classes.get(net.class as usize));
-    let Some(class) = class else {
-        return known.design.class_name(net);
-    };
-    let figures = [
-        ("clearance", class.clearance),
-        ("track width", class.track_width),
-        ("via", class.via_size),
+/// What counts for new copper on the net, each figure with who decides it.
+fn asked(rules: &Rules, net: NetId) -> String {
+    let kinds = [
+        ("track width", Constraint::TrackWidth),
+        ("clearance", Constraint::Clearance),
+        ("via", Constraint::ViaDiameter),
+        ("via hole", Constraint::HoleSize),
+        ("length", Constraint::Length),
     ];
-    let figures = figures
-        .into_iter()
-        .filter_map(|(what, length)| Some(format!("{what} {}", mm(length?))));
-    format!("{}, which asks for {}", class.name, listed(figures, 3))
+    let one = |(what, constraint)| {
+        let found = rules.in_force(net, constraint, None);
+        let parts = [("min", found.min), ("usual", found.usual), ("max", found.max)];
+        let parts: Vec<String> = parts
+            .into_iter()
+            .filter_map(|(which, part)| {
+                part.map(|(length, origin)| format!("{which} {} ({})", mm(length), in_sentence(&origin)))
+            })
+            .collect();
+        (!parts.is_empty()).then(|| format!("{what} {}", parts.join(", ")))
+    };
+    let all: Vec<String> = kinds.into_iter().filter_map(one).collect();
+    match all.is_empty() {
+        true => "No rules for it".to_owned(),
+        false => format!("Rules: {}", all.join("; ")),
+    }
 }
 
 fn copper(known: &Known, net: NetId) -> Vec<String> {
