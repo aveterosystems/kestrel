@@ -228,6 +228,11 @@ impl Workspace {
         let boxes: Vec<Div> = figures.iter().map(&mut narrow).collect();
         let theme = &self.theme;
         let wrong = figures.iter().find_map(|f| self.editing.boxes.wrong(f));
+        let moving = if wrong.is_none() {
+            self.moving_to(figures, cx)
+        } else {
+            None
+        };
         div()
             .child(
                 div()
@@ -239,6 +244,7 @@ impl Workspace {
                     })),
             )
             .children(wrong.map(|why| div().mt(px(4.)).text_color(theme.err).child(why.to_owned())))
+            .children(moving)
     }
 
     /// Puts the keyboard in a box that is on show.

@@ -14,7 +14,7 @@
 //!   `copying`: the whole project under another name
 //! - `amount`: reading lengths and angles with units and sums; `boxes`: the boxes they are typed in; `typed`: how any
 //!   box shows what the design says, and keeps what is typed; `choice_figures`: boxes for what a tool makes next;
-//!   `figure_rows`: the same boxes as rows of the panel
+//!   `figure_rows`: the same boxes as rows of the panel; `moving_to`: where a place that is being typed leads
 //! - `arrays`: pasting what was copied as a grid or round a circle
 
 pub(crate) mod amount;
@@ -31,6 +31,7 @@ mod documents;
 mod figure_rows;
 mod groups;
 mod leaving;
+mod moving_to;
 pub(crate) mod places;
 pub(crate) mod recovery;
 pub(crate) mod relayer;
