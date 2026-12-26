@@ -127,3 +127,21 @@ fn only_the_spans_of_the_stack_can_be_chosen(cx: &mut TestAppContext) {
     });
     assert_eq!(names(cx), ["Through", "In1.Cu to In2.Cu"]);
 }
+
+#[gpui::test]
+fn what_was_typed_counts_when_the_box_is_left(cx: &mut TestAppContext) {
+    let file = with_area();
+    let (view, cx) = window(&file, cx);
+    cx.update(|window, _| window.activate_window());
+    press(cx, "p v tab");
+    cx.simulate_input("0.9");
+    view.update_in(cx, |this, window, cx| this.focus_figure(Figure::NextHole, window, cx));
+    cx.run_until_parked();
+    // The box is told that it was left with the next picture.
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert_eq!(shown(&view, cx, Figure::NextVia), Some(0.9));
+    cx.simulate_input("0.5");
+    press(cx, "enter");
+    assert_eq!(shown(&view, cx, Figure::NextHole), Some(0.5));
+}

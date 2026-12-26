@@ -146,7 +146,7 @@ impl Workspace {
             out.push(self.section("While routing", "", vec![list], window, cx));
         } else {
             let unit = self.unit().name();
-            out.push(self.section("Now", unit, vec![figures], window, cx));
+            out.push(self.section("Length", unit, vec![figures], window, cx));
             out.push(self.bend_section(window, cx));
             let keys = TUNING_KEYS.map(|(id, what)| row(self.keys.text(id), what));
             let list = pairs(

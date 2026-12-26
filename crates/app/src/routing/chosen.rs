@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use ecad_model::{NetClass, NetId, Nm, ViaKind, ViaSpan};
 use ecad_route::{USUAL_VIA, USUAL_WIDTH};
+use ecad_sim::odd_hole;
 use gpui::Context;
 
 use crate::{editing::amount, editing::boxes::Figure, fanout::spans, workspace::Workspace};
@@ -193,11 +194,12 @@ impl Workspace {
     /// The sizes that vias and tracks of the board have, the most used first.
     pub(super) fn sizes_in_use(&self) -> (Vec<(Nm, Nm)>, Vec<Nm>) {
         let board = &self.design.board;
-        let vias = board.vias.iter().map(|via| (via.size, via.drill));
-        (
-            most_used(vias.filter(|via| via.1 > 0)),
-            most_used(board.tracks.iter().map(|track| track.width)),
-        )
+        let vias = board
+            .vias
+            .iter()
+            .filter(|via| !odd_hole(via))
+            .map(|via| (via.size, via.drill));
+        (most_used(vias), most_used(board.tracks.iter().map(|track| track.width)))
     }
 
     /// Says so when the rules allow another width only.
