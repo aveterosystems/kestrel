@@ -91,8 +91,8 @@ impl Model {
         heat.hottest = self.hottest(&heat.maps);
         for h in &mut heat.hottest {
             let layer = shape.stack.copper.iter().position(|c| c.id == h.layer).unwrap_or(0);
-            let shares = doubt.shares(&state.rise, &self.around(layer, h.at));
-            h.within = readings.judge(&shares, None).within.hypot(heat.error) * (h.celsius - ambient);
+            h.shares = doubt.shares(&state.rise, &self.around(layer, h.at));
+            h.within = readings.judge(&h.shares, None).within.hypot(heat.error) * (h.celsius - ambient);
         }
         (heat, worst_squares(&meshes))
     }
@@ -218,6 +218,7 @@ impl Model {
                     layer: map.layer,
                     celsius: s.values.iter().sum::<f64>() / 4.0,
                     within: 0.0,
+                    shares: [0.0; 6],
                 })
                 .collect();
             own.sort_by(|a, b| b.celsius.total_cmp(&a.celsius));

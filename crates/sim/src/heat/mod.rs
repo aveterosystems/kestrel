@@ -143,4 +143,6 @@ pub struct HotPlace {
     /// Kelvin by which it may well be off either way: from the copper as it was made, the laminate, the plating,
     /// the air's cooling and the mesh.
     pub within: f64,
+    /// What that comes from before any reading, as in [`Expected::shares`].
+    pub shares: [f64; 6],
 }
