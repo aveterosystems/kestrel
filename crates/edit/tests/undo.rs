@@ -320,3 +320,29 @@ fn a_change_of_variants_is_one_step_and_comes_back() {
         (&variants.list, &variants.parts)
     );
 }
+
+#[test]
+fn settings_of_nets_are_one_step_and_only_rules_make_areas_old() {
+    let mut h = history();
+    let routing = NetRouting {
+        priority: 4,
+        ..NetRouting::default()
+    };
+    let nets = |rules: Option<&str>| {
+        Command::NetRules(ecad_rules::NetChange {
+            custom_rules: rules.map(Into::into),
+            net_routing: Arc::new([("GND".into(), routing.clone())].into()),
+            notes: vec![],
+        })
+    };
+    let done = h.apply(&nets(None)).unwrap();
+    assert!(done.change.reruled && !done.change.is_only_copper() && h.is_filled());
+    assert!(h.apply(&nets(None)).unwrap().change.is_empty());
+    h.apply(&nets(Some("(version 1)"))).unwrap();
+    assert!(!h.is_filled());
+    assert_eq!(h.to_undo(), Some("Change net settings"));
+    assert!(h.undo().unwrap().reruled && h.is_filled());
+    assert_eq!((h.board().custom_rules.clone(), h.board().net_routing.len()), (None, 1));
+    h.undo().unwrap();
+    assert!(h.board().net_routing.is_empty());
+}

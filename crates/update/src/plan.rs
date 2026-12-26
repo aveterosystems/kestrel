@@ -2,11 +2,11 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use ecad_check::parity::{Change, Difference};
+use ecad_check::parity::{Change, Difference, renamed_nets};
 use ecad_edit::Update;
 use ecad_model::{Board, LibraryFootprints, NetClass, Point};
 
-use crate::nets::NetNumbers;
+use crate::nets::{NetNumbers, is_loose};
 use crate::part::{changed_part, new_part};
 use crate::{copper, packing};
 
@@ -39,6 +39,10 @@ pub fn plan(
         moved.extend(pads.into_iter().map(|(pad, net)| ((at, pad), net)));
         update.parts.push((at as u32, change));
     }
+    let renamed = renamed_nets(board, accepted).into_iter();
+    // A pad that joins nothing any more takes no settings from the net it was on.
+    let renamed = renamed.filter(|name| !is_loose(&name.to));
+    update.renamed = renamed.map(|name| (name.from, name.to)).collect();
     update.copper = copper::follow(board, accepted, &moved, &mut nets);
     for part in new.iter().filter_map(|d| d.part.as_deref()) {
         if let Some(new) = new_part(part, board, footprints, &mut nets) {

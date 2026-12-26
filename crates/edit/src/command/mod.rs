@@ -159,6 +159,8 @@ pub enum Command {
     SignalChecks(SignalChecks),
     /// What the checks of test points ask for.
     TestPoints(TestPointChecks),
+    /// What single nets ask for, as [`Rules::change_nets`](ecad_rules::Rules::change_nets) gives it.
+    NetRules(ecad_rules::NetChange),
     /// Other corners for areas and drawings. An area takes a [`ShapeKind::Polygon`]. What is removed and added goes
     /// with it, such as a line split in two where a corner is added. Nothing is done when any of it is locked.
     Reshape {
@@ -387,6 +389,10 @@ impl Command {
             Self::Nets(edit) => nets::change(&mut draft.board, edit)?,
             Self::SignalChecks(to) => signal_checks::change(&mut draft.board, to)?,
             Self::TestPoints(to) => test_point_checks::change(&mut draft.board, to)?,
+            Self::NetRules(to) => {
+                draft.board.custom_rules.clone_from(&to.custom_rules);
+                draft.board.net_routing = to.net_routing.clone();
+            }
             Self::Reshape { change, remove, add } => locked = reshape::reshape(&mut draft, change, remove, add)?,
             Self::Variants(to) => draft.board.variants = to.clone(),
             Self::Teardrops { set, remove, add, .. } => teardrops::change(&mut draft, set, remove, add)?,
@@ -425,6 +431,7 @@ impl Command {
             Self::Nets(edit) => edit.name(),
             Self::SignalChecks(_) => "Change signal checks",
             Self::TestPoints(_) => "Change test point checks",
+            Self::NetRules(_) => "Change net settings",
             Self::Reshape { .. } => "Change shape",
             Self::Variants(_) => "Change variants",
             Self::Teardrops { adding, .. } => teardrops::name(*adding),
