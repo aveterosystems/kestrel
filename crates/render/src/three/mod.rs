@@ -28,7 +28,7 @@ mod view;
 
 pub use camera::{Camera, Face, LENS, Volume};
 pub use generic::{Family, Fit, Generic, Sizes, Source, generic};
-pub use parts::{Failed, Library, Progress, triangles};
+pub use parts::{Failed, Library, Progress, place, triangles};
 pub use pick::Hit;
 #[cfg(test)]
 pub(crate) use render::SHADER;

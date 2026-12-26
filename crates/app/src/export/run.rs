@@ -118,9 +118,17 @@ impl Workspace {
             unread,
         );
         let drawings = self.drawings(choices.schematic_pdf, choices.board_pdf, &options);
+        let panel = match self.panel_files().transpose() {
+            Ok(panel) => panel,
+            Err(why) => {
+                self.export.note = Some(why);
+                return cx.notify();
+            }
+        };
         let before = choices.check_first.then(|| self.before());
         let checking = before.as_ref().map(|before| before.progress.clone());
         let board = self.design.fitted(&self.design.board);
+        let step = self.step_file(&board, &options);
         let progress = Arc::new(Progress::default());
         let (watched, to) = (progress.clone(), target.clone());
         let work = move || {
@@ -132,11 +140,27 @@ impl Workspace {
                 return Some((found, Err(refusal)));
             }
             // The PDFs say how far they have to go before the other files start, so the bar never goes back.
-            watched.begin(drawings.steps());
+            let more = step.as_ref().map_or(0, |step| step.steps()) + usize::from(panel.is_some());
+            watched.begin(drawings.steps() + more);
             let mut set = on_few_cores(|| make_watched(&board, &options, &watched))?;
             match on_few_cores(|| drawings.make(&watched))? {
                 Ok(pdfs) => set.files.extend(pdfs),
                 Err(why) => return Some((found, Err(why))),
+            }
+            if let Some(step) = &step {
+                let (file, notes) = on_few_cores(|| step.make(&watched))?;
+                set.files.push(file);
+                set.findings.extend(notes);
+            }
+            if let Some(panel) = &panel {
+                match panel.make() {
+                    Ok((files, notes)) => {
+                        set.files.extend(files);
+                        set.findings.extend(notes);
+                    }
+                    Err(why) => return Some((found, Err(why))),
+                }
+                watched.step();
             }
             let others = strangers(&set, &to, &earlier);
             Some((found, Ok((set, others))))

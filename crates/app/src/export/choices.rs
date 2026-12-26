@@ -6,7 +6,11 @@ use ecad_fab::{Contents, ListChoice, Options, Program};
 use ecad_model::{Board, Layer, LayerId, LayerKind, LayerSet, Point};
 use serde::{Deserialize, Serialize};
 
-use crate::{NAME, design::Design, export::places::Places};
+use crate::{
+    NAME,
+    design::Design,
+    export::{panel::PanelChoices, places::Places},
+};
 
 /// What is chosen in the Export window. It is remembered between runs and holds for every design.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -21,6 +25,14 @@ pub(crate) struct Choices {
     pub ipc2581: bool,
     pub odb: bool,
     pub test_netlist: bool,
+    /// The board and its parts as a STEP model.
+    pub step: bool,
+    pub step_parts: bool,
+    pub step_copper: bool,
+    pub step_silk: bool,
+    /// A manufacturing panel of the board, as a KiCad board of its own.
+    pub panel: bool,
+    pub panel_layout: PanelChoices,
     /// Check the board and the schematic before any file is made, and make none if they have errors.
     pub check_first: bool,
     /// PDFs in the colours of the theme, rather than black and white.
@@ -69,6 +81,12 @@ impl Default for Choices {
             ipc2581: false,
             odb: false,
             test_netlist: false,
+            step: false,
+            step_parts: true,
+            step_copper: false,
+            step_silk: false,
+            panel: false,
+            panel_layout: PanelChoices::default(),
             check_first: false,
             pdf_in_colour: true,
             pdf_together: false,
@@ -94,6 +112,8 @@ impl Choices {
             || self.ipc2581
             || self.odb
             || self.test_netlist
+            || self.step
+            || self.panel
     }
 
     /// What to make of a design. `without` are layers that a maker needs and that are left out all the same, and

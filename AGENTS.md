@@ -10,7 +10,7 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/kicad` | Reading and writing KiCad files without losing anything | model, text |
 | `crates/nets` | What joins what in a schematic, and what its texts say | model, text |
 | `crates/text` | What the texts of a board say, breaking them into lines, and the strokes and outlines of their letters | model |
-| `crates/step` | Turning the solids in STEP files into coloured triangles | nothing here |
+| `crates/step` | Turning the solids in STEP files into coloured triangles, and writing STEP files | nothing here |
 | `crates/render` | Drawing on the GPU with wgpu, 2D and 3D | model, nets, text, step |
 | `crates/connect` | Which copper is joined, and the ratsnest of what is not | model |
 | `crates/rules` | What the design rules ask for between two things. The one place that answers it. | model |
@@ -21,6 +21,8 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/route` | Laying tracks and vias by hand, with every rule kept | model, rules, connect, edit |
 | `crates/fab` | Gerber, drill, position and parts list files | model, text |
 | `crates/pdf` | PDF drawings of schematics and boards, for sharing and printing | model, nets, text, render, fab |
+| `crates/solids` | The board and its parts as a STEP file | model, fab, render, step |
+| `crates/panel` | Manufacturing panels of several copies of a board, as a KiCad board | model, kicad, fab |
 | `crates/parts` | All symbols and footprints a project can use: the index, the search, whether a part fits together, and importing parts | model, kicad, nets |
 | `crates/sim` | Power, heat and later signals | model |
 | `crates/canvas` | Showing wgpu pictures inside a GPUI window. Knows nothing about boards. | GPUI |

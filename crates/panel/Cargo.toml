@@ -1,0 +1,15 @@
+[package]
+name = "ecad-panel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ecad-fab = { path = "../fab" }
+ecad-kicad = { path = "../kicad" }
+ecad-model = { path = "../model" }
+serde_json = "1"
+
+[lints]
+workspace = true

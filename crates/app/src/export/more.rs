@@ -73,6 +73,8 @@ impl Workspace {
             "The table on screen has the same columns. Pick and place never has parts that are not fitted.".to_owned(),
         ));
         out.extend(self.pdf_choices(cx));
+        out.extend(self.step_choices(cx));
+        out.extend(self.panel_choices(cx));
         out
     }
 

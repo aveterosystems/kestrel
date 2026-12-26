@@ -30,6 +30,7 @@
 //! - `set`: the whole set of files, and writing it.
 //! - `image`: what is on a layer.
 //! - `drawing`: the same as plain lines and areas, for a drawing of the board.
+//! - `covered`: the same as filled areas, and the board's body, for a solid model of the board.
 //! - `outline`: the board's outline, joined from its edge.
 //! - `gerber`: writing a layer as a Gerber file.
 //! - `drill`: Excellon files and drill maps.
@@ -42,6 +43,7 @@
 //! What texts say, and their letters, come from `ecad-text`.
 
 mod assembly;
+mod covered;
 mod drawing;
 mod drill;
 mod finding;
@@ -57,8 +59,10 @@ mod progress;
 mod set;
 mod test_netlist;
 
+pub use covered::{body, covered};
 pub use drawing::{Drawn, drawing, holes};
 pub use finding::{Finding, FindingKind};
+pub use image::union;
 pub use options::{Contents, Options, Program};
 pub use parts::{Column, ListChoice, ListColumn, PartsLine, PartsList, Placed, Review, columns_of, first_pad};
 pub use progress::Progress;

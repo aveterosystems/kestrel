@@ -1,0 +1,19 @@
+[package]
+name = "ecad-solids"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ecad-fab = { path = "../fab" }
+ecad-model = { path = "../model" }
+ecad-render = { path = "../render" }
+ecad-step = { path = "../step" }
+glam = "0.33"
+
+[dev-dependencies]
+ecad-kicad = { path = "../kicad" }
+
+[lints]
+workspace = true

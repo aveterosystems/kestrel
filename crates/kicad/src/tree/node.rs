@@ -100,7 +100,7 @@ impl<'a> Node<'a> {
     }
 
     /// The bytes of a word, string or whole list as written, before any edit.
-    pub(crate) fn source(self) -> &'a [u8] {
+    pub fn source(self) -> &'a [u8] {
         &self.tree.text[self.span()]
     }
 
