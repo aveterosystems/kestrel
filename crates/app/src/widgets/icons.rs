@@ -19,6 +19,10 @@ pub(crate) const STOP: &str = r#"<path d="M5 5h6v6H5z"/>"#;
 pub(crate) const CHECK: &str = r#"<path d="M3 8.5l2 2 3.5-4M9.5 11h4M10.5 6h3"/>"#;
 pub(crate) const FILTER: &str = r#"<path d="M2.5 3h11L9.5 8v5l-3-1.5V8z"/>"#;
 
+/// Pictures of a piece of track and of a via, heavy enough to carry the colour of a layer.
+pub(crate) const TRACK: &str = r#"<path d="M2.3 12h4l4.6-7.6h2.8" stroke-width="2.4"/>"#;
+pub(crate) const VIA: &str = r#"<circle cx="8" cy="8" r="4.1" stroke-width="3"/>"#;
+
 /// The kestrel of the logo, from `design/logo/mark.svg`.
 pub(crate) const MARK: &str = r##"<path fill="#000" stroke="none" transform="translate(8.4 7.7) scale(.03125) rotate(40)" d="M-4 -136C9 -143 22 -139 28 -130C36 -129 42 -123 42 -113C37 -117 32 -116 29 -112C27 -99 28 -84 38 -86C52 -90 58 -114 82 -117C138 -122 203 -72 246 8C205 -26 169 -38 131 -36C92 -33 50 -20 32 8C24 22 21 44 20 70L40 168Q0 184 -40 168L-20 70C-21 44 -25 22 -35 8C-54 -18 -100 -34 -152 -36C-196 -38 -238 -26 -286 8C-236 -72 -160 -122 -90 -118C-58 -115 -48 -89 -35 -86C-24 -84 -26 -124 -4 -136ZM-42.4 180Q0 197 42.4 180L46.5 200Q0 220 -46.5 200Z"/>"##;
 /// Drawn pointing down, and turned for a closed section.
@@ -78,6 +82,9 @@ pub(crate) fn action(id: &str, on: bool) -> &'static str {
         "delete" => r#"<path d="M3 4.5h10M6.2 4.5V3h3.6v1.5M4.3 4.5l.6 8.5h6.2l.6-8.5M6.8 7v3.6M9.2 7v3.6"/>"#,
         "duplicate" => r#"<path d="M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3"/>"#,
         "route" => tool("route"),
+        "wholenet" => {
+            r#"<path d="M4 8h4M8 8l3.2-3.8M8 8l3.2 3.8M1.5 8a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 0 0-2.4 0M11 3.2a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 0 0-2.4 0M11 12.8a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 0 0-2.4 0"/>"#
+        }
         "vboard" | "vsch" => r#"<path d="M6 3H3v10h10v-3M9 3h4v4M13 3 7 9"/>"#,
         "enter" => r#"<path d="M9 2.5h4.5v11H9M2.5 8h7M7 5.5 9.5 8 7 10.5"/>"#,
         "d3" => r#"<path d="M8 2 13.5 5v6L8 14l-5.5-3V5zM2.5 5 8 8l5.5-3M8 8v6"/>"#,
