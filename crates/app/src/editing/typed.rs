@@ -147,7 +147,12 @@ impl<K: Ord + Clone + 'static, A: Clone + PartialEq> TypedBoxes<K, A> {
 
     pub(crate) fn fill(&mut self, key: &K, words: String, about: A, window: &mut Window, cx: &mut Context<Workspace>) {
         if let Some(typed) = self.0.get_mut(key) {
-            typed.state.update(cx, |s, cx| s.set_value(words.clone(), window, cx));
+            typed.state.update(cx, |s, cx| {
+                s.set_value(words.clone(), window, cx);
+                if s.focus_handle(cx).is_focused(window) {
+                    s.select_all(window, cx);
+                }
+            });
             (typed.shown, typed.about, typed.wrong, typed.left) = (words, about, None, None);
         }
     }
@@ -212,6 +217,7 @@ pub(crate) fn new_box(
             let before = this.versions();
             entered(this, false, window, cx);
             this.entered_in(state, before, cx);
+            state.update(cx, |state, cx| state.select_all(window, cx));
         }
         InputEvent::Change => this.typed_in(state, cx),
         InputEvent::Blur => entered(this, true, window, cx),
