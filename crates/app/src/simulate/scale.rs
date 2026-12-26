@@ -15,15 +15,7 @@ impl Workspace {
     /// What the colours and the lines over them mean, over a corner of the board.
     pub(crate) fn results_scale(&self) -> Option<Div> {
         let bar = self.simulation.shown.as_ref().map(|shown| {
-            let passing = self.simulation.lines.passing.as_ref().and_then(|p| p.shown());
-            let field = shown.what == ResultKind::Signals && passing.is_some();
-            let say = |v: f64| {
-                if field {
-                    if v == 0. { "0 %".into() } else { format!("{v:+.1} %") }
-                } else {
-                    show(shown.what, v)
-                }
-            };
+            let say = |v: f64| show(shown.what, v);
             colours(shown, say)
         });
         let legend = self.marks_legend();

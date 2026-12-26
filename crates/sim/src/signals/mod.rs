@@ -10,7 +10,6 @@
 //! - `returns`: the planes and ground vias that a layer change meets
 //! - `room`: keeping the openings of those clear of each other
 //! - `lost`: the figure for an edge, and how far it may be off
-//! - `moving`: the voltage between the planes at any moment while an edge goes past, to be drawn
 //! - `planes`: the power that vias lose between planes, for a layout made simple
 //! - `route`: the copper of a net as lines, and an edge sent down them; `waves`: how it runs and what comes back
 
@@ -20,7 +19,6 @@ mod edge;
 mod holes;
 mod links;
 mod lost;
-mod moving;
 mod pairs;
 mod planes;
 mod returns;
@@ -44,7 +42,6 @@ pub use edge::Edge;
 pub use links::{Kind, LINKS, Link};
 pub use lost::Lost;
 use lost::lost;
-pub use moving::{Course, Moving};
 pub use pairs::Signal;
 use planes::{Lines, Planes, Store};
 pub use returns::Unknown;
@@ -139,20 +136,6 @@ impl<'a> Review<'a> {
         });
         let one = upper.or(lower).ok_or(Unknown::NoPlane)?;
         Ok([upper.unwrap_or(one), lower.unwrap_or(one)])
-    }
-
-    /// What an edge does between the planes at one layer change, for each space between two of them. That is with
-    /// all the planes it may cross, where [`Lost::most`] comes from, so nothing if there is none to cross.
-    pub fn moving(&self, change: &LayerChange, edge: Edge) -> Result<Vec<Moving>, Unknown> {
-        let change = Change {
-            vias: change.vias.clone(),
-            layers: change.layers,
-        };
-        let crossed = self.crossed(&change, edge)?;
-        let Some(planes) = &crossed.most else { return Ok(vec![]) };
-        let lines = self.lines(&change)?;
-        let middle = self.board.vias[change.vias[0]].at;
-        moving::moving(planes, &crossed.layers, middle, &lines, edge, &self.store).ok_or(Unknown::OutOfReach)
     }
 
     fn crossed(&self, change: &Change, edge: Edge) -> Result<Crossed, Unknown> {
