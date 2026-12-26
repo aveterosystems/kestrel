@@ -399,3 +399,25 @@ fn what_is_left_out_is_not_drawn(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(cx.debug_bounds("Routing").is_none() && cx.debug_bounds("Copper by layer").is_some());
 }
+
+/// A right click on a section's title folds it or hides it.
+#[gpui::test]
+fn a_section_is_hidden_from_its_title(cx: &mut TestAppContext) {
+    let (view, cx) = open(crate::example::design(), cx);
+    cx.simulate_resize(size(px(1480.), px(872.)));
+    cx.run_until_parked();
+    let title = cx.debug_bounds("Routing").unwrap().center();
+    cx.simulate_mouse_down(title, MouseButton::Right, Modifiers::none());
+    cx.simulate_mouse_up(title, MouseButton::Right, Modifiers::none());
+    cx.run_until_parked();
+    view.update_in(cx, |this, window, cx| {
+        let Some(crate::overlays::OverlayContent::Menu(list, _)) = this.overlay.as_ref().map(|o| &o.what) else {
+            panic!("no menu");
+        };
+        // Fold, Hide, a gap and Customise.
+        assert_eq!(list.len(), 4);
+        this.close_overlay(window, cx);
+        this.fold_section("Routing", cx);
+        assert!(this.settings.layout.is_section_shut("Routing"));
+    });
+}

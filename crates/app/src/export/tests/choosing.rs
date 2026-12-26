@@ -39,7 +39,7 @@ fn what_makers_ask_for_is_folded_away_and_changes_the_files(cx: &mut TestAppCont
     };
     let layer = |name: &'static str| move |this: &Workspace| this.design.board.layer(name).unwrap();
     view.update(cx, |this, _| {
-        assert!(this.closed_sections.contains("More choices"));
+        assert!(this.settings.layout.is_section_shut("More choices"));
         assert_eq!(options(this).origin, Point::mm(100., 120.));
     });
     click("More choices", cx);

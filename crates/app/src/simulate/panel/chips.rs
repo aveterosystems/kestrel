@@ -7,7 +7,7 @@ use crate::{
     simulate::{
         BodyFigure, Figure,
         figures::give_or_take,
-        panel::{remark, surroundings::in_a_row},
+        panel::{names_of, remark, surroundings::in_a_row},
     },
     widgets::{link, rows::pairs},
     workspace::Workspace,
@@ -44,6 +44,7 @@ impl Workspace {
         if parts.is_empty() {
             return None;
         }
+        let names: Vec<String> = parts.iter().map(|p| self.part_reference(*p)).collect();
         let known = |p| self.body_figure(p, BodyFigure::ToBoard).is_some();
         let (few, more) = self.first_few("chips", parts, known, cx);
         let mut body: Vec<AnyElement> = vec![];
@@ -54,7 +55,8 @@ impl Workspace {
         let about = "Enter θJB from the data sheet, or θJC(bottom) for a part with a thermal pad, to get the \
             chip temperature.";
         body.push(remark(about, &self.theme));
-        Some(self.section("Chips", "", body, window, cx))
+        let note = self.when_shut("Chips", |_| names_of(&names));
+        Some(self.section("Chips", note, body, window, cx))
     }
 
     /// One chip. Without the way to the board only its height counts, and that only in moving air or under a heatsink.

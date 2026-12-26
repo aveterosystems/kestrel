@@ -2,8 +2,8 @@
 
 use ecad_text::plain;
 use gpui::{
-    AnyElement, Context, Div, ElementId, FontWeight, IntoElement, ParentElement, ScrollHandle, SharedString, Stateful,
-    Styled, Window, div, prelude::*, px,
+    AnyElement, Context, Div, ElementId, FontWeight, IntoElement, MouseButton, MouseDownEvent, ParentElement,
+    ScrollHandle, SharedString, Stateful, Styled, Window, div, prelude::*, px,
 };
 use gpui_base::Scrollbar;
 
@@ -28,7 +28,7 @@ impl Workspace {
             return div().into_any_element();
         }
         let theme = self.theme.clone();
-        let shut = self.closed_sections.contains(name);
+        let shut = self.settings.layout.is_section_shut(name);
         let key = |k: &str| SharedString::from(format!("{k} {name}"));
         let open = eased(key("open"), f32::from(u8::from(!shut)), 260, EASE, window, cx);
         let note = note.into();
@@ -56,11 +56,15 @@ impl Workspace {
                             .child(name)
                             .child(caret(key("turn").into(), shut, "section", &theme, window, cx))
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                if !this.closed_sections.remove(name) {
-                                    this.closed_sections.insert(name);
-                                }
-                                cx.notify();
-                            })),
+                                this.fold_section(name, cx);
+                            }))
+                            .on_mouse_down(
+                                MouseButton::Right,
+                                cx.listener(move |this, e: &MouseDownEvent, window, cx| {
+                                    let at = [e.position.x, e.position.y].map(f32::from);
+                                    this.section_menu(name, at, window, cx);
+                                }),
+                            ),
                     )
                     .when(!note.is_empty(), |s| {
                         s.child(div().pr(px(14.)).text_size(px(12.)).text_color(theme.ink3).child(note))
@@ -78,6 +82,21 @@ impl Workspace {
                     .into_any_element(),
             ))
             .into_any_element()
+    }
+
+    pub(crate) fn fold_section(&mut self, name: &'static str, cx: &mut Context<Self>) {
+        self.settings.layout.toggle_section(name);
+        self.save_settings_soon(cx);
+        cx.notify();
+    }
+
+    /// What a folded section holds, for the end of its title. An open one shows it already.
+    pub(crate) fn when_shut(&self, name: &str, holds: impl FnOnce(&Self) -> String) -> String {
+        if self.settings.layout.is_section_shut(name) {
+            holds(self)
+        } else {
+            String::new()
+        }
     }
 
     /// Whether the properties are still settling in after a new selection, from 0 to 1.
@@ -99,7 +118,7 @@ fn caret(
     div()
         .flex_none()
         .size(px(14.))
-        .when(!shut, |s| s.opacity(0.).group_hover(group, |s| s.opacity(1.)))
+        .when(!shut, |s| s.opacity(0.55).group_hover(group, |s| s.opacity(1.)))
         .text_color(theme.ink3)
         .child(turned(icons::CARET, turn).size(px(14.)))
 }

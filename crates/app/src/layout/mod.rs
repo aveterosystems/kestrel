@@ -6,6 +6,7 @@
 //! - `arrange`: the place of everything in a window of a given size
 //! - `resize`: dragging a gap; `dropping`: where a panel being dragged would land
 //! - `change`: changing the layout of the window; `left_out`: what is left out of it, and one for each view
+//! - `sections`: which titled parts of the panels are folded
 
 pub(crate) mod arrange;
 mod change;
@@ -15,6 +16,7 @@ mod moves;
 mod resize;
 mod room;
 mod saved;
+mod sections;
 #[cfg(test)]
 mod tests;
 
@@ -158,6 +160,8 @@ pub(crate) struct Layout {
     pub tool_names: bool,
     /// What else the user has left out, by its place and name.
     pub left_out: BTreeSet<String>,
+    /// The titled parts of the panels that the user folded, or opened where they begin folded.
+    pub sections: BTreeMap<String, bool>,
     /// Which standard layout this grew from, so that one never changed can follow a new standard.
     pub version: u64,
 }

@@ -38,6 +38,7 @@ impl Default for Layout {
             hidden_tools: BTreeSet::new(),
             tool_names: true,
             left_out: BTreeSet::new(),
+            sections: BTreeMap::new(),
             version: VERSION,
         }
     }
@@ -139,6 +140,7 @@ impl Layout {
         take(value, "hidden_tools", &mut l.hidden_tools);
         take(value, "tool_names", &mut l.tool_names);
         take(value, "left_out", &mut l.left_out);
+        take(value, "sections", &mut l.sections);
         // The tables tab once called Parts is now the bill of materials.
         if l.left_out.remove("tables Parts") {
             l.left_out.insert("tables Bill of materials".into());
