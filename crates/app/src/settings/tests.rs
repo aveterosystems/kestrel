@@ -25,6 +25,7 @@ fn settings_come_back_as_they_were_saved() {
     let mut s = Settings {
         unit: Unit::Mil,
         kicad_letters: true,
+        look_for_releases: false,
         symbol_style: SymbolStyle::American,
         key_set: KeySet::Orcad,
         ..Default::default()

@@ -160,6 +160,7 @@ All paths are below `crates/app/src`.
 | The program starts; its name | `main.rs` |
 | What the command line accepts | `arguments.rs` |
 | The report kept when the program hits a fault | `faults.rs` |
+| Whether a newer release is out | `releases.rs` |
 | What is shown before a project is opened | `drawings/start.rs` |
 | A design to time and test the window with | `example/` |
 | **Commands** | |
