@@ -107,6 +107,8 @@ impl Trial {
                 self.cx
                     .update_window(window, |_, window, _| window.resize(size(px(read(0)), px(read(1)))))
                     .unwrap();
+                // The unseen window keeps its new size to itself; this is what tells the app.
+                self.cx.simulate_window_scale_factor_change(window, 2.);
             }
             "picture" => self.picture(Path::new(rest)),
             // What the file dialogue would answer, which this cannot open.
