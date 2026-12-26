@@ -87,7 +87,7 @@ impl Verdict {
         match self {
             Self::Unknown => "The most for",
             Self::Enough => "Enough. For",
-            Self::Close => "Close to its limit. For",
+            Self::Close => "Near its limit. For",
             Self::TooLittle => "Too little. For",
             Self::LessThanNet => "Not enough for all of it. Simulate the current to see how much flows here. For",
         }

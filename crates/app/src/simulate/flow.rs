@@ -25,8 +25,12 @@ impl Simulation {
                 .iter()
                 .find(|map| map.net == Some(track.net) && map.layer == track.layer)?;
             let across = to_mm(track.width) * to_mm(self.foil(design, track));
-            let densities = places(track).into_iter().filter_map(|at| Some(map.at(at)?.1));
+            let density = |cut: Vec<Point>| {
+                let found: Vec<f64> = cut.into_iter().filter_map(|at| Some(map.at(at)?.1)).collect();
+                (!found.is_empty()).then(|| found.iter().sum::<f64>() / found.len() as f64)
+            };
             // Where others join it on the way it carries more on one side, and the most is what counts.
+            let densities = cuts(track).into_iter().filter_map(density);
             Some(densities.reduce(f64::max)? * across)
         });
         here.map(Needs::Here).or_else(|| self.net_needs(design, track.net))
@@ -81,18 +85,36 @@ impl Simulation {
     }
 }
 
-/// Places along the middle of a track, clear of its ends, where the current is still turning.
-fn places(track: &Track) -> Vec<Point> {
-    match track.shape {
-        TrackShape::Line { start, end } => {
-            let part = |share: f64| {
-                let between = |a: Nm, b: Nm| a + ((b - a) as f64 * share).round() as Nm;
-                Point::new(between(start.x, end.x), between(start.y, end.y))
-            };
-            [0.25, 0.5, 0.75].map(part).to_vec()
-        }
-        TrackShape::Arc(arc) => vec![arc.mid],
-    }
+/// Places in rows straight across a track, clear of its ends, where the current is still turning. It crowds towards one
+/// edge there and after a bend, so each row goes from edge to edge.
+fn cuts(track: &Track) -> Vec<Vec<Point>> {
+    let (start, end, middles) = match track.shape {
+        TrackShape::Line { start, end } => (
+            start,
+            end,
+            [0.25, 0.5, 0.75].map(|share| between(start, end, share)).to_vec(),
+        ),
+        // At its middle an arc runs the way its chord does.
+        TrackShape::Arc(arc) => (arc.start, arc.end, vec![arc.mid]),
+    };
+    let long = start.distance(end).max(1.);
+    let across = |share: f64| {
+        let by = share * track.width as f64 / long;
+        let (x, y) = ((end.x - start.x) as f64, (end.y - start.y) as f64);
+        Point::new((-y * by).round() as Nm, (x * by).round() as Nm)
+    };
+    let row = |middle: Point| {
+        let steps = [-0.4, -0.2, 0., 0.2, 0.4].map(across);
+        steps
+            .map(|step| Point::new(middle.x + step.x, middle.y + step.y))
+            .to_vec()
+    };
+    middles.into_iter().map(row).collect()
+}
+
+fn between(from: Point, to: Point, share: f64) -> Point {
+    let part = |a: Nm, b: Nm| a + ((b - a) as f64 * share).round() as Nm;
+    Point::new(part(from.x, to.x), part(from.y, to.y))
 }
 
 #[cfg(test)]
