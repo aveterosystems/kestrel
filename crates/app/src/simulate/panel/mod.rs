@@ -9,6 +9,7 @@
 //! - `speed`: how fast one signal is; `protocols`: what each net class carries, and the user's own protocols
 //! - `signal_heading`: the impedance of a line in one figure
 //! - `signals`: a line's target, its length, delay and loss, and its crosstalk
+//! - `passing`: playing what an edge does between the planes
 //! - `places`: the worst places of a line, and the rows of the list of signals
 //! - `cross_section`: the cut across a line, drawn to scale
 //! - `width`: the width that gives an impedance; `width_chart`: impedance against width
@@ -18,6 +19,7 @@ mod board_signals;
 mod cross_section;
 mod heading;
 mod heat;
+mod passing;
 mod places;
 mod power;
 mod protocols;

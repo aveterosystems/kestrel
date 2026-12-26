@@ -43,6 +43,9 @@ const MOST: f64 = 200_000.;
 impl Workspace {
     /// Paints the one line that is looked at by its impedance, away from the interface thread.
     pub(in crate::simulate) fn paint_signal(&mut self, cx: &mut Context<Self>) {
+        if self.paint_passing(cx) {
+            return;
+        }
         let lines = &self.simulation.lines;
         let found = lines.found.clone().filter(|_| lines.scope == Scope::Line);
         let (Some(found), View::Simulate) = (found, self.view) else {

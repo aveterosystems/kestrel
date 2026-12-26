@@ -24,8 +24,11 @@ impl Renderer {
             settle.ease(&mut level[0], items);
             settle.ease(&mut level[1], areas);
         }
-        // While there are results, no net is lit.
-        let light = view.light.as_ref().filter(|_| view.painting.is_none());
+        // While there are results no net is lit, unless they let it through.
+        let light = view
+            .light
+            .as_ref()
+            .filter(|_| view.painting.as_ref().is_none_or(|p| p.is_glass()));
         settle.show(&mut self.lit_by, light.is_some());
         settle.show(&mut self.chosen_by, light.is_some() || !view.selected.is_empty());
         settle.show(&mut self.ratsnest_by, !view.ratsnest.is_empty());

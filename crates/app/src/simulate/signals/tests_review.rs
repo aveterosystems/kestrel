@@ -19,7 +19,7 @@ use crate::{
 };
 
 /// The example with areas that keep clear of the vias of other nets.
-fn filled_example() -> Design {
+pub(super) fn filled_example() -> Design {
     let design = example::design();
     let mut board = design.board.clone();
     let rules = Rules::new(&board, &Default::default(), crate::checks::strokes_of);

@@ -41,7 +41,11 @@ fn tile_fragment(s: Painted) -> @location(0) vec4f {
     }
     let step = clamp(value, 0.0, 1.0) * 4.0;
     let first = min(u32(step), 3u);
-    var colour = mix(g.ramp[first].rgb, g.ramp[first + 1u].rgb, step - f32(first));
+    let near = g.ramp[first];
+    let next = g.ramp[first + 1u];
+    let through = mix(near.a, next.a, step - f32(first));
+    // One that fades away keeps its own hue to the end.
+    var colour = mix(near.rgb * near.a, next.rgb * next.a, step - f32(first)) / max(through, 1e-4);
     if g.paint.z > 0.0 {
         let ratio = g.ratio / (1.0 + slot.coarse);
         let apart = g.paint.z / max(slope, 1e-9);
@@ -49,10 +53,12 @@ fn tile_fragment(s: Painted) -> @location(0) vec4f {
         let line = clamp(0.55 * ratio + 0.5 - off, 0.0, 1.0) * smoothstep(3.0, 8.0, apart / ratio);
         colour = mix(colour, vec3f(1.0), line * 0.5);
     }
-    if slot.kinds[0].y > 0.0 {
+    // One that lets the board through lies over all that is there.
+    let outer = min(min(g.ramp[0].a, g.ramp[1].a), min(g.ramp[3].a, g.ramp[4].a));
+    if slot.kinds[0].y > 0.0 && min(outer, g.ramp[2].a) == 1.0 {
         return vec4f(mix(g.board.rgb, colour, slot.kinds[0].x), 1.0);
     }
-    let a = cover * slot.kinds[0].x;
+    let a = cover * slot.kinds[0].x * through;
     return vec4f(colour * a, a);
 }
 

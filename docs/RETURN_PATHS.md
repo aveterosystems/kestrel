@@ -231,6 +231,38 @@ With every signal at 50 ps, the slow ones too, Tiny Tapeout had 242 such places 
 
 **Two looks.** Following 80 ground vias takes most of the time, and most places lose nothing. So each is first worked out with the ten nearest ground vias. Below 1 % it is let go, with nought as its lower end. All others are worked out again in full. This rests on measurement and not on a proof. On four boards, at five edges from 30 to 525 ps, 2040 figures were worked out with ten vias and with 80. Twenty of them read lower with ten, by at most 0.019 points, and none was cleared that the full answer would have shown. All five boards above list the same places with the first look as without it, in a fifth to a tenth of the time for the large ones.
 
+## The field that is played over the board
+
+*Play the edge* shows the voltage between two planes while an edge of one volt goes past a layer change. It comes from the same equations as the loss, with the waves of every barrel added up at 128 by 128 places. Nothing is drawn that was not worked out.
+
+- **What it is.** The mean over the height between the planes. Further from an opening than about that height it is the field itself, as only the wave that is flat over the height gets there.
+- **In time.** The edge is a sum of 13 frequencies, from 3.5 of its σ before the middle of the edge to 10 after it. Added up without a board in the way, they give a step to within 0.1 %.
+- **With an inner layer** it shows the most planes that the signal may cross, which is the upper end of the range in the finding.
+- **Its border.** Over the outer 8 % on each side the picture fades out. The waves go on there, but are not worked out further. It ends when less than a thirtieth of the most voltage is left, and at 10 σ at the latest, where some may still ring.
+- **What it leaves out** is the rest of the board: planes are whole but for one straight end nearby, as for the loss, so there is no ringing between the far ends of a real plane.
+
+| Check | Against | Found |
+|---|---|---|
+| Power that runs out through a circle of 8 mm, 9 cases at 1, 5 and 20 GHz | The loss from the S-parameters | Within 1 % |
+| Voltage at an opening | Faraday's law round the barrel | Within 0.1 % |
+| Voltage beside a via that joins the planes | None | Under 1 % of what it is by the signal |
+| Slope at the open end of the planes | None, as in a mirror | Under 0.2 % of what it is halfway |
+
+These show that the field agrees with the loss and with the laws it rests on.
+
+**Against 3D.** `stack.py field` gives the voltage between the planes by finite elements, at five places from 0.6 to 5.8 mm from the middle, in size and in phase. The largest difference, as a share of the step that comes in:
+
+| Shape | 1 and 5 GHz | 20 GHz | 40 GHz |
+|---|---|---|---|
+| One space, with none and with two ground vias; a pair with one; two spaces with one | 0.1 % | 0.2 % | 0.5 % |
+| Three spaces, with two ground vias that pass through two power planes | 0.1 % | 0.4 % | 1.7 % |
+
+A box of 16 mm in place of 12 for the shapes with one space, and elements of a higher order for the first of them, move the 3D figures by up to 0.05 %, and by 0.2 % at 40 GHz.
+
+The comparison found a fault. With only the ordinary pattern in the openings of the ground vias, as for the loss, the last shape was up to 1.2 % of the step off at 20 GHz and 6.6 % at 40 GHz. At one place with little voltage, that was more than all there is. The field now has the pattern that fades the least after it as well. In eleven tries on two real boards, with edges of 25 and 40 ps, the picture is then within 0.1 % of its own highest voltage from one with all patterns, and was within 0.5 % before.
+
+The field was not compared with a measurement, nor in 3D with an end of the planes nearby.
+
 ## What a finding may claim
 
 1. A finding speaks of the share of the edge's energy that is lost between the planes. It never speaks of pass or fail.

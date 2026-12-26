@@ -14,6 +14,7 @@ pub(crate) const STAR_FULL: &str =
 pub(crate) const FLIP: &str = r#"<path d="M8 2v12M6 5 2.5 8 6 11zM10 5l3.5 3L10 11z"/>"#;
 pub(crate) const FIT: &str = r#"<path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"/>"#;
 pub(crate) const RUN: &str = r#"<path d="M5.5 3.8v8.4L12 8z"/>"#;
+pub(crate) const PAUSE: &str = r#"<path d="M5.8 4.2v7.6M10.2 4.2v7.6" stroke-width="1.8"/>"#;
 pub(crate) const STOP: &str = r#"<path d="M5 5h6v6H5z"/>"#;
 pub(crate) const CHECK: &str = r#"<path d="M3 8.5l2 2 3.5-4M9.5 11h4M10.5 6h3"/>"#;
 pub(crate) const FILTER: &str = r#"<path d="M2.5 3h11L9.5 8v5l-3-1.5V8z"/>"#;

@@ -18,6 +18,8 @@ const LONG_RISE: f64 = 2.563_103;
 const STEP: f64 = 0.4;
 /// Past this many steps there is less than 0.001 % of the energy.
 const STEPS: usize = 8;
+/// So many follow an edge to its last echoes. What is left out grows with time, as the fading is made up for.
+const LONG_STEPS: usize = 12;
 /// All is worked out for a signal that fades by this much in each σ, and made up for afterwards. What
 /// comes a whole repetition late, and does not belong here, is then felt by less than a thousandth.
 const FADING: f64 = 0.5;
@@ -30,6 +32,14 @@ const MOMENT: f64 = 0.25;
 pub struct Edge {
     /// Seconds from 20 to 80 % of its height, as IBIS models state it.
     pub rise: f64,
+}
+
+/// One of the frequencies that an edge is made of.
+struct Part {
+    /// In radians for each σ, with how fast it fades.
+    turn: Number,
+    share: Number,
+    hertz: Number,
 }
 
 impl Edge {
@@ -49,18 +59,45 @@ impl Edge {
         self.rise / RISE
     }
 
+    /// The frequencies that the edge is made of, each with its turn in a σ and its share of the slope.
+    fn parts(self, steps: usize) -> impl Iterator<Item = Part> {
+        (0..=steps).map(move |step| {
+            let turn = Number::new(step as f64 * STEP, -FADING);
+            // The one at zero stands for itself, and each other one for its twin below zero too.
+            let twins = if step == 0 { 1.0 } else { 2.0 };
+            Part {
+                turn,
+                share: (turn * turn * -0.5).exp() * twins * STEP / (2.0 * PI).sqrt(),
+                hertz: turn / (2.0 * PI * self.sigma()),
+            }
+        })
+    }
+
+    /// The same frequencies in hertz. They have a part below zero, as the signal fades.
+    pub(super) fn frequencies(self) -> Vec<Number> {
+        self.parts(LONG_STEPS).map(|part| part.hertz).collect()
+    }
+
+    /// What each frequency counts for at some moment, in seconds after the middle of the edge. With what comes of one
+    /// volt at each of them, the real part of the sum is what comes of an edge from nought to one volt.
+    pub(super) fn weights(self, seconds: f64) -> Vec<Number> {
+        let time = Number::new(0.0, seconds / self.sigma());
+        // An edge is its slope added up, which divides each part by its turn.
+        let one = |part: Part| part.share * (time * part.turn).exp() / (Number::I * part.turn * (2.0 * PI).sqrt());
+        self.parts(LONG_STEPS).map(one).collect()
+    }
+
+    /// From before the edge comes until its echoes would begin to repeat, in seconds after its middle.
+    pub(super) fn span(self) -> [f64; 2] {
+        [-3.5, 10.0].map(|sigmas| sigmas * self.sigma())
+    }
+
     /// The energy that has come out when the edge is over, for one unit that goes in. `waves` says what
     /// comes out of each end for one volt at a frequency in hertz, which has a part below zero as the
     /// signal fades.
     pub fn passed(self, waves: impl Fn(Number) -> Option<Vec<Number>>) -> Option<f64> {
-        let part = |step: usize| {
-            let turn = Number::new(step as f64 * STEP, -FADING);
-            // The one at zero stands for itself, and each other one for its twin below zero too.
-            let twins = if step == 0 { 1.0 } else { 2.0 };
-            let share = (turn * turn * -0.5).exp() * twins * STEP / (2.0 * PI).sqrt();
-            Some((turn, share, waves(turn / (2.0 * PI * self.sigma()))?))
-        };
-        let parts: Vec<(Number, Number, Vec<Number>)> = (0..=STEPS).map(part).collect::<Option<_>>()?;
+        let part = |part: Part| Some((part.turn, part.share, waves(part.hertz)?));
+        let parts: Vec<(Number, Number, Vec<Number>)> = self.parts(STEPS).map(part).collect::<Option<_>>()?;
         let moments = (0..=(2.0 * OVER / MOMENT) as usize).map(|i| i as f64 * MOMENT - OVER);
         let ends = parts.first()?.2.len();
         let height = |end: usize, time: f64| -> f64 {
@@ -119,6 +156,23 @@ mod tests {
             let passed = EDGE.passed(|f| Some(vec![(late(f, 0.0) + late(f, by)) * 0.5])).unwrap();
             assert!((passed - 0.25).abs() < 1e-3, "{by}: {passed}");
         }
+    }
+
+    #[test]
+    fn added_up_it_is_a_step_from_nought_to_one() {
+        let at = |seconds: f64, by: f64| -> f64 {
+            let all = EDGE.weights(seconds).into_iter().zip(EDGE.frequencies());
+            all.map(|(weight, hertz)| (weight * late(hertz, by)).re).sum()
+        };
+        // 20 and 80 % are the rise time apart by definition, and 2.275 % is two σ before the middle.
+        let half = EDGE.rise / 2.0;
+        for (seconds, wanted) in [(0.0, 0.5), (-half, 0.2), (half, 0.8), (-2.0 * EDGE.sigma(), 0.022_75)] {
+            assert!((at(seconds, 0.0) - wanted).abs() < 1e-3, "{seconds}");
+            let late = seconds + 3.0 * EDGE.sigma();
+            assert!((at(late, 3.0) - wanted).abs() < 1e-3, "{seconds} later");
+        }
+        let [from, to] = EDGE.span();
+        assert!(at(from, 0.0).abs() < 1e-3 && (at(to, 0.0) - 1.0).abs() < 1e-3);
     }
 
     #[test]

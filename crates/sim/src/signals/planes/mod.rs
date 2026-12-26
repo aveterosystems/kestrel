@@ -14,10 +14,12 @@
 //! - `bessel`: the waves around a barrel
 //! - `matrix`: small sets of equations with complex figures
 //! - `scatter`: from the currents to the power that is lost
+//! - `field`: the voltage between two planes, anywhere between the barrels
 
 mod barrels;
 mod bessel;
 mod end;
+mod field;
 mod matrix;
 mod patterns;
 mod scatter;
@@ -29,11 +31,16 @@ mod tests;
 #[cfg(test)]
 mod tests_3d;
 #[cfg(test)]
+mod tests_field;
+#[cfg(test)]
+mod tests_field_3d;
+#[cfg(test)]
 mod tests_real;
 
 use complex_bessel::Complex;
 
 pub(super) use end::End;
+pub(super) use field::Field;
 pub(super) use scatter::{Lines, Scattering};
 pub(super) use stack::{Barrel, Gap, Meets, Planes};
 pub(super) use store::Store;

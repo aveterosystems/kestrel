@@ -175,3 +175,32 @@ fn they_come_and_go_softly_and_change_at_once() {
         assert_eq!(later(None, 3.0), pixel(&plain, x, y));
     });
 }
+
+#[test]
+fn they_can_let_the_board_through() {
+    with_gpu(|gpu| {
+        let (scene, on_card) = ready(gpu);
+        let top = scene.flat.board.layer("F.Cu").unwrap();
+        let mut renderer = gpu.renderer_3d();
+        let mut v = View::new(&scene, Camera::fit(&scene.volume(), Face::Corner, SIZE, 20.0, LENS));
+        (v.parts, v.active) = (0.0, top);
+        let ends = [[0.0, 0.0, 1.0, 1.0], [1.0, 0.0, 0.0, 1.0]];
+        let ramp = [ends[0], ends[0], [0.5, 0.5, 0.5, 0.0], ends[1], ends[1]];
+        // On the plane, and beside it where there is only laminate.
+        let places = [(5.0, 10.0), (5.0, 5.0)].map(|(x, y)| over(&scene, &v, top, x, y));
+        let mut seen = |value: f64| {
+            v.painting = Some(Arc::new(scene.flat.paint_over(squares(|_, _| value), ramp)));
+            let p = gpu.draw_3d(&mut renderer, &on_card, &v, SIZE);
+            places.map(|[x, y]| pixel(&p, x, y))
+        };
+        let (low, none, high) = (seen(0.0), seen(0.5), seen(1.0));
+        // A tenth of the board shows through anything that covers all of it.
+        for k in 0..2 {
+            assert!(
+                near(low[k], [0, 0, 255], 26) && near(high[k], [255, 0, 0], 26),
+                "{low:?} {high:?}"
+            );
+        }
+        assert!(!near(none[0], none[1], 8), "{none:?}");
+    });
+}

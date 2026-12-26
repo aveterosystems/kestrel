@@ -49,6 +49,46 @@ pub fn leaving_slope_scaled(m: i32, z: Number) -> Number {
     slope(m, |m| leaving_scaled(m, z), -1.0)
 }
 
+/// The function that dies away outwards at any distance in a range, from a table.
+pub struct Table {
+    /// The logarithm of the first distance.
+    from: f64,
+    /// For each order, the value and the slope against that logarithm at every step.
+    orders: Vec<Vec<[Number; 2]>>,
+}
+
+/// Between two entries, as a share of the distance.
+const APART: f64 = 0.005;
+
+impl Table {
+    pub fn new(across: Number, order: i32, [nearest, furthest]: [f64; 2]) -> Self {
+        let from = nearest.ln();
+        let steps = ((furthest.ln() - from) / APART).ceil().max(1.0) as usize;
+        let entry = |m: i32, step: usize| {
+            let z = across * (from + step as f64 * APART).exp();
+            [leaving(m, z), leaving_slope(m, z) * z]
+        };
+        let one = |m: i32| (0..=steps).map(|step| entry(m, step)).collect();
+        Self {
+            from,
+            orders: (0..=order).map(one).collect(),
+        }
+    }
+
+    /// `m` is not negative.
+    pub fn at(&self, m: i32, way: f64) -> Number {
+        let all = &self.orders[m as usize];
+        let place = ((way.ln() - self.from) / APART).max(0.0);
+        let first = (place as usize).min(all.len() - 2);
+        let (t, [a, a_slope], [b, b_slope]) = (place - first as f64, all[first], all[first + 1]);
+        // Hermite's cubic.
+        let (t2, t3) = (t * t, t * t * t);
+        a * (2.0 * t3 - 3.0 * t2 + 1.0)
+            + b * (3.0 * t2 - 2.0 * t3)
+            + (a_slope * (t3 - 2.0 * t2 + t) + b_slope * (t3 - t2)) * APART
+    }
+}
+
 /// The two ordinary functions and their slopes, for the patterns across an opening.
 #[derive(Clone, Copy)]
 pub struct Standing {

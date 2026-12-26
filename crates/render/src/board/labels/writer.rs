@@ -57,7 +57,7 @@ impl<'a> Writer<'a> {
             exact_scale: c.scale,
             flip: if c.flipped { -1.0 } else { 1.0 },
             origin: [origin.x as f64 - c.centre[0], origin.y as f64 - c.centre[1]],
-            painted: view.painting.is_some(),
+            painted: view.painting.as_ref().is_some_and(|p| !p.is_glass()),
             taken: Taken::new(half),
             letters,
             bars,

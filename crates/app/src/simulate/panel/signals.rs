@@ -24,6 +24,7 @@ impl Workspace {
         let mut out = vec![];
         if let Some(signal) = chosen.filter(|_| lines.problems.is_empty()) {
             out.extend(self.speed_section(signal, window, cx));
+            out.extend(self.passing_section(window, cx));
             out.push(self.target_section(signal, window, cx));
             if let Some(found) = &found {
                 out.extend(self.worst_places(window, cx));

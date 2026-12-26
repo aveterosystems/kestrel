@@ -68,6 +68,8 @@ pub struct Crossed {
     /// `None` where the return current can stay on one plane.
     pub least: Option<Planes>,
     pub most: Option<Planes>,
+    /// The layers of the planes in `most`, from the top.
+    pub layers: Vec<LayerId>,
 }
 
 impl Crossed {
@@ -81,6 +83,7 @@ impl Crossed {
         Self {
             least: few(&self.least),
             most: few(&self.most),
+            layers: self.layers.clone(),
         }
     }
 }
@@ -125,6 +128,7 @@ impl<'a> Returns<'a> {
         Ok(Crossed {
             least: stack(&inner)?,
             most: stack(&whole)?,
+            layers: whole.iter().map(|&layer| self.copper[layer]).collect(),
         })
     }
 

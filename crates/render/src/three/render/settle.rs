@@ -14,7 +14,10 @@ impl Renderer {
     pub(super) fn settle(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene, view: &View) -> bool {
         let mut settle = Settle::since(&mut self.clock, view.time);
         // While there are results, no net is lit.
-        let light = view.light.as_ref().filter(|_| view.painting.is_none());
+        let light = view
+            .light
+            .as_ref()
+            .filter(|_| view.painting.as_ref().is_none_or(|p| p.is_glass()));
         settle.show(&mut self.lit_by, light.is_some());
         settle.show(&mut self.painted_by, view.painting.is_some());
         settle.ease(&mut self.parts, solidity(view));

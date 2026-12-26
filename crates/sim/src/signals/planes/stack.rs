@@ -55,10 +55,63 @@ pub struct Planes {
 /// Where the patterns of a barrel in a plane begin among all unknowns, if it is open there.
 type Places = Vec<Vec<Option<usize>>>;
 
+/// What the fields in the openings of all planes do to each other.
+pub(super) struct Joined {
+    whole: Matrix,
+    pub patterns: Vec<Option<Arc<Patterns>>>,
+    places: Places,
+}
+
+impl Joined {
+    pub fn admittance(&self, planes: &Planes) -> Option<Matrix> {
+        let (ends, volts) = self.ends(planes);
+        let levels = levels(&self.whole, &ends)?;
+        let answer = Matrix::from_fn(ends.len(), ends.len(), |i, j| {
+            let at = |k: usize| self.whole[(ends[i], k)] * levels[(k, j)];
+            (0..levels.rows()).map(at).sum::<Number>() * volts[i] * volts[j]
+        });
+        answer.is_finite().then_some(answer)
+    }
+
+    /// How strong each pattern is in each plane, for these volts across the ends of the signal vias. They go by
+    /// plane, and then as [`Planes::rounds`] has them for the space below or above it.
+    pub fn strengths(&self, planes: &Planes, across_ends: &[Number]) -> Option<Vec<Number>> {
+        let (ends, volts) = self.ends(planes);
+        let levels = levels(&self.whole, &ends)?;
+        let one = |k: usize| {
+            (0..ends.len())
+                .map(|j| levels[(k, j)] * across_ends[j] * volts[j])
+                .sum()
+        };
+        Some((0..levels.rows()).map(one).collect())
+    }
+
+    /// The ordinary patterns at both ends of the signal vias, and how strong each is for one volt.
+    fn ends(&self, planes: &Planes) -> (Vec<usize>, Vec<f64>) {
+        let both = [0, planes.gaps.len()].into_iter();
+        let ends = both.flat_map(|plane| self.places[plane][..planes.signals].iter().flatten().copied());
+        let ends: Vec<usize> = ends.collect();
+        let volts = (0..ends.len()).map(|i| 1.0 / planes.volt(i % planes.signals));
+        (ends, volts.collect())
+    }
+
+    /// Where the unknowns of one space stand among all of them, for one of its planes.
+    pub fn starts(&self, rounds: &[Round], present: &[usize], plane: usize) -> Vec<Option<usize>> {
+        starts(rounds, present, &self.places[plane])
+    }
+}
+
 impl Planes {
     /// Currents into the ends of the signal vias for one volt across each: the upper ends first, then
     /// the lower ones. `None` where the figures are beyond what can be worked out.
     pub fn admittance(&self, hertz: Number, size: Size, store: &Store) -> Option<Matrix> {
+        // The field in the opening of a ground via hardly matters to the signal.
+        self.joined(hertz, [size, Size::PLAIN], store)?.admittance(self)
+    }
+
+    /// The equations for the fields in all openings, with so many patterns in those of the signal vias and in those of
+    /// the ground vias. `None` where barrels stand too close to the end of the planes.
+    pub(super) fn joined(&self, hertz: Number, sizes: [Size; 2], store: &Store) -> Option<Joined> {
         let free = |b: &Barrel| {
             let edge = if b.meets.contains(&Meets::Open) {
                 b.opening
@@ -70,7 +123,7 @@ impl Planes {
         if !self.barrels.iter().all(free) {
             return None;
         }
-        let patterns = self.patterns(size, store)?;
+        let patterns = self.patterns(sizes, store)?;
         let (places, count) = self.places(&patterns);
         let mut whole = Matrix::zero(count, count);
         for (upper, gap) in self.gaps.iter().enumerate() {
@@ -83,15 +136,15 @@ impl Planes {
             }
         }
         self.add_lines(&mut whole, &patterns, &places, hertz);
-        let ends = [0, self.gaps.len()].into_iter();
-        let first = ends.flat_map(|plane| places[plane][..self.signals].iter().flatten().copied());
-        let first: Vec<usize> = first.collect();
-        let volts: Vec<f64> = (0..first.len()).map(|i| 1.0 / self.volt(i % self.signals)).collect();
-        first_of_each(&whole, &first, &volts)
+        Some(Joined {
+            whole,
+            patterns,
+            places,
+        })
     }
 
     /// The barrels between a plane and the next one below it, by their number and as they are there.
-    fn rounds(&self, upper: usize, patterns: &[Option<Arc<Patterns>>]) -> (Vec<usize>, Vec<Round>) {
+    pub(super) fn rounds(&self, upper: usize, patterns: &[Option<Arc<Patterns>>]) -> (Vec<usize>, Vec<Round>) {
         let meets = |barrel: usize| &self.barrels[barrel].meets[upper..upper + 2];
         let present = (0..self.barrels.len()).filter(|&b| !meets(b).contains(&Meets::Absent));
         let round = |b: usize| Round {
@@ -118,14 +171,13 @@ impl Planes {
         (self.barrels[barrel].opening / self.barrels[barrel].radius).ln()
     }
 
-    /// For each barrel that is open somewhere. The field in the opening of a ground via hardly matters
-    /// to the signal, so the ordinary pattern does for those.
-    fn patterns(&self, size: Size, store: &Store) -> Option<Vec<Option<Arc<Patterns>>>> {
+    /// For each barrel that is open somewhere.
+    fn patterns(&self, [signals, grounds]: [Size; 2], store: &Store) -> Option<Vec<Option<Arc<Patterns>>>> {
         let one = |(number, barrel): (usize, &Barrel)| {
             if !barrel.meets.contains(&Meets::Open) {
                 return Some(None);
             }
-            let size = if number < self.signals { size } else { Size::PLAIN };
+            let size = if number < self.signals { signals } else { grounds };
             store.patterns(barrel.radius, barrel.opening, size).map(Some)
         };
         self.barrels.iter().enumerate().map(one).collect()
@@ -191,17 +243,17 @@ fn add_openings(whole: &mut Matrix, part: &Matrix, rows: &[Option<usize>], colum
     }
 }
 
-/// Only some of the unknowns left. The others find their own level.
-fn first_of_each(whole: &Matrix, first: &[usize], volts: &[f64]) -> Option<Matrix> {
+/// All unknowns for one unit of each of the `first`, one column for each. The others find their own level.
+fn levels(whole: &Matrix, first: &[usize]) -> Option<Matrix> {
     let rest: Vec<usize> = (0..whole.rows()).filter(|i| !first.contains(i)).collect();
-    let block = |rows: &[usize], columns: &[usize]| {
-        Matrix::from_fn(rows.len(), columns.len(), |i, j| whole[(rows[i], columns[j])])
-    };
-    let mut answer = block(first, first);
+    let block = |columns: &[usize]| Matrix::from_fn(rest.len(), columns.len(), |i, j| whole[(rest[i], columns[j])]);
+    let mut out = Matrix::zero(whole.rows(), first.len());
+    first.iter().enumerate().for_each(|(j, &at)| out[(at, j)] = Number::ONE);
     if !rest.is_empty() {
-        let levels = block(&rest, &rest).solve(block(&rest, first))?;
-        answer.add(-1.0, &block(first, &rest).times(&levels));
+        let found = block(&rest).solve(block(first))?;
+        for (i, &at) in rest.iter().enumerate() {
+            (0..first.len()).for_each(|j| out[(at, j)] = -found[(i, j)]);
+        }
     }
-    let scaled = Matrix::from_fn(first.len(), first.len(), |i, j| answer[(i, j)] * volts[i] * volts[j]);
-    scaled.is_finite().then_some(scaled)
+    Some(out)
 }

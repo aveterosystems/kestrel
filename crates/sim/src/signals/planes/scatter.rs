@@ -17,6 +17,8 @@ pub struct Lines<'a> {
 /// What comes out of the ends of the vias, for waves of a given size going into the upper ends.
 #[derive(Clone, Debug)]
 pub struct Scattering {
+    /// Volts across each end, in the same order.
+    pub volts: Vec<Number>,
     /// The upper ends first, then the lower ones.
     pub waves: Vec<Number>,
     #[cfg(test)]
@@ -30,7 +32,11 @@ impl Scattering {
     }
 
     pub(super) fn sized(planes: &Planes, hertz: Number, lines: &Lines, size: Size, store: &Store) -> Option<Self> {
-        let currents = planes.admittance(hertz, size, store)?;
+        Self::of(planes, &planes.admittance(hertz, size, store)?, lines)
+    }
+
+    /// From the currents into the ends of the vias for one volt across each.
+    pub(super) fn of(planes: &Planes, currents: &Matrix, lines: &Lines) -> Option<Self> {
         let ends = currents.rows();
         let wave = |i: usize| Number::from(lines.drive.get(i).copied().unwrap_or(0.0));
         let root = |i: usize| lines.ohms[i / planes.signals].sqrt();
@@ -40,6 +46,7 @@ impl Scattering {
         let equations = Matrix::from_fn(ends, ends, |i, j| one(i, j) + currents[(i, j)] * root(i) * root(j));
         let volts = equations.solve(Matrix::from_fn(ends, 1, |i, _| wave(i) * 2.0))?;
         Some(Self {
+            volts: (0..ends).map(|i| volts[(i, 0)] * root(i)).collect(),
             waves: (0..ends).map(|i| volts[(i, 0)] - wave(i)).collect(),
             #[cfg(test)]
             into: lines.drive.iter().map(|d| d * d).sum(),

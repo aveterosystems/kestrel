@@ -13,6 +13,9 @@ use super::end::End;
 use super::matrix::Matrix;
 use super::patterns::{Kind, Patterns};
 
+/// The order and the strength of each wave that leaves one place.
+pub type Orders = Vec<(i32, Number)>;
+
 /// Waves are followed round a signal via at least up to this order, and round others at most.
 const ORDER: i32 = 3;
 /// Of what another barrel does to a signal, orders that make less of it than this are left out.
@@ -31,7 +34,7 @@ pub struct Round {
 
 impl Round {
     /// Where waves leave it.
-    fn edge(&self) -> f64 {
+    pub fn edge(&self) -> f64 {
         self.patterns.as_ref().map_or(self.radius, |p| p.opening())
     }
 }
@@ -127,15 +130,33 @@ impl<'a> Barrels<'a> {
         let followed = Followed::new(self.rounds, across);
         let (leave, arrive) = self.through_openings(&followed, across, magnetic);
         let travel = self.travel(&followed, across, magnetic);
-        let bounce = self.bounce(&followed, across, magnetic);
-        let size = travel.rows();
-        let equations = Matrix::from_fn(size, size, |i, j| {
-            Number::from(f64::from(u8::from(i == j))) - bounce[i] * travel[(i, j)]
-        });
-        match equations.solve(leave) {
+        match self.settled(&followed, &travel, across, magnetic).solve(leave) {
             Some(waves) => arrive.times(&travel.times(&waves)),
             None => Matrix::from_fn(self.count(), self.count(), |_, _| f64::NAN.into()),
         }
+    }
+
+    /// The electric waves that leave each barrel in the end, for patterns of these strengths: the barrel, and the
+    /// order and the strength of each wave. `None` where there is no single answer.
+    pub fn waves(&self, across: Number, strengths: &[Number]) -> Option<Vec<(usize, Orders)>> {
+        let followed = Followed::new(self.rounds, across);
+        let (leave, _) = self.through_openings(&followed, across, false);
+        let travel = self.travel(&followed, across, false);
+        let leave = leave.times(&Matrix::from_fn(strengths.len(), 1, |i, _| strengths[i]));
+        let waves = self.settled(&followed, &travel, across, false).solve(leave)?;
+        let of = |(barrel, start, orders): (usize, usize, RangeInclusive<i32>)| {
+            let own = orders.enumerate().map(|(i, m)| (m, waves[(start + i, 0)]));
+            (barrel, own.collect())
+        };
+        Some(followed.each().map(of).collect())
+    }
+
+    /// The equations that the waves obey once each has met every barrel as often as it will.
+    fn settled(&self, followed: &Followed, travel: &Matrix, across: Number, magnetic: bool) -> Matrix {
+        let bounce = self.bounce(followed, across, magnetic);
+        Matrix::from_fn(travel.rows(), travel.rows(), |i, j| {
+            Number::from(f64::from(u8::from(i == j))) - bounce[i] * travel[(i, j)]
+        })
     }
 
     /// The waves that each pattern sends out, and what each arriving wave does to each pattern.
