@@ -54,7 +54,9 @@ It also has the things you'd expect from a PCB editor: differential pairs, lengt
 
 ## Try it
 
-There are no downloads yet. They'll be on the [releases page](https://github.com/aveterosystems/kestrel/releases) from version 0.1.0. Until then you can build it with [Rust](https://rustup.rs):
+Download the alpha for macOS, Windows or Linux from the [releases page](https://github.com/aveterosystems/kestrel/releases). It isn't signed yet, so macOS and Windows warn you the first time you open it. The release says how to get past that.
+
+You can also build it with [Rust](https://rustup.rs):
 
 ```sh
 git clone https://github.com/aveterosystems/kestrel.git
