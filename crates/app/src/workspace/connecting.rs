@@ -86,6 +86,9 @@ impl Workspace {
                         cx.background_spawn(async move { drop(old) }).detach();
                         // The tables show what holds for the board, and not for every step of a move.
                         this.connected += u64::from(!is_carried);
+                        if !is_carried {
+                            this.fill_to_route(cx);
+                        }
                     }
                     Err(_) => {
                         this.connections = None;

@@ -123,6 +123,8 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("parts", "Table of parts", ""),
     cmd("tracks", "Table of tracks", ""),
     cmd("vias", "Table of vias", ""),
+    cmd("areas", "Table of copper areas", ""),
+    cmd("holes", "Table of holes", ""),
     cmd("stack", "Layer stack and impedance", "D K"),
     cmd("bom", "Bill of materials", "R I"),
     cmd("bomcheck", "Check bill of materials", ""),

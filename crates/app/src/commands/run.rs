@@ -14,6 +14,7 @@ use crate::{
     faults,
     layout::{BUILT_IN, Layout, Panel, Rect, Side, TableTab, built_in, panel_id},
     overlays::{FoundKind, OverlayContent, Page, Popover},
+    panels::browse::groups::TO_ROUTE,
     settings::{self, Unit},
     simulate::ResultKind,
     theme::Mode,
@@ -292,10 +293,10 @@ impl Workspace {
             "autorefill" => self.switch_refilling(cx),
             "stoprefill" => self.stop_refilling(cx),
             "nets" => {
-                self.tables.to_route = false;
+                self.tables.only = None;
                 self.show_table(TableTab::Nets, window, cx);
             }
-            "toroute" => self.show_to_route(window, cx),
+            "toroute" => self.show_only_nets(TO_ROUTE, window, cx),
             "setup" => self.open_setup(None, window, cx),
             "stack" => self.open_setup(Some(SetupPage::Stack), window, cx),
             "rules" => self.open_setup(Some(SetupPage::Classes), window, cx),
@@ -315,6 +316,8 @@ impl Workspace {
             "prevline" => self.step_line(false, cx),
             "tracks" => self.show_table(TableTab::Tracks, window, cx),
             "vias" => self.show_table(TableTab::Vias, window, cx),
+            "areas" => self.show_table(TableTab::Areas, window, cx),
+            "holes" => self.show_table(TableTab::Holes, window, cx),
             "csv" => self.save_table(window, cx),
             "image" => self.save_picture(window, cx),
             "simdrop" => sim(self, ResultKind::Drop, cx),

@@ -5,7 +5,6 @@ use gpui::{Context, Window};
 use crate::{
     commands::{COMMANDS, Place, index},
     layout::{Panel, Panes},
-    panels::browse::BrowseList,
     widgets::SWAP,
     workspace::{Workspace, selection::Selection},
 };
@@ -64,11 +63,7 @@ impl Workspace {
         } else {
             self.leave_results(cx);
         }
-        if matches!(v, View::Schematic | View::Footprint | View::Symbol) && self.browser.list == BrowseList::Sheets {
-            self.browser.list = BrowseList::Design;
-            self.fill_browser(cx);
-        }
-        self.keep_browse_kind_sensible(cx);
+        self.list_rows(cx);
         self.sliding.next = Some((280, SWAP));
         cx.notify();
     }

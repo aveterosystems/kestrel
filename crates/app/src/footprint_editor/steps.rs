@@ -57,7 +57,7 @@ impl Workspace {
         }
         self.draw_footprint(cx);
         self.check_footprint(cx);
-        self.fill_browser(cx);
+        self.list_rows(cx);
         cx.notify();
     }
 

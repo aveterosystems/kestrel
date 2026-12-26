@@ -114,16 +114,7 @@ pub(crate) fn list_line(
     theme: &Theme,
 ) -> Stateful<Div> {
     let (name, small) = (name.into(), small.into());
-    press(id, plain(&name), theme)
-        .aria_selected(on)
-        .w_full()
-        .h(px(high))
-        .px(px(9.))
-        .gap(px(8.))
-        .rounded(px(8.))
-        .hover(|s| s)
-        .when(on, |s| s.text_color(theme.pick_ink))
-        .when(!on, |s| s.child(wash(theme.raised, 8.)))
+    list_row(id, &name, on, high, theme)
         .child(div().relative().flex_1().min_w_0().truncate().child(marked(name)))
         .when(!small.is_empty(), |s| {
             s.child(
@@ -137,6 +128,20 @@ pub(crate) fn list_line(
                     .child(marked(small)),
             )
         })
+}
+
+/// The ground of a row of a list, with what it is called for those who cannot see it.
+pub(crate) fn list_row(id: impl Into<ElementId>, name: &str, on: bool, high: f32, theme: &Theme) -> Stateful<Div> {
+    press(id, plain(name), theme)
+        .aria_selected(on)
+        .w_full()
+        .h(px(high))
+        .px(px(9.))
+        .gap(px(8.))
+        .rounded(px(8.))
+        .hover(|s| s)
+        .when(on, |s| s.text_color(theme.pick_ink))
+        .when(!on, |s| s.child(wash(theme.raised, 8.)))
 }
 
 /// A line of a list whose words may take a second line, for a finding that says more than one row holds.

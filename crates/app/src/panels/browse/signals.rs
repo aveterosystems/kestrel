@@ -1,4 +1,4 @@
-//! Signals for the browser: nets joined by parts in series, each named after its plainest net and measured from
+//! Signals: nets joined by parts in series, each named after its plainest net and measured from
 //! end to end.
 
 use std::collections::HashSet;
@@ -23,16 +23,22 @@ impl Workspace {
     }
 
     /// The name of a signal: that of its net with a name somebody gave, and the shortest of those.
-    pub(super) fn plainest_net(&self, signal: &Signal) -> String {
+    fn plainest_net(&self, signal: &Signal) -> String {
         let names = signal.nets.iter().map(|&n| self.design.net_marked(n));
         let made_up = |name: &String| name.starts_with("Net-(") || name == "Not connected";
         names.min_by_key(|name| (made_up(name), name.len())).unwrap_or_default()
     }
 
+    /// The copper of a net. `None` while it has none, or that is not known yet.
+    pub(crate) fn net_length(&self, n: NetId) -> Option<f64> {
+        let long = self.connections.as_ref()?.length_of(n).total();
+        (long > 0).then_some(long as f64)
+    }
+
     /// The copper of all its nets together.
     // shortcut: counts every track of each net, stubs too, not only the way from end to end; measure pad to pad
     // with `Connectivity::length_between` once signals get ends of their own.
-    pub(super) fn signal_length(&self, signal: &Signal) -> Option<f64> {
+    pub(crate) fn signal_length(&self, signal: &Signal) -> Option<f64> {
         let lengths: Vec<f64> = signal.nets.iter().filter_map(|&n| self.net_length(n)).collect();
         (!lengths.is_empty()).then(|| lengths.iter().sum())
     }

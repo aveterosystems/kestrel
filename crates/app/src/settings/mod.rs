@@ -23,7 +23,8 @@ use serde_json::Value;
 
 use crate::{
     NAME, bom::BomSettings, drawings::net_colours::NetColourMode, drawings::shows::OtherLayers, export::Choices,
-    keys::KeySet, layout::Layout, outlines::OutlineChoices, parts::KeptParts, routing::RoutingChoices, theme::Looks,
+    keys::KeySet, layout::Layout, outlines::OutlineChoices, panels::browse::Kept, parts::KeptParts,
+    routing::RoutingChoices, theme::Looks,
 };
 
 pub(crate) use unit::Unit;
@@ -66,6 +67,8 @@ pub(crate) struct Settings {
     pub bom: BomSettings,
     /// What has been placed on boards that are built by hand, by the path of the board.
     pub placed: BTreeMap<String, Placed>,
+    /// How the lists of parts and nets were left, by the file of the project.
+    pub browse: BTreeMap<PathBuf, Kept>,
     /// Left, top, width and height of the window.
     pub window: Option<[f32; 4]>,
 }
@@ -103,6 +106,7 @@ impl Default for Settings {
             parts: KeptParts::default(),
             bom: BomSettings::default(),
             placed: BTreeMap::new(),
+            browse: BTreeMap::new(),
             window: None,
         }
     }
@@ -148,6 +152,10 @@ impl Settings {
                 .filter_map(good)
                 .filter(|(_, placed)| !placed.is_empty())
                 .collect();
+        }
+        if let Some(all) = value.get("browse").and_then(Value::as_object) {
+            let good = |(file, kept): (&String, &Value)| Some((file.into(), Kept::deserialize(kept).ok()?));
+            s.browse = all.iter().filter_map(good).collect();
         }
         take(value, "window", &mut s.window);
         if let Some(l) = value.get("recent") {

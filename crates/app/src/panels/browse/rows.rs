@@ -1,185 +1,196 @@
-//! One row of the browser, which row holds the selection, and what choosing a row does.
+//! One row of the panel: a heading with its count, or a part or net with what it is.
 
-use ecad_edit::Item;
-use ecad_model::NetId;
 use gpui::{
-    AnyElement, ClickEvent, Context, MouseButton, MouseDownEvent, ParentElement, Role, Styled, Window, div, prelude::*,
-    px,
+    AnyElement, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, MouseDownEvent, ParentElement, Role,
+    Stateful, Styled, Window, div, prelude::*, px, relative,
 };
 
 use crate::{
-    design::names::net_marked,
-    panels::{browse::BrowseKind, section::list_line},
-    workspace::{Selection, Workspace},
+    panels::{
+        browse::groups::{Entry, Of, Row},
+        section::{list_line, list_row},
+    },
+    widgets::{icon, icons, marked, press, tip},
+    workspace::{View, Workspace},
 };
 
-impl Workspace {
-    /// The name of a row and what its second column says.
-    pub(super) fn browse_row_text(&self, kind: BrowseKind, i: u32) -> Option<(String, String)> {
-        let (design, i) = (&self.design, i as usize);
-        let board = &design.board;
-        Some(match kind {
-            BrowseKind::Parts => {
-                let f = &board.footprints[*design.facts.part_list.get(i)?];
-                (f.reference().to_owned(), f.value().to_owned())
-            }
-            BrowseKind::Classes => {
-                let nets = self.class_nets(i as u32).len();
-                (board.classes.get(i)?.name.to_string(), nets.to_string())
-            }
-            BrowseKind::Pairs => {
-                let (plus, minus) = self.pair_nets(i as u32)?;
-                let apart = self
-                    .net_length(plus)
-                    .zip(self.net_length(minus))
-                    .map(|(a, b)| (a - b).abs());
-                let pair = self.browser.pairs.get(i)?.as_ref()?;
-                let name = net_marked(pair.name.trim_end_matches(['_', '-']));
-                (
-                    name,
-                    apart.map_or_else(String::new, |d| format!("Δ {}", self.unit().show(d, 2))),
-                )
-            }
-            BrowseKind::Signals => {
-                let signal = self.browser.signals.get(i)?;
-                let long = self.signal_length(signal);
-                (
-                    self.plainest_net(signal),
-                    long.map_or_else(String::new, |l| self.unit().show(l, 1)),
-                )
-            }
-            BrowseKind::Rules => {
-                let name = self.browser.rules.get(i)?.clone();
-                let broken = self.broken_by(&name).map_or(0, |found| found.len());
-                (name, if broken > 0 { broken.to_string() } else { String::new() })
-            }
-            BrowseKind::Areas => {
-                let zone = board.zones.get(i)?;
-                let name = zone
-                    .name
-                    .as_deref()
-                    .map_or_else(|| design.net_marked(zone.net), str::to_owned);
-                let layers: Vec<_> = zone.layers.iter().collect();
-                let small = match layers[..] {
-                    [one] => design.layer_name(one).to_owned(),
-                    _ => format!("{} layers", layers.len()),
-                };
-                (name, small)
-            }
-            BrowseKind::Holes => {
-                let hole = self.browser.holes.get(i)?;
-                let (w, h) = hole.size;
-                let unit = self.unit();
-                let size = if w == h {
-                    unit.full(w as f64, 2)
-                } else {
-                    format!("{} × {}", unit.show(w as f64, 2), unit.full(h as f64, 2))
-                };
-                (size, hole.count.to_string())
-            }
-            BrowseKind::Footprint | BrowseKind::Symbol => return self.library_row_text(i),
-        })
-    }
+/// How far the names in a group stand from its edge. The caret of a heading is before it, and so is the place for the
+/// colour of a net.
+const STEP: f32 = 16.;
 
-    /// The row at `row` of the list.
-    pub(super) fn browse_row(&self, row: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let i = *self.browser.rows.get(row)?;
-        let kind = self.browser.kind;
-        let (name, small) = self.browse_row_text(kind, i)?;
-        let on = self.browse_row_on(kind, i);
-        // The sliding highlight marks the first of a selection; the rest mark themselves.
-        let more = on && self.selected_browse_row() != Some(row);
-        let theme = &self.theme;
-        let line = list_line(("browse", row), name, small, on, self.row_height(), theme)
+impl Workspace {
+    /// The row at `row`. `lit` are the parts or nets that are selected, and `current` is the row with the highlight.
+    pub(super) fn browse_row(
+        &self,
+        row: usize,
+        lit: &[u32],
+        current: Option<usize>,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let (line, on) = match self.browser.rows.get(row) {
+            None => self.thing_line(row, current)?,
+            Some(&entry @ Row::Entry { line, .. }) => {
+                let deep = 1 + usize::from(line.is_some());
+                let entry = self.browse_entry(entry)?;
+                let on = lit.contains(&entry.id);
+                (self.entry_line(row, entry, deep, on), on)
+            }
+            Some(&heading) => (self.heading_line(row, heading, current == Some(row), cx)?, false),
+        };
+        let is_heading = !matches!(self.browser.rows.get(row), None | Some(Row::Entry { .. }));
+        let line = line
             .role(Role::ListBoxOption)
             .tab_stop(false)
-            .when(more, |s| s.bg(theme.pick))
+            // The highlight marks the first of a selection; the rest mark themselves.
+            .when(on && current != Some(row), |s| s.bg(self.theme.pick))
             .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
                 let m = e.modifiers();
                 this.choose_browse_row(row, m.shift || m.platform || m.control, window, cx);
+                if is_heading {
+                    this.fold_heading(row, None, cx);
+                }
             }))
             .on_mouse_down(
                 MouseButton::Right,
-                cx.listener(move |this, e: &MouseDownEvent, window, cx| {
-                    this.choose_browse_row(row, false, window, cx);
-                    let list = match (this.selected_net(), this.selected_parts().first().copied()) {
-                        (Some(n), _) => this.net_menu(n),
-                        (_, Some(p)) => this.part_menu(p),
-                        _ => return,
-                    };
-                    this.open_menu_at(list, e.position.x.into(), e.position.y.into(), window, cx);
-                }),
+                cx.listener(move |this, e: &MouseDownEvent, window, cx| this.browse_menu(row, e.position, window, cx)),
             );
-        Some(div().px(px(6.)).child(line).into_any_element())
+        Some(div().px(px(2.)).child(line).into_any_element())
     }
 
-    /// The row of the browser that holds the selection, or the class or pair chosen.
-    pub(crate) fn selected_browse_row(&self) -> Option<usize> {
-        let kind = self.browser.kind;
-        self.browser
-            .rows
-            .iter()
-            .position(|&i| self.browse_row_on(kind, i) && self.is_first_on(kind, i))
+    /// A row of what the part in a library editor holds.
+    fn thing_line(&self, row: usize, _: Option<usize>) -> Option<(Stateful<Div>, bool)> {
+        let thing = *self.browser.things.get(row)? as usize;
+        let (name, what) = self.library_row_text(thing)?;
+        let on = self.library_row_on(thing).0;
+        let line = list_line(("browse", row), name, what, on, self.row_height(), &self.theme);
+        Some((line, on))
     }
 
-    pub(super) fn choose_browse_row(&mut self, row: usize, add: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(&i) = self.browser.rows.get(row) else { return };
-        self.browser.focus.focus(window, cx);
-        let facts = &self.design.facts;
-        match self.browser.kind {
-            BrowseKind::Parts => {
-                let p = facts.part_list[i as usize];
-                if add {
-                    self.toggle_part(p, cx);
-                } else {
-                    self.select(Selection::Parts(vec![p]), true, cx);
-                }
+    fn entry_line(&self, row: usize, entry: &Entry, deep: usize, on: bool) -> Stateful<Div> {
+        let theme = &self.theme;
+        let faint = if on { theme.ink2 } else { theme.ink3 };
+        let about = div().relative().truncate();
+        let about = match entry.value.is_empty() {
+            true => about.min_w_0(),
+            false => about.flex_none().max_w(relative(0.6)),
+        };
+        let value = div().relative().flex_1().min_w_0().truncate().text_right();
+        list_row(("browse", row), &entry.name, on, self.row_height(), theme)
+            .pl(px(8. + STEP * deep as f32))
+            .pr(px(8.))
+            .child(
+                div()
+                    .relative()
+                    // What it is gives way to the name.
+                    .flex_none()
+                    .max_w(relative(0.8))
+                    .truncate()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(marked(entry.name.clone())),
+            )
+            .when(!entry.about.is_empty(), |s| {
+                s.child(about.text_color(faint).child(marked(entry.about.clone())))
+            })
+            .when(!entry.value.is_empty(), |s| {
+                s.child(value.text_color(faint).child(marked(entry.value.clone())))
+            })
+    }
+
+    fn heading_line(&self, row: usize, heading: Row, on: bool, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        let theme = &self.theme;
+        let groups = &self.browser.groups[self.browser.tab as usize];
+        let (name, about, of, count, deep) = match heading {
+            Row::Group { at, count } => {
+                let group = groups.get(at)?;
+                (&*group.name, group.about.clone(), group.of, count, 1)
             }
-            BrowseKind::Classes | BrowseKind::Pairs | BrowseKind::Signals | BrowseKind::Rules => {
-                self.browser.chosen = Some(i)
-            }
-            BrowseKind::Areas => self.select(Selection::Things(vec![Item::Zone(i)]), true, cx),
-            BrowseKind::Holes => {
-                let items = self.browser.holes[i as usize].items.clone();
-                self.select(Selection::Things(items), true, cx);
-            }
-            BrowseKind::Footprint | BrowseKind::Symbol => self.choose_library_row(i as usize, add, cx),
+            Row::Line { at, line, count } => (
+                groups.get(at)?.lines.get(line)?.name,
+                String::new(),
+                Of::Parts,
+                count,
+                2,
+            ),
+            Row::Entry { .. } => return None,
+        };
+        let key = self.heading_key(heading)?;
+        let is_open = !self.inputs.browse.read(cx).value().trim().is_empty() || self.is_group_open(key);
+        let caret = if is_open { icons::CARET } else { icons::CARET_SHUT };
+        let place = div().absolute().left(px(STEP * deep as f32 - 11.));
+        let caret = place.child(icon(caret).size(px(14.)));
+        let weight = if deep == 1 {
+            FontWeight::SEMIBOLD
+        } else {
+            FontWeight::MEDIUM
+        };
+        let is_filter = self.tables.only.as_ref().is_some_and(|only| only.key == key);
+        let is_shown = self.shows_schematic() && of == Of::Sheet(self.sheet);
+        let line = list_row(("browse", row), name, on, self.row_height(), theme)
+            .group("heading")
+            .pl(px(8. + STEP * deep as f32))
+            .pr(px(8.))
+            .aria_expanded(is_open)
+            // The sheet on show has a bar at its edge, as what is selected may be on another.
+            .when(is_shown, |s| {
+                let bar = div().absolute().left(px(1.)).w(px(3.)).h(px(13.)).rounded(px(2.));
+                s.child(bar.bg(theme.act))
+            })
+            .when(count > 0, |s| s.child(caret.text_color(theme.ink3)))
+            .child(self.heading_name(row, name, of, cx).font_weight(weight))
+            .when(!about.is_empty(), |s| {
+                let about = div().child(marked(about));
+                s.child(about.relative().min_w_0().truncate().text_color(theme.ink3))
+            })
+            .child(div().flex_1())
+            .when(of == Of::Nets, |s| {
+                let mark = div().relative().flex_none().text_color(theme.ink3);
+                s.child(
+                    mark.when(!is_filter, |s| s.opacity(0.).group_hover("heading", |s| s.opacity(1.)))
+                        .child(icon(icons::TABLE).size(px(15.))),
+                )
+            })
+            .when(count > 0, |s| {
+                s.child(
+                    div()
+                        .relative()
+                        .flex_none()
+                        .text_color(if on { theme.pick_ink } else { theme.ink3 })
+                        .child(count.to_string()),
+                )
+            });
+        Some(line)
+    }
+
+    /// The name of a heading, which leads to its sheet or to the table. The rest of the row folds it.
+    fn heading_name(&self, row: usize, name: &str, of: Of, cx: &mut Context<Self>) -> Stateful<Div> {
+        let label = name.to_owned();
+        let words = div().min_w_0().truncate().child(marked(label.clone()));
+        let leads = match of {
+            Of::Sheet(_) => "Open sheet",
+            Of::Nets => "Show in the table",
+            Of::Parts => return div().id("name").relative().min_w_0().child(words),
+        };
+        press("name", label, &self.theme)
+            .debug_selector(|| format!("heading {name}"))
+            .tab_stop(false)
+            .flex_shrink_1()
+            .min_w_0()
+            .hover(|s| s.underline())
+            .tooltip(tip(&self.theme, leads, String::new()))
+            .child(words)
+            .on_click(cx.listener(move |this, _, window: &mut Window, cx| {
+                cx.stop_propagation();
+                this.browser.focus.focus(window, cx);
+                this.open_heading(row, window, cx);
+            }))
+    }
+
+    /// Whether a sheet is on show.
+    fn shows_schematic(&self) -> bool {
+        match self.view {
+            View::Schematic => true,
+            View::Split => !self.settings.layout.twin,
+            _ => false,
         }
-        cx.notify();
-    }
-
-    /// Whether row `i` is lit: it is selected, or it is the class or pair chosen.
-    fn browse_row_on(&self, kind: BrowseKind, i: u32) -> bool {
-        let facts = &self.design.facts;
-        match kind {
-            BrowseKind::Parts => facts
-                .part_list
-                .get(i as usize)
-                .is_some_and(|p| self.selected_parts().contains(p)),
-            BrowseKind::Classes | BrowseKind::Pairs | BrowseKind::Signals | BrowseKind::Rules => {
-                self.browser.chosen == Some(i)
-            }
-            BrowseKind::Areas => self.selection == Selection::Things(vec![Item::Zone(i)]),
-            BrowseKind::Holes => self
-                .browser
-                .holes
-                .get(i as usize)
-                .is_some_and(|h| self.selection == Selection::Things(h.items.clone())),
-            BrowseKind::Footprint | BrowseKind::Symbol => self.library_row_on(i as usize).0,
-        }
-    }
-
-    /// Of several parts lit, only the first selected carries the sliding highlight.
-    fn is_first_on(&self, kind: BrowseKind, i: u32) -> bool {
-        match kind {
-            BrowseKind::Parts => self.selected_parts().first() == self.design.facts.part_list.get(i as usize),
-            BrowseKind::Footprint | BrowseKind::Symbol => self.library_row_on(i as usize).1,
-            _ => true,
-        }
-    }
-
-    pub(super) fn net_length(&self, n: NetId) -> Option<f64> {
-        let long = self.connections.as_ref()?.length_of(n).total();
-        (long > 0).then_some(long as f64)
     }
 }

@@ -2,7 +2,9 @@
 
 use std::{rc::Rc, time::Instant};
 
-use gpui::{Action, Context, KeyBinding, KeyBindingContextPredicate, KeyContext, KeystrokeEvent, Task, Window};
+use gpui::{
+    Action, Context, Focusable, KeyBinding, KeyBindingContextPredicate, KeyContext, KeystrokeEvent, Task, Window,
+};
 use gpui_base::input;
 
 use crate::{
@@ -57,6 +59,10 @@ impl Workspace {
             // Escape and Tab leave the box; the box and the system's own shortcuts get the rest.
             if keystroke.key == "escape" && plain {
                 if self.close_name_box(window, cx) {
+                    return true;
+                }
+                if self.inputs.browse.read(cx).focus_handle(cx).is_focused(window) {
+                    self.close_search(window, cx);
                     return true;
                 }
                 self.forget_typed(window, cx);

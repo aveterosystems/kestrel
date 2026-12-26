@@ -146,12 +146,11 @@ fn texts_say_the_reference_and_the_view_is_of_the_courtyard() {
     assert_eq!((area.min, area.max), (Point::mm(-2.5, -2.5), Point::mm(2.5, 2.5)));
 }
 
-/// In the footprint editor the browser lists what the footprint holds, without sheets, and a row selects its thing.
+/// In the footprint editor the browser lists what the footprint holds, and a row selects its thing.
 #[gpui::test]
 fn the_browser_lists_what_the_footprint_holds(cx: &mut TestAppContext) {
     let (view, cx) = open(crate::example::design(), cx);
     view.update_in(cx, |this, window, cx| {
-        this.browser.list = crate::panels::browse::BrowseList::Sheets;
         this.run("newfp", window, cx);
         this.run("fp-pad", window, cx);
         this.footprint_tool_clicked(Point::ZERO, false, cx);
@@ -159,18 +158,16 @@ fn the_browser_lists_what_the_footprint_holds(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     view.update_in(cx, |this, window, cx| {
-        use crate::panels::browse::{BrowseKind, BrowseList};
-        assert_eq!(
-            (this.browser.kind, this.browser.list),
-            (BrowseKind::Footprint, BrowseList::Design)
-        );
+        use crate::panels::browse::BrowseKind;
+        assert_eq!(this.browse_kind(), BrowseKind::Footprint);
         let rows = this.footprint_rows();
-        assert_eq!(this.browser.rows.len(), rows.len());
+        assert_eq!(this.browser.things.len(), rows.len());
         assert_eq!(this.footprint_row_text(rows[0]), Some(("Pad 1".into(), "SMD".into())));
         this.choose_library_row(1, false, cx);
         assert_eq!(this.footprint.open.as_ref().unwrap().selection, [rows[1]]);
         this.footprint.open.as_mut().unwrap().saved = this.footprint.open.as_ref().unwrap().history.version();
         this.run("fp-close", window, cx);
-        assert_eq!(this.browser.kind, BrowseKind::Parts);
+        assert_eq!(this.browse_kind(), BrowseKind::Parts);
+        assert!(this.browser.things.is_empty() && !this.browser.rows.is_empty());
     });
 }

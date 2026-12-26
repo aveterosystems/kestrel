@@ -6,6 +6,7 @@
 //! - `area`: a copper area and how it is filled; `rule_area`: a rule area and what it keeps out
 //! - `board`, `sheet`: a design with nothing selected; `part`, `net`, `drawn`, `many`: what is selected;
 //!   `several`: parts alone, several of them
+//! - `partners`: the nets that go with one: the other half of a pair, and those through parts in series
 //! - `symbol`: the heading of a symbol, and one that the board does not have yet
 //! - `model_3d`: a part's 3D model, its own or Kestrel's, and how it fits
 //! - `fields`: what symbols and child sheets say, to be changed there; `field_end`: showing and removing a field;
@@ -41,6 +42,7 @@ mod model_3d;
 mod naming;
 mod net;
 mod part;
+mod partners;
 mod pins;
 mod rule_area;
 mod several;
@@ -100,14 +102,16 @@ impl Workspace {
                 let (parts, net) = (self.selected_parts(), self.selected_net());
                 match (&l[..], &parts[..], net) {
                     ([(_, Drawn::Symbol(_))], [part], _) => self.part_properties(*part, window, cx),
-                    ([(_, Drawn::Wire(_) | Drawn::Junction(_))], _, Some(net)) => self.net_properties(net, window, cx),
+                    ([(_, Drawn::Wire(_) | Drawn::Junction(_))], _, Some(net)) => {
+                        self.net_with_partners(net, window, cx)
+                    }
                     ([one], ..) => self.drawn_properties(*one, window, cx),
                     _ => self.many_drawn_properties(window, cx),
                 }
             }
             _ => match (self.piece_properties(window, cx), self.selected_net()) {
                 (Some(list), _) => list,
-                (_, Some(n)) => self.net_properties(n, window, cx),
+                (_, Some(n)) => self.net_with_partners(n, window, cx),
                 _ => self.board_properties(window, cx),
             },
         };

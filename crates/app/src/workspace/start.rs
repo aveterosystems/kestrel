@@ -169,9 +169,12 @@ impl Workspace {
         let weak = cx.weak_entity();
         let (leaving, handle) = (weak.clone(), window.window_handle());
         vec![
-            cx.subscribe_in(&inputs.browse, window, |this, _, e: &InputEvent, _, cx| {
+            cx.subscribe_in(&inputs.browse, window, |this, _, e: &InputEvent, window, cx| {
                 if matches!(e, InputEvent::Change) {
-                    this.fill_browser(cx);
+                    this.list_rows(cx);
+                }
+                if matches!(e, InputEvent::PressEnter { .. }) {
+                    this.choose_first_match(window, cx);
                 }
             }),
             cx.subscribe_in(&inputs.tables, window, |this, input, e: &InputEvent, _, cx| {

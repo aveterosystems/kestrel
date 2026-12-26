@@ -1,4 +1,4 @@
-//! What the editor in front holds, as rows of the browser on the left: each row picks its thing, and Shift adds it.
+//! What the editor in front holds, as rows of the Design panel: each row picks its thing, and Shift adds it.
 
 use gpui::Context;
 

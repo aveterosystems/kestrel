@@ -5,7 +5,7 @@ use std::{collections::HashSet, time::Instant};
 use ecad_connect::ItemId;
 use ecad_edit::Item;
 use ecad_model::{Board, Rect};
-use gpui::{Context, Point, ScrollStrategy};
+use gpui::{Context, Point};
 
 use crate::{
     drawings::DrawingId,
@@ -47,8 +47,8 @@ impl Workspace {
         {
             self.set_sheet(*first, cx);
         }
-        if !here && let Some(row) = self.selected_browse_row() {
-            self.browser.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
+        if !here {
+            self.browse_selected(cx);
         }
         let place = |on| from.filter(|f| f.0 == on).map(|f| f.1);
         self.show_on_board(place(DrawingId::Board), cx);

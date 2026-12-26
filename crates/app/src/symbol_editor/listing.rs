@@ -1,4 +1,4 @@
-//! What the unit on show holds, as rows of the browser on the left: its pins, drawings, texts and fields.
+//! What the unit on show holds, as rows of the Design panel: its pins, drawings, texts and fields.
 
 use ecad_edit::symbol::Item;
 

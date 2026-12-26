@@ -160,8 +160,9 @@ impl Workspace {
         self.design = Arc::new(design);
         self.edition += 1;
         self.file = file;
+        self.browse_opened();
         self.selection = Selection::Nothing;
-        self.tables.to_route = false;
+        self.tables.only = None;
         self.tool = "select";
         self.pointer.forget_design();
         self.connect(cx);

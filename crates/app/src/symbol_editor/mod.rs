@@ -10,7 +10,7 @@
 //! - `properties`: the symbol and the selection in the properties panel; `pins`: the sections of selected pins;
 //!   `figures`: the boxes figures are typed in; `choices`: the lists pins and drawings choose from; `units`: the
 //!   units, body styles and other functions of pins, and the strip under the drawing
-//! - `listing`: what it holds, as rows of the browser on the left
+//! - `listing`: what it holds, as rows of the Design panel
 //! - `commands`: the window's commands as they work here, and those that open it
 //! - `saving`: writing it into its library
 

@@ -43,7 +43,8 @@ impl Workspace {
         let picture = self.symbol_picture(page.sheet(), symbol, page.unit(symbol));
         let value = property(&symbol.properties, "Value").unwrap_or_default();
         // A part that only its value tells of, as most chips, has no room left for the sheet.
-        let about = match what_it_is(&symbol.id, page.reference(symbol)) {
+        let said = property(&symbol.properties, "Description").unwrap_or_default();
+        let about = match what_it_is(&symbol.id, page.reference(symbol), said) {
             Some(what) => format!("{what}, {}", self.design.sheet_name(at)),
             None => value.to_owned(),
         };

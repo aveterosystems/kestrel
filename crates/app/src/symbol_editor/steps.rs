@@ -69,7 +69,7 @@ impl Workspace {
         }
         self.draw_symbol(cx);
         self.check_symbol(cx);
-        self.fill_browser(cx);
+        self.list_rows(cx);
         cx.notify();
     }
 
