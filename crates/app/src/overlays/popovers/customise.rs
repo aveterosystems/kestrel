@@ -45,7 +45,19 @@ const SECTIONS: [(&str, &[&str]); 4] = [
             "Carries",
         ],
     ),
-    ("Part", &["Position", "Fabrication", "Pins", "3D model", "Library"]),
+    (
+        "Part",
+        &[
+            "Part",
+            "Variant",
+            "Include in",
+            "Position",
+            "Pins",
+            "Fabrication",
+            "3D model",
+            "Library",
+        ],
+    ),
     (
         "Several things",
         &["Arrange", "On nets", "Parts", "Vias", "Protection", "Back drilling"],

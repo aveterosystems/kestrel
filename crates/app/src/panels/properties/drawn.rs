@@ -67,7 +67,7 @@ impl Workspace {
         let labels = of(|item| matches!(item, Item::Label(_) | Item::SheetPin(..)));
         let frames = of(|item| matches!(item, Item::Sheet(_)));
         let texts = of(|item| matches!(item, Item::Text(_)));
-        let mut out = self.symbol_sections(window, cx);
+        let mut out: Vec<_> = self.fields_section(window, cx).into_iter().collect();
         // The one box for words is for labels if there are any, as it would change the texts with them.
         if !labels.is_empty() && texts.is_empty() {
             out.push(self.label_section(labels, window, cx));
@@ -75,8 +75,10 @@ impl Workspace {
             out.push(self.text_section(window, cx));
         }
         if !frames.is_empty() {
-            out.extend(self.frame_section(frames, window, cx));
+            out.extend(self.frame_section(&frames, window, cx));
         }
+        out.extend(self.include_section(window, cx));
+        out.extend(self.part_fabrication(None, window, cx));
         out
     }
 }

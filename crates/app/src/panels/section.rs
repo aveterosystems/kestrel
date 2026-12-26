@@ -36,6 +36,8 @@ impl Workspace {
             .flex()
             .flex_col()
             .flex_none()
+            .border_t_1()
+            .border_color(theme.line)
             .child(
                 div()
                     .id(key("section"))

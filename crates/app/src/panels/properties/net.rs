@@ -12,8 +12,8 @@ use crate::{
         section::list_line,
         tables::cells::{areas, widths},
     },
-    widgets::{icons, link},
     widgets::rows::{cells, pairs_two, row, text},
+    widgets::{icons, link},
     workspace::{Selection, View, Workspace},
 };
 

@@ -5,12 +5,14 @@
 //! - `list`: the parts
 //! - `banner`: what is asked about a part out of a zip
 //! - `details`: the part that is chosen; `stage`: the three drawings of it; `checked`: what the checks say of it
+//! - `footprints`: the list for the footprint of a symbol, which opens under the properties panel
 //! - `choices`: a list to choose from, over the rest
 
 mod banner;
 mod checked;
 mod choices;
 mod details;
+mod footprints;
 mod list;
 mod shelves;
 mod stage;

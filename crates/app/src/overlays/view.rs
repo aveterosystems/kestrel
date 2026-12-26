@@ -72,7 +72,7 @@ impl Workspace {
             OverlayContent::About => Some(high * 0.22),
             // These stand in the middle, as they are as high as what is in them.
             OverlayContent::Export | OverlayContent::Update | OverlayContent::Setup | OverlayContent::Parts => Some(0.),
-            OverlayContent::Popover(_) | OverlayContent::Menu(..) => None,
+            OverlayContent::Popover(_) | OverlayContent::Menu(..) | OverlayContent::Footprints => None,
         };
         let (aside, dim) = if matches!(overlay.what, OverlayContent::Update) {
             self.update_aside(window, cx)
@@ -150,6 +150,7 @@ impl Workspace {
             Some(OverlayContent::Setup) => self.setup_view(window, cx),
             Some(OverlayContent::Export) => self.export_view(window, cx),
             Some(OverlayContent::Parts) => self.parts_window(window, cx),
+            Some(OverlayContent::Footprints) => self.footprints_view(window, cx),
             Some(&OverlayContent::Popover(popover)) => self.popover_view(popover, window, cx),
             Some(OverlayContent::Menu(..)) | None => self.menu_view(window, cx),
         }

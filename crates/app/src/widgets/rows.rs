@@ -6,6 +6,35 @@ use crate::{theme::Theme, widgets::marked};
 
 pub(crate) type Rows = Vec<(SharedString, AnyElement)>;
 
+/// How wide the column of names is, and how far the words in a box stand from its edge. All values begin below each
+/// other, in a box or not.
+const NAME: f32 = 82.;
+pub(crate) const INSET: f32 = 8.;
+
+/// What a box in a row belongs to, so that it shows itself when the pointer is anywhere on the row.
+pub(crate) const ROW: &str = "row";
+
+/// A name with a box beside it, as wide as the panel lets it be.
+pub(crate) fn named(theme: &Theme, name: impl Into<SharedString>, body: Div) -> Div {
+    let name = div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .w(px(NAME))
+        .h(px(27.))
+        .pr(px(6.))
+        .text_color(theme.ink3)
+        .child(div().min_w_0().truncate().child(name.into()));
+    div()
+        .group(ROW)
+        .flex()
+        .min_h(px(29.))
+        // The words keep to the edge of the panel's text, and only the box round them reaches past it.
+        .mr(px(-INSET + 2.))
+        .child(name)
+        .child(body.flex_1().min_w_0())
+}
+
 pub(crate) fn text(s: impl Into<SharedString>) -> AnyElement {
     div().min_w_0().child(marked(s)).into_any_element()
 }
@@ -21,9 +50,8 @@ pub(crate) fn pairs(theme: &Theme, rows: Rows) -> AnyElement {
         .children(rows.into_iter().map(|(name, value)| {
             div()
                 .flex()
-                .gap(px(8.))
-                .child(div().flex_none().w(px(84.)).text_color(theme.ink3).child(name))
-                .child(div().flex_1().min_w_0().child(value))
+                .child(div().flex_none().w(px(NAME)).text_color(theme.ink3).child(name))
+                .child(div().flex_1().min_w_0().pl(px(INSET)).child(value))
         }))
         .into_any_element()
 }

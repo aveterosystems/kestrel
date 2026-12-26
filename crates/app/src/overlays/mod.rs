@@ -56,6 +56,8 @@ pub(crate) enum OverlayContent {
     Setup,
     /// The window of `parts`.
     Parts,
+    /// The list of footprints for symbols, also of `parts`.
+    Footprints,
 }
 
 /// What is open over the window now.

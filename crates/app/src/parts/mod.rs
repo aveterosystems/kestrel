@@ -8,6 +8,7 @@
 //! - `used`: the parts that this project has already
 //! - `finding`: the shelves, the search and the list
 //! - `chosen`: reading the part that is chosen, and checking it
+//! - `picking`: another footprint for symbols, from a list that opens under their properties
 //! - `footprint_files`: the file of a footprint, for the footprint editor
 //! - `symbol_files`: the library of a symbol, for the symbol editor
 //! - `stage`: the three drawings of it, with the pins that are pointed at lit in all of them
@@ -22,6 +23,7 @@ mod finding;
 mod footprint_files;
 mod importing;
 mod opening;
+mod picking;
 pub(crate) mod places;
 mod placing;
 mod reading;
@@ -44,6 +46,7 @@ use crate::{
         chosen::Part,
         finding::{Rows, Shelf},
         importing::Import,
+        picking::Picking,
         places::Places,
         stage::Stage,
         thumbs::Thumbs,
@@ -82,6 +85,8 @@ pub(crate) struct PartBrowser {
     lit: Option<usize>,
     stage: Stage,
     thumbs: Thumbs,
+    /// The list of footprints for symbols that is open, or was last.
+    picking: Picking,
     /// The list of choices that is open inside the browser.
     choosing: Option<Choosing>,
     /// Shows what could not be read in place of the parts.
@@ -134,6 +139,7 @@ impl PartBrowser {
             lit: None,
             stage: Stage::new(cx),
             thumbs: Thumbs::default(),
+            picking: Picking::default(),
             choosing: None,
             shows_notes: false,
             for_sheet: false,

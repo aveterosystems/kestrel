@@ -39,16 +39,20 @@ impl Workspace {
         buttons: Vec<Stateful<Div>>,
     ) -> AnyElement {
         let name = div()
+            .flex_1()
+            .min_w_0()
             .text_size(px(17.))
             .line_height(relative(1.25))
             .font_weight(FontWeight::SEMIBOLD)
             .overflow_hidden()
             .child(marked(title));
+        // The buttons stand beside the name alone, so that the line about it has the whole width.
+        let buttons = (!buttons.is_empty()).then(|| div().flex().flex_none().my(px(-3.)).children(buttons));
         let words = div()
             .flex_1()
             .min_w_0()
-            .child(name)
-            .children(about.map(|about| div().text_color(self.theme.ink3).child(about)));
+            .child(div().flex().items_center().child(name).children(buttons))
+            .children(about.map(|about| div().pr(px(4.)).text_color(self.theme.ink3).child(about)));
         div()
             .flex()
             .items_center()
@@ -59,9 +63,6 @@ impl Workspace {
             .pb(px(11.))
             .children(picture.map(|picture| self.picture_box(picture)))
             .child(words)
-            .when(!buttons.is_empty(), |s| {
-                s.child(div().flex().flex_none().self_start().mt(px(2.)).children(buttons))
-            })
             .into_any_element()
     }
 
@@ -86,7 +87,11 @@ impl Workspace {
 
     /// The commands of a heading as icons.
     pub(crate) fn head_commands(&self, commands: &[Named], cx: &mut Context<Self>) -> Vec<Stateful<Div>> {
-        let shown = if commands.len() > MOST { MOST - 1 } else { commands.len() };
+        let shown = if commands.len() > MOST {
+            MOST - 1
+        } else {
+            commands.len()
+        };
         let (shown, rest) = commands.split_at(shown);
         let mut buttons: Vec<_> = shown.iter().map(|(id, name)| self.head_command(id, name, cx)).collect();
         if !rest.is_empty() {

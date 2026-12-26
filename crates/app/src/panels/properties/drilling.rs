@@ -37,14 +37,25 @@ impl Workspace {
         Some(self.section("Back drilling", self.unit().name(), body, window, cx))
     }
 
-    /// Whether the pads of a part are test points, and the back drills of its plated holes if it has any.
-    pub(super) fn part_fabrication(&mut self, part: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let mut body = vec![self.test_point_tick(part, cx)];
-        let holes = self.chosen_holes(|item| matches!(item, Item::Footprint(_)));
-        if !holes.is_empty() {
-            body.extend(self.back_drill_rows(&holes, window, cx));
+    /// What machines are told about parts: whether they are in the position files and, for a `part` of the board,
+    /// whether its pads are test points and the back drills of its plated holes if it has any.
+    pub(super) fn part_fabrication(
+        &mut self,
+        part: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let mut body: Vec<_> = self.position_tick(cx).into_iter().collect();
+        let mut note = "";
+        if let Some(part) = part {
+            body.push(self.test_point_tick(part, cx));
+            let holes = self.chosen_holes(|item| matches!(item, Item::Footprint(_)));
+            if !holes.is_empty() {
+                note = self.unit().name();
+                body.extend(self.back_drill_rows(&holes, window, cx));
+            }
         }
-        self.section("Fabrication", self.unit().name(), body, window, cx)
+        (!body.is_empty()).then(|| self.section("Fabrication", note, body, window, cx))
     }
 
     fn test_point_tick(&self, part: usize, cx: &mut Context<Self>) -> AnyElement {

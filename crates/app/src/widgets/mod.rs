@@ -2,14 +2,15 @@
 //!
 //! - `buttons`: things to press; `highlight`: what lights up under the pointer
 //! - `surface`: what floats over the window, and headings on it; `rows`: names with their figures, and columns
-//! - `segments`: a row of choices with one marked; `tabs`; `ticks`: a switch with a name; `slider`
-//! - `fields`: text boxes, and buttons that open a list; `tooltip`
+//! - `chips`: small buttons that stay pressed; `segments`: a row of choices with one marked; `tabs`; `ticks`: a switch with a name; `slider`
+//! - `fields`: text boxes, and buttons that open a list, framed or for a row of the panel; `tooltip`
 //! - `marked`: names with bars and lowered letters
 //! - `sliding`: the mark that slides to what is chosen
 //! - `scrolling`: scroll bars, and bringing what has the keyboard into view
 //! - `icons`: every icon; `motion`: how things move; `place`: putting things at a place in the window
 
 mod buttons;
+mod chips;
 mod fields;
 mod highlight;
 pub(crate) mod icons;
@@ -27,6 +28,7 @@ mod ticks;
 mod tooltip;
 
 pub(crate) use buttons::*;
+pub(crate) use chips::*;
 pub(crate) use fields::*;
 pub(crate) use highlight::*;
 pub(crate) use icons::{icon, turned};

@@ -79,6 +79,15 @@ pub(crate) fn button(id: impl Into<ElementId>, name: impl Into<SharedString>, th
         .child(div().relative().child(name))
 }
 
+/// A small one without a ground of its own, for offers that should not stand out.
+pub(crate) fn small_button(id: impl Into<ElementId>, name: impl Into<SharedString>, theme: &Theme) -> Stateful<Div> {
+    button(id, name, theme)
+        .h(px(23.))
+        .px(px(7.))
+        .bg(gpui::transparent_black())
+        .text_color(theme.ink2)
+}
+
 /// The button for what a window is there to do.
 pub(crate) fn main_button(id: impl Into<ElementId>, name: impl Into<SharedString>, theme: &Theme) -> Stateful<Div> {
     let name = name.into();

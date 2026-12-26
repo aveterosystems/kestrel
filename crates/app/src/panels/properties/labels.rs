@@ -7,7 +7,7 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div,
 
 use crate::{
     drafting::Word,
-    widgets::{Seg, choice, seg},
+    widgets::{Seg, choice, rows::named, seg},
     workspace::Workspace,
 };
 
@@ -27,8 +27,8 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let body = self.word_box(Word::Text, window, cx);
-        let mut rows = vec![self.named("Name", body).into_any_element()];
+        let body = self.word_row(Word::Text, window, cx);
+        let mut rows = vec![named(&self.theme, "Name", body).into_any_element()];
         let kinds: Vec<LabelKind> = labels.iter().filter_map(|item| self.kind_of(*item)).collect();
         let is_pin = labels.iter().any(|item| matches!(item.item, Item::SheetPin(..)));
         if !is_pin && kinds.iter().all(|kind| *kind != LabelKind::Directive) {

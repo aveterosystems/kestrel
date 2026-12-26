@@ -5,12 +5,15 @@
 //! - `area`: a copper area and how it is filled; `rule_area`: a rule area and what it keeps out
 //! - `board`, `sheet`: a design with nothing selected; `part`, `net`, `drawn`, `many`: what is selected
 //! - `model_3d`: a part's 3D model, its own or Kestrel's, and how it fits
-//! - `fields`: what symbols and child sheets say, to be changed there; `labels`: the same for labels and texts
+//! - `fields`: what symbols and child sheets say, to be changed there; `footprint`: the row for the footprint;
+//!   `adding`: empty fields and new ones; `labels`: the same for labels and texts
+//! - `included`: whether a part is on the board, in the parts list and assembled; `pins`: its pins and where they lead
 //! - `lettering`: texts on the board, and whether drawings are filled
 //! - `heading`: the top of it: a picture, the name, a line about it and the buttons
 //! - `naming`: the reference and value of a part on the board
 //! - `variant`: the variant chosen: how a part differs in it, and its name
 
+mod adding;
 mod area;
 mod board;
 mod copper;
@@ -18,7 +21,9 @@ mod cover;
 mod drawn;
 mod drilling;
 mod fields;
+mod footprint;
 mod heading;
+mod included;
 mod labels;
 mod lettering;
 mod many;
@@ -26,18 +31,19 @@ mod model_3d;
 mod naming;
 mod net;
 mod part;
+mod pins;
 mod rule_area;
 mod sheet;
 mod variant;
 
-use ecad_model::{NetId, Side};
+use ecad_model::NetId;
 use ecad_nets::Item as Drawn;
 use gpui::{
-    AnyElement, Context, Div, ElementId, IntoElement, ParentElement, Stateful, Styled, Window, div, prelude::*, px, relative,
+    AnyElement, Context, Div, ElementId, IntoElement, ParentElement, Stateful, Styled, Window, div, prelude::*, px,
+    relative,
 };
 
 use crate::{
-    design::names::footprint_name,
     panels::section::scroller,
     widgets::rows::{cells, text},
     widgets::{button, link, swatch, tip},
@@ -184,18 +190,6 @@ impl Workspace {
                 .child(format!("And {} more, listed in the tables.", n - SOME))
                 .into_any_element()
         })
-    }
-
-    fn part_side(&self, i: usize) -> &'static str {
-        if self.design.board.footprints[i].side == Side::Bottom {
-            "Bottom"
-        } else {
-            "Top"
-        }
-    }
-
-    fn part_footprint(&self, i: usize) -> &str {
-        footprint_name(&self.design.board.footprints[i].library)
     }
 }
 

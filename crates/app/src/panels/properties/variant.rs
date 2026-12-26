@@ -5,7 +5,7 @@ use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, Window,
 
 use crate::{
     editing::typed::new_box,
-    widgets::{button, tick},
+    widgets::{button, rows::named, tick},
     workspace::Workspace,
 };
 
@@ -29,7 +29,7 @@ impl Workspace {
         let value = self.variant_box(VALUE, now.value.to_string(), window, cx);
         let rows = vec![
             fitted.into_any_element(),
-            self.named("Value", value).mt(px(4.)).into_any_element(),
+            named(&self.theme, "Value", value).into_any_element(),
         ];
         Some(self.section("Variant", name, rows, window, cx))
     }
@@ -54,8 +54,8 @@ impl Workspace {
             .mt(px(6.))
             .on_click(cx.listener(move |this, _, _, cx| this.rename_variant(gone.as_str().into(), None, cx)));
         let rows = vec![
-            self.named("Name", name_box).into_any_element(),
-            self.named("Description", description_box).into_any_element(),
+            named(&self.theme, "Name", name_box).into_any_element(),
+            named(&self.theme, "Description", description_box).into_any_element(),
             div().flex().child(delete).into_any_element(),
         ];
         Some(self.section("Variant", "", rows, window, cx))
@@ -71,14 +71,14 @@ impl Workspace {
         let body = self
             .editing
             .words
-            .show(&key, (shown, "", about), make, &theme, window, cx);
+            .show_in_row(&key, (shown, "", about), make, &theme, window, cx);
         let wrong = self.editing.words.wrong(&key).map(str::to_owned);
         div()
             .flex_1()
             .min_w_0()
             .debug_selector(move || format!("box {key}"))
             .child(body)
-            .children(wrong.map(|why| div().mt(px(4.)).text_color(theme.err).child(why)))
+            .children(wrong.map(|why| div().my(px(4.)).text_color(theme.err).child(why)))
     }
 
     fn variant_entered(&mut self, key: &'static str, window: &mut Window, cx: &mut Context<Self>) {

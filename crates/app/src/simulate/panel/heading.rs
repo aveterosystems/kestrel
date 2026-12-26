@@ -84,7 +84,8 @@ impl Workspace {
         };
         let at = self.design.facts.part_of.get(&*part).copied();
         let buttons = at.map(|p| {
-            self.head_button("go", "Go to it", icons::action("go", false)).on_click(cx.listener(move |this, _, _, cx| this.show_part(p, cx)))
+            self.head_button("go", "Go to it", icons::action("go", false))
+                .on_click(cx.listener(move |this, _, _, cx| this.show_part(p, cx)))
         });
         let limit = MOST_LOST * 100.;
         let about = format!("Lost on the way to {part}{way}. {within} the {limit:.0}% limit.");

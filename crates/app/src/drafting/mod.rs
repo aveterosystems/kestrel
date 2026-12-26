@@ -11,6 +11,7 @@
 //! - `carried`: what they are, and the
 //!   schematic with them on it; `fresh`: new things that follow each other
 //! - `words`: what fields, labels and sheets say, in the boxes of the properties panel
+//! - `opened`: empty fields that were opened there to be filled in
 //! - `marks`: what parts are kept out of, such as the parts list
 //! - `numbering`: giving the parts their numbers
 //! - `commands`: the commands that edit, when they can run and what they do
@@ -24,6 +25,7 @@ mod fresh;
 mod in_hand;
 mod marks;
 mod numbering;
+mod opened;
 mod saved;
 mod seen;
 mod steps;
@@ -43,6 +45,7 @@ pub(crate) use carry::whole;
 pub(crate) use fresh::Template;
 pub(crate) use marks::{Mark, Marked};
 pub(crate) use numbering::{NumberingChoices, Reach};
+pub(crate) use opened::Opened;
 pub(crate) use words::Word;
 
 /// The schematic of the open design with its way back, and what is being done to it.
@@ -62,6 +65,8 @@ pub(crate) struct Drafting {
     catching_up: Option<Task<()>>,
     /// The boxes of the properties panel.
     pub boxes: TypedBoxes<Word>,
+    /// The empty fields that are open there.
+    opened: Opened,
     /// How the parts were last asked to be numbered.
     pub numbering: NumberingChoices,
     /// The state that was saved last.
