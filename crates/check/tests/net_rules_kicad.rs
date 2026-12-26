@@ -4,18 +4,14 @@
 //! Run it with `cargo test --release -p ecad-check --test net_rules_kicad -- --ignored --nocapture`.
 
 mod boards;
+mod net_trial;
 
-use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
-use std::process::Command;
-
-use boards::names::{Key, Words, key, name_in_report, name_of};
-use boards::{corpus, draw};
+use boards::corpus;
 use ecad_check::drc::{Checked, Finding, Kind, Progress};
 use ecad_connect::Connectivity;
-use ecad_kicad::{LoadedBoard, load_board, load_settings};
 use ecad_model::*;
-use ecad_rules::{NetRange, NetRules, Rules};
+use ecad_rules::{NetRange, NetRules};
+use net_trial::Trial;
 
 const BOARDS: [&str; 4] = [
     "pic_programmer/pic_programmer.kicad_pcb",
@@ -33,141 +29,15 @@ enum End {
     Max,
 }
 
-struct Trial {
-    folder: PathBuf,
-    path: PathBuf,
-    loaded: LoadedBoard,
-    settings: DesignSettings,
-    plain: [BTreeSet<Key>; 2],
-}
-
-impl Drop for Trial {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.folder);
-    }
-}
-
-impl Trial {
-    fn new(path: &Path) -> Self {
-        let loaded = load_board(path).unwrap();
-        let settings = load_settings(path, &loaded).unwrap();
-        let folder = std::env::temp_dir().join(format!("ecad-net-rules-{}", std::process::id()));
-        std::fs::create_dir_all(&folder).unwrap();
-        let copy = folder.join("board.kicad_pcb");
-        std::fs::copy(path, &copy).unwrap();
-        std::fs::copy(path.with_extension("kicad_pro"), folder.join("board.kicad_pro")).unwrap();
-        let mut trial = Self {
-            folder,
-            path: copy,
-            loaded,
-            settings,
-            plain: Default::default(),
-        };
-        let plain = trial.found(None, &trial.loaded.board.net_routing.clone());
-        trial.plain = plain;
-        trial
-    }
-
-    fn rules(&self) -> Rules {
-        Rules::new(&self.loaded.board, &self.settings, draw)
-    }
-
-    /// Everything that KiCad finds and that we find with this rule file.
-    fn found(
-        &self,
-        text: Option<&str>,
-        routing: &std::sync::Arc<std::collections::BTreeMap<std::sync::Arc<str>, NetRouting>>,
-    ) -> [BTreeSet<Key>; 2] {
-        let text = text.unwrap_or("(version 1)\n");
-        std::fs::write(self.path.with_extension("kicad_dru"), text).unwrap();
-        let board = Board {
-            custom_rules: Some(text.into()),
-            net_routing: routing.clone(),
-            ..self.loaded.board.clone()
-        };
-        let checked = Checked::new(Rules::new(&board, &self.settings, draw), &Progress::default()).unwrap();
-        assert_eq!(checked.rules().problems(), []);
-        let findings = checked.findings().into_iter();
-        let ours = findings.filter(|f| f.severity != Severity::Ignore);
-        [self.by_kicad(), ours.map(|f| self.key(&f)).collect()]
-    }
-
-    fn by_kicad(&self) -> BTreeSet<Key> {
-        let report = self.path.with_extension("json");
-        let run = Command::new("/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli")
-            .args(["pcb", "drc", "--format", "json", "--severity-all", "--all-track-errors"])
-            .args(["--units", "mm", "-o"])
-            .arg(&report)
-            .arg(&self.path)
-            .output()
-            .unwrap();
-        assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-        let json: serde_json::Value = serde_json::from_slice(&std::fs::read(report).unwrap()).unwrap();
-        let text = String::from_utf8_lossy(&self.loaded.tree.to_bytes()).into_owned();
-        let words = Words::of(&text);
-        let of = |one: &serde_json::Value| {
-            let kind = one["type"].as_str().unwrap();
-            let items = one["items"].as_array().unwrap().iter();
-            let names = match is_about_net(kind) {
-                true => items.map(boards::names::nets_in_report).collect(),
-                false => items.map(|item| name_in_report(item, &words)).collect(),
-            };
-            key(kind, names)
-        };
-        json["violations"].as_array().unwrap().iter().map(of).collect()
-    }
-
-    fn key(&self, finding: &Finding) -> Key {
-        let kind = finding.kind.key();
-        let items = finding.items.iter();
-        let names = match is_about_net(kind) {
-            true => items.map(|&id| boards::names::net_of(&self.loaded, id)).collect(),
-            false => items.map(|&id| name_of(&self.loaded, id)).collect(),
-        };
-        key(kind, names)
-    }
-
-    /// What KiCad and we find of a kind that is not found without the settings.
-    fn brought(&self, net: NetId, kind: Kind, change: impl FnOnce(&mut NetRules)) -> [BTreeSet<Key>; 2] {
-        let rules = self.rules();
-        let mut settings = rules.net_rules(net);
-        change(&mut settings);
-        let done = rules.change_nets(&[(net, settings)]).unwrap();
-        let found = self.found(done.custom_rules.as_deref(), &done.net_routing);
-        let mut new = found.into_iter().zip(&self.plain).map(|(found, plain)| {
-            let new = found.difference(plain).filter(|(k, _)| k == kind.key());
-            new.cloned().collect::<BTreeSet<Key>>()
-        });
-        [new.next().unwrap(), new.next().unwrap()]
-    }
-
-    /// How long KiCad says a net is, once a limit makes it say so.
-    fn length_by_kicad(&self, net: NetId) -> Nm {
-        self.brought(net, Kind::Length, |own| own.length.max = Some(1));
-        let report = std::fs::read(self.path.with_extension("json")).unwrap();
-        let json: serde_json::Value = serde_json::from_slice(&report).unwrap();
-        let mut all = json["violations"].as_array().unwrap().iter();
-        let one = all.find(|one| one["type"] == Kind::Length.key()).unwrap();
-        let said = one["description"].as_str().unwrap();
-        let figure = said.split("actual ").nth(1).and_then(|rest| rest.split(' ').next());
-        mm(figure.unwrap_or_else(|| panic!("{said}")).parse().unwrap())
-    }
-
-    /// The net with the most tracks that also has vias, if the board has vias, but no more of either than KiCad tells.
-    fn net(&self) -> NetId {
-        let board = &self.loaded.board;
-        let count = |net: NetId| {
-            let tracks = board.tracks.iter().filter(|t| t.net == net).count();
-            (tracks, board.vias.iter().filter(|v| v.net == net).count())
-        };
-        let nets = (1..board.nets.len() as u32).map(NetId);
-        let fits = nets.filter(|net| count(*net).0 < 150 && !board.zones.iter().any(|z| z.net == *net));
-        fits.max_by_key(|net| (count(*net).1.min(1), count(*net).0)).unwrap()
-    }
-}
-
-fn is_about_net(kind: &str) -> bool {
-    [Kind::Length, Kind::ViaCount].iter().any(|k| k.key() == kind)
+/// The net with the most tracks that also has vias, if the board has vias, but no more of either than KiCad tells.
+fn net(board: &Board) -> NetId {
+    let count = |net: NetId| {
+        let tracks = board.tracks.iter().filter(|t| t.net == net).count();
+        (tracks, board.vias.iter().filter(|v| v.net == net).count())
+    };
+    let nets = (1..board.nets.len() as u32).map(NetId);
+    let fits = nets.filter(|net| count(*net).0 < 150 && !board.zones.iter().any(|z| z.net == *net));
+    fits.max_by_key(|net| (count(*net).1.min(1), count(*net).0)).unwrap()
 }
 
 fn set(range: &mut NetRange, end: End, figure: Nm) {
@@ -184,7 +54,8 @@ fn limits_of_a_net_are_broken_where_kicad_says() {
     let mut told = 0;
     for name in BOARDS {
         let trial = Trial::new(&corpus().join("kicad/demos").join(name));
-        let (board, net) = (&trial.loaded.board, trial.net());
+        let board = &trial.loaded.board;
+        let net = net(board);
         let least = &board.limits;
         println!("{name}, {}", board.nets[net.0 as usize].name);
         let widths: Vec<Nm> = board.tracks.iter().filter(|t| t.net == net).map(|t| t.width).collect();
@@ -267,7 +138,8 @@ fn limits_of_a_net_are_broken_where_kicad_says() {
 fn clearances_and_layers_of_a_net_are_broken_where_kicad_says() {
     for name in BOARDS {
         let trial = Trial::new(&corpus().join("kicad/demos").join(name));
-        let (board, net) = (&trial.loaded.board, trial.net());
+        let board = &trial.loaded.board;
+        let net = net(board);
         println!("{name}, {}", board.nets[net.0 as usize].name);
         let of = |gap: Nm| trial.brought(net, Kind::Clearance, |own| own.clearance.min = Some(gap));
         let nearest = nearest_gap(&trial, net);
@@ -313,60 +185,4 @@ fn nearest_gap(trial: &Trial, net: NetId) -> Nm {
     };
     let gaps = checked.findings().into_iter().filter(is_of_net).filter_map(|f| f.found);
     gaps.min().unwrap()
-}
-
-/// Names that KiCad's own schematics give, or let one type.
-const NAMES: [&str; 12] = [
-    "/Power supply/+3V3",
-    "it's",
-    "say \"hi\"",
-    "/MCU/~{RST}",
-    "D[0..7]",
-    "Größe µ 信号",
-    "back\\slash",
-    "Net-(U1-Pad(3))",
-    "{braces}",
-    "$5",
-    "50% #1",
-    "A && B == 'C'",
-];
-
-#[test]
-#[ignore = "needs KiCad"]
-fn kicad_reads_every_kind_of_name() {
-    let folder = std::env::temp_dir().join(format!("ecad-net-names-{}", std::process::id()));
-    std::fs::create_dir_all(&folder).unwrap();
-    let path = folder.join("names.kicad_pcb");
-    let quoted = |name: &str| name.replace('\\', "\\\\").replace('"', "\\\"");
-    let mut text = String::from(
-        "(kicad_pcb (version 20241229) (generator \"test\") (general (thickness 1.6))
-        (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal) (25 \"Edge.Cuts\" user)) (net 0 \"\")\n",
-    );
-    for (n, name) in NAMES.iter().chain(&["plain"]).enumerate() {
-        let n = n + 1;
-        text += &format!("(net {n} \"{}\")\n", quoted(name));
-        text += &format!("(segment (start 0 {n}) (end 5 {n}) (width 0.25) (layer \"F.Cu\") (net {n})");
-        text += &format!(" (uuid \"00000000-0000-0000-0000-0000000000{n:02}\"))\n");
-    }
-    std::fs::write(&path, text + ")").unwrap();
-    std::fs::write(path.with_extension("kicad_pro"), "{}").unwrap();
-    let trial = Trial::new(&path);
-    let rules = trial.rules();
-    let nets = (1..=NAMES.len() as u32).map(NetId);
-    let settings = nets.map(|net| {
-        let mut own = rules.net_rules(net);
-        own.track_width.min = Some(mm(0.3));
-        (net, own)
-    });
-    let done = rules.change_nets(&settings.collect::<Vec<_>>()).unwrap();
-    let [theirs, ours] = trial.found(done.custom_rules.as_deref(), &done.net_routing);
-    let _ = std::fs::remove_dir_all(&folder);
-    let widths = |all: BTreeSet<Key>| {
-        all.into_iter()
-            .filter(|(kind, _)| kind == "track_width")
-            .collect::<Vec<_>>()
-    };
-    let (theirs, ours) = (widths(theirs), widths(ours));
-    assert_eq!(theirs, ours);
-    assert_eq!(ours.len(), NAMES.len(), "all but the plain one");
 }

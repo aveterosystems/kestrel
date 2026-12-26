@@ -1,5 +1,5 @@
 //! Neck-downs by hand: narrow tracks at pads are let through up to their longest length, and nowhere else. KiCad has
-//! no such check to compare with. How its own answer differs is in `net_rules_kicad`.
+//! no such check to compare with. How its own answer differs is in `net_rules_kicad_small`.
 
 mod sketch;
 
