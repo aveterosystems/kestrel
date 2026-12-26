@@ -2,11 +2,14 @@
 
 use ecad_model::Footprint;
 use ecad_render::three::{Failed, Generic, Source};
-use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, px};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
     drawings::board_3d::ModelShown,
-    widgets::rows::{Rows, pairs, pairs_two, row},
+    widgets::{
+        rows::{Rows, pairs, pairs_two, row},
+        tip,
+    },
     workspace::Workspace,
 };
 
@@ -23,7 +26,16 @@ impl Workspace {
         let (note, body) = match shown {
             ModelShown::Own => {
                 let path = footprint.models.iter().find(|m| m.visible).map_or("", |m| &*m.path);
-                ("Own", vec![pairs(&self.theme, vec![row("File", short(path))])])
+                // The folders before it leave no room for its name.
+                let name = path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned();
+                let file = div()
+                    .id("model file")
+                    .child(name)
+                    .tooltip(tip(&self.theme, path.to_owned(), String::new()));
+                (
+                    "Own",
+                    vec![pairs(&self.theme, vec![("File".into(), file.into_any_element())])],
+                )
             }
             ModelShown::Generic(generic, failed) => ("Generic", self.generic_rows(&generic, &failed)),
             ModelShown::Block(failed) => {
