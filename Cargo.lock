@@ -1388,7 +1388,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "ecad-app"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "async-channel",
  "crc32fast",
@@ -1432,7 +1432,7 @@ dependencies = [
 
 [[package]]
 name = "ecad-canvas"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "anyhow",
  "gpui",
@@ -1449,7 +1449,7 @@ dependencies = [
 
 [[package]]
 name = "ecad-check"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "clipper2-rust",
  "ecad-connect",
@@ -1466,7 +1466,7 @@ dependencies = [
 
 [[package]]
 name = "ecad-compare"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "ecad-check",
  "ecad-edit",
@@ -1477,7 +1477,7 @@ dependencies = [
 
 [[package]]
 name = "ecad-connect"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "delaunator",
  "ecad-kicad",
@@ -1489,7 +1489,7 @@ dependencies = [
 
 [[package]]
 name = "ecad-dxf"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "dxf",
  "ecad-kicad",
@@ -1498,7 +1498,7 @@ dependencies = [
 
 [[package]]
 name = "ecad-edit"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "ecad-kicad",
  "ecad-model",
@@ -1507,7 +1507,7 @@ dependencies = [
 
 [[package]]
 name = "ecad-fab"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "crc32fast",
  "ecad-edit",
@@ -1524,7 +1524,7 @@ dependencies = [
 
 [[package]]
 name = "ecad-fill"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "clipper2-rust",
  "ecad-kicad",
@@ -1538,7 +1538,7 @@ dependencies = [
 
 [[package]]
 name = "ecad-kicad"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "base64 0.23.1",
  "ecad-model",
@@ -1550,14 +1550,14 @@ dependencies = [
 
 [[package]]
 name = "ecad-model"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "regex",
 ]
 
 [[package]]
 name = "ecad-nets"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "ecad-kicad",
  "ecad-model",
@@ -1567,7 +1567,7 @@ dependencies = [
 
 [[package]]
 name = "ecad-panel"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "ecad-fab",
  "ecad-kicad",
@@ -1577,7 +1577,7 @@ dependencies = [
 
 [[package]]
 name = "ecad-parts"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "crc32fast",
  "ecad-kicad",
@@ -1591,7 +1591,7 @@ dependencies = [
 
 [[package]]
 name = "ecad-pdf"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "ecad-fab",
  "ecad-kicad",
@@ -1605,7 +1605,7 @@ dependencies = [
 
 [[package]]
 name = "ecad-render"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "bytemuck",
  "ecad-kicad",
@@ -1630,7 +1630,7 @@ dependencies = [
 
 [[package]]
 name = "ecad-route"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "ecad-check",
  "ecad-connect",
@@ -1647,14 +1647,14 @@ dependencies = [
 
 [[package]]
 name = "ecad-rules"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "ecad-model",
 ]
 
 [[package]]
 name = "ecad-sim"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "complex-bessel",
  "ecad-connect",
@@ -1668,7 +1668,7 @@ dependencies = [
 
 [[package]]
 name = "ecad-solids"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "ecad-fab",
  "ecad-kicad",
@@ -1680,7 +1680,7 @@ dependencies = [
 
 [[package]]
 name = "ecad-step"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "glam",
  "i_overlay",
@@ -1689,7 +1689,7 @@ dependencies = [
 
 [[package]]
 name = "ecad-text"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "ecad-kicad",
  "ecad-model",
@@ -1698,7 +1698,7 @@ dependencies = [
 
 [[package]]
 name = "ecad-update"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "ecad-check",
  "ecad-connect",
