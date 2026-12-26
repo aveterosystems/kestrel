@@ -41,6 +41,39 @@ impl Collected {
         if let Some(hole) = geometry::pad_hole(pad, place) {
             self.pad_hole(&hole, bare);
         }
+        self.back_drills(
+            place.apply(pad.at),
+            pad.machining.as_deref(),
+            Class::Pad,
+            THROUGH,
+            u32::MAX,
+        );
+    }
+
+    /// A ring as wide as each back drill, half in the colour of the layer it starts at and half in that of the last
+    /// layer it takes, as KiCad draws it.
+    fn back_drills(&mut self, at: Point, machining: Option<&Machining>, class: Class, layer: usize, mask: u32) {
+        let drills = machining.into_iter().flat_map(|m| m.back_drills.iter().flatten());
+        for drill in drills.collect::<Vec<_>>() {
+            let radius = drill.width as f64 / 2.0;
+            for (on, up) in [(drill.span.0, -1.0), (drill.span.1, 1.0)] {
+                let arc = Solid::Arc {
+                    c: at,
+                    radius,
+                    mid: up * PI / 2.0,
+                    half: PI / 2.0,
+                    r: radius / 8.0,
+                    back: false,
+                };
+                if let Some(prim) = Prim::new(&arc, class, layer, self.origin) {
+                    self.mark(Ink {
+                        prim: Prim { mask, ..prim },
+                        colour: on.0 as u32,
+                        ..Default::default()
+                    });
+                }
+            }
+        }
     }
 
     /// `bare` holes have no copper round them, so they get an outline.
@@ -113,6 +146,7 @@ impl Collected {
         if hole > 0.0 {
             ink(Solid::disc(v.at, hole), Palette::Hole as u32);
         }
+        self.back_drills(v.at, v.machining.as_deref(), Class::Via, VIAS, mask);
     }
 
     /// `own` is its place among the zones of the board itself, whose fills can be lit.

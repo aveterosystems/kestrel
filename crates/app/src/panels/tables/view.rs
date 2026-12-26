@@ -240,6 +240,7 @@ impl Workspace {
             (TableTab::Parts, Selection::Parts(p)) => facts.part_list.get(row).is_some_and(|x| p.contains(x)),
             (TableTab::Tracks, Selection::Tracks(t)) => t.contains(&row),
             (TableTab::Vias, Selection::Vias(v)) => v.contains(&row),
+            (TableTab::TestPoints, Selection::Parts(p)) => facts.test_points.get(row).is_some_and(|t| p == &[t.0]),
             (TableTab::Changes, _) => self.compare.comparing.as_ref().and_then(|c| c.chosen) == Some(row),
             (TableTab::Drc | TableTab::Erc, _) => {
                 let chosen = self.chosen_finding().map(|(chosen, _)| (chosen.set.tab(), chosen.at));
@@ -277,6 +278,11 @@ impl Workspace {
                 self.select(Selection::Tracks(vec![row]), false, cx);
             }
             TableTab::Vias => self.select(Selection::Vias(vec![row]), false, cx),
+            TableTab::TestPoints => {
+                if let Some(&(part, _)) = facts.test_points.get(row) {
+                    self.select(Selection::Parts(vec![part]), false, cx);
+                }
+            }
             TableTab::Changes => self.choose_difference(row, cx),
             TableTab::Drc => self.choose_finding(Set::Board, row, cx),
             TableTab::Erc => self.choose_finding(Set::Schematic, row, cx),

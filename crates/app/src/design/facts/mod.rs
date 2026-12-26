@@ -47,6 +47,8 @@ pub(crate) struct Facts {
     pub net_list: Vec<NetId>,
     /// Footprints that are parts, in reference order.
     pub part_list: Vec<usize>,
+    /// The pads that are test points, as a part and a pad of it, in the order of the parts.
+    pub test_points: Vec<(usize, usize)>,
     /// The symbols of each reference: the use of the sheet, and the symbol's place on it.
     pub symbols: HashMap<Arc<str>, Vec<(usize, u32)>>,
     /// The first part of each reference.
@@ -77,6 +79,7 @@ impl Facts {
             sheet_list: schematic::sheet_list(schematic, &symbols),
             sheets_of: schematic::sheets_of_nets(drawn, &net_of),
             copper,
+            test_points: board::test_points(board, &part_list),
             part_list,
             symbols,
             net_of,

@@ -3,6 +3,7 @@
 mod annular_width;
 mod aspect_ratio;
 mod assertions;
+mod back_drills;
 mod copper;
 pub(super) mod coupling;
 mod courtyards;
@@ -30,6 +31,7 @@ mod physical;
 mod silk;
 mod slivers;
 mod spokes;
+mod test_points;
 mod texts;
 mod track_angle;
 mod track_size;
@@ -96,6 +98,7 @@ pub(super) const ALL: &[Check] = &[
     off_centre::OFF_CENTRE,
     loose::LOOSE,
     machined::MACHINED,
+    back_drills::BACK_DRILLS,
     isolated_copper::ISOLATED,
     spokes::STARVED,
     net_copper::NET_COPPER,
@@ -124,6 +127,9 @@ pub(super) const ALL: &[Check] = &[
     microvia_stacks::MICROVIA_STACKS,
     aspect_ratio::ASPECT_RATIO,
     assertions::ASSERTIONS,
+    test_points::UNTESTED,
+    test_points::APART,
+    test_points::CLEAR_OF_PARTS,
     GAPS,
     CHANGES,
     CROSSTALK,

@@ -22,6 +22,7 @@ impl Facts {
         };
         let mut facts = (**self).clone();
         all(&mut facts.part_list);
+        facts.test_points.retain_mut(|(p, _)| now(*p).map(|n| *p = n).is_some());
         for net in &mut facts.nets {
             net.pins.retain_mut(|(p, _)| now(*p).map(|n| *p = n).is_some());
         }

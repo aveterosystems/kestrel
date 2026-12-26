@@ -114,7 +114,7 @@ impl Workspace {
             );
         }
         body.push(note(SOURCES.into()));
-        body.push(note(self.where_signals_are_kept()));
+        body.push(note(self.kept_beside_board()));
         let page = div()
             .id("page")
             .pl(px(16.))
@@ -242,7 +242,8 @@ impl Workspace {
         cx.notify();
     }
 
-    fn where_signals_are_kept(&self) -> String {
+    /// That KiCad lacks the checks of a page, and the file they are kept in.
+    pub(super) fn kept_beside_board(&self) -> String {
         let file = self.design.file.as_ref().map(|file| project_file::beside(&file.path));
         let name = file.as_ref().and_then(|file| file.file_name());
         let place = name.map_or(String::new(), |name| {

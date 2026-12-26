@@ -13,39 +13,65 @@ fn holes_are_the_same() {
         let Ok(loaded) = ecad_kicad::load_board(&export.board()) else {
             continue;
         };
-        let set = exports::ours(export, &loaded.board, &exports::options());
-        let ours = set.files.iter().filter(|f| f.name.ends_with(".drl"));
-        let mut ours = by_function(ours.map(|f| f.text().to_owned()));
-        let theirs = by_function(their_files(export));
-        if theirs.is_empty() {
+        let Some(compared) = compare(export, &loaded.board) else {
             println!("{}: KiCad has no drill files", export.name);
             continue;
-        }
+        };
         boards += 1;
-        for (function, theirs) in theirs {
-            let ours = ours.remove(&function).unwrap_or_default();
-            wrong.extend(ours.faults.iter().map(|f| format!("{} {function}: {f}", export.name)));
-            holes += ours.holes.len();
-            slots += ours.holes.iter().filter(|h| h.from != h.to).count();
-            let (extra, missing) = unmatched(&ours.holes, &theirs.holes);
-            if !extra.is_empty() || !missing.is_empty() {
-                let (a, b) = (&extra[..extra.len().min(3)], &missing[..missing.len().min(3)]);
-                let counts = (extra.len(), missing.len(), theirs.holes.len());
-                wrong.push(format!(
-                    "{} {function}: {counts:?} extra {a:?}, missing {b:?}",
-                    export.name
-                ));
-            }
-        }
-        let left = ours.into_iter().filter(|(_, d)| !d.holes.is_empty());
-        // Of the two back-drills that a via can have, KiCad 10.0.0 leaves out the second, and later ones do not.
-        let is_second =
-            |f: &str| export.name.ends_with("_backdrill") && f.starts_with("NonPlated") && f.ends_with("Blind");
-        let left = left.filter(|(f, _)| !is_second(f));
-        wrong.extend(left.map(|(f, _)| format!("{}: {f} is only ours", export.name)));
+        holes += compared.holes;
+        slots += compared.slots;
+        wrong.extend(compared.wrong);
     }
     println!("{boards} boards, {holes} holes, {slots} of them slots");
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// What was compared on one board, and what differs.
+pub struct Compared {
+    pub holes: usize,
+    pub slots: usize,
+    pub wrong: Vec<String>,
+}
+
+/// Our drill files of a board beside KiCad's. `None` when KiCad made none.
+pub fn compare(export: &Export, board: &ecad_model::Board) -> Option<Compared> {
+    let set = exports::ours(export, board, &exports::options());
+    let ours = set.files.iter().filter(|f| f.name.ends_with(".drl"));
+    let mut ours = by_function(ours.map(|f| f.text().to_owned()));
+    let theirs = by_function(their_files(export));
+    if theirs.is_empty() {
+        return None;
+    }
+    let mut out = Compared {
+        holes: 0,
+        slots: 0,
+        wrong: vec![],
+    };
+    for (function, theirs) in theirs {
+        let ours = ours.remove(&function).unwrap_or_default();
+        out.wrong
+            .extend(ours.faults.iter().map(|f| format!("{} {function}: {f}", export.name)));
+        out.holes += ours.holes.len();
+        out.slots += ours.holes.iter().filter(|h| h.from != h.to).count();
+        let (extra, missing) = unmatched(&ours.holes, &theirs.holes);
+        if !extra.is_empty() || !missing.is_empty() {
+            let (a, b) = (&extra[..extra.len().min(3)], &missing[..missing.len().min(3)]);
+            let counts = (extra.len(), missing.len(), theirs.holes.len());
+            out.wrong.push(format!(
+                "{} {function}: {counts:?} extra {a:?}, missing {b:?}",
+                export.name
+            ));
+        }
+    }
+    let left = ours.into_iter().filter(|(_, d)| !d.holes.is_empty());
+    // Of the two back-drills that a via can have, KiCad 10.0.0 leaves out the second, the one from the bottom, and
+    // later ones do not.
+    let has_second = export.name.ends_with("_backdrill") || export.name.starts_with("marked_");
+    let is_second = |f: &str| has_second && f.starts_with("NonPlated") && f.ends_with("Blind");
+    let left = left.filter(|(f, _)| !is_second(f));
+    out.wrong
+        .extend(left.map(|(f, _)| format!("{}: {f} is only ours", export.name)));
+    Some(out)
 }
 
 fn their_files(export: &Export) -> impl Iterator<Item = String> {

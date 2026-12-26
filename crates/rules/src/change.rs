@@ -27,6 +27,7 @@ impl Change {
             || old.stackup != new.stackup
             || old.spans != new.spans
             || old.signal_checks != new.signal_checks
+            || old.test_points != new.test_points
             || old.via_rules != new.via_rules
             || old.limits != new.limits
             || old.classes != new.classes

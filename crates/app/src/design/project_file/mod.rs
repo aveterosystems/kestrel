@@ -1,9 +1,14 @@
 //! The project's own file, which stands beside KiCad's and has what they have no place for: which layers vias may run
-//! between, the via rules, the choices of output sets that a KiCad job set cannot hold, and what the checks of return
+//! between, the via rules, the checks of test points, the choices of output sets that a KiCad job set cannot hold, and what the checks of return
 //! paths and crosstalk look at.
+//!
+//! - `via_rules`: the via rules as the file has them; `test_points`: the checks of test points
 //!
 //! It is JSON with a version number. What this version does not know in it is kept, and a file that it cannot read, or
 //! that is from a newer version, is never written over.
+
+mod test_points;
+mod via_rules;
 
 use std::{
     fs,
@@ -12,11 +17,10 @@ use std::{
 };
 
 use ecad_edit::signal_checks_fit;
-use ecad_model::{Board, LayerId, Nm, SignalChecks, ViaRules, ViaSpan};
+use ecad_model::{Board, LayerId, Nm, SignalChecks, TestPointChecks, ViaRules, ViaSpan};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::via_rules_file;
 use crate::PROJECT_ENDING;
 
 /// The newest version that is known here.
@@ -89,17 +93,19 @@ pub(crate) fn beside(path: &Path) -> PathBuf {
 /// Puts what the file says of a board into the board. `Err` has what to tell the user, and then what can be read is in.
 pub(super) fn read_into(board: &mut Board, file: &Path) -> Result<(), String> {
     let all = read(file)?;
-    board.via_rules = via_rules_file::read(all.get(via_rules_file::KEY)).into();
+    board.via_rules = via_rules::read(all.get(via_rules::KEY)).into();
     let (spans, is_whole) = spans_in(&all, board);
     board.spans = spans.into();
     let checks = checks_in(&all);
     board.signal_checks = checks.clone().unwrap_or_default().into();
+    let test_points = test_points::read(all.get(test_points::KEY));
+    board.test_points = test_points.clone().unwrap_or_default().into();
     if !is_whole {
         return Err(
             "Some via spans of the project are between layers that this board does not have. They are left out.".into(),
         );
     }
-    checks.map(|_| ())
+    checks.and(test_points).map(|_| ())
 }
 
 /// What the file has to say for a board. `None` when it says that already.
@@ -109,7 +115,8 @@ pub(super) fn read_into(board: &mut Board, file: &Path) -> Result<(), String> {
 pub(crate) fn text(board: &Board, file: &Path) -> Result<Option<Vec<u8>>, String> {
     let has_own = !board.spans.is_empty()
         || *board.signal_checks != SignalChecks::default()
-        || *board.via_rules != ViaRules::default();
+        || *board.via_rules != ViaRules::default()
+        || *board.test_points != TestPointChecks::default();
     let mut all = match read(file) {
         Ok(all) => all,
         // Nothing was read from it, and there is nothing to put into it.
@@ -119,8 +126,9 @@ pub(crate) fn text(board: &Board, file: &Path) -> Result<Option<Vec<u8>>, String
     let same_spans = spans_in(&all, board).0 == **board.spans;
     // Checks the file has wrong stay there until other ones are set.
     let same_checks = checks_in(&all).unwrap_or_default() == *board.signal_checks;
-    let same_rules = via_rules_file::read(all.get(via_rules_file::KEY)) == *board.via_rules;
-    if same_spans && same_checks && same_rules {
+    let same_rules = via_rules::read(all.get(via_rules::KEY)) == *board.via_rules;
+    let same_test_points = test_points::read(all.get(test_points::KEY)).unwrap_or_default() == *board.test_points;
+    if same_spans && same_checks && same_rules && same_test_points {
         return Ok(None);
     }
     all.insert("version".into(), VERSION.into());
@@ -133,9 +141,13 @@ pub(crate) fn text(board: &Board, file: &Path) -> Result<Option<Vec<u8>>, String
         let checks = serde_json::to_value(Checks::from(&*board.signal_checks)).map_err(|e| e.to_string())?;
         all.insert(CHECKS.into(), checks);
     }
-    match via_rules_file::value(&board.via_rules)? {
-        Some(rules) => all.insert(via_rules_file::KEY.into(), rules),
-        None => all.remove(via_rules_file::KEY),
+    match via_rules::value(&board.via_rules)? {
+        Some(rules) => all.insert(via_rules::KEY.into(), rules),
+        None => all.remove(via_rules::KEY),
+    };
+    match test_points::value(&board.test_points)? {
+        Some(checks) => all.insert(test_points::KEY.into(), checks),
+        None => all.remove(test_points::KEY),
     };
     let mut text = serde_json::to_vec_pretty(&all).map_err(|e| e.to_string())?;
     text.push(b'\n');
@@ -249,151 +261,4 @@ fn spans_in(all: &Map<String, Value>, board: &Board) -> (Vec<ViaSpan>, bool) {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-
-    use super::*;
-
-    struct File(PathBuf);
-
-    impl File {
-        fn new(name: &str) -> Self {
-            let name = format!("ecad-project-{name}-{}.{PROJECT_ENDING}", std::process::id());
-            Self(std::env::temp_dir().join(name))
-        }
-
-        fn with(self, text: &str) -> Self {
-            fs::write(&self.0, text).unwrap();
-            self
-        }
-    }
-
-    impl Drop for File {
-        fn drop(&mut self) {
-            let _ = fs::remove_file(&self.0);
-        }
-    }
-
-    fn span(from: u8, to: u8, is_micro: bool) -> ViaSpan {
-        ViaSpan {
-            layers: (LayerId(from), LayerId(to)),
-            is_micro,
-        }
-    }
-
-    fn board(spans: Vec<ViaSpan>) -> Board {
-        Board {
-            spans: spans.into(),
-            ..crate::example::design().board
-        }
-    }
-
-    #[test]
-    fn spans_come_back_and_the_rest_of_the_file_stays() {
-        let file = File::new("rest").with(r#"{"version": 1, "review": {"by": "sam"}}"#);
-        let with = board(vec![span(0, 7, false), span(0, 1, true)]);
-        write_whole(&text(&with, &file.0).unwrap().unwrap(), &file.0).unwrap();
-        let mut read = board(vec![]);
-        assert_eq!(read_into(&mut read, &file.0), Ok(()));
-        assert_eq!(read.spans, with.spans);
-        assert_eq!(text(&read, &file.0), Ok(None), "nothing is new");
-        read.spans = Arc::default();
-        let without = String::from_utf8(text(&read, &file.0).unwrap().unwrap()).unwrap();
-        assert!(without.contains("sam") && !without.contains(SPANS), "{without}");
-    }
-
-    #[test]
-    fn a_part_is_changed_and_the_rest_stays() {
-        let file = File::new("part").with(r#"{"version": 1, "via_spans": [{"from": "F.Cu", "to": "B.Cu"}]}"#);
-        change_part(&file.0, "sets", |all| {
-            all.insert("fab".into(), 3.into());
-        })
-        .unwrap();
-        assert_eq!(part(&file.0, "sets").unwrap().unwrap()["fab"], 3);
-        change_part(&file.0, "sets", |all| {
-            all.remove("fab");
-        })
-        .unwrap();
-        assert_eq!(part(&file.0, "sets"), Ok(None));
-        assert!(fs::read_to_string(&file.0).unwrap().contains("via_spans"));
-        let newer = File::new("newer").with(r#"{"version": 2}"#);
-        assert!(
-            change_part(&newer.0, "sets", |_| {}).is_err(),
-            "a newer file is never written over"
-        );
-    }
-
-    #[test]
-    fn signal_checks_come_back_in_units_people_type_and_the_rest_stays() {
-        let file = File::new("checks").with(r#"{"version": 1, "review": {"by": "sam"}}"#);
-        let mut with = board(vec![]);
-        with.signal_checks = Arc::new(SignalChecks {
-            crosstalk: true,
-            classes: vec!["HighSpeed".into()],
-            return_distance: 2_540_000,
-            ..SignalChecks::default()
-        });
-        let written = text(&with, &file.0).unwrap().unwrap();
-        let words = String::from_utf8(written.clone()).unwrap();
-        assert!(
-            words.contains("\"return_distance_mm\": 2.54") && words.contains("sam"),
-            "{words}"
-        );
-        write_whole(&written, &file.0).unwrap();
-        let mut read = board(vec![]);
-        assert_eq!(read_into(&mut read, &file.0), Ok(()));
-        assert_eq!(read.signal_checks, with.signal_checks);
-        assert_eq!(text(&read, &file.0), Ok(None), "nothing is new");
-        read.signal_checks = Arc::default();
-        let without = String::from_utf8(text(&read, &file.0).unwrap().unwrap()).unwrap();
-        assert!(!without.contains(CHECKS) && without.contains("sam"), "{without}");
-    }
-
-    #[test]
-    fn signal_checks_that_cannot_be_are_told_of_left_off_and_kept_in_the_file() {
-        let wrong = r#"{"version": 1, "signal_checks": {"crosstalk": true, "crosstalk_limit_percent": 90}}"#;
-        let file = File::new("wrong checks").with(wrong);
-        let mut read = board(vec![]);
-        assert!(read_into(&mut read, &file.0).unwrap_err().contains("50 %"));
-        assert_eq!(*read.signal_checks, SignalChecks::default());
-        assert_eq!(text(&read, &file.0), Ok(None));
-    }
-
-    #[test]
-    fn via_rules_come_back_and_go_when_they_are_kicads() {
-        let file = File::new("rules");
-        let mut with = board(vec![]);
-        Arc::make_mut(&mut with.via_rules).in_pad = ecad_model::ViaInPad::Refused;
-        write_whole(&text(&with, &file.0).unwrap().unwrap(), &file.0).unwrap();
-        let mut read = board(vec![]);
-        assert_eq!(read_into(&mut read, &file.0), Ok(()));
-        assert_eq!(read.via_rules, with.via_rules);
-        let without = String::from_utf8(text(&board(vec![]), &file.0).unwrap().unwrap()).unwrap();
-        assert!(!without.contains(via_rules_file::KEY), "{without}");
-    }
-
-    #[test]
-    fn a_project_without_spans_gets_no_file() {
-        assert_eq!(text(&board(vec![]), &File::new("none").0), Ok(None));
-    }
-
-    #[test]
-    fn a_file_that_is_not_understood_is_never_written_over() {
-        for bad in [r#"{"version": 2}"#, "{", r#"{"via_spans": []}"#, "[]"] {
-            let file = File::new("bad").with(bad);
-            assert!(read_into(&mut board(vec![]), &file.0).is_err(), "{bad}");
-            assert!(text(&board(vec![span(0, 7, false)]), &file.0).is_err(), "{bad}");
-            assert_eq!(text(&board(vec![]), &file.0), Ok(None), "{bad}");
-        }
-    }
-
-    #[test]
-    fn spans_of_layers_that_are_gone_are_told_of_and_stay_in_the_file() {
-        let spans = r#"[{"from": "In1.Cu", "to": "F.Cu"}, {"from": "F.Cu", "to": "In40.Cu"}, 7]"#;
-        let file = File::new("gone").with(&format!(r#"{{"version": 1, "via_spans": {spans}}}"#));
-        let mut read = board(vec![]);
-        assert!(read_into(&mut read, &file.0).is_err());
-        assert_eq!(**read.spans, [span(0, 7, false), span(0, 1, false)]);
-        assert_eq!(text(&read, &file.0), Ok(None));
-    }
-}
+mod tests;

@@ -203,6 +203,7 @@ impl Workspace {
             Some(TableTab::Nets) => "nets",
             Some(TableTab::Tracks) => "tracks",
             Some(TableTab::Vias) => "vias",
+            Some(TableTab::TestPoints) => "test-points",
             Some(TableTab::Changes) => "changes",
             Some(TableTab::Drc) => "board-checks",
             Some(TableTab::Erc) => "schematic-checks",

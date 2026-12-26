@@ -3,7 +3,7 @@
 //! A box shows what the board says until someone types in it. Enter, or leaving the box, makes the change, which is
 //! one step. What cannot be read or done is said under the box, and changes nothing.
 
-use ecad_edit::{AreaSetting, Command, Item, Setting, TextSetting};
+use ecad_edit::{AreaSetting, Command, Item, Setting, TextSetting, is_plated_hole};
 use ecad_model::{Board, Point, Zone};
 use gpui::{Context, Div, ParentElement, Styled, Window, div, px};
 
@@ -22,6 +22,9 @@ pub(crate) enum Figure {
     Width,
     ViaSize,
     ViaHole,
+    /// How wide the back drills from the top of the selected holes are, and below those from the bottom.
+    BackDrillTop,
+    BackDrillBottom,
     Clearance,
     SmallestWidth,
     SpokeGap,
@@ -59,6 +62,7 @@ impl Figure {
             Self::Width => "Width",
             Self::ViaSize => "Diameter",
             Self::ViaHole => "Hole",
+            Self::BackDrillTop | Self::BackDrillBottom => "Width",
             Self::Clearance => "Clearance",
             Self::SmallestWidth => "Smallest width",
             Self::SpokeGap => "Gap round pads",
@@ -95,11 +99,26 @@ impl Figure {
             (Self::Width, Item::Shape(n)) => Some(board.shapes.get(n as usize)?.width as f64),
             (Self::ViaSize, Item::Via(n)) => Some(board.vias.get(n as usize)?.size as f64),
             (Self::ViaHole, Item::Via(n)) => Some(board.vias.get(n as usize)?.drill as f64),
+            (Self::BackDrillTop | Self::BackDrillBottom, _) => self.back_drill_of(board, item),
             (Self::TextHeight, Item::Text(n)) => Some(board.texts.get(n as usize)?.style.size.1 as f64),
             (Self::TextThickness, Item::Text(n)) => Some(board.texts.get(n as usize)?.style.thickness? as f64),
             (_, Item::Zone(n)) => self.of_area(board.zones.get(n as usize)?),
             _ => None,
         }
+    }
+
+    /// How wide the back drill of a via is, or that of the first plated hole of a part, from the side the box is for.
+    fn back_drill_of(self, board: &Board, item: Item) -> Option<f64> {
+        let machining = match item {
+            Item::Via(n) => board.vias.get(n as usize)?.machining.as_deref(),
+            Item::Footprint(n) => {
+                let pads = &board.footprints.get(n as usize)?.pads;
+                pads.iter().find(|pad| is_plated_hole(pad))?.machining.as_deref()
+            }
+            _ => None,
+        };
+        let side = usize::from(self == Self::BackDrillBottom);
+        Some(machining?.back_drills[side]?.width as f64)
     }
 
     fn of_area(self, area: &Zone) -> Option<f64> {
@@ -130,6 +149,8 @@ impl Figure {
             Self::Width => Setting::Width(length()?),
             Self::ViaSize => Setting::ViaSize(length()?),
             Self::ViaHole => Setting::ViaDrill(length()?),
+            Self::BackDrillTop => Setting::BackDrillWidth(0, length()?),
+            Self::BackDrillBottom => Setting::BackDrillWidth(1, length()?),
             Self::Clearance => Setting::Area(AreaSetting::Clearance(length()?)),
             Self::SmallestWidth => Setting::Area(AreaSetting::SmallestWidth(length()?)),
             Self::SpokeGap => Setting::Area(AreaSetting::SpokeGap(length()?)),

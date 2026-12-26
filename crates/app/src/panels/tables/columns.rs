@@ -63,10 +63,11 @@ pub(crate) const TABS: [(TableTab, &str); 3] = [
 ];
 
 /// The kinds of thing the list can hold.
-pub(crate) const LISTED: [(TableTab, &str); 4] = [
+pub(crate) const LISTED: [(TableTab, &str); 5] = [
     (TableTab::Nets, "Nets"),
     (TableTab::Tracks, "Tracks"),
     (TableTab::Vias, "Vias"),
+    (TableTab::TestPoints, "Test points"),
     (TableTab::Changes, "Changes"),
 ];
 
@@ -74,7 +75,7 @@ pub(crate) const LISTED: [(TableTab, &str); 4] = [
 pub(crate) fn tab_of(table: TableTab) -> TableTab {
     match table {
         TableTab::Erc => TableTab::Drc,
-        TableTab::Tracks | TableTab::Vias | TableTab::Changes => TableTab::Nets,
+        TableTab::Tracks | TableTab::Vias | TableTab::TestPoints | TableTab::Changes => TableTab::Nets,
         _ => table,
     }
 }
@@ -116,6 +117,8 @@ const OF_VIAS: &[Column] = &[
     num("Position", 34.),
 ];
 
+const OF_TEST_POINTS: &[Column] = &[col("Net", 0.), col("Pad", 16.), col("Side", 14.), num("Position", 34.)];
+
 impl Table<'_> {
     pub(crate) fn columns(&self) -> Cow<'static, [Column]> {
         if let (TableTab::Parts, Some(bom)) = (self.tab, self.bom) {
@@ -126,6 +129,7 @@ impl Table<'_> {
             TableTab::Parts => OF_PARTS,
             TableTab::Tracks => OF_TRACKS,
             TableTab::Vias => OF_VIAS,
+            TableTab::TestPoints => OF_TEST_POINTS,
             TableTab::Changes => OF_CHANGES,
             TableTab::Drc => OF_BOARD,
             TableTab::Erc => OF_SCHEMATIC,
@@ -151,6 +155,7 @@ impl Table<'_> {
                 .map_or(design.facts.part_list.len(), |bom| bom.list.lines.len()),
             TableTab::Tracks => design.board.tracks.len(),
             TableTab::Vias => design.board.vias.len(),
+            TableTab::TestPoints => design.facts.test_points.len(),
             TableTab::Changes => self.changes.map_or(0, <[_]>::len),
             TableTab::Drc | TableTab::Erc => self.found.map_or(0, |found| found.findings.all.len()),
         }

@@ -8,23 +8,20 @@ use std::fmt::Write;
 
 use ecad_model::Machining;
 
+use super::UNSAVED;
 use super::Writer;
 use super::fragment::Fragment;
-use super::pad::swap_front;
+use super::pad::{replace_word, swap_front};
 use crate::{Error, Node, length, number, quote};
+
+/// KiCad's words for the back drill from the top and that from the bottom.
+const BACK_DRILL_WORDS: [&str; 2] = ["backdrill", "tertiary_drill"];
 
 impl Writer<'_> {
     /// The words for a new pad or via, each with a space before it.
     pub fn fresh_machining(&self, machining: Option<&Machining>) -> String {
-        let mut out = String::new();
+        let mut out = self.back_drill_words(machining);
         let Some(machining) = machining else { return out };
-        for (word, drill) in ["backdrill", "tertiary_drill"].into_iter().zip(machining.back_drills) {
-            if let Some(drill) = drill {
-                let [from, to] = [drill.span.0, drill.span.1].map(|l| quote(self.names.layer(l)));
-                // Writing to a string cannot fail.
-                let _ = write!(out, " ({word} (size {}) (layers {from} {to}))", length(drill.width));
-            }
-        }
         for (side, recess) in ["front", "back"].into_iter().zip(machining.recesses) {
             let Some(recess) = recess else { continue };
             let kind = if recess.cone.is_some() {
@@ -44,6 +41,41 @@ impl Writer<'_> {
             out.push(')');
         }
         out
+    }
+
+    /// The words for the back drills of a pad or via, each with a space before it. The one from the top is first.
+    pub fn back_drill_words(&self, machining: Option<&Machining>) -> String {
+        let mut out = String::new();
+        let Some(machining) = machining else { return out };
+        for (word, drill) in BACK_DRILL_WORDS.into_iter().zip(machining.back_drills) {
+            if let Some(drill) = drill {
+                let [from, to] = [drill.span.0, drill.span.1].map(|l| quote(self.names.layer(l)));
+                // Writing to a string cannot fail.
+                let _ = write!(out, " ({word} (size {}) (layers {from} {to}))", length(drill.width));
+            }
+        }
+        out
+    }
+
+    /// Writes the back drills of a pad or via in place of those it had, if the rest of its machining is as it was.
+    pub fn change_back_drills(
+        &self,
+        f: &mut Fragment,
+        node: Node,
+        old: Option<&Machining>,
+        new: Option<&Machining>,
+    ) -> Result<(), Error> {
+        let recesses = |m: Option<&Machining>| m.map(|m| m.recesses).unwrap_or_default();
+        if recesses(old) != recesses(new) {
+            return Err(UNSAVED);
+        }
+        replace_word(
+            f,
+            node,
+            &BACK_DRILL_WORDS,
+            &["at", "size", "rect_delta", "drill"],
+            &self.back_drill_words(new),
+        )
     }
 
     /// Lets the words of a via speak of the other side.

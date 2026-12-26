@@ -11,6 +11,7 @@ use super::fresh_part::{corners, hole, kind_name, shape_name};
 use super::part::Moved;
 use super::points::at;
 use super::{UNSAVED, Writer};
+use crate::board::PAD_USES;
 use crate::values::{first_number, point};
 use crate::{Error, Node, number, quote};
 
@@ -42,6 +43,8 @@ impl Writer<'_> {
                 others: new.others.clone(),
                 function: new.function.clone(),
                 pin_type: new.pin_type.clone(),
+                used_as: new.used_as,
+                machining: new.machining.clone(),
                 src: new.src,
                 ..old.clone()
             };
@@ -90,6 +93,14 @@ impl Writer<'_> {
         }
         if (old.drill, old.offset) != (new.drill, new.offset) {
             replace_word(f, node, &["drill"], &["size", "rect_delta"], &hole(new))?;
+        }
+        if old.machining != new.machining {
+            self.change_back_drills(f, node, old.machining.as_deref(), new.machining.as_deref())?;
+        }
+        if old.used_as != new.used_as {
+            let word = PAD_USES.iter().find(|(_, used_as)| *used_as == new.used_as);
+            let text = word.map_or(String::new(), |(word, _)| format!(" (property {word})"));
+            replace_word(f, node, &["property"], &PROPERTY_AFTER, &text)?;
         }
         if old.layers != new.layers {
             f.replace(node.get("layers").ok_or(UNSAVED)?, &self.names.layers(new.layers, true))?;
@@ -146,6 +157,18 @@ impl Writer<'_> {
     }
 }
 
+/// What KiCad writes before the fabrication property of a pad.
+const PROPERTY_AFTER: [&str; 8] = [
+    "at",
+    "size",
+    "rect_delta",
+    "drill",
+    "backdrill",
+    "tertiary_drill",
+    "front_post_machining",
+    "back_post_machining",
+];
+
 /// What a pad's shape may become: any plain shape, while a drawn one stays as it is.
 fn changeable_shape(old: &PadShape, new: &PadShape) -> PadShape {
     match (old, new) {
@@ -156,7 +179,13 @@ fn changeable_shape(old: &PadShape, new: &PadShape) -> PadShape {
 
 /// Takes the lists that start with `words` out of a pad and puts `text` in after one of `after`. `text` is empty, or
 /// lists each with a space before them.
-fn replace_word(f: &mut Fragment, node: Node, words: &[&str], after: &[&str], text: &str) -> Result<(), Error> {
+pub(super) fn replace_word(
+    f: &mut Fragment,
+    node: Node,
+    words: &[&str],
+    after: &[&str],
+    text: &str,
+) -> Result<(), Error> {
     let old = node.args().filter(|n| words.iter().any(|w| n.word() == w.as_bytes()));
     old.into_iter().try_for_each(|n| f.remove(n))?;
     // Each goes in right after the same place, so the last goes first.

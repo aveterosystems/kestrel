@@ -38,14 +38,18 @@ const SECTIONS: [(&str, &[&str]); 4] = [
             "This track",
             "This via",
             "Protection",
+            "Back drilling",
             "Sheets",
             "Connects",
             "Rules",
             "Carries",
         ],
     ),
-    ("Part", &["Position", "Pins", "3D model", "Library"]),
-    ("Several things", &["Arrange", "On nets", "Parts", "Vias", "Protection"]),
+    ("Part", &["Position", "Fabrication", "Pins", "3D model", "Library"]),
+    (
+        "Several things",
+        &["Arrange", "On nets", "Parts", "Vias", "Protection", "Back drilling"],
+    ),
 ];
 
 /// The items at the foot of the window.

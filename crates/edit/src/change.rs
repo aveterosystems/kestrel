@@ -63,7 +63,7 @@ impl Change {
             after: all(new, [&changed, &added]),
             regrouped: !Arc::ptr_eq(&old.groups, &new.groups) && old.groups != new.groups,
             restacked: stack_of(old) != stack_of(new) || old.spans != new.spans || old.via_rules != new.via_rules,
-            rechecked: old.signal_checks != new.signal_checks,
+            rechecked: old.signal_checks != new.signal_checks || old.test_points != new.test_points,
             revaried: is_revaried(old, new),
             relayered: false,
             changed,

@@ -21,7 +21,16 @@ impl<'a> Reader<'a> {
             _ => None,
         };
         if let Some((n, drill)) = back_drill.and_then(|n| Some((n, self.back_drill(word)?))) {
-            machining.get_or_insert_default().back_drills[n] = Some(drill);
+            let drills = &mut machining.get_or_insert_default().back_drills;
+            // As KiCad, the side is told by where the drill starts, not by its word: KiCad 10.0 wrote the top one second.
+            let (front, back) = self.layers.outer_copper();
+            let side = match drill.span.0 {
+                start if start == front => 0,
+                start if start == back => 1,
+                _ => n,
+            };
+            let side = if drills[side].is_some() { 1 - side } else { side };
+            drills[side] = Some(drill);
         }
         if let Some((n, recess)) = recess.and_then(|n| Some((n, read_recess(word)?))) {
             machining.get_or_insert_default().recesses[n] = Some(recess);

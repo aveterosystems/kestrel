@@ -1,12 +1,14 @@
 //! The window for how the board is made: its layers, and the rules its copper keeps to.
 //!
-//! - `stack`: the page of the layer stack; `rules`: the pages of design rules; `signals`: the page of signal checks
+//! - `stack`: the page of the layer stack; `rules`: the pages of design rules; `signals`: the page of signal checks;
+//!   `testing`: the page of test point checks
 //! - `grid`: the tables and notes on a page
 
 mod grid;
 mod rules;
 mod signals;
 mod stack;
+mod testing;
 #[cfg(test)]
 mod tests;
 
@@ -22,6 +24,7 @@ use crate::{
 use grid::Page;
 pub(crate) use signals::SignalsPage;
 pub(crate) use stack::{StackPage, ratio_in_words};
+pub(crate) use testing::TestingPage;
 
 /// The pages, in the order they are listed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -34,9 +37,10 @@ pub(crate) enum SetupPage {
     Pairs,
     Limits,
     Signals,
+    Testing,
 }
 
-const PAGES: [(SetupPage, &str); 7] = [
+const PAGES: [(SetupPage, &str); 8] = [
     (SetupPage::Stack, "Layer stack"),
     (SetupPage::Classes, "Net classes"),
     (SetupPage::BetweenClasses, "Between classes"),
@@ -44,6 +48,7 @@ const PAGES: [(SetupPage, &str); 7] = [
     (SetupPage::Pairs, "Length and pairs"),
     (SetupPage::Limits, "Board limits"),
     (SetupPage::Signals, "Signal checks"),
+    (SetupPage::Testing, "Test points"),
 ];
 
 impl Workspace {
@@ -59,6 +64,7 @@ impl Workspace {
         let page = match self.setup_page {
             SetupPage::Stack => self.stack_view(window, cx),
             SetupPage::Signals => self.signals_view(window, cx),
+            SetupPage::Testing => self.testing_view(window, cx),
             _ => self.rules_view(),
         };
         let whole = self
@@ -97,7 +103,7 @@ impl Workspace {
         };
         match self.setup_page {
             // They have views of their own, as they can be changed.
-            SetupPage::Stack | SetupPage::Signals => vec![],
+            SetupPage::Stack | SetupPage::Signals | SetupPage::Testing => vec![],
             SetupPage::Classes => page.classes(design),
             SetupPage::BetweenClasses => page.between_classes(&design.board.classes),
             SetupPage::Areas => page.areas(&design.board),
