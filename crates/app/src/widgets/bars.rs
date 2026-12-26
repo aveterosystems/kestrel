@@ -1,14 +1,34 @@
 //! Bars: how much of something is used, and where a figure stands among those allowed.
 
-use gpui::{Div, Hsla, ParentElement, Styled, div, px, relative};
+use gpui::{Div, FontWeight, Hsla, ParentElement, SharedString, Styled, div, px, relative};
 
 use crate::theme::Theme;
 
 /// How much is used, from 0 to 1. Anything more fills it too.
-pub(crate) fn share_bar(share: f32, colour: Hsla, theme: &Theme) -> Div {
+fn share_bar(share: f32, colour: Hsla, theme: &Theme) -> Div {
     let share = share.clamp(0., 1.);
     let used = div().h_full().rounded_full().w(relative(share)).bg(colour);
     div().h(px(6.)).rounded_full().bg(theme.line).child(used)
+}
+
+/// A figure with what it is held against at the other end, how much of that it is, and a sentence about it.
+pub(crate) fn measured(
+    figure: String,
+    against: Option<String>,
+    share: Option<(f32, Hsla)>,
+    sentence: impl Into<SharedString>,
+    theme: &Theme,
+) -> Div {
+    let figure = div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(figure);
+    let figures = div()
+        .flex()
+        .items_baseline()
+        .justify_between()
+        .child(figure)
+        .children(against.map(|against| div().text_color(theme.ink3).child(against)));
+    let bar = share.map(|(share, colour)| div().mt(px(7.)).child(share_bar(share, colour, theme)));
+    let words = div().mt(px(6.)).text_size(px(12.)).text_color(theme.ink3);
+    div().child(figures).children(bar).child(words.child(sentence.into()))
 }
 
 /// Places along a bar, each from 0 to 1.

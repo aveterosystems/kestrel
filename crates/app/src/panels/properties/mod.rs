@@ -12,6 +12,7 @@
 //! - `included`: whether a part is on the board, in the parts list and assembled; `pins`: its pins and where they lead
 //! - `lettering`: texts on the board, and whether drawings are filled
 //! - `heading`: the top of it: a picture, the name, a line about it and the buttons
+//! - `heat`: how warm a part gets against the limit
 //! - `naming`: the reference and value of a part on the board
 //! - `variant`: the variant chosen: how a part differs in it, and its name
 
@@ -25,6 +26,7 @@ mod drilling;
 mod fields;
 mod footprint;
 mod heading;
+mod heat;
 mod included;
 mod labels;
 mod layer;

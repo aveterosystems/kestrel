@@ -44,6 +44,7 @@ impl Workspace {
         }
         if is_on_board {
             out.push(self.part_position(part, window, cx));
+            out.extend(self.heat_section(footprint.reference(), window, cx));
         }
         out.extend(self.part_pins(footprint.reference(), &footprint.pads, window, cx));
         out.extend(self.part_fabrication(is_on_board.then_some(part), window, cx));

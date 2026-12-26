@@ -50,12 +50,15 @@ impl Simulation {
         self.setup.copper.plating_um * 1e3
     }
 
-    /// The currents that were worked out to the end, while they are for the setup as it is now.
     fn power_now(&self, design: &Design) -> Option<&Power> {
+        self.if_now(&self.power, design)?.results.power.as_deref()
+    }
+
+    /// An answer that was worked out to the end, while it is for the setup as it is now.
+    pub(super) fn if_now<'a>(&self, answer: &'a Option<Answer>, design: &Design) -> Option<&'a Answer> {
         let is_now =
             |answer: &&Answer| answer.results.last && !answer.is_trial && answer.setup == self.completed(design);
-        let answer = self.power.as_ref().filter(is_now)?;
-        answer.results.power.as_deref()
+        answer.as_ref().filter(is_now)
     }
 
     /// The thickness that the solver took for the copper of a track.

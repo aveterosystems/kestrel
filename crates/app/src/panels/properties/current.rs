@@ -1,11 +1,11 @@
 //! The current a track or via can carry against what it has to, with a bar and one sentence about it.
 
-use gpui::{AnyElement, Context, FontWeight, Hsla, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, Hsla, Window, prelude::*};
 
-use crate::{simulate::Needs, theme::Theme, widgets::share_bar, workspace::Workspace};
+use crate::{simulate::Needs, theme::Theme, widgets::measured, workspace::Workspace};
 
-/// From which share of what it can carry on a track is said to be close to its limit.
-const CLOSE: f64 = 0.8;
+/// From which share of what is allowed something is said to be close to its limit.
+pub(super) const CLOSE: f64 = 0.8;
 
 /// What there is to say about a current.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -31,35 +31,18 @@ impl Workspace {
     ) -> AnyElement {
         let theme = &self.theme;
         let verdict = Verdict::of(amps, needs);
-        let can = div()
-            .text_size(px(15.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .child(in_amps(amps));
         let needed = needs.map(|needs| match needs {
             Needs::Here(needed) => format!("needs {}", in_amps(needed)),
             Needs::Net(needed) => format!("net draws {}", in_amps(needed)),
         });
-        let figures = div()
-            .flex()
-            .items_baseline()
-            .justify_between()
-            .child(can)
-            .children(needed.map(|needed| div().text_color(theme.ink3).child(needed)));
         let bar = verdict.colour(theme).zip(needs).map(|(colour, needs)| {
             let (Needs::Here(needed) | Needs::Net(needed)) = needs;
-            div().mt(px(7.)).child(share_bar((needed / amps) as f32, colour, theme))
+            ((needed / amps) as f32, colour)
         });
-        let sentence = div()
-            .mt(px(6.))
-            .text_size(px(12.))
-            .text_color(theme.ink3)
-            .child(format!("{} a 10 °C rise ({source}).", verdict.in_words()));
-        let body = div()
-            .debug_selector(|| "current".into())
-            .child(figures)
-            .children(bar)
-            .child(sentence);
-        self.section("Current", "", vec![body.into_any_element()], window, cx)
+        let sentence = format!("{} a 10 °C rise ({source}).", verdict.in_words());
+        let body = measured(in_amps(amps), needed, bar, sentence, theme);
+        let body = body.debug_selector(|| "current".into()).into_any_element();
+        self.section("Current", "", vec![body], window, cx)
     }
 }
 
