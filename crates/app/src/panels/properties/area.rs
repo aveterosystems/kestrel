@@ -175,7 +175,7 @@ impl Workspace {
     }
 
     /// A small name above what it names.
-    pub(super) fn titled(&self, name: &'static str, body: impl IntoElement) -> Div {
+    pub(crate) fn titled(&self, name: &'static str, body: impl IntoElement) -> Div {
         let title = div()
             .text_size(px(12.))
             .text_color(self.theme.ink3)

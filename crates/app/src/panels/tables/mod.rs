@@ -1,9 +1,11 @@
 //! The tables panel: what the checks found, and all nets, parts, tracks and vias.
 //!
-//! - `columns` and `cells`: what each table holds; `found`: those of what the checks found; `order`: filtering and sorting it; `csv`: saving it
+//! - `columns` and `cells`: what each table holds; `found`: those of what the checks found; `changes`: those of what
+//!   differs from an earlier version; `order`: filtering and sorting it; `csv`: saving it
 //! - `view`: the rows on screen; `head`: the tabs and the filter over them
 
 pub(crate) mod cells;
+mod changes;
 pub(crate) mod columns;
 mod csv;
 pub(crate) mod found;
@@ -60,6 +62,8 @@ struct List {
     edition: u32,
     /// Which run of the checks it is about.
     run: u32,
+    /// Which comparison with an earlier version it is about.
+    compared: u32,
 }
 
 /// The state of the tables panel.
@@ -164,6 +168,7 @@ impl Workspace {
                 by_kind: self.tables.by_kind,
             }),
             unit: self.unit(),
+            changes: self.compare.comparing.as_ref().map(|c| &c.differences[..]),
         }
     }
 
@@ -198,6 +203,7 @@ impl Workspace {
             Some(TableTab::Nets) => "nets",
             Some(TableTab::Tracks) => "tracks",
             Some(TableTab::Vias) => "vias",
+            Some(TableTab::Changes) => "changes",
             Some(TableTab::Drc) => "board-checks",
             Some(TableTab::Erc) => "schematic-checks",
             _ => "parts",
@@ -214,6 +220,7 @@ impl Workspace {
             to_route: self.table(&self.design, tab).to_route,
             edition: self.edition,
             run: self.checks.of(Set::of(tab).unwrap_or(Set::Board)).run,
+            compared: self.compare.made,
         };
         Stamp {
             // The bill of materials comes sorted.
@@ -259,6 +266,7 @@ impl Workspace {
         }
         let (design, connections) = (self.design.clone(), self.connections.clone());
         let findings = self.findings_behind(tab).cloned();
+        let changes = self.compare.comparing.as_ref().map(|c| c.differences.clone());
         let bom = stamp.list.grouped.then(|| {
             (
                 self.bom.list.clone(),
@@ -285,6 +293,7 @@ impl Workspace {
                     by_kind: stamp.by_kind,
                 }),
                 unit: stamp.unit,
+                changes: changes.as_ref().map(|all| &all[..]),
             };
             table.order(stamp.sort, &stamp.ask)
         });

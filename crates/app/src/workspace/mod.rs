@@ -99,6 +99,10 @@ pub(crate) struct Workspace {
     /// Lays tracks and vias, and drags them.
     pub routing: Routing,
     pub board_update: BoardUpdate,
+    /// The comparison with an earlier version.
+    pub compare: crate::compare::Compare,
+    /// The DXF drawing to import, and how.
+    pub dxf: crate::dxf_import::DxfImport,
     pub export: Export,
     pub parts: PartBrowser,
     /// The footprint editor, and the footprint open in it.

@@ -83,6 +83,7 @@ impl Workspace {
         }
         marks.extend(self.routing_marks());
         marks.extend(self.outline_marks(cx));
+        marks.extend(self.comparison_marks());
         BoardLook {
             visible: visible.collect(),
             active: design.facts.copper.get(shows.layer).copied().unwrap_or(LayerId(0)),
@@ -149,6 +150,7 @@ impl Workspace {
         to.gold = colour(theme.gold);
         to.error = colour(theme.err);
         to.warning = colour(theme.warn);
+        to.added = colour(theme.ok);
         to.action = colour(theme.act);
         for (i, l) in copper.iter().enumerate() {
             if let Some(c) = to.layers.get_mut(l.0 as usize) {

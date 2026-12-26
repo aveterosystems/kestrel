@@ -168,7 +168,10 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("save", "Save", "Ctrl+S"),
     cmd("saveas", "Save project as", ""),
     cmd("savecopy", "Save a copy of the project", ""),
-    cmd("compare", "Compare with an earlier version", "").later(),
+    cmd("compare", "Compare with an earlier version", ""),
+    cmd("dxf", "Import a DXF drawing", "")
+        .board()
+        .also("graphics outline mechanical drawing"),
     cmd("print", "Print", "Ctrl+P"),
     cmd("outputs", "Output sets", ""),
     cmd("pastemany", "Paste as an array", "").board(),

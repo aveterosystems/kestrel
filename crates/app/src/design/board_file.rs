@@ -94,6 +94,11 @@ impl BoardFile {
         &self.loaded.board
     }
 
+    /// The file as it was read, which holds the uuids of what the board has from it.
+    pub(crate) fn tree(&self) -> &ecad_kicad::Tree {
+        &self.loaded.tree
+    }
+
     pub(crate) fn name(&self) -> String {
         self.path.file_name().unwrap_or_default().to_string_lossy().into_owned()
     }

@@ -12,6 +12,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "open",
             "recent",
             "import",
+            "dxf",
             "",
             "newfp",
             "openfp",

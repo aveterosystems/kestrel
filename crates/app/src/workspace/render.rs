@@ -17,6 +17,7 @@ impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let began = Instant::now();
         self.update_system_menus(cx);
+        self.keep_comparison(window, cx);
         let changed = self.has_changes();
         // A Mac shows it by a dot in the close button.
         let mark = if changed && cfg!(not(target_os = "macos")) {

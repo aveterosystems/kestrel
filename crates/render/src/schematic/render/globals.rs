@@ -48,6 +48,8 @@ fn palette(view: &SheetView) -> [Colour; PALETTE] {
         (Palette::Ground, t.ground),
         (Palette::Gold, t.gold),
         (Palette::Error, t.error),
+        (Palette::Added, t.added),
+        (Palette::Changed, t.warning),
         (Palette::Action, t.action),
         (Palette::ActionFaint, weaker(t.action, 0.1)),
         (Palette::Faint, t.quiet),

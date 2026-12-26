@@ -27,6 +27,8 @@ pub struct SheetTheme {
     /// Crosses over parts that are not fitted.
     pub error: Colour,
     pub warning: Colour,
+    /// What was added since an earlier version. What was removed takes `error`, and what changed `warning`.
+    pub added: Colour,
     /// The box that selects.
     pub action: Colour,
 }
@@ -49,6 +51,7 @@ impl SheetTheme {
             gold: rgb(0xf0b93a),
             error: rgb(0xff7f6b),
             warning: rgb(0xf0a552),
+            added: rgb(0x6cc788),
             action: rgb(0xf0b93a),
         }
     }
@@ -70,6 +73,7 @@ impl SheetTheme {
             gold: rgb(0xe0a21a),
             error: rgb(0xb3261e),
             warning: rgb(0x9a4b00),
+            added: rgb(0x2e7d3c),
             action: rgb(0xb98412),
         }
     }

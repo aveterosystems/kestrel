@@ -167,6 +167,8 @@ pub(super) fn palette(view: &View) -> [Colour; PALETTE] {
         (Palette::Ground as usize, t.ground),
         (Palette::Gold as usize, t.gold),
         (Palette::Error as usize, t.error),
+        (Palette::Added as usize, t.added),
+        (Palette::Changed as usize, t.warning),
         (Palette::Action as usize, t.action),
         (Palette::ActionFaint as usize, weaker(t.action, 0.1)),
         (Palette::DarkLetters as usize, t.letters[0]),

@@ -5,7 +5,8 @@
 //! - `numbering`: numbering the parts of the schematic
 //! - `appearance`: dark or light, schemes and colours; `colour_editor`: changing one colour
 //!
-//! The one for the columns of the bill of materials is in `bom`, and the one for pasting as an array in `editing`.
+//! The one for the columns of the bill of materials is in `bom`, the one for pasting as an array in `editing`, the one
+//! for importing a DXF drawing in `dxf_import` and the one for comparing with an earlier version in `compare`.
 
 mod appearance;
 mod board_view;
@@ -43,6 +44,10 @@ pub(crate) enum Popover {
     Columns,
     /// How to paste what was copied as an array, which `editing` holds.
     Array,
+    /// How to import a DXF drawing, which `dxf_import` holds.
+    Dxf,
+    /// What to compare the design with, which `compare` holds.
+    Compare,
 }
 
 impl Workspace {
@@ -66,6 +71,8 @@ impl Workspace {
             Popover::Numbering => self.numbering_popover(cx),
             Popover::Columns => self.columns_popover(window, cx),
             Popover::Array => self.array_popover(window, cx),
+            Popover::Dxf => self.dxf_popover(window, cx),
+            Popover::Compare => self.compare_popover(cx),
         };
         let name = match pop {
             Popover::View => "What the board shows",
@@ -75,6 +82,8 @@ impl Workspace {
             Popover::Numbering => "Number the parts",
             Popover::Columns => "Columns and presets",
             Popover::Array => "Paste as an array",
+            Popover::Dxf => "Import a DXF drawing",
+            Popover::Compare => "Compare with an earlier version",
         };
         let high = f32::from(window.viewport_size().height) - 60.;
         div().child(follows(

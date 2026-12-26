@@ -72,6 +72,8 @@ impl Workspace {
             refilling: Refilling::default(),
             routing: Routing::default(),
             board_update: BoardUpdate::default(),
+            compare: Default::default(),
+            dxf: Default::default(),
             export: Export::new(&design),
             parts: PartBrowser::new(cx),
             footprint: Default::default(),

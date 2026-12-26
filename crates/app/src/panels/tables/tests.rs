@@ -27,6 +27,7 @@ fn table(design: &Design, tab: TableTab) -> Table<'_> {
         to_route: false,
         found: None,
         unit: Unit::Mm,
+        changes: None,
     }
 }
 
@@ -72,12 +73,20 @@ fn every_cell_of_every_table_can_be_asked_for() {
         set: &set,
         only_doubts: true,
     };
+    let changes = [ecad_compare::Difference {
+        kind: ecad_compare::Kind::Part,
+        how: ecad_compare::How::Changed,
+        name: "R1".into(),
+        what: "Value 10k to 4k7".into(),
+        place: ecad_compare::Place::Net("GND".into()),
+    }];
     for (tab, _) in TABS.into_iter().chain(LISTED) {
         for bom in [None, Some(bom)] {
             for unit in [Unit::Mm, Unit::Mil] {
                 let t = Table {
                     bom,
                     unit,
+                    changes: Some(&changes),
                     ..table(&d, tab)
                 };
                 for r in 0..t.len() + 1 {

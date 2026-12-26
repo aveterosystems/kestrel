@@ -47,6 +47,8 @@ pub struct Theme {
     pub gold: Colour,
     pub error: Colour,
     pub warning: Colour,
+    /// What was added since an earlier version. What was removed takes `error`, and what changed `warning`.
+    pub added: Colour,
     /// The box that selects.
     pub action: Colour,
     /// Around lit tracks.
@@ -73,6 +75,7 @@ impl Theme {
             gold: rgb(0xf0b93a),
             error: rgb(0xff7f6b),
             warning: rgb(0xf0a552),
+            added: rgb(0x6cc788),
             action: rgb(0xf0b93a),
             glow: rgb(0xfff3cf),
             letters: [rgb(0x0a0b0d), rgb(0xffffff)],
@@ -103,6 +106,7 @@ impl Theme {
             gold: rgb(0xd99a00),
             error: rgb(0xc8321c),
             warning: rgb(0x9a4b00),
+            added: rgb(0x2e7d3c),
             action: rgb(0xb98412),
             glow: rgb(0x13211f),
             letters: [rgb(0x0a0b0d), rgb(0xffffff)],

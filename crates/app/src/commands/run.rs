@@ -243,6 +243,8 @@ impl Workspace {
             "export" | "outputs" => self.open_export(window, cx),
             "print" => self.print(cx),
             "pastemany" => self.ask_for_array(window, cx),
+            "dxf" => self.ask_for_dxf(window, cx),
+            "compare" => self.ask_what_to_compare(window, cx),
             "power" => self.open_power_menu(None, window, cx),
             "dnp" | "nobom" | "nopos" | "noboard" => {
                 if let Some(mark) = Mark::of_command(id) {

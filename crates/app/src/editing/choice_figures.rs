@@ -1,5 +1,5 @@
-//! Boxes for what a tool or the array popover will make next, rather than for what is selected: the size of a
-//! mounting hole, and how many copies an array has and where they go.
+//! Boxes for what a tool or a popover will make next, rather than for what is selected: the size of a mounting hole,
+//! how many copies an array has and where they go, and how a DXF drawing is imported.
 
 use ecad_model::MM;
 use gpui::{Context, Window};
@@ -24,6 +24,10 @@ impl Figure {
                 | Self::Step
                 | Self::CentreX
                 | Self::CentreY
+                | Self::DxfScale
+                | Self::DxfWidth
+                | Self::DxfX
+                | Self::DxfY
         )
     }
 }
@@ -42,6 +46,10 @@ impl Workspace {
             Figure::Step => array.step,
             Figure::CentreX => array.centre.x as f64,
             Figure::CentreY => array.centre.y as f64,
+            Figure::DxfScale => self.dxf.scale,
+            Figure::DxfWidth => self.dxf.width as f64,
+            Figure::DxfX => self.dxf.offset.x as f64,
+            Figure::DxfY => self.dxf.offset.y as f64,
             _ => return None,
         })
     }
@@ -99,6 +107,16 @@ impl Workspace {
             Figure::CentreX => array.centre.x = length()?,
             Figure::CentreY => array.centre.y = length()?,
             Figure::Step => array.step = amount::angle(words)?,
+            Figure::DxfScale => match amount::plain(words) {
+                Ok(scale) if scale > 0. && scale.is_finite() => self.dxf.scale = scale,
+                _ => return Err("The scale has to be a number above zero."),
+            },
+            Figure::DxfWidth => match length()? {
+                width if width > 0 => self.dxf.width = width,
+                _ => return Err("A line has to be wider than nothing."),
+            },
+            Figure::DxfX => self.dxf.offset.x = length()?,
+            Figure::DxfY => self.dxf.offset.y = length()?,
             _ => {}
         }
         Ok(())

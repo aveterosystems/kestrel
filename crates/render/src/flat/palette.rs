@@ -43,5 +43,8 @@ pub(crate) enum Palette {
     /// Crosses over parts that are not placed, for each side of the board.
     CrossTop,
     CrossBottom,
+    /// Marks of what was added since an earlier version, and of what was changed.
+    Added,
+    Changed,
 }
-pub(crate) const PALETTE: usize = LAYERS + 24;
+pub(crate) const PALETTE: usize = LAYERS + 26;

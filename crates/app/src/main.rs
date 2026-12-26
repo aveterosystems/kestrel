@@ -11,6 +11,8 @@
 //! - `refilling`: filling copper areas again after each edit
 //! - `routing`: laying tracks and vias by hand, and dragging them
 //! - `board_update`: making the board as its schematic has it, and the schematic as its board has it
+//! - `compare`: what changed since an earlier version of the design
+//! - `dxf_import`: bringing a DXF drawing onto a layer of the board
 //! - `variants`: the ways one design is built, and which of them is shown and made
 //! - `footprint_editor`: one footprint of a library by itself, in a view of its own
 //! - `symbol_editor`: one symbol of a library by itself, in a view of its own
@@ -44,9 +46,11 @@ mod bom;
 mod by_hand;
 mod checks;
 mod commands;
+mod compare;
 mod design;
 mod drafting;
 mod drawings;
+mod dxf_import;
 mod editing;
 mod example;
 mod export;
