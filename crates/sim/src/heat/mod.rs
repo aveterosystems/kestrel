@@ -11,6 +11,7 @@
 //!   the `contact` between the two and the `fringe` that spreads from its edges. `plated` adds the holes, `parts` the sources of heat and
 //!   `cables` what leaves the board by `wire`.
 //!   `shares` divides areas and heat among the values around them. `model` holds the outcome.
+//!   `sinks` puts heatsinks on them, which cool by their `fins`.
 //! - `solving` finds the temperatures, with the cooling that `air` works out for the hot `patch` of each face
 //!   the `warm_air` that lies over the rest of it, and the `wind` that blows along it from a known side,
 //!   stirred by the `bumps` in its way.
@@ -25,6 +26,7 @@ mod bumps;
 mod cables;
 mod contact;
 mod doubt;
+mod fins;
 mod fringe;
 mod layers;
 mod model;
@@ -39,6 +41,7 @@ mod readings;
 mod results;
 mod shape;
 mod shares;
+mod sinks;
 mod solving;
 mod warm_air;
 mod wind;
@@ -67,6 +70,8 @@ pub struct Heat {
     pub parts: Vec<PartResult>,
     /// One for each cable of the setup, in the same order.
     pub cables: Vec<CableResult>,
+    /// One for each heatsink of the setup, in the same order.
+    pub sinks: Vec<SinkResult>,
     /// One for each reading of the setup, in the same order. The temperatures above take in those that are used. Those of
     /// cables, and the watts, stay as they were worked out.
     pub readings: Vec<ReadingResult>,
@@ -75,9 +80,9 @@ pub struct Heat {
     /// Watts put in by parts and by loss in the copper.
     pub from_parts: f64,
     pub from_copper: f64,
-    /// Watts that leave by the top, the bottom, the edges, the cases of parts and the cables. Cables that carry much
-    /// current may bring some instead, which is then below zero.
-    pub out: [f64; 5],
+    /// Watts that leave by the top, the bottom, the edges, the cases of parts, the cables and the heatsinks. Cables that
+    /// carry much current may bring some instead, which is then below zero.
+    pub out: [f64; 6],
     /// Estimated error of the temperature rise, as a share of it: an average over the board, from the
     /// squares. The slices of laminate add up to about 2 % near small hot pads.
     pub error: f64,
@@ -133,6 +138,32 @@ pub struct CableResult {
     pub end: f64,
     /// °C of the warmest far from the board, where only its own current warms it.
     pub far: f64,
+}
+
+/// What a heatsink does.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SinkResult {
+    pub part: String,
+    pub found: Result<SinkHeat, NoSink>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SinkHeat {
+    /// °C where the part heats it, its hottest point.
+    pub celsius: f64,
+    /// The share of its rise by which that may well be off.
+    pub within: f64,
+    /// Watts it gives to the air.
+    pub watts: f64,
+}
+
+/// Why a heatsink does not count.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoSink {
+    /// Not everything about it is given.
+    Unfinished,
+    /// The part is not given any heat, or nothing is known of its body.
+    NoBody,
 }
 
 /// One of the hottest places on the copper.

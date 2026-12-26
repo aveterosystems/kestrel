@@ -4,7 +4,7 @@ use rayon::prelude::*;
 
 use super::air::{Near, radiated};
 use super::body_air::carried;
-use super::model::{BOTTOM, CABLE, CASE, EDGE, Face, Model, TOP};
+use super::model::{BOTTOM, CABLE, CASE, EDGE, Face, Model, SINK, TOP};
 use super::shares::spread_at;
 use super::warm_air::Over;
 use crate::control::Control;
@@ -166,6 +166,9 @@ impl Model {
         let one = |f: &Face| {
             if f.way == CABLE {
                 return self.wire_takes(f, setup, rise);
+            }
+            if f.way == SINK {
+                return self.sink_takes(f, setup, rise);
             }
             let (near, seen) = self.air_on(f, setup, over, rise);
             let rise = rise[f.value as usize];

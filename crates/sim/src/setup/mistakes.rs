@@ -1,6 +1,6 @@
 //! What makes no sense in a setup, in words that say what to change.
 
-use super::{Air, Cable, Copper, Demand, Laminate, Load, Neck, PartHeat, Reading, Setup, Supply};
+use super::{Air, Cable, Copper, Demand, Heatsink, Laminate, Load, Neck, PartHeat, Reading, Setup, SinkKind, Supply};
 
 /// Everything found wrong so far.
 #[derive(Default)]
@@ -14,6 +14,7 @@ impl Setup {
         self.loads.iter().for_each(|l| found.in_load(l));
         self.parts.iter().for_each(|p| found.in_part(p));
         self.cables.iter().for_each(|c| found.in_cable(c));
+        self.heatsinks.iter().for_each(|s| found.in_heatsink(s));
         self.readings.iter().for_each(|r| found.in_reading(r));
         self.necks.iter().for_each(|n| found.in_neck(n));
         found.in_air(&self.air);
@@ -97,6 +98,36 @@ impl Mistakes {
             c.amps.is_none_or(zero_up),
             format!("Cable at {n}: current can't be negative."),
         );
+    }
+
+    fn in_heatsink(&mut self, s: &Heatsink) {
+        let n = &s.part;
+        self.need(
+            s.pad.is_none_or(zero_up),
+            format!("Heatsink on {n}: the pad can't be negative."),
+        );
+        match &s.kind {
+            SinkKind::Rated(r) => self.need(zero_up(r.to_air), format!("Heatsink on {n}: K/W can't be negative.")),
+            SinkKind::Plates(p) => {
+                let sizes = [p.length, p.width, p.height, p.base, p.fin_thickness];
+                self.need(
+                    sizes.into_iter().all(zero_up),
+                    format!("Heatsink on {n}: sizes can't be negative."),
+                );
+                self.need(
+                    (0.0..=1.0).contains(&p.emissivity),
+                    format!("Heatsink on {n}: the emissivity must be between 0 and 1."),
+                );
+                self.need(
+                    !s.is_complete() || p.height > p.base,
+                    format!("Heatsink on {n}: the height includes the base, so it must be more."),
+                );
+                self.need(
+                    !s.is_complete() || p.gap() > 0.0,
+                    format!("Heatsink on {n}: the fins don't fit in the width."),
+                );
+            }
+        }
     }
 
     fn in_reading(&mut self, r: &Reading) {

@@ -57,7 +57,7 @@ impl Workspace {
         Some(self.section("Chips", "", body, window, cx))
     }
 
-    /// One chip. Without the way to the board only its height counts, and that only in moving air.
+    /// One chip. Without the way to the board only its height counts, and that only in moving air or under a heatsink.
     fn chip_figures(
         &mut self,
         part: usize,
@@ -71,9 +71,9 @@ impl Workspace {
             .on_click(cx.listener(move |this, _, _, cx| this.show_part(part, cx)));
         let known = self.body_figure(part, BodyFigure::ToBoard).is_some();
         let mut rows: Vec<(SharedString, AnyElement)> = vec![];
-        let windy = self.simulation.setup.air.speed > 0.;
+        let by_height = self.simulation.setup.air.speed > 0. || self.sink_on(part).is_some();
         for (which, short, long) in FIGURES {
-            if !(known || which == BodyFigure::ToBoard || windy && which == BodyFigure::Height) {
+            if !(known || which == BodyFigure::ToBoard || by_height && which == BodyFigure::Height) {
                 continue;
             }
             let value = move |this: &Self| this.body_figure(part, which).map_or(String::new(), |v| v.to_string());

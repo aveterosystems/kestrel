@@ -34,6 +34,26 @@ fn a_setup_survives_saving() {
             guessed: true,
             amps: Some(3.0),
         }],
+        heatsinks: vec![
+            Heatsink {
+                part: "U1".into(),
+                pad: Some(2.0),
+                kind: SinkKind::Plates(PlateFins {
+                    length: 40.0,
+                    fins: 10,
+                    run: FinRun::Across,
+                    ..PlateFins::default()
+                }),
+            },
+            Heatsink {
+                part: "U2".into(),
+                pad: None,
+                kind: SinkKind::Rated(RatedSink {
+                    to_air: 12.5,
+                    at_rise: Some(50.0),
+                }),
+            },
+        ],
         readings: vec![
             Reading {
                 of: Measured::Top("U1".into()),
@@ -67,9 +87,9 @@ fn a_setup_survives_saving() {
         "{text}"
     );
     assert_eq!(Setup::from_json(&text), Ok(setup));
-    // An older program can still open what has neither cables nor readings.
+    // An older program can still open what has no cables, readings or heatsinks.
     let plain = Setup::default().to_json();
-    assert!(!plain.contains("cables") && !plain.contains("readings"));
+    assert!(["cables", "readings", "heatsinks"].iter().all(|s| !plain.contains(s)));
 }
 
 #[test]

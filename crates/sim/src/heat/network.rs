@@ -54,9 +54,13 @@ pub(super) fn on_the_way(ohms: f64, gap: f64, warmth: f64) -> [f64; 2] {
     [(1.0 - warmth) * all, warmth * all]
 }
 
-/// W/m²K across a gap under a body.
-fn across(metres: f64) -> f64 {
-    AIR / metres + RADIATED
+/// What solder mask and the plastic of a part radiate, of what a black face does.
+const PLASTIC: f64 = 0.9;
+
+/// W/m²K across air that does not move, between the board and a face that radiates `emissivity`.
+fn across(metres: f64, emissivity: f64) -> f64 {
+    let resist = |e: f64| 1.0 / PLASTIC + 1.0 / e - 1.0;
+    AIR / metres + RADIATED * resist(PLASTIC) / resist(emissivity)
 }
 
 /// The board under a body: its values, each with its square metres.
@@ -77,27 +81,40 @@ impl Builder<'_> {
         let mut gap = 0.0;
         if let Some(off) = body.off {
             let open = combined(&body.outline, pads, OverlayRule::Difference);
-            let open = self.board_under(&open, down);
             // The air under a body does not move, so the board there has only the body.
-            self.cover(&all, if down { BOTTOM } else { TOP });
-            let (raised, inner) = self.surface(down);
-            for (values, deeper, inner) in [(open.copper, 0.0, 0.0), (open.laminate, raised, inner)] {
-                let film = across(off + JOINT + deeper);
-                for (i, m2) in values {
-                    gap += film * m2;
-                    self.entries.extend(tied(i, node, m2 / (1.0 / film + inner)));
-                }
-            }
+            self.cover(&all, down);
+            gap = self.bridge(&open, off + JOINT, PLASTIC, node, down);
         }
-        let shed = body.top_m2() + body.sides_m2();
-        let case = Case {
-            size: (2.0 * shed).sqrt(),
-            // Of what a side sees, half is the board.
-            seen: (body.top_m2() + body.sides_m2() / 2.0) / shed,
+        let mut case = Case {
+            size: 0.0,
+            seen: 0.0,
             down,
             around,
         };
+        case.open(body.top_m2(), body.sides_m2());
         (gap, case)
+    }
+
+    /// Takes a piece of the board from the open air, and joins it to a face at `node` that lies so many metres over its
+    /// copper.
+    pub(super) fn shade(&mut self, rings: &Outlines, metres: f64, emissivity: f64, node: u32, down: bool) {
+        self.cover(&self.board_under(rings, down), down);
+        self.bridge(rings, metres, emissivity, node, down);
+    }
+
+    /// Joins the board to a face at `node` across the air between them. Gives the W/K.
+    fn bridge(&mut self, rings: &Outlines, metres: f64, emissivity: f64, node: u32, down: bool) -> f64 {
+        let open = self.board_under(rings, down);
+        let (raised, inner) = self.surface(down);
+        let mut gap = 0.0;
+        for (values, deeper, inner) in [(open.copper, 0.0, 0.0), (open.laminate, raised, inner)] {
+            let film = across(metres + deeper, emissivity);
+            for (i, m2) in values {
+                gap += film * m2;
+                self.entries.extend(tied(i, node, m2 / (1.0 / film + inner)));
+            }
+        }
+        gap
     }
 
     /// The face of a part's body, `inner` m²K/W from its value.
@@ -165,7 +182,8 @@ impl Builder<'_> {
     }
 
     /// Takes the board under a body from the open air.
-    fn cover(&mut self, under: &Under, way: usize) {
+    fn cover(&mut self, under: &Under, down: bool) {
+        let way = if down { BOTTOM } else { TOP };
         let mut hidden: HashMap<u32, f64> = under.copper.iter().chain(&under.laminate).copied().collect();
         for f in self.faces.iter_mut().filter(|f| f.way == way) {
             if let Some(m2) = hidden.remove(&f.value) {
@@ -210,7 +228,7 @@ mod tests {
     /// The SO-8 of tests/so8_package.py, which sends 10.5 % across its gap when the board has one temperature.
     #[test]
     fn a_package_shares_its_heat_as_the_one_solved_apart() {
-        let gap = across(0.245e-3) * 20e-6;
+        let gap = across(0.245e-3, PLASTIC) * 20e-6;
         let [x, _] = on_the_way(89.2, gap, 0.5);
         let share = gap / (gap + 1.0 / x);
         assert!((share - 0.105).abs() < 0.01, "{share}");

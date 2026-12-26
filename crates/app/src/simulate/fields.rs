@@ -142,6 +142,7 @@ impl Workspace {
                 }
                 v.is_some() || blank
             }
+            Figure::Sink(part, which) => self.sink_figure_typed(part, which, typed, cx),
             Figure::Air => {
                 let v = figure(typed).filter(|v| (-60. ..=150.).contains(v));
                 if let Some(v) = v {

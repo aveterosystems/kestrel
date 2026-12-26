@@ -12,12 +12,13 @@ use super::place::{OnWay, Place};
 use super::readings::Readings;
 use super::shape::Shape;
 use super::shares::spread_at;
+use super::sinks::Mounted;
 use super::solving::{Cooling, State};
-use super::{COPPER, FINEST, Heat, HotPlace, PartResult};
+use super::{COPPER, FINEST, Heat, HotPlace, PartResult, SinkHeat, SinkResult};
 use crate::map::Map;
 use crate::mesh::{CAUTION, Key, Sheet, Xy, worst_squares};
 use crate::power::Lost;
-use crate::setup::{Expected, Measured, PartHeat, Setup};
+use crate::setup::{Expected, Heatsink, Measured, PartHeat, Setup};
 
 impl Model {
     /// Turns the solved values into answers, with the squares to split for better ones: by copper
@@ -105,6 +106,20 @@ impl Model {
             let body = body(&found, &under);
             readings.part(found, &under, &body, ambient, heat.error)
         };
+        let on_part = |of: &Heatsink| self.parts.iter().find(|p| p.name == of.part).map(|p| p.at);
+        let sink = |(stands, of): (&Mounted, &Heatsink)| SinkResult {
+            part: of.part.clone(),
+            found: stands.as_ref().map_err(|why| *why).map(|s| {
+                let place = place(&[(s.value as u32, 1.0)], on_part(of).unwrap_or(Point::ZERO));
+                let judged = readings.judge(&place);
+                SinkHeat {
+                    celsius: ambient + state.rise[s.value] * judged.by,
+                    within: judged.within.hypot(heat.error),
+                    watts: cooling[s.face].watts(state.rise[s.value]),
+                }
+            }),
+        };
+        heat.sinks = self.sinks.iter().zip(&setup.heatsinks).map(sink).collect();
         heat.parts = parts.into_iter().zip(&self.parts).map(judged).collect();
         let foils = self.copper.iter().map(|s| (&*s.0, FINEST[0]));
         let meshes = foils.chain([(&*self.board.0, FINEST[1])]).zip(&errors);
@@ -187,7 +202,7 @@ impl Model {
         inside.case.as_ref()?;
         let own = |f: &Face| f.way == CASE && f.value as usize == inside.value;
         let face = self.faces.iter().position(own)?;
-        let shed = cooling[face].watts(rise[inside.value]);
+        let shed = cooling[face].watts(rise[inside.value]) + self.passed_to_sink(inside.value, rise);
         let from_chip = chip.zip(set.junction_to_case).map(|(chip, ohms)| chip - ohms * shed);
         Some(from_chip.unwrap_or(rise[inside.value]))
     }
