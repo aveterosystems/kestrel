@@ -3,9 +3,10 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use ecad_model::{Board, Layer, Nm, Rect, StackLayer};
+use ecad_model::{Board, Layer, NetSettings, Nm, Rect, StackLayer};
 
 use crate::bounds::{around, reach};
+use crate::command::has_same_classes;
 use crate::item::Item;
 
 /// The items of one step, and where they are.
@@ -21,6 +22,10 @@ pub struct Change {
     pub regrouped: bool,
     /// The layer stack is another one.
     pub restacked: bool,
+    /// Nets are in other classes, or classes ask for something else.
+    pub reclassed: bool,
+    /// Nets are shown in other colours.
+    pub recoloured: bool,
     /// What the checks of return paths and crosstalk look at or ask for is other.
     pub rechecked: bool,
     /// The design variants are others, or parts differ in them in other ways.
@@ -45,6 +50,8 @@ impl Default for Change {
             added: vec![],
             regrouped: false,
             restacked: false,
+            reclassed: false,
+            recoloured: false,
             rechecked: false,
             revaried: false,
             relayered: false,
@@ -63,6 +70,8 @@ impl Change {
             after: all(new, [&changed, &added]),
             regrouped: !Arc::ptr_eq(&old.groups, &new.groups) && old.groups != new.groups,
             restacked: stack_of(old) != stack_of(new) || old.spans != new.spans || old.via_rules != new.via_rules,
+            reclassed: !is_same(old, new, has_same_classes),
+            recoloured: !is_same(old, new, has_same_colours),
             rechecked: old.signal_checks != new.signal_checks || old.test_points != new.test_points,
             revaried: is_revaried(old, new),
             relayered: false,
@@ -82,9 +91,16 @@ impl Change {
         self.touches_nothing()
             && !self.regrouped
             && !self.restacked
+            && !self.reclassed
+            && !self.recoloured
             && !self.rechecked
             && !self.relayered
             && !self.revaried
+    }
+
+    /// Whether areas that were filled still are. Groups, the layer stack and colours have no say in where copper runs.
+    pub(crate) fn keeps_copper(&self) -> bool {
+        self.touches_nothing() && !self.reclassed
     }
 
     /// Whether everything on the board is where it was, as it was.
@@ -149,6 +165,8 @@ impl Change {
             added: self.removed.clone(),
             regrouped: self.regrouped,
             restacked: self.restacked,
+            reclassed: self.reclassed,
+            recoloured: self.recoloured,
             rechecked: self.rechecked,
             revaried: self.revaried,
             relayered: self.relayered,
@@ -205,6 +223,21 @@ pub(crate) fn split(item: Item) -> (fn(u32) -> Item, u32) {
         Item::Shape(n) => (Item::Shape, n),
         Item::Text(n) => (Item::Text, n),
     }
+}
+
+/// Whether what two boards say about nets is the same in one way, which is quick when they share it.
+fn is_same(old: &Board, new: &Board, way: fn(&NetSettings, &NetSettings) -> bool) -> bool {
+    Arc::ptr_eq(&old.net_settings, &new.net_settings) || way(&old.net_settings, &new.net_settings)
+}
+
+fn has_same_colours(old: &NetSettings, new: &NetSettings) -> bool {
+    let colours = |settings: &NetSettings| -> Vec<_> {
+        let classes = settings.classes.iter();
+        classes
+            .map(|class| (class.id, class.board_colour, class.sheet_colour))
+            .collect()
+    };
+    old.colours == new.colours && colours(old) == colours(new)
 }
 
 /// Whether the variants of two boards differ, which is quick when they share them.
