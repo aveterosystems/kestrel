@@ -108,3 +108,19 @@ fn a_body_sheds_its_share() {
     let tall = heat(&strip(60.0, [20.0, 25.0], 2.0), &s);
     assert!(tall.out[3] > whole.out[3] && tall.parts[0].top < whole.parts[0].top);
 }
+
+/// However the work is shared out between the threads.
+#[test]
+fn the_same_board_gives_the_same_answer_every_time() {
+    let mut b = board(2, 35.0, 1.5);
+    edge(&mut b, slab(0.0, 0.0, 40.0, 40.0));
+    let pad = smd("1", Point::mm(20.0, 20.0), PadShape::Rect, 0.5, 0.5, A, F);
+    let x = part("X", Point::ZERO, vec![pad]);
+    let x = with_body(&b, x, "Made up", slab(15.0, 15.0, 25.0, 25.0));
+    add(&mut b, x);
+    let s = heated(setup(), 1.0);
+    let first = heat(&b, &s).parts[0].board;
+    for _ in 0..12 {
+        assert_eq!(heat(&b, &s).parts[0].board, first);
+    }
+}
