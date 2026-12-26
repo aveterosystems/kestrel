@@ -1,10 +1,10 @@
-//! Temperatures: the parts that give off heat, and the air round the board.
+//! Temperatures: the parts that give off heat.
 
-use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*};
 
 use crate::{
-    simulate::{Figure, fields::figure_of, panel::remark},
-    widgets::rows::{cells, grey, pairs, row},
+    simulate::{Figure, fields::figure_of, figures::give_or_take, panel::remark},
+    widgets::rows::{cells, grey},
     workspace::Workspace,
 };
 
@@ -12,7 +12,7 @@ impl Workspace {
     pub(super) fn heat_sections(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = self.theme.clone();
         let heat = self.simulation.heat.as_ref();
-        let stale = heat.is_some_and(|a| a.setup != self.simulation.completed(&self.design));
+        let stale = heat.is_some_and(|a| self.simulation.is_old(a, &self.design));
         let heat = heat.and_then(|a| a.results.heat.clone());
         let all = self.warm_parts();
         let titles = [(0., "Part"), (-62., "°C"), (70., "Watts")];
@@ -31,7 +31,7 @@ impl Workspace {
             };
             let typed = self.figure_field(Figure::Watts(p), format!("Power {name} gives off"), value, window, cx);
             let known = heat.as_ref().and_then(|h| h.parts.iter().find(|r| r.part == name));
-            let warm = known.map_or("–".to_owned(), |r| format!("{:.1}", r.hottest));
+            let warm = known.map_or("–".to_owned(), |r| give_or_take(r.hottest, r.within));
             let warm = div().when(stale, |s| s.opacity(0.5)).child(warm);
             table.push(self.result_part_line(p, warm.into_any_element(), typed, cx));
         }
@@ -42,19 +42,11 @@ impl Workspace {
             .as_ref()
             .map_or(String::new(), |h| watts(h.from_parts + h.from_copper));
         let mut out = vec![self.section("Heat sources", total, table, window, cx)];
-        let value = |this: &Self| this.simulation.setup.air.ambient_c.to_string();
-        let air = self.figure_field(Figure::Air, "Air temperature", value, window, cx);
-        let still = if self.simulation.setup.air.speed > 0. {
-            "Moving air, both sides"
-        } else {
-            "Still air, both sides"
-        };
-        let mut facts = vec![
-            ("Air, °C".into(), air.w(px(76.)).into_any_element()),
-            row("Cooling", still),
-        ];
-        facts.extend(heat.map(|h| row("From copper", watts(h.from_copper))));
-        out.push(self.section("Surroundings", "", vec![pairs(&theme, facts)], window, cx));
+        out.extend(self.chips_section(heat.as_deref(), stale, window, cx));
+        out.push(self.cables_section(window, cx));
+        let from_copper = heat.map(|h| watts(h.from_copper));
+        out.push(self.surroundings_section(from_copper, window, cx));
+        out.extend(self.copper_section(window, cx));
         out
     }
 }

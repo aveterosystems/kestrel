@@ -52,7 +52,7 @@ Nothing here is fitted to a measured board.
 
 ### Outer copper
 
-Plating the holes puts copper on the faces of the board as well. IPC-6012 asks for at least 47.9 µm on the outside when the foil was 1 oz ([NCAB](https://www.ncabgroup.com/faq/how-much-finished-copper-can-be-expected/)), so a stackup that says 35 µm may mean the finished board or the foil. When it is the foil, the plating is added to both outer layers.
+Plating the holes puts copper on the faces of the board as well. IPC-6012 asks for at least 47.9 µm on the outside when the foil was 1 oz ([NCAB](https://www.ncabgroup.com/faq/how-much-finished-copper-can-be-expected/)), so a stackup that says 35 µm may mean the finished board or the foil. The panel asks which. For the foil, the plating is added to both outer layers.
 
 Until you say, it counts as finished, which is [what a maker reads in it](https://blog.epectec.com/misinterpreting-ipc-6012-standards-for-rigid-printed-circuit-boards) and the warmer answer. The likely range is then wider: the plating may be there in any part, and that is off by its whole thickness over √3 (JCGM 100, 4.3.7).
 

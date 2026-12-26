@@ -3,6 +3,7 @@
 //! - `rails`: which nets carry supply, and what feeds and loads them, judged from names and pins
 //! - `setup`: writing what the user says into the solver's setup, and saving it
 //! - `trial`: what is worked out before the user has said what any part takes
+//! - `cables`: the cables of connectors, and `chips`: what data sheets say of parts, in the setup
 //! - `figures`: reading and writing figures with units; `fields`: the boxes they are typed in
 //! - `flow`: what one track or via has to carry, by the answer or by what the setup draws
 //! - `solver`: asking the solver, and taking in its answers
@@ -12,6 +13,8 @@
 //! - `panel`: the figures, in the properties panel; `drawn_text`: words in its drawings
 //! - `signals`: impedance along lines, which has a solver, colours and marks of its own
 
+mod cables;
+mod chips;
 mod drawn_text;
 mod fields;
 mod figures;
@@ -27,6 +30,12 @@ mod solver;
 mod stale;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_cables;
+#[cfg(test)]
+mod tests_chips;
+#[cfg(test)]
+mod tests_surroundings;
 mod trial;
 
 use std::collections::{HashMap, HashSet};
@@ -37,6 +46,7 @@ use gpui::Task;
 
 use crate::{
     design::Design,
+    settings::Unit,
     simulate::{
         picture::ShownResult,
         rails::{Rail, rails},
@@ -66,7 +76,15 @@ enum Figure {
     Volts(NetId),
     Takes(NetId, usize),
     Watts(usize),
+    /// What a part's data sheet says of its body.
+    Body(usize, BodyFigure),
     Air,
+    /// How fast the air moves.
+    Wind,
+    /// The copper of the wires at a part, in square millimetres or as a gauge, their pins and what each carries.
+    CableSize(usize, Unit),
+    CablePins(usize),
+    CableAmps(usize),
     /// Ohms a line should have, how many per cent it may be off, and in how many picoseconds its signal rises.
     Target(NetId),
     Tolerance(NetId),
@@ -83,6 +101,16 @@ enum Figure {
     WidthGap(NetId),
     /// The size to take for holes that have none in the file.
     Hole,
+}
+
+/// Figures from a data sheet: K/W from the chip to the board and to the middle of the top, the metal the chip sits on in
+/// mm², and the part's height in mm.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum BodyFigure {
+    ToBoard,
+    ToTop,
+    Metal,
+    Height,
 }
 
 /// The state of the Simulate view.
@@ -110,6 +138,8 @@ pub(crate) struct Simulation {
     fields: HashMap<Figure, fields::Field>,
     /// Parts that had a power when the design was opened, and those the user picked since.
     warm: Vec<usize>,
+    /// Parts with a cable, and those the user is about to give one.
+    cabled: Vec<usize>,
     /// The lists that show everything, not only the first few.
     all: HashSet<&'static str>,
 }
@@ -176,6 +206,7 @@ impl Simulation {
             choose: true,
             fields: HashMap::new(),
             warm: design.setup.parts.iter().filter_map(|p| part(&p.part)).collect(),
+            cabled: design.setup.cables.iter().filter_map(|c| part(&c.part)).collect(),
             all: HashSet::new(),
         }
     }
@@ -206,6 +237,12 @@ impl Simulation {
             ResultKind::Heat => self.heat.as_ref(),
             ResultKind::Signals => None,
         }
+    }
+
+    /// Whether an answer is about figures that have been changed since, so it is shown faded. A trial is never
+    /// about the user's figures.
+    fn is_old(&self, answer: &Answer, design: &Design) -> bool {
+        !answer.is_trial && answer.setup != self.completed(design)
     }
 
     /// The most voltage any part on a net loses, and which part, with the voltage of the net itself. A trial says

@@ -72,9 +72,12 @@ fn kinds(design: &Design) -> HashMap<(usize, String), PinKind> {
     out
 }
 
+/// What cables are plugged or screwed into.
+const CONNECTORS: &[&str] = &["J", "P", "CN", "X", "BT", "B", "USB", "CON"];
+
 /// The most likely feeds of a net that no power output is on: a coil, then a connector or battery, then whatever
 /// passes current on from another net.
-const FEEDS: [&[&str]; 3] = [&["L"], &["J", "P", "CN", "X", "BT", "B", "USB", "CON"], PASSERS];
+const FEEDS: [&[&str]; 3] = [&["L"], CONNECTORS, PASSERS];
 
 const CHIPS: &[&str] = &["U", "IC"];
 
@@ -84,6 +87,11 @@ const PASSERS: &[&str] = &["FB", "F", "D", "Q", "JP", "SJ"];
 fn letters(design: &Design, part: usize) -> &str {
     let name = design.board.footprints.get(part).map_or("", |f| f.reference());
     name.trim_end_matches(|c: char| !c.is_ascii_alphabetic())
+}
+
+/// Whether a part is a connector, by its name.
+pub(super) fn is_connector(design: &Design, part: usize) -> bool {
+    CONNECTORS.contains(&letters(design, part))
 }
 
 /// The nets a part is on, without the grounds.
