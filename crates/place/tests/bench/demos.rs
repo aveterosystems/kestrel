@@ -1,5 +1,6 @@
 //! KiCad's demo boards, whose parts are thrown off the board and placed again.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command as Process;
 use std::sync::Arc;
@@ -200,6 +201,29 @@ pub fn capacitors(board: &Board, is_moved: impl Fn(u32) -> bool) -> Vec<Wish> {
         }
     }
     wishes
+}
+
+/// A sheet that a schematic has several times is to look the same each time, without the parts that stay.
+pub fn repeated_sheets(board: &Board, is_moved: impl Fn(u32) -> bool) -> Vec<Wish> {
+    // By sheet, the parts with their symbols, which are the same in each copy of a sheet.
+    let mut sheets: BTreeMap<&str, BTreeMap<&str, u32>> = BTreeMap::new();
+    for (part, f) in (0..).zip(board.footprints.iter()).filter(|(part, _)| is_moved(*part)) {
+        if let Some((sheet, symbol)) = f.path.as_deref().and_then(|path| path.rsplit_once('/')) {
+            sheets.entry(sheet).or_default().insert(symbol, part);
+        }
+    }
+    let mut alike: BTreeMap<Vec<&str>, Vec<Vec<u32>>> = BTreeMap::new();
+    for parts in sheets.into_values().filter(|parts| parts.len() > 2) {
+        let symbols = parts.keys().copied().collect();
+        alike.entry(symbols).or_default().push(parts.into_values().collect());
+    }
+    let several = alike.into_values().filter(|channels| channels.len() > 1);
+    several
+        .map(|channels| Wish {
+            need: Need::Alike(channels),
+            weight: 1.0,
+        })
+        .collect()
 }
 
 fn is_chip(f: &Footprint) -> bool {

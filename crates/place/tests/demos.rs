@@ -7,7 +7,7 @@
 
 mod bench;
 
-use bench::demos::{BOARDS, Demo, capacitors, capacitors_near, faults};
+use bench::demos::{BOARDS, Demo, capacitors, capacitors_near, faults, repeated_sheets};
 use bench::number;
 use ecad_model::*;
 use ecad_place::*;
@@ -55,7 +55,8 @@ fn lay_out(demo: &Demo, bare: &Board) -> Result<Placed, Error> {
     loop {
         let thrown = demo.thrown_off(bare, &stays);
         let is_moved = |part: u32| thrown.footprints[part as usize].place != bare.footprints[part as usize].place;
-        let wishes = capacitors(bare, is_moved);
+        let mut wishes = capacitors(bare, is_moved);
+        wishes.extend(repeated_sheets(bare, is_moved));
         let rules = demo.rules(&thrown);
         let request = Request {
             which: Which::Outside,

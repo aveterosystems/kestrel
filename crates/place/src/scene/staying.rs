@@ -12,6 +12,19 @@ use crate::request::{Request, Which};
 pub(crate) struct Unit {
     pub parts: Vec<u32>,
     pub moves: bool,
+    /// Whether it may be turned.
+    pub turns: bool,
+}
+
+impl Unit {
+    /// A part by itself that goes anywhere.
+    pub fn of(part: u32) -> Self {
+        Self {
+            parts: vec![part],
+            moves: true,
+            turns: true,
+        }
+    }
 }
 
 /// The parts of a board as they move, without those that stay beside it.
@@ -49,6 +62,7 @@ pub(crate) fn units(request: &Request, edge: &BoardEdge) -> Vec<Unit> {
     };
     let units = units.into_values().map(|parts| Unit {
         moves: is_whole(&parts) && parts.iter().all(|&part| may_move(part)),
+        turns: true,
         parts,
     });
     units

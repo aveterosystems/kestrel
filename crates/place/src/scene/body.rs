@@ -1,15 +1,12 @@
 //! What is placed: a part, or several that keep their places to each other.
 
 use ecad_model::*;
-use ecad_rules::{Constraint, Rules, shape};
+use ecad_rules::Rules;
 
-use super::cover::cover;
-use super::ground::{SIDES, on_sides};
+use super::ground::on_sides;
+use super::taken::{MARGIN, add_part};
 use super::wants::{cut_front, way};
 use crate::wish::PadRef;
-
-/// The room round the pads of a part that has no courtyard.
-const MARGIN: Nm = 250_000;
 
 /// Where a body is: its anchor, and how many quarter turns it has made from how it was given.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -73,9 +70,7 @@ impl Body {
         let footprints = || parts.iter().map(|&n| (n, &*board.footprints[n as usize]));
         let anchor = footprints().next().map(|(_, f)| f.place.at).unwrap_or_default();
         let mut flat = Pose::empty();
-        for (_, f) in footprints() {
-            add_part(&mut flat, rules, f);
-        }
+        parts.iter().for_each(|&part| add_part(&mut flat, rules, part));
         if flat.boxes.iter().all(Vec::is_empty) {
             flat.boxes[0].push(Rect::around([anchor]).grown(MARGIN));
         }
@@ -155,73 +150,6 @@ pub(crate) fn moved(r: &Rect, by: Point) -> Rect {
         min: r.min + by,
         max: r.max + by,
     }
-}
-
-/// Adds what a part takes, where it is on the board.
-fn add_part(pose: &mut Pose, rules: &Rules, f: &Footprint) {
-    let board = rules.board();
-    let edge_gap = rules.largest(Constraint::EdgeClearance).min(5 * MARGIN);
-    let pad_gap = rules.largest(Constraint::Clearance).min(2 * MARGIN);
-    let courtyards = rules.courtyards(f);
-    let mut pads: [Vec<Rect>; 2] = Default::default();
-    for pad in &f.pads {
-        pose.pins.push(f.place.apply(pad.at));
-        let copper = pad
-            .looks(pad.layers)
-            .flat_map(|(_, look)| shape::pad(&look, &f.place, 0));
-        let r = copper
-            .chain(shape::hole(pad, &f.place))
-            .fold(Rect::EMPTY, |all, part| all.union(part.bounds()));
-        if r.is_empty() {
-            continue;
-        }
-        let is_through = pad.drill.is_some();
-        for side in (0..2).filter(|&side| is_through || on_sides(board, pad.layers).any(|s| s == side)) {
-            pads[side].push(r);
-        }
-        pose.on_board.push(r.grown(edge_gap));
-    }
-    for (side, pads) in pads.into_iter().enumerate() {
-        let drawn = courtyards.on(SIDES[side]).map(|outline| {
-            let rings = outline.parts.iter().filter_map(|part| match &part.core {
-                shape::Core::Area(area) => Some(cover(area.rings())),
-                _ => None,
-            });
-            rings.flatten().collect::<Vec<_>>()
-        });
-        let is_own = SIDES[side] == f.side;
-        let mut boxes = drawn.unwrap_or_default();
-        if boxes.is_empty() && is_own {
-            let own = ecad_edit::body(board, item_of(board, f));
-            boxes.push(pads.iter().fold(own, |all, r| all.union(r.grown(MARGIN))));
-        }
-        for pad in &pads {
-            let grown = pad.grown(pad_gap / 2);
-            if !boxes.iter().any(|b| b.contains(grown.min) && b.contains(grown.max)) {
-                boxes.push(grown);
-            }
-        }
-        for zone in f
-            .zones
-            .iter()
-            .filter(|z| z.keepout.is_some_and(|k| k.footprints || k.pads))
-        {
-            if on_sides(board, zone.layers).any(|s| s == side) {
-                boxes.extend(cover(&zone.outline));
-            }
-        }
-        if is_own {
-            pose.on_board.extend(&boxes);
-        }
-        boxes.retain(|b| !b.is_empty());
-        pose.boxes[side].extend(boxes);
-        pose.pads[side].extend(pads);
-    }
-}
-
-fn item_of(board: &Board, f: &Footprint) -> ecad_edit::Item {
-    let at = board.footprints.iter().position(|other| std::ptr::eq(&**other, f));
-    ecad_edit::Item::Footprint(at.unwrap_or_default() as u32)
 }
 
 /// A body turned about its anchor, which then is the origin.

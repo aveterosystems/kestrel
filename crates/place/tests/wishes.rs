@@ -175,6 +175,8 @@ fn channels_are_alike() {
     let shapes: Vec<_> = channels.iter().map(shape).collect();
     assert_eq!(shapes[0], shapes[1]);
     assert_eq!(shapes[0], shapes[2]);
+    let angles = [0, 3, 6].map(|part: usize| after.footprints[part].place.angle);
+    assert_eq!((angles[0], angles[0]), (angles[1], angles[2]));
 }
 
 #[test]

@@ -69,7 +69,7 @@ pub enum Need {
         angle: f64,
     },
     /// Channels of a circuit that is there several times, each with its parts in the same order. All are laid out like
-    /// the first.
+    /// the first, and turned the same way where there is room for that.
     Alike(Vec<Vec<u32>>),
 }
 

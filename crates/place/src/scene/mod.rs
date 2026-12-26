@@ -2,6 +2,7 @@
 //!
 //! - `staying`: which parts move, and which move together
 //! - `body`: what a part takes on each side, for each way it can be turned
+//! - `taken`: what one part keeps for itself on each side
 //! - `cover`: areas of any shape as a few boxes
 //! - `ground`: where bodies may be
 //! - `wires`: which pins have to be joined, and the lines that join them
@@ -13,6 +14,7 @@ mod body;
 mod cover;
 mod ground;
 mod staying;
+mod taken;
 mod wants;
 mod wires;
 
@@ -56,7 +58,14 @@ impl Scene {
             let turned = |wish: &Wish| matches!(wish.need, Need::Turned { part: p, .. } if p == *part);
             request.wishes.iter().any(turned)
         };
-        let body = |unit: &Unit| Body::new(rules, &unit.parts, unit.moves, !unit.parts.iter().any(is_fixed_turn));
+        let body = |unit: &Unit| {
+            Body::new(
+                rules,
+                &unit.parts,
+                unit.moves,
+                unit.turns && !unit.parts.iter().any(is_fixed_turn),
+            )
+        };
         let mut bodies: Vec<Body> = units.iter().map(body).collect();
         let places = Places::of(&bodies);
         let wishes = request.wishes.iter().enumerate();

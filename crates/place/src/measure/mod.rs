@@ -76,11 +76,8 @@ pub(crate) fn measured(rules: &Rules, wishes: &[Wish]) -> Measures {
     let edge = BoardEdge::new(rules.board());
     let parts = units(&request, &edge).into_iter().flat_map(|unit| unit.parts);
     // The parts of a group count as any others.
-    let one_each = |part: u32| Unit {
-        parts: vec![part],
-        moves: true,
-    };
-    let scene = Scene::new(&request, rules, &parts.map(one_each).collect::<Vec<_>>(), Some(edge));
+    let units: Vec<Unit> = parts.map(Unit::of).collect();
+    let scene = Scene::new(&request, rules, &units, Some(edge));
     let spots = &scene.starts()[..];
     let scene = &scene;
     let lines = lines(scene, spots);

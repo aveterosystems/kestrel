@@ -11,7 +11,7 @@ use crate::measure::{Measures, measured, overlaps};
 use crate::prepare;
 use crate::request::{Error, Progress, Request};
 use crate::room;
-use crate::scene::{Scene, units};
+use crate::scene::{Scene, Unit, units};
 use crate::tries::{Found, Limit, tries};
 
 /// Works out places for the parts that move, a few layouts that differ with the best first.
@@ -36,14 +36,24 @@ pub fn place(request: &Request, progress: &Progress) -> Result<Vec<Layout>, Erro
         .collect();
     let rules = prepare::sides_and_turns(request, &moving)?;
     let rules = prepare::channels(request, rules, &mut units, &limit)?;
-    let scene = Scene::new(request, &rules, &units, Some(edge));
+    let mut layouts = search(request, &rules, &units, &limit);
+    // Channels look alike when none is turned. That is given up where they do not fit so.
+    let is_full = matches!(layouts, Err(Error::NoRoom { .. } | Error::NoPlace { .. }));
+    if is_full && units.iter().any(|unit| !unit.turns) {
+        units.iter_mut().for_each(|unit| unit.turns = true);
+        layouts = search(request, &rules, &units, &limit);
+    }
+    layouts
+}
+
+fn search(request: &Request, rules: &Rules, units: &[Unit], limit: &Limit) -> Result<Vec<Layout>, Error> {
+    let board = rules.board();
+    let scene = Scene::new(request, rules, units, Some(BoardEdge::new(board)));
     room::check(&scene, board)?;
-    let tell = |found: &Found| {
-        layout(request, &scene, &rules, found)
-            .iter()
-            .for_each(|layout| progress.offer(layout))
-    };
-    let found = tries(&scene, request.seed, request.tries, &limit, tell);
+    let progress = limit.progress;
+    let laid_out = |found: &Found| layout(request, &scene, rules, found);
+    let tell = |found: &Found| laid_out(found).iter().for_each(|layout| progress.offer(layout));
+    let found = tries(&scene, request.seed, request.tries, limit, tell);
     if found.is_empty() {
         return Err(if progress.is_stopped() {
             Error::Stopped
@@ -51,10 +61,8 @@ pub fn place(request: &Request, progress: &Progress) -> Result<Vec<Layout>, Erro
             room::none(&scene)
         });
     }
-    let mut layouts: Vec<Layout> = different(&scene, &found, request.layouts.max(1))
-        .into_iter()
-        .map(|found| layout(request, &scene, &rules, found))
-        .collect::<Result<_, _>>()?;
+    let kept = different(&scene, &found, request.layouts.max(1));
+    let mut layouts: Vec<Layout> = kept.into_iter().map(laid_out).collect::<Result<_, _>>()?;
     layouts.sort_by(|a, b| a.measures.score.total_cmp(&b.measures.score));
     Ok(layouts)
 }

@@ -6,7 +6,7 @@ use ecad_edit::{Command, PartPlace};
 use ecad_model::*;
 use ecad_rules::Rules;
 
-use crate::request::{Error, Progress, Request};
+use crate::request::{Error, Request};
 use crate::scene::{Scene, Spot, Unit};
 use crate::tries::{Limit, tries};
 use crate::wish::{Need, Wish};
@@ -97,54 +97,50 @@ pub(crate) fn channels(request: &Request, rules: Rules, units: &mut Vec<Unit>, l
         let Need::Alike(channels) = &wish.need else { continue };
         let is_free = |part: &u32| units.iter().any(|unit| unit.moves && unit.parts == [*part]);
         // One that is partly fixed cannot look like the others.
-        let free: Vec<&Vec<u32>> = channels
-            .iter()
-            .filter(|c| !c.is_empty() && c.iter().all(is_free))
-            .collect();
-        let Some((first, others)) = free.split_first() else {
+        let whole = |channel: &&Vec<u32>| !channel.is_empty() && channel.iter().all(is_free);
+        let free: Vec<&Vec<u32>> = channels.iter().filter(whole).collect();
+        let Some(shape) = free.first().and_then(|first| shape(request, &rules, first, limit)) else {
             continue;
         };
-        let own: Vec<Unit> = first
-            .iter()
-            .map(|&part| Unit {
-                parts: vec![part],
-                moves: true,
-            })
-            .collect();
-        let scene = Scene::new(request, &rules, &own, None);
-        let inner = Limit {
-            progress: &Progress::default(),
-            until: limit.until,
-        };
-        let Some(best) = tries(&scene, request.seed, 4, &inner, |_| ()).into_iter().next() else {
-            continue;
-        };
-        let shape: Vec<Placement> = placements(&scene, &best.spots);
-        let board = rules.board();
-        let places = std::iter::once(first).chain(others).flat_map(|channel| {
-            let anchor = board.footprints[channel[0] as usize].place.at - shape[0].at;
-            channel
-                .iter()
-                .zip(first.iter())
-                .zip(&shape)
-                .map(move |((&part, &like), place)| PartPlace {
-                    part,
-                    place: Placement {
-                        at: place.at + anchor,
-                        angle: place.angle,
-                    },
-                    side: board.footprints[like as usize].side,
-                })
-        });
-        let placed = Command::Place(places.collect()).on(board)?.board;
+        let placed = Command::Place(copies(rules.board(), &free, &shape))
+            .on(rules.board())?
+            .board;
         rules = rules.after(&placed);
         units.retain(|unit| !free.iter().any(|channel| channel.contains(&unit.parts[0])));
         units.extend(free.iter().map(|channel| Unit {
             parts: channel.to_vec(),
             moves: true,
+            turns: false,
         }));
     }
     Ok(rules)
+}
+
+/// Where the parts of a channel go when nothing else is there.
+fn shape(request: &Request, rules: &Rules, channel: &[u32], limit: &Limit) -> Option<Vec<Placement>> {
+    let own: Vec<Unit> = channel.iter().map(|&part| Unit::of(part)).collect();
+    let scene = Scene::new(request, rules, &own, None);
+    let best = tries(&scene, request.seed, 4, limit, |_| ()).into_iter().next()?;
+    Some(placements(&scene, &best.spots))
+}
+
+/// Every channel in the shape of the first, with its first part where that is now.
+fn copies(board: &Board, channels: &[&Vec<u32>], shape: &[Placement]) -> Vec<PartPlace> {
+    let mut places = Vec::new();
+    for channel in channels {
+        let by = board.footprints[channel[0] as usize].place.at - shape[0].at;
+        for ((&part, &like), place) in channel.iter().zip(channels[0]).zip(shape) {
+            places.push(PartPlace {
+                part,
+                place: Placement {
+                    at: place.at + by,
+                    angle: place.angle,
+                },
+                side: board.footprints[like as usize].side,
+            });
+        }
+    }
+    places
 }
 
 /// Where the part of each body is, for bodies of one part.

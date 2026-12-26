@@ -22,6 +22,7 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `update` | Turns accepted differences between a board and its schematic into one step of `edit`. |
 | `route` | Laying tracks and vias by hand. It gives previews while the pointer moves, and one `edit` command at the end. |
 | `assist` | Runs the Claude Code installed on this computer for the assistant, and passes on what it asks of our tools. It knows nothing about boards. |
+| `place` | Places the parts of a board by itself. It gives a few layouts that differ, each with its figures and one `edit` command. |
 
 A design goes through them in one direction:
 
@@ -114,6 +115,15 @@ The copper of areas follows from the rest of the board, so it is not part of wha
 - A world is of one revision of the board. After an edit it is made again, and what the user asks for before it is there is done as soon as it is.
 - While something is under way the board must not change under it. So copper areas wait, and every command that edits, a new selection and another view end it first: a track is laid as far as clicks have fixed it, and a drag goes back.
 - Commands that only mean something then have the place `Routing`. Their keys count before all others, so they may be the same as those of other commands.
+
+### How parts are placed
+
+`ecad_place::place` takes the `Rules` of a board, which parts may move, and wishes such as a capacitor near its pin. Nothing in the app calls it yet.
+
+- **Overlaps, forbidden areas and the edge** are asked of `rules` as the check does, on the board as it would be. While it searches it uses a few boxes for each part, which cover a little more than the part.
+- **Many tries on all cores**, each with other settings. A try starts from `global/`, where all parts move at once, or from anywhere. Then `anneal/` moves one or two parts at a time on the exact measures, and `settle.rs` takes the last overlaps out. The better quarter goes on.
+- **One score** compares layouts: millimetres of wire, with a price for crossings, wishes that are missed, crowding and disorder. `measure` gives the same figures for any board.
+- **The same request gives the same layouts** on any number of threads. Only a time limit or stopping it changes that.
 
 ### What a net asks for itself
 
