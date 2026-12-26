@@ -4,14 +4,19 @@
 use std::sync::Arc;
 
 use ecad_edit::schematic::SheetItem;
-use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, px,
+    transparent_black,
+};
 
 use crate::{
+    design::names::by_name,
     drafting::Word,
     panels::section::list_line,
     widgets::{
         row_button, row_caret,
         rows::{INSET, named},
+        tip,
     },
     workspace::Workspace,
 };
@@ -26,8 +31,10 @@ pub(super) struct Said {
 /// Makes everything that is selected say one thing in a field.
 type Give = fn(&mut Workspace, &Arc<str>, &str, &mut Window, &mut Context<Workspace>);
 
-/// Puts together those that say the same. They come as the name of each and what it says.
+/// Puts together those that say the same, in the order of their names. They come as the name of each and what it says.
 pub(super) fn each_said(all: impl Iterator<Item = (String, String)>) -> Vec<Said> {
+    let mut all: Vec<_> = all.collect();
+    all.sort_by(|a, b| by_name(&a.0, &b.0));
     let mut said: Vec<Said> = vec![];
     for (name, words) in all {
         let place = said.iter().position(|one| one.words == words).unwrap_or_else(|| {
@@ -72,7 +79,8 @@ impl Workspace {
             .debug_selector(|| format!("box {field}"))
             .aria_expanded(is_open)
             .child(div().flex_1().child(format!("{} different values", said.len())))
-            .child(row_caret(theme).opacity(1.))
+            // It is always there, and the words may reach it.
+            .child(row_caret(theme).opacity(1.).bg(transparent_black()))
             .on_click(cx.listener(move |this, _, _, cx| this.list_values(&field, cx)))
         };
         let list = is_open.then(|| self.values_list(field, said, give, more, cx));
@@ -103,7 +111,11 @@ impl Workspace {
             } else {
                 words.clone()
             };
-            line(k, shown, names.join(", "))
+            let names = names.join(", ");
+            // There may not be room for all of either.
+            let whole = tip(theme, format!("{shown}: {names}"), String::new());
+            line(k, shown, names)
+                .tooltip(whole)
                 .debug_selector(|| format!("value {k}"))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.list_values(&field, cx);
@@ -136,9 +148,9 @@ mod tests {
 
     #[test]
     fn those_that_say_the_same_stand_together() {
-        let all = [("R1", "10k"), ("R4", "4k7"), ("R2", "10k"), ("R1", "10k")];
+        let all = [("R10", "10k"), ("R4", "4k7"), ("R2", "10k"), ("R10", "10k")];
         let said = each_said(all.map(|(name, words)| (name.to_owned(), words.to_owned())).into_iter());
         let shown: Vec<_> = said.iter().map(|one| (&*one.words, one.names.join(" "))).collect();
-        assert_eq!(shown, [("10k", "R1 R2".to_owned()), ("4k7", "R4".to_owned())]);
+        assert_eq!(shown, [("10k", "R2 R10".to_owned()), ("4k7", "R4".to_owned())]);
     }
 }

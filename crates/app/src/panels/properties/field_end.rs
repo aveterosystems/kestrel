@@ -88,7 +88,7 @@ impl Workspace {
         let line = |id: &'static str, name| list_line(id, name, "", false, 26., &self.theme);
         let show = field.is_shown.map(|is_shown| {
             let to = field.set(symbols, FieldSetting::Visible(!is_shown));
-            line("show all", showing(is_shown))
+            line("show all", if is_shown { "Hide on sheet" } else { "Show on sheet" })
                 .debug_selector(|| format!("show {}", field.name))
                 .on_click(cx.listener(move |this, _, _, cx| drop(this.draft(&to, cx))))
                 .into_any_element()

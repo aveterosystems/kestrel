@@ -72,8 +72,7 @@ impl Workspace {
     fn parts_naming(&mut self, parts: &[usize], window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let design = self.design.clone();
         let footprints = parts.iter().filter_map(|&part| design.board.footprints.get(part));
-        let mut footprints: Vec<_> = footprints.collect();
-        footprints.sort_by(|a, b| by_name(a.reference(), b.reference()));
+        let footprints: Vec<_> = footprints.collect();
         // Only a part that has a value can be given another.
         let said = footprints.iter();
         let said = said.filter_map(|f| Some((f.reference().to_owned(), f.property("Value")?.to_owned())));

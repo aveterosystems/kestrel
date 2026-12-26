@@ -102,10 +102,10 @@ impl Workspace {
 fn in_words(id: &str, of: usize) -> (String, String) {
     let (name, long) = package(id);
     let library = id.split_once(':').map_or("In no library", |(library, _)| library);
-    let about = if of > 1 {
-        format!("Same for all {of}")
-    } else {
-        library.to_owned()
+    let about = match of {
+        0 | 1 => library.to_owned(),
+        2 => "Same for both".to_owned(),
+        _ => format!("Same for all {of}"),
     };
     // A figure stays on one line with its unit.
     let name = long.map_or(name.clone(), |long| format!("{name}, {long}"));

@@ -243,7 +243,7 @@ impl Workspace {
                         div()
                             .flex_1()
                             // An angle is short, and leaves its room to the places, where sums are typed.
-                            .when(*figure == Figure::Angle, |s| s.flex_grow_0().flex_basis(px(66.)))
+                            .when(*figure == Figure::Angle, |s| s.flex_grow(0.8))
                             .min_w_0()
                             .child(name.child(figure.name()))
                             .child(body)

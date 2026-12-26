@@ -1,7 +1,9 @@
 //! Where the selection goes once what is being typed for its place is entered, said beneath the boxes.
 
 use ecad_model::Nm;
-use gpui::{AnyElement, App, InteractiveElement, IntoElement, ParentElement, Styled, div, px};
+use gpui::{
+    AnyElement, App, HighlightStyle, InteractiveElement, IntoElement, ParentElement, Styled, StyledText, div, px,
+};
 
 use super::{amount, boxes::Figure};
 use crate::{settings::Unit, workspace::Workspace};
@@ -32,16 +34,16 @@ impl Workspace {
             (words != shown).then(|| line(&words, own.map(|own| own as Nm), ways, unit))
         })?;
         let theme = &self.theme;
+        let ink = HighlightStyle::color(theme.ink);
+        let place = before.len()..before.len() + figure.len();
+        // As one text, so that it breaks between words where the panel is narrow.
+        let words = StyledText::new(format!("{before}{figure}{after}")).with_highlights([(place, ink)]);
         let line = div()
-            .mt(px(6.))
-            .flex()
-            .flex_wrap()
             .debug_selector(|| "moving to".into())
+            .mt(px(6.))
             .text_size(px(12.))
             .text_color(theme.ink3)
-            .child(before)
-            .child(div().text_color(theme.ink).child(figure))
-            .child(after);
+            .child(words);
         Some(line.into_any_element())
     }
 }
