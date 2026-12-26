@@ -379,5 +379,5 @@ fn what_is_left_out_is_not_drawn(cx: &mut TestAppContext) {
         cx.notify();
     });
     cx.run_until_parked();
-    assert!(cx.debug_bounds("Routing").is_none() && cx.debug_bounds("Simulation").is_some());
+    assert!(cx.debug_bounds("Routing").is_none() && cx.debug_bounds("Copper by layer").is_some());
 }

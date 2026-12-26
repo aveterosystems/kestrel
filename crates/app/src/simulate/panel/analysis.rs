@@ -36,8 +36,7 @@ impl Workspace {
             list.extend(self.signal_scope(cx));
             list.extend(self.results_properties(window, cx));
         } else {
-            let about = div().px(px(14.)).text_color(self.theme.ink3);
-            list.push(about.child("Choose what to simulate.").into_any_element());
+            list.push(div().px(px(14.)).child(self.results_health(cx)).into_any_element());
         }
         let scroll = self.scroll("simulation");
         let body = div().flex().flex_col().pb(px(10.)).children(list);
