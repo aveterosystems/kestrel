@@ -42,9 +42,12 @@ impl Workspace {
                         let body = div().flex_none().w(px(ALONE)).child(body);
                         div().flex().items_center().gap(px(4.)).child(body).children(origin)
                     }
-                    _ => div()
-                        .child(body)
-                        .children(origin.map(|origin| div().pl(px(INSET)).mt(px(-3.)).mb(px(1.)).child(origin))),
+                    _ => {
+                        let beneath = div().pl(px(INSET)).mt(px(-3.)).mb(px(1.));
+                        // Into the room before the next one, or "Default" is cut off.
+                        let beneath = beneath.mr(px(-6.));
+                        div().child(body).children(origin.map(|origin| beneath.child(origin)))
+                    }
                 }
             })
             .collect();
