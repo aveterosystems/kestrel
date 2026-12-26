@@ -60,7 +60,7 @@ impl Workspace {
             let layers = scale.map_or(vec![], |scale| squares(&found, scale));
             let painting = scene.paint(&nets, layers, 0.);
             let what = Arc::new(match scale {
-                Some(s) => painting.in_colours(s.colours),
+                Some(s) => painting.in_colours(s.colours).on_every_layer(),
                 None => painting,
             });
             Of { scene, what }
