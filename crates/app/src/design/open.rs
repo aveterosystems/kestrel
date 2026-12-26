@@ -21,7 +21,7 @@ use crate::{
         Design,
         board_file::{BoardFile, Stamp},
         demands::Demands,
-        project_file,
+        project_file, rules_file,
         schematic_file::SchematicFile,
         sheet_files::SheetFiles,
     },
@@ -69,6 +69,16 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, sheet_style: S
     note_repairs(board.as_ref(), schematic.as_ref(), &mut notes);
 
     let demands = Demands::read(path, board.as_ref(), schematic.as_ref(), &notes);
+    let rules = demands
+        .board
+        .as_ref()
+        .ok()
+        .and_then(|settings| settings.custom_rules.clone());
+    if let Some(loaded) = &mut board {
+        let copy = copies(rules_file::ENDING).pop();
+        let copy = copy.and_then(|(_, copy)| rules_file::text_of(&copy).ok().flatten());
+        loaded.board.custom_rules = copy.or(rules.clone());
+    }
     let models = board.as_ref().map(LoadedBoard::models).unwrap_or_default();
     let restored: BTreeSet<PathBuf> = sheet_copies.into_iter().map(|(path, _)| path).collect();
     let sheet_files = schematic.as_ref().map(|loaded| {
@@ -101,7 +111,7 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, sheet_style: S
         Arc::new(file)
     });
     design.file = board.zip(stamp).map(|(board, stamp)| {
-        let mut file = BoardFile::new(board_path, board, stamp);
+        let mut file = BoardFile::new(board_path, board, stamp, rules);
         if board_copy.is_some() {
             (file.is_restored, file.repairs) = (true, repairs);
             file.has_old_areas = copy.is_some_and(|copy| copy.about.has_old_areas);

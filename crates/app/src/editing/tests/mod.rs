@@ -14,6 +14,7 @@
 //! - `outlining`: areas and outlines drawn by clicks, and their corners
 //! - `changing_layer`: vias on the way, and every way of asking for one
 //! - `pairs_and_tuning`: both tracks of a pair, and bends that add length
+//! - `net_settings`: what single nets ask for
 //! - `copper_jobs`: teardrops, stitching, shielding and tidying
 
 mod changing;
@@ -27,6 +28,7 @@ mod laying;
 mod laying_sizes;
 mod marking;
 mod moving;
+mod net_settings;
 mod outlining;
 mod pairs_and_tuning;
 mod recovery;
