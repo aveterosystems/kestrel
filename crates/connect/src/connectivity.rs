@@ -163,10 +163,10 @@ impl Connectivity {
         })
     }
 
-    /// The nets with connections left to make: those of a higher priority first, and else in the order of the board.
-    pub fn nets_to_route(&self) -> Vec<NetId> {
-        let nets = (0..self.nets.len() as u32).map(NetId);
-        let mut open: Vec<NetId> = nets.filter(|&net| self.missing_on(net) > 0).collect();
+    /// Those of these nets with connections left to make: the ones of a higher priority first, and else in the order they
+    /// are given.
+    pub fn nets_to_route(&self, nets: impl IntoIterator<Item = NetId>) -> Vec<NetId> {
+        let mut open: Vec<NetId> = nets.into_iter().filter(|&net| self.missing_on(net) > 0).collect();
         let priority = |net: &NetId| self.board.routing_of(*net).map_or(0, |own| own.priority);
         open.sort_by_key(|net| std::cmp::Reverse(priority(net)));
         open

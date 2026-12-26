@@ -166,13 +166,17 @@ fn another_order_is_seen_by_an_update() {
     }
 }
 
+fn to_route(board: &Board) -> Vec<NetId> {
+    Connectivity::new(board).nets_to_route((0..4).map(NetId))
+}
+
 #[test]
 fn nets_of_a_higher_priority_come_first() {
     let mut board = pads(&[(0.0, 0.0), (5.0, 0.0), (0.0, 5.0), (5.0, 5.0), (0.0, 9.0), (5.0, 9.0)]);
     for (n, part) in Arc::make_mut(&mut board.footprints).iter_mut().enumerate() {
         Arc::make_mut(part).pads[0].net = NetId(n as u32 / 2 + 1);
     }
-    assert_eq!(Connectivity::new(&board).nets_to_route(), [1, 2, 3].map(NetId));
+    assert_eq!(to_route(&board), [1, 2, 3].map(NetId));
     for (net, priority) in [("3", 100), ("2", 0)] {
         let routing = NetRouting {
             priority,
@@ -180,7 +184,7 @@ fn nets_of_a_higher_priority_come_first() {
         };
         ask(&mut board, net, routing);
     }
-    assert_eq!(Connectivity::new(&board).nets_to_route(), [3, 1, 2].map(NetId));
+    assert_eq!(to_route(&board), [3, 1, 2].map(NetId));
     board.tracks = Arc::new(vec![track(3, 0, (0.0, 9.0), (5.0, 9.0))]);
-    assert_eq!(Connectivity::new(&board).nets_to_route(), [1, 2].map(NetId));
+    assert_eq!(to_route(&board), [1, 2].map(NetId));
 }
