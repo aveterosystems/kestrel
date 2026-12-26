@@ -82,3 +82,22 @@ fn kicad_reads_the_cover_that_was_saved() {
     assert_eq!(changed[0].cover.plugged, [Some(true), None]);
     assert_eq!(other[0].cover, Cover::default());
 }
+
+#[test]
+fn a_via_pushed_aside_by_a_route_is_changed_where_it_is_in_the_file() {
+    let loaded = load(&small());
+    let mut moved = loaded.board.vias[0].clone();
+    moved.at.x += MM;
+    let route = Command::Route {
+        what: Laying::Route,
+        remove: vec![Item::Via(0)],
+        add: vec![New::Via(moved)],
+    };
+    let (before, after) = (
+        written(&loaded, &loaded.board),
+        written(&loaded, &edited(&loaded, &[route])),
+    );
+    let changed: Vec<_> = before.lines().zip(after.lines()).filter(|(a, b)| a != b).collect();
+    assert_eq!(before.lines().count(), after.lines().count(), "{after}");
+    assert_eq!(changed.len(), 1, "only the place of the via changes: {changed:?}");
+}
