@@ -22,7 +22,9 @@ fn a_changed_load_gives_the_same_answer_as_a_fresh_start() {
     close(volts(&again), volts(&fresh), 0.01);
     assert!(volts(&again) > 1.5 * volts(&first));
     let hottest = |r: &Results| r.heat.as_ref().unwrap().hottest[0].celsius;
-    close(hottest(&again) - 50.0, hottest(&fresh) - 50.0, 0.01);
+    // Their meshes differ, so they agree as well as the answer says of itself.
+    let error = fresh.heat.as_ref().unwrap().error;
+    close(hottest(&again) - 50.0, hottest(&fresh) - 50.0, error);
     assert!(hottest(&again) > 50.0);
     // Going back to power alone must drop the warmth of the last run.
     let cold = kept.solve(&s, Study::Power, &aim, &Control::default(), |_| ()).unwrap();

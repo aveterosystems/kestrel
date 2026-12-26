@@ -69,6 +69,12 @@ pub fn board(copper: usize, copper_um: f64, gap_mm: f64) -> Board {
         kind: LayerKind::Edge,
         side: Side::Top,
     });
+    layers.push(Layer {
+        name: "F.Fab".into(),
+        title: None,
+        kind: LayerKind::Fab,
+        side: Side::Top,
+    });
     let net = |name: &str| Net {
         name: name.into(),
         class: 0,
@@ -81,8 +87,31 @@ pub fn board(copper: usize, copper_um: f64, gap_mm: f64) -> Board {
     }
 }
 
+/// Sets the laminate between each copper layer and the next, in millimetres.
+pub fn gaps(b: &mut Board, apart: &[f64]) {
+    let stackup = std::sync::Arc::make_mut(&mut b.stackup).iter_mut();
+    for (layer, &gap) in stackup.filter(|l| l.kind == StackKind::Core).zip(apart) {
+        layer.thickness = mm(gap);
+    }
+}
+
 pub const A: NetId = NetId(1);
 pub const GND: NetId = NetId(2);
+
+/// The same part, called after its package, with the outline of its body on the fabrication layer.
+pub fn with_body(b: &Board, mut fp: Footprint, package: &str, outline: Vec<Point>) -> Footprint {
+    fp.library = format!("Test:{package}").into();
+    fp.shapes.push(Shape {
+        kind: ShapeKind::Polygon(vec![outline]),
+        width: mm(0.1),
+        style: LineStyle::Solid,
+        fill: Fill::None,
+        layer: LayerId(b.layers.iter().position(|l| l.kind == LayerKind::Fab).unwrap() as u8),
+        net: NetId::NONE,
+        src: None,
+    });
+    fp
+}
 
 /// Filled copper with exactly these outlines: the first outside, the rest holes.
 pub fn copper(b: &mut Board, net: NetId, layer: LayerId, outline: Polygon) {

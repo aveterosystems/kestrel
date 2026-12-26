@@ -1,8 +1,9 @@
 //! What the user says about a board that its files cannot hold.
 //!
-//! `surroundings` holds the air and the materials, and `targets` what is asked of lines. `protocols`
+//! `cables` holds what leaves the board by wire, `surroundings` the air and the materials, and `targets` what is asked of lines. `protocols`
 //! says what each net carries, and `mistakes` finds what makes no sense.
 
+mod cables;
 mod mistakes;
 mod protocols;
 mod surroundings;
@@ -13,8 +14,9 @@ mod tests;
 use ecad_model::{Nm, Point};
 use serde::{Deserialize, Serialize};
 
+pub use cables::{Cable, gauge_mm2, mm2_gauge};
 pub use protocols::{Carried, Carrier, Protocol};
-pub use surroundings::{Air, Copper, Laminate, Standing};
+pub use surroundings::{Air, Copper, Laminate, OuterCopper, Standing, WindFrom};
 pub use targets::{Profile, Rise, Signals, Target};
 
 /// The newest version this code can read. Raise it when an older reader would misunderstand a file.
@@ -28,6 +30,8 @@ pub struct Setup {
     pub sources: Vec<Supply>,
     pub loads: Vec<Load>,
     pub parts: Vec<PartHeat>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub cables: Vec<Cable>,
     pub necks: Vec<Neck>,
     pub air: Air,
     pub copper: Copper,
@@ -47,6 +51,7 @@ impl Default for Setup {
             sources: vec![],
             loads: vec![],
             parts: vec![],
+            cables: vec![],
             necks: vec![],
             air: Air::default(),
             copper: Copper::default(),
@@ -92,6 +97,9 @@ impl Setup {
         s.sources.iter_mut().for_each(|v| v.volts = 0.0);
         s.loads.iter_mut().for_each(|l| l.draws = Demand::Amps(0.0));
         s.parts.iter_mut().for_each(|p| p.watts = 0.0);
+        for c in &mut s.cables {
+            (c.mm2, c.bare, c.guessed, c.amps) = (0.0, false, false, None);
+        }
         s.necks.clear();
         s.air = Air::default();
         s.signals = Signals::default();
@@ -168,15 +176,27 @@ impl Default for Demand {
 pub struct PartHeat {
     pub part: String,
     pub watts: f64,
-    /// K/W, from the data sheet. Without it only the board under the part is worked out.
+    /// K/W, from the data sheet: all the way to a board of one temperature, or to the tab. Without it the chip is not
+    /// worked out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub junction_to_board: Option<f64>,
-    /// K/W. With it, heat also leaves through the top of the part.
+    /// K/W from the chip to the middle of the part's top.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub junction_to_case: Option<f64>,
-    /// The area of the part's top. Without it, the box around its pads.
+    /// The metal in the body that the chip sits on, such as a slug, seen from the top. It makes most of the body as warm as
+    /// the chip. Without it, the body is taken to be halfway between chip and leads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metal_mm2: Option<f64>,
+    /// The area of the part that air passes. Without it, the top and the sides of its body, or else the box around its
+    /// pads.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub case_mm2: Option<f64>,
+    /// From the board to the part's top, as its 3D model has it. Without it, what the standard says of its package.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height_mm: Option<f64>,
+    /// From the seating plane to the underside of the body: A1 on a package drawing. Without it, as for the height.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stand_off_mm: Option<f64>,
 }
 
 /// A line drawn across some copper, to ask how much current crosses it.

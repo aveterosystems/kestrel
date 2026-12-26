@@ -12,7 +12,7 @@ use crate::heat::{self, Shape, State};
 use crate::mesh::Key;
 use crate::power::{self, CopperCache, Job, Network, Ready, Splits, Warmth};
 use crate::setup::Setup;
-use crate::stack::with_holes;
+use crate::stack::{outer_copper, with_holes};
 use crate::{Failure, Problem};
 
 /// The solved currents, kept for the next question.
@@ -27,6 +27,9 @@ pub(super) struct KeptHeat {
     pub model: heat::Model,
     pub state: State,
 }
+
+/// A mesh this much better than what is unknown about the board itself is good enough, as a share.
+const FAR_BELOW_DOUBT: f64 = 0.03;
 
 /// Answers questions about one snapshot of a board.
 pub struct Solver {
@@ -91,17 +94,27 @@ impl Solver {
                 heat.as_ref().map_or(0.0, |h| h.error),
             ];
             let split = [!power_split.is_empty(), heat_split.iter().any(|s| !s.is_empty())];
+            // Halving squares cannot tell what nobody knows of the board.
+            let doubt = heat.as_ref().and_then(|h| h.hottest.first());
+            let doubt = doubt.map_or(0.0, |h| h.within / (h.celsius - setup.air.ambient_c));
+            let enough = [aim.error, aim.error.max(FAR_BELOW_DOUBT * doubt)];
             // Stops once two rounds of splitting take less than three tenths off the error.
             let more = [0, 1].map(|i| {
-                errors[i] > aim.error && split[i] && errors[i] <= 0.7 * before[0][i] && squares[i] * 2 <= aim.squares
+                errors[i] > enough[i] && split[i] && errors[i] <= 0.7 * before[0][i] && squares[i] * 2 <= aim.squares
             });
             before = [before[1], errors];
+            let model = self.heat.as_ref().map(|k| &k.model);
+            let unmeasured = heat.as_ref().zip(model).and_then(|(h, m)| {
+                let hottest = h.hottest.first()?.celsius;
+                notes::unmeasured(setup, m.face_m2, self.board.copper().count(), hottest)
+            });
             let results = Results {
                 last: more == [false, false],
                 power: power.map(Arc::new),
                 heat: heat.map(Arc::new),
-                assumptions: notes::assumptions(setup, study),
+                assumptions: notes::assumptions(setup, &outer_copper(&self.board, setup), study),
                 left_out: self.left_out(setup, study),
+                unmeasured,
                 squares: squares.iter().sum(),
                 seconds: start.elapsed().as_secs_f64(),
             };

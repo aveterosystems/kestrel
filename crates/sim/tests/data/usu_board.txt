@@ -1,0 +1,65 @@
+# The test board of the Utah State thesis named in docs/SIMULATION.md, read from the vector drawing in figure 4.1.
+# Millimetres, in the words of dc_ir_board.txt, and: area <net> <side> <x y> ...
+track through B 1.27 45.73 81.3 58.41 81.3
+track through B 1.27 68.56 81.3 81.3 81.3
+track through B 1.27 22.83 81.3 35.57 81.3
+track isolated T 1.27 86.35 96.57 91.46 101.68
+track isolated T 1.27 43.14 96.57 86.35 96.57
+track pour-1 T 1.27 20.31 124.51 83.83 124.51
+track pour-2 T 1.27 76.19 144.82 83.83 144.82
+track pour-2 T 1.27 83.83 144.82 91.46 137.25
+track pour-2 T 1.27 20.31 144.82 27.94 144.82
+track pour-2 T 1.27 12.68 137.25 20.31 144.82
+track pour-1 T 1.27 83.83 124.51 91.46 132.14
+track pour-1 T 1.27 12.68 132.14 20.31 124.51
+track joined T 1.27 63.52 111.83 86.35 111.83
+track joined T 1.27 86.35 111.83 91.46 106.72
+track joined T 1.27 17.79 111.83 58.41 111.83
+track joined T 1.27 12.68 106.72 17.79 111.83
+track isolated T 1.27 17.79 96.57 38.1 96.57
+track isolated T 1.27 12.68 101.68 17.79 96.57
+track through T 1.27 81.3 81.3 86.35 81.3
+track through T 1.27 86.35 81.3 91.46 76.26
+track through T 1.27 58.41 81.3 68.56 81.3
+track through T 1.27 35.57 81.3 45.73 81.3
+track through T 1.27 17.79 81.3 22.83 81.3
+track through T 1.27 12.68 76.26 17.79 81.3
+track over-plane T 1.27 86.35 66.11 91.46 71.15
+track over-plane T 1.27 17.79 66.11 86.35 66.11
+track over-plane T 1.27 12.68 71.15 17.79 66.11
+track looped T 1.27 12.68 50.84 53.16 50.84
+track looped T 1.27 53.36 50.71 53.36 45.93
+track looped T 1.27 12.68 45.73 53.16 45.73
+track narrow T 1.27 86.35 15.27 91.46 20.38
+track narrow T 1.27 17.79 15.27 86.35 15.27
+track narrow T 1.27 12.68 20.38 17.79 15.27
+track wide T 2.54 86.35 30.53 91.46 25.42
+track wide T 2.54 17.79 30.53 86.35 30.53
+track wide T 2.54 12.68 25.42 17.79 30.53
+area plane B 96.5 58.47 83.83 58.47 83.83 68.63 20.31 68.63 20.31 58.47 68.56 58.47 68.56 43.21 96.5 43.21
+area tab-joined B 53.36 99.09 81.3 99.09 81.3 109.25 53.36 109.25
+area tab-joined T 55.88 99.02 66.04 99.02 66.04 108.38 55.88 108.38
+area tab-isolated T 35.57 100.02 45.73 100.02 45.73 109.31 35.57 109.31
+area pour-1 T 40.62 124.51 37.43 127.7 28.54 127.7 25.35 124.51 28.54 121.33 37.43 121.33
+area pour-1 T 78.72 124.51 76.19 127.03 58.41 127.03 55.88 124.51 58.41 121.99 76.19 121.99
+area pour-2 T 40.62 149.93 68.56 149.93 74.27 144.22 79.18 144.22 79.25 144.36 68.56 155.04 58.41 155.04 55.88 152.45 50.77 152.45 48.25 155.04 38.1 155.04 32.99 149.93 30.46 149.93 24.89 144.36 24.89 144.22 34.91 144.22
+via through 22.83 81.3
+via through 35.57 81.3
+via through 45.73 81.3
+via through 58.41 81.3
+via through 68.56 81.3
+via through 81.3 81.3
+via tab-joined 58.41 101.68
+via tab-joined 58.41 104.2
+via tab-joined 58.41 106.72
+via tab-joined 60.93 101.68
+via tab-joined 60.93 104.2
+via tab-joined 60.93 106.72
+via tab-joined 63.52 101.68
+via tab-joined 63.52 104.2
+via tab-joined 63.52 106.72
+test narrow T 12.68 20.44 91.46 20.44
+test wide T 12.68 25.35 91.46 25.35
+test looped T 12.68 45.73 12.68 50.84
+test over-plane T 12.68 71.22 91.46 71.22
+test through T 12.68 76.19 91.46 76.19

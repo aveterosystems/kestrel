@@ -23,7 +23,8 @@ pub use solver::Solver;
 /// When an answer is good enough.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Aim {
-    /// Estimated error of the voltage drops and temperature rises, as a share of them.
+    /// Estimated error of the voltage drops and temperature rises, as a share of them. For temperatures 3 % of
+    /// their likely range is always enough.
     pub error: f64,
     /// Stops refining once a mesh would pass this, whatever the error. Power and heat each have
     /// their own.
@@ -68,6 +69,8 @@ pub struct Results {
     pub assumptions: Vec<String>,
     /// What was not looked at, in words.
     pub left_out: Vec<String>,
+    /// What makes the temperatures less sure than usual, because it was never held against a measurement.
+    pub unmeasured: Option<String>,
     /// Squares in the mesh, on every layer.
     pub squares: usize,
     pub seconds: f64,
