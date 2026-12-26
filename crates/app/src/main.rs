@@ -13,6 +13,7 @@
 //! - `copper_jobs`: teardrops, stitching and shielding with vias, and tidying tracks, over much copper at once
 //! - `board_update`: making the board as its schematic has it, and the schematic as its board has it
 //! - `compare`: what changed since an earlier version of the design
+//! - `versions`: saving versions of the project in git, what each did, and bringing one back
 //! - `dxf_import`: bringing a DXF drawing onto a layer of the board
 //! - `variants`: the ways one design is built, and which of them is shown and made
 //! - `net_classes`: which class nets are in, and the colours of nets and classes
@@ -81,6 +82,7 @@ mod simulate;
 mod symbol_editor;
 mod theme;
 mod variants;
+mod versions;
 mod widgets;
 mod workspace;
 

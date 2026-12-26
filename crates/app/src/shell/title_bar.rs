@@ -1,17 +1,18 @@
 //! The top of the window: the menus, the views, the name of the design and the search.
 
-use gpui::{Context, FontWeight, IntoElement, MouseButton, ParentElement, Styled, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, MouseButton, ParentElement, Styled, Window, div, prelude::*, px,
+};
 
 use crate::{
     layout::arrange::TITLE,
     shell::window_buttons::window_buttons,
-    widgets::{icon, icons, press, tip, wash},
+    widgets::{chooser, icon, icons, opens, press, tip, wash},
     workspace::Workspace,
 };
 
 impl Workspace {
     pub(crate) fn title_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = self.theme.clone();
         let wide = f32::from(window.viewport_size().width);
         let mac = cfg!(target_os = "macos");
         // As far right of the buttons of a Mac's window, which end at 76, as they are from its edge.
@@ -70,11 +71,30 @@ impl Workspace {
                                     .text_size(px(13.5))
                                     .child(footprint.map_or_else(|| self.design.name.to_string(), |f| f.name())),
                             )
-                            .child(div().text_color(theme.ink3).pt(px(1.)).child(state))
+                            .child(self.save_state(state, cx))
                     }),
             )
             .child(self.find_button(wide <= if self.own_menus { 1440. } else { 1160. }, cx))
             .when(cfg!(not(target_os = "macos")), |s| s.child(window_buttons(self, cx)))
+    }
+
+    /// Whether everything is saved. For a project it is also where a version of it is saved from.
+    fn save_state(&self, state: &'static str, cx: &mut Context<Self>) -> AnyElement {
+        let theme = &self.theme;
+        if self.file.is_none() || self.in_library_editor() {
+            return div().text_color(theme.ink3).pt(px(1.)).child(state).into_any_element();
+        }
+        let button = chooser("save state", format!("{state}. Save a version"), state, theme)
+            .flex_none()
+            .h(px(24.))
+            .px(px(4.))
+            .text_color(theme.ink3)
+            .tooltip(tip(theme, "Save a version", self.keys.text("version")))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
+        opens(button, cx, |this, at, window, cx| {
+            this.ask_for_version(Some(at), window, cx)
+        })
+        .into_any_element()
     }
 
     /// Opens the palette. In a narrow window only its icon shows.

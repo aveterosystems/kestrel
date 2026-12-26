@@ -8,7 +8,7 @@
 //! `wheel x y dy` (`wheel x y dy cmd` zooms), `key cmd-z`, `text words`, `wait <ms>`, `size width height` and
 //! `picture <file.png>`. What is after a `#` is not read.
 //! `dxf <file>` and `compare <file>` stand for the answer of the file dialogue of importing a drawing and of comparing
-//! with a file.
+//! with a file, and `bringback <n>` for agreeing to bring back the n-th version from the top.
 //!
 //! For a Mac only. It is GPUI's own window but not the system's: the menu bar, file dialogues and how smoothly it moves are not tried.
 
@@ -19,7 +19,7 @@ use gpui::{
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollDelta, ScrollEvent, point, px, size,
 };
 
-use crate::{design::Design, fonts::FONTS, settings, settings::Settings, workspace::Workspace};
+use crate::{design::Design, editing::Then, fonts::FONTS, settings, settings::Settings, workspace::Workspace};
 
 /// How long each step of the clock is, in milliseconds.
 const TICK: u64 = 16;
@@ -133,6 +133,10 @@ impl Trial {
             // What the file dialogue would answer, which this cannot open.
             "dxf" => self.update(|w, window, cx| w.read_dxf(rest.into(), window, cx)),
             "compare" => self.update(|w, window, cx| w.compare_with_file(rest.into(), window, cx)),
+            "bringback" => self.update(|w, window, cx| {
+                let version = w.versions.list.as_ref().unwrap()[read(0) as usize - 1].clone();
+                w.save_first(Then::BringBack(version), window, cx);
+            }),
             _ => panic!("no such step: {step}"),
         }
         self.wait(TICK);

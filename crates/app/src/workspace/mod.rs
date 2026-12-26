@@ -44,7 +44,7 @@ use crate::{
         schematic::SheetDraw,
         shows::BoardShows,
     },
-    editing::Editing,
+    editing::{Editing, Entered},
     export::Export,
     fanout::Fanning,
     footprint_editor::FootprintEditing,
@@ -103,6 +103,8 @@ pub(crate) struct Workspace {
     pub board_update: BoardUpdate,
     /// The comparison with an earlier version.
     pub compare: crate::compare::Compare,
+    /// The versions of the project that git keeps.
+    pub versions: crate::versions::Versions,
     /// The DXF drawing to import, and how.
     pub dxf: crate::dxf_import::DxfImport,
     pub export: Export,
@@ -174,6 +176,8 @@ pub(crate) struct Workspace {
     pub toast: Option<Toast>,
 
     pub inputs: Inputs,
+    /// The box that has just changed the design, until something else is typed in it.
+    pub entered: Option<Entered>,
     pub focus: FocusHandle,
     pub panes_focus: [FocusHandle; 2],
     pub tables_focus: FocusHandle,
@@ -201,6 +205,7 @@ pub(crate) struct Inputs {
     pub part_footprint: Entity<InputState>,
     pub preset: Entity<InputState>,
     pub output_set: Entity<InputState>,
+    pub version: Entity<InputState>,
 }
 
 impl Workspace {

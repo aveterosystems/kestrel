@@ -2,9 +2,10 @@
 
 use std::path::PathBuf;
 
+use ecad_compare::versions::Revision;
 use gpui::{Context, PromptButton, PromptLevel, Window};
 
-use crate::workspace::Workspace;
+use crate::{editing::documents::Document, workspace::Workspace};
 
 /// What to do once the changes are safe, or the user does not want them.
 pub(crate) enum Then {
@@ -14,6 +15,10 @@ pub(crate) enum Then {
     Open(PathBuf),
     /// Asks where an empty project goes, and opens it.
     New,
+    /// Keeps the files as a version, under this message.
+    KeepVersion(String),
+    /// Makes the project what it was in a version.
+    BringBack(Revision),
 }
 
 /// Something to ask the user.
@@ -71,6 +76,19 @@ impl Workspace {
         });
     }
 
+    /// Saves what has changed, if anything, and does the next thing. Unlike when leaving, nothing may be left out.
+    pub(crate) fn save_first(&mut self, then: Then, window: &mut Window, cx: &mut Context<Self>) {
+        self.put_back(cx);
+        let refused = |which: &Document| Some((self.file_name(*which), self.refuses(*which)?));
+        if let Some((name, why)) = self.unsaved().iter().find_map(refused) {
+            return self.flash(format!("Can't save {name}. {why}"), cx);
+        }
+        match self.has_changes() {
+            true => self.save(then, window, cx),
+            false => self.go_on(then, window, cx),
+        }
+    }
+
     /// Whether the window may go at once. If not, the user is asked about the changes first.
     pub(crate) fn may_go(&mut self, then: Then, window: &mut Window, cx: &mut Context<Self>) -> bool {
         // The editors' libraries come first, as each is asked about on its own.
@@ -96,6 +114,8 @@ impl Workspace {
             Then::Quit => cx.quit(),
             Then::New => self.ask_for_new_project(window, cx),
             Then::Open(path) => self.read_file(path, None, window, cx),
+            Then::KeepVersion(message) => self.keep_version(message, cx),
+            Then::BringBack(version) => self.bring_version_back(version, window, cx),
         }
     }
 

@@ -288,7 +288,7 @@ Agreed on 2026-12-24, all of it, in this order. Drawing schematics and routing i
 2. **Checks to trust.** What KiCad finds is the least Kestrel finds. On top of that: weak return paths, thin necks under high current, too few vias on a power net. Each finding is explained in plain words with a way to mend it, and an accepted one keeps its reason.
 3. **Routing.** Push and shove, pairs and length tuning only match KiCad. Beyond it: impedance, current and temperature shown at the pointer, and several tracks laid at once.
 4. **Parts and rules.** One place for symbol, footprint, 3D model, stock and price. Footprints made from the sizes in a datasheet and checked against the model. Rules that read like sentences, saved in KiCad's own language.
-5. **Review.** Two versions of a board or schematic side by side, with comments. KiCad 11 compares and merges as well, so the comments and what changed in power, heat and checks are what is new.
+5. **Review.** Two versions of a board or schematic side by side, with comments. KiCad 11 compares and merges as well, so the comments and what changed in power, heat and checks are what is new. Versions saved in git are there, each with its errors, warnings and voltage drop before and after.
 
 The assistant uses the same checks and solvers to test what it proposes.
 
@@ -325,7 +325,7 @@ This lists areas. [PARITY.md](PARITY.md) goes through 167 capabilities one by on
 | Calculators | Track width, via, impedance, spacing, regulators, attenuators | 6 |
 | Automation | CLI, API, plugins, package manager | CLI from 0, API 6 |
 | Assistant | Optional, on the user's own AI account | end of 2 |
-| Projects | Templates, archive, local history, git, translations | 6 |
+| Projects | Templates, archive, local history (built), git (saving is built), translations | 6 |
 
 ## How we know it is right
 

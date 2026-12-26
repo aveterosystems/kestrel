@@ -3,7 +3,7 @@
 use ecad_model::{LayerId, Point};
 use gpui::{App, Bounds, Corners, Hsla, Pixels, Window, fill, point, px, size};
 
-use crate::{simulate::drawn_text::write, theme::Theme, workspace::Workspace};
+use crate::{theme::Theme, widgets::write, workspace::Workspace};
 
 /// Interface pixels of a letter in a label, and across the dot at the pin.
 const LETTER: f32 = 6.2;

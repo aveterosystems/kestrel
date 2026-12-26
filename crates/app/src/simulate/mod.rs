@@ -7,22 +7,23 @@
 //!   the setup
 //! - `readings`: temperatures measured on the real board, in the setup
 //! - `figures`: reading and writing figures with units; `fields`: the boxes they are typed in
+//! - `lost`: the voltage each supply loses, for comparing versions
 //! - `flow`: what one track or via has to carry, by the answer or by what the setup draws
 //! - `part_heat`: how warm one part gets, by the answer
 //! - `solver`: asking the solver, and taking in its answers
 //! - `stale`: dropping them when the board is edited
 //! - `picture`: turning an answer into colours over the board; `scale`: the bar that says what the colours mean
 //! - `pointer`: what the pointer finds on the painted board, and clicks on it
-//! - `panel`: the figures, in the properties panel; `drawn_text`: words in its drawings
+//! - `panel`: the figures, in the properties panel
 //! - `signals`: impedance along lines, which has a solver, colours and marks of its own
 
 mod cables;
 mod chips;
-mod drawn_text;
 mod fields;
 mod figures;
 mod flow;
 mod heatsinks;
+mod lost;
 mod panel;
 mod part_heat;
 mod picture;
@@ -65,6 +66,7 @@ use crate::{
 
 pub(crate) use figures::give_or_take;
 pub(crate) use flow::Needs;
+pub(crate) use lost::lost;
 pub(crate) use part_heat::PartWarmth;
 pub(crate) use rails::is_ground;
 pub(crate) use signals::{fitting, limits, planes};
