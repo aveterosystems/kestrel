@@ -22,10 +22,9 @@ pub fn wire_width(w: &Wire) -> Nm {
     }
 }
 
-/// The colour of a net as a band behind a wire or a pin, so that it is seen from afar and the line stays clear.
-pub fn band(p: &mut Painter, item: Item, (a, b): (Point, Point), width: Nm) {
-    // The pin of a power symbol mostly has no length.
-    if let Some(&colour) = p.colours.get(&item).filter(|_| a != b) {
+/// The colour of a net as a band behind a wire, so that it is seen from afar and the line stays clear.
+fn band(p: &mut Painter, item: Item, (a, b): (Point, Point), width: Nm) {
+    if let Some(&colour) = p.colours.get(&item) {
         let r = (width + BAND) as f64 / 2.0;
         p.add(Level::Band, WIRE, colour | FADED, 0, &[Solid::Line { a, b, r }]);
     }

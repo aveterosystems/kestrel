@@ -1,10 +1,10 @@
-//! Wires, buses, junctions and pins in the colours of their nets: a band behind them, and the wire itself unless the file
-//! gives it a colour of its own.
+//! Wires, buses and junctions in the colours of their nets: a band behind them, and the wire itself unless the file gives
+//! it a colour of its own. Pins stay as their symbol has them.
 
 use std::collections::HashMap;
 
 use ecad_model::NetClasses;
-use ecad_nets::{Item, Net, Page, pins};
+use ecad_nets::{Item, Net, Page};
 
 use super::{SheetStyle, painter::own};
 
@@ -34,12 +34,7 @@ impl SheetStyle {
         let wires = (0..sheet.wires.len() as u32).map(Item::Wire);
         let entries = (0..sheet.bus_entries.len() as u32).map(Item::BusEntry);
         let junctions = (0..sheet.junctions.len() as u32).map(Item::Junction);
-        // Many labels stand on a pin without any wire.
-        let pins = sheet.symbols.iter().enumerate().flat_map(|(i, symbol)| {
-            let count = pins(sheet, symbol, page.unit(symbol)).count() as u32;
-            (0..count).map(move |n| Item::Pin(i as u32, n))
-        });
-        let all = wires.chain(entries).chain(junctions).chain(pins);
+        let all = wires.chain(entries).chain(junctions);
         all.filter_map(|item| Some((item, colour_of(item)?))).collect()
     }
 }
