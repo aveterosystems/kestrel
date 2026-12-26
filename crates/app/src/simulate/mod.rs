@@ -4,6 +4,7 @@
 //! - `setup`: writing what the user says into the solver's setup, and saving it
 //! - `trial`: what is worked out before the user has said what any part takes
 //! - `cables`: the cables of connectors, and `chips`: what data sheets say of parts, in the setup
+//! - `readings`: temperatures measured on the real board, in the setup
 //! - `figures`: reading and writing figures with units; `fields`: the boxes they are typed in
 //! - `flow`: what one track or via has to carry, by the answer or by what the setup draws
 //! - `solver`: asking the solver, and taking in its answers
@@ -23,6 +24,7 @@ mod panel;
 mod picture;
 mod pointer;
 pub(crate) mod rails;
+mod readings;
 mod scale;
 pub(crate) mod setup;
 mod signals;
@@ -35,13 +37,15 @@ mod tests_cables;
 #[cfg(test)]
 mod tests_chips;
 #[cfg(test)]
+mod tests_readings;
+#[cfg(test)]
 mod tests_surroundings;
 mod trial;
 
 use std::collections::{HashMap, HashSet};
 
 use ecad_model::NetId;
-use ecad_sim::{Background, Power, Problem, Results, Setup, Study};
+use ecad_sim::{Background, Measured, Power, Problem, Results, Setup, Study};
 use gpui::Task;
 
 use crate::{
@@ -85,6 +89,8 @@ enum Figure {
     CableSize(usize, Unit),
     CablePins(usize),
     CableAmps(usize),
+    /// What was measured at a place, by its row in the list.
+    Reading(usize),
     /// Ohms a line should have, how many per cent it may be off, and in how many picoseconds its signal rises.
     Target(NetId),
     Tolerance(NetId),
@@ -140,6 +146,10 @@ pub(crate) struct Simulation {
     warm: Vec<usize>,
     /// Parts with a cable, and those the user is about to give one.
     cabled: Vec<usize>,
+    /// Places that were measured, and those the user is about to give a temperature.
+    measured: Vec<Measured>,
+    /// The next click on the board says which place was measured.
+    picking: bool,
     /// The lists that show everything, not only the first few.
     all: HashSet<&'static str>,
 }
@@ -207,6 +217,8 @@ impl Simulation {
             fields: HashMap::new(),
             warm: design.setup.parts.iter().filter_map(|p| part(&p.part)).collect(),
             cabled: design.setup.cables.iter().filter_map(|c| part(&c.part)).collect(),
+            measured: design.setup.readings.iter().map(|r| r.of.clone()).collect(),
+            picking: false,
             all: HashSet::new(),
         }
     }

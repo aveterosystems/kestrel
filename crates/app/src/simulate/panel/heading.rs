@@ -64,9 +64,15 @@ impl Workspace {
     }
 
     fn hottest_point(&self, answer: &Answer, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let hot = answer.results.heat.as_ref()?.hottest.first()?;
+        let heat = answer.results.heat.as_ref()?;
+        let hot = heat.hottest.first()?;
+        let by = match heat.readings.iter().filter(|r| r.used).count() {
+            0 => "",
+            1 => ", by your reading",
+            _ => ", by your readings",
+        };
         let mut about = format!(
-            "Hottest point,{}. Likely {}.",
+            "Hottest point,{}. Likely {}{by}.",
             self.near_part(hot.at, Some(hot.layer)),
             likely(hot.celsius, hot.within)
         );

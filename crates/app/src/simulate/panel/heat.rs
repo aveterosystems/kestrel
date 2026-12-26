@@ -42,6 +42,7 @@ impl Workspace {
             .as_ref()
             .map_or(String::new(), |h| watts(h.from_parts + h.from_copper));
         let mut out = vec![self.section("Heat sources", total, table, window, cx)];
+        out.push(self.measured_section(window, cx));
         out.extend(self.chips_section(heat.as_deref(), stale, window, cx));
         out.push(self.cables_section(window, cx));
         let from_copper = heat.map(|h| watts(h.from_copper));

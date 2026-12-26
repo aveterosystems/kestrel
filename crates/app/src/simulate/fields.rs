@@ -162,6 +162,7 @@ impl Workspace {
             Figure::CableSize(..) | Figure::CablePins(_) | Figure::CableAmps(_) => {
                 self.cable_figure_typed(what, typed, cx)
             }
+            Figure::Reading(row) => self.reading_typed(row, typed, cx),
             Figure::Hole => {
                 let v = figure(typed.trim_end_matches("mm")).filter(|v| (0.05..=10.).contains(v));
                 if v.is_some() || blank {

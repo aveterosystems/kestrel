@@ -32,6 +32,7 @@ impl Workspace {
             simulation.net = now.net;
         }
         (simulation.rails, simulation.warm, simulation.cabled) = (now.rails, now.warm, now.cabled);
+        simulation.measured = now.measured;
         simulation.lines.all = None;
         simulation.fields.clear();
     }
