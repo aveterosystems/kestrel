@@ -6,6 +6,7 @@ use std::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
+    thread,
 };
 
 use ecad_assist::{find, is_signed_in, sign_in};
@@ -71,9 +72,13 @@ impl Workspace {
     pub(super) fn sign_in_to_assistant(&mut self, program: PathBuf, cx: &mut Context<Self>) {
         let given_up = Arc::new(AtomicBool::new(false));
         let watched = given_up.clone();
-        let done = cx.background_spawn(async move { (sign_in(&program, &watched), program) });
+        // On a thread of its own, as it waits for as long as the user takes in the browser.
+        let (tell, done) = async_channel::bounded(1);
+        thread::spawn(move || tell.send_blocking((sign_in(&program, &watched), program)));
         let _task = cx.spawn(async move |this, cx| {
-            let (done, program) = done.await;
+            let Ok((done, program)) = done.recv().await else {
+                return;
+            };
             let _ = this.update(cx, |this, cx| match done {
                 Ok(()) => {
                     this.assistant.account = Account::SignedIn(program);

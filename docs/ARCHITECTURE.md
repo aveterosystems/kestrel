@@ -21,6 +21,7 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `parts` | Every symbol and footprint of the libraries: an index kept between starts, the search, whether a part fits together, and parts out of the zips of part sites. |
 | `update` | Turns accepted differences between a board and its schematic into one step of `edit`. |
 | `route` | Laying tracks and vias by hand. It gives previews while the pointer moves, and one `edit` command at the end. |
+| `assist` | Runs the Claude Code installed on this computer for the assistant, and passes on what it asks of our tools. It knows nothing about boards. |
 
 A design goes through them in one direction:
 
@@ -40,6 +41,7 @@ KiCad files → kicad → model → nets ─→ render → canvas → app
 - `fab` makes a whole set of files in memory from the board as it was when they were asked for, and only then writes them. The app keeps the sums of what it wrote, so that it asks before it replaces a file that is not from an export.
 - `route` works on a **world**, which is the board found by place, made from the same `rules`. The app makes one in the background as soon as a tool that lays copper is in hand, asks it for a preview on every move of the pointer, and gives the command that comes of it to `edit`.
 - The parts list is made in one place, `parts/` in `crates/fab/src`. The table on screen and the exported file are both that list, so they cannot disagree.
+- `assist` starts the program without any tool of its own, so all it can do is ask ours. Those are in `assistant/tools/` of the app, read the design as it was at the question, and ask the same engines as the panels do.
 - Engine crates know nothing of the window, so each can be tested without one. Only `app` and `canvas` import GPUI.
 - Long work (opening, building a scene, solving, painting results, sorting long tables, finding what is joined, filling areas, checking, exporting) runs away from the interface thread, and the window takes in the answer when it comes.
 
@@ -197,6 +199,11 @@ All paths are below `crates/app/src`.
 | Asking before old copper is saved | `editing/areas.rs` |
 | Saving a version, bringing one back | `versions/asking.rs`, `versions/keeping.rs`, with git in `versions/` in `crates/compare` |
 | What each version did to the board | `versions/look.rs`, `versions/panel.rs`, `versions/chart.rs` |
+| **The assistant** | |
+| Signing in; switching it off, and keeping a project private | `assistant/account.rs`, `assistant/privacy.rs` |
+| Sending a question, and what comes back | `assistant/asking.rs`, `assistant/hearing.rs`, with the program in `crates/assist` |
+| What it can look up | `assistant/tools/` |
+| The conversation as it is drawn; names in an answer that can be clicked | `assistant/conversation.rs`, `assistant/words.rs` |
 | **Drawing a schematic** | |
 | Making a change, undoing it, and what follows it | `drafting/steps.rs`, `drafting/catch_up.rs` |
 | Dragging, pasting, and placing one thing after the other | `drafting/carry.rs`, `drafting/fresh.rs` |

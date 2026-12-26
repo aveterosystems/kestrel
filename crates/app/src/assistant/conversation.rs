@@ -1,38 +1,50 @@
 //! The conversation as it is drawn: questions, what was looked up for them, and answers.
 
+use std::ops::Range;
+
 use gpui::{
-    AnyElement, Context, Div, FontWeight, HighlightStyle, InteractiveText, IntoElement, ParentElement, StyledText,
-    Window, div, prelude::*, px,
+    AnyElement, Context, Div, FontWeight, HighlightStyle, InteractiveText, IntoElement, ParentElement, SharedString,
+    StyledText, Window, div, prelude::*, px,
 };
 
 use super::{Account, Said, start_page::grey, tools::Step, words::Block, words::Words};
 use crate::{
     checks::Set,
+    panels::section::caret,
     widgets::{icon, icons, press, turning, wash},
     workspace::{Selection, Workspace},
 };
 
+/// How many from the first on are work on the way to an answer: steps, and what was said between them.
+fn work(talk: &[Said]) -> usize {
+    let is_step = |said: Option<&Said>| matches!(said, Some(Said::Step(_)));
+    let is_work = |at: &usize| match &talk[*at] {
+        Said::Step(_) => true,
+        Said::Answer(_) => is_step(talk.get(at + 1)),
+        _ => false,
+    };
+    (0..talk.len()).take_while(is_work).count()
+}
+
+/// So many steps stay on show under an answer.
+const FEW: usize = 4;
+
 impl Workspace {
     pub(super) fn conversation(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let mut body = div().flex().flex_col().gap(px(12.)).pt(px(2.));
-        let mut steps: Vec<AnyElement> = vec![];
-        let together = |steps: &mut Vec<AnyElement>| {
-            let lines = std::mem::take(steps);
-            (!lines.is_empty()).then(|| div().flex().flex_col().children(lines))
-        };
-        for (at, said) in self.assistant.talk.iter().enumerate() {
-            if let Said::Step(step) = said {
-                steps.push(self.told_step(step, window, cx));
-                continue;
-            }
-            body = body.children(together(&mut steps)).child(match said {
+        let talk = &self.assistant.talk;
+        let mut at = 0;
+        while let Some(said) = talk.get(at) {
+            let end = at + work(&talk[at..]);
+            body = body.child(match said {
+                _ if end > at => self.looked_up(at..end, window, cx),
                 Said::You { words, about } => self.question(words, about.as_deref()),
                 Said::Answer(words) => self.answer(at, words, cx),
                 Said::Note(words) => div().text_color(self.theme.err).child(words.clone()),
-                Said::Step(_) => div(),
+                Said::Stopped | Said::Step(_) => grey("Stopped", &self.theme),
             });
+            at = end.max(at + 1);
         }
-        body = body.children(together(&mut steps));
         let is_in = matches!(self.assistant.account, Account::SignedIn(_));
         body.when(self.assistant.is_busy && !self.shows_work(), |s| {
             s.child(self.working("Thinking", window, cx))
@@ -84,6 +96,55 @@ impl Workspace {
             .min_h(px(23.))
             .child(turning(&self.theme, window, cx))
             .child(div().flex_1().min_w_0().truncate().child(words.to_owned()))
+    }
+
+    /// What was looked up. Many of them fold to one line once the answer goes on, to keep it near its question.
+    fn looked_up(&self, run: Range<usize>, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let first = run.start;
+        let is_last = run.end == self.assistant.talk.len();
+        let run = &self.assistant.talk[run];
+        let count = run.iter().filter(|said| matches!(said, Said::Step(_))).count();
+        let folds = count > FEW && !is_last;
+        let is_open = !folds || self.assistant.open_steps.contains(&first);
+        let mut all = div().flex().flex_col().text_color(self.theme.ink3);
+        if folds {
+            all = all.child(self.fold_of_steps(first, count, is_open, window, cx));
+        }
+        for (i, said) in run.iter().enumerate().filter(|_| is_open) {
+            all = match said {
+                Said::Step(step) => all.child(self.told_step(step, window, cx)),
+                Said::Answer(words) => all.child(self.answer(first + i, words, cx).py(px(4.))),
+                _ => all,
+            };
+        }
+        all
+    }
+
+    fn fold_of_steps(
+        &self,
+        first: usize,
+        count: usize,
+        is_open: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let words = format!("Looked up {count} things");
+        let turn = SharedString::from(format!("turn {first}"));
+        let caret = caret(turn.into(), !is_open, "steps", &self.theme, window, cx);
+        press(("steps", first), words.clone(), &self.theme)
+            .group("steps")
+            .aria_expanded(is_open)
+            .min_h(px(23.))
+            .gap(px(4.))
+            .child(words)
+            .child(caret)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                let open = &mut this.assistant.open_steps;
+                if !open.remove(&first) {
+                    open.insert(first);
+                }
+                cx.notify();
+            }))
     }
 
     /// One line for what was looked up. That of the checks opens their table.
@@ -171,5 +232,26 @@ impl Workspace {
             (None, Some(net)) => self.select(Selection::Net(net), false, cx),
             (None, None) => self.flash(format!("{name} isn't in the design any more."), cx),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn what_is_said_between_steps_is_part_of_the_work() {
+        let step = || Said::Step(Step::begun("overview", &json!({})));
+        let words = || Said::Answer(Words::default());
+        let you = || Said::You {
+            words: String::new(),
+            about: None,
+        };
+        assert_eq!(work(&[you(), step()]), 0);
+        assert_eq!(work(&[words(), step(), step(), words(), step(), words()]), 5);
+        assert_eq!(work(&[step(), you(), step()]), 1);
+        assert_eq!(work(&[words(), you()]), 0);
     }
 }

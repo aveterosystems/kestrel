@@ -9,6 +9,7 @@
 //! - `panel`: the Assistant panel; `start_page`: before the first question; `conversation`: after it; `ask_box`: where
 //!   questions are typed
 //! - `tools`: what it can ask of the design
+//! - `trial`: asking real questions and holding the figures of the answers against what the tools said, by hand
 
 mod account;
 mod ask_box;
@@ -21,9 +22,14 @@ mod start_page;
 #[cfg(test)]
 mod tests;
 mod tools;
+#[cfg(test)]
+mod trial;
 mod words;
 
-use std::sync::{Arc, Mutex};
+use std::{
+    collections::HashSet,
+    sync::{Arc, Mutex},
+};
 
 use ecad_assist::Agent;
 use gpui::Task;
@@ -45,6 +51,8 @@ pub(crate) struct Assistant {
     /// The design the last question was about, to tell whether it has changed since.
     asked_about: Option<Arc<Design>>,
     is_busy: bool,
+    /// Long runs of steps that are unfolded, by where in the conversation each begins.
+    open_steps: HashSet<usize>,
     /// What is selected stays out of the next question, until something else is selected.
     left_out: Option<Selection>,
     /// The user wants nothing of this project sent.
@@ -61,6 +69,8 @@ enum Said {
     Answer(Words),
     /// Something it looked up or worked out.
     Step(Step),
+    /// The user wanted no more of the answer.
+    Stopped,
     /// Something that went wrong, in words of ours.
     Note(String),
 }

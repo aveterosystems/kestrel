@@ -14,7 +14,7 @@ impl Layout {
         if panel == Panel::Tables {
             self.dock.is_some()
         } else {
-            !self.hidden.contains(&panel) && !(self.no_assistant && panel == Panel::Assistant)
+            !self.hidden.contains(&panel) && (self.assistant || panel != Panel::Assistant)
         }
     }
 

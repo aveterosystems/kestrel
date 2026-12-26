@@ -157,9 +157,9 @@ pub(crate) struct Layout {
     /// The board is being simulated. The view says so, so it is not kept.
     #[serde(skip)]
     pub simulating: bool,
-    /// The assistant is switched off, so its panel is nowhere. The settings say so, so it is not kept.
+    /// The assistant is switched on. Without it its panel is nowhere. The settings say so, so it is not kept.
     #[serde(skip)]
-    pub no_assistant: bool,
+    pub assistant: bool,
     /// Opening a panel folds no other, however little room each then has.
     pub crowded: bool,
     pub grow: BTreeMap<Panel, f32>,

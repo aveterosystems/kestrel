@@ -28,7 +28,7 @@ impl Default for Layout {
             fold: [Simulation, Assistant].into(),
             fold_simulating: [Browse, Props, Assistant].into(),
             simulating: false,
-            no_assistant: false,
+            assistant: false,
             crowded: false,
             grow: BTreeMap::new(),
             // The two sides are the same width, so with both the middle sits in the middle.

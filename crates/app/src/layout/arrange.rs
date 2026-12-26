@@ -170,9 +170,12 @@ impl Layout {
 }
 
 /// How much of a column a panel takes against the others until its edge is dragged. Versions has a chart, a list and
-/// figures below each other.
+/// figures below each other, and Assistant whole answers to read.
 fn usual_height(panel: Panel) -> f32 {
-    if panel == Panel::Versions { 2. } else { 1. }
+    match panel {
+        Panel::Versions | Panel::Assistant => 2.,
+        _ => 1.,
+    }
 }
 
 /// Splits a length by weight, with nothing under `least`.

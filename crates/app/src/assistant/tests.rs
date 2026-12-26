@@ -15,7 +15,8 @@ use crate::{
 
 fn talk(cx: &mut TestAppContext) -> (Entity<Workspace>, &mut VisualTestContext) {
     let (view, cx) = open(example::design(), cx);
-    view.update(cx, |this, _| {
+    view.update(cx, |this, cx| {
+        this.switch_assistant(cx);
         this.assistant.account = Account::SignedIn(PathBuf::from("/nowhere/claude"));
         this.file = Some(PathBuf::from("/nowhere/board.kicad_pro"));
     });
@@ -27,6 +28,7 @@ fn said(this: &Workspace) -> Vec<String> {
         Said::You { words, about } => format!("You: {words}{}", about.as_ref().map_or("", |_| " +")),
         Said::Answer(words) => format!("Answer: {}", words.text),
         Said::Step(step) => format!("Step: {}", step.words),
+        Said::Stopped => "Stopped".to_owned(),
         Said::Note(words) => format!("Note: {words}"),
     };
     this.assistant.talk.iter().map(one).collect()
@@ -126,9 +128,12 @@ fn a_private_project_stays_private(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn switched_off_it_is_nowhere(cx: &mut TestAppContext) {
-    let (view, cx) = talk(cx);
+fn switched_off_it_is_nowhere_and_it_starts_so(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
     view.update_in(cx, |this, window, cx| {
+        assert!(!this.settings.assistant && !this.has_command("ask"));
+        this.switch_assistant(cx);
+        assert!(this.settings.layout.is_seen(Panel::Assistant));
         let ours = |this: &Workspace| COMMANDS.iter().filter(|c| this.has_command(c.id)).count();
         let all = ours(this);
         this.open_assistant(window, cx);

@@ -1,9 +1,11 @@
 //! What comes back from Claude Code and the tools, put into the conversation.
 
+use std::sync::Arc;
+
 use ecad_assist::Event;
 use gpui::{Context, px};
 
-use super::{Account, Assistant, Said, asking::Heard, words::Words};
+use super::{Account, Assistant, Said, asking::Heard, tools::Known, words::Words};
 use crate::workspace::Workspace;
 
 impl Workspace {
@@ -50,7 +52,12 @@ impl Assistant {
                     text.push_str("\n\n");
                 }
             }),
-            Event::Done => self.is_busy = false,
+            Event::Done => {
+                self.is_busy = false;
+                if self.known().is_some_and(|known| known.is_stopped()) {
+                    self.talk.push(Said::Stopped);
+                }
+            }
             Event::SignedOut => {
                 let account = std::mem::take(&mut self.account);
                 self.account = match account {
@@ -84,12 +91,17 @@ impl Assistant {
         }
     }
 
+    /// What the tools read for the question on its way.
+    pub(super) fn known(&self) -> Option<Arc<Known>> {
+        self.known.lock().ok().and_then(|known| known.clone())
+    }
+
     /// Adds to the answer that is being given, or begins one.
     fn answer(&mut self, add: impl FnOnce(&mut String)) {
         if !matches!(self.talk.last(), Some(Said::Answer(_))) {
             self.talk.push(Said::Answer(Words::default()));
         }
-        let known = self.known.lock().ok().and_then(|known| known.clone());
+        let known = self.known();
         if let Some(Said::Answer(words)) = self.talk.last_mut() {
             add(&mut words.text);
             words.read(|name, is_marked| known.as_ref().is_some_and(|known| known.is_name(name, is_marked)));

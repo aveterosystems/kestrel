@@ -84,7 +84,7 @@ fn supply(known: &Known, rail: &Rail) -> String {
     let source = rail.source.map_or("unknown", |part| known.part_name(part));
     let loads = rail.loads.iter().map(|part| known.part_name(*part));
     format!(
-        "- {}: {volts}, fed by {source}, goes to {}",
+        "- {}: {volts}, probably fed by {source}, goes to {}",
         known.net_name(rail.net),
         listed(loads, 12)
     )

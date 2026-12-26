@@ -106,10 +106,10 @@ impl Block {
     fn add_plain(&mut self, words: &str, is_name: &impl Fn(&str, bool) -> bool) {
         let start = self.text.len();
         self.text.push_str(words);
-        let is_part = |c: char| c.is_alphanumeric() || "+-_./~{}".contains(c);
+        let is_part = |c: char| c.is_alphanumeric() || "+-_.~{}".contains(c);
         let mut at = 0;
         for word in words.split(|c: char| !is_part(c)) {
-            let name = word.trim_end_matches(['.', '-', '/']);
+            let name = word.trim_end_matches(['.', '-']);
             if !name.is_empty() && is_name(name, false) {
                 self.names.push(start + at..start + at + name.len());
             }
@@ -156,14 +156,14 @@ mod tests {
 
     #[test]
     fn names_can_be_clicked_and_marks_are_gone() {
-        let words = read("**U3 is hot**: its pin U3.14 is on `GND`, not GND of µ U3. See U31 (U3), `x`.");
+        let words = read("**U3 is hot**: its pin U3.14 is on `GND`, not GND of µ U3. See U31 (U3/U3.14), `x`.");
         let block = &words.blocks[0];
         assert_eq!(
             block.text,
-            "U3 is hot: its pin U3.14 is on GND, not GND of µ U3. See U31 (U3), x."
+            "U3 is hot: its pin U3.14 is on GND, not GND of µ U3. See U31 (U3/U3.14), x."
         );
         assert_eq!(cut(block, &block.bold), ["U3 is hot"]);
-        assert_eq!(cut(block, &block.names), ["U3", "U3.14", "GND", "U3", "U3"]);
+        assert_eq!(cut(block, &block.names), ["U3", "U3.14", "GND", "U3", "U3", "U3.14"]);
     }
 
     #[test]

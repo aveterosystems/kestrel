@@ -46,11 +46,10 @@ fn check(layout: &Layout) {
 #[test]
 fn the_standard_layout_has_every_panel_on_the_right() {
     let f = frame(&Layout::default());
-    // Two share the height, and the others are folded to their headers under them.
-    assert_eq!(f.panel(Browse), Some(Rect::new(1204., 42., 270., 355.)));
-    assert_eq!(f.panel(Props), Some(Rect::new(1204., 403., 270., 355.)));
-    assert_eq!(f.panel(Simulation), Some(Rect::new(1204., 764., 270., 36.)));
-    assert_eq!(f.panel(Assistant), Some(Rect::new(1204., 806., 270., 36.)));
+    // Two share the height, and the third is folded to its header under them.
+    assert_eq!(f.panel(Browse), Some(Rect::new(1204., 42., 270., 376.)));
+    assert_eq!(f.panel(Props), Some(Rect::new(1204., 424., 270., 376.)));
+    assert_eq!(f.panel(Simulation), Some(Rect::new(1204., 806., 270., 36.)));
     assert_eq!((f.stage.x, f.stage.right()), (6., 1198.));
 }
 
@@ -59,7 +58,7 @@ fn two_sides_match_the_mockup_to_the_pixel() {
     // Read off the mockup at 1480 by 872, with both sides made the same width. The two drawings share the middle panel, a line apart.
     let f = frame(&built_in("Two sides"));
     assert_eq!(f.panel(Browse), Some(Rect::new(6., 42., 270., 800.)));
-    assert_eq!(f.panel(Props), Some(Rect::new(1204., 42., 270., 758.)));
+    assert_eq!(f.panel(Props), Some(Rect::new(1204., 42., 270., 800.)));
     assert_eq!(
         f.panes,
         [Rect::new(282., 78., 457.5, 764.), Rect::new(740.5, 78., 457.5, 764.)]
@@ -270,6 +269,8 @@ fn the_assistant_joins_the_layouts_nobody_changed() {
     let mut own = read(before_assistant("Standard"), |l| l.move_to(Browse, Side::Left, 0));
     assert!(!own.is_on(Assistant));
     own.show(Assistant, true);
+    assert!(!own.is_on(Assistant), "not while it is switched off");
+    own.assistant = true;
     assert!(own.is_seen(Assistant));
 }
 

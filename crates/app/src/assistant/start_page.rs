@@ -53,7 +53,7 @@ impl Workspace {
             Account::SigningIn { .. } => {
                 let stop = button("stopsignin", "Cancel", theme)
                     .on_click(cx.listener(|this, _, _, cx| this.give_up_signing_in(cx)));
-                ("", Some(stop), Some("Finish signing in in your browser.".to_owned()))
+                ("", Some(stop), Some("Finish in your browser.".to_owned()))
             }
             Account::Failed(why) => ("", None, Some(why.clone())),
         };
@@ -107,7 +107,7 @@ impl Workspace {
                 true => "Where is most of the voltage lost?".to_owned(),
                 false => "What do I have to set up to simulate voltage drop?".to_owned(),
             });
-            all.push("Which decoupling capacitors are far from their pins?".to_owned());
+            all.push("Is the decoupling close enough?".to_owned());
         }
         let theme = &self.theme;
         let lines = all.into_iter().enumerate().map(|(at, words)| {

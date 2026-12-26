@@ -83,7 +83,7 @@ impl Workspace {
         let assistant = self.settings.assistant;
         out.push(heading("Assistant").into_any_element());
         out.push(
-            tick("assistant", "Use the assistant", assistant, &theme)
+            tick("useassistant", "Use the assistant", assistant, &theme)
                 .on_click(cx.listener(|this, _, _, cx| this.switch_assistant(cx)))
                 .into_any_element(),
         );

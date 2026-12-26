@@ -5,7 +5,7 @@ use std::path::Path;
 use gpui::Context;
 
 use super::Assistant;
-use crate::{design::project_file, workspace::Workspace};
+use crate::{design::project_file, layout::Panel, workspace::Workspace};
 
 /// Where the project's own file says so.
 const PART: &str = "assistant";
@@ -15,11 +15,16 @@ impl Workspace {
     /// Off means gone: no panel, no commands, and nothing running.
     pub(crate) fn switch_assistant(&mut self, cx: &mut Context<Self>) {
         self.settings.assistant = !self.settings.assistant;
-        self.settings.layout.no_assistant = !self.settings.assistant;
+        let is_on = self.settings.assistant;
+        self.settings.layout.assistant = is_on;
         self.menu_stamp = Default::default();
         self.save_settings_soon(cx);
         self.forget_assistant(false);
-        self.change_layout(cx, |_| ());
+        self.change_layout(cx, |layout| {
+            if is_on {
+                layout.show(Panel::Assistant, true);
+            }
+        });
     }
 
     /// Whether a command is there at all.
