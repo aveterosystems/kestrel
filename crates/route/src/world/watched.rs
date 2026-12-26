@@ -10,7 +10,7 @@ pub(crate) struct Watched(Vec<Rect>);
 
 impl Watched {
     pub fn new(rules: &Rules) -> Self {
-        if rules.settings().custom_rules.is_none() {
+        if rules.source().is_empty() {
             return Self(Vec::new());
         }
         let board = rules.board();

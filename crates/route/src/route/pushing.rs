@@ -80,6 +80,11 @@ impl Route {
         let pen = self.pen;
         let mut moving: Vec<Piece> = path.legs().map(|(a, b)| Piece::Leg(pen, a, b)).collect();
         let end = path.end().unwrap_or(self.start_of_head());
+        let entry = Some(&self.head.entry).filter(|entry| entry.start() == Some(end));
+        if let Some(neck) = &self.neck {
+            let legs = [&self.head.exit].into_iter().chain(entry).flat_map(Path::legs);
+            moving.extend(legs.map(|(a, b)| Piece::Leg(neck.pen, a, b)));
+        }
         if let Some(drill) = self.drill().filter(|_| has_via) {
             moving.push(Piece::Via(drill, end));
         }

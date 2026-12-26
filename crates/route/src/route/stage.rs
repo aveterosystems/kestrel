@@ -25,6 +25,10 @@ pub(super) struct Stage {
     pub leads_to: LayerId,
     /// What this and the clicks before have pushed aside.
     pub pushed: Pushed,
+    /// Whether it is a neck-down at a pad.
+    pub is_neck: bool,
+    /// Whether the click that fixed it has fixed the next one too.
+    pub goes_with_next: bool,
 }
 
 /// What came of a click.
@@ -51,7 +55,7 @@ impl Route {
         let changes = self
             .next
             .filter(|_| head.has_via || head.on.is_some_and(|spot| self.goes_on_from(&spot)));
-        if head.path.is_empty() && changes.is_none() {
+        if head.path.is_empty() && head.entry.is_empty() && changes.is_none() {
             return Fixed::Nothing;
         }
         self.push(head, changes);
@@ -68,16 +72,22 @@ impl Route {
         let via = self.drill().filter(|_| head.has_via);
         let leads_to = changes.map_or(self.pen.layer, |next| next.layer);
         let pushed = head.pushed.unwrap_or_else(|| self.pushed_before());
+        let exit = self.neck_stage(head.exit, None, &pushed);
+        let entry = self.neck_stage(head.entry, head.on, &pushed);
+        self.stages.extend(exit);
         self.stages.push(Stage {
             path: head.path,
             shapes: head.shapes,
             corners: self.options.corners,
             pen: self.pen,
             via: via.map(|drill| drill.via(at)),
-            on: head.on,
+            on: head.on.filter(|_| entry.is_none()),
             leads_to,
             pushed,
+            is_neck: false,
+            goes_with_next: entry.is_some(),
         });
+        self.stages.extend(entry);
         if changes.is_some() {
             (self.next, self.via_room) = (None, None);
             self.go_on_layer(leads_to);
@@ -90,9 +100,15 @@ impl Route {
 
     /// Takes the last click back. `false` when there is none.
     pub fn take_back(&mut self) -> bool {
-        let Some(stage) = self.stages.pop() else {
+        let Some(mut stage) = self.stages.pop() else {
             return false;
         };
+        while self.stages.last().is_some_and(|before| before.goes_with_next)
+            && let Some(before) = self.stages.pop()
+        {
+            // The full width goes on, not that of a neck-down.
+            stage = if before.is_neck { stage } else { before };
+        }
         self.is_done = false;
         (self.next, self.via_room) = (None, None);
         self.arrived = Path::default();

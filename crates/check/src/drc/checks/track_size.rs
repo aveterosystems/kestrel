@@ -7,6 +7,7 @@
 use ecad_model::{Point, Track, TrackShape};
 use ecad_rules::{Constraint, Item};
 
+use super::neck_downs::is_neck;
 use super::{Check, Kind, Measured, item_of, items, never_near, out_of_range};
 
 pub(super) const TRACK_WIDTH: Check = Check {
@@ -16,6 +17,9 @@ pub(super) const TRACK_WIDTH: Check = Check {
     run: |scene, subject, out| {
         if let Some((id, item @ Item::Track(t))) = item_of(scene, subject) {
             let asked = scene.rules.ask(Constraint::TrackWidth, item, None, Some(t.layer));
+            if t.width < asked.least() && is_neck(scene, t) {
+                return;
+            }
             let found = Measured::one(t.width as f64);
             let finding = out_of_range(Kind::TrackWidth, vec![id], middle(t), &asked, found);
             out.extend(finding.map(|f| f.on(t.layer)));

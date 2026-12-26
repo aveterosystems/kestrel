@@ -262,7 +262,7 @@ impl Workspace {
         let mut rows = vec![Self::wide_rows(rows.collect())];
         rows.extend(self.cut_short_note(on_nets.len()));
         let ids: Vec<NetId> = on_nets.iter().map(|on| on.0).collect();
-        let mut out: Vec<_> = self.class_and_colour(&ids, window, cx).into_iter().collect();
+        let mut out = self.net_choices(&ids, window, cx);
         out.push(self.section("On nets", on_nets.len().to_string(), rows, window, cx));
         out
     }

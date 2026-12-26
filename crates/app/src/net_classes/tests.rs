@@ -44,21 +44,35 @@ const PROJECT: &str = r#"{
 
 /// The nets of the board, by their numbers.
 pub(crate) const VCC: NetId = NetId(1);
-const GND: NetId = NetId(2);
-const DDR: NetId = NetId(3);
+pub(crate) const GND: NetId = NetId(2);
+pub(crate) const DDR: NetId = NetId(3);
 
 /// A project in a folder of its own, which goes away with the test.
 pub(crate) struct Project(PathBuf);
 
 impl Project {
     pub(crate) fn new() -> Self {
+        Self::of(BOARD)
+    }
+
+    /// The same project with another board.
+    pub(crate) fn of(board: &str) -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
         let folder = std::env::temp_dir().join(format!("ecad-net-classes-{}-{number}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
         fs::write(folder.join("t.kicad_pro"), PROJECT).unwrap();
-        fs::write(folder.join("t.kicad_pcb"), BOARD).unwrap();
+        fs::write(folder.join("t.kicad_pcb"), board).unwrap();
         Self(folder)
+    }
+
+    pub(crate) fn path(&self) -> PathBuf {
+        self.0.join("t.kicad_pcb")
+    }
+
+    /// What one of its files says.
+    pub(crate) fn file(&self, name: &str) -> String {
+        fs::read_to_string(self.0.join(name)).unwrap_or_default()
     }
 
     pub(crate) fn saved(&self) -> String {
@@ -66,7 +80,7 @@ impl Project {
     }
 
     pub(crate) fn window<'a>(&self, cx: &'a mut TestAppContext) -> (Entity<Workspace>, &'a mut VisualTestContext) {
-        let file = self.0.join("t.kicad_pcb");
+        let file = self.path();
         let (view, cx) = open(open_design(&file).unwrap(), cx);
         cx.update(|_, cx| cx.set_reduce_motion(true));
         cx.simulate_resize(size(px(1480.), px(1300.)));
@@ -96,7 +110,7 @@ pub(crate) fn run(view: &Entity<Workspace>, cx: &mut VisualTestContext, command:
     cx.run_until_parked();
 }
 
-fn select(view: &Entity<Workspace>, cx: &mut VisualTestContext, selection: Selection) {
+pub(crate) fn select(view: &Entity<Workspace>, cx: &mut VisualTestContext, selection: Selection) {
     view.update(cx, |this, cx| this.select(selection, false, cx));
     cx.run_until_parked();
 }

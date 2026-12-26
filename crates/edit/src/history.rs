@@ -132,7 +132,9 @@ impl History {
         let label = label(name, &outcome.change, &self.board, &outcome.board);
         let mut step = Step::new(&self.board, &outcome.change, (name, label), self.states);
         step.state.file = self.state().file;
-        if outcome.change.keeps_copper() {
+        // The change alone doesn't tell the project's rules from what KiCad has no place for.
+        let has_same_rules = self.board.custom_rules == outcome.board.custom_rules;
+        if outcome.change.keeps_copper() && has_same_rules {
             step.state.copper.clone_from(&self.state().copper);
         }
         self.done.push(step);

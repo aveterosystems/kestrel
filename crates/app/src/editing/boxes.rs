@@ -364,5 +364,6 @@ impl Workspace {
         self.editing.boxes.forget(window, cx);
         self.editing.words.forget(window, cx);
         self.drafting.boxes.forget(window, cx);
+        self.net_rules.boxes.forget(window, cx);
     }
 }

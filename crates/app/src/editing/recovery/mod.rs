@@ -158,6 +158,11 @@ impl Workspace {
                     all.push(Unsaved { path, stamp, text });
                 }
                 all.push(Unsaved { path, stamp, text });
+                all.extend(file.rules.unsaved(&on_board).map(|text| Unsaved {
+                    path: file.rules.path.clone(),
+                    stamp: Stamp::of(&file.rules.path),
+                    text: text.as_bytes().into(),
+                }));
                 if let Some(text) = project_file::text(&on_board, &beside)? {
                     let stamp = Stamp::of(&beside);
                     all.push(Unsaved {

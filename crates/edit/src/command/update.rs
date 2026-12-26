@@ -21,6 +21,8 @@ use crate::motion::{Motion, move_part, move_zone};
 pub struct Update {
     /// Nets that the board lacks, each with its class. The first gets the number after the board's last one.
     pub nets: Vec<(Arc<str>, NetClass)>,
+    /// Nets that are called otherwise now, by the old name and the new one. Their settings go along.
+    pub renamed: Vec<(Arc<str>, Arc<str>)>,
     /// Tracks, vias, areas and drawings that go to another net.
     pub copper: Vec<(Item, NetId)>,
     /// Parts to change, by their place on the board.
@@ -59,6 +61,7 @@ pub struct PadUpdate {
 }
 
 pub(super) fn update(draft: &mut Draft, to: &Update) -> Result<(), Error> {
+    ecad_rules::rename_nets(&mut draft.board, &to.renamed);
     for (name, class) in &to.nets {
         add_net(&mut draft.board, name, class);
     }

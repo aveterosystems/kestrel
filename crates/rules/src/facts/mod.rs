@@ -58,6 +58,7 @@ pub(crate) struct Facts {
     paths: Paths,
     /// Rules name the same few layers over and over.
     layer_names: RwLock<HashMap<Box<str>, LayerSet>>,
+    nets_in_lower_case: OnceLock<HashMap<String, Vec<u32>>>,
 }
 
 impl Facts {
@@ -84,10 +85,17 @@ impl Facts {
             ties: board.footprints.iter().map(|_| OnceLock::new()).collect(),
             paths: Paths::default(),
             layer_names: RwLock::default(),
+            nets_in_lower_case: OnceLock::new(),
             board: board.clone(),
             settings,
             draw_text,
         }
+    }
+
+    /// The text of the project's own rules.
+    pub fn rule_text(&self) -> &str {
+        let changed = self.board.custom_rules.as_ref();
+        changed.or(self.settings.custom_rules.as_ref()).map_or("", |text| text)
     }
 
     pub fn outline(&self, item: Item, layer: LayerId) -> Outline {
@@ -100,6 +108,23 @@ impl Facts {
 
     pub fn net_name(&self, net: NetId) -> &str {
         self.board.nets.get(net.0 as usize).map_or("", |n| &n.name)
+    }
+
+    /// The nets by their names, as rules do not tell small letters from capital ones.
+    pub fn nets_in_lower_case(&self) -> &HashMap<String, Vec<u32>> {
+        self.nets_in_lower_case.get_or_init(|| {
+            let mut nets: HashMap<String, Vec<u32>> = HashMap::new();
+            for (n, net) in self
+                .board
+                .nets
+                .iter()
+                .enumerate()
+                .filter(|(_, net)| !net.name.is_empty())
+            {
+                nets.entry(net.name.to_lowercase()).or_default().push(n as u32);
+            }
+            nets
+        })
     }
 
     /// The class of a net, as a place in the list of classes.

@@ -14,9 +14,10 @@ use crate::{
 };
 
 /// What a chooser offers: names, and what each stands for.
-type Choices<T> = [(&'static str, T)];
+pub(crate) type Choices<T> = [(&'static str, T)];
 
-const JOINS: &Choices<PadJoin> = &[
+/// How pads join an area.
+pub(crate) const JOINS: &Choices<PadJoin> = &[
     ("Spokes", PadJoin::Spokes),
     ("Solid", PadJoin::Solid),
     ("Spokes on holes", PadJoin::SpokesOnHoles),

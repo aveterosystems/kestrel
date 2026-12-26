@@ -146,6 +146,11 @@ impl Expression {
         ends
     }
 
+    /// Whether it is about what is in some place, such as an area or a courtyard.
+    pub fn is_about_places(&self) -> bool {
+        self.root.calls(&|function, _| function.is_about_places())
+    }
+
     /// Whether it matters which way a net takes.
     pub fn is_about_ways(&self) -> bool {
         self.root.calls(&|function, _| function.is_about_ways())

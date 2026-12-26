@@ -9,6 +9,7 @@
 //! - `sizes`: how wide tracks and how large vias have to be
 //! - `trail`: which way the pointer went
 //! - `head`: the part that follows the pointer
+//! - `neck`: leaving and reaching a pad on a narrower track
 //! - `pushing`: the head when what is in its way is pushed aside
 //! - `stage`: fixing the head and taking it back
 //! - `change`: other layers, widths and modes on the way
@@ -19,6 +20,7 @@
 mod change;
 mod finish;
 mod head;
+mod neck;
 mod options;
 mod pushing;
 mod replaced;
@@ -43,6 +45,7 @@ use crate::tool::Pen;
 use crate::world::World;
 pub use finish::Unfinished;
 use head::Head;
+use neck::Neck;
 pub use options::{Mode, Options, Through};
 pub(crate) use pushing::part_of;
 pub use result::{Laid, Preview};
@@ -63,6 +66,8 @@ pub struct Route {
     /// The track of the head.
     pen: Pen,
     room: Room,
+    /// What it may be at a pad, if the net allows less there.
+    neck: Option<Neck>,
     /// The layer to go to with the next click.
     next: Option<Next>,
     via_room: Option<Room>,
@@ -158,7 +163,7 @@ impl Route {
 
     fn start_of_head(&self) -> Point {
         let last = self.stages.last().and_then(|stage| stage.path.end());
-        last.unwrap_or(self.origin.at)
+        last.or(self.head.exit.end()).unwrap_or(self.origin.at)
     }
 
     /// The direction of the track that the head goes on from.
@@ -167,6 +172,7 @@ impl Route {
             .stages
             .last()
             .filter(|stage| stage.leads_to == self.pen.layer && stage.via.is_none());
-        last.and_then(|stage| stage.path.last_heading())
+        let last = last.map_or(&self.head.exit, |stage| &stage.path);
+        last.last_heading()
     }
 }

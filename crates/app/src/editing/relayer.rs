@@ -105,7 +105,7 @@ impl Workspace {
         let before = self.revisions();
         let work = move || {
             let made = work()?;
-            let has_rules = made.design.file.as_deref().is_some_and(rules_name_layers);
+            let has_rules = rules_name_layers(&made.design.board);
             Ok((made, has_rules))
         };
         // A fault in this must not take down a board with changes that are not saved.

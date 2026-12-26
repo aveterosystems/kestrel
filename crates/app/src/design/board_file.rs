@@ -12,7 +12,7 @@ use ecad_kicad::{BOARD_VERSION, LoadedBoard, Note};
 use ecad_model::{Board, NetSettings};
 use serde::{Deserialize, Serialize};
 
-use crate::design::{demands::Demands, project_file};
+use crate::design::{demands::Demands, project_file, rules_file::RulesFile};
 
 /// What a file is known by: when it was last written, and its length.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,6 +50,8 @@ pub(crate) struct BoardFile {
     pub repairs: usize,
     /// What the project file beside it says about nets, as it was last read or written.
     nets: Mutex<Arc<NetSettings>>,
+    /// The project's own rules, some of which are of the nets of this board.
+    pub rules: RulesFile,
     loaded: LoadedBoard,
 }
 
@@ -65,8 +67,10 @@ pub(crate) enum Saving {
 }
 
 impl BoardFile {
-    pub(crate) fn new(path: PathBuf, loaded: LoadedBoard, stamp: Stamp) -> Self {
+    /// `rules` is what was read from the file of the project's own rules.
+    pub(crate) fn new(path: PathBuf, loaded: LoadedBoard, stamp: Stamp, rules: Option<Arc<str>>) -> Self {
         Self {
+            rules: RulesFile::beside(&path, rules),
             path,
             stamp,
             is_restored: false,
@@ -84,6 +88,7 @@ impl BoardFile {
         Ok(Self {
             path: self.path.clone(),
             nets: Mutex::new(self.nets_in_file()),
+            rules: RulesFile::beside(&self.path, self.rules.known()),
             loaded: loaded.map_err(|e| e.to_string())?,
             ..*self
         })
@@ -105,7 +110,7 @@ impl BoardFile {
     }
 
     pub(crate) fn name(&self) -> String {
-        self.path.file_name().unwrap_or_default().to_string_lossy().into_owned()
+        name_of(&self.path)
     }
 
     /// Why it can never be saved, if it cannot.
@@ -160,13 +165,19 @@ impl BoardFile {
         if known.is_some() && Stamp::of(&self.path).is_some_and(|now| known != Some(now)) {
             return Saving::ChangedOnDisk(self.name());
         }
+        if known.is_some() && self.rules.unsaved(board).is_some() && self.rules.is_other_on_disk() {
+            return Saving::ChangedOnDisk(name_of(&self.rules.path));
+        }
         let beside = project_file::beside(&self.path);
         let written = project_file::text(board, &beside).and_then(|text| {
             let write = |text: Vec<u8>| project_file::write_whole(&text, &beside);
             text.map_or(Ok(()), write).map_err(|e| e.to_string())
         });
         if let Err(why) = written {
-            return Saving::Failed(format!("Couldn't save the via spans and rules. {why}"));
+            return Saving::Failed(format!("Couldn't save the project file. {why}"));
+        }
+        if let Err(why) = self.rules.save(board) {
+            return Saving::Failed(format!("Couldn't save the custom rules. {why}."));
         }
         if board.variants.list != self.loaded.board.variants.list {
             let project = self.path.with_extension("kicad_pro");
@@ -185,4 +196,8 @@ impl BoardFile {
             Err(e) => Saving::Failed(e.to_string()),
         }
     }
+}
+
+fn name_of(path: &Path) -> String {
+    path.file_name().unwrap_or_default().to_string_lossy().into_owned()
 }

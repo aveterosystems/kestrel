@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use ecad_model::{NetClass, NetId, Nm, ViaKind, ViaSpan};
 use ecad_route::{USUAL_VIA, USUAL_WIDTH};
+use ecad_rules::Constraint;
 use ecad_sim::odd_hole;
 use gpui::Context;
 
@@ -46,7 +47,11 @@ impl Workspace {
             Figure::NextWidth => match self.routing.track() {
                 Some(track) => Some(track.route.width()),
                 None => {
-                    let usual = class.and_then(|c| c.track_width).unwrap_or(USUAL_WIDTH);
+                    let by_class = class.and_then(|c| c.track_width);
+                    let usual = self
+                        .asked_for(Constraint::TrackWidth)
+                        .or(by_class)
+                        .unwrap_or(USUAL_WIDTH);
                     Some(chosen.width.map_or(usual, |(_, width)| width))
                 }
             },
@@ -136,16 +141,26 @@ impl Workspace {
         cx.notify();
     }
 
-    /// The size and hole of the next via: those chosen, those of the via under the pointer, or those of the class.
+    /// The size and hole of the next via: those chosen, those of the via under the pointer, or those of the rules.
     fn via_sizes_to_come(&self) -> (Nm, Nm) {
         let shown = match &self.routing.via {
             Some(Ok(placed)) if self.tool == "via" => Some((placed.via.size, placed.via.drill)),
             _ => None,
         };
         let class = self.class_to_come();
-        let size = class.and_then(|class| class.via_size).unwrap_or(USUAL_VIA.0);
-        let hole = class.and_then(|class| class.via_drill).unwrap_or(USUAL_VIA.1);
-        self.routing.chosen.via.or(shown).unwrap_or((size, hole))
+        let by_class = (class.and_then(|c| c.via_size), class.and_then(|c| c.via_drill));
+        let size = self.asked_for(Constraint::ViaDiameter).or(by_class.0);
+        let hole = self.asked_for(Constraint::HoleSize).or(by_class.1);
+        let usual = (size.unwrap_or(USUAL_VIA.0), hole.unwrap_or(USUAL_VIA.1));
+        self.routing.chosen.via.or(shown).unwrap_or(usual)
+    }
+
+    /// What the rules ask of new copper of the net on its way or selected, which may have settings of its own. `None`
+    /// without a net, and until the board is ready for the router.
+    fn asked_for(&self, constraint: Constraint) -> Option<Nm> {
+        let net = self.selected_net().filter(|&net| net != NetId::NONE)?;
+        let (_, world) = self.routing.world.as_ref()?;
+        world.rules().in_force(net, constraint, None).new_copper()
     }
 
     /// The class of the net on its way or selected, or else the one that nets are in by themselves.

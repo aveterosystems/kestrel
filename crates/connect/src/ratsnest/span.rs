@@ -7,7 +7,7 @@
 
 use ecad_model::Point;
 
-use super::Link;
+use super::{Groups, Link};
 use crate::item::Slot;
 use crate::items::Items;
 
@@ -17,7 +17,8 @@ struct Node {
     slot: Slot,
 }
 
-pub(super) fn span(items: &Items, clusters: &[&Vec<Slot>]) -> Vec<Link> {
+/// The shortest lines between the groups of clusters that nothing joins yet.
+pub(super) fn span(items: &Items, clusters: &[&Vec<Slot>], groups: &mut Groups) -> Vec<Link> {
     let mut nodes = Vec::new();
     for (cluster, slots) in clusters.iter().enumerate() {
         for &slot in *slots {
@@ -30,7 +31,6 @@ pub(super) fn span(items: &Items, clusters: &[&Vec<Slot>]) -> Vec<Link> {
     let mut edges = candidates(&nodes);
     edges.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then((a.1, a.2).cmp(&(b.1, b.2))));
 
-    let mut groups = Groups((0..clusters.len()).collect());
     let mut links = Vec::with_capacity(clusters.len() - 1);
     for (_, a, b) in edges {
         let (a, b) = (&nodes[a], &nodes[b]);
@@ -80,26 +80,6 @@ fn candidates(nodes: &[Node]) -> Vec<(f64, usize, usize)> {
         }
     }
     edges
-}
-
-/// Which clusters are joined so far: each points to another of its group, or to itself.
-struct Groups(Vec<usize>);
-
-impl Groups {
-    fn root(&mut self, mut i: usize) -> usize {
-        while self.0[i] != i {
-            self.0[i] = self.0[self.0[i]];
-            i = self.0[i];
-        }
-        i
-    }
-
-    /// `false` when they already were.
-    fn join(&mut self, a: usize, b: usize) -> bool {
-        let (a, b) = (self.root(a), self.root(b));
-        self.0[a.max(b)] = a.min(b);
-        a != b
-    }
 }
 
 #[cfg(test)]

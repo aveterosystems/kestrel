@@ -17,7 +17,7 @@ pub struct Change {
 }
 
 impl Change {
-    /// `None` when the boards differ in what counts everywhere: layers, nets, limits and the edge.
+    /// `None` when the boards differ in what counts everywhere: layers, nets, rules, limits and the edge.
     pub fn between(old: &Board, new: &Board) -> Option<Self> {
         let is_other_board = old.thickness != new.thickness
             || old.title != new.title
@@ -29,6 +29,8 @@ impl Change {
             || old.signal_checks != new.signal_checks
             || old.test_points != new.test_points
             || old.via_rules != new.via_rules
+            || !old.necks().eq(new.necks())
+            || old.custom_rules != new.custom_rules
             || old.limits != new.limits
             || old.classes != new.classes
             || old.nets != new.nets;

@@ -3,9 +3,10 @@
 use std::fmt;
 use std::sync::Arc;
 
-use ecad_model::{NetId, Point};
+use ecad_model::{LayerId, NetId, Point};
 
 use super::head::Head;
+use super::neck::Neck;
 use super::spot::{Look, Spot, find, only};
 use super::trail::Trail;
 use super::{Mode, Options, Origin, Route, sizes};
@@ -22,6 +23,16 @@ pub enum Refusal {
     NotCopper,
     /// A track of this width is too close to something there already.
     NoRoom(Clash),
+}
+
+/// The layer to start on: the one asked for if it has the copper and may have tracks of the net, or else another.
+fn layer_of(world: &World, origin: &Origin, net: NetId, options: &Options) -> LayerId {
+    let allowed = world.rules().layers_for(net);
+    let is_good = |layer: &LayerId| options.mode == Mode::Mark || allowed.contains(*layer);
+    let on_copper = || origin.layers.iter();
+    let asked = Some(options.layer).filter(|&layer| origin.layers.contains(layer));
+    let good = asked.filter(is_good).or_else(|| on_copper().find(is_good));
+    good.or(asked).or_else(|| on_copper().next()).unwrap_or(options.layer)
 }
 
 impl fmt::Display for Refusal {
@@ -64,13 +75,8 @@ impl Route {
             layers: spot.map_or(only(options.layer), |spot| spot.layers),
             end: spot.and_then(|spot| spot.end),
         };
-        let own = origin
-            .layers
-            .iter()
-            .next()
-            .filter(|_| !origin.layers.contains(options.layer));
-        let layer = own.unwrap_or(options.layer);
         let net = spot.map_or(NetId::NONE, |spot| spot.net);
+        let layer = layer_of(&world, &origin, net, &options);
         let widths = sizes::widths(&world, net, layer, origin.at);
         let width = match (options.width, options.mode) {
             (None, _) => widths.usual,
@@ -79,11 +85,10 @@ impl Route {
         };
         let pen = Pen { net, width, layer };
         let mut room = Room::new(world.clone(), Tool::Track(pen), options.corners);
+        let neck = Neck::new(&world, pen, options.corners);
         let mut clashes = room.clashes(origin.at, origin.at).into_iter();
-        if let Some(clash) = clashes.find(|clash| options.mode != Mode::Mark || clash.kind == ClashKind::Outside) {
-            return Err(Refusal::NoRoom(clash));
-        }
-        Ok(Self {
+        let clash = clashes.find(|clash| options.mode != Mode::Mark || clash.kind == ClashKind::Outside);
+        let mut route = Self {
             trail: Trail::new(origin.at, width, None),
             pointer: origin.at,
             world,
@@ -92,6 +97,7 @@ impl Route {
             stages: Vec::new(),
             pen,
             room,
+            neck,
             next: None,
             via_room: None,
             head: Head::default(),
@@ -99,7 +105,11 @@ impl Route {
             is_done: false,
             stop: None,
             pusher: None,
-        })
+        };
+        match clash {
+            Some(clash) if !route.can_leave_on_neck() => Err(Refusal::NoRoom(clash)),
+            _ => Ok(route),
+        }
     }
 
     /// Whether a spot is the via, pad or drawing that the route starts on.

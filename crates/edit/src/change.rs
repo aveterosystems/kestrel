@@ -28,6 +28,8 @@ pub struct Change {
     pub recoloured: bool,
     /// What the checks of return paths and crosstalk look at or ask for is other.
     pub rechecked: bool,
+    /// Nets ask for other things than they did, or the project's rules are others.
+    pub reruled: bool,
     /// The design variants are others, or parts differ in them in other ways.
     pub revaried: bool,
     /// The board has other copper layers, and was read again for that. No number holds, and nothing says what became of
@@ -53,6 +55,7 @@ impl Default for Change {
             reclassed: false,
             recoloured: false,
             rechecked: false,
+            reruled: false,
             revaried: false,
             relayered: false,
             refilled: vec![],
@@ -73,6 +76,7 @@ impl Change {
             reclassed: !is_same(old, new, has_same_classes),
             recoloured: !is_same(old, new, has_same_colours),
             rechecked: old.signal_checks != new.signal_checks || old.test_points != new.test_points,
+            reruled: old.custom_rules != new.custom_rules || old.net_routing != new.net_routing,
             revaried: is_revaried(old, new),
             relayered: false,
             changed,
@@ -94,6 +98,7 @@ impl Change {
             && !self.reclassed
             && !self.recoloured
             && !self.rechecked
+            && !self.reruled
             && !self.relayered
             && !self.revaried
     }
@@ -177,6 +182,7 @@ impl Change {
             reclassed: self.reclassed,
             recoloured: self.recoloured,
             rechecked: self.rechecked,
+            reruled: self.reruled,
             revaried: self.revaried,
             relayered: self.relayered,
             refilled: self.refilled_before().collect(),

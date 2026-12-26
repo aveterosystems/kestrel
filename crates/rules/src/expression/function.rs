@@ -114,6 +114,12 @@ impl Function {
         }
     }
 
+    /// Whether it asks for what is in an area or a courtyard.
+    pub fn is_about_places(&self) -> bool {
+        let of_parts = [IntersectsCourtyard, IntersectsFrontCourtyard, IntersectsBackCourtyard];
+        of_parts.contains(&self.kind) || matches!(self.kind, IntersectsArea | IntersectsKeepout | EnclosedByArea)
+    }
+
     /// Whether it looks at the way that a net takes.
     pub fn is_about_ways(&self) -> bool {
         self.kind == FromTo
