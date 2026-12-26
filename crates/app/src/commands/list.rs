@@ -146,6 +146,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("layout", "Customise", ""),
     cmd("toolbar", "Customise the toolbar", ""),
     cmd("lay-Standard", "Standard layout", ""),
+    cmd("lay-Two sides", "Two sides layout", ""),
     cmd("lay-Routing", "Routing layout", ""),
     cmd("lay-Review", "Review layout", ""),
     cmd("lay-Focus", "Focus layout", ""),

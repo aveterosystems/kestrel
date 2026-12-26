@@ -8,14 +8,20 @@ use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Sta
 use crate::{
     design::names::net_short,
     panels::section::list_line,
-    simulate::{HOTTEST, MOST_LOST, ResultKind, fields::figure_of, rails::Rail, signals::Scope},
-    widgets::link,
+    simulate::{
+        HOTTEST, MOST_LOST, ResultKind,
+        fields::figure_of,
+        figures::{millivolts, show},
+        rails::Rail,
+        signals::Scope,
+        trial::EACH_IN_WORDS,
+    },
     workspace::{View, Workspace},
 };
 
 impl Workspace {
-    /// Results against their limits, for the list of what is right and wrong with the board.
-    pub(crate) fn results_health(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    /// Results against their limits: what is right and wrong with the board. Without any it says what to do.
+    pub(super) fn results_health(&self, cx: &mut Context<Self>) -> AnyElement {
         let simulation = &self.simulation;
         let solved = |r: &&Rail| simulation.worst(&self.full_net_name(r.net)).is_some();
         let mut rows: Vec<Stateful<Div>> = simulation
@@ -39,18 +45,44 @@ impl Workspace {
         rows.extend(held.map(|s| self.signal_line(*s, false, cx)));
         rows.extend(self.review_line(cx));
         if !rows.is_empty() {
-            return vec![Self::wide_rows(rows)];
+            return Self::wide_rows(rows);
         }
-        let say = |s: &'static str| div().text_color(self.theme.ink2).child(s).into_any_element();
-        if !self.design.has_board {
-            return vec![say("There is no board to simulate.")];
+        let note = if !self.design.has_board {
+            "There is no board to simulate.".to_owned()
+        } else if self.simulation.is_only_tried() {
+            format!(
+                "Only tried with {EACH_IN_WORDS} into each part. Give the parts their own currents to see whether it passes."
+            )
+        } else {
+            "Choose what to simulate.".to_owned()
+        };
+        div().text_color(self.theme.ink3).child(note).into_any_element()
+    }
+
+    /// The largest loss of a supply, or else the hottest point, for the header of the folded panel.
+    pub(crate) fn results_in_short(&self) -> String {
+        let simulation = &self.simulation;
+        if simulation.step.is_some() {
+            return "Solving…".to_owned();
         }
-        let start = link("simulate", "Set up a simulation", &self.theme)
-            .on_click(cx.listener(|this, _, _, cx| this.simulate(ResultKind::Drop, cx)));
-        vec![
-            say("Nothing has been solved."),
-            div().flex().child(start).into_any_element(),
-        ]
+        let lost = |r: &Rail| Some((simulation.worst(&self.full_net_name(r.net))?.0, r.net));
+        let most = simulation
+            .rails
+            .iter()
+            .filter_map(lost)
+            .max_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((volts, net)) = most {
+            return format!("{} {}", self.design.net_marked(net), millivolts(volts));
+        }
+        let hot = simulation
+            .heat
+            .as_ref()
+            .and_then(|a| a.results.heat.as_ref()?.hottest.first());
+        match hot {
+            Some(h) => show(ResultKind::Heat, h.celsius),
+            None if simulation.is_only_tried() => "Only tried".to_owned(),
+            None => "Not run".to_owned(),
+        }
     }
 
     /// What the review of the signals found. No standard says how much may be lost, so it neither passes nor fails.

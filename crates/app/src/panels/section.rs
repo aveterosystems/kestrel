@@ -87,7 +87,7 @@ impl Workspace {
 }
 
 /// The caret that shows whether something is folded.
-pub(super) fn caret(
+fn caret(
     id: ElementId,
     shut: bool,
     group: &'static str,

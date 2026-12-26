@@ -154,6 +154,7 @@ Rules for every screen:
 - **The health of the board is one list**: work left to route, checks, and simulated power, heat and signals against their limits.
 
 - **One window.** Schematic, board, simulation and library share a selection, and can be split side by side or moved to a second screen (phase 1).
+- **One side to start with.** Design, Properties and Simulation are stacked on the right, and the drawing has the rest. A folded panel is one line that says what is in it. Opening one folds the one used longest ago when there is no room for all.
 - **The window is the user's to arrange.** Rounded panels sit apart with small gaps. Drag a panel to another side, drop it on another to make tabs, drag a gap to resize, fold or hide it. Layouts can be named and saved.
 - **The canvas comes first.** One key hides both sides.
 - **Commands live in the menu bar**: the system's own on macOS, the title bar on Windows and Linux. The toolbar holds only drawing tools, and the user picks which.

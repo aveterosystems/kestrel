@@ -214,7 +214,7 @@ impl Workspace {
         n.map_or(String::new(), |n| n.name.to_string())
     }
 
-    pub(super) fn part_reference(&self, part: usize) -> String {
+    pub(crate) fn part_reference(&self, part: usize) -> String {
         let footprint = self.design.board.footprints.get(part);
         footprint.map_or(String::new(), |f| f.reference().to_owned())
     }

@@ -210,6 +210,11 @@ impl Simulation {
     fn worst(&self, net: &str) -> Option<(f64, String, f64)> {
         self.power.as_ref().filter(|a| !a.is_trial)?.worst(net)
     }
+
+    /// Whether voltage drop was worked out only with currents nobody has given.
+    fn is_only_tried(&self) -> bool {
+        self.power.as_ref().is_some_and(|a| a.is_trial)
+    }
 }
 
 impl Answer {

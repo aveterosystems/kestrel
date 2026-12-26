@@ -7,8 +7,7 @@ use gpui::{
 
 use crate::{
     layout::{Panel, Rect, arrange::HEAD, panel_id},
-    panels::section::caret,
-    widgets::{icon_button, icons, opens, press, tab, tab_row, tip},
+    widgets::{icon_button, icons, marked, opens, press, tab, tab_row, tip},
     workspace::{Drag, Workspace},
 };
 
@@ -67,6 +66,28 @@ impl Workspace {
         .tooltip(tip(theme, "Panel options", String::new()))
     }
 
+    /// Folds a panel to its header, or opens it again. It has the same place in every header.
+    fn fold_button(&self, panel: Panel, folded: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let (what, body) = if folded {
+            ("Open", icons::CARET_SHUT)
+        } else {
+            ("Fold", icons::CARET)
+        };
+        icon_button(
+            ("fold", panel as usize),
+            format!("{what} {}", panel.title()),
+            body,
+            true,
+            &self.theme,
+        )
+        .debug_selector(move || format!("fold {}", panel_id(panel)))
+        .aria_expanded(!folded)
+        .opacity(if folded { 1. } else { 0.55 })
+        .group_hover("panel", |s| s.opacity(1.))
+        .tooltip(tip(&self.theme, what, String::new()))
+        .on_click(cx.listener(move |this, _, _, cx| this.change_layout(cx, |l| l.toggle_fold(panel))))
+    }
+
     /// The tabs of panels that share a place.
     pub(super) fn tab_strip(
         &mut self,
@@ -101,6 +122,7 @@ impl Workspace {
             }));
         self.header_bar(panel, !folded, cx)
             .child(list)
+            .child(self.fold_button(panel, folded, cx))
             .child(self.panel_menu_button(panel, cx))
             .into_any_element()
     }
@@ -110,13 +132,12 @@ impl Workspace {
         panel: Panel,
         tabbed: bool,
         folded: bool,
-        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let theme = self.theme.clone();
         let mut bar = self.header_bar(panel, !folded, cx);
         match panel {
-            Panel::Browse => bar = bar.child(self.browse_tabs(cx)),
+            Panel::Browse if !folded => bar = bar.child(self.browse_tabs(cx)),
             Panel::Tables => {
                 bar = bar.gap(px(5.)).child(self.tables_tabs(cx));
             }
@@ -132,20 +153,29 @@ impl Workspace {
                         .cursor_grab()
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(title)
-                        .child(caret(
-                            ("fold", panel as usize).into(),
-                            folded,
-                            "head",
-                            &theme,
-                            window,
-                            cx,
-                        ))
                         .on_click(cx.listener(move |this, _, _, cx| this.change_layout(cx, |l| l.toggle_fold(panel)))),
                 );
-                bar = bar.child(div().flex_1());
+                let short = if folded {
+                    self.panel_in_short(panel)
+                } else {
+                    String::new()
+                };
+                bar = bar.child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_right()
+                        .pr(px(4.))
+                        .text_color(theme.ink3)
+                        .child(marked(short)),
+                );
             }
         }
         if !tabbed {
+            if panel != Panel::Tables {
+                bar = bar.child(self.fold_button(panel, folded, cx));
+            }
             bar = bar.child(self.panel_menu_button(panel, cx));
         }
         if panel == Panel::Tables {

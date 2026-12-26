@@ -20,7 +20,7 @@ fn two_on_the_left() -> Layout {
         zones: [vec![History, Browse], vec![Props, Simulation], vec![Tables]],
         tabs: [Simulation].into(),
         hidden: [].into(),
-        ..Layout::default()
+        ..built_in("Two sides")
     }
 }
 
@@ -43,9 +43,19 @@ fn check(layout: &Layout) {
 }
 
 #[test]
-fn standard_layout_matches_the_mockup_to_the_pixel() {
-    // Read off the mockup at 1480 by 872, with both sides made the same width. The two drawings share the middle panel, a line apart.
+fn the_standard_layout_has_every_panel_on_the_right() {
     let f = frame(&Layout::default());
+    // Two share the height, and the third is folded to its header under them.
+    assert_eq!(f.panel(Browse), Some(Rect::new(1204., 42., 270., 376.)));
+    assert_eq!(f.panel(Props), Some(Rect::new(1204., 424., 270., 376.)));
+    assert_eq!(f.panel(Simulation), Some(Rect::new(1204., 806., 270., 36.)));
+    assert_eq!((f.stage.x, f.stage.right()), (6., 1198.));
+}
+
+#[test]
+fn two_sides_match_the_mockup_to_the_pixel() {
+    // Read off the mockup at 1480 by 872, with both sides made the same width. The two drawings share the middle panel, a line apart.
+    let f = frame(&built_in("Two sides"));
     assert_eq!(f.panel(Browse), Some(Rect::new(6., 42., 270., 800.)));
     assert_eq!(f.panel(Props), Some(Rect::new(1204., 42., 270., 800.)));
     assert_eq!(
@@ -57,7 +67,7 @@ fn standard_layout_matches_the_mockup_to_the_pixel() {
 
 #[test]
 fn each_drawing_gives_up_the_bottom_of_itself_for_its_strip() {
-    let mut f = frame(&Layout::default());
+    let mut f = frame(&built_in("Two sides"));
     f.make_feet([true, true]);
     assert_eq!(
         f.feet,
@@ -157,7 +167,7 @@ fn panels_move_along_a_side_with_their_tabs() {
 
 #[test]
 fn gaps_stop_at_their_limits_and_a_side_closes_when_pushed_past() {
-    let layout = Layout::default();
+    let layout = built_in("Two sides");
     let f = frame(&layout);
     let left = Gap::Side(Side::Left);
     assert_eq!(layout.resized(left, &f, 40., 0.).size[0], 310.);
@@ -207,6 +217,39 @@ fn a_layout_survives_a_save_and_a_load() {
     l.leave_out(Part::Foot, "grid", true);
     let v = serde_json::to_value(&l).expect("plain data");
     assert_eq!(Layout::read(&v), l);
+}
+
+#[test]
+fn an_older_standard_becomes_the_new_one_and_an_own_arrangement_stays() {
+    let old = |change: fn(&mut Layout)| {
+        let mut l = Layout {
+            tool_names: false,
+            ..built_in("Two sides")
+        };
+        l.size[1] = 300.;
+        l.bring_up(Simulation);
+        change(&mut l);
+        let mut v = serde_json::to_value(&l).expect("plain data");
+        let all = v.as_object_mut().expect("an object");
+        for new in ["version", "fold_simulating", "crowded"] {
+            all.remove(new);
+        }
+        (l, v)
+    };
+    let (_, v) = old(|_| {});
+    let l = Layout::read_last(&v);
+    assert_eq!((&l.zones, &l.fold), (&Layout::default().zones, &Layout::default().fold));
+    assert!(l.tool_names && l.size[1] == 300.);
+    // Whoever had closed the left side finds its panel folded.
+    let (_, v) = old(|l| l.off[0] = true);
+    let l = Layout::read_last(&v);
+    assert!(!l.is_seen(Browse) && l.is_seen(Props) && l.off == [false; 3]);
+    // One panel moved is an arrangement of the user's own.
+    let (mine, v) = old(|l| l.move_to(Props, Side::Left, 1));
+    assert_eq!(Layout::read_last(&v).zones, mine.zones);
+    // Two sides chosen since then stay two.
+    let v = serde_json::to_value(built_in("Two sides")).expect("plain data");
+    assert_eq!(Layout::read_last(&v), built_in("Two sides"));
 }
 
 #[test]

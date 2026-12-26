@@ -1,4 +1,4 @@
-//! Which panels are where, and moving, joining, hiding and folding them.
+//! Which panels are where, and moving, joining and hiding them.
 
 use crate::layout::{Layout, Panel, Side, TableTab};
 
@@ -21,7 +21,7 @@ impl Layout {
     /// Whether the panel's contents can be seen right now.
     pub(crate) fn is_seen(&self, panel: Panel) -> bool {
         let s = self.side_of(panel);
-        self.is_on(panel) && !self.fold.contains(&panel) && !self.off[s as usize] && self.fronts(s).contains(&panel)
+        self.is_on(panel) && !self.folded().contains(&panel) && !self.off[s as usize] && self.fronts(s).contains(&panel)
     }
 
     /// The spots on one side: each is a panel, or several sharing it as tabs.
@@ -156,14 +156,8 @@ impl Layout {
         }
         if on {
             self.off[self.side_of(panel) as usize] = false;
-            self.fold.remove(&panel);
+            self.set_folded(panel, false);
             self.bring_up(panel);
-        }
-    }
-
-    pub(crate) fn toggle_fold(&mut self, panel: Panel) {
-        if !self.fold.remove(&panel) {
-            self.fold.insert(panel);
         }
     }
 

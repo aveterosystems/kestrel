@@ -45,6 +45,7 @@ impl Workspace {
         self.keep_arrangement();
         self.view = v;
         self.bring_arrangement();
+        self.settings.layout.simulating = v == View::Simulate;
         self.tool = "select";
         if v == View::Board && matches!(self.selection, Selection::Drawn(_)) {
             // The symbols are out of sight, but not the parts they stand for.

@@ -1,4 +1,4 @@
-//! What the app says near the foot of the window: a short message, and the keys that can follow the first of a pair.
+//! What the app says near the foot of the drawings: a short message, and the keys that can follow the first of a pair.
 
 use std::time::Instant;
 
@@ -14,7 +14,7 @@ use crate::{
     workspace::Workspace,
 };
 
-/// A message near the foot of the window.
+/// A message near the foot of the drawings.
 pub(crate) struct Toast {
     pub text: SharedString,
     pub at: Instant,
@@ -58,6 +58,7 @@ impl Workspace {
         let list = self.keys.after(&held.keys, |c| self.applies_here(c));
         let bar = floating(theme, NOTE)
             .id("hint")
+            .debug_selector(|| "keys that follow".into())
             .role(Role::Status)
             .aria_label("Keys that can follow")
             .occlude()
@@ -95,7 +96,7 @@ impl Workspace {
                     .child(div().relative().child(self.command_title(c.id)))
                     .on_click(cx.listener(move |this, _, window, cx| this.run(c.id, window, cx)))
             }));
-        Some(foot(46., p, bar).into_any_element())
+        Some(self.foot(0., p, bar, window).into_any_element())
     }
 
     pub(crate) fn toast_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -110,7 +111,7 @@ impl Workspace {
             p = 1. - out;
         }
         let theme = &self.theme;
-        let up = if self.held.is_some() { 100. } else { 62. };
+        let up = if self.held.is_some() { 54. } else { 0. };
         let text = floating(theme, NOTE)
             .id("toast")
             .role(Role::Status)
@@ -118,20 +119,25 @@ impl Workspace {
             .px(px(16.))
             .py(px(9.))
             .child(toast.text.clone());
-        Some(foot(up, p, text).into_any_element())
+        Some(self.foot(up, p, text, window).into_any_element())
     }
-}
 
-/// Puts something in the middle near the foot of the window, rising as it comes.
-fn foot(up: f32, p: f32, body: impl IntoElement) -> Div {
-    div()
-        .absolute()
-        .left_0()
-        .right_0()
-        .bottom(px(up - 10. * (1. - POP.sample(p))))
-        .px(px(16.))
-        .flex()
-        .justify_center()
-        .opacity(Easing::EaseOut.sample(p))
-        .child(body)
+    /// Puts something in the middle of the drawings, just above what is under them, rising as it comes.
+    fn foot(&self, up: f32, p: f32, body: impl IntoElement, window: &Window) -> Div {
+        let (stage, size) = (self.frame.stage, window.viewport_size());
+        let panes = self.frame.panes.iter().filter(|r| r.w > 1.);
+        let end = panes.map(|r| r.bottom()).fold(0., f32::max);
+        let end = if end > 0. { end } else { stage.bottom() };
+        let under = f32::from(size.height) - end + 12. + up;
+        div()
+            .absolute()
+            .left(px(stage.x))
+            .w(px(stage.w))
+            .bottom(px(under - 10. * (1. - POP.sample(p))))
+            .px(px(16.))
+            .flex()
+            .justify_center()
+            .opacity(Easing::EaseOut.sample(p))
+            .child(body)
+    }
 }

@@ -9,9 +9,22 @@ use crate::{
 };
 
 impl Workspace {
-    /// Changes the layout and lets everything slide to its new place.
+    /// Changes the layout and lets everything slide to its new place. A panel this opens gets room.
     pub(crate) fn change_layout(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Layout)) {
-        change(&mut self.settings.layout);
+        // Read off the last frame. Before the first there is no height, and nothing is folded.
+        let high = self.frame.bar.h + self.frame.stage.h;
+        let layout = &mut self.settings.layout;
+        let before = layout.open_at_the_sides();
+        change(layout);
+        for opened in layout.open_at_the_sides() {
+            if !before.contains(&opened) {
+                layout.make_room_for(opened, high);
+            }
+        }
+        self.slide_to_layout(cx);
+    }
+
+    fn slide_to_layout(&mut self, cx: &mut Context<Self>) {
         self.sliding.next = Some((320, EASE));
         self.save_settings_soon(cx);
         cx.notify();
@@ -36,17 +49,19 @@ impl Workspace {
 
     /// Keeps the row size and what is left out as they are, since those are taste and not place.
     pub(crate) fn use_layout(&mut self, to: Layout, cx: &mut Context<Self>) {
-        self.change_layout(cx, |l| {
-            let old = std::mem::replace(l, to);
-            l.compact = old.compact;
-            if l.hidden_tools.is_empty() {
-                l.hidden_tools = old.hidden_tools;
-            }
-            l.tool_names |= old.tool_names;
-            if l.left_out.is_empty() {
-                l.left_out = old.left_out;
-            }
-        });
+        let l = &mut self.settings.layout;
+        let old = std::mem::replace(l, to);
+        l.simulating = old.simulating;
+        l.compact = old.compact;
+        l.crowded = old.crowded;
+        l.tool_names = old.tool_names;
+        if l.hidden_tools.is_empty() {
+            l.hidden_tools = old.hidden_tools;
+        }
+        if l.left_out.is_empty() {
+            l.left_out = old.left_out;
+        }
+        self.slide_to_layout(cx);
     }
 
     pub(crate) fn save_layout(&mut self, window: &mut Window, cx: &mut Context<Self>) {

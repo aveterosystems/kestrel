@@ -19,6 +19,9 @@ use crate::{
 pub(crate) const BOARD_TOOLS: [&str; 8] = ["select", "route", "pair", "tune", "via", "zone", "part", "measure"];
 pub(crate) const SHEET_TOOLS: [&str; 8] = ["select", "wire", "bus", "label", "symbol", "power", "nc", "sheet"];
 
+/// How wide the toolbar has to be for the names of the tools with the choices of any tool beside them.
+const ROOM_FOR_NAMES: f32 = 1180.;
+
 /// The short name a tool goes by on the toolbar.
 pub(crate) fn tool_name(id: &str) -> &'static str {
     match id {
@@ -67,7 +70,8 @@ impl Workspace {
     pub(crate) fn toolbar(&mut self, rect: Rect, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = self.theme.clone();
         let narrow = rect.w < 620.;
-        let tools = self.drawing_tools(narrow, cx);
+        let named = self.settings.layout.tool_names && rect.w >= ROOM_FOR_NAMES;
+        let tools = self.drawing_tools(narrow, named, cx);
         let note = match (&self.drafting.carried, &self.editing.carried) {
             (Some(carried), _) if !carried.held => carried.note(),
             (_, Some(carried)) if !carried.held => "Click to place it, or press Escape to give up.",
@@ -89,7 +93,7 @@ impl Workspace {
             .border_b_1()
             .border_color(theme.line)
             .whitespace_nowrap()
-            .child(self.side_button("sideleft", Side::Left, icons::LEFT, cx))
+            .children(self.side_button("sideleft", Side::Left, icons::LEFT, cx))
             .when(!self.has_nothing_open() || self.in_library_editor(), |s| {
                 s.child(
                     // In a narrow window the tools scroll, so what is right of them stays in reach.
@@ -114,12 +118,13 @@ impl Workspace {
             })
             .child(self.tool_row(note, cx))
             .child(self.checks_button(cx))
-            .child(self.side_button("sidebottom", Side::Bottom, icons::BOTTOM, cx))
-            .child(self.side_button("sideright", Side::Right, icons::RIGHT, cx))
+            .children(self.side_button("sidebottom", Side::Bottom, icons::BOTTOM, cx))
+            .children(self.side_button("sideright", Side::Right, icons::RIGHT, cx))
     }
 
     /// What to do next with the tool in hand, and on the right what can be chosen for it.
-    fn tool_row(&self, note: &'static str, cx: &mut Context<Self>) -> Div {
+    fn tool_row(&mut self, note: &'static str, cx: &mut Context<Self>) -> Div {
+        let scroll = self.scroll("choices");
         div()
             .flex_1()
             .min_w_0()
@@ -130,10 +135,24 @@ impl Workspace {
             .px(px(8.))
             .text_color(self.theme.ink3)
             .child(self.hint(note))
-            .children(self.routing_choices_in_short(cx))
-            .children(self.outline_choices_in_short(cx))
-            .children(self.footprint_choices_in_short(cx).filter(|_| self.in_footprint()))
-            .children(self.symbol_choices_in_short(cx).filter(|_| self.in_symbol()))
+            .child(follows(
+                // In a narrow window the choices scroll as the tools do, and never cover the buttons right of them.
+                div()
+                    .id("choices")
+                    .debug_selector(|| "choices".into())
+                    .min_w_0()
+                    .overflow_x_scroll()
+                    .rounded(px(6.)),
+                &scroll,
+                div()
+                    .flex()
+                    .flex_none()
+                    .gap(px(8.))
+                    .children(self.routing_choices_in_short(cx))
+                    .children(self.outline_choices_in_short(cx))
+                    .children(self.footprint_choices_in_short(cx).filter(|_| self.in_footprint()))
+                    .children(self.symbol_choices_in_short(cx).filter(|_| self.in_symbol())),
+            ))
     }
 
     /// The hint in whole sentences. One that does not fit goes, with those after it, to a line that is cut off, so no
@@ -162,17 +181,21 @@ impl Workspace {
         row.when(!note.is_empty(), |s| s.tooltip(tip(&self.theme, note, String::new())))
     }
 
+    /// Shows or hides a side. There is none for a side with no panels.
     fn side_button(
         &self,
         id: &'static str,
         side: Side,
         body: &'static str,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
+    ) -> Option<impl IntoElement + use<>> {
         let theme = &self.theme;
+        if side != Side::Bottom && self.settings.layout.groups(side).is_empty() {
+            return None;
+        }
         let on = self.shows_side(side);
         let name = ["Left side", "Right side", "Bottom"][side as usize];
-        icon_button(
+        let button = icon_button(
             id,
             match side {
                 Side::Bottom => "Show or hide the bottom",
@@ -187,10 +210,11 @@ impl Workspace {
         .when(on, |s| s.bg(theme.raised))
         .text_color(theme.ink3)
         .tooltip(tip(theme, name, self.keys.text(id)))
-        .on_click(cx.listener(move |this, _, window, cx| this.toggle_side(side, window, cx)))
+        .on_click(cx.listener(move |this, _, window, cx| this.toggle_side(side, window, cx)));
+        Some(button)
     }
 
-    fn drawing_tools(&self, narrow: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn drawing_tools(&self, narrow: bool, named: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = &self.theme;
         let set: &[&'static str] = match () {
             _ if self.in_footprint() => &FOOTPRINT_TOOLS,
@@ -216,7 +240,7 @@ impl Workspace {
         }
         let on = list.iter().position(|id| *id == self.tool);
         glide("tools", on, plate(theme, theme.thumb, 6., true))
-            .children(list.into_iter().map(|id| self.tool_button(id, narrow, cx)))
+            .children(list.into_iter().map(|id| self.tool_button(id, narrow, named, cx)))
             .when(!self.sheet_active() && !self.in_library_editor(), |s| {
                 s.child(self.filter_button(narrow, cx))
             })
@@ -269,7 +293,7 @@ impl Workspace {
             .on_click(cx.listener(move |this, _, window, cx| this.run(id, window, cx)))
     }
 
-    fn tool_button(&self, id: &'static str, narrow: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn tool_button(&self, id: &'static str, narrow: bool, named: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = &self.theme;
         let on = self.tool == id;
         let name = tool_name(id);
@@ -289,7 +313,7 @@ impl Workspace {
             .when(!on, |s| s.child(wash(theme.raised, 6.)))
             .child(icon(icons::tool(id)))
             // Names only for all tools at once, so no tool moves when another is taken up.
-            .when(self.settings.layout.tool_names && !narrow, |s| {
+            .when(named, |s| {
                 s.child(
                     div()
                         .relative()

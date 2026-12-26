@@ -51,6 +51,7 @@ impl Layout {
     /// Takes over what is taste and not place, which one layout has in common with the next.
     fn keep_taste_of(&mut self, old: &Self) {
         self.compact = old.compact;
+        self.crowded = old.crowded;
         self.tool_names = old.tool_names;
         self.hidden_tools = old.hidden_tools.clone();
         self.left_out = old.left_out.clone();
