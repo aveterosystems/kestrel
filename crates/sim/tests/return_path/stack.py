@@ -2,6 +2,9 @@
 
 A ground via may be joined to some planes and pass through others. Every edge of a thin plane is sharpened, as in
 board.py. Lengths are in millimetres. Prints what comes out, for the tests of crates/sim/src/signals/planes.
+
+    stack.py [name]          the waves that leave the vias
+    stack.py field [name]    the voltage between the planes, at a few places
 """
 import sys
 from collections import namedtuple
@@ -76,7 +79,7 @@ def drawn_area(stack, signals, grounds, radius, line):
     return area
 
 
-def solve(freqs, stack, signals, grounds, drive, radius=12.0, line=1.0, order=3, levels=2):
+def solve(freqs, stack, signals, grounds, drive, radius=12.0, line=1.0, order=3, levels=2, keep=None):
     mesh = Mesh(OCCGeometry(shape(stack, signals, grounds, radius, line)).GenerateMesh(maxh=1.5, grading=0.4))
     mesh.Curve(3)
     mesh.RefineHP(levels, 0.15)
@@ -100,10 +103,21 @@ def solve(freqs, stack, signals, grounds, drive, radius=12.0, line=1.0, order=3,
         for i, volt in enumerate(drive):
             right += 2j * ks[0] * complex(volt) * shapes[i] * v.Trace() * ds(f"in{i}")
         field = board.field_of(space, left, right)
+        if keep is not None:
+            keep[f] = (mesh, field)
         wave = lambda name: Integrate(field * shapes[int(name[-1])], mesh, definedon=mesh.Boundaries(name), order=8) / norm
         there = np.exp(1j * ks[0] * line) * (ks[-1] / ks[0]) ** 0.5 * np.exp(1j * ks[-1] * line)
         yield f, np.array([np.exp(2j * ks[0] * line) * (wave(f"in{i}") - drive[i]) for i in range(len(signals))]
                           + [there * wave(f"out{i}") for i in range(len(signals))])
+
+
+def volts(mesh, field, stack, f, at, line=1.0):
+    """How far the upper plane is above the lower one, for each space, when a wave of one volt reaches the top plane."""
+    points, weights = np.polynomial.legendre.leggauss(8)
+    one = np.log(stack.opening / stack.barrel) * np.exp(-2j * np.pi * f * np.sqrt(stack.ers[0]) / board.C0 * 1e-3 * line)
+    floors = -np.cumsum(stack.heights)
+    up = lambda low, h: sum(w * field(mesh(*at, low + h * (1 + p) / 2))[2] for p, w in zip(points, weights)) * h / 2
+    return [-up(low, h) / one for low, h in zip(floors, stack.heights)]
 
 
 ONE, PAIR = [(0, 0)], [(0, -0.5), (0, 0.5)]
@@ -117,7 +131,30 @@ CASES = {
     "small holes": (Stack((0.2, 0.2), (4.2, 4.2), 0.12, 0.3, 0.12), ONE, [(0.8, 0, (1, 0, 1))], [1]),
 }
 
-if __name__ == "__main__":
+FIELDS = {
+    "one space, no ground via": (Stack((0.5,), (4.2,)), ONE, [], [1]),
+    "one space, two ground vias": (Stack((0.2,), (4.2,)), ONE, [(1, 0, (1, 1)), (-0.7, 1.2, (1, 1))], [1]),
+    "pair, one ground via": (Stack((0.5,), (4.2,)), PAIR, [(0, 1.5, (1, 1))], [1, -1]),
+    **{name: CASES[name] for name in ("two spaces, ground via", "past two power planes")},
+}
+PLACES = [(0.6, 0.1), (0.5, -0.9), (1.6, 0.2), (-2, 2.5), (5, 3)]
+"""Beside the signal, off to a side, behind a ground via, and further out."""
+
+
+def fields(wanted, **size):
+    for name, (stack, signals, grounds, drive) in FIELDS.items():
+        if wanted not in name:
+            continue
+        keep, freqs = {}, [1e9, 5e9, 20e9, 40e9]
+        for f, _ in solve(freqs, stack, signals, grounds, drive, keep=keep, **size):
+            for at in PLACES:
+                there = "  ".join(f"{v.real:+.5f}{v.imag:+.5f}j" for v in volts(*keep[f], stack, f, at))
+                print(f"{name:28}{f / 1e9:3.0f} GHz  {at[0]:4} {at[1]:4}   {there}", flush=True)
+
+
+if __name__ == "__main__" and sys.argv[1:2] == ["field"]:
+    fields(sys.argv[2] if len(sys.argv) > 2 else "")
+elif __name__ == "__main__":
     for name, (stack, signals, grounds, drive) in CASES.items():
         if len(sys.argv) > 1 and sys.argv[1] not in name:
             continue

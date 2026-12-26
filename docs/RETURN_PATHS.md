@@ -248,7 +248,20 @@ With every signal at 50 ps, the slow ones too, Tiny Tapeout had 242 such places 
 | Voltage beside a via that joins the planes | None | Under 1 % of what it is by the signal |
 | Slope at the open end of the planes | None, as in a mirror | Under 0.2 % of what it is halfway |
 
-These show that the field agrees with the loss and with the laws it rests on. The field itself was not compared with a 3D solution or a measurement. The loss was, above.
+These show that the field agrees with the loss and with the laws it rests on.
+
+**Against 3D.** `stack.py field` gives the voltage between the planes by finite elements, at five places from 0.6 to 5.8 mm from the middle, in size and in phase. The largest difference, as a share of the step that comes in:
+
+| Shape | 1 and 5 GHz | 20 GHz | 40 GHz |
+|---|---|---|---|
+| One space, with none and with two ground vias; a pair with one; two spaces with one | 0.1 % | 0.2 % | 0.5 % |
+| Three spaces, with two ground vias that pass through two power planes | 0.1 % | 0.4 % | 1.7 % |
+
+A box of 16 mm in place of 12 for the shapes with one space, and elements of a higher order for the first of them, move the 3D figures by up to 0.05 %, and by 0.2 % at 40 GHz.
+
+The comparison found a fault. With only the ordinary pattern in the openings of the ground vias, as for the loss, the last shape was up to 1.2 % of the step off at 20 GHz and 6.6 % at 40 GHz. At one place with little voltage, that was more than all there is. The field now has the pattern that fades the least after it as well. In eleven tries on two real boards, with edges of 25 and 40 ps, the picture is then within 0.1 % of its own highest voltage from one with all patterns, and was within 0.5 % before.
+
+The field was not compared with a measurement, nor in 3D with an end of the planes nearby.
 
 ## What a finding may claim
 

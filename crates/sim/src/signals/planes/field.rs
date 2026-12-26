@@ -33,7 +33,8 @@ impl Field {
     /// For each space from the top, with a wave of one volt that comes in at the top of the signal via. `None` where
     /// the figures are beyond what can be worked out.
     pub fn between(planes: &Planes, hertz: Number, lines: &Lines, store: &Store) -> Option<Vec<Self>> {
-        let joined = planes.joined(hertz, Size::USED, store)?;
+        // The ordinary pattern alone by the ground vias leaves the voltage near them far off at 20 GHz and more.
+        let joined = planes.joined(hertz, [Size::USED, Size::FIRST], store)?;
         let scattering = Scattering::of(planes, &joined.admittance(planes)?, lines)?;
         // A wave there is volts over the root of the impedance.
         let volt = 1.0 / lines.ohms[0].sqrt();

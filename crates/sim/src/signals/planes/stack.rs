@@ -105,11 +105,13 @@ impl Planes {
     /// Currents into the ends of the signal vias for one volt across each: the upper ends first, then
     /// the lower ones. `None` where the figures are beyond what can be worked out.
     pub fn admittance(&self, hertz: Number, size: Size, store: &Store) -> Option<Matrix> {
-        self.joined(hertz, size, store)?.admittance(self)
+        // The field in the opening of a ground via hardly matters to the signal.
+        self.joined(hertz, [size, Size::PLAIN], store)?.admittance(self)
     }
 
-    /// The equations for the fields in all openings. `None` where barrels stand too close to the end of the planes.
-    pub(super) fn joined(&self, hertz: Number, size: Size, store: &Store) -> Option<Joined> {
+    /// The equations for the fields in all openings, with so many patterns in those of the signal vias and in those of
+    /// the ground vias. `None` where barrels stand too close to the end of the planes.
+    pub(super) fn joined(&self, hertz: Number, sizes: [Size; 2], store: &Store) -> Option<Joined> {
         let free = |b: &Barrel| {
             let edge = if b.meets.contains(&Meets::Open) {
                 b.opening
@@ -121,7 +123,7 @@ impl Planes {
         if !self.barrels.iter().all(free) {
             return None;
         }
-        let patterns = self.patterns(size, store)?;
+        let patterns = self.patterns(sizes, store)?;
         let (places, count) = self.places(&patterns);
         let mut whole = Matrix::zero(count, count);
         for (upper, gap) in self.gaps.iter().enumerate() {
@@ -169,14 +171,13 @@ impl Planes {
         (self.barrels[barrel].opening / self.barrels[barrel].radius).ln()
     }
 
-    /// For each barrel that is open somewhere. The field in the opening of a ground via hardly matters
-    /// to the signal, so the ordinary pattern does for those.
-    fn patterns(&self, size: Size, store: &Store) -> Option<Vec<Option<Arc<Patterns>>>> {
+    /// For each barrel that is open somewhere.
+    fn patterns(&self, [signals, grounds]: [Size; 2], store: &Store) -> Option<Vec<Option<Arc<Patterns>>>> {
         let one = |(number, barrel): (usize, &Barrel)| {
             if !barrel.meets.contains(&Meets::Open) {
                 return Some(None);
             }
-            let size = if number < self.signals { size } else { Size::PLAIN };
+            let size = if number < self.signals { signals } else { grounds };
             store.patterns(barrel.radius, barrel.opening, size).map(Some)
         };
         self.barrels.iter().enumerate().map(one).collect()

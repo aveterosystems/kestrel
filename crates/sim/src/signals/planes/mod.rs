@@ -33,6 +33,8 @@ mod tests_3d;
 #[cfg(test)]
 mod tests_field;
 #[cfg(test)]
+mod tests_field_3d;
+#[cfg(test)]
 mod tests_real;
 
 use complex_bessel::Complex;

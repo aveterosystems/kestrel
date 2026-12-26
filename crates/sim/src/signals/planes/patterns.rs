@@ -33,6 +33,12 @@ impl Size {
         count: 0,
         every_wave: false,
     };
+    /// The ordinary pattern and the one that fades the least after it.
+    pub const FIRST: Self = Self {
+        te: 1,
+        count: 1,
+        ..Self::PLAIN
+    };
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
