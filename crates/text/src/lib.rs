@@ -11,6 +11,7 @@
 //! - `line`: setting one line, letter by letter.
 //! - `markup`: bars over, raised and lowered letters.
 //! - `glyphs`: the letters themselves, from `newstroke.txt`.
+//! - `value`: reading the values of parts, to tell that `4k7` and `4.7 kΩ` are the same.
 //! - `plex`: the letters of IBM Plex Sans Condensed as outlines, for whoever puts them where KiCad's would go.
 
 mod escapes;
@@ -20,6 +21,7 @@ mod layout;
 mod line;
 mod markup;
 pub mod plex;
+mod value;
 mod variables;
 mod wrap;
 
@@ -29,5 +31,6 @@ pub use glyphs::{Glyph, glyph, missing};
 pub use layout::{Stroke, TILT, bounds, extent, letter_strokes, marks, pen, place, segments, strokes, width};
 pub use line::Mark;
 pub use markup::{Piece, Script, pieces, plain};
+pub use value::{Value, plain_value};
 pub use variables::{Filled, fill_in, says};
 pub use wrap::wrap;

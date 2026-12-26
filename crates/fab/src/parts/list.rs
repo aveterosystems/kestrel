@@ -3,12 +3,12 @@
 use std::{cmp::Ordering, collections::HashMap};
 
 use ecad_model::{Board, Footprint, Side};
+use ecad_text::Value;
 use serde::{Deserialize, Serialize};
 
 use super::{
     column::{Column, NOT_FITTED, filled},
     names::Names,
-    value::Value,
 };
 use crate::assembly::{document, natural};
 

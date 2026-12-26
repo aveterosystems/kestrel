@@ -4,7 +4,7 @@
 
 /// A value as read: its amounts and its other words, in their order. Two values are the same if these are.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub(super) struct Value(Vec<Word>);
+pub struct Value(Vec<Word>);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 enum Word {
@@ -33,7 +33,7 @@ enum Unit {
 
 impl Value {
     /// Reads a value. The letters of the part's reference tell what `10k` or `100n` is measured in.
-    pub(super) fn read(text: &str, letters: &str) -> Self {
+    pub fn read(text: &str, letters: &str) -> Self {
         let words: Vec<&str> = split(text);
         let mut read = vec![];
         let mut at = 0;
@@ -57,12 +57,13 @@ impl Value {
         Self(read)
     }
 
-    pub(super) fn has_amount(&self) -> bool {
+    /// Whether any of it is clearly an amount.
+    pub fn has_amount(&self) -> bool {
         self.0.iter().any(|word| matches!(word, Word::Amount(_)))
     }
 
     /// What to order values by when they start with an amount: what it is measured in, and then how much it is.
-    pub(super) fn size(&self) -> Option<(usize, f64)> {
+    pub fn size(&self) -> Option<(usize, f64)> {
         match self.0.first()? {
             Word::Amount(a) => Some((
                 a.unit.map_or(0, |u| u as usize + 1),
