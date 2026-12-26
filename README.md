@@ -62,7 +62,7 @@ Tracks go round what is in the way, or shove it aside. Pairs stay paired, length
 
 ## See what your fast signals pay
 
-Every time a signal changes layer, it pays a little. Kestrel goes through the board, lists the changes that cost most, and plays the edge as it spreads between the planes. It also finds tracks that cross a gap in their plane, and neighbours that talk to each other. [What it works out, and how we checked it](docs/RETURN_PATHS.md).
+Changing layer is not free. Kestrel goes through the board, lists the changes that cost most, and plays the edge as it spreads between the planes. Switch on the signal checks, and it also finds tracks that cross a gap in their plane, and neighbours that talk to each other. [What it works out, and how we checked it](docs/RETURN_PATHS.md).
 
 ## Pull on any thread
 
