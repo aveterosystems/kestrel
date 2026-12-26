@@ -213,8 +213,13 @@ pub(crate) fn new_box(
         state.set_accessibility(InputAccessibility::new(Some(Role::TextInput)).with_label(Some(name)));
         state
     });
-    cx.subscribe_in(&state, window, move |this, _, e: &InputEvent, window, cx| match e {
-        InputEvent::PressEnter { .. } => entered(this, false, window, cx),
+    cx.subscribe_in(&state, window, move |this, state, e: &InputEvent, window, cx| match e {
+        InputEvent::PressEnter { .. } => {
+            let before = this.versions();
+            entered(this, false, window, cx);
+            this.entered_in(state, before, cx);
+        }
+        InputEvent::Change => this.typed_in(state, cx),
         InputEvent::Blur => entered(this, true, window, cx),
         _ => {}
     })

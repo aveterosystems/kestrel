@@ -65,6 +65,59 @@ fn shortcuts_in_a_box_leave_the_board_alone(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn undo_straight_after_enter_is_about_the_board(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    click(&view, cx, 110., 100.);
+    view.update_in(cx, |this, window, cx| {
+        let state = this.editing.boxes.state(&Figure::X);
+        state.update(cx, |s, cx| s.focus(window, cx));
+    });
+    cx.run_until_parked();
+    let enter = |cx: &mut VisualTestContext, words: &str| {
+        cx.simulate_keystrokes(&stroke("Ctrl+A"));
+        cx.simulate_input(words);
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+    };
+    // Where the part is, and what the box says.
+    let now = |cx: &VisualTestContext| {
+        let text = view.read_with(cx, |this, cx| {
+            this.editing.boxes.state(&Figure::X).read(cx).value().to_string()
+        });
+        (part(&view, cx, "R1").0, text)
+    };
+    let step = |cx: &mut VisualTestContext, id: &'static str| {
+        let key = view.read_with(cx, |this, _| this.keys.of(id)[0].clone());
+        cx.simulate_keystrokes(&stroke(&key));
+        cx.run_until_parked();
+    };
+    enter(cx, "120");
+    enter(cx, "130");
+    // A second Enter changes nothing, so it is still straight after the first.
+    cx.simulate_keystrokes("enter");
+    step(cx, "undo");
+    assert_eq!(now(cx), (120., "120.000".into()));
+    step(cx, "undo");
+    assert_eq!(now(cx), (110., "110.000".into()));
+    step(cx, "redo");
+    assert_eq!(now(cx), (120., "120.000".into()));
+    // From the menu of the system as well.
+    cx.dispatch_action(Run { id: "undo" });
+    cx.run_until_parked();
+    assert_eq!(now(cx), (110., "110.000".into()));
+
+    // Once something is typed, undo is about that.
+    enter(cx, "125");
+    cx.simulate_input("9");
+    assert_eq!(now(cx), (125., "125.0009".into()));
+    step(cx, "undo");
+    assert_eq!(now(cx), (125., "125.000".into()));
+    step(cx, "undo");
+    assert_eq!(now(cx).0, 125.);
+}
+
+#[gpui::test]
 fn a_part_on_the_board_takes_one_reference_after_another(cx: &mut TestAppContext) {
     let file = Copy::new();
     let (view, cx) = window(&file, cx);

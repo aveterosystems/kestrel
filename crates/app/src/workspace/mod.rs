@@ -44,7 +44,7 @@ use crate::{
         schematic::SheetDraw,
         shows::BoardShows,
     },
-    editing::Editing,
+    editing::{Editing, Entered},
     export::Export,
     fanout::Fanning,
     footprint_editor::FootprintEditing,
@@ -172,6 +172,8 @@ pub(crate) struct Workspace {
     pub toast: Option<Toast>,
 
     pub inputs: Inputs,
+    /// The box that has just changed the design, until something else is typed in it.
+    pub entered: Option<Entered>,
     pub focus: FocusHandle,
     pub panes_focus: [FocusHandle; 2],
     pub tables_focus: FocusHandle,
