@@ -3,9 +3,11 @@
 
 use std::sync::Arc;
 
+use ecad_edit::schematic::SheetItem;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, px};
 
 use crate::{
+    drafting::Word,
     panels::section::list_line,
     widgets::{
         row_button, row_caret,
@@ -18,7 +20,7 @@ use crate::{
 #[derive(Debug, PartialEq)]
 pub(super) struct Said {
     pub words: String,
-    names: Vec<String>,
+    pub names: Vec<String>,
 }
 
 /// Makes everything that is selected say one thing in a field.
@@ -43,6 +45,12 @@ pub(super) fn each_said(all: impl Iterator<Item = (String, String)>) -> Vec<Said
 }
 
 impl Workspace {
+    /// What symbols say, by their references.
+    pub(super) fn said_by(&self, symbols: &[SheetItem], word: &Word) -> Vec<Said> {
+        let one = |&symbol: &SheetItem| Some((self.words_of(&Word::Reference, symbol)?, self.words_of(word, symbol)?));
+        each_said(symbols.iter().filter_map(one))
+    }
+
     /// The row of a field that differs. `more` stands at the end of the list.
     pub(super) fn differing_row(
         &self,

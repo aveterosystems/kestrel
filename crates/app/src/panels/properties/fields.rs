@@ -8,7 +8,6 @@ use ecad_model::{SchProperty, Symbol};
 use ecad_nets::Item;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div};
 
-use super::differing::each_said;
 use crate::{
     drafting::Word,
     overlays::{MenuLine, OverlayContent},
@@ -149,10 +148,7 @@ impl Workspace {
             Word::Field(field.name.clone())
         };
         if self.word_of_selection(&word) == Some(None) && !self.opened().fields.contains(&field.name) {
-            let said =
-                each_said(symbols.iter().filter_map(|&symbol| {
-                    Some((self.words_of(&Word::Reference, symbol)?, self.words_of(&word, symbol)?))
-                }));
+            let said = self.said_by(symbols, &word);
             let more = self.field_lines(field, symbols, cx);
             return self.differing_row(&field.name, said, Self::give_field, more, cx);
         }

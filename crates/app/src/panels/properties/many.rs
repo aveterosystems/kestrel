@@ -13,7 +13,7 @@ use crate::{
     layout::Part,
     panels::{properties::SOME, section::list_line},
     widgets::{icon, icons, press, tip, wash},
-    workspace::{Selection, Workspace, drawn},
+    workspace::{Selection, View, Workspace, drawn},
 };
 
 /// How many of each kind are selected.
@@ -87,7 +87,10 @@ impl Workspace {
         if kinds.only_parts() && things.len() > 1 && !self.has_groups() {
             out.extend(self.parts_together(&parts, window, cx));
         }
-        out.extend(self.places_together(&kinds, window, cx));
+        // As with one part, nothing is moved on the board from a sheet.
+        if self.view != View::Schematic {
+            out.extend(self.places_together(&kinds, window, cx));
+        }
         if !parts.is_empty() {
             out.push(self.selected_part_groups(&parts, window, cx));
         }

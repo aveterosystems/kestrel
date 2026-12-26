@@ -154,7 +154,7 @@ impl Workspace {
             .on_click(cx.listener(move |this, _, _, cx| this.select(Selection::Parts(parts.clone()), false, cx)))
         });
         let rows = vec![Self::wide_rows(rows.collect())];
-        self.section("Parts", selected.len().to_string(), rows, window, cx)
+        self.section("Alike parts", selected.len().to_string(), rows, window, cx)
     }
 }
 

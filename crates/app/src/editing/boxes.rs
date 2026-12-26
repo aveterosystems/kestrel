@@ -5,7 +5,7 @@
 
 use ecad_edit::{AreaSetting, Command, Item, Setting, TextSetting, is_plated_hole};
 use ecad_model::{Board, Nm, Point, Zone};
-use gpui::{Context, Div, ParentElement, Styled, Window, div, px};
+use gpui::{Context, Div, ParentElement, Styled, Window, div, prelude::*, px};
 
 use super::{
     amount,
@@ -240,7 +240,13 @@ impl Workspace {
                     .gap(px(6.))
                     .children(figures.iter().zip(boxes).map(|(figure, body)| {
                         let name = div().text_size(px(12.)).text_color(theme.ink3).mb(px(1.));
-                        div().flex_1().min_w_0().child(name.child(figure.name())).child(body)
+                        div()
+                            .flex_1()
+                            // An angle is short, and leaves its room to the places, where sums are typed.
+                            .when(*figure == Figure::Angle, |s| s.flex_grow_0().flex_basis(px(66.)))
+                            .min_w_0()
+                            .child(name.child(figure.name()))
+                            .child(body)
                     })),
             )
             .children(wrong.map(|why| div().mt(px(4.)).text_color(theme.err).child(why.to_owned())))

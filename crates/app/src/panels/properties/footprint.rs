@@ -1,7 +1,7 @@
 //! The row that says which footprint a part has: a small picture of it, its package in plain words and its library. On a
 //! sheet it opens the list to choose another from.
 
-use std::{collections::HashSet, sync::Arc};
+use std::sync::Arc;
 
 use ecad_edit::schematic::SheetItem;
 use ecad_model::Footprint;
@@ -33,15 +33,13 @@ impl Workspace {
             .filter(|id| !id.is_empty())
             .and_then(|id| self.picture_called(id, cx));
         let theme = self.theme.clone();
+        let said = self.said_by(symbols, &Word::Field("Footprint".into()));
         let (name, about) = match id.as_deref() {
-            None => {
-                let word = Word::Field("Footprint".into());
-                let all: HashSet<_> = symbols.iter().filter_map(|&s| self.words_of(&word, s)).collect();
-                (format!("{} different footprints", all.len()), String::new())
-            }
+            None => (format!("{} different footprints", said.len()), String::new()),
             Some("") => ("None yet".to_owned(), String::new()),
-            Some(id) => in_words(id, symbols.len()),
+            Some(id) => in_words(id, said.first().map_or(1, |all| all.names.len())),
         };
+        let is_missing = id.as_deref() == Some("");
         let is_known = !about.is_empty();
         let full = id
             .filter(|id| !id.is_empty())
@@ -51,7 +49,7 @@ impl Workspace {
             .py(px(if is_known { 4. } else { 0. }))
             .pr(px(1.))
             .children(shown.map(|picture| picture.size(px(PICTURE))))
-            .child(texts(name, about, &theme).when(!is_known, |s| s.text_color(theme.ink3)))
+            .child(texts(name, about, &theme).when(is_missing, |s| s.text_color(theme.ink3)))
             .child(row_caret(&theme).bottom(px(if is_known { 5. } else { 6. })))
             .tooltip(tip(&theme, full, String::new()));
         let button = opens(button, cx, |this, at, window, cx| {

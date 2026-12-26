@@ -63,7 +63,14 @@ const SECTIONS: [(&str, &[&str]); 4] = [
     ),
     (
         "Multiple selection",
-        &["Arrange", "On nets", "Parts", "Vias", "Protection", "Back drilling"],
+        &[
+            "Arrange",
+            "On nets",
+            "Alike parts",
+            "Vias",
+            "Protection",
+            "Back drilling",
+        ],
     ),
 ];
 

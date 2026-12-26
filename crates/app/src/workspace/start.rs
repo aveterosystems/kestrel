@@ -113,6 +113,7 @@ impl Workspace {
             solo: None,
             closed_sections: [
                 "3D model",
+                "Alike parts",
                 "Back drilling",
                 "Copper by layer",
                 "Fabrication",
