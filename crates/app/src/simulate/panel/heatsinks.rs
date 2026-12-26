@@ -1,12 +1,13 @@
 //! The heatsinks on parts: how each is described, how warm it gets and what it takes off.
 
+use ecad_model::{LayerId, LayerKind};
 use ecad_sim::{FinRun, Heat, NoSink, PlateFins, SinkHeat, SinkKind, Standing};
 use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, px};
 
 use crate::{
     overlays::{MenuLine, OverlayContent},
     simulate::{
-        BodyFigure, Figure, SinkFigure,
+        Figure, SinkFigure,
         fields::figure_of,
         figures::give_or_take,
         panel::{remark, surroundings::in_a_row},
@@ -176,12 +177,22 @@ impl Workspace {
             .any(|p| p.part == name && p.watts > 0.);
         match why_not {
             _ if !has_power => Some(format!("Not used. {name} has no power.")),
-            Some(NoSink::NoBody) if self.body_figure(part, BodyFigure::Height).is_none() => {
+            Some(NoSink::NoBody) if self.has_outline(part) => {
                 Some(format!("Not used. Enter the height of {name} under Chips."))
             }
-            Some(NoSink::NoBody) => Some(format!("Not used. The footprint of {name} has no body outline.")),
+            Some(NoSink::NoBody) => Some(format!(
+                "Not used. The footprint of {name} has no body outline. Draw one on its Fab layer."
+            )),
             _ => None,
         }
+    }
+
+    /// Whether a footprint draws the body that a heatsink would stand on.
+    fn has_outline(&self, part: usize) -> bool {
+        let board = &self.design.board;
+        let kind = |layer: LayerId| board.layers.get(layer.0 as usize).map(|l| l.kind);
+        let mut shapes = board.footprints[part].shapes.iter();
+        shapes.any(|s| matches!(kind(s.layer), Some(LayerKind::Fab | LayerKind::Courtyard)))
     }
 
     /// What makes the real heatsink better or worse than the answer.
