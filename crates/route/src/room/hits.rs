@@ -90,7 +90,7 @@ impl Room {
     /// The place on the leg where it is too close to a thing.
     fn hit(&mut self, leg: &Brush, thing: u32) -> Option<Point> {
         self.looked_at += 1;
-        if self.without == Some(self.world.thing(thing).id) {
+        if self.without.contains(&self.world.thing(thing).id) {
             return None;
         }
         let need = self.need(thing, leg.from, leg.to, leg.is_watched);

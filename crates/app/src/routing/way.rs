@@ -56,6 +56,8 @@ impl Workspace {
                 self.hide_pushed(&before, cx);
             }
             Some(UnderWay::Drag(_)) => self.drag_on(at, cx),
+            Some(UnderWay::Pair(_)) => self.follow_pair(at, cx),
+            Some(UnderWay::Tune(_)) => self.follow_tune(at, cx),
             Some(UnderWay::Search(_)) => {}
             None => self.aim_via(at, cx),
         }
@@ -66,9 +68,13 @@ impl Workspace {
     pub(crate) fn click_to_lay(&mut self, at: Point, by_itself: bool, cx: &mut Context<Self>) {
         match self.routing.now {
             None if self.tool == "via" => self.place_via(at, cx),
+            None if self.tool == "pair" => self.start_pair(at, cx),
+            None if self.tool == "tune" => self.start_tune(at, cx),
             None => self.start_track(at, cx),
             Some(UnderWay::Track(_)) if by_itself => self.finish_by_itself(cx),
             Some(UnderWay::Track(_)) => self.fix_track(at, cx),
+            Some(UnderWay::Pair(_)) => self.fix_pair(at, cx),
+            Some(UnderWay::Tune(_)) => self.lay_tune(cx),
             Some(_) => {}
         }
     }
@@ -97,6 +103,9 @@ impl Workspace {
 
     /// Ends the track where the pointer is.
     pub(crate) fn end_track_here(&mut self, cx: &mut Context<Self>) {
+        if self.routing.pair().is_some() {
+            return self.lay_pair(cx);
+        }
         let mut has_arrived = false;
         self.change_track(cx, |route| has_arrived = route.fix() == Fixed::Arrived);
         self.lay_track(has_arrived, cx);
@@ -113,6 +122,9 @@ impl Workspace {
 
     /// Takes back the last click. The first one is where the track started, and then there is none any more.
     pub(super) fn take_back_leg(&mut self, cx: &mut Context<Self>) {
+        if self.routing.pair().is_some() {
+            return self.take_back_pair(cx);
+        }
         let mut is_back = false;
         self.change_track(cx, |route| is_back = route.take_back());
         if !is_back {
@@ -149,8 +161,11 @@ impl Workspace {
     /// Goes to another layer with the next click. False when no track is on its way.
     pub(crate) fn take_track_to(&mut self, layer: LayerId, cx: &mut Context<Self>) -> bool {
         let through = self.settings.routing.through;
-        let is_on_its_way = self.routing.track().is_some();
+        let is_on_its_way = self.routing.track().is_some() || self.routing.pair().is_some();
         self.change_track(cx, |route| {
+            route.change_layer(layer, through);
+        });
+        self.change_pair(cx, |route| {
             route.change_layer(layer, through);
         });
         if is_on_its_way {
@@ -161,7 +176,8 @@ impl Workspace {
 
     /// The layer being worked on is that of the track.
     pub(crate) fn show_layer_of_track(&mut self) {
-        let layer = self.routing.track().map(Track::layer_to_come);
+        let pair = self.routing.pair().map(super::pair::PairTrack::layer_to_come);
+        let layer = self.routing.track().map(Track::layer_to_come).or(pair);
         if let Some(layer) = layer.and_then(|layer| self.design.copper_at(layer)) {
             self.board_shows.layer = layer;
             if let Some(seen) = self.board_shows.seen.get_mut(layer) {

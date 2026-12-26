@@ -75,7 +75,11 @@ pub struct Bench {
 impl Bench {
     pub fn load(path: &std::path::Path) -> Self {
         let loaded = ecad_kicad::load_board(path).expect("a board");
-        let settings = ecad_kicad::load_settings(path, &loaded).expect("settings");
+        let mut settings = ecad_kicad::load_settings(path, &loaded).expect("settings");
+        // Rules from a file of custom rules, for corpus boards that have none of their own.
+        if let Ok(file) = std::env::var("ROUTE_RULES") {
+            settings.custom_rules = Some(std::fs::read_to_string(file).expect("a rules file").into());
+        }
         let board = loaded.board.clone();
         let rules = Rules::new(&board, &settings, draw);
         Self {

@@ -1,5 +1,5 @@
-//! Changing layer while a track is on its way. Every way of asking for another layer comes here through
-//! `take_track_to`: a via goes in at the head and the route goes on from it. Stepping passes
+//! Changing layer while a track or a pair is on its way. Every way of asking for another layer comes here through
+//! `take_track_to`: a via, or a pair of vias, goes in at the head and the route goes on from it. Stepping passes
 //! over layers that no via may reach, a list at the pointer offers those it may, and a via that is refused says why
 //! and leaves the route as it was.
 
@@ -15,12 +15,19 @@ pub(crate) const PIXELS_FOR_A_LAYER: f32 = 40.;
 
 impl Workspace {
     /// The layer the route is on, the one it goes on to with the next click, and those a via may reach from the
-    /// head. `None` when no track is on its way.
+    /// head. `None` when no track or pair is on its way.
     fn routing_layers(&self) -> Option<(LayerId, LayerId, Vec<LayerId>)> {
         let through = self.settings.routing.through;
-        let track = self.routing.track()?;
-        let route = &track.route;
-        Some((route.layer(), track.layer_to_come(), route.reachable_layers(through)))
+        if let Some(track) = self.routing.track() {
+            let route = &track.route;
+            return Some((route.layer(), track.layer_to_come(), route.reachable_layers(through)));
+        }
+        let pair = self.routing.pair()?;
+        Some((
+            pair.route.layer(),
+            pair.layer_to_come(),
+            pair.route.reachable_layers(through),
+        ))
     }
 
     /// Steps the route `by` layers through those a via may reach, and the one it is on, which takes the via

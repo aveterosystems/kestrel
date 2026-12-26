@@ -69,14 +69,18 @@ impl New {
     }
 }
 
-pub(super) fn add(draft: &mut Draft, items: &[New]) -> Result<(), Error> {
+/// Gives the numbers of what is added.
+pub(super) fn add(draft: &mut Draft, items: &[New]) -> Result<Vec<u32>, Error> {
+    let mut numbers = Vec::with_capacity(items.len());
     for new in items {
         let mut new = new.clone();
         settle(&draft.board, &mut new)?;
-        new.set_src(Some(draft.number(None)));
+        let number = draft.number(None);
+        new.set_src(Some(number));
         draft.add(new);
+        numbers.push(number);
     }
-    Ok(())
+    Ok(numbers)
 }
 
 /// Checks a new item, and fills in what follows from the rest of it.

@@ -47,6 +47,7 @@ pub(super) fn group(draft: &mut Draft, items: &[Item]) -> Result<(), Error> {
         has_more: false,
         locked: false,
         src: Some(number),
+        generated: None,
     });
     Ok(())
 }

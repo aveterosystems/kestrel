@@ -13,7 +13,7 @@ impl Drag {
     pub(super) fn slide_to(&mut self, pointer: Point) -> bool {
         let Some(along) = self.direction() else { return false };
         let (mut free, mut blocked) = (self.far(along, self.at), self.far(along, pointer));
-        if self.slide_by(along, blocked) {
+        if self.slide_both(along, blocked) {
             return true;
         }
         while (blocked - free).abs() > 2 {
@@ -21,7 +21,7 @@ impl Drag {
             if middle == free || middle == blocked {
                 break;
             }
-            if self.slide_by(along, middle) {
+            if self.slide_both(along, middle) {
                 free = middle;
             } else {
                 blocked = middle;
@@ -36,12 +36,22 @@ impl Drag {
         self.path_by(along, self.far(along, pointer))
     }
 
+    /// Moves the leg, and the leg of the other half of a pair beside it, over by so much, if there is room for both.
+    fn slide_both(&mut self, along: Step, far: Nm) -> bool {
+        let before = self.spot();
+        if self.slide_by(along, far) && self.mate_follows() {
+            return true;
+        }
+        self.go_back(before);
+        false
+    }
+
     /// How far the leg has to move over to be at a place. Even, so that slanted legs meet on whole nanometres.
-    fn far(&self, along: Step, to: Point) -> Nm {
+    pub(super) fn far(&self, along: Step, to: Point) -> Nm {
         2 * (off(along, self.held.at, to) / 2.0).round() as Nm
     }
 
-    fn direction(&self) -> Option<Step> {
+    pub(super) fn direction(&self) -> Option<Step> {
         let [first, second] = &self.held.arms[..] else {
             return None;
         };
@@ -51,7 +61,7 @@ impl Drag {
     }
 
     /// Moves the leg over by so much, if there is room.
-    fn slide_by(&mut self, along: Step, far: Nm) -> bool {
+    pub(super) fn slide_by(&mut self, along: Step, far: Nm) -> bool {
         let Some(path) = self.path_by(along, far) else {
             return false;
         };

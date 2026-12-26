@@ -7,12 +7,16 @@ use gpui::{Context, Window};
 
 use super::{
     UnderWay,
-    choices::{CORNERS, MODES, RoutingChoices, THROUGH, after},
+    choices::{CORNERS, MODES, RoutingChoices, STYLES, THROUGH, TUNED, after},
 };
 use crate::{layout::Panel, workspace::Workspace};
 
 /// What a key can do only while a track is on its way.
 const ON_THE_WAY: [&str; 7] = ["turn", "vianext", "width", "takeback", "finish", "endhere", "layerlist"];
+/// Of those, what a key can do for a pair as well.
+const FOR_PAIRS: [&str; 4] = ["vianext", "takeback", "endhere", "layerlist"];
+/// What a key can do only while bends are on their way.
+const WHILE_TUNING: [&str; 4] = ["spacingless", "spacingmore", "amplitudeless", "amplitudemore"];
 
 impl Workspace {
     /// Whether the keys of the tools that lay copper count now.
@@ -22,7 +26,7 @@ impl Workspace {
 
     /// Why nothing can be laid now, or nothing can be done to the track on its way. `None` for every other command.
     pub(crate) fn why_not_route(&self, id: &str) -> Option<String> {
-        let is_tool = matches!(id, "route" | "via" | "drag");
+        let is_tool = matches!(id, "route" | "via" | "drag" | "pair" | "tune");
         if is_tool && !self.design.has_board {
             return Some("There is no board to route on.".into());
         }
@@ -32,8 +36,12 @@ impl Workspace {
         if id == "drag" && (!self.can_edit() || self.thing_to_drag().is_none()) {
             return Some("Point at a track or a via that is in no group, or select one.".into());
         }
-        if ON_THE_WAY.contains(&id) && self.routing.track().is_none() {
+        let is_pair = self.routing.pair().is_some() && FOR_PAIRS.contains(&id);
+        if ON_THE_WAY.contains(&id) && self.routing.track().is_none() && !is_pair {
             return Some("Start a track first.".into());
+        }
+        if WHILE_TUNING.contains(&id) && self.routing.tuning().is_none() {
+            return Some("Start tuning first.".into());
         }
         None
     }
@@ -66,6 +74,20 @@ impl Workspace {
                 self.set_mode(mode, cx);
                 self.flash(format!("Obstacles: {}.", name.to_lowercase()), cx);
             }
+            "corners" if self.tool == "tune" => {
+                let (style, name) = after(STYLES, self.settings.routing.style);
+                self.choose_routing(cx, |choices| choices.style = style);
+                self.flash(format!("Bends: {}.", name.to_lowercase()), cx);
+            }
+            "tunewhat" => {
+                let (skew, name) = after(TUNED, self.settings.routing.skew);
+                self.choose_routing(cx, |choices| choices.skew = skew);
+                self.flash(format!("On a pair: {}.", name.to_lowercase()), cx);
+            }
+            "spacingless" => self.step_bends(false, false, cx),
+            "spacingmore" => self.step_bends(false, true, cx),
+            "amplitudeless" => self.step_bends(true, false, cx),
+            "amplitudemore" => self.step_bends(true, true, cx),
             "corners" => {
                 let (corners, name) = after(CORNERS, self.settings.routing.corners);
                 self.choose_routing(cx, |choices| choices.corners = corners);
@@ -84,15 +106,15 @@ impl Workspace {
                 route.switch_posture();
             }),
             "vianext" => self.step_layer(1, cx),
-            // The via tool's key while a track is on its way puts a via in, as in KiCad, and goes on.
-            "via" if self.routing.track().is_some() => self.step_layer(1, cx),
+            // The via tool's key while a track or pair is on its way puts a via in, as in KiCad, and goes on.
+            "via" if self.routing.track().is_some() || self.routing.pair().is_some() => self.step_layer(1, cx),
             "layerlist" => self.open_layer_list(window, cx),
             "topcopper" => self.go_to_outer_layer(true, cx),
             "bottomcopper" => self.go_to_outer_layer(false, cx),
             "width" => self.next_width(cx),
             // While a track is on its way, its last click is what was done last.
             "takeback" => self.take_back_leg(cx),
-            "undo" if self.routing.track().is_some() => self.take_back_leg(cx),
+            "undo" if self.routing.track().is_some() || self.routing.pair().is_some() => self.take_back_leg(cx),
             "finish" => self.finish_by_itself(cx),
             "endhere" => self.end_track_here(cx),
             "routeoptions" => {
@@ -138,6 +160,15 @@ impl Workspace {
                 route.set_corners(choices.corners);
             }
         });
+        self.change_pair(cx, |route| {
+            if route.options().mode != choices.mode {
+                route.set_mode(choices.mode);
+            }
+            if route.options().corners != choices.corners {
+                route.set_corners(choices.corners);
+            }
+        });
+        self.retune(cx);
         let to_come = self.routing.track().and_then(|track| track.route.next_layer());
         if let Some(layer) = to_come {
             // The via that was to lead there may be of another kind now.

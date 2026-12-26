@@ -86,6 +86,7 @@ fn read_groups(tree: &Tree, board: &Board) -> Vec<Group> {
             members: held,
             locked: says_locked(node),
             src: Some(node.id()),
+            generated: None,
         }
     };
     nodes.iter().map(group).collect()

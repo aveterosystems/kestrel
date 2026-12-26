@@ -91,7 +91,7 @@ impl Piece {
 }
 
 /// The drill that makes a via like this one.
-fn drill_of(via: &Via) -> Drill {
+pub(crate) fn drill_of(via: &Via) -> Drill {
     Drill {
         net: via.net,
         size: via.size,

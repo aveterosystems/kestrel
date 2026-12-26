@@ -11,7 +11,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("turn", "Turn the corner of the track", "Space").routing(),
     cmd("vianext", "Via to the next layer", "*|L").routing(),
     cmd("width", "Next width of the track", "3").routing(),
-    cmd("corners", "Next style of corners", "Shift+Space").routing(),
+    cmd("corners", "Next style of corners or bends", "Shift+Space").routing(),
     cmd("mode", "Next way to treat obstacles", "Shift+R").routing(),
     cmd("viakind", "Next kind of via", "6").routing(),
     cmd("takeback", "Take back the last click", "Backspace").routing(),
@@ -20,11 +20,17 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("routeoptions", "Choices for the track", "Tab").routing(),
     // As KiCad's key for choosing the layer of a via.
     cmd("layerlist", "Via to a layer from a list", "<").routing(),
+    // As KiCad's keys for tuning.
+    cmd("spacingless", "Bends closer together", "1").tuning(),
+    cmd("spacingmore", "Bends further apart", "2").tuning(),
+    cmd("amplitudeless", "Lower bends", "3").tuning(),
+    cmd("amplitudemore", "Higher bends", "4").tuning(),
+    cmd("tunewhat", "Tune the length of a pair, or its skew", "").routing(),
     cmd("drag", "Drag a track or via", "M D").board(),
-    cmd("pair", "Route a differential pair", "P I").board().later(),
+    cmd("pair", "Route a differential pair", "P I").board(),
     cmd("via", "Place a via", "P V").board(),
     cmd("part", "Place a part", "P C").board(),
-    cmd("tune", "Tune track length", "U R").board().later(),
+    cmd("tune", "Tune track length", "U R").board(),
     cmd("symbol", "Place a part", "P P").sch(),
     cmd("power", "Power symbol", "P O").sch(),
     cmd("mirror", "Mirror left to right", "X").sch(),
@@ -273,6 +279,13 @@ impl Command {
     const fn routing(self) -> Self {
         Self {
             place: Place::Routing,
+            ..self
+        }
+    }
+
+    const fn tuning(self) -> Self {
+        Self {
+            place: Place::Tuning,
             ..self
         }
     }

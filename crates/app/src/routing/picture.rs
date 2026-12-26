@@ -54,6 +54,11 @@ impl Workspace {
             }
             Some(UnderWay::Search(search)) => picture(&[&search.fixed], 0, &[]),
             Some(UnderWay::Drag(dragging)) => picture(&[&dragging.now.laid], 0, &dragging.in_the_way),
+            Some(UnderWay::Pair(pair)) => {
+                let preview = &pair.preview;
+                picture(&[&preview.fixed, &preview.head, &preview.pushed], 0, &preview.clashes)
+            }
+            Some(UnderWay::Tune(tuning)) => picture(&[&tuning.now.laid], 0, &tuning.now.clashes),
             None => self.via_to_come()?,
         };
         if let Some(hidden) = self.routing.hidden() {

@@ -13,8 +13,12 @@ pub(crate) struct SoloLayer {
 }
 
 impl Workspace {
-    /// Starts the wait after which the layer shows alone.
+    /// Starts the wait after which the layer shows alone. A press whose end never came, let go outside the window
+    /// or while another app had it, first puts back what it changed, so no layer stays hidden.
     pub(super) fn hold_layer(&mut self, i: usize, cx: &mut Context<Self>) {
+        if let Some((seen, layer)) = self.solo.take().and_then(|solo| solo.was) {
+            (self.board_shows.seen, self.board_shows.layer) = (seen, layer);
+        }
         let timer = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(ms(350)).await;
             let _ = this.update(cx, |this, cx| this.show_alone(i, cx));
@@ -87,6 +91,23 @@ mod tests {
             w.hold_layer(1, cx);
             w.release_layer(1, true, cx);
             assert_eq!(w.board_shows.layer, 1);
+        });
+    }
+
+    #[gpui::test]
+    fn a_press_whose_end_was_lost_is_put_back_by_the_next_and_a_click_only_picks(cx: &mut TestAppContext) {
+        let (view, cx) = open(example::design(), cx);
+        view.update(cx, |w, cx| {
+            let count = w.board_shows.seen.len();
+            w.hold_layer(2, cx);
+            w.show_alone(2, cx);
+            // The mouse was let go where the strip never heard of it, then the layer is clicked again.
+            w.hold_layer(2, cx);
+            w.release_layer(2, true, cx);
+            assert_eq!(
+                (w.board_shows.layer, w.board_shows.seen.clone()),
+                (2, vec![true; count])
+            );
         });
     }
 }

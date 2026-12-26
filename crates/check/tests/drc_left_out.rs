@@ -15,6 +15,8 @@ fn missing(severities: &str, has_widths: bool) -> Vec<Kind> {
         name: "thin".into(),
         is_known: true,
         has_widths,
+        layers: Vec::new(),
+        via_delay: 0,
     }];
     left_out(&Rules::new(&board, &settings, no_text))
 }
@@ -38,6 +40,8 @@ fn a_tuning_profile_that_is_not_there_is_told() {
             name: name.into(),
             is_known,
             has_widths: is_known,
+            layers: Vec::new(),
+            via_delay: 0,
         })
         .into();
     let checked = full(&board, &settings);
