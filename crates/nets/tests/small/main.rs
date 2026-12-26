@@ -3,7 +3,7 @@
 //! `files` writes the sheets, and `by_name` asks KiCad as well.
 
 use ecad_model::Schematic;
-use ecad_nets::{Item, Nets, Owner, Page, net_changes};
+use ecad_nets::{Item, Nets, Owner, Page, net_changes, whole_wire};
 
 #[path = "../../../kicad/tests/common/mod.rs"]
 mod common;
@@ -52,6 +52,42 @@ fn wires_join_at_ends_and_junctions_but_not_where_they_cross() {
         "",
     );
     assert_eq!(on(&s, &n, "R3", 1), "Net-(R1-Pad2)");
+}
+
+#[test]
+fn a_whole_wire_goes_round_corners_and_ends_at_dots_and_pins() {
+    let r = |at| symbol("R", at, "1k", &[("/top", "R1")]);
+    let (s, _) = load(
+        &[
+            // From a pin, round two corners with a label on one, to a dot.
+            r((50.0, 50.0)),
+            wire("wire", (52.54, 50.0), (60.0, 50.0)),
+            wire("wire", (60.0, 60.0), (60.0, 50.0)),
+            wire("wire", (60.0, 60.0), (70.0, 60.0)),
+            label("label", "A", (60.0, 50.0)),
+            // The two that go on from the dot.
+            wire("wire", (70.0, 60.0), (80.0, 60.0)),
+            wire("wire", (70.0, 60.0), (70.0, 70.0)),
+            "(junction (at 70 60) (diameter 0) (color 0 0 0 0) (uuid \"j\"))".to_owned(),
+            // One goes on from the other side of the pin, and one meets a bus.
+            wire("wire", (52.54, 50.0), (52.54, 40.0)),
+            wire("bus", (52.54, 40.0), (52.54, 30.0)),
+            // A ring, and one that only crosses it.
+            wire("wire", (90.0, 90.0), (99.0, 90.0)),
+            wire("wire", (99.0, 90.0), (99.0, 99.0)),
+            wire("wire", (99.0, 99.0), (90.0, 90.0)),
+            wire("wire", (95.0, 80.0), (95.0, 99.0)),
+        ]
+        .concat(),
+        "",
+    );
+    let page = Page::new(&s, 0).unwrap();
+    for whole in [&[0, 1, 2][..], &[3], &[4], &[5], &[6], &[7, 8, 9], &[10]] {
+        for &piece in whole {
+            assert_eq!(whole_wire(page, piece), whole);
+        }
+    }
+    assert!(whole_wire(page, 11).is_empty());
 }
 
 #[test]

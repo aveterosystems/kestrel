@@ -5,6 +5,7 @@
 //! - `connection` is a name and what it is made of. `subgraph` is what is joined on one sheet.
 //! - `one_sheet` joins what has the same name there, and `numbering` keeps other names apart.
 //! - `sheets` carries names from sheet to sheet, and `buses` between a bus and its wires.
+//! - `run` puts the pieces of a wire together.
 //! - `sets` is a small tool for finding what belongs together.
 //!
 //! Ported from KiCad: eeschema/connection_graph.cpp and eeschema/sch_connection.cpp, and the
@@ -19,6 +20,7 @@ mod drivers;
 mod jumpers;
 mod numbering;
 mod one_sheet;
+mod run;
 pub(crate) mod sets;
 mod sheets;
 mod subgraph;
@@ -36,6 +38,7 @@ use crate::page::Page;
 use crate::{Group, Item, Net};
 
 pub use connection::bus_group;
+pub use run::whole_wire;
 pub use touching::touches;
 
 /// A group, before nets have their numbers.

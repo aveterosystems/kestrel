@@ -30,7 +30,7 @@ pub use bundles::{Bundle, bundles};
 pub use bus::is_bus;
 pub use changes::{NetChange, net_changes};
 pub use ecad_text::unescape;
-pub use graph::{bus_group, touches};
+pub use graph::{bus_group, touches, whole_wire};
 pub use group::Group;
 pub use item::Item;
 pub use names::escape;

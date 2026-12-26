@@ -93,7 +93,7 @@ fn joins(a: End, b: End, on_bus: bool) -> bool {
 }
 
 #[derive(Default)]
-struct Ends {
+pub(super) struct Ends {
     items: Vec<(Item, End)>,
     /// Places in `items`, by where they stand.
     at: BTreeMap<(Nm, Nm), Vec<usize>>,
@@ -111,8 +111,14 @@ impl Ends {
         self.items.iter().position(|x| x.0 == item)
     }
 
+    /// What ends or stands at a point, in the order of the items.
+    pub(super) fn items_at(&self, p: Point) -> impl Iterator<Item = Item> + '_ {
+        let here = self.at.get(&(p.x, p.y)).into_iter().flatten();
+        here.map(|&n| self.items[n].0)
+    }
+
     /// Wires come first, so their place among the wires is their place among the items.
-    fn of(page: Page) -> Self {
+    pub(super) fn of(page: Page) -> Self {
         let sheet = page.sheet();
         let mut ends = Self::default();
         for (i, w) in sheet.wires.iter().enumerate() {
