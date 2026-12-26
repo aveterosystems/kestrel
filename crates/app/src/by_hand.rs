@@ -7,7 +7,7 @@
 //! `click x y`, `double x y`, `right x y`, `move x y`, `down x y`, `up x y`, `wheel x y dy` (`wheel x y dy cmd` zooms),
 //! `key cmd-z`, `text words`, `wait <ms>`, `size width height` and `picture <file.png>`. What is after a `#` is not read.
 //! `dxf <file>` and `compare <file>` stand for the answer of the file dialogue of importing a drawing and of comparing
-//! with a file, and `solve` for the solver, which has no thread of its own here.
+//! with a file.
 //!
 //! For a Mac only. It is GPUI's own window but not the system's: the menu bar, file dialogues and how smoothly it moves are not tried.
 
@@ -18,7 +18,7 @@ use gpui::{
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollDelta, ScrollEvent, point, px, size,
 };
 
-use crate::{design::Design, fonts::FONTS, settings, settings::Settings, simulate, workspace::Workspace};
+use crate::{design::Design, fonts::FONTS, settings, settings::Settings, workspace::Workspace};
 
 /// How long each step of the clock is, in milliseconds.
 const TICK: u64 = 16;
@@ -124,7 +124,6 @@ impl Trial {
             // What the file dialogue would answer, which this cannot open.
             "dxf" => self.update(|w, window, cx| w.read_dxf(rest.into(), window, cx)),
             "compare" => self.update(|w, window, cx| w.compare_with_file(rest.into(), window, cx)),
-            "solve" => self.update(|w, _, cx| simulate::tests::answer(w, cx)),
             _ => panic!("no such step: {step}"),
         }
         self.wait(TICK);
