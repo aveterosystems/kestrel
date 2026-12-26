@@ -159,6 +159,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("panel-props", "Properties panel", ""),
     cmd("panel-simulation", "Simulation panel", ""),
     cmd("panel-history", "History panel", ""),
+    cmd("panel-versions", "Versions panel", "").also("git history commits"),
     cmd("panel-tables", "Tables panel", "Shift+F12"),
     cmd("theme", "Toggle dark and light", ""),
     cmd("looks", "Colours and schemes", ""),
@@ -174,6 +175,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("save", "Save", "Ctrl+S"),
     cmd("saveas", "Save project as", ""),
     cmd("savecopy", "Save a copy of the project", ""),
+    cmd("version", "Save a version", "").also("git commit"),
     cmd("compare", "Compare with earlier version", ""),
     cmd("dxf", "Import a DXF drawing", "")
         .board()

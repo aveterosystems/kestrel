@@ -208,9 +208,9 @@ Phases come from [PLAN.md](PLAN.md). "Stated" means the plan promises it without
 | Signal analysis | Reflections, crosstalk | Unconfirmed on the board | USB pair impedance | 3 and 5 |
 | Voltage drop | Add-on by Keysight | Unconfirmed | Yes | 1 |
 | Heat on the board | Unconfirmed | Unconfirmed | Yes | 1 |
-| Git | Commit and update inside the app | Status; panel with common commands v11 | No | 6 |
+| Git | Commit and update inside the app | Status; panel with common commands v11 | Yes, versions are commits; no push or pull | Commit built |
 | Visual compare | Yes, schematic, board, BOM | v11 | No | 1 view, 6 merge |
-| Local history | Project History (Workspace) | Yes, with restore | Undo only | 6 |
+| Local history | Project History (Workspace) | Yes, with restore | Yes, with restore, and the checks and voltage drop of each version | Built |
 | Comments and tasks | Yes | Unconfirmed | No | 7 |
 | Several people on one board | Compare and merge, live presence | Git merge v11 | No | Ruled out live; review 7 |
 | Scripts and plugins | DelphiScript and more | Python plugins | No | 6 |

@@ -16,17 +16,16 @@ mod work;
 
 use std::sync::Arc;
 
-use ecad_compare::{Difference, earlier::Revision};
+use ecad_compare::Difference;
 use gpui::Task;
 
 use work::Earlier;
+pub(crate) use work::{From, Scratch, differences, read};
 
 /// The comparison and what leads to it.
 #[derive(Default)]
 pub(crate) struct Compare {
     pub comparing: Option<Comparing>,
-    /// The versions git keeps, newest first, for the popover. `None` until they are known.
-    pub revisions: Option<Vec<Revision>>,
     working: Option<Task<()>>,
     /// Goes up with every new list, so the table lists it anew.
     pub made: u32,

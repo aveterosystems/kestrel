@@ -74,6 +74,7 @@ impl Workspace {
             fanning: Default::default(),
             board_update: BoardUpdate::default(),
             compare: Default::default(),
+            versions: Default::default(),
             dxf: Default::default(),
             export: Export::new(&design),
             parts: PartBrowser::new(cx),
@@ -206,6 +207,11 @@ impl Workspace {
                     this.save_preset(window, cx);
                 }
             }),
+            cx.subscribe_in(&inputs.version, window, |this, _, e: &InputEvent, window, cx| {
+                if matches!(e, InputEvent::PressEnter { .. }) {
+                    this.save_version(window, cx);
+                }
+            }),
             cx.intercept_keystrokes(move |e, window, cx| {
                 if weak
                     .update(cx, |this, cx| this.key_pressed(e, window, cx))
@@ -276,6 +282,7 @@ impl Inputs {
             part_footprint: input("Search footprints"),
             preset: input("Name these columns"),
             output_set: input("Name this set"),
+            version: input("What changed"),
         }
     }
 }

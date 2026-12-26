@@ -12,12 +12,14 @@ use gpui::{
 use crate::{
     design::names::net_short,
     simulate::{
-        drawn_text::{write, write_from},
         panel::remark,
         signals::{Look, ohms},
     },
     theme::Theme,
-    widgets::rows::{pairs, row},
+    widgets::{
+        rows::{pairs, row},
+        write, write_from,
+    },
     workspace::Workspace,
 };
 

@@ -8,12 +8,14 @@
 //! - `marked`: names with bars and lowered letters
 //! - `sliding`: the mark that slides to what is chosen
 //! - `scrolling`: scroll bars, and bringing what has the keyboard into view
+//! - `drawn`: words, lines and dots in charts and drawings
 //! - `icons`: every icon; `motion`: how things move; `place`: putting things at a place in the window
 
 mod bars;
 mod buttons;
 mod chips;
 mod colour;
+mod drawn;
 mod fields;
 mod highlight;
 pub(crate) mod icons;
@@ -34,6 +36,7 @@ pub(crate) use bars::*;
 pub(crate) use buttons::*;
 pub(crate) use chips::*;
 pub(crate) use colour::*;
+pub(crate) use drawn::*;
 pub(crate) use fields::*;
 pub(crate) use highlight::*;
 pub(crate) use icons::{icon, turned};

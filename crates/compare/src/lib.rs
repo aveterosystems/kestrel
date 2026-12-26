@@ -11,17 +11,20 @@
 //! - [`board`]: what changed on a board, and `words` how it is said
 //! - [`schematic`]: what changed in a schematic, as its netlist has it
 //! - `nets`: which nets came, went or join other pins, on either
-//! - [`earlier`]: earlier versions of a project kept in git
+//! - `summary`: a list of changes in a few words
+//! - [`versions`]: the versions of a project kept in git, saving one and bringing one back
 
 pub mod board;
 pub mod difference;
-pub mod earlier;
 mod identity;
 mod nets;
 mod pairs;
 pub mod schematic;
+mod summary;
+pub mod versions;
 mod words;
 
 pub use board::boards;
 pub use difference::{Difference, How, Kind, Place};
 pub use schematic::schematics;
+pub use summary::summary;

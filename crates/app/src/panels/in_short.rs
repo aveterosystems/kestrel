@@ -15,6 +15,14 @@ impl Workspace {
             },
             Panel::Props => self.selection_in_short(),
             Panel::Simulation => self.results_in_short(),
+            Panel::Versions => self
+                .versions
+                .list
+                .as_ref()
+                .map_or(String::new(), |list| match list.len() {
+                    1 => "1 version".to_owned(),
+                    count => format!("{count} versions"),
+                }),
             Panel::History | Panel::Tables => String::new(),
         }
     }

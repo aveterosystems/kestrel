@@ -173,6 +173,8 @@ All paths are below `crates/app/src`.
 | Filling copper areas after each edit | `refilling/run.rs`, `refilling/work.rs` |
 | Saving, and asking before changes are lost | `editing/saving.rs`, `editing/leaving.rs`, `design/board_file.rs`, `design/schematic_file.rs` |
 | Asking before old copper is saved | `editing/areas.rs` |
+| Saving a version, bringing one back | `versions/asking.rs`, `versions/keeping.rs`, with git in `versions/` in `crates/compare` |
+| What each version did to the board | `versions/look.rs`, `versions/panel.rs`, `versions/chart.rs` |
 | **Drawing a schematic** | |
 | Making a change, undoing it, and what follows it | `drafting/steps.rs`, `drafting/catch_up.rs` |
 | Dragging, pasting, and placing one thing after the other | `drafting/carry.rs`, `drafting/fresh.rs` |
