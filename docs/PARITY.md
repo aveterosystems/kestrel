@@ -46,7 +46,7 @@ Phases come from [PLAN.md](PLAN.md). "Stated" means the plan promises it without
 | Transparency by object type | Slider per type, 0 to 100% | Sliders for tracks, vias, pads, zones | Tracks, pads, vias, areas | 1 |
 | Transparency by object and layer | Grid of types against layers | Object opacity times layer opacity | No | 6 to decide |
 | Outline (draft) drawing | Per object type | Pads, vias, tracks | No | 6 to decide |
-| Net colours | Per net, on tracks too; F5 toggles | Per net and class; all copper, ratsnest or none | No | 1 |
+| Net colours | Per net, on tracks too; F5 toggles | Per net and class; all copper, ratsnest or none | Per net, on the schematic and the board; F5 toggles | 1 |
 | Net highlight | Live on hover, or Ctrl+click | Backtick key, or from a net list | Yes, on click | 1 |
 | Ratsnest | Colour can show start and end layers | Hide per net; visible layers only | Shown, no controls | 1 |
 | Flip board | Ctrl+F, also swaps drawing order | Menu or panel; layer order unchanged | Yes, 2D and 3D | 0 (mockup) |
@@ -148,7 +148,7 @@ Phases come from [PLAN.md](PLAN.md). "Stated" means the plan promises it without
 
 | Capability | Altium | KiCad | In the mockup | Planned phase |
 |---|---|---|---|---|
-| Net classes | Yes | Yes, several per net | Yes, eight values editable | 2 |
+| Net classes | Yes | Yes, several per net | Yes, several per net, added and edited in the app | 2 |
 | Clearance table, class against class | Constraint Manager, spreadsheet style | Custom rules or form editor; table unconfirmed | Yes | 2 |
 | Rules set from the schematic | Yes, shared with the board | Net classes and directives | No | 4 |
 | Rules by query or expression | Yes | Yes | Name patterns when filling a class or group | 2 |

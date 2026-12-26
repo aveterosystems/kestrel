@@ -1,7 +1,7 @@
 //! What a click, a box or the pointer means on a sheet.
 
 use ecad_model::{NetId, Point, Rect};
-use ecad_nets::Item;
+use ecad_nets::{Item, Page, whole_wire};
 use gpui::{App, Context, MouseDownEvent};
 
 use crate::{
@@ -29,10 +29,23 @@ impl Workspace {
         net.filter(|n| *n != NetId::NONE)
     }
 
+    /// What something is part of: a pin of its symbol, and a piece of wire of the whole wire.
+    fn whole_on_sheet(&self, item: Item) -> Selection {
+        let page = Page::new(&self.design.schematic, self.sheet);
+        let pieces = match (item, page) {
+            (Item::Wire(n), Some(page)) => whole_wire(page, n).into_iter().map(Item::Wire).collect(),
+            _ => vec![whole(item)],
+        };
+        Selection::on_sheets(pieces.into_iter().map(|i| (self.sheet as u32, i)).collect())
+    }
+
     /// What a click on something selects. As on the board, a pin stands for its part first, and for its net once the
-    /// part is selected.
-    fn sheet_item_meant(&self, item: Item, net: bool) -> Selection {
-        let thing = Selection::Drawn(vec![(self.sheet as u32, whole(item))]);
+    /// part is selected. A wire is taken whole first, and then the piece that is clicked.
+    pub(crate) fn sheet_item_meant(&self, item: Item, net: bool) -> Selection {
+        let mut thing = self.whole_on_sheet(item);
+        if !net && matches!(item, Item::Wire(_)) && thing.holds(&self.selection) {
+            thing = Selection::Drawn(vec![(self.sheet as u32, item)]);
+        }
         let on = || self.sheet_net_at(item).map(Selection::Net);
         let is_net = net || matches!(item, Item::Pin(..)) && self.selection == thing;
         Some(is_net).filter(|is| *is).and_then(|_| on()).unwrap_or(thing)
@@ -46,7 +59,8 @@ impl Workspace {
     pub(crate) fn sheet_click(&mut self, at: Point, add: bool, net: bool, cx: &mut Context<Self>) {
         let pick = match self.sheet_thing(at, cx) {
             // Adding is always about things, never a whole net.
-            Some(i) => self.sheet_item_meant(if add { whole(i) } else { i }, net && !add),
+            Some(i) if add => self.whole_on_sheet(i),
+            Some(i) => self.sheet_item_meant(i, net),
             None => Selection::Nothing,
         };
         if add && pick == Selection::Nothing {
@@ -55,6 +69,7 @@ impl Workspace {
         let pick = if add { self.selection.joined(pick) } else { pick };
         self.pointer.clicked = Some((DrawingId::Sheet, at));
         self.select(pick, false, cx);
+        self.light_bus(at, net && !add, cx);
     }
 
     /// Selects what lies beneath what is selected at the pointer, and in the end the top one again. False when there
@@ -63,15 +78,18 @@ impl Workspace {
         let Some(at) = self.pointer_on_sheet().filter(|_| self.sheet_active()) else {
             return false;
         };
-        let mut things: Vec<Item> = self.sheet_things(at, cx).into_iter().map(whole).collect();
-        let mut seen = std::collections::HashSet::new();
-        things.retain(|i| seen.insert(*i));
+        let mut things: Vec<Selection> = vec![];
+        for item in self.sheet_things(at, cx) {
+            let thing = self.whole_on_sheet(item);
+            if !things.contains(&thing) {
+                things.push(thing);
+            }
+        }
         if things.len() < 2 {
             return false;
         }
-        let one = |item: &Item| Selection::Drawn(vec![(self.sheet as u32, *item)]);
-        let now = things.iter().position(|item| one(item) == self.selection);
-        let next = one(&things[now.map_or(0, |n| (n + 1) % things.len())]);
+        let now = things.iter().position(|thing| thing.holds(&self.selection));
+        let next = things.swap_remove(now.map_or(0, |n| (n + 1) % things.len()));
         self.pointer.clicked = Some((DrawingId::Sheet, at));
         self.select(next, false, cx);
         true

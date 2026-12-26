@@ -139,7 +139,7 @@ The reference is the [mockup](../design/mockup/): open `index.html` in a browser
 
 The feel comes from Altium rather than KiCad:
 
-- **Nets light up from where you click**, spreading along the wires and tracks, in the schematic and on the board together.
+- **Nets light up from where you click**, spreading along the wires and tracks, in the schematic and on the board together. On the schematic that is `Alt`+click: a plain click takes the whole wire, and another one the piece under the pointer.
 - **2 and 3 tilt the same view** between flat and 3D. Everything selected stays selected.
 - **The layer stack pulls apart** to show how a net moves between layers.
 - **The layer panel is the board's real cross-section**, with its thicknesses and materials.

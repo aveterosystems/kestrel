@@ -54,7 +54,7 @@ struct SheetLook {
 pub(crate) struct SheetDraw {
     scene: Option<Arc<SheetScene>>,
     look: SheetLook,
-    light: Option<Arc<SheetLight>>,
+    pub(crate) light: Option<Arc<SheetLight>>,
     pub eye: Eye,
     /// The step of the dots behind it, which the symbol editor may change.
     grid: Nm,

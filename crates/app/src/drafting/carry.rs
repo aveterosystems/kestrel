@@ -16,7 +16,8 @@ use crate::{
 
 impl Workspace {
     /// Takes up what is under a pointer that was pressed and moved: the selection if it is part of that, and
-    /// otherwise the thing alone. False when a box is meant.
+    /// otherwise the thing alone. Of a wire it takes the piece under the pointer, and what that joins stretches. False
+    /// when a box is meant.
     pub(crate) fn pick_up_on_sheet(&mut self, at: Point, modifiers: Modifiers, cx: &mut Context<Self>) -> bool {
         if modifiers.shift || !self.can_draft() {
             return false;
@@ -30,7 +31,7 @@ impl Workspace {
         if !selected && matches!(item, Item::Shape(_)) {
             return false;
         }
-        if !selected {
+        if !selected || matches!(item, Item::Wire(_)) && self.selected_wire().is_some() {
             self.pointer.clicked = Some((DrawingId::Sheet, at));
             self.select(Selection::Drawn(vec![(self.sheet as u32, item)]), false, cx);
         }

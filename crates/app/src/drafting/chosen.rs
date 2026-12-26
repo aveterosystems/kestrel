@@ -2,7 +2,7 @@
 
 use ecad_edit::schematic::SheetItem;
 use ecad_model::{Point, Rect, Schematic, WireKind};
-use ecad_nets::{Item, Page};
+use ecad_nets::{Item, Page, whole_wire};
 use ecad_text::plain;
 
 use crate::{
@@ -44,6 +44,37 @@ impl Workspace {
         chosen.sort_unstable();
         chosen.dedup();
         chosen
+    }
+
+    /// Whether these are all the pieces of one wire, and nothing else.
+    fn is_one_wire(&self, things: &[SheetItem]) -> bool {
+        let Some(&SheetItem {
+            sheet,
+            item: Item::Wire(first),
+        }) = things.first()
+        else {
+            return false;
+        };
+        let at = (self.design.schematic.instances.iter()).position(|i| i.sheet as u32 == sheet);
+        let page = at.and_then(|at| Page::new(&self.design.schematic, at));
+        let pieces = page.map_or(vec![], |page| whole_wire(page, first)).into_iter();
+        let pieces: Vec<_> = pieces
+            .map(|n| SheetItem {
+                sheet,
+                item: Item::Wire(n),
+            })
+            .collect();
+        pieces == things
+    }
+
+    /// A piece of the wire that is selected, if that is all that is.
+    pub(crate) fn selected_wire(&self) -> Option<(u32, Item)> {
+        let Selection::Drawn(list) = &self.selection else {
+            return None;
+        };
+        list.first()
+            .copied()
+            .filter(|_| self.is_one_wire(&self.chosen_on_sheets()))
     }
 
     /// These things as a selection, on the sheet on show if it is theirs.
@@ -101,6 +132,7 @@ impl Workspace {
     pub(super) fn call_all(&self, things: &[SheetItem]) -> String {
         match things {
             [one] => self.call(*one),
+            [first, ..] if self.is_one_wire(things) => self.call(*first),
             many => format!("{} things", many.len()),
         }
     }
