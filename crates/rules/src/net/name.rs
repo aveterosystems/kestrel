@@ -81,13 +81,15 @@ pub(super) fn in_quotes(text: &str) -> String {
 pub(super) fn taken_for<'a>(net: &str, facts: &'a Facts) -> Vec<&'a str> {
     let pattern = net.to_lowercase();
     let names = facts.nets_in_lower_case();
-    let nets: Vec<u32> = match pattern.contains(['*', '?']) {
+    let mut nets: Vec<u32> = match pattern.contains(['*', '?']) {
         true => {
             let fitting = names.iter().filter(|(name, _)| matches_wildcard(&pattern, name));
             fitting.flat_map(|(_, nets)| nets).copied().collect()
         }
         false => names.get(&pattern).cloned().unwrap_or_default(),
     };
+    // In the order of the board, so that a refusal names the same one each time.
+    nets.sort_unstable();
     nets.into_iter().map(|net| facts.net_name(NetId(net))).collect()
 }
 
