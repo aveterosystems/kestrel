@@ -57,6 +57,8 @@ pub(crate) struct Routing {
     /// The board as the router wants it, and the revision that it is of.
     world: Option<(u64, Arc<World>)>,
     making: Option<Task<()>>,
+    /// The state of the board that could not be made ready.
+    fault: Option<u64>,
     /// What was asked for while that was being made.
     wish: Option<Wish>,
     now: Option<UnderWay>,

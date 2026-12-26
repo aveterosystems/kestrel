@@ -113,11 +113,13 @@ impl Workspace {
             solo: None,
             closed_sections: [
                 "3D model",
+                "Back drilling",
                 "Copper by layer",
                 "Fabrication",
                 "Library",
                 "Method",
                 "More choices",
+                "Protection",
                 "Rules",
             ]
             .into(),

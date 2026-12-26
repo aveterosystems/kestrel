@@ -29,6 +29,17 @@ impl Unit {
         }
     }
 
+    /// The same to a thousandth of a millimetre or a tenth of a mil, without the noughts that say nothing.
+    pub(crate) fn short(self, nm: f64) -> String {
+        let text = self.show(nm, 3);
+        let short = text.trim_end_matches('0');
+        if short.ends_with('.') {
+            format!("{short}0")
+        } else {
+            short.to_owned()
+        }
+    }
+
     pub(crate) fn full(self, nm: f64, digits: usize) -> String {
         format!("{} {}", self.show(nm, digits), self.name())
     }

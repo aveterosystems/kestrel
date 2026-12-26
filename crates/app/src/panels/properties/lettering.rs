@@ -8,7 +8,7 @@ use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, Window,
 
 use crate::{
     editing::{boxes::Figure, typed::new_box},
-    widgets::{Seg, choice, mixed_tick, seg},
+    widgets::{Seg, chip, choice, mixed_tick, refusal, rows::named, seg},
     workspace::Workspace,
 };
 
@@ -44,14 +44,15 @@ impl Workspace {
             first.filter(|f| all.all(|v| v == *f))
         };
         let words = self.words_box(window, cx);
-        let sizes = self.figure_boxes(&[Figure::TextHeight, Figure::TextThickness], window, cx);
-        let ticks = div()
+        let words = named(&self.theme, "Text", words).into_any_element();
+        let sizes = [Figure::TextHeight, Figure::TextThickness].map(|figure| self.figure_row(figure, window, cx));
+        let looks = div()
             .flex()
-            .gap(px(12.))
-            .mt(px(8.))
-            .child(self.text_tick("bold", "Bold", bold, TextSetting::Bold, cx))
-            .child(self.text_tick("italic", "Italic", italic, TextSetting::Italic, cx))
-            .child(self.text_tick("mirrored", "Mirrored", mirrored, TextSetting::Mirrored, cx));
+            .gap(px(5.))
+            .pt(px(5.))
+            .child(self.text_chip("bold", "Bold", bold, TextSetting::Bold, cx))
+            .child(self.text_chip("italic", "Italic", italic, TextSetting::Italic, cx))
+            .child(self.text_chip("mirrored", "Mirrored", mirrored, TextSetting::Mirrored, cx));
         let aligned = seg(
             "textalign",
             Seg::Wide,
@@ -61,13 +62,12 @@ impl Workspace {
             cx,
             |this, n, _, cx| this.set_texts(TextSetting::Align(ALIGNS[n].0), cx),
         );
-        let body = vec![
-            words.mb(px(8.)).into_any_element(),
-            sizes.into_any_element(),
-            ticks.into_any_element(),
-            div().mt(px(8.)).child(aligned).into_any_element(),
+        let ends = [
+            looks.into_any_element(),
+            div().mt(px(6.)).child(aligned.w_full()).into_any_element(),
         ];
-        Some(self.section("Text", self.unit().name(), body, window, cx))
+        let body = [words].into_iter().chain(sizes).chain(ends).collect();
+        Some(self.section("Text", "", body, window, cx))
     }
 
     /// A tick for drawn circles, boxes and outlines that are selected, to fill them or not.
@@ -105,7 +105,7 @@ impl Workspace {
         texts.collect()
     }
 
-    fn text_tick(
+    fn text_chip(
         &self,
         id: &'static str,
         name: &'static str,
@@ -113,7 +113,7 @@ impl Workspace {
         set: fn(bool) -> TextSetting,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        mixed_tick(id, name, on, &self.theme)
+        chip(id, name, on, &self.theme)
             .on_click(cx.listener(move |this, _, _, cx| this.set_texts(set(on != Some(true)), cx)))
     }
 
@@ -141,12 +141,9 @@ impl Workspace {
         let make = |window: &mut Window, cx: &mut Context<Self>| new_box("Text".into(), entered, window, cx);
         let theme = self.theme.clone();
         let boxes = &mut self.editing.words;
-        let body = boxes.show(&WORDS, (shown, "Mixed", about), make, &theme, window, cx);
-        let wrong = boxes.wrong(&WORDS).map(str::to_owned);
-        div()
-            .debug_selector(|| "box text".into())
-            .child(body)
-            .children(wrong.map(|why| div().mt(px(4.)).text_color(theme.err).child(why)))
+        let body = boxes.show_in_row(&WORDS, (shown, ("Mixed", ""), about), make, &theme, window, cx);
+        let refusal = refusal(boxes.wrong(&WORDS), &theme);
+        div().debug_selector(|| "box text".into()).child(body).children(refusal)
     }
 
     fn words_entered(&mut self, leaving: bool, window: &mut Window, cx: &mut Context<Self>) {

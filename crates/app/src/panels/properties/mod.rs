@@ -1,6 +1,7 @@
 //! The properties panel: what is selected, or the board itself when nothing is.
 //!
-//! - `copper`: the boxes for the width, layer and size of tracks, vias and drawings
+//! - `track`: one track or via; `limits`: what the rules allow beneath the box for a size; `current`: what it can carry
+//!   and has to; `layer`: the row for the layer of tracks, drawings and texts
 //! - `cover`: what closes the holes of the selected vias; `drilling`: their back drills, and those of a part's holes
 //! - `area`: a copper area and how it is filled; `rule_area`: a rule area and what it keeps out
 //! - `board`, `sheet`: a design with nothing selected; `part`, `net`, `drawn`, `many`: what is selected
@@ -17,8 +18,8 @@
 mod adding;
 mod area;
 mod board;
-mod copper;
 mod cover;
+mod current;
 mod drawn;
 mod drilling;
 mod fields;
@@ -26,7 +27,9 @@ mod footprint;
 mod heading;
 mod included;
 mod labels;
+mod layer;
 mod lettering;
+mod limits;
 mod many;
 mod model_3d;
 mod naming;
@@ -36,6 +39,7 @@ mod pins;
 mod rule_area;
 mod sheet;
 mod symbol;
+mod track;
 mod variant;
 
 use ecad_model::NetId;
@@ -94,9 +98,10 @@ impl Workspace {
                     _ => self.many_drawn_properties(window, cx),
                 }
             }
-            _ => match self.selected_net() {
-                Some(n) => self.net_properties(n, window, cx),
-                None => self.board_properties(window, cx),
+            _ => match (self.piece_properties(window, cx), self.selected_net()) {
+                (Some(list), _) => list,
+                (_, Some(n)) => self.net_properties(n, window, cx),
+                _ => self.board_properties(window, cx),
             },
         };
         let scroll = self.scroll("props");

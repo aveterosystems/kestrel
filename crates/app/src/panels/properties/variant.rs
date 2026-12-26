@@ -5,7 +5,7 @@ use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, Window,
 
 use crate::{
     editing::typed::new_box,
-    widgets::{button, rows::named, tick},
+    widgets::{button, refusal, rows::named, tick},
     workspace::Workspace,
 };
 
@@ -71,14 +71,14 @@ impl Workspace {
         let body = self
             .editing
             .words
-            .show_in_row(&key, (shown, "None", about), make, &theme, window, cx);
-        let wrong = self.editing.words.wrong(&key).map(str::to_owned);
+            .show_in_row(&key, (shown, ("None", ""), about), make, &theme, window, cx);
+        let refusal = refusal(self.editing.words.wrong(&key), &theme);
         div()
             .flex_1()
             .min_w_0()
             .debug_selector(move || format!("box {key}"))
             .child(body)
-            .children(wrong.map(|why| div().px(px(7.)).my(px(4.)).text_color(theme.err).child(why)))
+            .children(refusal)
     }
 
     fn variant_entered(&mut self, key: &'static str, window: &mut Window, cx: &mut Context<Self>) {
