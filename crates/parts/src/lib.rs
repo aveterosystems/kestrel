@@ -4,6 +4,7 @@
 //!
 //! - [`index`]: what the libraries hold, read once and kept in a file from one start to the next
 //! - [`kinds`]: sorting parts into a few kinds, such as sensors and connectors
+//! - [`families`]: what sort of part one is by its reference, and which go first in a list
 //! - [`plain_names`]: what one part and its footprint are called in plain words
 //! - [`search`]: the parts that some words find, best first
 //! - [`fit`]: the footprints that a symbol can have
@@ -17,6 +18,7 @@
 
 mod bench;
 mod checks;
+mod families;
 mod fit;
 mod import;
 mod index;
@@ -30,6 +32,7 @@ mod symbol;
 
 pub use bench::{BOARD_MARGIN, Bench, Joined, body_size};
 pub use checks::{Check, Legs, Triangle, Weight, check_model, check_pins, legs, turned};
+pub use families::Family;
 pub use fit::footprints_for;
 pub use import::{INSIDE, NewFootprint, NewPart, Supplied, SuppliedFootprint, SuppliedModel};
 pub use index::{FootprintEntry, FootprintLibrary, Index, SymbolEntry, SymbolLibrary, SymbolPlace, read_index};
