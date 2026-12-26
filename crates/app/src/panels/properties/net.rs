@@ -12,7 +12,7 @@ use crate::{
         section::list_line,
         tables::cells::{areas, widths},
     },
-    widgets::link,
+    widgets::{icons, link},
     widgets::rows::{cells, pairs_two, row, text},
     workspace::{Selection, View, Workspace},
 };
@@ -49,28 +49,26 @@ impl Workspace {
     fn net_heading(&self, id: NetId, cx: &mut Context<Self>) -> AnyElement {
         let design = &self.design;
         let class = design.class_name(id);
-        let mut buttons = vec![];
+        let mut commands = vec![];
         if design.has_board {
-            buttons.push(self.command_button("route", "Route", cx));
+            commands.push(("route", "Route"));
+            if self.view != View::Schematic && !self.board_3d.shown {
+                commands.push(("d3", "See in 3D"));
+            }
         }
-        match self.view {
-            View::Schematic if design.has_board => buttons.push(self.command_button("vboard", "On board", cx)),
-            View::Board => buttons.push(self.command_button("vsch", "In schematic", cx)),
-            _ => {}
-        }
-        if design.has_board && self.view != View::Schematic && !self.board_3d.shown {
-            buttons.push(self.command_button("d3", "See in 3D", cx));
-        }
+        commands.extend(self.other_drawing());
+        let buttons = self.head_commands(&commands, cx);
+        let picture = Some(Self::icon_picture(icons::tool("route")));
         let missing = self.connections.as_ref().map_or(0, |c| c.missing_on(id));
         if missing == 0 {
-            return self.heading(design.net_marked(id), format!("Net, {class} class"), buttons);
+            let about = text(format!("Net, {class} class"));
+            return self.heading_of(picture, design.net_marked(id), Some(about), buttons);
         }
         let connections = if missing == 1 { "connection" } else { "connections" };
         let about = div()
-            .mt(px(1.))
             .text_color(self.theme.err)
             .child(format!("{missing} {connections} to route"));
-        self.heading_about(design.net_marked(id), about, buttons)
+        self.heading_of(picture, design.net_marked(id), Some(about.into_any_element()), buttons)
     }
 
     fn this_track(&mut self, track: &Track, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {

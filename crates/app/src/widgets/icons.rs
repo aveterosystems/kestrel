@@ -69,6 +69,34 @@ pub(crate) fn tool(id: &str) -> &'static str {
     }
 }
 
+/// What can be done with the thing that is selected. The lock is closed when `on`.
+pub(crate) fn action(id: &str, on: bool) -> &'static str {
+    match id {
+        "rotate" => r#"<path d="M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3"/>"#,
+        "mirror" => r#"<path d="M8 2v12M6 5 2 12h4zM10 5l4 7h-4z"/>"#,
+        "side" => r#"<path d="M5 13V3.5M2.6 5.9 5 3.5l2.4 2.4M11 3v9.5M8.6 10.1l2.4 2.4 2.4-2.4"/>"#,
+        "lock" if on => r#"<path d="M4 7h8v6.5H4zM5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>"#,
+        "lock" => r#"<path d="M4 7h8v6.5H4zM5.5 7V4.6a2.5 2.5 0 0 1 4.8-1"/>"#,
+        "delete" => r#"<path d="M3 4.5h10M6.2 4.5V3h3.6v1.5M4.3 4.5l.6 8.5h6.2l.6-8.5M6.8 7v3.6M9.2 7v3.6"/>"#,
+        "duplicate" => r#"<path d="M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3"/>"#,
+        "route" => tool("route"),
+        "vboard" | "vsch" => r#"<path d="M6 3H3v10h10v-3M9 3h4v4M13 3 7 9"/>"#,
+        "enter" => r#"<path d="M9 2.5h4.5v11H9M2.5 8h7M7 5.5 9.5 8 7 10.5"/>"#,
+        "d3" => r#"<path d="M8 2 13.5 5v6L8 14l-5.5-3V5zM2.5 5 8 8l5.5-3M8 8v6"/>"#,
+        "go" => r#"<circle cx="8" cy="8" r="4"/><path d="M8 1.8v3M8 11.2v3M1.8 8h3M11.2 8h3"/>"#,
+        "only" => r#"<path d="M8 2.5 14 5.8 8 9 2 5.8zM2 10l6 3.2L14 10"/>"#,
+        "refillchosen" => tool("zone"),
+        "save" => r#"<path d="M3 3h8l2.5 2.5V13H3zM5.5 3v3.5h4.5V3M5.5 13V9.5h5V13"/>"#,
+        "saveas" => r#"<path d="M7 13H3V3h8l2 2v2.5M5.5 3v3h4V3M9 13l.5-2 3.5-3.5 1.5 1.5L11 12.5z"/>"#,
+        "sym-close" | "fp-close" => CLOSE,
+        "finish" => r#"<path d="M3 13.5c0-5 9-2 9-7.5V3M9.5 5.5 12 3l2.5 2.5"/>"#,
+        "assemble" => STOP,
+        "prevfound" => r#"<path d="M9.5 4 5.5 8l4 4"/>"#,
+        "nextfound" => r#"<path d="M6.5 4l4 4-4 4"/>"#,
+        _ => DOTS,
+    }
+}
+
 pub(crate) const ALIGN: [(&str, &str); 8] = [
     ("al-left", r#"<path d="M2.5 2v12M5 4.5h8v2.5H5zM5 9.5h5V12H5z"/>"#),
     ("al-centre", r#"<path d="M8 2v12M3.5 4.5h9V7h-9zM5 9.5h6V12H5z"/>"#),

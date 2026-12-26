@@ -64,7 +64,6 @@ impl Workspace {
             sheet: 0,
             on_sheet: false,
             by_tab: false,
-            heading_fit: Default::default(),
             pointer: Pointer::default(),
             drag: None,
             editing: Editing::new(&design),

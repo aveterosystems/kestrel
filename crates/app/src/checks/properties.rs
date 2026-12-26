@@ -8,7 +8,7 @@ use super::finding::{Finding, Kind, Place};
 use crate::{
     board_setup::SetupPage,
     widgets::rows::{pairs, row},
-    widgets::{button, link, marked, swatch, tip},
+    widgets::{link, marked, swatch},
     workspace::Workspace,
 };
 
@@ -27,13 +27,9 @@ impl Workspace {
             Severity::Warning => "Warning",
             Severity::Excluded | Severity::Ignore => "Accepted",
         };
-        let steps = [("prevfound", "Previous"), ("nextfound", "Next")].map(|(id, name)| {
-            button(id, name, &self.theme)
-                .tooltip(tip(&self.theme, format!("{name} finding"), self.keys.text(id)))
-                .on_click(cx.listener(move |this, _, window, cx| this.run(id, window, cx)))
-        });
+        let steps = self.head_commands(&[("prevfound", "Previous finding"), ("nextfound", "Next finding")], cx);
         let about = format!("{severity}, {place} of {count}");
-        let mut out = vec![self.heading(finding.kind.title(), about, steps.into())];
+        let mut out = vec![self.heading(finding.kind.title(), about, steps)];
         if self.is_out_of_date(set) {
             let note = "The board has changed since. This may no longer be so.";
             let note = div().px(px(14.)).pb(px(8.)).text_color(self.theme.warn).child(note);

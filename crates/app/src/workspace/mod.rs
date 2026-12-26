@@ -148,8 +148,6 @@ pub(crate) struct Workspace {
     pub on_sheet: bool,
     /// The last key was Tab, so whoever uses the keyboard to get about wants to see where it is.
     pub by_tab: bool,
-    /// How the buttons of the panel's heading fitted when last laid out.
-    pub heading_fit: crate::panels::properties::SharedHeadingFit,
     pub pointer: Pointer,
     pub drag: Option<Drag>,
 

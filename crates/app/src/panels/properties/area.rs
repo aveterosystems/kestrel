@@ -39,11 +39,7 @@ impl Workspace {
     ) -> Vec<AnyElement> {
         let zone = self.design.board.zones[area].clone();
         let lock = if self.all_locked() { "Unlock" } else { "Lock" };
-        let buttons = vec![
-            self.command_button("refillchosen", "Refill", cx),
-            self.command_button("lock", lock, cx),
-            self.command_button("delete", "Delete", cx),
-        ];
+        let buttons = self.head_commands(&[("refillchosen", "Refill"), ("lock", lock), ("delete", "Delete")], cx);
         let title = zone.name.as_deref().unwrap_or("Copper area").to_owned();
         let heading = self.heading(title, self.design.net_name(zone.net), buttons);
         let copper = self.area_copper(&zone);

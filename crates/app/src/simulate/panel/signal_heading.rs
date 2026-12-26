@@ -8,7 +8,7 @@ use crate::{
         panel::signals::plain,
         signals::{Judged, Signal, signal_name},
     },
-    widgets::button,
+    widgets::icons,
     workspace::Workspace,
 };
 
@@ -40,10 +40,10 @@ impl Workspace {
         let mut about = format!("{name}{kind}. {}", self.signal_verdict(signal, judged));
         let mut buttons: Vec<Stateful<Div>> = vec![];
         if !self.board_3d.shown {
-            buttons.push(self.command_button("d3", "See in 3D", cx));
+            buttons.extend(self.head_commands(&[("d3", "See in 3D")], cx));
         } else if self.line_hides_inside() {
             about.push_str(" Its tracks are inside the board.");
-            let only = button("only", "Show only its layer", &self.theme);
+            let only = self.head_button("only", "Show only its layer", icons::action("only", false));
             buttons.push(only.on_click(cx.listener(|this, _, _, cx| {
                 this.show_only_its_layer();
                 cx.notify();

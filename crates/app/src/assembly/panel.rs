@@ -36,9 +36,9 @@ impl Workspace {
             return None;
         }
         let about = format!("{} on the {}", self.progress_in_words()?, side_name(side));
-        let done = self.command_button("assemble", "Stop building", cx);
+        let done = self.head_commands(&[("assemble", "Stop building")], cx);
         let mut out = vec![
-            self.heading("Build by hand", about, vec![done]),
+            self.heading("Build by hand", about, done),
             self.progress_bar(window, cx),
             self.side_choice(side, cx),
         ];

@@ -7,7 +7,7 @@
 //! - `model_3d`: a part's 3D model, its own or Kestrel's, and how it fits
 //! - `fields`: what symbols and child sheets say, to be changed there; `labels`: the same for labels and texts
 //! - `lettering`: texts on the board, and whether drawings are filled
-//! - `head_buttons`: the buttons under the heading, those that do not fit under "…"
+//! - `heading`: the top of it: a picture, the name, a line about it and the buttons
 //! - `naming`: the reference and value of a part on the board
 //! - `variant`: the variant chosen: how a part differs in it, and its name
 
@@ -18,7 +18,7 @@ mod cover;
 mod drawn;
 mod drilling;
 mod fields;
-mod head_buttons;
+mod heading;
 mod labels;
 mod lettering;
 mod many;
@@ -30,20 +30,17 @@ mod rule_area;
 mod sheet;
 mod variant;
 
-pub(crate) use head_buttons::SharedHeadingFit;
-
 use ecad_model::{NetId, Side};
 use ecad_nets::Item as Drawn;
 use gpui::{
-    AnyElement, Context, Div, ElementId, FontWeight, IntoElement, ParentElement, SharedString, Stateful, Styled,
-    Window, div, prelude::*, px, relative,
+    AnyElement, Context, Div, ElementId, IntoElement, ParentElement, Stateful, Styled, Window, div, prelude::*, px, relative,
 };
 
 use crate::{
     design::names::footprint_name,
     panels::section::scroller,
     widgets::rows::{cells, text},
-    widgets::{button, link, marked, swatch, tip},
+    widgets::{button, link, swatch, tip},
     workspace::{Selection, View, Workspace},
 };
 
@@ -104,42 +101,6 @@ impl Workspace {
             .opacity(0.25 + 0.75 * p)
             .children(list);
         scroller("props", &scroll, body).into_any_element()
-    }
-
-    /// The name of the thing, a line about it, and what can be done with it.
-    pub(crate) fn heading(
-        &self,
-        title: impl Into<SharedString>,
-        about: impl Into<SharedString>,
-        buttons: Vec<Stateful<Div>>,
-    ) -> AnyElement {
-        let about = about.into();
-        let about = div().when(!about.is_empty(), |s| {
-            s.mt(px(1.)).text_color(self.theme.ink2).child(marked(about))
-        });
-        self.heading_about(title, about, buttons)
-    }
-
-    /// The same with a line in a colour of its own.
-    fn heading_about(&self, title: impl Into<SharedString>, about: Div, buttons: Vec<Stateful<Div>>) -> AnyElement {
-        let title = title.into();
-        let has_buttons = !buttons.is_empty();
-        let (buttons, measure) = self.head_buttons(&title, buttons);
-        div()
-            .when(has_buttons, |s| s.on_children_prepainted(measure))
-            .px(px(14.))
-            .pt(px(2.))
-            .pb(px(10.))
-            .child(
-                div()
-                    .text_size(px(18.))
-                    .line_height(relative(1.25))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(marked(title)),
-            )
-            .child(about)
-            .when(has_buttons, |s| s.child(buttons))
-            .into_any_element()
     }
 
     /// A button that runs a command, grey while there is nothing behind it.

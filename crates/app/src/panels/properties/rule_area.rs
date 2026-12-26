@@ -38,10 +38,7 @@ impl Workspace {
     ) -> Vec<AnyElement> {
         let zone = self.design.board.zones[area].clone();
         let lock = if self.all_locked() { "Unlock" } else { "Lock" };
-        let buttons = vec![
-            self.command_button("lock", lock, cx),
-            self.command_button("delete", "Delete", cx),
-        ];
+        let buttons = self.head_commands(&[("lock", lock), ("delete", "Delete")], cx);
         let copper: LayerSet = self.design.board.copper().collect();
         let everywhere = zone.layers == copper;
         let title = zone
