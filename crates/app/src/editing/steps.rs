@@ -121,6 +121,7 @@ impl Workspace {
             return;
         }
         let was = self.design.facts.clone();
+        let routing = self.design.board.net_routing.clone();
         for change in changes {
             let design = self.design.edited(self.editing.history.board().clone(), change);
             self.design = Arc::new(design);
@@ -139,6 +140,10 @@ impl Workspace {
             self.leave_finding(cx);
         }
         if changes.iter().all(Change::is_only_colours) {
+            // Nets may show or hide what is still to route.
+            if self.design.board.net_routing != routing {
+                self.connect_changed(cx);
+            }
             return self.recoloured(cx);
         }
         self.pointer.over = None;

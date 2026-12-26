@@ -13,6 +13,8 @@ pub struct NetRouting {
     /// 0 to 100. Nets with more come first where nets left to route are listed.
     pub priority: u8,
     pub neck: Option<NeckDown>,
+    /// Whether its connections to route are left out of the drawing. They still count as not routed.
+    pub hides_ratsnest: bool,
 }
 
 /// The order in which the pads of a net are to be joined.

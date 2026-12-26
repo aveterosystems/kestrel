@@ -43,6 +43,12 @@ impl Workspace {
             let key = self.keys.text("netcolours");
             body.push(self.beneath_row(format!("Net colours are off. {key} shows them.")));
         }
+        if let Some(row) = self.net_ratsnest_row(&nets, cx) {
+            body.push(row);
+            if !self.board_shows.extras.contains("ratsnest") {
+                body.push(self.beneath_row("Connections to route are off for all nets."));
+            }
+        }
         Some(self.section("Class and colour", "", body, window, cx))
     }
 

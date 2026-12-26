@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use ecad_model::{Board, Layer, NetSettings, Nm, Rect, StackLayer};
+use ecad_model::{Board, Layer, NetRouting, NetSettings, Nm, Rect, StackLayer};
 
 use crate::bounds::{around, reach};
 use crate::command::has_same_classes;
@@ -24,7 +24,7 @@ pub struct Change {
     pub restacked: bool,
     /// Nets are in other classes, or classes ask for something else.
     pub reclassed: bool,
-    /// Nets are shown in other colours.
+    /// Nets are shown in other colours, or their connections to route are shown or hidden.
     pub recoloured: bool,
     /// What the checks of return paths and crosstalk look at or ask for is other.
     pub rechecked: bool,
@@ -74,9 +74,9 @@ impl Change {
             regrouped: !Arc::ptr_eq(&old.groups, &new.groups) && old.groups != new.groups,
             restacked: stack_of(old) != stack_of(new) || old.spans != new.spans || old.via_rules != new.via_rules,
             reclassed: !is_same(old, new, has_same_classes),
-            recoloured: !is_same(old, new, has_same_colours),
+            recoloured: !is_same(old, new, has_same_colours) || hidden_ratsnests(old) != hidden_ratsnests(new),
             rechecked: old.signal_checks != new.signal_checks || old.test_points != new.test_points,
-            reruled: old.custom_rules != new.custom_rules || old.net_routing != new.net_routing,
+            reruled: old.custom_rules != new.custom_rules || routing_rules(old) != routing_rules(new),
             revaried: is_revaried(old, new),
             relayered: false,
             changed,
@@ -103,7 +103,7 @@ impl Change {
             && !self.revaried
     }
 
-    /// Whether nothing is different but the colours of nets, which no rule or result depends on.
+    /// Whether nothing is different but how nets are shown, which no rule or result depends on.
     pub fn is_only_colours(&self) -> bool {
         let others = Self {
             recoloured: false,
@@ -253,6 +253,24 @@ fn has_same_colours(old: &NetSettings, new: &NetSettings) -> bool {
             .collect()
     };
     old.colours == new.colours && colours(old) == colours(new)
+}
+
+/// The nets whose connections to route are not drawn.
+fn hidden_ratsnests(board: &Board) -> Vec<&Arc<str>> {
+    let nets = board.net_routing.iter().filter(|(_, own)| own.hides_ratsnest);
+    nets.map(|(net, _)| net).collect()
+}
+
+/// What nets ask of their tracks, without what is only about how they are shown.
+fn routing_rules(board: &Board) -> Vec<(&Arc<str>, NetRouting)> {
+    let nets = board.net_routing.iter().map(|(net, own)| {
+        let own = NetRouting {
+            hides_ratsnest: false,
+            ..own.clone()
+        };
+        (net, own)
+    });
+    nets.filter(|(_, own)| *own != NetRouting::default()).collect()
 }
 
 /// Whether the variants of two boards differ, which is quick when they share them.
