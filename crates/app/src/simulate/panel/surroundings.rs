@@ -48,7 +48,7 @@ impl Workspace {
             let value = |this: &Self| this.simulation.setup.air.speed.to_string();
             let speed = self.figure_field(Figure::Wind, "Air speed in metres per second", value, window, cx);
             facts.push(("Board".into(), held));
-            facts.push(("Air speed, m/s".into(), in_a_row(speed)));
+            facts.push(("Speed, m/s".into(), in_a_row(speed)));
             if air.speed > 0. {
                 let from = self.one_of(
                     "wind from",
