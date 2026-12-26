@@ -56,6 +56,8 @@ pub(crate) struct Settings {
     pub refill: bool,
     /// Asks at the start whether a newer release of the program is out.
     pub look_for_releases: bool,
+    /// The assistant is there. Off, nothing of it shows or runs.
+    pub assistant: bool,
     /// How tracks and vias are laid.
     pub routing: RoutingChoices,
     /// How copper areas, rule areas and the board's outline are drawn.
@@ -102,6 +104,7 @@ impl Default for Settings {
             net_colours: NetColourMode::default(),
             refill: true,
             look_for_releases: true,
+            assistant: false,
             routing: RoutingChoices::default(),
             outlines: OutlineChoices::default(),
             recent: vec![],
@@ -142,6 +145,8 @@ impl Settings {
         take(value, "net_colours", &mut s.net_colours);
         take(value, "refill", &mut s.refill);
         take(value, "look_for_releases", &mut s.look_for_releases);
+        take(value, "assistant", &mut s.assistant);
+        s.layout.assistant = s.assistant;
         take(value, "routing", &mut s.routing);
         take(value, "outlines", &mut s.outlines);
         take(value, "export", &mut s.export);

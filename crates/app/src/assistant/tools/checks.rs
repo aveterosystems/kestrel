@@ -1,0 +1,169 @@
+//! `run_checks`: what is wrong with the board or the schematic.
+
+use ecad_assist::Tool;
+use ecad_model::Severity;
+use ecad_text::plain;
+use serde_json::{Value, json};
+
+use super::{
+    Answer, Known, given,
+    writing::{at, counted},
+};
+use crate::{
+    checks::{Finding, Findings, Place, Set},
+    settings::Unit,
+};
+
+/// How many are listed at a time.
+const MOST: usize = 40;
+
+pub(super) fn tool() -> Tool {
+    Tool {
+        name: "run_checks",
+        about: "Design rule checks of the board (DRC, with differences from the schematic) or electrical rule checks of \
+                the schematic (ERC). Alone it gives how many errors there are of each kind. With a kind, a part or a net \
+                it lists them, with what was measured, what is asked for, and which rule asks for it.",
+        takes: json!({
+            "of": { "type": "string", "enum": ["board", "schematic"] },
+            "kind": { "type": "string", "description": "Only those whose kind has these words, such as “clearance”." },
+            "about": { "type": "string", "description": "Only those about this part or net." },
+            "skip": { "type": "integer", "description": "Leaves out this many of the list, to see those after them." },
+        }),
+        needs: &["of"],
+    }
+}
+
+pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
+    let (found, missed) = known.checked(set(given))?;
+    let kind = given::names(given, "kind").pop().map(|kind| kind.to_lowercase());
+    let about = given::names(given, "about").pop();
+    if kind.is_none() && about.is_none() {
+        return Ok(Answer {
+            text: summary(found, missed),
+            figure: figure(found.errors, found.warnings),
+        });
+    }
+    let about = about.map(|name| About::read(known, &name)).transpose()?;
+    let open = found.all.iter().filter(|f| !f.is_accepted());
+    let listed: Vec<&Finding> = open
+        .filter(|f| {
+            kind.as_ref()
+                .is_none_or(|kind| f.kind.title().to_lowercase().contains(kind))
+        })
+        .filter(|f| about.as_ref().is_none_or(|about| about.is_in(f)))
+        .collect();
+    let skip = given["skip"].as_u64().unwrap_or(0) as usize;
+    Ok(Answer {
+        figure: listed.len().to_string(),
+        text: list(known, &listed, skip, found),
+    })
+}
+
+/// Which checks are asked for.
+pub(super) fn set(given: &Value) -> Set {
+    match given["of"].as_str() {
+        Some("schematic") => Set::Schematic,
+        _ => Set::Board,
+    }
+}
+
+fn figure(errors: usize, warnings: usize) -> String {
+    match errors {
+        0 if warnings > 0 => counted(warnings, "warning"),
+        _ => counted(errors, "error"),
+    }
+}
+
+fn summary(found: &Findings, missed: &[String]) -> String {
+    let mut out = vec![format!(
+        "{}, {}. The user has accepted {} more.",
+        counted(found.errors, "error"),
+        counted(found.warnings, "warning"),
+        found.accepted
+    )];
+    let severity = |s: Severity| if s == Severity::Error { "error" } else { "warning" };
+    out.extend(
+        found
+            .kinds
+            .iter()
+            .map(|k| format!("- {} ({}): {}", k.kind.title(), severity(k.severity), k.open)),
+    );
+    if !missed.is_empty() {
+        out.push("What was not checked:".to_owned());
+        out.extend(missed.iter().map(|words| format!("- {words}")));
+    }
+    out.join("\n")
+}
+
+fn list(known: &Known, all: &[&Finding], skip: usize, found: &Findings) -> String {
+    if all.is_empty() {
+        let kinds: Vec<&str> = found.kinds.iter().map(|k| k.kind.title()).collect();
+        return format!(
+            "None of that. The kinds found are: {}.",
+            super::writing::listed(kinds, 40)
+        );
+    }
+    let mut out = vec![format!("{} found:", all.len())];
+    out.extend(all.iter().skip(skip).take(MOST).map(|f| line(known, f)));
+    let left = all.len().saturating_sub(skip + MOST);
+    if left > 0 {
+        out.push(format!("{left} more, with skip {}.", skip + MOST));
+    }
+    out.join("\n")
+}
+
+fn line(known: &Known, finding: &Finding) -> String {
+    let severity = if finding.severity == Severity::Error {
+        "Error"
+    } else {
+        "Warning"
+    };
+    let mut out = format!("- {severity}: {}", plain(&finding.text));
+    let between = plain(&finding.between_words());
+    if !between.is_empty() {
+        out += &format!(". Between {between}");
+    }
+    let [is, wanted] = finding.figures(Unit::Mm);
+    if !is.is_empty() || !wanted.is_empty() {
+        out += &format!(". Found {is}, asked for {wanted}");
+    }
+    if let Some((rule, _)) = &finding.rule {
+        out += &format!(". Rule: {}", plain(rule));
+    }
+    out + &match finding.place {
+        Place::Board { at: place, layer } => {
+            let layer = layer.map_or(String::new(), |l| format!(" on {}", known.design.layer_name(l)));
+            format!(". At {}{layer}", at(place))
+        }
+        Place::Sheet { sheet, .. } => format!(". On sheet {}", known.design.sheet_name(sheet)),
+    }
+}
+
+/// A part or a net that findings are about.
+enum About {
+    Part(String),
+    Nets(Vec<ecad_model::NetId>),
+}
+
+impl About {
+    fn read(known: &Known, name: &str) -> Result<Self, String> {
+        if known.part(name).is_ok() {
+            return Ok(Self::Part(name.to_owned()));
+        }
+        let nets = known
+            .nets(name)
+            .map_err(|_| format!("There is no part or net {name}. Use find to look for it."))?;
+        Ok(Self::Nets(nets))
+    }
+
+    fn is_in(&self, finding: &Finding) -> bool {
+        match self {
+            // What a finding is between begins with the name of the part.
+            Self::Part(name) => {
+                let is_it = |words: &String| words.split([' ', ',']).any(|word| word == name);
+                finding.between.iter().any(is_it)
+            }
+            Self::Nets(nets) => finding.nets.iter().any(|net| nets.contains(net)),
+        }
+    }
+}

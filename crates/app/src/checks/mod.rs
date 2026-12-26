@@ -28,8 +28,9 @@ mod table;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use before::Found;
+pub(crate) use before::{Before, Found};
 pub(crate) use board::{count_on_board, strokes_of};
+pub(crate) use finding::{Finding, Findings, Place};
 
 use std::sync::{Arc, Mutex};
 
@@ -39,7 +40,7 @@ use ecad_model::{Board, Schematic};
 use gpui::Task;
 
 use crate::{
-    checks::{choose::Chosen, finding::Findings, marks::Marked},
+    checks::{choose::Chosen, marks::Marked},
     layout::TableTab,
 };
 

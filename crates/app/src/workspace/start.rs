@@ -3,7 +3,7 @@
 use std::{collections::BTreeMap, sync::Arc, time::Instant};
 
 use gpui::{AppContext, Context, Role, Subscription, Window};
-use gpui_base::input::{InputAccessibility, InputEvent, InputState};
+use gpui_base::input::{InputAccessibility, InputEvent, InputState, TextareaState};
 
 use crate::{
     board_setup::{ClassesPage, SetupPage, SignalsPage, StackPage, TestingPage},
@@ -76,6 +76,7 @@ impl Workspace {
             board_update: BoardUpdate::default(),
             compare: Default::default(),
             versions: Default::default(),
+            assistant: Default::default(),
             dxf: Default::default(),
             export: Export::new(&design),
             parts: PartBrowser::new(cx),
@@ -215,6 +216,11 @@ impl Workspace {
                     this.save_version(window, cx);
                 }
             }),
+            cx.subscribe_in(&inputs.ask, window, |this, _, e: &InputEvent, window, cx| match e {
+                InputEvent::PressEnter { shift: false, .. } => this.ask_assistant(window, cx),
+                InputEvent::Change => cx.notify(),
+                _ => {}
+            }),
             cx.intercept_keystrokes(move |e, window, cx| {
                 if weak
                     .update(cx, |this, cx| this.key_pressed(e, window, cx))
@@ -263,6 +269,16 @@ impl Workspace {
 
 impl Inputs {
     fn new(window: &mut Window, cx: &mut Context<Workspace>) -> Self {
+        let ask = cx.new(|cx| {
+            let mut s = TextareaState::new(window, cx)
+                .auto_grow(1, 8)
+                .submit_on_enter(true)
+                .placeholder("Ask about this design");
+            s.set_accessibility(
+                InputAccessibility::new(Some(Role::MultilineTextInput)).with_label(Some("Question".into())),
+            );
+            s
+        });
         let mut input = |label: &'static str| {
             cx.new(|cx| {
                 let mut s = InputState::new(window, cx).placeholder(label);
@@ -286,6 +302,7 @@ impl Inputs {
             preset: input("Name these columns"),
             output_set: input("Name this set"),
             version: input("What changed"),
+            ask,
         }
     }
 }

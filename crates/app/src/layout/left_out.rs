@@ -53,6 +53,7 @@ impl Layout {
         self.compact = old.compact;
         self.crowded = old.crowded;
         self.tool_names = old.tool_names;
+        self.assistant = old.assistant;
         self.hidden_tools = old.hidden_tools.clone();
         self.left_out = old.left_out.clone();
         self.sections = old.sections.clone();

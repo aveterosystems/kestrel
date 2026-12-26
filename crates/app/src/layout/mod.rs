@@ -37,16 +37,18 @@ pub(crate) enum Panel {
     Simulation,
     History,
     Versions,
+    Assistant,
     Tables,
 }
 
 impl Panel {
-    pub(crate) const ALL: [Self; 6] = [
+    pub(crate) const ALL: [Self; 7] = [
         Self::Browse,
         Self::Props,
         Self::Simulation,
         Self::History,
         Self::Versions,
+        Self::Assistant,
         Self::Tables,
     ];
 
@@ -57,6 +59,7 @@ impl Panel {
             Self::Simulation => "Simulation",
             Self::History => "History",
             Self::Versions => "Versions",
+            Self::Assistant => "Assistant",
             Self::Tables => "Tables",
         }
     }
@@ -69,6 +72,7 @@ pub(crate) fn panel_id(panel: Panel) -> &'static str {
         Panel::Simulation => "simulation",
         Panel::History => "history",
         Panel::Versions => "versions",
+        Panel::Assistant => "assistant",
         Panel::Tables => "tables",
     }
 }
@@ -153,6 +157,9 @@ pub(crate) struct Layout {
     /// The board is being simulated. The view says so, so it is not kept.
     #[serde(skip)]
     pub simulating: bool,
+    /// The assistant is switched on. Without it its panel is nowhere. The settings say so, so it is not kept.
+    #[serde(skip)]
+    pub assistant: bool,
     /// Opening a panel folds no other, however little room each then has.
     pub crowded: bool,
     pub grow: BTreeMap<Panel, f32>,

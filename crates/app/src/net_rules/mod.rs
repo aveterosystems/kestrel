@@ -31,6 +31,7 @@ use ecad_rules::Rules;
 
 use crate::editing::typed::TypedBoxes;
 use figures::NetFigure;
+pub(crate) use rows::in_sentence;
 use shown::Shown;
 
 /// The boxes, and what was worked out for the last picture.
