@@ -128,14 +128,14 @@ fn what_the_user_has_staged_stays_staged() {
     assert_eq!(folder.subjects(), ["-m \"quoted\""]);
     assert_eq!(folder.open(), "A  main.c\n");
     // A name that would be a pattern, one with a space, and a sheet that is gone.
-    folder.write("lib.pretty/R [1] *.kicad_mod", "x");
+    folder.write("lib.pretty/R [1].kicad_mod", "x");
     folder.write("old.kicad_sch", "x");
     keep(&folder.board(), "Second").unwrap().unwrap();
     fs::remove_file(folder.0.join("old.kicad_sch")).unwrap();
     keep(&folder.board(), "Third").unwrap().unwrap();
     assert_eq!(folder.open(), "A  main.c\n");
     let there = folder.git(&["ls-tree", "-r", "--name-only", "HEAD"]);
-    assert_eq!(there, "amp.kicad_pcb\nlib.pretty/R [1] *.kicad_mod\n");
+    assert_eq!(there, "amp.kicad_pcb\nlib.pretty/R [1].kicad_mod\n");
 }
 
 #[test]

@@ -11,11 +11,10 @@ pub fn copy_at(file: &Path, revision: &str, into: &Path) -> Result<PathBuf, Stri
     let folder = file.parent().ok_or("The file isn't in a folder.")?;
     let name = file.file_name().ok_or("The file has no name.")?;
     let top = git(folder, &["rev-parse", "--show-toplevel"])?;
-    let top = PathBuf::from(top.trim());
-    let canonical = folder.canonicalize().map_err(|e| e.to_string())?;
-    let inside = canonical
-        .strip_prefix(&top)
-        .map_err(|_| "The project is outside its git folder.")?;
+    let top = PathBuf::from(top.trim_end_matches(['\r', '\n']));
+    // From git as well, since Windows spells the same folder in more than one way.
+    let inside = git(folder, &["rev-parse", "--show-prefix"])?;
+    let inside = Path::new(inside.trim_end_matches(['\r', '\n']));
     std::fs::create_dir_all(into).map_err(|e| e.to_string())?;
     let mut archive = command(&top)
         .args(["archive", "--format=tar", revision, "--"])
