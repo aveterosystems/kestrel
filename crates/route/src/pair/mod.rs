@@ -201,9 +201,11 @@ impl PairRoute {
         self.move_to(self.pointer)
     }
 
-    /// The other layers a pair of vias of a span the board allows may take both tracks on to.
+    /// The other layers a pair of vias of a span the board allows may take both tracks on to, but for those that
+    /// either net is kept off.
     pub fn reachable_layers(&self, through: Through) -> Vec<LayerId> {
-        let others = self.world.copper().iter().filter(|&layer| layer != self.run.layer);
+        let allowed = Self::allowed_layers(&self.world, self.nets);
+        let others = allowed.iter().filter(|&layer| layer != self.run.layer);
         let can = |layer: LayerId| crate::route::span_to(&self.world, self.run.layer, layer, through).is_some();
         others.filter(|&layer| can(layer)).collect()
     }

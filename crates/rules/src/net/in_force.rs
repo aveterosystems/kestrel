@@ -146,9 +146,13 @@ impl Rules {
 
     /// Who keeps the tracks of a net off a layer. `None` when they may be there.
     pub fn layer_off(&self, net: NetId, layer: LayerId) -> Option<Origin> {
+        let reason = self.reason_off(net, layer)?;
+        Some(self.origin(reason, &self.own_rules(net)))
+    }
+
+    fn reason_off(&self, net: NetId, layer: LayerId) -> Option<Reason> {
         let sample = Sample::new(net, layer, self.board());
-        let answer = self.forbidden(Item::Track(&sample.track))?;
-        Some(self.origin(answer.reason, &self.own_rules(net)))
+        self.forbidden(Item::Track(&sample.track)).map(|answer| answer.reason)
     }
 
     /// The copper layers that the tracks of a net may be on.
@@ -157,7 +161,7 @@ impl Rules {
         if !self.has_custom(Constraint::Disallow) {
             return copper.collect();
         }
-        copper.filter(|&layer| self.layer_off(net, layer).is_none()).collect()
+        copper.filter(|&layer| self.reason_off(net, layer).is_none()).collect()
     }
 
     /// The other rules of the project that decide the width of some tracks of a net or the size of some of its vias,

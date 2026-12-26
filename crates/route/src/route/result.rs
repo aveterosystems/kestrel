@@ -114,9 +114,11 @@ impl Route {
         if laid == Laid::default() {
             return None;
         }
-        let old = match self.options.removes_loops {
-            true => replaced::by(self, &laid),
-            false => Replaced::default(),
+        let own = self.world.board().routing_of(self.pen.net);
+        let keeps_loops = own.is_some_and(|own| own.keeps_loops) || !self.options.removes_loops;
+        let old = match keeps_loops {
+            true => Replaced::default(),
+            false => replaced::by(self, &laid),
         };
         let pushed = self.pushed_before();
         let moved = pushed.laid();

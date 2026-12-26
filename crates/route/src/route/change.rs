@@ -32,12 +32,13 @@ impl Route {
     }
 
     /// The other layers it may go on to from the head: through a via of a span the board allows, or without one
-    /// while the head is still on copper that is there as well.
+    /// while the head is still on copper that is there as well. Those the net is kept off are left out.
     pub fn reachable_layers(&self, through: Through) -> Vec<LayerId> {
         let here = self.layers_of_start();
         let is_on_start = self.head.path.is_empty();
         let can = |layer: LayerId| (is_on_start && here.contains(layer)) || self.span_to(layer, through).is_some();
-        let others = self.world.copper().iter().filter(|&layer| layer != self.pen.layer);
+        let allowed = self.world.rules().layers_for(self.pen.net);
+        let others = allowed.iter().filter(|&layer| layer != self.pen.layer);
         others.filter(|&layer| can(layer)).collect()
     }
 
