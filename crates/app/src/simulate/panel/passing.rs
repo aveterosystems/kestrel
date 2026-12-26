@@ -15,7 +15,11 @@ use crate::{
 impl Workspace {
     pub(super) fn passing_section(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (signal, change) = self.change_to_play()?;
-        let place = format!("{}{}", signal_name(&self.design, signal), self.near_part(change.at));
+        let place = format!(
+            "{}{}",
+            signal_name(&self.design, signal),
+            self.near_part(change.at, None)
+        );
         let body = match self.simulation.lines.passing.as_ref().map(|p| &p.found) {
             None => {
                 let play = button("play edge", "Play the edge", &self.theme)

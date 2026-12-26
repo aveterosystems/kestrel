@@ -7,7 +7,7 @@ use ecad_model::Board;
 use super::solver::{KeptPower, Solver};
 use super::{Aim, Study};
 use crate::control::Control;
-use crate::heat::{self, Heat, Shape};
+use crate::heat::{self, GOAL, Heat, ROUGH, Shape};
 use crate::mesh::{Key, Xy};
 use crate::power::{self, Power, Ready, Splits, Warmth};
 use crate::setup::Setup;
@@ -59,14 +59,21 @@ impl Solver {
             let (Some(kept), Some(shape)) = (&mut self.heat, &self.shape) else {
                 return Err(Failure::NotSolved);
             };
-            let cooling = kept.model.solve(setup, copper, &mut kept.state, control)?;
-            if let Some(p) = solved.as_ref().map(|s| &s.power)
-                && (p.loss - loss).abs() > AGREED.max(FAR_BELOW * p.error) * p.loss
-            {
-                loss = p.loss;
+            let agreed = solved.as_ref().is_none_or(|s| {
+                let p = &s.power;
+                (p.loss - std::mem::replace(&mut loss, p.loss)).abs() <= AGREED.max(FAR_BELOW * p.error) * p.loss
+            });
+            let last = if agreed { GOAL } else { ROUGH };
+            let pins: &[_] = solved.as_ref().map_or(&[], |s| &s.pins);
+            kept.model.load_cables(setup, pins)?;
+            let cooling = kept.model.solve(setup, copper, &mut kept.state, last, control)?;
+            if !agreed {
                 continue;
             }
-            let (heat, split) = kept.model.results(setup, shape, copper, &cooling, &kept.state);
+            let doubt = kept
+                .model
+                .doubt(setup, &shape.stack, copper, &cooling, &kept.state, control)?;
+            let (heat, split) = kept.model.results(setup, shape, copper, &cooling, &kept.state, &doubt);
             if heat.imbalance.is_nan() || heat.imbalance > BALANCE {
                 return Err(Failure::NotSolved);
             }

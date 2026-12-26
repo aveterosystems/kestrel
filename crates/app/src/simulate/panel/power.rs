@@ -43,6 +43,7 @@ impl Workspace {
             out.extend(self.busiest_places(rail.net, power.as_deref(), window, cx));
         }
         out.push(self.loads(rail, &lost, window, cx));
+        out.extend(self.copper_section(window, cx));
         out
     }
 
@@ -92,7 +93,7 @@ impl Workspace {
         let answer = answer.and_then(|a| Some((a, a.results.power.as_ref()?)));
         let mut lost = Lost::default();
         if let Some((answer, power)) = answer {
-            lost.stale = !answer.is_trial && answer.setup != self.simulation.completed(&self.design);
+            lost.stale = self.simulation.is_old(answer, &self.design);
             if let Some(i) = answer.setup.sources.iter().position(|s| s.from.net == full)
                 && let Some(source) = power.sources.get(i)
             {
@@ -149,7 +150,7 @@ impl Workspace {
                 let (at, layer) = (worst.at, worst.layer);
                 let density = show(ResultKind::Current, worst.density);
                 let on = layer.map_or("in a hole".to_owned(), |l| format!("on {}", self.design.layer_name(l)));
-                let name = format!("{on}{}", self.near_part(at));
+                let name = format!("{on}{}", self.near_part(at, layer));
                 let name = name[..1].to_uppercase() + &name[1..];
                 list_line(("busy", i), name, density, false, self.row_height(), &self.theme)
                     .on_click(cx.listener(move |this, _, _, cx| this.go_to_place(at, layer, cx)))

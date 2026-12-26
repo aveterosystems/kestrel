@@ -78,10 +78,7 @@ impl Workspace {
             _ if self.draws_line() => "Space: flip corner. Backspace: undo. Esc: end wire.",
             _ if self.drags_until_click() => "Click to place. Esc to cancel.",
             _ if self.is_held() => "",
-            _ if self.routing.is_under_way() && self.tool == "tune" => {
-                "Move to add length, then click. Esc to \
-                stop."
-            }
+            _ if self.routing.is_under_way() && self.tool == "tune" => "Move to add length, then click. Esc to stop.",
             _ if self.routing.is_under_way() => "Click corners, then a pad. Esc to stop.",
             _ if self.in_footprint() => self.footprint_note(),
             _ if self.in_symbol() => self.symbol_note(),

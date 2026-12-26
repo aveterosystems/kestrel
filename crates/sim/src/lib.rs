@@ -40,10 +40,10 @@ mod stack;
 extern crate self as ecad_sim;
 
 pub use control::Control;
-pub use heat::{Heat, HotPlace, PartResult};
+pub use heat::{CableResult, Heat, HotPlace, PartResult};
 pub use map::{Map, MapSquare};
 pub use power::{HoleResult, LayerLoss, LoadResult, Place, Power, SourceResult, Spot};
 pub use problem::{Failure, Problem};
 pub use session::{Aim, Background, News, Resistance, Results, Solver, Study};
 pub use setup::*;
-pub use stack::odd_hole;
+pub use stack::{OuterLayer, odd_hole, outer_copper};

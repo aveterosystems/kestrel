@@ -16,7 +16,7 @@ use crate::{Failure, Problem};
 
 /// What stays the same however fine the mesh is.
 pub(crate) struct Shape {
-    pub(super) stack: Stack,
+    pub(crate) stack: Stack,
     pub(super) outline: Outlines,
     /// The copper of each layer.
     pub(super) copper: Vec<Outlines>,

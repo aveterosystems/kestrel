@@ -12,7 +12,7 @@ use crate::holes::{Hole, ring_ties};
 use crate::mesh::Sheet;
 
 /// W/mK of tin and silver solder.
-const SOLDER: f64 = 58.0;
+pub(super) const SOLDER: f64 = 58.0;
 
 /// The ties of a hole to the copper of each layer it meets, and to one plane of laminate. Its own
 /// value is still `u32::MAX`.

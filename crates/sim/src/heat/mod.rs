@@ -8,24 +8,38 @@
 //! - `shape` holds what does not depend on the mesh, with the board's `outline`. `planes` cuts the
 //!   laminate into slabs.
 //! - `building` puts the equations together. `layers` joins each copper layer to what it lies on, by
-//!   the `contact` between the two and the `fringe` that spreads from its edges. `plated` adds the holes and `parts` the sources of heat.
+//!   the `contact` between the two and the `fringe` that spreads from its edges. `plated` adds the holes, `parts` the sources of heat and
+//!   `cables` what leaves the board by `wire`.
 //!   `shares` divides areas and heat among the values around them. `model` holds the outcome.
-//! - `solving` finds the temperatures, with the cooling that `air` works out.
-//! - `results` turns them into answers.
+//! - `solving` finds the temperatures, with the cooling that `air` works out for the hot `patch` of each face
+//!   the `warm_air` that lies over the rest of it, and the `wind` that blows along it from a known side,
+//!   stirred by the `bumps` in its way.
+//! - `results` turns them into answers, with the `doubt` that comes from what is not known about the board.
 
 mod air;
+mod body;
+mod body_air;
 mod building;
+mod bumps;
+mod cables;
 mod contact;
+mod doubt;
 mod fringe;
 mod layers;
 mod model;
+mod network;
+mod package;
 mod parts;
+mod patch;
 mod planes;
 mod plated;
 mod results;
 mod shape;
 mod shares;
 mod solving;
+mod warm_air;
+mod wind;
+mod wire;
 
 use ecad_model::{LayerId, Point};
 
@@ -33,7 +47,7 @@ use crate::map::Map;
 
 pub(crate) use model::Model;
 pub(crate) use shape::Shape;
-pub(crate) use solving::{State, too_hot};
+pub(crate) use solving::{GOAL, ROUGH, State, too_hot};
 
 /// W/mK. Foil and plating are slightly below pure copper's 401.
 const COPPER: f64 = 390.0;
@@ -47,13 +61,16 @@ pub struct Heat {
     /// °C on each copper layer: first the board itself, then the copper, to be drawn in that order.
     pub maps: Vec<Map>,
     pub parts: Vec<PartResult>,
+    /// One for each cable of the setup, in the same order.
+    pub cables: Vec<CableResult>,
     /// Hottest first, some distance apart.
     pub hottest: Vec<HotPlace>,
     /// Watts put in by parts and by loss in the copper.
     pub from_parts: f64,
     pub from_copper: f64,
-    /// Watts that leave by the top, the bottom, the edges and the cases of parts.
-    pub out: [f64; 4],
+    /// Watts that leave by the top, the bottom, the edges, the cases of parts and the cables. Cables that carry much
+    /// current may bring some instead, which is then below zero.
+    pub out: [f64; 5],
     /// Estimated error of the temperature rise, as a share of it: an average over the board, from the
     /// squares. The slices of laminate add up to about 2 % near small hot pads.
     pub error: f64,
@@ -78,8 +95,26 @@ pub struct PartResult {
     pub board: f64,
     /// °C of the hottest spot under its pads.
     pub hottest: f64,
+    /// °C of the part's top when its body is known: at its middle if the setup has a figure to there, or else on average.
+    pub top: Option<f64>,
     /// °C inside the part, when its thermal figures are known.
     pub junction: Option<f64>,
+    /// Kelvin by which the hottest spot may well be off either way, as in [`HotPlace::within`].
+    pub within: f64,
+}
+
+/// What the wires of one cable do.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CableResult {
+    pub part: String,
+    /// Watts they take off the board together, or below zero what they bring.
+    pub watts: f64,
+    /// The most that any one of them carries.
+    pub amps: f64,
+    /// °C where the warmest of them leaves its pad.
+    pub end: f64,
+    /// °C of the warmest far from the board, where only its own current warms it.
+    pub far: f64,
 }
 
 /// One of the hottest places on the copper.
@@ -88,4 +123,7 @@ pub struct HotPlace {
     pub at: Point,
     pub layer: LayerId,
     pub celsius: f64,
+    /// Kelvin by which it may well be off either way: from the copper as it was made, the laminate, the plating,
+    /// the air's cooling and the mesh.
+    pub within: f64,
 }

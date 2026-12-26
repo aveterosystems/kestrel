@@ -74,7 +74,11 @@ impl Workspace {
         change: &LayerChange,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        let name = format!("{}{}", signal_name(&self.design, signal), self.near_part(change.at));
+        let name = format!(
+            "{}{}",
+            signal_name(&self.design, signal),
+            self.near_part(change.at, None)
+        );
         let small = change.lost.map_or(String::new(), share);
         let at = change.at;
         let lines = &self.simulation.lines;

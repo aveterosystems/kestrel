@@ -5,13 +5,15 @@ use std::sync::Arc;
 use ecad_model::{Board, LayerId, NetId, StackKind, Via, mm, to_mm};
 
 use crate::Problem;
-use crate::setup::Setup;
+use crate::setup::{OuterCopper, Setup};
 
 #[derive(Clone, Debug)]
 pub(crate) struct CopperLayer {
     pub id: LayerId,
     pub name: String,
     pub thickness: f64,
+    /// Metres that may lie on top of that, because nobody said whether the plating is in it.
+    pub more: f64,
     /// Depth of its middle below the top of the board.
     pub depth: f64,
 }
@@ -46,6 +48,12 @@ impl Stack {
             bare: [0.0; 2],
         };
         let (mut depth, mut gap) = (0.0, 0.0);
+        let sheets = board.stackup.iter().filter_map(|s| match s.kind {
+            StackKind::Copper(id) => Some(id),
+            _ => None,
+        });
+        let sheets: Vec<LayerId> = sheets.collect();
+        let plating = setup.copper.plating_um * 1e-6;
         for s in board.stackup.iter() {
             let mut thickness = to_mm(s.thickness) * 1e-3;
             match s.kind {
@@ -62,8 +70,14 @@ impl Stack {
                 }
                 StackKind::Copper(id) => {
                     let name = board.layers.get(id.0 as usize).map_or(&s.name, |l| &l.name).to_string();
-                    if let Some(um) = setup.copper.thickness_um.get(&name) {
-                        thickness = um * 1e-6;
+                    let mut more = 0.0;
+                    // A board with copper on one side alone has no plated holes.
+                    let plated = sheets.len() > 1 && [sheets.first(), sheets.last()].contains(&Some(&id));
+                    match (setup.copper.thickness_um.get(&name), setup.copper.outer) {
+                        (Some(um), _) => thickness = um * 1e-6,
+                        (None, None) if plated => more = plating,
+                        (None, Some(OuterCopper::Foil)) if plated && thickness > 0.0 => thickness += plating,
+                        _ => {}
                     }
                     if thickness <= 0.0 {
                         problems.push(Problem::new(format!(
@@ -79,6 +93,7 @@ impl Stack {
                         id,
                         name,
                         thickness,
+                        more,
                         depth: depth + thickness / 2.0,
                     });
                     depth += thickness;
@@ -114,6 +129,34 @@ impl Stack {
         let (a, b) = (at(a), at(b));
         a.min(b)..a.max(b) + 1
     }
+}
+
+/// An outer layer of copper, as it counts.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OuterLayer {
+    pub name: String,
+    pub um: f64,
+    /// Nobody said whether the plating is in it.
+    pub unsure: bool,
+}
+
+/// The copper on the outside of the board, as it counts with this setup. Nothing when the stackup is not whole.
+pub fn outer_copper(board: &Board, setup: &Setup) -> Vec<OuterLayer> {
+    let Ok(stack) = Stack::new(board, setup) else {
+        return vec![];
+    };
+    let last = stack.copper.len().saturating_sub(1);
+    let outer = stack
+        .copper
+        .into_iter()
+        .enumerate()
+        .filter(|&(i, _)| i == 0 || i == last);
+    let one = |(_, c): (usize, CopperLayer)| OuterLayer {
+        name: c.name,
+        um: c.thickness * 1e6,
+        unsure: c.more > 0.0,
+    };
+    outer.map(one).collect()
 }
 
 /// The hole cannot be real. Some files hold a stand-in for a missing size.
@@ -166,4 +209,29 @@ pub(crate) fn unfilled(board: &Board, net: Option<NetId>) -> Vec<Problem> {
             }
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::small_boards::board;
+
+    #[test]
+    fn plating_lies_on_the_outside_when_the_stackup_gives_the_foil() {
+        let um = |layers: usize, setup: &Setup| -> Vec<(i64, bool)> {
+            let stack = Stack::new(&board(layers, 35.0, 1.6), setup).unwrap();
+            let one = |c: &CopperLayer| ((c.thickness * 1e6).round() as i64, c.more > 0.0);
+            stack.copper.iter().map(one).collect()
+        };
+        let mut setup = Setup::default();
+        assert_eq!(um(4, &setup), [(35, true), (35, false), (35, false), (35, true)]);
+        setup.copper.outer = Some(OuterCopper::Finished);
+        assert_eq!(um(4, &setup), [(35, false); 4]);
+        setup.copper.outer = Some(OuterCopper::Foil);
+        assert_eq!(um(4, &setup), [(55, false), (35, false), (35, false), (55, false)]);
+        assert_eq!(um(1, &setup), [(35, false)]);
+        // A thickness that was measured is what is there.
+        setup.copper.thickness_um.insert("F.Cu".into(), 41.0);
+        assert_eq!(um(2, &setup), [(41, false), (55, false)]);
+    }
 }

@@ -1,13 +1,13 @@
 //! The result in one figure, or why there is none yet.
 
 use ecad_model::{LayerId, NetId, Point};
-use gpui::{AnyElement, Context, Div, Stateful, prelude::*};
+use gpui::{AnyElement, Context, Div, Stateful, div, prelude::*};
 
 use crate::{
     design::names::net_short,
     simulate::{
         Answer, MOST_LOST, ResultKind,
-        figures::{millivolts, show},
+        figures::{likely, millivolts, show},
         is_ground,
         signals::Scope,
         trial::EACH_IN_WORDS,
@@ -48,7 +48,7 @@ impl Workspace {
             ResultKind::Current => self.busiest_place(answer, net, cx),
             _ => self.most_lost(answer, net, cx),
         };
-        found.unwrap_or_else(|| {
+        let found = found.unwrap_or_else(|| {
             let full = self.full_net_name(net);
             let about = if is_ground(&full) && answer.is_trial {
                 format!("Return path. Colours show the voltage rise with {EACH_IN_WORDS} per part.")
@@ -58,12 +58,21 @@ impl Workspace {
                 "No loads on this net yet.".to_owned()
             };
             self.heading(net_short(&full), about, vec![])
-        })
+        });
+        let old = simulation.is_old(answer, &self.design);
+        div().when(old, |s| s.opacity(0.5)).child(found).into_any_element()
     }
 
     fn hottest_point(&self, answer: &Answer, cx: &mut Context<Self>) -> Option<AnyElement> {
         let hot = answer.results.heat.as_ref()?.hottest.first()?;
-        let about = format!("Hottest point,{}", self.near_part(hot.at));
+        let mut about = format!(
+            "Hottest point,{}. Likely {}.",
+            self.near_part(hot.at, Some(hot.layer)),
+            likely(hot.celsius, hot.within)
+        );
+        if let Some(w) = &answer.results.unmeasured {
+            about = format!("{about} {w}");
+        }
         let buttons = self.place_buttons(hot.at, Some(hot.layer), cx);
         Some(self.heading(show(ResultKind::Heat, hot.celsius), about, buttons))
     }
@@ -71,7 +80,11 @@ impl Workspace {
     fn busiest_place(&self, answer: &Answer, net: NetId, cx: &mut Context<Self>) -> Option<AnyElement> {
         let power = answer.results.power.as_ref()?;
         let worst = power.worst.iter().find(|w| w.net == net)?;
-        let mut about = format!("Highest current density,{}. {}.", self.near_part(worst.at), worst.cause);
+        let mut about = format!(
+            "Highest current density,{}. {}.",
+            self.near_part(worst.at, worst.layer),
+            worst.cause
+        );
         if answer.is_trial {
             about += &format!(" Assumes {EACH_IN_WORDS} per part. {GIVE_CURRENTS}");
         }

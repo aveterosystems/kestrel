@@ -1,9 +1,10 @@
 //! What every result takes for granted and leaves out, in words.
 
 use super::Study;
-use crate::setup::{Setup, Standing};
+use crate::setup::{OuterCopper, Setup, Standing, WindFrom};
+use crate::stack::OuterLayer;
 
-pub(super) fn assumptions(setup: &Setup, study: Study) -> Vec<String> {
+pub(super) fn assumptions(setup: &Setup, outer: &[OuterLayer], study: Study) -> Vec<String> {
     let mut out = Vec::new();
     let (c, air, lam) = (&setup.copper, &setup.air, &setup.laminate);
     let given: Vec<&str> = c.thickness_um.keys().map(String::as_str).collect();
@@ -11,6 +12,18 @@ pub(super) fn assumptions(setup: &Setup, study: Study) -> Vec<String> {
         [] => "Copper and laminate thickness from the stackup.".into(),
         names => format!("Thickness from the stackup, except copper on {}.", names.join(", ")),
     });
+    if outer.iter().any(|l| l.unsure) {
+        out.push(
+            "Outer copper in the stackup is assumed finished. If it's the foil before plating, there's more \
+                copper and the board runs cooler."
+                .into(),
+        );
+    } else if c.outer == Some(OuterCopper::Foil) {
+        out.push(format!(
+            "Outer copper in the stackup is foil, plus {} µm of plating.",
+            c.plating_um
+        ));
+    }
     out.push(format!(
         "Plating of {} µm, added outside the drill size. Vias aren't filled.",
         c.plating_um
@@ -54,12 +67,12 @@ pub(super) fn assumptions(setup: &Setup, study: Study) -> Vec<String> {
     if study != Study::Power {
         let way = match air.board {
             Standing::Flat => "lies flat",
-            Standing::Upright => "stands upright",
+            Standing::Upright => "stands upright as drawn",
         };
-        let moving = if air.speed > 0.0 {
-            format!("moving at {} m/s along the board", air.speed)
-        } else {
-            "still".into()
+        let moving = match air.wind_from {
+            _ if air.speed <= 0.0 => "still".into(),
+            None => format!("moving at {} m/s along the board", air.speed),
+            Some(from) => format!("blowing from the {} at {} m/s", side(from), air.speed),
         };
         out.push(match air.film {
             None => format!(
@@ -80,8 +93,50 @@ pub(super) fn assumptions(setup: &Setup, study: Study) -> Vec<String> {
             lam.through, lam.along
         ));
         out.push("Each part's heat is spread evenly over its pads.".into());
+        if !setup.cables.is_empty() {
+            out.push(
+                "Cables: one long, straight, level wire per pin in still air. The connector isn't modelled.".into(),
+            );
+        }
     }
     out
+}
+
+fn side(from: WindFrom) -> &'static str {
+    match from {
+        WindFrom::Left => "left",
+        WindFrom::Right => "right",
+        WindFrom::Top => "top",
+        WindFrom::Bottom => "bottom",
+    }
+}
+
+/// The boards on which our temperatures were held against measurements: the areas of one face in square metres,
+/// the most copper layers, the largest rise in kelvin and the fastest air in metres per second.
+const MEASURED_M2: std::ops::RangeInclusive<f64> = 0.008..=0.053;
+const MEASURED_LAYERS: usize = 8;
+const MEASURED_RISE: f64 = 115.0;
+const MEASURED_SPEED: f64 = 4.0;
+
+/// What of a question has never been held against a measurement, in words.
+pub(super) fn unmeasured(setup: &Setup, face_m2: f64, layers: usize, hottest: f64) -> Option<String> {
+    let air = &setup.air;
+    let rise = hottest - air.ambient_c;
+    let small = face_m2 < *MEASURED_M2.start();
+    let what: Vec<&str> = [
+        (air.speed > 0.0 && air.wind_from.is_none(), "an unknown wind direction"),
+        (air.speed > MEASURED_SPEED, "air this fast"),
+        (small, "a board this small"),
+        (!small && !MEASURED_M2.contains(&face_m2), "a board this large"),
+        (layers > MEASURED_LAYERS, "a board with this many layers"),
+        (rise > MEASURED_RISE, "a board this hot"),
+        (!setup.cables.is_empty(), "a cable of a known size"),
+    ]
+    .into_iter()
+    .filter(|w| w.0)
+    .map(|w| w.1)
+    .collect();
+    (!what.is_empty()).then(|| format!("Not checked against measurements for {}.", what.join(" or ")))
 }
 
 pub(super) fn left_out(setup: &Setup, study: Study) -> Vec<String> {
@@ -91,10 +146,30 @@ pub(super) fn left_out(setup: &Setup, study: Study) -> Vec<String> {
         out.push("Tracks at drawn width. Etched tracks are slightly narrower.".into());
     }
     if study != Study::Power {
-        out.push("Enclosures, heatsinks, nearby boards and heat through cables aren't included.".into());
+        let cabled: Vec<&str> = setup.cables.iter().map(|c| &*c.part).collect();
+        out.push(if cabled.is_empty() {
+            "Enclosures, heatsinks, nearby boards and heat through cables aren't included.".into()
+        } else {
+            format!(
+                "Enclosures, heatsinks, nearby boards and cables other than at {} aren't included.",
+                cabled.join(", ")
+            )
+        });
         out.push("Parts don't block air or radiate unless they have a junction-to-case value.".into());
         if setup.air.film.is_none() {
-            out.push("Cooling is even across each face, so a single hot spot on a cool board can read high.".into());
+            out.push("Still-air cooling is based on the size of the warm area.".into());
+            if setup.air.speed > 0.0 {
+                out.push(
+                    match setup.air.wind_from {
+                        None => {
+                            "Every part gets unheated air. Set the wind direction to include heating from \
+                            upstream parts."
+                        }
+                        Some(_) => "Tall parts add turbulence but don't shelter what's behind them.",
+                    }
+                    .into(),
+                );
+            }
         }
         let heated = |part: &str| setup.parts.iter().any(|p| p.part == part);
         let mut cold: Vec<&str> = Vec::new();
@@ -116,4 +191,33 @@ pub(super) fn left_out(setup: &Setup, study: Study) -> Vec<String> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_was_never_measured_is_told_in_one_sentence() {
+        let setup = Setup::default();
+        let warm = setup.air.ambient_c + 20.0;
+        assert_eq!(unmeasured(&setup, 0.02, 4, warm), None);
+        assert_eq!(
+            unmeasured(&setup, 0.001, 4, setup.air.ambient_c + 130.0).unwrap(),
+            "Not checked against measurements for a board this small or a board this hot."
+        );
+        assert!(unmeasured(&setup, 0.1, 4, warm).unwrap().contains("a board this large"));
+        assert!(unmeasured(&setup, 0.02, 10, warm).unwrap().contains("this many layers"));
+        let mut windy = setup.clone();
+        windy.air.speed = 1.0;
+        assert!(
+            unmeasured(&windy, 0.02, 4, warm)
+                .unwrap()
+                .contains("an unknown wind direction")
+        );
+        windy.air.wind_from = Some(WindFrom::Left);
+        assert_eq!(unmeasured(&windy, 0.02, 4, warm), None);
+        windy.air.speed = 8.0;
+        assert!(unmeasured(&windy, 0.02, 4, warm).unwrap().contains("air this fast"));
+    }
 }

@@ -3,12 +3,17 @@
 //!
 //! - `resistance` measures copper of simple shapes, and a via.
 //! - `plates` and `strips` warm up copper by a part on it, and `strips` also by its own current.
-//! - `vias` takes heat through a board.
+//! - `still_air` warms boards that lie or stand in still air.
+//! - `vias` takes heat through a board, and `bodies` across the gap under a part.
+//! - `cables` lets heat out, or in, by a wire at the end of a strip.
 
+mod bodies;
+mod cables;
 mod plates;
 mod resistance;
 #[path = "../small_boards/mod.rs"]
 mod small_boards;
+mod still_air;
 mod strips;
 mod vias;
 
@@ -31,6 +36,10 @@ pub(crate) fn setup() -> Setup {
     s.air.ambient_c = 20.0;
     // A perfect joint, as the formulas assume.
     s.copper.joint = 1e-15;
+    s.laminate = Laminate {
+        through: 0.29,
+        along: 0.81,
+    };
     s
 }
 

@@ -5,14 +5,16 @@ use std::collections::HashSet;
 use ecad_model::Point;
 use rayon::prelude::*;
 
-use super::model::{Heated, Model};
+use super::doubt::Doubt;
+use super::model::{CASE, Face, Heated, Inside, Model};
 use super::shape::Shape;
-use super::solving::State;
+use super::shares::spread_at;
+use super::solving::{Cooling, State};
 use super::{COPPER, FINEST, Heat, HotPlace, PartResult};
 use crate::map::Map;
 use crate::mesh::{CAUTION, Key, Sheet, worst_squares};
 use crate::power::Lost;
-use crate::setup::Setup;
+use crate::setup::{PartHeat, Setup};
 
 impl Model {
     /// Turns the solved values into answers, with the squares to split for better ones: by copper
@@ -22,28 +24,26 @@ impl Model {
         setup: &Setup,
         shape: &Shape,
         copper: &[Lost],
-        cooling: &[f64],
+        cooling: &[Cooling],
         state: &State,
+        doubt: &Doubt,
     ) -> (Heat, Vec<HashSet<Key>>) {
         let ambient = setup.air.ambient_c;
         let mut heat = Heat {
             from_parts: setup.parts.iter().map(|p| p.watts).sum(),
-            from_copper: copper.iter().map(|c| c.2).sum(),
+            // An empty sum is minus zero, which would be shown as such.
+            from_copper: copper.iter().map(|c| c.2).sum::<f64>() + 0.0,
             ..Default::default()
         };
-        for (f, g) in self.faces.iter().zip(cooling) {
-            heat.out[f.way] += g * state.rise[f.value as usize];
+        for (f, c) in self.faces.iter().zip(cooling) {
+            heat.out[f.way] += c.watts(state.rise[f.value as usize]);
         }
+        heat.cables = self.cable_results(setup, cooling, &state.rise);
+        let brought: f64 = heat.cables.iter().map(|c| (-c.watts).max(0.0)).sum();
         let given = heat.from_parts + heat.from_copper;
         if given > 0.0 {
-            heat.imbalance = (heat.out.iter().sum::<f64>() - given).abs() / given;
+            heat.imbalance = (heat.out.iter().sum::<f64>() - given).abs() / (given + brought);
         }
-        heat.parts = self
-            .parts
-            .iter()
-            .map(|p| part_result(p, &state.rise, ambient))
-            .collect();
-
         let sheets: Vec<(&Sheet, usize)> = self.sheets().collect();
         let nodes: Vec<Vec<f64>> = sheets
             .par_iter()
@@ -56,11 +56,27 @@ impl Model {
         if work > 0.0 {
             heat.error = CAUTION * errors.iter().flatten().sum::<f64>() / work;
         }
+        let within = |values: &[(u32, f64)]| doubt.share(&state.rise, values).hypot(heat.error);
+        let part = |(p, set): (&Heated, &PartHeat)| {
+            let chip = |i: &Inside| Some(ambient + state.rise[i.value] + set.watts * i.to_chip?);
+            let junction = p.inside.as_ref().and_then(chip);
+            PartResult {
+                top: self
+                    .top_of(p, set, junction.map(|t| t - ambient), &state.rise, cooling)
+                    .map(|t| ambient + t),
+                junction,
+                ..part_result(p, &state.rise, ambient, within)
+            }
+        };
+        heat.parts = self.parts.iter().zip(&setup.parts).map(part).collect();
         let foils = self.copper.iter().map(|s| (&*s.0, FINEST[0]));
         let meshes = foils.chain([(&*self.board.0, FINEST[1])]).zip(&errors);
         let meshes: Vec<_> = meshes.map(|((s, finest), e)| (s, &e[..], finest)).collect();
         heat.maps = self.maps(shape, &nodes, ambient);
         heat.hottest = self.hottest(&heat.maps);
+        for h in &mut heat.hottest {
+            h.within = within(&self.around(shape, h)) * (h.celsius - ambient);
+        }
         (heat, worst_squares(&meshes))
     }
 
@@ -108,6 +124,38 @@ impl Model {
         maps
     }
 
+    /// The rise of the top of a part's body. The data sheet's figure from the chip to the middle of the top is for all the
+    /// heat that goes that way, which is what the body sheds. Without it, it is that of the body on average.
+    fn top_of(
+        &self,
+        part: &Heated,
+        set: &PartHeat,
+        chip: Option<f64>,
+        rise: &[f64],
+        cooling: &[Cooling],
+    ) -> Option<f64> {
+        let inside = part.inside.as_ref()?;
+        inside.case.as_ref()?;
+        let own = |f: &Face| f.way == CASE && f.value as usize == inside.value;
+        let face = self.faces.iter().position(own)?;
+        let shed = cooling[face].watts(rise[inside.value]);
+        let from_chip = chip.zip(set.junction_to_case).map(|(chip, ohms)| chip - ohms * shed);
+        Some(from_chip.unwrap_or(rise[inside.value]))
+    }
+
+    /// The values around a hot place: those of the copper there, or of the laminate beside its layer.
+    fn around(&self, shape: &Shape, hot: &HotPlace) -> Vec<(u32, f64)> {
+        let at = [hot.at.x as f64, hot.at.y as f64];
+        let layer = shape.stack.copper.iter().position(|c| c.id == hot.layer).unwrap_or(0);
+        let (copper, first) = &self.copper[layer];
+        let (sheet, first) = match self.planes.above[layer].or(self.planes.below[layer]) {
+            Some(plane) if copper.find(at).is_none() => (&self.board.0, self.board.1 + plane * self.board.0.free),
+            _ => (copper, *first),
+        };
+        let values = spread_at(sheet, at).into_iter();
+        values.map(|(i, w)| (first as u32 + i, w)).collect()
+    }
+
     /// The hottest places, a tenth of the board apart.
     fn hottest(&self, maps: &[Map]) -> Vec<HotPlace> {
         const MOST: usize = 5;
@@ -119,6 +167,7 @@ impl Model {
                     at: Point::new((s.min[0] + s.side / 2.0) as i64, (s.min[1] + s.side / 2.0) as i64),
                     layer: map.layer,
                     celsius: s.values.iter().sum::<f64>() / 4.0,
+                    within: 0.0,
                 })
                 .collect();
             own.sort_by(|a, b| b.celsius.total_cmp(&a.celsius));
@@ -135,13 +184,18 @@ impl Model {
     }
 }
 
-fn part_result(p: &Heated, rise: &[f64], ambient: f64) -> PartResult {
+/// What a part does to the board.
+fn part_result(p: &Heated, rise: &[f64], ambient: f64, within: impl Fn(&[(u32, f64)]) -> f64) -> PartResult {
     let rises = p.under.iter().map(|&(i, _)| rise[i as usize]);
+    let hottest = rises.fold(f64::MIN, f64::max);
+    let board: f64 = p.under.iter().map(|&(i, w)| w * rise[i as usize]).sum();
     PartResult {
         part: p.name.clone(),
         at: p.at,
-        board: ambient + p.under.iter().map(|&(i, w)| w * rise[i as usize]).sum::<f64>(),
-        hottest: ambient + rises.fold(f64::MIN, f64::max),
-        junction: p.junction.map(|j| ambient + rise[j]),
+        board: ambient + board,
+        within: within(&p.under) * hottest,
+        hottest: ambient + hottest,
+        top: None,
+        junction: None,
     }
 }

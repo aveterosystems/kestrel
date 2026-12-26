@@ -16,7 +16,7 @@ use i_overlay::core::fill_rule::FillRule;
 
 pub(crate) use curves::{bezier, circle, rounded_box};
 pub(crate) use items::{pad, pad_centre, shape, via_pad};
-pub(crate) use joining::{join, pieces};
+pub(crate) use joining::{area, combined, join, pieces};
 #[cfg(test)]
 pub(crate) use strokes::capsule;
 
