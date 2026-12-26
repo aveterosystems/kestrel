@@ -14,7 +14,7 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/step` | Turning the solids in STEP files into coloured triangles, and writing STEP files | nothing here |
 | `crates/render` | Drawing on the GPU with wgpu, 2D and 3D | model, nets, text, step |
 | `crates/connect` | Which copper is joined, and the ratsnest of what is not | model |
-| `crates/rules` | What the design rules ask for between two things. The one place that answers it. | model |
+| `crates/rules` | What the design rules ask for between two things, and what single nets ask for themselves. The one place that answers it. | model |
 | `crates/check` | Design rule checks (`drc`) and electrical rule checks (`erc`) | model, nets, connect, rules, sim |
 | `crates/fill` | Filling copper areas | model, rules |
 | `crates/edit` | Every change to a board or a schematic as a command, with undo | model, rules, nets |

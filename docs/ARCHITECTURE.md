@@ -113,6 +113,26 @@ The copper of areas follows from the rest of the board, so it is not part of wha
 - While something is under way the board must not change under it. So copper areas wait, and every command that edits, a new selection and another view end it first: a track is laid as far as clicks have fixed it, and a drag goes back.
 - Commands that only mean something then have the place `Routing`. Their keys count before all others, so they may be the same as those of other commands.
 
+### What a net asks for itself
+
+`Rules::net_rules` in `crates/rules` gives what one net asks for, `in_force` what counts for it and who says so: the net, its class, the board, or another rule by its name. `change_nets` makes one step for `edit` out of new settings of any number of nets, or says why it can't.
+
+- **What KiCad knows** (widths, vias, clearance, layers, length, count of vias, how pads join areas) stands in the project's `.kicad_dru` as rules. A rule there that names one net and asks for nothing else is that net's setting, whoever wrote it. All other text stays as it is. A file with mistakes isn't written.
+- **The last rule that fits decides**, figure by figure, so a net's own rules go after the others. A rule for a place, such as inside a courtyard, stays behind them, as it is meant to be the exception.
+- **The rest** is in `<name>.kestrel` under `net_routing`, by the net's name: whether loops stay, the order of the pads, the priority and the neck-down.
+- **Priority only sorts** the nets that are left to route (`Connectivity::nets_to_route`). There is no autorouter yet, so it does nothing else.
+- **A daisy chain or a star** changes the lines still to route, and which pad a route finishes at. Copper that is there counts as joined, whatever the order.
+- **A neck-down** is a narrower start or end of a track, laid only where the full width doesn't fit. Its length counts from the pad's edge, and the check complains when it is longer than the net allows.
+
+A net with a new name takes its settings along. Those of a net that is gone stay, and `nets_gone` lists them.
+
+Where KiCad answers otherwise:
+
+- **It can't limit how long a neck-down is.** Where the narrow width is below the net's least, a second rule allows it for whatever touches a courtyard. So KiCad lets a long one through, and reports one at a part without a courtyard or wholly outside it. That rule is written with the net's settings, and not again when only its class changes.
+- **It measures the length of a net otherwise** at pads and vias, by up to 0.5 mm on the demo boards.
+
+Two limits come with KiCad's rules. A limit for via holes also counts for the holes of the net's pads. A net can't have rules when its name has `${` in it, ends in `\`, or would also fit another net.
+
 ### How the history works
 
 `History` in `crates/edit` keeps the steps that are done and those that were undone. A step holds what it changed as it was before, and nothing of the rest of the board. `version()` is the number of the last step that is done, so the board is as saved when it is the number that was saved.
@@ -251,7 +271,10 @@ All paths are below `crates/app/src`.
 | The width of each impedance on every layer | `board_setup/stack/impedance.rs`, `board_setup/stack/widths.rs` |
 | What a change to the stack does | `command/stack/` in `crates/edit/src`, `write/stackup.rs` in `crates/kicad/src` |
 | The spans vias may have: the table, a new one, and the bars beside the drawing | `board_setup/stack/spans.rs`, `board_setup/stack/new_span.rs`, `board_setup/stack/bars.rs`; `board/spans.rs` in `crates/model/src`, `drc/checks/via_spans.rs` in `crates/check/src` |
-| What KiCad has no place for, in `<name>.kestrel` | `design/project_file.rs` |
+| What KiCad has no place for, in `<name>.kestrel` | `design/project_file/`, with what nets ask for in `net_routing.rs` |
+| What single nets ask for | `net/` in `crates/rules/src`, saved by `design/rules_file.rs` |
+| The order in which pads are joined | `ratsnest/order.rs` in `crates/connect/src` |
+| Neck-downs: laying and checking them | `route/neck.rs` in `crates/route/src`, `drc/checks/neck_downs/` in `crates/check/src` |
 | Signal checks: return paths and crosstalk, which nets and the limits | `board_setup/signals.rs`; `drc/signals/` in `crates/check/src`, `command/signal_checks.rs` in `crates/edit/src` |
 | Adding and removing copper layers | `board_setup/stack/pairs.rs`, then `editing/relayer.rs` and `design/relayered.rs`; `command/stack/layers.rs` in `crates/edit/src`, `write/relayer/` in `crates/kicad/src` |
 | **Over the window** | |
