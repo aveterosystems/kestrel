@@ -1,5 +1,5 @@
 //! Boxes for what a tool or a popover will make next, rather than for what is selected: the size of a mounting hole,
-//! how many copies an array has and where they go, and how a DXF drawing is imported.
+//! how many copies an array has and where they go, how a DXF drawing is imported, and those of `copper_jobs`.
 
 use ecad_model::MM;
 use gpui::{Context, Window};
@@ -28,6 +28,11 @@ impl Figure {
                 | Self::DxfWidth
                 | Self::DxfX
                 | Self::DxfY
+                | Self::TeardropLength
+                | Self::TeardropLongest
+                | Self::TeardropWidth
+                | Self::TeardropWidest
+                | Self::Pitch
         )
     }
 }
@@ -50,6 +55,11 @@ impl Workspace {
             Figure::DxfWidth => self.dxf.width as f64,
             Figure::DxfX => self.dxf.offset.x as f64,
             Figure::DxfY => self.dxf.offset.y as f64,
+            Figure::TeardropLength => self.teardrop_setup().round.length_ratio,
+            Figure::TeardropLongest => self.teardrop_setup().round.max_length as f64,
+            Figure::TeardropWidth => self.teardrop_setup().round.width_ratio,
+            Figure::TeardropWidest => self.teardrop_setup().round.max_width as f64,
+            Figure::Pitch => self.copper_jobs.pitch as f64,
             _ => return None,
         })
     }
@@ -90,6 +100,9 @@ impl Workspace {
             Ok(n) if n.fract() == 0.0 && (1.0..=1000.0).contains(&n) => Ok(n as u32),
             _ => Err("A count is a whole number from 1 to 1000."),
         };
+        if let Some(set) = self.set_copper_choice(figure, words)? {
+            return Ok(set);
+        }
         let array = &mut self.editing.array;
         match figure {
             Figure::HoleSize => {

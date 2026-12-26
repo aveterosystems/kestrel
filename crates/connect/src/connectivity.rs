@@ -9,7 +9,7 @@ use crate::carried;
 use crate::clusters::clusters;
 use crate::item::{Item, ItemId, Slot};
 use crate::items::Items;
-use crate::loose::loose_end;
+use crate::loose::{dangling_end, loose_end};
 use crate::places::Places;
 use crate::ratsnest::{Link, links};
 
@@ -169,6 +169,12 @@ impl Connectivity {
         joined
     }
 
+    /// Whether an item has copper on a layer within `reach` of a place.
+    pub fn reaches(&self, item: ItemId, p: Point, reach: f64, layer: LayerId) -> bool {
+        let slot = self.places.get(item);
+        slot.is_some_and(|slot| self.items[slot].covers(p, reach, [layer].into_iter().collect()))
+    }
+
     /// The separate pieces that the copper of a net is in.
     pub fn clusters(&self, net: NetId) -> impl Iterator<Item = Vec<ItemId>> + '_ {
         let copper = self.nets.get(net.0 as usize);
@@ -236,6 +242,20 @@ impl Connectivity {
     /// Where a track has an end that nothing meets, or a via that joins fewer than two layers.
     pub fn loose_end(&self, item: ItemId) -> Option<Point> {
         self.items[self.places.get(item)?].loose
+    }
+
+    /// Ends of tracks that nothing meets, where a short track wholly within a pad or via counts as well, as KiCad's
+    /// cleaner finds them.
+    pub fn dangling_tracks(&self) -> Vec<End> {
+        let ends = self.items.iter().filter_map(|(slot, item)| {
+            Some(End {
+                item: item.id,
+                at: dangling_end(&self.items, slot)?,
+            })
+        });
+        let mut ends: Vec<_> = ends.collect();
+        ends.sort_unstable_by_key(|end| end.item);
+        ends
     }
 
     /// Ends of tracks that nothing meets, and vias that join fewer than two layers.

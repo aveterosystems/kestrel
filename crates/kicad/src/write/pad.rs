@@ -10,6 +10,7 @@ use super::fragment::Fragment;
 use super::fresh_part::{corners, hole, kind_name, shape_name};
 use super::part::Moved;
 use super::points::at;
+use super::teardrops::{BEFORE_IN_PAD, write_teardrop};
 use super::{UNSAVED, Writer};
 use crate::board::PAD_USES;
 use crate::values::{first_number, point};
@@ -45,6 +46,7 @@ impl Writer<'_> {
                 pin_type: new.pin_type.clone(),
                 used_as: new.used_as,
                 machining: new.machining.clone(),
+                teardrop: new.teardrop,
                 src: new.src,
                 ..old.clone()
             };
@@ -70,6 +72,9 @@ impl Writer<'_> {
         if old.pin_type != new.pin_type {
             let kind = Some(&*new.pin_type).filter(|kind| !kind.is_empty());
             f.word(node, "pintype", &[&after[..], &["pinfunction"]].concat(), kind)?;
+        }
+        if old.teardrop != new.teardrop {
+            write_teardrop(f, node, BEFORE_IN_PAD, &new.teardrop)?;
         }
         if over { self.turn_pad_over(f, node) } else { Ok(()) }
     }

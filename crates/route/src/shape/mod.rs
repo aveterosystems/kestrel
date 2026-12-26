@@ -15,6 +15,6 @@ mod path;
 pub use corners::Corners;
 pub(crate) use corners::Way;
 pub(crate) use heading::{Heading, square_to, unit};
-pub(crate) use hull::{Round, around, nearest_on_ring};
+pub(crate) use hull::{Round, around, convex, nearest_on_ring};
 pub(crate) use offset::offset;
 pub(crate) use path::{Path, on_leg};

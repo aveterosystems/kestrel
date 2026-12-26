@@ -11,6 +11,7 @@ use ecad_model::*;
 use super::place::rank;
 use super::points::{at, pts};
 use super::pour::{fill_settings, hatch_offsets, join_word};
+use super::teardrops::fresh_teardrop;
 use super::text::{justify, outlines};
 use super::thing::Thing;
 use super::uuid::uuid_text;
@@ -97,7 +98,7 @@ impl Writer<'_> {
         };
         let layers = [v.span.0, v.span.1].map(|l| quote(self.names.layer(l))).join(" ");
         format!(
-            "(via{kind} {} (size {}) (drill {}){} (layers {layers}) {} {}{} {} {} {})",
+            "(via{kind} {} (size {}) (drill {}){} (layers {layers}) {} {}{} {}{} {} {})",
             at("at", v.at),
             length(v.size),
             length(v.drill),
@@ -106,6 +107,7 @@ impl Writer<'_> {
             if v.free { self.names.free() } else { "" },
             cover(&v.cover),
             self.via_padstack(v),
+            fresh_teardrop(&v.teardrop),
             self.names.net(v.net, false),
             name()
         )

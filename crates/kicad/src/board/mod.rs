@@ -17,6 +17,7 @@
 //! - [`footprints`], with [`pads`], their [`looks`], [`margins`] and [`models`]
 //! - [`pours`]: how a zone is filled, and how pads ask to be joined to it
 //! - [`rings`]: which layers a via or pad keeps its ring on
+//! - `teardrops`: what a pad or via asks of its teardrops
 //!
 //! Items that become the lines and texts KiCad draws for them:
 //! - [`text_boxes`], [`tables`], [`dimensions`] with their [`dimension_text`], and [`targets`]
@@ -42,6 +43,7 @@ mod shapes;
 mod stackup;
 mod tables;
 mod targets;
+mod teardrops;
 mod text_boxes;
 mod texts;
 mod tracks;

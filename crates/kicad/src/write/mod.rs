@@ -8,7 +8,7 @@
 //! `fragment` changes the text of one item, `names` knows what layers and nets are called in the file,
 //! `motion` finds how something was moved, `points` writes outlines and `pour` how zones are filled. `copper`,
 //! `zone`, `shape`, `text`, `part` and `pad` change items of their kind, `padstack` what a pad or via is on other
-//! layers, `machining` what is drilled out of it again, and `carried` moves the ones the model has only as lines
+//! layers, `machining` what is drilled out of it again, `teardrops` what a pad or via asks of its teardrops, and `carried` moves the ones the model has only as lines
 //! and texts. `fresh` and `fresh_part` write new items, `template` writes parts from their library's file, `place`
 //! puts them in, `stackup` changes what the board is made of, `uuid` names them, `groups` says who is with whom,
 //! `marks` reads what the model keeps by number, and `variants` writes how parts differ in each design variant.
@@ -37,6 +37,7 @@ mod relayer;
 mod schematic;
 mod shape;
 mod stackup;
+mod teardrops;
 mod template;
 mod text;
 mod thing;

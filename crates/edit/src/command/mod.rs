@@ -6,7 +6,8 @@
 //! `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
 //! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
 //! made of, `signal_checks` what the checks of return paths and crosstalk ask for, `test_point_checks` what those of test
-//! points ask for, and `drilling` the back drills of holes and which pads are test points.
+//! points ask for, and `drilling` the back drills of holes and which pads are test points. `teardrops` changes
+//! teardrops and what pads and vias ask of them.
 
 mod add;
 mod area;
@@ -25,6 +26,7 @@ mod reshape;
 mod setting;
 mod signal_checks;
 mod stack;
+mod teardrops;
 mod test_point_checks;
 mod units;
 mod update;
@@ -51,6 +53,7 @@ pub use lettering::{TextSetting, is_read_from_below};
 pub use setting::Setting;
 pub use signal_checks::fits as signal_checks_fit;
 pub use stack::{Relayered, SheetSetting, StackEdit, add_layers, is_symmetric, opposite, remove_layers, spans_in_use};
+pub use teardrops::Anchor;
 pub use test_point_checks::fits as test_point_checks_fit;
 pub use units::movable;
 pub(crate) use update::add_net;
@@ -160,6 +163,15 @@ pub enum Command {
     },
     /// Other design variants, or other ways for parts to differ in them.
     Variants(Variants),
+    /// What pads and vias ask of their teardrops, and the teardrops that go and come with that. Only teardrops can
+    /// be removed, and they go whether locked or not, as KiCad makes them anew whenever it likes.
+    Teardrops {
+        set: Vec<(Anchor, Teardrop)>,
+        remove: Vec<Item>,
+        add: Vec<New>,
+        /// Whether teardrops are added, which is what the step is called, or removed.
+        adding: bool,
+    },
 }
 
 /// What was done to lay tracks and vias, which is what the step is called.
@@ -170,10 +182,25 @@ pub enum Laying {
     Via,
     DragTrack,
     DragVia,
+    /// Vias of one net on a grid over an area.
+    Stitch,
+    /// Rows of vias either side of a track.
+    Shield,
+    /// What is spare of tracks and vias taken away, and what goes on in a line joined.
+    Tidy,
 }
 
 impl Laying {
-    const ALL: [Self; 5] = [Self::Route, Self::Pair, Self::Via, Self::DragTrack, Self::DragVia];
+    const ALL: [Self; 8] = [
+        Self::Route,
+        Self::Pair,
+        Self::Via,
+        Self::DragTrack,
+        Self::DragVia,
+        Self::Stitch,
+        Self::Shield,
+        Self::Tidy,
+    ];
 
     const fn name(self) -> &'static str {
         match self {
@@ -182,12 +209,15 @@ impl Laying {
             Self::Via => "Place via",
             Self::DragTrack => "Drag track",
             Self::DragVia => "Drag via",
+            Self::Stitch => "Stitch with vias",
+            Self::Shield => "Shield with vias",
+            Self::Tidy => "Tidy tracks",
         }
     }
 
-    /// Whether a step of this name is one of them.
+    /// Whether a step of this name is one of them, or of teardrops, which are known by what was done as well.
     pub(crate) fn is_name(name: &str) -> bool {
-        Self::ALL.iter().any(|what| what.name() == name)
+        Self::ALL.iter().any(|what| what.name() == name) || [true, false].iter().any(|&a| teardrops::name(a) == name)
     }
 }
 
@@ -349,6 +379,7 @@ impl Command {
             Self::TestPoints(to) => test_point_checks::change(&mut draft.board, to)?,
             Self::Reshape { change, remove, add } => locked = reshape::reshape(&mut draft, change, remove, add)?,
             Self::Variants(to) => draft.board.variants = to.clone(),
+            Self::Teardrops { set, remove, add, .. } => teardrops::change(&mut draft, set, remove, add)?,
         }
         let outcome = draft.finish(board, locked);
         let after = outcome.change.after;
@@ -385,6 +416,7 @@ impl Command {
             Self::TestPoints(_) => "Change test point checks",
             Self::Reshape { .. } => "Change shape",
             Self::Variants(_) => "Change variants",
+            Self::Teardrops { adding, .. } => teardrops::name(*adding),
         }
     }
 }

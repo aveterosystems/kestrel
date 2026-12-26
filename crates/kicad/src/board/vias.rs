@@ -1,12 +1,13 @@
 //! Vias.
 
-use ecad_model::{Cover, LayerId, LayerSet, NetId, Nm, Via, ViaKind};
+use ecad_model::{Cover, LayerId, LayerSet, NetId, Nm, Teardrop, Via, ViaKind};
 
 use super::covers::read_cover;
 use super::items::Items;
 use super::looks::FRONT;
 use super::reader::Reader;
 use super::rings::Rings;
+use super::teardrops::read_teardrop;
 use crate::Node;
 use crate::notes::Notes;
 use crate::values::{first_length, point};
@@ -16,7 +17,7 @@ impl<'a> Reader<'a> {
         let notes = &mut items.notes;
         let (mut at, mut size, mut drill, mut net) = (None, None, 0, NetId::NONE);
         let (mut free, mut locked, mut cover) = (false, false, Cover::default());
-        let (mut others, mut machining) = (Vec::new(), None);
+        let (mut others, mut machining, mut teardrop) = (Vec::new(), None, Teardrop::default());
         let (mut kind, mut ends, mut rings) = (ViaKind::Through, LayerSet::default(), Rings::default());
         for word in node.args() {
             match word.word() {
@@ -31,7 +32,7 @@ impl<'a> Reader<'a> {
                 b"locked" => locked = word.is_on(),
                 b"free" => free = word.is_on(),
                 b"padstack" => others = self.via_sizes(word),
-                b"teardrops" => notes.left_out(word),
+                b"teardrops" => teardrop = read_teardrop(word),
                 _ if read_cover(word, &mut cover) || self.machining(word, &mut machining) => {}
                 _ => rings.read(word, &self.layers, notes),
             }
@@ -61,6 +62,7 @@ impl<'a> Reader<'a> {
             net,
             free,
             cover,
+            teardrop,
             locked,
             src: Some(node.id()),
         };

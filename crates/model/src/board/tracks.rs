@@ -1,6 +1,6 @@
 //! Tracks and vias.
 
-use crate::{Arc3, Cover, LayerId, LayerSet, Machining, NetId, Nm, Point, Source};
+use crate::{Arc3, Cover, LayerId, LayerSet, Machining, NetId, Nm, Point, Source, Teardrop};
 
 /// The middle line of a track.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +50,7 @@ pub struct Via {
     /// Whether it keeps its net whatever it touches, as vias that stitch zones together do.
     pub free: bool,
     pub cover: Cover,
+    pub teardrop: Teardrop,
     pub locked: bool,
     pub src: Source,
 }

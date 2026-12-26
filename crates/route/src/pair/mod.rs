@@ -82,7 +82,7 @@ struct Run {
 /// What a run ends on.
 #[derive(Clone, Debug)]
 enum End {
-    Vias([Via; 2]),
+    Vias(Box<[Via; 2]>),
     Pads([Point; 2]),
 }
 
@@ -163,7 +163,7 @@ impl PairRoute {
                 crate::Fixed::Arrived
             }
             Some(End::Vias(vias)) => {
-                self.through(vias);
+                self.through(*vias);
                 crate::Fixed::GoesOn
             }
             None => crate::Fixed::GoesOn,

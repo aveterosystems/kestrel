@@ -3,7 +3,7 @@
 //!
 //! This file reads the project and rule files. `items` reads the board's own tree, `strays` finds in it
 //! what is on layers that the board does not have, `component_classes` reads which parts get a class by what
-//! they are, and `electrical` what the project asks of its schematic.
+//! they are, `teardrops` what the board setup says of teardrops, and `electrical` what the project asks of its schematic.
 //!
 //! The keys are those of KiCad's `pcbnew/board_design_settings.cpp`.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
@@ -12,6 +12,7 @@ mod component_classes;
 mod electrical;
 mod items;
 mod strays;
+mod teardrops;
 
 pub use electrical::load_erc_settings;
 pub(crate) use items::footprint as footprint_details;
@@ -61,6 +62,7 @@ fn from_project(json: &Value) -> DesignSettings {
         fillets_go_outside: design["zones_allow_external_fillets"].as_bool().unwrap_or(false),
         class_rules: component_classes::class_rules(&json["component_class_settings"]),
         tuning_profiles: tuning_profiles(json),
+        teardrops: teardrops::teardrop_setup(design),
         ..Default::default()
     }
 }

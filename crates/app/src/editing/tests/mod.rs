@@ -13,9 +13,11 @@
 //! - `outlining`: areas and outlines drawn by clicks, and their corners
 //! - `changing_layer`: vias on the way, and every way of asking for one
 //! - `pairs_and_tuning`: both tracks of a pair, and bends that add length
+//! - `copper_jobs`: teardrops, stitching, shielding and tidying
 
 mod changing;
 mod changing_layer;
+mod copper_jobs;
 mod drawing;
 mod grouping;
 mod hints;

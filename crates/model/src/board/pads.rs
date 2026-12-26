@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use crate::{LayerId, LayerSet, Machining, NetId, Nm, PadJoin, Point, Shape, Source};
+use crate::{LayerId, LayerSet, Machining, NetId, Nm, PadJoin, Point, Shape, Source, Teardrop};
 
 /// How a pad is made.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -92,6 +92,7 @@ pub struct Pad {
     pub paste_ratio: Option<f64>,
     pub clearance: Option<Nm>,
     pub joining: PadJoining,
+    pub teardrop: Teardrop,
     pub src: Source,
 }
 

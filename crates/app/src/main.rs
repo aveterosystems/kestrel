@@ -10,6 +10,7 @@
 //! - `editing`: changing the board, undoing it and saving it
 //! - `refilling`: filling copper areas again after each edit
 //! - `routing`: laying tracks and vias by hand, and dragging them
+//! - `copper_jobs`: teardrops, stitching and shielding with vias, and tidying tracks, over much copper at once
 //! - `board_update`: making the board as its schematic has it, and the schematic as its board has it
 //! - `compare`: what changed since an earlier version of the design
 //! - `dxf_import`: bringing a DXF drawing onto a layer of the board
@@ -47,6 +48,7 @@ mod by_hand;
 mod checks;
 mod commands;
 mod compare;
+mod copper_jobs;
 mod design;
 mod drafting;
 mod drawings;

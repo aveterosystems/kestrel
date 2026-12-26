@@ -40,7 +40,7 @@ impl PairRoute {
                 end.y + (left.1 * sign * apart).round() as i64,
             )
         };
-        Some(End::Vias([drills[0].via(at(side)), drills[1].via(at(-side))]))
+        Some(End::Vias(Box::new([drills[0].via(at(side)), drills[1].via(at(-side))])))
     }
 
     /// Whether the vias of the head, if any, have room, and whether each half keeps clear of the other half's vias,

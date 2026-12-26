@@ -2,13 +2,16 @@
 
 use std::sync::Arc;
 
-use ecad_model::{LayerSet, Machining, NetId, Nm, Pad, PadJoining, PadKind, PadLook, PadShape, PadUse, Point};
+use ecad_model::{
+    LayerSet, Machining, NetId, Nm, Pad, PadJoining, PadKind, PadLook, PadShape, PadUse, Point, Teardrop,
+};
 
 use super::looks::{FRONT, Look};
 use super::margins::Margins;
 use super::pours::read_join;
 use super::reader::Reader;
 use super::rings::Rings;
+use super::teardrops::read_teardrop;
 use crate::Node;
 use crate::notes::Notes;
 use crate::values::{angle, first_length, first_number, first_raw, point, raw_arg, shared_text};
@@ -29,6 +32,7 @@ struct Written<'a> {
     pin_type: Arc<str>,
     clearance: Option<Nm>,
     joining: PadJoining,
+    teardrop: Teardrop,
     margins: Margins,
     rings: Rings,
 }
@@ -76,6 +80,7 @@ impl<'a> Reader<'a> {
             paste_ratio: margins.paste_ratio,
             clearance: written.clearance,
             joining: written.joining,
+            teardrop: written.teardrop,
             src: Some(node.id()),
         };
         if let Some(n) = pad.others.iter().position(|look| look.layers.contains(FRONT)) {
@@ -113,7 +118,8 @@ impl<'a> Reader<'a> {
                 b"property" => written.used_as = pad_use(word),
                 // KiCad covers pads as it does without the second.
                 b"locked" | b"tenting" => {}
-                b"teardrops" | b"die_length" | b"die_delay" => notes.left_out(word),
+                b"teardrops" => written.teardrop = read_teardrop(word),
+                b"die_length" | b"die_delay" => notes.left_out(word),
                 _ if self.machining(word, &mut written.machining) => {}
                 _ if written.look.read(word, notes) => {}
                 _ if Margins::is_margin(word) => written.margins.read(word, self),

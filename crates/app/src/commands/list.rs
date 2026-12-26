@@ -184,12 +184,15 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("shape", "Line or shape", "").board(),
     cmd("outline", "Board outline", "").board(),
     cmd("testpoint", "Test point", "").later(),
-    cmd("stitch", "Via stitching", "").board().later(),
+    cmd("stitch", "Stitch with vias", "").board().also("via stitching"),
+    cmd("shield", "Shield with vias", "")
+        .board()
+        .also("via fence shielding"),
     cmd("multi", "Route several nets together", "").later(),
     cmd("fanout", "Fan out a part", "").later(),
     cmd("auto", "Route the selected nets", "").later(),
-    cmd("tidy", "Tidy tracks", "").later(),
-    cmd("tear", "Teardrops", "").later(),
+    cmd("tidy", "Tidy tracks", "").board().also("cleanup tracks and vias"),
+    cmd("tear", "Teardrops", "").board(),
     cmd("refill", "Refill all areas", "T G A").board(),
     cmd("refillchosen", "Refill", "T G R").board(),
     cmd("autorefill", "Refill after each edit", ""),

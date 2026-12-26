@@ -106,6 +106,11 @@ impl World {
     pub(crate) fn pour_at(&self, at: Point, layers: LayerSet, net: Option<NetId>) -> Option<pour::Hit> {
         self.pours.at(self.board(), at, layers, net)
     }
+
+    /// Every filled piece of any net that a place is in.
+    pub(crate) fn pours_at(&self, at: Point) -> impl Iterator<Item = pour::Hit> + '_ {
+        self.pours.all_at(self.board(), at)
+    }
 }
 
 /// A box round a leg.

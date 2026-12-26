@@ -128,6 +128,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "auto",
             "tidy",
             "stitch",
+            "shield",
             "tear",
             "",
             "refill",

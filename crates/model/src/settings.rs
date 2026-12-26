@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::{LayerId, LibraryFootprints, Nm, Point, Source};
+use crate::{LayerId, LibraryFootprints, Nm, Point, Source, TeardropSetup};
 
 /// How much a broken rule matters.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -154,6 +154,8 @@ pub struct DesignSettings {
     pub tuned: HashSet<u32>,
     pub strays: Vec<Stray>,
     pub tuning_profiles: Vec<TuningProfile>,
+    /// What new teardrops get, from the board setup.
+    pub teardrops: TeardropSetup,
     /// `None` until the libraries are read, which is not part of reading the settings.
     pub library_footprints: Option<Arc<LibraryFootprints>>,
 }
