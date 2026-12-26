@@ -137,30 +137,32 @@ pub fn what_changed(before: &Schematic, after: &Outcome) -> String {
     text + &format!("\n    now   {:?}", is.difference(&was).collect::<Vec<_>>())
 }
 
+/// Where on a sheet something can be joined.
+pub fn places(s: &Sheet) -> Vec<Point> {
+    let symbols = s.symbols.iter().flat_map(|y| {
+        let units = y.instances.iter().map(|i| i.unit).chain([y.unit]);
+        units
+            .flat_map(|u| pins(s, y, u).map(|p| y.apply(p.at)).collect::<Vec<_>>())
+            .collect::<Vec<_>>()
+    });
+    let wires = s.wires.iter().flat_map(|w| [w.start, w.end]);
+    let labels = s.labels.iter().map(|l| l.at).chain(s.no_connects.iter().copied());
+    let entries = s.bus_entries.iter().flat_map(|e| [e.0, e.1]);
+    let pins = s.children.iter().flat_map(|c| c.pins.iter().map(|p| p.at));
+    let dots = s.junctions.iter().map(|j| j.at);
+    symbols
+        .chain(wires)
+        .chain(labels)
+        .chain(entries)
+        .chain(pins)
+        .chain(dots)
+        .collect()
+}
+
 /// Whether something that moved without its wires is joined to what it was not joined to before.
 pub fn lands_on_others(before: &Schematic, after: &Schematic, items: &[SheetItem]) -> bool {
     let sheet = items[0].sheet as usize;
     let (old, new) = (&before.sheets[sheet], &after.sheets[sheet]);
-    let places = |s: &Sheet| -> Vec<Point> {
-        let symbols = s.symbols.iter().flat_map(|y| {
-            let units = y.instances.iter().map(|i| i.unit).chain([y.unit]);
-            units
-                .flat_map(|u| pins(s, y, u).map(|p| y.apply(p.at)).collect::<Vec<_>>())
-                .collect::<Vec<_>>()
-        });
-        let wires = s.wires.iter().flat_map(|w| [w.start, w.end]);
-        let labels = s.labels.iter().map(|l| l.at).chain(s.no_connects.iter().copied());
-        let entries = s.bus_entries.iter().flat_map(|e| [e.0, e.1]);
-        let pins = s.children.iter().flat_map(|c| c.pins.iter().map(|p| p.at));
-        let dots = s.junctions.iter().map(|j| j.at);
-        symbols
-            .chain(wires)
-            .chain(labels)
-            .chain(entries)
-            .chain(pins)
-            .chain(dots)
-            .collect()
-    };
     let known: BTreeSet<Point> = places(old).into_iter().collect();
     let now = places(new);
     let on_wire = |p: &Point, s: &Sheet| s.wires.iter().any(|w| ecad_nets::touches(w.start, w.end, *p, 0));

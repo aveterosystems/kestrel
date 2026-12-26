@@ -7,7 +7,7 @@ use ecad_nets::Item;
 
 use super::small::*;
 
-fn two_parts() -> Small {
+pub fn two_parts() -> Small {
     Small::default()
         .part(resistor(), "R1", 0, 0)
         .part(resistor(), "R2", 14, 0)

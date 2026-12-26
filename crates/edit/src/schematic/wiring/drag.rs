@@ -37,21 +37,8 @@ pub(in crate::schematic) fn drag(work: &mut Work, picked: &Picked, motions: &[Mo
     for (&from, &to) in moves.iter().filter(|(from, to)| from != to) {
         hanging.find(&before, &picked, from, to);
     }
-
-    hanging.take_along(&mut after);
-    let mut places: BTreeSet<Point> = moves.iter().flat_map(|(a, b)| [*a, *b]).collect();
-    let mut wiring = Wiring::on(&mut after);
-    let mut router = Router::new(&mut wiring, corners);
-    let mut touched = stretch(&before, &mut router, hanging.stretched, &picked);
-    for bridge in hanging.bridges {
-        let course = Course::between(bridge.to, bridge.from, bridge.is_level(), bridge.on_pin);
-        let path = router.best(&course, &bridge.own);
-        places.extend(&path);
-        touched.extend(router.lay_new(&path, bridge.like));
-    }
-    wiring.finish();
-    touched.extend(&picked.whole);
-    tidy(&mut after, places, &touched);
+    let places = moves.iter().flat_map(|(a, b)| [*a, *b]).collect();
+    hanging.lay(&before, &mut after, &picked, places, corners);
     *work = after;
 }
 
@@ -136,11 +123,11 @@ impl Bridge {
 
 /// What hangs on the things that move.
 #[derive(Default)]
-struct Hanging {
+pub(super) struct Hanging {
     stretched: Vec<Stretched>,
     bridges: Vec<Bridge>,
     /// Labels and crosses that go along, and how far.
-    along: Vec<(u32, Point)>,
+    pub along: Vec<(u32, Point)>,
 }
 
 impl Hanging {
@@ -198,7 +185,7 @@ impl Hanging {
         before.contacts.at(place).iter().any(|c| is_picked(picked, c))
     }
 
-    fn pull(&mut self, before: &Wiring, src: u32, last: bool, to: Point) {
+    pub fn pull(&mut self, before: &Wiring, src: u32, last: bool, to: Point) {
         let known = self.stretched.iter().position(|s| before.wire(s.wire).src == Some(src));
         let known = known.or_else(|| {
             let wire = before.work.wires.iter().position(|w| w.src == Some(src))?;
@@ -212,6 +199,30 @@ impl Hanging {
         if let Some(stretched) = known.and_then(|n| self.stretched.get_mut(n)) {
             *(if last { &mut stretched.end } else { &mut stretched.start }) = Some(to);
         }
+    }
+
+    /// Brings all of it to where it goes on the sheet as it is after the move, and tidies that at these places.
+    pub fn lay(
+        self,
+        before: &Wiring,
+        after: &mut Work,
+        picked: &Picked,
+        mut places: BTreeSet<Point>,
+        corners: Corners,
+    ) {
+        self.take_along(after);
+        let mut wiring = Wiring::on(after);
+        let mut router = Router::new(&mut wiring, corners);
+        let mut touched = stretch(before, &mut router, self.stretched, picked);
+        for bridge in self.bridges {
+            let course = Course::between(bridge.to, bridge.from, bridge.is_level(), bridge.on_pin);
+            let path = router.best(&course, &bridge.own);
+            places.extend(&path);
+            touched.extend(router.lay_new(&path, bridge.like));
+        }
+        wiring.finish();
+        touched.extend(&picked.whole);
+        tidy(after, places, &touched);
     }
 
     fn take_along(&self, after: &mut Work) {

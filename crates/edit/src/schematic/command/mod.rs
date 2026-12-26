@@ -47,6 +47,12 @@ pub enum Command {
         by: Point,
         wires: Wires,
     },
+    /// Moves the end that a wire has at a place, with the others there. The rest of the wires stays.
+    MoveCorner {
+        wire: SheetItem,
+        at: Point,
+        by: Point,
+    },
     /// A quarter turn.
     Turn {
         items: Vec<SheetItem>,
@@ -192,6 +198,7 @@ impl Command {
     fn carry_out(&self, to: &mut Draft) -> Result<(), Error> {
         match self {
             Self::Move { items, by, wires } => arrange::shift(to, items, *by, *wires)?,
+            Self::MoveCorner { wire, at, by } => arrange::move_corner(to, *wire, *at, *by)?,
             Self::Turn {
                 items,
                 clockwise,
@@ -232,6 +239,7 @@ impl Command {
     pub fn name(&self) -> &'static str {
         match self {
             Self::Move { .. } => "Move",
+            Self::MoveCorner { .. } => "Move corner",
             Self::Turn { .. } => "Rotate",
             Self::Mirror { .. } => "Mirror",
             Self::Delete { .. } => "Delete",
