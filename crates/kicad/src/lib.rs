@@ -8,8 +8,10 @@
 //! more or fewer copper layers, which nearly everything in the file has a say in.
 
 // A file as text.
+mod colours;
 mod error;
 mod format;
+mod json_text;
 mod layout;
 mod save;
 mod tree;
@@ -40,7 +42,7 @@ pub use format::{length, number, quote};
 pub use jobset::{Destination, JOBSET_ENDING, Job, Jobset};
 pub use libraries::{KicadFolders, LibraryKind, ListedLibrary, listed_libraries, load_libraries, load_symbol};
 pub use notes::{Note, NoteKind};
-pub use project::NetClasses;
+pub use project::{net_settings_text, read_net_settings, write_net_settings};
 pub use project_copy::ProjectFiles;
 pub use save::{Lock, Saved, lock_on, save};
 pub use schematic::{

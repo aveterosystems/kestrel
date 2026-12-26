@@ -7,14 +7,13 @@ use std::{
 
 use ecad_check::parity::Difference;
 use ecad_edit::{Command, Item, Update};
-use ecad_kicad::NetClasses;
-use ecad_model::{LibraryFootprints, Rect};
+use ecad_model::{LibraryFootprints, NetClasses, Rect};
 use ecad_update::Kind;
 use gpui::{AppContext, Context, Window};
 
 use super::review::Review;
 use crate::{
-    design::{Design, usual_class},
+    design::Design,
     drawings::board::CLOSE,
     workspace::{Selection, View, Workspace},
 };
@@ -128,9 +127,8 @@ impl Workspace {
 fn work_out(design: Arc<Design>, accepted: &[Difference], footprints: &LibraryFootprints) -> (Option<Design>, Update) {
     let begun = design.begun();
     let board = &begun.as_ref().unwrap_or(&design).board;
-    let mut classes = design.demands.board_file.as_deref().map(NetClasses::read);
-    let mut class_of = |net: &str| classes.as_mut().map_or_else(usual_class, |classes| classes.of(net));
-    let update = ecad_update::plan(board, accepted, footprints, &mut class_of);
+    let mut classes = NetClasses::new(board.net_settings.clone());
+    let update = ecad_update::plan(board, accepted, footprints, &mut |net| classes.of(net));
     (begun, update)
 }
 

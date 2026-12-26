@@ -2,7 +2,9 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Cover, Layer, Limits, NetClass, Nm, Point, SpecialWork, StackLayer, Title};
+use ecad_model::{
+    ClassPattern, ClassSettings, Cover, Layer, Limits, NetClass, NetSettings, Nm, Point, SpecialWork, StackLayer, Title,
+};
 
 use super::covers::read_usual_cover;
 use super::stackup::read_stackup;
@@ -33,12 +35,6 @@ impl Header {
     ) -> (Self, Project, Vec<Node<'a>>) {
         let from_project = project.is_some();
         let mut project = project.unwrap_or_default();
-        if project.classes.is_empty() {
-            project.add_class(NetClass {
-                name: "Default".into(),
-                ..Default::default()
-            });
-        }
         let mut header = Self {
             limits: std::mem::take(&mut project.limits),
             ..Default::default()
@@ -50,10 +46,10 @@ impl Header {
                 b"paper" | b"page" => header.title.paper = paper(node),
                 b"general" => header.thickness = node.get("thickness").and_then(first_length).unwrap_or(0),
                 b"title_block" => read_title(node, &mut header.title, notes),
-                b"setup" => header.read_setup(node, &mut project.classes[0], layers, notes),
+                b"setup" => header.read_setup(node, &mut project.nets.classes[0].values, layers, notes),
                 b"net_class" => {
                     if !from_project {
-                        add_old_class(node, &mut project);
+                        add_old_class(node, &mut project.nets);
                     }
                 }
                 // A copy of what the project says, for a board without one.
@@ -161,10 +157,10 @@ fn is_for_new_items(name: &[u8]) -> bool {
 }
 
 /// A net class in the board itself, as KiCad 5 had it.
-fn add_old_class(node: Node, project: &mut Project) {
+fn add_old_class(node: Node, nets: &mut NetSettings) {
     let name = first_text(node);
     let value = |key: &str| node.get(key).and_then(first_length);
-    project.add_class(NetClass {
+    let values = NetClass {
         name: name.clone(),
         clearance: value("clearance"),
         track_width: value("trace_width"),
@@ -172,8 +168,20 @@ fn add_old_class(node: Node, project: &mut Project) {
         via_drill: value("via_drill"),
         pair_width: value("diff_pair_width"),
         pair_gap: value("diff_pair_gap"),
-    });
+    };
+    match nets.classes.iter_mut().find(|class| class.values.name == name) {
+        Some(class) => class.values = values,
+        None => nets.classes.push(ClassSettings {
+            id: nets.classes.len() as u32,
+            values,
+            priority: nets.classes.len() as i64,
+            ..Default::default()
+        }),
+    }
     for net in node.all("add_net").filter_map(|n| n.arg(0)) {
-        project.assign(&new_overbars(&net.text()), &name);
+        nets.patterns.push(ClassPattern {
+            pattern: new_overbars(&net.text()).into(),
+            class: name.clone(),
+        });
     }
 }

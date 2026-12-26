@@ -3,12 +3,13 @@
 use std::{
     fs,
     path::{Path, PathBuf},
+    sync::{Arc, Mutex, PoisonError},
     time::SystemTime,
 };
 
 use ecad_edit::Relayered;
 use ecad_kicad::{BOARD_VERSION, LoadedBoard, Note};
-use ecad_model::Board;
+use ecad_model::{Board, NetSettings};
 use serde::{Deserialize, Serialize};
 
 use crate::design::{demands::Demands, project_file};
@@ -47,6 +48,8 @@ pub(crate) struct BoardFile {
     pub has_old_areas: bool,
     /// How many places were damaged and put right to read it.
     pub repairs: usize,
+    /// What the project file beside it says about nets, as it was last read or written.
+    nets: Mutex<Arc<NetSettings>>,
     loaded: LoadedBoard,
 }
 
@@ -69,6 +72,7 @@ impl BoardFile {
             is_restored: false,
             has_old_areas: false,
             repairs: loaded.tree.repairs().len(),
+            nets: Mutex::new(loaded.board.net_settings.clone()),
             loaded,
         }
     }
@@ -79,6 +83,7 @@ impl BoardFile {
         let loaded = ecad_kicad::relayer(&self.loaded, board, &plan.copper, &plan.sheets, &self.path);
         Ok(Self {
             path: self.path.clone(),
+            nets: Mutex::new(self.nets_in_file()),
             loaded: loaded.map_err(|e| e.to_string())?,
             ..*self
         })
@@ -115,6 +120,27 @@ impl BoardFile {
         Ok(made.to_bytes().into_owned())
     }
 
+    fn nets_in_file(&self) -> Arc<NetSettings> {
+        self.nets.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// The project file beside it, and its text with the net classes and colours of the board as it is now. `None` when
+    /// it has them already.
+    pub(crate) fn project_text(&self, board: &Board) -> Result<Option<(PathBuf, String)>, String> {
+        let project = self.path.with_extension("kicad_pro");
+        let text = ecad_kicad::net_settings_text(&project, &self.nets_in_file(), &board.net_settings);
+        Ok(text.map_err(|e| e.to_string())?.map(|text| (project, text)))
+    }
+
+    /// Writes the net classes and colours to the project file.
+    fn save_nets(&self, board: &Board) -> Result<(), String> {
+        let project = self.path.with_extension("kicad_pro");
+        let written = ecad_kicad::write_net_settings(&project, &self.nets_in_file(), &board.net_settings);
+        written.map_err(|e| e.to_string())?;
+        *self.nets.lock().unwrap_or_else(PoisonError::into_inner) = board.net_settings.clone();
+        Ok(())
+    }
+
     /// What was in the file and is not in the board, or not exactly.
     pub(crate) fn notes(&self) -> &[Note] {
         &self.loaded.notes
@@ -147,6 +173,9 @@ impl BoardFile {
             if let Err(why) = ecad_kicad::write_project_variants(&project, &board.variants.list) {
                 return Saving::Failed(format!("Couldn't save the variants. {why}"));
             }
+        }
+        if let Err(why) = self.save_nets(board) {
+            return Saving::Failed(format!("Couldn't save the net classes and colours. {why}"));
         }
         match ecad_kicad::save(&made, &self.path) {
             Ok(saved) => Saving::Done {

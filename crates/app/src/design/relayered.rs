@@ -3,7 +3,6 @@
 use std::sync::Arc;
 
 use ecad_edit::{History, Relayered};
-use ecad_kicad::NetClasses;
 use ecad_render::Scene;
 
 use crate::design::{Design, board_file::BoardFile, facts::Facts, join::with_nets};
@@ -27,9 +26,11 @@ impl Design {
             .as_ref()
             .ok_or("The example project can't be changed this way.")?;
         let file = file.relayered(history.board(), plan)?;
-        let mut classes = NetClasses::read(&file.path);
-        let class_of = &mut |net: &str| classes.of(net);
-        let mut board = with_nets(file.board().clone(), &self.schematic, &self.nets, class_of);
+        let mut board = file.board().clone();
+        // Those in the project file may be older.
+        board.net_settings = history.board().net_settings.clone();
+        board.settle_classes();
+        let mut board = with_nets(board, &self.schematic, &self.nets);
         board.spans = plan.spans(history.board()).into();
         history.replace(board, name);
         Ok(self.with_file(history, Arc::new(file)))

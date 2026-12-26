@@ -87,6 +87,17 @@ pub fn save(tree: &Tree, path: &Path) -> Result<Saved, Error> {
     })
 }
 
+/// Puts other bytes in a file, or in a new one, so that there is never half a file under its name.
+pub(crate) fn write_over(path: &Path, bytes: &[u8]) -> Result<(), Error> {
+    let fail = |e| Error::file(path, e);
+    let target = behind_links(path).map_err(fail)?;
+    let permissions = fs::metadata(&target).ok().map(|about| about.permissions());
+    if permissions.as_ref().is_some_and(Permissions::readonly) {
+        return Err(Error::ReadOnly(path.to_owned()));
+    }
+    put_in_place(bytes, &target, &target, permissions.as_ref()).map_err(fail)
+}
+
 /// The file as it was before it is saved.
 struct Previous {
     bytes: Vec<u8>,

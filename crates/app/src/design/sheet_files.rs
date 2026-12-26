@@ -9,7 +9,7 @@ use std::{
 
 use ecad_check::parity::{Difference, Match, compare};
 use ecad_edit::{History, schematic};
-use ecad_kicad::{LoadedSchematic, NetClasses};
+use ecad_kicad::LoadedSchematic;
 use ecad_model::{Board, NetClass, Schematic};
 use ecad_nets::Nets;
 use ecad_render::{Scene, SheetScene};
@@ -22,7 +22,6 @@ use crate::design::{
     facts::Facts,
     join::{joined, missing_nets},
     schematic_file::SchematicFile,
-    usual_class,
 };
 
 /// The files of a schematic, with what each is known by.
@@ -107,16 +106,18 @@ impl SheetsAgain {
     /// Works out what goes by a schematic. What `design` has already and stays the same is taken from there.
     pub(crate) fn of(design: &Design, schematic: Arc<Schematic>, by: Match) -> Self {
         let nets = Arc::new(Nets::build(&schematic));
-        let mut classes = design.demands.board_file.as_deref().map(NetClasses::read);
-        let mut class_of = |net: &str| classes.as_mut().map_or_else(usual_class, |classes| classes.of(net));
         let (mut board, mut new_nets) = (design.board.clone(), vec![]);
         if design.has_board {
-            new_nets = missing_nets(&board, &schematic, &nets, &mut class_of);
+            new_nets = missing_nets(&board, &schematic, &nets);
             let mut history = History::new(board);
             history.add_nets(new_nets.clone());
             board = history.board().clone();
         } else {
-            board = joined(Board::default(), &schematic, &nets, &mut class_of);
+            let bare = Board {
+                net_settings: board.net_settings,
+                ..Board::default()
+            };
+            board = joined(bare, &schematic, &nets);
         }
         let is_same = design.has_board && new_nets.is_empty();
         let sheets = (0..schematic.instances.len()).into_par_iter();

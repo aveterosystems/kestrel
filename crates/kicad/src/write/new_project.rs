@@ -74,12 +74,12 @@ fn board() -> String {
 }
 
 /// What is left out has the values KiCad starts with.
-fn settings(name: &str) -> String {
+pub(crate) fn settings(name: &str) -> String {
     let settings = serde_json::json!({
         "board": { "design_settings": { "defaults": {}, "rules": {} } },
         "boards": [],
         "meta": { "filename": format!("{name}.kicad_pro"), "version": 1 },
-        "net_settings": { "classes": [], "meta": { "version": 0 } },
+        "net_settings": { "classes": [], "meta": { "version": 5 } },
         "sheets": [],
         "text_variables": {},
     });

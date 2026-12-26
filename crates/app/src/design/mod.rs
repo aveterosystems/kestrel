@@ -33,8 +33,7 @@ mod tests;
 use std::{path::PathBuf, sync::Arc};
 
 use ecad_edit::{Change, schematic};
-use ecad_kicad::NetClasses;
-use ecad_model::{Board, Footprint, LayerId, NetClass, NetId, PartVariant, Schematic};
+use ecad_model::{Board, Footprint, LayerId, NetId, PartVariant, Schematic};
 use ecad_nets::Nets;
 use ecad_render::{Scene, SheetScene, SheetStyle, three::Library};
 use ecad_sim::Setup;
@@ -86,14 +85,6 @@ pub(crate) struct Design {
     pub note: Option<String>,
 }
 
-/// The class of every net of a design that has no project file.
-pub(crate) fn usual_class() -> NetClass {
-    NetClass {
-        name: "Default".into(),
-        ..Default::default()
-    }
-}
-
 fn draw_sheets(schematic: &Schematic, nets: &Arc<Nets>, sheet_style: &SheetStyle) -> Vec<Option<Arc<SheetScene>>> {
     let one = |i| SheetScene::styled(schematic, i, nets, sheet_style.clone()).map(Arc::new);
     (0..schematic.instances.len()).into_par_iter().map(one).collect()
@@ -101,7 +92,7 @@ fn draw_sheets(schematic: &Schematic, nets: &Arc<Nets>, sheet_style: &SheetStyle
 
 impl Design {
     pub(crate) fn new(board: Board, schematic: impl Into<Arc<Schematic>>) -> Self {
-        Self::with_classes(board, schematic, SheetStyle::default(), &mut |_| usual_class())
+        Self::styled(board, schematic, SheetStyle::default())
     }
 
     /// What there is before a project is opened.
@@ -112,13 +103,8 @@ impl Design {
         }
     }
 
-    /// `class_of` gives the class of a net that is only on the schematic so far.
-    pub(crate) fn with_classes(
-        board: Board,
-        schematic: impl Into<Arc<Schematic>>,
-        sheet_style: SheetStyle,
-        class_of: &mut dyn FnMut(&str) -> NetClass,
-    ) -> Self {
+    /// The same with its sheets drawn in a style.
+    pub(crate) fn styled(board: Board, schematic: impl Into<Arc<Schematic>>, sheet_style: SheetStyle) -> Self {
         // What an edit leaves alone is known by being the very same, so it starts from what the history has.
         let schematic = schematic::History::new((*schematic.into()).clone()).schematic().clone();
         let schematic = Arc::new(schematic);
@@ -130,7 +116,7 @@ impl Design {
         let name = name.to_owned();
         let has_board = board.is_drawn();
         let nets = Arc::new(Nets::build(&schematic));
-        let board = joined(board, &schematic, &nets, class_of);
+        let board = joined(board, &schematic, &nets);
         let (scene, sheets) = rayon::join(
             || Arc::new(Scene::build(&board)),
             || draw_sheets(&schematic, &nets, &sheet_style),
@@ -190,10 +176,7 @@ impl Design {
     /// is no file, or a board to look at already.
     pub(crate) fn begun(&self) -> Option<Self> {
         let file = self.file.as_ref().filter(|_| !self.has_board)?;
-        let mut classes = NetClasses::read(&file.path);
-        let board = with_nets(file.board().clone(), &self.schematic, &self.nets, &mut |net| {
-            classes.of(net)
-        });
+        let board = with_nets(file.board().clone(), &self.schematic, &self.nets);
         Some(Self {
             facts: Arc::new(Facts::new(&board, &self.schematic, &self.nets)),
             scene: Arc::new(Scene::build(&self.fitted(&board))),

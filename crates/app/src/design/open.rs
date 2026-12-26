@@ -10,7 +10,8 @@ use std::{
     time::SystemTime,
 };
 
-use ecad_kicad::{LoadedBoard, LoadedSchematic, NetClasses};
+use ecad_kicad::{LoadedBoard, LoadedSchematic, read_net_settings};
+use ecad_model::Board;
 use ecad_render::{SheetStyle, three::Library};
 use ecad_sim::Setup;
 
@@ -74,12 +75,19 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, sheet_style: S
         let kept = restored.iter().map(|path| (path.clone(), kept_stamp(path).flatten()));
         SheetFiles::of(loaded, since).with(kept.collect())
     });
-    let mut classes = NetClasses::read(&board_path);
-    let mut design = Design::with_classes(
-        board.as_ref().map(|b| b.board.clone()).unwrap_or_default(),
+    let without_board = || Board {
+        net_settings: Arc::new(read_net_settings(&path.with_extension("kicad_pro"))),
+        ..Board::default()
+    };
+    let mut design = Design::styled(
+        board
+            .as_ref()
+            .map_or_else(without_board, |b| match copies("kicad_pro").pop() {
+                Some((_, copy)) => with_net_settings_of(b.board.clone(), &copy),
+                None => b.board.clone(),
+            }),
         schematic.as_ref().map(|s| s.schematic.clone()).unwrap_or_default(),
         sheet_style,
-        &mut |net| classes.of(net),
     );
     if let Some(loaded) = schematic.as_ref().filter(|_| design.board.variants.list.is_empty()) {
         design.board.variants.list = Arc::new(loaded.variants.clone());
@@ -110,6 +118,15 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, sheet_style: S
     design.name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
     design.note = (!notes.is_empty()).then(|| notes.join(" "));
     Ok(design)
+}
+
+/// The board with the net classes and colours of a recovery copy.
+fn with_net_settings_of(mut board: Board, copy: &Path) -> Board {
+    let mut settings = read_net_settings(copy);
+    settings.number_like(&board.net_settings);
+    board.net_settings = Arc::new(settings);
+    board.settle_classes();
+    board
 }
 
 /// The same without a recovery copy.

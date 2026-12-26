@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Board, Net, NetClass};
+use ecad_model::{Board, Net, NetClass, NetClasses};
 
 use super::header::Header;
 use super::items::{Items, read_items};
@@ -24,7 +24,7 @@ pub(super) fn read_board(tree: &Tree, project: Option<Project>) -> (Board, Vec<N
         notes.problem("a newer file format than this version supports", root);
     }
     let layers = LayerTable::read(root.get("layers"), version, &mut notes);
-    let (header, mut project, item_nodes) = Header::read(root, project, &layers.list, &mut notes);
+    let (header, project, item_nodes) = Header::read(root, project, &layers.list, &mut notes);
     let reader = Reader {
         version,
         layers,
@@ -35,16 +35,15 @@ pub(super) fn read_board(tree: &Tree, project: Option<Project>) -> (Board, Vec<N
     items.notes.merge(notes);
     items.settle_rings(&reader.layers);
 
-    let nets: Vec<Net> = reader
-        .nets
-        .names
-        .iter()
-        .map(|name| Net {
-            name: name.clone(),
-            class: project.class_of(name),
-        })
-        .collect();
-    size_holes(&mut items, &nets, &project.classes);
+    let net_settings = Arc::new(project.nets);
+    let mut classes = NetClasses::new(net_settings.clone());
+    let net = |name: &Arc<str>| Net {
+        name: name.clone(),
+        class: classes.place_of(name),
+    };
+    let nets: Vec<Net> = reader.nets.names.iter().map(net).collect();
+    let classes = classes.into_values();
+    size_holes(&mut items, &nets, &classes);
     let board = Board {
         thickness: header.thickness,
         title: header.title,
@@ -56,7 +55,8 @@ pub(super) fn read_board(tree: &Tree, project: Option<Project>) -> (Board, Vec<N
         cover: header.cover,
         drill_origin: header.drill_origin,
         limits: Arc::new(header.limits),
-        classes: Arc::new(project.classes),
+        net_settings,
+        classes: Arc::new(classes),
         nets: Arc::new(nets),
         tracks: Arc::new(items.tracks),
         vias: Arc::new(items.vias.into_iter().map(|(via, _)| via).collect()),
