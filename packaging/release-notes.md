@@ -9,6 +9,8 @@ There is no SPICE, autorouter for the whole board, eye diagram or plug-in yet.
 
 If something goes wrong, choose **Report a problem** in the Help menu. After a crash it shows you the report, which stays on your computer unless you send it.
 
+When it starts, Kestrel asks GitHub whether a newer release is out, and tells you. It doesn't install it, and sends nothing about you or your design. You can switch this off in **About**.
+
 | System | Download | The first time |
 |---|---|---|
 | macOS 12 or newer, Apple processor | `Kestrel-macos-arm64.dmg` | Drag Kestrel to Applications and open it. macOS stops it, because it is not signed by a registered developer. Then choose **Open Anyway** in System Settings, under Privacy & Security. |
