@@ -138,7 +138,11 @@ impl Body {
     }
 }
 
+/// In square nanometres.
 pub(crate) fn area(r: &Rect) -> f64 {
+    if r.is_empty() {
+        return 0.0;
+    }
     (r.max.x - r.min.x) as f64 * (r.max.y - r.min.y) as f64
 }
 

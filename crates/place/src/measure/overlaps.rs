@@ -13,7 +13,8 @@ pub(crate) fn overlaps(rules: &Rules, is_asked: impl Fn(u32) -> bool) -> usize {
     let parts = || (0..).zip(board.footprints.iter().map(|f| &**f));
     let mut count = 0;
     for (_, f) in parts().filter(|(n, _)| is_asked(*n)) {
-        let is_beside = !edge.has(&whole(rules, f));
+        let whole = whole(rules, f);
+        let is_beside = !whole.is_empty() && !edge.has(&whole);
         count += usize::from(is_beside || rules.forbidden(Item::Footprint(f)).is_some());
     }
     for (side, layer) in SIDES.into_iter().zip(copper) {

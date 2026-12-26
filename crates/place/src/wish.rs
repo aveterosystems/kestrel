@@ -57,7 +57,7 @@ pub enum Need {
         b: u32,
         distance: Nm,
     },
-    /// All on the side of the first of them that stays, or of the first.
+    /// All on the side of the first of them that stays, or else of one with a side of its own, or of the first.
     SameSide(Vec<u32>),
     OnSide {
         part: u32,

@@ -53,18 +53,31 @@ pub(crate) fn sides_and_turns(request: &Request, moving: &Moving) -> Result<Rule
             how(wanted.entry(part).or_insert(now));
         }
     };
-    for wish in &request.wishes {
-        match &wish.need {
-            Need::OnSide { part, side } => change(*part, &|to| to.side = *side),
-            Need::SameSide(parts) => {
-                let first = parts.iter().find(|part| !moving.contains_key(part)).or(parts.first());
-                let side = first
-                    .map(|&part| board.footprints[part as usize].side)
-                    .unwrap_or_default();
-                parts.iter().for_each(|&part| change(part, &|to| to.side = side));
-            }
-            _ => {}
-        }
+    let needs = || request.wishes.iter().map(|wish| &wish.need);
+    let one_side = needs().filter_map(|need| match need {
+        Need::OnSide { part, side } => Some((*part, *side)),
+        _ => None,
+    });
+    let asked: HashMap<u32, Side> = one_side.collect();
+    asked
+        .iter()
+        .for_each(|(&part, &side)| change(part, &|to| to.side = side));
+    for need in needs() {
+        let Need::SameSide(parts) = need else { continue };
+        // The others follow one that stays, or else one that is asked to be on a side.
+        let leads = |part: &&u32| !moving.contains_key(part);
+        let first = parts
+            .iter()
+            .find(leads)
+            .or(parts.iter().find(|part| asked.contains_key(part)));
+        let Some(first) = first.or(parts.first()) else { continue };
+        let own = board.footprints[*first as usize].side;
+        let side = asked
+            .get(first)
+            .filter(|_| moving.contains_key(first))
+            .copied()
+            .unwrap_or(own);
+        parts.iter().for_each(|&part| change(part, &|to| to.side = side));
     }
     for wish in &request.wishes {
         if let Need::Turned { part, angle } = wish.need {

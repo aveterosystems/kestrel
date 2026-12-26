@@ -11,8 +11,8 @@ use ecad_rules::Rules;
 use crate::layout::Layout;
 use crate::wish::Wish;
 
-/// Which parts get a new place. Locked ones never do, and with [`Which::All`] neither do parts on the board that are
-/// joined to nothing, such as mounting holes. Parts in a group go together, as the group is.
+/// Which parts get a new place. Locked ones never do, and with [`Which::All`] neither do mounting holes and
+/// parts joined to nothing that are on the board. Parts in a group go together, as the group is.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Which {
     All,

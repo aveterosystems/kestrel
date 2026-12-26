@@ -50,6 +50,10 @@ pub(crate) fn tries(scene: &Scene, seed: u64, count: usize, limit: &Limit, tell:
     let first: Vec<Option<Found>> = (0..count as u64)
         .into_par_iter()
         .map(|n| {
+            // When the time is up at once there is still one layout, if a rough one.
+            if limit.progress.is_stopped() || n > 0 && !limit.goes_on() {
+                return None;
+            }
             let found = first_round(scene, Dice::new(seed, n), limit);
             found.iter().for_each(&tell);
             limit.progress.step();
@@ -62,6 +66,9 @@ pub(crate) fn tries(scene: &Scene, seed: u64, count: usize, limit: &Limit, tell:
         .par_iter()
         .enumerate()
         .map(|(n, found)| {
+            if !limit.goes_on() {
+                return None;
+            }
             let better = second_round(scene, found, Dice::new(seed, (count + n) as u64), limit);
             better.iter().for_each(&tell);
             limit.progress.step();

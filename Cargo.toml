@@ -24,6 +24,10 @@ opt-level = 2
 [profile.dev.package.ecad-sim]
 opt-level = 2
 
+# It tries millions of places for the parts of a board.
+[profile.dev.package.ecad-place]
+opt-level = 2
+
 [profile.release]
 debug = "line-tables-only"
 

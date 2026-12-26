@@ -35,7 +35,7 @@ pub(crate) fn units(request: &Request, edge: &BoardEdge) -> Vec<Unit> {
     let may_move = |part: u32| {
         let f = &board.footprints[part as usize];
         let wanted = match request.which {
-            Which::All => is_beside(part) || f.pads.iter().any(|p| is_joined(board, p)),
+            Which::All => is_beside(part) || !is_hole(f) && f.pads.iter().any(|p| is_joined(board, p)),
             Which::Parts(_) => chosen.contains(&part),
             Which::Outside => is_beside(part),
         };
@@ -74,6 +74,11 @@ fn is_on(rules: &Rules, edge: &BoardEdge, part: u32) -> bool {
 
 fn is_joined(board: &Board, pad: &Pad) -> bool {
     pad.net != NetId::NONE && !board.is_unconnected(pad.net)
+}
+
+/// Whether it is there for a screw, whose place the case decides.
+fn is_hole(f: &Footprint) -> bool {
+    f.library.contains("MountingHole")
 }
 
 /// Whether people plug something into it, by its library or its reference.

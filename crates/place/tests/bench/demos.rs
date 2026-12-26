@@ -80,6 +80,7 @@ impl Demo {
             let is_joined = |pad: &Pad| pad.net != NetId::NONE && !board.is_unconnected(pad.net);
             ["J", "P", "CN", "CON", "USB", "BUS"].contains(&&*letters)
                 || f.library.starts_with("Connector")
+                || f.library.contains("MountingHole")
                 || !f.pads.iter().any(is_joined)
         };
         let mut board = board.clone();

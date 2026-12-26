@@ -2,7 +2,7 @@
 
 use ecad_model::{Point, Rect};
 
-use super::Anneal;
+use super::boxes::Boxes;
 use crate::scene::{Link, Scene, Spot};
 
 /// A line with what decides whether it can be in the way of another.
@@ -56,35 +56,102 @@ fn parted(a: Point, b: Point, p: Point, q: Point) -> bool {
 
 /// How many pairs of lines cross.
 pub(crate) fn crossings(lines: &[Line]) -> usize {
-    let after = |(n, line): (usize, &Line)| lines[n + 1..].iter().filter(|other| line.crosses(other)).count();
-    lines.iter().enumerate().map(after).sum()
+    Lines::new(lines.to_vec()).crossings() as usize
 }
 
-impl Anneal<'_> {
-    /// How many pairs of lines cross where at least one is among `moved`, which is in order.
-    pub(super) fn crossings_of(&self, moved: &[u32]) -> i64 {
-        let mut count = 0;
-        for &n in moved {
-            let line = self.lines[n as usize];
-            self.line_boxes.at(&line.around(), |other| {
-                count += i64::from(line.crosses(&self.lines[other]))
-            });
-        }
-        // Those with both among them were counted twice.
-        for (at, &n) in moved.iter().enumerate() {
-            let line = self.lines[n as usize];
-            count -= moved[at + 1..]
-                .iter()
-                .filter(|&&m| line.crosses(&self.lines[m as usize]))
-                .count() as i64;
-        }
-        count
+/// Lines that change one after the other, and how many others each crosses.
+#[derive(Default)]
+pub(super) struct Lines {
+    all: Vec<Line>,
+    boxes: Boxes,
+    crossed: Vec<i64>,
+}
+
+impl Lines {
+    pub fn new(all: Vec<Line>) -> Self {
+        let boxes = Boxes::new(all.iter().map(Line::around));
+        let mut lines = Self {
+            all,
+            boxes,
+            crossed: Vec::new(),
+        };
+        lines.crossed = lines.all.iter().map(|line| lines.across(line).count() as i64).collect();
+        lines
     }
+
+    pub fn crossings(&self) -> i64 {
+        self.crossed.iter().sum::<i64>() / 2
+    }
+
+    /// How many pairs cross where at least one is among `which`.
+    pub fn crossings_of(&self, which: &[u32]) -> i64 {
+        let with_others: i64 = which.iter().map(|&n| self.crossed[n as usize]).sum();
+        // Those with both among them were counted twice.
+        with_others - pairs(which.iter().map(|&n| self.all[n as usize])).len() as i64
+    }
+
+    /// Puts `new` in the place of the lines in `which`, which is in order, unless they are then in more than `most`
+    /// crossings.
+    pub fn change(&mut self, which: &[u32], new: &[Line], most: i64) -> bool {
+        let stays = |other: &usize| which.binary_search(&(*other as u32)).is_err();
+        let among = pairs(new.iter().copied());
+        let mut with_others = Vec::new();
+        for (at, line) in new.iter().enumerate() {
+            if (among.len() + with_others.len()) as i64 > most {
+                return false;
+            }
+            with_others.extend(self.across(line).filter(stays).map(|other| (at, other)));
+        }
+        if (among.len() + with_others.len()) as i64 > most {
+            return false;
+        }
+        for &n in which {
+            let old: Vec<usize> = self.across(&self.all[n as usize]).filter(stays).collect();
+            old.into_iter().for_each(|other| self.crossed[other] -= 1);
+            self.crossed[n as usize] = 0;
+        }
+        for (one, other) in among {
+            self.crossed[which[one] as usize] += 1;
+            self.crossed[which[other] as usize] += 1;
+        }
+        for (at, other) in with_others {
+            self.crossed[which[at] as usize] += 1;
+            self.crossed[other] += 1;
+        }
+        for (&n, line) in which.iter().zip(new) {
+            self.all[n as usize] = *line;
+            self.boxes.set(n as usize, &line.around());
+        }
+        true
+    }
+
+    /// The lines that cross one.
+    fn across(&self, line: &Line) -> impl Iterator<Item = usize> {
+        let mut found = Vec::new();
+        self.boxes.at(&line.around(), |other| {
+            if line.crosses(&self.all[other]) {
+                found.push(other);
+            }
+        });
+        found.into_iter()
+    }
+}
+
+/// The places of those that cross each other.
+fn pairs(lines: impl Iterator<Item = Line>) -> Vec<(usize, usize)> {
+    let lines: Vec<Line> = lines.collect();
+    let mut found = Vec::new();
+    for (n, line) in lines.iter().enumerate() {
+        let after = (n + 1..lines.len()).filter(|&m| line.crosses(&lines[m]));
+        found.extend(after.map(|m| (n, m)));
+    }
+    found
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dice::Dice;
 
     fn line(wire: u32, side: u8, from: (i64, i64), to: (i64, i64)) -> Line {
         Line {
@@ -104,5 +171,27 @@ mod tests {
         assert!(!level.crosses(&line(2, 0, (5, 0), (5, 5))), "only touching");
         assert!(!level.crosses(&line(2, 0, (11, -5), (11, 5))));
         assert_eq!(crossings(&[level, through(2, 0), through(3, 0)]), 2);
+    }
+
+    #[test]
+    fn crossings_stay_right_as_lines_change() {
+        let mut dice = Dice::new(3, 0);
+        let mut any = |wire| {
+            let mut at = || (dice.below(100) as i64 * 1000, dice.below(100) as i64 * 1000);
+            line(wire % 20, (wire % 3) as u8, at(), at())
+        };
+        let mut plain: Vec<Line> = (0..60).map(&mut any).collect();
+        let mut lines = Lines::new(plain.clone());
+        for n in 0..50 {
+            let which = [n, n + 3, n + 9];
+            let new = which.map(&mut any);
+            let before = crossings(&plain) as i64;
+            which.iter().zip(new).for_each(|(&n, line)| plain[n as usize] = line);
+            let after = crossings(&plain) as i64;
+            let most = lines.crossings_of(&which) + after - before;
+            assert!(!lines.change(&which, &new, most - 1) && lines.crossings() == before);
+            assert!(lines.change(&which, &new, most));
+            assert_eq!(lines.crossings(), after);
+        }
     }
 }
