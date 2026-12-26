@@ -209,10 +209,7 @@ fn the_properties_of_several_nets_say_what_differs(cx: &mut TestAppContext) {
     });
     // The note stays in the properties for as long as something else has a say.
     view.read_with(cx, |this, _| {
-        assert_eq!(
-            this.what_else_puts("/DDR0").as_deref(),
-            Some("Pattern /DDR* puts it in Memory.")
-        );
+        assert_eq!(this.what_else_puts("/DDR0").as_deref(), Some("Memory by pattern /DDR*"));
         assert_eq!(this.what_else_puts("VCC"), None);
     });
 }

@@ -26,7 +26,10 @@ impl Workspace {
             let line = MenuLine::new(name.to_string(), move |this, _, cx| this.move_nets(&nets, &to, cx));
             Some(line.on(on))
         };
-        settings.classes.iter().enumerate().map(line).collect()
+        let mut classes: Vec<_> = settings.classes.iter().enumerate().collect();
+        // The default class first, and then as they count.
+        classes[1..].sort_by_key(|(_, class)| (class.priority, &class.values.name));
+        classes.into_iter().map(line).collect()
     }
 
     /// Puts nets in a class, and says so when something else puts them in another as well.
@@ -41,14 +44,18 @@ impl Workspace {
         }
     }
 
-    /// What besides the project's own list of nets puts one in a class, in one line.
+    /// What besides the project's own list of nets puts one in a class, with that class.
     pub(super) fn what_else_puts(&self, net: &str) -> Option<String> {
         let known = NetClasses::new(self.design.board.net_settings.clone());
         let member = known
             .members_of(net)
             .into_iter()
             .find(|member| member.why != Why::Name)?;
-        Some(format!("{} puts it in {}.", in_words(&member.why), member.class))
+        let by = match &member.why {
+            Why::Pattern(pattern) => format!("pattern {}", unescape(pattern)),
+            _ => "schematic label".to_owned(),
+        };
+        Some(format!("{} by {by}", member.class))
     }
 
     /// The same of another class than nets were just put in, so that nobody thinks they are in that alone.

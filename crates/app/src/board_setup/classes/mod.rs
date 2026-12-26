@@ -83,7 +83,7 @@ impl Workspace {
         let scroll = self.scroll("setup");
         let mut titles = vec![ClassBox::Name.title(), "Nets"];
         titles.extend(ClassBox::LENGTHS.map(ClassBox::title));
-        titles.extend(["Board", "Schematic", ""]);
+        titles.extend(["Copper", "Wires", ""]);
         let mut table = div().id("grid").role(Role::Grid).px(px(9.));
         table = table.child(line(titles, 1).text_color(self.theme.ink3));
         for class in self.classes_in_order() {
@@ -111,6 +111,7 @@ impl Workspace {
             "Lengths in {}. A dash takes the value of the Default class.",
             page.unit.name()
         )));
+        body.push(page.note("Copper and Wires are the colours its nets are shown in on the board and the schematic."));
         body.push(page.note("A net in several classes takes each value from the first class here that has it."));
         body.push(page.note("Priority: rule area, then class-to-class value, then net class."));
         let list = div().id("page").overflow_x_scroll().pl(px(16.)).pr(px(24.)).pb(px(16.));
@@ -146,6 +147,7 @@ impl Workspace {
         }
         // KiCad shows no colour of the default class, so there is none to choose.
         if is_default {
+            cells.extend([0; 3].map(|_| div().into_any_element()));
             return cells;
         }
         let colours = [
