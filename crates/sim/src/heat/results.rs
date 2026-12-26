@@ -7,6 +7,7 @@ use rayon::prelude::*;
 
 use super::doubt::Doubt;
 use super::model::{CASE, Face, Heated, Inside, Model};
+use super::readings::Readings;
 use super::shape::Shape;
 use super::shares::spread_at;
 use super::solving::{Cooling, State};
@@ -14,7 +15,7 @@ use super::{COPPER, FINEST, Heat, HotPlace, PartResult};
 use crate::map::Map;
 use crate::mesh::{CAUTION, Key, Sheet, worst_squares};
 use crate::power::Lost;
-use crate::setup::{PartHeat, Setup};
+use crate::setup::{Expected, Measured, PartHeat, Setup};
 
 impl Model {
     /// Turns the solved values into answers, with the squares to split for better ones: by copper
@@ -56,7 +57,6 @@ impl Model {
         if work > 0.0 {
             heat.error = CAUTION * errors.iter().flatten().sum::<f64>() / work;
         }
-        let within = |values: &[(u32, f64)]| doubt.share(&state.rise, values).hypot(heat.error);
         let part = |(p, set): (&Heated, &PartHeat)| {
             let chip = |i: &Inside| Some(ambient + state.rise[i.value] + set.watts * i.to_chip?);
             let junction = p.inside.as_ref().and_then(chip);
@@ -65,17 +65,34 @@ impl Model {
                     .top_of(p, set, junction.map(|t| t - ambient), &state.rise, cooling)
                     .map(|t| ambient + t),
                 junction,
-                ..part_result(p, &state.rise, ambient, within)
+                ..part_result(p, &state.rise, ambient)
             }
         };
-        heat.parts = self.parts.iter().zip(&setup.parts).map(part).collect();
+        let parts: Vec<PartResult> = self.parts.iter().zip(&setup.parts).map(part).collect();
+        let expect = |of: &Measured| self.expected(shape, state, doubt, &parts, ambient, of);
+        let (readings, found) = Readings::new(&setup.readings, heat.error, expect);
+        heat.readings = found;
+        let shares = self.parts.iter().map(|p| doubt.shares(&state.rise, &p.under));
+        let judged = |(p, shares)| readings.part(p, &shares, ambient, heat.error);
+        heat.parts = parts.into_iter().zip(shares).map(judged).collect();
         let foils = self.copper.iter().map(|s| (&*s.0, FINEST[0]));
         let meshes = foils.chain([(&*self.board.0, FINEST[1])]).zip(&errors);
         let meshes: Vec<_> = meshes.map(|((s, finest), e)| (s, &e[..], finest)).collect();
+        let nodes = if readings.are_used() {
+            let rise = readings.corrected(&state.rise, doubt);
+            sheets
+                .par_iter()
+                .map(|&s| s.0.spread_out(self.part_of(s, &rise)))
+                .collect()
+        } else {
+            nodes
+        };
         heat.maps = self.maps(shape, &nodes, ambient);
         heat.hottest = self.hottest(&heat.maps);
         for h in &mut heat.hottest {
-            h.within = within(&self.around(shape, h)) * (h.celsius - ambient);
+            let layer = shape.stack.copper.iter().position(|c| c.id == h.layer).unwrap_or(0);
+            let shares = doubt.shares(&state.rise, &self.around(layer, h.at));
+            h.within = readings.judge(&shares, None).within.hypot(heat.error) * (h.celsius - ambient);
         }
         (heat, worst_squares(&meshes))
     }
@@ -143,10 +160,43 @@ impl Model {
         Some(from_chip.unwrap_or(rise[inside.value]))
     }
 
-    /// The values around a hot place: those of the copper there, or of the laminate beside its layer.
-    fn around(&self, shape: &Shape, hot: &HotPlace) -> Vec<(u32, f64)> {
-        let at = [hot.at.x as f64, hot.at.y as f64];
-        let layer = shape.stack.copper.iter().position(|c| c.id == hot.layer).unwrap_or(0);
+    /// What is worked out for a place that can be measured, if there is such a place.
+    fn expected(
+        &self,
+        shape: &Shape,
+        state: &State,
+        doubt: &Doubt,
+        parts: &[PartResult],
+        ambient: f64,
+        of: &Measured,
+    ) -> Option<Expected> {
+        let (celsius, values) = match of {
+            Measured::Chip(part) | Measured::Top(part) | Measured::Board(part) => {
+                let i = parts.iter().position(|p| p.part == *part)?;
+                let celsius = match of {
+                    Measured::Chip(_) => parts[i].junction?,
+                    Measured::Top(_) => parts[i].top?,
+                    _ => parts[i].board,
+                };
+                (celsius, self.parts[i].under.clone())
+            }
+            Measured::Spot { layer, at } => {
+                let layer = shape.stack.copper.iter().position(|c| c.name == *layer)?;
+                let values = self.around(layer, *at);
+                let rise: f64 = values.iter().map(|&(i, w)| w * state.rise[i as usize]).sum();
+                (!values.is_empty()).then_some((ambient + rise, values))?
+            }
+        };
+        Some(Expected {
+            ambient_c: ambient,
+            celsius,
+            shares: doubt.shares(&state.rise, &values),
+        })
+    }
+
+    /// The values around a place: those of the copper there, or of the laminate beside its layer.
+    fn around(&self, layer: usize, at: Point) -> Vec<(u32, f64)> {
+        let at = [at.x as f64, at.y as f64];
         let (copper, first) = &self.copper[layer];
         let (sheet, first) = match self.planes.above[layer].or(self.planes.below[layer]) {
             Some(plane) if copper.find(at).is_none() => (&self.board.0, self.board.1 + plane * self.board.0.free),
@@ -184,8 +234,8 @@ impl Model {
     }
 }
 
-/// What a part does to the board.
-fn part_result(p: &Heated, rise: &[f64], ambient: f64, within: impl Fn(&[(u32, f64)]) -> f64) -> PartResult {
+/// What a part does to the board, before anything is known of its range.
+fn part_result(p: &Heated, rise: &[f64], ambient: f64) -> PartResult {
     let rises = p.under.iter().map(|&(i, _)| rise[i as usize]);
     let hottest = rises.fold(f64::MIN, f64::max);
     let board: f64 = p.under.iter().map(|&(i, w)| w * rise[i as usize]).sum();
@@ -193,7 +243,8 @@ fn part_result(p: &Heated, rise: &[f64], ambient: f64, within: impl Fn(&[(u32, f
         part: p.name.clone(),
         at: p.at,
         board: ambient + board,
-        within: within(&p.under) * hottest,
+        within: 0.0,
+        body_within: 0.0,
         hottest: ambient + hottest,
         top: None,
         junction: None,
