@@ -23,6 +23,7 @@ ecad-fab = { path = "../fab" }
 ecad-fill = { path = "../fill" }
 ecad-kicad = { path = "../kicad" }
 ecad-model = { path = "../model" }
+ecad-needs = { path = "../needs" }
 ecad-nets = { path = "../nets" }
 ecad-parts = { path = "../parts" }
 ecad-panel = { path = "../panel" }
