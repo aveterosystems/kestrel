@@ -3,7 +3,6 @@
 use std::{collections::HashSet, sync::Arc};
 
 use ecad_edit::{Command, Setting};
-use ecad_parts::what_it_is;
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Stateful, Styled, Window, div, prelude::*, px};
 
 use super::differing::each_said;
@@ -62,9 +61,9 @@ impl Workspace {
     /// The same for parts of the board, by their numbers.
     pub(super) fn called(&self, parts: &[usize]) -> Vec<Called> {
         let footprints = &self.design.board.footprints;
-        let references = parts.iter().filter_map(|&part| Some(footprints.get(part)?.reference()));
-        references
-            .map(|reference| (reference.to_owned(), what_it_is(self.symbol_id(reference), reference)))
+        let parts = parts.iter().filter_map(|&part| footprints.get(part));
+        parts
+            .map(|part| (part.reference().to_owned(), self.design.what_part_is(part)))
             .collect()
     }
 
