@@ -177,7 +177,7 @@ impl Workspace {
         let made = cx.background_spawn(async move {
             let layers = course.copper.squares(&course.played, moment);
             let nets: Vec<NetId> = net.into_iter().collect();
-            let what = Arc::new(scene.paint(&nets, layers, 0.).in_colours(VOLTS));
+            let what = Arc::new(scene.paint(&nets, layers, 0.).in_colours(VOLTS).on_every_layer());
             Of { scene, what }
         });
         self.simulation.painting = Some(cx.spawn(async move |this, cx| {
