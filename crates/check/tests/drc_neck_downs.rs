@@ -38,14 +38,17 @@ fn checked(body: &str, min: Option<f64>) -> Checked {
     full(&board, &settings)
 }
 
+/// The kind of a finding, what it is about, the limit and what there is.
+type Said = (Kind, Vec<ItemId>, Option<Limit>, Option<i64>);
+
 /// What is said of widths and neck-downs.
-fn said(checked: &Checked) -> Vec<(Kind, Vec<ItemId>, Option<Limit>, Option<i64>)> {
+fn said(checked: &Checked) -> Vec<Said> {
     let is_ours = |f: &Finding| matches!(f.kind, Kind::NeckDownLength | Kind::TrackWidth);
     let findings = checked.findings().into_iter().filter(is_ours);
     findings.map(|f| (f.kind, f.items, f.wanted, f.found)).collect()
 }
 
-fn too_long(track: u32, pad: u32, found: f64) -> (Kind, Vec<ItemId>, Option<Limit>, Option<i64>) {
+fn too_long(track: u32, pad: u32, found: f64) -> Said {
     let items = vec![ItemId::Track(track), ItemId::Pad(pad, 0)];
     (Kind::NeckDownLength, items, Some(Limit::AtMost(MM)), Some(mm(found)))
 }
@@ -123,7 +126,7 @@ fn an_edit_is_checked_as_the_whole_board_is() {
                 start: ecad_model::Point::ZERO,
                 end: ecad_model::Point::new(mm(end), 0),
             },
-            ..state.rules().board().tracks[0].clone()
+            ..state.rules().board().tracks[0]
         }]),
         ..state.rules().board().clone()
     };

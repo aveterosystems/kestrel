@@ -51,6 +51,8 @@ fn set(range: &mut NetRange, end: End, figure: Nm) {
 #[ignore = "needs the corpus and KiCad"]
 fn limits_of_a_net_are_broken_where_kicad_says() {
     type Pick = fn(&mut NetRules) -> &mut NetRange;
+    /// What it is called, what breaks it, where it is set, what there is, the step past that and the board's own least.
+    type Limits = (&'static str, Kind, Pick, [Option<Nm>; 2], Nm, Nm);
     let mut told = 0;
     for name in BOARDS {
         let trial = Trial::new(&corpus().join("kicad/demos").join(name));
@@ -71,7 +73,7 @@ fn limits_of_a_net_are_broken_where_kicad_says() {
         assert!(step_of_length < length / 100, "{theirs} {length}");
         let count = vias().count() as Nm;
         let ends = |all: &[Nm]| [all.iter().min().copied(), all.iter().max().copied()];
-        let limits: [(&str, Kind, Pick, [Option<Nm>; 2], Nm, Nm); 5] = [
+        let limits: [Limits; 5] = [
             (
                 "width",
                 Kind::TrackWidth,
