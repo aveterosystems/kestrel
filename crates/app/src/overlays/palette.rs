@@ -8,7 +8,7 @@ use gpui::{
 use gpui_base::{Scrollbar, input::Input};
 
 use crate::{
-    commands::{COMMANDS, index},
+    commands::{COMMANDS, Command, index},
     layout::Rect,
     overlays::{Overlay, OverlayContent, fuzzy},
     widgets::{WINDOW, floating, marked},
@@ -96,8 +96,11 @@ impl Workspace {
         let design = &self.design;
         let mut all: Vec<Found> = vec![];
         if want(FoundKind::Command) {
-            let listed = COMMANDS.iter().filter(|c| c.ready && !c.hide && self.can_be_reached(c));
-            all.extend(listed.map(|c| Found {
+            let is_listed = |c: &&Command| c.ready && !c.hide && self.can_be_reached(c);
+            let mut listed: Vec<&Command> = COMMANDS.iter().filter(is_listed).collect();
+            // Those of the drawing on show come before those that go over to another.
+            listed.sort_by_key(|c| !self.applies_here(c));
+            all.extend(listed.into_iter().map(|c| Found {
                 name: self.command_title(c.id).to_string(),
                 sub: String::new(),
                 keys: self.keys.text(c.id),
@@ -317,8 +320,9 @@ mod tests {
 
     #[gpui::test]
     fn the_steps_of_a_job_are_listed_only_during_the_job(cx: &mut gpui::TestAppContext) {
-        let (view, _) = crate::workspace::tests::open(crate::example::design(), cx);
-        view.read_with(cx, |this, _| {
+        let (view, cx) = crate::workspace::tests::open(crate::example::design(), cx);
+        view.update_in(cx, |this, window, cx| {
+            this.run("vboard", window, cx);
             let all = this.findable(Some(FoundKind::Command));
             let lists = |id: &str| all.iter().any(|f| matches!(f.go, Destination::Run(run) if run == id));
             assert!(
@@ -327,6 +331,12 @@ mod tests {
                     .any(lists)
             );
             assert!(["route", "wire", "fit"].into_iter().all(lists));
+            // The board is on show, so its commands come first.
+            let place = |id: &str| {
+                all.iter()
+                    .position(|f| matches!(f.go, Destination::Run(run) if run == id))
+            };
+            assert!(place("route") < place("wire"));
         });
     }
 }
