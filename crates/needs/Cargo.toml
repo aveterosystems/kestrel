@@ -1,0 +1,21 @@
+[package]
+name = "ecad-needs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ecad-connect = { path = "../connect" }
+ecad-model = { path = "../model" }
+ecad-nets = { path = "../nets" }
+ecad-sim = { path = "../sim" }
+ecad-text = { path = "../text" }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+
+[dev-dependencies]
+ecad-kicad = { path = "../kicad" }
+
+[lints]
+workspace = true

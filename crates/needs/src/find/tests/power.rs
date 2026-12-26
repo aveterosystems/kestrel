@@ -1,0 +1,198 @@
+use super::{found, needs};
+use crate::Kind;
+
+const NONE: [&str; 0] = [];
+
+const BUCK: &str = "
+    J1 Connector:Barrel_Jack | 1=+12V 2=GND
+    U1 Lib:Buck | VIN=+12V! SW=SW BST=BST FB=FB GND=GND PGND=GND
+    L1 Device:L 4.7u | 1=SW 2=+5V
+    C1 Device:C 10u | 1=+12V 2=GND
+    C2 Device:C 22u | 1=+5V 2=GND
+    C3 Device:C 100n | 1=BST 2=SW
+    R1 Device:R 52k | 1=+5V 2=FB
+    R2 Device:R 10k | 1=FB 2=GND
+    R3 Device:R 2.2 | 1=SW 2=SNUB
+    C4 Device:C 470p | 1=SNUB 2=GND
+    U2 Lib:Chip | VDD=+5V! GND=GND";
+
+#[test]
+fn a_buck_converter_has_its_parts_around_it() {
+    assert_eq!(needs(BUCK, Kind::Inductor), ["L1 U1.SW"]);
+    assert_eq!(needs(BUCK, Kind::Input), ["C1 U1.VIN"]);
+    assert_eq!(needs(BUCK, Kind::Output), ["C2 L1.2"]);
+    assert_eq!(needs(BUCK, Kind::Bootstrap), ["C3 U1.BST"]);
+    assert_eq!(needs(BUCK, Kind::Snubber), ["C4 U1.SW", "R3 U1.SW"]);
+    assert_eq!(needs(BUCK, Kind::Feedback), ["R1 U1.FB", "R2 U1.FB"]);
+    // The current is switched on the side of the input alone, and the ground for power is where it comes back.
+    assert_eq!(needs(BUCK, Kind::HotLoop), ["C1.1 U1.VIN U1.PGND C1.2", "U1 L1"]);
+    assert_eq!(needs(BUCK, Kind::Group), ["U1 C1 C2 C3 C4 L1 R1 R2 R3"]);
+}
+
+#[test]
+fn a_diode_and_a_transistor_are_part_of_the_loop() {
+    let diode = "
+        U1 Lib:Buck | VIN=+12V! SW=SW GND=GND
+        D1 Device:D_Schottky | K=SW A=GND
+        L1 Device:L 47u | 1=SW 2=+5V
+        C1 Device:C 10u | 1=+12V 2=GND
+        C2 Device:C 22u | 1=+5V 2=GND";
+    assert_eq!(
+        needs(diode, Kind::HotLoop),
+        ["C1.1 U1.VIN U1.SW D1.K D1.A C1.2", "U1 L1"]
+    );
+    let transistors = "
+        U1 Lib:Controller | VIN=+12V! HG=HG LG=LG GND=GND
+        Q1 Device:Q_NMOS | G=HG D=+12V S=SW
+        Q2 Device:Q_NMOS | G=LG D=SW S=GND
+        L1 Device:L 4.7u | 1=SW 2=+5V
+        C1 Device:C 10u | 1=+12V 2=GND
+        C2 Device:C 22u | 1=+5V 2=GND";
+    assert_eq!(
+        needs(transistors, Kind::HotLoop),
+        ["C1.1 Q1.D Q1.S Q2.D Q2.S C1.2", "U1 L1"]
+    );
+    assert_eq!(needs(transistors, Kind::Inductor), ["L1 Q1.S"]);
+}
+
+#[test]
+fn a_boost_converter_switches_at_its_output() {
+    let boost = "
+        U1 Lib:Boost | VIN=+3V3! SW=SW FB=FB GND=GND
+        L1 Device:L 4.7u | 1=+3V3 2=SW
+        D1 Device:D_Schottky | A=SW K=+12V
+        C1 Device:C 10u | 1=+3V3 2=GND
+        C2 Device:C 22u | 1=+12V 2=GND";
+    assert_eq!(needs(boost, Kind::Input), ["C1 L1.1"]);
+    assert_eq!(needs(boost, Kind::Output), ["C2 D1.K"]);
+    assert_eq!(
+        needs(boost, Kind::HotLoop),
+        ["C2.1 D1.K D1.A U1.SW U1.GND C2.2", "U1 L1"]
+    );
+}
+
+#[test]
+fn a_buck_boost_converter_has_two_switch_nodes_and_two_loops() {
+    let both = "
+        U1 Lib:BuckBoost | VIN=+5V! LX1=LXA LX2=LXB VOUT=+3V3^ PGND=GND
+        L1 Device:L 1u | 1=LXA 2=LXB
+        C1 Device:C 10u | 1=+5V 2=GND
+        C2 Device:C 22u | 1=+3V3 2=GND";
+    assert_eq!(needs(both, Kind::Input), ["C1 U1.VIN"]);
+    assert_eq!(needs(both, Kind::Output), ["C2 U1.VOUT"]);
+    let loops = needs(both, Kind::HotLoop);
+    assert_eq!(loops[..2], ["C1.1 U1.VIN U1.PGND C1.2", "C2.1 U1.VOUT U1.PGND C2.2"]);
+}
+
+#[test]
+fn a_coil_that_filters_a_supply_is_no_converter() {
+    let filter = "
+        U1 Lib:Chip | VDD=+3V3! VDDA=+3V3A! GND=GND
+        L1 Device:L 10u | 1=+3V3 2=+3V3A
+        C1 Device:C 100n | 1=+3V3 2=GND
+        C2 Device:C 100n | 1=+3V3A 2=GND";
+    for kind in [Kind::Inductor, Kind::HotLoop, Kind::Input, Kind::Output] {
+        assert_eq!(needs(filter, kind), NONE, "{kind:?}");
+    }
+    assert_eq!(needs(filter, Kind::Decoupling), ["C1 U1.VDD", "C2 U1.VDDA"]);
+}
+
+#[test]
+fn a_charge_pump_has_flying_capacitors() {
+    let pump = "
+        U1 Lib:Pump | VCC=+5V! C1+=A C1-=B GND=GND
+        C1 Device:C 100n | 1=A 2=B";
+    assert_eq!(needs(pump, Kind::Flying), ["C1 U1.C1+"]);
+    // The filter of a sense amplifier is named alike.
+    let sense = pump.replace("C1+=", "CSP=").replace("C1-=", "CSN=");
+    assert_eq!(needs(&sense, Kind::Flying), NONE);
+    assert_eq!(needs(&sense, Kind::Setting).len(), 1);
+}
+
+#[test]
+fn linear_regulators_switches_and_references_are_told_apart() {
+    let with = |library: &str| {
+        format!(
+            "U1 {library} | VIN=+5V! GND=GND VOUT=+3V3^
+             U2 Lib:Chip | VDD=+3V3! GND=GND
+             C1 Device:C 1u | 1=+5V 2=GND
+             C2 Device:C 1u | 1=+3V3 2=GND"
+        )
+    };
+    let reason = |library: &str| {
+        let (_, findings) = found(&with(library));
+        let is_input = |need: &&crate::Need| need.kind == Kind::Input;
+        (
+            findings.needs.iter().find(is_input).unwrap().reason.clone(),
+            findings.hot.len(),
+        )
+    };
+    assert_eq!(
+        reason("Regulator_Linear:X").0,
+        "C1 is at the input of the linear regulator U1."
+    );
+    assert_eq!(
+        reason("Power_Management:X").0,
+        "C1 is at the input of the power switch U1."
+    );
+    assert_eq!(
+        reason("Reference_Voltage:X").0,
+        "C1 is at the input of the voltage reference U1."
+    );
+    assert_eq!(
+        ["Regulator_Linear:X", "Power_Management:X", "Reference_Voltage:X"].map(|l| reason(l).1),
+        [1, 0, 0]
+    );
+    // An amplifier has an input and an output as well, but passes no supply on.
+    let amplifier = "
+        U1 Amplifier:X | IN=SIG VCC=+5V! GND=GND OUT=AMP>
+        C1 Device:C 100n | 1=+5V 2=GND";
+    assert_eq!(needs(amplifier, Kind::Input), NONE);
+    assert_eq!(needs(amplifier, Kind::Decoupling), ["C1 U1.VCC"]);
+}
+
+#[test]
+fn supplies_say_their_voltage_maker_and_loads() {
+    let (board, findings) = found(BUCK);
+    let name = |part: usize| board.footprints[part].reference().to_owned();
+    let supplies = findings.supplies.iter().map(|supply| {
+        let loads: Vec<String> = supply.loads.iter().map(|&l| name(l)).collect();
+        (
+            &*board.nets[supply.net.0 as usize].name,
+            supply.volts,
+            supply.maker.map(name),
+            loads,
+        )
+    });
+    let owned = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+    assert_eq!(
+        supplies.collect::<Vec<_>>(),
+        [
+            ("+12V", Some(12.0), Some("J1".into()), owned(&["U1"])),
+            ("+5V", Some(5.0), Some("U1".into()), owned(&["U2"])),
+        ]
+    );
+}
+
+#[test]
+fn capacitors_get_a_pin_each_with_the_large_one_apart() {
+    let chip = "
+        U1 Lib:Chip | VDD=+3V3! VDDA=+3V3! GND=GND
+        U2 Lib:Chip | VCC=+3V3! GND=GND
+        C1 Device:C 100n | 1=+3V3 2=GND
+        C2 Device:C 100n | 1=+3V3 2=GND
+        C3 Device:C 100n | 1=+3V3 2=GND
+        C4 Device:C 47u | 1=+3V3 2=GND";
+    let small = needs(chip, Kind::Decoupling);
+    let pins: Vec<&str> = small.iter().filter_map(|need| need.split(' ').nth(1)).collect();
+    let mut each = pins.clone();
+    each.sort_unstable();
+    assert_eq!(each, ["U1.VDD", "U1.VDDA", "U2.VCC"]);
+    assert!(needs(chip, Kind::Bulk)[0].starts_with("C4 "));
+    // A capacitor from a signal to ground decouples nothing, nor does one at a pin that only looks at a supply.
+    let signal = "
+        U1 Lib:Chip | VDD=+3V3! VBUS_SENSE=SEEN GND=GND
+        C1 Device:C 100n | 1=SEEN 2=GND";
+    assert_eq!(needs(signal, Kind::Decoupling), NONE);
+    assert_eq!(needs(signal, Kind::Setting), ["C1 U1.VBUS_SENSE"]);
+}

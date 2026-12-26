@@ -1,6 +1,7 @@
-# What is right on seven boards
+# What is right on ten boards
 
-Written by hand from the schematics of KiCad's demo projects, before the finder was run on them.
+Written by hand from the schematics of KiCad's demo projects, before the finder was run on them. It was improved on seven of
+them afterwards. `interf_u`, `complex_hierarchy` and `sonde_xilinx` were labelled when that was done.
 
 One line for each thing: its kind, then its fields. `|` stands between answers that are equally right, `*` accepts any answer, and `U1` alone
 accepts every pin of U1. A line that starts with `?` may be found or not: a designer could argue either way.
