@@ -9,6 +9,7 @@
 //! - `names`: names of nets, pads and parts
 //! - `outlines`: what is selected
 //! - `laying`: copper that is being laid
+//! - `tints`: copper in the colours of its nets
 //! - `ratsnest`: the connections still to route
 
 mod frame;
@@ -23,6 +24,7 @@ mod pieces;
 mod ratsnest;
 mod seen;
 mod settle;
+mod tints;
 mod upload;
 
 use std::ops::Range;
@@ -31,7 +33,7 @@ use ecad_model::Point;
 
 use crate::{
     board::{Scene, View},
-    flat::{Flat, composite::BATCH, flags::Flagged, marks, palette::LAYERS},
+    flat::{Flat, flags::Flagged, marks, palette::LAYERS},
     gpu::{Stream, begin},
 };
 use frame::{Frame, Pass};
@@ -40,6 +42,7 @@ use outlines::Marked;
 use pieces::{Room, pieces};
 use ratsnest::GpuRatsnest;
 pub(crate) use seen::Draws;
+use tints::Tinted;
 use upload::GpuLight;
 pub(crate) use upload::GpuPainting;
 pub use upload::GpuScene;
@@ -61,6 +64,7 @@ pub struct Renderer {
     lit_by: f32,
     /// How strongly anything is lit or selected, which findings step back for.
     chosen_by: f32,
+    tinted: Option<Tinted>,
     ratsnest: Option<GpuRatsnest>,
     /// How strongly the connections still to route show, so they can come and go softly.
     ratsnest_by: f32,
@@ -90,6 +94,7 @@ impl Renderer {
             light: None,
             lit_by: 0.0,
             chosen_by: 0.0,
+            tinted: None,
             ratsnest: None,
             ratsnest_by: 0.0,
             flagged: Flagged::default(),
@@ -123,6 +128,8 @@ impl Renderer {
         }
         let scene = &*gpu.scene;
         let busy = self.settle(device, queue, scene, view);
+        self.flat.net_table.write(queue, view.net_colours.as_ref());
+        self.find_tinted(scene, view);
         let frame = Frame::new(self, scene, view, size);
         let passes = frame.passes();
         self.write_ratsnest(device, queue, scene, view);
@@ -202,19 +209,29 @@ impl Renderer {
 
     /// The layers of one pass as plain strength, four to a mask.
     fn draw_masks(&self, encoder: &mut wgpu::CommandEncoder, gpu: &GpuScene, view: &View, frame: &Frame, pass: &Pass) {
-        let masks = &self.flat.masks.views;
-        match *pass {
-            Pass::Base(first) => {
-                let end = frame.base.len().min(first + BATCH);
-                for (four, mask) in frame.base[first..end].chunks(4).zip(masks) {
-                    self.base_pass(encoder, gpu, view, mask, four);
+        let (masks, tints) = (&self.flat.masks.views, &self.flat.masks.tints);
+        let programs = &self.flat.pipelines;
+        match pass {
+            Pass::Base(share) => {
+                let layers = &frame.base[share.places.clone()];
+                for (four, mask) in layers.chunks(4).zip(masks) {
+                    self.base_pass(encoder, gpu, view, mask, four, &programs.plain);
+                }
+                for (&place, tint) in share.tinted.iter().zip(tints) {
+                    self.base_pass(encoder, gpu, view, tint, &layers[place..=place], &programs.tint);
                 }
             }
-            Pass::Lit(first) => {
-                let Some(light) = &self.light else { return };
-                let end = frame.lit_channels().min(first + BATCH);
-                for (at, mask) in (first..end).step_by(4).zip(masks) {
-                    self.lit_pass(encoder, gpu, light, mask, frame, at);
+            Pass::Lit(share) => {
+                // The glow has the place before the first layer.
+                let layer = |place: usize| frame.lit[share.places.start + place - 1];
+                for (at, mask) in (0..share.places.len()).step_by(4).zip(masks) {
+                    let glow = share.places.start + at == 0;
+                    let four = at + usize::from(glow)..(at + 4).min(share.places.len());
+                    let layers: Vec<_> = four.map(layer).collect();
+                    self.lit_pass(encoder, gpu, mask, frame, &layers, glow);
+                }
+                for (&place, tint) in share.tinted.iter().zip(tints) {
+                    self.lit_tint_pass(encoder, gpu, tint, frame, layer(place));
                 }
             }
             Pass::Painted => self.paint_masks(encoder, gpu, frame),

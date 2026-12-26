@@ -10,6 +10,7 @@ use super::{
     order::order,
     pieces::{Piece, pieces},
     seen::Draws,
+    tints::{GLOW, Share, share},
     upload::GpuPainting,
 };
 use crate::{
@@ -47,18 +48,21 @@ pub(super) struct Frame {
     pub pieces: Vec<Seen>,
     /// Layers with something to draw, lowest first: first of the scene itself, then of each piece.
     pub base: Vec<(usize, Vec<Draws>)>,
+    /// How they are shared out among passes.
+    pub base_shares: Vec<Share>,
     /// Lit layers, lowest first.
     pub lit: Vec<usize>,
+    /// How those are, with a place for the glow of all lit copper before them.
+    pub lit_shares: Vec<Share>,
     /// Painted layers, lowest first.
     pub painted: Vec<Painted>,
 }
 
 /// What one pass over the target puts there.
 pub(super) enum Pass {
-    /// Up to [`BATCH`] layers from this place on.
-    Base(usize),
-    /// The same for lit layers, where the glow is the first of all.
-    Lit(usize),
+    Base(Share),
+    /// Lit layers, where the glow is the first of all.
+    Lit(Share),
     Painted,
 }
 
@@ -85,10 +89,24 @@ impl Frame {
         });
         let layers = (0..128).map(LayerId).filter(|&l| view.shows(&scene.board, l));
         let shown = copper_mask(&scene.board, layers.collect());
+        let base: Vec<_> = base.filter(|(_, all)| all.iter().any(|d| !d.is_empty())).collect();
+        let lit = renderer.lit_layers(scene, &order, shown);
+        let mut base_shares = share(base.iter().map(|l| l.0), &renderer.tinted_layers(view));
+        if base_shares.is_empty() {
+            base_shares.push(Share::default());
+        }
+        // The glow of all lit copper takes one place, below one for each lit layer.
+        let glow = (!lit.is_empty()).then_some(GLOW);
+        let lit_shares = share(
+            glow.into_iter().chain(lit.iter().copied()),
+            &renderer.tinted_lit(scene, view),
+        );
         Self {
             front: renderer.front(view),
-            base: base.filter(|(_, all)| all.iter().any(|d| !d.is_empty())).collect(),
-            lit: renderer.lit_layers(scene, &order, shown),
+            base,
+            base_shares,
+            lit,
+            lit_shares,
             painted: renderer.painted_layers(scene, view, &order),
             seen,
             pieces,
@@ -97,21 +115,18 @@ impl Frame {
         }
     }
 
-    /// The glow of all lit copper takes one channel, below one for each lit layer.
-    pub fn lit_channels(&self) -> usize {
-        if self.lit.is_empty() { 0 } else { self.lit.len() + 1 }
-    }
-
-    /// How many masks the fullest pass needs.
-    pub fn masks(&self) -> usize {
-        let widest = self.base.len().max(self.lit_channels()).max(self.painted.len());
-        widest.min(BATCH).div_ceil(4)
+    /// How many masks the fullest pass needs, and how many pictures of coloured copper.
+    pub fn masks(&self) -> [usize; 2] {
+        let shares = || self.base_shares.iter().chain(&self.lit_shares);
+        let widest = shares().map(|s| s.places.len()).chain([self.painted.len()]).max();
+        let tints = shares().map(|s| s.tinted.len()).max();
+        [widest.unwrap_or(0).div_ceil(4), tints.unwrap_or(0)]
     }
 
     /// The passes that make the picture, in order.
     pub fn passes(&self) -> Vec<Pass> {
-        let base = (0..self.base.len().max(1)).step_by(BATCH).map(Pass::Base);
-        let lit = (0..self.lit_channels()).step_by(BATCH).map(Pass::Lit);
+        let base = self.base_shares.iter().cloned().map(Pass::Base);
+        let lit = self.lit_shares.iter().cloned().map(Pass::Lit);
         let painted = (!self.painted.is_empty()).then_some(Pass::Painted);
         base.chain(lit).chain(painted).take(COMPOSITES).collect()
     }
@@ -154,14 +169,20 @@ impl Renderer {
         globals: &Globals,
         frame: &Frame,
     ) -> Composite {
-        match *pass {
-            Pass::Base(first) => base(first, board, view, globals, frame),
-            Pass::Lit(first) => {
+        match pass {
+            Pass::Base(share) => {
+                let mut out = base(share, board, view, globals, frame);
+                out.set_tints(&share.tinted, 1.0 - self.back(frame.front));
+                out
+            }
+            Pass::Lit(share) => {
                 let palette = palette(view);
                 let layers = frame.lit.iter().map(|&l| weaker(palette[l], self.lit_by));
                 let all = [weaker(view.theme.glow, 0.9 * self.lit_by)].into_iter().chain(layers);
-                let colours: Vec<Colour> = all.skip(first).take(BATCH).collect();
-                Composite::over([0.0; 4], &colours)
+                let colours: Vec<Colour> = all.skip(share.places.start).take(share.places.len()).collect();
+                let mut out = Composite::over([0.0; 4], &colours);
+                out.set_tints(&share.tinted, 1.0);
+                out
             }
             Pass::Painted => Composite::default(),
         }
@@ -182,8 +203,9 @@ impl Renderer {
 }
 
 /// Plain layers, the first of them over the ground and its grid.
-fn base(first: usize, board: &Board, view: &View, globals: &Globals, frame: &Frame) -> Composite {
-    let layers = frame.base.iter().skip(first).take(BATCH);
+fn base(share: &Share, board: &Board, view: &View, globals: &Globals, frame: &Frame) -> Composite {
+    let first = share.places.start;
+    let layers = frame.base[share.places.clone()].iter();
     // The bare board goes under the grid, and so not with the layers.
     let colour = |l: usize| if l == BOARD { [0.0; 4] } else { globals.palette[l] };
     let colours: Vec<Colour> = layers.clone().map(|l| colour(l.0)).collect();

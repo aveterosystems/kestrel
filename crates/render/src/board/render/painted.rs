@@ -85,7 +85,7 @@ impl Renderer {
                     Through::Board => BOARD,
                 };
                 let draws = frame.seen.layer(&gpu.scene, from, frame.detail, true);
-                self.draw_layer(&mut pass, gpu, &draws);
+                self.draw_layer(&mut pass, gpu, &draws, &self.flat.pipelines.plain);
             }
         }
     }
@@ -98,7 +98,7 @@ impl Renderer {
             let all = net.fills(&gpu.scene);
             all.filter(|f| f.layer.0 as usize == layer)
         };
-        pass.set_pipeline(&self.flat.pipelines.lit_area);
+        pass.set_pipeline(&self.flat.pipelines.lit.areas);
         pass.set_vertex_buffer(0, gpu.vertices.slice(..));
         pass.set_index_buffer(gpu.indices.slice(..), U32);
         for f in fills() {
@@ -110,7 +110,7 @@ impl Renderer {
         for run in net.odd.iter().filter(|r| mine(r.0, r.1)) {
             pass.draw_indexed(run.2.clone(), 0, 0..1);
         }
-        pass.set_pipeline(&self.flat.pipelines.lit);
+        pass.set_pipeline(&self.flat.pipelines.lit.prims);
         pass.set_vertex_buffer(0, gpu.prims.slice(..));
         for f in fills() {
             pass.draw(0..4, f.edges[detail].clone());

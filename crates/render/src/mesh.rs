@@ -28,6 +28,8 @@ pub struct Vertex {
     /// Which way to pull the corner in, a quarter of its real length.
     pub pull: [i16; 2],
     pub bits: u32,
+    /// The net of copper, as the shader looks up its colour. 0 for none.
+    pub net: u32,
 }
 
 /// One side of a filled outline, with the filled side on its left as x and y are drawn in school.
@@ -225,6 +227,7 @@ fn ring_edges(ring: &Ring, bits: u32, out: &mut Mesh) {
             at: [a.x, a.y],
             pull: turns[i].1,
             bits,
+            net: 0,
         });
         out.edges.push(Edge {
             a: [a.x, a.y],

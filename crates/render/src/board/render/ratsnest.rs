@@ -11,7 +11,7 @@ use crate::{
         ratsnest::{Connection, of_net},
     },
     colour::{Colour, weaker},
-    flat::{marks::line, palette::Palette, prims::Ink},
+    flat::{marks::line, net_colours::net_bits, palette::Palette, prims::Ink},
     gpu::{Stream, buffer},
     serial::Serial,
 };
@@ -142,10 +142,13 @@ fn density(ratsnest: &Ratsnest, board: &Rect) -> f32 {
 fn inks(lines: &[(NetId, Point, Point)], origin: Point, ratio: f32, [halo, colour]: [Palette; 2]) -> Vec<Ink> {
     let mut out = Vec::with_capacity(2 * lines.len());
     for (colour, width) in [(halo, HALO), (colour, WIDTH)] {
-        for &(_, a, b) in lines {
+        for &(net, a, b) in lines {
             // Two things right above each other still have to be joined, which shows as a dot.
             let dot = if a == b { 4.0 } else { 0.0 };
             line(a, b, origin, colour, (width + dot) * ratio, 0.0, &mut out);
+            if let Some(ink) = out.last_mut() {
+                ink.prim.bits |= net_bits(net);
+            }
         }
     }
     out

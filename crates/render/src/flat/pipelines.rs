@@ -45,6 +45,7 @@ impl Layouts {
                 globals_binding(0, size_of::<Globals>() as u64, false),
                 picture_binding(1, true, true),
                 sampler_binding(2),
+                picture_binding(3, false, false),
             ]),
             letters: layout(&[picture_binding(0, false, true), sampler_binding(1)]),
             outlines: layout(&[numbers_binding(0)]),
@@ -54,6 +55,10 @@ impl Layouts {
                 picture_binding(2, false, false),
                 picture_binding(3, false, false),
                 picture_binding(4, false, false),
+                picture_binding(5, false, false),
+                picture_binding(6, false, false),
+                picture_binding(7, false, false),
+                picture_binding(8, false, false),
             ]),
         }
     }
@@ -61,12 +66,13 @@ impl Layouts {
 
 pub(crate) struct Pipelines {
     /// Solids and filled areas of a layer, as plain strength.
-    pub mask: wgpu::RenderPipeline,
-    pub area: wgpu::RenderPipeline,
+    pub plain: Solids,
     /// The same for lit copper, and the glow round it.
-    pub lit: wgpu::RenderPipeline,
-    pub lit_area: wgpu::RenderPipeline,
+    pub lit: Solids,
     pub glow: wgpu::RenderPipeline,
+    /// Plain and lit copper in the colours of its nets.
+    pub tint: Solids,
+    pub lit_tint: Solids,
     /// Marks and letters in one colour.
     pub ink: wgpu::RenderPipeline,
     pub letter: wgpu::RenderPipeline,
@@ -79,11 +85,18 @@ pub(crate) struct Pipelines {
     pub paint: wgpu::RenderPipeline,
 }
 
+/// The programs for all that one layer has.
+pub(crate) struct Solids {
+    pub prims: wgpu::RenderPipeline,
+    pub areas: wgpu::RenderPipeline,
+}
+
 const PRIMS: &[wgpu::VertexAttribute] =
     &wgpu::vertex_attr_array![0 => Sint32x2, 1 => Sint32x2, 2 => Float32, 3 => Float32, 4 => Uint32, 5 => Uint32];
 const INKS: &[wgpu::VertexAttribute] = &wgpu::vertex_attr_array![0 => Sint32x2, 1 => Sint32x2, 2 => Float32,
     3 => Float32, 4 => Uint32, 5 => Uint32, 6 => Uint32, 7 => Float32, 8 => Float32, 9 => Float32];
-const CORNERS: &[wgpu::VertexAttribute] = &wgpu::vertex_attr_array![0 => Sint32x2, 1 => Snorm16x2, 2 => Uint32];
+const CORNERS: &[wgpu::VertexAttribute] =
+    &wgpu::vertex_attr_array![0 => Sint32x2, 1 => Snorm16x2, 2 => Uint32, 3 => Uint32];
 const LETTERS: &[wgpu::VertexAttribute] =
     &wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Uint16x4, 3 => Uint32, 4 => Float32];
 const TILES: &[wgpu::VertexAttribute] = &wgpu::vertex_attr_array![0 => Sint32x2, 1 => Sint32, 2 => Unorm16x4];
@@ -146,6 +159,10 @@ impl Pipelines {
             recipe(["area_vertex", "area_fragment"], CORNER, None, mask),
             recipe(["lit_vertex", "lit_fragment"], PRIM, None, mask),
             recipe(["lit_area_vertex", "lit_area_fragment"], CORNER, None, mask),
+            recipe(["tint_vertex", "tint_fragment"], PRIM, None, mask),
+            recipe(["tint_area_vertex", "tint_area_fragment"], CORNER, None, mask),
+            recipe(["lit_tint_vertex", "lit_tint_fragment"], PRIM, None, mask),
+            recipe(["lit_tint_area_vertex", "lit_tint_area_fragment"], CORNER, None, mask),
             recipe(["glow_vertex", "lit_fragment"], PRIM, None, mask),
             recipe(["ink_vertex", "ink_fragment"], INK, None, screen),
             recipe(
@@ -164,6 +181,10 @@ impl Pipelines {
             area,
             lit,
             lit_area,
+            tint,
+            tint_area,
+            lit_tint,
+            lit_tint_area,
             glow,
             ink,
             letter,
@@ -172,11 +193,12 @@ impl Pipelines {
             composite,
             paint,
         ] = together(recipes, |recipe| make(device, module, layouts, recipe));
+        let solids = |prims, areas| Solids { prims, areas };
         Self {
-            mask,
-            area,
-            lit,
-            lit_area,
+            plain: solids(mask, area),
+            lit: solids(lit, lit_area),
+            tint: solids(tint, tint_area),
+            lit_tint: solids(lit_tint, lit_tint_area),
             glow,
             ink,
             letter,

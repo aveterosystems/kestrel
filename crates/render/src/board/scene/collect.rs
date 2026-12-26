@@ -12,6 +12,7 @@ use crate::{
         layers::{exists, is_edge},
     },
     flat::{
+        net_colours::net_bits,
         palette::BOARD,
         prims::{Class, Ink, Prim, runs},
     },
@@ -25,6 +26,8 @@ pub(super) struct Collected {
     pub origin: Point,
     /// What is being added now.
     pub owner: Owner,
+    /// The net of the copper that is being added now.
+    pub net: NetId,
     /// It is a part that is not placed.
     pub unplaced: bool,
     /// Drawn alike at every level of detail.
@@ -47,6 +50,7 @@ pub(super) struct Poly {
     /// Copper layers it is on, all in a row, for things on several.
     pub mask: u32,
     pub owner: Owner,
+    pub net: NetId,
 }
 
 /// Everything on a board, one part after the other. `rings` are those of its edge.
@@ -79,8 +83,10 @@ impl Collected {
         let here = Placement::default();
         for (i, t) in (0..).zip(board.tracks.iter()).filter(|(_, t)| exists(board, t.layer)) {
             self.owner = Owner::of(Item::Track(i));
+            self.net = t.net;
             self.solids(&geometry::track(t), Class::Track, t.layer.0 as usize, u32::MAX);
         }
+        self.net = NetId::NONE;
         for (i, v) in (0..).zip(board.vias.iter()) {
             self.owner = Owner::of(Item::Via(i));
             self.via(v, board);
@@ -130,7 +136,14 @@ impl Collected {
 
     /// Adds one solid that is drawn alike at every level of detail.
     pub(super) fn prim(&mut self, prim: Option<Prim>) {
-        self.plain.extend(prim.map(|p| (p, self.owner)));
+        self.plain.extend(prim.map(|p| (self.with_net(p), self.owner)));
+    }
+
+    fn with_net(&self, prim: Prim) -> Prim {
+        Prim {
+            bits: prim.bits | net_bits(self.net),
+            ..prim
+        }
     }
 
     /// Adds a mark over the layers.
@@ -149,6 +162,7 @@ impl Collected {
                 fill: None,
                 mask,
                 owner: self.owner,
+                net: self.net,
             });
         }
     }
@@ -163,6 +177,7 @@ impl Collected {
             .iter()
             .filter(|s| exists(board, s.layer) && !is_edge(board, s.layer))
         {
+            self.net = s.net;
             let mut solids = vec![];
             geometry::shape(s, place, &mut solids);
             let (layer, class) = (s.layer.0 as usize, self.drawing(s.layer, board));
@@ -171,12 +186,13 @@ impl Collected {
                 match s {
                     Solid::Line { .. } => {
                         let prim = Prim::new(s, class, layer, self.origin);
-                        self.fine[0].extend(prim.map(|p| (p, self.owner)));
+                        self.fine[0].extend(prim.map(|p| (self.with_net(p), self.owner)));
                     }
                     _ => self.solids(slice::from_ref(s), class, layer, u32::MAX),
                 }
             }
         }
+        self.net = NetId::NONE;
     }
 
     /// The board's edge is drawn as given, but never thinned or dashed.

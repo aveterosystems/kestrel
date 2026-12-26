@@ -7,7 +7,8 @@ use ecad_model::*;
 use super::{GpuPatch, Item, Laying, Light, Painting, Ratsnest, Theme};
 use crate::{
     camera::{Camera, Grid},
-    flat::{flags::Flags, marks::Mark},
+    colour::Colour,
+    flat::{flags::Flags, marks::Mark, net_colours::NetColours},
 };
 
 /// What the layers other than the active one look like.
@@ -56,6 +57,8 @@ pub struct View {
     pub mode: LayerMode,
     pub strengths: Strengths,
     pub theme: Arc<Theme>,
+    /// The colours of nets, in place of those of the layers and of the connections still to route.
+    pub net_colours: Option<NetColours>,
     pub grid: Option<Grid>,
     /// Net names on tracks and pads, and pad numbers, once there is room for them.
     pub names: bool,
@@ -106,6 +109,7 @@ impl View {
             mode: LayerMode::Dim(0.26),
             strengths: Strengths::default(),
             theme: Arc::new(Theme::dark(board)),
+            net_colours: None,
             grid: None,
             names: true,
             part_names: true,
@@ -127,6 +131,17 @@ impl View {
     /// Whether anything of a layer is seen.
     pub fn shows(&self, board: &Board, l: LayerId) -> bool {
         self.level(board, l).0 > 0.0
+    }
+
+    /// The colours of nets where copper takes them. Under a result it keeps those of its layers.
+    pub(crate) fn on_copper(&self) -> Option<&NetColours> {
+        let colours = self.net_colours.as_ref().filter(|colours| colours.on_copper);
+        colours.filter(|_| self.painting.is_none())
+    }
+
+    /// The colour of a net's copper, unless it is that of its layer.
+    pub(crate) fn copper_of(&self, net: u32) -> Option<Colour> {
+        self.on_copper()?.get(net)
     }
 
     /// How strongly a layer's items and its filled areas show.

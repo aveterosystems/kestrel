@@ -35,6 +35,7 @@ pub use colour::{Colour, rgb};
 pub use flat::{
     flags::Flags,
     marks::{Mark, Tone},
+    net_colours::NetColours,
 };
 pub use geometry::Solid;
 pub use gpu::TooLarge;

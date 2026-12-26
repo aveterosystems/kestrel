@@ -77,6 +77,7 @@ impl Collected {
             fill: None,
             mask: u32::MAX,
             owner: self.owner,
+            net: NetId::NONE,
         });
     }
 }
