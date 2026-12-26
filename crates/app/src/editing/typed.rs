@@ -15,43 +15,43 @@ use crate::{
 /// What a box is about: the state of the design, and what was selected.
 pub(crate) type About = (u64, Selection);
 
-/// The boxes that have been on show, each with what is in it.
-pub(crate) struct TypedBoxes<K>(BTreeMap<K, Typed>);
+/// The boxes that have been on show, each with what is in it. `A` says what they are about.
+pub(crate) struct TypedBoxes<K, A = About>(BTreeMap<K, Typed<A>>);
 
-struct Typed {
+struct Typed<A> {
     state: Entity<InputState>,
     /// What the design said when it was last filled in.
     shown: String,
     /// What it says when it is empty.
-    placeholder: &'static str,
-    about: About,
+    placeholder: SharedString,
+    about: A,
     /// Why what was typed cannot be done, and when that was said.
     wrong: Option<(Instant, String)>,
     /// What was in the box when it was last entered. Anything else has not been refused.
     tried: String,
     /// What was being typed, as `typed` gives it, when the box was left. It is still entered, as the box is drawn once
     /// more before it is told that it was left.
-    left: Option<(String, String, About)>,
+    left: Option<(String, String, A)>,
 }
 
-impl<K> Default for TypedBoxes<K> {
+impl<K, A> Default for TypedBoxes<K, A> {
     fn default() -> Self {
         Self(BTreeMap::new())
     }
 }
 
-impl<K: Ord + Clone + 'static> TypedBoxes<K> {
+impl<K: Ord + Clone + 'static, A: Clone + PartialEq> TypedBoxes<K, A> {
     /// The box with what it should show now, unless someone is typing in it. `make` makes it the first time.
     pub(crate) fn show(
         &mut self,
         key: &K,
-        what: (String, &'static str, About),
+        (shown, placeholder, about): (String, impl Into<SharedString>, A),
         make: impl FnOnce(&mut Window, &mut Context<Workspace>) -> Entity<InputState>,
         theme: &Theme,
         window: &mut Window,
         cx: &mut Context<Workspace>,
     ) -> Div {
-        let (state, shaken) = self.keep_up(key, what, make, window, cx);
+        let (state, shaken) = self.keep_up(key, (shown, placeholder.into(), about), make, window, cx);
         shaking(field(&state, theme, window, cx), shaken, theme)
     }
 
@@ -60,21 +60,22 @@ impl<K: Ord + Clone + 'static> TypedBoxes<K> {
     pub(crate) fn show_in_row(
         &mut self,
         key: &K,
-        (shown, hints, about): (String, (&'static str, &'static str), About),
+        (shown, (placeholder, unit), about): (String, (impl Into<SharedString>, &'static str), A),
         make: impl FnOnce(&mut Window, &mut Context<Workspace>) -> Entity<InputState>,
         theme: &Theme,
         window: &mut Window,
         cx: &mut Context<Workspace>,
     ) -> Div {
-        let (state, shaken) = self.keep_up(key, (shown, hints.0, about), make, window, cx);
-        shaking(row_field(&state, hints, theme, window, cx), shaken, theme)
+        let placeholder = placeholder.into();
+        let (state, shaken) = self.keep_up(key, (shown, placeholder.clone(), about), make, window, cx);
+        shaking(row_field(&state, (placeholder, unit), theme, window, cx), shaken, theme)
     }
 
     /// Brings a box up to date, and says how far it is through shaking when what is in it was refused.
     fn keep_up(
         &mut self,
         key: &K,
-        (shown, placeholder, about): (String, &'static str, About),
+        (shown, placeholder, about): (String, SharedString, A),
         make: impl FnOnce(&mut Window, &mut Context<Workspace>) -> Entity<InputState>,
         window: &mut Window,
         cx: &mut Context<Workspace>,
@@ -82,14 +83,14 @@ impl<K: Ord + Clone + 'static> TypedBoxes<K> {
         let typed = self.0.entry(key.clone()).or_insert_with(|| Typed {
             state: make(window, cx),
             shown: String::new(),
-            placeholder: "",
+            placeholder: SharedString::default(),
             about: about.clone(),
             wrong: None,
             tried: String::new(),
             left: None,
         });
         if typed.placeholder != placeholder {
-            typed.placeholder = placeholder;
+            typed.placeholder = placeholder.clone();
             typed
                 .state
                 .update(cx, |s, cx| s.set_placeholder(placeholder, window, cx));
@@ -134,7 +135,7 @@ impl<K: Ord + Clone + 'static> TypedBoxes<K> {
     }
 
     /// What has been typed, what was shown before that, and what about.
-    pub(crate) fn typed(&mut self, key: &K, cx: &Context<Workspace>) -> Option<(String, String, About)> {
+    pub(crate) fn typed(&mut self, key: &K, cx: &Context<Workspace>) -> Option<(String, String, A)> {
         let typed = self.0.get_mut(key)?;
         if let Some(left) = typed.left.take() {
             return Some(left);
@@ -144,14 +145,7 @@ impl<K: Ord + Clone + 'static> TypedBoxes<K> {
         Some((words, typed.shown.clone(), typed.about.clone()))
     }
 
-    pub(crate) fn fill(
-        &mut self,
-        key: &K,
-        words: String,
-        about: About,
-        window: &mut Window,
-        cx: &mut Context<Workspace>,
-    ) {
+    pub(crate) fn fill(&mut self, key: &K, words: String, about: A, window: &mut Window, cx: &mut Context<Workspace>) {
         if let Some(typed) = self.0.get_mut(key) {
             typed.state.update(cx, |s, cx| s.set_value(words.clone(), window, cx));
             (typed.shown, typed.about, typed.wrong, typed.left) = (words, about, None, None);
@@ -189,8 +183,8 @@ impl<K: Ord + Clone + 'static> TypedBoxes<K> {
     }
 
     #[cfg(test)]
-    pub(crate) fn placeholder(&self, key: &K) -> &'static str {
-        self.0[key].placeholder
+    pub(crate) fn placeholder(&self, key: &K) -> &str {
+        &self.0[key].placeholder
     }
 }
 

@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use ecad_edit::{History, Relayered};
+use ecad_model::Board;
 use ecad_render::Scene;
 
 use crate::design::{Design, board_file::BoardFile, facts::Facts, join::with_nets};
@@ -26,12 +27,18 @@ impl Design {
             .as_ref()
             .ok_or("The example project can't be changed this way.")?;
         let file = file.relayered(history.board(), plan)?;
+        let before = history.board();
         let mut board = file.board().clone();
         // Those in the project file may be older.
-        board.net_settings = history.board().net_settings.clone();
+        board.net_settings = before.net_settings.clone();
         board.settle_classes();
         let mut board = with_nets(board, &self.schematic, &self.nets);
-        board.spans = plan.spans(history.board()).into();
+        board.spans = plan.spans(before).into();
+        board.signal_checks = before.signal_checks.clone();
+        board.test_points = before.test_points.clone();
+        board.via_rules = before.via_rules.clone();
+        board.net_routing = before.net_routing.clone();
+        board.custom_rules = before.custom_rules.clone();
         history.replace(board, name);
         Ok(self.with_file(history, Arc::new(file)))
     }
@@ -52,10 +59,8 @@ impl Design {
 }
 
 /// Whether the project has rules of its own that name inner layers. They stay as they are, and may mean others now.
-pub(crate) fn rules_name_layers(file: &BoardFile) -> bool {
-    let rules = std::fs::read_to_string(file.path.with_extension("kicad_dru")).unwrap_or_default();
-    let names = rules.split(|c: char| !c.is_ascii_alphanumeric() && c != '.');
-    names
-        .into_iter()
-        .any(|word| word.starts_with("In") && word.ends_with(".Cu"))
+pub(crate) fn rules_name_layers(board: &Board) -> bool {
+    let rules = board.custom_rules.as_deref().unwrap_or_default();
+    let mut names = rules.split(|c: char| !c.is_ascii_alphanumeric() && c != '.');
+    names.any(|word| word.starts_with("In") && word.ends_with(".Cu"))
 }

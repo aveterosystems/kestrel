@@ -7,6 +7,7 @@
 //! - `facts`: what rules need to know about a board
 //! - `custom`: the project's own rule file
 //! - `engine`: puts it all together in [`Rules`]
+//! - `net`: what single nets ask for: reading it, changing it, and what counts for them
 //! - `vias`: how their holes are closed, vias in pads, how deep they may be, and stacked microvias
 //! - `change`: what is different between two boards, for whoever asks again only near an edit
 
@@ -17,6 +18,7 @@ mod engine;
 mod expression;
 mod facts;
 pub mod item;
+mod net;
 #[cfg(test)]
 mod sample;
 pub mod shape;
@@ -28,4 +30,5 @@ pub use custom::Problem;
 pub use engine::{Answer, ClassPart, Reason, Rules};
 pub use facts::{BoardEdge, Courtyards, EdgeFault, Pair, pairs};
 pub use item::{Item, ItemId};
+pub use net::{InForce, NetChange, NetRange, NetRules, Origin, rename_nets};
 pub use vias::{AspectRatio, IPC_4761, InPad, Ipc4761, cover_of, is_filled_and_capped};

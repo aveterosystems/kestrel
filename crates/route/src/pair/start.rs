@@ -5,7 +5,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use ecad_model::{LayerId, NetId, Nm, Point, Track, TrackShape, Via};
+use ecad_model::{LayerId, LayerSet, NetId, Nm, Point, Track, TrackShape, Via};
 use ecad_rules::{Constraint, Item};
 
 use super::{End, Head, PairRoute, Run};
@@ -45,6 +45,12 @@ impl std::error::Error for NoPair {}
 const PARTNER_REACH: Nm = 3_000_000;
 
 impl PairRoute {
+    /// The layers that both tracks may be on.
+    pub(super) fn allowed_layers(world: &World, nets: [NetId; 2]) -> LayerSet {
+        let [one, other] = nets.map(|net| world.rules().layers_for(net));
+        one.iter().filter(|&layer| other.contains(layer)).collect()
+    }
+
     /// Starts on what is at `at`, which has to be one half of a pair with the other half near.
     pub fn start(world: Arc<World>, at: Point, options: Options) -> Result<Self, NoPair> {
         if !world.copper().contains(options.layer) {
@@ -64,11 +70,10 @@ impl PairRoute {
             None => return Err(NoPair::NothingThere),
         };
         let mate = world.rules().pair(spot.net).ok_or(NoPair::NoPartner)?.other;
-        let layer = spot
-            .layers
-            .iter()
-            .find(|&l| l == options.layer)
-            .or(spot.layers.iter().next());
+        let allowed = Self::allowed_layers(&world, [spot.net, mate]);
+        let layer = spot.layers.iter().find(|&l| l == options.layer && allowed.contains(l));
+        let layer = layer.or_else(|| spot.layers.iter().find(|&l| allowed.contains(l)));
+        let layer = layer.or(spot.layers.iter().next());
         let layer = layer.unwrap_or(options.layer);
         let other = find(&world, look(spot.at, only(layer), Some(mate), PARTNER_REACH)).ok_or(NoPair::PartnerFar)?;
         let nets = [spot.net, mate];

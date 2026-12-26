@@ -308,6 +308,7 @@ fn everything_at_once_is_one_step() {
     };
     let all = Update {
         nets: vec![("NEW".into(), class)],
+        renamed: vec![],
         copper: vec![(Item::Track(0), NetId(h.board().nets.len() as u32))],
         parts: vec![(1, changed)],
         remove: vec![0],

@@ -2,7 +2,7 @@
 //!
 //! The keys are from `pcbnew/drc/drc_item.cpp` and the severities from
 //! `pcbnew/board_design_settings.cpp`. KiCad knows no via spans, vias in pads, stacks of microvias, aspect ratios,
-//! return paths, crosstalk, back drills that do not fit or test points, so those are our own.
+//! return paths, crosstalk, back drills that do not fit, test points or how long a neck-down is, so those are our own.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
 use ecad_model::Severity;
@@ -67,6 +67,7 @@ kinds! {
     HolesOnHoles "holes_co_located" Warning "Holes in the same position",
     ConnectionWidth "connection_width" Warning "Copper connection too narrow",
     TrackWidth "track_width" Error "Track width out of range",
+    NeckDownLength "neck_down_length" Error "Neck-down too long",
     TrackAngle "track_angle" Error "Track angle out of range",
     TrackSegmentLength "track_segment_length" Error "Track segment length out of range",
     AnnularWidth "annular_width" Error "Annular ring out of range",

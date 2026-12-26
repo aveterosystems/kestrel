@@ -152,6 +152,31 @@ fn tracks_follow_a_net_with_a_new_name() {
 }
 
 #[test]
+fn settings_follow_a_net_with_a_new_name() {
+    let folder = Folder::new("renamed_settings");
+    let mut project = project(&folder, &placed(["/A", "/OLD", "/OLD", LOOSE]), &[]);
+    let rule = |net: &str| {
+        format!(
+            "(version 1)\n(rule own\n\t(condition \"A.NetName == '{net}'\")\n\t(constraint track_width (min 0.3mm)))\n"
+        )
+    };
+    let mut board = project.board.board.clone();
+    board.custom_rules = Some(rule("/OLD").into());
+    let first = NetRouting {
+        priority: 9,
+        ..NetRouting::default()
+    };
+    std::sync::Arc::make_mut(&mut board.net_routing).insert("/OLD".into(), first.clone());
+    let mut h = History::new(board);
+    accept(&mut project, &mut h, |_| true);
+    assert_eq!(h.board().custom_rules.as_deref(), Some(&*rule("/B")));
+    assert_eq!(h.board().net_routing.get("/B"), Some(&first));
+    assert_eq!(h.board().net_routing.len(), 1);
+    h.undo();
+    assert_eq!(h.board().custom_rules.as_deref(), Some(&*rule("/OLD")));
+}
+
+#[test]
 fn only_tracks_of_the_pads_that_leave_go_with_them() {
     let folder = Folder::new("split");
     // R1's second pad was on R2's net and its first on a net of its own that is right.

@@ -14,8 +14,12 @@ use crate::tidy::{rounded, tidy};
 /// What would be laid if the user clicked now.
 #[derive(Clone, Default)]
 pub(super) struct Head {
+    /// The neck-down that leads from the pad at the start to `path`.
+    pub exit: Path,
     pub path: Path,
     pub shapes: Vec<TrackShape>,
+    /// The neck-down that leads from there onto the pad at the end.
+    pub entry: Path,
     /// What it ends on.
     pub on: Option<Spot>,
     /// Whether it ends where the pointer is, or in the middle of what is under it.
@@ -59,7 +63,7 @@ impl Route {
     }
 
     /// The head to a place, which is on `on` if that is something.
-    pub(super) fn head_onto(&mut self, wanted: Point, on: Option<Spot>, most_work: u64) -> Head {
+    pub(super) fn head_at_full_width(&mut self, wanted: Point, on: Option<Spot>, most_work: u64) -> Head {
         self.fit_via_to(wanted);
         let before = self.room.work();
         let head = self.head_with_via(wanted, on, most_work);
@@ -73,7 +77,7 @@ impl Route {
         self.head_with_via(wanted, on, left)
     }
 
-    fn head_with_via(&mut self, wanted: Point, on: Option<Spot>, most_work: u64) -> Head {
+    pub(super) fn head_with_via(&mut self, wanted: Point, on: Option<Spot>, most_work: u64) -> Head {
         let start = self.start_of_head();
         let has_via = self.next.is_some() && !on.is_some_and(|spot| self.goes_on_from(&spot));
         let cost = self.cost(on.as_ref());
@@ -89,8 +93,14 @@ impl Route {
         let has_via = has_via && self.via_fits(path.end().unwrap_or(start));
         match self.after_pushes(&path, has_via, most_work) {
             Some(pushed) => self.head_of(path, on, arrives, has_via, pushed),
-            None => self.head_of(Path::at(start), on, false, false, Some(self.pushed_before())),
+            None => self.no_head(),
         }
+    }
+
+    /// A head that goes nowhere.
+    pub(super) fn no_head(&mut self) -> Head {
+        let pushed = Some(self.pushed_before());
+        self.head_of(Path::at(self.start_of_head()), None, false, false, pushed)
     }
 
     /// The head along a path.
@@ -105,6 +115,8 @@ impl Route {
                 .collect(),
         };
         let mut head = Head {
+            exit: self.head.exit.clone(),
+            entry: self.head.entry.clone(),
             shapes,
             on: on.filter(|_| arrives),
             arrives,
@@ -127,7 +139,8 @@ impl Route {
         );
         cost.posture = self.trail.posture();
         cost.other_posture = if self.trail.is_chosen() { CHOSEN } else { FOLLOWED };
-        cost.start = self.origin.end.filter(|_| self.stages.is_empty());
+        let is_at_pad = self.stages.is_empty() && self.head.exit.is_empty();
+        cost.start = self.origin.end.filter(|_| is_at_pad);
         cost.end = on.and_then(|spot| spot.end);
         cost
     }
@@ -209,6 +222,10 @@ impl Route {
         let mut clashes = Vec::new();
         for (a, b) in head.path.legs() {
             clashes.extend(self.room.clashes(a, b));
+        }
+        let necks = head.exit.legs().chain(head.entry.legs());
+        if let Some(neck) = self.neck.as_mut() {
+            clashes.extend(necks.flat_map(|(a, b)| neck.clashes(a, b)));
         }
         if let (true, Some(at), Some(room)) = (head.has_via, head.path.end(), self.via_room.as_mut()) {
             clashes.extend(room.clashes(at, at));

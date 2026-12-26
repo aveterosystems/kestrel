@@ -192,8 +192,10 @@ impl Workspace {
         }
         let can = item.act.is_some();
         let on = can && chosen;
+        let selector = item.name.clone();
         div()
             .id(i)
+            .debug_selector(move || format!("line {selector}"))
             .role(Role::MenuItem)
             .aria_label(item.name.clone())
             .when(!can, |s| s.aria_description("Not available"))

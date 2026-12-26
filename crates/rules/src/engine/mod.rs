@@ -4,6 +4,7 @@
 //! - `built_in`: what the board setup and the net classes ask for
 //! - `local`: what single pads, footprints and zones ask for themselves
 //! - `forbidden`: what may not be somewhere at all
+//! - `parts`: who decides the least, the usual and the most of a figure
 //! - `unmet`: which rules cannot do what they are there for
 //!
 //! The strongest comes first: settings of a pad or footprint, then custom rules, of which the last
@@ -17,6 +18,7 @@ mod answer;
 mod built_in;
 mod forbidden;
 mod local;
+mod parts;
 #[cfg(test)]
 mod tests;
 mod unmet;
@@ -32,7 +34,7 @@ use crate::custom::{self, CustomRule, Demand, Problem};
 use crate::expression::Question;
 use crate::facts::{Courtyards, Facts, Pair};
 use crate::shape::{DrawText, Outline, Strokes};
-use crate::{Constraint, Item};
+use crate::{Constraint, Item, net};
 pub use answer::{Answer, ClassPart, Reason};
 
 /// Clearances above this are cut down to it, as in KiCad.
@@ -41,13 +43,15 @@ const LARGEST_CLEARANCE: Nm = 500_000_000;
 /// The rules of a board. It never changes, so threads can share it. After an edit, make the next one
 /// with [`Rules::after`].
 pub struct Rules {
-    facts: Facts,
-    custom: Vec<CustomRule>,
+    pub(crate) facts: Facts,
+    pub(crate) custom: Vec<CustomRule>,
     /// Which custom rules and which of their demands are about each constraint, in file order.
     by_constraint: Vec<Vec<(u32, u32)>>,
     problems: Vec<Problem>,
     /// By constraint, as every search for neighbours asks for it.
     largest: Vec<OnceLock<Nm>>,
+    /// The custom rules as pieces of their file, to tell which of them are settings of a net.
+    pub(crate) blocks: OnceLock<Vec<net::Block>>,
 }
 
 impl Rules {
@@ -67,9 +71,8 @@ impl Rules {
     }
 
     fn from_facts(facts: Facts) -> Self {
-        let source = facts.settings.custom_rules.as_deref().unwrap_or("");
-        let (custom, problems) = match custom::read(source, &facts) {
-            Ok(rules) => (rules, Vec::new()),
+        let (custom, problems) = match custom::read(facts.rule_text(), &facts) {
+            Ok(rules) => (net::without_necks(rules, &facts), Vec::new()),
             Err(problems) => (Vec::new(), problems),
         };
         let mut by_constraint = vec![Vec::new(); Constraint::COUNT];
@@ -84,6 +87,7 @@ impl Rules {
             by_constraint,
             problems,
             largest: vec![OnceLock::new(); Constraint::COUNT],
+            blocks: OnceLock::new(),
         }
     }
 

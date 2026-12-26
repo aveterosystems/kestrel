@@ -40,7 +40,7 @@ pub(crate) fn field(state: &Entity<InputState>, theme: &Theme, window: &Window, 
 /// it is empty, and a unit that stands after a figure.
 pub(crate) fn row_field(
     state: &Entity<InputState>,
-    (placeholder, unit): (&'static str, &'static str),
+    (placeholder, unit): (SharedString, &'static str),
     theme: &Theme,
     window: &Window,
     cx: &App,
@@ -61,7 +61,9 @@ pub(crate) fn row_field(
     let shown = div()
         .absolute()
         .inset_0()
-        .px(px(INSET - 1.))
+        .pl(px(INSET - 1.))
+        // Words that are cut off end at the edge of the box, so that a narrow one shows as much as it can.
+        .pr(px(2.))
         .flex()
         .items_center()
         .gap(px(4.))
@@ -72,6 +74,8 @@ pub(crate) fn row_field(
             div()
                 .flex_1()
                 .min_w_0()
+                // The input keeps 10 free after the caret, which a narrow box needs for its figure.
+                .when(at_end.is_none(), |s| s.mr(px(-8.)))
                 .when(!focused, |s| s.opacity(0.))
                 .child(Input::new(state)),
         )

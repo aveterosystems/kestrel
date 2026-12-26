@@ -86,14 +86,14 @@ pub(super) fn net_groups(design: &Design, known: &Known) -> Vec<Group> {
     groups
 }
 
-/// The nets with connections left to route. `None` when all is routed, or that is not known yet.
+/// The nets with connections left to route, those of a higher priority first. `None` when all is routed, or that is not known yet.
 pub(super) fn to_route(design: &Design, connections: Option<&Connections>) -> Option<Group> {
     let connections = connections.filter(|c| c.missing > 0)?;
-    let nets = design.facts.net_list.iter().copied();
-    let open = nets.filter(|net| connections.missing_on(*net) > 0);
-    let entries: Vec<Entry> = open.map(|net| entry(design, net, design.net_marked(net))).collect();
-    let mut group = Group::new(TO_ROUTE, "To route", Of::Nets, entries);
+    let nets = connections.state.nets_to_route(design.facts.net_list.iter().copied());
+    let entries = nets.into_iter().map(|net| entry(design, net, design.net_marked(net)));
+    let mut group = Group::new(TO_ROUTE, "To route", Of::Nets, entries.collect());
     tell_apart(design, &mut group);
+    say_priorities(design, &mut group);
     (!group.entries.is_empty()).then_some(group)
 }
 
@@ -161,6 +161,16 @@ fn say_classes(design: &Design, group: &mut Group) {
         let name = design.class_name(NetId(entry.id));
         if name != "Default" {
             add_about(entry, &name);
+        }
+    }
+}
+
+/// Says why the first ones are first.
+fn say_priorities(design: &Design, group: &mut Group) {
+    for entry in &mut group.entries {
+        let priority = design.board.routing_of(NetId(entry.id)).map_or(0, |own| own.priority);
+        if priority > 0 {
+            add_about(entry, &format!("priority {priority}"));
         }
     }
 }

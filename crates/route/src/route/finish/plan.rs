@@ -64,9 +64,12 @@ impl Route {
     /// Layers that tracks are laid on, those of the outside first.
     fn other_layers(&self) -> Vec<LayerId> {
         let board = self.world.board();
+        let allowed = self.world.rules().layers_for(self.pen.net);
         let is_for_tracks = |layer: &LayerId| {
             let kind = board.layers.get(layer.0 as usize).map(|l| l.kind);
-            *layer != self.pen.layer && !matches!(kind, Some(LayerKind::Copper(CopperUse::Power)))
+            *layer != self.pen.layer
+                && allowed.contains(*layer)
+                && !matches!(kind, Some(LayerKind::Copper(CopperUse::Power)))
         };
         let mut layers: Vec<LayerId> = board.copper().filter(is_for_tracks).collect();
         let outer = [board.copper().next(), board.copper().last()];

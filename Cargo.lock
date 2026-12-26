@@ -1503,6 +1503,7 @@ dependencies = [
  "ecad-kicad",
  "ecad-model",
  "ecad-nets",
+ "ecad-rules",
 ]
 
 [[package]]

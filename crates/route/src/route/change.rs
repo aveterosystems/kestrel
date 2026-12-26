@@ -3,6 +3,7 @@
 use ecad_model::{LayerId, LayerSet, Nm, Point, ViaSpan};
 use ecad_rules::Constraint;
 
+use super::neck::Neck;
 use super::options::{Mode, Through};
 use super::spot::{Spot, only};
 use super::{Next, Preview, Route, sizes};
@@ -13,8 +14,10 @@ use crate::tool::{Drill, Pen, Tool};
 impl Route {
     /// Goes to another layer with the next click, through a via where the head ends. The layer that the head
     /// is on already calls it off. No via is needed where the start or the end of the head is on both layers.
+    /// It stays where it is when the rules keep the net off that layer, unless faults are only marked.
     pub fn change_layer(&mut self, layer: LayerId, through: Through) -> Preview {
-        if !self.world.copper().contains(layer) || self.is_done {
+        let may = self.options.mode == Mode::Mark || self.world.rules().layers_for(self.pen.net).contains(layer);
+        if !self.world.copper().contains(layer) || self.is_done || !may {
             return self.preview();
         }
         (self.next, self.via_room) = (None, None);
@@ -32,12 +35,13 @@ impl Route {
     }
 
     /// The other layers it may go on to from the head: through a via of a span the board allows, or without one
-    /// while the head is still on copper that is there as well.
+    /// while the head is still on copper that is there as well. Those the net is kept off are left out.
     pub fn reachable_layers(&self, through: Through) -> Vec<LayerId> {
         let here = self.layers_of_start();
         let is_on_start = self.head.path.is_empty();
         let can = |layer: LayerId| (is_on_start && here.contains(layer)) || self.span_to(layer, through).is_some();
-        let others = self.world.copper().iter().filter(|&layer| layer != self.pen.layer);
+        let allowed = self.world.rules().layers_for(self.pen.net);
+        let others = allowed.iter().filter(|&layer| layer != self.pen.layer);
         others.filter(|&layer| can(layer)).collect()
     }
 
@@ -116,6 +120,7 @@ impl Route {
 
     pub(super) fn take_up(&mut self, pen: Pen) {
         self.pen = pen;
+        self.neck = Neck::new(&self.world, pen, self.options.corners);
         self.room = Room::new(self.world.clone(), Tool::Track(pen), self.options.corners);
     }
 

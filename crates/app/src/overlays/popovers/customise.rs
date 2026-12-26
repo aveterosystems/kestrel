@@ -31,7 +31,10 @@ const PAGES: [(Page, &str); 5] = [
 
 /// The titled parts of the properties, by what is selected. Those with one name go together.
 const SECTIONS: [(&str, &[&str]); 5] = [
-    ("Board", &["Routing", "Copper by layer", "Parts"]),
+    (
+        "Board",
+        &["Routing", "Copper by layer", "Rules of missing nets", "Parts"],
+    ),
     (
         "Net",
         &[
@@ -39,6 +42,10 @@ const SECTIONS: [(&str, &[&str]); 5] = [
             "This via",
             "Current",
             "Class and colour",
+            "Net rules",
+            "Length and vias",
+            "Copper areas",
+            "Routing options",
             "Whole net",
             "Pair",
             "Through series parts",
@@ -46,7 +53,6 @@ const SECTIONS: [(&str, &[&str]); 5] = [
             "Back drilling",
             "Sheets",
             "Connects",
-            "Rules",
             "Carries",
         ],
     ),
@@ -69,6 +75,10 @@ const SECTIONS: [(&str, &[&str]); 5] = [
         &[
             "Arrange",
             "Class and colour",
+            "Net rules",
+            "Length and vias",
+            "Copper areas",
+            "Routing options",
             "On nets",
             "Matching parts",
             "Vias",
