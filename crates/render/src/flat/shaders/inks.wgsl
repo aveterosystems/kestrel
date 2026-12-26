@@ -1,6 +1,6 @@
 // Connections still to route, which take the colours of their nets.
 const ROUTE = 143.0;
-const LIT_ROUTE = 145.0;
+const LIT_ROUTE = 144.0;
 
 // Marks in one colour, straight onto the picture.
 struct Ink {
@@ -53,7 +53,9 @@ fn ink_fragment(s: Shape) -> @location(0) vec4f {
     var colour = g.palette[u32(s.paint.x)];
     if s.paint.x == ROUTE || s.paint.x == LIT_ROUTE {
         let own = net_colour(s.bits >> 16u);
-        colour = vec4f(mix(colour.rgb, own.rgb, own.a), colour.a);
+        // A colour is darker than white, and was chosen to be seen.
+        let strength = min(colour.a * mix(1.0, 1.8, own.a), 1.0);
+        colour = vec4f(mix(colour.rgb, own.rgb, own.a), strength);
     }
     return finish(colour.rgb, alpha * colour.a);
 }

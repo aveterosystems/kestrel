@@ -10,6 +10,7 @@
 //! - `copper`: how thick the outer copper counts
 //! - `board_signals`: what signals lose where they change layer, and the list of them all
 //! - `speed`: how fast one signal is; `protocols`: what each net class carries, and the user's own protocols
+//! - `in_properties`: the protocol and the impedance of a net, in the properties of that net
 //! - `signal_heading`: the impedance of a line in one figure
 //! - `signals`: a line's target, its length, delay and loss, and its crosstalk
 //! - `edge`: an edge along the track, `edge_chart`: its voltage against time, and `edge_ends`: what is at its ends
@@ -29,6 +30,7 @@ mod edge_ends;
 mod heading;
 mod heat;
 mod heatsinks;
+mod in_properties;
 mod places;
 mod power;
 mod protocols;

@@ -46,6 +46,7 @@ const SECTIONS: [(&str, &[&str]); 5] = [
             "Length and vias",
             "Copper areas",
             "Routing options",
+            "Signal",
             "Whole net",
             "Pair",
             "Through series parts",

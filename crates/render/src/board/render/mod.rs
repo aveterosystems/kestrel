@@ -241,7 +241,7 @@ impl Renderer {
     /// What lies over all layers: holes, connections still to route, outlines, names and marks in progress.
     fn draw_over(&self, pass: &mut wgpu::RenderPass, gpu: &GpuScene, view: &View, frame: &Frame) {
         self.draw_all_marks(pass, gpu, view, frame, |s| s.spans..s.marks.len() as u32);
-        self.draw_ratsnest(pass, view);
+        self.draw_ratsnest(pass);
         pass.set_bind_group(0, &self.still_globals.1, &[]);
         self.flat.draw_inks(pass, &self.still);
         for (room, _) in self.rooms.iter().zip(pieces(view)) {

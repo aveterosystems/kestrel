@@ -22,6 +22,7 @@ pub(super) struct Shown {
     pub join: Alike<Option<PadJoin>>,
     pub join_in_force: Alike<Option<(PadJoin, Origin)>>,
     pub keeps_loops: Alike<bool>,
+    pub hides_ratsnest: Alike<bool>,
     pub topology: Alike<Topology>,
     /// The rows that any of the nets has something of its own in.
     set: Vec<&'static str>,
@@ -64,6 +65,7 @@ impl Shown {
             join: alike(own.iter().map(|own| own.join)),
             join_in_force: alike(nets.iter().map(|&net| rules.join_in_force(net))),
             keeps_loops: alike(own.iter().map(|own| own.routing.keeps_loops)),
+            hides_ratsnest: alike(own.iter().map(|own| own.routing.hides_ratsnest)),
             topology: alike(own.iter().map(|own| own.routing.topology.clone())),
         }
     }

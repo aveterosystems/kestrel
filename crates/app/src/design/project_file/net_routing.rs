@@ -22,6 +22,8 @@ struct File {
     priority: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     neck_down: Option<Neck>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    hide_ratsnest: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -46,7 +48,7 @@ struct Neck {
 }
 
 /// The keys above, which go when a net has nothing for them any more.
-const KNOWN: [&str; 4] = ["keep_loops", "topology", "priority", "neck_down"];
+const KNOWN: [&str; 5] = ["keep_loops", "topology", "priority", "neck_down", "hide_ratsnest"];
 
 fn is_zero(figure: &u8) -> bool {
     *figure == 0
@@ -131,6 +133,7 @@ fn of_file(file: File) -> Option<NetRouting> {
         topology,
         priority: file.priority,
         neck,
+        hides_ratsnest: file.hide_ratsnest,
     })
 }
 
@@ -152,6 +155,7 @@ fn to_file(routing: &NetRouting) -> File {
             width_mm: neck.width as f64 / 1e6,
             longest_mm: neck.longest as f64 / 1e6,
         }),
+        hide_ratsnest: routing.hides_ratsnest,
     }
 }
 
@@ -172,6 +176,7 @@ mod tests {
                 width: 123_456,
                 longest: 1_000_000,
             }),
+            hides_ratsnest: true,
         };
         BTreeMap::from([("/a b/{slash}\"C\"".into(), clock)])
     }

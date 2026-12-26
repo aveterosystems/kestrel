@@ -7,6 +7,7 @@
 //! - `boxes`: the rows of boxes for figures, and what is typed there; `rows`: what the rows have alike
 //! - `sections`: the parts of the panel
 //! - `layers`, `joining`, `routing`: the rows that are no figures
+//! - `ratsnest`: whether what is still to route is drawn
 //! - `gone`: settings of nets that the board does not have any more
 
 mod boxes;
@@ -15,6 +16,7 @@ mod figures;
 mod gone;
 mod joining;
 mod layers;
+mod ratsnest;
 mod routing;
 mod rows;
 mod sections;

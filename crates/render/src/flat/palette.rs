@@ -27,7 +27,6 @@ pub(crate) enum Palette {
     Halo,
     /// Connections still to route, and those of the lit nets.
     Route,
-    RouteHalo,
     LitRoute,
     LitRouteHalo,
     /// Marks where something is wrong.
@@ -47,4 +46,4 @@ pub(crate) enum Palette {
     Added,
     Changed,
 }
-pub(crate) const PALETTE: usize = LAYERS + 26;
+pub(crate) const PALETTE: usize = LAYERS + 25;

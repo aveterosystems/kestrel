@@ -91,8 +91,7 @@ impl Workspace {
             .current_connections()
             .filter(|_| self.board_shows.extras.contains("ratsnest"))?;
         let lines = connections
-            .state
-            .lines()
+            .drawn()
             .map(|line| (distance(at, line.from.at, line.to.at), line));
         let (_, line) = lines
             .filter(|(far, _)| *far <= near)

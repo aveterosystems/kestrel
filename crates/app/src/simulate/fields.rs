@@ -52,13 +52,17 @@ impl Workspace {
                 s.set_value(value.clone(), window, cx);
                 s
             });
-            cx.subscribe_in(&made, window, move |this, input, e: &InputEvent, _, cx| {
+            cx.subscribe_in(&made, window, move |this, input, e: &InputEvent, window, cx| {
                 let words = input.read(cx).value().trim().to_owned();
                 match e {
                     InputEvent::PressEnter { .. } if matches!(what, Figure::NewProtocol | Figure::NewProtocolEdge) => {
                         this.add_typed_protocol(cx)
                     }
-                    InputEvent::PressEnter { .. } => this.setup_figure_entered(what, &words, false, cx),
+                    InputEvent::PressEnter { .. } => {
+                        this.setup_figure_entered(what, &words, false, cx);
+                        // What is typed next goes in its place.
+                        input.update(cx, |input, cx| input.select_all(window, cx));
+                    }
                     InputEvent::Blur => this.setup_figure_entered(what, &words, true, cx),
                     _ => {}
                 }

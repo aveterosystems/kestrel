@@ -213,6 +213,41 @@ fn what_is_chosen_from_lists_and_switches_is_kept(cx: &mut TestAppContext) {
     assert_eq!(own(&view, cx, VCC), NetRules::default());
 }
 
+/// The lines are only left out of the drawing. What is still to route stays known.
+#[gpui::test]
+fn the_ratsnest_of_a_net_is_hidden_and_shown(cx: &mut TestAppContext) {
+    let project = Project::of(BOARD);
+    let (view, cx) = window(&project, cx);
+    // How many lines are drawn of each net and how many are to route, and which picture of the board it is.
+    let now = |cx: &VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            let known = this.connections.as_ref().unwrap();
+            let drawn = |net| known.drawn().filter(|line| line.net == net).count();
+            assert_eq!(known.ratsnest.is_empty(), known.drawn().count() == 0);
+            ([drawn(VCC), drawn(GND)], known.missing, this.editing.version)
+        })
+    };
+    let (before, missing, version) = now(cx);
+    assert!(before.iter().all(|count| *count > 0));
+    press(cx, "Hide");
+    // Nothing is checked or filled again for it, so it is still the same picture.
+    assert_eq!(now(cx), ([0, before[1]], missing, version));
+    run(&view, cx, "undo");
+    assert_eq!(now(cx).0, before);
+    run(&view, cx, "redo");
+    run(&view, cx, "save");
+    let again = open_design(&project.path()).unwrap();
+    assert!(again.board.routing_of(VCC).unwrap().hides_ratsnest);
+
+    // One of two is hidden, so neither is marked, and both go together from here.
+    select(&view, cx, Selection::Tracks(vec![0, 1]));
+    press(cx, "Hide");
+    assert_eq!(now(cx).0, [0, 0]);
+    press(cx, "Show");
+    assert_eq!(now(cx).0, before);
+    assert_eq!(own(&view, cx, VCC), NetRules::default());
+}
+
 #[gpui::test]
 fn all_is_there_after_saving_and_opening_again(cx: &mut TestAppContext) {
     let project = Project::of(BOARD);

@@ -64,6 +64,9 @@ impl Workspace {
     ) -> Vec<AnyElement> {
         let mut out: Vec<_> = self.class_and_colour(nets, window, cx).into_iter().collect();
         out.extend(self.net_rule_sections(nets, window, cx));
+        if let [net] = nets {
+            out.extend(self.net_signal_section(*net, window, cx));
+        }
         out
     }
 

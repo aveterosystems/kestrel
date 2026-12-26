@@ -3,7 +3,7 @@
 use crate::layout::Layout;
 
 /// Those that begin folded: what few designs need, and what can be read later.
-const SHUT: [&str; 16] = [
+const SHUT: [&str; 17] = [
     "3D model",
     "Back drilling",
     "Cables",
@@ -20,6 +20,7 @@ const SHUT: [&str; 16] = [
     "Outer copper",
     "Protection",
     "Routing options",
+    "Signal",
 ];
 
 impl Layout {

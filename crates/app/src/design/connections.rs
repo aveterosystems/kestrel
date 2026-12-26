@@ -1,6 +1,6 @@
 //! What the board's copper joins, and what is still to route.
 
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use ecad_connect::{Connectivity, ItemId, Length, Line};
 use ecad_model::{Board, NetId, Point};
@@ -15,6 +15,8 @@ pub(crate) struct Connections {
     pub missing: usize,
     /// The routed length of each net.
     lengths: Vec<Length>,
+    /// The nets whose connections are not drawn.
+    hidden: HashSet<NetId>,
     /// The connections still to route, ready to draw.
     pub ratsnest: Arc<Ratsnest>,
 }
@@ -22,15 +24,25 @@ pub(crate) struct Connections {
 impl Connections {
     /// `state` has to be up to date with the board.
     pub(crate) fn new(state: Connectivity, board: &Board) -> Self {
-        Self {
+        let nets = (0..board.nets.len() as u32).map(NetId);
+        let hidden = nets.filter(|net| board.routing_of(*net).is_some_and(|own| own.hides_ratsnest));
+        let mut connections = Self {
             missing: state.missing(),
             lengths: (0..board.nets.len() as u32)
                 .into_par_iter()
                 .map(|net| state.length_of(NetId(net)))
                 .collect(),
-            ratsnest: Arc::new(Ratsnest::new(state.lines().map(plain))),
+            hidden: hidden.collect(),
+            ratsnest: Arc::default(),
             state,
-        }
+        };
+        connections.ratsnest = Arc::new(Ratsnest::new(connections.drawn().map(plain)));
+        connections
+    }
+
+    /// The connections still to route, but for those of nets that hide theirs.
+    pub(crate) fn drawn(&self) -> impl Iterator<Item = Line> {
+        self.state.lines().filter(|line| !self.hidden.contains(&line.net))
     }
 
     /// The same with the lines apart that end on something that is being moved, and is `by` from its place. They are
@@ -44,7 +56,7 @@ impl Connections {
             }
         };
         let (pulled, still): (Vec<Line>, Vec<Line>) =
-            self.state.lines().partition(|l| moves(l.from.item) || moves(l.to.item));
+            self.drawn().partition(|l| moves(l.from.item) || moves(l.to.item));
         let pulled = pulled.into_iter().map(|l| Pulled {
             net: l.net,
             ends: [end(l.from), end(l.to)],
