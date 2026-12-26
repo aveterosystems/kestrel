@@ -19,7 +19,7 @@ pub(crate) enum Needs {
 impl Simulation {
     /// `None` when neither an answer nor the setup says anything about the net.
     pub(crate) fn track_needs(&self, design: &Design, track: &Track) -> Option<Needs> {
-        let here = self.power_now().and_then(|power| {
+        let here = self.power_now(design).and_then(|power| {
             let map = power
                 .maps
                 .iter()
@@ -38,7 +38,7 @@ impl Simulation {
 
     /// The same for a via.
     pub(crate) fn via_needs(&self, design: &Design, via: &Via) -> Option<Needs> {
-        let here = self.power_now().and_then(|power| {
+        let here = self.power_now(design).and_then(|power| {
             let is_it = |hole: &&ecad_sim::HoleResult| hole.via && hole.at == via.at && hole.net == via.net;
             Some(power.holes.iter().find(is_it)?.amps)
         });
@@ -51,8 +51,9 @@ impl Simulation {
     }
 
     /// The currents that were worked out to the end, while they are for the setup as it is now.
-    fn power_now(&self) -> Option<&Power> {
-        let is_now = |answer: &&Answer| answer.results.last && answer.setup == self.setup;
+    fn power_now(&self, design: &Design) -> Option<&Power> {
+        let is_now =
+            |answer: &&Answer| answer.results.last && !answer.is_trial && answer.setup == self.completed(design);
         let answer = self.power.as_ref().filter(is_now)?;
         answer.results.power.as_deref()
     }
@@ -119,6 +120,8 @@ fn between(from: Point, to: Point, share: f64) -> Point {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use ecad_model::NetId;
     use ecad_sim::{Aim, Control, Solver, Study};
 
@@ -139,7 +142,8 @@ mod tests {
         );
         simulation.power = Some(Answer {
             results: results.unwrap(),
-            setup: simulation.setup.clone(),
+            setup: simulation.completed(&design),
+            is_trial: false,
         });
         (design, simulation)
     }
@@ -199,6 +203,21 @@ mod tests {
         let track = *design.board.tracks.iter().find(|track| track.net == net).unwrap();
         assert!(matches!(simulation.track_needs(&design, &track), Some(Needs::Here(_))));
         simulation.setup.loads[0].draws = Demand::Amps(0.7);
+        assert!(matches!(simulation.track_needs(&design, &track), Some(Needs::Net(_))));
+    }
+
+    #[test]
+    fn an_answer_with_a_size_filled_in_for_holes_is_used_and_a_trial_is_not() {
+        let (mut design, mut simulation) = solved();
+        let net = supply(&design);
+        let track = *design.board.tracks.iter().find(|track| track.net == net).unwrap();
+        Arc::make_mut(&mut design.board.vias)[0].drill = 0;
+        Arc::make_mut(&mut design.board.limits).hole = Some(ecad_model::mm(0.3));
+        let filled_in = simulation.completed(&design);
+        assert_ne!(filled_in, simulation.setup);
+        simulation.power.as_mut().unwrap().setup = filled_in;
+        assert!(matches!(simulation.track_needs(&design, &track), Some(Needs::Here(_))));
+        simulation.power.as_mut().unwrap().is_trial = true;
         assert!(matches!(simulation.track_needs(&design, &track), Some(Needs::Net(_))));
     }
 }
