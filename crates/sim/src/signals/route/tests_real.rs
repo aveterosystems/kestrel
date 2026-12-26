@@ -163,18 +163,17 @@ fn compare(name: &str, route: &Route, wiring: &Wiring) -> f64 {
 #[ignore = "needs the demo boards and ngspice"]
 fn real_routes_ring_as_in_ngspice() {
     let board = demo("tiny_tapeout/tinytapeout-demo.kicad_pcb");
-    for (net, rise) in [("out0", 300e-12), ("out4", 300e-12), ("in3", 300e-12)] {
-        let route = route(&board, net);
-        let wiring = |loads| Wiring {
+    // ngspice needs minutes for the larger two, so the loads are only on the first.
+    let held = vec![(4, Some(60.0), 0.0), (1, None, 5e-12)];
+    for (net, loads) in [("out0", vec![]), ("out0", held), ("out4", vec![]), ("in3", vec![])] {
+        let wiring = Wiring {
             driver: 0,
             ohms: 25.0,
-            edge: Edge::from_10_to_90(rise),
+            edge: Edge::from_10_to_90(300e-12),
             loads,
         };
-        let last = route.pins.len() - 1;
-        let open = compare(net, &route, &wiring(vec![]));
-        let held = compare(net, &route, &wiring(vec![(last, Some(60.0), 0.0), (1, None, 5e-12)]));
-        assert!(open < 1e-3 && held < 1e-3, "{net}: {open} {held}");
+        let most = compare(net, &route(&board, net), &wiring);
+        assert!(most < 1e-3, "{net}: {most}");
     }
 }
 

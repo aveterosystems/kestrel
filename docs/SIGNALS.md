@@ -11,6 +11,7 @@ Written 2026-12-24. This is the whole way from today's impedance solver to a cha
 - [The steps](#the-steps)
 - [How we prove it](#how-we-prove-it)
 - [In the window](#in-the-window)
+- [The edge along the track](#the-edge-along-the-track)
 - [Where the code goes](#where-the-code-goes)
 - [Risks](#risks)
 - [Decisions](#decisions)
@@ -65,7 +66,7 @@ What the code takes for granted today, and what replaces it:
 | Only the nearest neighbour on the same layer counts for crosstalk | Other layers and further neighbours add to it | 3 |
 | Every filled area counts as a way back, joined to ground or not | Hides a broken return path | 3 |
 | Vias, pads, bends and gaps in planes are left out | They reflect and leak, and nothing shows it | 5 |
-| Ends are taken to be matched | Real drivers and receivers are not | 8 |
+| Drivers are a resistance and a straight rise, and receivers a resistance and a capacitance ([the edge along the track](#the-edge-along-the-track)) | Real ones are not that simple, and an IBIS file says how they are | 8 |
 | KiCad 11's `spec_frequency`, `dielectric_model` and `net_chains` are not used | The board already says it, and we do not listen | 1, 4 |
 
 ## How it works
@@ -363,19 +364,91 @@ None that we have been able to look into gives a differential via with its shape
 - **The first line is the verdict** in words, such as "Passes 25GBASE-KR with 1.2 dB to spare" or "Cannot tell: the roughness of L3 is not known".
 - **Then what costs the most**, as a short list. A click goes there and says what would help.
 - **Then the curves:** loss, reflection, crosstalk, impedance along the way, eye. Limits are drawn in, and the range is a band. Pointing at a place in the impedance curve points at it on the board.
-- **It moves, on the board itself.** Play sends one edge down the net, slowed some billion times: the copper is coloured by its voltage, an echo runs back from each place that reflects, and a neighbour lights up by what it picks up. At a layer change the field spreads between the planes. Every frame is the solver's answer at that moment, with the time on show, and nothing is drawn that was not solved. It can be paused and dragged along by hand, and stands still under reduced motion. The field around a single via comes with the review, the edge along a net with the waveforms, and the field of vias in 3D with the channel. *The field between the planes is built: Play the edge, in the Signals panel.*
+- **It moves, on the board itself.** Play sends one edge down the net, slowed some billion times: the copper is coloured by its voltage, an echo runs back from each place that reflects, and a neighbour lights up by what it picks up. Every frame is the solver's answer at that moment, with the time on show, and nothing is drawn that was not solved. It can be paused and dragged along by hand, and stands still under reduced motion. The field of vias in 3D comes with the channel. *The edge down a single net is built, with a plain driver and plain loads: see [below](#the-edge-along-the-track). Neighbours and pairs are not.*
 - **What was assumed** is one click away and goes into every export.
 - **Missing inputs** are one list with a box for each, and only those that matter.
 - **Nothing old looks new.** An edit marks what it touched as out of date, piece by piece.
 - **It can be switched off** as a whole, and the 3D solver by itself. Without it, vias give *cannot tell*.
 - **The report** holds the verdict, curves, inputs with their sources, and versions of the solvers, for a design review.
 
+## The edge along the track
+
+In *Simulate*, *Signals*, one net at a time. *Edge along the track* sends one rising edge from the driver down the copper of the net. The board shows the voltage on the tracks and vias, the chart shows it against time at the driver and at one receiver, and the table gives overshoot, undershoot, delay and settling time at every pin.
+
+### What it is worked out from
+
+| | From | Without it |
+|---|---|---|
+| Tracks, vias, pads, branches, stubs and loops | The board | |
+| Impedance and delay of each stretch of track | The 2D solver of [SIMULATION.md](SIMULATION.md) | A short stretch without a return path takes the figures of the track next to it, and its length is named. With a longer one, nothing is shown |
+| Rise time | Typed, or the protocol of the net | 800 ps, as for ordinary logic, marked as assumed |
+| The pin that drives | Chosen, or the only pin of type *output* (else the only *tri-state*) in the schematic | Asked for |
+| Resistance of the driver | Typed | 25 Ω, marked as assumed |
+| Resistor in series, right at the driver | Typed | None |
+| Resistance and capacitance to ground at each other pin | Typed | Open |
+
+What is typed is kept in the project's setup file, under `signals.drives`.
+
+### Method
+
+1. **Copper to lines.** Tracks are cut where the solver changed its impedance. Copper that touches is one place: the ends of tracks, crossings, pads, vias and small drawn copper. The closest contacts are joined first, and one that would only cut a corner of the same track is left out. Copper drawn twice counts once.
+2. **Lines to cells.** Each line is cut into cells that a wave crosses in one step, 1/200 of the rise time from 10 to 90 %. A cell has the inductance *L* and the capacitance *C* of all that lies in it, so its impedance is √(L/C) and its delay √(LC). What is left at the end of a line, shorter than a step, delays the wave by reading it between two steps.
+3. **Steps.** At a place where lines of impedance *Z* end, each brings a wave *a*, which is a source of 2*a* behind *Z*. By Kirchhoff's laws the voltage there is *v* = Σ(2*a*/*Z*) / Σ(1/*Z*), and each line takes *v* − *a* away again. The driver is one more source behind its resistance. This is the method of Branin (1967). A capacitance is a resistance of Δt/2C with a current beside it, by the rule of trapezia, as Dommel has it (1969).
+4. **The edge** rises as the sum of a bell curve, the same one as in [RETURN_PATHS.md](RETURN_PATHS.md).
+5. **The end.** It stops when no place has been more than 1 % of the driver's step away from its final level for two rise times and the time down all lines and back. If that takes too much work it stops earlier and says *still ringing*. The figures are read from the whole of it. The chart and the board show at most eight times the longest delay and the rise time, as the way there would be over in a blink otherwise.
+
+**The figures** are shares of the settled level. Overshoot is the peak above it. Undershoot is the lowest point below it after it was first reached. Delay is from the middle of the driver's own edge to 50 % at the pin. Settled is when it comes within 10 % for good.
+
+### Checks
+
+Against exact answers, with the largest difference at any moment as a share of the driver's step:
+
+| Case | Difference |
+|---|---|
+| Matched line | 0.0006 % |
+| Open end behind 10, 25 and 120 Ω, all echoes | 0.0028 % |
+| Shorted end | 0.0008 % |
+| Step in impedance | 0.0008 % |
+| Stub | 0.0006 % |
+| Junction of three lines | 0.0008 % |
+| Capacitance at the end | 0.0008 % |
+
+**Against ngspice** with its lossless lines (element T), on real nets of KiCad's Tiny Tapeout demo board, as cut by the solver, at 300 ps:
+
+| Net | At the pins | Largest difference |
+|---|---|---|
+| `out0`, 5 pins, 6 lines | Open | 0.007 % |
+| `out0` | 60 Ω on one, 5 pF on another | 0.005 % |
+| `out4`, 6 pins, 9 lines | Open | 0.010 % |
+| `in3`, 6 pins, 7 lines, 13 to 175 Ω | Open | 0.062 % |
+
+Over the first 6 ns, at every pin. The impedances are the same on both sides, so this proves the waves and not the solver, which has [its own checks](SIMULATION.md).
+
+**Half the step** moves the voltage at the pins by 0.003 % on `out0`, 0.006 % on `out4`, and 0.11 % on `in3`, whose tracks cross pads of 13 Ω.
+
+**Every net of KiCad's 18 demo boards** was tried with a 1 ns edge. 4 boards have no stackup. On the other 14, 2806 nets were followed and 15 refused for a copper area. 478 more are halves of pairs, which are refused as well. The pins that an edge gets to are those that `ecad-connect` finds, on all of them. A net takes 1 to 13 ms on average, and the slowest took 1.4 s (`+3V3_AON` on the Jetson board), on a busy Apple M4 Pro. The impedance before that takes longer: 0.05 to 0.4 s a net on average, by board.
+
+### What it leaves out
+
+- **Vias** count with their delay only, the height of the barrel at the speed of light in the laminate. They take the impedance of the tracks on both sides. The part of the barrel that goes on below the track, their pads and their openings are not in it. No source gives a figure for these that holds for any via; that needs step 5.
+- **Loss** in copper and laminate. A real edge arrives slower, and rings a little less.
+- **Neighbours.** No crosstalk, and nothing of what runs off between the planes at a layer change. The list of layer changes has that.
+- **Parts in series.** The edge stays on one net, so it ends at a series resistor as at an open pin. A resistor right at the driver can be typed.
+- **Pairs.** The two halves act on each other, and adding up two single tracks would be wrong. They are refused.
+- **Nets with a copper area**, or with drawn copper larger than 3 mm. A wave spreads in those, and does not run along them.
+- **Edges under 25 ps** from 20 to 80 %, as in the review.
+- **Real drivers and receivers.** These change their resistance on the way, and clamp. That is step 8.
+
+A stretch of track without a return path has no impedance. One that a wave crosses in under a sixth of the rise time is bridged, as an edge hardly tells apart what is shorter (Johnson and Graham). It is named under the figures. With a longer one the net is refused, and the panel says how long it is.
+
+Nothing here was compared with a measurement.
+
 ## Where the code goes
 
 | Crate | New? | Holds |
 |---|---|---|
 | `sim`, module `impedance` | | Laminate and copper by frequency (1), lines as S-parameters (3) |
-| `sim`, folder `signals` | | The review (R), joining it all, figures, limits, COM, eye, waveforms, range (6 to 9). Apart from the other solvers, so that work on them does not collide |
+| `sim`, folder `signals` | | The review (R), the edge along the track (`route`, `waves`), joining it all, figures, limits, COM, eye, waveforms, range (6 to 9). Apart from the other solvers, so that work on them does not collide |
 | `sim`, folder `network` | | S-parameters, joining, Touchstone, quality, fit, steps and pulses (2). Knows nothing of boards |
 | `sim`, folder `ibis` | | Reading IBIS files (8) |
 | `model`, `kicad` | | Signals, `net_chains`, `spec_frequency`, `dielectric_model`, links to model files (1, 4) |
@@ -425,6 +498,7 @@ Read for this plan, on 2026-12-24:
 - [IEEE 370 code](https://opensource.ieee.org/elec-char/ieee-370), [COM code](https://opensource.ieee.org/802-com/com_code) and [SiCoPR](https://github.com/tbermen/SiCoPR), each with its licence.
 - [NGSolve](https://ngsolve.org) 6.2.2608: its packages, their sizes and licences.
 - [Palace](https://awslabs.github.io/palace/stable) 0.20: its guide to boundaries, materials and installation.
+- F. H. Branin, *Transient analysis of lossless transmission lines*, Proc. IEEE 55, 1967; H. W. Dommel, *Digital computer solution of electromagnetic transients in single- and multiphase networks*, IEEE Trans. PAS-88, 1969; H. Johnson and M. Graham, *High-Speed Digital Design*, 1993, section 1.3. Named for the edge along the track from memory of their content, not read again. The equations are derived above and checked against exact answers.
 - KiCad's source at 11.0.0-rc1: `dielectric_djordjevic_sarkar`, `board_stackup.cpp`, `net_chains`, `kibis`.
 
 Known only from summaries, and to be read before code rests on them:
