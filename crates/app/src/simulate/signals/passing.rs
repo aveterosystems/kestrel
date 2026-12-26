@@ -6,7 +6,7 @@ use std::{sync::Arc, time::Instant};
 
 use ecad_model::Point;
 use ecad_render::{Colour, Square, rgb};
-use ecad_sim::signals::{Edge, LayerChange, Moving, Review, Unknown};
+use ecad_sim::signals::{Course, Edge, LayerChange, Moving, Review, Unknown};
 use gpui::{AppContext, Context, Task};
 
 use crate::{
@@ -37,17 +37,16 @@ const fn see_through(hex: u32, strength: f32) -> Colour {
     [r, g, b, strength]
 }
 
-/// The field between two planes, with the most volts there are in it and the second when that is.
+/// The field between two planes, and how it comes and goes.
 pub(in crate::simulate) struct Space {
     pub(in crate::simulate) moving: Moving,
-    pub(super) most: f32,
-    peak: f64,
+    pub(in crate::simulate) course: Course,
 }
 
 impl Space {
     fn of(moving: Moving) -> Self {
-        let (most, peak) = moving.peak();
-        Self { moving, most, peak }
+        let course = moving.course();
+        Self { moving, course }
     }
 }
 
@@ -75,7 +74,7 @@ impl Passing {
 
     /// Seconds after the middle of the edge.
     pub(in crate::simulate) fn seconds(&self) -> Option<f64> {
-        let [from, to] = self.shown()?.moving.span();
+        let [from, to] = self.shown()?.course.span;
         Some(from + (to - from) * f64::from(self.moment))
     }
 }
@@ -141,10 +140,10 @@ impl Workspace {
             .iter()
             .flatten()
             .enumerate()
-            .max_by(|(_, a), (_, b)| a.most.total_cmp(&b.most));
+            .max_by(|(_, a), (_, b)| a.course.most.total_cmp(&b.course.most));
         let best = best.map(|(space, found)| {
-            let [from, to] = found.moving.span();
-            (space, ((found.peak - from) / (to - from)) as f32)
+            let [from, to] = found.course.span;
+            (space, ((found.course.peak - from) / (to - from)) as f32)
         });
         (passing.work, passing.found) = (None, Some(found));
         if let Some((space, fullest)) = best {
@@ -235,7 +234,7 @@ impl Workspace {
         let Some(seconds) = passing.seconds() else { return false };
         let scene = self.design.scene.clone();
         let what = Arc::new(scene.paint_over(squares(space, seconds), AROUND_NONE));
-        let top = f64::from(space.most) * 100.;
+        let top = f64::from(space.course.most) * 100.;
         let scale = Scale {
             lo: -top,
             top,
@@ -255,13 +254,19 @@ impl Workspace {
     }
 }
 
+/// How much of the picture fades out towards each side, so that it does not end at a hard line.
+const BORDER: f32 = 0.08;
+
 /// One square between the middles of every four cells, from 0 at minus the most volts there are to 1 at the most.
 pub(super) fn squares(space: &Space, seconds: f64) -> Vec<Square> {
-    let (moving, most) = (&space.moving, space.most);
+    let (moving, most) = (&space.moving, space.course.most);
     let weights = moving.weights(seconds);
     let count = moving.cells;
     let volts: Vec<f32> = (0..count * count).map(|cell| moving.volts(cell, &weights)).collect();
-    let value = |column: usize, row: usize| 0.5 + volts[row * count + column] / most.max(1e-9) / 2.;
+    let inside = |i: usize| (i.min(count - 1 - i) as f32 / (count as f32 * BORDER)).min(1.);
+    let value = |column: usize, row: usize| {
+        0.5 + volts[row * count + column] * inside(column) * inside(row) / most.max(1e-9) / 2.
+    };
     let side = moving.side / count as f64;
     let from = [moving.middle.x, moving.middle.y].map(|v| v as f64 - moving.side / 2. + side / 2.);
     let square = |i: usize| {

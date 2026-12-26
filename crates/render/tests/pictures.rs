@@ -269,6 +269,23 @@ fn results_can_let_the_board_through() {
             high[0] > 0.85 && high[2] < 0.15 && below[0] > 0.85,
             "{high:?} {below:?}"
         );
+        // Halfway to clear, a colour still has its own hue and no grey in it.
+        let half = {
+            let mut v = v.clone();
+            v.painting = painted(0.375);
+            middle(&gpu.draw(&scene, &v, size))
+        };
+        let wanted = std::array::from_fn::<f32, 3, _>(|k| (none[k] + low[k]) / 2.0);
+        assert!(
+            (0..3).all(|k| (half[k] - wanted[k]).abs() < 0.03),
+            "{half:?} for {wanted:?}"
+        );
+        // A net stays lit below them.
+        v.light = Some(Arc::new(scene.scene.light(&[NetId(1)], None)));
+        let lit = middle(&gpu.draw(&scene, &v, size));
+        v.painting = painted(0.5);
+        assert_eq!(middle(&gpu.draw(&scene, &v, size)), lit);
+        (v.light, v.painting) = (None, None);
         // The copper is still there where there is nothing to show, but steps back.
         let (plain, bare) = (middle(&gpu.draw(&scene, &v, size)), v.theme.board);
         for k in 0..3 {

@@ -238,6 +238,7 @@ With every signal at 50 ps, the slow ones too, Tiny Tapeout had 242 such places 
 - **What it is.** The mean over the height between the planes. Further from an opening than about that height it is the field itself, as only the wave that is flat over the height gets there.
 - **In time.** The edge is a sum of 13 frequencies, from 3.5 of its σ before the middle of the edge to 10 after it. Added up without a board in the way, they give a step to within 0.1 %.
 - **With an inner layer** it shows the most planes that the signal may cross, which is the upper end of the range in the finding.
+- **Its border.** Over the outer 8 % on each side the picture fades out. The waves go on there, but are not worked out further. It ends when less than a thirtieth of the most voltage is left, and at 10 σ at the latest, where some may still ring.
 - **What it leaves out** is the rest of the board: planes are whole but for one straight end nearby, as for the loss, so there is no ringing between the far ends of a real plane.
 
 | Check | Against | Found |

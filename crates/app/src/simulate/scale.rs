@@ -19,7 +19,7 @@ impl Workspace {
             let field = shown.what == ResultKind::Signals && passing.is_some();
             let say = |v: f64| {
                 if field {
-                    format!("{v:+.1} %")
+                    if v == 0. { "0 %".into() } else { format!("{v:+.1} %") }
                 } else {
                     show(shown.what, v)
                 }
@@ -67,7 +67,7 @@ fn colours(shown: &ShownResult, say: impl Fn(f64) -> String) -> Div {
         let v = lo + (top - lo) * f64::from(k) / 4.;
         let more = match k {
             4 if highest > top * 1.001 => "≥ ",
-            0 if lowest < lo * 0.999 => "≤ ",
+            0 if lowest < lo - lo.abs() * 0.001 => "≤ ",
             _ => "",
         };
         div().child(format!("{more}{}", say(v)))
@@ -89,8 +89,10 @@ fn colours(shown: &ShownResult, say: impl Fn(f64) -> String) -> Div {
                 let k = 4. * (1. - (i as f32 + 0.5) / count as f32);
                 let first = (k as usize).min(3);
                 let part = k - first as f32;
-                let mixed =
-                    [0, 1, 2, 3].map(|c| colours[first][c] + (colours[first + 1][c] - colours[first][c]) * part);
+                // As on the board, a colour that fades away keeps its own hue.
+                let ends = [colours[first], colours[first + 1]].map(|[r, g, b, a]| [r * a, g * a, b * a, a]);
+                let mut mixed = [0, 1, 2, 3].map(|c| ends[0][c] + (ends[1][c] - ends[0][c]) * part);
+                (0..3).for_each(|c| mixed[c] /= mixed[3].max(1e-4));
                 let line = gpui::Bounds::new(b.origin + point(px(0.), px(i as f32)), size(b.size.width, px(1.)));
                 window.paint_quad(fill(line, colour(mixed)));
             }

@@ -41,7 +41,7 @@ pub use edge::Edge;
 pub use links::{Kind, LINKS, Link};
 pub use lost::Lost;
 use lost::lost;
-pub use moving::Moving;
+pub use moving::{Course, Moving};
 pub use pairs::Signal;
 use planes::{Lines, Planes, Store};
 pub use returns::Unknown;
