@@ -158,7 +158,13 @@ pub(super) fn unmeasured(setup: &Setup, face_m2: f64, layers: usize, hottest: f6
     .filter(|w| w.0)
     .map(|w| w.1)
     .collect();
-    (!what.is_empty()).then(|| format!("Not checked against measurements for {}.", what.join(" or ")))
+    let (last, rest) = what.split_last()?;
+    let what = if rest.is_empty() {
+        (*last).to_owned()
+    } else {
+        format!("{} or {last}", rest.join(", "))
+    };
+    Some(format!("Not checked against measurements for {what}."))
 }
 
 pub(super) fn left_out(setup: &Setup, study: Study) -> Vec<String> {
@@ -233,6 +239,12 @@ mod tests {
         );
         assert!(unmeasured(&setup, 0.1, 4, warm).unwrap().contains("a board this large"));
         assert!(unmeasured(&setup, 0.02, 10, warm).unwrap().contains("this many layers"));
+        let mut many = setup.clone();
+        many.air.speed = 5.0;
+        assert_eq!(
+            unmeasured(&many, 0.001, 4, warm).unwrap(),
+            "Not checked against measurements for an unknown wind direction, air this fast or a board this small."
+        );
         let mut windy = setup.clone();
         windy.air.speed = 1.0;
         assert!(

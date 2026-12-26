@@ -1,7 +1,7 @@
 //! The heatsinks on parts: how each is described, how warm it gets and what it takes off.
 
 use ecad_model::{LayerId, LayerKind};
-use ecad_sim::{FinRun, Heat, NoSink, PlateFins, SinkHeat, SinkKind, Standing};
+use ecad_sim::{FinRun, Heat, NoSink, PlateFins, SinkHeat, SinkKind, Standing, WindFrom};
 use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, px};
 
 use crate::{
@@ -26,7 +26,7 @@ const RUNS: &[(&str, FinRun)] = &[("Up and down", FinRun::UpDown), ("Across", Fi
 const SURFACES: &[(&str, f64)] = &[("Bare", PlateFins::BARE), ("Black anodised", PlateFins::BLACK)];
 
 const PLATES: [(SinkFigure, &str); 6] = [
-    (SinkFigure::Length, "Fin length, mm"),
+    (SinkFigure::Length, "Length, mm"),
     (SinkFigure::Width, "Width, mm"),
     (SinkFigure::Height, "Height, mm"),
     (SinkFigure::Base, "Base, mm"),
@@ -83,7 +83,9 @@ impl Workspace {
 
         let mut rows = self.sink_description(part, &name, window, cx);
         let found = heat.and_then(|h| h.sinks.iter().find(|s| s.part == name));
-        let does = found.and_then(|s| s.found.ok());
+        // An answer from before the last change says nothing of a sink that no longer counts.
+        let counts = self.sink_on(part).is_some_and(|s| s.is_complete());
+        let does = found.and_then(|s| s.found.ok()).filter(|_| counts);
         if let Some(does) = does {
             let within = does.within * (does.celsius - self.simulation.setup.air.ambient_c);
             let mut say = |what: &'static str, words: String| {
@@ -165,7 +167,7 @@ impl Workspace {
         let sink = self.sink_on(part)?;
         if !sink.is_complete() {
             return Some(match sink.kind {
-                SinkKind::Plates(_) => "Not used yet. Enter all sizes and the pad.".into(),
+                SinkKind::Plates(_) => "Not used yet. Enter all sizes and the pad. Length is along the fins.".into(),
                 SinkKind::Rated(_) => "Not used yet. Enter K/W to air and the pad.".into(),
             });
         }
@@ -198,21 +200,27 @@ impl Workspace {
     /// What makes the real heatsink better or worse than the answer.
     fn sink_warning(&self, part: usize, does: SinkHeat) -> Option<String> {
         let air = &self.simulation.setup.air;
-        if air.speed > 0. || air.film.is_some() {
-            return None;
-        }
         let rise = does.celsius - air.ambient_c;
+        let still = air.speed <= 0.;
         match self.sink_on(part)?.kind {
-            SinkKind::Rated(rated) => rated.at_rise.filter(|at| rise < *at).map(|at| {
+            _ if air.film.is_some() => None,
+            SinkKind::Rated(rated) => rated.at_rise.filter(|at| still && rise < *at).map(|at| {
                 format!(
                     "The sink is {rise:.0} K above the air. The data sheet value is for {at} K, so the real sink is worse."
                 )
             }),
-            SinkKind::Plates(p) => (air.board == Standing::Upright && p.run == FinRun::Across).then(|| {
-                "Level fins trap the air on an upright board, so only the outside counts. The real sink is a bit \
+            SinkKind::Plates(p) if still => (air.board == Standing::Upright && p.run == FinRun::Across).then(|| {
+                "Level fins trap the air on an upright board. Only the outside is counted, so the real sink is \
                     cooler."
                     .into()
             }),
+            SinkKind::Plates(p) => {
+                let along = match air.wind_from? {
+                    WindFrom::Top | WindFrom::Bottom => FinRun::UpDown,
+                    WindFrom::Left | WindFrom::Right => FinRun::Across,
+                };
+                (p.run != along).then(|| "Wind across the fins isn't counted. Turn the fins to line up with it.".into())
+            }
         }
     }
 
