@@ -90,6 +90,7 @@ pub(super) fn name_in_every_use(symbol: &mut Symbol, paths: &[&Arc<str>]) {
             path: path.clone(),
             reference: without_number(&usual.0).into(),
             unit: usual.1,
+            variants: Vec::new(),
         }));
     }
     follow_first_use(symbol);

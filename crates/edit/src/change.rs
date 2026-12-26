@@ -23,6 +23,8 @@ pub struct Change {
     pub restacked: bool,
     /// What the checks of return paths and crosstalk look at or ask for is other.
     pub rechecked: bool,
+    /// The design variants are others, or parts differ in them in other ways.
+    pub revaried: bool,
     /// The board has other copper layers, and was read again for that. No number holds, and nothing says what became of
     /// one thing or another.
     pub relayered: bool,
@@ -44,6 +46,7 @@ impl Default for Change {
             regrouped: false,
             restacked: false,
             rechecked: false,
+            revaried: false,
             relayered: false,
             refilled: vec![],
             before: Rect::EMPTY,
@@ -61,6 +64,7 @@ impl Change {
             regrouped: !Arc::ptr_eq(&old.groups, &new.groups) && old.groups != new.groups,
             restacked: stack_of(old) != stack_of(new) || old.spans != new.spans || old.via_rules != new.via_rules,
             rechecked: old.signal_checks != new.signal_checks,
+            revaried: is_revaried(old, new),
             relayered: false,
             changed,
             removed,
@@ -75,7 +79,12 @@ impl Change {
 
     /// Whether nothing is different but the copper of areas, which follows from the rest.
     pub fn is_only_copper(&self) -> bool {
-        self.touches_nothing() && !self.regrouped && !self.restacked && !self.rechecked && !self.relayered
+        self.touches_nothing()
+            && !self.regrouped
+            && !self.restacked
+            && !self.rechecked
+            && !self.relayered
+            && !self.revaried
     }
 
     /// Whether everything on the board is where it was, as it was.
@@ -141,6 +150,7 @@ impl Change {
             regrouped: self.regrouped,
             restacked: self.restacked,
             rechecked: self.rechecked,
+            revaried: self.revaried,
             relayered: self.relayered,
             refilled: self.refilled_before().collect(),
             before: self.after,
@@ -195,6 +205,13 @@ pub(crate) fn split(item: Item) -> (fn(u32) -> Item, u32) {
         Item::Shape(n) => (Item::Shape, n),
         Item::Text(n) => (Item::Text, n),
     }
+}
+
+/// Whether the variants of two boards differ, which is quick when they share them.
+fn is_revaried(old: &Board, new: &Board) -> bool {
+    let (old, new) = (&old.variants, &new.variants);
+    let list = !Arc::ptr_eq(&old.list, &new.list) && old.list != new.list;
+    list || (!Arc::ptr_eq(&old.parts, &new.parts) && old.parts != new.parts)
 }
 
 #[cfg(test)]

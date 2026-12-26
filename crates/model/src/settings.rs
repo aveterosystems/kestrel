@@ -109,6 +109,22 @@ pub struct TuningProfile {
     pub is_known: bool,
     /// The profile says how wide tracks are.
     pub has_widths: bool,
+    /// What it says for each layer.
+    pub layers: Vec<ProfileLayer>,
+    /// Attoseconds a millimetre along a via, when the profile tunes in time.
+    pub via_delay: i64,
+}
+
+/// What a tuning profile says for one layer, from the impedance it was worked out for. Zero where it says nothing.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ProfileLayer {
+    /// The fixed name of the layer, such as `F.Cu`.
+    pub name: Arc<str>,
+    pub width: Nm,
+    /// Between the two tracks of a pair.
+    pub gap: Nm,
+    /// Attoseconds a millimetre, when the profile tunes in time.
+    pub delay: i64,
 }
 
 /// Settings of single items are found by the item's [`Source`]. An item that is not listed, or that

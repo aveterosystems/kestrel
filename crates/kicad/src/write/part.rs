@@ -20,6 +20,7 @@ pub(super) struct Moved {
 impl Writer<'_> {
     pub fn part(&self, f: &mut Fragment, node: Node, old: &Footprint, new: &Footprint) -> Result<(), Error> {
         check(old, new)?;
+        self.part_variants(f, node, old, new)?;
         if old.place != new.place {
             let at = node.get("at").ok_or(UNSAVED)?;
             f.point(at, new.place.at)?;

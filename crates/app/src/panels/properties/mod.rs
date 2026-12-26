@@ -8,6 +8,8 @@
 //! - `fields`: what symbols and child sheets say, to be changed there; `labels`: the same for labels and texts
 //! - `lettering`: texts on the board, and whether drawings are filled
 //! - `head_buttons`: the buttons under the heading, those that do not fit under "…"
+//! - `naming`: the reference and value of a part on the board
+//! - `variant`: the variant chosen: how a part differs in it, and its name
 
 mod area;
 mod board;
@@ -20,10 +22,12 @@ mod labels;
 mod lettering;
 mod many;
 mod model_3d;
+mod naming;
 mod net;
 mod part;
 mod rule_area;
 mod sheet;
+mod variant;
 
 pub(crate) use head_buttons::SharedHeadingFit;
 
@@ -57,8 +61,14 @@ impl Workspace {
             _ if self.is_group() => self.many_properties(window, cx),
             (Selection::Nothing, view) => match self.finding_properties(window, cx) {
                 Some(list) => list,
-                None if view == View::Schematic => self.sheet_properties(window, cx),
-                None => self.board_properties(window, cx),
+                None => {
+                    let mut list = match view {
+                        View::Schematic => self.sheet_properties(window, cx),
+                        _ => self.board_properties(window, cx),
+                    };
+                    list.extend(self.variant_about(window, cx));
+                    list
+                }
             },
             (Selection::Parts(l), _) if l.len() == 1 => self.part_properties(l[0], window, cx),
             (Selection::Parts(l) | Selection::Tracks(l) | Selection::Vias(l), _) if l.len() > 1 => {

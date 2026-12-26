@@ -50,6 +50,12 @@ impl Workspace {
         match self.routing.now {
             None => {}
             Some(UnderWay::Track(_)) => self.lay_track(false, cx),
+            Some(UnderWay::Pair(_)) => self.lay_pair(cx),
+            Some(UnderWay::Tune(_)) => {
+                self.routing.now = None;
+                self.put_light_out(cx);
+                self.nothing_under_way(cx);
+            }
             Some(UnderWay::Search(_)) => self.lay_before_search(cx),
             Some(UnderWay::Drag(_)) => {
                 if self.router_is_held() {

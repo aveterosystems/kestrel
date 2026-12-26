@@ -32,7 +32,7 @@ impl Workspace {
             Place::ThreeD => {
                 self.board_3d.shown && !matches!(self.view, View::Schematic | View::Footprint | View::Symbol)
             }
-            Place::Routing => self.has_routing_keys() && self.why_not_route(command.id).is_none(),
+            Place::Routing | Place::Tuning => self.has_routing_keys() && self.why_not_route(command.id).is_none(),
         }
     }
 
@@ -211,6 +211,12 @@ impl Workspace {
                 let list = OverlayContent::Menu(self.grid_lines(), None);
                 self.open_overlay(list, at, window, cx);
             }
+            "variants" => {
+                let at = self.pointer.position;
+                let at = Rect::new(at.x.into(), at.y.into(), 0., 0.);
+                let list = OverlayContent::Menu(self.variant_lines(), None);
+                self.open_overlay(list, at, window, cx);
+            }
             "down" => self.step_layer(1, cx),
             "up" => self.step_layer(-1, cx),
             "similar" => self.select_similar(cx),
@@ -233,6 +239,7 @@ impl Workspace {
             "symbol" => self.open_parts(true, window, cx),
             "library" => self.open_parts(self.sheet_active(), window, cx),
             "update" => self.review_update(window, cx),
+            "back" => self.review_back(window, cx),
             "export" | "outputs" => self.open_export(window, cx),
             "print" => self.print(cx),
             "pastemany" => self.ask_for_array(window, cx),

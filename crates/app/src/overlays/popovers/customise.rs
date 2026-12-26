@@ -49,9 +49,10 @@ const SECTIONS: [(&str, &[&str]); 4] = [
 ];
 
 /// The items at the foot of the window.
-pub(crate) const FOOT: [(&str, &str); 6] = [
+pub(crate) const FOOT: [(&str, &str); 7] = [
     ("checks", "Errors and warnings"),
     ("toroute", "Left to route"),
+    ("variant", "Variant"),
     ("pointer", "Pointer position"),
     ("grid", "Grid"),
     ("units", "Units"),

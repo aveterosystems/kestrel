@@ -9,7 +9,7 @@ use std::{
 use ecad_check::parity::{Change, Difference, Match, compare};
 use ecad_kicad::{FootprintFiles, KicadFolders};
 use ecad_model::{Board, LibraryFootprints};
-use ecad_update::Proposal;
+use ecad_update::{Proposal, back};
 use gpui::{AppContext, Context, Window};
 
 use super::review::Review;
@@ -27,22 +27,43 @@ impl Workspace {
         (!has_board).then(|| "There is no board file beside this schematic.".into())
     }
 
-    /// Looks for what differs and lists it. Without anything to list no window opens.
+    /// Why the schematic cannot be updated from the board, in words for the user.
+    pub(crate) fn why_no_back(&self) -> Option<String> {
+        if self.design.schematic.instances.is_empty() {
+            return Some("There is no schematic to update.".into());
+        }
+        (!self.design.has_board).then(|| "There is no board to update the schematic from.".into())
+    }
+
+    /// Looks for what differs and lists it as changes to the board. Without anything to list no window opens.
     pub(crate) fn review_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.review(false, window, cx);
+    }
+
+    /// The same, as changes to the schematic.
+    pub(crate) fn review_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.review(true, window, cx);
+    }
+
+    pub(super) fn review(&mut self, toward_schematic: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.put_back(cx);
         self.board_update.is_offered = false;
+        self.board_update.toward_schematic = toward_schematic;
         let design = self.design.clone();
         let files = self.checks.footprint_files();
         let by = self.board_update.matching();
         let state = self.update_state();
-        let work = move || look(&design, by, &files);
+        let work = move || match toward_schematic {
+            true => look_back(&design),
+            false => look(&design, by, &files),
+        };
         let found = cx.background_spawn(async move { catch_unwind(AssertUnwindSafe(work)).ok() });
         self.board_update.working = Some(cx.spawn_in(window, async move |this, cx| {
             let found = found.await;
             let _ = this.update_in(cx, |this, window, cx| match found {
                 None => this.flash(FAULT, cx),
                 // Something was changed while it looked.
-                Some(_) if this.update_state() != state => this.review_update(window, cx),
+                Some(_) if this.update_state() != state => this.review(toward_schematic, window, cx),
                 Some((proposals, footprints)) => {
                     this.list_update(Review::new(proposals, footprints, state), window, cx)
                 }
@@ -53,7 +74,7 @@ impl Workspace {
     fn list_update(&mut self, review: Review, window: &mut Window, cx: &mut Context<Self>) {
         let is_open = self.shows_update();
         if review.is_empty() && !is_open {
-            self.flash("The board already matches the schematic.", cx);
+            self.flash(self.board_update.matches(), cx);
             return;
         }
         self.board_update.review = Some(review);
@@ -83,6 +104,14 @@ fn look(design: &Design, by: Match, files: &Mutex<FootprintFiles>) -> (Vec<Propo
     let differences = compare(&design.schematic, &design.nets, board, by);
     let footprints = footprints(design, board, &differences, files);
     (Proposal::list(differences, board, &footprints), footprints)
+}
+
+/// Everything that differs, as changes to the schematic. Parts go by the symbols they are linked to, so that they
+/// keep their footprints under new references.
+fn look_back(design: &Design) -> (Vec<Proposal>, LibraryFootprints) {
+    let differences = compare(&design.schematic, &design.nets, &design.board, Match::Links);
+    let proposals = back::list(differences, &design.schematic, &design.board);
+    (proposals, LibraryFootprints::default())
 }
 
 fn footprints(

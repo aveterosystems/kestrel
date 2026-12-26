@@ -20,7 +20,9 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use ecad_model::{DesignSettings, Exclusion, MicroViaClass, MoreLimits, Nm, Point, Severity, TuningProfile};
+use ecad_model::{
+    DesignSettings, Exclusion, MicroViaClass, MoreLimits, Nm, Point, ProfileLayer, Severity, TuningProfile,
+};
 use serde_json::Value;
 
 use crate::format::clamp_mm;
@@ -115,11 +117,24 @@ fn tuning_profiles(json: &Value) -> Vec<TuningProfile> {
         let class = class["name"].as_str().filter(|class| *class != "Default")?;
         let layers = named(name).and_then(|profile| profile["layer_entries"].as_array());
         let is_wide = |layer: &Value| layer["width"].as_f64().is_some_and(|width| width > 0.0);
+        let in_time = named(name).is_some_and(|profile| profile["enable_time_domain_tuning"].as_bool() == Some(true));
+        let layer = |layer: &Value| {
+            let nanometres = |key: &str| layer[key].as_i64().unwrap_or(0).max(0);
+            Some(ProfileLayer {
+                name: layer["signal_layer"].as_str()?.into(),
+                width: nanometres("width"),
+                gap: nanometres("diff_pair_gap"),
+                delay: if in_time { nanometres("delay") } else { 0 },
+            })
+        };
+        let via_delay = named(name).and_then(|profile| profile["via_prop_delay"].as_i64());
         Some(TuningProfile {
             class: class.into(),
             name: name.into(),
             is_known: named(name).is_some(),
             has_widths: layers.is_some_and(|layers| layers.iter().any(is_wide)),
+            layers: layers.into_iter().flatten().filter_map(layer).collect(),
+            via_delay: via_delay.filter(|_| in_time).unwrap_or(0),
         })
     };
     let classes = json["net_settings"]["classes"].as_array();
@@ -203,6 +218,22 @@ mod tests {
             told.collect::<Vec<_>>(),
             [("B", "thin", true, true), ("C", "gone", false, false)]
         );
+    }
+
+    #[test]
+    fn profiles_that_tune_in_time_give_their_delays() {
+        let json = serde_json::json!({
+            "net_settings": {"classes": [{"name": "A", "tuning_profile": "fast"}, {"name": "B", "tuning_profile": "slow"}]},
+            "tuning_profiles": {"tuning_profiles_impedance_geometric": [
+                {"profile_name": "fast", "enable_time_domain_tuning": true, "via_prop_delay": 7,
+                    "layer_entries": [{"signal_layer": "F.Cu", "delay": 6000000}, {"signal_layer": "B.Cu", "delay": 0}]},
+                {"profile_name": "slow", "layer_entries": [{"signal_layer": "F.Cu", "delay": 5}]}]}
+        });
+        let found = from_project(&json).tuning_profiles;
+        let delays = |n: usize| found[n].layers.iter().map(|l| (&*l.name, l.delay)).collect::<Vec<_>>();
+        assert_eq!(delays(0), [("F.Cu", 6_000_000), ("B.Cu", 0)]);
+        assert_eq!(found[0].via_delay, 7);
+        assert_eq!(delays(1), [("F.Cu", 0)]);
     }
 
     #[test]

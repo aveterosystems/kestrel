@@ -27,11 +27,15 @@ impl Workspace {
             return vec![];
         };
         let mut out = vec![self.part_heading(footprint, cx)];
+        out.extend(self.part_variant(part, window, cx));
         if self.view != View::Board {
             out.extend(self.symbol_sections(window, cx));
         }
         // Without a board a part has no copper and no place.
         if design.has_board {
+            if self.view == View::Board && matches!(self.selection, Selection::Parts(_)) {
+                out.push(self.part_naming(part, window, cx));
+            }
             out.push(self.footprint_picture(part));
             // A symbol that is selected on a sheet is not moved on the board from there.
             if matches!(self.selection, Selection::Parts(_)) {

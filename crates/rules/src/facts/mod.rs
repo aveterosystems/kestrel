@@ -9,12 +9,14 @@
 //! - `courtyards`: the space each footprint keeps for itself
 //! - `paths`: what lies between two pads of a net
 //! - `ties`: which nets the copper of a net tie may touch
+//! - `delays`: how long a signal takes along tracks and vias
 
 mod areas;
 mod board_edge;
 mod classes;
 mod component_classes;
 mod courtyards;
+mod delays;
 mod limits;
 mod pairs;
 mod paths;

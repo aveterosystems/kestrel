@@ -95,8 +95,8 @@ impl<'a> Reader<'a> {
                 path: first_text(path),
                 reference: path.get("reference").map(first_text).unwrap_or_default(),
                 unit: whole_number(path.get("unit"), 1),
+                variants: path.all("variant").map(crate::variants::part_variant).collect(),
             });
-            path.all("variant").for_each(|v| self.notes.left_out(v));
         }
     }
 }

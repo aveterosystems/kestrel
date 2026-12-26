@@ -91,12 +91,18 @@ pub fn load_board_copy(copy: &Path, path: &Path) -> Result<LoadedBoard, Error> {
 pub(crate) fn from_tree(tree: Tree, path: &Path) -> LoadedBoard {
     let project = Project::read(&path.with_extension("kicad_pro"));
     let bad_project = project.is_err();
+    let listed = project
+        .as_ref()
+        .ok()
+        .and_then(Option::as_ref)
+        .map(|p| p.variants.clone());
     let (mut board, mut notes) = assembly::read_board(&tree, project.unwrap_or(None));
     read_marks(&tree, &mut board);
     if let Some(name) = path.file_name() {
         let name = name.to_string_lossy();
         Arc::make_mut(&mut board.variables).insert("FILENAME".into(), name.into());
     }
+    board.variants = crate::variants::of_board(&tree, listed.unwrap_or_default());
     if bad_project {
         notes.insert(0, Note::of_project());
     }

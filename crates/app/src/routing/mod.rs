@@ -4,7 +4,8 @@
 //!
 //! - `ready`: the board as the router wants it, made away from the interface
 //! - `start`: starting a track; `way`: following the pointer, clicks and going back; `end`: putting it on the board
-//! - `layers`: another layer while a track is on its way, through a via at the head
+//! - `layers`: another layer while a track or pair is on its way, through a via at the head
+//! - `pair`: both tracks of a differential pair at once; `tune`: bends that make a track or a pair longer
 //! - `vias`: placing one alone; `drag`: dragging what is there; `by_itself`: finishing a track without the pointer
 //! - `choices`: what is chosen for tracks; `choosers`: where that is shown and changed
 //! - `commands`: the commands of the tools, and their keys
@@ -18,11 +19,13 @@ mod commands;
 mod drag;
 mod end;
 mod layers;
+mod pair;
 mod picture;
 mod properties;
 mod readout;
 mod ready;
 mod start;
+mod tune;
 mod vias;
 mod way;
 mod width_box;
@@ -41,7 +44,9 @@ use by_itself::Search;
 pub(crate) use choices::{RoutingChoices, after, name};
 use drag::Dragging;
 pub(crate) use layers::PIXELS_FOR_A_LAYER;
+use pair::PairTrack;
 use ready::Wish;
+use tune::Tuning;
 use way::Track;
 use width_box::WidthBox;
 
@@ -72,6 +77,8 @@ enum UnderWay {
     Track(Box<Track>),
     Search(Search),
     Drag(Box<Dragging>),
+    Pair(Box<PairTrack>),
+    Tune(Box<Tuning>),
 }
 
 impl Routing {
@@ -83,6 +90,20 @@ impl Routing {
     fn track(&self) -> Option<&Track> {
         match &self.now {
             Some(UnderWay::Track(track)) => Some(track),
+            _ => None,
+        }
+    }
+
+    fn pair(&self) -> Option<&PairTrack> {
+        match &self.now {
+            Some(UnderWay::Pair(pair)) => Some(pair),
+            _ => None,
+        }
+    }
+
+    fn tuning(&self) -> Option<&Tuning> {
+        match &self.now {
+            Some(UnderWay::Tune(tuning)) => Some(tuning),
             _ => None,
         }
     }
@@ -99,7 +120,9 @@ impl Routing {
         match &self.now {
             Some(UnderWay::Track(track)) => track.hidden.as_ref(),
             Some(UnderWay::Drag(dragging)) => dragging.hidden.as_ref(),
-            _ => None,
+            Some(UnderWay::Pair(pair)) => pair.hidden.as_ref(),
+            Some(UnderWay::Tune(tuning)) => tuning.hidden.as_ref(),
+            Some(UnderWay::Search(_)) | None => None,
         }
     }
 }
@@ -115,7 +138,9 @@ impl Workspace {
 
     /// Whether a click on the board lays copper.
     pub(crate) fn lays_copper(&self) -> bool {
-        matches!(self.tool, "route" | "via") && self.can_edit() && self.drawing_in_pane(1) == DrawingId::Board
+        matches!(self.tool, "route" | "via" | "pair" | "tune")
+            && self.can_edit()
+            && self.drawing_in_pane(1) == DrawingId::Board
     }
 
     /// Whether the board has to stay as it is, because something on it is on its way.

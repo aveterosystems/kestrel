@@ -63,7 +63,8 @@ impl Header {
                         slot.or_insert_with(|| shared_text(value));
                     }
                 }
-                b"embedded_files" | b"variants" | b"component_classes" => notes.left_out(node),
+                b"variants" => {}
+                b"embedded_files" | b"component_classes" => notes.left_out(node),
                 _ => items.push(node),
             }
         }

@@ -77,6 +77,7 @@ fn name_in_every_use(symbol: &mut Symbol, uses: &[&Arc<str>], old: &Old) {
             path: path.clone(),
             reference,
             unit,
+            variants: Vec::new(),
         });
     }
 }

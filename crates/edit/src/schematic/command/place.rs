@@ -108,6 +108,7 @@ pub(super) fn place(work: &mut Work, new: &NewSymbol, paths: &[Arc<str>]) -> Res
         path: path.clone(),
         reference: reference.clone(),
         unit: new.unit,
+        variants: Vec::new(),
     };
     symbol.instances = paths.iter().map(instance).collect();
     follow_first_use(&mut symbol);

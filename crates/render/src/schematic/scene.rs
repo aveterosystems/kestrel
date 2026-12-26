@@ -125,6 +125,7 @@ impl SheetScene {
         let sheet = schematic.instances[self.instance].sheet;
         Arc::make_mut(&mut drawn.sheets)[sheet] = self.drawn.sheets[sheet].clone();
         Self {
+            style: self.style.clone(),
             schematic: schematic.clone(),
             nets: nets.clone(),
             drawing: self.drawing.clone(),

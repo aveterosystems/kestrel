@@ -41,6 +41,8 @@ pub(crate) enum Place {
     ThreeD,
     /// Only while a tool that lays copper is in hand. Its keys then count before all others.
     Routing,
+    /// Only while bends are on their way, and there it comes before all others with the same keys.
+    Tuning,
     /// Only while a board is built by hand, and there it comes before all others with the same keys.
     Assembly,
     /// Only in the footprint editor.
@@ -68,7 +70,7 @@ impl Command {
     /// Two commands can be asked for in the same place, so they cannot share keys.
     pub(crate) fn meets(&self, other: &Self) -> bool {
         // These come before all others while they count, so they may have the same keys as those.
-        let is_first = |place| matches!(place, Place::Routing | Place::Assembly);
+        let is_first = |place| matches!(place, Place::Routing | Place::Tuning | Place::Assembly);
         if is_first(self.place) || is_first(other.place) {
             return self.place == other.place;
         }

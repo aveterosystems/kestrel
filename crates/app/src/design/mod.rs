@@ -36,7 +36,7 @@ use std::{path::PathBuf, sync::Arc};
 
 use ecad_edit::{Change, schematic};
 use ecad_kicad::NetClasses;
-use ecad_model::{Board, LayerId, NetClass, NetId, Schematic};
+use ecad_model::{Board, Footprint, LayerId, NetClass, NetId, PartVariant, Schematic};
 use ecad_nets::Nets;
 use ecad_render::{Scene, SheetScene, SheetStyle, three::Library};
 use ecad_sim::Setup;
@@ -96,8 +96,8 @@ pub(crate) fn usual_class() -> NetClass {
     }
 }
 
-fn draw_sheets(schematic: &Schematic, nets: &Arc<Nets>, sheet_style: SheetStyle) -> Vec<Option<Arc<SheetScene>>> {
-    let one = |i| SheetScene::styled(schematic, i, nets, sheet_style).map(Arc::new);
+fn draw_sheets(schematic: &Schematic, nets: &Arc<Nets>, sheet_style: &SheetStyle) -> Vec<Option<Arc<SheetScene>>> {
+    let one = |i| SheetScene::styled(schematic, i, nets, sheet_style.clone()).map(Arc::new);
     (0..schematic.instances.len()).into_par_iter().map(one).collect()
 }
 
@@ -135,7 +135,7 @@ impl Design {
         let board = joined(board, &schematic, &nets, class_of);
         let (scene, sheets) = rayon::join(
             || Arc::new(Scene::build(&board)),
-            || draw_sheets(&schematic, &nets, sheet_style),
+            || draw_sheets(&schematic, &nets, &sheet_style),
         );
         Self {
             name,
@@ -158,9 +158,26 @@ impl Design {
         }
     }
 
+    /// The design variant it is shown and made as. `None` for the design as it is drawn.
+    pub(crate) fn variant(&self) -> Option<&str> {
+        self.sheet_style.variant.as_deref()
+    }
+
+    /// A board of this design as its variant builds it, for drawing it and for the files a maker gets.
+    pub(crate) fn fitted(&self, board: &Board) -> Board {
+        self.variant()
+            .map_or_else(|| board.clone(), |variant| board.fitted(variant))
+    }
+
+    /// How a part of the board differs in the variant chosen, if it does.
+    pub(crate) fn variant_of(&self, part: &Footprint) -> Option<&PartVariant> {
+        let all = self.board.variants.parts.get(&part.uuid)?;
+        ecad_model::variant_of(all, self.variant()?)
+    }
+
     /// Every use of a sheet, drawn as a whole.
     pub(crate) fn draw_sheets(&self) -> Vec<Option<Arc<SheetScene>>> {
-        draw_sheets(&self.schematic, &self.nets, self.sheet_style)
+        draw_sheets(&self.schematic, &self.nets, &self.sheet_style)
     }
 
     /// Whether all sheets are drawn in the style they should have.
@@ -181,7 +198,7 @@ impl Design {
         });
         Some(Self {
             facts: Arc::new(Facts::new(&board, &self.schematic, &self.nets)),
-            scene: Arc::new(Scene::build(&board)),
+            scene: Arc::new(Scene::build(&self.fitted(&board))),
             board,
             has_board: true,
             ..self.clone()

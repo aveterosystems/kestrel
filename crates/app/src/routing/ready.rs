@@ -17,6 +17,8 @@ use crate::{checks::strokes_of, workspace::Workspace};
 #[derive(Clone, Copy)]
 pub(super) enum Wish {
     Track(Point),
+    Pair(Point),
+    Tune(Point),
     Via(Point),
     /// From where to where so far, and whether the button is still down for it.
     Drag {
@@ -90,6 +92,8 @@ impl Workspace {
         }
         match self.routing.wish.take() {
             Some(Wish::Track(at)) => self.start_track(at, cx),
+            Some(Wish::Pair(at)) => self.start_pair(at, cx),
+            Some(Wish::Tune(at)) => self.start_tune(at, cx),
             Some(Wish::Via(at)) => self.place_via(at, cx),
             Some(Wish::Drag { from, to, held, let_go }) => {
                 self.begin_drag(from, held, cx);

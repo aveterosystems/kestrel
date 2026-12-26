@@ -219,3 +219,15 @@ fn every_title_fits_its_column_at_the_narrowest() {
         }
     }
 }
+
+#[test]
+fn a_part_not_fitted_is_greyed_along_its_whole_row() {
+    let mut d = example::design();
+    for part in Arc::make_mut(&mut d.board.footprints) {
+        Arc::make_mut(part).flags.do_not_fit = true;
+    }
+    let t = table(&d, TableTab::Parts);
+    let tones: Vec<_> = (0..t.columns().len()).map(|c| t.cell(0, c).tone).collect();
+    assert!(tones.iter().all(|tone| *tone == super::cells::Tone::Muted), "{tones:?}");
+    assert_eq!(t.cell(0, 2).tag, Some("Not fitted"));
+}

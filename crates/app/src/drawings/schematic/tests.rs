@@ -157,7 +157,13 @@ fn run(view: &Entity<Workspace>, cx: &mut VisualTestContext, command: &'static s
 }
 
 fn all_are(this: &Workspace, lettering: Lettering, symbols: SymbolStyle) -> bool {
-    this.design.sheet_style == SheetStyle { lettering, symbols } && this.design.is_in_style()
+    this.design.sheet_style
+        == SheetStyle {
+            lettering,
+            symbols,
+            variant: None,
+        }
+        && this.design.is_in_style()
 }
 
 #[gpui::test]

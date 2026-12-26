@@ -38,7 +38,7 @@ use crate::shape::Corners;
 use crate::tool::Tool;
 use crate::world::World;
 use line::Line;
-pub(crate) use piece::Piece;
+pub(crate) use piece::{Piece, drill_of};
 
 /// What has been pushed aside, as it is now.
 #[derive(Clone, Debug, Default, PartialEq)]

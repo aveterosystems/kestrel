@@ -38,7 +38,11 @@ fn main() {
         Some("us") => SymbolStyle::American,
         _ => SymbolStyle::AsDrawn,
     };
-    let style = SheetStyle { lettering, symbols };
+    let style = SheetStyle {
+        lettering,
+        symbols,
+        variant: None,
+    };
     let scene = SheetScene::styled(&schematic, instance, &nets, style).expect("no such sheet");
     println!(
         "scene {:?}, {:?}, on it {:?}",

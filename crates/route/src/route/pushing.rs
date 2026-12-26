@@ -107,7 +107,7 @@ impl Route {
 }
 
 /// The first `length` of a path. Slanted legs stay exactly slanted.
-fn part_of(path: &Path, length: f64) -> Path {
+pub(crate) fn part_of(path: &Path, length: f64) -> Path {
     let mut part = Path::at(path.start().unwrap_or_default());
     let mut left = length;
     for (a, b) in path.legs() {

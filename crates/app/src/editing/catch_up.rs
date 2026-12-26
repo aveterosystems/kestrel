@@ -45,7 +45,9 @@ impl Workspace {
             board = hidden.board.clone();
         }
         let carries = editing.carried.is_some() || hidden.is_some();
+        let design = self.design.clone();
         let made = cx.background_spawn(async move {
+            let board = design.fitted(&board);
             let patch = patch(&scene, &board, &changes, &moving);
             Moment {
                 scene,
@@ -92,7 +94,7 @@ impl Workspace {
         let design = self.design.clone();
         let work = move || {
             let facts = Arc::new(Facts::new(&design.board, &design.schematic, &design.nets));
-            (facts, Arc::new(Scene::build(&design.board)))
+            (facts, Arc::new(Scene::build(&design.fitted(&design.board))))
         };
         // A fault in this must not take down a board with changes that are not saved.
         let made = cx.background_spawn(async move { catch_unwind(AssertUnwindSafe(work)) });
@@ -117,7 +119,10 @@ impl Workspace {
 
     /// Goes over to a schematic that was read again, for the board as it is now. There is nothing to undo about that.
     pub(crate) fn schematic_changed(&mut self, again: SheetsAgain, cx: &mut Context<Self>) {
-        let names = self.selected_names();
+        // Parts keep their numbers unless the board's parts are replaced, and two may share a reference.
+        let names = self
+            .selected_names()
+            .filter(|(parts, _)| again.parts.is_some() || parts.is_empty());
         match again.parts {
             Some(parts) => self.editing.replace_board(parts),
             None => self.editing.add_nets(again.new_nets),

@@ -1,6 +1,7 @@
 //! What is chosen for tracks and vias, which is remembered between runs.
 
-use ecad_route::{Corners, Mode, Through};
+use ecad_model::Nm;
+use ecad_route::{Corners, Mode, Style, Through};
 use serde::{Deserialize, Serialize};
 
 /// How tracks and vias are laid.
@@ -13,6 +14,15 @@ pub(crate) struct RoutingChoices {
     pub corners: Corners,
     #[serde(with = "SavedThrough")]
     pub through: Through,
+    /// The shape of the bends that tuning adds.
+    #[serde(with = "SavedStyle")]
+    pub style: Style,
+    /// How high bends may be. `None` follows the pointer.
+    pub amplitude: Option<Nm>,
+    /// From one leg of a bend to the next. `None` takes what the width and the rules suggest.
+    pub spacing: Option<Nm>,
+    /// Whether tuning on a pair lengthens one half to match the other, rather than both together.
+    pub skew: bool,
 }
 
 /// Every way to deal with what is in the way, in the order that a key steps through them.
@@ -35,6 +45,15 @@ pub(super) const THROUGH: [(Through, &str); 3] = [
     (Through::Between, "Between the layers"),
     (Through::Micro, "Microvia"),
 ];
+
+pub(super) const STYLES: [(Style, &str); 3] = [
+    (Style::Accordion, "Accordion"),
+    (Style::Trombone, "Trombone"),
+    (Style::Sawtooth, "Sawtooth"),
+];
+
+/// What tuning on a track of a pair does.
+pub(super) const TUNED: [(bool, &str); 2] = [(false, "Length"), (true, "Skew")];
 
 /// The one after `now`, and what it is called.
 pub(crate) fn after<T: Copy + PartialEq, const N: usize>(all: [(T, &'static str); N], now: T) -> (T, &'static str) {
@@ -71,4 +90,12 @@ enum SavedThrough {
     All,
     Between,
     Micro,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "Style", rename_all = "lowercase")]
+enum SavedStyle {
+    Accordion,
+    Trombone,
+    Sawtooth,
 }

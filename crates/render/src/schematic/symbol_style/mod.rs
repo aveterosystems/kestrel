@@ -47,9 +47,11 @@ pub enum SymbolStyle {
 }
 
 impl SheetStyle {
-    /// The schematic as one use of a sheet is drawn in this style: its symbols, and its texts where they can be read.
+    /// The schematic as one use of a sheet is drawn in this style and variant: its symbols, and its texts where they can be read.
     /// The nets and all numbers of items stay as they are.
-    pub(super) fn apply(self, schematic: &Schematic, instance: usize, nets: Option<&Nets>) -> Schematic {
+    pub(super) fn apply(&self, schematic: &Schematic, instance: usize, nets: Option<&Nets>) -> Schematic {
+        let fitted = self.variant.as_ref().map(|variant| schematic.fitted(variant, instance));
+        let schematic = fitted.as_ref().unwrap_or(schematic);
         let mut out = schematic.clone();
         let sheet = schematic.instances.get(instance).map(|i| i.sheet);
         let Some((sheet, own)) = sheet.and_then(|sheet| Some((sheet, schematic.sheets.get(sheet)?))) else {

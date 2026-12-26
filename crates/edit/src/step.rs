@@ -49,6 +49,7 @@ pub(crate) struct Step {
     spans: Arc<Vec<ViaSpan>>,
     signal_checks: Arc<SignalChecks>,
     via_rules: Arc<ViaRules>,
+    variants: Variants,
 }
 
 /// The items of one list that a step touched, with the numbers they go back to.
@@ -120,6 +121,7 @@ impl Step {
             spans: before.spans.clone(),
             signal_checks: before.signal_checks.clone(),
             via_rules: before.via_rules.clone(),
+            variants: before.variants.clone(),
         }
     }
 
@@ -157,6 +159,7 @@ impl Step {
         std::mem::swap(&mut self.spans, &mut board.spans);
         std::mem::swap(&mut self.signal_checks, &mut board.signal_checks);
         std::mem::swap(&mut self.via_rules, &mut board.via_rules);
+        std::mem::swap(&mut self.variants, &mut board.variants);
         self.change = self.change.reversed();
         self.change.clone()
     }

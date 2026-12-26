@@ -93,7 +93,11 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let revisions = self.revisions();
-        let style = self.sheet_style();
+        // Another project starts as it is drawn.
+        let style = ecad_render::SheetStyle {
+            variant: None,
+            ..self.sheet_style()
+        };
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         self.flash(format!("Opening {name}."), cx);
         let read = {

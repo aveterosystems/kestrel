@@ -16,7 +16,7 @@ mod tied;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use ecad_model::{LayerSet, Nm, Point};
+use ecad_model::{LayerSet, NetId, Nm, Point};
 use ecad_rules::{Constraint, ItemId};
 
 use crate::shape::Corners;
@@ -45,7 +45,9 @@ pub(crate) struct Room {
     layers: LayerSet,
     reach: Nm,
     /// What is on the board but goes.
-    without: Option<ItemId>,
+    without: Vec<ItemId>,
+    /// Another net whose copper is not in the way either: the other half of a pair, laid together.
+    mate: Option<NetId>,
     has_bans: bool,
     needs: Vec<Option<Need>>,
     legs: HashMap<(Point, Point), Option<Obstacle>>,
@@ -73,7 +75,8 @@ impl Room {
         Self {
             layers: tool.layers(&world),
             reach: tool.half() + farthest,
-            without: None,
+            without: Vec::new(),
+            mate: None,
             has_bans: world.rules().has_custom(Constraint::Disallow),
             needs: vec![None; world.len()],
             legs: HashMap::new(),
@@ -85,9 +88,20 @@ impl Room {
         }
     }
 
-    /// The room there is once `item` is gone.
-    pub fn without(self, item: Option<ItemId>) -> Self {
-        Self { without: item, ..self }
+    /// The room there is once `items` are gone.
+    pub fn without(self, items: impl IntoIterator<Item = ItemId>) -> Self {
+        Self {
+            without: items.into_iter().collect(),
+            ..self
+        }
+    }
+
+    /// The room there is for both halves of a pair at once, which a wide track stands for.
+    pub fn with_mate(self, mate: NetId) -> Self {
+        Self {
+            mate: Some(mate),
+            ..self
+        }
     }
 
     pub fn tool(&self) -> &Tool {

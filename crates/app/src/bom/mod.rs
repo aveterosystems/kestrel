@@ -86,6 +86,8 @@ struct Stamp {
     choice: ListChoice,
     /// The only side that is listed.
     side: Option<Side>,
+    /// The design variant it lists.
+    variant: Option<Arc<str>>,
 }
 
 impl Workspace {
@@ -94,23 +96,30 @@ impl Workspace {
         let board = (self.edition, self.editing.revision);
         let choice = self.list_choice();
         let side = self.assembly.as_ref().map(|assembly| assembly.side);
-        let stamp = Stamp { board, choice, side };
+        let variant = self.design.sheet_style.variant.clone();
+        let stamp = Stamp {
+            board,
+            choice,
+            side,
+            variant,
+        };
         if self.bom.stamp.as_ref() == Some(&stamp) {
             return;
         }
+        let fitted = self.design.fitted(&self.design.board);
         if self.bom.stamp.as_ref().is_none_or(|was| was.board != board) {
-            self.bom.offered = columns_of(&self.design.board);
+            self.bom.offered = columns_of(&fitted);
         }
         // shortcut: 5,000 parts take 26 ms here and 20,000 take 240 ms, make the list in the background when boards get that
         // large.
-        self.bom.list = Arc::new(PartsList::new(&self.design.board, &stamp.choice, side));
+        self.bom.list = Arc::new(PartsList::new(&fitted, &stamp.choice, side));
         // Doubts are for whoever buys the parts, so they are of the whole list and not marked while a board is built.
         let review = match side {
             Some(_) => {
-                let whole = PartsList::new(&self.design.board, &self.settings.bom.now.choice(), None);
-                Review::new(&self.design.board, &whole)
+                let whole = PartsList::new(&fitted, &self.settings.bom.now.choice(), None);
+                Review::new(&fitted, &whole)
             }
-            None => Review::new(&self.design.board, &self.bom.list),
+            None => Review::new(&fitted, &self.bom.list),
         };
         self.bom.in_doubt = review.doubts.len();
         self.bom.review = Arc::new(if side.is_none() { review } else { Review::default() });

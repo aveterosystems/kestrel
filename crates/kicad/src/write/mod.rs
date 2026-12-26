@@ -11,9 +11,9 @@
 //! layers, `machining` what is drilled out of it again, and `carried` moves the ones the model has only as lines
 //! and texts. `fresh` and `fresh_part` write new items, `template` writes parts from their library's file, `place`
 //! puts them in, `stackup` changes what the board is made of, `uuid` names them, `groups` says who is with whom,
-//! and `marks` reads what the model keeps by number. `new_project` makes the files of an empty one, and `relayer`
-//! gives a board more or fewer copper layers. `footprint` writes a footprint's own file in the same way, as a board
-//! that holds only that part.
+//! `marks` reads what the model keeps by number, and `variants` writes how parts differ in each design variant.
+//! `new_project` makes the files of an empty one, and `relayer` gives a board more or fewer copper layers.
+//! `footprint` writes a footprint's own file in the same way, as a board that holds only that part.
 
 mod carried;
 mod copper;
@@ -41,6 +41,7 @@ mod template;
 mod text;
 mod thing;
 mod uuid;
+mod variants;
 mod zone;
 
 use std::{
@@ -118,6 +119,7 @@ impl<'a> Writer<'a> {
     fn write(&self) -> Result<Tree, Error> {
         let mut tree = self.tree.clone();
         self.stack(&mut tree)?;
+        self.variant_list(&mut tree)?;
         let (before, after) = (Things::on(self.old), Things::on(self.new));
         let grouped = self.newly_grouped();
         let is_nameless = |src: u32, node: Node| grouped.contains(&src) && groups::name(node).is_none();
@@ -138,7 +140,11 @@ impl<'a> Writer<'a> {
             }
             match (&before.by_src[&src], after) {
                 (_, None) => tree.remove(src)?,
-                (old, Some(new)) if old == new && !self.is_relocked(new) && !is_nameless(src, node) => {}
+                (old, Some(new))
+                    if old == new
+                        && !self.is_relocked(new)
+                        && !is_nameless(src, node)
+                        && !self.is_revaried(old, new) => {}
                 (old, Some(new)) => {
                     let mut fragment = Fragment::of(self.tree, node)?;
                     self.change(&mut fragment, node, old, new, None)?;
@@ -183,6 +189,14 @@ impl<'a> Writer<'a> {
         added.extend(self.regroup(&mut tree, &Named { before, after, new })?);
         self.insert(&mut tree, added)?;
         Ok(tree)
+    }
+
+    /// Whether how a part differs in the variants changed.
+    fn is_revaried(&self, old: &Thing, new: &Thing) -> bool {
+        old.parts
+            .iter()
+            .zip(&new.parts)
+            .any(|(old, new)| self.has_new_variants(old, new))
     }
 
     /// Whether a text in a part was locked or unlocked, which the part itself does not show.

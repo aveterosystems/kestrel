@@ -59,6 +59,17 @@ pub enum Setting {
     Diameter(Nm),
     /// Of child sheets, whose pins stay on their edges, and text boxes.
     Size(Nm, Nm),
+    /// How symbols differ in one design variant, on one use of their sheet or on all. Settings that change nothing
+    /// take the variant away from them.
+    Variant {
+        to: PartVariant,
+        on: Option<usize>,
+    },
+    /// Another name for a variant in every use of the symbols, or `None` to take it away from them.
+    RenameVariant {
+        from: Arc<str>,
+        to: Option<Arc<str>>,
+    },
 }
 
 pub(super) fn set(draft: &mut Draft, items: &[SheetItem], to: &Setting) -> Result<(), Error> {
@@ -73,6 +84,25 @@ pub(super) fn set(draft: &mut Draft, items: &[SheetItem], to: &Setting) -> Resul
         match to {
             Setting::Reference { to, on } => set_reference(work, &picked, to, path(on))?,
             Setting::Unit { to, on } => set_unit(work, &picked, *to, path(on))?,
+            Setting::Variant { to, on } => {
+                let path = path(on);
+                let here = |i: &&mut SymbolInstance| path.as_ref().is_none_or(|path| *path == i.path);
+                for symbol in work.symbols.iter_mut().filter(|s| picked.has(s.src)) {
+                    symbol
+                        .instances
+                        .iter_mut()
+                        .filter(here)
+                        .for_each(|i| put_variant(&mut i.variants, to.clone()));
+                }
+            }
+            Setting::RenameVariant { from, to } => {
+                for symbol in work.symbols.iter_mut().filter(|s| picked.has(s.src)) {
+                    symbol
+                        .instances
+                        .iter_mut()
+                        .for_each(|i| rename_variant(&mut i.variants, from, to.as_ref()));
+                }
+            }
             Setting::Field {
                 name,
                 to: FieldSetting::Value(value),

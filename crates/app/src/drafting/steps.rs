@@ -22,6 +22,12 @@ impl Workspace {
         self.drafted(outcome, cx)
     }
 
+    /// Keeps what several commands led to as one step, each worked out from the schematic of the one before.
+    pub(crate) fn draft_as_one(&mut self, outcomes: &[Outcome], name: &'static str, cx: &mut Context<Self>) {
+        let change = self.drafting.history.apply_as_one(outcomes, name);
+        self.schematic_edited(&change, cx);
+    }
+
     /// The same for one press of an arrow key. Several, one soon after the other, are one step.
     pub(super) fn draft_by_key(&mut self, command: &Command, cx: &mut Context<Self>) {
         let now = cx.background_executor().now();
@@ -53,13 +59,13 @@ impl Workspace {
         (!outcome.change.is_empty()).then_some(outcome.change)
     }
 
-    pub(super) fn undo_draft(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn undo_draft(&mut self, cx: &mut Context<Self>) {
         if let Some(change) = self.drafting.history.undo() {
             self.went_through(&change, cx);
         }
     }
 
-    pub(super) fn redo_draft(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn redo_draft(&mut self, cx: &mut Context<Self>) {
         if let Some(change) = self.drafting.history.redo() {
             self.went_through(&change, cx);
         }

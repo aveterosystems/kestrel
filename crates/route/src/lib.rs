@@ -27,7 +27,9 @@
 //!
 //! - [`route`]: a route while it is being laid
 //! - `place`: places a via alone
+//! - [`pair`]: lays both tracks of a differential pair at once
 //! - `drag`: drags a corner, a leg or a via of what is laid
+//! - [`tune`]: makes tracks longer with bends, to a length or a delay
 //! - `push`: pushes tracks and vias of other nets aside
 //! - `search`: finds a way through what is on the board
 //! - `tidy`: makes it one that a designer would lay
@@ -41,6 +43,7 @@
 mod clash;
 mod drag;
 mod own;
+pub mod pair;
 mod place;
 mod push;
 mod room;
@@ -49,11 +52,14 @@ mod search;
 mod shape;
 mod tidy;
 mod tool;
+pub mod tune;
 mod world;
 
 pub use clash::{Clash, ClashKind};
 pub use drag::{Drag, DragOptions, Dragged, NoDrag};
+pub use pair::{NoPair, PairRoute};
 pub use place::{NoVia, PlacedVia, ViaOptions, place_via};
 pub use route::{Fixed, Laid, Mode, Options, Preview, Refusal, Route, Through, Unfinished, Widths};
 pub use shape::Corners;
+pub use tune::{Gauge, Measure, NoTune, Style, Target, Tune, TuneOptions, Tuned, Tuning};
 pub use world::World;

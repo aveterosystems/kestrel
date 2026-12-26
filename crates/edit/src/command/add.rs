@@ -1,11 +1,13 @@
 //! New items, checked so that nothing gets onto a board that a file cannot hold.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use ecad_model::*;
 
 use super::draft::Draft;
 use super::{Error, check_angle};
+use crate::Item;
 
 /// Something to put on a board. Its `src` is given when it is added, and so are the pads of a via.
 #[derive(Clone, Debug, PartialEq)]
@@ -57,6 +59,17 @@ impl New {
         }))
     }
 
+    fn src(&self) -> Source {
+        match self {
+            Self::Track(t) => t.src,
+            Self::Via(v) => v.src,
+            Self::Zone(z) => z.src,
+            Self::Footprint(f) => f.src,
+            Self::Shape(s) => s.src,
+            Self::Text(t) => t.src,
+        }
+    }
+
     pub(super) fn set_src(&mut self, src: Source) {
         match self {
             Self::Track(t) => t.src = src,
@@ -69,14 +82,28 @@ impl New {
     }
 }
 
-pub(super) fn add(draft: &mut Draft, items: &[New]) -> Result<(), Error> {
+/// Gives the numbers of what is added.
+pub(super) fn add(draft: &mut Draft, items: &[New]) -> Result<Vec<u32>, Error> {
+    add_in_place_of(draft, items, &[])
+}
+
+/// Like [`add`], but a new track or via that comes from one of `removed` keeps its number, so that the file changes
+/// that item where it is instead of writing a new one. Only the first of several pieces made from one item keeps it.
+pub(super) fn add_in_place_of(draft: &mut Draft, items: &[New], removed: &[Item]) -> Result<Vec<u32>, Error> {
+    let mut free: HashSet<u32> = removed.iter().filter_map(|item| source(&draft.board, *item)).collect();
+    let mut numbers = Vec::with_capacity(items.len());
     for new in items {
         let mut new = new.clone();
         settle(&draft.board, &mut new)?;
-        new.set_src(Some(draft.number(None)));
+        let number = match new.src() {
+            Some(kept) if free.remove(&kept) => kept,
+            _ => draft.number(None),
+        };
+        new.set_src(Some(number));
         draft.add(new);
+        numbers.push(number);
     }
-    Ok(())
+    Ok(numbers)
 }
 
 /// Checks a new item, and fills in what follows from the rest of it.
@@ -199,5 +226,14 @@ pub(super) fn check_shape(s: &Shape) -> Result<(), Error> {
         ShapeKind::Polygon(polygon) => check_outline(polygon),
         ShapeKind::Circle { radius, .. } if *radius <= 0 => Err(Error::Unfit("A circle needs a size above zero.")),
         _ => Ok(()),
+    }
+}
+
+/// The number of a track or via of the board.
+fn source(board: &Board, item: Item) -> Source {
+    match item {
+        Item::Track(n) => board.tracks.get(n as usize)?.src,
+        Item::Via(n) => board.vias.get(n as usize)?.src,
+        _ => None,
     }
 }

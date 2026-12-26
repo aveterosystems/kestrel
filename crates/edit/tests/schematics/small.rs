@@ -184,6 +184,7 @@ impl Small {
                 path: "/top".into(),
                 reference: reference.into(),
                 unit: 1,
+                variants: Vec::new(),
             }],
             src: None,
         });

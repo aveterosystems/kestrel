@@ -78,6 +78,8 @@ pub struct Board {
     pub locked: Arc<HashSet<u32>>,
     /// Texts in footprints that may turn upside down with the part, by `src`. The others stay readable.
     pub free_texts: Arc<HashSet<u32>>,
+    /// The design variants, and how its parts differ in them.
+    pub variants: crate::Variants,
 }
 
 /// A `src` from here up is of something made in the app, see [`Board::made`].
@@ -186,6 +188,9 @@ pub struct Group {
     /// Locked as a whole, whatever its members say.
     pub locked: bool,
     pub src: Source,
+    /// For tracks made by a generator, such as those that give a net its length, what it keeps of its own, as
+    /// KiCad writes it. Only for groups made here: one that was read keeps its text in the file.
+    pub generated: Option<Arc<str>>,
 }
 
 #[cfg(test)]

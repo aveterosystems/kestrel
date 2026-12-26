@@ -15,10 +15,15 @@ const WIDE: f32 = 440.;
 impl Workspace {
     pub(crate) fn update_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let list = self.update_list(room_for_window(window).1 * 0.5, cx);
-        let (about, foot, matching) = (self.about_change(), self.update_foot(cx), self.matching_line(cx));
+        let (about, foot) = (self.about_change(), self.update_foot(cx));
+        // Parts always go by their symbols on the way back, or new references could not be found.
+        let (title, matching) = match self.board_update.toward_schematic {
+            true => ("Update schematic from board", None),
+            false => ("Update board from schematic", Some(self.matching_line(cx))),
+        };
         let whole = self
-            .window_frame("update window", "Update board from schematic", wide(window), cx)
-            .child(matching)
+            .window_frame("update window", title, wide(window), cx)
+            .children(matching)
             .child(list)
             .child(about)
             .child(foot);
@@ -68,7 +73,7 @@ impl Workspace {
             .mt(px(6.))
             .mx(px(16.));
         if count == 0 {
-            let words = "The board already matches the schematic.";
+            let words = self.board_update.matches();
             return frame
                 .h(px(LINE))
                 .px(px(8.))

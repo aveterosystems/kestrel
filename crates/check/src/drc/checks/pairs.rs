@@ -36,11 +36,14 @@ pub(super) const PAIRS: Check = Check {
     },
 };
 
-/// Tracks that are bent to be longer are apart on purpose.
+/// Tracks that are bent to be longer are apart on purpose: those the file says are, and those tuned since.
 fn tracks<'a>(scene: &Scene<'a>, net: NetId) -> Vec<Placed<'a>> {
     let tuned = &scene.rules.settings().tuned;
+    let generated = scene.board.groups.iter().filter(|group| group.generated.is_some());
+    let tuned_since: Vec<u32> = generated.flat_map(|group| group.members.iter().copied()).collect();
+    let is_tuned = |src: u32| tuned.contains(&src) || tuned_since.contains(&src);
     let tracks = scene.net(net).filter_map(|(id, item)| match item {
-        Item::Track(track) if !track.src.is_some_and(|src| tuned.contains(&src)) => Some((id, track)),
+        Item::Track(track) if !track.src.is_some_and(is_tuned) => Some((id, track)),
         _ => None,
     });
     tracks.collect()

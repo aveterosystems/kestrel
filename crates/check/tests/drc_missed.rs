@@ -2,9 +2,8 @@
 
 mod sketch;
 
-use ecad_check::drc::{Kind, empty_areas, rules_in_time};
+use ecad_check::drc::{Kind, empty_areas};
 use ecad_model::mm;
-use ecad_rules::Rules;
 use sketch::*;
 
 fn part(name: &str, inside: &str) -> String {
@@ -181,19 +180,13 @@ fn a_pad_without_a_size_cannot_be_made() {
 }
 
 #[test]
-fn rules_in_time_and_areas_without_copper_are_named() {
-    let rules = "(rule slow (constraint length (max 100ps))) (rule long (constraint length (max 100mm)))
-        (rule apart (constraint skew (max 5ps)))";
+fn areas_without_copper_are_named() {
     let empty = square(1, (0.0, 0.0), (5.0, 5.0));
     let empty = empty.split("(filled_polygon").next().unwrap().to_owned() + ")\n";
     let half = square(1, (6.0, 10.0), (9.0, 15.0)).replacen("(layer \"F.Cu\")", "(layers \"F.Cu\" \"B.Cu\")", 1);
     let body = square(1, (6.0, 0.0), (9.0, 5.0)) + &empty + &half;
-    let (board, settings) = Files::new("time", &body, rules, "", "[]").load();
+    let (board, _) = Files::new("time", &body, "", "", "[]").load();
     assert_eq!(empty_areas(&board), 2);
-    let named = |settings| rules_in_time(&Rules::new(&board, settings, no_text)).join(" ");
-    assert_eq!(named(&settings), "slow apart");
-    let (board, settings) = Files::new("time", &body, rules, "\"skew_out_of_range\": \"ignore\"", "[]").load();
-    assert_eq!(rules_in_time(&Rules::new(&board, &settings, no_text)), ["slow"]);
 }
 
 #[test]

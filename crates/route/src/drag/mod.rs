@@ -5,10 +5,12 @@
 //! - `joint`: new ways for the arms of a corner or via
 //! - `slide`: a leg that keeps its direction while its neighbours grow and shrink
 //! - `pushing`: pushing aside what is in the way of it
+//! - `mate`: the leg of the other half of a pair, which goes along
 
 mod arm;
 mod held;
 mod joint;
+mod mate;
 mod pushing;
 mod slide;
 
@@ -27,6 +29,7 @@ use crate::tool::{Pen, Tool};
 use crate::world::World;
 use held::Held;
 pub use held::NoDrag;
+use mate::Mate;
 
 /// How to drag.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,11 +70,21 @@ pub struct Drag {
     pusher: Option<Pusher>,
     /// What is pushed aside for the place it is at.
     pushed: Pushed,
+    /// The leg of the other half of a pair, beside a held leg, which goes along.
+    mate: Option<Mate>,
 }
 
 impl Drag {
-    /// Takes the corner, leg or via at a place.
+    /// Takes the corner, leg or via at a place. A leg of one half of a pair takes the leg of the other beside it.
     pub fn start(world: Arc<World>, at: Point, options: DragOptions) -> Result<Self, NoDrag> {
+        let mut drag = Self::start_alone(world, at, options)?;
+        if drag.held.is_leg {
+            drag.take_mate(&options);
+        }
+        Ok(drag)
+    }
+
+    fn start_alone(world: Arc<World>, at: Point, options: DragOptions) -> Result<Self, NoDrag> {
         let held = Held::pick(&world, at, &options)?;
         let room = |tool| Room::new(world.clone(), tool, Corners::FortyFive);
         let rooms = held.arms.iter().map(|arm| room(Tool::Track(arm.pen))).collect();
@@ -88,25 +101,26 @@ impl Drag {
             world,
             pusher: None,
             pushed: Pushed::default(),
+            mate: None,
         })
     }
 
     /// Follows the pointer. The board stays as it is.
     pub fn move_to(&mut self, pointer: Point) -> Dragged {
-        let before = (self.at, self.paths.clone());
+        let before = self.spot();
         let mut arrives = if self.held.is_leg {
             self.slide_to(pointer)
         } else {
             self.joint_to(pointer)
         };
         if self.mode == Mode::Push && !self.push_aside() {
-            (self.at, self.paths) = before.clone();
+            self.go_back(before.clone());
             arrives = false;
         }
         let is_marked = self.mode == Mode::Mark;
         let mut clashes = if is_marked { self.clashes() } else { Vec::new() };
         if clashes.iter().any(|clash| clash.kind == ClashKind::Outside) {
-            (self.at, self.paths) = before;
+            self.go_back(before);
             (arrives, clashes) = (false, self.clashes());
         }
         if !self.is_moved() {
@@ -198,10 +212,14 @@ impl Drag {
             src: None,
             ..via.clone()
         });
-        Laid {
+        let mut laid = Laid {
             tracks: new.chain(kept).collect(),
             vias: via.into_iter().collect(),
+        };
+        if let Some(mate) = &self.mate {
+            laid.tracks.extend(mate.drag.own_laid().tracks);
         }
+        laid
     }
 
     fn own_replaced(&self) -> Vec<Item> {
@@ -210,7 +228,8 @@ impl Drag {
         tracks.sort_unstable();
         tracks.dedup();
         let via = self.held.via.as_ref().map(|(n, _)| Item::Via(*n));
-        tracks.into_iter().map(Item::Track).chain(via).collect()
+        let mate = self.mate.iter().flat_map(|mate| mate.drag.own_replaced());
+        tracks.into_iter().map(Item::Track).chain(via).chain(mate).collect()
     }
 
     fn clashes(&mut self) -> Vec<Clash> {
@@ -223,6 +242,9 @@ impl Drag {
         }
         for room in &mut self.via_rooms {
             clashes.extend(room.clashes(self.at, self.at));
+        }
+        if let Some(mate) = &mut self.mate {
+            clashes.extend(mate.drag.clashes());
         }
         worst_of_each(clashes)
     }

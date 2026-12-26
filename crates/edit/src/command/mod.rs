@@ -54,6 +54,9 @@ pub use update::{PadUpdate, PartUpdate, Update};
 /// The name of [`Command::Update`].
 pub(crate) const UPDATE: &str = "Update from schematic";
 
+/// What KiCad calls a group of tuned tracks.
+const TUNED: &str = "Tuning Pattern";
+
 /// One change to a board. Places are on the board, in nanometres, and angles in degrees, anticlockwise.
 ///
 /// Locked items are left alone and named in [`Outcome::locked`], except where a command says otherwise.
@@ -128,6 +131,13 @@ pub enum Command {
         remove: Vec<Item>,
         add: Vec<New>,
     },
+    /// Tracks bent to give a net its length: they come in place of what they replace, as one group with what the
+    /// tuning keeps of its own, as KiCad writes it.
+    Tune {
+        remove: Vec<Item>,
+        add: Vec<New>,
+        pattern: Arc<str>,
+    },
     /// Makes parts and nets as the schematic has them, locked or not.
     Update(Arc<Update>),
     /// Changes what the board itself is made of.
@@ -141,23 +151,27 @@ pub enum Command {
         remove: Vec<Item>,
         add: Vec<New>,
     },
+    /// Other design variants, or other ways for parts to differ in them.
+    Variants(Variants),
 }
 
 /// What was done to lay tracks and vias, which is what the step is called.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Laying {
     Route,
+    Pair,
     Via,
     DragTrack,
     DragVia,
 }
 
 impl Laying {
-    const ALL: [Self; 4] = [Self::Route, Self::Via, Self::DragTrack, Self::DragVia];
+    const ALL: [Self; 5] = [Self::Route, Self::Pair, Self::Via, Self::DragTrack, Self::DragVia];
 
     const fn name(self) -> &'static str {
         match self {
             Self::Route => "Route track",
+            Self::Pair => "Route pair",
             Self::Via => "Place via",
             Self::DragTrack => "Drag track",
             Self::DragVia => "Drag via",
@@ -300,15 +314,33 @@ impl Command {
                 locked = units.locked.concat();
                 setting::set(&mut draft, &units.free, to)?;
             }
-            Self::Add(new) => add::add(&mut draft, new)?,
+            Self::Add(new) => {
+                add::add(&mut draft, new)?;
+            }
             Self::Route { remove, add, .. } => {
-                draft.remove(units(remove)?.concat());
-                add::add(&mut draft, add)?;
+                let removed = units(remove)?.concat();
+                draft.remove(removed.clone());
+                add::add_in_place_of(&mut draft, add, &removed)?;
+            }
+            Self::Tune { remove, add, pattern } => {
+                let removed = units(remove)?.concat();
+                draft.remove(removed.clone());
+                let members = add::add_in_place_of(&mut draft, add, &removed)?;
+                let src = Some(draft.number(None));
+                Arc::make_mut(&mut draft.board.groups).push(Group {
+                    name: TUNED.into(),
+                    members,
+                    has_more: false,
+                    locked: false,
+                    src,
+                    generated: Some(pattern.clone()),
+                });
             }
             Self::Update(to) => update::update(&mut draft, to)?,
             Self::Stack(edit) => stack::change(&mut draft.board, edit)?,
             Self::SignalChecks(to) => signal_checks::change(&mut draft.board, to)?,
             Self::Reshape { change, remove, add } => locked = reshape::reshape(&mut draft, change, remove, add)?,
+            Self::Variants(to) => draft.board.variants = to.clone(),
         }
         let outcome = draft.finish(board, locked);
         let after = outcome.change.after;
@@ -338,10 +370,12 @@ impl Command {
             Self::Set { .. } => "Change properties",
             Self::Add(_) => "Add",
             Self::Route { what, .. } => what.name(),
+            Self::Tune { .. } => "Tune length",
             Self::Update(_) => UPDATE,
             Self::Stack(_) => "Change layer stack",
             Self::SignalChecks(_) => "Change signal checks",
             Self::Reshape { .. } => "Change shape",
+            Self::Variants(_) => "Change variants",
         }
     }
 }

@@ -96,7 +96,7 @@ impl Workspace {
         let (file, by) = (self.file.clone(), self.board_update.matching());
         let work = move || match file.filter(|_| !design.has_board) {
             Some(file) => read_whole(&design.demands)
-                .and_then(|_| open_with(&file, None, design.sheet_style))
+                .and_then(|_| open_with(&file, None, design.sheet_style.clone()))
                 .map(|design| Again::Whole(Box::new(design))),
             None => SheetsAgain::read(&design, by).map(|sheets| Again::Sheets(Box::new(sheets))),
         };
