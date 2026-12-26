@@ -53,7 +53,9 @@ impl Workspace {
             ("Air, °C".into(), air.w(px(76.)).into_any_element()),
             row("Cooling", still),
         ];
-        facts.extend(heat.map(|h| row("From copper", watts(h.from_copper))));
+        // With no net carrying a current, the copper gives no heat.
+        let copper = heat.map(|h| h.from_copper).filter(|&lost| lost > 0.);
+        facts.extend(copper.map(|lost| row("From copper", watts(lost))));
         out.push(self.section("Surroundings", "", vec![pairs(&theme, facts)], window, cx));
         out
     }
