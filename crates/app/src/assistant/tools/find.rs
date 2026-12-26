@@ -1,0 +1,83 @@
+//! `find`: parts and nets by any of their words.
+
+use ecad_assist::Tool;
+use serde_json::{Value, json};
+
+use super::{
+    Answer, Known,
+    writing::{counted, listed},
+};
+use crate::design::names::{footprint_name, is_found};
+
+/// How many of each kind are listed.
+const MOST: usize = 60;
+
+pub(super) fn tool() -> Tool {
+    Tool {
+        name: "find",
+        about: "Finds parts by reference, value, footprint, description or any field, and nets by name. Gives them in \
+                short. An empty list of words gives everything there is.",
+        takes: json!({
+            "words": {
+                "type": "string",
+                "description": "Part of a name or value, such as “100n”, “USB” or “STM32”. All words have to be there.",
+            },
+        }),
+        needs: &["words"],
+    }
+}
+
+pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
+    let words = given["words"].as_str().unwrap_or_default().to_lowercase();
+    let words: Vec<&str> = words.split_whitespace().collect();
+    let design = &known.design;
+    let parts: Vec<String> = design
+        .facts
+        .part_list
+        .iter()
+        .filter_map(|&part| {
+            let part = design.board.footprints.get(part)?;
+            let mut all = format!(
+                "{} {} {}",
+                part.reference(),
+                part.library,
+                part.description.as_deref().unwrap_or("")
+            );
+            for field in &part.properties {
+                all = all + " " + &field.value;
+            }
+            let all = all.to_lowercase();
+            let is_it = words.iter().all(|word| all.contains(word));
+            is_it.then(|| {
+                format!(
+                    "- {}: {}, {}",
+                    part.reference(),
+                    part.value(),
+                    footprint_name(&part.library)
+                )
+            })
+        })
+        .collect();
+    let nets: Vec<String> = design
+        .facts
+        .net_list
+        .iter()
+        .filter_map(|&net| {
+            let name = design.net_marked(net);
+            let whole = known.whole_name(net).to_lowercase();
+            let is_it = words.iter().all(|word| is_found(&name, word) || whole.contains(word));
+            is_it.then(|| known.net_name(net))
+        })
+        .collect();
+    let figure = counted(parts.len() + nets.len(), "match").replace("matchs", "matches");
+    let mut out = vec![format!("{}:", counted(parts.len(), "part"))];
+    out.extend(parts.iter().take(MOST).cloned());
+    if parts.len() > MOST {
+        out.push(format!("and {} more, use more words", parts.len() - MOST));
+    }
+    out.push(format!("{}: {}", counted(nets.len(), "net"), listed(nets, MOST * 2)));
+    Ok(Answer {
+        text: out.join("\n"),
+        figure,
+    })
+}

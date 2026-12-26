@@ -1,0 +1,82 @@
+//! The box at the foot of the panel: what is selected, the question, and the button that sends it or stops the answer.
+
+use gpui::{Context, Div, Focusable, ParentElement, Styled, Window, div, prelude::*, px};
+use gpui_base::input::Textarea;
+
+use super::start_page::grey;
+use crate::{
+    widgets::{filter_chip, icon, icons, press, tip},
+    workspace::Workspace,
+};
+
+impl Workspace {
+    pub(super) fn ask_box(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let theme = &self.theme;
+        let input = &self.inputs.ask;
+        let is_focused = input.read(cx).focus_handle(cx).is_focused(window);
+        let chip = self.asked_with().map(|name| {
+            let out = format!("Leave {} out", ecad_text::plain(&name));
+            filter_chip("askedwith", name, theme)
+                .aria_label(out)
+                .self_start()
+                .h(px(22.))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.assistant.left_out = Some(this.selection.clone());
+                    cx.notify();
+                }))
+        });
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .gap(px(4.))
+            .mx(px(8.))
+            .mb(px(8.))
+            .pl(px(10.))
+            .pr(px(6.))
+            .pt(px(8.))
+            .pb(px(6.))
+            .rounded(px(10.))
+            .border_1()
+            .border_color(if is_focused { theme.act } else { theme.line })
+            .bg(theme.field)
+            .children(chip)
+            .child(div().w_full().child(Textarea::new(input)))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(grey("Claude", theme).text_size(px(12.)))
+                    .child(self.send_button(cx)),
+            )
+    }
+
+    /// Sends the question. While there is nothing to send and an answer is on its way, it stops that.
+    fn send_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let theme = &self.theme;
+        let is_empty = self.inputs.ask.read(cx).value().trim().is_empty();
+        let stops = self.assistant.is_busy && is_empty;
+        let (name, picture, keys) = match stops {
+            true => ("Stop", icons::STOP, ""),
+            false => ("Send", icons::UP, "Enter"),
+        };
+        let (ground, ink) = match (stops, is_empty) {
+            (false, false) => (theme.act, theme.act_ink),
+            _ => (theme.thumb, theme.ink),
+        };
+        press("send", name, theme)
+            .flex_none()
+            .justify_center()
+            .size(px(26.))
+            .rounded(px(8.))
+            .bg(ground)
+            .text_color(ink)
+            .child(icon(picture).size(px(16.)))
+            .tooltip(tip(theme, name, keys.to_owned()))
+            .on_click(cx.listener(move |this, _, window, cx| match stops {
+                true => this.stop_assistant(cx),
+                false => this.ask_assistant(window, cx),
+            }))
+    }
+}

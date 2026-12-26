@@ -46,6 +46,7 @@ impl Workspace {
         let menus = MENUS.iter().enumerate().map(|(m, (name, _))| {
             let mut items: Vec<MenuItem> = menu_items(m, place)
                 .iter()
+                .filter(|id| self.has_command(id))
                 .map(|id| self.system_menu_line(id))
                 .collect();
             if m == 0 && cfg!(target_os = "macos") {

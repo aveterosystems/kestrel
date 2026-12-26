@@ -10,20 +10,25 @@ use crate::{
 };
 
 /// Goes up when the standard layout changes.
-const VERSION: u64 = 2;
+const VERSION: u64 = 3;
 
 impl Default for Layout {
     /// Every panel on the right, one under the other, so that the drawing has the rest of the window.
     fn default() -> Self {
         use Panel::*;
         Self {
-            zones: [vec![], vec![Browse, Props, Simulation, History, Versions], vec![Tables]],
+            zones: [
+                vec![],
+                vec![Browse, Props, Simulation, History, Versions, Assistant],
+                vec![Tables],
+            ],
             tabs: BTreeSet::new(),
             front: vec![],
             hidden: [History, Versions].into(),
-            fold: [Simulation].into(),
-            fold_simulating: [Browse, Props].into(),
+            fold: [Simulation, Assistant].into(),
+            fold_simulating: [Browse, Props, Assistant].into(),
             simulating: false,
+            assistant: false,
             crowded: false,
             grow: BTreeMap::new(),
             // The two sides are the same width, so with both the middle sits in the middle.
@@ -51,10 +56,14 @@ pub(crate) fn built_in(name: &str) -> Layout {
     let base = Layout::default();
     match name {
         "Two sides" => Layout {
-            zones: [vec![Browse], vec![Props, Simulation, History, Versions], vec![Tables]],
+            zones: [
+                vec![Browse],
+                vec![Props, Simulation, History, Versions, Assistant],
+                vec![Tables],
+            ],
             tabs: [Simulation].into(),
-            fold: BTreeSet::new(),
-            fold_simulating: BTreeSet::new(),
+            fold: [Assistant].into(),
+            fold_simulating: [Assistant].into(),
             ..base
         },
         "Routing" => Layout {
@@ -73,13 +82,22 @@ pub(crate) fn built_in(name: &str) -> Layout {
     }
 }
 
+/// A layout as one of an older version reads now: the Assistant panel came with version 3.
+pub(super) fn before_assistant(name: &str) -> Layout {
+    let mut layout = built_in(name);
+    layout.hidden.insert(Panel::Assistant);
+    layout.fold.remove(&Panel::Assistant);
+    layout.fold_simulating.remove(&Panel::Assistant);
+    layout
+}
+
 impl Layout {
     /// Reads the layout that was on show. One that is still the standard layout of an older version becomes that of
     /// this one; anything the user has arranged stays as it is.
     pub(crate) fn read_last(value: &Value) -> Self {
         let mut l = Self::read(value);
         let version = value.get("version").and_then(Value::as_u64).unwrap_or(1);
-        let old = built_in("Two sides");
+        let mut old = before_assistant("Two sides");
         let arranged = |l: &Self| {
             (
                 l.zones.clone(),
@@ -91,11 +109,19 @@ impl Layout {
         };
         if version < 2 && arranged(&l) == arranged(&old) {
             let new = Self::default();
-            (l.zones, l.tabs, l.fold, l.fold_simulating) = (new.zones, new.tabs, new.fold, new.fold_simulating);
+            (l.zones, l.tabs, l.hidden) = (new.zones, new.tabs, new.hidden);
+            (l.fold, l.fold_simulating) = (new.fold, new.fold_simulating);
             l.tool_names = true;
             // Whoever had closed the left side did not want its panel open.
             if std::mem::take(&mut l.off[Side::Left as usize]) {
                 l.fold.insert(Panel::Browse);
+            }
+        }
+        for name in BUILT_IN {
+            old = before_assistant(name);
+            if version < 3 && arranged(&l) == arranged(&old) {
+                let new = built_in(name);
+                (l.hidden, l.fold, l.fold_simulating) = (new.hidden, new.fold, new.fold_simulating);
             }
         }
         l

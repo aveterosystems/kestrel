@@ -30,12 +30,13 @@ impl Workspace {
                 this.copy(name.clone(), cx)
             })),
         ]);
+        list.extend(self.ask_line());
         list
     }
 
     pub(crate) fn part_menu(&self, part: usize) -> Vec<Option<MenuLine>> {
         let name = self.design.board.footprints[part].reference().to_owned();
-        vec![
+        let mut list = vec![
             self.command_item("rotate"),
             self.command_item("lock"),
             self.command_item("side"),
@@ -57,7 +58,15 @@ impl Workspace {
             Some(MenuLine::new("Copy part name", move |this, _, cx| {
                 this.copy(name.clone(), cx)
             })),
-        ]
+        ];
+        list.extend(self.ask_line());
+        list
+    }
+
+    /// Asking the assistant about what is selected, if there is one.
+    fn ask_line(&self) -> Option<Option<MenuLine>> {
+        let line = || MenuLine::new("Ask about this", |this, window, cx| this.open_assistant(window, cx));
+        self.has_command("ask").then(|| Some(line()))
     }
 
     /// What can be done with copper, drawings, or several kinds of thing together.

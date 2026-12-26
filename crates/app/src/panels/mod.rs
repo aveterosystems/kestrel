@@ -5,7 +5,7 @@
 //! - `section`: a part of a panel that opens and shuts, and lists that scroll
 //! - `browse`: the lists of parts and nets
 //! - `properties`: what is selected; the Simulation panel is in `simulate`
-//! - `history`: the steps that can be undone; the Versions panel is in `versions`
+//! - `history`: the steps that can be undone; the Versions panel is in `versions`, and the Assistant in `assistant`
 //! - `routing`: how much is left to route
 //! - `tables`: tables of everything in the design
 
@@ -64,6 +64,7 @@ impl Workspace {
             Panel::Simulation => self.simulation_body(window, cx),
             Panel::History => self.history_body(window, cx),
             Panel::Versions => self.versions_body(window, cx),
+            Panel::Assistant => self.assistant_body(window, cx),
             Panel::Tables => self.tables_body(cx),
         });
         place(rect)

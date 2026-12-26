@@ -23,8 +23,8 @@ pub(crate) struct Before {
 pub(crate) struct Found {
     /// The board and schematic as they were checked.
     of: (Board, Arc<Schematic>),
-    board: Option<Result<(Findings, Vec<String>), String>>,
-    schematic: Option<Result<(Findings, Vec<String>), String>>,
+    board: Option<Came>,
+    schematic: Option<Came>,
 }
 
 impl Before {
@@ -61,7 +61,18 @@ impl Before {
     }
 }
 
+/// What a set found and what it couldn't check, or why it couldn't run.
+type Came = Result<(Findings, Vec<String>), String>;
+
 impl Found {
+    /// What a set found. `None` if there was nothing for it.
+    pub(crate) fn of(&self, set: Set) -> Option<&Came> {
+        match set {
+            Set::Board => self.board.as_ref(),
+            Set::Schematic => self.schematic.as_ref(),
+        }
+    }
+
     /// How many errors were found, and why the checks could not run if they could not.
     pub(crate) fn errors(&self) -> Result<usize, String> {
         let mut errors = 0;

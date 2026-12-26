@@ -9,7 +9,7 @@
 //! - `sliding`: the mark that slides to what is chosen
 //! - `scrolling`: scroll bars, and bringing what has the keyboard into view
 //! - `drawn`: words, lines and dots in charts and drawings
-//! - `icons`: every icon; `motion`: how things move; `place`: putting things at a place in the window
+//! - `icons`: every icon; `motion`: how things move; `working`: a ring that turns while something is worked out; `place`: putting things at a place in the window
 
 mod bars;
 mod buttons;
@@ -31,6 +31,7 @@ mod surface;
 mod tabs;
 mod ticks;
 mod tooltip;
+mod working;
 
 pub(crate) use bars::*;
 pub(crate) use buttons::*;
@@ -51,3 +52,4 @@ pub(crate) use surface::*;
 pub(crate) use tabs::*;
 pub(crate) use ticks::*;
 pub(crate) use tooltip::*;
+pub(crate) use working::*;

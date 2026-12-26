@@ -14,6 +14,7 @@
 //! - `board_update`: making the board as its schematic has it, and the schematic as its board has it
 //! - `compare`: what changed since an earlier version of the design
 //! - `versions`: saving versions of the project in git, what each did, and bringing one back
+//! - `assistant`: questions about the design, answered on the user's own Claude Code
 //! - `dxf_import`: bringing a DXF drawing onto a layer of the board
 //! - `variants`: the ways one design is built, and which of them is shown and made
 //! - `net_classes`: which class nets are in, and the colours of nets and classes
@@ -42,6 +43,7 @@
 
 mod arguments;
 mod assembly;
+mod assistant;
 mod background;
 mod board_setup;
 mod board_update;

@@ -200,6 +200,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "panel-simulation",
             "panel-history",
             "panel-versions",
+            "panel-assistant",
             "panel-tables",
             "",
             "sideleft",
@@ -209,7 +210,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "window2",
         ],
     ),
-    ("Help", &["find", "keys", "", "report", "newrelease", "about"]),
+    ("Help", &["ask", "find", "keys", "", "report", "newrelease", "about"]),
 ];
 
 const PLACE_BOARD: &[&str] = &[

@@ -42,7 +42,7 @@ pub(super) fn in_full(origin: &Origin) -> String {
 }
 
 /// The same within a sentence.
-pub(super) fn in_sentence(origin: &Origin) -> String {
+pub(crate) fn in_sentence(origin: &Origin) -> String {
     let words = in_full(origin);
     match words.split_at_checked(1) {
         Some((first, rest)) => first.to_lowercase() + rest,

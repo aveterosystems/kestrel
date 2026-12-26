@@ -161,8 +161,10 @@ impl Workspace {
         self.board_shows = BoardShows::new(&design);
         self.design = Arc::new(design);
         self.edition += 1;
-        self.forget_versions(self.file == file);
+        let is_same_project = self.file == file;
+        self.forget_versions(is_same_project);
         self.file = file;
+        self.forget_assistant(is_same_project);
         self.browse_opened();
         self.selection = Selection::Nothing;
         self.tables.only = None;
