@@ -2,10 +2,12 @@
 //!
 //! - `currents` has loads, necks, pins that share and parts in series.
 //! - `heat` has a via that must leave a plane alone.
+//! - `cables` has wires at connectors.
 //! - `faults` reads what the user is told when a setup or a board cannot be solved.
 //! - `asking` asks again, stops half-way and asks from another thread.
 
 mod asking;
+mod cables;
 mod currents;
 mod faults;
 mod heat;

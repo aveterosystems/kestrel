@@ -1,22 +1,27 @@
 //! Putting the equations of a board together, one way for heat to go after another.
 
 use std::collections::HashSet;
+use std::iter::repeat_n;
 use std::sync::Arc;
 
 use ecad_model::{Board, Rect};
 use rayon::prelude::*;
 
+use super::body::Body;
+use super::bumps::{Bump, bumps};
+use super::cables::Lead;
 use super::model::{BOTTOM, EDGE, Face, Heated, Model, TOP};
 use super::parts::part_pads;
 use super::planes::{Planes, SLICE};
 use super::shape::Shape;
 use super::shares::{areas, merge, spread_at};
+use super::warm_air::WarmAir;
 use super::{COPPER, FINEST};
 use crate::Failure;
 use crate::control::Control;
 use crate::equations::{Csr, Entry};
 use crate::mesh::{Hint, Key, Sheet, Sizes, stiffness};
-use crate::power::SIZES;
+use crate::power::{SIZES, find_part};
 use crate::setup::Setup;
 use crate::stack::Stack;
 
@@ -50,9 +55,11 @@ impl Model {
         builder.add_holes();
         control.check()?;
         let parts = builder.add_parts(board)?;
-        let girth = builder.open_edges();
+        let leads = builder.add_cables(board)?;
+        let rim = builder.open_edges();
         control.check()?;
-        builder.finish(extras, parts, girth, control)
+        let around = Rect::around(shape.outline.iter().flatten().copied());
+        builder.finish(extras, parts, leads, rim, bumps(board, setup, around), control)
     }
 }
 
@@ -74,28 +81,38 @@ fn sheets(board: &Board, setup: &Setup, shape: &Shape, split: &[HashSet<Key>], h
         .collect()
 }
 
-/// Where heat enters, the mesh starts out fine.
+/// Where heat enters or leaves by a pad, the mesh starts out fine.
 fn hints(board: &Board, setup: &Setup, stack: &Stack, half: f64) -> Vec<Vec<Hint>> {
     let layers = stack.copper.len();
     let mut hints: Vec<Vec<Hint>> = vec![vec![]; layers + 1];
     for p in &setup.parts {
-        for (layer, rings) in part_pads(board, stack, &p.part) {
+        if let Some(body) = find_part(board, &p.part).and_then(|fp| Body::of(board, fp, p)) {
+            hints[layers].extend(body.outline.into_iter().map(|r| under(Rect::around(r), half)));
+        }
+    }
+    let parts = setup.parts.iter().map(|p| &p.part);
+    for part in parts.chain(setup.cables.iter().map(|c| &c.part)) {
+        for (layer, rings) in part_pads(board, stack, part) {
             for r in rings.into_iter().map(Rect::around) {
                 let short = (r.max.x - r.min.x).min(r.max.y - r.min.y) as f64;
-                let mut hint = |to: usize, side: f64| {
-                    hints[to].push(Hint {
-                        min: [r.min.x as f64, r.min.y as f64],
-                        max: [r.max.x as f64, r.max.y as f64],
-                        side: side * half,
-                    })
-                };
                 // The temperature bends within a heated pad, more so the larger it is.
-                hint(layer, (short / 16.0).max(2.5e5).min(short / 4.0).max(FINEST[0]));
-                hint(layers, short.clamp(3e5, 2e6));
+                let side = (short / 16.0).max(2.5e5).min(short / 4.0).max(FINEST[0]) * half;
+                hints[layer].push(Hint { side, ..under(r, half) });
+                hints[layers].push(under(r, half));
             }
         }
     }
     hints
+}
+
+/// Squares of laminate under a pad or a body.
+fn under(r: Rect, half: f64) -> Hint {
+    let short = (r.max.x - r.min.x).min(r.max.y - r.min.y) as f64;
+    Hint {
+        min: [r.min.x as f64, r.min.y as f64],
+        max: [r.max.x as f64, r.max.y as f64],
+        side: short.clamp(3e5, 2e6) * half,
+    }
 }
 
 /// A heat conductance between two values.
@@ -202,25 +219,27 @@ impl<'a> Builder<'a> {
         }
     }
 
-    /// The edges to the air, in steps short enough to follow the mesh. Gives the metres round them.
-    fn open_edges(&mut self) -> f64 {
-        let mut girth = 0.0;
-        let mut rim = Vec::new();
+    /// The edges to the air, in steps short enough to follow the mesh. Gives the metres of edge that
+    /// belong to each value of a plane, and what of them runs across the board as it is drawn.
+    fn open_edges(&mut self) -> [Vec<(u32, f64)>; 2] {
+        let (mut rim, mut across) = (Vec::new(), Vec::new());
         for ring in &self.shape.outline {
             for (i, &a) in ring.iter().enumerate() {
                 let b = ring[(i + 1) % ring.len()];
-                let length = a.distance(b);
-                girth += length * 1e-9;
+                let (length, wide) = (a.distance(b), (b.x - a.x).abs() as f64);
                 let n = (length / 2.5e5).ceil().max(1.0) as usize;
+                let metres = |total: f64| total / n as f64 * 1e-9;
                 for s in 0..n {
                     let t = (s as f64 + 0.5) / n as f64;
                     let at = |a: i64, b: i64| a as f64 + t * (b - a) as f64;
                     let near = spread_at(&self.laminate, [at(a.x, b.x), at(a.y, b.y)]);
-                    rim.extend(near.into_iter().map(|(i, w)| (i, w * length / n as f64 * 1e-9)));
+                    rim.extend(near.iter().map(|&(i, w)| (i, w * metres(length))));
+                    across.extend(near.iter().map(|&(i, w)| (i, w * metres(wide))));
                 }
             }
         }
         merge(&mut rim);
+        merge(&mut across);
         // The laminate stands in for the thin edges of the copper as well.
         let laminates: f64 = self.planes.all.iter().map(|p| 2.0 * p.half).sum();
         let coppers: f64 = self.shape.stack.copper.iter().map(|c| c.thickness).sum();
@@ -235,13 +254,25 @@ impl<'a> Builder<'a> {
                 });
             }
         }
-        girth
+        [rim, across]
     }
 
-    fn finish(mut self, extras: usize, parts: Vec<Heated>, girth: f64, control: &Control) -> Result<Model, Failure> {
+    fn finish(
+        mut self,
+        extras: usize,
+        parts: Vec<Heated>,
+        leads: Vec<Lead>,
+        rim: [Vec<(u32, f64)>; 2],
+        bumps: [Vec<Bump>; 2],
+        control: &Control,
+    ) -> Result<Model, Failure> {
         self.entries.append(&mut self.loose);
         control.check()?;
         let base = Csr::from_entries(self.size, &self.entries);
+        let planes = self.planes.all.len();
+        let sheets = self.copper.iter().map(|c| &c.0).chain(repeat_n(&self.laminate, planes));
+        let ends = [0, planes.max(1) - 1].map(|p| self.first + p * self.laminate.free);
+        let air = WarmAir::new(sheets, &self.laminate, &self.shape.outline, ends, bumps);
         let face_m2: f64 = self.everywhere.iter().sum();
         let copper = self.copper.into_iter();
         Ok(Model {
@@ -253,9 +284,11 @@ impl<'a> Builder<'a> {
             base,
             faces: self.faces,
             parts,
+            leads,
             face_m2,
             length: face_m2.sqrt(),
-            girth,
+            rim,
+            air,
         })
     }
 }

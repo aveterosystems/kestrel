@@ -26,6 +26,14 @@ fn a_setup_survives_saving() {
             pin_ohms: Some(0.002),
             ..Default::default()
         }],
+        cables: vec![Cable {
+            part: "J1".into(),
+            pads: vec!["2".into()],
+            mm2: 2.5,
+            bare: true,
+            guessed: true,
+            amps: Some(3.0),
+        }],
         necks: vec![Neck {
             name: "A".into(),
             net: "+3V3".into(),
@@ -40,6 +48,8 @@ fn a_setup_survives_saving() {
         "{text}"
     );
     assert_eq!(Setup::from_json(&text), Ok(setup));
+    // An older program can still open what has no cables.
+    assert!(!Setup::default().to_json().contains("cables"));
 }
 
 #[test]

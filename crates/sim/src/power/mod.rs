@@ -5,13 +5,14 @@
 //!   between them. `network` holds it and gives its equations.
 //! - `circuits` finds what each source feeds. `voltages` gives the first guess and the currents that
 //!   drive it, and `solving` solves it.
-//! - `results` turns the solved values into answers, with `necks` and the `worst` places.
+//! - `results` turns the solved values into answers, with `necks`, `pin_currents` and the `worst` places.
 
 mod building;
 mod circuits;
 mod contacts;
 mod necks;
 mod network;
+mod pin_currents;
 mod pin_set;
 mod results;
 mod solving;
@@ -28,6 +29,7 @@ use crate::setup::Pins;
 pub(crate) use building::{CopperCache, Splits};
 pub(crate) use contacts::find_part;
 pub(crate) use network::{Network, Warmth};
+pub(crate) use pin_currents::PinCurrent;
 pub(crate) use pin_set::Job;
 pub(crate) use results::{Lost, Solved};
 pub(crate) use solving::Ready;

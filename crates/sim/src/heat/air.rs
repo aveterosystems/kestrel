@@ -1,55 +1,115 @@
 //! How the faces of a board lose heat.
 
+use super::patch::Patch;
 use crate::setup::{Air, Standing};
 
 const ZERO_C: f64 = 273.15;
 /// Stefan and Boltzmann's constant, W/m²K⁴.
 const RADIATION: f64 = 5.670_374e-8;
 
-/// W/m²K carried away by air from the top, the bottom and the edges, for a mean surface temperature.
-///
-/// Still air: Incropera and DeWitt, equations 9.27 (upright), 9.30 and 9.32 (flat). Moving air:
-/// 7.30, laminar flow along a plate. The two are blended by cubes, 9.64.
-pub(super) fn films(air: &Air, surface: f64, length: f64, face: f64, girth: f64) -> [f64; 3] {
-    const PRANDTL: f64 = 0.71;
-    let mean = (surface + air.ambient_c) / 2.0;
-    let conduct = 0.0241 + 7.4e-5 * mean;
-    let viscosity = (13.3 + 0.092 * mean) * 1e-6;
-    let rayleigh = |l: f64| {
-        let buoyancy = 9.81 / (mean + ZERO_C) * (surface - air.ambient_c).abs().max(1e-3);
-        buoyancy * l.powi(3) * PRANDTL / viscosity.powi(2)
-    };
-    let upright = |l: f64| {
-        let spread = (1.0f64 + (0.492 / PRANDTL).powf(9.0 / 16.0)).powf(4.0 / 9.0);
-        (0.68 + 0.670 * rayleigh(l).powf(0.25) / spread) * conduct / l
-    };
-    let still = match air.board {
-        Standing::Upright => [upright(length); 3],
-        Standing::Flat => {
-            let l = face / girth;
-            let ra = rayleigh(l);
-            let top = if ra < 1e7 {
-                0.54 * ra.powf(0.25)
-            } else {
-                0.15 * ra.powf(1.0 / 3.0)
-            };
-            let (up, down) = (top * conduct / l, 0.27 * ra.powf(0.25) * conduct / l);
-            // A board cooler than the air swaps the two.
-            let faces = if surface >= air.ambient_c {
-                [up, down]
-            } else {
-                [down, up]
-            };
-            [faces[0], faces[1], up]
-        }
-    };
-    let reynolds = air.speed * length / viscosity;
-    let moving = 0.664 * reynolds.sqrt() * PRANDTL.cbrt() * conduct / length;
-    let mut out = still.map(|s| (s.powi(3) + moving.powi(3)).cbrt());
-    if let Some([top, bottom]) = air.film {
-        out = [top, bottom, (top + bottom) / 2.0];
+/// What cools one place.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Near {
+    /// W/m²K to the air right over it.
+    pub film: f64,
+    /// Kelvin by which that air is warmer than the room.
+    pub kelvin: f64,
+}
+
+/// Still air and moving air at once, from what each of them alone would do. The two are blended by cubes, 9.64, and
+/// each takes its part of the cubes. `strength` is the W/m²K of each over the whole face.
+pub(super) fn together(near: [Near; 2], strength: [f64; 2]) -> Near {
+    let both = blend(strength[0], strength[1]);
+    if both <= 0.0 {
+        return near[0];
     }
-    out
+    let films = [0, 1].map(|i| near[i].film * (strength[i] / both).powi(2));
+    let film = films[0] + films[1];
+    Near {
+        film,
+        kelvin: (films[0] * near[0].kelvin + films[1] * near[1].kelvin) / film.max(f64::MIN_POSITIVE),
+    }
+}
+
+/// The film of still air on a face, to the air right over it: `upright` for a board that stands and `flat` for one that
+/// lies. It stays over the board and warms up.
+pub(super) fn still(air: &Air, patch: Patch) -> f64 {
+    match air.board {
+        Standing::Upright => upright(air, patch),
+        Standing::Flat => flat(air, patch),
+    }
+}
+
+/// Air at the mean of its own temperature and that of a surface `rise` kelvin above it.
+pub(super) struct Mean {
+    /// W/mK, and m²/s.
+    pub conduct: f64,
+    pub viscosity: f64,
+    /// Rayleigh's number for a length of one metre.
+    pub lift: f64,
+}
+
+pub(super) const PRANDTL: f64 = 0.71;
+
+pub(super) fn mean(air: &Air, rise: f64) -> Mean {
+    let celsius = air.ambient_c + rise / 2.0;
+    let viscosity = (13.3 + 0.092 * celsius) * 1e-6;
+    Mean {
+        conduct: 0.0241 + 7.4e-5 * celsius,
+        viscosity,
+        lift: 9.81 / (celsius + ZERO_C) * rise.abs().max(1e-3) * PRANDTL / viscosity.powi(2),
+    }
+}
+
+/// The film on both faces of a board that stands upright, to the air right over them: Incropera and DeWitt, equation
+/// 9.27, for a plate as high as the warm part. That formula counts from the air of the room, so the film to air that
+/// has warmed on the way up is larger. The factor is fitted together with those of `warm_air`.
+///
+/// shortcut: solved for level tracks only. A spot or a track that runs upwards also draws in air from its sides.
+/// Solve some in three dimensions when a measured board asks for it.
+fn upright(air: &Air, patch: Patch) -> f64 {
+    const NEAR: f64 = 1.505;
+    let (m, height) = (mean(air, patch.rise), patch.height);
+    let spread = (1.0f64 + (0.492 / PRANDTL).powf(9.0 / 16.0)).powf(4.0 / 9.0);
+    NEAR * (0.68 + 0.670 * (m.lift * height.powi(3)).powf(0.25) / spread) * m.conduct / height
+}
+
+/// Nusselt's number over the fifth root of Rayleigh's, for a warm part that fades out inside the board and for one
+/// that ends at the board's rim.
+const FLAT: [f64; 2] = [0.554, 0.647];
+
+/// The film on both faces of a board that lies flat, to the air right over them.
+///
+/// The formulas in textbooks are for a plate that is warm all over on one face. Used for a warm part of a board they
+/// cool about twice too well. The fifth root is that of Schulenberg's formula for level plates (Int. J. Heat Mass
+/// Transfer, 1985). The two figures are fitted together with those of `warm_air`.
+///
+/// shortcut: solved up to a Rayleigh number of 36,000, a board of about 140 mm that is hot all over. Above that the
+/// air becomes unsteady and cools better, so larger hot boards come out too warm. Solve or measure some when they
+/// matter.
+fn flat(air: &Air, patch: Patch) -> f64 {
+    let m = mean(air, patch.rise);
+    let factor = FLAT[0] + (FLAT[1] - FLAT[0]) * patch.rim;
+    factor * (m.lift * patch.size.powi(3)).powf(0.2) * m.conduct / patch.size
+}
+
+/// Laminar flow along a plate that is warm over a part of its length only: Incropera and DeWitt, 7.44, on average over
+/// that part. Fresh air meets the warm part, so it cools better than the same area of a plate that is warm all over.
+/// This is for air that may come from any side (`wind` is for a known one), so the warm part takes the same share of
+/// the board's `length` as its size does of the board's, and lies in the middle.
+///
+/// shortcut: air that one hot part has warmed is taken to be fresh again for the next.
+pub(super) fn moving(air: &Air, patch: Patch, length: f64) -> f64 {
+    let m = mean(air, patch.rise);
+    let warm = patch.share * length;
+    let (from, to) = ((length - warm) / 2.0, (length + warm) / 2.0);
+    let reynolds = air.speed * to / m.viscosity;
+    let late = (1.0 - (from / to).powf(0.75)).powf(2.0 / 3.0);
+    0.664 * reynolds.sqrt() * PRANDTL.cbrt() * m.conduct / warm * late
+}
+
+pub(super) fn blend(a: f64, b: f64) -> f64 {
+    (a.powi(3) + b.powi(3)).cbrt()
 }
 
 pub(super) fn radiated(air: &Air, celsius: f64) -> f64 {
@@ -65,24 +125,6 @@ mod tests {
         assert!((got / want - 1.0).abs() < 0.02, "{got} W/m²K, not {want}");
     }
 
-    /// Incropera and DeWitt, example 9.3: a long duct 0.75 m wide and 0.3 m high at 45 °C, in air
-    /// at 15 °C.
-    #[test]
-    fn still_air_cools_like_the_textbook_duct() {
-        let mut air = Air {
-            ambient_c: 15.0,
-            ..Air::default()
-        };
-        // For a long face, its area over its girth is half its width.
-        let [top, bottom, _] = films(&air, 45.0, 0.3, 0.375, 1.0);
-        near(top, 5.47);
-        near(bottom, 2.07);
-        let [cold_top, cold_bottom, _] = films(&air, -15.0, 0.3, 0.375, 1.0);
-        assert!(cold_top < cold_bottom);
-        air.board = Standing::Upright;
-        near(films(&air, 45.0, 0.3, 0.375, 1.0)[0], 4.23);
-    }
-
     /// Half a metre of plate in air of 27 °C at 5 m/s: 0.664 √157 300 ∛0.707 × 0.0263 / 0.5.
     #[test]
     fn moving_air_follows_the_flat_plate() {
@@ -91,6 +133,16 @@ mod tests {
             speed: 5.0,
             ..Air::default()
         };
-        near(films(&air, 27.0, 0.5, 0.25, 2.0)[0], 12.34);
+        let still = Patch {
+            rise: 0.0,
+            size: 0.125,
+            height: 0.5,
+            rim: 1.0,
+            share: 1.0,
+        };
+        near(moving(&air, still, 0.5), 12.34);
+        // Only a tenth in its middle is warm: 0.664 √(5 × 0.275 / 15.89e-6) ∛0.707 [1 − (9/11)^¾]^⅔ × 0.0263 / 0.05.
+        let tenth = Patch { share: 0.1, ..still };
+        near(moving(&air, tenth, 0.5), 24.65);
     }
 }

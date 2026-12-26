@@ -36,6 +36,26 @@ pub(crate) fn pieces(rings: &[Vec<Point>], rule: FillRule) -> Vec<Outlines> {
         .collect()
 }
 
+/// What two sets of outlines share, or what of the first the second leaves over. Neither overlaps itself.
+pub(crate) fn combined(first: &Outlines, second: &Outlines, rule: OverlayRule) -> Outlines {
+    let Some(&origin) = first.iter().flatten().next() else {
+        return vec![];
+    };
+    let mut overlay = Overlay::<i64>::new(first.iter().chain(second).map(Vec::len).sum());
+    let to = |p: &Point| IntPoint::new(p.x - origin.x, p.y - origin.y);
+    for (rings, kind) in [(first, ShapeType::Subject), (second, ShapeType::Clip)] {
+        rings.iter().for_each(|r| overlay.add_path_iter(r.iter().map(to), kind));
+    }
+    let left = overlay.overlay(rule, FillRule::EvenOdd).into_iter().flatten();
+    let back = |p: IntPoint<i64>| Point::new(p.x + origin.x, p.y + origin.y);
+    left.map(|ring| ring.into_iter().map(back).collect()).collect()
+}
+
+/// Square metres inside some outlines that do not overlap, with holes the other way round.
+pub(crate) fn area(rings: &Outlines) -> f64 {
+    rings.iter().map(|r| doubled_area(r)).sum::<f64>().abs() / 2.0 * 1e-18
+}
+
 /// Runs an outline and its holes together, there and back along cuts that hold no area. Holes then
 /// survive being joined with other pieces.
 pub(super) fn cut(piece: Outlines) -> Vec<Point> {

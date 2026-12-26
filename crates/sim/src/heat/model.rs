@@ -4,8 +4,10 @@ use std::sync::Arc;
 
 use ecad_model::Point;
 
+use super::cables::Lead;
 use super::planes::Planes;
 use super::solving::State;
+use super::warm_air::WarmAir;
 use crate::equations::Csr;
 use crate::mesh::{Sheet, Xy, corner_weights};
 
@@ -27,13 +29,35 @@ pub(super) const EDGE: usize = 2;
 
 pub(super) const CASE: usize = 3;
 
+pub(super) const CABLE: usize = 4;
+
 pub(super) struct Heated {
     pub name: String,
-    /// The value inside the part, when its thermal figures are known.
-    pub junction: Option<usize>,
+    /// What is known of the part itself. Without it, its heat goes into the pads as it is.
+    pub inside: Option<Inside>,
     /// (value, share) of the pads' area.
     pub under: Vec<(u32, f64)>,
     pub at: Point,
+}
+
+/// The body of a part, halfway between its chip and its pads.
+pub(super) struct Inside {
+    pub value: usize,
+    /// K/W from there to the chip, when the data sheet says so.
+    pub to_chip: Option<f64>,
+    pub case: Option<Case>,
+}
+
+/// What the air sees of a body.
+pub(super) struct Case {
+    /// Metres: the root of its area, together with its mirror image in the board.
+    pub size: f64,
+    /// The share of its area that sees the surroundings.
+    pub seen: f64,
+    /// Whether it hangs under the board.
+    pub down: bool,
+    /// The board under it, each value with its share.
+    pub around: Vec<(u32, f64)>,
 }
 
 pub(crate) struct Model {
@@ -49,10 +73,15 @@ pub(crate) struct Model {
     pub(super) base: Csr<f64>,
     pub(super) faces: Vec<Face>,
     pub(super) parts: Vec<Heated>,
-    /// Square metres of one face, and metres along the board and around it, for the cooling.
-    pub(super) face_m2: f64,
+    /// The ends of cables. Their values come last of all.
+    pub(super) leads: Vec<Lead>,
+    /// Square metres of one face, and metres along the board, for the cooling.
+    pub(crate) face_m2: f64,
     pub(super) length: f64,
-    pub(super) girth: f64,
+    /// The metres of the board's edge that belong to each value of a plane of laminate, and then only what of
+    /// them runs across the board as it is drawn.
+    pub(super) rim: [Vec<(u32, f64)>; 2],
+    pub(super) air: WarmAir,
 }
 
 impl Model {

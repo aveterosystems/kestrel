@@ -2,16 +2,20 @@
 
 use rayon::prelude::*;
 
-use super::air::{films, radiated};
-use super::model::{CASE, EDGE, Face, Model};
+use super::air::{Near, radiated};
+use super::body_air::carried;
+use super::model::{BOTTOM, CABLE, CASE, EDGE, Face, Model, TOP};
 use super::shares::spread_at;
+use super::warm_air::Over;
 use crate::control::Control;
 use crate::equations::{self, Csr, Multigrid};
 use crate::power::Lost;
 use crate::setup::Setup;
 use crate::{Failure, Problem};
 
-const GOAL: f64 = 1e-6;
+/// How exactly the temperatures are solved for an answer, and while the currents still follow them.
+pub(crate) const GOAL: f64 = 1e-6;
+pub(crate) const ROUGH: f64 = 1e-4;
 
 /// The share by which the board is warmed to see how its cooling follows.
 const STEP: f64 = 0.01;
@@ -19,7 +23,22 @@ const STEP: f64 = 0.01;
 /// An answer to go on from.
 pub(crate) struct State {
     pub rise: Vec<f64>,
-    grid: Option<Multigrid>,
+    pub(super) grid: Option<Multigrid>,
+}
+
+/// What a face loses.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Cooling {
+    /// W/K, counted from the room.
+    pub each: f64,
+    /// Watts that it does not lose because the air over it is warmer than that.
+    pub back: f64,
+}
+
+impl Cooling {
+    pub(super) fn watts(&self, rise: f64) -> f64 {
+        self.each * rise - self.back
+    }
 }
 
 impl Model {
@@ -40,14 +59,15 @@ impl Model {
     }
 
     /// Solves for the temperature rise. The cooling depends on the temperature, so it repeats.
-    /// Gives the cooling it settled on.
+    /// Gives the cooling it settled on. `last` is `GOAL` or `ROUGH`.
     pub(crate) fn solve(
         &self,
         setup: &Setup,
         copper: &[Lost],
         state: &mut State,
+        last: f64,
         control: &Control,
-    ) -> Result<Vec<f64>, Failure> {
+    ) -> Result<Vec<Cooling>, Failure> {
         control.now("Solving the temperatures")?;
         let b = self.push(setup, copper);
         let watts: f64 = b.iter().sum();
@@ -59,13 +79,14 @@ impl Model {
         // The first turns only need to be as good as the cooling they start from.
         let mut goal = 1e-2;
         for _ in 0..40 {
-            let cooling = self.cooling(setup, &state.rise);
-            if cooling.iter().all(|&g| g <= 0.0) {
+            let over = self.warm_air(setup, &state.rise, control)?;
+            let cooling = self.cooling(setup, &state.rise, &over);
+            if cooling.iter().all(|c| c.each <= 0.0) {
                 return Err(Failure::Problems(vec![Problem::new(
                     "Nothing cools this board. Set some air flow, cooling or emissivity, then run again.",
                 )]));
             }
-            let (matrix, b) = self.with_cooling(setup, &cooling, &state.rise, &b);
+            let (matrix, b) = self.with_cooling(setup, &cooling, &over, &state.rise, &b);
             // The mesh sets how hard the equations are, not the cooling, so one multigrid serves all.
             let grid = match state.grid.take() {
                 Some(g) => g,
@@ -74,7 +95,8 @@ impl Model {
             let before = state.rise.clone();
             let done = equations::solve(&matrix, &grid, &b, &mut state.rise, goal, known, control);
             state.grid = Some(grid);
-            known = known.max(done?.energy);
+            let done = done?;
+            known = known.max(done.energy);
             let top = state.rise.iter().fold(0.0f64, |m, v| m.max(v.abs()));
             let moved = state.rise.iter().zip(&before).map(|(a, b)| (a - b).abs());
             let moved = moved.fold(0.0, f64::max);
@@ -82,10 +104,11 @@ impl Model {
                 state.rise.fill(0.0);
                 return Err(too_hot());
             }
-            if goal == GOAL && moved <= 1e-5 * top || watts == 0.0 {
+            if goal == last && moved <= 10.0 * last * top || watts == 0.0 {
                 return Ok(cooling);
             }
-            goal = GOAL.max(goal * 1e-2);
+            // What is already as good as a loose goal asks can go straight to the last one.
+            goal = if done.steps == 0 { last } else { last.max(goal * 1e-2) };
         }
         Err(Failure::NotSolved)
     }
@@ -93,15 +116,22 @@ impl Model {
     /// The equations with the cooling in them, and what is pushed in. Air and radiation carry more
     /// for each degree the warmer the board is. With that slope in the equations two or three turns
     /// are enough.
-    fn with_cooling(&self, setup: &Setup, cooling: &[f64], rise: &[f64], b: &[f64]) -> (Csr<f64>, Vec<f64>) {
+    pub(super) fn with_cooling(
+        &self,
+        setup: &Setup,
+        cooling: &[Cooling],
+        over: &Over,
+        rise: &[f64],
+        b: &[f64],
+    ) -> (Csr<f64>, Vec<f64>) {
         let warmer: Vec<f64> = rise.iter().map(|t| t * (1.0 + STEP)).collect();
-        let warmer = self.cooling(setup, &warmer);
+        let warmer = self.cooling(setup, &warmer, over);
         let mut matrix = self.base.clone();
         let mut b = b.to_vec();
-        for ((f, &g), more) in self.faces.iter().zip(cooling).zip(warmer) {
-            let slope = (more - g).max(0.0) / STEP;
-            matrix.add_diagonal(f.value as usize, g + slope);
-            b[f.value as usize] += slope * rise[f.value as usize];
+        for ((f, c), more) in self.faces.iter().zip(cooling).zip(warmer) {
+            let slope = (more.each - c.each).max(0.0) / STEP;
+            matrix.add_diagonal(f.value as usize, c.each + slope);
+            b[f.value as usize] += c.back + slope * rise[f.value as usize];
         }
         (matrix, b)
     }
@@ -110,8 +140,8 @@ impl Model {
     pub(super) fn push(&self, setup: &Setup, copper: &[Lost]) -> Vec<f64> {
         let mut b = vec![0.0; self.size];
         for (p, part) in setup.parts.iter().zip(&self.parts) {
-            match part.junction {
-                Some(j) => b[j] += p.watts,
+            match &part.inside {
+                Some(inside) => b[inside.value] += p.watts,
                 None => part.under.iter().for_each(|&(i, w)| b[i as usize] += w * p.watts),
             }
         }
@@ -124,30 +154,72 @@ impl Model {
         b
     }
 
-    /// W/K from every face to the air, for a given temperature rise.
-    fn cooling(&self, setup: &Setup, rise: &[f64]) -> Vec<f64> {
+    /// The air that lies over the board, for a given temperature rise.
+    pub(super) fn warm_air(&self, setup: &Setup, rise: &[f64], control: &Control) -> Result<Over, Failure> {
+        let patches = [TOP, BOTTOM].map(|way| self.patch(way, rise));
+        self.air.over(&setup.air, patches, self.length, rise, control)
+    }
+
+    /// What every face loses, for a given temperature rise.
+    pub(super) fn cooling(&self, setup: &Setup, rise: &[f64], over: &Over) -> Vec<Cooling> {
         let air = &setup.air;
-        let (mut sum, mut all) = (0.0, 0.0);
-        for f in self.faces.iter().filter(|f| f.way < EDGE) {
-            sum += f.m2 * rise[f.value as usize];
-            all += f.m2;
-        }
-        // The formulas are for the mean over a whole face. Taking them place by place would cool hot
-        // spots better than published measurements show.
-        let film = films(air, air.ambient_c + sum / all, self.length, self.face_m2, self.girth);
         let one = |f: &Face| {
+            if f.way == CABLE {
+                return self.wire_takes(f, setup, rise);
+            }
+            let (near, seen) = self.air_on(f, setup, over, rise);
             let rise = rise[f.value as usize];
             // The surface is a little cooler than the value inside.
             let mut surface = rise;
-            let mut each = 0.0;
+            let mut out = Cooling::default();
             for _ in 0..3 {
-                let h = film[f.way % CASE] + radiated(air, air.ambient_c + surface);
-                each = h / (1.0 + h * f.inner);
-                surface = rise / (1.0 + h * f.inner);
+                let h = near.film + seen * radiated(air, air.ambient_c + surface);
+                let through = f.m2 / (1.0 + h * f.inner);
+                out = Cooling {
+                    each: h * through,
+                    back: near.film * near.kelvin * through,
+                };
+                surface = rise - out.watts(rise) * f.inner / f.m2.max(f64::MIN_POSITIVE);
             }
-            each * f.m2
+            out
         };
         self.faces.par_iter().map(one).collect()
+    }
+
+    /// What the air does to a face, and the share of it that radiates.
+    fn air_on(&self, face: &Face, setup: &Setup, over: &Over, rise: &[f64]) -> (Near, f64) {
+        let edge = Near {
+            film: over.edge,
+            kelvin: 0.0,
+        };
+        if face.way == EDGE {
+            return (edge, 1.0);
+        }
+        if face.way != CASE {
+            return (self.air.at(over, face.way, face.value), 1.0);
+        }
+        let mut insides = self.parts.iter().filter_map(|p| p.inside.as_ref());
+        let own = insides.find(|i| i.value == face.value as usize);
+        let Some(case) = own.and_then(|i| i.case.as_ref()) else {
+            return (edge, 1.0);
+        };
+        let way = if case.down { BOTTOM } else { TOP };
+        let (mut around, mut film, mut back) = (0.0, 0.0, 0.0);
+        for &(i, share) in &case.around {
+            let near = self.air.at(over, way, i);
+            around += share * rise[i as usize];
+            film += share * near.film;
+            back += share * near.film * near.kelvin;
+        }
+        let kelvin = back / film.max(f64::MIN_POSITIVE);
+        let near = carried(
+            &setup.air,
+            case,
+            rise[face.value as usize],
+            around,
+            Near { film, kelvin },
+        );
+        (near, case.seen)
     }
 }
 

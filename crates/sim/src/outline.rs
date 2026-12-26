@@ -1,6 +1,6 @@
 //! The board's own shape.
 
-use ecad_model::{Board, LayerId, LayerKind, Point, ShapeKind};
+use ecad_model::{Board, LayerId, LayerKind, Point, Shape, ShapeKind};
 use i_overlay::core::fill_rule::FillRule;
 
 use crate::Problem;
@@ -35,7 +35,21 @@ pub fn pieces(board: &Board) -> Vec<[Point; 2]> {
         .collect()
 }
 
-/// What is drawn on the edge layer.
+/// The largest closed outline among some shapes. Lines that lead nowhere are passed over.
+pub fn largest<'a>(shapes: impl Iterator<Item = &'a Shape>) -> Option<Vec<Point>> {
+    let mut pieces = Pieces::default();
+    shapes.for_each(|s| pieces.add(&s.kind, |p| p));
+    pieces.open.retain(|p| p.len() > 1);
+    let Pieces { mut closed, mut open } = pieces;
+    while let Some(chain) = open.pop() {
+        closed.extend(close(chain, &mut open));
+    }
+    let area = |r: &Vec<Point>| copper::area(&vec![r.clone()]);
+    let largest = closed.into_iter().max_by(|a, b| area(a).total_cmp(&area(b)));
+    largest.filter(|r| area(r) > 0.0)
+}
+
+/// What is drawn on a layer.
 #[derive(Default)]
 struct Pieces {
     closed: Outlines,
