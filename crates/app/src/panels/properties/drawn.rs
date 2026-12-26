@@ -18,6 +18,11 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
+        if let (at, Item::Symbol(n)) = it
+            && let Some(list) = self.new_part_properties((at as usize, n), window, cx)
+        {
+            return list;
+        }
         let (name, about, opens, nets) = self.sheet_thing_about(it);
         let open = opens.map(|i| {
             self.head_button("enter", "Open sheet", icons::action("enter", false))

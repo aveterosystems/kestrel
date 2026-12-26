@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Footprint, Side, Symbol};
-use ecad_nets::{Item, Page, property};
+use ecad_model::{Footprint, Side};
+use ecad_nets::Item;
 use ecad_parts::what_it_is;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, px};
 
@@ -45,7 +45,7 @@ impl Workspace {
         if is_on_board {
             out.push(self.part_position(part, window, cx));
         }
-        out.push(self.part_pins(footprint, window, cx));
+        out.extend(self.part_pins(footprint.reference(), &footprint.pads, window, cx));
         out.extend(self.part_fabrication(is_on_board.then_some(part), window, cx));
         if design.has_board {
             out.extend(self.part_model(part, footprint, window, cx));
@@ -55,16 +55,27 @@ impl Workspace {
     }
 
     fn part_heading(&self, footprint: &Arc<Footprint>, cx: &mut Context<Self>) -> AnyElement {
-        if self.view == View::Schematic
-            && let Some(heading) = self.symbol_heading(footprint.reference(), cx)
-        {
-            return heading;
+        // The board may not be updated yet, so on a sheet the symbol says what it is.
+        if self.sheet_active() {
+            let place = match &self.selection {
+                Selection::Drawn(items) => items.first().and_then(|&(at, item)| match item {
+                    Item::Symbol(n) => Some((at as usize, n)),
+                    _ => None,
+                }),
+                _ => self.symbol_of(footprint.reference()),
+            };
+            let commands = [
+                Some(("rotate", "Rotate")),
+                Some(("mirror", "Mirror")),
+                self.other_drawing(),
+            ];
+            let commands: Vec<_> = commands.into_iter().flatten().collect();
+            if let Some(heading) = place.and_then(|place| self.symbol_heading(place, &commands, cx)) {
+                return heading;
+            }
         }
         let (reference, value) = (footprint.reference(), footprint.value());
-        let what = what_it_is(
-            self.symbol_of(reference).map_or("", |(_, symbol)| &*symbol.id),
-            reference,
-        );
+        let what = what_it_is(self.symbol_id(reference), reference);
         let about = match what {
             Some(what) if !value.is_empty() => format!("{what}, {value}"),
             what => what.unwrap_or(value).to_owned(),
@@ -83,46 +94,10 @@ impl Workspace {
         )
     }
 
-    /// The heading for a part by its symbol. The board may not be updated yet, so the symbol says what it is.
-    fn symbol_heading(&self, reference: &str, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (at, symbol) = match &self.selection {
-            Selection::Drawn(items) => {
-                let &(at, Item::Symbol(n)) = items.first()? else {
-                    return None;
-                };
-                let sheet = self.design.schematic.instances.get(at as usize)?.sheet;
-                (
-                    at as usize,
-                    self.design.schematic.sheets.get(sheet)?.symbols.get(n as usize)?,
-                )
-            }
-            _ => self.symbol_of(reference)?,
-        };
-        let page = Page::new(&self.design.schematic, at)?;
-        let picture = self.symbol_picture(page.sheet(), symbol, page.unit(symbol));
-        let value = property(&symbol.properties, "Value").unwrap_or_default();
-        let what = what_it_is(&symbol.id, page.reference(symbol)).unwrap_or(value);
-        let sheet = self.design.sheet_name(at);
-        let about = if what.is_empty() {
-            sheet.to_owned()
-        } else {
-            format!("{what}, {sheet}")
-        };
-        let commands = [
-            Some(("rotate", "Rotate")),
-            Some(("mirror", "Mirror")),
-            self.other_drawing(),
-        ];
-        let commands: Vec<_> = commands.into_iter().flatten().collect();
-        let buttons = self.head_commands(&commands, cx);
-        Some(self.heading_of(picture, page.full_reference(symbol), Some(line(about)), buttons))
-    }
-
-    /// The first symbol of a part, and the use of the sheet it is on.
-    fn symbol_of(&self, reference: &str) -> Option<(usize, &Symbol)> {
-        let &(at, n) = self.design.facts.symbols.get(reference)?.first()?;
-        let sheet = self.design.schematic.instances.get(at)?.sheet;
-        Some((at, self.design.schematic.sheets.get(sheet)?.symbols.get(n as usize)?))
+    /// The library and name of a part's symbol. Empty when the schematic does not have the part.
+    fn symbol_id(&self, reference: &str) -> &str {
+        let symbol = self.symbol_of(reference).and_then(|(at, n)| self.symbol_at(at, n));
+        symbol.map_or("", |symbol| &symbol.id)
     }
 
     fn part_position(&mut self, part: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -162,17 +137,18 @@ impl Workspace {
         let theme = self.theme.clone();
         let design = self.design.clone();
         let mut about: Rows = vec![];
-        if let Some(a) = footprint.description.as_deref().filter(|a| !a.is_empty()) {
-            about.push(row("About", a.to_owned()));
-        }
-        if let Some((_, symbol)) = self.symbol_of(footprint.reference()) {
-            about.push(row("Symbol", symbol.id.to_string()));
+        let symbol = self.symbol_id(footprint.reference());
+        if !symbol.is_empty() {
+            about.push(row("Symbol", symbol.to_owned()));
         }
         if !footprint.library.is_empty() {
             about.push(row("Footprint", footprint.library.to_string()));
         }
         if let Some(sheet) = design.sheet_of(footprint.reference()) {
             about.push(row("Sheet", design.sheet_name(sheet).to_owned()));
+        }
+        if let Some(a) = footprint.description.as_deref().filter(|a| !a.is_empty()) {
+            about.push(row("About", a.to_owned()));
         }
         let mut rows = vec![pairs(&theme, about)];
         rows.push(match self.view {

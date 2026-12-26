@@ -2,7 +2,7 @@
 
 use std::{collections::HashMap, rc::Rc, sync::Arc};
 
-use ecad_model::{Footprint, NetId, Pad};
+use ecad_model::{NetId, Pad};
 use ecad_nets::{Item, Page};
 use ecad_text::unescape;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
@@ -21,23 +21,28 @@ const FEW: usize = 6;
 const NAMED: usize = 3;
 
 impl Workspace {
+    /// The section for a part with this reference, whose footprint has its `own` pads if the board has it.
+    /// None for one without pins, such as a mounting hole.
     pub(super) fn part_pins(
         &mut self,
-        footprint: &Footprint,
+        reference: &str,
+        own: &[Pad],
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> AnyElement {
+    ) -> Option<AnyElement> {
         let design = self.design.clone();
-        let reference = footprint.reference();
         // The board may not be updated yet, so on a sheet its symbols say what is joined.
         let drawn = match self.view {
             View::Schematic => drawn_pads(&design, reference),
             _ => vec![],
         };
-        let pads = if drawn.is_empty() { &footprint.pads[..] } else { &drawn };
+        let pads = if drawn.is_empty() { own } else { &drawn };
         let mut pads: Vec<_> = pads.iter().filter(|p| !p.number.is_empty()).collect();
         pads.sort_by(|a, b| by_name(&a.number, &b.number));
         pads.dedup_by(|a, b| a.number == b.number);
+        if pads.is_empty() {
+            return None;
+        }
         let shown = if self.all_pins || pads.len() <= FEW {
             pads.len()
         } else {
@@ -66,7 +71,7 @@ impl Workspace {
                 }));
             rows.push(div().flex().pt(px(4.)).child(all).into_any_element());
         }
-        self.section("Pins", pads.len().to_string(), rows, window, cx)
+        Some(self.section("Pins", pads.len().to_string(), rows, window, cx))
     }
 
     fn pin_row(&self, k: usize, pad: &Pad, others: &[&str], cx: &mut Context<Self>) -> AnyElement {

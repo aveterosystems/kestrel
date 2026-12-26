@@ -62,6 +62,21 @@ fn fields_can_be_added_shown_and_taken_away(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_part_under_another_reference_stays_selected(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    // As it is when it was selected in a list, and not on the sheet.
+    view.update(cx, |this, cx| {
+        let part = this.design.facts.part_of["R1"];
+        this.select(Selection::Parts(vec![part]), false, cx);
+    });
+    fill(cx, "box Reference", "R70");
+    assert_eq!(selected(&view, cx), [Item::Symbol(0)]);
+    fill(cx, "box Value", "1k");
+    assert_eq!(field(&view, cx, 0, "Value").unwrap().0, "1k");
+}
+
+#[gpui::test]
 fn an_empty_field_is_offered_and_not_listed(cx: &mut TestAppContext) {
     let project = Project::new();
     let (view, cx) = window(&project, cx);

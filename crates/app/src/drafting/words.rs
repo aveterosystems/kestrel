@@ -131,7 +131,7 @@ impl Workspace {
             .flex_1()
             .min_w_0()
             .child(body)
-            .children(wrong.map(|why| div().my(px(4.)).text_color(theme.err).child(why)))
+            .children(wrong.map(|why| div().px(px(7.)).my(px(4.)).text_color(theme.err).child(why)))
     }
 
     /// What the selection says. `Some(None)` when not all of it says the same.
@@ -168,6 +168,10 @@ impl Workspace {
         }
         match self.make_it_say(word, &words, &about.1) {
             Ok(change) => {
+                // Under another reference a symbol is no longer that part of the board, and it is the symbol that stays.
+                if *word == Word::Reference && matches!(about.1, Selection::Parts(_)) && about.1 == self.selection {
+                    self.selection = self.selection_of(&self.things_of(&about.1));
+                }
                 self.schematic_edited(&change, cx);
                 let now = self.word_of_selection(word).flatten().unwrap_or_default();
                 let about = (self.drafting.revision, self.selection.clone());

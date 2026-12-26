@@ -4,6 +4,7 @@
 //! - `cover`: what closes the holes of the selected vias; `drilling`: their back drills, and those of a part's holes
 //! - `area`: a copper area and how it is filled; `rule_area`: a rule area and what it keeps out
 //! - `board`, `sheet`: a design with nothing selected; `part`, `net`, `drawn`, `many`: what is selected
+//! - `symbol`: the heading of a symbol, and one that the board does not have yet
 //! - `model_3d`: a part's 3D model, its own or Kestrel's, and how it fits
 //! - `fields`: what symbols and child sheets say, to be changed there; `footprint`: the row for the footprint;
 //!   `adding`: empty fields and new ones; `labels`: the same for labels and texts
@@ -34,6 +35,7 @@ mod part;
 mod pins;
 mod rule_area;
 mod sheet;
+mod symbol;
 mod variant;
 
 use ecad_model::NetId;
