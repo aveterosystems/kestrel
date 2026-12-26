@@ -318,12 +318,14 @@ impl Command {
                 add::add(&mut draft, new)?;
             }
             Self::Route { remove, add, .. } => {
-                draft.remove(units(remove)?.concat());
-                add::add(&mut draft, add)?;
+                let removed = units(remove)?.concat();
+                draft.remove(removed.clone());
+                add::add_in_place_of(&mut draft, add, &removed)?;
             }
             Self::Tune { remove, add, pattern } => {
-                draft.remove(units(remove)?.concat());
-                let members = add::add(&mut draft, add)?;
+                let removed = units(remove)?.concat();
+                draft.remove(removed.clone());
+                let members = add::add_in_place_of(&mut draft, add, &removed)?;
                 let src = Some(draft.number(None));
                 Arc::make_mut(&mut draft.board.groups).push(Group {
                     name: TUNED.into(),
