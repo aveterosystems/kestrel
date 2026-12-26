@@ -16,11 +16,12 @@ mod staying;
 mod wants;
 mod wires;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use ecad_model::*;
 use ecad_rules::{BoardEdge, Constraint, Item, Rules};
 
+use crate::measure::Tracks;
 use crate::request::Request;
 use crate::wish::{Need, Wish};
 pub(crate) use body::{Body, Pose, Spot, area, moved};
@@ -40,6 +41,7 @@ pub(crate) struct Scene {
     pub wants_of: Vec<Vec<u32>>,
     pub ground: Ground,
     pub grid: Nm,
+    pub tracks: Tracks,
     /// How far bodies keep apart. Courtyards that touch are a fault too, so it is never 0.
     gap: Nm,
     /// Pairs of bodies that keep another distance.
@@ -64,12 +66,7 @@ impl Scene {
                 bodies[body as usize].hang_over(faces, overhang);
             }
         }
-        let poured: HashSet<NetId> = board
-            .zones
-            .iter()
-            .filter(|z| z.keepout.is_none())
-            .map(|z| z.net)
-            .collect();
+        let poured = wires::poured(board);
         let wires = wires::wires(&bodies, board.nets.len(), |net| poured.contains(&net));
         let moving = units
             .iter()
@@ -88,6 +85,7 @@ impl Scene {
                 None => Ground::open(room_for(&bodies)),
             },
             grid: request.grid.max(1),
+            tracks: Tracks::on(board),
             gap: request.spacing.max(1),
             gaps: HashMap::new(),
             bodies,

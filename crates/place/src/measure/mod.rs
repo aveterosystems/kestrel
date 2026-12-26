@@ -11,9 +11,10 @@ use ecad_rules::{BoardEdge, Rules};
 
 use crate::anneal::{Anneal, Line, Weights, crossings};
 use crate::dice::Dice;
-use crate::request::{Error, Request};
-use crate::scene::{Scene, Spot, half_round, units};
+use crate::request::{Error, Request, Which};
+use crate::scene::{Scene, Spot, Unit, Wire, half_round, units};
 use crate::wish::Wish;
+pub(crate) use crowding::Tracks;
 pub(crate) use overlaps::overlaps;
 
 /// How good a layout is. Nets with a copper area count in none of these, as that joins them wherever they are.
@@ -48,47 +49,71 @@ pub(crate) const USUAL: Weights = Weights {
     crossing: 1.5,
     halo: 0.5,
     tidy: 0.5,
+    row: 0.5,
     wish: 1.0,
 };
 
+/// Boards that need less of their room than this are routed without trouble.
+const ROOMY: f64 = 0.4;
+
 /// Measures the board as it is, with all its parts, to compare a layout with it.
 pub fn measure(rules: &Rules, wishes: &[Wish]) -> Result<Measures, Error> {
+    crate::prepare::check(rules.board(), wishes)?;
+    Ok(Measures {
+        overlaps: overlaps(rules, |_| true),
+        ..measured(rules, wishes)
+    })
+}
+
+/// All but the overlaps, for wishes that fit the board.
+pub(crate) fn measured(rules: &Rules, wishes: &[Wish]) -> Measures {
     let request = Request {
         wishes: wishes.to_vec(),
+        // What lies beside the board does not count.
+        which: Which::Parts(Vec::new()),
         ..Request::new(rules)
     };
     let edge = BoardEdge::new(rules.board());
-    let mut units = units(&request, &edge);
-    units.iter_mut().for_each(|unit| unit.moves = true);
-    let scene = Scene::new(&request, rules, &units, Some(edge));
-    let mut measures = measured(&scene, &scene.starts(), rules);
-    measures.overlaps = overlaps(rules, |_| true);
-    Ok(measures)
-}
-
-/// All but the overlaps.
-pub(crate) fn measured(scene: &Scene, spots: &[Spot], rules: &Rules) -> Measures {
-    let lines: Vec<Line> = scene
-        .links(spots)
-        .iter()
-        .map(|link| Line::of(scene, link, spots))
-        .collect();
-    let wires = scene.wires.iter().filter(|wire| !wire.is_poured);
-    let length: f64 = wires
-        .map(|wire| half_round(wire.pins.iter().map(|&pin| scene.pin(pin, spots))))
-        .sum();
+    let parts = units(&request, &edge).into_iter().flat_map(|unit| unit.parts);
+    // The parts of a group count as any others.
+    let one_each = |part: u32| Unit {
+        parts: vec![part],
+        moves: true,
+    };
+    let scene = Scene::new(&request, rules, &parts.map(one_each).collect::<Vec<_>>(), Some(edge));
+    let spots = &scene.starts()[..];
+    let scene = &scene;
+    let lines = lines(scene, spots);
     let wishes = scene.wants.iter().map(|want| Met {
         wish: want.wish,
         off: mm(want.off(scene, spots)),
     });
-    let crowding = crowding::crowding(scene, spots, &lines, rules);
-    let cost = Anneal::new(scene, spots.to_vec(), USUAL, 1.0, Dice::new(0, 0)).cost();
     Measures {
-        wire_length: length as Nm,
+        wire_length: length(scene, spots) as Nm,
         crossings: crossings(&lines),
         overlaps: 0,
         wishes: wishes.collect(),
-        crowding,
-        score: cost + (crowding - 0.4).max(0.0) * length * 1e-6,
+        crowding: crowding::crowding(scene, spots, &lines),
+        score: score(scene, spots),
     }
+}
+
+/// All in one figure. Overlaps are not in it, as the rules themselves count those, and a scene only guesses at them.
+pub(crate) fn score(scene: &Scene, spots: &[Spot]) -> f64 {
+    let lines = lines(scene, spots);
+    let weights = Weights { over: 0.0, ..USUAL };
+    let cost = Anneal::new(scene, spots.to_vec(), weights, 1.0, Dice::new(0, 0)).cost();
+    cost + (crowding::crowding(scene, spots, &lines) - ROOMY).max(0.0) * length(scene, spots) * 1e-6
+}
+
+fn lines(scene: &Scene, spots: &[Spot]) -> Vec<Line> {
+    let links = scene.links(spots);
+    links.iter().map(|link| Line::of(scene, link, spots)).collect()
+}
+
+/// In nanometres, without the wires that are poured.
+fn length(scene: &Scene, spots: &[Spot]) -> f64 {
+    let wires = scene.wires.iter().filter(|wire| !wire.is_poured);
+    let half = |wire: &Wire| half_round(wire.pins.iter().map(|&pin| scene.pin(pin, spots)));
+    wires.map(half).sum()
 }

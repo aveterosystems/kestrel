@@ -27,8 +27,10 @@ pub(crate) struct Weights {
     pub crossing: f64,
     /// A millimetre less than the room for the tracks of a body.
     pub halo: f64,
-    /// Two small parts next to each other that are not in line.
+    /// Two small or alike parts next to each other that are not in line.
     pub tidy: f64,
+    /// What two alike parts side by side in a row save, for each millimetre of their shorter side.
+    pub row: f64,
     /// For wishes of weight 1.
     pub wish: f64,
 }
@@ -58,6 +60,8 @@ pub(crate) struct Anneal<'a> {
     reach: Nm,
     /// Small parts are to be in rows.
     is_small: Vec<bool>,
+    /// Bodies of one size, which look best in a row, have one number.
+    sizes: Vec<usize>,
     wire_cost: Vec<f64>,
     want_cost: Vec<f64>,
     links: Vec<Link>,
@@ -70,6 +74,8 @@ pub(crate) struct Anneal<'a> {
     window: f64,
 }
 
+/// As many moves are made for fewer bodies than this, as they are quick and each has as many places to go.
+const FEW: usize = 100;
 /// Parts up to this size on both sides are small.
 const SMALL: Nm = 6_000_000;
 
@@ -88,6 +94,7 @@ impl<'a> Anneal<'a> {
                 .iter()
                 .map(|b| small(&b.poses[0].whole[0].union(b.poses[0].whole[1])))
                 .collect(),
+            sizes: near::sizes(scene),
             wire_cost: Vec::new(),
             want_cost: Vec::new(),
             links: Vec::new(),
@@ -113,7 +120,7 @@ impl<'a> Anneal<'a> {
     /// Cools down. `goes_on` is asked at each step.
     pub fn run(&mut self, schedule: Schedule, mut goes_on: impl FnMut() -> bool) {
         let price = self.weights.over;
-        let count = schedule.moves * self.scene.movable.len();
+        let count = schedule.moves * self.scene.movable.len().max(FEW);
         for step in 0..schedule.steps {
             if !goes_on() {
                 break;

@@ -72,12 +72,13 @@ impl Demo {
         Command::Delete { items }.on(&board).expect("no tracks").board
     }
 
-    /// With everything that is not a connector or a mounting hole thrown off the board, all the same way round.
-    pub fn thrown_off(&self, board: &Board) -> Board {
+    /// With everything that is not a connector, a mounting hole or among those to stay thrown off the board, all the
+    /// same way round.
+    pub fn thrown_off(&self, board: &Board, stay: &[u32]) -> Board {
         let stays = |f: &Footprint| {
             let letters: String = f.reference().chars().take_while(|c| c.is_ascii_alphabetic()).collect();
             let is_joined = |pad: &Pad| pad.net != NetId::NONE && !board.is_unconnected(pad.net);
-            ["J", "P", "CN", "CON", "USB"].contains(&&*letters)
+            ["J", "P", "CN", "CON", "USB", "BUS"].contains(&&*letters)
                 || f.library.starts_with("Connector")
                 || !f.pads.iter().any(is_joined)
         };
@@ -86,7 +87,8 @@ impl Demo {
             Arc::make_mut(f).locked = false;
         }
         board.groups = Arc::default();
-        let places = (0..).zip(board.footprints.iter()).filter(|(_, f)| !stays(f));
+        let moved = |(part, f): &(u32, &Arc<Footprint>)| !stays(f) && !stay.contains(part);
+        let places = (0..).zip(board.footprints.iter()).filter(moved);
         let places = places.map(|(part, f)| PartPlace {
             part,
             place: Placement {

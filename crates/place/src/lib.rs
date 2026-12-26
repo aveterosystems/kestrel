@@ -22,6 +22,7 @@ mod measure;
 mod place;
 mod prepare;
 mod request;
+mod room;
 mod scene;
 mod settle;
 mod tries;

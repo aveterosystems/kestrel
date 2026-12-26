@@ -5,7 +5,6 @@
 //! placement", DATE 2007. What there is, is the board without pads, on each layer for signals.
 
 use ecad_model::*;
-use ecad_rules::Rules;
 
 use crate::anneal::Line;
 use crate::scene::{Scene, Spot, area, moved};
@@ -15,15 +14,29 @@ const SQUARE: Nm = 2_000_000;
 /// The share of the squares that are the busiest.
 const BUSIEST: f64 = 0.05;
 
-pub(super) fn crowding(scene: &Scene, spots: &[Spot], lines: &[Line], rules: &Rules) -> f64 {
-    let board = rules.board();
-    let layers = board.layers.iter();
-    let signals = layers.filter(|l| matches!(l.kind, LayerKind::Copper(CopperUse::Signal | CopperUse::Mixed)));
-    let layers = signals.count().max(1) as f64;
-    let class = board.classes.first();
-    let usual = |of_class: Option<Nm>, of_board: Option<Nm>| of_class.or(of_board).unwrap_or(200_000);
-    let pitch = usual(class.and_then(|c| c.track_width), board.limits.track_width)
-        + usual(class.and_then(|c| c.clearance), board.limits.clearance);
+/// How wide a track is with the gap beside it, and on how many layers there can be one.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Tracks {
+    pitch: Nm,
+    layers: f64,
+}
+
+impl Tracks {
+    pub fn on(board: &Board) -> Self {
+        let layers = board.layers.iter();
+        let signals = layers.filter(|l| matches!(l.kind, LayerKind::Copper(CopperUse::Signal | CopperUse::Mixed)));
+        let class = board.classes.first();
+        let usual = |of_class: Option<Nm>, of_board: Option<Nm>| of_class.or(of_board).unwrap_or(200_000);
+        Self {
+            pitch: usual(class.and_then(|c| c.track_width), board.limits.track_width)
+                + usual(class.and_then(|c| c.clearance), board.limits.clearance),
+            layers: signals.count().max(1) as f64,
+        }
+    }
+}
+
+pub(super) fn crowding(scene: &Scene, spots: &[Spot], lines: &[Line]) -> f64 {
+    let Tracks { pitch, layers } = scene.tracks;
     let mut squares = Squares::over(scene.ground.bounds);
     for line in lines {
         let r = Rect::around([line.from, line.to]).grown(pitch / 2);

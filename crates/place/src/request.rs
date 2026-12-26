@@ -126,6 +126,11 @@ pub enum Error {
         needed: f64,
         there: f64,
     },
+    /// A part that is larger than any free place on its side.
+    NoPlace {
+        part: u32,
+        name: Box<str>,
+    },
     /// A wish is about a part or pad that the board does not have.
     BadWish(usize),
     Stopped,
@@ -141,10 +146,13 @@ impl fmt::Display for Error {
             Self::NothingToMove => write!(f, "No part to place. Unlock some or choose others."),
             Self::NoRoom { needed, there } => write!(
                 f,
-                "The parts don't fit. They need {:.0} mm², and there are {:.0} mm². Make the board larger.",
+                "The parts don't fit. They need {:.0} mm², and {:.0} mm² are free. Make the board larger.",
                 square(*needed),
                 square(*there)
             ),
+            Self::NoPlace { name, .. } => {
+                write!(f, "No room for {name}. Make the board larger or clear a place for it.")
+            }
             Self::BadWish(n) => write!(f, "Wish {} is about a part that isn't on the board.", n + 1),
             Self::Stopped => write!(f, "Stopped before there was a layout."),
             Self::Edit(error) => error.fmt(f),

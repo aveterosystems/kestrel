@@ -7,10 +7,11 @@ use ecad_model::*;
 use ecad_rules::{BoardEdge, Rules};
 
 use crate::layout::Layout;
-use crate::measure::{measured, overlaps};
+use crate::measure::{Measures, measured, overlaps};
 use crate::prepare;
 use crate::request::{Error, Progress, Request};
-use crate::scene::{Scene, Spot, area, units};
+use crate::room;
+use crate::scene::{Scene, units};
 use crate::tries::{Found, Limit, tries};
 
 /// Works out places for the parts that move, a few layouts that differ with the best first.
@@ -36,9 +37,9 @@ pub fn place(request: &Request, progress: &Progress) -> Result<Vec<Layout>, Erro
     let rules = prepare::sides_and_turns(request, &moving)?;
     let rules = prepare::channels(request, rules, &mut units, &limit)?;
     let scene = Scene::new(request, &rules, &units, Some(edge));
-    has_room(&scene)?;
+    room::check(&scene, board)?;
     let tell = |found: &Found| {
-        layout(&scene, &rules, found)
+        layout(request, &scene, &rules, found)
             .iter()
             .for_each(|layout| progress.offer(layout))
     };
@@ -47,18 +48,18 @@ pub fn place(request: &Request, progress: &Progress) -> Result<Vec<Layout>, Erro
         return Err(if progress.is_stopped() {
             Error::Stopped
         } else {
-            no_room(&scene)
+            room::none(&scene)
         });
     }
     let mut layouts: Vec<Layout> = different(&scene, &found, request.layouts.max(1))
         .into_iter()
-        .map(|found| layout(&scene, &rules, found))
+        .map(|found| layout(request, &scene, &rules, found))
         .collect::<Result<_, _>>()?;
     layouts.sort_by(|a, b| a.measures.score.total_cmp(&b.measures.score));
     Ok(layouts)
 }
 
-fn layout(scene: &Scene, rules: &Rules, found: &Found) -> Result<Layout, Error> {
+fn layout(request: &Request, scene: &Scene, rules: &Rules, found: &Found) -> Result<Layout, Error> {
     let board = rules.board();
     let mut places = Vec::new();
     for &b in &scene.movable {
@@ -71,9 +72,10 @@ fn layout(scene: &Scene, rules: &Rules, found: &Found) -> Result<Layout, Error> 
     places.sort_by_key(|place| place.part);
     let mut layout = Layout {
         places,
-        measures: measured(scene, &found.spots, rules),
+        measures: Measures::default(),
     };
     let after = rules.after(&layout.command().on(board)?.board);
+    layout.measures = measured(&after, &request.wishes);
     let is_moved = |part: u32| layout.places.binary_search_by_key(&part, |place| place.part).is_ok();
     layout.measures.overlaps = overlaps(&after, is_moved);
     Ok(layout)
@@ -95,49 +97,4 @@ fn different<'a>(scene: &Scene, found: &'a [Found], count: usize) -> Vec<&'a Fou
         }
     }
     kept
-}
-
-/// Whether the parts could fit if they were of the best shapes.
-fn has_room(scene: &Scene) -> Result<(), Error> {
-    let (needed, there) = tightest(scene);
-    if needed > there {
-        Err(Error::NoRoom { needed, there })
-    } else {
-        Ok(())
-    }
-}
-
-fn no_room(scene: &Scene) -> Error {
-    let (needed, there) = tightest(scene);
-    Error::NoRoom { needed, there }
-}
-
-/// What the parts need and what there is, on the side where that is the least.
-fn tightest(scene: &Scene) -> (f64, f64) {
-    let spots: Vec<Spot> = scene.starts();
-    let on_side = |side: usize| {
-        let boxes = |moves: bool| {
-            let bodies = scene
-                .bodies
-                .iter()
-                .zip(&spots)
-                .filter(move |(body, _)| body.moves == moves);
-            bodies.flat_map(move |(body, spot)| {
-                body.poses[0].boxes[side]
-                    .iter()
-                    .map(|r| crate::scene::moved(r, spot.at))
-            })
-        };
-        let taken: Vec<Rect> = boxes(false).collect();
-        (
-            boxes(true).map(|r| area(&r)).sum::<f64>(),
-            scene.ground.free_area(side, &taken),
-        )
-    };
-    let (top, bottom) = (on_side(0), on_side(1));
-    if top.0 - top.1 > bottom.0 - bottom.1 {
-        top
-    } else {
-        bottom
-    }
 }

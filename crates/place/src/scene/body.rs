@@ -120,6 +120,11 @@ impl Body {
         }
     }
 
+    /// The angle of its first part after some quarter turns.
+    pub fn angle(&self, turn: u8) -> f64 {
+        self.parts.first().map_or(0.0, |(_, place)| place.angle) + 90.0 * f64::from(turn)
+    }
+
     /// Where its parts are when it is at `spot`.
     pub fn places(&self, spot: Spot) -> impl Iterator<Item = (u32, Placement)> + '_ {
         let turn = f64::from(spot.turn) * 90.0;

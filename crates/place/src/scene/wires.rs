@@ -1,6 +1,9 @@
 //! Which pins have to be joined.
 
-use ecad_model::{NetId, Point};
+use std::collections::HashSet;
+
+use ecad_model::*;
+use ecad_rules::{BoardEdge, shape::twice_area};
 
 use super::{Body, Scene, Spot};
 
@@ -10,7 +13,7 @@ pub(crate) type PinAt = (u32, u32);
 /// The pins of one net.
 pub(crate) struct Wire {
     pub pins: Vec<PinAt>,
-    /// Copper areas join it, so its length and what it crosses say little.
+    /// A copper area joins it wherever its pins are, so its length and what it crosses say little.
     pub is_poured: bool,
 }
 
@@ -40,6 +43,20 @@ pub(super) fn wires(bodies: &[Body], names: usize, is_poured: impl Fn(NetId) -> 
             is_poured: is_poured(net),
         })
         .collect()
+}
+
+/// The nets with a copper area over at least a third of the board. A smaller one is laid once the parts are in place,
+/// as tracks are.
+pub(super) fn poured(board: &Board) -> HashSet<NetId> {
+    let edge = Rect::around(BoardEdge::new(board).sides().map(|side| side.0));
+    let least = if edge.is_empty() { 0.0 } else { super::area(&edge) / 3.0 };
+    let areas = board.zones.iter().filter(|zone| zone.keepout.is_none());
+    let is_large = |zone: &Zone| {
+        zone.outline
+            .first()
+            .is_some_and(|ring| twice_area(ring).abs() / 2.0 >= least)
+    };
+    areas.filter(|zone| is_large(zone)).map(|zone| zone.net).collect()
 }
 
 /// The shortest tree of straight lines that joins some places, by R. C. Prim, "Shortest connection networks and some

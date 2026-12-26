@@ -13,7 +13,7 @@ use rayon::prelude::*;
 use crate::anneal::{Anneal, Schedule, Weights};
 use crate::dice::Dice;
 use crate::global::{Settings, global};
-use crate::measure::USUAL;
+use crate::measure::{USUAL, score};
 use crate::request::Progress;
 use crate::scene::{Scene, Spot};
 use crate::settle::{is_settled, settle};
@@ -160,6 +160,6 @@ fn finished(scene: &Scene, mut anneal: Anneal, limit: &Limit) -> Option<Found> {
     } else {
         settle(scene, &anneal.spots)?
     };
-    let cost = Anneal::new(scene, spots.clone(), USUAL, 1.0, Dice::new(0, 0)).cost();
+    let cost = score(scene, &spots);
     Some(Found { spots, cost })
 }

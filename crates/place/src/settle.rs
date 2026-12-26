@@ -37,7 +37,8 @@ pub(crate) fn is_settled(scene: &Scene, spots: &[Spot]) -> bool {
         .all(|&body| scene.fits(body, spots[body], spots, all()))
 }
 
-fn closest(scene: &Scene, body: usize, wanted: Spot, spots: &[Spot], there: &[usize]) -> Option<Spot> {
+/// The closest place for a body among those in `there`, looked for in ever smaller steps.
+pub(crate) fn closest(scene: &Scene, body: usize, wanted: Spot, spots: &[Spot], there: &[usize]) -> Option<Spot> {
     let start = Spot {
         at: scene.on_grid(wanted.at),
         ..wanted
@@ -54,23 +55,27 @@ fn closest(scene: &Scene, body: usize, wanted: Spot, spots: &[Spot], there: &[us
         },
     );
     let size = around.max - around.min;
-    let step = (size.x.min(size.y) / 4 / scene.grid).max(1) * scene.grid;
+    let step = |parts: Nm| (size.x.min(size.y) / parts / scene.grid).max(1) * scene.grid;
+    let mut steps = [step(4), step(16), step(64)].to_vec();
+    steps.dedup();
+    let found = steps.into_iter().find_map(|step| on_rings(scene, start, step, fits))?;
+    Some(nearer(scene.grid, start.at, found, fits))
+}
+
+/// The first place that fits on squares of places round the start, each a step larger than the last.
+fn on_rings(scene: &Scene, start: Spot, step: Nm, fits: impl Fn(Spot) -> bool) -> Option<Spot> {
     let bounds = scene.ground.bounds;
     let far = |low: Nm, high: Nm, at: Nm| (at - low).abs().max((high - at).abs());
-    let rings =
-        (far(bounds.min.x, bounds.max.x, start.at.x).max(far(bounds.min.y, bounds.max.y, start.at.y)) / step) + 1;
-    for ring in 1..=rings {
+    let furthest = far(bounds.min.x, bounds.max.x, start.at.x).max(far(bounds.min.y, bounds.max.y, start.at.y));
+    (1..=furthest / step + 1).find_map(|ring| {
         let mut places: Vec<Point> = square(ring).map(|p| Point::new(p.x * step, p.y * step)).collect();
         places.sort_by_key(|p| p.x * p.x / 1000 + p.y * p.y / 1000);
-        let spot = |by: &Point| Spot {
-            at: start.at + *by,
+        let spot = |by: Point| Spot {
+            at: start.at + by,
             ..start
         };
-        if let Some(found) = places.iter().map(spot).find(|&spot| fits(spot)) {
-            return Some(nearer(scene.grid, start.at, found, fits));
-        }
-    }
-    None
+        places.into_iter().map(spot).find(|&spot| fits(spot))
+    })
 }
 
 /// Back towards the place that was wanted by single steps, as rings are coarse.

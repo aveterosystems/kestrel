@@ -3,7 +3,7 @@
 use ecad_model::{Nm, Point, Rect};
 
 /// An area with more levels than this is cut into so many bands of one height instead.
-const BANDS: usize = 12;
+const BANDS: usize = 20;
 
 /// Upright boxes that cover closed rings, where a place is inside if it is within an odd number of them. An area
 /// with only level and upright sides is covered exactly.

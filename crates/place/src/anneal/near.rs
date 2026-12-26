@@ -3,10 +3,14 @@
 use ecad_model::{Nm, Rect, to_mm};
 
 use super::Anneal;
-use crate::scene::{Scene, moved, overlap};
+use crate::scene::{Body, Scene, moved, overlap};
 
 /// Bodies closer than this look as if they belong in one row.
 const ROW: Nm = 1_500_000;
+/// The same for bodies of one size.
+const ROW_OF_ALIKE: Nm = 2_500_000;
+/// Sizes that differ by less are one.
+const SAME: Nm = 10_000;
 /// From here on two bodies look apart on purpose instead of nearly in line.
 const OUT_OF_LINE: Nm = 600_000;
 
@@ -44,9 +48,16 @@ impl Anneal<'_> {
         }
         let halo = self.halo[a] + self.halo[b] - (apart - gap);
         let crowded = self.weights.halo * to_mm(halo.max(0));
+        crowded + self.out_of_row(a, b, side, (across, down))
+    }
+
+    /// People look for order: small parts next to each other are to be in line, and those that are alike side by side.
+    fn out_of_row(&self, a: usize, b: usize, side: usize, (across, down): (Nm, Nm)) -> f64 {
+        let is_alike = self.sizes[a] == self.sizes[b];
+        let is_far = across.max(down) >= if is_alike { ROW_OF_ALIKE } else { ROW };
         // Two that lie corner to corner are in no row.
-        if across.min(down) >= 0 || across.max(down) >= ROW || !(self.is_small[a] && self.is_small[b]) {
-            return crowded;
+        if is_far || across.min(down) >= 0 || !(is_alike || self.is_small[a] && self.is_small[b]) {
+            return 0.0;
         }
         let (one, other) = (self.boxes[side][a], self.boxes[side][b]);
         let off = |low: Nm, high: Nm, middle: Nm| low.abs().min(high.abs()).min((middle / 2).abs());
@@ -57,7 +68,13 @@ impl Anneal<'_> {
             off(low.x, high.x, low.x + high.x)
         };
         let off = (off - self.scene.grid).clamp(0, OUT_OF_LINE);
-        crowded + self.weights.tidy * off as f64 / OUT_OF_LINE as f64
+        let size = one.max - one.min;
+        let angle = |body: usize| self.scene.bodies[body].angle(self.spots[body].turn);
+        // Half a turn does not show.
+        if off == 0 && is_alike && (angle(a) - angle(b)).rem_euclid(180.0) < 0.1 {
+            return -self.weights.row * to_mm(size.x.min(size.y));
+        }
+        self.weights.tidy * off as f64 / OUT_OF_LINE as f64
     }
 
     /// How far one body would have to go to get off another.
@@ -114,9 +131,27 @@ fn separation(a: &Rect, b: &Rect) -> Nm {
     across.max(down)
 }
 
+/// A number for each size of a body, whichever way round it is.
+pub(super) fn sizes(scene: &Scene) -> Vec<usize> {
+    let mut known: Vec<[Nm; 2]> = Vec::new();
+    let mut number = |body: &Body| {
+        let whole = &body.poses[0].whole;
+        let r = whole[0].union(whole[1]);
+        let mut size = [r.max.x - r.min.x, r.max.y - r.min.y];
+        size.sort_unstable();
+        let is_same = |other: &[Nm; 2]| (0..2).all(|n| (other[n] - size[n]).abs() <= SAME);
+        known.iter().position(is_same).unwrap_or_else(|| {
+            known.push(size);
+            known.len() - 1
+        })
+    };
+    scene.bodies.iter().map(&mut number).collect()
+}
+
+/// Bodies further apart than this cost each other nothing.
 pub(super) fn reach(scene: &Scene, halos: &[Nm]) -> Nm {
     let halo = halos.iter().copied().max().unwrap_or(0);
-    ROW.max(scene.largest_gap() + 2 * halo)
+    ROW_OF_ALIKE.max(scene.largest_gap() + 2 * halo)
 }
 
 /// The room that the tracks of each body need to get away, by how many of its pins lead somewhere: one pitch of 0.4 mm
