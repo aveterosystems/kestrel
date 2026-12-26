@@ -214,7 +214,6 @@ impl Rules {
 impl NetRules {
     /// Whether a net has a figure of its own for this.
     pub fn asks_for(&self, constraint: Constraint) -> bool {
-        let mut all = super::RANGES.iter().zip(self.ranges());
-        all.any(|((_, known), range)| *known == constraint && !range.is_empty())
+        !self.range(constraint).is_empty()
     }
 }

@@ -40,6 +40,7 @@ impl Workspace {
     /// The nets or their classes have changed, so what was made ready no longer holds.
     pub(crate) fn rules_changed(&mut self, cx: &mut Context<Self>) {
         self.routing.world = None;
+        self.net_rules.forget_rules();
         self.get_ready_to_route(cx);
     }
 

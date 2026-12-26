@@ -68,7 +68,8 @@ pub struct NetRange {
 }
 
 impl NetRange {
-    fn is_empty(&self) -> bool {
+    /// Whether nothing is said.
+    pub fn is_empty(&self) -> bool {
         *self == Self::default()
     }
 
@@ -109,7 +110,15 @@ impl NetRules {
         ]
     }
 
-    fn range_mut(&mut self, constraint: Constraint) -> Option<&mut NetRange> {
+    /// What is asked for one of the rules. Nothing for those that a net can't have.
+    pub fn range(&self, constraint: Constraint) -> NetRange {
+        let mut all = RANGES.iter().zip(self.ranges());
+        let range = all.find(|((_, known), _)| *known == constraint);
+        range.map(|(_, range)| *range).unwrap_or_default()
+    }
+
+    /// The same to be changed. `None` for those that a net can't have.
+    pub fn range_mut(&mut self, constraint: Constraint) -> Option<&mut NetRange> {
         Some(match constraint {
             Constraint::TrackWidth => &mut self.track_width,
             Constraint::ViaDiameter => &mut self.via_diameter,

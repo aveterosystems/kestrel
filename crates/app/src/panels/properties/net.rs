@@ -1,6 +1,6 @@
-//! One net: how much copper it has and where, what it joins and what its class asks for.
+//! One net: what can be chosen for it, how much copper it has and where, and what it joins.
 
-use ecad_model::{NetId, Nm};
+use ecad_model::NetId;
 use ecad_text::unescape;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*};
 
@@ -11,19 +11,13 @@ use crate::{
         section::list_line,
         tables::cells::{areas, widths},
     },
-    widgets::rows::{cells, pairs, pairs_two, row, text, totals},
+    widgets::rows::{cells, pairs, row, text, totals},
     widgets::{icons, link},
     workspace::{Selection, View, Workspace},
 };
 
 impl Workspace {
-    pub(super) fn net_properties(&mut self, id: NetId, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let mut out = vec![self.net_heading(id, cx)];
-        out.extend(self.whole_net(id, window, cx));
-        out
-    }
-
-    fn net_heading(&self, id: NetId, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn net_heading(&self, id: NetId, cx: &mut Context<Self>) -> AnyElement {
         let design = &self.design;
         let class = design.class_name(id);
         let mut commands = self.net_commands();
@@ -56,16 +50,34 @@ impl Workspace {
 
     /// What is said of a net as a whole, below what is said of a piece of it.
     pub(super) fn whole_net(&mut self, id: NetId, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut out = self.net_choices(&[id], window, cx);
+        out.extend(self.net_facts(id, window, cx));
+        out
+    }
+
+    /// What can be chosen for one net or several.
+    pub(super) fn net_choices(
+        &mut self,
+        nets: &[NetId],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let mut out: Vec<_> = self.class_and_colour(nets, window, cx).into_iter().collect();
+        out.extend(self.net_rule_sections(nets, window, cx));
+        out
+    }
+
+    /// The copper a net has, and where it leads.
+    pub(super) fn net_facts(&mut self, id: NetId, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let design = self.design.clone();
         let net = design.net(id);
-        let mut out: Vec<_> = self.class_and_colour(&[id], window, cx).into_iter().collect();
+        let mut out = vec![];
         if design.has_board {
             out.push(self.net_totals(id, net, window, cx));
             out.extend(self.net_layers(id, net, window, cx));
         }
         out.extend(self.net_sheets(id, window, cx));
         out.push(self.net_pins(net, window, cx));
-        out.extend(self.net_rules(id, window, cx));
         out
     }
 
@@ -163,24 +175,5 @@ impl Workspace {
             .collect();
         pins.extend(self.cut_short_note(net.pins.len()));
         self.section("Connects", net.pins.len().to_string(), pins, window, cx)
-    }
-
-    /// What the class of the net asks for.
-    fn net_rules(&mut self, id: NetId, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let theme = self.theme.clone();
-        let design = self.design.clone();
-        let unit = self.unit();
-        let class = design.class_name(id);
-        let at = design.board.nets.get(id.0 as usize).map_or(0, |n| n.class) as usize;
-        let rules = design.board.classes.get(at)?;
-        let show = |v: Option<Nm>, digits| v.map_or("–".to_owned(), |v| unit.show(v as f64, digits));
-        let rows = vec![
-            row("Clearance", show(rules.clearance, 3)),
-            row("Track", show(rules.track_width, 3)),
-            row("Via", show(rules.via_size, 2)),
-            row("Hole", show(rules.via_drill, 2)),
-        ];
-        let body = vec![pairs_two(&theme, rows), self.command_link("rules", "All rules", cx)];
-        Some(self.section("Rules", class, body, window, cx))
     }
 }

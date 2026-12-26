@@ -51,6 +51,7 @@ mod symbol;
 mod track;
 mod variant;
 
+pub(crate) use area::JOINS;
 use ecad_model::NetId;
 use ecad_nets::Item as Drawn;
 use gpui::{
@@ -188,7 +189,7 @@ impl Workspace {
     }
 
     /// A link that runs a command.
-    fn command_link(&self, id: &'static str, name: &'static str, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn command_link(&self, id: &'static str, name: &'static str, cx: &mut Context<Self>) -> AnyElement {
         div()
             .mt(px(2.))
             .mb(px(6.))

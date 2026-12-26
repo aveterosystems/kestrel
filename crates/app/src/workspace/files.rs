@@ -13,6 +13,7 @@ use crate::{
     design::{Design, open::open_with},
     drawings::shows::BoardShows,
     editing::{RecoveryCopy, Then},
+    net_rules::NetRulesPanel,
     outlines::Outlines,
     settings::home::home,
     sheet_tools::SheetTools,
@@ -152,6 +153,7 @@ impl Workspace {
         self.export.open(&design);
         self.stack_page = StackPage::default();
         self.classes_page = ClassesPage::default();
+        self.net_rules = NetRulesPanel::default();
         self.signals_page = SignalsPage::default();
         self.testing_page = TestingPage::default();
         self.colouring = None;

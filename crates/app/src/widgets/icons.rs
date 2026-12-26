@@ -30,6 +30,8 @@ pub(crate) const MARK: &str = r##"<path fill="#000" stroke="none" transform="tra
 pub(crate) const CARET: &str = r#"<path d="M5.2 6.6 8 9.4l2.8-2.8" stroke-width="1.5"/>"#;
 /// The same for something folded, where nothing turns it.
 pub(crate) const CARET_SHUT: &str = r#"<path d="M6.6 5.2 9.4 8l-2.8 2.8" stroke-width="1.5"/>"#;
+/// Back to what a value was without one of its own.
+pub(crate) const CLEAR: &str = r#"<path d="M3 8a5 5 0 1 0 1.6-3.7M3 2v3h3"/>"#;
 pub(crate) const TICK: &str = r#"<path d="M4 8.2l2.8 2.8L12 5.4" stroke-width="1.6"/>"#;
 #[cfg(not(target_os = "macos"))]
 pub(crate) const MINIMISE: &str = r#"<path d="M4 8h8"/>"#;

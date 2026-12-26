@@ -12,17 +12,18 @@ use crate::{
 };
 
 impl Workspace {
-    /// All that is said of a net, with the nets that go with it below its totals.
+    /// All that is said of a net, with the nets that go with it below what can be chosen.
     pub(super) fn net_with_partners(
         &mut self,
         net: NetId,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
-        let mut out = self.net_properties(net, window, cx);
-        let partners = [self.other_half(net, window, cx), self.in_series(net, window, cx)];
-        let below = out.len().min(2);
-        out.splice(below..below, partners.into_iter().flatten());
+        let mut out = vec![self.net_heading(net, cx)];
+        out.extend(self.net_choices(&[net], window, cx));
+        out.extend(self.other_half(net, window, cx));
+        out.extend(self.in_series(net, window, cx));
+        out.extend(self.net_facts(net, window, cx));
         out
     }
 

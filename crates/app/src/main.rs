@@ -16,6 +16,7 @@
 //! - `dxf_import`: bringing a DXF drawing onto a layer of the board
 //! - `variants`: the ways one design is built, and which of them is shown and made
 //! - `net_classes`: which class nets are in, and the colours of nets and classes
+//! - `net_rules`: what single nets ask for themselves, such as widths, layers and how they are routed
 //! - `footprint_editor`: one footprint of a library by itself, in a view of its own
 //! - `symbol_editor`: one symbol of a library by itself, in a view of its own
 //! - `library_editor`: what those two editors share
@@ -66,6 +67,7 @@ mod layout;
 mod library_editor;
 mod measure;
 mod net_classes;
+mod net_rules;
 mod outlines;
 mod overlays;
 mod panels;
