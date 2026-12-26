@@ -6,95 +6,55 @@
 </h1>
 
 <p align="center">
-  <b>Circuit board design that shows voltage, current and heat on the copper itself.</b><br>
-  Free, and opens your KiCad projects as they are.
+  A free PCB editor for KiCad projects, with voltage drop, heat and signal simulation built in.
 </p>
 
 <p align="center">
   <a href="https://github.com/aveterosystems/kestrel/actions/workflows/ci.yml"><img src="https://github.com/aveterosystems/kestrel/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/for-macOS%20%7C%20Windows%20%7C%20Linux-f0b93a" alt="For macOS, Windows and Linux">
-  <img src="https://img.shields.io/badge/written%20in-Rust-f0b93a" alt="Written in Rust">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0--or--later-f0b93a" alt="Licence: GPL-3.0-or-later"></a>
 </p>
 
-<p align="center">
-  <a href="#what-it-does-today">What it does</a> &nbsp;&nbsp;
-  <a href="#try-it">Try it</a> &nbsp;&nbsp;
-  <a href="docs/PLAN.md">Plan</a> &nbsp;&nbsp;
-  <a href="#how-it-is-built">How it is built</a>
-</p>
+![A board coloured by temperature, in 2D and then in 3D. One chip goes from 0.5 W to 1.5 W and the hottest point rises from 53 °C to 86 °C](docs/images/heat.webp)
 
-![A circuit board turning slowly, its parts fading away to show how warm each spot of it gets](docs/images/turning.webp)
+Kestrel opens your KiCad project, lets you edit the schematic and the board, and saves back to the same files. You can also give a part a power or a current and see what that does to the copper, without exporting anything to another program.
 
-> [!WARNING]
-> Kestrel is in early development. You can open, check, simulate, export and rearrange real KiCad boards with it today, lay tracks by hand and draw schematics. No board has been made from its files. Keep your project in version control, and run KiCad's own checks before you order anything.
+Kestrel can take a board from schematic to Gerbers. It's still early, so keep your project in git and run KiCad's own checks before you order.
 
-## Why another one?
+## Simulation
 
-- **Nobody has to migrate.** Kestrel reads and writes KiCad's own files. What it does not understand, it keeps as it was written. A colleague on KiCad can carry on where you stopped.
-- **Simulation is part of the editor.** Voltage drop, current density, heat and track impedance are worked out from the real copper of the open board. There is nothing to export and no second project to keep in step.
-- **Made for people who do this all day.** Use the shortcuts you know from Altium Designer, OrCAD or KiCad. Every command is in one search box, and panels go where you drag them.
-- **It stays out of your way.** Long work never holds up the window.
+Tell it which part supplies a net and what the others draw, and it solves the voltage and current in every track, copper area and via. Give parts a power and it does the same for heat. If you don't have numbers yet, it assumes 100 mA per part so you can at least see where the thin spots are.
 
-![A KiCad board open in Kestrel, seen in 3D, with its layers on the left and what the checks found on the right](docs/images/board-3d.webp)
+![The 3.3 V net of a board coloured by voltage drop. Half an amp is typed in for one connector, the drop goes over its limit, and the current view marks the track with the highest current density](docs/images/voltage-drop.webp)
 
-## See where the heat goes
+For fast signals it calculates impedance and crosstalk along the track, and how much of the edge is lost each time the signal changes layer. Here one via loses up to 16 %, because the nearest ground via is too far away for the return current. Adding one beside it brings that down to 3 %:
 
-Give a part its power, and Kestrel solves how the heat spreads through every layer, the laminate and the air around the board.
+![A list of layer changes with the worst at 16 %. A ground via is placed next to it and the figure drops to 3 %](docs/images/ground-via.webp)
 
-![The heat on a board, painted on its copper, with the hottest point and the parts that cause it](docs/images/heat.webp)
+The voltage and impedance results agree well with published cases. Take temperatures as a guide: they've been checked against 178 published measurements, and about three quarters of the rises come within 20 %. [SIMULATION.md](docs/SIMULATION.md) and [RETURN_PATHS.md](docs/RETURN_PATHS.md) have the methods, the comparisons and the places where it gets things wrong.
 
-## See what the copper costs you
+## Routing
 
-Say which part draws what, and see how much voltage is lost on the way there and back, through every track, copper area and via.
+Tracks walk around obstacles or push them aside. While you route, the panel shows the clearance you have left and how much current the track can carry, and you can change the width, via size or layers without stopping.
 
-![Voltage drop on the 3.3 V net of a ten-layer board with 1,120 parts](docs/images/voltage-drop.webp)
+![Routing a track round a chip to the pad it belongs to, with its length, clearance and current in the panel](docs/images/routing.webp)
 
-Every result says what it takes for granted. Treat temperatures as a guide for now: some come out well off what has been measured, and mending that is under way. [How the solvers work, and where they fall short](docs/SIMULATION.md).
+## Your KiCad files
 
-## Follow a net anywhere
+There's nothing to import. Kestrel only rewrites the parts of a file you changed, so your diffs stay small, and anything it doesn't recognise is left as it was. Someone else on the project can carry on using KiCad.
 
-Click a net, and it lights up from where you clicked, on the board and in the schematic together. The panel says how long it is, on which layers, through how many vias, and what it joins.
+It also has the things you'd expect from a PCB editor: differential pairs, length tuning, design rule checks (including KiCad custom rules), symbol and footprint editors, a 3D view, a parts list, and Gerber, ODB++, IPC-2581, STEP and PDF output. [PARITY.md](docs/PARITY.md) goes through what Altium Designer and KiCad have and when each thing is planned here.
 
-![A 5 V net lit up across a ten-layer board, with its length, layers, sheets and parts beside it](docs/images/net.webp)
+## When not to use it
 
-## Know before the factory does
+- You need SPICE, an autorouter for the whole board, eye diagrams or plug-ins. Kestrel doesn't have them yet.
+- Your design is in Altium or Eagle. Import it into KiCad first.
+- You're on Windows or Linux and need it to be solid. The tests pass there, but it's developed on a Mac and nobody has properly used it on anything else. If you try it, [tell me how it went](https://github.com/aveterosystems/kestrel/issues).
 
-More than 100 kinds of check run in the background: clearance, creepage, holes, solder mask, silkscreen, lengths, pairs, courtyards, your own KiCad rules, and whether the board still matches its schematic. After an edit, only what is near it is checked again.
-
-![A board and its schematic side by side, with one part selected in both](docs/images/checks.webp)
-
-When the schematic changes, Kestrel lists what differs. You choose what to take over, and all of it is one undo step.
-
-![The window that lists what differs between schematic and board, with a switch for each change](docs/images/update-board.webp)
-
-## What it does today
-
-| Area | What you can do |
-|---|---|
-| **Files** | Opens KiCad projects, boards, schematics, libraries and custom rules · saves back to the same files · recovers your work after a crash |
-| **Views** | 2D and 3D, alone or beside the schematic · real part models · all layers, one, or the others dimmed · European or US symbols, whatever the files hold · dark, light and your own colours |
-| **Finding things** | Nets that light up on board and schematic together · one search box for parts, nets and commands · tables you can save as CSV · measuring |
-| **Editing the board** | Move, rotate, flip, align, space, group, copy, lock and delete · copper areas refilled after every edit · the board updated from its schematic · undo for all of it, with a history |
-| **Drawing schematics** | Wires, buses, labels, power symbols, child sheets and texts · drag with the wires following · numbering |
-| **Layer stack** | Copper layers added and removed, with everything on the board following · thickness, material and use of every layer, both halves kept alike · the track width and gap for each impedance on every layer · the spans that blind, buried and micro vias may have, kept to while routing and checked |
-| **Routing** | Tracks laid by hand that go round what is in the way, with vias, widths and corners by the rules · tracks and vias dragged with everything joined to them · a started track finished by itself |
-| **Checks** | Board, schematic, and what differs between them · custom KiCad rules |
-| **Simulation** | Voltage drop · current density · heat · track and pair impedance · crosstalk |
-| **Finding parts** | Every symbol and footprint of your libraries, searched as you type · symbol, footprint and 3D model side by side, checked against each other · parts from supplier zips, added to a library of your own |
-| **Factory files** | Gerber X2 · drill files and maps · positions · a parts list with your own columns, which warns about doubtful lines · in a folder or a zip file |
-| **Building by hand** | Goes through the parts list line by line, lights up where each part goes and which pad is first, and remembers what you have placed |
-| **The window** | Panels you can drag, fold and stack · saved layouts · shortcuts of Altium Designer, OrCAD or KiCad, and your own |
-
-**Planned:** results that follow the pointer while you draw, push and shove, differential pairs and length tuning, footprint, symbol and 3D model editors, eye diagrams and power network analysis, STEP, IPC-2581 and ODB++, import from Altium and Eagle, and plug-ins.
-
-The [plan](docs/PLAN.md) has the phases and what each must prove. The [comparison](docs/PARITY.md) goes through 167 abilities of Altium Designer and KiCad, one by one.
+[PLAN.md](docs/PLAN.md) has what's coming and in what order.
 
 ## Try it
 
-Downloads for macOS, Windows and Linux will be on the [releases page](https://github.com/aveterosystems/kestrel/releases), starting with version 0.1.0. Each release says how to open it the first time.
-
-To build it yourself, you need [Rust](https://rustup.rs), which picks the right version by itself. For all part models in 3D, have KiCad 10 installed.
+There are no downloads yet. They'll be on the [releases page](https://github.com/aveterosystems/kestrel/releases) from version 0.1.0. Until then you can build it with [Rust](https://rustup.rs):
 
 ```sh
 git clone https://github.com/aveterosystems/kestrel.git
@@ -103,46 +63,29 @@ cargo run --release -p ecad-app -- path/to/your/board.kicad_pro
 ```
 
 <details>
-<summary>What Linux needs first</summary>
+<summary>Linux packages</summary>
 
 ```sh
 sudo apt-get install libfontconfig-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev
 ```
 
-You also need a Vulkan driver for your graphics card.
+You also need a Vulkan driver.
 </details>
 
-No board at hand? `scripts/corpus.sh` fetches KiCad's own demo projects, about 1.5 GB, into `~/.cache/ecad-corpus`.
+Install KiCad 10 too if you want its 3D models. If you don't have a board to open, `scripts/corpus.sh` downloads KiCad's demo projects (about 1.5 GB) to `~/.cache/ecad-corpus`.
 
-| Press this first | To do this |
-|---|---|
-| <kbd>2</kbd> <kbd>3</kbd> | Tilt the board between flat and 3D |
-| <kbd>Ctrl</kbd> <kbd>K</kbd>, or <kbd>⌘</kbd> <kbd>K</kbd> on a Mac | Find any command, net or part |
-| <kbd>?</kbd> | See all shortcuts, choose another set or change them |
+Press <kbd>⌘</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> <kbd>K</kbd> on Windows and Linux) to find any command, net or part, <kbd>3</kbd> for 3D and <kbd>?</kbd> for the shortcuts. You can switch those to Altium's, OrCAD's or KiCad's.
 
-Kestrel is developed on a Mac. On Windows and Linux it is only built and tried by machine, so if you use it there, [tell us what you see](https://github.com/aveterosystems/kestrel/issues).
+## Code
 
-## How it is built
+It's written in Rust, with [GPUI](https://github.com/zed-industries/gpui) for the window and [wgpu](https://wgpu.rs) for the drawing. The engine is split into small crates that don't depend on the window, so you can use the KiCad parser or the solvers on their own. [ARCHITECTURE.md](docs/ARCHITECTURE.md) shows where everything is.
 
-Each part of the engine is a small crate that knows nothing of the window, so it can be used without one.
-
-```
-KiCad files → kicad → model → nets, connect, rules → check, fill, edit, update, fab
-                        │
-                        ├──→ sim       voltage, current, heat, impedance
-                        └──→ render → canvas → app
-```
-
-- **Lengths are whole nanometres**, and arcs stay arcs until they must be drawn.
-- **Every edit is a command** with undo, and changes only its own bytes in the file.
-- **Two GPU worlds, one window.** Boards are drawn with [wgpu](https://wgpu.rs) inside a [GPUI](https://github.com/zed-industries/gpui) window without a copy through the processor, thanks to [a small patch](vendor/README.md) that we keep here.
-
-[ARCHITECTURE.md](docs/ARCHITECTURE.md) says where to find everything, and the [rules for the code](AGENTS.md) are short. The most useful thing you can send is a board that Kestrel shows, checks or saves wrongly: open an [issue](https://github.com/aveterosystems/kestrel/issues) with the file, if you may share it, and what KiCad says.
+The most useful bug report is a board that Kestrel shows, checks or saves wrongly. If you can share the file, please [open an issue](https://github.com/aveterosystems/kestrel/issues) with it.
 
 ## Thanks and licence
 
-Kestrel stands on the work of the [KiCad](https://www.kicad.org) developers. About a fifth of the code follows KiCad's source, so that both programs read, connect and check a board in the same way. Those files name what they come from. Kestrel is a separate project, and KiCad does not endorse it.
+About a fifth of the code is ported from [KiCad](https://www.kicad.org), so that both programs read and check a board the same way. Each of those files says which KiCad file it came from. Kestrel is a separate project and isn't endorsed by KiCad.
 
-The boards in the pictures are [RoyalBlue54L Feather](https://www.crowdsupply.com/lords-boards/royalblue54l-feather) by Lord's Boards (CERN-OHL-P v2), the [Jetson AGX Thor baseboard](https://github.com/antmicro/jetson-agx-thor-baseboard) by [Antmicro](https://www.antmicro.com) (Apache 2.0), and KiCad's own demo `pic_programmer`. Loads and powers in them are made up.
+The boards in the pictures are [RoyalBlue54L Feather](https://www.crowdsupply.com/lords-boards/royalblue54l-feather) by Lord's Boards (CERN-OHL-P v2) and the Tiny Tapeout demo board by Psychogenic Technologies (Apache 2.0). The currents, powers and rise times on them are made up.
 
-Kestrel is free software under the [GNU General Public Licence, version 3 or later](LICENSE). The crates in `vendor` are under Apache 2.0.
+Kestrel is under the [GNU GPL, version 3 or later](LICENSE). The crates in `vendor` are under Apache 2.0.
