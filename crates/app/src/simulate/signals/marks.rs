@@ -14,7 +14,7 @@ use crate::{
         ResultKind,
         drawn_text::write,
         panel::FEW,
-        signals::{Place, Scope, judge::middle, rings},
+        signals::{Place, Scope, judge::middle, pins, rings},
     },
     theme::Theme,
     workspace::{View, Workspace},
@@ -57,11 +57,14 @@ impl Workspace {
             return None;
         }
         let seen: Vec<LayerId> = self.layers_on_show();
+        // The voltage of an edge is hard to see under anything else.
+        let is_running = self.edge_on_board().is_some();
         let marks = match self.simulation.lines.scope {
-            Scope::Line => self.marks().unwrap_or_default(),
-            Scope::Board => Marks::default(),
+            Scope::Line if !is_running => self.marks().unwrap_or_default(),
+            _ => Marks::default(),
         };
-        let rings = self.rings(&seen);
+        let rings = if is_running { vec![] } else { self.rings(&seen) };
+        let labels = self.pin_labels(&seen);
         let theme = self.theme.clone();
         let (flat, solid) = (self.board_canvas.clone(), self.board_3d.canvas.clone());
         // Fades in with the board.
@@ -88,6 +91,7 @@ impl Workspace {
                 };
                 draw(&marks, to, &theme, window, cx);
                 rings::draw(&rings, to, &theme, window, cx);
+                pins::draw(&labels, to, &theme, window, cx);
             },
         );
         Some(
@@ -150,7 +154,10 @@ impl Workspace {
     /// What the lines over the tracks mean, if there are any.
     pub(in crate::simulate) fn marks_legend(&self) -> Vec<Div> {
         let judged = &self.simulation.lines.judged;
-        if self.result_kind != ResultKind::Signals || self.simulation.lines.scope == Scope::Board {
+        if self.result_kind != ResultKind::Signals
+            || self.simulation.lines.scope == Scope::Board
+            || self.edge_on_board().is_some()
+        {
             return vec![];
         }
         let line = |how: Broken, name: &'static str| {

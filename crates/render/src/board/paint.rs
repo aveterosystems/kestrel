@@ -54,6 +54,8 @@ pub struct Painting {
     /// From one contour line to the next, as a share of the ramp. Zero for none.
     pub(crate) contour: f32,
     pub(crate) ramp: [Colour; 5],
+    /// How strongly it shows at least on a layer that is dimmed.
+    pub(crate) least: f32,
 }
 
 impl Painting {
@@ -62,14 +64,15 @@ impl Painting {
         Self { ramp, ..self }
     }
 
-    /// Whether the board shows through some of its colours. It is dimmed, so that they stand out from it.
-    pub(crate) fn is_glass(&self) -> bool {
-        self.ramp.iter().any(|colour| colour[3] < 1.0)
+    /// The same squares, nearly as strong on layers that are dimmed as on the active one, for what is followed from
+    /// layer to layer.
+    pub fn on_every_layer(self) -> Self {
+        Self { least: 0.85, ..self }
     }
 
     /// Whether it covers the whole board, so that there is nothing left to dim.
     pub(crate) fn covers(&self) -> bool {
-        !self.is_glass() && self.layers.iter().any(|l| l.1 == Through::Board)
+        self.layers.iter().any(|l| l.1 == Through::Board)
     }
 }
 
@@ -102,19 +105,7 @@ impl Scene {
             layers: runs,
             contour,
             ramp: RAMP,
+            least: 0.0,
         }
-    }
-
-    /// Makes squares ready to draw over the whole board, whichever layer is the active one.
-    pub fn paint_over(&self, squares: Vec<Square>, ramp: [Colour; 5]) -> Painting {
-        let first = self.board.copper().next().map(|l| (l, Through::Board, squares));
-        let mut painting = self.paint(&[], first.into_iter().collect(), 0.0);
-        let every = 0..painting.tiles.len() as u32;
-        painting.layers = self
-            .board
-            .copper()
-            .map(|l| (l, Through::Board, every.clone()))
-            .collect();
-        painting.in_colours(ramp)
     }
 }

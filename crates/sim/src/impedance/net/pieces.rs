@@ -18,8 +18,14 @@ const CLOSER: usize = 5;
 /// Planes are open around a hole by its pad and about this much.
 const AROUND_HOLE: f64 = 250_000.0;
 
-/// Of the track by itself, and against its partner.
-pub(super) type Ohms = [Option<f64>; 2];
+/// What a cut comes to.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Solved {
+    /// Ohms of the track by itself, and against its partner.
+    pub ohms: [Option<f64>; 2],
+    /// Seconds per metre of the track by itself.
+    pub delay: Option<f64>,
+}
 
 /// Where one cut goes, and what it stands for.
 #[derive(Clone)]
@@ -74,12 +80,12 @@ pub(super) fn samples(
     out
 }
 
-pub(super) fn join(board: &Board, net: NetId, samples: &[Sample], solved: &HashMap<Section, Ohms>) -> Vec<Piece> {
+pub(super) fn join(board: &Board, net: NetId, samples: &[Sample], solved: &HashMap<Section, Solved>) -> Vec<Piece> {
     let holes = holes(board, net);
     let mut out: Vec<Piece> = Vec::new();
     for sample in samples {
-        let ohms = sample.meeting.section.as_ref().and_then(|s| solved.get(s).copied());
-        let piece = piece(board, sample, ohms.unwrap_or_default(), &holes);
+        let found = sample.meeting.section.as_ref().and_then(|s| solved.get(s).copied());
+        let piece = piece(board, sample, found.unwrap_or_default(), &holes);
         match out.last_mut() {
             Some(last) if carries_on(board, last, &piece) => last.to = piece.to,
             _ => out.push(piece),
@@ -104,7 +110,8 @@ fn holes(board: &Board, net: NetId) -> Vec<(Point, f64)> {
         .collect()
 }
 
-fn piece(board: &Board, sample: &Sample, [impedance, pair]: Ohms, holes: &[(Point, f64)]) -> Piece {
+fn piece(board: &Board, sample: &Sample, solved: Solved, holes: &[(Point, f64)]) -> Piece {
+    let [impedance, pair] = solved.ohms;
     let track = &board.tracks[sample.track];
     let meeting = &sample.meeting;
     let middle = Point::new((sample.from.x + sample.to.x) / 2, (sample.from.y + sample.to.y) / 2);
@@ -117,6 +124,7 @@ fn piece(board: &Board, sample: &Sample, [impedance, pair]: Ohms, holes: &[(Poin
         to: sample.to,
         width: track.width,
         impedance,
+        delay: solved.delay,
         differential: pair.filter(|_| meeting.has_partner),
         apart: false,
         path: if at_hole { Return::AtHole } else { meeting.path },

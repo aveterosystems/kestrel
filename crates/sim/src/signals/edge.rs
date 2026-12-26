@@ -5,7 +5,7 @@
 //! followed in time. The one meant here rises as the sum of a bell curve, and its slope is that curve:
 //! exp(−t²/2σ²), with the energy ∫exp(−t²/σ²)dt. docs/RETURN_PATHS.md derives what follows.
 
-use std::f64::consts::PI;
+use std::f64::consts::{PI, SQRT_2};
 
 use super::planes::Number;
 use crate::impedance::LIGHT;
@@ -18,8 +18,6 @@ const LONG_RISE: f64 = 2.563_103;
 const STEP: f64 = 0.4;
 /// Past this many steps there is less than 0.001 % of the energy.
 const STEPS: usize = 8;
-/// So many follow an edge to its last echoes. What is left out grows with time, as the fading is made up for.
-const LONG_STEPS: usize = 12;
 /// All is worked out for a signal that fades by this much in each σ, and made up for afterwards. What
 /// comes a whole repetition late, and does not belong here, is then felt by less than a thousandth.
 const FADING: f64 = 0.5;
@@ -55,6 +53,22 @@ impl Edge {
         self.rise * LONG_RISE / RISE
     }
 
+    /// How far it has come at some moment, in seconds after its middle. It goes from nought to one.
+    pub(super) fn height(self, seconds: f64) -> f64 {
+        let away = seconds / (self.sigma() * SQRT_2);
+        // The error function by formula 7.1.26 of Abramowitz and Stegun, which is off by 1.5e-7 at most.
+        let t = 1.0 / (1.0 + 0.327_591_1 * away.abs());
+        let sum = [
+            1.061_405_429,
+            -1.453_152_027,
+            1.421_413_741,
+            -0.284_496_736,
+            0.254_829_592,
+        ];
+        let left = sum.iter().fold(0.0, |all, by| all * t + by) * t * (-away * away).exp() / 2.0;
+        if away < 0.0 { left } else { 1.0 - left }
+    }
+
     fn sigma(self) -> f64 {
         self.rise / RISE
     }
@@ -71,25 +85,6 @@ impl Edge {
                 hertz: turn / (2.0 * PI * self.sigma()),
             }
         })
-    }
-
-    /// The same frequencies in hertz. They have a part below zero, as the signal fades.
-    pub(super) fn frequencies(self) -> Vec<Number> {
-        self.parts(LONG_STEPS).map(|part| part.hertz).collect()
-    }
-
-    /// What each frequency counts for at some moment, in seconds after the middle of the edge. With what comes of one
-    /// volt at each of them, the real part of the sum is what comes of an edge from nought to one volt.
-    pub(super) fn weights(self, seconds: f64) -> Vec<Number> {
-        let time = Number::new(0.0, seconds / self.sigma());
-        // An edge is its slope added up, which divides each part by its turn.
-        let one = |part: Part| part.share * (time * part.turn).exp() / (Number::I * part.turn * (2.0 * PI).sqrt());
-        self.parts(LONG_STEPS).map(one).collect()
-    }
-
-    /// From before the edge comes until its echoes would begin to repeat, in seconds after its middle.
-    pub(super) fn span(self) -> [f64; 2] {
-        [-3.5, 10.0].map(|sigmas| sigmas * self.sigma())
     }
 
     /// The energy that has come out when the edge is over, for one unit that goes in. `waves` says what
@@ -156,23 +151,6 @@ mod tests {
             let passed = EDGE.passed(|f| Some(vec![(late(f, 0.0) + late(f, by)) * 0.5])).unwrap();
             assert!((passed - 0.25).abs() < 1e-3, "{by}: {passed}");
         }
-    }
-
-    #[test]
-    fn added_up_it_is_a_step_from_nought_to_one() {
-        let at = |seconds: f64, by: f64| -> f64 {
-            let all = EDGE.weights(seconds).into_iter().zip(EDGE.frequencies());
-            all.map(|(weight, hertz)| (weight * late(hertz, by)).re).sum()
-        };
-        // 20 and 80 % are the rise time apart by definition, and 2.275 % is two σ before the middle.
-        let half = EDGE.rise / 2.0;
-        for (seconds, wanted) in [(0.0, 0.5), (-half, 0.2), (half, 0.8), (-2.0 * EDGE.sigma(), 0.022_75)] {
-            assert!((at(seconds, 0.0) - wanted).abs() < 1e-3, "{seconds}");
-            let late = seconds + 3.0 * EDGE.sigma();
-            assert!((at(late, 3.0) - wanted).abs() < 1e-3, "{seconds} later");
-        }
-        let [from, to] = EDGE.span();
-        assert!(at(from, 0.0).abs() < 1e-3 && (at(to, 0.0) - 1.0).abs() < 1e-3);
     }
 
     #[test]

@@ -3,6 +3,7 @@
 use ecad_model::Nm;
 use serde::{Deserialize, Serialize};
 
+use super::drives::Drive;
 use super::protocols::{Carried, Protocol, can_be};
 
 /// The impedance each line should have, and the frequency its loss is shown at.
@@ -21,6 +22,9 @@ pub struct Signals {
     /// Which protocol was set on which nets and net classes.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub carried: Vec<Carried>,
+    /// What drives a net and what hangs on its pins.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub drives: Vec<Drive>,
     #[serde(skip_serializing_if = "Profile::are_usual")]
     pub profiles: Vec<Profile>,
 }
@@ -101,6 +105,7 @@ impl Default for Signals {
             edges: vec![],
             protocols: vec![],
             carried: vec![],
+            drives: vec![],
             profiles: Profile::usual(),
         }
     }

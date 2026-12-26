@@ -39,6 +39,8 @@ impl Workspace {
                 Figure::NewProtocol => "Name",
                 Figure::NewProtocolEdge => "ps",
                 Figure::CablePins(_) => "All",
+                Figure::SeriesOhms(_) => "None",
+                Figure::EndOhms(..) | Figure::EndFarads(..) => "Open",
                 _ => "–",
             };
             let made = cx.new(|cx| {
@@ -177,6 +179,9 @@ impl Workspace {
             | Figure::Hertz
             | Figure::WidthOhms(_)
             | Figure::WidthGap(_) => self.signal_figure_typed(what, typed, cx),
+            Figure::DriverOhms(_) | Figure::SeriesOhms(_) | Figure::EndOhms(..) | Figure::EndFarads(..) => {
+                self.wiring_figure_typed(what, typed, cx)
+            }
             // They count together, once both are there.
             Figure::NewProtocol | Figure::NewProtocolEdge => true,
         };

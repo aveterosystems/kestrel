@@ -43,7 +43,6 @@ impl Workspace {
     pub(super) fn board_signal_sections(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut out = vec![];
         out.extend(self.layer_changes(window, cx));
-        out.extend(self.passing_section(window, cx));
         out.extend(self.unknown_changes(window, cx));
         out.push(self.signal_list(window, cx));
         out.push(self.class_protocols(window, cx));

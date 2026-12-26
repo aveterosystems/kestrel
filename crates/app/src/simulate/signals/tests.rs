@@ -41,6 +41,7 @@ fn line(net: NetId, ohms: &[Option<f64>], y: i64) -> (NetId, AlongNet) {
         width: 200_000,
         impedance: *z,
         differential: z.map(|z| z * 2.),
+        delay: z.map(|_| 6e-9),
         apart: false,
         path: if z.is_some() { Return::Whole } else { Return::Missing },
         planes: [None; 2],

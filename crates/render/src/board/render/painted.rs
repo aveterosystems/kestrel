@@ -52,7 +52,14 @@ impl Renderer {
             Through::Nets => {
                 g.layers[layer] = mine;
                 g.layers[LIT] = mine;
-                if p.0 == view.active { 1.0 } else { self.levels[layer][0] }
+                let level = self.levels[layer][0];
+                let least = self.painting.as_ref().map_or(0.0, |p| p.painting.least);
+                match p.0 == view.active {
+                    true => 1.0,
+                    // A layer that is hidden stays so.
+                    false if level > 0.0 => level.max(least),
+                    false => 0.0,
+                }
             }
             Through::Copper => {
                 g.layers[layer] = mine;

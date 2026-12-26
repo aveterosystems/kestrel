@@ -24,7 +24,7 @@ impl Workspace {
         let mut out = vec![];
         if let Some(signal) = chosen.filter(|_| lines.problems.is_empty()) {
             out.extend(self.speed_section(signal, window, cx));
-            out.extend(self.passing_section(window, cx));
+            out.push(self.edge_section(signal, window, cx));
             out.push(self.target_section(signal, window, cx));
             if let Some(found) = &found {
                 out.extend(self.worst_places(window, cx));
@@ -211,6 +211,11 @@ impl Workspace {
         }
         let smooth = "Assumes smooth copper. Real copper loses more above a few GHz.";
         let mut words = vec![smooth.to_owned()];
+        if let Some(Ok(_)) = self.simulation.lines.running.course {
+            let left_out =
+                "Edge along the track: vias count as delay only. No loss, no crosstalk. A series part ends the net.";
+            words.push(left_out.into());
+        }
         words.extend(along.assumptions.iter().cloned());
         for more in answer.iter().flat_map(|a| &a.trust.assumptions) {
             if !words.contains(more) {
@@ -260,7 +265,7 @@ pub(super) fn plain(v: f64) -> String {
     ((v * 1000.).round() / 1000.).to_string()
 }
 
-fn seconds(v: f64) -> String {
+pub(super) fn seconds(v: f64) -> String {
     if v < 1e-9 {
         format!("{} ps", figure_of(v * 1e12))
     } else {
