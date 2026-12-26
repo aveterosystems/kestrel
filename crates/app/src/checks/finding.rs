@@ -167,9 +167,11 @@ impl Finding {
         }
     }
 
-    /// It says more than all others of its kind.
-    pub(crate) fn has_own_text(&self) -> bool {
-        self.text != self.kind.title()
+    /// What it says beyond the title of its kind, if anything.
+    pub(crate) fn own_text(&self) -> Option<&str> {
+        let own = self.text.strip_prefix(self.kind.title()).unwrap_or(&self.text);
+        let own = own.trim_start_matches([':', ' ']);
+        (!own.is_empty()).then_some(own)
     }
 
     pub(crate) fn is_accepted(&self) -> bool {

@@ -1,7 +1,7 @@
 //! Asking the solver, and taking in its answers.
 
 use ecad_model::NetId;
-use ecad_sim::{Aim, Background, Failure, News, Problem, Study};
+use ecad_sim::{Aim, Background, Failure, News, Problem, Setup, Study};
 use gpui::Context;
 
 use crate::{
@@ -35,6 +35,7 @@ impl Workspace {
     pub(super) fn show_net_results(&mut self, net: NetId, cx: &mut Context<Self>) {
         self.simulation.net = Some(net);
         self.simulation.choose = true;
+        self.ask_solver(cx);
         self.paint_results(cx);
         cx.notify();
     }
@@ -42,7 +43,8 @@ impl Workspace {
     /// Asks the solver, unless it has already answered this or is working on it.
     pub(super) fn ask_solver(&mut self, cx: &mut Context<Self>) {
         let simulation = &mut self.simulation;
-        let Some(study) = simulation.study(self.result_kind).filter(|_| self.design.has_board) else {
+        let question = simulation.question_about(self.result_kind, &self.design);
+        let Some((setup, study)) = question.filter(|_| self.design.has_board) else {
             if let Some(e) = &simulation.engine {
                 e.0.stop();
             }
@@ -52,23 +54,23 @@ impl Workspace {
         };
         let known = simulation
             .answer(self.result_kind)
-            .is_some_and(|a| a.results.last && a.setup == simulation.setup);
-        let asked = simulation.question.as_ref().is_some_and(|(setup, was)| {
-            *setup == simulation.setup && (*was == study || (*was == Study::Both && simulation.problems.is_empty()))
+            .is_some_and(|a| a.results.last && a.setup == setup);
+        let asked = simulation.question.as_ref().is_some_and(|(asked, was)| {
+            *asked == setup && (*was == study || (*was == Study::Both && simulation.problems.is_empty()))
         });
         if known || asked {
             return;
         }
         simulation.asked += 1;
-        simulation.question = Some((simulation.setup.clone(), study));
+        simulation.question = Some((setup.clone(), study));
         simulation.step = Some("Starting");
-        // The test clock allows no other threads, so there a test answers the question itself.
-        if cfg!(not(test)) {
-            self.send_to_solver(study, cx);
+        // The test clock allows no other threads, so there a test answers the question itself, but for a trial by hand.
+        if cfg!(not(test)) || std::env::var_os("TRY_STEPS").is_some() {
+            self.send_to_solver(setup, study, cx);
         }
     }
 
-    fn send_to_solver(&mut self, study: Study, cx: &mut Context<Self>) {
+    fn send_to_solver(&mut self, setup: Setup, study: Study, cx: &mut Context<Self>) {
         let simulation = &mut self.simulation;
         if simulation.engine.is_none() {
             let (send, news) = async_channel::unbounded();
@@ -95,7 +97,7 @@ impl Workspace {
             simulation.engine = Some((engine, listen));
         }
         if let Some((e, _)) = &simulation.engine {
-            e.ask(&self.design.board, simulation.setup.clone(), study, Aim::default());
+            e.ask(&self.design.board, setup, study, Aim::default());
         }
     }
 
@@ -115,9 +117,12 @@ impl Workspace {
                 if results.last {
                     (simulation.step, simulation.question) = (None, None);
                 }
+                // A setup that the user completes is asked about at once, so this is about the one there is.
+                let is_trial = simulation.study(self.result_kind).is_none();
                 let answer = |setup| Answer {
                     results: results.clone(),
                     setup,
+                    is_trial,
                 };
                 if results.power.is_some() {
                     simulation.power = Some(answer(setup.clone()));

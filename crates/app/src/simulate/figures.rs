@@ -78,6 +78,7 @@ pub(crate) fn show(what: ResultKind, v: f64) -> String {
 pub(super) fn millivolts(v: f64) -> String {
     match v.abs() {
         a if a >= 1. => format!("{v:.2} V"),
+        a if a > 0. && a < 1e-4 => format!("{:.3} mV", v * 1e3),
         a if a < 0.01 => format!("{:.2} mV", v * 1e3),
         _ => format!("{:.1} mV", v * 1e3),
     }

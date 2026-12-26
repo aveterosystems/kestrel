@@ -28,7 +28,7 @@ pub(super) const NOTCH: f64 = 0.14;
 /// And how long the board takes to turn over.
 const TURN: f64 = 0.34;
 
-/// What stays in view when the canvas changes size, until the user moves the view.
+/// What stays in view when the window or the drawings on show change, until the user moves the view.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Held {
     All,
@@ -43,6 +43,8 @@ pub(crate) struct Eye {
     /// All there is to see, which fitting shows.
     all: Rect,
     held: Held,
+    /// The canvas is about to change size, and the drawing is to stay where it is in the window for once.
+    stays: bool,
     pub(super) flight: Option<Flight>,
     /// When it began to turn over, if it is doing so.
     turning: Option<Instant>,
@@ -70,6 +72,7 @@ impl Eye {
             camera: Camera::fit(all, [1000, 1000], MARGIN, false),
             all,
             held: Held::All,
+            stays: false,
             flight: None,
             turning: None,
             size: [0; 2],
@@ -142,9 +145,11 @@ impl Eye {
             }
             self.ratio = ratio;
         }
+        let stays = std::mem::take(&mut self.stays);
         if self.size != size {
             self.size = size;
             match self.held {
+                _ if stays => {}
                 Held::All => (self.camera, self.flight) = (self.whole(), None),
                 // A drawing that was out of sight had next to no size when it was told where to look.
                 Held::Area(area, most) => {
@@ -268,6 +273,20 @@ impl Eye {
     pub(crate) fn pan(&mut self, by: [f64; 2]) {
         (self.held, self.flight) = (Held::Nothing, None);
         self.camera.pan(self.pixel(by));
+    }
+
+    /// Leaves everything where it is in the window, though the middle of the canvas goes somewhere else there.
+    pub(crate) fn stay(&mut self, middle_went: [f64; 2]) {
+        if self.size[0] == 0 {
+            return;
+        }
+        self.stays = true;
+        let by = self.pixel(middle_went.map(|v| -v));
+        self.camera.pan(by);
+        if let Some(f) = &mut self.flight {
+            f.from.pan(by);
+            f.to.pan(by);
+        }
     }
 
     pub(crate) fn zoom_at(&mut self, at: [f64; 2], factor: f64) {

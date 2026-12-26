@@ -36,6 +36,16 @@ impl Workspace {
         }
     }
 
+    /// Whether running a command does something from here, if need be by going over to its view first. The steps of
+    /// a job do nothing without the job.
+    pub(crate) fn can_be_reached(&self, command: &Command) -> bool {
+        let is_step = matches!(
+            command.place,
+            Place::Routing | Place::Tuning | Place::Assembly | Place::Footprint | Place::Symbol
+        );
+        !is_step || self.applies_here(command)
+    }
+
     pub(crate) fn is_available(&self, id: &str) -> bool {
         index(id).is_some_and(|i| COMMANDS[i].ready)
             && self.why_not(id).is_none()

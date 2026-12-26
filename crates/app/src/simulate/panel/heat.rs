@@ -12,7 +12,7 @@ impl Workspace {
     pub(super) fn heat_sections(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = self.theme.clone();
         let heat = self.simulation.heat.as_ref();
-        let stale = heat.is_some_and(|a| a.setup != self.simulation.setup);
+        let stale = heat.is_some_and(|a| a.setup != self.simulation.completed(&self.design));
         let heat = heat.and_then(|a| a.results.heat.clone());
         let all = self.warm_parts();
         let titles = [(0., "Part"), (-62., "°C"), (70., "Watts")];

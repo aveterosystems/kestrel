@@ -98,7 +98,7 @@ impl Workspace {
             Place::Sheet { sheet, .. } => rows.push(row("Sheet", self.design.sheet_name(sheet).to_owned())),
         }
         let mut out = vec![];
-        if finding.has_own_text() {
+        if finding.own_text().is_some() {
             out.push(
                 div()
                     .mb(px(6.))

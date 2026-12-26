@@ -56,6 +56,8 @@ fn numbers_keep_three_figures() {
     ] {
         assert_eq!(figure_of(v), wanted);
     }
+    assert_eq!(millivolts(0.000_012_3), "0.012 mV");
+    assert_eq!(millivolts(0.), "0.00 mV");
     assert_eq!(millivolts(0.0043), "4.30 mV");
     assert_eq!(millivolts(0.043), "43.0 mV");
     assert_eq!(millivolts(-1.5), "-1.50 V");
@@ -79,6 +81,9 @@ fn a_real_board_is_solved_and_its_setup_kept(cx: &mut TestAppContext) {
         loads.sort();
         assert_eq!(loads, ["U1", "U2", "U4", "U6"]);
         assert!(w.simulation.study(ResultKind::Drop).is_none());
+        // Before anything is said, the holes that the file leaves out are the smallest the board setup allows.
+        let trial = w.simulation.question.as_ref().unwrap().0.clone();
+        assert_eq!((trial.copper.unset_hole_mm, trial.loads.len()), (Some(0.2), 4));
         let u1 = part("U1");
         w.figure_typed(Figure::Volts(vdd), "3.3", cx);
         w.figure_typed(Figure::Takes(vdd, u1), "300m", cx);
@@ -171,17 +176,51 @@ fn the_example_is_solved_again_when_a_figure_changes(cx: &mut TestAppContext) {
         let (lost, part, _) = w.simulation.worst("VDD").unwrap();
         assert_eq!(part, first.1);
         assert!((lost / first.0 - 5.).abs() < 0.01, "{lost} {}", first.0);
-        // Without any figures there is nothing to solve, and nothing to look at.
+        // Without any figures every part takes the same, which is not kept.
         let u1 = load(w);
         assert!(w.simulation.rail().unwrap().loads.contains(&u1));
         w.simulation.setup.loads.truncate(1);
         let last = w.simulation.setup.loads[0].from.part.clone();
         let last = w.design.facts.part_of[&*last];
         w.figure_typed(Figure::Takes(vdd, last), "", cx);
-        assert!(w.simulation.study(ResultKind::Drop).is_none() && w.simulation.question.is_none());
+        assert!(w.simulation.study(ResultKind::Drop).is_none() && w.simulation.setup.loads.is_empty());
+        let asked = &w.simulation.question.as_ref().unwrap().0.loads;
+        assert!(asked.len() > 1 && asked.iter().all(|l| l.draws == ecad_sim::Demand::Amps(0.1)));
         w.set_view(View::Board, cx);
         assert!(w.simulation.shown.is_none());
         assert_eq!(painted(w, cx), [false; 2]);
+    });
+}
+
+#[gpui::test]
+fn a_net_without_currents_says_what_it_would_lose(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    view.update(cx, |w, cx| {
+        w.simulation.setup.loads.clear();
+        let vdd = w.design.board.net("VDD").unwrap();
+        w.simulate(ResultKind::Drop, cx);
+        w.show_net_results(vdd, cx);
+    });
+    solve(&view, cx);
+    let (first, part) = view.update(cx, |w, cx| {
+        assert_eq!(w.simulation.problems, vec![]);
+        // It is on the board and in the panel, but nothing passes or fails by it and nothing of it is saved.
+        assert_eq!(painted(w, cx), [true; 2]);
+        assert!(w.simulation.worst("VDD").is_none() && w.simulation.setup.loads.is_empty());
+        let answer = w.simulation.power.as_ref().unwrap();
+        let (lost, part, _) = answer.worst("VDD").unwrap();
+        assert!(answer.is_trial && lost > 0.);
+        // One part with a current of its own ends the trial.
+        let (vdd, at) = (w.simulation.net.unwrap(), w.design.facts.part_of[&*part]);
+        w.figure_typed(Figure::Takes(vdd, at), "0.1", cx);
+        (lost, part)
+    });
+    solve(&view, cx);
+    view.update(cx, |w, _| {
+        let (lost, only, _) = w.simulation.worst("VDD").unwrap();
+        assert_eq!(only, part);
+        // Alone it loses less, as nothing else goes the same way.
+        assert!(lost < first, "{lost} {first}");
     });
 }
 

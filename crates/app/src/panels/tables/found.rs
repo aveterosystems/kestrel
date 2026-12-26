@@ -6,12 +6,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ecad_model::Severity;
+use ecad_text::plain;
 
 use crate::{
     checks::finding::{Finding, Findings, Kind, Place},
     layout::TableTab,
     panels::tables::{
-        cells::{Cell, Tone, with_marks},
+        cells::{Cell, with_marks},
         columns::{Column, Table, col, num},
     },
 };
@@ -79,7 +80,7 @@ impl Table<'_> {
     pub(super) fn finding_cell(&self, row: usize, column: usize) -> Option<Cell> {
         let found = self.found?;
         let finding = found.findings.all.get(row)?;
-        let plain = |text: String| Cell {
+        let words = |text: String| Cell {
             text,
             ..Default::default()
         };
@@ -88,26 +89,21 @@ impl Table<'_> {
             "Finding" => Cell {
                 number: Some(-f64::from(finding.severity as u8)),
                 mark: Some(finding.severity),
-                // The heading has just said it.
-                tone: if found.is_grouped() && !finding.has_own_text() {
-                    Tone::Muted
-                } else {
-                    Tone::Plain
-                },
                 ..with_marks(finding.text.clone())
             },
+            "Between" if self.leaves_out(0) => self.under_heading(finding),
             "Between" => with_marks(finding.between_words()),
             "Actual" => Cell {
                 number: Some(finding.found.map_or(-1., |found| found.number())),
-                ..plain(actual)
+                ..words(actual)
             },
             "Needs" => Cell {
                 number: Some(finding.wanted.map_or(-1., |wanted| wanted.amount.number())),
-                ..plain(needs)
+                ..words(needs)
             },
-            "Set by" => plain(finding.rule.as_ref().map_or(String::new(), |rule| rule.0.clone())),
+            "Set by" => words(finding.rule.as_ref().map_or(String::new(), |rule| rule.0.clone())),
             _ => match finding.place {
-                Place::Sheet { sheet, .. } => plain(self.design.sheet_name(sheet).to_owned()),
+                Place::Sheet { sheet, .. } => words(self.design.sheet_name(sheet).to_owned()),
                 Place::Board { layer: Some(layer), .. } => Cell {
                     text: self.design.layer_name(layer).to_owned(),
                     swatches: vec![layer],
@@ -116,6 +112,27 @@ impl Table<'_> {
                 Place::Board { layer: None, .. } => Cell::default(),
             },
         })
+    }
+
+    /// What a row says first when its kind is named above it: what it is about, and then only what is its own.
+    fn under_heading(&self, finding: &Finding) -> Cell {
+        let own = finding.own_text().unwrap_or_default();
+        let (text, aside) = match finding.between.is_empty() {
+            true if own.is_empty() => (finding.text.clone(), ""),
+            true => (own.to_owned(), ""),
+            false => (finding.between_words(), own),
+        };
+        Cell {
+            mark: Some(finding.severity),
+            aside: plain(aside),
+            ..with_marks(text)
+        }
+    }
+
+    /// Whether a column is not shown, as the heading over the rows says the same. It still counts for sorting,
+    /// filtering and saving. What is wrong in a schematic is a sentence of its own in every row, so that stays.
+    pub(super) fn leaves_out(&self, column: usize) -> bool {
+        column == 0 && self.tab == TableTab::Drc && self.found.as_ref().is_some_and(Found::names_kind)
     }
 
     pub(super) fn lets_through(&self, row: u32) -> bool {
@@ -161,6 +178,11 @@ impl Found<'_> {
     /// One kind alone needs no heading.
     fn is_grouped(&self) -> bool {
         self.by_kind && !matches!(self.show, Show::Kind(_))
+    }
+
+    /// The kind of each row stands over it: in a heading, or in the choice of what is listed.
+    fn names_kind(&self) -> bool {
+        self.by_kind || matches!(self.show, Show::Kind(_))
     }
 }
 

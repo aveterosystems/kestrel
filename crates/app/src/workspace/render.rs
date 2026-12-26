@@ -51,6 +51,7 @@ impl Render for Workspace {
             self.frame.make_feet([first, self.design.has_board]);
         }
         let step = self.sliding.step(&self.frame, window, cx);
+        self.keep_drawings_still(&step, cx);
         let mut panels = vec![];
         for (list, leaving) in [(&step.leaving, true), (&step.now.panels, false)] {
             for (p, tabs, r) in list {

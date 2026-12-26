@@ -6,7 +6,11 @@ use gpui::Context;
 
 use crate::{
     drawings::{DrawingId, pointer::UnderPointer},
-    simulate::{ResultKind, figures::show, is_ground, rail},
+    simulate::{
+        ResultKind,
+        figures::{millivolts, show},
+        is_ground, rail, volts_of,
+    },
     workspace::Workspace,
 };
 
@@ -18,7 +22,8 @@ impl Workspace {
             return self.signal_note(at);
         }
         let shown = self.simulation.shown.as_ref()?;
-        let results = &self.simulation.answer(shown.what)?.results;
+        let answer = self.simulation.answer(shown.what)?;
+        let results = &answer.results;
         let design = &self.design;
         let active = design.facts.copper.get(self.board_shows.layer).copied()?;
         if shown.what == ResultKind::Heat {
@@ -41,6 +46,13 @@ impl Workspace {
         Some(if shown.what == ResultKind::Current {
             UnderPointer {
                 name: show(shown.what, density),
+                about: format!("On {name}"),
+            }
+        } else if answer.is_trial {
+            // The volts at the source are made up there, and what is lost on the way is not.
+            let fed = volts_of(answer, power, &self.full_net_name(net)).unwrap_or_default();
+            UnderPointer {
+                name: format!("{} lost", millivolts((fed.abs() - volts.abs()).abs())),
                 about: format!("On {name}"),
             }
         } else {
@@ -77,6 +89,7 @@ impl Workspace {
                     self.flash(format!("{name} has no pin on {about}."), cx);
                 } else if rail.source != Some(p) && !rail.loads.contains(&p) {
                     rail.loads.insert(0, p);
+                    self.ask_solver(cx);
                     self.flash(format!("Give {name} a current in the list."), cx);
                 }
             }

@@ -10,10 +10,14 @@ use crate::{
         figures::{millivolts, show},
         is_ground,
         signals::Scope,
+        trial::EACH_IN_WORDS,
     },
     widgets::icons,
     workspace::Workspace,
 };
+
+/// What makes a trial the real thing.
+const GIVE_CURRENTS: &str = "Give the parts their own currents for the real figure.";
 
 impl Workspace {
     pub(super) fn results_heading(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -31,7 +35,9 @@ impl Workspace {
                 vec![],
             );
         }
-        let Some(answer) = simulation.answer(self.result_kind) else {
+        // A trial is about one net only, and the next one may be on its way.
+        let answer = simulation.answer(self.result_kind);
+        let Some(answer) = answer.filter(|a| !a.is_trial || simulation.step.is_none()) else {
             return match simulation.step {
                 Some(step) => self.heading("Solving…", format!("{step}."), vec![]),
                 None => {
@@ -44,14 +50,16 @@ impl Workspace {
         let found = match self.result_kind {
             ResultKind::Heat => self.hottest_point(answer, cx),
             ResultKind::Current => self.busiest_place(answer, net, cx),
-            _ => self.most_lost(net, cx),
+            _ => self.most_lost(answer, net, cx),
         };
         found.unwrap_or_else(|| {
             let full = self.full_net_name(net);
-            let about = if is_ground(&full) {
-                "The way back to the sources. The colours show how far it rises."
+            let about = if is_ground(&full) && answer.is_trial {
+                format!("The way back to the sources. The colours show how far it rises with {EACH_IN_WORDS} into each part.")
+            } else if is_ground(&full) {
+                "The way back to the sources. The colours show how far it rises.".to_owned()
             } else {
-                "Nothing takes current from this net yet."
+                "Nothing takes current from this net yet.".to_owned()
             };
             self.heading(net_short(&full), about, vec![])
         })
@@ -67,15 +75,20 @@ impl Workspace {
     fn busiest_place(&self, answer: &Answer, net: NetId, cx: &mut Context<Self>) -> Option<AnyElement> {
         let power = answer.results.power.as_ref()?;
         let worst = power.worst.iter().find(|w| w.net == net)?;
-        let about = format!("Busiest place,{}. {}.", self.near_part(worst.at), worst.cause);
+        let mut about = format!("Busiest place,{}. {}.", self.near_part(worst.at), worst.cause);
+        if answer.is_trial {
+            about += &format!(" This is with {EACH_IN_WORDS} into each part. {GIVE_CURRENTS}");
+        }
         let buttons = self.place_buttons(worst.at, worst.layer, cx);
         Some(self.heading(show(ResultKind::Current, worst.density), about, buttons))
     }
 
     /// The part of the net that loses the most voltage.
-    fn most_lost(&self, net: NetId, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (lost, part, volts) = self.simulation.worst(&self.full_net_name(net))?;
-        let back = self.supply_of(net).is_some_and(|s| s.to.is_some());
+    fn most_lost(&self, answer: &Answer, net: NetId, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let name = self.full_net_name(net);
+        let (lost, part, volts) = answer.worst(&name)?;
+        let mut sources = answer.setup.sources.iter();
+        let back = sources.any(|s| s.from.net == name && s.to.is_some());
         let way = if back { " and back" } else { "" };
         let within = if lost <= MOST_LOST * volts.abs() {
             "Within"
@@ -88,7 +101,11 @@ impl Workspace {
                 .on_click(cx.listener(move |this, _, _, cx| this.show_part(p, cx)))
         });
         let limit = MOST_LOST * 100.;
-        let about = format!("Lost on the way to {part}{way}. {within} the {limit:.0}% limit.");
+        let about = if answer.is_trial {
+            format!("Lost on the way to {part}{way} with {EACH_IN_WORDS} into each part. {GIVE_CURRENTS}")
+        } else {
+            format!("Lost on the way to {part}{way}. {within} the {limit:.0}% limit.")
+        };
         Some(self.heading(millivolts(lost), about, buttons.into_iter().collect()))
     }
 
