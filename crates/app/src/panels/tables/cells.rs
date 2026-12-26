@@ -41,6 +41,8 @@ pub(crate) struct Cell {
     /// A mark for how bad it is goes before the text.
     pub mark: Option<Severity>,
     pub tone: Tone,
+    /// More about it, fainter, after the text.
+    pub aside: String,
     /// A word that stands apart after the text.
     pub tag: Option<&'static str>,
     /// What the mark is about, shown when the pointer is on it.

@@ -124,7 +124,9 @@ impl Workspace {
             return titles.pl(px(table.gutter())).children(self.bom_titles(cx));
         }
         let sort = self.tables.sorted(tab);
-        titles.children(table.columns().iter().enumerate().map(|(i, column)| {
+        let columns = table.columns();
+        let shown = columns.iter().enumerate().filter(|(i, _)| !table.leaves_out(*i));
+        titles.children(shown.map(|(i, column)| {
             let mine = sort.filter(|s| s.0 == i).map(|s| s.1);
             let title = title_button(i, column, mine, &self.theme);
             share(column.width).child(title.on_click(cx.listener(move |this, _, _, cx| {
@@ -170,7 +172,8 @@ impl Workspace {
             Some((line_box, is_done)) => (Some(line_box), is_done),
             None => (None, false),
         };
-        let cells = columns.iter().enumerate().map(|(c, column)| {
+        let first = usize::from(table.leaves_out(0));
+        let cells = columns.iter().enumerate().skip(first).map(|(c, column)| {
             let mut cell = table.cell(row, c);
             let note = cell.note.take();
             let ink = match cell.tone {
@@ -184,7 +187,7 @@ impl Workspace {
                 .relative()
                 .px(px(12.))
                 // Under a heading, rows stand in from it.
-                .when(c == 0 && table.is_grouped(), |s| s.pl(px(33.)))
+                .when(c == first && table.is_grouped(), |s| s.pl(px(33.)))
                 .flex()
                 .items_center()
                 .gap(px(6.))
@@ -197,7 +200,17 @@ impl Workspace {
                     mark.when_some(note, |s, note| s.tooltip(tip(theme, note, String::new())))
                 }))
                 .children(cell.swatches.iter().map(|l| swatch(self.colour_of(*l))))
-                .child(div().min_w_0().truncate().child(marked(cell.shown().to_owned())))
+                .child(
+                    div()
+                        .min_w_0()
+                        // What is said beside it gives way first.
+                        .when(!cell.aside.is_empty(), |s| s.flex_none().max_w(relative(0.6)))
+                        .truncate()
+                        .child(marked(cell.shown().to_owned())),
+                )
+                .when(!cell.aside.is_empty(), |s| {
+                    s.child(div().min_w_0().truncate().text_color(theme.ink3).child(cell.aside))
+                })
                 .children(cell.tag.map(|word| tag(word, theme)))
         });
         Some(

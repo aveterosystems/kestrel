@@ -20,7 +20,7 @@ impl Default for Layout {
             fold: BTreeSet::new(),
             grow: BTreeMap::new(),
             // The two sides are the same width, so the middle sits in the middle.
-            size: [270., 270., 246.],
+            size: [270., 270., 296.],
             off: [false; 3],
             split: 0.5,
             stack: false,

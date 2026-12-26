@@ -198,6 +198,40 @@ fn finding(n: usize) -> Finding {
     }
 }
 
+#[test]
+fn a_row_under_a_heading_says_only_what_the_heading_does_not() {
+    let d = example::design();
+    let title = drc::Kind::Clearance.title();
+    let mut noted = finding(2);
+    noted.text = format!("{title}: near the edge");
+    let findings = Findings::new(vec![finding(6), noted]);
+    let listed = |by_kind: bool, show: Show| Table {
+        found: Some(Found {
+            findings: &findings,
+            show,
+            by_kind,
+        }),
+        ..table(&d, TableTab::Drc)
+    };
+    for t in [
+        listed(true, Show::All),
+        listed(false, Show::Kind(Kind::Board(drc::Kind::Clearance))),
+    ] {
+        assert!(t.leaves_out(0) && !t.leaves_out(1));
+        let mut rows: Vec<_> = (0..2).map(|row| t.cell(row, 1)).collect();
+        rows.sort_by(|a, b| a.aside.cmp(&b.aside));
+        assert_eq!([&*rows[0].aside, &*rows[1].aside], ["", "near the edge"]);
+        assert!(
+            rows.iter()
+                .all(|cell| cell.mark.is_some() && cell.text.starts_with("Track "))
+        );
+        // The file has no headings, so each of its lines says it all.
+        assert_eq!(t.csv(&t.order(None, "")).matches(title).count(), 2);
+    }
+    let alone = listed(false, Show::All);
+    assert!(!alone.leaves_out(0) && alone.cell(0, 1).mark.is_none());
+}
+
 #[gpui::test]
 fn the_controls_of_a_table_are_on_a_line_under_its_tabs_at_any_width(cx: &mut gpui::TestAppContext) {
     let (view, cx) = open(example::design(), cx);
