@@ -12,6 +12,7 @@
 //! - `lost`: the figure for an edge, and how far it may be off
 //! - `moving`: the voltage between the planes at any moment while an edge goes past, to be drawn
 //! - `planes`: the power that vias lose between planes, for a layout made simple
+//! - `route`: the copper of a net as lines, and an edge sent down them; `waves`: how it runs and what comes back
 
 mod areas;
 mod changes;
@@ -24,9 +25,11 @@ mod pairs;
 mod planes;
 mod returns;
 mod room;
+pub mod route;
 mod speeds;
 #[cfg(test)]
 mod tests;
+mod waves;
 mod words;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -47,6 +50,7 @@ use planes::{Lines, Planes, Store};
 pub use returns::Unknown;
 use returns::{Crossed, Returns};
 pub use speeds::{Speed, Speeds, Told};
+pub use waves::Reading;
 
 /// Nothing is said of edges quicker than this many seconds, as most of what is past 10 GHz in them was
 /// never compared with a 3D solution.

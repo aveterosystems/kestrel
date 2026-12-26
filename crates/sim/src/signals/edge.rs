@@ -5,7 +5,7 @@
 //! followed in time. The one meant here rises as the sum of a bell curve, and its slope is that curve:
 //! exp(−t²/2σ²), with the energy ∫exp(−t²/σ²)dt. docs/RETURN_PATHS.md derives what follows.
 
-use std::f64::consts::PI;
+use std::f64::consts::{PI, SQRT_2};
 
 use super::planes::Number;
 use crate::impedance::LIGHT;
@@ -53,6 +53,22 @@ impl Edge {
     /// Seconds from 10 to 90 % of its height.
     pub fn long_rise(self) -> f64 {
         self.rise * LONG_RISE / RISE
+    }
+
+    /// How far it has come at some moment, in seconds after its middle. It goes from nought to one.
+    pub(super) fn height(self, seconds: f64) -> f64 {
+        let away = seconds / (self.sigma() * SQRT_2);
+        // The error function by formula 7.1.26 of Abramowitz and Stegun, which is off by 1.5e-7 at most.
+        let t = 1.0 / (1.0 + 0.327_591_1 * away.abs());
+        let sum = [
+            1.061_405_429,
+            -1.453_152_027,
+            1.421_413_741,
+            -0.284_496_736,
+            0.254_829_592,
+        ];
+        let left = sum.iter().fold(0.0, |all, by| all * t + by) * t * (-away * away).exp() / 2.0;
+        if away < 0.0 { left } else { 1.0 - left }
     }
 
     fn sigma(self) -> f64 {
