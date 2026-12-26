@@ -121,7 +121,24 @@ A temperature measured on the real board tells more than the place it was taken 
 - **What is not known of a part** is shared by two places only as far as its heat takes the same way to both. The way goes from the chip through the board into the air, one resistance after the other, so that is the cooler one's rise over the warmer one's. It fades to nothing half-way to the next part that gives off heat.
 - **A reading outside its likely range is not used**, and the panel says so. Then something is wrong that the range does not know of: the power, the air, or the place.
 
-**What it does not do.** The watts through cables and into the air stay as they were worked out. Copper is not made more resistive by a warmer reading. No source we have measured both a chip and the board round it, so what one tells of the other rests on the reasoning above alone. `crates/sim/tests/after_one_reading.py` tries one reading on every board that was measured more than once.
+**What it does not do.** The watts through cables and into the air stay as they were worked out. Copper is not made more resistive by a warmer reading. No source we have measured both a chip and the board round it, so what one tells of the other rests on the reasoning above alone.
+
+**What one reading does.** On every board that was measured more than once, the hottest case is taken as the reading. This is how far off the others were before and after it. They are other places on the board, or the same place with another load or other air:
+
+| Source | Other cases | Within 10 % | Mean error | More than 10 % too cool | Inside its likely range | Likely range |
+|---|---|---|---|---|---|---|
+| Chalmers | 8 | 38 → 38 % | 14.7 → 14.0 % | 62 → 62 % | 88 → 75 % | ±31 → ±8 % |
+| Eveloy, large board | 55 | 98 → 95 % | 4.5 → 4.6 % | 2 → 0 % | 100 → 100 % | ±46 → ±43 % |
+| Eveloy, small board | 5 | 40 → 80 % | 9.7 → 7.2 % | 60 → 0 % | 100 → 100 % | ±48 → ±12 % |
+| IPC-2152 | 12 | 75 → 83 % | 8.0 → 5.6 % | 17 → 8 % | 100 → 100 % | ±37 → ±10 % |
+| onsemi | 7 | 57 → 43 % | 16.4 → 16.9 % | 29 → 29 % | 100 → 100 % | ±48 → ±35 % |
+| Nokia | 4 | 100 → 100 % | 4.3 → 3.2 % | 0 → 0 % | 100 → 100 % | ±47 → ±10 % |
+| Brooks and Adam | 6 | 33 → 83 % | 13.2 → 4.9 % | 17 → 17 % | 100 → 100 % | ±35 → ±11 % |
+| Utah State | 21 | 14 → 33 % | 24.6 → 18.0 % | 0 → 0 % | 100 → 100 % | ±48 → ±42 % |
+| Semikron | 5 | 40 → 80 % | 14.5 → 4.1 % | 0 → 0 % | 100 → 100 % | ±31 → ±6 % |
+| All | 123 | 67 → 75 % | 10.6 → 8.3 % | 11 → 7 % | 99 → 98 % | ±44 → ±32 % |
+
+The onsemi board does not gain, and the large board of Eveloy was close already. A case is inside its range when the two are no further apart than the range and the error of the measurement, 2 °C or 2 %, together. That holds for 121 of the 123. Had they been measured without any error it would hold for 92 %, and for only 3 of the 8 of Chalmers: **there the range after a reading is too narrow.** `crates/sim/tests/after_one_reading.py` works the table out from what the measured tests print.
 
 ## Exact cases
 
