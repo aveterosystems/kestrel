@@ -26,9 +26,9 @@ Tell it which part supplies a net and what the others draw, and it solves the vo
 
 ![The 3.3 V net of a board coloured by voltage drop. Half an amp is typed in for one connector, the drop goes over its limit, and the current view marks the track with the highest current density](docs/images/voltage-drop.webp)
 
-For fast signals it calculates impedance and crosstalk along the track, and what an edge loses each time it changes layer. You can play that edge back. This is a signal via with no ground via near it, so the return current has to spread out between the planes:
+For fast signals it calculates impedance and crosstalk along the track, and how much of the edge is lost each time the signal changes layer. Here one via loses up to 16 %, because the nearest ground via is too far away for the return current. Adding one beside it brings that down to 3 %:
 
-![An edge spreading between two planes from a signal via, slowed down](docs/images/edge.webp)
+![A list of layer changes with the worst at 16 %. A ground via is placed next to it and the figure drops to 3 %](docs/images/ground-via.webp)
 
 The voltage and impedance results agree well with published cases. Take temperatures as a guide: they've been checked against 178 published measurements, and about three quarters of the rises come within 20 %. [SIMULATION.md](docs/SIMULATION.md) and [RETURN_PATHS.md](docs/RETURN_PATHS.md) have the methods, the comparisons and the places where it gets things wrong.
 
