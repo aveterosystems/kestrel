@@ -56,6 +56,7 @@ mod dxf_import;
 mod editing;
 mod example;
 mod export;
+mod fanout;
 mod faults;
 mod fonts;
 mod footprint_editor;

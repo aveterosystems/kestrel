@@ -27,6 +27,7 @@
 //!
 //! - [`route`]: a route while it is being laid
 //! - `place`: places a via alone
+//! - [`fanout`]: a track and a via for each pad of a part, and the ways out from under it
 //! - [`pair`]: lays both tracks of a differential pair at once
 //! - `drag`: drags a corner, a leg or a via of what is laid
 //! - [`tune`]: makes tracks longer with bends, to a length or a delay
@@ -46,6 +47,7 @@
 mod clash;
 mod cleanup;
 mod drag;
+pub mod fanout;
 mod own;
 pub mod pair;
 mod place;
@@ -64,6 +66,7 @@ mod world;
 pub use clash::{Clash, ClashKind};
 pub use cleanup::{Tidied, Tidy, TidyKind, Tidying, tidy_tracks};
 pub use drag::{Drag, DragOptions, Dragged, NoDrag};
+pub use fanout::{Direction, Fanout, FanoutOptions, NoFanout, Pattern, fan_out};
 pub use pair::{NoPair, PairRoute};
 pub use place::{NoVia, PlacedVia, ViaOptions, place_via};
 pub use route::{Fixed, Laid, Mode, Options, Preview, Refusal, Route, Through, Unfinished, Widths};

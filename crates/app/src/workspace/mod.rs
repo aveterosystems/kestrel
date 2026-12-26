@@ -52,6 +52,7 @@ use crate::{
     },
     editing::Editing,
     export::Export,
+    fanout::Fanning,
     footprint_editor::FootprintEditing,
     keys::{Keys, press::HeldKeys},
     layout::Frame,
@@ -101,6 +102,8 @@ pub(crate) struct Workspace {
     pub routing: Routing,
     /// Teardrops, stitching, shielding and tidying.
     pub copper_jobs: CopperJobs,
+    /// Fans out a part.
+    pub fanning: Fanning,
     pub board_update: BoardUpdate,
     /// The comparison with an earlier version.
     pub compare: crate::compare::Compare,

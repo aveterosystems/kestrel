@@ -189,7 +189,7 @@ pub(crate) const COMMANDS: &[Command] = &[
         .board()
         .also("via fence shielding"),
     cmd("multi", "Route several nets together", "").later(),
-    cmd("fanout", "Fan out a part", "").later(),
+    cmd("fanout", "Fan out a part", "").board(),
     cmd("auto", "Route the selected nets", "").later(),
     cmd("tidy", "Tidy tracks", "").board().also("cleanup tracks and vias"),
     cmd("tear", "Teardrops", "").board(),

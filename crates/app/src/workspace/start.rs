@@ -72,6 +72,7 @@ impl Workspace {
             refilling: Refilling::default(),
             routing: Routing::default(),
             copper_jobs: Default::default(),
+            fanning: Default::default(),
             board_update: BoardUpdate::default(),
             compare: Default::default(),
             dxf: Default::default(),
