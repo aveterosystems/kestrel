@@ -183,12 +183,3 @@ impl Workspace {
             .into_any_element()
     }
 }
-
-fn slide_row(name: &'static str, slider: impl IntoElement) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .min_h(px(26.))
-        .child(div().w(px(74.)).flex_none().child(name))
-        .child(slider)
-}

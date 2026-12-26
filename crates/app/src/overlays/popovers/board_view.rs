@@ -5,8 +5,7 @@ use gpui::{AnyElement, Context, IntoElement, Styled, Window, div, prelude::*, px
 use crate::{
     drawings::net_colours::NetColourMode,
     drawings::shows::{EXTRAS, PRINTED_LAYERS, STRENGTHS},
-    overlays::popovers::slide_row,
-    widgets::{Seg, button, choice, heading, seg, slider, tick},
+    widgets::{Seg, button, choice, heading, seg, slide_row, slider, tick},
     workspace::Workspace,
 };
 
