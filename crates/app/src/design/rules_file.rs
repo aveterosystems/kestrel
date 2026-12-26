@@ -39,10 +39,9 @@ impl RulesFile {
     /// What is to be written for a board. `None` when the file says that already.
     pub(crate) fn unsaved(&self, board: &Board) -> Option<Arc<str>> {
         let known = self.known();
-        if board.custom_rules == known {
-            return None;
-        }
-        Some(board.custom_rules.clone().unwrap_or(NO_RULES.into()))
+        let text = board.custom_rules.clone().unwrap_or(NO_RULES.into());
+        // A board without rules needs no file, and none again where the file says so.
+        (board.custom_rules != known && known.as_ref() != Some(&text)).then_some(text)
     }
 
     /// Whether another program has written it since.

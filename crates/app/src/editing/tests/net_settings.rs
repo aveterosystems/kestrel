@@ -112,6 +112,13 @@ fn a_project_without_rules_gets_a_file_only_for_a_rule(cx: &mut TestAppContext) 
     run(&view, cx, "undo");
     run(&view, cx, "save");
     assert_eq!(fs::read_to_string(&rules).unwrap(), "(version 1)\n");
+    // Rules that are made elsewhere after that are not ours to ask about.
+    fs::write(&rules, RULES).unwrap();
+    set(&view, cx, |net| net.routing.priority = 1);
+    run(&view, cx, "save");
+    assert!(!cx.has_pending_prompt());
+    assert_eq!(fs::read_to_string(&rules).unwrap(), RULES);
+    run(&view, cx, "undo");
     run(&view, cx, "undo");
     view.read_with(cx, |this, _| {
         assert_eq!(*this.design.board.net_routing, Default::default())
