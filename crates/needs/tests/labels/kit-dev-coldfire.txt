@@ -1,0 +1,127 @@
+board kit-dev-coldfire-xilinx_5213/kit-dev-coldfire-xilinx_5213
+supply +3.3V 3.3 VR201
+supply /VCCA * *
+supply /VDDPLL * *
+supply Net-(D201-K) * J201|TB201|F201|D201
+?supply Net-(U202-V+) * U202
+?supply Net-(U202-V-) * U202
+?supply Net-(U203-V+) * U203
+?supply Net-(U203-V-) * U203
+?supply Net-(U204-V+) * U204
+?supply Net-(U204-V-) * U204
+?supply Net-(MCU_PORT201-P1) * *
+?supply Net-(TB201-P1) * *
+?supply Net-(F201-Pad1) * *
+?supply Net-(L102-Pad1) * *
+decoupling C101 U101.5
+decoupling C102 U102.74
+decoupling C103 U102.74
+?setting C104 *
+?reset C104 *
+reset|setting C105 LV101.1
+load C106 Y101.2
+load C107 Y101.1
+decoupling|bulk C108 U102.49|U102.50
+decoupling C109 U102.49|U102.50
+decoupling C110 U102
+decoupling C111 U102
+decoupling C112 U102
+decoupling C113 U102
+decoupling C114 U102
+decoupling C115 U102
+decoupling C116 U102
+decoupling C117 U102
+decoupling C118 U102
+bulk C119 *
+decoupling C201 MCU_PORT201.1
+decoupling C202 U201.14
+decoupling C203 U202.16
+decoupling C208 U203.16
+decoupling C216 U204.16
+decoupling C219 U205.3
+output|decoupling|setting C204 U202.2
+output|decoupling|setting C209 U203.2
+output|decoupling|setting C217 U204.2
+output|decoupling|setting C207 U202.6
+output|decoupling|setting C214 U203.6
+output|decoupling|setting C221 U204.6
+flying C205 U202.1|U202.3
+flying C206 U202.4|U202.5
+flying C210 U203.1|U203.3
+flying C211 U203.4|U203.5
+flying C218 U204.1|U204.3
+flying C220 U204.4|U204.5
+input|bulk C212 VR201.5
+input|decoupling C213 VR201.5
+output|bulk C215 VR201.1|VR201.2
+decoupling C301 U301
+decoupling C302 U301
+decoupling C303 U301
+decoupling C304 U301
+decoupling C305 U301
+decoupling C306 U301
+decoupling C307 U301
+decoupling C308 U301
+decoupling C309 U301
+decoupling C310 U301
+decoupling C311 U301
+crystal Y101 U102.73 U102.72
+?group R125 Y101
+?crystal-resistor R125 *
+series R114 U102.64
+pull R101
+pull R102
+pull R106
+pull R107
+pull R108
+pull R109
+pull R110
+pull R111
+pull R112
+pull R118
+pull R119
+pull R120
+pull R121
+pull R122
+pull R123
+pull R124
+pull R201
+pull R301
+pull R117
+pull R205
+pull R208
+pull R215
+?pull R113
+?pull R105
+?pull R211
+?pull R212
+?pull R213
+?pull R214
+?pull RCAN201
+?pull RCAN202
+setting R210 U205.8
+?group R209 *
+?series R209 *
+?series R115 *
+?series R104 *
+group R103 LEDABRT101
+group R116 LED_RST101
+group R202 LED201
+group R203 LED202
+group R204 LED203
+group R206 LED204
+group R207 LED205
+group R303 D301
+group R304 D302
+edge UARTCAN201
+edge UARTCAN202
+edge UARTCAN203
+edge J201
+edge TB201
+?edge RST_SW101
+?edge ABRT_SW101
+?edge SW201
+?edge SW202
+?edge SW_ONOFF201
+?pair /inout_user/CAN_H /inout_user/CAN_L
+hot VR201

@@ -1,0 +1,101 @@
+board stickhub/StickHub
+supply +5V 5 U2
+supply VIN * J1
+supply +3.3V 3.3 U1
+supply +1V8 1.8 U1
+?supply Net-(J1-Pin_1) * J1
+decoupling C1 U1.8
+setting|reset C2 U1.41
+decoupling|output C3 U1.9
+decoupling|output C4 U1.25
+decoupling C5 U1.9|U1.15|U1.20|U1.26|U1.31|U1.36|U1.42
+decoupling C6 U1.9|U1.15|U1.20|U1.26|U1.31|U1.36|U1.42
+decoupling C7 U1.9|U1.15|U1.20|U1.26|U1.31|U1.36|U1.42
+decoupling C8 U1.9|U1.15|U1.20|U1.26|U1.31|U1.36|U1.42
+decoupling C9 U1.9|U1.15|U1.20|U1.26|U1.31|U1.36|U1.42
+decoupling C10 U1.9|U1.15|U1.20|U1.26|U1.31|U1.36|U1.42
+decoupling C11 U1.6|U1.21|U1.28|U1.25
+decoupling C12 U1.6|U1.21|U1.28|U1.25
+decoupling C13 U1.6|U1.21|U1.28|U1.25
+decoupling C14 J2.1|J3.1|J4.1|J5.1|J6.1|J7.1|J8.1
+decoupling C15 J2.1|J3.1|J4.1|J5.1|J6.1|J7.1|J8.1
+decoupling C16 J2.1|J3.1|J4.1|J5.1|J6.1|J7.1|J8.1
+decoupling C17 J2.1|J3.1|J4.1|J5.1|J6.1|J7.1|J8.1
+decoupling C18 J2.1|J3.1|J4.1|J5.1|J6.1|J7.1|J8.1
+decoupling C19 J2.1|J3.1|J4.1|J5.1|J6.1|J7.1|J8.1
+decoupling C20 J2.1|J3.1|J4.1|J5.1|J6.1|J7.1|J8.1
+decoupling C21 U2.1|U2.3
+bulk C22 *
+bulk C23 *
+bulk C24 *
+bulk C25 *
+bulk C26 *
+bulk C27 *
+bulk C29 *
+bulk C30 *
+bulk C31 *
+bulk C32 *
+bulk C33 *
+bulk C34 *
+bulk C35 *
+bulk C36 *
+bulk C37 *
+bulk C38 *
+setting C28 U2.7
+crystal Y1 U1.22 U1.23
+esd J2.2 D1.2 U1.18
+esd J2.3 D2.2 U1.19
+esd J3.2 D3.2 U1.16
+esd J3.3 D4.2 U1.17
+esd J4.2 D5.2 U1.13
+esd J4.3 D6.2 U1.14
+esd J5.2 D7.2 U1.11
+esd J5.3 D8.2 U1.12
+esd J6.2 D9.2 U1.32
+esd J6.3 D10.2 U1.33
+esd J7.2 D11.2 U1.34
+esd J7.3 D12.2 U1.35
+esd J8.2 D13.2 U1.37
+esd J8.3 D14.2 U1.38
+esd J1.2 D22.2 U1.29
+esd J1.3 D23.2 U1.30
+?esd J1.1 D24.2 *
+?esd JP1.2 D24.2 *
+?esd * D25.2 *
+setting|feedback R1 U1.41
+setting|feedback R2 U1.41
+pull R3
+pull R4
+pull R5
+setting R6 U1.27
+group R7 D15
+group R8 D16
+group R9 D17
+group R10 D18
+group R11 D19
+group R12 D20
+group R13 D21
+edge J1
+edge J2
+edge J3
+edge J4
+edge J5
+edge J6
+edge J7
+edge J8
+?edge D15
+?edge D16
+?edge D17
+?edge D18
+?edge D19
+?edge D20
+?edge D21
+pair /D+ /D-
+pair /U1D+ /U1D-
+pair /U2D+ /U2D-
+pair /U3D+ /U3D-
+pair /U4D+ /U4D-
+pair /U5D+ /U5D-
+pair /U6D+ /U6D-
+pair /U7D+ /U7D-
+?hot U2

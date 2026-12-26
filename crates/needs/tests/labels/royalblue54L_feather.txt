@@ -1,0 +1,60 @@
+board royalblue54L_feather/RoyalBlue54L-Feather
+supply VDD * U2
+supply VSYS * U2
+supply /Debugger/USB.VBUS 5 J3
+supply VBUS 5 U2
+supply +BATT * J4
+supply /Debugger/nRF52_VDD * U5
+?supply Net-(JP1-A) * U2
+decoupling C1 U2.12
+decoupling|input|output C2 U2.4|U2.1|U2.20
+decoupling|input|output C3 U2.4|U2.1|U2.20
+decoupling|input|output C4 U2.4|U2.1|U2.20
+decoupling|input C5 U2.21
+decoupling|output C6 U2.22
+decoupling C7 U5.9|U5.10
+decoupling|output C8 U2.32|L1.1
+decoupling|bulk C9 U1.B8|U1.C8
+decoupling|bulk C10 U5.8|U5.18|U5.30|U5.40
+decoupling C11 U2.19
+decoupling C12 U4.8
+matching C13 J6.4
+matching C14 J6.2
+decoupling C15 U5.8|U5.18|U5.30|U5.40
+decoupling C16 U5.8|U5.18|U5.30|U5.40
+decoupling C17 U5.8|U5.18|U5.30|U5.40
+load C18 Y2.1
+load C20 Y2.3
+decoupling|setting C19 U5.1
+decoupling|setting C21 U5.27
+decoupling|setting C22 U5.38|U5.26
+decoupling|setting C23 U5.11
+decoupling C24 U6.15
+decoupling C25 U6.2
+crystal Y1 U1.D8 U1.C9
+crystal Y2 U5.28 U5.29
+inductor L1 U2.5
+loop C2|C3|C4 U2
+esd J3.A6|J3.B6 U3.4 U5.13
+esd J3.A7|J3.B7 U3.2 U5.12
+pull R2
+pull R3
+pull R5
+pull R7
+pull R8
+setting R4 U2.16
+group R6 D1
+edge J3
+edge J4
+edge J5
+?edge J1
+?edge J2
+?edge J6
+?edge SW1
+?edge SW2
+?edge D1
+?edge D3
+pair /Debugger/D+ /Debugger/D-
+?hot U2
+?antenna U1
+?reset SW1 *

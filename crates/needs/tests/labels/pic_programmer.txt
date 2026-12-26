@@ -1,0 +1,51 @@
+board pic_programmer/pic_programmer
+supply VCC 5 U3
+supply VPP * U4|D10
+supply /pic_sockets/VCC_PIC * Q3|JP1
+supply Net-(D1-K) * P1|D1
+?supply Net-(D1-A) * P1
+output|bulk C1 U3.3
+input|bulk C2 U3.1
+output|bulk C3 D10.1|U4
+setting C4 U4.1
+setting C5 U4.1
+decoupling C6 U5.14|U6.1|U1.8
+decoupling C7 U5.14|U6.1|U1.8
+?setting C9 Q2.2
+setting R10 U4.1
+inductor L1 U4.8
+loop C3 U4
+feedback RV1 U4.2
+?feedback R15 U4.2
+?feedback R16 U4.2
+pull R2
+pull R4
+pull R6
+?pull R7
+?pull R20
+?pull R17
+?pull R11
+series R12 U2.6
+series R13 U2.8
+?series R8 U2.3
+?series R18 *
+?series R1 *
+?series R3 *
+?series R5 *
+group R8 Q1
+group R9 D8
+group R14 D9
+group R21 D12
+?esd J1.3 * U2.2
+?esd J1.4 * U2.5
+?esd J1.7 * U2.9
+edge J1
+edge P1
+?edge P2
+?edge P3
+?edge D8
+?edge D9
+?edge D12
+hot U3
+?hot U4
+?hot Q3
