@@ -47,7 +47,7 @@ impl Workspace {
         self.change_layout(cx, |l| l.off[side as usize] = !l.off[side as usize]);
     }
 
-    /// Keeps the row size and what is left out as they are, since those are taste and not place.
+    /// Keeps the row size, what is left out and which sections are folded as they are, since those are taste and not place.
     pub(crate) fn use_layout(&mut self, to: Layout, cx: &mut Context<Self>) {
         let l = &mut self.settings.layout;
         let old = std::mem::replace(l, to);
@@ -60,6 +60,9 @@ impl Workspace {
         }
         if l.left_out.is_empty() {
             l.left_out = old.left_out;
+        }
+        if l.sections.is_empty() {
+            l.sections = old.sections;
         }
         self.slide_to_layout(cx);
     }

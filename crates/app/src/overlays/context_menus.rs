@@ -7,8 +7,8 @@ use crate::{
     commands::COMMANDS,
     drafting::{Mark, Marked},
     drawings::DrawingId,
-    layout::{Layout, Panel, Rect},
-    overlays::{MenuLine, OverlayContent, Page, Popover},
+    layout::{Layout, Panel, Part, Rect},
+    overlays::{MenuLine, OverlayContent, Page, Popover, can_be_hidden},
     workspace::{Selection, View, Workspace},
 };
 
@@ -179,6 +179,34 @@ impl Workspace {
         self.open_menu_at(list, x, y, window, cx);
     }
 
+    /// Folds or hides a section of a panel.
+    pub(crate) fn section_menu(
+        &mut self,
+        name: &'static str,
+        [x, y]: [f32; 2],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let shut = self.settings.layout.is_section_shut(name);
+        let mut list = vec![Some(MenuLine::new(
+            if shut { "Unfold" } else { "Fold" },
+            move |this: &mut Self, _, cx| this.fold_section(name, cx),
+        ))];
+        if can_be_hidden(name) {
+            list.push(Some(MenuLine::new("Hide", move |this: &mut Self, _, cx| {
+                this.settings.layout.leave_out(Part::Properties, name, true);
+                this.save_settings_soon(cx);
+                this.flash(format!("{name} hidden. Show it again in Customise."), cx);
+            })));
+            list.push(None);
+            list.push(Some(MenuLine::new("Customise", move |this, window, cx| {
+                let at = Rect::new(x, y, 0., 0.);
+                this.open_popover(Popover::Customise(Page::Properties), Some(at), window, cx);
+            })));
+        }
+        self.open_menu_at(list, x, y, window, cx);
+    }
+
     pub(crate) fn panel_menu(&mut self, panel: Panel, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
         let layout = &self.settings.layout;
         let side = layout.side_of(panel);
@@ -234,7 +262,7 @@ impl Workspace {
         list.push(relay("Hide".into(), |l, p| l.show(p, false)));
         let page = match panel {
             Panel::Tables => Page::Tables,
-            Panel::Props => Page::Properties,
+            Panel::Props | Panel::Simulation => Page::Properties,
             _ => Page::Layout,
         };
         list.push(None);

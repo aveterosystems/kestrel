@@ -10,7 +10,7 @@ use crate::{
         Figure, SinkFigure,
         fields::figure_of,
         figures::give_or_take,
-        panel::{remark, surroundings::in_a_row},
+        panel::{names_of, remark, surroundings::in_a_row},
     },
     widgets::{
         chooser, link, opens,
@@ -63,7 +63,16 @@ impl Workspace {
             let about = "For parts with a power. The sink sits on top of the part.";
             body.push(remark(about, &self.theme));
         }
-        Some(self.section("Heatsinks", "", body, window, cx))
+        let note = self.when_shut("Heatsinks", |this| {
+            let names = names_of(&parts.iter().map(|p| this.part_reference(*p)).collect::<Vec<_>>());
+            let mut sinks = this.simulation.setup.heatsinks.iter();
+            if sinks.all(|s| s.is_complete()) {
+                names
+            } else {
+                format!("{names}, unfinished")
+            }
+        });
+        Some(self.section("Heatsinks", note, body, window, cx))
     }
 
     fn heatsink(

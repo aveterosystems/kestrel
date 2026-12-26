@@ -24,7 +24,7 @@ impl Workspace {
         }
         let mut facts: Vec<_> = layers
             .iter()
-            .map(|l| row(l.name.clone(), format!("{} µm", (l.um * 10.).round() / 10.)))
+            .map(|l| row(l.name.clone(), format!("{} µm", rounded(l.um))))
             .collect();
         let meant = self.one_of(
             "outer copper",
@@ -41,6 +41,14 @@ impl Workspace {
                 the board runs cooler.";
             body.push(remark(about, &self.theme));
         }
-        Some(self.section("Outer copper", "", body, window, cx))
+        let mut thick: Vec<String> = layers.iter().map(|l| format!("{}", rounded(l.um))).collect();
+        thick.dedup();
+        let note = self.when_shut("Outer copper", |_| format!("{} µm", thick.join(" and ")));
+        Some(self.section("Outer copper", note, body, window, cx))
     }
+}
+
+/// Micrometres to one digit after the point.
+fn rounded(um: f64) -> f64 {
+    (um * 10.).round() / 10.
 }

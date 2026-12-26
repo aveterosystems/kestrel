@@ -238,6 +238,15 @@ impl Workspace {
     }
 }
 
+/// What a folded section holds: the names of a few parts, or how many there are.
+fn names_of(parts: &[String]) -> String {
+    match parts {
+        [] => "None".to_owned(),
+        [_] | [_, _] => parts.join(", "),
+        _ => format!("{} parts", parts.len()),
+    }
+}
+
 /// A line under a list that says what can be done with it.
 fn remark(text: impl Into<SharedString>, theme: &Theme) -> AnyElement {
     div()
