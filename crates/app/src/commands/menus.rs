@@ -4,7 +4,10 @@ use crate::{NAME, commands::Place};
 
 /// The menu bar. An empty name is a line between groups.
 pub(crate) const MENUS: [(&str, &[&str]); 10] = [
-    (NAME, &["about", "", "looks", "keys", "script", "", "quit"]),
+    (
+        NAME,
+        &["about", "newrelease", "", "looks", "keys", "script", "", "quit"],
+    ),
     (
         "File",
         &[
@@ -206,7 +209,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "window2",
         ],
     ),
-    ("Help", &["find", "keys", "", "report", "about"]),
+    ("Help", &["find", "keys", "", "report", "newrelease", "about"]),
 ];
 
 const PLACE_BOARD: &[&str] = &[

@@ -276,6 +276,7 @@ impl Workspace {
             }
             "annotate" => self.open_popover(Popover::Numbering, None, window, cx),
             "about" => self.open_overlay(OverlayContent::About, Rect::default(), window, cx),
+            "newrelease" => self.show_release(window, cx),
             "report" => {
                 if let Some(report) = settings::faults().and_then(|folder| faults::newest(&folder)) {
                     cx.reveal_path(&report);
