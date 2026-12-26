@@ -2,6 +2,8 @@
 //! docs/SIMULATION.md, which this prints anew. A case fails when it is further from the measurement than that
 //! table says. They take minutes, so they run with
 //! `cargo test --release -p ecad-sim --test measured -- --ignored --nocapture --test-threads=1`.
+//! The lines that start with SHARES are for `after_one_reading.py`, which tells what one measured temperature does for
+//! the others.
 //!
 //! - `chalmers`, `ipc_2152` and `wide_tracks` are tracks warmed by their own current, and `tracks_and_vias` adds a via.
 //! - `usu` has tracks and power resistors on one board. `one_inch_pad` has thermocouples all over a board.
@@ -37,13 +39,19 @@ const SPARE: f64 = 0.005;
 pub(crate) struct Rise {
     pub kelvin: f64,
     pub within: f64,
+    /// What that range comes from.
+    pub shares: [f64; 6],
 }
 
 /// A rise in an answer, with the doubt of its hottest place.
 pub(crate) fn rise_in(h: &Heat, s: &Setup, kelvin: f64) -> Rise {
     let hot = &h.hottest[0];
     let within = hot.within / (hot.celsius - s.air.ambient_c) * kelvin;
-    Rise { kelvin, within }
+    Rise {
+        kelvin,
+        within,
+        shares: hot.shares,
+    }
 }
 
 /// The rows of one source.
@@ -60,7 +68,7 @@ impl Table {
     /// Prints the kelvin worked out for a case beside those measured, and holds the difference against the record.
     pub(crate) fn row(&mut self, case: &str, ours: Rise, measured: f64) {
         let start = format!("| {} | {case} |", self.source);
-        let Rise { kelvin, within } = ours;
+        let Rise { kelvin, within, shares } = ours;
         let off = kelvin / measured - 1.0;
         // The page is read again below, and one decimal of a small rise would hide its error.
         let places = if measured < 10.0 { 2 } else { 1 };
@@ -68,6 +76,7 @@ impl Table {
             "\n{start} {measured:.places$} K | {kelvin:.places$} ± {within:.places$} K | {:+.0} % |",
             off * 100.0
         );
+        println!("SHARES {start} {shares:?}");
         let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/SIMULATION.md");
         let page = std::fs::read_to_string(file).unwrap();
         let known = page.lines().find_map(|l| l.strip_prefix(&start)).map(recorded);

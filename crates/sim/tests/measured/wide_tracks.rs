@@ -54,7 +54,7 @@ fn tracks_for_strong_currents() {
             };
             t.row(&format!("{name}, {amps} A"), with(25.0), celsius - 24.5);
             for mm2 in [16.0, 35.0] {
-                let Rise { kelvin, within } = with(mm2);
+                let Rise { kelvin, within, .. } = with(mm2);
                 println!("  with {mm2} mm²: {kelvin:.1} ± {within:.1} K");
             }
         }

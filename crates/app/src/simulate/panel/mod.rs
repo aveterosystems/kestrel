@@ -5,6 +5,7 @@
 //! - `verdict`: whether the board passes, for a board with nothing selected
 //! - `power`: voltage drop and current density
 //! - `heat`: temperatures; `chips`: what data sheets say of the parts; `cables`: what leaves the board by wire; `surroundings`: the air
+//! - `readings`: what was measured on the real board
 //! - `copper`: how thick the outer copper counts
 //! - `board_signals`: what signals lose where they change layer, and the list of them all
 //! - `speed`: how fast one signal is; `protocols`: what each net class carries, and the user's own protocols
@@ -27,6 +28,7 @@ mod passing;
 mod places;
 mod power;
 mod protocols;
+mod readings;
 mod signal_heading;
 mod signals;
 mod speed;

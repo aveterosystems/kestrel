@@ -35,7 +35,10 @@ const GUESSED: f64 = 0.35;
 const PART: f64 = 0.2;
 /// The doubts add up as squares, and twice their root is the usual range to state (JCGM 100, the guide to the
 /// uncertainty of measurements). Once their root held only half of the measured cases in docs/SIMULATION.md.
-const COVER: f64 = 2.0;
+pub(super) const COVER: f64 = 2.0;
+
+/// For cooling, cables of a guessed size, laminate, plating, copper and the part itself, in that order.
+pub(super) type Shares = [f64; 6];
 
 pub(crate) struct Doubt {
     /// Kelvin that every value would rise by without a share of the cooling, for each unit of that share.
@@ -56,25 +59,25 @@ pub(crate) struct Doubt {
 }
 
 impl Doubt {
-    /// Kelvin either way, for a place at `rise` that the solve for weaker cooling moved by `warmer`, and that
-    /// for other cables by `guessed`.
-    fn at(&self, rise: f64, warmer: f64, guessed: f64) -> f64 {
+    /// Kelvin that a place at `rise` may be off for each thing that is not known. The solve for weaker cooling moved it
+    /// by `warmer`, and that for other cables by `guessed`. Those of the whole board come first and that of the part last.
+    fn kelvin(&self, rise: f64, warmer: f64, guessed: f64) -> Shares {
         let conduct = rise - (1.0 + self.steeper) * warmer;
         // Thin copper spreads less and makes more heat.
         let copper = conduct * self.copper + rise * self.making / (1.0 + self.steeper);
-        let apart = [
+        [
             warmer * self.cooling,
             guessed,
             conduct * self.laminate,
             conduct * self.plating,
             copper,
             rise * (1.0 - self.lost) * PART,
-        ];
-        COVER * apart.iter().map(|v| v * v).sum::<f64>().sqrt()
+        ]
     }
 
-    /// The share of its rise by which the mean of some values may be off, each with its weight.
-    pub(super) fn share(&self, rise: &[f64], values: &[(u32, f64)]) -> f64 {
+    /// The shares of its rise by which the mean of some values may be off, each with its weight. Zero for a place no
+    /// warmer than the room.
+    pub(super) fn shares(&self, rise: &[f64], values: &[(u32, f64)]) -> Shares {
         let mean = |of: &[f64]| values.iter().map(|&(i, w)| w * of[i as usize]).sum::<f64>();
         let own = mean(rise);
         if own > 0.0 {
@@ -83,9 +86,19 @@ impl Doubt {
             } else {
                 mean(&self.guessed)
             };
-            self.at(own, mean(&self.warmer), guessed) / own
+            self.kelvin(own, mean(&self.warmer), guessed).map(|v| v / own)
         } else {
-            0.0
+            [0.0; 6]
+        }
+    }
+
+    /// The same for a single value.
+    pub(super) fn shares_at(&self, value: usize, rise: f64) -> Shares {
+        if rise > 0.0 {
+            let guessed = self.guessed.get(value).copied().unwrap_or(0.0);
+            self.kelvin(rise, self.warmer[value], guessed).map(|v| v / rise)
+        } else {
+            [0.0; 6]
         }
     }
 }

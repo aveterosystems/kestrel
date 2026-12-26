@@ -86,9 +86,8 @@ impl Workspace {
         if let Some((found, true)) = found.map(|r| (r, known)) {
             let mut say = |what: &'static str, celsius: Option<f64>| {
                 let Some(celsius) = celsius else { return };
-                // As sure as of the board under it, in proportion.
-                let share = (celsius - ambient) / (found.hottest - ambient).max(0.1);
-                let words = format!("{} °C", give_or_take(celsius, found.within * share));
+                let within = found.body_within * (celsius - ambient);
+                let words = format!("{} °C", give_or_take(celsius, within));
                 let words = div().when(stale, |s| s.opacity(0.5)).child(words);
                 rows.push((what.into(), words.into_any_element()));
             };

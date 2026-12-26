@@ -1,11 +1,13 @@
 //! What the user says about a board that its files cannot hold.
 //!
-//! `cables` holds what leaves the board by wire, `surroundings` the air and the materials, and `targets` what is asked of lines. `protocols`
-//! says what each net carries, and `mistakes` finds what makes no sense.
+//! `cables` holds what leaves the board by wire, `readings` what was measured on it, `surroundings` the air and the
+//! materials, and `targets` what is asked of lines. `protocols` says what each net carries, and `mistakes` finds what
+//! makes no sense.
 
 mod cables;
 mod mistakes;
 mod protocols;
+mod readings;
 mod surroundings;
 mod targets;
 #[cfg(test)]
@@ -16,6 +18,7 @@ use serde::{Deserialize, Serialize};
 
 pub use cables::{Cable, gauge_mm2, mm2_gauge};
 pub use protocols::{Carried, Carrier, Protocol};
+pub use readings::{Expected, Measured, Reading};
 pub use surroundings::{Air, Copper, Laminate, OuterCopper, Standing, WindFrom};
 pub use targets::{Profile, Rise, Signals, Target};
 
@@ -32,6 +35,9 @@ pub struct Setup {
     pub parts: Vec<PartHeat>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub cables: Vec<Cable>,
+    /// What was measured on the real board, which makes the other temperatures surer.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<Reading>,
     pub necks: Vec<Neck>,
     pub air: Air,
     pub copper: Copper,
@@ -52,6 +58,7 @@ impl Default for Setup {
             loads: vec![],
             parts: vec![],
             cables: vec![],
+            readings: vec![],
             necks: vec![],
             air: Air::default(),
             copper: Copper::default(),
@@ -98,6 +105,7 @@ impl Setup {
         for c in &mut s.cables {
             (c.mm2, c.bare, c.guessed, c.amps) = (0.0, false, false, None);
         }
+        s.readings.clear();
         s.necks.clear();
         s.air = Air::default();
         s.signals = Signals::default();
@@ -219,5 +227,18 @@ mod ends {
 
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[Point; 2], D::Error> {
         Ok(<[[i64; 2]; 2]>::deserialize(d)?.map(|[x, y]| Point::new(x, y)))
+    }
+
+    /// The same for a single place.
+    pub mod one {
+        use super::*;
+
+        pub fn serialize<S: Serializer>(p: &Point, s: S) -> Result<S::Ok, S::Error> {
+            [p.x, p.y].serialize(s)
+        }
+
+        pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Point, D::Error> {
+            <[i64; 2]>::deserialize(d).map(|[x, y]| Point::new(x, y))
+        }
     }
 }
