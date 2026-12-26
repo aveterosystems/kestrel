@@ -1,12 +1,9 @@
 //! Filtering and sorting a table.
 
 use crate::{
-    design::{
-        connections::Connections,
-        names::{by_name, is_found},
-    },
+    design::names::{by_name, is_found},
     layout::TableTab,
-    panels::tables::{cells::Cell, columns::Table},
+    panels::tables::{areas, cells::Cell, columns::Table},
 };
 
 impl Table<'_> {
@@ -20,10 +17,18 @@ impl Table<'_> {
                 || (0..columns).any(|c| is_found(self.cell(*row as usize, c).shown(), &ask))
                 || is_of_checks && self.kind_title(*row).to_lowercase().contains(&ask)
         };
-        let to_route = |row: &u32| {
-            let net = self.design.facts.net_list.get(*row as usize);
-            let missing = |c: &Connections| net.is_some_and(|&net| c.missing_on(net) > 0);
-            !self.to_route || self.connections.is_some_and(missing)
+        let is_wanted = |row: &u32| match (self.tab, self.only) {
+            (TableTab::Nets, Some(only)) => {
+                let net = self.design.facts.net_list.get(*row as usize);
+                net.is_some_and(|net| only.binary_search(net).is_ok())
+            }
+            (TableTab::Areas, _) => self
+                .design
+                .board
+                .zones
+                .get(*row as usize)
+                .is_some_and(|zone| areas::is_listed(zone)),
+            _ => true,
         };
         let only_doubts = self.bom.filter(|bom| bom.only_doubts);
         let shown = |row: &u32| match only_doubts {
@@ -31,7 +36,7 @@ impl Table<'_> {
             None => !is_of_checks || self.lets_through(*row),
         };
         let rows: Vec<u32> = (0..self.len() as u32)
-            .filter(to_route)
+            .filter(is_wanted)
             .filter(shown)
             .filter(has)
             .collect();

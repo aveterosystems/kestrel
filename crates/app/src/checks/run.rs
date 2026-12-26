@@ -8,7 +8,6 @@ use gpui::{AppContext, Context, Task};
 use super::{Running, Set, State, board, finding::Findings, marks::Marked, schematic};
 use crate::{
     background::{in_background, on_few_cores},
-    panels::browse::BrowseKind,
     workspace::Workspace,
 };
 
@@ -224,10 +223,6 @@ impl Workspace {
         self.follow_chosen(set, old, cx);
         if set == Set::Board {
             self.refill_next(cx);
-            // The browser's rules and what breaks each come from the findings.
-            if self.browser.kind == BrowseKind::Rules {
-                self.fill_browser(cx);
-            }
         }
         let found = self
             .checks

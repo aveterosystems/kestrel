@@ -1,4 +1,4 @@
-//! What the footprint holds, as rows of the browser on the left: its fields, pads, drawings and texts.
+//! What the footprint holds, as rows of the Design panel: its fields, pads, drawings and texts.
 
 use ecad_edit::footprint::Item;
 use ecad_model::Board;

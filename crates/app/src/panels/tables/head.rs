@@ -75,11 +75,7 @@ impl Workspace {
             );
         }
         match tab {
-            Some(TableTab::Nets) if self.design.has_board => {
-                let on = self.tables.to_route;
-                let about = "Unrouted nets only";
-                out.push(self.row_switch("toroute", "To route", about, on, |t| t.to_route = !t.to_route, cx));
-            }
+            Some(TableTab::Nets) => out.extend(self.only_chip(cx)),
             Some(TableTab::Parts) => {
                 let on = self.tables.grouped;
                 let about = "Group identical parts";

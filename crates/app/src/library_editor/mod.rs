@@ -1,5 +1,5 @@
 //! What the footprint editor and the symbol editor share. Each opens a part of a library as a view of its own in the
-//! same window, lists what it holds in the browser on the left, selects by clicks, boxes and rows in the same way,
+//! same window, lists what it holds in the Design panel, selects by clicks, boxes and rows in the same way,
 //! and saves to its library, asking before changes are lost.
 //!
 //! - `opening`: putting an editor's view in front, asking for a file, and waiting for the libraries to be read

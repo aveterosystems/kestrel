@@ -201,7 +201,7 @@ All paths are below `crates/app/src`.
 | The letters of schematics, KiCad's or our own, and European and US symbols | The choices are in `drawings/schematic/style.rs`; what they look like is in `schematic/letters/` and `schematic/symbol_style/` in `crates/render/src` |
 | The board in 3D, its cube and its cutting slider | `drawings/board_3d/` |
 | **Panels** | |
-| Layers; nets, parts and sheets; health | `panels/layers.rs`, `panels/browse.rs`, `panels/health.rs` |
+| Finding a part or a net, with both in groups; the sheets by name | `panels/browse/`, with the buses told by their names in `ecad_nets::bundles` |
 | How much is left to route, in the panels and the status bar | `panels/routing.rs` |
 | Properties of what is selected | `panels/properties/`, with copper areas in `area.rs` |
 | Tables, saving one as CSV, the rules page | `panels/tables/` |

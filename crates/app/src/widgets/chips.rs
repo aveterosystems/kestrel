@@ -1,5 +1,6 @@
 //! A small button that stays pressed: something that is in or out, or true or not.
 
+use ecad_text::plain;
 use gpui::{
     ElementId, InteractiveElement, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
     Toggled, div, pattern_slash, prelude::*, px,
@@ -11,6 +12,7 @@ use crate::{
         buttons::press,
         highlight::wash,
         icons::{self, icon},
+        marked::marked,
     },
 };
 
@@ -46,4 +48,27 @@ pub(crate) fn chip(
             s.child(div().text_color(theme.ok).child(icon(icons::TICK).size(px(14.))))
         })
         .child(div().relative().whitespace_nowrap().child(name))
+}
+
+/// What a list is limited to. Pressing it takes the limit away.
+pub(crate) fn filter_chip(
+    id: impl Into<ElementId>,
+    name: impl Into<SharedString>,
+    theme: &Theme,
+) -> Stateful<gpui::Div> {
+    let name = name.into();
+    let over = theme.ink;
+    press(id, format!("Remove filter {}", plain(&name)), theme)
+        .flex_none()
+        .max_w(px(220.))
+        .h(px(25.))
+        .pl(px(9.))
+        .pr(px(5.))
+        .gap(px(3.))
+        .rounded(px(8.))
+        .bg(theme.pick)
+        .text_color(theme.pick_ink)
+        .hover(move |s| s.text_color(over))
+        .child(div().min_w_0().truncate().child(marked(name)))
+        .child(icon(icons::CLOSE).size(px(12.)))
 }

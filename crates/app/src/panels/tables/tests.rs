@@ -24,7 +24,7 @@ fn table(design: &Design, tab: TableTab) -> Table<'_> {
         connections: None,
         tab,
         bom: None,
-        to_route: false,
+        only: None,
         found: None,
         unit: Unit::Mm,
         changes: None,
@@ -107,10 +107,14 @@ fn only_nets_with_work_left_are_listed_when_asked_for() {
     let mut t = table(&d, TableTab::Nets);
     // Until it is known, no figure stands in for it.
     assert_eq!([5, 8].map(|column| t.cell(0, column).text), ["–", "–"]);
-    t.to_route = true;
+    t.only = Some(&[]);
     assert!(t.order(None, "").is_empty());
 
     t.connections = Some(&connections);
+    let mut open = d.facts.net_list.clone();
+    open.retain(|net| connections.missing_on(*net) > 0);
+    open.sort_unstable();
+    t.only = Some(&open);
     let missing: Vec<f64> = t
         .order(Some((8, true)), "")
         .iter()
@@ -120,6 +124,26 @@ fn only_nets_with_work_left_are_listed_when_asked_for() {
     assert!(missing.windows(2).all(|two| two[0] >= two[1]) && missing.last() >= Some(&1.));
     assert_eq!(missing.iter().sum::<f64>(), connections.missing as f64);
     assert!(missing.len() < t.len());
+}
+
+#[test]
+fn areas_have_no_teardrops_and_no_rule_areas_and_holes_are_counted_by_size() {
+    let mut d = example::design();
+    let zones = Arc::make_mut(&mut d.board.zones);
+    zones.truncate(3);
+    let count = zones.len();
+    let mut teardrop = (*zones[0]).clone();
+    let mut rule_area = teardrop.clone();
+    teardrop.teardrop = true;
+    rule_area.keepout = Some(Default::default());
+    zones.extend([teardrop, rule_area].map(Arc::new));
+    assert_eq!(table(&d, TableTab::Areas).order(None, "").len(), count);
+
+    let t = table(&d, TableTab::Holes);
+    let total: f64 = (0..t.len()).map(|row| t.cell(row, 4).number.unwrap()).sum();
+    let vias: f64 = (0..t.len()).map(|row| t.cell(row, 2).number.unwrap()).sum();
+    assert_eq!(vias, d.board.vias.len() as f64);
+    assert!(total > vias && (0..t.len()).all(|row| t.cell(row, 1).text.ends_with("lated")));
 }
 
 #[test]

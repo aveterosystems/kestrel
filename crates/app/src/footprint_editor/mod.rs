@@ -9,7 +9,7 @@
 //! - `steps`: making a change, undoing it, and checking the footprint again in the background
 //! - `properties`: the selection in the properties panel; `figures`: the boxes its figures are typed in; `pads`:
 //!   the choices for pads and the section that makes rows of them
-//! - `listing`: what it holds, as rows of the browser on the left
+//! - `listing`: what it holds, as rows of the Design panel
 //! - `commands`: the window's commands as they work here, and those that open it
 //! - `saving`: writing it to its file, and asking before changes are lost
 

@@ -16,6 +16,7 @@ pub(crate) const FIT: &str = r#"<path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1
 pub(crate) const RUN: &str = r#"<path d="M5.5 3.8v8.4L12 8z"/>"#;
 pub(crate) const PAUSE: &str = r#"<path d="M5.8 4.2v7.6M10.2 4.2v7.6" stroke-width="1.8"/>"#;
 pub(crate) const STOP: &str = r#"<path d="M5 5h6v6H5z"/>"#;
+pub(crate) const TABLE: &str = r#"<path d="M3 3.5h10v9H3zM3 6.5h10M3 9.5h10M6.5 6.5v6"/>"#;
 pub(crate) const CHECK: &str = r#"<path d="M3 8.5l2 2 3.5-4M9.5 11h4M10.5 6h3"/>"#;
 pub(crate) const FILTER: &str = r#"<path d="M2.5 3h11L9.5 8v5l-3-1.5V8z"/>"#;
 

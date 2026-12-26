@@ -1,24 +1,30 @@
 //! The tables panel: what the checks found, and all nets, parts, tracks and vias.
 //!
 //! - `columns` and `cells`: what each table holds; `found`: those of what the checks found; `changes`: those of what
-//!   differs from an earlier version; `order`: filtering and sorting it; `csv`: saving it
+//!   differs from an earlier version; `areas` and `holes`: those of copper areas and of holes; `order`: filtering and
+//!   sorting it; `only`: showing one group of nets; `csv`: saving it
 //! - `view`: the rows on screen; `head`: the tabs and the filter over them
 
+mod areas;
 pub(crate) mod cells;
 mod changes;
 pub(crate) mod columns;
 mod csv;
 pub(crate) mod found;
 mod head;
+mod holes;
+mod only;
 mod order;
 #[cfg(test)]
 mod tests;
 pub(crate) mod view;
 
 pub(crate) use columns::TABS;
+pub(crate) use only::Only;
 
 use std::{collections::BTreeMap, sync::Arc};
 
+use ecad_model::NetId;
 use gpui::{AppContext, Context, ScrollStrategy, Task, UniformListScrollHandle, Window};
 
 use crate::{
@@ -39,6 +45,7 @@ use crate::{
 #[derive(Clone, PartialEq)]
 struct Stamp {
     list: List,
+    only: Option<Arc<Vec<NetId>>>,
     sort: Option<(usize, bool)>,
     ask: String,
     unit: Unit,
@@ -58,7 +65,8 @@ struct List {
     tab: TableTab,
     grouped: bool,
     only_doubts: bool,
-    to_route: bool,
+    /// The group of nets it is limited to.
+    only: Option<String>,
     edition: u32,
     /// Which run of the checks it is about.
     run: u32,
@@ -69,8 +77,8 @@ struct List {
 /// The state of the tables panel.
 pub(crate) struct TablesPanel {
     pub grouped: bool,
-    /// Only the nets that have connections left to route.
-    pub to_route: bool,
+    /// The nets the table of nets is limited to.
+    pub only: Option<Only>,
     /// The column each table is sorted by, and whether it runs downwards.
     sort: BTreeMap<TableTab, (usize, bool)>,
     asks: BTreeMap<TableTab, String>,
@@ -96,7 +104,7 @@ impl Default for TablesPanel {
     fn default() -> Self {
         Self {
             grouped: false,
-            to_route: false,
+            only: None,
             sort: BTreeMap::new(),
             asks: BTreeMap::new(),
             show: [Show::All; 2],
@@ -161,7 +169,7 @@ impl Workspace {
             connections: self.connections.as_deref(),
             tab,
             bom: (self.tables.grouped && tab == TableTab::Parts).then(|| self.bom.rows(&self.settings.bom.now)),
-            to_route: self.tables.to_route && tab == TableTab::Nets,
+            only: self.only_in(tab).map(|only| &only.nets[..]),
             found: self.findings_behind(tab).map(|findings| Found {
                 findings,
                 show: self.show_in(tab),
@@ -191,18 +199,13 @@ impl Workspace {
         self.tables.asks.insert(set.tab(), ask);
     }
 
-    /// Lists the nets that still have something to route.
-    pub(crate) fn show_to_route(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.tables.to_route = true;
-        self.tables.asks.remove(&TableTab::Nets);
-        self.show_table(TableTab::Nets, window, cx);
-    }
-
     fn table_file_name(&self) -> &'static str {
         match self.settings.layout.dock {
             Some(TableTab::Nets) => "nets",
             Some(TableTab::Tracks) => "tracks",
             Some(TableTab::Vias) => "vias",
+            Some(TableTab::Areas) => "copper-areas",
+            Some(TableTab::Holes) => "holes",
             Some(TableTab::TestPoints) => "test-points",
             Some(TableTab::Changes) => "changes",
             Some(TableTab::Drc) => "board-checks",
@@ -218,7 +221,7 @@ impl Workspace {
             tab,
             grouped,
             only_doubts: grouped && self.bom.rows(&self.settings.bom.now).only_doubts,
-            to_route: self.table(&self.design, tab).to_route,
+            only: self.only_in(tab).map(|only| only.key.clone()),
             edition: self.edition,
             run: self.checks.of(Set::of(tab).unwrap_or(Set::Board)).run,
             compared: self.compare.made,
@@ -227,6 +230,7 @@ impl Workspace {
             // The bill of materials comes sorted.
             sort: self.tables.sorted(tab).filter(|_| !list.grouped),
             list,
+            only: self.only_in(tab).map(|only| only.nets.clone()),
             ask: self.tables.ask(tab),
             unit: self.unit(),
             connected: self.connections.is_some(),
@@ -287,7 +291,7 @@ impl Workspace {
                     only_doubts: stamp.list.only_doubts,
                     has_boxes: false,
                 }),
-                to_route: stamp.list.to_route,
+                only: stamp.only.as_ref().map(|nets| &nets[..]),
                 found: findings.as_deref().map(|findings| Found {
                     findings,
                     show: stamp.show,

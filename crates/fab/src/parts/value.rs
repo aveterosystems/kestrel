@@ -98,6 +98,46 @@ impl Amount {
     }
 }
 
+/// A value as it is printed in a data sheet: `4.7 kΩ` for `4k7` on a resistor. What is not clearly an amount, and what
+/// follows one, stays as it is written.
+pub fn plain_value(text: &str, letters: &str) -> String {
+    let text = text.trim();
+    let word = split(text).first().copied().unwrap_or("");
+    let is_clear = text.starts_with(word) && (!is_number(word) || is_resistor(letters));
+    let measured = amount(word).filter(|_| is_clear).and_then(|a| a.on(letters).unit);
+    let (whole, rest) = digits(word);
+    let Some(measured) = measured.filter(|_| !whole.is_empty()) else {
+        return text.to_owned();
+    };
+    let sign = rest.chars().next().map_or(0, char::len_utf8);
+    let (part, end) = digits(&rest[sign..]);
+    let (number, after) = match part {
+        "" => (whole.to_owned(), rest.to_owned()),
+        _ if rest.starts_with(['.', ',']) => (format!("{whole}.{part}"), end.to_owned()),
+        _ => (format!("{whole}.{part}"), format!("{}{end}", &rest[..sign])),
+    };
+    let scale = match after.chars().next().filter(|_| unit(&after).is_none()) {
+        Some('u' | 'U' | '\u{3bc}') => "\u{b5}".to_owned(),
+        Some(sign @ ('K' | 'P' | 'N')) => sign.to_ascii_lowercase().to_string(),
+        sign => sign.map_or_else(String::new, String::from),
+    };
+    format!("{number} {scale}{}{}", measured.symbol(), &text[word.len()..])
+}
+
+impl Unit {
+    fn symbol(self) -> &'static str {
+        match self {
+            Self::Ohm => "Ω",
+            Self::Farad => "F",
+            Self::Henry => "H",
+            Self::Volt => "V",
+            Self::Ampere => "A",
+            Self::Watt => "W",
+            Self::Hertz => "Hz",
+        }
+    }
+}
+
 fn is_resistor(letters: &str) -> bool {
     matches!(letters, "R" | "RN" | "RV")
 }
@@ -304,6 +344,33 @@ mod tests {
                 );
                 assert!(Value::read(way, letters).has_amount(), "{way}");
             }
+        }
+    }
+
+    #[test]
+    fn a_value_is_shown_as_in_a_data_sheet() {
+        for (letters, written, shown) in [
+            ("R", "330kR", "330 kΩ"),
+            ("R", "4k7", "4.7 kΩ"),
+            ("R", "4,7K", "4.7 kΩ"),
+            ("R", "470", "470 Ω"),
+            ("R", "0R", "0 Ω"),
+            ("R", "10k 1%", "10 kΩ 1%"),
+            ("L", "2.2uH", "2.2 µH"),
+            ("C", "100n", "100 nF"),
+            ("C", "10UF/16V", "10 µF/16V"),
+            ("Y", "32.768KHz", "32.768 kHz"),
+            ("FB", "120R", "120 Ω"),
+            // Codes and types are left alone.
+            ("C", "104", "104"),
+            ("R", "0402", "0402"),
+            ("U", "74HC00", "74HC00"),
+            ("R", "R47", "R47"),
+            ("D", "1N4148", "1N4148"),
+            ("R", "~", "~"),
+            ("C", "", ""),
+        ] {
+            assert_eq!(plain_value(written, letters), shown, "{written}");
         }
     }
 

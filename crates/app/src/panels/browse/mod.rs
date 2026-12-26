@@ -1,68 +1,83 @@
-//! The browser on the left: what the design holds, one kind at a time as in Altium's PCB panel, and its sheets.
-//! A new kind of thing to browse is a new kind here, never a new panel or tab.
+//! The Design panel: finding one part or one net by its name. Nothing is measured here, as the tables below the
+//! drawing compare many. In the footprint and symbol editors it lists what the part open there holds.
 //!
-//! - `kinds`: the kinds it lists, which of them make sense in a view, and the chooser between them
-//! - `fill`: the rows of the kind chosen that match what was typed, and the holes grouped by size
-//! - `body`: the panel itself: the chooser, the filter, the list and the header tabs
-//! - `rows`: one row, and what choosing it does
-//! - `members`: under the list, what the class, pair, signal or rule chosen holds
-//! - `signals`: nets joined by parts in series, their names and lengths
-//! - `rules`: every rule of the board, and what breaks each
-//! - `sheets`: the list of sheets
+//! - `groups`: groups that fold, and the rows left of them on screen; `parts` and `nets`: which groups there are, and
+//!   what each row says; `supplies`: which nets supply something; `signals`: nets joined by parts in series
+//! - `fill`: working the groups out for the design as it is now
+//! - `folds`: which groups are folded, which one opens for what is selected, and keeping that from one start to the next
+//! - `body`: the panel itself: its tabs, the search and the list; `rows`: one row
+//! - `choose`: what choosing a row does, with the pointer or with keys
 
 mod body;
+mod choose;
 mod fill;
-mod kinds;
-mod members;
+mod folds;
+pub(crate) mod groups;
+mod nets;
+mod parts;
 mod rows;
-mod rules;
-mod sheets;
 mod signals;
+mod supplies;
+#[cfg(test)]
+mod tests;
 
-use ecad_edit::Item;
-use ecad_model::Nm;
 use gpui::{Context, FocusHandle, UniformListScrollHandle};
 
-pub(crate) use kinds::BrowseKind;
+pub(crate) use folds::Kept;
 
-use crate::workspace::Workspace;
+use crate::{
+    panels::browse::groups::{Group, Row},
+    workspace::Workspace,
+};
 
-/// The two tabs of the browser.
+/// The two tabs of the panel.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum BrowseTab {
+    #[default]
+    Parts,
+    Nets,
+}
+
+/// What the panel lists.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum BrowseList {
-    /// What the design holds, of the kind chosen.
-    Design,
-    Sheets,
+pub(crate) enum BrowseKind {
+    Parts,
+    Nets,
+    /// What the footprint open in the footprint editor holds.
+    Footprint,
+    /// What the symbol open in the symbol editor holds.
+    Symbol,
 }
 
-/// Holes of one size, plated or not, in pads and vias.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Hole {
-    /// Width and height; the same for a round hole.
-    pub size: (Nm, Nm),
-    pub count: usize,
-    /// The vias, and the parts with a pad, that have a hole of this size: what choosing it selects.
-    pub items: Vec<Item>,
-}
+/// A row that keeps its place when the groups are worked out again: the key of its group or line, and the number of its
+/// part or net unless it is the heading.
+pub(crate) type Place = (String, Option<u32>);
 
-/// The state of the browser.
+/// The state of the panel.
 pub(crate) struct Browser {
-    pub list: BrowseList,
-    pub kind: BrowseKind,
-    /// The rows that match what was typed. What a number means depends on the kind.
-    pub rows: Vec<u32>,
-    /// The class, pair, signal or rule whose members show under the list.
-    pub chosen: Option<u32>,
-    /// Every size of hole on the board, smallest first.
-    pub holes: Vec<Hole>,
-    /// The kind the filter last asked for.
-    pub asked: Option<BrowseKind>,
-    /// The pair each net is one half of, by net number.
+    pub tab: BrowseTab,
+    /// The groups of each tab.
+    pub groups: [Vec<Group>; 2],
+    /// The rows on show. In a library editor there are none, as its rows are those of the editor.
+    pub rows: Vec<Row>,
+    /// The rows of a library editor that match what was typed, by their number there.
+    pub things: Vec<u32>,
+    /// How many match on the other tab.
+    pub elsewhere: usize,
+    /// The search field is open.
+    pub searching: bool,
+    /// What was on show and which groups were turned, for each project.
+    pub kept: Kept,
+    /// The groups that are open because they hold what is selected, for each tab.
+    pub opened: [Vec<String>; 2],
+    /// The row the user went to last.
+    pub cursor: Option<Place>,
+    /// What the search field last asked for.
+    asked: Option<BrowseKind>,
+    /// The pair each net is one half of, by its number.
     pub pairs: Vec<Option<ecad_rules::Pair>>,
     /// The signals of the board, in name order.
     pub signals: Vec<ecad_connect::Signal>,
-    /// Every rule by the name the checks give it.
-    pub rules: Vec<String>,
     pub scroll: UniformListScrollHandle,
     pub focus: FocusHandle,
 }
@@ -70,15 +85,18 @@ pub(crate) struct Browser {
 impl Browser {
     pub(crate) fn new(cx: &mut Context<Workspace>) -> Self {
         Self {
-            list: BrowseList::Design,
-            kind: BrowseKind::Parts,
+            tab: BrowseTab::Parts,
+            groups: Default::default(),
             rows: vec![],
-            chosen: None,
-            holes: vec![],
+            things: vec![],
+            elsewhere: 0,
+            searching: false,
+            kept: Kept::default(),
+            opened: Default::default(),
+            cursor: None,
             asked: None,
             pairs: vec![],
             signals: vec![],
-            rules: vec![],
             scroll: UniformListScrollHandle::new(),
             focus: cx.focus_handle(),
         }

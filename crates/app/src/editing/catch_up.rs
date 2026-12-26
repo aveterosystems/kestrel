@@ -185,8 +185,8 @@ impl Workspace {
             b.go_to(moment, Point::ZERO);
         });
         self.update_board_3d(cx, |s| s.go_to(scene));
-        self.fill_browser(cx);
         self.supplies_follow();
+        self.fill_browser(cx);
         self.light_selected(None, cx);
         self.board_settled(cx);
         self.catch_up_draft(cx);

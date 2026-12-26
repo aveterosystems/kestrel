@@ -9,7 +9,7 @@ use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px,
 use crate::{
     design::Design,
     library_editor::PartEditor,
-    panels::browse::{BrowseKind, BrowseList},
+    panels::browse::BrowseKind,
     symbol_editor::SymbolEditor,
     workspace::{View, tests::open},
 };
@@ -145,7 +145,6 @@ fn the_rest_of_the_library_stays_as_it_was(cx: &mut TestAppContext) {
 fn the_browser_lists_the_symbol_and_the_schematic_waits(cx: &mut TestAppContext) {
     let (view, cx) = open(crate::example::design(), cx);
     view.update_in(cx, |this, window, cx| {
-        this.browser.list = BrowseList::Sheets;
         this.run("newsym", window, cx);
         this.run("sym-pin", window, cx);
         this.symbol_tool_clicked(Point::ZERO, false, cx);
@@ -153,12 +152,9 @@ fn the_browser_lists_the_symbol_and_the_schematic_waits(cx: &mut TestAppContext)
     });
     cx.run_until_parked();
     view.update_in(cx, |this, window, cx| {
-        assert_eq!(
-            (this.browser.kind, this.browser.list),
-            (BrowseKind::Symbol, BrowseList::Design)
-        );
+        assert_eq!(this.browse_kind(), BrowseKind::Symbol);
         let rows = this.symbol_rows();
-        assert_eq!(this.browser.rows.len(), rows.len());
+        assert_eq!(this.browser.things.len(), rows.len());
         assert_eq!(this.symbol_row_text(rows[0]), Some(("Pin 1".into(), "Input".into())));
         this.choose_library_row(1, false, cx);
         assert_eq!(this.symbol.open.as_ref().unwrap().selection, [rows[1]]);
@@ -166,7 +162,7 @@ fn the_browser_lists_the_symbol_and_the_schematic_waits(cx: &mut TestAppContext)
         let symbol = this.symbol.open.as_mut().unwrap();
         symbol.saved = symbol.history.version();
         this.run("sym-close", window, cx);
-        assert_eq!((this.view, this.browser.kind), (View::Schematic, BrowseKind::Parts));
+        assert_eq!((this.view, this.browse_kind()), (View::Schematic, BrowseKind::Parts));
     });
 }
 

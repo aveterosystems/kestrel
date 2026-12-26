@@ -64,6 +64,8 @@ pub use drawing::{Drawn, drawing, holes};
 pub use finding::{Finding, FindingKind};
 pub use image::union;
 pub use options::{Contents, Options, Program};
-pub use parts::{Column, ListChoice, ListColumn, PartsLine, PartsList, Placed, Review, columns_of, first_pad};
+pub use parts::{
+    Column, ListChoice, ListColumn, PartsLine, PartsList, Placed, Review, columns_of, first_pad, plain_value,
+};
 pub use progress::Progress;
 pub use set::{File, Report, Set, Sums, Target, Written, export, make, make_watched, safe_name, strangers, write};

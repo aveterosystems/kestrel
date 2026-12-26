@@ -20,6 +20,7 @@ pub use list::{ListChoice, ListColumn, PartsLine, PartsList};
 pub use names::columns_of;
 pub use placing::{Placed, first_pad};
 pub use review::Review;
+pub use value::plain_value;
 
 #[cfg(test)]
 mod tests;

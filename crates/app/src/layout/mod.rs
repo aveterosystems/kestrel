@@ -88,6 +88,8 @@ pub(crate) enum TableTab {
     Parts,
     Tracks,
     Vias,
+    Areas,
+    Holes,
     TestPoints,
     /// What differs from an earlier version.
     Changes,

@@ -160,8 +160,11 @@ fn keys_go_to_commands_or_to_what_is_being_typed(cx: &mut TestAppContext) {
     view.update(cx, |this, _| assert_eq!(this.tool, "select"));
 
     view.update_in(cx, |this, window, cx| {
-        this.inputs.browse.update(cx, |i, cx| i.focus(window, cx))
+        this.browser.searching = true;
+        this.inputs.browse.update(cx, |i, cx| i.focus(window, cx));
+        cx.notify();
     });
+    cx.run_until_parked();
     cx.simulate_input("pt");
     view.update(cx, |this, cx| {
         assert_eq!(this.tool, "select");
@@ -196,8 +199,11 @@ fn a_click_on_a_button_leaves_the_keyboard_to_the_drawing(cx: &mut TestAppContex
 
     // A text box does let go, so that what was typed counts.
     view.update_in(cx, |this, window, cx| {
-        this.inputs.browse.update(cx, |i, cx| i.focus(window, cx))
+        this.browser.searching = true;
+        this.inputs.browse.update(cx, |i, cx| i.focus(window, cx));
+        cx.notify();
     });
+    cx.run_until_parked();
     click(cx, "Only");
     assert!(keyboard_moved(cx));
     let typing = view.update_in(cx, |this, window, cx| {

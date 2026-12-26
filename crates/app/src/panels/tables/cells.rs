@@ -68,6 +68,8 @@ impl Table<'_> {
             TableTab::Parts => self.part_cell(row, column),
             TableTab::Tracks => self.track_cell(row, column),
             TableTab::Vias => self.via_cell(row, column),
+            TableTab::Areas => self.area_cell(row, column),
+            TableTab::Holes => self.hole_cell(row, column),
             TableTab::TestPoints => self.test_point_cell(row, column),
             TableTab::Changes => self.change_cell(row, column),
             TableTab::Drc | TableTab::Erc => self.finding_cell(row, column),
@@ -260,14 +262,14 @@ impl Table<'_> {
     }
 }
 
-fn text(t: impl Into<String>) -> Cell {
+pub(super) fn text(t: impl Into<String>) -> Cell {
     Cell {
         text: t.into(),
         ..Default::default()
     }
 }
 
-fn net_name(design: &Design, net: NetId) -> Cell {
+pub(super) fn net_name(design: &Design, net: NetId) -> Cell {
     with_marks(design.net_marked(net))
 }
 
@@ -280,7 +282,7 @@ pub(super) fn with_marks(marked: String) -> Cell {
     }
 }
 
-fn number(n: f64, t: impl Into<String>) -> Cell {
+pub(super) fn number(n: f64, t: impl Into<String>) -> Cell {
     Cell {
         text: t.into(),
         number: Some(n),

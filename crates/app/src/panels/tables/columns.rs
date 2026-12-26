@@ -3,14 +3,17 @@
 use std::borrow::Cow;
 
 use ecad_fab::Column as BomColumn;
+use ecad_model::NetId;
 
 use crate::{
     bom::BomRows,
     design::{Design, connections::Connections},
     layout::TableTab,
     panels::tables::{
+        areas::OF_AREAS,
         changes::OF_CHANGES,
         found::{Found, OF_BOARD, OF_SCHEMATIC},
+        holes::OF_HOLES,
     },
     settings::Unit,
 };
@@ -44,8 +47,8 @@ pub(crate) struct Table<'a> {
     pub tab: TableTab,
     /// The bill of materials and its columns, when the parts are listed by kind.
     pub bom: Option<BomRows<'a>>,
-    /// Only the nets that have connections left to route.
-    pub to_route: bool,
+    /// Only these nets, in the order of their numbers.
+    pub only: Option<&'a [NetId]>,
     /// What the checks found: those of the schematic for its own table, and those of the board for all others.
     /// `None` until they have run.
     pub found: Option<Found<'a>>,
@@ -63,10 +66,12 @@ pub(crate) const TABS: [(TableTab, &str); 3] = [
 ];
 
 /// The kinds of thing the list can hold.
-pub(crate) const LISTED: [(TableTab, &str); 5] = [
+pub(crate) const LISTED: [(TableTab, &str); 7] = [
     (TableTab::Nets, "Nets"),
     (TableTab::Tracks, "Tracks"),
     (TableTab::Vias, "Vias"),
+    (TableTab::Areas, "Copper areas"),
+    (TableTab::Holes, "Holes"),
     (TableTab::TestPoints, "Test points"),
     (TableTab::Changes, "Changes"),
 ];
@@ -74,9 +79,15 @@ pub(crate) const LISTED: [(TableTab, &str); 5] = [
 /// The tab a table is under.
 pub(crate) fn tab_of(table: TableTab) -> TableTab {
     match table {
-        TableTab::Erc => TableTab::Drc,
-        TableTab::Tracks | TableTab::Vias | TableTab::TestPoints | TableTab::Changes => TableTab::Nets,
-        _ => table,
+        TableTab::Drc | TableTab::Erc => TableTab::Drc,
+        TableTab::Nets
+        | TableTab::Tracks
+        | TableTab::Vias
+        | TableTab::Areas
+        | TableTab::Holes
+        | TableTab::TestPoints
+        | TableTab::Changes => TableTab::Nets,
+        TableTab::Parts => TableTab::Parts,
     }
 }
 
@@ -129,6 +140,8 @@ impl Table<'_> {
             TableTab::Parts => OF_PARTS,
             TableTab::Tracks => OF_TRACKS,
             TableTab::Vias => OF_VIAS,
+            TableTab::Areas => OF_AREAS,
+            TableTab::Holes => OF_HOLES,
             TableTab::TestPoints => OF_TEST_POINTS,
             TableTab::Changes => OF_CHANGES,
             TableTab::Drc => OF_BOARD,
@@ -155,6 +168,8 @@ impl Table<'_> {
                 .map_or(design.facts.part_list.len(), |bom| bom.list.lines.len()),
             TableTab::Tracks => design.board.tracks.len(),
             TableTab::Vias => design.board.vias.len(),
+            TableTab::Areas => design.board.zones.len(),
+            TableTab::Holes => design.facts.holes.len(),
             TableTab::TestPoints => design.facts.test_points.len(),
             TableTab::Changes => self.changes.map_or(0, <[_]>::len),
             TableTab::Drc | TableTab::Erc => self.found.map_or(0, |found| found.findings.all.len()),

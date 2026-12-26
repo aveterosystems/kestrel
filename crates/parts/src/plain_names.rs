@@ -10,7 +10,6 @@ const BY_LETTERS: &[(&str, &str)] = &[
     ("C", "Capacitor"),
     ("L", "Inductor"),
     ("FB", "Ferrite bead"),
-    ("T", "Transformer"),
     ("D", "Diode"),
     ("LED", "LED"),
     ("Q", "Transistor"),
@@ -32,9 +31,15 @@ const BY_LETTERS: &[(&str, &str)] = &[
 /// What a part is by how the name of its library begins. The first that fits counts.
 const BY_LIBRARY: &[(&str, &str)] = &[
     ("Amplifier", "Amplifier"),
+    ("Transistor", "Transistor"),
+    ("Transformer", "Transformer"),
     ("RF_Amplifier", "Amplifier"),
     ("Comparator", "Comparator"),
     ("Regulator", "Regulator"),
+    ("Power_Management", "Power management"),
+    ("Battery_Management", "Battery management"),
+    ("Logic_LevelTranslator", "Level translator"),
+    ("Driver_Motor", "Motor driver"),
     ("Reference_Voltage", "Voltage reference"),
     ("MCU", "Microcontroller"),
     ("CPU", "Processor"),
@@ -51,17 +56,59 @@ const BY_LIBRARY: &[(&str, &str)] = &[
     ("Display", "Display"),
 ];
 
-/// What a part is, such as `Resistor`, from its symbol's library and name, and its reference. `None` when they do not
-/// say.
-pub fn what_it_is(symbol: &str, reference: &str) -> Option<&'static str> {
+/// What a chip is by the words in the description of its symbol. The first that is found counts, so what a chip does
+/// goes before what it also has.
+const BY_DESCRIPTION: &[(&str, &str)] = &[
+    ("level translator", "Level translator"),
+    ("level shifter", "Level translator"),
+    ("pmic", "Power management"),
+    ("battery charger", "Battery charger"),
+    ("microcontroller", "Microcontroller"),
+    ("flash memory", "Memory"),
+    ("eeprom", "Memory"),
+    ("sdram", "Memory"),
+    ("usb hub", "USB hub"),
+    ("usb 2.0 hub", "USB hub"),
+    ("step down", "Regulator"),
+    ("step up", "Regulator"),
+    ("buck converter", "Regulator"),
+    ("boost converter", "Regulator"),
+    ("voltage regulator", "Regulator"),
+    ("linear regulator", "Regulator"),
+    ("low dropout", "Regulator"),
+    (" ldo", "Regulator"),
+    ("operational amplifier", "Amplifier"),
+    ("opamp", "Amplifier"),
+    ("comparator", "Comparator"),
+    ("optocoupler", "Optocoupler"),
+    ("transceiver", "Transceiver"),
+    ("temperature sensor", "Sensor"),
+    ("transformer", "Transformer"),
+    ("mosfet", "Transistor"),
+    ("transistor", "Transistor"),
+    ("esd protection", "ESD protection"),
+];
+
+/// What a part is, such as `Resistor`, from its symbol's library and name, its reference, and the description of its
+/// symbol. `None` when they do not say.
+pub fn what_it_is(symbol: &str, reference: &str, description: &str) -> Option<&'static str> {
     let (library, name) = symbol.split_once(':').unwrap_or(("", symbol));
     if library == "LED" || library == "Device" && name.starts_with("LED") {
-        return Some("LED");
+        return Some(if name.contains("RGB") { "RGB LED" } else { "LED" });
+    }
+    if name.starts_with("SolderJumper") {
+        return Some("Solder jumper");
     }
     let by_library = BY_LIBRARY.iter().find(|(start, _)| library.starts_with(start));
     let letters = reference.trim_end_matches(|c: char| !c.is_ascii_alphabetic());
     let by_letters = || BY_LETTERS.iter().find(|(known, _)| *known == letters);
-    by_library.or_else(by_letters).map(|(_, what)| *what)
+    // Makers write `Level-Translator` and `ESD-Protection` as often as without the hyphen.
+    let by_description = || {
+        let description = format!(" {}", description.to_lowercase().replace('-', " "));
+        BY_DESCRIPTION.iter().find(|(words, _)| description.contains(words))
+    };
+    let found = by_library.or_else(by_letters).or_else(by_description);
+    found.map(|(_, what)| *what)
 }
 
 /// Words in the names of footprints that say nothing to a reader, or that others say already.
@@ -163,12 +210,52 @@ mod tests {
             ("Regulator_Linear:LM7805_TO220", "U1", Some("Regulator")),
             ("MCU_ST_STM32F4:STM32F405RGTx", "U2", Some("Microcontroller")),
             ("My parts:Thing", "U3", None),
+            // European schematics number transistors with a T.
+            ("Transistors:FDV301N", "T37", Some("Transistor")),
+            ("My parts:Thing", "T1", None),
             // It may be a varistor or a potentiometer.
             ("Device:R_Potentiometer", "RV1", None),
             ("pic_programmer:R", "R?", Some("Resistor")),
             ("", "", None),
         ] {
-            assert_eq!(what_it_is(symbol, reference), what, "{symbol} {reference}");
+            assert_eq!(what_it_is(symbol, reference, ""), what, "{symbol} {reference}");
+        }
+        // The symbols of a Feather board, some from libraries of its own.
+        for (symbol, reference, about, what) in [
+            (
+                "nordic-lib-kicad-npm:nPM1300-QEXX",
+                "U2",
+                "PMIC, LED Driver, Battery Charger, QFN-32",
+                Some("Power management"),
+            ),
+            (
+                "Power_Protection:TPD3E001DRLR",
+                "U3",
+                "TPD3E001 Low-Capacitance 3-Channel ESD-Protection for High-Speed Data Interfaces",
+                Some("ESD protection"),
+            ),
+            (
+                "Mine:TXB0106RGY",
+                "U6",
+                "6-Bit Bidirectional Voltage-Level Translator, Auto Direction Sensing and ±15-kV ESD Protection",
+                Some("Level translator"),
+            ),
+            (
+                "Device:LED_ARGB",
+                "D3",
+                "RGB LED, anode/red/green/blue",
+                Some("RGB LED"),
+            ),
+            (
+                "Jumper:SolderJumper_2_Bridged",
+                "JP1",
+                "Solder Jumper, 2-pole, closed/bridged",
+                Some("Solder jumper"),
+            ),
+            // Only a chip needs its description.
+            ("Mine:R", "R1", "Resistor for a comparator", Some("Resistor")),
+        ] {
+            assert_eq!(what_it_is(symbol, reference, about), what, "{symbol} {reference}");
         }
     }
 

@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 use ecad_model::{Footprint, Side};
 use ecad_nets::Item;
-use ecad_parts::what_it_is;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, px};
 
 use crate::{
@@ -76,7 +75,7 @@ impl Workspace {
             }
         }
         let (reference, value) = (footprint.reference(), footprint.value());
-        let what = what_it_is(self.symbol_id(reference), reference);
+        let what = self.design.what_part_is(footprint);
         let about = match what {
             Some(what) if !value.is_empty() => format!("{what}, {value}"),
             what => what.unwrap_or(value).to_owned(),

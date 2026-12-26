@@ -24,16 +24,16 @@ fn the_toolbar_keeps_its_place_and_every_drawing_has_a_bar(cx: &mut TestAppConte
     assert!(places.windows(2).all(|w| w[0] == w[1]), "{places:?}");
 }
 
-/// The left side is the same in every view: nets, parts and sheets, in the same place.
+/// The lists of parts and nets are in the same place in every view.
 #[gpui::test]
-fn the_left_side_is_the_same_in_every_view(cx: &mut TestAppContext) {
+fn the_lists_are_in_the_same_place_in_every_view(cx: &mut TestAppContext) {
     let (view, cx) = open(example::design(), cx);
     cx.update(|_, cx| cx.set_reduce_motion(true));
     let mut places = vec![];
     for id in ["vboard", "vsch", "vsplit"] {
         view.update_in(cx, |this, window, cx| this.run(id, window, cx));
         cx.run_until_parked();
-        assert!(cx.debug_bounds("Sheets").is_some(), "{id}");
+        assert!(cx.debug_bounds("browse search").is_some(), "{id}");
         places.push(view.read_with(cx, |this, _| this.frame.panel(Panel::Browse)));
     }
     assert!(

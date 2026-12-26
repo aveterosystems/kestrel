@@ -40,6 +40,8 @@ const SECTIONS: [(&str, &[&str]); 4] = [
             "Current",
             "Class and colour",
             "Whole net",
+            "Pair",
+            "Through series parts",
             "Protection",
             "Back drilling",
             "Sheets",

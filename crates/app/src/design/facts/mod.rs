@@ -1,17 +1,21 @@
 //! What the panels and tables show, worked out once when a design is opened.
 //!
 //! - `board`: what comes from the board: its copper, nets, parts and size
+//! - `holes`: its holes by size
 //! - `follow`: keeping it to the numbers of the board after an edit
 //! - `schematic`: what comes from the schematic: its sheets and symbols, and how its nets match those of the board
 
 mod board;
 mod follow;
+mod holes;
 mod schematic;
 
 use std::{collections::HashMap, sync::Arc};
 
 use ecad_model::{Board, LayerId, NetId, Nm, Schematic};
 use ecad_nets::Nets;
+
+pub(crate) use holes::Holes;
 
 /// What is known of one net.
 #[derive(Clone, Debug, Default)]
@@ -49,6 +53,7 @@ pub(crate) struct Facts {
     pub part_list: Vec<usize>,
     /// The pads that are test points, as a part and a pad of it, in the order of the parts.
     pub test_points: Vec<(usize, usize)>,
+    pub holes: Vec<Holes>,
     /// The symbols of each reference: the use of the sheet, and the symbol's place on it.
     pub symbols: HashMap<Arc<str>, Vec<(usize, u32)>>,
     /// The first part of each reference.
@@ -81,6 +86,7 @@ impl Facts {
             copper,
             test_points: board::test_points(board, &part_list),
             part_list,
+            holes: holes::holes(board),
             symbols,
             net_of,
         }

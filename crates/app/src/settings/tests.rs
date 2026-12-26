@@ -9,6 +9,7 @@ use crate::{
     drawings::shows::OtherLayers,
     keys::KeySet,
     layout::Panel,
+    panels::browse::Kept,
     settings::{BoardView, RECENT, Settings, unit::Unit},
 };
 
@@ -43,6 +44,11 @@ fn settings_come_back_as_they_were_saved() {
     };
     s.views.insert("Power".into(), view);
     s.opened(Path::new("/a b/board.kicad_pcb"));
+    let kept = Kept {
+        nets: true,
+        open: [("bus DIG".to_owned(), true)].into(),
+    };
+    s.browse.insert("/a b/board.kicad_pcb".into(), kept);
     s.export.zip = true;
     s.export.drawings.insert("F.Fab".into());
     s.save(&file).expect("a temporary folder can be written");

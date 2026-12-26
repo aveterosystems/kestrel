@@ -1,5 +1,6 @@
 //! The rows of a table on screen, and choosing one.
 
+use ecad_edit::Item;
 use gpui::{
     AnyElement, ClickEvent, Context, Div, IntoElement, KeyDownEvent, ParentElement, Role, ScrollStrategy, Stateful,
     Styled, div, prelude::*, px, relative, uniform_list,
@@ -9,6 +10,7 @@ use gpui_base::Scrollbar;
 use crate::{
     checks::{Set, marks::severity_mark},
     layout::TableTab,
+    panels::browse::groups::TO_ROUTE,
     panels::tables::{
         cells::Tone,
         columns::{Column, Table, Width},
@@ -37,7 +39,8 @@ impl Workspace {
         let table = self.table(&self.design, tab);
         let narrowest = narrowest(&table);
         let n = self.tables.rows.len();
-        let (all, to_route) = (self.tables.ask(tab).is_empty(), self.table(&self.design, tab).to_route);
+        let all = self.tables.ask(tab).is_empty();
+        let to_route = self.only_in(tab).is_some_and(|only| only.key == TO_ROUTE);
         let nothing = if all && (self.tables.task.is_some() || to_route && self.connections.is_none()) {
             "Working…"
         } else if all && to_route {
@@ -253,6 +256,12 @@ impl Workspace {
             (TableTab::Parts, Selection::Parts(p)) => facts.part_list.get(row).is_some_and(|x| p.contains(x)),
             (TableTab::Tracks, Selection::Tracks(t)) => t.contains(&row),
             (TableTab::Vias, Selection::Vias(v)) => v.contains(&row),
+            (TableTab::Areas, Selection::Things(items)) => items[..] == [Item::Zone(row as u32)],
+            (TableTab::Holes, Selection::Nothing) => false,
+            (TableTab::Holes, chosen) => {
+                let holes = facts.holes.get(row);
+                holes.is_some_and(|holes| *chosen == Selection::of(holes.items.iter().copied()))
+            }
             (TableTab::TestPoints, Selection::Parts(p)) => facts.test_points.get(row).is_some_and(|t| p == &[t.0]),
             (TableTab::Changes, _) => self.compare.comparing.as_ref().and_then(|c| c.chosen) == Some(row),
             (TableTab::Drc | TableTab::Erc, _) => {
@@ -291,6 +300,12 @@ impl Workspace {
                 self.select(Selection::Tracks(vec![row]), false, cx);
             }
             TableTab::Vias => self.select(Selection::Vias(vec![row]), false, cx),
+            TableTab::Areas => self.select(Selection::Things(vec![Item::Zone(row as u32)]), false, cx),
+            TableTab::Holes => {
+                if let Some(holes) = facts.holes.get(row) {
+                    self.select(Selection::of(holes.items.iter().copied()), false, cx);
+                }
+            }
             TableTab::TestPoints => {
                 if let Some(&(part, _)) = facts.test_points.get(row) {
                     self.select(Selection::Parts(vec![part]), false, cx);
@@ -344,7 +359,7 @@ pub(super) fn narrowest(table: &Table) -> f32 {
         _ => match table.tab {
             TableTab::Nets => 800.,
             TableTab::Drc | TableTab::Changes => 620.,
-            TableTab::Tracks => 560.,
+            TableTab::Tracks | TableTab::Areas => 560.,
             _ if columns.len() > 7 => 620.,
             _ => 480.,
         },

@@ -145,7 +145,7 @@ impl Workspace {
             if this.view == View::Symbol {
                 this.set_view(View::Schematic, cx);
             }
-            this.keep_browse_kind_sensible(cx);
+            this.list_rows(cx);
             cx.notify();
         };
         self.save_symbol_first(then, window, cx);

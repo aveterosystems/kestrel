@@ -2,7 +2,7 @@
 
 use ecad_edit::schematic::SheetItem;
 use ecad_model::NetId;
-use ecad_nets::Item;
+use ecad_nets::{Item, property};
 use ecad_parts::what_it_is;
 use gpui::{AnyElement, Context, Window, prelude::*};
 
@@ -83,7 +83,8 @@ impl Workspace {
             let reference = self
                 .words_of(&Word::Reference, item)
                 .filter(|name| !name.starts_with('#'))?;
-            let what = what_it_is(&symbol.id, &reference);
+            let said = property(&symbol.properties, "Description").unwrap_or_default();
+            let what = what_it_is(&symbol.id, &reference, said);
             Some((reference, what))
         };
         let parts: Vec<_> = items.iter().map(called).collect::<Option<_>>()?;

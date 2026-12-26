@@ -3,7 +3,7 @@
 //! - `header`: its name or tabs, and what can be done to it
 //! - `in_short`: what a folded panel says beside its name
 //! - `section`: a part of a panel that opens and shuts, and lists that scroll
-//! - `browse`: lists of nets, parts and sheets
+//! - `browse`: the lists of parts and nets
 //! - `properties`: what is selected; the Simulation panel is in `simulate`
 //! - `history`: the steps that can be undone
 //! - `routing`: how much is left to route

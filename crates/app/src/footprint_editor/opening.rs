@@ -114,7 +114,7 @@ impl Workspace {
             if this.view == View::Footprint {
                 this.set_view(View::Board, cx);
             }
-            this.keep_browse_kind_sensible(cx);
+            this.list_rows(cx);
             cx.notify();
         };
         self.save_footprint_first(then, window, cx);

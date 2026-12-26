@@ -213,3 +213,31 @@ fn the_properties_of_several_nets_say_what_differs(cx: &mut TestAppContext) {
         assert_eq!(this.what_else_puts("VCC"), None);
     });
 }
+
+#[gpui::test]
+fn the_list_of_nets_follows_colours_and_classes(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = project.window(cx);
+    let colours = |cx: &VisualTestContext| view.read_with(cx, |this, _| [VCC, DDR].map(|net| this.colour_of_net(net)));
+    let green = Some(0x14a05a);
+    assert_eq!(colours(cx), [None, green]);
+    select(&view, cx, Selection::Net(VCC));
+    press(cx, "netcolour");
+    press(cx, "Red");
+    assert_eq!(colours(cx), [Some(0xe5484d), green]);
+    run(&view, cx, "undo");
+    assert_eq!(colours(cx), [None, green]);
+
+    // A class is only said where nets of a group differ in it.
+    let said_of_ddr = |cx: &VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            let mut entries = this.browser.groups[1].iter().flat_map(|group| &group.entries);
+            entries.find(|entry| entry.id == DDR.0).unwrap().about.clone()
+        })
+    };
+    assert_eq!(said_of_ddr(cx), "Memory");
+    choose_class(&view, cx, &[VCC, DDR], "Power");
+    assert_eq!(said_of_ddr(cx), "Memory, Power");
+    run(&view, cx, "undo");
+    assert_eq!(said_of_ddr(cx), "Memory");
+}
