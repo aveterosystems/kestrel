@@ -6,7 +6,7 @@ use gpui::{AppContext, Context, Role, Subscription, Window};
 use gpui_base::input::{InputAccessibility, InputEvent, InputState};
 
 use crate::{
-    board_setup::{SetupPage, StackPage},
+    board_setup::{SetupPage, SignalsPage, StackPage},
     board_update::BoardUpdate,
     bom::Bom,
     checks::Checks,
@@ -110,6 +110,7 @@ impl Workspace {
             all_pins: false,
             setup_page: SetupPage::default(),
             stack_page: StackPage::default(),
+            signals_page: SignalsPage::default(),
             tables: TablesPanel::default(),
             scrolls: BTreeMap::new(),
             overlay: None,

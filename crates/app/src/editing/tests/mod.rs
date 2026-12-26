@@ -28,6 +28,7 @@ mod refilling;
 mod relayering;
 mod router_drags;
 mod routing_choices;
+mod signal_checks;
 mod typing;
 mod undoing;
 mod via_spans;

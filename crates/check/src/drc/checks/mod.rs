@@ -3,7 +3,7 @@
 mod annular_width;
 mod assertions;
 mod copper;
-mod coupling;
+pub(super) mod coupling;
 mod courtyards;
 mod disabled_layers;
 mod edge;
@@ -44,6 +44,7 @@ pub(super) use copper::is_free;
 use super::creepage::CREEPAGE;
 use super::library::LIBRARY;
 use super::scene::Tile;
+use super::signals::{CHANGES, CROSSTALK, GAPS};
 use super::{Finding, Kind, Limit, Scene};
 
 /// What a check looks at in one go.
@@ -117,6 +118,9 @@ pub(super) const ALL: &[Check] = &[
     variables::VARIABLES,
     via_spans::VIA_SPANS,
     assertions::ASSERTIONS,
+    GAPS,
+    CHANGES,
+    CROSSTALK,
 ];
 
 /// The items to look at that `wanted` accepts, as subjects.

@@ -61,6 +61,10 @@ pub(crate) enum Amount {
     Length(Nm),
     Count(i64),
     Degrees(i64),
+    /// In millionths.
+    Share(i64),
+    /// Nothing of the kind asked for within this length, shown as more than it.
+    NoneWithin(Nm),
 }
 
 /// Something that is wrong. It holds all that is shown of it, so that it can be read after the design has changed.
@@ -92,7 +96,7 @@ pub(crate) struct Wanted {
 
 impl Amount {
     pub(crate) fn number(self) -> f64 {
-        let (Self::Length(n) | Self::Count(n) | Self::Degrees(n)) = self;
+        let (Self::Length(n) | Self::Count(n) | Self::Degrees(n) | Self::Share(n) | Self::NoneWithin(n)) = self;
         n as f64
     }
 
@@ -103,6 +107,9 @@ impl Amount {
             Self::Length(nm) => unit.full(nm as f64, digits),
             Self::Count(n) => n.to_string(),
             Self::Degrees(n) => format!("{n}°"),
+            Self::Share(n) => format!("{:.*} %", digits.saturating_sub(2), n as f64 / 1e4),
+            // How far was looked needs no more than one decimal, so that it fits beside the figures.
+            Self::NoneWithin(nm) => format!("> {}", unit.full(nm as f64, 1)),
         }
     }
 }

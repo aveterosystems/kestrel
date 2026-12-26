@@ -195,7 +195,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("annotate", "Number the parts", "T A").sch(),
     cmd("library", "Parts library", ""),
     cmd("circuit", "Circuit simulation", "").later(),
-    cmd("crosstalk", "Crosstalk", "").later(),
+    cmd("crosstalk", "Signal checks", "")
+        .board()
+        .also("crosstalk return path reference plane gap stitching via"),
     cmd("emc", "Emissions", "").later(),
     cmd("enclosure", "Add an enclosure", "").board().later(),
     cmd("window2", "Move view to a new window", "").later(),

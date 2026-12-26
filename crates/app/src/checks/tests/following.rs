@@ -70,6 +70,21 @@ fn the_board_is_checked_again_when_its_vias_are_limited(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
+fn the_board_is_checked_again_when_signal_checks_are_switched_on(cx: &mut TestAppContext) {
+    let (view, cx) = shown("signal-checks", true, cx);
+    view.update(cx, |this, cx| {
+        let crosstalk = ecad_model::SignalChecks {
+            crosstalk: true,
+            ..Default::default()
+        };
+        this.edit(&Command::SignalChecks(crosstalk), cx).unwrap();
+        assert!(this.is_out_of_date(Set::Board));
+    });
+    cx.run_until_parked();
+    view.update(cx, |this, _| assert_eq!(runs(this), [2, 1]));
+}
+
+#[gpui::test]
 fn an_edit_during_a_run_is_checked_after_it(cx: &mut TestAppContext) {
     let (view, cx) = shown("during", true, cx);
     view.update_in(cx, |this, window, cx| {

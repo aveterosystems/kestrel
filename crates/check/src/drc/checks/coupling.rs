@@ -11,19 +11,21 @@ use ecad_rules::{Item, ItemId};
 use super::Scene;
 
 /// A track with its place on the board.
-pub(super) type Placed<'a> = (ItemId, &'a Track);
+pub(in crate::drc) type Placed<'a> = (ItemId, &'a Track);
 
 /// A stretch of two tracks beside each other, with nothing in between.
-pub(super) struct Stretch<'a> {
+pub(in crate::drc) struct Stretch<'a> {
     pub tracks: [Placed<'a>; 2],
     pub layer: LayerId,
     pub length: f64,
+    /// The middle of the stretch on the first track.
+    pub middle: Point,
     /// From edge to edge.
     pub gap: f64,
 }
 
 /// Every stretch of one track beside others.
-pub(super) fn beside<'a>(scene: &Scene, track: Placed<'a>, others: &[Placed<'a>]) -> Vec<Stretch<'a>> {
+pub(in crate::drc) fn beside<'a>(scene: &Scene, track: Placed<'a>, others: &[Placed<'a>]) -> Vec<Stretch<'a>> {
     let on_layer = others.iter().filter(|(_, other)| other.layer == track.1.layer);
     let stretches = on_layer.filter_map(|&other| {
         let (length, way, ends) = match (track.1.shape, other.1.shape) {
@@ -32,10 +34,15 @@ pub(super) fn beside<'a>(scene: &Scene, track: Placed<'a>, others: &[Placed<'a>]
             _ => return None,
         };
         let is_free = !is_blocked(scene, [track, other], way.across, &ends);
+        let middle = match ends[..] {
+            [start, end, ..] => Point::new((start.x + end.x) / 2, (start.y + end.y) / 2),
+            _ => way.across.0,
+        };
         is_free.then(|| Stretch {
             tracks: [track, other],
             layer: track.1.layer,
             length,
+            middle,
             gap: way.distance - (track.1.width + other.1.width) as f64 / 2.0,
         })
     });

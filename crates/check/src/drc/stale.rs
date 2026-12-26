@@ -82,8 +82,9 @@ fn runs(rings: &[&[Point]], others: &[&[Point]]) -> Vec<Rect> {
 pub(super) struct Stale {
     items: HashSet<ItemId>,
     nets: HashSet<NetId>,
-    /// The nets of differential pairs that have something new beside or between them.
-    pairs: HashSet<NetId>,
+    /// The nets judged as a whole that have something new beside or between them: differential pairs, and nets
+    /// checked for crosstalk.
+    wholes: HashSet<NetId>,
     tiles: HashSet<Tile>,
 }
 
@@ -100,7 +101,7 @@ impl Stale {
         items.extend(&change.came);
         Self {
             items,
-            pairs: pairs(scene, &nets, &places),
+            wholes: wholes(scene, &nets, &places, reach),
             tiles: places
                 .iter()
                 .flat_map(|(layers, place)| layers.iter().flat_map(move |layer| Tile::seeing(layer, place)))
@@ -122,7 +123,7 @@ impl Stale {
         match subject {
             Subject::Item(id) => self.items.contains(&id),
             Subject::Joined(id, net) => self.items.contains(&id) || self.nets.contains(&net),
-            Subject::Net(net) => self.nets.contains(&net) || self.pairs.contains(&net),
+            Subject::Net(net) => self.nets.contains(&net) || self.wholes.contains(&net),
             Subject::Tile(tile) => self.tiles.contains(&tile),
             Subject::Board => true,
         }
@@ -142,19 +143,26 @@ fn add_free_pads(scene: &Scene, change: &Change, places: &mut Vec<Place>) {
     places.extend(free.into_iter().flat_map(|id| bounds(scene.rules, id)));
 }
 
-/// Pairs whose copper is not the same, or that have a change somewhere in the box round them.
-fn pairs(scene: &Scene, nets: &[NetId], places: &[Place]) -> HashSet<NetId> {
+/// Pairs and nets checked for crosstalk whose copper is not the same, or that have a change within `reach` of the box
+/// round them.
+fn wholes(scene: &Scene, nets: &[NetId], places: &[Place], reach: Nm) -> HashSet<NetId> {
+    let crosstalk = scene.rules.signal_checks().crosstalk;
     let all = (0..scene.board.nets.len()).into_par_iter().map(|n| NetId(n as u32));
     let stale = all.filter(|&net| {
-        let Some(pair) = scene.rules.pair(net) else {
+        let pair = scene.rules.pair(net).map(|pair| pair.other);
+        if pair.is_none() && !(crosstalk && scene.rules.checks_signals(net)) {
             return false;
-        };
-        if nets.contains(&net) || nets.contains(&pair.other) {
+        }
+        if nets.contains(&net) || pair.is_some_and(|other| nets.contains(&other)) {
             return true;
         }
-        let items = scene.net(net).chain(scene.net(pair.other));
+        let items = scene
+            .net(net)
+            .chain(pair.into_iter().flat_map(|other| scene.net(other)));
         let boxes = items.flat_map(|(id, _)| bounds(scene.rules, id));
-        let around = boxes.fold(Rect::EMPTY, |all, (_, bounds)| all.union(bounds));
+        let around = boxes
+            .fold(Rect::EMPTY, |all, (_, bounds)| all.union(bounds))
+            .grown(reach);
         places.iter().any(|(_, place)| place.intersects(&around))
     });
     stale.collect()

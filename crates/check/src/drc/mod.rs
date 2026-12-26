@@ -9,6 +9,7 @@
 //! - `polygon`: outlines as polygons, for what is only seen on all the copper of a net together
 //! - `scene`: the board as the checks see it
 //! - `checks`: the checks themselves, one idea in each file; `creepage` and `library`: those that need several
+//! - `signals`: return paths and crosstalk, which KiCad does not check
 //! - `severities`: how bad each kind is in this project, and which findings it accepts
 //! - `stale`: what has to be checked again after a change
 //! - `run`: runs the checks on all cores
@@ -23,11 +24,13 @@ mod polygon;
 mod run;
 mod scene;
 mod severities;
+mod signals;
 mod stale;
 
 pub use finding::{Finding, Limit};
 pub use kind::Kind;
 pub use left_out::{empty_areas, left_out, rules_in_time};
 pub use run::{Checked, Progress};
+pub use signals::RETURN_LOOK;
 
 use scene::Scene;

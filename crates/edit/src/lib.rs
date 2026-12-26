@@ -37,7 +37,7 @@ pub use change::{Change, Touched};
 pub use command::{
     AreaSetting, Array, Clipboard, Command, Edge, Error, HoleKind, Laying, MountingHole, New, Outcome, PadUpdate,
     PartUpdate, Pivot, Relayered, Setting, SheetSetting, StackEdit, TextSetting, Update, add_layers,
-    is_read_from_below, is_symmetric, movable, opposite, remove_layers, spans_in_use,
+    is_read_from_below, is_symmetric, movable, opposite, remove_layers, signal_checks_fit, spans_in_use,
 };
 pub use groups::Groups;
 pub use history::History;

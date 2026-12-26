@@ -5,7 +5,7 @@
 //! and spaces, `setting` changes one property, `area` one of a copper area and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes,
 //! `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
 //! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
-//! made of.
+//! made of, and `signal_checks` what the checks of return paths and crosstalk ask for.
 
 mod add;
 mod area;
@@ -20,6 +20,7 @@ mod lettering;
 mod references;
 mod reshape;
 mod setting;
+mod signal_checks;
 mod stack;
 mod units;
 mod update;
@@ -42,6 +43,7 @@ pub use copy::{Array, Clipboard};
 pub use hole::{HoleKind, MountingHole};
 pub use lettering::{TextSetting, is_read_from_below};
 pub use setting::Setting;
+pub use signal_checks::fits as signal_checks_fit;
 pub use stack::{Relayered, SheetSetting, StackEdit, add_layers, is_symmetric, opposite, remove_layers, spans_in_use};
 pub use units::movable;
 pub(crate) use update::add_net;
@@ -128,6 +130,8 @@ pub enum Command {
     Update(Arc<Update>),
     /// Changes what the board itself is made of.
     Stack(StackEdit),
+    /// What the checks of return paths and crosstalk look at, and their limits.
+    SignalChecks(SignalChecks),
     /// Other corners for areas and drawings. An area takes a [`ShapeKind::Polygon`]. What is removed and added goes
     /// with it, such as a line split in two where a corner is added. Nothing is done when any of it is locked.
     Reshape {
@@ -301,6 +305,7 @@ impl Command {
             }
             Self::Update(to) => update::update(&mut draft, to)?,
             Self::Stack(edit) => stack::change(&mut draft.board, edit)?,
+            Self::SignalChecks(to) => signal_checks::change(&mut draft.board, to)?,
             Self::Reshape { change, remove, add } => locked = reshape::reshape(&mut draft, change, remove, add)?,
         }
         let outcome = draft.finish(board, locked);
@@ -333,6 +338,7 @@ impl Command {
             Self::Route { what, .. } => what.name(),
             Self::Update(_) => UPDATE,
             Self::Stack(_) => "Change layer stack",
+            Self::SignalChecks(_) => "Change signal checks",
             Self::Reshape { .. } => "Change shape",
         }
     }

@@ -26,6 +26,7 @@ impl Change {
             || old.layers != new.layers
             || old.stackup != new.stackup
             || old.spans != new.spans
+            || old.signal_checks != new.signal_checks
             || old.limits != new.limits
             || old.classes != new.classes
             || old.nets != new.nets;
