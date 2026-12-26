@@ -1,5 +1,5 @@
 //! Boxes for what a tool or a popover will make next, rather than for what is selected: the size of a mounting hole,
-//! how many copies an array has and where they go, how a DXF drawing is imported, and those of `copper_jobs`.
+//! how many copies an array has and where they go, how a DXF drawing is imported, and those of `copper_jobs` and `routing`.
 
 use ecad_model::MM;
 use gpui::{Context, Window};
@@ -11,29 +11,38 @@ use crate::workspace::Workspace;
 const HOLES: std::ops::RangeInclusive<i64> = MM / 10..=100 * MM;
 
 impl Figure {
-    /// Whether it is a choice for what is made next.
-    pub(super) fn is_choice(self) -> bool {
+    /// Whether it is a size of what is laid next.
+    pub(crate) fn is_for_laying(self) -> bool {
         matches!(
             self,
-            Self::HoleSize
-                | Self::Rows
-                | Self::Columns
-                | Self::PitchX
-                | Self::PitchY
-                | Self::Count
-                | Self::Step
-                | Self::CentreX
-                | Self::CentreY
-                | Self::DxfScale
-                | Self::DxfWidth
-                | Self::DxfX
-                | Self::DxfY
-                | Self::TeardropLength
-                | Self::TeardropLongest
-                | Self::TeardropWidth
-                | Self::TeardropWidest
-                | Self::Pitch
+            Self::NextWidth | Self::NextGap | Self::NextVia | Self::NextHole | Self::BendHeight | Self::BendSpacing
         )
+    }
+
+    /// Whether it is a choice for what is made next.
+    pub(super) fn is_choice(self) -> bool {
+        self.is_for_laying()
+            || matches!(
+                self,
+                Self::HoleSize
+                    | Self::Rows
+                    | Self::Columns
+                    | Self::PitchX
+                    | Self::PitchY
+                    | Self::Count
+                    | Self::Step
+                    | Self::CentreX
+                    | Self::CentreY
+                    | Self::DxfScale
+                    | Self::DxfWidth
+                    | Self::DxfX
+                    | Self::DxfY
+                    | Self::TeardropLength
+                    | Self::TeardropLongest
+                    | Self::TeardropWidth
+                    | Self::TeardropWidest
+                    | Self::Pitch
+            )
     }
 }
 
@@ -60,7 +69,7 @@ impl Workspace {
             Figure::TeardropWidth => self.teardrop_setup().round.width_ratio,
             Figure::TeardropWidest => self.teardrop_setup().round.max_width as f64,
             Figure::Pitch => self.copper_jobs.pitch as f64,
-            _ => return None,
+            _ => return self.laying_figure(figure),
         })
     }
 
@@ -74,15 +83,24 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The keys go back to the board, where what is laid goes on.
+        let is_done = figure.is_for_laying() && !leaving;
         if words == shown {
+            if is_done {
+                self.panes_focus[1].focus(window, cx);
+            }
             return;
         }
-        match self.set_choice(figure, words) {
+        let set = self.set_laying_figure(figure, words, cx);
+        match set.unwrap_or_else(|| self.set_choice(figure, words)) {
             Ok(()) => {
                 let now = self
                     .choice_figure(figure)
                     .map_or(String::new(), |v| figure.show(v, self.unit()));
                 self.fill_figure_box(figure, now, window, cx);
+                if is_done {
+                    self.panes_focus[1].focus(window, cx);
+                }
             }
             Err(why) if leaving => {
                 self.flash(format!("{why} {} stays as it was.", figure.name()), cx);

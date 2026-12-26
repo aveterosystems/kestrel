@@ -267,3 +267,40 @@ fn the_gap_is_never_less_than_the_clearance_between_the_halves() {
     let route = PairRoute::start(world, at((0.0, 0.3)), options(Mode::WalkAround)).unwrap();
     assert_eq!(route.sizes(), (mm(0.2), mm(0.2)));
 }
+
+#[test]
+fn a_chosen_width_and_gap_hold_from_the_next_layer_on() {
+    let board = board_with(vec![]);
+    let own = Options {
+        width: Some(mm(0.3)),
+        gap: Some(mm(0.25)),
+        via: Some((mm(0.8), mm(0.4))),
+        ..options(Mode::WalkAround)
+    };
+    let mut route = PairRoute::start(world(&board), at((0.0, 0.3)), own).unwrap();
+    assert_eq!(route.sizes(), (mm(0.3), mm(0.25)));
+    // Before the first click another size counts at once, and never less than the clearance of 0.2 mm.
+    route.set_sizes(Some(mm(0.25)), Some(mm(0.1)));
+    assert_eq!(route.sizes(), (mm(0.25), mm(0.2)));
+    route.move_to(at((5.0, 0.0)));
+    assert_eq!(route.fix(), Fixed::GoesOn);
+    // What a click has fixed keeps its size, and the next layer takes the new one.
+    route.set_sizes(Some(mm(0.4)), None);
+    assert_eq!(route.sizes(), (mm(0.25), mm(0.2)));
+    route.change_layer(BOTTOM, Through::All);
+    route.move_to(at((8.0, 0.0)));
+    assert_eq!(route.fix(), Fixed::GoesOn);
+    assert_eq!(route.sizes(), (mm(0.4), mm(0.2)));
+    route.move_to(at((14.0, 0.0)));
+    assert_eq!(route.fix(), Fixed::GoesOn);
+    let after = laid(&board, &route);
+    for track in after.tracks.iter() {
+        let wide = if track.layer == TOP { 0.25 } else { 0.4 };
+        assert_eq!(track.width, mm(wide));
+    }
+    assert!(after.vias.iter().all(|via| (via.size, via.drill) == (mm(0.8), mm(0.4))));
+    // Going back to the first layer gives its own size back.
+    route.take_back();
+    route.take_back();
+    assert_eq!((route.layer(), route.sizes()), (TOP, (mm(0.25), mm(0.2))));
+}

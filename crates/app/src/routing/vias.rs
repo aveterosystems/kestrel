@@ -43,14 +43,15 @@ impl Workspace {
     /// On what is under the pointer, or else on the grid, with the net that is selected if there is none.
     fn via_at(&self, at: Point, world: &Arc<World>, cx: &App) -> Result<PlacedVia, NoVia> {
         let (reach, grid) = self.aim(cx);
-        let copper = &self.design.facts.copper;
         let layer = self.active_layer();
-        let ends = (copper.first().copied(), copper.last().copied());
+        let (span, kind) = self
+            .span_to_come()
+            .map_or(((layer, layer), ViaKind::Through), |(span, kind)| (span.layers, kind));
         let mut options = ViaOptions {
             net: None,
-            kind: ViaKind::Through,
-            span: (ends.0.unwrap_or(layer), ends.1.unwrap_or(layer)),
-            size: None,
+            kind,
+            span,
+            size: self.routing.chosen.via,
             mode: self.settings.routing.mode,
             reach,
         };

@@ -1,7 +1,7 @@
 //! The commands of the tools that lay copper, and their keys. Most of them mean something only while a track is on
 //! its way, so they may share keys with the commands for everything else.
 
-use ecad_model::{NetId, Nm};
+use ecad_model::Nm;
 use ecad_route::Mode;
 use gpui::{Context, Window};
 
@@ -48,9 +48,6 @@ impl Workspace {
 
     /// Why vias are of one kind only, whatever is chosen. `None` when there is a choice.
     pub(super) fn why_one_kind_of_via(&self) -> Option<&'static str> {
-        if self.tool == "via" {
-            return Some("A via placed by itself goes through the board.");
-        }
         (self.design.facts.copper.len() <= 2).then_some("On two layers, every via goes through the board.")
     }
 
@@ -98,6 +95,9 @@ impl Workspace {
                     self.flash(why, cx);
                     return true;
                 }
+                if self.tool == "via" {
+                    return self.next_span(cx);
+                }
                 let (through, name) = after(THROUGH, self.settings.routing.through);
                 self.choose_routing(cx, |choices| choices.through = through);
                 self.flash(format!("Vias: {}.", name.to_lowercase()), cx);
@@ -119,7 +119,7 @@ impl Workspace {
             "endhere" => self.end_track_here(cx),
             "routeoptions" => {
                 self.change_layout(cx, |layout| layout.show(Panel::Props, true));
-                self.type_width(window, cx);
+                self.type_size(window, cx);
             }
             "drag" => {
                 if let Some((thing, at)) = self.thing_to_drag() {
@@ -189,14 +189,28 @@ impl Workspace {
         self.set_track_width(Some(wider.or(all.first().copied()).unwrap_or(now)), cx);
     }
 
-    /// Another width from the last click on, or the usual one. The next track of this net begins with it.
+    /// Another width from the last click on, or the usual one. The next track of this net begins with it, or that of
+    /// any net when it was chosen before one was on its way.
     pub(super) fn set_track_width(&mut self, width: Option<Nm>, cx: &mut Context<Self>) {
-        let mut now = None;
+        let mut now = width.map(|width| (None, width));
+        let is_for_all = matches!(self.routing.chosen.width, Some((None, _)));
         self.change_track(cx, |route| {
             route.set_width(width);
-            now = Some((route.net(), route.width())).filter(|now| now.0 != NetId::NONE);
+            now = width.map(|_| ((!is_for_all).then_some(route.net()), route.width()));
         });
-        self.routing.width = now.filter(|_| width.is_some());
+        self.routing.chosen.width = now;
+        cx.notify();
+    }
+
+    /// The next of the layers that a via placed alone can join.
+    fn next_span(&mut self, cx: &mut Context<Self>) -> bool {
+        let (all, now) = (self.spans_to_choose(), self.span_to_come().map(|(span, _)| span));
+        let at = all.iter().position(|span| Some(*span) == now).unwrap_or(0);
+        if let Some(&next) = all.get((at + 1) % all.len().max(1)) {
+            self.choose_span(next, cx);
+            self.flash(format!("Joins: {}.", self.name_of_next_span()), cx);
+        }
+        true
     }
 
     /// Whether the search for a way can be stopped.

@@ -127,6 +127,13 @@ impl Route {
         self.again()
     }
 
+    /// Another size and hole for the vias from here on, or those the rules prefer.
+    pub fn set_via(&mut self, via: Option<(Nm, Nm)>) -> Preview {
+        self.options.via = via;
+        self.fit_via_to(self.pointer);
+        self.again()
+    }
+
     /// What the rules allow and prefer at the start of the head.
     pub fn widths(&self) -> sizes::Widths {
         sizes::widths(&self.world, self.pen.net, self.pen.layer, self.start_of_head())

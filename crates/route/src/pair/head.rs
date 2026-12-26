@@ -232,7 +232,7 @@ impl PairRoute {
             for (half, net) in run.halves.iter().zip(self.nets) {
                 let pen = Pen {
                     net,
-                    width: self.width,
+                    width: run.sizes.0,
                     layer: run.layer,
                 };
                 pieces.extend(half.windows(2).map(|leg| Piece::Leg(pen, leg[0], leg[1])));

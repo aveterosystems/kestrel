@@ -64,6 +64,8 @@ pub struct PairRoute {
 #[derive(Clone, Debug)]
 struct Run {
     layer: LayerId,
+    /// How wide each track is, and the gap between them.
+    sizes: (Nm, Nm),
     /// Where each half starts: the middle of a pad or via.
     from: [Point; 2],
     /// What clicks have fixed of the middle line. It starts between the two.
@@ -179,7 +181,7 @@ impl PairRoute {
             self.run.middle = Path::through(points);
         } else if let Some(before) = self.runs.pop() {
             self.run = Run { to: None, ..before };
-            self.make_rooms();
+            self.make_rooms(self.run.sizes);
         } else {
             return false;
         }
@@ -206,6 +208,22 @@ impl PairRoute {
         others.filter(|&layer| can(layer)).collect()
     }
 
+    /// Another width and gap, or those the rules prefer: now if no click has fixed anything on this layer yet, and
+    /// otherwise from the next layer on. [`Self::sizes`] says what they are, as the rules may ask for others.
+    pub fn set_sizes(&mut self, width: Option<Nm>, gap: Option<Nm>) -> crate::Preview {
+        (self.options.width, self.options.gap) = (width, gap);
+        if self.run.middle.points().len() == 1 {
+            self.make_rooms(self.sizes_to_come());
+        }
+        self.move_to(self.pointer)
+    }
+
+    /// Another size and hole for the vias from here on, or those the rules prefer.
+    pub fn set_via(&mut self, via: Option<(Nm, Nm)>) -> crate::Preview {
+        self.options.via = via;
+        self.move_to(self.pointer)
+    }
+
     /// What to do about things in the way, from here on.
     pub fn set_mode(&mut self, mode: crate::Mode) -> crate::Preview {
         self.options.mode = mode;
@@ -219,7 +237,7 @@ impl PairRoute {
             crate::Corners::Rounded => crate::Corners::FortyFive,
             other => other,
         };
-        self.make_rooms();
+        self.make_rooms(self.run.sizes);
         self.move_to(self.pointer)
     }
 

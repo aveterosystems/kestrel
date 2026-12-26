@@ -119,7 +119,11 @@ impl<K: Ord + Clone + 'static> TypedBoxes<K> {
             let state = typed.state.clone();
             // It may be drawn for the first time just now, and can only be gone to after that.
             window.defer(cx, move |window, cx| {
-                state.update(cx, |state, cx| state.focus(window, cx))
+                state.update(cx, |state, cx| {
+                    state.focus(window, cx);
+                    // What is typed takes the place of what is there.
+                    state.select_all(window, cx);
+                })
             });
         }
     }

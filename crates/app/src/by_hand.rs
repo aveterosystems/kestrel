@@ -65,6 +65,9 @@ impl Trial {
         });
         let window = window.unwrap().into();
         cx.simulate_window_scale_factor_change(window, 2.);
+        // As the window in front, so that a box is told when it is left.
+        cx.update_window(window, |_, window, _| window.activate_window())
+            .unwrap();
         let view = view.unwrap();
         Self {
             cx,

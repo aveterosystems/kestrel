@@ -1,9 +1,9 @@
 //! What is drawn while a pair goes, and the command that lays it.
 
 use ecad_edit::{Command, Laying, New};
-use ecad_model::{LayerId, Point, Track, TrackShape};
+use ecad_model::{Point, Track, TrackShape};
 
-use super::{End, PairRoute};
+use super::{End, PairRoute, Run};
 use crate::push::Pushed;
 use crate::route::{Laid, Preview};
 
@@ -14,7 +14,7 @@ impl PairRoute {
         let pushed = head.pushed.clone().unwrap_or_else(|| self.run.pushed.clone());
         let mut fixed = Laid::default();
         for run in &self.runs {
-            fixed.tracks.extend(self.tracks(&run.halves, run.layer));
+            fixed.tracks.extend(self.tracks(&run.halves, run));
             fixed.vias.extend(vias(&run.to));
         }
         let halves = if head.halves.iter().any(|half| half.len() > 1) {
@@ -23,7 +23,7 @@ impl PairRoute {
             &self.run.halves
         };
         let current = Laid {
-            tracks: self.tracks(halves, self.run.layer),
+            tracks: self.tracks(halves, &self.run),
             vias: vias(&head.to),
         };
         let end = head.middle.end().or(self.run.middle.end()).unwrap_or(self.pointer);
@@ -48,7 +48,7 @@ impl PairRoute {
     pub fn command(&self) -> Option<Command> {
         let mut laid = Laid::default();
         for run in self.runs.iter().chain([&self.run]) {
-            laid.tracks.extend(self.tracks(&run.halves, run.layer));
+            laid.tracks.extend(self.tracks(&run.halves, run));
             laid.vias.extend(vias(&run.to));
         }
         if laid.tracks.is_empty() {
@@ -65,7 +65,7 @@ impl PairRoute {
         })
     }
 
-    fn tracks(&self, halves: &[Vec<Point>; 2], layer: LayerId) -> Vec<Track> {
+    fn tracks(&self, halves: &[Vec<Point>; 2], run: &Run) -> Vec<Track> {
         let mut tracks = Vec::new();
         for (half, net) in halves.iter().zip(self.nets) {
             tracks.extend(half.windows(2).filter(|leg| leg[0] != leg[1]).map(|leg| Track {
@@ -73,8 +73,8 @@ impl PairRoute {
                     start: leg[0],
                     end: leg[1],
                 },
-                width: self.width,
-                layer,
+                width: run.sizes.0,
+                layer: run.layer,
                 net,
                 locked: false,
                 src: None,

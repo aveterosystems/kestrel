@@ -23,6 +23,7 @@ mod grouping;
 mod hints;
 mod keeping;
 mod laying;
+mod laying_sizes;
 mod marking;
 mod moving;
 mod outlining;
