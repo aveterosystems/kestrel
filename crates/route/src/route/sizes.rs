@@ -1,7 +1,7 @@
 //! How wide a track and how large a via have to be, by the rules.
 
-use ecad_model::{LayerId, NetId, Nm, Point, ViaKind, ViaSpan};
-use ecad_rules::{Answer, Constraint, Item};
+use ecad_model::{LayerId, NetId, Nm, Point, Track, Via, ViaKind, ViaSpan};
+use ecad_rules::{Answer, Constraint, Item, Rules};
 
 use super::Through;
 use crate::tool::{Drill, Pen};
@@ -12,7 +12,7 @@ pub const USUAL_WIDTH: Nm = 200_000;
 /// The size of a via when no rule says so, and of its hole.
 pub const USUAL_VIA: (Nm, Nm) = (600_000, 300_000);
 
-/// What a track may measure somewhere.
+/// What a track may measure somewhere, or a via.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Widths {
     pub least: Nm,
@@ -34,6 +34,30 @@ impl Widths {
         }
     }
 
+    /// What the width of a track may be where it lies.
+    pub fn of_track(rules: &Rules, track: &Track) -> Self {
+        let asked = rules.ask(Constraint::TrackWidth, Item::Track(track), None, Some(track.layer));
+        Self::of(&asked, USUAL_WIDTH)
+    }
+
+    /// What the diameter and the hole of a via may be where it stands. The ring between them has a least width of its
+    /// own, so each holds the other in.
+    pub fn of_via(rules: &Rules, via: &Via) -> [Self; 2] {
+        let ask = |constraint| rules.ask(constraint, Item::Via(via), None, None);
+        let mut size = Self::of(&ask(Constraint::ViaDiameter), USUAL_VIA);
+        let mut hole = Self::of(&ask(Constraint::HoleSize), USUAL_HOLE);
+        let rings = 2 * ask(Constraint::AnnularWidth).least();
+        size.least = size.least.max(via.drill + rings);
+        let narrowest = via.sizes().map(|(_, size)| size).min().unwrap_or(via.size);
+        hole.most = Some(hole.most.unwrap_or(Nm::MAX).min(narrowest - rings));
+        [size, hole]
+    }
+
+    /// Whether a width is among those allowed.
+    pub fn allow(&self, width: Nm) -> bool {
+        width >= self.least && self.most.is_none_or(|most| width <= most)
+    }
+
     /// The nearest that is allowed.
     pub fn nearest(&self, width: Nm) -> Nm {
         width.clamp(self.least, self.most.unwrap_or(Nm::MAX))
@@ -46,11 +70,7 @@ pub(crate) fn widths(world: &World, net: NetId, layer: LayerId, at: Point) -> Wi
         width: USUAL_WIDTH,
         layer,
     };
-    let track = probe.leg(at, at);
-    let asked = world
-        .rules()
-        .ask(Constraint::TrackWidth, Item::Track(&track), None, Some(layer));
-    Widths::of(&asked, USUAL_WIDTH)
+    Widths::of_track(world.rules(), &probe.leg(at, at))
 }
 
 /// What a track asks for itself, whatever it passes.
