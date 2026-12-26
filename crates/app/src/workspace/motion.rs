@@ -1,4 +1,4 @@
-//! Sliding everything to its place in a new layout.
+//! Sliding everything to its place in a new layout, while the drawings stay where they are.
 
 use std::time::Instant;
 
@@ -6,6 +6,7 @@ use gpui::{Context, Window};
 use gpui_base::motion::Easing;
 
 use crate::{
+    drawings::DrawingId,
     layout::{Frame, Panel, Rect},
     widgets::progress,
     workspace::Workspace,
@@ -27,6 +28,27 @@ pub(crate) struct DrawnPlaces {
     pub bar: Rect,
     pub panes: [Rect; 2],
     pub feet: [Rect; 2],
+    pub(super) window: (f32, f32),
+}
+
+impl DrawnPlaces {
+    /// Whether only panels came, went or changed size on the way to other places: the same drawings are on show in
+    /// the same window, and share another area than before.
+    fn differs_by_panels(&self, to: &Self) -> bool {
+        let shown = |places: &Self| places.panes.map(|pane| pane.w > 1.);
+        let area = |places: &Self| {
+            let shown = places.panes.iter().filter(|pane| pane.w > 1.);
+            shown.fold([f32::MAX, f32::MAX, 0., 0.], |[x, y, right, bottom], pane| {
+                [
+                    x.min(pane.x),
+                    y.min(pane.y),
+                    right.max(pane.right()),
+                    bottom.max(pane.bottom()),
+                ]
+            })
+        };
+        self.window == to.window && shown(self) == shown(to) && area(self) != area(to)
+    }
 }
 
 /// A slide to a new layout.
@@ -44,6 +66,8 @@ pub(crate) struct Step {
     pub(super) leaving: Vec<(Panel, Vec<Panel>, Rect)>,
     pub(super) fresh: Vec<Panel>,
     pub(super) fade: f32,
+    /// How far the middle of each drawing area has gone since the last frame, if what it shows is to stay put.
+    went: [[f64; 2]; 2],
 }
 
 impl Sliding {
@@ -66,11 +90,15 @@ impl Sliding {
                 bar: frame.bar,
                 panes: frame.panes,
                 feet: frame.feet,
+                window: frame.window,
             },
             leaving: vec![],
             fresh: vec![],
             fade: 1.,
+            went: [[0.; 2]; 2],
         };
+        let from = self.moving.as_ref().map_or(&self.drawn, |moving| &moving.from);
+        let is_still = from.differs_by_panels(&step.now);
         if let Some(m) = &self.moving {
             let p = progress(m.at, m.time, window, cx);
             if p >= 1. {
@@ -79,8 +107,32 @@ impl Sliding {
                 step.blend(m, p, frame);
             }
         }
+        if is_still {
+            let middle = |pane: Rect| [pane.x + pane.w / 2., pane.y + pane.h / 2.].map(f64::from);
+            for (i, went) in step
+                .went
+                .iter_mut()
+                .enumerate()
+                .filter(|(i, _)| step.now.panes[*i].w > 1.)
+            {
+                let (was, now) = (middle(self.drawn.panes[i]), middle(step.now.panes[i]));
+                *went = [now[0] - was[0], now[1] - was[1]];
+            }
+        }
         self.drawn = step.now.clone();
         step
+    }
+}
+
+impl Workspace {
+    /// Keeps the drawings where they are in the window when a panel beside them comes, goes or changes size.
+    pub(super) fn keep_drawings_still(&self, step: &Step, cx: &mut Context<Self>) {
+        for drawing in [DrawingId::Sheet, DrawingId::Board] {
+            let went = step.went[self.pane_of(drawing)];
+            if went != [0.; 2] {
+                self.move_view(drawing, cx, |eye| eye.stay(went));
+            }
+        }
     }
 }
 

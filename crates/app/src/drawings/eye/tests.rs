@@ -49,6 +49,31 @@ fn a_fitted_view_stays_fitted_until_it_is_moved() {
 }
 
 #[test]
+fn a_drawing_told_to_stay_is_where_it_was_in_the_window() {
+    let mut eye = Eye::new(Rect::around([Point::ZERO, Point::mm(100., 50.)]));
+    eye.still = true;
+    eye.next([1000, 600], 2.);
+    let (place, whole) = (Point::mm(70., 20.), eye.camera);
+    let was = eye.on_canvas(place);
+    // A panel takes 100 off the left and 40 off the bottom, and goes away again.
+    eye.stay([50., -20.]);
+    eye.next([800, 520], 2.);
+    let now = eye.on_canvas(place);
+    assert!(
+        (now[0] + 100. - was[0]).abs() < 1e-3 && (now[1] - was[1]).abs() < 1e-3,
+        "{was:?} {now:?}"
+    );
+    assert_eq!(eye.camera.scale, whole.scale);
+    eye.stay([-50., 20.]);
+    eye.next([1000, 600], 2.);
+    let [x, y] = [0, 1].map(|i| eye.camera.centre[i] - whole.centre[i]);
+    assert!(x.hypot(y) < 1.);
+    // It is fitted again when the window changes.
+    eye.next([500, 300], 2.);
+    assert_eq!(eye.camera, eye.whole());
+}
+
+#[test]
 fn a_place_looked_into_while_out_of_sight_is_as_close_as_when_seen() {
     let board = Rect::around([Point::ZERO, Point::mm(100., 50.)]);
     let place = Rect::around([Point::mm(20., 20.), Point::mm(23., 23.)]);
