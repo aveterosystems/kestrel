@@ -3,10 +3,7 @@
 use ecad_model::Nm;
 use ecad_sim::{Demand, gauge_mm2, mm2_gauge};
 
-use crate::{
-    settings::Unit,
-    simulate::{HOTTEST, ResultKind},
-};
+use crate::{settings::Unit, simulate::ResultKind};
 
 /// A number, with m or µ behind it if it is a small one.
 pub(super) fn figure(text: &str) -> Option<f64> {
@@ -140,9 +137,9 @@ fn told(within: f64) -> (f64, usize) {
     if within < 1. { (within.max(0.1), 1) } else { (within, 0) }
 }
 
-/// Whether a temperature keeps to its limit, or nothing when the limit lies inside its likely range.
-pub(super) fn keeps_cool(celsius: f64, within: f64) -> Option<bool> {
-    ((celsius - HOTTEST).abs() > within).then_some(celsius <= HOTTEST)
+/// Whether a temperature keeps to `limit`, or nothing when that lies inside its likely range.
+pub(super) fn keeps_cool(celsius: f64, within: f64, limit: f64) -> Option<bool> {
+    ((celsius - limit).abs() > within).then_some(celsius <= limit)
 }
 
 pub(super) fn millivolts(v: f64) -> String {
@@ -160,10 +157,10 @@ mod tests {
 
     #[test]
     fn a_limit_inside_the_likely_range_is_neither_kept_nor_broken() {
-        assert_eq!(keeps_cool(HOTTEST - 10., 9.), Some(true));
-        assert_eq!(keeps_cool(HOTTEST - 10., 10.), None);
-        assert_eq!(keeps_cool(HOTTEST + 10., 10.), None);
-        assert_eq!(keeps_cool(HOTTEST + 10., 9.), Some(false));
+        assert_eq!(keeps_cool(75., 9., 85.), Some(true));
+        assert_eq!(keeps_cool(75., 10., 85.), None);
+        assert_eq!(keeps_cool(95., 10., 85.), None);
+        assert_eq!(keeps_cool(95., 9., 85.), Some(false));
         assert_eq!(likely(84., 25.), "59 to 109\u{a0}°C");
     }
 

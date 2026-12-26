@@ -575,7 +575,7 @@ A stop took at most 36 ms on the three smaller boards, 0.25 s on Video and 2.1 s
 - What feeds and draws from each net is guessed from pin types, net names and reference letters, and every guess can be changed. Nothing is solved until you give at least one part a current or a power.
 - A coil, jumper or bead has no ground pin, so its return goes to the regulator behind it.
 - The setup is saved beside the project as `<project>.simulation.json`. KiCad's own files are never written.
-- The limits are fixed for now: 3 % of a net's voltage, there and back, and 85 °C. When 85 °C lies inside the likely range, the verdict is "Unsure".
+- A net may lose 3 % of its voltage, there and back, which is fixed for now. The board may reach 85 °C until you set your own limit under Surroundings. No standard sets that figure. It is our own default, so check it against your laminate and parts. When the limit lies inside the likely range, the verdict is "Unsure".
 - Under Measured you type what you measured: the top of a part, its chip, the board under it, or any place you click. Turn off "Measured with these settings" and the readings still count while you try another power, other air or another layout.
 - Beside each temperature stands its likely range. The panel says so when the board is smaller, larger, hotter or has more layers than any that was measured, and when the air is faster or comes from a side that is not known.
 - Under Chips, each part that gives off heat takes what its data sheet says: the resistance to the board and to the top, the metal under the chip, and its height. It then shows the chip and the top as well.

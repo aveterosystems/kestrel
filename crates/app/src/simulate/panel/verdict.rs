@@ -9,7 +9,7 @@ use crate::{
     design::names::net_short,
     panels::section::list_line,
     simulate::{
-        HOTTEST, MOST_LOST, ResultKind,
+        MOST_LOST, ResultKind,
         fields::figure_of,
         figures::{give_or_take, keeps_cool, millivolts, show},
         rails::Rail,
@@ -37,9 +37,10 @@ impl Workspace {
             ))
         });
         rows.extend(heat.map(|(h, old)| {
-            let small = format!("{} of {HOTTEST:.0} °C", give_or_take(h.celsius, h.within));
+            let limit = simulation.board_limit();
+            let small = format!("{} of {limit} °C", give_or_take(h.celsius, h.within));
             list_line("hottest", "Hottest point", small, false, self.row_height(), &self.theme)
-                .child(match keeps_cool(h.celsius, h.within) {
+                .child(match keeps_cool(h.celsius, h.within, limit) {
                     Some(good) => self.verdict(good),
                     None => verdict_word("Unsure", self.theme.warn),
                 })

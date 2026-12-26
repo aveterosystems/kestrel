@@ -41,6 +41,7 @@ impl Workspace {
                 Figure::CablePins(_) => "All",
                 Figure::SeriesOhms(_) => "None",
                 Figure::EndOhms(..) | Figure::EndFarads(..) => "Open",
+                Figure::BoardLimit => "85",
                 _ => "–",
             };
             let made = cx.new(|cx| {
@@ -149,6 +150,13 @@ impl Workspace {
                     self.change_setup(cx, |s| s.setup.air.ambient_c = v);
                 }
                 v.is_some()
+            }
+            Figure::BoardLimit => {
+                let v = figure(typed).filter(|v| (0. ..=300.).contains(v));
+                if v.is_some() || blank {
+                    self.change_setup(cx, |s| s.setup.board_limit_c = v);
+                }
+                v.is_some() || blank
             }
             Figure::Wind => {
                 // Faster than this no fan blows over a board.
