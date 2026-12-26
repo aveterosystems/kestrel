@@ -5,6 +5,7 @@ use ecad_model::{Point, Track, TrackShape, Via};
 use ecad_rules::ItemId;
 
 use super::Route;
+use super::head::Head;
 use super::replaced::{self, Replaced};
 use super::stage::Stage;
 use crate::clash::{self, Clash};
@@ -62,16 +63,24 @@ impl Route {
         Preview {
             fixed: self.laid(),
             head: Laid {
-                tracks: head.shapes.iter().map(|&shape| self.pen.track(shape)).collect(),
+                tracks: self.tracks_of(head),
                 vias: via.map(|drill| drill.via(end)).into_iter().collect(),
             },
-            end,
+            end: head.entry.end().unwrap_or(end),
             on: head.on.map(|spot| spot.item),
             arrives: head.arrives,
             clashes: head.clashes.clone(),
             pushed: pushed.laid(),
             replaced: pushed.replaced(),
         }
+    }
+
+    fn tracks_of(&self, head: &Head) -> Vec<Track> {
+        let full = head.shapes.iter().map(|&shape| self.pen.track(shape));
+        let mut tracks = self.neck_tracks(&head.exit);
+        tracks.extend(full);
+        tracks.extend(self.neck_tracks(&head.entry));
+        tracks
     }
 
     /// What the head and the clicks before it push aside.

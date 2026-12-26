@@ -194,8 +194,12 @@ impl Room {
             return None;
         }
         let asked = width_asked(world, &pen.leg(a, b));
+        let is_neck = world
+            .board()
+            .neck_of(pen.net)
+            .is_some_and(|neck| pen.width >= neck.width);
         let (kind, wanted) = match (asked.min, asked.max) {
-            (Some(min), _) if pen.width < min => (ClashKind::TooNarrow, min),
+            (Some(min), _) if pen.width < min && !is_neck => (ClashKind::TooNarrow, min),
             (_, Some(max)) if pen.width > max => (ClashKind::TooWide, max),
             _ => return None,
         };

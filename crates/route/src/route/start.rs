@@ -6,6 +6,7 @@ use std::sync::Arc;
 use ecad_model::{LayerId, NetId, Point};
 
 use super::head::Head;
+use super::neck::Neck;
 use super::spot::{Look, Spot, find, only};
 use super::trail::Trail;
 use super::{Mode, Options, Origin, Route, sizes};
@@ -84,11 +85,10 @@ impl Route {
         };
         let pen = Pen { net, width, layer };
         let mut room = Room::new(world.clone(), Tool::Track(pen), options.corners);
+        let neck = Neck::new(&world, pen, options.corners);
         let mut clashes = room.clashes(origin.at, origin.at).into_iter();
-        if let Some(clash) = clashes.find(|clash| options.mode != Mode::Mark || clash.kind == ClashKind::Outside) {
-            return Err(Refusal::NoRoom(clash));
-        }
-        Ok(Self {
+        let clash = clashes.find(|clash| options.mode != Mode::Mark || clash.kind == ClashKind::Outside);
+        let mut route = Self {
             trail: Trail::new(origin.at, width, None),
             pointer: origin.at,
             world,
@@ -97,6 +97,7 @@ impl Route {
             stages: Vec::new(),
             pen,
             room,
+            neck,
             next: None,
             via_room: None,
             head: Head::default(),
@@ -104,7 +105,11 @@ impl Route {
             is_done: false,
             stop: None,
             pusher: None,
-        })
+        };
+        match clash {
+            Some(clash) if !route.can_leave_on_neck() => Err(Refusal::NoRoom(clash)),
+            _ => Ok(route),
+        }
     }
 
     /// Whether a spot is the via, pad or drawing that the route starts on.
