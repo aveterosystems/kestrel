@@ -96,7 +96,7 @@ impl Workspace {
         let design = &self.design;
         let mut all: Vec<Found> = vec![];
         if want(FoundKind::Command) {
-            let listed = COMMANDS.iter().filter(|c| c.ready && !c.hide);
+            let listed = COMMANDS.iter().filter(|c| c.ready && !c.hide && self.can_be_reached(c));
             all.extend(listed.map(|c| Found {
                 name: self.command_title(c.id).to_string(),
                 sub: String::new(),
@@ -309,4 +309,24 @@ fn best_matches(all: Vec<Found>, ask: &str) -> Vec<Found> {
         .collect();
     scored.sort_by(|(a, x), (b, y)| b.cmp(a).then(x.name.len().cmp(&y.name.len())));
     scored.into_iter().map(|(_, f)| f).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[gpui::test]
+    fn the_steps_of_a_job_are_listed_only_during_the_job(cx: &mut gpui::TestAppContext) {
+        let (view, _) = crate::workspace::tests::open(crate::example::design(), cx);
+        view.read_with(cx, |this, _| {
+            let all = this.findable(Some(FoundKind::Command));
+            let lists = |id: &str| all.iter().any(|f| matches!(f.go, Destination::Run(run) if run == id));
+            assert!(
+                !["turn", "spacingless", "fp-pad", "sym-pin", "tickline"]
+                    .into_iter()
+                    .any(lists)
+            );
+            assert!(["route", "wire", "fit"].into_iter().all(lists));
+        });
+    }
 }
