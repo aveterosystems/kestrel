@@ -49,12 +49,22 @@ pub(crate) fn switch(
     on: bool,
     theme: &Theme,
 ) -> Stateful<Div> {
+    mixed_switch(id, name, Some(on), theme)
+}
+
+/// The same for several things at once, as [`mixed_tick`].
+pub(crate) fn mixed_switch(
+    id: impl Into<ElementId>,
+    name: impl Into<SharedString>,
+    on: Option<bool>,
+    theme: &Theme,
+) -> Stateful<Div> {
     press(id, name, theme)
         .role(Role::Switch)
-        .aria_toggled(toggled(Some(on)))
+        .aria_toggled(toggled(on))
         .flex_none()
         .rounded(px(8.))
-        .child(knob(Some(on), theme))
+        .child(knob(on, theme))
 }
 
 fn toggled(on: Option<bool>) -> Toggled {

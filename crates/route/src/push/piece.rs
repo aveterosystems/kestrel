@@ -100,6 +100,7 @@ fn drill_of(via: &Via) -> Drill {
         span: via.span,
         on: (via.span.0.0..=via.span.1.0).map(LayerId).collect(),
         is_cut: false,
+        cover: via.cover,
     }
 }
 

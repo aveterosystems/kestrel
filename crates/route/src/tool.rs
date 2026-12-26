@@ -1,6 +1,6 @@
 //! What is being laid: a track of some width, or a via.
 
-use ecad_model::{LayerId, LayerSet, NetId, Nm, Point, Track, TrackShape, Via, ViaKind};
+use ecad_model::{Cover, LayerId, LayerSet, NetId, Nm, Point, Track, TrackShape, Via, ViaKind};
 
 use crate::world::World;
 
@@ -42,6 +42,8 @@ pub(crate) struct Drill {
     pub on: LayerSet,
     /// Whether machining takes its rings away there, so that no track of its net may lead to it either.
     pub is_cut: bool,
+    /// What closes its hole: what the board gives a new via of its kind, or what a moved one had.
+    pub cover: Cover,
 }
 
 impl Drill {
@@ -54,6 +56,7 @@ impl Drill {
             span: self.span,
             pads: self.on,
             net: self.net,
+            cover: self.cover,
             ..Via::default()
         }
     }

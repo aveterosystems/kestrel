@@ -275,13 +275,25 @@ pub(super) fn fill_name(fill: Fill) -> &'static str {
 
 /// What closes the hole of a via, in the order KiCad has it.
 fn cover(cover: &Cover) -> String {
+    cover_words(cover).iter().map(|word| format!(" {word}")).collect()
+}
+
+/// The same, a list for each word that says something.
+pub(super) fn cover_words(cover: &Cover) -> Vec<String> {
     let word = |name: &str, on: Option<bool>| match on {
-        Some(on) => format!(" ({name} {})", if on { "yes" } else { "no" }),
+        Some(on) => format!("({name} {})", if on { "yes" } else { "no" }),
         None => String::new(),
     };
-    let sides = |name: &str, [front, back]: [Option<bool>; 2]| match (front, back) {
-        (None, None) => String::new(),
-        _ => format!(" ({name}{}{})", word("front", front), word("back", back)),
+    let sides = |name: &str, [front, back]: [Option<bool>; 2]| {
+        let said: Vec<String> = [word("front", front), word("back", back)]
+            .into_iter()
+            .filter(|word| !word.is_empty())
+            .collect();
+        if said.is_empty() {
+            String::new()
+        } else {
+            format!("({name} {})", said.join(" "))
+        }
     };
     [
         sides("tenting", cover.tented),
@@ -290,7 +302,9 @@ fn cover(cover: &Cover) -> String {
         sides("plugging", cover.plugged),
         word("filling", cover.filled),
     ]
-    .concat()
+    .into_iter()
+    .filter(|word| !word.is_empty())
+    .collect()
 }
 
 /// What a rule area forbids, with a space before it.

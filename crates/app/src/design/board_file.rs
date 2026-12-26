@@ -135,7 +135,7 @@ impl BoardFile {
             text.map_or(Ok(()), write).map_err(|e| e.to_string())
         });
         if let Err(why) = written {
-            return Saving::Failed(format!("The via spans cannot be kept. {why}"));
+            return Saving::Failed(format!("The via spans and via rules cannot be kept. {why}"));
         }
         match ecad_kicad::save(&made, &self.path) {
             Ok(saved) => Saving::Done {

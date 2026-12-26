@@ -15,6 +15,7 @@ mod pours;
 mod signal_checks;
 mod spans;
 mod tracks;
+mod via_rules;
 mod zones;
 
 use std::collections::{HashMap, HashSet};
@@ -33,6 +34,7 @@ pub use pours::*;
 pub use signal_checks::*;
 pub use spans::*;
 pub use tracks::*;
+pub use via_rules::*;
 pub use zones::*;
 
 /// A whole board. Cloning shares every list, and changing one through `Arc::make_mut` copies that list alone.
@@ -50,6 +52,8 @@ pub struct Board {
     pub spans: Arc<Vec<ViaSpan>>,
     /// Checks of return paths and crosstalk. KiCad's files have no place for them either.
     pub signal_checks: Arc<SignalChecks>,
+    /// What vias of each kind get and may be. KiCad's files have no place for it either.
+    pub via_rules: Arc<ViaRules>,
     /// What covers bare copper, such as "ENIG", as the maker is told.
     pub finish: Option<Arc<str>>,
     pub special: SpecialWork,

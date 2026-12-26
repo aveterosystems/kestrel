@@ -153,6 +153,30 @@ fn a_via_in_the_way_moves_and_its_tracks_follow() {
 }
 
 #[test]
+fn a_pushed_via_keeps_how_its_hole_is_closed() {
+    let plugged = Cover {
+        plugged: [Some(true), None],
+        filled: Some(true),
+        ..Cover::default()
+    };
+    let board = board_of(
+        vec![pad(1, (0.0, 0.0)), pad(2, (-5.0, 2.0)), pad(1, (0.0, 5.0))],
+        vec![
+            track(2, 0, (-5.0, 2.0), (0.0, 2.0)),
+            track(2, 3, (0.0, 2.0), (5.0, 2.0)),
+        ],
+        vec![Via {
+            cover: plugged,
+            ..via(2, (0, 3), (0.0, 2.0))
+        }],
+    );
+    let (_, after) = laid(&board, (0.0, 0.0), (0.0, 5.0));
+    let moved = after.vias.iter().find(|v| v.net == NetId(2)).unwrap();
+    assert_ne!(moved.at, at((0.0, 2.0)));
+    assert_eq!(moved.cover, plugged);
+}
+
+#[test]
 fn a_dragged_leg_pushes_a_track_beside_it() {
     let board = board_of(
         vec![

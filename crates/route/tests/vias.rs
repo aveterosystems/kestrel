@@ -111,3 +111,32 @@ fn a_via_has_the_size_that_is_asked_for_where_it_ends_up() {
     route.fix();
     assert_eq!(route.preview().fixed.vias[0].size, mm(0.6));
 }
+
+#[test]
+fn a_via_goes_in_a_pad_only_where_the_board_allows_it() {
+    let mut board = with_pads(vec![pad(1, (0.0, 0.0))]);
+    let place = |board: &Board, mode| {
+        let options = ViaOptions {
+            net: Some(NetId(1)),
+            ..options(mode)
+        };
+        place_via(&world(board), at((0.1, 0.0)), &options)
+    };
+    assert_eq!(place(&board, Mode::Stop).unwrap().via.at, at((0.0, 0.0)));
+    Arc::make_mut(&mut board.via_rules).in_pad = ViaInPad::FilledAndCapped;
+    let Err(NoVia::NoRoom(Some(clash))) = place(&board, Mode::Stop) else {
+        panic!("a via that is not filled and capped went in the pad")
+    };
+    assert_eq!(clash.kind, ClashKind::InPad);
+    assert!(NoVia::NoRoom(Some(clash)).to_string().contains("pad"));
+    // Half the pad and half the hole, so the hole just touches the pad.
+    let moved = place(&board, Mode::WalkAround).unwrap().via.at.distance(at((0.0, 0.0)));
+    assert!(
+        (649_990.0..650_010.0).contains(&moved),
+        "{moved} from the middle of the pad"
+    );
+    let through = &mut Arc::make_mut(&mut board.via_rules).kinds[ViaKind::Through as usize].cover;
+    (through.filled, through.capped) = (Some(true), Some(true));
+    let placed = place(&board, Mode::Stop).unwrap();
+    assert_eq!((placed.via.at, placed.via.cover.filled), (at((0.0, 0.0)), Some(true)));
+}

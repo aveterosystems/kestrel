@@ -148,8 +148,9 @@ fn from_engine(found: &drc::Finding, design: &Design, rules: &Rules) -> Finding 
     let title = found.kind.title();
     let amount = |value: Nm| match found.kind {
         drc::Kind::TrackAngle => Amount::Degrees(value),
-        drc::Kind::StarvedThermal | drc::Kind::ViaCount => Amount::Count(value),
+        drc::Kind::StarvedThermal | drc::Kind::ViaCount | drc::Kind::StackedMicrovias => Amount::Count(value),
         drc::Kind::Crosstalk => Amount::Share(value),
+        drc::Kind::AspectRatio => Amount::Ratio(value),
         _ => Amount::Length(value),
     };
     let rule = rules.explain(found.reason);
@@ -179,6 +180,9 @@ fn from_engine(found: &drc::Finding, design: &Design, rules: &Rules) -> Finding 
             drc::Kind::ViaSpan => Some(("Layer stack".into(), SetupPage::Stack)),
             drc::Kind::ReferenceGap | drc::Kind::ReferenceChange | drc::Kind::Crosstalk => {
                 Some(("Signal checks".into(), SetupPage::Signals))
+            }
+            drc::Kind::ViaInPad | drc::Kind::StackedMicrovias | drc::Kind::AspectRatio => {
+                Some(("Via rules".into(), SetupPage::Stack))
             }
             _ => (found.reason != Reason::Nothing).then(|| (capital(&rule), page_of(found.reason))),
         },

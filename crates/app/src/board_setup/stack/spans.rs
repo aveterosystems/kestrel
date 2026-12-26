@@ -1,7 +1,7 @@
 //! The table of via spans: which layers vias may run between, and what that takes to drill.
 
 use ecad_edit::{StackEdit, spans_in_use};
-use ecad_model::{Board, Nm, StackKind, ViaKind, ViaSpan};
+use ecad_model::{Board, Nm, ViaKind, ViaSpan};
 use gpui::{AnyElement, Context, Hsla, IntoElement, ParentElement, Role, Styled, div, prelude::*, px};
 
 use super::{layers::TITLES, section::ROW};
@@ -64,7 +64,7 @@ impl Workspace {
         let kind = board.kind_of_span(span);
         let is_chosen = self.stack_page.span == Some(span);
         let count = board.vias.iter().filter(|via| ViaSpan::of(via) == span).count();
-        let depth = self.unit().full(depth(board, span) as f64, 3);
+        let depth = self.unit().full(board.depth_of(span) as f64, 3);
         let depth = div()
             .when(is_too_deep(board, span), |s| s.text_color(theme.warn))
             .child(depth);
@@ -154,57 +154,5 @@ pub(super) fn name_of_kind(kind: ViaKind) -> &'static str {
 }
 
 pub(super) fn is_too_deep(board: &Board, span: ViaSpan) -> bool {
-    span.is_micro && depth(board, span) > MICROVIA
-}
-
-/// How deep the hole is. A drill goes through the copper at both ends, a laser stops on the last.
-fn depth(board: &Board, span: ViaSpan) -> Nm {
-    let (upper, lower) = (span.layers.0.min(span.layers.1), span.layers.0.max(span.layers.1));
-    let at = |layer| {
-        board
-            .stackup
-            .iter()
-            .position(|sheet| sheet.kind == StackKind::Copper(layer))
-    };
-    let (Some(first), Some(last)) = (at(upper), at(lower)) else {
-        return 0;
-    };
-    let is_from_below = board.copper().last() == Some(lower);
-    let sheets = match (span.is_micro && first < last, is_from_below) {
-        (false, _) => first..last + 1,
-        (true, false) => first..last,
-        (true, true) => first + 1..last + 1,
-    };
-    board.stackup[sheets].iter().map(|sheet| sheet.thickness).sum()
-}
-
-#[cfg(test)]
-mod tests {
-    use ecad_model::LayerId;
-
-    use super::*;
-
-    #[test]
-    fn a_drill_goes_through_both_ends_and_a_laser_stops_on_the_last() {
-        let board = crate::example::design().board;
-        let sheet = |n: usize| {
-            let from = board
-                .stackup
-                .iter()
-                .position(|s| s.kind == StackKind::Copper(LayerId(0)));
-            board.stackup[from.unwrap() + n].thickness
-        };
-        let span = |layers, is_micro| ViaSpan { layers, is_micro };
-        let first = (LayerId(0), LayerId(1));
-        assert_eq!(depth(&board, span(first, false)), sheet(0) + sheet(1) + sheet(2));
-        assert_eq!(depth(&board, span(first, true)), sheet(0) + sheet(1));
-        let turned = (LayerId(1), LayerId(0));
-        assert_eq!(depth(&board, span(turned, true)), sheet(0) + sheet(1));
-        // From below it starts on the bottom copper. The example is the same from both sides.
-        assert_eq!(depth(&board, span((LayerId(6), LayerId(7)), true)), sheet(0) + sheet(1));
-        let copper = board.copper().last().unwrap();
-        let inside = |s: &&ecad_model::StackLayer| s.kind != StackKind::Finish;
-        let whole: Nm = board.stackup.iter().filter(inside).map(|s| s.thickness).sum();
-        assert_eq!(depth(&board, span((LayerId(0), copper), false)), whole);
-    }
+    span.is_micro && board.depth_of(span) > MICROVIA
 }

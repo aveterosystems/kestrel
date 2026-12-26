@@ -1,6 +1,7 @@
 //! The checks, one idea in each file.
 
 mod annular_width;
+mod aspect_ratio;
 mod assertions;
 mod copper;
 pub(super) mod coupling;
@@ -17,6 +18,7 @@ mod lengths;
 mod loose;
 mod machined;
 mod mask;
+mod microvia_stacks;
 mod necks;
 mod net_copper;
 mod net_tie;
@@ -33,6 +35,7 @@ mod track_angle;
 mod track_size;
 mod tuning_profiles;
 mod variables;
+mod via_in_pad;
 mod via_spans;
 mod zones;
 
@@ -117,6 +120,9 @@ pub(super) const ALL: &[Check] = &[
     LIBRARY,
     variables::VARIABLES,
     via_spans::VIA_SPANS,
+    via_in_pad::VIA_IN_PAD,
+    microvia_stacks::MICROVIA_STACKS,
+    aspect_ratio::ASPECT_RATIO,
     assertions::ASSERTIONS,
     GAPS,
     CHANGES,

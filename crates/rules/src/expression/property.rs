@@ -58,6 +58,14 @@ properties! {
     Diameter = "diameter",
     Hole = "hole",
     ViaType = "via type",
+    FrontTenting = "front tenting",
+    BackTenting = "back tenting",
+    FrontCovering = "front covering",
+    BackCovering = "back covering",
+    FrontPlugging = "front plugging",
+    BackPlugging = "back plugging",
+    Capping = "capping",
+    Filling = "filling",
     PadType = "pad type",
     PadShape = "pad shape",
     PadNumber = "pad number",
@@ -233,6 +241,14 @@ impl Property {
             Self::LayerTop => Value::Layer(v.span.0),
             Self::LayerBottom => Value::Layer(v.span.1),
             Self::ViaType => Value::text(names::via_kind(v.kind)),
+            Self::FrontTenting => mode(v.cover.tented[0], "Tented"),
+            Self::BackTenting => mode(v.cover.tented[1], "Tented"),
+            Self::FrontCovering => mode(v.cover.covered[0], "Covered"),
+            Self::BackCovering => mode(v.cover.covered[1], "Covered"),
+            Self::FrontPlugging => mode(v.cover.plugged[0], "Plugged"),
+            Self::BackPlugging => mode(v.cover.plugged[1], "Plugged"),
+            Self::Capping => mode(v.cover.capped, "Capped"),
+            Self::Filling => mode(v.cover.filled, "Filled"),
             _ => return None,
         })
     }
@@ -392,6 +408,15 @@ fn shape_ends(s: &Shape) -> Option<(Point, Point)> {
 fn centre_of(arc: &Arc3) -> Option<Point> {
     let sweep = arc.sweep()?;
     Some(Point::new(sweep.cx.round() as Nm, sweep.cy.round() as Nm))
+}
+
+/// What a via says of one way of closing its hole, in KiCad's words: its own setting and not the board's.
+fn mode(own: Option<bool>, done: &str) -> Value {
+    match own {
+        None => Value::text("From board stackup"),
+        Some(true) => Value::text(done),
+        Some(false) => Value::text(&format!("Not {}", done.to_lowercase())),
+    }
 }
 
 fn join_value(own: Option<PadJoin>) -> Value {

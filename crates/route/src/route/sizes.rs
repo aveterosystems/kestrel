@@ -83,6 +83,7 @@ pub(crate) fn drill(
             .filter(|l| (span.0..=span.1).contains(l))
             .collect(),
         is_cut: false,
+        cover: world.board().via_rules.of(kind).cover,
     };
     let via = drill.via(at);
     let ask = |constraint| world.rules().ask(constraint, Item::Via(&via), None, None);

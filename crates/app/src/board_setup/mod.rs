@@ -21,7 +21,7 @@ use crate::{
 };
 use grid::Page;
 pub(crate) use signals::SignalsPage;
-pub(crate) use stack::StackPage;
+pub(crate) use stack::{StackPage, ratio_in_words};
 
 /// The pages, in the order they are listed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

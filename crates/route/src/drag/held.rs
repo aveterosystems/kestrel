@@ -172,6 +172,7 @@ fn drills(world: &World, via: &Via) -> Vec<Drill> {
                 span: via.span,
                 on: [layer].into_iter().collect(),
                 is_cut,
+                cover: via.cover,
             }),
         }
     }

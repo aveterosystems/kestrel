@@ -32,6 +32,7 @@ impl Workspace {
                 if let Some(via) = list.first().and_then(|i| design.board.vias.get(*i)) {
                     out.push(self.this_via(via, window, cx));
                 }
+                out.extend(self.via_cover(window, cx));
             }
             _ => {}
         }
