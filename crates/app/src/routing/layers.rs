@@ -36,6 +36,10 @@ impl Workspace {
         let Some((on, to_come, reachable)) = self.routing_layers() else {
             return false;
         };
+        if reachable.is_empty() {
+            self.flash(self.why_no_via(on), cx);
+            return true;
+        }
         let copper = &self.design.facts.copper;
         let mut layers: Vec<LayerId> = reachable.into_iter().chain([on]).collect();
         layers.sort_by_key(|layer| copper.iter().position(|l| l == layer));
@@ -89,7 +93,32 @@ impl Workspace {
         if to_come != layer && on != layer {
             let design = &self.design;
             let (from, to) = (design.layer_name(on), design.layer_name(layer));
-            self.flash(format!("A via from {from} to {to} won't fit here."), cx);
+            let words = match self.is_kept_off(layer) {
+                true => format!("The rules keep this net off {to}."),
+                false => format!("A via from {from} to {to} won't fit here."),
+            };
+            self.flash(words, cx);
+        }
+    }
+
+    /// Whether the rules keep a net on its way off a layer.
+    fn is_kept_off(&self, layer: LayerId) -> bool {
+        let Some((_, world)) = &self.routing.world else {
+            return false;
+        };
+        let pair = self.routing.pair().map(|pair| pair.route.nets().to_vec());
+        let track = self.routing.track().map(|track| vec![track.route.net()]);
+        let nets = pair.or(track).unwrap_or_default();
+        nets.iter().any(|&net| !world.rules().layers_for(net).contains(layer))
+    }
+
+    /// Why no via leads anywhere from the layer the route is on.
+    fn why_no_via(&self, on: LayerId) -> String {
+        let name = self.design.layer_name(on);
+        let mut others = self.design.facts.copper.iter().filter(|&&layer| layer != on);
+        match others.all(|&layer| self.is_kept_off(layer)) {
+            true => format!("The rules keep this net on {name}."),
+            false => format!("No via from {name} fits here."),
         }
     }
 
@@ -99,8 +128,7 @@ impl Workspace {
             return self.flash("Start a track first.", cx);
         };
         if reachable.is_empty() {
-            let name = self.design.layer_name(on).to_owned();
-            return self.flash(format!("No via from {name} fits here."), cx);
+            return self.flash(self.why_no_via(on), cx);
         }
         let mut list = vec![Some(MenuLine::head("Go on to"))];
         for (n, layer) in reachable.into_iter().enumerate() {

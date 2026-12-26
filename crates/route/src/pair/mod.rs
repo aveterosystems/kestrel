@@ -191,9 +191,13 @@ impl PairRoute {
         true
     }
 
-    /// Goes to another layer with the next click, through two vias where the head ends.
+    /// Goes to another layer with the next click, through two vias where the head ends. It stays on this one when the
+    /// rules keep either net off the other, unless faults are only marked.
     pub fn change_layer(&mut self, layer: LayerId, through: Through) -> crate::Preview {
-        let can = self.world.copper().contains(layer) && !self.is_done && layer != self.run.layer;
+        let is_copper = self.world.copper().contains(layer);
+        let may =
+            self.options.mode == crate::Mode::Mark || Self::allowed_layers(&self.world, self.nets).contains(layer);
+        let can = is_copper && may && !self.is_done && layer != self.run.layer;
         self.next = can
             .then(|| crate::route::span_to(&self.world, self.run.layer, layer, through))
             .flatten()

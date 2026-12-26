@@ -14,8 +14,10 @@ use crate::tool::{Drill, Pen, Tool};
 impl Route {
     /// Goes to another layer with the next click, through a via where the head ends. The layer that the head
     /// is on already calls it off. No via is needed where the start or the end of the head is on both layers.
+    /// It stays where it is when the rules keep the net off that layer, unless faults are only marked.
     pub fn change_layer(&mut self, layer: LayerId, through: Through) -> Preview {
-        if !self.world.copper().contains(layer) || self.is_done {
+        let may = self.options.mode == Mode::Mark || self.world.rules().layers_for(self.pen.net).contains(layer);
+        if !self.world.copper().contains(layer) || self.is_done || !may {
             return self.preview();
         }
         (self.next, self.via_room) = (None, None);

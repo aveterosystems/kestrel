@@ -61,11 +61,17 @@ fn a_net_stays_off_the_layers_it_is_kept_from() {
     let mut route = start_with(&board, (0.0, 0.0), Options::on(BOTTOM));
     assert_eq!(route.layer(), TOP);
     assert_eq!(route.reachable_layers(Through::All), [LayerId(2)]);
-    route.move_to(at((5.0, 0.0)));
+    for place in [(0.0, 0.0), (5.0, 0.0)] {
+        route.move_to(at(place));
+        route.change_layer(BOTTOM, Through::All);
+        assert_eq!((route.layer(), route.next_layer()), (TOP, None));
+    }
+    // One it may be on is reached, and where faults are only marked, any is.
+    route.change_layer(LayerId(2), Through::All);
+    assert_eq!(route.next_layer(), Some(LayerId(2)));
+    route.set_mode(Mode::Mark);
     route.change_layer(BOTTOM, Through::All);
-    route.fix();
-    route.move_to(at((8.0, 0.0)));
-    assert!(!matches!(route.fix(), Fixed::GoesOn) || route.layer() != BOTTOM);
+    assert_eq!(route.next_layer(), Some(BOTTOM));
 }
 
 /// The net's old way, from pad to pad over a corner, and a new straight one.
