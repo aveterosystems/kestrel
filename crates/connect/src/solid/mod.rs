@@ -67,6 +67,21 @@ impl Solid {
                     .any_stroke(|a| other.core.any_stroke(|b| close(a, b, self.radius + other.radius))))
     }
 
+    /// How far it is to another one, zero when they overlap.
+    pub fn gap(&self, other: &Self) -> f64 {
+        if self.touches(other) {
+            return 0.0;
+        }
+        let mut least = f64::MAX;
+        self.core.any_stroke(|a| {
+            other.core.any_stroke(|b| {
+                least = least.min(a.gap(b));
+                false
+            })
+        });
+        (least - self.radius - other.radius).max(0.0)
+    }
+
     /// Whether the solid comes within `reach` of a line without width.
     pub fn touches_line(&self, a: Point, b: Point) -> bool {
         self.core.any_stroke(|s| close(s, Stroke::Line(a, b), self.radius))
