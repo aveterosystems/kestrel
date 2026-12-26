@@ -29,7 +29,9 @@ impl Workspace {
             (Selection::Nothing, ..) if self.view == View::Schematic => "Sheet".to_owned(),
             (Selection::Nothing, ..) => "Board".to_owned(),
             (selection, [part], _) if selection.len() == 1 => self.part_reference(*part),
-            (selection, _, Some(net)) if selection.len() <= 1 => self.design.net_marked(net),
+            (selection, _, Some(net)) if selection.len() <= 1 || self.selected_wire().is_some() => {
+                self.design.net_marked(net)
+            }
             (selection, ..) => format!("{} selected", selection.len()),
         }
     }

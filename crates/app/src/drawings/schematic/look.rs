@@ -80,28 +80,40 @@ impl Workspace {
         self.drafting.items_in_hand().unwrap_or_else(|| self.picked_symbols())
     }
 
-    /// The selected net under its name in the schematic, or whatever wires and buses are selected there.
+    /// The selected net, under its name in the schematic. Wires that are selected there are marked and not lit.
     pub(super) fn lit_items_on_sheet(&self) -> Vec<Net> {
-        let design = &self.design;
-        match &self.selection {
-            Selection::Drawn(_) if self.drafting.is_behind() => vec![],
-            Selection::Drawn(l) if self.selected_net().is_some() || l.len() == 1 => {
-                let on = l.iter().filter_map(|&(at, i)| design.nets.net(at as usize, i));
-                on.flat_map(|n| std::iter::once(n).chain(design.nets.members(n).iter().copied()))
-                    .collect()
-            }
-            _ => {
-                let names = self
-                    .lit_nets()
-                    .into_iter()
-                    .filter_map(|n| design.board.nets.get(n.0 as usize));
-                names.filter_map(|n| design.nets.named(&n.name)).collect()
-            }
+        if matches!(self.selection, Selection::Drawn(_)) {
+            return vec![];
         }
+        let design = &self.design;
+        let nets = self.lit_nets().into_iter();
+        let names = nets.filter_map(|n| design.board.nets.get(n.0 as usize));
+        names.filter_map(|n| design.nets.named(&n.name)).collect()
     }
 
     pub(crate) fn light_sheet(&self, from: Option<Point>, cx: &mut Context<Self>) {
-        let nets = self.lit_items_on_sheet();
+        self.light_on_sheet(self.lit_items_on_sheet(), from, cx);
+    }
+
+    /// Lights the bus that is selected and what it carries, or puts it out. A bus is no net of the board, so it can't
+    /// be selected as one.
+    pub(super) fn light_bus(&self, from: Point, on: bool, cx: &mut Context<Self>) {
+        let Some((at, item)) = self.selected_wire().filter(|_| !self.drafting.is_behind()) else {
+            return;
+        };
+        let nets = &self.design.nets;
+        let is_bus = |bus: &Net| nets.groups_of(*bus).iter().any(|&n| nets.groups()[n as usize].bus);
+        if let Some(bus) = nets.net(at as usize, item).filter(is_bus) {
+            let lit = if on {
+                [&[bus], nets.members(bus)].concat()
+            } else {
+                vec![]
+            };
+            self.light_on_sheet(lit, Some(from), cx);
+        }
+    }
+
+    fn light_on_sheet(&self, nets: Vec<Net>, from: Option<Point>, cx: &mut Context<Self>) {
         let scene = self.sheet_scene().filter(|_| !nets.is_empty());
         let light = scene.map(|s| Arc::new(s.light(&nets, from)));
         self.update_sheet(cx, |b| b.light = light);

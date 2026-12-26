@@ -12,7 +12,6 @@ use ecad_nets::{Item, Owner, Page, bodies, pins};
 use super::{
     pins::{pin_ends, pin_lines, pin_words},
     shapes::shape,
-    wires::band,
     words::boxed,
 };
 use crate::{
@@ -134,7 +133,6 @@ impl One<'_> {
             // A hidden pin still joins things, but nothing shows where to click it.
             if pin.visible {
                 let item = Item::Pin(self.i as u32, k as u32);
-                band(p, item, (from, to), PEN);
                 pin_lines(p, pin, from, to, self.faded);
                 if let Some(def) = self.def {
                     pin_words(p, def, pin, from, to, self.faded);

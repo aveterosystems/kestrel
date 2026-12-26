@@ -24,7 +24,7 @@ const DOT: f64 = 350_000.0;
 
 impl Found<'_> {
     /// Wires and pins as lines that know when the light gets to each of their ends.
-    pub fn glow(&self, travel: &Travel, origin: Point) -> Vec<Prim> {
+    fn lines(&self, travel: &Travel, origin: Point) -> Vec<Prim> {
         let line = |a: Point, b: Point, r: Nm, class: Class| Prim {
             a: local(a, origin),
             b: local(b, origin),
@@ -42,13 +42,7 @@ impl Found<'_> {
     }
 
     /// What turns gold, and the symbols around it in their own colours.
-    pub fn gold(
-        &self,
-        page: &Page,
-        travel: &Travel,
-        glow: &[Prim],
-        (origin, lettering): (Point, Lettering),
-    ) -> (Drawing, Drawing) {
+    pub fn gold(&self, page: &Page, travel: &Travel, (origin, lettering): (Point, Lettering)) -> (Drawing, Drawing) {
         let new = || Painter::new(origin, lettering);
         let (mut gold, mut around) = (new(), new());
         gold.lit = true;
@@ -57,7 +51,7 @@ impl Found<'_> {
         self.symbols(&mut gold, &mut around, page, travel);
         let mut gold = gold.finish().0;
         let first = gold.inks.len() as u32;
-        gold.inks.extend(glow.iter().map(|&prim| Ink {
+        gold.inks.extend(self.lines(travel, origin).into_iter().map(|prim| Ink {
             prim,
             colour: Shade::Gold as u32,
             grow: 0.6,

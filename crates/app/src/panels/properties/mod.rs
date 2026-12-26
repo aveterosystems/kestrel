@@ -100,7 +100,7 @@ impl Workspace {
             },
             (Selection::Drawn(l), _) => {
                 let (parts, net) = (self.selected_parts(), self.selected_net());
-                match (&l[..], &parts[..], net) {
+                match (self.selected_wire().map_or(&l[..], |_| &l[..1]), &parts[..], net) {
                     ([(_, Drawn::Symbol(_))], [part], _) => self.part_properties(*part, window, cx),
                     ([(_, Drawn::Wire(_) | Drawn::Junction(_))], _, Some(net)) => {
                         self.net_with_partners(net, window, cx)

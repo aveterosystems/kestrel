@@ -108,7 +108,7 @@ impl Workspace {
             last: e.position,
             moved: false,
             add: e.modifiers.shift,
-            net: e.modifiers.secondary(cx),
+            net: e.modifiers.secondary(cx) || e.modifiers.alt && drawing == DrawingId::Sheet,
         });
         cx.notify();
     }

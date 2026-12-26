@@ -1,54 +1,117 @@
-//! Outlines of what is selected or under the pointer.
+//! What is selected or under the pointer. A selected wire stays the line it is, with fine dashes in the middle of it and
+//! a square at each end. Everything else gets a dashed box with a square at each corner.
 
 use ecad_model::*;
 use ecad_nets::Item;
 
 use crate::{
     flat::{
+        marks::line,
         palette::Palette,
         prims::{Class, Ink, Prim},
     },
-    geometry::Solid,
+    geometry::{self, Solid},
     schematic::{SheetScene, SheetView},
 };
 
-/// How far a box stays off what is in it, and the radius of its corners.
+/// How far a box stays off what is in it.
 const OFF: Nm = 600_000;
-const ROUND: f64 = 3e5;
+/// Half a square, in pixels, and the most of it in the shortest line that has one. Squares stay apart from far away.
+const SQUARE: f64 = 3.0;
+const SQUARE_IN_LINE: f64 = 1.0 / 5.0;
+/// The least a selected wire is wide, in pixels, which leaves some of it on both sides of the dashes.
+const WIRE: f64 = 3.0;
+/// How long the dashes in a wire and round a box are, in pixels.
+const IN_WIRE: f32 = 3.0;
+const ROUND_BOX: f32 = 2.0;
+
+/// The selected wires in their own colours, to go under the marks.
+pub(super) fn wires(scene: &SheetScene, view: &SheetView) -> Vec<Ink> {
+    let least = WIRE / 2.0 * f64::from(view.pixel_ratio) / view.camera.scale;
+    let ink = |colour: u32, solid: &Solid| {
+        let &Solid::Line { a, b, r } = solid else { return None };
+        let solid = Solid::Line { a, b, r: r.max(least) };
+        let prim = Prim::new(&solid, Class::Graphic, 0, scene.origin)?;
+        Some(Ink {
+            prim,
+            colour,
+            ..Default::default()
+        })
+    };
+    let coloured = view
+        .selected
+        .iter()
+        .filter_map(|&item| Some((item, scene.wire_colour(item)?)));
+    coloured
+        .flat_map(|(item, colour)| scene.hits_of(item).iter().filter_map(move |hit| ink(colour, &hit.1)))
+        .collect()
+}
 
 pub(super) fn outlines(scene: &SheetScene, view: &SheetView, out: &mut Vec<Ink>) {
+    let ratio = view.pixel_ratio;
     if let Some(h) = view.hovered.filter(|h| !view.selected.contains(h)) {
-        around(scene, h, Palette::Faint, 1.2, view.pixel_ratio, out);
+        for (a, b) in along(scene, h).unwrap_or_else(|| around(scene, h)) {
+            line(a, b, scene.origin, Palette::Faint, 1.2 * ratio, 0.0, out);
+        }
     }
-    for &s in view.selected.iter() {
-        around(scene, s, Palette::Gold, 2.0, view.pixel_ratio, out);
+    let mut squares = vec![];
+    for &item in view.selected.iter() {
+        let lines = along(scene, item).unwrap_or_else(|| around(scene, item));
+        let (colour, dash) = match scene.wire_colour(item) {
+            Some(_) => (Palette::Ground, IN_WIRE),
+            None => (Palette::Gold, ROUND_BOX),
+        };
+        for &(a, b) in &lines {
+            line(a, b, scene.origin, colour, ratio, dash * ratio, out);
+        }
+        let shortest = lines.iter().map(|(a, b)| a.distance(*b)).filter(|long| *long > 0.0);
+        let most = SQUARE_IN_LINE * shortest.fold(f64::INFINITY, f64::min);
+        squares.extend(lines.iter().flat_map(|&(a, b)| [(a, most), (b, most)]));
+    }
+    // Pieces of wire that meet share a square, the smaller of the two.
+    squares.sort_unstable_by(|a, b| (a.0.x, a.0.y).cmp(&(b.0.x, b.0.y)).then(a.1.total_cmp(&b.1)));
+    squares.dedup_by_key(|square| square.0);
+    let pixels = f64::from(ratio) / view.camera.scale;
+    for (at, most) in squares {
+        square(at, (SQUARE * pixels).min(most), scene.origin, out);
     }
 }
 
-fn around(scene: &SheetScene, item: Item, colour: Palette, width: f32, ratio: f32, out: &mut Vec<Ink>) {
-    let thin = matches!(
+fn square(c: Point, half: f64, origin: Point, out: &mut Vec<Ink>) {
+    for (colour, half) in [(Palette::Ink, half), (Palette::Gold, half * 0.72)] {
+        let solid = Solid::Box {
+            c,
+            half: (half, half),
+            r: 0.0,
+            angle: 0.0,
+        };
+        out.extend(Prim::new(&solid, Class::Graphic, 0, origin).map(|prim| Ink {
+            prim,
+            colour: colour as u32,
+            ..Default::default()
+        }));
+    }
+}
+
+/// The lines of a wire, or of a drawing that is only lines.
+fn along(scene: &SheetScene, item: Item) -> Option<Vec<(Point, Point)>> {
+    let has_lines = matches!(
         item,
         Item::Wire(_) | Item::Pin(..) | Item::BusEntry(_) | Item::Junction(_) | Item::Shape(_)
     );
-    let mut draw = |solid: &Solid| {
-        out.extend(Prim::new(solid, Class::Graphic, 0, scene.origin).map(|prim| Ink {
-            prim,
-            colour: colour as u32,
-            grow: if thin { 3.0 * ratio } else { 0.0 },
-            line: width * ratio,
-            dash: 0.0,
-        }));
+    let ends = |solid: &Solid| match *solid {
+        Solid::Line { a, b, .. } => Some((a, b)),
+        _ => None,
     };
-    if thin {
-        scene.hits_of(item).iter().for_each(|h| draw(&h.1));
-        return;
-    }
+    let hits = scene.hits_of(item).iter().map(|hit| ends(&hit.1));
+    hits.collect::<Option<_>>().filter(|_| has_lines)
+}
+
+/// The sides of a box round anything else.
+fn around(scene: &SheetScene, item: Item) -> Vec<(Point, Point)> {
     let area = scene.item_bounds(item);
-    if !area.is_empty() {
-        let mut solid = Solid::upright(&area.grown(OFF));
-        if let Solid::Box { r, .. } = &mut solid {
-            *r = ROUND;
-        }
-        draw(&solid);
+    if area.is_empty() {
+        return vec![];
     }
+    geometry::edges(&geometry::corners(&area.grown(OFF))).collect()
 }
