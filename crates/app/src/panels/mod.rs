@@ -1,6 +1,7 @@
 //! The panels round the drawings. This file draws the frame of any panel.
 //!
 //! - `header`: its name or tabs, and what can be done to it
+//! - `in_short`: what a folded panel says beside its name
 //! - `section`: a part of a panel that opens and shuts, and lists that scroll
 //! - `browse`: lists of nets, parts and sheets
 //! - `properties`: what is selected; the Simulation panel is in `simulate`
@@ -11,6 +12,7 @@
 pub(crate) mod browse;
 mod header;
 mod history;
+mod in_short;
 pub(crate) mod properties;
 mod routing;
 pub(crate) mod section;
@@ -37,7 +39,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let theme = self.theme.clone();
-        let folded = self.settings.layout.fold.contains(&p);
+        let folded = self.settings.layout.folded().contains(&p);
         let carried = matches!(&self.drag, Some(Drag::Panel { panel, at: Some(_), .. }) if *panel == p);
         let tabbed = tabs.len() > 1;
         // These two have tabs of their own in place of a title.
@@ -48,7 +50,7 @@ impl Workspace {
             heads.push(self.tab_strip(p, tabs, folded, window, cx));
         }
         if own_head && !(tabbed && folded) || !tabbed {
-            heads.push(self.panel_header(p, tabbed, folded, window, cx));
+            heads.push(self.panel_header(p, tabbed, folded, cx));
         }
         // What goes with a table has a line of its own under the head, as every panel's head is alike.
         if p == Panel::Tables && !folded {
@@ -68,6 +70,8 @@ impl Workspace {
             .role(Role::Region)
             .aria_label(p.title())
             .group("panel")
+            // The one used last is the last to be folded when another needs room.
+            .capture_any_mouse_down(cx.listener(move |this, _, _, _| this.settings.layout.bring_up(p)))
             .flex()
             .flex_col()
             .overflow_hidden()

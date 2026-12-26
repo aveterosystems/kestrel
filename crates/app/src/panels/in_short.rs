@@ -1,0 +1,36 @@
+//! What a panel folded to its header holds, in a word or two beside its name.
+
+use crate::{
+    layout::Panel,
+    workspace::{Selection, View, Workspace},
+};
+
+impl Workspace {
+    pub(super) fn panel_in_short(&self, panel: Panel) -> String {
+        match panel {
+            _ if self.in_library_editor() => String::new(),
+            Panel::Browse => match self.design.facts.part_list.len() {
+                1 => "1 part".to_owned(),
+                count => format!("{count} parts"),
+            },
+            Panel::Props => self.selection_in_short(),
+            Panel::Simulation => self.results_in_short(),
+            Panel::History | Panel::Tables => String::new(),
+        }
+    }
+
+    /// The thing the properties are of.
+    fn selection_in_short(&self) -> String {
+        if let Some(group) = self.group_name() {
+            return group;
+        }
+        let parts = self.selected_parts();
+        match (&self.selection, &parts[..], self.selected_net()) {
+            (Selection::Nothing, ..) if self.view == View::Schematic => "Sheet".to_owned(),
+            (Selection::Nothing, ..) => "Board".to_owned(),
+            (selection, [part], _) if selection.len() == 1 => self.part_reference(*part),
+            (selection, _, Some(net)) if selection.len() <= 1 => self.design.net_marked(net),
+            (selection, ..) => format!("{} selected", selection.len()),
+        }
+    }
+}

@@ -1,7 +1,8 @@
 //! Where the panels go: the sides, their panels, and the room each gets. Nothing here but `change` knows of a window.
 //!
 //! - `saved`: the layouts that come with the app, and reading one from the settings file
-//! - `moves`: moving, joining, hiding and folding panels
+//! - `moves`: moving, joining and hiding panels
+//! - `room`: which panels are folded, and folding one so that another has room
 //! - `arrange`: the place of everything in a window of a given size
 //! - `resize`: dragging a gap; `dropping`: where a panel being dragged would land
 //! - `change`: changing the layout of the window; `left_out`: what is left out of it, and one for each view
@@ -12,6 +13,7 @@ mod dropping;
 mod left_out;
 mod moves;
 mod resize;
+mod room;
 mod saved;
 #[cfg(test)]
 mod tests;
@@ -131,7 +133,14 @@ pub(crate) struct Layout {
     pub tabs: BTreeSet<Panel>,
     pub front: Vec<Panel>,
     pub hidden: BTreeSet<Panel>,
+    /// Panels folded to their header while drawing, and those folded while simulating.
     pub fold: BTreeSet<Panel>,
+    pub fold_simulating: BTreeSet<Panel>,
+    /// The board is being simulated. The view says so, so it is not kept.
+    #[serde(skip)]
+    pub simulating: bool,
+    /// Opening a panel folds no other, however little room each then has.
+    pub crowded: bool,
     pub grow: BTreeMap<Panel, f32>,
     pub size: [f32; 3],
     pub off: [bool; 3],
@@ -147,6 +156,8 @@ pub(crate) struct Layout {
     pub tool_names: bool,
     /// What else the user has left out, by its place and name.
     pub left_out: BTreeSet<String>,
+    /// Which standard layout this grew from, so that one never changed can follow a new standard.
+    pub version: u64,
 }
 
 /// A gap between two things, dragged to resize them.

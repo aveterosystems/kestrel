@@ -109,14 +109,14 @@ impl Settings {
     pub(crate) fn read(value: &Value) -> Self {
         let mut s = Self::default();
         if let Some(l) = value.get("layout") {
-            s.layout = Layout::read(l);
+            s.layout = Layout::read_last(l);
         }
-        let layouts = |key: &str| {
+        let layouts = |key: &str, read: fn(&Value) -> Layout| {
             let all = value.get(key).and_then(Value::as_object)?;
-            Some(all.iter().map(|(k, l)| (k.clone(), Layout::read(l))).collect())
+            Some(all.iter().map(|(k, l)| (k.clone(), read(l))).collect())
         };
-        s.layouts = layouts("layouts").unwrap_or_default();
-        s.by_view = layouts("by_view");
+        s.layouts = layouts("layouts", Layout::read).unwrap_or_default();
+        s.by_view = layouts("by_view", Layout::read_last);
         if let Some(all) = value.get("views").and_then(Value::as_object) {
             let good = |(k, v): (&String, &Value)| Some((k.clone(), BoardView::deserialize(v).ok()?));
             s.views = all.iter().filter_map(good).collect();

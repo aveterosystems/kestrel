@@ -72,6 +72,13 @@ impl Workspace {
                     .into_any_element(),
             );
         }
+        let makes_room = !self.settings.layout.crowded;
+        out.push(
+            tick("room", "Fold panels to make room", makes_room, &theme)
+                .mt(px(6.))
+                .on_click(cx.listener(move |this, _, _, cx| this.change_layout(cx, |l| l.crowded = makes_room)))
+                .into_any_element(),
+        );
         out.push(heading("Two drawings").into_any_element());
         out.push(
             seg(
@@ -103,8 +110,8 @@ impl Workspace {
                 .mt(px(12.))
                 .text_color(theme.ink3)
                 .child(
-                    "Drag a panel by its header to move it, or drop it on another header to make tabs. Drag the gaps \
-                     to resize. Double-click a gap to put it back.",
+                    "Drag a panel by its header to move it, or drop it on another header to make tabs. Click its name \
+                     to fold it. Drag the gaps to resize. Double-click a gap to put it back.",
                 )
                 .into_any_element(),
         );

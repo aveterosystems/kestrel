@@ -41,6 +41,7 @@ use crate::{
     design::open::open_design,
     drawings::DrawingId,
     editing::recovery::Recovery,
+    layout::built_in,
     workspace::{
         Selection, View, Workspace,
         tests::{ALL, open},
@@ -74,6 +75,8 @@ fn window_on<'a>(project: &Project, file: PathBuf, cx: &'a mut TestAppContext) -
         this.file = Some(file);
         this.editing.recovery = Recovery::new(Some(project.0.join("recovery")));
         this.view = View::Schematic;
+        // The properties at their full height, so that every row can be clicked without scrolling.
+        this.settings.layout = built_in("Two sides");
         cx.notify();
     });
     cx.run_until_parked();

@@ -103,7 +103,7 @@ impl Layout {
         let groups = self.groups(side);
         let gap = self.gap();
         let fronts: Vec<Panel> = groups.iter().map(|g| self.front_of(g)).collect();
-        let open = |p: &Panel| !self.fold.contains(p);
+        let open = |p: &Panel| !self.folded().contains(p);
         let folded = fronts.iter().filter(|p| !open(p)).count() as f32 * HEAD;
         let room = (area.h - gap * (fronts.len() as f32 - 1.) - folded).max(0.);
         let count = fronts.iter().filter(|p| open(p)).count() as f32;
@@ -135,7 +135,7 @@ impl Layout {
         let groups = self.groups(Side::Bottom);
         let gap = self.gap();
         let fronts: Vec<Panel> = groups.iter().map(|g| self.front_of(g)).collect();
-        let open: Vec<bool> = fronts.iter().map(|p| !self.fold.contains(p)).collect();
+        let open: Vec<bool> = fronts.iter().map(|p| !self.folded().contains(p)).collect();
         let folded = open.iter().filter(|o| !**o).count() as f32 * FOLD_WIDTH;
         let room = (area.w - gap * (fronts.len() as f32 - 1.) - folded).max(0.);
         let weight = |p: &Panel| self.weight(*p, if *p == Panel::Tables { 3. } else { 1. });

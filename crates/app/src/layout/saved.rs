@@ -9,17 +9,24 @@ use crate::{
     settings::{take, take_list},
 };
 
+/// Goes up when the standard layout changes.
+const VERSION: u64 = 2;
+
 impl Default for Layout {
+    /// Every panel on the right, one under the other, so that the drawing has the rest of the window.
     fn default() -> Self {
         use Panel::*;
         Self {
-            zones: [vec![Browse], vec![Props, Simulation, History], vec![Tables]],
-            tabs: [Simulation].into(),
+            zones: [vec![], vec![Browse, Props, Simulation, History], vec![Tables]],
+            tabs: BTreeSet::new(),
             front: vec![],
             hidden: [History].into(),
-            fold: BTreeSet::new(),
+            fold: [Simulation].into(),
+            fold_simulating: [Browse, Props].into(),
+            simulating: false,
+            crowded: false,
             grow: BTreeMap::new(),
-            // The two sides are the same width, so the middle sits in the middle.
+            // The two sides are the same width, so with both the middle sits in the middle.
             size: [270., 270., 296.],
             off: [false; 3],
             split: 0.5,
@@ -29,26 +36,31 @@ impl Default for Layout {
             dock: None,
             twin: false,
             hidden_tools: BTreeSet::new(),
-            tool_names: false,
+            tool_names: true,
             left_out: BTreeSet::new(),
+            version: VERSION,
         }
     }
 }
 
-pub(crate) const BUILT_IN: [&str; 4] = ["Standard", "Routing", "Review", "Focus"];
+pub(crate) const BUILT_IN: [&str; 5] = ["Standard", "Two sides", "Routing", "Review", "Focus"];
 
 pub(crate) fn built_in(name: &str) -> Layout {
     use Panel::*;
     let base = Layout::default();
     match name {
+        "Two sides" => Layout {
+            zones: [vec![Browse], vec![Props, Simulation, History], vec![Tables]],
+            tabs: [Simulation].into(),
+            fold: BTreeSet::new(),
+            fold_simulating: BTreeSet::new(),
+            ..base
+        },
         "Routing" => Layout {
-            zones: [vec![Props, Simulation], vec![Browse, History], vec![Tables]],
             hidden: [Browse, History].into(),
             ..base
         },
         "Review" => Layout {
-            zones: [vec![Browse], vec![Props, Simulation, History], vec![Tables]],
-            hidden: [History].into(),
             dock: Some(TableTab::Drc),
             ..base
         },
@@ -61,6 +73,33 @@ pub(crate) fn built_in(name: &str) -> Layout {
 }
 
 impl Layout {
+    /// Reads the layout that was on show. One that is still the standard layout of an older version becomes that of
+    /// this one; anything the user has arranged stays as it is.
+    pub(crate) fn read_last(value: &Value) -> Self {
+        let mut l = Self::read(value);
+        let version = value.get("version").and_then(Value::as_u64).unwrap_or(1);
+        let old = built_in("Two sides");
+        let arranged = |l: &Self| {
+            (
+                l.zones.clone(),
+                l.tabs.clone(),
+                l.hidden.clone(),
+                l.fold.clone(),
+                l.grow.clone(),
+            )
+        };
+        if version < 2 && arranged(&l) == arranged(&old) {
+            let new = Self::default();
+            (l.zones, l.tabs, l.fold, l.fold_simulating) = (new.zones, new.tabs, new.fold, new.fold_simulating);
+            l.tool_names = true;
+            // Whoever had closed the left side did not want its panel open.
+            if std::mem::take(&mut l.off[Side::Left as usize]) {
+                l.fold.insert(Panel::Browse);
+            }
+        }
+        l
+    }
+
     /// Reads a saved layout, keeping what makes sense and filling in the rest, so an older or
     /// damaged one still opens.
     pub(crate) fn read(value: &Value) -> Self {
@@ -81,6 +120,10 @@ impl Layout {
         set("tabs", &mut l.tabs);
         set("hidden", &mut l.hidden);
         set("fold", &mut l.fold);
+        // One of before simulating had folds of its own had the same ones in every view.
+        l.fold_simulating = l.fold.clone();
+        set("fold_simulating", &mut l.fold_simulating);
+        take(value, "crowded", &mut l.crowded);
         if let Some(list) = value.get("front") {
             take_list(list, &mut l.front);
         }

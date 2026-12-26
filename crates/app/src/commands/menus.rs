@@ -184,6 +184,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
         "Window",
         &[
             "lay-Standard",
+            "lay-Two sides",
             "lay-Routing",
             "lay-Review",
             "lay-Focus",

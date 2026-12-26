@@ -225,7 +225,11 @@ impl Workspace {
         if panel == Panel::Tables && self.is_available("csv") {
             list.push(self.command_item("csv"));
         }
-        let fold = if layout.fold.contains(&panel) { "Unfold" } else { "Fold" };
+        let fold = if layout.folded().contains(&panel) {
+            "Unfold"
+        } else {
+            "Fold"
+        };
         list.push(relay(fold.into(), Layout::toggle_fold));
         list.push(relay("Hide".into(), |l, p| l.show(p, false)));
         let page = match panel {
