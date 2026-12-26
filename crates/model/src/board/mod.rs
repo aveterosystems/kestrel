@@ -9,6 +9,7 @@ mod footprints;
 mod layers;
 mod machining;
 mod net_settings;
+mod net_routing;
 mod nets;
 mod opposites;
 mod pads;
@@ -21,7 +22,7 @@ mod tracks;
 mod via_rules;
 mod zones;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::{Nm, Point, Source};
@@ -32,6 +33,7 @@ pub use footprints::*;
 pub use layers::*;
 pub use machining::*;
 pub use net_settings::*;
+pub use net_routing::*;
 pub use nets::*;
 pub use pads::*;
 pub use pours::*;
@@ -62,6 +64,11 @@ pub struct Board {
     pub test_points: Arc<TestPointChecks>,
     /// What vias of each kind get and may be. KiCad's files have no place for it either.
     pub via_rules: Arc<ViaRules>,
+    /// How the tracks of a net are to run, by the name of the net. KiCad's files have no place for it either.
+    pub net_routing: Arc<BTreeMap<Arc<str>, NetRouting>>,
+    /// The text of the project's rule file, as some of it is about single nets. Where it is `None` the one in the
+    /// project's settings counts.
+    pub custom_rules: Option<Arc<str>>,
     /// What covers bare copper, such as "ENIG", as the maker is told.
     pub finish: Option<Arc<str>>,
     pub special: SpecialWork,

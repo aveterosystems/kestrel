@@ -10,8 +10,8 @@
 //! Ported from KiCad's `pcbnew/drc/drc_rule_parser.cpp`.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
-mod brackets;
-mod rule;
+pub(crate) mod brackets;
+pub(crate) mod rule;
 #[cfg(test)]
 mod tests;
 mod variables;

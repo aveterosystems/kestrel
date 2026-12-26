@@ -8,7 +8,7 @@ use crate::Constraint;
 use crate::expression::{self, Expression};
 use crate::facts::Facts;
 
-pub(super) fn read(list: &Item, facts: &Facts, problems: &mut Vec<Problem>) -> CustomRule {
+pub(crate) fn read(list: &Item, facts: &Facts, problems: &mut Vec<Problem>) -> CustomRule {
     let mut rule = CustomRule {
         name: "".into(),
         condition: None,

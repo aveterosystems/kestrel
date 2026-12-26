@@ -90,6 +90,12 @@ impl Facts {
         }
     }
 
+    /// The text of the project's own rules.
+    pub fn rule_text(&self) -> &str {
+        let changed = self.board.custom_rules.as_ref();
+        changed.or(self.settings.custom_rules.as_ref()).map_or("", |text| text)
+    }
+
     pub fn outline(&self, item: Item, layer: LayerId) -> Outline {
         shape::outline(item, layer, &self.board, self.draw_text)
     }

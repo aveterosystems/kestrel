@@ -3,7 +3,7 @@
 use super::Problem;
 
 #[derive(Debug)]
-pub(super) struct Item<'a> {
+pub(crate) struct Item<'a> {
     pub line: usize,
     /// As written, with its quotes or brackets.
     pub source: &'a str,
@@ -11,7 +11,7 @@ pub(super) struct Item<'a> {
 }
 
 #[derive(Debug)]
-pub(super) enum Kind<'a> {
+pub(crate) enum Kind<'a> {
     Word(String),
     List(Vec<Item<'a>>),
 }
@@ -61,7 +61,7 @@ struct Open<'a> {
     items: Vec<Item<'a>>,
 }
 
-pub(super) fn read(source: &str) -> Result<Vec<Item<'_>>, Problem> {
+pub(crate) fn read(source: &str) -> Result<Vec<Item<'_>>, Problem> {
     let mut open = vec![Open {
         line: 1,
         from: 0,
