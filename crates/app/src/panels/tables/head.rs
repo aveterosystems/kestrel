@@ -102,6 +102,7 @@ impl Workspace {
                     );
                 }
             }
+            Some(TableTab::Changes) => out.extend(self.comparison_head(cx)),
             Some(TableTab::Drc | TableTab::Erc) => {
                 let on = self.tables.by_kind;
                 let about = "Findings of one kind under one heading";

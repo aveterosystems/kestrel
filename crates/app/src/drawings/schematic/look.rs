@@ -48,6 +48,7 @@ impl Workspace {
                 .map(|(area, touching)| Mark::Box { area, touching })
                 .into_iter()
                 .chain(self.chosen_marks(DrawingId::Sheet))
+                .chain(self.comparison_sheet_marks())
                 .chain(self.tool_marks(cx))
                 .collect(),
         }

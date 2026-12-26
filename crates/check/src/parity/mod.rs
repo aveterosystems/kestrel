@@ -156,6 +156,12 @@ impl Change {
     }
 }
 
+/// Every part that belongs on the board, as KiCad's netlist has it: fields, the symbols it is drawn as, and the nets
+/// of its pins. `nets` must be of this schematic.
+pub fn netlist(schematic: &Schematic, nets: &Nets) -> Vec<Part> {
+    parts::parts(schematic, nets)
+}
+
 /// Everything on the board that is not as the schematic has it. `nets` must be of this schematic.
 /// Parts come in the order of the sheets, then footprints that no part asks for.
 pub fn compare(schematic: &Schematic, nets: &Nets, board: &Board, by: Match) -> Vec<Difference> {

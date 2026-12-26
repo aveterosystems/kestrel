@@ -78,7 +78,10 @@ pub(crate) struct Overlay {
 impl Workspace {
     pub(crate) fn open_overlay(&mut self, what: OverlayContent, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
         let menu = matches!(what, OverlayContent::Menu(..));
-        let stays = |o: &mut Overlay| menu && o.closing.is_none() && matches!(o.what, OverlayContent::Setup);
+        let stays = |o: &mut Overlay| {
+            let keeps = matches!(o.what, OverlayContent::Setup | OverlayContent::Popover(Popover::Dxf));
+            menu && o.closing.is_none() && keeps
+        };
         let under = self.overlay.take_if(stays).map(Box::new);
         // Going from one straight to the next, the keyboard still returns to where it began.
         let back = match self.overlay.take() {

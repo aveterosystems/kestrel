@@ -23,6 +23,10 @@ pub(crate) enum Tone {
     Muted,
     /// Wrong, and the text says how.
     Bad,
+    /// Added since an earlier version.
+    Good,
+    /// Changed since an earlier version.
+    Warning,
 }
 
 /// What one cell of a table shows.
@@ -62,6 +66,7 @@ impl Table<'_> {
             TableTab::Parts => self.part_cell(row, column),
             TableTab::Tracks => self.track_cell(row, column),
             TableTab::Vias => self.via_cell(row, column),
+            TableTab::Changes => self.change_cell(row, column),
             TableTab::Drc | TableTab::Erc => self.finding_cell(row, column),
         }
     }

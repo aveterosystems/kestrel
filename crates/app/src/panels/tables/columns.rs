@@ -8,7 +8,10 @@ use crate::{
     bom::BomRows,
     design::{Design, connections::Connections},
     layout::TableTab,
-    panels::tables::found::{Found, OF_BOARD, OF_SCHEMATIC},
+    panels::tables::{
+        changes::OF_CHANGES,
+        found::{Found, OF_BOARD, OF_SCHEMATIC},
+    },
     settings::Unit,
 };
 
@@ -47,6 +50,8 @@ pub(crate) struct Table<'a> {
     /// `None` until they have run.
     pub found: Option<Found<'a>>,
     pub unit: Unit,
+    /// What differs from an earlier version, when the design is compared with one.
+    pub changes: Option<&'a [ecad_compare::Difference]>,
 }
 
 /// The tabs, each under the first of its tables. That of the checks holds two tables, one for the board and one
@@ -58,17 +63,18 @@ pub(crate) const TABS: [(TableTab, &str); 3] = [
 ];
 
 /// The kinds of thing the list can hold.
-pub(crate) const LISTED: [(TableTab, &str); 3] = [
+pub(crate) const LISTED: [(TableTab, &str); 4] = [
     (TableTab::Nets, "Nets"),
     (TableTab::Tracks, "Tracks"),
     (TableTab::Vias, "Vias"),
+    (TableTab::Changes, "Changes"),
 ];
 
 /// The tab a table is under.
 pub(crate) fn tab_of(table: TableTab) -> TableTab {
     match table {
         TableTab::Erc => TableTab::Drc,
-        TableTab::Tracks | TableTab::Vias => TableTab::Nets,
+        TableTab::Tracks | TableTab::Vias | TableTab::Changes => TableTab::Nets,
         _ => table,
     }
 }
@@ -120,6 +126,7 @@ impl Table<'_> {
             TableTab::Parts => OF_PARTS,
             TableTab::Tracks => OF_TRACKS,
             TableTab::Vias => OF_VIAS,
+            TableTab::Changes => OF_CHANGES,
             TableTab::Drc => OF_BOARD,
             TableTab::Erc => OF_SCHEMATIC,
         })
@@ -144,6 +151,7 @@ impl Table<'_> {
                 .map_or(design.facts.part_list.len(), |bom| bom.list.lines.len()),
             TableTab::Tracks => design.board.tracks.len(),
             TableTab::Vias => design.board.vias.len(),
+            TableTab::Changes => self.changes.map_or(0, <[_]>::len),
             TableTab::Drc | TableTab::Erc => self.found.map_or(0, |found| found.findings.all.len()),
         }
     }

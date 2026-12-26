@@ -177,6 +177,8 @@ impl Workspace {
                 Tone::Plain => None,
                 Tone::Muted => Some(theme.ink3),
                 Tone::Bad => Some(theme.err),
+                Tone::Good => Some(theme.ok),
+                Tone::Warning => Some(theme.warn),
             };
             share(column.width)
                 .relative()
@@ -238,6 +240,7 @@ impl Workspace {
             (TableTab::Parts, Selection::Parts(p)) => facts.part_list.get(row).is_some_and(|x| p.contains(x)),
             (TableTab::Tracks, Selection::Tracks(t)) => t.contains(&row),
             (TableTab::Vias, Selection::Vias(v)) => v.contains(&row),
+            (TableTab::Changes, _) => self.compare.comparing.as_ref().and_then(|c| c.chosen) == Some(row),
             (TableTab::Drc | TableTab::Erc, _) => {
                 let chosen = self.chosen_finding().map(|(chosen, _)| (chosen.set.tab(), chosen.at));
                 chosen == Some((tab, row))
@@ -274,6 +277,7 @@ impl Workspace {
                 self.select(Selection::Tracks(vec![row]), false, cx);
             }
             TableTab::Vias => self.select(Selection::Vias(vec![row]), false, cx),
+            TableTab::Changes => self.choose_difference(row, cx),
             TableTab::Drc => self.choose_finding(Set::Board, row, cx),
             TableTab::Erc => self.choose_finding(Set::Schematic, row, cx),
         }
@@ -320,7 +324,7 @@ pub(super) fn narrowest(table: &Table) -> f32 {
         1.0.. => set + 12. + table.gutter(),
         _ => match table.tab {
             TableTab::Nets => 800.,
-            TableTab::Drc => 620.,
+            TableTab::Drc | TableTab::Changes => 620.,
             TableTab::Tracks => 560.,
             _ if columns.len() > 7 => 620.,
             _ => 480.,

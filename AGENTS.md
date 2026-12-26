@@ -10,6 +10,7 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/kicad` | Reading and writing KiCad files without losing anything | model, text |
 | `crates/nets` | What joins what in a schematic, and what its texts say | model, text |
 | `crates/text` | What the texts of a board say, breaking them into lines, and the strokes and outlines of their letters | model |
+| `crates/dxf` | Reading DXF drawings into shapes on a board layer | model |
 | `crates/step` | Turning the solids in STEP files into coloured triangles, and writing STEP files | nothing here |
 | `crates/render` | Drawing on the GPU with wgpu, 2D and 3D | model, nets, text, step |
 | `crates/connect` | Which copper is joined, and the ratsnest of what is not | model |
@@ -18,6 +19,7 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/fill` | Filling copper areas | model, rules |
 | `crates/edit` | Every change to a board or a schematic as a command, with undo | model, rules, nets |
 | `crates/update` | Turning accepted differences from the schematic into one step on the board, and from the board into one step on the schematic | model, nets, check, connect, edit |
+| `crates/compare` | What changed between an earlier version of a board or schematic and the one now, by uuid | model, kicad, nets, check, edit |
 | `crates/route` | Laying tracks and vias by hand, with every rule kept | model, rules, connect, edit |
 | `crates/fab` | Gerber, drill, position and parts list files | model, text |
 | `crates/pdf` | PDF drawings of schematics and boards, for sharing and printing | model, nets, text, render, fab |

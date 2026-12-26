@@ -42,6 +42,9 @@ pub enum Tone {
     Ink,
     Gold,
     Error,
+    /// Of what was added since an earlier version, and of what changed.
+    Added,
+    Changed,
 }
 
 /// Adds all marks, as large on screen whatever the zoom.
@@ -50,6 +53,8 @@ pub(crate) fn draw(all: &[Mark], camera: &Camera, ratio: f32, origin: Point, out
         Tone::Ink => Palette::Ink,
         Tone::Gold => Palette::Gold,
         Tone::Error => Palette::Error,
+        Tone::Added => Palette::Added,
+        Tone::Changed => Palette::Changed,
     };
     let disc = |at: Point, r: f64| Prim::new(&Solid::disc(at, r), Class::Graphic, 0, origin);
     for m in all {

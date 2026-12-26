@@ -40,6 +40,11 @@ pub(crate) enum Figure {
     Step,
     CentreX,
     CentreY,
+    /// How a DXF drawing is imported.
+    DxfScale,
+    DxfWidth,
+    DxfX,
+    DxfY,
 }
 
 /// The boxes that have been on show, each with what is in it.
@@ -70,6 +75,10 @@ impl Figure {
             Self::Step => "Angle",
             Self::CentreX => "Centre X",
             Self::CentreY => "Centre Y",
+            Self::DxfScale => "Scale",
+            Self::DxfWidth => "Line width",
+            Self::DxfX => "X",
+            Self::DxfY => "Y",
         }
     }
 
@@ -106,7 +115,7 @@ impl Figure {
 
     pub(super) fn show(self, value: f64, unit: Unit) -> String {
         match self {
-            Self::Priority | Self::Rows | Self::Columns | Self::Count => format!("{value}"),
+            Self::Priority | Self::Rows | Self::Columns | Self::Count | Self::DxfScale => format!("{value}"),
             Self::Angle | Self::Step => format!("{}", (value * 100.).round() / 100.),
             _ => unit.show(value, 3),
         }
