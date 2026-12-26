@@ -1,0 +1,190 @@
+//! Tries the window by hand without a screen: the real window with real letters and real drawing, clicks and keys from
+//! a script, and pictures of what is seen. Nothing shows on the Mac or takes its mouse, so whoever uses it can go on.
+//!
+//! `TRY_FILE=<copy of a board> TRY_STEPS=<script> ECAD_SETTINGS=<own file> cargo test --release -p ecad-app by_hand -- --ignored`
+//!
+//! The script has one step on each line, in points from the top left of the window:
+//! `click x y`, `double x y`, `right x y`, `move x y`, `down x y`, `up x y`, `wheel x y dy`, `key cmd-z`, `text words`,
+//! `wait <ms>`, `size width height` and `picture <file.png>`. What is after a `#` is not read.
+//!
+//! For a Mac only. It is GPUI's own window but not the system's: the menu bar, file dialogues and how smoothly it moves are not tried.
+
+use std::{borrow::Cow, fs::File, io::BufWriter, path::Path, sync::Arc, time::Duration};
+
+use gpui::{
+    AnyWindowHandle, AppContext as _, Entity, HeadlessAppContext, InputEvent, Keystroke, Modifiers, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollDelta, ScrollEvent, point, px, size,
+};
+
+use crate::{design::Design, fonts::FONTS, settings, settings::Settings, workspace::Workspace};
+
+/// How long each step of the clock is, in milliseconds.
+const TICK: u64 = 16;
+
+struct Trial {
+    cx: HeadlessAppContext,
+    window: AnyWindowHandle,
+    view: Entity<Workspace>,
+}
+
+#[test]
+#[ignore = "needs a board and a script"]
+fn by_hand() {
+    let given = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set"));
+    let (file, steps) = (given("TRY_FILE"), std::fs::read_to_string(given("TRY_STEPS")).unwrap());
+    given("ECAD_SETTINGS");
+    let mut trial = Trial::new();
+    trial.update(|w, window, cx| w.open_file(file.into(), window, cx));
+    trial.wait(1000);
+    for step in steps.lines().map(|l| l.split('#').next().unwrap_or_default().trim()) {
+        if !step.is_empty() {
+            trial.step(step);
+        }
+    }
+}
+
+impl Trial {
+    fn new() -> Self {
+        let letters = Arc::new(gpui_platform_apple::AppleTextSystem::new());
+        let mut cx = HeadlessAppContext::with_platform(letters, Arc::new(()), gpui_platform::current_headless_renderer);
+        cx.allow_parking();
+        cx.update(|cx| {
+            gpui_base::init(cx);
+            cx.text_system().add_fonts(FONTS.map(Cow::Borrowed).to_vec()).unwrap();
+        });
+        let mut view = None;
+        let window = cx.open_window(size(px(1480.), px(873.)), |window, cx| {
+            let found = Settings::load(&settings::path().unwrap());
+            let made = cx.new(|cx| Workspace::new(Design::nothing(), found, false, window, cx));
+            view = Some(made.clone());
+            cx.new(|cx| gpui_base::Root::new(made, window, cx))
+        });
+        let window = window.unwrap().into();
+        cx.simulate_window_scale_factor_change(window, 2.);
+        let view = view.unwrap();
+        Self { cx, window, view }
+    }
+
+    fn update(&mut self, change: impl FnOnce(&mut Workspace, &mut gpui::Window, &mut gpui::Context<Workspace>)) {
+        let view = self.view.clone();
+        let changed = self.cx.update_window(self.window, |_, window, cx| {
+            view.update(cx, |workspace, cx| change(workspace, window, cx));
+        });
+        changed.unwrap();
+    }
+
+    fn step(&mut self, step: &str) {
+        let (what, rest) = step.split_once(' ').unwrap_or((step, ""));
+        let number = |i: usize| rest.split_whitespace().nth(i)?.parse::<f32>().ok();
+        let read = |i: usize| number(i).unwrap_or_else(|| panic!("a number is missing: {step}"));
+        let at = || point(px(read(0)), px(read(1)));
+        match what {
+            "move" => self.move_to(at()),
+            "click" => self.click(at(), MouseButton::Left, 1),
+            "right" => self.click(at(), MouseButton::Right, 1),
+            "double" => {
+                self.click(at(), MouseButton::Left, 1);
+                self.click(at(), MouseButton::Left, 2);
+            }
+            "down" => self.press(at(), MouseButton::Left, 1),
+            "up" => self.let_go(at(), MouseButton::Left, 1),
+            "wheel" => self.send(ScrollEvent {
+                position: at(),
+                delta: ScrollDelta::Pixels(point(px(0.), px(read(2)))),
+                ..Default::default()
+            }),
+            "key" => self.key(rest),
+            "text" => rest.chars().for_each(|c| self.letter(c)),
+            "wait" => self.wait(read(0) as u64),
+            "size" => {
+                let window = self.window;
+                self.cx
+                    .update_window(window, |_, window, _| window.resize(size(px(read(0)), px(read(1)))))
+                    .unwrap();
+            }
+            "picture" => self.picture(Path::new(rest)),
+            _ => panic!("no such step: {step}"),
+        }
+        self.wait(TICK);
+    }
+
+    fn send(&mut self, event: impl InputEvent) {
+        let event = event.to_platform_input();
+        let sent = self
+            .cx
+            .update_window(self.window, |_, window, cx| window.dispatch_event(event, cx));
+        sent.unwrap();
+        self.wait(TICK);
+    }
+
+    fn move_to(&mut self, position: Point<Pixels>) {
+        self.send(MouseMoveEvent {
+            position,
+            ..Default::default()
+        });
+    }
+
+    fn click(&mut self, position: Point<Pixels>, button: MouseButton, click_count: usize) {
+        self.move_to(position);
+        self.press(position, button, click_count);
+        self.let_go(position, button, click_count);
+    }
+
+    fn press(&mut self, position: Point<Pixels>, button: MouseButton, click_count: usize) {
+        self.send(MouseDownEvent {
+            position,
+            button,
+            click_count,
+            modifiers: Modifiers::default(),
+            first_mouse: false,
+        });
+    }
+
+    fn let_go(&mut self, position: Point<Pixels>, button: MouseButton, click_count: usize) {
+        self.send(MouseUpEvent {
+            position,
+            button,
+            click_count,
+            modifiers: Modifiers::default(),
+        });
+    }
+
+    fn letter(&mut self, c: char) {
+        self.key(&if c == ' ' { "space".to_owned() } else { c.to_string() });
+    }
+
+    fn key(&mut self, key: &str) {
+        let os = self.cx.update(|cx| cx.platform_info().os);
+        let key = Keystroke::parse_with_os(key, os).unwrap();
+        let sent = self
+            .cx
+            .update_window(self.window, |_, window, cx| window.dispatch_keystroke(key, cx));
+        sent.unwrap();
+        self.wait(TICK);
+    }
+
+    /// Lets so much real time go by, as work on other threads and the clock of an animation need it.
+    fn wait(&mut self, milliseconds: u64) {
+        for _ in 0..milliseconds.div_ceil(TICK) {
+            std::thread::sleep(Duration::from_millis(TICK));
+            self.cx.advance_clock(Duration::from_millis(TICK));
+            let next = self
+                .cx
+                .update_window(self.window, |_, window, cx| window.simulate_next_frame(cx));
+            next.unwrap();
+            self.cx.run_until_parked();
+        }
+    }
+
+    fn picture(&mut self, file: &Path) {
+        let image = self.cx.capture_screenshot(self.window).unwrap();
+        let mut png = png::Encoder::new(
+            BufWriter::new(File::create(file).unwrap()),
+            image.width(),
+            image.height(),
+        );
+        png.set_color(png::ColorType::Rgba);
+        png.set_depth(png::BitDepth::Eight);
+        png.write_header().unwrap().write_image_data(image.as_raw()).unwrap();
+    }
+}

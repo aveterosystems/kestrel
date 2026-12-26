@@ -26,7 +26,7 @@
 //! - `overlays`: menus, the palette, shortcuts and small windows
 //! - `widgets`: the small pieces all of these are made of
 //!
-//! `background` is for work that takes many seconds, and `faults` keeps a report when the program hits a fault. `arguments`, `fonts` and `measure` are for starting the app and timing it.
+//! `by_hand` tries the window without a screen. `background` is for work that takes many seconds, and `faults` keeps a report when the program hits a fault. `arguments`, `fonts` and `measure` are for starting the app and timing it.
 
 // Without it, Windows opens a console beside the window. Kept in debug builds, for their messages.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
@@ -37,6 +37,8 @@ mod background;
 mod board_setup;
 mod board_update;
 mod bom;
+#[cfg(all(test, target_os = "macos"))]
+mod by_hand;
 mod checks;
 mod commands;
 mod design;
